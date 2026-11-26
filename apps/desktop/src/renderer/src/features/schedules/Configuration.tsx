@@ -4,7 +4,6 @@ import { Plus } from 'lucide-react'
 import { getSkills, type Project, type SkillInfo } from '../../api'
 import type { AssistantContextCandidate, ComposerReference } from '../../contracts/assistant'
 import { renderFeedback } from '../../contracts/feedback'
-import { Icon } from '../../icons'
 import { useApp } from '../../store'
 import { createComposerDraftStore } from '../../draft'
 import { ComposerEditor } from '../../components/business/Editor'
@@ -24,7 +23,12 @@ import { SkillAdd, Skills } from '../../components/business/Skills'
 import { useScheduleSources } from './Creation'
 import { assistantSourceAvailable } from '../assistant/candidates'
 import { ModelMenu } from '../../components/business/ModelMenu'
-import { ReferencePicker } from '../../components/business/References'
+import {
+  isReferenceLibrary,
+  ReferenceLibraryDialog,
+  ReferenceMenuEntry,
+  ReferencePicker,
+} from '../../components/business/References'
 import { useAccountAccess } from '../../components/business/access'
 import {
   IMPORT_PICKER_TARGET,
@@ -37,11 +41,9 @@ import {
   Dialog,
   DialogContent,
   DialogHeader,
-  DialogPortal,
   DialogTitle,
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuTrigger,
   IconButton,
   Input,
@@ -100,6 +102,9 @@ export function Configuration({
     assistantSourceAvailable(source, project.id)
   )
   const source = sources.find((entry) => entry.id === sourceId)
+  const closeReferenceSubmenu = (): void => {
+    setSourceId((current) => (current && !isReferenceLibrary(current) ? null : current))
+  }
   const model = state.catalog.models.find(
     (entry) => entry.key === value.model_key && !entry.disabled
   )
@@ -158,6 +163,7 @@ export function Configuration({
     requestAnimationFrame(() => input.current?.focus())
   }
   const closeMenu = (): void => {
+    closeReferenceSubmenu()
     setSkillOpen(false)
     setMenuOpen(false)
     setMenuEntry('plus')
@@ -192,6 +198,31 @@ export function Configuration({
     })
     return () => cancelAnimationFrame(frame)
   }, [skillOpen, skillLoading])
+  const picker = source && (
+    <ReferencePicker
+      key={source.id}
+      browse={source.browse}
+      candidates={candidates}
+      emptyLabel={renderFeedback(i18n, source.emptyLabel)}
+      loading={loading}
+      onQueryChange={setQuery}
+      projectId={project.id}
+      query={query}
+      sourceId={source.id}
+      sourceLabel={renderFeedback(i18n, source.label)}
+      onCancel={isReferenceLibrary(source.id) ? () => setSourceId(null) : undefined}
+      onConfirm={async (entries) => {
+        const contexts = new Map(
+          value.contexts.map((entry) => [`${entry.kind}:${entry.source_id}`, entry])
+        )
+        entries.forEach((entry) => contexts.set(`${entry.kind}:${entry.source_id}`, entry))
+        onChange({ ...value, contexts: [...contexts.values()] })
+        setSourceId(null)
+        closeMenu()
+        restoreInput()
+      }}
+    />
+  )
   const addReferences = (entries: ComposerReference[]): void => {
     const references = new Map(
       value.references.map((entry) => [`${entry.type}:${entry.id}`, entry])
@@ -424,6 +455,7 @@ export function Configuration({
           onOpenChange={(open) => {
             setMenuOpen(open)
             if (!open) {
+              closeReferenceSubmenu()
               setSkillOpen(false)
               setMenuEntry('plus')
               restoreInput()
@@ -455,6 +487,7 @@ export function Configuration({
                 onSkillsOpenChange={(open) => {
                   setSkillOpen(open)
                   if (open) {
+                    closeReferenceSubmenu()
                     setSkillQuery('')
                     setSkillVisibleCount(COMPOSER_SELECTION_PAGE_SIZE)
                   }
@@ -475,16 +508,35 @@ export function Configuration({
                 }
               >
                 {sources.map((entry) => (
-                  <DropdownMenuItem
+                  <ReferenceMenuEntry
                     key={entry.id}
-                    onSelect={() => {
+                    sourceId={entry.id}
+                    icon={entry.icon}
+                    label={t('composer.referenceSource', {
+                      source: renderFeedback(i18n, entry.label),
+                    })}
+                    open={sourceId === entry.id}
+                    onLibraryFocus={() => {
+                      setSkillOpen(false)
+                      closeReferenceSubmenu()
+                    }}
+                    onLibrarySelect={() => {
                       setQuery('')
                       setSourceId(entry.id)
                     }}
+                    onOpenChange={(open) => {
+                      if (open && sourceId !== entry.id) {
+                        setSkillOpen(false)
+                        setQuery('')
+                        setSourceId(entry.id)
+                      } else if (!open) {
+                        setSourceId((current) => (current === entry.id ? null : current))
+                      }
+                    }}
+                    submenuClassName="!z-[var(--vds-z-modal-nested-flyout)]"
                   >
-                    <Icon name={entry.icon} />
-                    {t('composer.referenceSource', { source: renderFeedback(i18n, entry.label) })}
-                  </DropdownMenuItem>
+                    {sourceId === entry.id && picker}
+                  </ReferenceMenuEntry>
                 ))}
               </ComposerMenuEntries>
             )}
@@ -543,50 +595,11 @@ export function Configuration({
         </DialogContent>
       </Dialog>
       {error && <Alert tone="error" description={scheduleText('configurationFailed')} />}
-      {source && (
-        <Dialog
-          open
-          onOpenChange={(open) => {
-            if (!open) setSourceId(null)
-          }}
-        >
-          <DialogPortal>
-            <DialogContent
-              aria-describedby={undefined}
-              className="!flex max-h-[var(--vds-feedback-dialog-height)] !max-w-[var(--vds-layout-reading-width)] flex-col !z-[var(--vds-z-dialog-nested)]"
-              overlayClassName="!z-[var(--vds-z-dialog-nested-overlay)]"
-            >
-              <DialogHeader>
-                <DialogTitle>
-                  {t('composer.referenceSource', { source: renderFeedback(i18n, source.label) })}
-                </DialogTitle>
-              </DialogHeader>
-              {error && <Alert tone="error" description={scheduleText('configurationFailed')} />}
-              <ReferencePicker
-                browse={source.browse}
-                candidates={candidates}
-                emptyLabel={renderFeedback(i18n, source.emptyLabel)}
-                loading={loading}
-                onQueryChange={setQuery}
-                projectId={project.id}
-                query={query}
-                sourceId={source.id}
-                sourceLabel={renderFeedback(i18n, source.label)}
-                onCancel={() => setSourceId(null)}
-                onConfirm={async (entries) => {
-                  const contexts = new Map(
-                    value.contexts.map((entry) => [`${entry.kind}:${entry.source_id}`, entry])
-                  )
-                  entries.forEach((entry) =>
-                    contexts.set(`${entry.kind}:${entry.source_id}`, entry)
-                  )
-                  onChange({ ...value, contexts: [...contexts.values()] })
-                  setSourceId(null)
-                }}
-              />
-            </DialogContent>
-          </DialogPortal>
-        </Dialog>
+      {source && isReferenceLibrary(source.id) && (
+        <ReferenceLibraryDialog sourceId={source.id} onClose={() => setSourceId(null)} nested>
+          {error && <Alert tone="error" description={scheduleText('configurationFailed')} />}
+          {picker}
+        </ReferenceLibraryDialog>
       )}
     </div>
   )

@@ -12,7 +12,7 @@ export const exampleMenuItems = [
   { id: 'floating-toolbar', labelKey: 'menu.floating-toolbar' },
   { id: 'loading-overlay', labelKey: 'menu.loading-overlay' },
   { id: 'table-pagination', labelKey: 'menu.table-pagination' },
-  { id: 'aspect-breadcrumb', labelKey: 'menu.aspect-breadcrumb' },
+  { id: 'breadcrumb', labelKey: 'menu.breadcrumb' },
   { id: 'collapsible', labelKey: 'menu.collapsible' },
   { id: 'tabs', labelKey: 'menu.tabs' },
   { id: 'accordion', labelKey: 'menu.accordion' },
@@ -48,6 +48,13 @@ export const exampleMenuItems = [
   { id: 'select', labelKey: 'menu.select' },
   { id: 'loading', labelKey: 'menu.loading' },
 ] as const
+
+/** Audited product consumers (renderer excludes ui/examples and test fixtures), 2026-11-26. */
+export const atomicExamplesUnderConstruction: ReadonlySet<string> = new Set([
+  'navigation-menu',
+  'menubar',
+  'input-otp',
+])
 
 export const primitiveMenuItems = [
   { id: 'image-preview', labelKey: 'menu.image-preview' },
@@ -159,7 +166,7 @@ export const componentNameKeys = {
   'floating-toolbar': 'detail.names.floating-toolbar',
   'loading-overlay': 'detail.names.loading-overlay',
   'table-pagination': 'detail.names.table-pagination',
-  'aspect-breadcrumb': 'detail.names.aspect-breadcrumb',
+  breadcrumb: 'detail.names.breadcrumb',
   collapsible: 'detail.names.collapsible',
   tabs: 'detail.names.tabs',
   accordion: 'detail.names.accordion',

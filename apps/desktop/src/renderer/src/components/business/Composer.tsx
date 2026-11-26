@@ -16,19 +16,7 @@ import { flushSync } from 'react-dom'
 import { ComposerConfirmationContext } from './confirmation'
 import { saveFollowUpPreference, useFollowUpPreference } from './followup'
 import { useTranslation } from 'react-i18next'
-import {
-  ArrowUp,
-  CornerDownRight,
-  MoreHorizontal,
-  BookOpenText,
-  Database,
-  Folder,
-  LogIn,
-  Plus,
-  MessageCircle,
-  X,
-  type LucideIcon,
-} from 'lucide-react'
+import { ArrowUp, CornerDownRight, MoreHorizontal, Database, LogIn, Plus, X } from 'lucide-react'
 import {
   activeThread,
   activeDocumentForTurn,
@@ -42,7 +30,7 @@ import type { AppState, SessionSurface, ComposerReference } from '../../store'
 import { effectiveSessionModelKey, hasSelectableModel } from '../../catalog'
 import { modelSelectionBlocked } from '../../modelselection'
 import { CLOUD_PAGE_ANCHORS, cloudPageUrl, creditsBlockBuiltInModel } from '../../account'
-import { Icon, type IconName } from '../../icons'
+import { Icon } from '../../icons'
 import type {
   CollaborationMode,
   FollowUpMode,
@@ -106,7 +94,12 @@ import {
 import { LoginPrompt } from './LoginPrompt'
 import { modelDefaultEffort, reasoningPreference } from '../../reasoning'
 
-import { ReferencePicker } from './References'
+import {
+  isReferenceLibrary,
+  ReferenceLibraryDialog,
+  ReferenceMenuEntry,
+  ReferencePicker,
+} from './References'
 import { SkillAdd } from './Skills'
 import {
   SkillSelection,
@@ -206,7 +199,6 @@ import {
   retainQueuedOutbox,
 } from '../../outbox'
 import { useDocumentWorkspace } from '../../features/workbench/workspace'
-import { RESOURCE_CONTEXT_KIND } from '../../features/assistant/api'
 import {
   ANSWER_ANNOTATION_LOCATION,
   locateAnswerAnnotation,
@@ -214,11 +206,6 @@ import {
 import {
   Alert,
   AlertDialog,
-  Dialog,
-  DialogContent,
-  DialogPortal,
-  DialogHeader,
-  DialogTitle,
   AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
@@ -231,9 +218,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   EmptyState,
   IconButton,
@@ -252,18 +236,6 @@ import aiThinking from '../../assets/ai-thinking.gif'
 const AT_CONTEXT_SEARCH_DELAY_MS = 150
 const COMPOSER_FOCUS_INTERRUPTS = ['beforeinput', 'keydown', 'pointerdown'] as const
 const CREDITS_EXHAUSTED_NOTICE_ID = 'composer-credits-exhausted-notice'
-// Sentinel root-row kind: unlike the other rows it never becomes `atKind` text —
-// selecting it triggers the native file picker immediately instead of a sub-search.
-const PLUS_MENU_SOURCE_ICONS: Partial<Record<IconName, LucideIcon>> = {
-  folder: Folder,
-  books: BookOpenText,
-  quote: MessageCircle,
-}
-
-function plusMenuSourceIcon(icon: IconName): React.JSX.Element {
-  const SourceIcon = PLUS_MENU_SOURCE_ICONS[icon]
-  return SourceIcon ? <SourceIcon size={15} /> : <Icon name={icon} size={15} />
-}
 
 // 权限模式选择器 (对话框下方图标控件, 对齐 opentui Shift+Tab / webui mode-chip; 经 serve
 // /sessions/{sid}/mode 读写)。模式清单以后端 enabled_modes 为准; 此表只是前端文案。
@@ -342,8 +314,7 @@ const referenceTrayClass = 'mt-[5px] overflow-visible'
 const referenceTrayScrollerClass =
   'flex w-max min-w-full flex-nowrap items-center gap-[var(--vds-composer-attachment-gap)] py-[var(--vds-space-1)] pl-[var(--vds-space-0)] pr-[var(--vds-space-1)]'
 const PLUS_MENU_PAGE_SIZE = COMPOSER_SELECTION_PAGE_SIZE
-const contextPaneClass =
-  'max-h-[var(--vds-composer-reference-picker-max-height)] min-h-0 w-[268px] flex-none overflow-hidden bg-[var(--bg-2)]'
+
 const composerTextareaClass = (
   home: boolean,
   surface: SessionSurface,
@@ -3633,8 +3604,8 @@ export function Composer({
                     if (!open) {
                       setMenuEntry('plus')
                       if (
-                        openingReferenceSourceRef.current === RESOURCE_CONTEXT_KIND ||
-                        openingReferenceSourceRef.current === 'literature'
+                        openingReferenceSourceRef.current &&
+                        isReferenceLibrary(openingReferenceSourceRef.current)
                       )
                         return
                       openingReferenceSourceRef.current = null
@@ -3704,31 +3675,22 @@ export function Composer({
                         {/* 资料引用进入 Session 上下文队列；上面的“添加本地文件”仍是
                         本轮 typed attachment，两种语义不能合并成一套假状态。 */}
                         {availableContextSources.map((source) => {
-                          if (source.id === RESOURCE_CONTEXT_KIND || source.id === 'literature')
-                            return (
-                              <DropdownMenuItem
-                                key={source.id}
-                                data-testid={`composer-add-${source.id}-context`}
-                                onFocus={closePlusSubmenus}
-                                onSelect={() => {
-                                  setReferenceDialogSource(source.id)
-                                  setPlusMenuOpen(false)
-                                  openSourceSubmenu(source)
-                                }}
-                              >
-                                {plusMenuSourceIcon(source.icon)}
-                                <span>
-                                  {t('composer.referenceSource', { source: source.label })}
-                                </span>
-                              </DropdownMenuItem>
-                            )
                           const sourceOpen =
                             state.aiPanel.contextPickerOpen &&
                             state.aiPanel.contextPickerSource === source.id
                           return (
-                            <DropdownMenuSub
+                            <ReferenceMenuEntry
                               key={source.id}
+                              sourceId={source.id}
+                              icon={source.icon}
+                              label={t('composer.referenceSource', { source: source.label })}
                               open={sourceOpen}
+                              onLibraryFocus={closePlusSubmenus}
+                              onLibrarySelect={() => {
+                                setReferenceDialogSource(source.id)
+                                setPlusMenuOpen(false)
+                                openSourceSubmenu(source)
+                              }}
                               onOpenChange={(open) => {
                                 if (open) openSourceSubmenu(source)
                                 else if (sourceOpen) {
@@ -3738,45 +3700,26 @@ export function Composer({
                                 }
                               }}
                             >
-                              <DropdownMenuSubTrigger
-                                data-testid={`composer-add-${source.id}-context`}
-                                openOnHover
-                              >
-                                {plusMenuSourceIcon(source.icon)}
-                                <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-left">
-                                  {t('composer.referenceSource', {
-                                    source: source.label,
-                                  })}
-                                </span>
-                              </DropdownMenuSubTrigger>
-                              <DropdownMenuSubContent
-                                coordinateNavigation
-                                data-testid="composer-plus-submenu"
-                                onKeyDown={selectFirstMenuItem}
-                              >
-                                <div className={contextPaneClass} data-testid="ai-context-picker">
-                                  <ReferencePicker
-                                    browse={source.browse}
-                                    candidates={state.aiPanel.contextCandidates}
-                                    emptyLabel={renderFeedback(i18n, source.emptyLabel)}
-                                    loading={state.aiPanel.contextCandidatesLoading}
-                                    key={source.id}
-                                    onQueryChange={setReferenceQuery}
-                                    onConfirm={async (candidates) => {
-                                      const result = await act.addContexts(candidates)
-                                      if (result.accepted_ref_ids.length === 0) return
-                                      setPlusMenuOpen(false)
-                                      act.closeAiContextPicker()
-                                      restoreComposerFocus()
-                                    }}
-                                    projectId={assistantProject(state).projectId}
-                                    query={referenceQuery}
-                                    sourceId={source.id}
-                                    sourceLabel={source.label}
-                                  />
-                                </div>
-                              </DropdownMenuSubContent>
-                            </DropdownMenuSub>
+                              <ReferencePicker
+                                browse={source.browse}
+                                candidates={state.aiPanel.contextCandidates}
+                                emptyLabel={renderFeedback(i18n, source.emptyLabel)}
+                                loading={state.aiPanel.contextCandidatesLoading}
+                                key={source.id}
+                                onQueryChange={setReferenceQuery}
+                                onConfirm={async (candidates) => {
+                                  const result = await act.addContexts(candidates)
+                                  if (result.accepted_ref_ids.length === 0) return
+                                  setPlusMenuOpen(false)
+                                  act.closeAiContextPicker()
+                                  restoreComposerFocus()
+                                }}
+                                projectId={assistantProject(state).projectId}
+                                query={referenceQuery}
+                                sourceId={source.id}
+                                sourceLabel={source.label}
+                              />
+                            </ReferenceMenuEntry>
                           )
                         })}
                       </ComposerMenuEntries>
@@ -4137,56 +4080,29 @@ export function Composer({
         >
           {t('composer.aiGeneratedDisclaimer')}
         </p>
-        <Dialog
-          open={Boolean(dialogSource)}
-          onOpenChange={(open) => {
-            if (!open) closeReferenceDialog()
-          }}
-        >
-          <DialogPortal>
-            {dialogSource && (
-              <DialogContent
-                headerLayout="aligned"
-                aria-label={assistantText(
-                  dialogSource.id === RESOURCE_CONTEXT_KIND
-                    ? 'referencePicker.resourcesTitle'
-                    : 'referencePicker.literatureTitle'
-                )}
-                className="!flex h-[var(--vds-feedback-dialog-height)] !w-[var(--vds-feedback-dialog-width)] min-h-0 flex-col"
-                data-testid="reference-library-dialog"
-              >
-                <DialogHeader>
-                  <DialogTitle>
-                    {assistantText(
-                      dialogSource.id === RESOURCE_CONTEXT_KIND
-                        ? 'referencePicker.resourcesTitle'
-                        : 'referencePicker.literatureTitle'
-                    )}
-                  </DialogTitle>
-                </DialogHeader>
-                <ReferencePicker
-                  key={`${dialogSource.id}:${assistantProject(state).projectId}`}
-                  candidates={state.aiPanel.contextCandidates}
-                  emptyLabel={dialogSource.emptyLabel}
-                  loading={state.aiPanel.contextCandidatesLoading}
-                  onQueryChange={setReferenceQuery}
-                  onCancel={closeReferenceDialog}
-                  onConfirm={async (candidates) => {
-                    const result = await act.addContexts(candidates)
-                    if (result.accepted_ref_ids.length > 0) {
-                      closeReferenceDialog()
-                      restoreComposerFocus()
-                    }
-                  }}
-                  projectId={assistantProject(state).projectId}
-                  query={referenceQuery}
-                  sourceId={dialogSource.id}
-                  sourceLabel={dialogSource.label}
-                />
-              </DialogContent>
-            )}
-          </DialogPortal>
-        </Dialog>
+        {dialogSource && (
+          <ReferenceLibraryDialog sourceId={dialogSource.id} onClose={closeReferenceDialog}>
+            <ReferencePicker
+              key={`${dialogSource.id}:${assistantProject(state).projectId}`}
+              candidates={state.aiPanel.contextCandidates}
+              emptyLabel={dialogSource.emptyLabel}
+              loading={state.aiPanel.contextCandidatesLoading}
+              onQueryChange={setReferenceQuery}
+              onCancel={closeReferenceDialog}
+              onConfirm={async (candidates) => {
+                const result = await act.addContexts(candidates)
+                if (result.accepted_ref_ids.length > 0) {
+                  closeReferenceDialog()
+                  restoreComposerFocus()
+                }
+              }}
+              projectId={assistantProject(state).projectId}
+              query={referenceQuery}
+              sourceId={dialogSource.id}
+              sourceLabel={dialogSource.label}
+            />
+          </ReferenceLibraryDialog>
+        )}
         {state.skillUploadOpen && (
           <SkillAdd
             onClose={() => set({ skillUploadOpen: false })}

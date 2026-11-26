@@ -8,7 +8,7 @@ import {
   useContext,
   useMemo,
   useRef,
-  useState
+  useState,
 } from 'react'
 
 import {
@@ -19,7 +19,7 @@ import {
   type ToggleGroupMode,
   type ToggleGroupOrientation,
   type ToggleSize,
-  type ToggleVariant
+  type ToggleVariant,
 } from './classes'
 import { cx } from './utils'
 
@@ -48,8 +48,10 @@ function useToggleGroupContext(component: string): ToggleGroupContextValue {
   return context
 }
 
-export interface ToggleGroupProps
-  extends Omit<HTMLAttributes<HTMLDivElement>, 'defaultValue' | 'onChange'> {
+export interface ToggleGroupProps extends Omit<
+  HTMLAttributes<HTMLDivElement>,
+  'defaultValue' | 'onChange'
+> {
   children: ReactNode
   allowEmpty?: boolean
   defaultValue?: ToggleGroupValue
@@ -63,7 +65,10 @@ export interface ToggleGroupProps
   variant?: ToggleVariant
 }
 
-export interface ToggleGroupItemProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'value'> {
+export interface ToggleGroupItemProps extends Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  'value'
+> {
   value: string
 }
 
@@ -85,7 +90,7 @@ function toValueArray(value: ToggleGroupValue | undefined): string[] {
 }
 
 function fromValueArray(values: string[], mode: ToggleGroupMode): ToggleGroupValue {
-  return mode === 'multiple' ? values : values[0] ?? ''
+  return mode === 'multiple' ? values : (values[0] ?? '')
 }
 
 function getEnabledValues(children: ToggleGroupProps['children']): string[] {
@@ -120,7 +125,9 @@ export const ToggleGroup = forwardRef<HTMLDivElement, ToggleGroupProps>(
   ) => {
     const groupMode = type ?? mode
     const itemRefs = useRef(new Map<string, HTMLButtonElement>())
-    const [uncontrolledValue, setUncontrolledValue] = useState<ToggleGroupValue | undefined>(defaultValue)
+    const [uncontrolledValue, setUncontrolledValue] = useState<ToggleGroupValue | undefined>(
+      defaultValue
+    )
     const currentValue = value ?? uncontrolledValue
     const pressedValues = toValueArray(currentValue)
     const enabledValues = getEnabledValues(children)
@@ -157,9 +164,20 @@ export const ToggleGroup = forwardRef<HTMLDivElement, ToggleGroupProps>(
           if (focus) itemRefs.current.get(itemValue)?.focus()
         },
         size,
-        variant
+        variant,
       }),
-      [allowEmpty, disabled, enabledValues, groupMode, onValueChange, orientation, pressedValues, size, value, variant]
+      [
+        allowEmpty,
+        disabled,
+        enabledValues,
+        groupMode,
+        onValueChange,
+        orientation,
+        pressedValues,
+        size,
+        value,
+        variant,
+      ]
     )
 
     const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
@@ -167,7 +185,8 @@ export const ToggleGroup = forwardRef<HTMLDivElement, ToggleGroupProps>(
       if (event.defaultPrevented || disabled || enabledValues.length === 0) return
 
       const nextKeys = orientation === 'vertical' ? VERTICAL_NEXT_KEYS : HORIZONTAL_NEXT_KEYS
-      const previousKeys = orientation === 'vertical' ? VERTICAL_PREVIOUS_KEYS : HORIZONTAL_PREVIOUS_KEYS
+      const previousKeys =
+        orientation === 'vertical' ? VERTICAL_PREVIOUS_KEYS : HORIZONTAL_PREVIOUS_KEYS
       const isNext = nextKeys.has(event.key)
       const isPrevious = previousKeys.has(event.key)
       if (!isNext && !isPrevious) return
@@ -185,7 +204,14 @@ export const ToggleGroup = forwardRef<HTMLDivElement, ToggleGroupProps>(
         <div
           aria-disabled={disabled || undefined}
           aria-orientation={orientation}
-          className={cx(toggleGroupClassName({ className, orientation }), toggleGroupStyleClassName({ orientation }))}
+          className={cx(
+            toggleGroupClassName({ className, orientation }),
+            toggleGroupStyleClassName({ orientation }),
+            (variant === 'normal' || variant === 'tab' || variant === 'primary') &&
+              '!border-0 !bg-transparent !p-0 !gap-[var(--vds-space-3)]',
+            variant === 'primary' &&
+              '[&_.vds-toggle[aria-pressed=false]]:![border-color:var(--vds-control-border)]'
+          )}
           ref={ref}
           role="group"
           onKeyDown={handleKeyDown}
@@ -201,7 +227,7 @@ export const ToggleGroup = forwardRef<HTMLDivElement, ToggleGroupProps>(
                 else if (childRef && 'current' in childRef) {
                   ;(childRef as { current: HTMLButtonElement | null }).current = node
                 }
-              }
+              },
             }
             return cloneElement(child, itemProps)
           })}
@@ -230,12 +256,12 @@ export const ToggleGroupItem = forwardRef<HTMLButtonElement, ToggleGroupItemProp
             className,
             pressed,
             size: context.size,
-            variant: context.variant
+            variant: context.variant,
           }),
           toggleStyleClassName({
             pressed,
             size: context.size,
-            variant: context.variant
+            variant: context.variant,
           })
         )}
         data-state={pressed ? 'on' : 'off'}
@@ -258,7 +284,9 @@ export const ToggleGroupItem = forwardRef<HTMLButtonElement, ToggleGroupItemProp
 ToggleGroupItem.displayName = 'ToggleGroupItem'
 
 export const SegmentedControl = forwardRef<HTMLDivElement, SegmentedControlProps>(
-  ({ allowEmpty = false, ...props }, ref) => <ToggleGroup allowEmpty={allowEmpty} mode="single" ref={ref} {...props} />
+  ({ allowEmpty = false, ...props }, ref) => (
+    <ToggleGroup allowEmpty={allowEmpty} mode="single" ref={ref} {...props} />
+  )
 )
 
 SegmentedControl.displayName = 'SegmentedControl'

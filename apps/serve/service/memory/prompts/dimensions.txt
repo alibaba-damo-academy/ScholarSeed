@@ -4,11 +4,9 @@ Focus: The user's identity, knowledge, skills, and understanding.
 
 Store what the interaction establishes about who the user is and what they know, understand, or are able to do. A statement about a research topic, task, or work state does not by itself establish a personal attribute. Asking a question or seeking help alone does not establish a lack of knowledge or skill.
 
-## collaboration_process — Collaboration with the AI Assistant
+## collaboration_arrangements — Collaboration with the AI Assistant
 
-Focus: How the user and the AI assistant participate and coordinate in their shared work.
-
-Store arrangements for how they divide and connect their work, participate in decisions, and determine when and how to exchange input, feedback, or confirmation. Information belongs to this dimension only if the interaction provides evidence of a participation or coordination relationship between the user and the AI assistant. The user merely asking the assistant to produce something or meet a requirement is not sufficient.
+Record a specific arrangement for how the user and the assistant will work together on a task only if the user proposes or explicitly adopts that arrangement. Assigning the task to the assistant, even with explicit approval of the execution plan, does not by itself establish a collaboration arrangement.
 
 ## research_focus — Research Focus
 

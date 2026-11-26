@@ -201,16 +201,12 @@ export function ButtonSample({
           </span>
         </Button>
       ) : scene === 'navigation' ? (
-        <>
-          <Button {...props} className="max-w-[220px]">
-            {t('elements.long')}
-          </Button>
-          <NavigationButton
-            disabled={state === 'disabled'}
-            className="w-[var(--vds-project-selector-width)]"
-            label={t('elements.long')}
-          />
-        </>
+        <NavigationButton
+          disabled={state === 'disabled'}
+          className="w-[var(--vds-project-selector-width)]"
+          label={t('elements.long')}
+          title={t('elements.long')}
+        />
       ) : (
         <Button {...props} variant={APPEARANCE[scene]}>
           {label}
@@ -228,15 +224,9 @@ export function ButtonScenes({ reference }: { reference?: SceneReference }): Rea
   const [revision, setRevision] = useState(0)
   const appearances = VARIANTS.slice(0, 7)
   const content = [
-    { id: 'text', scene: 'primary', withIcon: false, labelKey: 'detail.text' },
-    { id: 'iconText', scene: 'primary', withIcon: true, labelKey: 'detail.iconText' },
-    { id: 'icon', scene: 'icon', withIcon: true, labelKey: 'detail.icon' },
-    ...VARIANTS.slice(8).map((scene) => ({
-      id: scene,
-      scene,
-      withIcon: false,
-      labelKey: BUTTON_LABELS[scene],
-    })),
+    { id: 'text', scene: 'primary', withIcon: false, labelKey: 'buttonPreview.labels.text' },
+    { id: 'iconText', scene: 'primary', withIcon: true, labelKey: 'buttonPreview.labels.iconText' },
+    { id: 'navigation', scene: 'navigation', withIcon: false, labelKey: BUTTON_LABELS.navigation },
   ] as const
   const variants =
     dimension === 'appearance'
@@ -307,7 +297,13 @@ export function ButtonScenes({ reference }: { reference?: SceneReference }): Rea
             return {
               id: item.id,
               title,
-              description: t(BUTTON_DESCRIPTIONS[scene]),
+              description: t(
+                item.id === 'text'
+                  ? 'buttonPreview.descriptions.text'
+                  : item.id === 'iconText'
+                    ? 'buttonPreview.descriptions.iconText'
+                    : BUTTON_DESCRIPTIONS[scene]
+              ),
               code,
               reference: reference?.(() => [title], code),
               preview: (

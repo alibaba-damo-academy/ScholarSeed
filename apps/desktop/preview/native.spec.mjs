@@ -1,4 +1,5 @@
 import { test, expect, _electron } from '@playwright/test'
+import { icons as lucideIcons } from 'lucide-react'
 import { createRequire } from 'node:module'
 import { createHash, randomUUID } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
@@ -14,6 +15,7 @@ import { conversationEntries } from '../src/renderer/src/components/examples/nav
 import { markdownTypes } from '../src/renderer/src/components/examples/prose.ts'
 import examplesZh from '../src/localization/locales/zh/examples.json' with { type: 'json' }
 import examplesEn from '../src/localization/locales/en/examples.json' with { type: 'json' }
+import iconfontCatalog from '../src/renderer/src/components/primitive/Iconfont/download/iconfont.json' with { type: 'json' }
 import { exampleMenuItems, primitiveMenuItems } from '../src/renderer/src/components/examples/catalog.ts'
 import { API_DIAGNOSTIC_PREFIX, SESSION_CATALOG_PATH } from '../src/requests.ts'
 import { NOTIFICATION_PATH } from '../src/notifications.ts'
@@ -360,6 +362,11 @@ test('native business storyboards expose selected scenes and preserve distinct c
   await expect(directory.getByRole('button', { name: /TodoPanel/ })).toHaveCount(0)
   for (const label of await directory.getByRole('button').allTextContents()) {
     await directory.getByRole('button', { name: label, exact: true }).click()
+    const categories = product.getByRole('tablist', { name: examplesZh.detail.classification, exact: true })
+    await expect(categories).toHaveCount(1)
+    await expect(categories.getByRole('tab')).toHaveCount(1)
+    await expect(categories.getByRole('tab')).toHaveText(examplesZh.detail.appearance)
+    await expect(categories.getByRole('tab')).toHaveAttribute('aria-selected', 'true')
     const scene = product.getByTestId('example-scene')
     await expect(scene.getByTestId('business-scene')).toBeVisible()
     const core = product.getByTestId('component-core')
@@ -646,10 +653,13 @@ test('native general examples preserve variants and loading geometry', { annotat
   const definitions = [
     ['图标按钮 IconButton', 'icon-button', ['主要操作', '次要操作', '中性操作', '轻量操作']],
     ['链接 Link', 'link', ['文字链接', '图标链接', '新窗口打开', '长地址']],
-    ['图标字体 IconFont', 'icon-font', ['语义图标', '图文按钮']],
   ]
   for (const [label, kind, names] of definitions) {
     await directory.getByRole('button', { name: label, exact: true }).click()
+    const categories = product.getByRole('tablist', { name: examplesZh.detail.classification, exact: true })
+    await expect(categories.getByRole('tab')).toHaveCount(1)
+    await expect(categories.getByRole('tab')).toHaveText(kind === 'link' ? examplesZh.detail.linkTypes : examplesZh.detail.appearance)
+    await expect(categories.getByRole('tab')).toHaveAttribute('aria-selected', 'true')
     const scene = product.getByTestId('example-scene')
     const variants = scene.getByRole('group', { name: '典型变体', exact: true })
     await expect(variants.getByRole('button')).toHaveText(names)
@@ -660,8 +670,6 @@ test('native general examples preserve variants and loading geometry', { annotat
     for (const name of names) {
       await variants.getByRole('button', { name, exact: true }).click()
       await expect(scene.getByTestId('general-sample')).toBeVisible()
-      if (kind === 'icon-font' && name === '语义图标') await expect(scene.getByTestId('general-sample').locator(':scope > span')).toHaveCount(4)
-      if (kind === 'icon-font' && name === '图文按钮') await expect(scene.getByTestId('general-sample').getByRole('button')).toHaveCount(3)
       if (kind === 'link' && name === '新窗口打开') await expect(scene.getByTestId('general-sample').getByRole('link')).toHaveAttribute('target', '_blank')
       if (kind === 'link' && name === '长地址') await expect(scene.getByTestId('general-sample')).toContainText('query=long-address-without-spaces-and-with-original-query-parameters&source=component-preview#result')
       await header.getByRole('tab', { name: '查看代码', exact: true }).click()
@@ -706,6 +714,96 @@ test('native general examples preserve variants and loading geometry', { annotat
     }
   }
   await product.screenshot({ path: testInfo.outputPath('button-icon-loading.png') })
+})
+
+test('native icon library exposes both catalogs, controls and text pairings', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  await controls.getByTestId('preview-materials-atomic').click()
+  await product.getByTestId('component-open-icon-font').click()
+  const scene = product.getByTestId('icon-library-examples')
+  const categories = product.getByRole('tablist', { name: examplesZh.detail.classification, exact: true })
+  await expect(categories.getByRole('tab')).toHaveText(['IconFont', 'Lucide'])
+  await expect(categories.getByRole('tab', { name: 'IconFont', exact: true })).toHaveAttribute('aria-selected', 'true')
+  const tiles = scene.locator('[data-icon-type]')
+  await expect(tiles).toHaveCount(iconfontCatalog.glyphs.length)
+  expect(await tiles.evaluateAll(elements => elements.map(element => element.dataset.iconType))).toEqual(iconfontCatalog.glyphs.map(glyph => glyph.font_class))
+  expect(await tiles.locator('[data-icon-glyph]').evaluateAll(elements => elements.map(element => element.dataset.iconGlyph))).toEqual(iconfontCatalog.glyphs.map(glyph => String.fromCodePoint(glyph.unicode_decimal)))
+  const search = scene.getByRole('searchbox', { name: examplesZh.iconCatalog.search })
+  const name = iconfontCatalog.glyphs[0].font_class
+  await search.fill(name)
+  await expect(tiles).toHaveCount(1)
+  await tiles.first().click()
+  await expect(tiles.first()).toHaveAttribute('data-copy-status', 'success')
+  expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe(`<IconFont type="${name}" />`)
+  await scene.getByRole('tab', { name: examplesZh.iconCatalog.copyType, exact: true }).click()
+  await tiles.first().focus()
+  await product.keyboard.press('Enter')
+  await expect(tiles.first()).toHaveAttribute('data-copy-status', 'success')
+  expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe(name)
+  await search.fill('no-matching-icon')
+  await expect(tiles).toHaveCount(0)
+  await expect(scene).toContainText(examplesZh.iconCatalog.empty)
+  await scene.getByRole('button', { name: '重置交互演示', exact: true }).click()
+  await expect(search).toHaveValue('')
+  await expect(tiles).toHaveCount(iconfontCatalog.glyphs.length)
+  await expect(scene.getByRole('tab', { name: examplesZh.iconCatalog.copyCode, exact: true })).toHaveAttribute('aria-selected', 'true')
+  await scene.scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('iconfont-grid-light.png'), fullPage: true })
+  await categories.getByRole('tab', { name: 'Lucide', exact: true }).click()
+  await expect(scene.getByTestId('lucide-grid')).toBeVisible()
+  await expect(tiles).toHaveCount(80)
+  await expect(scene.getByRole('status')).toContainText(String(Object.keys(lucideIcons).length))
+  const firstName = await tiles.first().getAttribute('data-icon-type')
+  await scene.getByRole('navigation', { name: examplesZh.iconCatalog.pages }).getByRole('button', { name: '第 2 页', exact: true }).click()
+  await expect(tiles.first()).not.toHaveAttribute('data-icon-type', firstName)
+  await search.fill('Search')
+  const searchIcon = scene.locator('[data-icon-type="Search"]')
+  const sizeControl = scene.getByRole('slider', { name: examplesZh.iconCatalog.size, exact: true })
+  await sizeControl.focus()
+  await product.keyboard.press('ArrowRight')
+  await expect(sizeControl).toHaveAttribute('aria-valuenow', '26')
+  const strokeControl = scene.getByRole('slider', { name: examplesZh.iconCatalog.strokeWidth, exact: true })
+  await strokeControl.focus()
+  await product.keyboard.press('ArrowRight')
+  await expect(strokeControl).toHaveAttribute('aria-valuenow', '2.25')
+  await expect(searchIcon.locator('svg')).toHaveAttribute('stroke-width', '2.25')
+  expect(await searchIcon.locator('svg').evaluate(element => getComputedStyle(element).width)).toBe('26px')
+  await searchIcon.click()
+  const copied = await app.evaluate(({ clipboard }) => clipboard.readText())
+  expect(copied).toContain("import { Search } from 'lucide-react'")
+  expect(copied).toContain('size={26} strokeWidth={2.25}')
+  await scene.getByRole('tab', { name: examplesZh.iconCatalog.copyName, exact: true }).click()
+  await searchIcon.click()
+  expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe('Search')
+  for (const [icon, text] of [[16, 14], [14, 12], [12, 10]]) {
+    const pair = scene.getByTestId(`icon-text-${icon}-${text}`)
+    for (const supplier of ['iconfont', 'lucide']) {
+      const metrics = await pair.locator(`[data-icon-text-pair="${supplier}"]`).evaluate(element => {
+        const symbol = element.firstElementChild
+        const label = element.lastElementChild
+        const iconBox = symbol.getBoundingClientRect()
+        const textBox = label.getBoundingClientRect()
+        return { icon: iconBox.width, font: parseFloat(getComputedStyle(label).fontSize), offset: Math.abs((iconBox.y + iconBox.height / 2) - (textBox.y + textBox.height / 2)) }
+      })
+      expect(metrics.icon).toBe(icon)
+      expect(metrics.font).toBe(text)
+      expect(metrics.offset).toBeLessThan(1)
+    }
+  }
+  await product.screenshot({ path: testInfo.outputPath('lucide-controls-and-pairings-light.png'), fullPage: true })
+  await scene.getByRole('button', { name: '重置交互演示', exact: true }).click()
+  await expect(sizeControl).toHaveAttribute('aria-valuenow', '24')
+  await expect(strokeControl).toHaveAttribute('aria-valuenow', '2')
+  await expect(tiles).toHaveCount(80)
+  for (const [label, option] of [[zh.theme, zh.dark], [zh.language, zh.english]]) {
+    await controls.getByRole('combobox', { name: label, exact: true }).click()
+    await controls.getByRole('option', { name: option, exact: true }).click()
+  }
+  await expect(scene.getByRole('searchbox', { name: examplesEn.iconCatalog.search })).toBeVisible()
+  await expect(tiles).toHaveCount(80)
+  const native = await app.browserWindow(controls)
+  await native.evaluate((window, size) => window.setSize(size.width, size.height), WORKSPACE_WINDOW_MINIMUM)
+  await expect(scene.getByTestId('lucide-grid')).toBeVisible()
+  await product.screenshot({ path: testInfo.outputPath('lucide-grid-dark-narrow.png'), fullPage: true })
 })
 
 test('native message and clarification examples share scene controls', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
@@ -1467,6 +1565,8 @@ async function diagnosticDetails(text, dictionary = zh) {
 
 test('native PDFE captures one annotation and copies the image without a feedback form', async ({}, testInfo) => {
   expect(await product.evaluate(() => typeof window.pdfe.captureScreenshot)).toBe('undefined')
+  expect(await product.evaluate(() => typeof window.pdfe.openFeedback)).toBe('undefined')
+  expect(await controls.evaluate(() => typeof window.pdfe.onFeedbackRequested)).toBe('undefined')
   const surface = async role => (await nativeEvidenceSurfaces()).find(entry => entry.role === role)
   const originalControls = await surface('controls')
   const originalProduct = await surface('product')
@@ -2967,15 +3067,21 @@ async function expectHomeTasksHidden() {
   for (const identifier of ['home-tasks-list', 'home-tasks-previous', 'home-tasks-next']) await expect(product.getByTestId(identifier)).toHaveCount(0)
 }
 
-async function workspaceShortcut(keyCode, modifiers = []) {
+async function workspaceShortcut(keyCode, modifiers = [], role = 'product') {
   const window = await app.browserWindow(product)
+  await app.evaluate(({ app }) => app.focus({ steal: true }))
+  await expect.poll(() => window.evaluate((window, role) => {
+    const contents = window.contentView.children.find(view => new URL(view.webContents.getURL()).searchParams.get('pdfe') === role)?.webContents
+    if (!contents) return false
+    if (!window.isFocused()) window.focus()
+    if (!contents.isFocused()) contents.focus()
+    return window.isFocused() && contents.isFocused()
+  }, role), { message: 'Focus the PDFE ' + role + ' view before sending the shortcut' }).toBe(true)
   await window.evaluate((window, input) => {
-    window.focus()
-    const contents = window.contentView.children.find(view => new URL(view.webContents.getURL()).searchParams.get('pdfe') === 'product').webContents
-    contents.focus()
-    contents.sendInputEvent({ type: 'keyDown', ...input })
-    contents.sendInputEvent({ type: 'keyUp', ...input })
-  }, { keyCode, modifiers })
+    const contents = window.contentView.children.find(view => new URL(view.webContents.getURL()).searchParams.get('pdfe') === input.role).webContents
+    contents.sendInputEvent({ type: 'keyDown', keyCode: input.keyCode, modifiers: input.modifiers })
+    contents.sendInputEvent({ type: 'keyUp', keyCode: input.keyCode, modifiers: input.modifiers })
+  }, { keyCode, modifiers, role })
 }
 
 test('native task starter templates allow empty topics and preserve the framework', async ({}, testInfo) => {
@@ -3958,9 +4064,9 @@ function nativeArchivedProjectResponse() {
   return product.waitForResponse(response => response.request().method() === 'GET' && nativeArchivedProjectQuery(new URL(response.url())))
 }
 
-async function nativeArchiveState() {
+async function nativeArchiveState(instance = manifest.instance) {
   const url = new URL('/__preview/state', manifest.origin)
-  url.searchParams.set('previewInstance', manifest.instance)
+  url.searchParams.set('previewInstance', instance)
   const response = await product.request.get(url.href)
   expect(response.status()).toBe(200)
   return response.json()
@@ -5998,6 +6104,8 @@ for (const feedback of [
         await expect(product.locator('html')).toHaveAttribute('lang', LOCALES.en.tag)
       }
       await scenario('surface-feedback', feedback.id, dictionary)
+      const instance = new URL(product.url()).searchParams.get('previewInstance')
+      expect(instance).toBeTruthy()
       await controls.getByRole('button', { name: dictionary.guide, exact: true }).click()
       const guide = controls.getByRole('dialog', { name: dictionary.guide, exact: true })
       await expect(guide.getByText(dictionary['dialogEntry_feedback-form'], { exact: true })).toBeVisible()
@@ -6009,7 +6117,10 @@ for (const feedback of [
       product.on('request', request => {
         if (new URL(request.url()).pathname === FEEDBACK_SUBMISSION_PATH) submissions.push({ method: request.method(), body: request.postDataBuffer()?.toString('utf8') })
       })
-      const entry = product.getByTestId('feedback-recorder-entry')
+      const entry = controls.getByTestId('preview-feedback-entry')
+      await expect(entry).toBeVisible()
+      await expect(entry).toHaveAccessibleName(dictionary.feedbackEntry)
+      await expect(product.getByTestId('feedback-recorder-entry')).toHaveCount(0)
       await entry.click()
       const dialog = product.getByTestId('feedback-dialog')
       const description = product.getByTestId('feedback-description')
@@ -6054,7 +6165,7 @@ for (const feedback of [
       if (feedback.status === 200) {
         const done = product.getByTestId('feedback-done')
         await expect(done).toContainText(labels.feedback.received)
-        const state = await nativeArchiveState()
+        const state = await nativeArchiveState(instance)
         expect(state.feedback.receipts).toHaveLength(1)
         const receipt = state.feedback.receipts[0]
         expect(receipt.id).toMatch(/^preview-feedback:/)
@@ -6070,7 +6181,7 @@ for (const feedback of [
         await expect(description).toHaveValue(message)
         await expect(submit).toBeEnabled()
         await expect(product.getByTestId('feedback-done')).toHaveCount(0)
-        expect((await nativeArchiveState()).feedback.receipts).toEqual([])
+        expect((await nativeArchiveState(instance)).feedback.receipts).toEqual([])
         await submitOnce(english)
         expect(submissions).toHaveLength(2)
         await expect(error).toContainText(labels.feedback[feedback.errorKey])
@@ -6078,7 +6189,7 @@ for (const feedback of [
         await expect(submit).toBeEnabled()
         await expect(product.getByTestId('feedback-include-logs')).not.toBeChecked()
         await expect(product.getByTestId('feedback-include-trace')).not.toBeChecked()
-        expect((await nativeArchiveState()).feedback.receipts).toEqual([])
+        expect((await nativeArchiveState(instance)).feedback.receipts).toEqual([])
         await product.screenshot({ path: testInfo.outputPath('feedback-failed-retained.png'), animations: 'disabled' })
         await product.keyboard.press('Escape')
       }
@@ -6090,8 +6201,40 @@ for (const feedback of [
   })
 }
 
+test('native PDFE feedback works across workbench tabs and focused views', async ({}, testInfo) => {
+  const dialog = product.getByTestId('feedback-dialog')
+  const recording = product.getByTestId('feedback-recorder-controls')
+  const modifiers = process.platform === 'darwin' ? ['meta', 'alt'] : ['control', 'alt']
+  const tabs = [
+    ['features', zh.featureSection, 'page-home'],
+    ['requests-from-features', zh.diagnosticTab, 'page-home'],
+    ['iterations-from-features', zh.iterationMaintenance, 'page-home'],
+    ['materials', zh.componentsEntry, 'development-components'],
+    ['requests-from-materials', zh.diagnosticTab, 'development-components'],
+    ['iterations-from-materials', zh.iterationMaintenance, 'development-components'],
+  ]
+  for (const [name, label, pageId] of tabs) {
+    const tab = controls.getByRole('tab', { name: label, exact: true })
+    await tab.click()
+    await expect(tab).toHaveAttribute('aria-selected', 'true')
+    await expect(product).toHaveURL(url => url.searchParams.get('page') === pageId)
+    await controls.getByTestId('preview-feedback-entry').click()
+    await expect(dialog).toHaveCount(1)
+    await expect(dialog.getByTestId('feedback-auto-screenshot-thumb')).toBeVisible()
+    await product.screenshot({ path: testInfo.outputPath('feedback-' + name + '.png'), animations: 'disabled' })
+    await product.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    for (const role of ['product', 'controls']) {
+      await workspaceShortcut('F', modifiers, role)
+      await expect(recording, name + ' shortcut from ' + role).toBeVisible()
+      await recording.getByTestId('feedback-recorder-exit').click()
+      await expect(recording).toBeHidden()
+    }
+  }
+})
+
 test('native feedback shortcut starts recording and then opens screenshot annotation', async ({}, testInfo) => {
-  await expect(product.getByTestId('feedback-recorder-entry')).toBeVisible()
+  await expect(controls.getByTestId('preview-feedback-entry')).toBeVisible()
   await expect(product.getByRole('button', { name: '模拟协作账号（非真实用户） 的头像' })).toBeVisible()
   const modifiers = process.platform === 'darwin' ? ['meta', 'alt'] : ['control', 'alt']
   await workspaceShortcut('F', modifiers)
@@ -6104,7 +6247,7 @@ test('native feedback shortcut starts recording and then opens screenshot annota
 
 test('native feedback captures and records from the real-submission entry', { annotation: { type: REAL_FEEDBACK_ANNOTATION } }, async ({}, testInfo) => {
   await normalUi(testInfo, async () => {
-    await product.getByTestId('feedback-recorder-entry').click()
+    await controls.getByTestId('preview-feedback-entry').click()
     const dialog = product.getByTestId('feedback-dialog')
     await expect(dialog.getByTestId('feedback-auto-screenshot-thumb')).toBeVisible()
     await expect(dialog.getByTestId('feedback-include-logs')).toBeHidden()
@@ -10743,7 +10886,7 @@ async function openDialogApplication(identity) {
     'skill-remove': async () => { await dialogSkillMenu(); await product.getByTestId('skill-remove-preview-notes').click(); return product.getByTestId('skill-remove-confirm') },
     'skill-add': async () => { await dialogInstalledSkills(); await product.getByTestId('skills-add').click(); await product.getByRole('menuitem').filter({ hasText: skillsZh.uploadSkill }).click(); return product.getByTestId('skill-add-modal') },
     'settings-open': async () => product.getByRole('dialog', { name: '设置', exact: true }),
-    'feedback-form': async () => { await product.getByTestId('feedback-recorder-entry').click(); return product.getByTestId('feedback-dialog') },
+    'feedback-form': async () => { await controls.getByTestId('preview-feedback-entry').click(); return product.getByTestId('feedback-dialog') },
     'language-switch': async () => { await dialogDirtyMarkdown(); await product.getByTestId('activity-account').click(); await product.getByTestId('account-menu-language').click(); await product.getByRole('menuitemradio', { name: 'English', exact: true }).click(); return product.getByTestId('language-switch-dialog') },
     'connector-add': async () => { await product.getByRole('tab', { name: '连接器', exact: true }).click(); await product.getByRole('button', { name: '添加连接器', exact: true }).click(); return product.getByTestId('custom-connector-dialog') },
     'project-group-create': async () => { await dialogProjectLiterature(); await product.getByRole('button', { name: '文献分类', exact: true }).click(); await product.getByRole('menuitem', { name: literatureZh.groups.new, exact: true }).click(); return ordinary(literatureZh.groups.title) },
