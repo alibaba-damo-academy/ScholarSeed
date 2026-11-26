@@ -127,6 +127,44 @@ test(
 )
 
 test(
+  'background download targets preserve the selected browser page identity',
+  { timeout: 30_000 },
+  async (context) => {
+    const temporary = await mkdtemp(join(tmpdir(), 'browser-download-background-'))
+    const fixture = nativeFixture(context, () => rm(temporary, { recursive: true, force: true }))
+    const application = await fixture.launch(() => launchRegistryProbe('', temporary))
+    const result = await application.evaluate(async () => {
+      const state = globalThis as unknown as BrowserFixture
+      await state.ready
+      const { registry } = state
+      const { openedTabId: ordinary } = await registry.dispatch({ kind: 'open' })
+      if (!ordinary) throw new Error('missing foreground browser target')
+      const before = registry.menuTarget(ordinary)
+      const profile = await registry.createDownloadContext(1)
+      try {
+        const background = await profile.createTarget('about:blank', true)
+        const after = registry.menuTarget(ordinary)
+        const active = registry.snapshot().activeTabId
+        await registry.dispatch({ kind: 'select', tabId: background })
+        return {
+          before,
+          after,
+          active,
+          ordinary,
+          selected: registry.snapshot().activeTabId,
+          background,
+        }
+      } finally {
+        await profile.dispose()
+      }
+    })
+    assert.deepEqual(result.after, result.before)
+    assert.equal(result.active, result.ordinary)
+    assert.equal(result.selected, result.background)
+  }
+)
+
+test(
   'download profiles persist independently and never enter public or Agent targets',
   { timeout: 30_000 },
   async (context) => {
@@ -693,7 +731,7 @@ test(
 )
 
 test(
-  'failed download cancellation retains profile ownership and registry disposal failure',
+  'failed download cancellation retains the slot until the download finishes',
   { timeout: 30_000 },
   async (context) => {
     const temporary = await mkdtemp(join(tmpdir(), 'browser-download-failure-'))
@@ -726,21 +764,61 @@ test(
       } catch {
         releaseFailed = true
       }
-      item.emit('done', {}, 'cancelled')
       let busy = false
       try {
         await state.registry.createDownloadContext(1)
       } catch {
         busy = true
       }
-      let disposalFailed = false
-      try {
-        await state.registry.dispose()
-      } catch {
-        disposalFailed = true
+      if (!releaseFailed || !busy) throw new Error('Download cleanup failure was lost')
+      item.emit('done', {}, 'cancelled')
+      await Promise.all([profile.dispose(), profile.dispose()])
+      const replacement = await state.registry.createDownloadContext(1)
+      await replacement.dispose()
+      await state.registry.dispose()
+    })
+  }
+)
+
+test(
+  'clear-all retries an interrupted download session drain before clearing publisher data',
+  { timeout: 30_000 },
+  async (context) => {
+    const temporary = await mkdtemp(join(tmpdir(), 'browser-download-clear-retry-'))
+    const fixture = nativeFixture(context, () => rm(temporary, { recursive: true, force: true }))
+    const application = await fixture.launch(() => launchRegistryProbe('', temporary))
+    await application.evaluate(async () => {
+      const state = globalThis as unknown as BrowserFixture
+      await state.ready
+      const profile = await state.registry.createDownloadContext(1)
+      const publisherSession = profile.session
+      const closeConnections = publisherSession.closeAllConnections.bind(publisherSession)
+      const url = 'https://example.org'
+      await publisherSession.cookies.set({
+        url,
+        name: 'publisher-session',
+        value: 'fixture',
+      })
+      publisherSession.closeAllConnections = async () => {
+        throw new Error('connection drain interrupted')
       }
-      if (!releaseFailed || !busy || !disposalFailed)
-        throw new Error('Download cleanup failure was lost')
+      const clear = () => state.registry.clearData({ kind: 'clear-all' }, () => profile.dispose())
+      let failed = false
+      try {
+        await clear()
+      } catch {
+        failed = true
+      } finally {
+        publisherSession.closeAllConnections = closeConnections
+      }
+      if (!failed || !(await publisherSession.cookies.get({ url })).length)
+        throw new Error('Data was cleared before the previous browser context drained')
+      await clear()
+      if ((await publisherSession.cookies.get({ url })).length)
+        throw new Error('Publisher data survived a confirmed clear')
+      const replacement = await state.registry.createDownloadContext(1)
+      await replacement.dispose()
+      await state.registry.dispose()
     })
   }
 )

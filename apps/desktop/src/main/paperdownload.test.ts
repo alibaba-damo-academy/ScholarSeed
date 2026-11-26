@@ -136,9 +136,17 @@ test('a failed file handoff does not prevent releasing the browser slot', async 
   let enabled = true
   let revokeOnHandoff = false
   let rejectHandoff = false
+  let interruptBrowserDrain = false
+  let poolCloses = 0
   const writers: { closed: boolean }[] = []
   const transport = await createDownloadBrowserTransport({
-    claimPool: () => ({ root: join(tmpdir(), 'handoff-pool'), check() {}, close() {} }),
+    claimPool: () => ({
+      root: join(tmpdir(), 'handoff-pool'),
+      check() {},
+      close() {
+        poolCloses += 1
+      },
+    }),
     registry: () =>
       enabled
         ? {
@@ -160,7 +168,9 @@ test('a failed file handoff does not prevent releasing the browser slot', async 
                 async navigate() {},
                 setInteractionRequired() {},
                 setLoginPrompt() {},
-                async dispose() {},
+                async dispose() {
+                  if (interruptBrowserDrain) throw new Error('browser drain interrupted')
+                },
               }
             },
             onDebuggerDetach: () => () => {},
@@ -297,17 +307,49 @@ test('a failed file handoff does not prevent releasing the browser slot', async 
     const directory = replacement.scratch
     await writeFile(join(directory, 'held'), 'fixture')
     await chmod(directory, 0o500)
+    interruptBrowserDrain = true
     try {
       assert.equal((await request({ action: 'release', id })).ok, false)
       assert.equal((await request({ action: 'ping', id })).ok, false)
       assert.equal((await request({ action: 'acquire', id: nextId, scope, slot: 1 })).ok, false)
       await assert.rejects(transport.close())
+      assert.equal(poolCloses, 0)
+      interruptBrowserDrain = false
+      await assert.rejects(transport.close())
+      assert.equal(poolCloses, 1)
     } finally {
       await chmod(directory, 0o700)
     }
     await transport.close()
     await assert.rejects(stat(directory), { code: 'ENOENT' })
+    assert.equal(poolCloses, 1)
   } else assert.equal((await request({ action: 'release', id })).ok, true)
+})
+
+test('transport close never retries an unconfirmed pool release', async (context) => {
+  const root = await mkdtemp(join(tmpdir(), 'browser-download-unconfirmed-pool-'))
+  context.after(() => rm(root, { recursive: true, force: true }))
+  const failure = new Error('pool owner close unconfirmed')
+  let closeAttempts = 0
+  const transport = await createDownloadBrowserTransport({
+    claimPool: () => ({
+      root,
+      check() {},
+      close() {
+        closeAttempts += 1
+        if (closeAttempts === 1) throw failure
+      },
+    }),
+    registry: () => null,
+    reveal() {},
+    log() {},
+    handoff() {
+      throw new Error('Unexpected file handoff')
+    },
+  })
+  await assert.rejects(transport.close(), (error) => error === failure)
+  await assert.rejects(transport.close(), (error) => error === failure)
+  assert.equal(closeAttempts, 1)
 })
 
 test('a scoped browser opens before downloading, updates intervention and releases its page', async (context) => {

@@ -215,6 +215,7 @@ from service.platform.vocabulary import (
     BRIDGE_TOKEN_HEADER,
     DOWNLOAD_BROWSER_ENV,
     DOWNLOAD_CLIENT_ENV,
+    DOWNLOAD_SCOPE_KEY_ENV,
     INTERNAL_BASE_URL_ENV,
 )
 from service.settings.capabilities import apply_capability, bundled_registry
@@ -4305,6 +4306,12 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
 
     async def test_activation_projects_download_client_only_into_tool_scope(self) -> None:
         runtime, _provider = self.runtime_service()
+        self.live.retarget_environment(
+            {
+                DOWNLOAD_CLIENT_ENV.lower(): "stale-client",
+                DOWNLOAD_SCOPE_KEY_ENV.lower(): "stale-key",
+            }
+        )
         with patch.dict(
             os.environ,
             {
@@ -4315,9 +4322,14 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         ):
             request = runtime._activation_plan(self.live).request
         bindings = [
-            item for item in request.launch_secrets.bindings if item.name == DOWNLOAD_CLIENT_ENV
+            item
+            for item in request.launch_secrets.bindings
+            if item.name.upper() in {DOWNLOAD_CLIENT_ENV, DOWNLOAD_SCOPE_KEY_ENV}
         ]
-        self.assertEqual([item.scope for item in bindings], [LaunchSecretScope.TOOL])
+        self.assertEqual(
+            [(item.name, item.scope) for item in bindings],
+            [(DOWNLOAD_CLIENT_ENV, LaunchSecretScope.TOOL)],
+        )
         secret = await request.secret_port.resolve(bindings[0].secret_ref)
         self.assertEqual(
             json.loads(secret.value),

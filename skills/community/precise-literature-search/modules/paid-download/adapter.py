@@ -992,6 +992,12 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
             finally:
                 try:
                     lease.stop_download()
+                except ChildProcessCancelled as exc:
+                    if status != "cancelled":
+                        status, result = "cancelled", 128 + exc.signum
+                        error = (
+                            f"paper-dl cancelled during download shutdown by signal {exc.signum}"
+                        )
                 except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
                     warnings.append(f"Download shutdown not confirmed: {exc}")
                     if not error:

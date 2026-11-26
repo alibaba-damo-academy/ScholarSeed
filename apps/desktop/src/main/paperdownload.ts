@@ -58,6 +58,7 @@ interface Lease {
   ready: Promise<void>
   draining?: Promise<void>
   closing?: Promise<void>
+  drained?: true
   syncFailed?: boolean
   context?: BrowserDownloadContext
   broker?: CdpBroker
@@ -200,6 +201,7 @@ export async function createDownloadBrowserTransport(options: {
   let closed = false
   let port = 0
   let stopping: Promise<void> | null = null
+  let poolRelease: Promise<void> | null = null
   const closeWriter = (lease: Lease) => {
     const writer = lease.writer
     if (!writer) return
@@ -238,6 +240,7 @@ export async function createDownloadBrowserTransport(options: {
       await Promise.allSettled([...lease.publications])
       await clean(() => closeWriter(lease))
       if (failures.length) throw new AggregateError(failures, 'Download cleanup unconfirmed')
+      lease.drained = true
       if (lease.staging) await rm(lease.staging, { recursive: true, force: true })
       if (lease.scratch) await rm(lease.scratch, { recursive: true, force: true })
       if (leases.get(id) === lease) leases.delete(id)
@@ -623,14 +626,28 @@ export async function createDownloadBrowserTransport(options: {
       }
       stopping = (async () => {
         await listenerClosed
-        await revoke()
-        await rm(workRoot, { recursive: true, force: true })
-      })()
-        .catch((error) => {
-          stopping = null
-          throw error
-        })
-        .then(() => pool.close())
+        let cleanupFailure: { cause: unknown } | undefined
+        try {
+          await revoke()
+          await rm(workRoot, { recursive: true, force: true })
+        } catch (cause) {
+          cleanupFailure = { cause }
+        }
+        if ([...leases.values()].every((lease) => lease.drained)) {
+          try {
+            poolRelease ??= Promise.resolve().then(() => pool.close())
+            await poolRelease
+          } catch (error) {
+            if (cleanupFailure)
+              throw new AggregateError([cleanupFailure.cause, error], 'Download shutdown failed')
+            throw error
+          }
+        }
+        if (cleanupFailure) throw cleanupFailure.cause
+      })().catch((error) => {
+        stopping = null
+        throw error
+      })
       return stopping
     },
   }

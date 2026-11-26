@@ -1,4 +1,6 @@
 import io
+import subprocess
+import sys
 import tempfile
 import unittest
 from hashlib import sha256
@@ -56,6 +58,26 @@ class LocalReaderTests(unittest.TestCase):
         for number in range(1, 4):
             self.assertIn(f"Evidence page {number}", text)
         self.assertEqual(entry["file_path"], "paper.pdf")
+
+    def test_invalid_manifest_fails_before_writing_reading_artifacts(self):
+        for manifest, expected in (
+            ({}, "download manifest papers must be an array"),
+            ({"papers": [self.entry, None]}, "papers[1] must be a JSON object"),
+            ({"papers": [{"status": "downloaded"}]}, "papers[0].paper_id"),
+        ):
+            with self.subTest(manifest=manifest):
+                atomic_write_json(self.run / reader.MANIFEST_FILE, manifest)
+                result = subprocess.run(
+                    [sys.executable, reader.__file__, "--run-dir", str(self.run)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn(expected, result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertEqual(result.stdout, "")
+                self.assertFalse((self.run / reader.TEXT_DIRECTORY).exists())
 
     def test_managed_ref_is_verified_without_a_local_pdf_copy(self):
         entry = dict(

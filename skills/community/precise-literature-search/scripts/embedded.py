@@ -54,7 +54,11 @@ PROFILE_RECEIPT = "desktop-profile-v1"
 PERSISTED_FIELDS = ("version", "slot", "lease_id", "run_dir", "phase", "download", "pool_owner")
 POOL_STATE_LIMIT = 65536
 REQUEST_TIMEOUT = 10
+POOL_CHECK_TIMEOUT = 2
 STARTUP_DEADLINE: ContextVar[float | None] = ContextVar("download_browser_startup_deadline", default=None)
+POOL_CHECK_DEADLINE: ContextVar[float | None] = ContextVar(
+    "download_browser_pool_check_deadline", default=None
+)
 MAX_RESPONSE = 16_384
 ZOTERO_MODE = "off"
 
@@ -130,11 +134,16 @@ def browser_work_root() -> Path:
 
 def request_timeout():
     deadline = STARTUP_DEADLINE.get()
+    message = "Embedded browser startup timed out"
+    pool_deadline = POOL_CHECK_DEADLINE.get()
+    if pool_deadline is not None and (deadline is None or pool_deadline < deadline):
+        deadline = pool_deadline
+        message = "Embedded browser pool ownership check timed out"
     if deadline is None:
         return REQUEST_TIMEOUT
     remaining = deadline - time.monotonic()
     if remaining <= 0:
-        raise PoolError("Embedded browser startup timed out")
+        raise PoolError(message)
     return remaining
 
 
@@ -350,8 +359,12 @@ class EmbeddedBrowserPool(LeasePool):
     def locked(self):
         self.require_owner()
         with super().locked():
-            self.require_owner()
-            yield
+            token = POOL_CHECK_DEADLINE.set(time.monotonic() + POOL_CHECK_TIMEOUT)
+            try:
+                self.require_owner()
+                yield
+            finally:
+                POOL_CHECK_DEADLINE.reset(token)
 
     def state_fields(self, slot):
         return {"pool_owner": self.configuration.owner}

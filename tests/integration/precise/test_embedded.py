@@ -42,7 +42,9 @@ class EmbeddedBrowserTests(unittest.TestCase):
                         lease.verify_browser()
                     self.assertIn("scope", [action for action, _ in startup])
                     self.assertIn("acquire", [action for action, _ in startup])
-                    limits = [limit for _, limit in startup]
+                    lock_probes = [(action, limit) for action, limit in startup if limit <= 2]
+                    self.assertEqual([action for action, _ in lock_probes], ["owner"])
+                    limits = [limit for _, limit in startup if limit > 2]
                     self.assertTrue(all(10 < limit <= 25 for limit in limits))
                     self.assertEqual(limits, sorted(limits, reverse=True))
                     self.assertEqual(requests[-1], ("ping", 10))
@@ -102,8 +104,36 @@ class EmbeddedBrowserTests(unittest.TestCase):
                     after.acquire(run)
                 self.assertEqual(after.state(slot), state)
                 second.scope_allowed = True
-                resumed = after.acquire(run)
+                open_request = OpenerDirector.open
+                recovery_checks = []
+
+                def observe(opener, request, **kwargs):
+                    payload = json.loads(request.data)
+                    action = payload.get("action", "scope")
+                    if action == "scope" or "scope" in payload or kwargs["timeout"] <= 2:
+                        recovery_checks.append((action, kwargs["timeout"]))
+                    return open_request(opener, request, **kwargs)
+
+                def timeout_scope(opener, request, **kwargs):
+                    if "action" not in json.loads(request.data):
+                        self.assertLessEqual(kwargs["timeout"], 2)
+                        raise TimeoutError
+                    return open_request(opener, request, **kwargs)
+
+                with mock.patch.object(OpenerDirector, "open", timeout_scope):
+                    with self.assertRaisesRegex(PoolError, "scope service is unavailable"):
+                        after.acquire(run)
+                self.assertEqual((run / REFERENCE).read_bytes(), recorded)
+                self.assertEqual(after.state(slot), state)
+                with mock.patch.object(OpenerDirector, "open", observe):
+                    resumed = after.acquire(run)
                 try:
+                    self.assertEqual(
+                        [action for action, _ in recovery_checks], ["owner", "scope", "owner"]
+                    )
+                    budgets = [limit for _, limit in recovery_checks]
+                    self.assertTrue(all(0 < limit <= 2 for limit in budgets))
+                    self.assertEqual(budgets, sorted(budgets, reverse=True))
                     self.assertEqual(resumed.state["pool_owner"], second.owner)
                     self.assertIsNone(resumed.endpoint)
                     resumed.ensure_browser()

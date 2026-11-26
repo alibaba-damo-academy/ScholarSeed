@@ -714,6 +714,16 @@ def validate_selection(data: Any) -> None:
 MANIFEST_PAPER_STATUSES = ("downloaded", "action_required", "failed", "skipped", "not_attempted")
 
 
+def download_manifest_papers(data: Any) -> list[dict[str, Any]]:
+    papers = _object(data, "download manifest").get("papers")
+    if not isinstance(papers, list):
+        raise ContractError("download manifest papers must be an array")
+    for index, paper in enumerate(papers):
+        item = _object(paper, f"papers[{index}]")
+        _nonempty_string(item.get("status"), f"papers[{index}].status")
+    return papers
+
+
 def validate_manifest(data: Any) -> None:
     obj = _object(data, "download manifest")
     _required(

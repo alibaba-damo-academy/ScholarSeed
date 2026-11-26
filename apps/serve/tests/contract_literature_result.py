@@ -540,15 +540,16 @@ class LiteratureResultContract(unittest.TestCase):
 
     def test_final_checkpoint_keeps_structured_reading_evidence_private(self) -> None:
         self.write_final_delivery()
-        self.write(self.run / "reading-outcome.json", {"evidence_mode": "structured"})
+        canonical_outcome = self.run / "reading-outcome.json"
         for spelling in (
             "reading-outcome.json",
             "./reading-outcome.json",
             "iterations/round-001/reading-outcome.json",
         ):
             with self.subTest(spelling=spelling):
+                canonical_outcome.unlink(missing_ok=True)
                 (self.run / spelling).parent.mkdir(parents=True, exist_ok=True)
-                self.write(self.run / spelling, {"evidence_mode": "structured"})
+                self.write(self.run / spelling, {})
                 self.state["paths"]["report"] = spelling
                 self.write(self.run / "state.json", self.state)
                 result = prepare_final_delivery(self.root, "run", authorized=AUTHORIZED)
@@ -558,7 +559,7 @@ class LiteratureResultContract(unittest.TestCase):
                 )
         self.state["paths"]["report"] = "reading-outcome.json"
         self.write(self.run / "state.json", self.state)
-        (self.run / "reading-outcome.json").unlink()
+        canonical_outcome.unlink(missing_ok=True)
         with self.assertRaises(FileNotFoundError):
             prepare_final_delivery(self.root, "run", authorized=AUTHORIZED)
 
