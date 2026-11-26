@@ -646,9 +646,7 @@ export function AttachmentsExample({
           ? 'flex min-w-0 flex-col items-end gap-[var(--vds-space-3)]'
           : scene === 'before' && referenceKind === 'mixed'
             ? 'flex min-w-0 flex-nowrap items-center gap-[var(--vds-composer-attachment-gap)] overflow-x-auto p-[var(--vds-space-1)] [&>*]:shrink-0'
-            : scene
-              ? 'grid min-w-0 gap-[var(--vds-space-3)]'
-              : 'grid min-w-0 gap-[var(--vds-space-3)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)]'
+            : 'grid min-w-0 gap-[var(--vds-space-3)]'
       }
     >
       {showImages && (
@@ -1266,7 +1264,7 @@ export function AccountPanelExample({
   }, [i18n.language, t])
 
   return (
-    <div className="h-[620px] min-w-0 overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)]">
+    <div className="h-[620px] min-w-0 overflow-hidden">
       <AccountPanel
         page={page}
         onClose={() => undefined}
@@ -1436,12 +1434,10 @@ function ComposerPreviewSeed({ empty = false }: { empty?: boolean }): React.JSX.
 
 export function ComposerExample({ empty = false }: { empty?: boolean }): React.JSX.Element {
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-3)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)]">
-      <div className="flex min-w-0 flex-col justify-end rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-gray-default)]">
-        <StoreProvider assistantSources={[]}>
-          <ComposerPreviewSeed empty={empty} />
-        </StoreProvider>
-      </div>
+    <div className="flex min-w-0 flex-col justify-end">
+      <StoreProvider assistantSources={[]}>
+        <ComposerPreviewSeed empty={empty} />
+      </StoreProvider>
     </div>
   )
 }
@@ -2020,7 +2016,7 @@ function BusinessPreviewFrame({
 }): React.JSX.Element {
   return (
     <div
-      className={`relative min-h-[360px] min-w-0 overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-gray-default)] [&_.auth-legal-scrim]:absolute [&_.feedback-scrim]:absolute [&_.project-form-dialog]:absolute [&_.project-form-scrim]:absolute ${className}`}
+      className={`relative min-h-[360px] min-w-0 overflow-hidden [&_.auth-legal-scrim]:absolute [&_.feedback-scrim]:absolute [&_.project-form-dialog]:absolute [&_.project-form-scrim]:absolute ${className}`}
     >
       <StoreProvider assistantSources={[]}>
         <BusinessPreviewSeed
