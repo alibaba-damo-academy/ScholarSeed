@@ -134,7 +134,7 @@ from service.chat.runtime.projection import (
     RUNTIME_DEFAULT_MODEL_UNAVAILABLE_ERROR,
 )
 from service.chat.runtime.reconfiguration import RECONFIGURATION_STALE, HostReconfiguration
-from service.chat.runtime.secrets import _launch_secret_contract
+from service.chat.runtime.secrets import BRIDGE_ENVIRONMENT_KEYS, _launch_secret_contract
 from service.chat.runtime.selection import RuntimeDiscovery, RuntimeGateway
 from service.chat.runtime.timing import ActivationStage, InvocationTiming
 from service.chat.runtime.tools import (
@@ -172,13 +172,6 @@ from service.platform.toolchain import (
     CompilerResources,
     ToolchainReadiness,
     ToolchainState,
-)
-from service.platform.vocabulary import (
-    BRIDGE_CONTEXT_ENV,
-    BRIDGE_SESSION_ENV,
-    BRIDGE_SOCKET_ENV,
-    BRIDGE_TOKEN_ENV,
-    INTERNAL_BASE_URL_ENV,
 )
 from service.settings.capabilities import REASONING_EFFORT_LEVELS
 
@@ -2820,17 +2813,10 @@ class LiveSessionService:
     def _launch_environment(live: LiveSession) -> dict[str, str]:
         """Keep session-scoped bridge identity out of the shared App Server process."""
 
-        blocked = {
-            BRIDGE_SESSION_ENV,
-            BRIDGE_TOKEN_ENV,
-            BRIDGE_SOCKET_ENV,
-            INTERNAL_BASE_URL_ENV,
-            BRIDGE_CONTEXT_ENV,
-        }
         return {
             name: value
             for name, value in live.process_environment.items()
-            if name.upper() not in blocked
+            if name.upper() not in BRIDGE_ENVIRONMENT_KEYS
         }
 
     def _session_options(

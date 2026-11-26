@@ -44,7 +44,12 @@ from stage_guard import (
     serialized,
 )
 from task_binding import ACTIVATION_HINT, activation_request
-from validate_json import INTENT_SOURCE_REQUEST_CLEAR, ContractError, validate_data
+from validate_json import (
+    INTENT_SOURCE_REQUEST_CLEAR,
+    ContractError,
+    download_manifest_papers,
+    validate_data,
+)
 
 SKILL = Path(__file__).resolve().parent.parent
 FINAL_DELIVERY_CHECKPOINT = {
@@ -65,17 +70,7 @@ DOWNLOAD_MANIFEST_RELATIVE = "downloads/manifest.json"
 
 def read_download_manifest(run: Path) -> dict:
     manifest = read_json(run / DOWNLOAD_MANIFEST_RELATIVE)
-    if not isinstance(manifest, dict):
-        raise ContractError("download manifest must be a JSON object")
-    papers = manifest.get("papers")
-    if not isinstance(papers, list):
-        raise ContractError("download manifest papers must be an array")
-    for index, paper in enumerate(papers):
-        if not isinstance(paper, dict):
-            raise ContractError(f"papers[{index}] must be a JSON object")
-        status = paper.get("status")
-        if not isinstance(status, str) or not status.strip():
-            raise ContractError(f"papers[{index}].status must be a non-empty string")
+    download_manifest_papers(manifest)
     return manifest
 
 
@@ -386,11 +381,21 @@ def stats(run: Path) -> dict:
         counts["verified_pdf"] = sum(verified_manifest_download(p, run) for p in manifest["papers"])
         counts["managed"] = sum(p.get("storage") == "managed" for p in manifest["papers"])
         result["download_counts"] = dict(counts)
-        result["download_failures"] = [
-            {"paper_id": paper["paper_id"], "title": paper["title"], "url": paper["action_url"]}
-            for paper in manifest["papers"]
-            if paper.get("status") in {"failed", "skipped"} and paper.get("action_url")
-        ]
+        failures = []
+        for index, paper in enumerate(manifest["papers"]):
+            url = paper.get("action_url")
+            if paper["status"] not in {"failed", "skipped"} or url is None or url == "":
+                continue
+            paper_id = paper.get("paper_id")
+            title = paper.get("title")
+            if not isinstance(paper_id, str) or not paper_id.strip():
+                raise ContractError(f"papers[{index}].paper_id must be a non-empty string")
+            if not isinstance(title, str):
+                raise ContractError(f"papers[{index}].title must be a string")
+            if not isinstance(url, str):
+                raise ContractError(f"papers[{index}].action_url must be a string")
+            failures.append({"paper_id": paper_id, "title": title, "url": url})
+        result["download_failures"] = failures
         progress = read_progress(run) or {}
         release = (
             progress.get("browser_release")

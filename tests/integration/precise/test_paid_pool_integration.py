@@ -369,6 +369,34 @@ class PaidPoolIntegrationTests(unittest.TestCase):
         self.assertTrue((run / manifest["external_report"]).is_file())
         self.assertEqual(json.loads((run / "progress.json").read_text())["status"], "cancelled")
 
+    def test_signal_during_stop_preserves_verified_download_and_cancellation(self):
+        spec = importlib.util.spec_from_file_location("paid_stop_signal_test", ADAPTER)
+        adapter = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(adapter)
+        run = self.prepare_run(["paper"])
+        stop = EmbeddedLease.stop_download
+        interrupted = False
+
+        def interrupt_first_stop(lease):
+            nonlocal interrupted
+            if not interrupted:
+                interrupted = True
+                raise ChildProcessCancelled(signal.SIGTERM)
+            return stop(lease)
+
+        with mock.patch.object(EmbeddedLease, "stop_download", interrupt_first_stop):
+            result, manifest = self.run_adapter(run, adapter)
+        self.assertEqual(result, 128 + signal.SIGTERM)
+        self.assertEqual(manifest["status"], "cancelled")
+        self.assertEqual(manifest["browser_release"], "released")
+        self.assertNotIn("completion_notice", manifest)
+        self.assertEqual(manifest["summary"]["downloaded"], 1)
+        self.assertTrue(
+            (run / manifest["papers"][0]["file_path"]).read_bytes().startswith(b"%PDF-")
+        )
+        self.assertTrue((run / manifest["external_report"]).is_file())
+        self.assertEqual(json.loads((run / "progress.json").read_text())["status"], "cancelled")
+
     def test_manifest_write_failure_preserves_prior_manifest_and_reports_terminal_progress(self):
         spec = importlib.util.spec_from_file_location("paid_manifest_disk_test", ADAPTER)
         adapter = importlib.util.module_from_spec(spec)

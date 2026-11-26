@@ -773,7 +773,9 @@ export function createBrowserRegistry(
       isolatedSession = session.fromPartition(`${LOCAL_PARTITION_PREFIX}${randomUUID()}`)
     if (agentIsolated) agentSessionTombstones.add(isolatedSession)
     let boundary: BrowserNetwork | null = null
+    let downloadAdmissionClosed = false
     let draining: Promise<void> | null = null
+    let closingNetwork: Promise<void> | null = null
     let closing: Promise<void> | null = null
     const ownedDownloads = new Map<Electron.DownloadItem, Promise<void>>()
     const ownedPublications = new Set<Promise<void>>()
@@ -792,7 +794,7 @@ export function createBrowserRegistry(
       )
       if (
         disposed ||
-        (downloadSlot !== undefined && draining) ||
+        (downloadSlot !== undefined && downloadAdmissionClosed) ||
         !entry ||
         blocksSessionClear(entry.context) ||
         entry.view.webContents.isDestroyed()
@@ -1069,10 +1071,12 @@ export function createBrowserRegistry(
       ready: initializing,
       close() {
         if (closing) return closing
-        if (!draining)
+        if (!downloadAdmissionClosed) {
           isolatedSession.webRequest.onBeforeRequest((_details, callback) =>
             callback({ cancel: true })
           )
+          downloadAdmissionClosed = true
+        }
         draining ??= network
           .then(async (boundary) => {
             boundary.revoke()
@@ -1096,7 +1100,8 @@ export function createBrowserRegistry(
                 await isolatedSession.closeAllConnections()
               } finally {
                 try {
-                  await boundary.close()
+                  closingNetwork ??= boundary.close()
+                  await closingNetwork
                 } finally {
                   if (localOrigin || agentIsolated) await isolatedSession.clearStorageData()
                 }
@@ -1107,18 +1112,22 @@ export function createBrowserRegistry(
             if (!agentIsolated) isolatedSession.removeListener('will-download', handleDownload)
             if (downloadSlot === undefined) contexts.delete(context)
           })
-        closing = draining.then(async () => {
-          if (downloadSlot !== undefined) {
-            try {
+          .catch((error) => {
+            if (downloadSlot !== undefined) draining = null
+            throw error
+          })
+        closing = draining
+          .then(async () => {
+            if (downloadSlot !== undefined) {
               isolatedSession.flushStorageData()
               await isolatedSession.cookies.flushStore()
-            } catch (error) {
-              closing = null
-              throw error
             }
-          }
-          contexts.delete(context)
-        })
+            contexts.delete(context)
+          })
+          .catch((error) => {
+            if (downloadSlot !== undefined) closing = null
+            throw error
+          })
         return closing
       },
     }
@@ -1659,7 +1668,7 @@ export function createBrowserRegistry(
     })
     contents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp')
     if (registered) {
-      if (activeTabId && !pendingPopup) {
+      if (activeTabId && !pendingPopup && activate) {
         const previous = entries.get(activeTabId)
         if (previous) {
           previous.menuNavigationId += 1

@@ -124,6 +124,23 @@ class ReportNamingTests(unittest.TestCase):
                     {"status": "blocked", "reason": "original failure"},
                 )
 
+    def test_status_names_invalid_download_action_fields(self):
+        for field in ("paper_id", "title", "action_url"):
+            with self.subTest(field=field):
+                paper = {
+                    "status": "failed",
+                    "paper_id": "paper",
+                    "title": "Paper",
+                    "action_url": "https://example.com/paper",
+                }
+                if field == "action_url":
+                    paper[field] = []
+                else:
+                    del paper[field]
+                atomic_write_json(self.run / "downloads/manifest.json", {"papers": [paper]})
+                with self.assertRaisesRegex(ValueError, rf"papers\[0\]\.{field}"):
+                    stage.stats(self.run)
+
     def test_non_download_commands_do_not_request_admission_for_existing_successes(self):
         manifest_path = self.run / "downloads/manifest.json"
         manifest = read_json(manifest_path)

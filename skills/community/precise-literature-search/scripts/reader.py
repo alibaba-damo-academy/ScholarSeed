@@ -13,6 +13,7 @@ from filesystem import filesystem_path
 from io_utils import atomic_write_json, atomic_write_text, read_json
 from post_open_gate import MANAGED_STORAGE, resolve_under_run, verified_manifest_download
 from pypdf import PdfReader
+from validate_json import ContractError, download_manifest_papers
 
 TEXT_DIRECTORY = "work-reading"
 EXTRACTION_FILE = "work-reading/extraction.json"
@@ -21,16 +22,18 @@ MANIFEST_FILE = "downloads/manifest.json"
 
 def extract(run: Path) -> dict:
     manifest_path = run / MANIFEST_FILE
-    entries = [
-        entry
-        for entry in read_json(manifest_path)["papers"]
-        if entry["status"] == "downloaded" and entry.get("storage") != MANAGED_STORAGE
-    ]
-    for entry in entries:
+    entries = []
+    for index, entry in enumerate(download_manifest_papers(read_json(manifest_path))):
+        if entry["status"] != "downloaded" or entry.get("storage") == MANAGED_STORAGE:
+            continue
+        paper_id = entry.get("paper_id")
+        if not isinstance(paper_id, str) or not paper_id.strip():
+            raise ContractError(f"papers[{index}].paper_id must be a non-empty string")
         if not verified_manifest_download(entry, run):
             raise ValueError(
-                f"Verified local PDF required for {entry['paper_id']}; restore it through the authorized acquisition route"
+                f"Verified local PDF required for {paper_id}; restore it through the authorized acquisition route"
             )
+        entries.append(entry)
     result = {
         "manifest_sha256": sha256(filesystem_path(manifest_path).read_bytes()).hexdigest(),
         "papers": [],
@@ -82,7 +85,11 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--run-dir", required=True, type=Path)
     args = parser.parse_args()
-    print(json.dumps(extract(args.run_dir), ensure_ascii=False))
+    try:
+        result = extract(args.run_dir)
+    except (OSError, ValueError) as error:
+        parser.exit(2, f"{parser.prog}: {error}\n")
+    print(json.dumps(result, ensure_ascii=False))
 
 
 if __name__ == "__main__":
