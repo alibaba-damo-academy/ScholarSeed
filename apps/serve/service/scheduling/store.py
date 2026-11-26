@@ -144,6 +144,22 @@ class ScheduleStore:
             )
             return [{"task_id": row["task_id"], "name": row["name"]} for row in rows]
 
+    def starts_for_sessions(
+        self, project_id: str, owner: str, session_ids: tuple[str, ...]
+    ) -> dict[str, float]:
+        if not session_ids:
+            return {}
+        with self._reader(project_id) as connection:
+            if connection is None:
+                return {}
+            placeholders = ",".join("?" for _ in session_ids)
+            rows = connection.execute(
+                f"SELECT session_id, started_at FROM {RUN_TABLE} "
+                f"WHERE owner=? AND session_id IN ({placeholders})",
+                (owner, *session_ids),
+            )
+            return {row["session_id"]: row["started_at"] for row in rows}
+
     def groups(self, project_id: str, owner: str) -> list[dict]:
         if not self.exists(project_id):
             return []

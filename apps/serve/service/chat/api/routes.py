@@ -121,6 +121,7 @@ def create_chat_app(
     notifications: ChangeHub | None = None,
     runtime_discovery: RuntimeDiscovery | None = None,
     runtime_descriptors: Callable[[], AbstractContextManager[tuple[int, ...]]] | None = None,
+    output_run_starts: Callable[[str, str, tuple[str, ...]], dict[str, float]] | None = None,
 ) -> FastAPI:
     """Create the Service-owned product shell around typed Codex sessions."""
 
@@ -530,6 +531,7 @@ def create_chat_app(
         events=event_service,
         artifacts=artifact_service,
         credentials=skill_credentials,
+        output_run_starts=output_run_starts,
     )
     mount_notification_routes(app, session_service)
     mount_attention_routes(
