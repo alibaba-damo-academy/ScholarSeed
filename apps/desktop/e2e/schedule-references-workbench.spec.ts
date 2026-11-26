@@ -173,8 +173,9 @@ test('schedule edits retain confirmed tasks and remove only the chosen skill', a
       await expect(editor.getByText(title, { exact: true })).toBeVisible()
     }
 
-    await editor.getByText(skills[0], { exact: true }).hover()
-    await editor.getByRole('button', { name: 'Remove skill ' + skills[0] }).click()
+    const boundary = editor.getByTestId('composer-reference-boundary').nth(1)
+    await boundary.focus()
+    await boundary.press('Backspace')
     await expect(editor.getByText(skills[0], { exact: true })).toHaveCount(0)
     await editor.getByRole('button', { name: 'Create task', exact: true }).click()
     const card = page.getByTestId('schedule-card').filter({ hasText: name })
@@ -185,8 +186,7 @@ test('schedule edits retain confirmed tasks and remove only the chosen skill', a
     for (const title of taskNames)
       await expect(editor.getByText(title, { exact: true })).toBeVisible()
     await expect(editor.getByText(skills[0], { exact: true })).toHaveCount(0)
-    await editor.getByText(skills[1], { exact: true }).hover()
-    await expect(editor.getByRole('button', { name: 'Remove skill ' + skills[1] })).toBeVisible()
+    await expect(editor.getByText(skills[1], { exact: true })).toBeVisible()
     await page.screenshot({ path: join(runtime.artifacts, 'schedule-skill-edit.png') })
   } finally {
     try {
