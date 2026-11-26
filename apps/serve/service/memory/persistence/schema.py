@@ -10,6 +10,7 @@ from pathlib import Path
 
 from service.memory.domain.model import DIMENSIONS, fingerprint
 from service.memory.persistence.consolidation import inspect_rows as inspect_consolidation_rows
+from service.memory.persistence.upgrade_dimensions import upgrade as upgrade_dimensions
 from service.persistence.project import (
     database_files,
     reader,
@@ -18,6 +19,7 @@ from service.persistence.project import (
     table_clauses,
     transaction,
 )
+from service.persistence.revisions import Migration, Revisions
 
 
 @dataclass(frozen=True)
@@ -39,6 +41,18 @@ class SchemaOwner:
 
     @classmethod
     def inspect_connection(cls, db: sqlite3.Connection) -> MemorySchema:
+        revisions = cls._revisions()
+        layout = cls._inspect_structure(db)
+        if revisions.inspect(db) == revisions.current:
+            return layout
+        return MemorySchema((*layout.missing_objects, revisions.table))
+
+    @classmethod
+    def _revisions(cls) -> Revisions:
+        return Revisions("memory", (Migration(1, 0, cls._upgrade),))
+
+    @classmethod
+    def _inspect_structure(cls, db: sqlite3.Connection) -> MemorySchema:
         missing = []
         with closing(sqlite3.connect(":memory:")) as reference:
             cls._create_schema(reference)
@@ -94,13 +108,27 @@ class SchemaOwner:
 
     @classmethod
     def initialize_schema(cls, db: sqlite3.Connection) -> None:
-        missing = cls.inspect_connection(db).missing_objects
+        cls._revisions().migrate(
+            db,
+            validate=lambda connection: cls._inspect_structure(connection).needs_write,
+            repair=cls._initialize_structure,
+        )
+
+    @classmethod
+    def _upgrade(cls, db: sqlite3.Connection) -> None:
+        cls._initialize_structure(db)
+        upgrade_dimensions(db)
+        cls.inspect_rows(db)
+
+    @classmethod
+    def _initialize_structure(cls, db: sqlite3.Connection) -> None:
+        missing = cls._inspect_structure(db).missing_objects
         cls._create_schema(db)
         if "memory_idle_schedule" in missing:
             db.execute(
                 "INSERT INTO memory_idle_schedule(session_id,due_at) SELECT session_id,0 FROM memory_session_lifecycle"
             )
-        if cls.inspect_connection(db).needs_write:
+        if cls._inspect_structure(db).needs_write:
             raise RuntimeError("memory schema initialization incomplete")
 
     @classmethod

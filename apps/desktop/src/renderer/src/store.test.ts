@@ -371,6 +371,129 @@ test('discovery starts collapsed but an explicit paper discussion reveals its se
   assert.equal(panelVisibility(), true)
 })
 
+test('a project-scoped prefill survives restoring a stale scope draft', () => {
+  const prefill = '我想创建一个论文推荐定时任务。'
+  const savedDrafts = [undefined, { text: '', refs: [] }, { text: 'OLD DRAFT', refs: [] }]
+  for (const saved of savedDrafts) {
+    for (const action of ['startDraft', 'startPanelDraft'] as const) {
+      let state = {
+        activeSession: null as string | null,
+        explicitSessionSelection: null as string | null,
+        mainView: 'discovery',
+        homeSelectedProjectId: null as string | null,
+        homeProjectLocked: false,
+        draftGeneration: 0,
+        composerRefs: [] as unknown[],
+        composerSubmitRequested: false,
+        composerTaskType: '',
+        workbenchReady: false,
+        tabs: [],
+        sessions: [],
+        threads: {},
+        recentSessions: [],
+        projects: [{ id: 'project', name: 'P', path: '/project' }],
+        aiPanel: {
+          open: false,
+          sessionMenuOpen: false,
+          refs: [],
+          projectPolicy: 'explicit_only',
+          searchScope: 'web',
+        },
+      }
+      const composerDraft = { current: createComposerDraftStore('') }
+      const result = {} as Record<
+        string,
+        (seed?: { projectId?: string; projectLocked?: boolean; composerText?: string }) => void
+      >
+      let restore = () => {}
+      const compiled = transformSync(
+        `${block(storeSource, 'function assistantSessionView', 'function currentScopeKey')}
+         ${block(storeSource, 'const sessionDrafts =', 'const expandedAssistantReturns')}
+         Object.assign(result, {
+           ${block(storeSource, 'startDraft: (seed = {}) => {', 'selectDraftModel:')}
+           ${block(storeSource, 'startPanelDraft: (seed = {}) => {', 'activateTab:')}
+         })`,
+        { loader: 'ts' }
+      ).code
+      runInNewContext(compiled, {
+        result,
+        composerDraft,
+        composerDraftKey,
+        readComposerDrafts,
+        serializeComposerDrafts,
+        INITIAL_PREFERENCES:
+          saved === undefined
+            ? {}
+            : { composerDrafts: JSON.stringify([[composerDraftKey(null, 'project'), saved]]) },
+        INITIAL_AI_PANEL_STATE: { projectPolicy: 'explicit_only', searchScope: 'web' },
+        preferenceWriter: { current: { submit: () => {} } },
+        window: {
+          localStorage: { getItem: () => null, setItem: () => {} },
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        },
+        state,
+        stateRef: {
+          get current() {
+            return state
+          },
+        },
+        useRef: (value: unknown) => ({ current: value }),
+        useCallback: (callback: unknown) => callback,
+        useEffect: (callback: () => unknown) => {
+          callback()
+        },
+        useLayoutEffect: (callback: () => void) => {
+          restore = callback
+        },
+        setState: (update: (current: typeof state) => typeof state) => {
+          update(state)
+          state = update(state)
+        },
+        actRef: { current: result },
+        sessionDeparture: { current: { defer: () => false } },
+        cancelStartupTask: () => {},
+        rememberScopeConversation: () => {},
+        assistantProject: (current: typeof state) => ({ projectId: current.homeSelectedProjectId }),
+        currentScopeKey: () => null,
+        pageProjectRole: () => undefined,
+        readContinuityRecord: () => ({}),
+        rememberContinuity: (record: Record<string, unknown>, key: string, value: unknown) => ({
+          ...record,
+          [key]: value,
+        }),
+        writeContinuityRecord: () => {},
+        upsertSessionNode: (sessions: unknown) => sessions,
+        sessionTitleFallback: () => null,
+        LITERATURE_SCOPE_KEY: 'literature',
+        ASSISTANT_FALLBACK_VIEW: 'resource',
+        PROJECT_PAGE_VIEWS,
+        SURFACE_RESET: {},
+        COMPOSER_RESET: { composerRefs: [], composerSubmitRequested: false, composerTaskType: '' },
+        HOME_RESET: {
+          activeSession: null,
+          explicitSessionSelection: null,
+          mainView: 'home',
+          composerSubmitRequested: false,
+          composerTaskType: '',
+          composerRefs: [],
+          homeSelectedProjectId: null,
+          homeProjectLocked: false,
+          turnLaunch: null,
+        },
+      })
+      result[action]({ projectId: 'project', projectLocked: true, composerText: prefill })
+      restore()
+      restore()
+      assert.equal(
+        composerDraft.current.getSnapshot(),
+        prefill,
+        `${action} with saved=${JSON.stringify(saved)}`
+      )
+    }
+  }
+})
+
 test('opening literature details can collapse the assistant without changing its draft or context', async () => {
   for (const assistantOpen of [undefined, false]) {
     let state = {
@@ -1431,6 +1554,7 @@ test('an exact draft checks its source before changing the existing draft and se
         assistantSessionView: () => 'resource',
         rememberScopeConversation: () => {},
         rememberSessionDraft: () => {},
+        seedScopeDraft: () => {},
         currentScopeKey: () => null,
         setState: (update: (current: typeof state) => typeof state) => {
           state = update(state)
@@ -1628,6 +1752,7 @@ test('a skill task retains its description through workbench tab synchronization
       readContinuityRecord: () => ({}),
       rememberContinuity: () => ({}),
       rememberSessionDraft: () => {},
+      seedScopeDraft: () => {},
     })
     const result = state as typeof state & {
       homeSelectedProjectId: string
