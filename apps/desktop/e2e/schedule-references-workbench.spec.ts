@@ -73,24 +73,31 @@ test('a long literature picker scrolls inside the schedule editor', async ({}, t
     await confirm.click()
     await expect(page.getByTestId('reference-picker')).toHaveCount(0)
     const editor = page.getByTestId('schedule-editor')
-    await expect(editor).toContainText(title)
+    const attachment = editor.locator('[data-slot="attachment-list"]').filter({ hasText: title })
+    await expect(attachment).toContainText(title)
     await expect(editor.getByRole('heading')).toBeInViewport({ ratio: 1 })
-    await expect(editor.getByRole('button', { name: 'Cancel', exact: true })).toBeInViewport({ ratio: 1 })
-    await expect(editor.getByRole('button', { name: 'Create task', exact: true })).toBeInViewport({ ratio: 1 })
-    const formBody = editor.getByTestId('schedule-editor-body')
-    await formBody.hover()
-    await page.mouse.wheel(0, 5000)
-    await expect(editor.getByText(title, { exact: true })).toBeInViewport()
-    await editor.screenshot({ path: join(runtime.artifacts, 'schedule-editor-references-bottom.png') })
-    await page.mouse.wheel(0, -5000)
+    await expect(editor.getByRole('button', { name: 'Cancel', exact: true })).toBeInViewport({
+      ratio: 1,
+    })
+    await expect(editor.getByRole('button', { name: 'Create task', exact: true })).toBeInViewport({
+      ratio: 1,
+    })
+    const tray = editor.getByTestId('schedule-attachment-tray')
+    const previous = tray.getByRole('button', { name: 'Scroll attachments left' })
+    const next = tray.getByRole('button', { name: 'Scroll attachments right' })
+    await expect(previous).toHaveCount(0)
+    await next.click()
+    await expect(previous).toBeVisible()
+    await previous.click()
+    await expect(previous).toHaveCount(0)
     await expect(editor.getByRole('textbox', { name: 'Task name' })).toBeInViewport({ ratio: 1 })
-    await editor.screenshot({ path: join(runtime.artifacts, 'schedule-editor-references-top.png') })
+    await editor.screenshot({ path: join(runtime.artifacts, 'schedule-editor-reference-tray.png') })
   } finally {
     await desktop.attachArtifacts()
   }
 })
 
-test('schedule edits retain confirmed tasks and remove only the chosen skill', async ({}, testInfo) => {
+test('schedule edits remove only the chosen skill and task references', async ({}, testInfo) => {
   const runtime = scheduleRuntime(testInfo)
   const model = await startWorkbenchModel(runtime, [])
   const desktop = new DesktopSession(runtime, testInfo, { preserveNavigation: true })
@@ -134,9 +141,16 @@ test('schedule edits retain confirmed tasks and remove only the chosen skill', a
     await page.getByRole('menuitem', { name: /Create manually/ }).click()
     const editor = page.getByTestId('schedule-editor')
     const prompt = editor.getByTestId('schedule-composer-input')
+    const addMenu = editor.getByTestId('schedule-plus')
+    const taskName = editor.getByRole('textbox', { name: 'Task name' })
+    await addMenu.click()
+    await expect(addMenu).toHaveAttribute('aria-expanded', 'true')
+    await taskName.click()
+    await expect(addMenu).toHaveAttribute('aria-expanded', 'false')
+    await expect(taskName).toBeFocused()
     const instructions = 'Summarize the selected tasks.'
     const name = 'Schedule input regression'
-    await editor.getByRole('textbox', { name: 'Task name' }).fill(name)
+    await taskName.fill(name)
     await prompt.fill(instructions)
     const addSkill = async (skill: string) => {
       await editor.getByTestId('schedule-plus').click()
@@ -169,17 +183,19 @@ test('schedule edits retain confirmed tasks and remove only the chosen skill', a
     await editor.getByText(skills[0], { exact: true }).hover()
     await editor.getByRole('button', { name: 'Remove skill ' + skills[0] }).click()
     await expect(editor.getByText(skills[0], { exact: true })).toHaveCount(0)
+    await editor.getByText(taskNames[0], { exact: true }).hover()
+    await editor.getByRole('button', { name: 'Remove ' + taskNames[0], exact: true }).click()
+    await expect(editor.getByText(taskNames[0], { exact: true })).toHaveCount(0)
     await editor.getByRole('button', { name: 'Create task', exact: true }).click()
     const card = page.getByTestId('schedule-card').filter({ hasText: name })
     await card.hover()
     await card.getByRole('button', { name: 'Actions' }).click()
     await page.getByRole('menuitem', { name: 'Edit task' }).click()
     await expect(prompt).toHaveValue(instructions)
-    for (const title of taskNames)
-      await expect(editor.getByText(title, { exact: true })).toBeVisible()
+    await expect(editor.getByText(taskNames[0], { exact: true })).toHaveCount(0)
+    await expect(editor.getByText(taskNames[1], { exact: true })).toBeVisible()
     await expect(editor.getByText(skills[0], { exact: true })).toHaveCount(0)
-    await editor.getByText(skills[1], { exact: true }).hover()
-    await expect(editor.getByRole('button', { name: 'Remove skill ' + skills[1] })).toBeVisible()
+    await expect(editor.getByText(skills[1], { exact: true })).toBeVisible()
     await page.screenshot({ path: join(runtime.artifacts, 'schedule-skill-edit.png') })
   } finally {
     try {
