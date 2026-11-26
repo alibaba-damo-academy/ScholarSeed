@@ -45,6 +45,13 @@ class RequestIdentifiers:
         elif purpose == "overview":
             for item in self.payload.get("entries", []):
                 item["id"] = self._alias(item["id"], "O")
+            # Earlier local overview receipts include this retired input layout marker.
+            if "entry_layout" in self.payload:
+                require(
+                    self.payload.pop("entry_layout") == "dimension-and-scope-label-v1"
+                    and "entries" in self.payload,
+                    "overview_entry_layout",
+                )
             for work in self.payload.get("candidate_works", []):
                 for dimension in DIMENSIONS:
                     for item in work[dimension]:

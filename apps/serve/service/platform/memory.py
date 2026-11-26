@@ -33,7 +33,7 @@ MEMORY_RESPONSE_OVERHEAD_CHARACTERS = 480
 MEMORY_CREDENTIAL_ENV = "MODEL_STUDIO_API_KEY"
 MemoryDimension = Literal[
     "personal_background",
-    "collaboration_process",
+    "collaboration_arrangements",
     "research_focus",
     "research_arrangements_and_progress",
     "output_requirements",
@@ -41,7 +41,7 @@ MemoryDimension = Literal[
 MEMORY_DIMENSIONS = get_args(MemoryDimension)
 MEMORY_DIMENSION_HEADINGS = {
     "personal_background": "Personal Background",
-    "collaboration_process": "Collaboration process",
+    "collaboration_arrangements": "Collaboration arrangements",
     "research_focus": "Research Focus",
     "research_arrangements_and_progress": "Research Arrangements and Progress",
     "output_requirements": "Output Requirements",
