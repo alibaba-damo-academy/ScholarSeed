@@ -303,7 +303,7 @@
       "floating-toolbar": "浮动工具栏/FloatingToolbar",
       "loading-overlay": "加载遮罩/LoadingOverlay",
       "table-pagination": "表格与分页/Table/Pagination",
-      "aspect-breadcrumb": "宽高比与面包屑/AspectRatio/Breadcrumb",
+      "breadcrumb": "Breadcrumb",
       "collapsible": "折叠/Collapsible",
       "tabs": "标签页/Tabs",
       "accordion": "手风琴/Accordion",
@@ -340,7 +340,7 @@
       "theme": "主题色/Theme",
       "token-swatches": "令牌色板/TokenSwatches",
       "attachments": "附件/Attachments",
-      "icon-font": "图标字体/IconFont",
+      "icon-font": "Icon library",
       "markdown": "Markdown 渲染 Markdown/Markdown rendering",
       "transition-progress": "过渡进度/Progress",
       "account-panel": "账号面板/AccountPanel",
@@ -400,6 +400,8 @@
       "conversation-references": "Conversation references"
     },
     "classification": "Example categories",
+    "linkTypes": "Link types",
+    "iconTypes": "Icon types",
     "appearance": "Appearance",
     "content": "Content",
     "text": "Text",
@@ -1073,12 +1075,8 @@
         "description": "Navigate between pages of records."
       }
     },
-    "aspect-breadcrumb": {
+    "breadcrumb": {
       "v0": {
-        "label": "Aspect ratio",
-        "description": "Keep a consistent aspect ratio for media."
-      },
-      "v1": {
         "label": "Breadcrumb",
         "description": "Show the current location and parent paths."
       }
@@ -1356,6 +1354,31 @@
       }
     }
   },
+  "iconCatalog": {
+    "title": "Icon catalog",
+    "description": "Browse the 68 IconFont icons in this project. Click an icon to copy its usage or type. Glyph stroke width is fixed.",
+    "search": "Search icon names…",
+    "copyMode": "Click to copy",
+    "copyCode": "Copy code",
+    "copyType": "Copy type",
+    "copyIcon": "Copy {{name}}",
+    "total_one": "{{count}} icon",
+    "total_other": "{{count}} icons",
+    "filtered": "Showing {{visible}} / {{total}} icons",
+    "empty": "No matching icons",
+    "lucideDescription": "Browse the complete Lucide set installed in this project. Search, browse pages, and adjust size and stroke width. Copied usage includes the current values.",
+    "copyName": "Copy name",
+    "size": "Icon size",
+    "strokeWidth": "Stroke width",
+    "sizeValue": "{{value}} px",
+    "strokeValue": "strokeWidth = {{value}} (24 × 24 viewBox units, scales with icon size)",
+    "pages": "Lucide icon pages",
+    "pairTitle": "{{icon}}px icon + {{text}}px text",
+    "pairLabel": "Search content",
+    "pairDescription": "Vertically center icons with text following the design specification, comparing IconFont and Lucide.",
+    "iconfont": "IconFont",
+    "lucide": "Lucide"
+  },
   "generalPreview": {
     "variants": "Typical variants",
     "labels": {
@@ -1447,6 +1470,8 @@
       "ghost": "Low emphasis",
       "destructive": "Destructive action",
       "warning": "Caution action",
+      "text": "Text only",
+      "iconText": "Text with icon",
       "icon": "Icon only",
       "multiline": "Multiline content",
       "dropzone": "File selection area",
@@ -1463,7 +1488,9 @@
       "icon": "Use for recognizable shortcuts in limited space; compare filled and unfilled treatments.",
       "multiline": "Allow height to follow the content when an action needs a title and supporting text.",
       "dropzone": "A dashed area emphasizes file selection; this example shows appearance only and does not select or upload files.",
-      "navigation": "Compare ordinary buttons and navigation entries with long action or project names."
+      "text": "Describe the action with text alone. Use IconButton for icon-only actions.",
+      "iconText": "Describe the action with text and add an icon to help users recognize it.",
+      "navigation": "Display a long project or page name with an icon and disclosure arrow; truncate the name when space is limited."
     },
     "actions": {
       "save": "Save changes",
@@ -1518,7 +1545,7 @@
     "floating-toolbar": "Provide contextual actions close to the current selection.",
     "loading-overlay": "Communicate loading while work is in progress.",
     "table-pagination": "Organize structured data and navigate between pages.",
-    "aspect-breadcrumb": "Show hierarchy and proportioned content.",
+    "breadcrumb": "Show the current hierarchical path and navigate to parent pages.",
     "collapsible": "Expand or collapse supporting content.",
     "accordion": "Expand grouped sections for focused reading.",
     "scroll-area": "Provide consistent scrolling within a constrained area.",
@@ -1545,7 +1572,7 @@
     "token-swatches": "Inspect shared semantic colors and design tokens.",
     "image-preview": "Inspect an image and its details.",
     "attachments": "Review attached files and images before sending.",
-    "icon-font": "Use consistent icons for actions and content types.",
+    "icon-font": "Browse, search, and copy IconFont and Lucide icons. Adjust Lucide icon size and stroke width.",
     "markdown": "Render structured, formatted text.",
     "transition-progress": "Communicate task progress through smooth transitions.",
     "account-panel": "Present account details and preferences.",
@@ -1785,7 +1812,7 @@
     "floating-toolbar": "FloatingToolbar",
     "loading-overlay": "LoadingOverlay",
     "table-pagination": "Table/Pagination",
-    "aspect-breadcrumb": "AspectRatio/Breadcrumb",
+    "breadcrumb": "Breadcrumb",
     "collapsible": "Collapsible",
     "tabs": "Tabs",
     "accordion": "Accordion",
@@ -1822,7 +1849,7 @@
     "theme": "Theme",
     "token-swatches": "TokenSwatches",
     "attachments": "Attachments",
-    "icon-font": "IconFont",
+    "icon-font": "Icons",
     "markdown": "Markdown rendering",
     "transition-progress": "Progress",
     "account-panel": "AccountPanel",

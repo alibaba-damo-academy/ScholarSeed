@@ -278,7 +278,7 @@ export function CoreExample({ id, fallback }: { id: string; fallback?: ReactNode
           <p>{t('theme.description')}</p>
         </UI.ScrollArea>
       )
-    case 'aspect-breadcrumb':
+    case 'breadcrumb':
       return (
         <UI.Breadcrumb>
           <UI.BreadcrumbList>

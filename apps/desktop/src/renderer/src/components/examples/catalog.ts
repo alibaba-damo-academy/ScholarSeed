@@ -12,7 +12,7 @@ export const exampleMenuItems = [
   { id: 'floating-toolbar', labelKey: 'menu.floating-toolbar' },
   { id: 'loading-overlay', labelKey: 'menu.loading-overlay' },
   { id: 'table-pagination', labelKey: 'menu.table-pagination' },
-  { id: 'aspect-breadcrumb', labelKey: 'menu.aspect-breadcrumb' },
+  { id: 'breadcrumb', labelKey: 'menu.breadcrumb' },
   { id: 'collapsible', labelKey: 'menu.collapsible' },
   { id: 'tabs', labelKey: 'menu.tabs' },
   { id: 'accordion', labelKey: 'menu.accordion' },
@@ -145,6 +145,18 @@ export const wideComponentExamples = new Set([
   'conversation-openui',
 ])
 
+export const categorizedComponentExamples = new Set([
+  'button',
+  'icon-font',
+  'conversation-messages',
+  'conversation-context',
+  'conversation-references',
+])
+
+export const componentExampleCategoryKeys = {
+  link: 'detail.linkTypes',
+} as const
+
 export const componentNameKeys = {
   link: 'detail.names.link',
   'label-form': 'detail.names.label-form',
@@ -159,7 +171,7 @@ export const componentNameKeys = {
   'floating-toolbar': 'detail.names.floating-toolbar',
   'loading-overlay': 'detail.names.loading-overlay',
   'table-pagination': 'detail.names.table-pagination',
-  'aspect-breadcrumb': 'detail.names.aspect-breadcrumb',
+  breadcrumb: 'detail.names.breadcrumb',
   collapsible: 'detail.names.collapsible',
   tabs: 'detail.names.tabs',
   accordion: 'detail.names.accordion',

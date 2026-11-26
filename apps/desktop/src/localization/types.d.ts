@@ -4004,7 +4004,7 @@ declare module 'i18next' {
                 "floating-toolbar": "浮动工具栏/FloatingToolbar",
                 "loading-overlay": "加载遮罩/LoadingOverlay",
                 "table-pagination": "表格与分页/Table/Pagination",
-                "aspect-breadcrumb": "宽高比与面包屑/AspectRatio/Breadcrumb",
+                "breadcrumb": "面包屑 Breadcrumb",
                 "collapsible": "折叠/Collapsible",
                 "tabs": "标签页/Tabs",
                 "accordion": "手风琴/Accordion",
@@ -4041,7 +4041,7 @@ declare module 'i18next' {
                 "theme": "主题色/Theme",
                 "token-swatches": "令牌色板/TokenSwatches",
                 "attachments": "附件/Attachments",
-                "icon-font": "图标字体/IconFont",
+                "icon-font": "图标库/Icons",
                 "markdown": "Markdown 渲染/Markdown",
                 "transition-progress": "过渡进度/Progress",
                 "account-panel": "账号面板/AccountPanel",
@@ -4101,6 +4101,8 @@ declare module 'i18next' {
                 "conversation-references": "对话内引用/ConversationReferences"
             },
             "classification": "示例分类",
+            "linkTypes": "链接类型",
+            "iconTypes": "图标类型",
             "appearance": "表现形式",
             "content": "内容构成",
             "text": "纯文本/Text",
@@ -4774,12 +4776,8 @@ declare module 'i18next' {
                     "description": "用于在多页记录之间切换。"
                 }
             },
-            "aspect-breadcrumb": {
+            "breadcrumb": {
                 "v0": {
-                    "label": "固定宽高比",
-                    "description": "用于让媒体区域保持一致的宽高比例。"
-                },
-                "v1": {
                     "label": "面包屑",
                     "description": "用于展示当前位置并返回上级路径。"
                 }
@@ -5057,6 +5055,30 @@ declare module 'i18next' {
                 }
             }
         },
+        "iconCatalog": {
+            "title": "完整图标库",
+            "description": "展示项目内的 68 个 IconFont 图标。点击图标可复制组件用法或 type；字形线宽固定。",
+            "search": "搜索图标名称…",
+            "copyMode": "点击复制",
+            "copyCode": "复制代码",
+            "copyType": "复制 type",
+            "copyIcon": "复制 {{name}}",
+            "total_other": "共 {{count}} 个图标",
+            "filtered": "显示 {{visible}} / {{total}} 个图标",
+            "empty": "没有找到匹配的图标",
+            "lucideDescription": "展示当前项目安装版本的完整 Lucide 图标集。可搜索、分页浏览，并调整图标大小和线宽；复制用法包含当前参数。",
+            "copyName": "复制名称",
+            "size": "图标大小",
+            "strokeWidth": "线宽",
+            "sizeValue": "{{value}} px",
+            "strokeValue": "strokeWidth = {{value}}（以 24 × 24 视图为基准，随图标大小缩放）",
+            "pages": "Lucide 图标分页",
+            "pairTitle": "{{icon}}px 图标 + {{text}}px 文字",
+            "pairLabel": "搜索内容",
+            "pairDescription": "按设计规范将图标与文字垂直居中，分别展示 IconFont 和 Lucide 的搭配。",
+            "iconfont": "IconFont",
+            "lucide": "Lucide"
+        },
         "generalPreview": {
             "variants": "典型变体",
             "labels": {
@@ -5148,6 +5170,8 @@ declare module 'i18next' {
                 "ghost": "轻量操作",
                 "destructive": "危险操作",
                 "warning": "警示操作",
+                "text": "纯文本",
+                "iconText": "文本＋图标",
                 "icon": "仅图标",
                 "multiline": "多行内容",
                 "dropzone": "文件选择区域",
@@ -5164,7 +5188,9 @@ declare module 'i18next' {
                 "icon": "用于含义明确、空间有限的快捷操作，比较带底色与无底色形式。",
                 "multiline": "按钮高度随内容变化，适合需要标题与补充文字的多行操作。",
                 "dropzone": "用虚线区域强调文件选择入口；此处仅展示按钮外观，不执行文件选择或上传。",
-                "navigation": "用于较长的操作或项目名称，比较普通按钮与导航入口的呈现。"
+                "text": "仅以文字说明操作，适合含义清晰的动作入口。纯图标操作请使用图标按钮 IconButton。",
+                "iconText": "文字说明操作，图标辅助识别，适合需要增强辨识度的动作入口。",
+                "navigation": "用于展示较长的项目或页面名称，超出可用宽度时省略，搭配图标和下拉箭头作为导航入口。"
             },
             "actions": {
                 "save": "保存修改",
@@ -5219,7 +5245,7 @@ declare module 'i18next' {
             "floating-toolbar": "用于为当前选区提供就近的上下文操作。",
             "loading-overlay": "用于在处理期间说明加载状态。",
             "table-pagination": "用于组织结构化数据，并按页浏览。",
-            "aspect-breadcrumb": "用于展示层级位置与内容比例。",
+            "breadcrumb": "用于展示当前位置的层级路径，并支持返回上级页面。",
             "collapsible": "用于按需展开或收起一段补充内容。",
             "accordion": "用于按分组展开内容，适合逐项查看。",
             "scroll-area": "用于为受限区域提供一致的滚动体验。",
@@ -5246,7 +5272,7 @@ declare module 'i18next' {
             "token-swatches": "用于查看共享的语义颜色与设计变量。",
             "image-preview": "用于查看图片内容及其细节。",
             "attachments": "用于展示附加文件和图片，便于发送前核对。",
-            "icon-font": "用于使用统一图标表达操作和内容类型。",
+            "icon-font": "汇集 IconFont 与 Lucide 图标，支持浏览、搜索与复制；Lucide 可调整大小和线宽。",
             "markdown": "用于渲染带结构和格式的文本内容。",
             "transition-progress": "用于平滑地反馈任务进度变化。",
             "account-panel": "用于展示账户资料与偏好设置。",
@@ -5486,7 +5512,7 @@ declare module 'i18next' {
             "floating-toolbar": "浮动工具栏 FloatingToolbar",
             "loading-overlay": "加载遮罩 LoadingOverlay",
             "table-pagination": "表格与分页 Table/Pagination",
-            "aspect-breadcrumb": "宽高比与面包屑 AspectRatio/Breadcrumb",
+            "breadcrumb": "面包屑 Breadcrumb",
             "collapsible": "折叠 Collapsible",
             "tabs": "标签页 Tabs",
             "accordion": "手风琴 Accordion",
@@ -5523,7 +5549,7 @@ declare module 'i18next' {
             "theme": "主题色 Theme",
             "token-swatches": "令牌色板 TokenSwatches",
             "attachments": "附件 Attachments",
-            "icon-font": "图标字体 IconFont",
+            "icon-font": "图标库 Icons",
             "markdown": "Markdown 渲染 Markdown",
             "transition-progress": "过渡进度 Progress",
             "account-panel": "账号面板 AccountPanel",

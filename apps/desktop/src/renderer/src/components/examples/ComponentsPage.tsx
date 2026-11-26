@@ -137,7 +137,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AspectRatio,
   Avatar,
   AvatarFallback,
   AvatarImage,
@@ -4181,7 +4180,7 @@ export function ComponentsPage({
       'ellipsis-text',
       'loading-overlay',
       'table-pagination',
-      'aspect-breadcrumb',
+      'breadcrumb',
       'tabs',
       'accordion',
       'scroll-area',
@@ -5653,45 +5652,22 @@ export function ComponentsPage({
           )}
         </section>
 
-        <section
-          className={exampleSectionClass('aspect-breadcrumb', activeExample)}
-          id="aspect-breadcrumb"
-        >
+        <section className={exampleSectionClass('breadcrumb', activeExample)} id="breadcrumb">
           <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-            {t('menu.aspect-breadcrumb')}
+            {t('menu.breadcrumb')}
           </h2>
-          {activeExample === 'aspect-breadcrumb' && (
+          {activeExample === 'breadcrumb' && (
             <AtomicScenes
               reference={sceneReference}
               variants={[
                 {
-                  id: 'aspect-breadcrumb:0',
-                  labelKey: 'atomicPreview.aspect-breadcrumb.v0.label',
-                  descriptionKey: 'atomicPreview.aspect-breadcrumb.v0.description',
+                  id: 'breadcrumb:0',
+                  labelKey: 'atomicPreview.breadcrumb.v0.label',
+                  descriptionKey: 'atomicPreview.breadcrumb.v0.description',
                   sample: (
                     <>
                       {' '}
-                      {/* atomic:aspect-breadcrumb:0:start */}
-                      <AspectRatio
-                        className="rounded-[var(--vds-radius-4)] bg-[var(--vds-brand-light-bg-default)]"
-                        ratio={16 / 9}
-                      >
-                        <div className="grid place-items-center text-[length:var(--vds-font-title)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-title)] text-[var(--vds-brand-text-primary)]">
-                          {t('atomicPreview.samples.ratioWide')}
-                        </div>
-                      </AspectRatio>
-                      {/* atomic:aspect-breadcrumb:0:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'aspect-breadcrumb:1',
-                  labelKey: 'atomicPreview.aspect-breadcrumb.v1.label',
-                  descriptionKey: 'atomicPreview.aspect-breadcrumb.v1.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:aspect-breadcrumb:1:start */}
+                      {/* atomic:breadcrumb:0:start */}
                       <Breadcrumb label={t('breadcrumb.path')}>
                         <BreadcrumbList>
                           <BreadcrumbItem>
@@ -5717,7 +5693,7 @@ export function ComponentsPage({
                           </BreadcrumbItem>
                         </BreadcrumbList>
                       </Breadcrumb>
-                      {/* atomic:aspect-breadcrumb:1:end */}{' '}
+                      {/* atomic:breadcrumb:0:end */}{' '}
                     </>
                   ),
                 },
