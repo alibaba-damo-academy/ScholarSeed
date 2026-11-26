@@ -480,7 +480,7 @@ export function Configuration({
                     })
               return {
                 key: `skill:${entry.id}`,
-                content: <ComposerSkillRefs refs={[entry]} />,
+                content: <ComposerSkillRefs refs={[entry]} onRemove={remove} />,
                 onRemove: remove,
                 removeOnBackspace: true,
               }
@@ -506,10 +506,12 @@ export function Configuration({
                   label={entry.label}
                   title={entry.label}
                   closeLabel={scheduleText('removeReference', { name: entry.label })}
+                  allowTextRemoval
                   onClose={remove}
                 />
               ),
               onRemove: remove,
+              removeOnBackspace: true,
             }
           }),
         ]}

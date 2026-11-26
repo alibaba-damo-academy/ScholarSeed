@@ -97,7 +97,7 @@ test('a long literature picker scrolls inside the schedule editor', async ({}, t
   }
 })
 
-test('schedule edits retain confirmed tasks and remove only the chosen skill', async ({}, testInfo) => {
+test('schedule edits remove only the chosen skill and task references', async ({}, testInfo) => {
   const runtime = scheduleRuntime(testInfo)
   const model = await startWorkbenchModel(runtime, [])
   const desktop = new DesktopSession(runtime, testInfo, { preserveNavigation: true })
@@ -173,18 +173,20 @@ test('schedule edits retain confirmed tasks and remove only the chosen skill', a
       await expect(editor.getByText(title, { exact: true })).toBeVisible()
     }
 
-    const boundary = editor.getByTestId('composer-reference-boundary').nth(1)
-    await boundary.focus()
-    await boundary.press('Backspace')
+    await editor.getByText(skills[0], { exact: true }).hover()
+    await editor.getByRole('button', { name: 'Remove skill ' + skills[0] }).click()
     await expect(editor.getByText(skills[0], { exact: true })).toHaveCount(0)
+    await editor.getByText(taskNames[0], { exact: true }).hover()
+    await editor.getByRole('button', { name: 'Remove ' + taskNames[0], exact: true }).click()
+    await expect(editor.getByText(taskNames[0], { exact: true })).toHaveCount(0)
     await editor.getByRole('button', { name: 'Create task', exact: true }).click()
     const card = page.getByTestId('schedule-card').filter({ hasText: name })
     await card.hover()
     await card.getByRole('button', { name: 'Actions' }).click()
     await page.getByRole('menuitem', { name: 'Edit task' }).click()
     await expect(prompt).toHaveValue(instructions)
-    for (const title of taskNames)
-      await expect(editor.getByText(title, { exact: true })).toBeVisible()
+    await expect(editor.getByText(taskNames[0], { exact: true })).toHaveCount(0)
+    await expect(editor.getByText(taskNames[1], { exact: true })).toBeVisible()
     await expect(editor.getByText(skills[0], { exact: true })).toHaveCount(0)
     await expect(editor.getByText(skills[1], { exact: true })).toBeVisible()
     await page.screenshot({ path: join(runtime.artifacts, 'schedule-skill-edit.png') })

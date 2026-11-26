@@ -171,6 +171,7 @@ export function ReferenceAttachment({
   suffix,
   closeLabel,
   onClose,
+  allowTextRemoval = false,
   previewTrigger = false,
   className,
   ...props
@@ -182,6 +183,7 @@ export function ReferenceAttachment({
   suffix?: React.ReactNode
   closeLabel?: string
   onClose?: () => void
+  allowTextRemoval?: boolean
   previewTrigger?: boolean
 }): React.JSX.Element {
   const attachmentRef = React.useRef<HTMLDivElement | null>(null)
@@ -210,7 +212,7 @@ export function ReferenceAttachment({
         previewTrigger && 'cursor-pointer',
         className
       )}
-      onRemove={variant === 'text' ? undefined : onClose}
+      onRemove={variant !== 'text' || allowTextRemoval ? onClose : undefined}
       removeLabel={closeLabel}
       {...props}
     >
