@@ -13,6 +13,7 @@ export interface AtomicVariant {
   sample: ReactNode
   code?: string
   options?: ReactNode
+  fullWidth?: boolean
 }
 
 export function AtomicScenes({
@@ -60,6 +61,7 @@ export function AtomicScenes({
             title,
             description: t(variant.descriptionKey),
             wide: wideComponentExamples.has(variant.id.split(':')[0]),
+            fullWidth: variant.fullWidth,
             code,
             reference: reference?.(() => [title], code),
             preview: (

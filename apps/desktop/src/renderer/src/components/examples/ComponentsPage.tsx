@@ -4045,6 +4045,7 @@ export function ComponentsPage({
               variants={[
                 {
                   id: 'transition-progress:0',
+                  fullWidth: true,
                   labelKey: 'atomicPreview.transition-progress.v0.label',
                   descriptionKey: 'atomicPreview.transition-progress.v0.description',
                   sample: (
@@ -4064,6 +4065,7 @@ export function ComponentsPage({
                 },
                 {
                   id: 'transition-progress:1',
+                  fullWidth: true,
                   labelKey: 'atomicPreview.transition-progress.v1.label',
                   descriptionKey: 'atomicPreview.transition-progress.v1.description',
                   sample: (
@@ -4083,6 +4085,7 @@ export function ComponentsPage({
                 },
                 {
                   id: 'transition-progress:2',
+                  fullWidth: true,
                   labelKey: 'atomicPreview.transition-progress.v2.label',
                   descriptionKey: 'atomicPreview.transition-progress.v2.description',
                   sample: (
