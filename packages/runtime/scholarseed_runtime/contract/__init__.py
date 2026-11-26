@@ -72,10 +72,18 @@ from scholarseed_runtime.contract.secret import (
     RuntimeSecret,
     RuntimeSecretPort,
 )
-from scholarseed_runtime.contract.session import RuntimeSession
+from scholarseed_runtime.contract.session import (
+    ActorActivityState,
+    ActorObservation,
+    RuntimeActorObservation,
+    RuntimeSession,
+)
 from scholarseed_runtime.contract.storage import StorageRoot
 
 __all__ = [
+    "ActorActivityState",
+    "ActorObservation",
+    "RuntimeActorObservation",
     "StorageRoot",
     "SkillPolicy",
     "AppliedState",

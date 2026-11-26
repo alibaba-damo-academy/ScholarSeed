@@ -52,6 +52,7 @@ import type {
   RuntimeReadiness,
   RuntimeSnapshot,
   SessionArtifact,
+  SubtaskIdentity,
   NativeActivityCategory,
   TodoItemUI,
   WebSearchAction,
@@ -2729,6 +2730,7 @@ export interface ProductNativeActivityData {
   details: Record<string, unknown>
   status: string
   success?: boolean
+  subtask?: SubtaskIdentity
 }
 
 export interface ProductSkillActivityData {

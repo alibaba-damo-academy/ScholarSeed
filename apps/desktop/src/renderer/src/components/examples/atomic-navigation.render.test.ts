@@ -127,6 +127,23 @@ test(
         await expect(
           section.getByText(id === 'input' ? '7 / 80' : '7 / 300', { exact: true }).first()
         ).toBeVisible()
+        const counterInside = await field.evaluate((node) => {
+          const counter = node.parentElement?.querySelector('[data-slot="character-count"]')
+          if (!counter) return false
+          const box = node.getBoundingClientRect()
+          const count = counter.getBoundingClientRect()
+          return (
+            count.x >= box.x &&
+            count.right <= box.right &&
+            count.y >= box.y &&
+            count.bottom <= box.bottom
+          )
+        })
+        assert.ok(counterInside, 'character count must be inside the control outline')
+        await page.screenshot({
+          animations: 'disabled',
+          path: resolve(evidence, `${id}-count.png`),
+        })
         await section
           .getByRole('tablist', { name: 'State', exact: true })
           .getByRole('tab', { name: 'Error', exact: true })
@@ -148,6 +165,36 @@ test(
       for (const checkbox of await checkboxes.getByRole('checkbox').all())
         await expect(checkbox).toBeDisabled()
       await open('Select')
+      for (const controlSize of ['Small', 'Standard', 'Large']) {
+        await page
+          .locator('#select')
+          .getByRole('tablist', { name: 'Size', exact: true })
+          .getByRole('tab', { name: controlSize, exact: true })
+          .click()
+        const selectGeometry = await page
+          .locator('#select [data-example-id] .vds-select__trigger-icon')
+          .evaluateAll((icons) =>
+            icons.map((icon) => {
+              const control = icon.closest('button') ?? icon.parentElement?.querySelector('select')
+              const rect = icon.getBoundingClientRect()
+              return {
+                size: getComputedStyle(icon).fontSize,
+                right: (control?.getBoundingClientRect().right ?? 0) - rect.right,
+              }
+            })
+          )
+        assert.equal(selectGeometry.length, 4)
+        for (const geometry of selectGeometry) {
+          assert.equal(geometry.size, controlSize === 'Small' ? '14px' : '16px')
+          assert.ok(
+            Math.abs(geometry.right - selectGeometry[0].right) < 1,
+            JSON.stringify(selectGeometry)
+          )
+        }
+        await page
+          .locator('#select')
+          .screenshot({ path: resolve(evidence, `select-${controlSize.toLowerCase()}.png`) })
+      }
       await page
         .locator('#select')
         .getByRole('tablist', { name: 'Label size' })

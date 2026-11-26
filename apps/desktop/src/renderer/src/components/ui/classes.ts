@@ -24,6 +24,7 @@ export type ButtonVariant =
   | 'warning'
 export type BadgeSize = 'md' | 'sm'
 export type BadgeTone =
+  | 'info'
   | 'brand'
   | 'danger'
   | 'destructive'
@@ -34,7 +35,7 @@ export type BadgeTone =
   | 'success'
   | 'warning'
 export type TagSize = 'default' | 'small' | 'tab'
-export type TagTone = BadgeTone
+export type TagTone = Exclude<BadgeTone, 'info'>
 export const SEMANTIC_TAG_COLORS = ['brand', 'error', 'warning', 'notice'] as const
 export type SemanticTagColor = (typeof SEMANTIC_TAG_COLORS)[number]
 
@@ -62,7 +63,7 @@ export function semanticTagVariables(color: SemanticTagColor): Record<string, st
 }
 export type TagVariant = 'default' | 'destructive' | 'outline' | 'secondary' | TagTone
 export type CardPadding = 'lg' | 'md' | 'none' | 'sm'
-export type CardVariant = 'bordered' | 'elevated' | 'flat' | 'tinted'
+export type CardVariant = 'bordered' | 'elevated' | 'flat' | 'tinted' | 'emphasis' | 'plain'
 export type DividerOrientation = 'horizontal' | 'vertical'
 export type AlertTone = 'error' | 'info' | 'neutral' | 'success' | 'warning'
 export type LabelVariant = 'form' | 'display'
@@ -165,10 +166,19 @@ const BADGE_SIZE_CLASS_NAMES: Record<BadgeSize, string> = {
   sm: 'h-[var(--vds-badge-height-sm)] px-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)]',
   md: 'h-[var(--vds-badge-height-md)] px-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)]',
 }
+const BADGE_FILLED_CLASS_NAMES = {
+  neutral: '![background:var(--vds-other-overlay-2)]',
+  info: '![background:var(--vds-notice-light-bg-hover)]',
+  success: '![background:var(--vds-success-light-bg-hover)]',
+  warning: '![background:var(--vds-warning-light-bg-hover)]',
+  danger: '![background:var(--vds-error-light-bg-hover)]',
+  brand: '![background:var(--vds-brand-light-bg-default)]',
+} as const
 const BADGE_TONE_CLASS_NAMES: Record<
-  'brand' | 'danger' | 'neutral' | 'success' | 'warning',
+  'brand' | 'danger' | 'neutral' | 'success' | 'warning' | 'info',
   string
 > = {
+  info: 'border-[var(--vds-notice-light-border)] bg-[var(--vds-notice-light-bg-default)] text-[var(--vds-notice-text-primary)]',
   neutral:
     'border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-default)] text-[var(--vds-text-secondary)]',
   brand:
@@ -236,6 +246,9 @@ const ALERT_TONE_CLASS_NAMES: Record<AlertTone, string> = {
 const CARD_BASE_CLASS_NAME =
   'min-w-0 rounded-[var(--vds-card-radius)] text-[var(--vds-text-primary)]'
 const CARD_VARIANT_CLASS_NAMES: Record<CardVariant, string> = {
+  emphasis:
+    'border border-solid border-[var(--vds-brand-light-border)] bg-[var(--vds-brand-light-bg-default)]',
+  plain: 'border border-solid border-[var(--vds-divider-default)] bg-transparent',
   bordered:
     'border border-solid border-[var(--vds-card-border)] bg-[var(--vds-surface-raised)] shadow-[var(--vds-shadow-1-center)]',
   elevated:
@@ -358,9 +371,9 @@ const SELECT_BASE_CLASS_NAME = [
 const SELECT_SIZE_CLASS_NAMES: Record<ControlSize, string> = {
   standard:
     '[height:var(--vds-control-height-standard)] ![padding:0_var(--vds-space-3)] ![font-size:var(--vds-font-body-lv2)] ![line-height:var(--vds-control-label-line-height)]',
-  sm: '[height:var(--vds-control-height-sm)] ![padding:var(--vds-select-padding-sm)] ![font-size:var(--vds-font-body-lv1)] ![line-height:var(--vds-lh-body-lv1)]',
+  sm: '[height:var(--vds-control-height-sm)] ![padding:0_var(--vds-space-3)] ![font-size:var(--vds-font-body-lv1)] ![line-height:var(--vds-lh-body-lv1)]',
   md: '[height:var(--vds-control-height-standard)] ![padding:0_var(--vds-space-3)] ![font-size:var(--vds-font-body-lv2)] ![line-height:var(--vds-lh-body-lv2)]',
-  lg: '![height:var(--vds-control-height-lg)] ![padding:var(--vds-select-padding-lg)] ![font-size:var(--vds-font-subhead)] ![line-height:var(--vds-lh-subhead)]',
+  lg: '![height:var(--vds-control-height-lg)] ![padding:0_var(--vds-space-4)] ![font-size:var(--vds-font-subhead)] ![line-height:var(--vds-lh-subhead)]',
 }
 const SLIDER_BASE_CLASS_NAME =
   'group grid gap-[var(--vds-slider-gap)] text-[var(--vds-text-primary)]'
@@ -812,9 +825,11 @@ export function badgeClassName({
 export function badgeStyleClassName({
   size = 'md',
   tone = 'neutral',
+  filled = false,
 }: {
   size?: BadgeSize
   tone?: BadgeTone
+  filled?: boolean
 }): string {
   const visualTone =
     tone === 'primary'
@@ -824,7 +839,15 @@ export function badgeStyleClassName({
         : tone === 'destructive' || tone === 'error'
           ? 'danger'
           : tone
-  return cx(BADGE_BASE_CLASS_NAME, BADGE_SIZE_CLASS_NAMES[size], BADGE_TONE_CLASS_NAMES[visualTone])
+  return cx(
+    BADGE_BASE_CLASS_NAME,
+    BADGE_SIZE_CLASS_NAMES[size],
+    BADGE_TONE_CLASS_NAMES[visualTone],
+    filled &&
+      '![border-color:transparent] !rounded-[var(--vds-radius-3)] ![font-weight:var(--vds-fw-medium)]',
+    filled && BADGE_FILLED_CLASS_NAMES[visualTone],
+    filled && size === 'md' && '!text-[length:var(--vds-font-body-lv2)]'
+  )
 }
 
 export interface TagClassOptions {

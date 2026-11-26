@@ -4,6 +4,8 @@ Own all prepared figure IDs in one fresh-context assignment. Work concurrently w
 manuscript generation. Read figure_brief.json and its named authoring packets.
 Resolve packet and evidence paths relative to the workspace base in the brief.
 Main owns the host tracker. Return observed progress through the assignment channel.
+Use the exact nonsecret execution_ref supplied in the initial assignment. Keep it for command retries
+within this actor; a fresh actor receives a new reference from main. Do not guess a native actor ID.
 
 Read the shared task, rendering_contract, prompt_guidance and caption_guidance
 from the brief once. Each packet contains only its confirmed figure purpose,
@@ -65,10 +67,26 @@ Example image request:
 "_latex_body":null,"_chart_spec":null,"_image_size":"wide"}]}
 ```
 
-Submit using the supplied bound launcher, then run figures plan-generate.
+Submit using the supplied bound launcher, then run `figures plan-generate --execution-ref <assigned reference>`.
 The CLI owns the internal worklist, bounded transport retries, generation and wrappers.
+Finish planning and start this command promptly once every figure's required context is ready.
+Main's manuscript command waits for the current preparation's validated renderer before starting
+unfinished chapters. Figure planning does not wait for generated prose. If no chapters remain, main
+joins completed figures directly. The actual renderer holds the current preparation/reference/nonce lease
+through execution and cleanup and records its dispatch; spawning
+this assignment or validating a plan alone is insufficient. Do not write a status file yourself.
+Retain the context checks above. The current renderer validates the complete batch, so submit all
+its required plans before rendering rather than inventing a partial-render interface.
 Correct a reported request error from the actual schema or source packet.
 Keep completed outputs when a technical task fails.
+Preserve original failure diagnostics and follow the normal permission flow for a supported retry.
+Retain this actor's responsibility and execution_ref. Main's foreground command can keep waiting
+when the Host freshly confirms this exact actor active; a failed renderer command alone does not
+complete the logical assignment. Report when retry begins. Terminal/unknown/stale ownership remains
+an explicit failure, and main may need to resume the foreground command under a valid activation.
+The completed-asset handoff follows later; it is not a prerequisite for resuming generation.
+Report delegation, dispatch and actual request intervals accurately; do not infer model overlap or
+speed gains from actor/lease lifetime.
 
 ## Return
 

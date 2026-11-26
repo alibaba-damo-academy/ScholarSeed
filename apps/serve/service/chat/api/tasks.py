@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import secrets
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
@@ -13,13 +14,27 @@ from starlette.status import HTTP_400_BAD_REQUEST, HTTP_403_FORBIDDEN
 from service.chat.api.bridge import bridge_caller, session_bridge_admission
 from service.chat.service.handoffs import ACTIVATION_RECEIPT, publish_receipt
 from service.chat.service.sessions import SessionService
+from service.chat.service.subtasks import observation_context, observe_subtask
 from service.chat.service.tasks import ProductTaskLease, activate_task, task_failure_action
-from service.platform.activity import Activities, ActivityDomain
+from service.platform.activity import (
+    Activities,
+    ActivityDomain,
+    MaintenanceActive,
+    MaintenanceStale,
+)
 from service.platform.bridge import (
     TASK_ACTIVATE_ROUTE,
+    TASK_OBSERVE_ROUTE,
     TaskActivate,
+    TaskObserve,
 )
 from service.platform.context import ProductTaskType
+from service.platform.grants import BridgeGrant
+from service.platform.vocabulary import (
+    BRIDGE_SESSION_HEADER,
+    OBSERVATION_CONTEXT_ENV,
+    OBSERVATION_TOKEN_HEADER,
+)
 
 
 def _failure(reason: str, action: str, status: int = HTTP_400_BAD_REQUEST) -> JSONResponse:
@@ -109,6 +124,7 @@ def register_task_routes(
                 "task_type": lease.task_type.value,
                 "workspace": lease.workspace,
                 "run_id": lease.run_id,
+                "observation_context": observation_context(live),
                 **inputs,
             }
             if lease.task_type is ProductTaskType.LITERATURE_REVIEW:
@@ -131,6 +147,50 @@ def register_task_routes(
             )
             return _failure(reason, task_failure_action(reason))
         return JSONResponse(response)
+
+    @router.post(TASK_OBSERVE_ROUTE)
+    async def observe(request: Request) -> JSONResponse:
+        session_id = request.headers.get(BRIDGE_SESSION_HEADER, "")
+        token = request.headers.get(OBSERVATION_TOKEN_HEADER, "")
+        live = sessions.bridge_caller(session_id)
+        expected = getattr(live, "observation_token", "")
+        capability_owner = getattr(live, "observation_owner_id", None)
+        grant = getattr(live, "observation_context", None)
+        if (
+            live is None
+            or not token
+            or not expected
+            or not isinstance(grant, BridgeGrant)
+            or grant.context_env != OBSERVATION_CONTEXT_ENV
+            or grant.session_id != session_id
+            or not grant.authenticates(live, token)
+            or capability_owner != live.user_id
+            or not secrets.compare_digest(token.encode(), expected.encode())
+        ):
+            return JSONResponse(
+                {"ok": False, "error": "task_observation_access_denied"}, HTTP_403_FORBIDDEN
+            )
+        try:
+            command = TaskObserve.model_validate(json.loads(await request.body()))
+            if (
+                not grant.authenticates(live, token)
+                or live.observation_token != expected
+                or live.user_id != capability_owner
+                or sessions.bridge_caller(session_id) is not live
+            ):
+                raise ValueError("task_observation_context_stale")
+            with activities.continue_from(live.turn_activity, ActivityDomain.BRIDGE):
+                result = await observe_subtask(live, command, caller=sessions.bridge_caller)
+            if (
+                not grant.authenticates(live, token)
+                or live.observation_token != expected
+                or live.user_id != capability_owner
+            ):
+                raise ValueError("task_observation_context_stale")
+        except (ValueError, json.JSONDecodeError, MaintenanceActive, MaintenanceStale) as error:
+            reason = str(error) if isinstance(error, ValueError) else "task_observation_invalid"
+            return JSONResponse({"ok": False, "error": reason}, HTTP_400_BAD_REQUEST)
+        return JSONResponse(result)
 
     app.include_router(router)
     return router

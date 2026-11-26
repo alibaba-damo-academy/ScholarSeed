@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { stripTypeScriptTypes } from 'node:module'
 import test from 'node:test'
 import { codeLanguageLabel, normalizeMathDelimiters } from './mathematics.ts'
 import { createMarkdownImageResolver, ImageOperationError } from './api.ts'
@@ -491,6 +492,154 @@ test('Markdown display cannot allocate an image after its editor is disposed', a
     assert.equal(createUrl.mock.callCount(), 0)
   } finally {
     resolver.dispose()
+    if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow)
+    else Reflect.deleteProperty(globalThis, 'window')
+  }
+})
+
+test('artifact Markdown images use publication identity, current revision and authenticated blob lifetime', async (t) => {
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: { scholarseed: { getApiBase: () => 'http://localhost' } },
+  })
+  let revision = 'sha256:current'
+  const requests: URL[] = []
+  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, options?: RequestInit) => {
+    const url = new URL(String(input), 'http://localhost')
+    requests.push(url)
+    assert.equal(url.pathname, '/api/serve/sessions/source-session/artifacts/report-id/image')
+    assert.equal(url.searchParams.get('href'), './figures/F1.png')
+    assert.equal(url.searchParams.get('revision'), revision)
+    assert.equal(options?.credentials, 'include')
+    assert.ok(options?.signal instanceof AbortSignal)
+    return new Response('published image', { headers: { 'Content-Type': 'image/png' } })
+  })
+  const revoked: string[] = []
+  t.mock.method(URL, 'revokeObjectURL', (url: string) => {
+    revoked.push(url)
+  })
+  const resolver = createMarkdownImageResolver(
+    {
+      kind: 'session-artifact',
+      sessionId: 'source-session',
+      artifactId: 'report-id',
+      path: 'output/report.md',
+      absolutePath: '/untrusted/report.md',
+      revision: 'sha256:stale',
+    },
+    () => revision
+  )
+  try {
+    const first = resolver.resolve('./figures/F1.png')
+    assert.equal(first, resolver.resolve('./figures/F1.png'))
+    const firstUrl = await first
+    assert.match(firstUrl, /^blob:/)
+    assert.equal(requests.length, 1)
+    revision = 'sha256:saved'
+    const nextUrl = await resolver.resolve('./figures/F1.png')
+    assert.match(nextUrl, /^blob:/)
+    assert.notEqual(nextUrl, firstUrl)
+    assert.equal(requests.length, 2)
+    assert.equal(resolver.resolve('https://example.com/image.png'), 'https://example.com/image.png')
+    resolver.dispose()
+    assert.deepEqual(revoked, [firstUrl, nextUrl])
+  } finally {
+    resolver.dispose()
+    if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow)
+    else Reflect.deleteProperty(globalThis, 'window')
+  }
+})
+
+test('artifact image failures remain explicit and directory members do not use the file resource route', async (t) => {
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: { scholarseed: { getApiBase: () => 'http://localhost' } },
+  })
+  const fetchImage = t.mock.method(
+    globalThis,
+    'fetch',
+    async () => new Response('', { status: 412 })
+  )
+  const source = {
+    kind: 'session-artifact' as const,
+    sessionId: 'session',
+    artifactId: 'report',
+    path: 'report.md',
+  }
+  const resolver = createMarkdownImageResolver(source, () => 'sha256:old')
+  const directory = createMarkdownImageResolver(
+    { ...source, memberPath: 'chapters/report.md' },
+    () => 'sha256:member'
+  )
+  const invalidMember = createMarkdownImageResolver({ ...source, memberPath: '' })
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await assert.rejects(
+        Promise.resolve(resolver.resolve('./figures/F1.png')),
+        (error: unknown) => {
+          assert.ok(error instanceof ImageOperationError)
+          assert.equal(error.status, 412)
+          return true
+        }
+      )
+    }
+    assert.equal(fetchImage.mock.callCount(), 2)
+    assert.equal(directory.resolve('./figures/F1.png'), './figures/F1.png')
+    assert.equal(invalidMember.resolve('./figures/F1.png'), './figures/F1.png')
+    assert.equal(fetchImage.mock.callCount(), 2)
+  } finally {
+    resolver.dispose()
+    directory.dispose()
+    invalidMember.dispose()
+    if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow)
+    else Reflect.deleteProperty(globalThis, 'window')
+  }
+})
+
+test('normal session file preview factory resolves only through a published source image route', async (t) => {
+  const start = storeSource.indexOf(
+    '        let source: DocumentSource',
+    storeSource.indexOf('openFilePreview: (filePreview) =>')
+  )
+  const end = storeSource.indexOf('        const projectId = assistantProject', start)
+  assert.ok(start >= 0 && end > start)
+  const factory = new Function(
+    'filePreview',
+    'sessionId',
+    stripTypeScriptTypes(storeSource.slice(start, end)) + '; return source'
+  )
+  const source = factory({ path: 'output/review/report.md' }, 'source-session')
+  assert.equal(source.kind, 'session-file')
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: { scholarseed: { getApiBase: () => 'http://localhost' } },
+  })
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, options?: RequestInit) => {
+    const url = new URL(String(input))
+    assert.equal(url.pathname, '/api/serve/sessions/source-session/files/image')
+    assert.equal(url.searchParams.get('path'), 'output/review/report.md')
+    assert.equal(url.searchParams.get('revision'), 'sha256:loaded')
+    assert.equal(url.searchParams.get('href'), './figures/F1.png')
+    assert.equal(options?.credentials, 'include')
+    calls += 1
+    return new Response('snapshot image', { headers: { 'Content-Type': 'image/png' } })
+  })
+  const resolver = createMarkdownImageResolver(source, () => 'sha256:loaded')
+  const citation = createMarkdownImageResolver({
+    ...source,
+    citation: { answerId: 'answer', answerRevision: 'answer-revision', handle: 'handle' },
+  })
+  try {
+    assert.match(await resolver.resolve('./figures/F1.png'), /^blob:/)
+    assert.equal(citation.resolve('./figures/F1.png'), './figures/F1.png')
+    assert.equal(calls, 1)
+  } finally {
+    resolver.dispose()
+    citation.dispose()
     if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow)
     else Reflect.deleteProperty(globalThis, 'window')
   }

@@ -1,4 +1,5 @@
 import { usePortalDocument } from './portal'
+import { ChevronDown } from 'lucide-react'
 import type {
   ButtonHTMLAttributes,
   CSSProperties,
@@ -27,7 +28,6 @@ import {
   fieldClassName,
   fieldLabelClassName,
   fieldMessageClassName,
-  selectChevronClassName,
   selectClassName,
   selectCompatClassName,
   selectContentClassName,
@@ -246,6 +246,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
             className={cx(
               selectClassName({ className, invalid: Boolean(error), size }),
               selectStyleClassName({ invalid: Boolean(error), size }),
+              '!pr-[var(--vds-space-10)]',
               'peer'
             )}
             id={selectId}
@@ -260,7 +261,19 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
           >
             {children}
           </select>
-          <span aria-hidden="true" className={selectChevronClassName} />
+          <ChevronDown
+            aria-hidden="true"
+            className={cx(
+              selectTriggerIconClassName,
+              'pointer-events-none absolute top-1/2 -translate-y-1/2 peer-disabled:![color:var(--vds-text-disabled)]',
+              size === 'sm'
+                ? 'size-[var(--vds-icon-7)] !text-[length:var(--vds-icon-7)]'
+                : 'size-[var(--vds-icon-8)] !text-[length:var(--vds-icon-8)]',
+              size === 'lg'
+                ? 'right-[calc(var(--vds-space-4)+var(--vds-border-width-1))]'
+                : 'right-[calc(var(--vds-space-3)+var(--vds-border-width-1))]'
+            )}
+          />
         </span>
         {error ? (
           <span
@@ -377,10 +390,14 @@ const SelectTriggerInner = forwardRef<HTMLButtonElement, SelectTriggerProps>(
       >
         <span className={selectTriggerValueClassName}>{children}</span>
         {!hideIndicator && (
-          <IconFont
+          <ChevronDown
             aria-hidden="true"
-            className={selectTriggerIconClassName}
-            type="a-line-switch-arrow-down-s"
+            className={cx(
+              selectTriggerIconClassName,
+              context?.size === 'sm'
+                ? 'size-[var(--vds-icon-7)] !text-[length:var(--vds-icon-7)]'
+                : 'size-[var(--vds-icon-8)] !text-[length:var(--vds-icon-8)]'
+            )}
           />
         )}
       </button>
