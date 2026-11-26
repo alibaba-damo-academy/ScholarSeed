@@ -135,7 +135,7 @@ export function container(entry: string, lease: string, runtime?: string): strin
   }, {once:true});`
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><div id="root"></div><script>${bootstrap}${load}</script></body></html>`
 }
-export function createPluginHost(): {
+export function createPluginHost(pluginSession = session.defaultSession): {
   open: (
     owner: WebContents,
     snapshot: PluginSnapshot,
@@ -161,7 +161,7 @@ export function createPluginHost(): {
     if (instance && !instance.owner.isDestroyed())
       instance.owner.send(PLUGIN_REVOKED_CHANNEL, lease)
   }
-  session.defaultSession.protocol.handle(PLUGIN_SCHEME, (request) => {
+  pluginSession.protocol.handle(PLUGIN_SCHEME, (request) => {
     const url = new URL(request.url)
     const instance = instances.get(url.hostname)
     if (!instance || instance.owner.isDestroyed() || request.method !== 'GET')
@@ -200,7 +200,7 @@ export function createPluginHost(): {
       },
     })
   })
-  session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
+  pluginSession.webRequest.onBeforeRequest((details, callback) => {
     const fromPlugin =
       pluginFrame(details.frame) || details.referrer.startsWith(`${PLUGIN_SCHEME}:`)
     if (!details.url.startsWith(`${PLUGIN_SCHEME}:`)) {
