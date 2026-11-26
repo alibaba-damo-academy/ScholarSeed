@@ -952,8 +952,12 @@ export function FeedbackComposition({
   if (scene === 'overlay')
     return (
       <div className="grid gap-[var(--vds-space-3)]">
-        <UI.Button variant="outline" onClick={() => setLoading((value) => !value)}>
-          {t('feedbackTemplate.compositions.overlay')}
+        <UI.Button
+          className="justify-self-center"
+          variant="outline"
+          onClick={() => setLoading((value) => !value)}
+        >
+          {t(loading ? 'feedbackTemplate.hideOverlay' : 'feedbackTemplate.showOverlay')}
         </UI.Button>
         <div className="relative min-h-[var(--vds-component-preview-height)]">
           <UI.Card>{t('theme.workspace')}</UI.Card>
