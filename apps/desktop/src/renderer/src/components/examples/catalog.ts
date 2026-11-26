@@ -13,6 +13,8 @@ export const exampleMenuItems = [
   { id: 'alert', labelKey: 'menu.alert' },
   { id: 'alert-dialog', labelKey: 'menu.alert-dialog' },
   { id: 'progress-avatar', labelKey: 'menu.progress-avatar' },
+  { id: 'avatar', labelKey: 'menu.avatar' },
+  { id: 'onboarding-dialog', labelKey: 'menu.onboarding-dialog' },
   { id: 'calendar', labelKey: 'menu.calendar' },
   { id: 'carousel', labelKey: 'menu.carousel' },
   { id: 'chart', labelKey: 'menu.chart' },
@@ -20,7 +22,6 @@ export const exampleMenuItems = [
   { id: 'link', labelKey: 'menu.link' },
   { id: 'ellipsis-text', labelKey: 'menu.ellipsis-text' },
   { id: 'floating-toolbar', labelKey: 'menu.floating-toolbar' },
-  { id: 'loading-overlay', labelKey: 'menu.loading-overlay' },
   { id: 'table-pagination', labelKey: 'menu.table-pagination' },
   { id: 'breadcrumb', labelKey: 'menu.breadcrumb' },
   { id: 'collapsible', labelKey: 'menu.collapsible' },
@@ -69,10 +70,10 @@ export const atomicExamplesUnderConstruction: ReadonlySet<string> = new Set([
 export const primitiveMenuItems = [
   { id: 'image-preview', labelKey: 'menu.image-preview' },
   { id: 'icon-font', labelKey: 'menu.icon-font' },
-  { id: 'transition-progress', labelKey: 'menu.transition-progress' },
 ] as const
 
 export const businessMenuItems = [
+  { id: 'transition-progress', labelKey: 'menu.transition-progress' },
   { id: 'account-panel', labelKey: 'menu.account-panel' },
   { id: 'chrome', labelKey: 'menu.chrome' },
   { id: 'composer', labelKey: 'menu.composer' },
@@ -163,6 +164,8 @@ export const wideComponentExamples = new Set([
 export const componentNameKeys = {
   link: 'detail.names.link',
   'label-form': 'detail.names.label-form',
+  avatar: 'detail.names.avatar',
+  'onboarding-dialog': 'detail.names.onboarding-dialog',
   alert: 'detail.names.alert',
   'alert-dialog': 'detail.names.alert-dialog',
   'progress-avatar': 'detail.names.progress-avatar',

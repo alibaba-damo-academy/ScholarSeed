@@ -296,6 +296,43 @@ uses the existing divider theme semantics rather than a separate supplied design
 
 Once an existing family is identified, read its implementation and types directly. If no match exists, stop at the owner determination; do not first write a replacement inside a feature.
 
+## Feedback and Overlay Presentation
+
+Avatar sizes XS/S/M/L/XL map to 20/24/28/32/36px and share a 1px
+`border-default` outline. The example size controls show the size name; their
+hover/focus hints show the pixel value. The bundled portrait sample comes from
+[Joseph Gonzalez's portrait](https://unsplash.com/photos/man-wearing-white-v-neck-shirt-iFgRcqHznqg)
+under the [Unsplash License](https://unsplash.com/license), which permits free
+commercial use, modification and redistribution. The original page explicitly
+labels the image free to download and use. The locally bundled `portrait.jpg`
+is a 96×96 grayscale face crop of `photo-1507003211169-0a1dd7228f2d`; preview
+does not depend on third-party image requests. The photograph is a sample identity
+and does not represent a product user or endorsement.
+
+Progress tracks use `other-overlay-2`. Indeterminate rings animate unless reduced
+motion is requested, and progress percentages use ordinary tertiary text.
+Titleless Alert icons align with the first description line. Dialog descriptions
+use regular weight. Toast uses a compact close control aligned to the first
+title line, a 12px status icon, and a 4px icon-to-text gap.
+
+Horizontal Popovers constrain their width to the available side of the anchor;
+they may use the opposite horizontal side when the requested side cannot fit.
+The arrow follows the resulting placement. Examples isolate overlays in compact,
+transparent documents so they stay within their own specimen without clipping
+other examples. Production Popovers retain their normal portal and focus scope.
+
+`TabsTrigger.hint` provides shared hover/focus help without changing tab discovery
+or keyboard selection. Example categories with a single option omit the
+nonfunctional tab bar, and examples without configuration put Reset in the header.
+
+`OnboardingDialog` demonstrates welcome and feature layouts, optional visuals,
+and consumer-controlled steps. It is currently a catalog component; existing
+business onboarding still composes Dialog with its own navigation, spotlight and
+project-creation policies. Its catalog presence does not establish product integration.
+Conversation loading examples directly reuse the message stream's `Working`
+component, including its animated image, copy, dimensions and spacing.
+LoadingOverlay is a Loading composition rather than a separate atomic directory item.
+
 <a id="mastergo-组件对齐入口"></a>
 ## MasterGo Component Alignment Entry Point
 
