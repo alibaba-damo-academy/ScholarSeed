@@ -93,6 +93,7 @@ import {
   verifySquirrelReplacement,
   squirrelLaunchSuperseded,
   squirrelAdmission,
+  type FinishedSquirrelRequest,
   type SquirrelAdmission,
   type SquirrelStartupStatus,
 } from './squirrelstartup.ts'
@@ -1531,18 +1532,16 @@ function squirrelHandoffPath(home = desktopHome()): string {
   return squirrelHandoffRecordPath(home)
 }
 
-type FinishedMacRequest = NonNullable<Awaited<ReturnType<typeof inspectFinishedSquirrelRequest>>>
-
 // The TS handoff keeps its original device IDs until replacement. Read-only polls
 // can reuse the native cancellation receipt while this exact handoff still exists.
 let retainedMacCancellation:
-  { path: string; record: CapturedRecord; outcome: FinishedMacRequest } | undefined
+  { path: string; record: CapturedRecord; outcome: FinishedSquirrelRequest } | undefined
 
 export interface MacStartupAdmission {
   readonly admission: SquirrelAdmission
   readonly status?: SquirrelStartupStatus
   readonly preparationFinished?: boolean
-  readonly reboundPreparation?: FinishedMacRequest
+  readonly reboundPreparation?: FinishedSquirrelRequest
   readonly cause?: unknown
   readonly evidence?: {
     readonly home: string
@@ -1723,13 +1722,13 @@ export async function macStartupAdmission(
     const recoverPreparation =
       !expected && !!handoff && (handoff.state === 'requested' || handoff.state === 'downloaded')
     let preparationFinished = false
-    let reboundPreparation: FinishedMacRequest | undefined
+    let reboundPreparation: FinishedSquirrelRequest | undefined
     if (handoff && (recoverInstallation || recoverPreparation)) {
       const cache = systemCacheDir()
       const application = realpathSync(resolve(dirname(process.execPath), '..', '..'))
       const finished = () =>
         inspectFinishedSquirrelRequest(cache, config.bundleId, application, handoff, true)
-      const confirmed = (outcome: FinishedMacRequest | null, rebound = false): boolean => {
+      const confirmed = (outcome: FinishedSquirrelRequest | null, rebound = false): boolean => {
         if (!outcome) return false
         if (recoverPreparation && !rebound && outcome.recheck()) return true
         const qualification = qualifyMacRetry(outcome.request, outcome.recheck, log)
@@ -1959,7 +1958,7 @@ async function macHandoffReplacement(
   record: CapturedRecord,
   log: LogSink,
   allowAbandonment: boolean,
-  reboundPreparation?: FinishedMacRequest
+  reboundPreparation?: FinishedSquirrelRequest
 ): Promise<
   () => { replacement: true | SquirrelNativeRequest; qualification?: Qualification } | undefined
 > {
@@ -3068,10 +3067,13 @@ async function abandonMacPreparation(
   handoff: SquirrelHandoff,
   application: string,
   log: LogSink
-): Promise<{ outcome: FinishedMacRequest; rebound: boolean } | null> {
+): Promise<{ outcome: FinishedSquirrelRequest; rebound: boolean } | null> {
   const publisher = handoff.sourcePid
   if (!macLaunchObserver?.abandonPreparation || !publisher || !squirrelPublisherExited(publisher))
     return null
+  const downloaded = handoff.state === 'downloaded'
+  // A downloaded request needs its original capture to verify the cancellation receipt.
+  if (downloaded && !handoff.nativeRequest) return null
   const { bundleId } = resolveDesktopConfig(log)
   const cache = systemCacheDir()
   const request =
@@ -3107,7 +3109,7 @@ async function abandonMacPreparation(
           target: request.target.path,
           binding: request.binding,
           publisher,
-          ...(handoff.state === 'downloaded' ? { allowMissingCandidate: true } : {}),
+          ...(downloaded ? { allowMissingCandidate: true } : {}),
         })
       )
     })
@@ -3121,18 +3123,23 @@ async function abandonMacPreparation(
   log('[update] unauthorized native preparation abandoned\n')
   const finished = await inspectFinishedSquirrelRequest(cache, bundleId, application, handoff, true)
   if (finished) return { outcome: finished, rebound: false }
-  if (handoff.state !== 'downloaded' || !handoff.nativeRequest) return null
+  if (!downloaded) return null
 
   // Native cancellation can publish current snapshots after a mount device number changes.
   // Rebind only this request and require its exact cancellation receipt before reusing it.
   const current = await bindSquirrelRequest(cache, bundleId, application, handoff).catch(
     () => undefined
   )
+  const sameDirectoryAcrossMounts = (before: SquirrelNativeCapture, after: SquirrelNativeCapture) =>
+    before.path === after.path &&
+    before.parent.ino === after.parent.ino &&
+    before.parent.uid === after.parent.uid &&
+    before.item.ino === after.item.ino &&
+    before.item.uid === after.item.uid
   if (
     !current ||
-    !sameSquirrelBinding(request.binding, current.binding) ||
-    current.source.path !== request.source.path ||
-    current.target.path !== request.target.path
+    !sameDirectoryAcrossMounts(request.source, current.source) ||
+    !sameDirectoryAcrossMounts(request.target, current.target)
   )
     return null
   const outcome = await inspectFinishedSquirrelRequest(cache, bundleId, application, {

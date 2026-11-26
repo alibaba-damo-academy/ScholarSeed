@@ -422,7 +422,7 @@ export async function inspectSquirrelIdle(
   }
 }
 
-interface FinishedSquirrelRequest {
+export interface FinishedSquirrelRequest {
   request: SquirrelNativeRequest
   recheck(stateSha256?: string): boolean
 }

@@ -8,7 +8,12 @@
 #include <sys/stat.h>
 #include <uuid/uuid.h>
 
-enum { SSPersistentIdentityBytes = 96 };
+#define SS_PERSISTENT_IDENTITY_PREFIX "darwin:"
+// Include the separators, terminating NUL and two hex digits for each field byte.
+enum {
+  SSPersistentIdentityBytes = sizeof(SS_PERSISTENT_IDENTITY_PREFIX ":::") +
+      2 * (sizeof(uuid_t) + 2 * sizeof(uint64_t) + sizeof(uint32_t))
+};
 
 // st_dev identifies the current mount. The UUID, inode and birth time identify
 // the object across mounts without granting authority over a reused inode.
@@ -19,9 +24,9 @@ static inline int SSPersistentIdentity(int descriptor, const struct stat *info, 
   if (volume.length != sizeof(volume) || uuid_is_null(volume.uuid) || !info->st_ino ||
       info->st_birthtimespec.tv_sec <= 0 || info->st_birthtimespec.tv_nsec < 0 ||
       info->st_birthtimespec.tv_nsec >= 1000000000) return ENOTSUP;
-  char uuid[33];
+  char uuid[2 * sizeof(volume.uuid) + 1];
   for (size_t i = 0; i < sizeof(volume.uuid); i++) snprintf(uuid + i * 2, 3, "%02x", volume.uuid[i]);
-  int length = snprintf(identity, capacity, "darwin:%s:%016" PRIx64 ":%016" PRIx64 ":%08" PRIx32,
+  int length = snprintf(identity, capacity, SS_PERSISTENT_IDENTITY_PREFIX "%s:%016" PRIx64 ":%016" PRIx64 ":%08" PRIx32,
       uuid, (uint64_t)info->st_ino, (uint64_t)info->st_birthtimespec.tv_sec, (uint32_t)info->st_birthtimespec.tv_nsec);
   return length >= 0 && (size_t)length < capacity ? 0 : EOVERFLOW;
 }

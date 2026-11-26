@@ -815,6 +815,42 @@ for (const next of [
         assert.equal(rebound, 1)
         assert.deepEqual(readFileSync(fixture.path), original)
         allowQualification = true
+
+        await context.test(
+          'a downloaded handoff without its original capture stays untouched',
+          async () => {
+            const legacy = decodeSquirrelHandoff(original)
+            delete legacy.nativeRequest
+            const bytes = Buffer.from(JSON.stringify(legacy))
+            writeFileSync(fixture.path, bytes)
+            const before = abandoned
+            const result = await startup.admit()
+            assert.equal(abandoned, before)
+            assert.equal(result.preparationFinished, false)
+            assert.deepEqual(readFileSync(fixture.path), bytes)
+          }
+        )
+        for (const side of ['source', 'target'] as const) {
+          for (const entry of ['parent', 'item'] as const) {
+            for (const field of ['ino', 'uid'] as const) {
+              await context.test(
+                `a changed ${side} ${entry} ${field} refuses rebinding`,
+                async () => {
+                  const stale = decodeSquirrelHandoff(original)
+                  stale.nativeRequest![side][entry][field]++
+                  const bytes = Buffer.from(JSON.stringify(stale))
+                  writeFileSync(fixture.path, bytes)
+                  const result = await startup.admit()
+                  assert.equal(result.preparationFinished, false)
+                  assert.equal(result.reboundPreparation, undefined)
+                  assert.deepEqual(readFileSync(fixture.path), bytes)
+                }
+              )
+            }
+          }
+        }
+        writeFileSync(fixture.path, original)
+        decision = await startup.admit()
       }
       if (next === 'newer' || abandonedDownload) {
         interrupt = true
