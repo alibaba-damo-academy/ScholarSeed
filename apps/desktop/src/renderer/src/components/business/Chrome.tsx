@@ -234,7 +234,7 @@ export function Chrome(): React.JSX.Element {
         }}
       />
 
-      {state.feedbackOpen && (
+      {state.feedbackOpen && !window.pdfe?.onFeedbackRequested && (
         <Feedback
           phone={profile?.phone || ''}
           sessionId={state.activeSession}
