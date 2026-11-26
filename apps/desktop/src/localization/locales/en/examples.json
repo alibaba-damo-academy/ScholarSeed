@@ -106,7 +106,7 @@
     "requests": {
       "tool": "Quality-check the RNA-seq count matrix and generate a differential expression report.",
       "authorization": "Authorize the analysis script to read counts and write research outputs.",
-      "clarification": "Confirm patient inclusion criteria before survival analysis.",
+      "clarification": "Confirm the research cohort before differential expression analysis.",
       "compression": "Summarize the long single-cell analysis conversation, preserving sample filters and decisions.",
       "search": "Find spatial transcriptomics methods for tumor immune microenvironment validation."
     },
@@ -114,6 +114,22 @@
       "completed": "This turn is complete. Research records and intermediate outputs are retained.",
       "interrupted": "This turn was stopped. Review the retained results before continuing.",
       "failed": "This turn failed. Check input data and the runtime environment."
+    },
+    "searchQuery": "spatial transcriptomics tumor immune microenvironment",
+    "toolStates": {
+      "success": "RNA-seq quality control and differential expression completed. The report is saved in results/differential-expression.",
+      "error": "Analysis failed: sample metadata is missing the group column. Add the group column before retrying.",
+      "expired": "The analysis request expired before execution; no report was generated."
+    },
+    "searchStates": {
+      "success": "Web search completed.",
+      "error": "Web search failed; no source results were retrieved. Retry the search.",
+      "expired": "The search request expired; no source results were retrieved."
+    },
+    "authorizationStates": {
+      "success": "The authorized command completed. Analysis outputs were written to results/differential-expression.",
+      "error": "Authorization was declined. The analysis command was not executed.",
+      "expired": "Authorization expired before a decision. The analysis command was not executed."
     },
     "compressionStates": {
       "success": "Context compacted, retaining cohort definitions, statistical methods and next steps.",
@@ -3259,6 +3275,14 @@
     "chart": "Chart type",
     "previousSlide": "Previous slide",
     "nextSlide": "Next slide"
+  },
+  "researchSources": {
+    "item0": "Integrating microarray-based spatial transcriptomics and single-cell RNA-seq reveals tissue architecture in pancreatic ductal adenocarcinomas",
+    "item1": "Spatial charting of single-cell transcriptomes in tissues",
+    "item2": "Single-cell spatial landscapes of the lung tumour immune microenvironment",
+    "item3": "High resolution mapping of the tumor microenvironment using integrated single-cell, spatial and in situ analysis",
+    "item4": "Spatially resolved transcriptomics reveals the architecture of the tumor-microenvironment interface",
+    "item5": "Spatially Informed Cell Type Deconvolution for Spatial Transcriptomics"
   },
   "sizeStandard": {
     "xs": "XS",

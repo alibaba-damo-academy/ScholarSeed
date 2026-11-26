@@ -1604,7 +1604,7 @@ const CONVERSATION_INTERACTION_REQUESTS = {
 } as const
 
 function useBusinessPreviewFetch(
-  isolatedConversation = false,
+  conversation?: readonly ConvItem[],
   interaction?: InteractionPreview,
   guardMaterialWrites = false
 ): void {
@@ -1638,12 +1638,13 @@ function useBusinessPreviewFetch(
           answer_id: 'preview-agent-1',
         })
       }
-      if (isolatedConversation) {
+      if (conversation) {
         const response = materialSessionRead(
           parsedUrl,
           method,
           businessPreviewProject,
-          businessPreviewThread.sessionId ?? ''
+          businessPreviewThread.sessionId ?? '',
+          conversation
         )
         if (response) return response
       }
@@ -1795,7 +1796,7 @@ function useBusinessPreviewFetch(
         return json({ ok: true })
       return previousFetch(input, init)
     })
-  }, [i18n.language, t, isolatedConversation, interaction, guardMaterialWrites])
+  }, [i18n.language, t, conversation, interaction, guardMaterialWrites])
 }
 
 function BusinessPreviewSeed({
@@ -1813,7 +1814,7 @@ function BusinessPreviewSeed({
 }): React.JSX.Element {
   const { t, i18n } = useTranslation('examples')
   const { set } = useApp()
-  useBusinessPreviewFetch(Boolean(preview), interaction, guardMaterialWrites)
+  useBusinessPreviewFetch(preview?.conversation, interaction, guardMaterialWrites)
 
   useEffect(() => {
     set({
@@ -2889,11 +2890,13 @@ export function ConversationMaterialExample({
               interactive ? (sampleState === 'failed' ? 'failure' : 'success') : undefined
             }
             className={
-              material === 'clarification'
-                ? '!min-h-0 [&_[data-testid=hil-dock]]:flex-none [&_[data-testid=hil-card]]:!flex-none [&_[data-testid=hil-question-scroll-area]]:!h-auto [&_[data-testid=hil-question-scroll-area]]:max-h-[var(--reference-picker-max-height)]'
-                : material === 'plan'
-                  ? '!min-h-0 !overflow-visible !border-0 !bg-transparent'
-                  : 'h-[560px]'
+              recordOptions
+                ? '!min-h-0 !overflow-visible'
+                : material === 'clarification'
+                  ? '!min-h-0 [&_[data-testid=hil-dock]]:flex-none [&_[data-testid=hil-card]]:!flex-none [&_[data-testid=hil-question-scroll-area]]:!h-auto [&_[data-testid=hil-question-scroll-area]]:max-h-[var(--reference-picker-max-height)]'
+                  : material === 'plan'
+                    ? '!min-h-0 !overflow-visible !border-0 !bg-transparent'
+                    : 'h-[560px]'
             }
           >
             {interactive ? (
@@ -2908,9 +2911,11 @@ export function ConversationMaterialExample({
                 <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
                   <Stream />
                 </div>
-                <ConversationControls>
-                  <Composer surface="assistant" />
-                </ConversationControls>
+                {!recordOptions && (
+                  <ConversationControls>
+                    <Composer surface="assistant" />
+                  </ConversationControls>
+                )}
               </div>
             ) : material === 'plan' ? (
               <TodoPanel compact currentTurnOnly continueDisabled />
