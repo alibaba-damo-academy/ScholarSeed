@@ -6903,6 +6903,7 @@ declare module 'i18next' {
             "nextSlide": "下一项"
         },
         "feedbackTemplate": {
+            "profileHandle": "@scholarseed",
             "openDialog": "打开对话框",
             "openDetails": "查看技能详情",
             "restartGuidance": "重新查看引导",
