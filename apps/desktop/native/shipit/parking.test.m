@@ -80,7 +80,8 @@ int main(int argc, const char **argv) {
     UseFixtureJobs = YES;
     FixtureJobs = @[];
     assert(SSParkSuccession(config, NULL) && RemoveCalls == 0);
-    FixtureJobs = @[@{@"Label":label, @"ProgramArguments":@[installedHelper, label, state]}];
+    NSDictionary *installedJob = @{@"Label":label, @"ProgramArguments":@[installedHelper, label, state]};
+    FixtureJobs = @[installedJob];
     error = nil;
     assert(!SSParkSuccession(config, &error) && error.code == EPERM && RemoveCalls == 0);
     FixtureJobs = @[@{@"Label":label, @"Program":@"/usr/bin/true", @"ProgramArguments":@[installedHelper, label, state]}];
@@ -95,13 +96,14 @@ int main(int argc, const char **argv) {
     NSString *preparation = [directory stringByAppendingPathComponent:@"preparation"];
     assert([NSFileManager.defaultManager createDirectoryAtPath:[source stringByAppendingPathComponent:@"Contents"] withIntermediateDirectories:YES attributes:@{NSFilePosixPermissions:@0700} error:NULL]);
     assert([NSFileManager.defaultManager createDirectoryAtPath:preparation withIntermediateDirectories:YES attributes:@{NSFilePosixPermissions:@0700} error:NULL]);
-    config = @{@"mode":@"abandon", @"publisher":@(publisher), @"state":state, @"source":source, @"target":target, @"binding":binding, @"preparation":preparation};
+    config = @{@"mode":@"abandon", @"publisher":@(publisher), @"state":state, @"source":source, @"target":target,
+      @"binding":binding, @"preparation":preparation};
     NSDictionary *parked = nil;
     NSDictionary *prepared = nil;
     NSString *bundle = request[@"bundleIdentifier"];
     AuthorizeFixtureParking = YES;
     assert(!SSParkRequestJob(config, bundle, &parked, &prepared, NULL) && RemoveCalls == 0);
-    FixtureJobs = @[@{@"Label":label, @"ProgramArguments":@[installedHelper, label, state]}];
+    FixtureJobs = @[installedJob];
     assert(!SSParkRequestJob(config, @"com.other.fixture", &parked, &prepared, NULL) && RemoveCalls == 0);
     NSMutableDictionary *granted = [request mutableCopy];
     granted[@"installationAuthorized"] = @YES;
@@ -111,7 +113,8 @@ int main(int argc, const char **argv) {
     assert([[NSJSONSerialization dataWithJSONObject:request options:0 error:NULL] writeToFile:state atomically:NO]);
     assert(SSPreparationOpenDirectory(preparation, NULL));
     assert(!SSParkRequestJob(config, bundle, &parked, &prepared, NULL) && RemoveCalls == 0 && FixtureJobs.count == 1);
-    assert(SSPreparationCopy([NSURL fileURLWithPath:source], [NSURL fileURLWithPath:target], binding, NULL));
+    NSURL *candidate = SSPreparationCopy([NSURL fileURLWithPath:source], [NSURL fileURLWithPath:target], binding, NULL);
+    assert(candidate);
     SSPreparationClose();
     NSString *journal = [preparation stringByAppendingPathComponent:@"journal.plist"];
     NSData *ready = [NSData dataWithContentsOfFile:journal];
@@ -131,6 +134,44 @@ int main(int argc, const char **argv) {
     assert(prepared[@"journal"] != nil);
     assert(SSParkRequestJob(config, bundle, &parked, &prepared, NULL) && RemoveCalls == 1);
     NSLog(@"automatic parking checks passed=10; the matching user job was removed only in the fixture");
+
+    NSFileManager *manager = NSFileManager.defaultManager;
+    NSURL *contents = [candidate URLByAppendingPathComponent:@"Contents" isDirectory:YES];
+    NSURL *movedContents = [contents URLByAppendingPathExtension:@"fixture"];
+    assert([manager moveItemAtURL:contents toURL:movedContents error:NULL]);
+    assert(!SSParkRequestJob(config, bundle, &parked, &prepared, NULL) && RemoveCalls == 1);
+    assert([manager moveItemAtURL:movedContents toURL:contents error:NULL]);
+
+    NSURL *movedCandidate = [candidate URLByAppendingPathExtension:@"fixture"];
+    assert([manager moveItemAtURL:candidate toURL:movedCandidate error:NULL]);
+    assert(!SSParkRequestJob(config, bundle, &parked, &prepared, NULL) && RemoveCalls == 1);
+    NSMutableDictionary *missingConfig = [config mutableCopy];
+    missingConfig[@"allowMissingCandidate"] = @YES;
+    config = missingConfig;
+    assert(SSParkRequestJob(config, bundle, &parked, &prepared, NULL) && RemoveCalls == 1);
+    FixtureJobs = @[installedJob];
+    assert(!SSParkRequestJob(config, bundle, &parked, &prepared, NULL) && RemoveCalls == 1 && FixtureJobs.count == 1);
+    FixtureJobs = @[];
+    assert([manager createSymbolicLinkAtURL:candidate withDestinationURL:movedCandidate error:NULL]);
+    assert(!SSParkRequestJob(config, bundle, &parked, &prepared, NULL) && RemoveCalls == 1);
+    assert([manager removeItemAtURL:candidate error:NULL]);
+    assert([manager createDirectoryAtURL:contents withIntermediateDirectories:YES attributes:@{NSFilePosixPermissions:@0700} error:NULL]);
+    assert(!SSParkRequestJob(config, bundle, &parked, &prepared, NULL) && RemoveCalls == 1);
+    assert([manager removeItemAtURL:candidate error:NULL]);
+    assert([manager moveItemAtURL:movedCandidate toURL:candidate error:NULL]);
+
+    NSURL *privateDirectory = candidate.URLByDeletingLastPathComponent;
+    NSURL *movedDirectory = [privateDirectory URLByAppendingPathExtension:@"fixture"];
+    assert([manager moveItemAtURL:privateDirectory toURL:movedDirectory error:NULL]);
+    assert(SSParkRequestJob(config, bundle, &parked, &prepared, NULL) && RemoveCalls == 1);
+    FixtureJobs = @[installedJob];
+    assert(!SSParkRequestJob(config, bundle, &parked, &prepared, NULL) && RemoveCalls == 1 && FixtureJobs.count == 1);
+    FixtureJobs = @[];
+    assert([manager createDirectoryAtURL:privateDirectory withIntermediateDirectories:NO attributes:@{NSFilePosixPermissions:@0700} error:NULL]);
+    assert(!SSParkRequestJob(config, bundle, &parked, &prepared, NULL) && RemoveCalls == 1);
+    assert([manager removeItemAtURL:privateDirectory error:NULL]);
+    assert([manager moveItemAtURL:movedDirectory toURL:privateDirectory error:NULL]);
+    NSLog(@"missing preparation parking checks passed=9; no further user job was removed");
   }
   return 0;
 }

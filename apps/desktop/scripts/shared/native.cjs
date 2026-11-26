@@ -113,7 +113,7 @@ function nativeSourceFiles(platform) {
       ? ['darwin-permissions.h', 'notarization.c', 'notarization.test.cjs', 'notarization.fixture.json']
       : []),
     ...(platform === 'darwin' ? [
-      'shipit/bridge.m', 'shipit/preflight.m', 'shipit/preparation.m', 'shipit/preparation.h',
+      'shipit/bridge.m', 'shipit/preflight.m', 'shipit/preparation.m', 'shipit/preparation.h', 'shipit/persistent.h',
       'shipit/cleanup.m', 'shipit/cleanup.h', 'shipit/readiness.m', 'shipit/readiness.h',
       'shipit/binding.h', 'shipit/observation.h', 'shipit/succession.h',
       'shipit/parking.h', 'shipit/successor.h', 'shipit/successorbridge.h',

@@ -103,11 +103,19 @@ BOOL SSReadinessRemove(NSURL *source, NSError **error) {
     int saved = errno; close(directory);
     return ok ? YES : SSFail(error, saved);
 }
-BOOL SSReadinessPublishBound(NSURL *source, NSURL *target, NSDictionary *binding, BOOL success, NSInteger code, NSError **error) {
+static BOOL SSPublishBound(NSURL *source, NSURL *target, NSDictionary *binding, BOOL success, NSInteger code,
+    NSDictionary *expectedSource, NSDictionary *expectedTarget, NSError **error) {
     if (binding && !SSBindingValid(binding)) return SSFail(error, EINVAL);
     int directory = -1;
     NSDictionary *src = SSCapture(source, &directory), *dst = SSCapture(target, NULL);
     if (!src || !dst) { int saved = errno; if (directory >= 0) close(directory); return SSFail(error, saved); }
+    for (NSString *key in @[@"path", @"parent", @"item"]) {
+        if ((expectedSource && ![src[key] isEqual:expectedSource[key]]) ||
+            (expectedTarget && ![dst[key] isEqual:expectedTarget[key]])) {
+            close(directory);
+            return SSFail(error, ESTALE);
+        }
+    }
     struct stat parent;
     BOOL safe = fstat(directory, &parent) == 0 && !(parent.st_mode & (S_IWGRP | S_IWOTH)) &&
         (geteuid() == 0 || parent.st_uid == geteuid());
@@ -138,6 +146,14 @@ BOOL SSReadinessPublishBound(NSURL *source, NSURL *target, NSDictionary *binding
     }
     close(fd); close(directory);
     return ok ? YES : SSFail(error, saved ?: EIO);
+}
+BOOL SSReadinessPublishBound(NSURL *source, NSURL *target, NSDictionary *binding, BOOL success, NSInteger code, NSError **error) {
+    return SSPublishBound(source, target, binding, success, code, nil, nil, error);
+}
+BOOL SSReadinessPublishCancellation(NSURL *source, NSURL *target, NSDictionary *binding,
+    NSDictionary *expectedSource, NSDictionary *expectedTarget, NSError **error) {
+    if (!SSBindingValid(binding) || !expectedSource || !expectedTarget) return SSFail(error, EINVAL);
+    return SSPublishBound(source, target, binding, NO, ECANCELED, expectedSource, expectedTarget, error);
 }
 BOOL SSReadinessPublish(NSURL *source, NSURL *target, BOOL success, NSInteger code, NSError **error) {
     return SSReadinessPublishBound(source, target, nil, success, code, error);

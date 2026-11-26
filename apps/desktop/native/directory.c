@@ -33,6 +33,7 @@
 #include <uuid/uuid.h>
 #include <unistd.h>
 #include "darwin-permissions.h"
+#include "shipit/persistent.h"
 #define PATH_UNITS 4096
 #endif
 
@@ -67,28 +68,11 @@ static void failure(struct directory_error *error, const char *code, uint32_t sy
 static bool persistent_file_identity(file_handle volume_handle, const struct stat *info,
                                      char identity[DIRECTORY_IDENTITY_BYTES],
                                      struct directory_error *error) {
-  struct attrlist attributes = { .bitmapcount = ATTR_BIT_MAP_COUNT,
-    .volattr = ATTR_VOL_INFO | ATTR_VOL_UUID };
-  struct { uint32_t length; uuid_t uuid; } volume = {0};
-  if (fgetattrlist(volume_handle, &attributes, &volume, sizeof(volume), 0)) {
-    failure(error, "ERR_LEASE_NATIVE", (uint32_t)errno);
-    return false;
-  }
-  if (volume.length != sizeof(volume) || uuid_is_null(volume.uuid) ||
-      !info->st_ino || info->st_birthtimespec.tv_sec <= 0 ||
-      info->st_birthtimespec.tv_nsec < 0 || info->st_birthtimespec.tv_nsec >= 1000000000) {
-    failure(error, "ERR_LEASE_UNSUPPORTED", 0);
-    return false;
-  }
-  char uuid[33];
-  for (size_t i = 0; i < sizeof(volume.uuid); i++)
-    snprintf(uuid + i * 2, 3, "%02x", volume.uuid[i]);
-  /* st_dev is a mount/session identity. Do not persist it across boots.
-     Birth time also fences reuse of an inode on the same persistent volume. */
-  snprintf(identity, DIRECTORY_IDENTITY_BYTES, "darwin:%s:%016" PRIx64 ":%016" PRIx64 ":%08" PRIx32,
-           uuid, (uint64_t)info->st_ino, (uint64_t)info->st_birthtimespec.tv_sec,
-           (uint32_t)info->st_birthtimespec.tv_nsec);
-  return true;
+  int code = SSPersistentIdentity(volume_handle, info, identity, DIRECTORY_IDENTITY_BYTES);
+  if (!code) return true;
+  failure(error, code == ENOTSUP ? "ERR_LEASE_UNSUPPORTED" : "ERR_LEASE_NATIVE",
+          code == ENOTSUP ? 0 : (uint32_t)(code < 0 ? errno : code));
+  return false;
 }
 
 bool directory_persistent_identity(struct directory *directory,

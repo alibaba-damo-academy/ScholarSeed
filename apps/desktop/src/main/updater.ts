@@ -1529,10 +1529,13 @@ function squirrelHandoffPath(home = desktopHome()): string {
   return squirrelHandoffRecordPath(home)
 }
 
+type FinishedMacRequest = NonNullable<Awaited<ReturnType<typeof inspectFinishedSquirrelRequest>>>
+
 export interface MacStartupAdmission {
   readonly admission: SquirrelAdmission
   readonly status?: SquirrelStartupStatus
   readonly preparationFinished?: boolean
+  readonly reboundPreparation?: FinishedMacRequest
   readonly cause?: unknown
   readonly evidence?: {
     readonly home: string
@@ -1712,26 +1715,26 @@ export async function macStartupAdmission(
     const recoverPreparation =
       !expected && !!handoff && (handoff.state === 'requested' || handoff.state === 'downloaded')
     let preparationFinished = false
+    let reboundPreparation: FinishedMacRequest | undefined
     if (handoff && (recoverInstallation || recoverPreparation)) {
       const cache = systemCacheDir()
       const application = realpathSync(resolve(dirname(process.execPath), '..', '..'))
       const finished = () =>
         inspectFinishedSquirrelRequest(cache, config.bundleId, application, handoff, true)
-      const confirmed = (outcome: Awaited<ReturnType<typeof finished>>): boolean => {
+      const confirmed = (outcome: FinishedMacRequest | null, rebound = false): boolean => {
         if (!outcome) return false
-        if (recoverPreparation && outcome.recheck()) return true
+        if (recoverPreparation && !rebound && outcome.recheck()) return true
         const qualification = qualifyMacRetry(outcome.request, outcome.recheck, log)
         if (!qualification) return false
         qualification.close()
         return true
       }
       let terminal = confirmed(await finished())
-      if (
-        !terminal &&
-        record &&
-        (await abandonMacPreparation(path, record, handoff, application, log))
-      ) {
-        terminal = confirmed(await finished())
+      if (!terminal && record) {
+        const abandoned = await abandonMacPreparation(path, record, handoff, application, log)
+        terminal = !!abandoned && confirmed(abandoned.outcome, abandoned.rebound)
+        if (recoverPreparation && terminal && abandoned?.rebound)
+          reboundPreparation = abandoned.outcome
       }
       if (terminal && recoverInstallation) status = 'failed'
       preparationFinished = recoverPreparation && terminal
@@ -1742,7 +1745,7 @@ export async function macStartupAdmission(
     log(
       `[update] startup admission=${admission} status=${status} candidate=${handoff!.candidate}\n`
     )
-    return { ...admitted(admission), status, preparationFinished }
+    return { ...admitted(admission), status, preparationFinished, reboundPreparation }
   } catch (error) {
     log(`[update] startup admission=exit evidence unavailable: ${String(error)}\n`)
     return { admission: 'exit', status: 'unconfirmed', cause: error }
@@ -2876,10 +2879,10 @@ async function abandonMacPreparation(
   handoff: SquirrelHandoff,
   application: string,
   log: LogSink
-): Promise<boolean> {
+): Promise<{ outcome: FinishedMacRequest; rebound: boolean } | null> {
   const publisher = handoff.sourcePid
   if (!macLaunchObserver?.abandonPreparation || !publisher || !squirrelPublisherExited(publisher))
-    return false
+    return null
   const { bundleId } = resolveDesktopConfig(log)
   const cache = systemCacheDir()
   const request =
@@ -2890,7 +2893,7 @@ async function abandonMacPreparation(
     !sameSquirrelBinding(handoff.binding, request.binding) ||
     request.target.path !== application
   )
-    return false
+    return null
   const { nativeState, cleanup, preparation } = repairNativePaths(
     {
       bundleId,
@@ -2915,6 +2918,7 @@ async function abandonMacPreparation(
           target: request.target.path,
           binding: request.binding,
           publisher,
+          ...(handoff.state === 'downloaded' ? { allowMissingCandidate: true } : {}),
         })
       )
     })
@@ -2924,8 +2928,29 @@ async function abandonMacPreparation(
   } finally {
     writer.close()
   }
-  if (abandoned) log('[update] unauthorized native preparation abandoned\n')
-  return abandoned
+  if (!abandoned) return null
+  log('[update] unauthorized native preparation abandoned\n')
+  const finished = await inspectFinishedSquirrelRequest(cache, bundleId, application, handoff, true)
+  if (finished) return { outcome: finished, rebound: false }
+  if (handoff.state !== 'downloaded' || !handoff.nativeRequest) return null
+
+  // Native cancellation can publish current snapshots after a mount device number changes.
+  // Rebind only this request and require its exact cancellation receipt before reusing it.
+  const current = await bindSquirrelRequest(cache, bundleId, application, handoff).catch(
+    () => undefined
+  )
+  if (
+    !current ||
+    !sameSquirrelBinding(request.binding, current.binding) ||
+    current.source.path !== request.source.path ||
+    current.target.path !== request.target.path
+  )
+    return null
+  const outcome = await inspectFinishedSquirrelRequest(cache, bundleId, application, {
+    ...handoff,
+    nativeRequest: current,
+  })
+  return outcome ? { outcome, rebound: true } : null
 }
 
 function qualifyMacRetry(
@@ -3270,19 +3295,21 @@ export async function prepareMacUpdate(
           const finished = () =>
             inspectFinishedSquirrelRequest(cache, bundle, application, prior, true)
           terminalFailure = await finished()
-          if (
-            !cancelled &&
-            !unstarted &&
-            !terminalFailure &&
-            (await abandonMacPreparation(
-              squirrelHandoffPath(),
-              failureRecord,
-              prior,
-              application,
-              log
-            ))
-          )
-            terminalFailure = await finished()
+          if (!cancelled && !unstarted && !terminalFailure) {
+            const rebound = startup?.reboundPreparation
+            if (rebound?.recheck()) {
+              terminalFailure = rebound
+            } else {
+              const abandoned = await abandonMacPreparation(
+                squirrelHandoffPath(),
+                failureRecord,
+                prior,
+                application,
+                log
+              )
+              terminalFailure = abandoned?.outcome ?? null
+            }
+          }
         }
         return () => {
           signal.throwIfAborted()
