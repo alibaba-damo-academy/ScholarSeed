@@ -126,26 +126,28 @@ test('discovery reader keeps citations in supporting lists and discussion in the
     const allCategory = page.getByRole('menuitemradio', { name: '全部学科', exact: true })
     await expect(allCategory).toHaveAttribute('aria-checked', 'true')
     await expect(allCategory.locator('svg')).toHaveCount(1)
-    await expect(
-      page.getByRole('menuitemradio', { name: '人工智能/人工智能', exact: true })
-    ).toHaveText('人工智能/人工智能')
-    await page.getByRole('menuitemradio', { name: /人工智能/ }).click()
+    const aiPrimary = page.getByRole('menuitem', { name: '人工智能', exact: true })
+    await aiPrimary.hover()
+    const aiAll = page.getByRole('menuitemradio', { name: '全部', exact: true })
+    const aiLeaf = page.getByRole('menuitemradio', { name: '人工智能', exact: true })
+    await expect(aiAll).toBeVisible()
+    await expect(aiLeaf).toBeVisible()
+    await aiLeaf.click()
     await expect(page.getByTestId('hot-subject-value')).toHaveText('人工智能/人工智能|AI/AI')
     await hotTrigger.click()
     await expect(allCategory).toHaveAttribute('aria-checked', 'false')
     await expect(allCategory.locator('svg')).toHaveCount(0)
-    await expect(page.getByRole('menuitemradio', { name: /人工智能/ })).toHaveAttribute(
-      'aria-checked',
-      'true'
-    )
+    await aiPrimary.hover()
+    await expect(aiLeaf).toHaveAttribute('aria-checked', 'true')
+    await aiAll.click()
+    await expect(page.getByTestId('hot-subject-value')).toHaveText('人工智能|AI')
+    await expect(hotTrigger).toContainText('人工智能')
+    await hotTrigger.click()
+    await expect(allCategory).toHaveAttribute('aria-checked', 'false')
     await allCategory.click()
     await expect(page.getByTestId('hot-subject-value')).toHaveText('all')
     await hotTrigger.click()
     await expect(allCategory).toHaveAttribute('aria-checked', 'true')
-    await expect(page.getByRole('menuitemradio', { name: /人工智能/ })).toHaveAttribute(
-      'aria-checked',
-      'false'
-    )
     await page.keyboard.press('Escape')
     const joining = page.getByTestId('fixture-joining')
     await joining.getByRole('button', { name: 'Fixture join' }).click()
