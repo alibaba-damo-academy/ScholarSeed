@@ -8977,6 +8977,41 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(Path(self.catalog.get(PRODUCT_SESSION_ID).output_root), self.workdir)
         self.assertTrue((output / "report.md").is_file())
 
+    async def test_project_output_keeps_publication_for_matching_observations(self) -> None:
+        runtime, _provider = self.runtime_service()
+        service = self.session_service(runtime)
+        self.live.relocate(cwd=self.workdir, project_path=self.workdir, output_root=self.workdir)
+        self.catalog.relocate(
+            PRODUCT_SESSION_ID,
+            OWNER,
+            runtime_workdir=str(self.workdir),
+            project_path=str(self.workdir),
+            output_root=str(self.workdir),
+        )
+        path = "output/metadata.json"
+        target = self.workdir / path
+        target.parent.mkdir(exist_ok=True)
+        target.write_text("{}", encoding="utf-8")
+        published = await self.live.publish_artifact(path, "supporting", turn_id="turn-1")
+
+        for sequence, content, expected_role, expected_publication in (
+            (1, "{}", "supporting", published["publication_id"]),
+            (2, '{"changed":true}', "intermediate", None),
+        ):
+            with self.subTest(sequence=sequence):
+                target.write_text(content, encoding="utf-8")
+                await self.emit(
+                    RuntimeEventKind.ARTIFACT_OBSERVED,
+                    sequence=sequence,
+                    item_id=f"write-{sequence}",
+                    payload={"status": "completed", "changes": [{"path": path}]},
+                )
+                listing = service.files(PRODUCT_SESSION_ID, outputs_only=True)
+                self.assertEqual([item["name"] for item in listing["items"]], [path])
+                artifact = listing["items"][0]["artifact"]
+                self.assertEqual(artifact["publication_id"], expected_publication)
+                self.assertEqual(artifact["role"], expected_role)
+
     async def test_overview_directory_tracks_only_current_session_artifacts(self) -> None:
         runtime, _provider = self.runtime_service()
         service = self.session_service(runtime)

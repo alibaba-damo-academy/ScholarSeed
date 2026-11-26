@@ -151,8 +151,7 @@ function OutputDirectory({
           (path + '/' + item.name).toLocaleLowerCase().includes(query) ||
           session.title.toLocaleLowerCase().includes(query)) &&
           (!filters.fileType || libraryFileType(item.name) === filters.fileType) &&
-          (!filters.stage ||
-            (item.artifact ? outputCategory(item.artifact) : 'intermediate') === filters.stage))
+          (!filters.stage || outputCategory(item.artifact) === filters.stage))
     )
     .sort(
       (left, right) =>
@@ -256,9 +255,7 @@ function OutputDirectory({
                 </div>
               </TableCell>
               <TableCell>{item.dir ? t('folderType') : libraryFileType(item.name)}</TableCell>
-              <TableCell>
-                {item.dir ? '—' : t(artifact ? outputCategory(artifact) : 'intermediate')}
-              </TableCell>
+              <TableCell>{item.dir ? '—' : t(outputCategory(item.artifact))}</TableCell>
               <TableCell>
                 {libraryUpdatedAt(
                   item.updated_at ?? undefined,
@@ -429,7 +426,7 @@ export function Outputs(): React.JSX.Element {
             query,
             (item) =>
               (!fileType || libraryFileType(item.name) === fileType) &&
-              (!stage || (item.artifact ? outputCategory(item.artifact) : 'intermediate') === stage)
+              (!stage || outputCategory(item.artifact) === stage)
           )
         : null,
     [searchReady, search, catalog, query, fileType, stage]
