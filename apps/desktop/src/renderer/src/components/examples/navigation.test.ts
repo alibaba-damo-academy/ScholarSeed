@@ -8,7 +8,10 @@ import { chartExamples } from '../../../../../../../packages/ui/preview/samples/
 
 test('Markdown replaces the legacy body and chart directory entries', () => {
   assert.deepEqual(
-    conversationSections.find((section) => section.id === 'markdown')?.items.map((item) => item.id),
+    conversationSections
+      .find((section) => section.id === 'dialogue')
+      ?.items.filter((item) => item.id === 'markdown')
+      .map((item) => item.id),
     ['markdown']
   )
   assert.ok(
@@ -30,7 +33,7 @@ test('Markdown chart scenes cover every native Plot kind and retain AreaChart', 
 test('processing has its own group after dialogue with independent components', () => {
   assert.deepEqual(
     conversationSections.map((section) => section.id),
-    ['input', 'dialogue', 'markdown', 'processing', 'workbench', 'a2ui']
+    ['input', 'dialogue', 'processing', 'workbench', 'a2ui']
   )
   assert.deepEqual(
     conversationSections
@@ -43,7 +46,7 @@ test('processing has its own group after dialogue with independent components', 
 test('conversation directory merges permission and literature confirmation into one entry', () => {
   assert.deepEqual(
     conversationSections.map((section) => section.id),
-    ['input', 'dialogue', 'markdown', 'processing', 'workbench', 'a2ui']
+    ['input', 'dialogue', 'processing', 'workbench', 'a2ui']
   )
   assert.deepEqual(
     conversationEntries.map((entry) => entry.id),
@@ -130,6 +133,7 @@ test('dialogue components keep artifacts, citations, confirmation and clarificat
       { id: 'conversation-citation-markers', number: '07' },
       { id: 'conversation-confirmation', number: '08' },
       { id: 'conversation-clarify', number: '09' },
+      { id: 'markdown', number: '10' },
     ]
   )
 })
