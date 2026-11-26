@@ -214,7 +214,8 @@ export function Discovery(): React.JSX.Element {
   const setPaper = (paper: CuratedPaper | null): void =>
     catalogue.discovery({ paperId: paper?.id ?? null, scroll: 0 })
   const hotFeed = useHotPapers(topic, mode === 'hot')
-  const [hotPaper, setHotPaper] = useState<HotPaper | null>(null)
+  const hotPaper = discovery.hotPaper
+  const setHotPaper = (paper: HotPaper | null): void => catalogue.discovery({ hotPaper: paper })
   const [hotSaved, setHotSaved] = useState<string[]>([])
   const hotPapers = (hotFeed.data?.papers ?? []).filter(
     (item) => !hidden.includes(item.id) && !disliked.includes(item.id)
@@ -255,7 +256,10 @@ export function Discovery(): React.JSX.Element {
   useEffect(() => {
     if (mode !== 'hot') setHotPaper(null)
   }, [mode])
+  const previousTopic = useRef(topic)
   useEffect(() => {
+    if (previousTopic.current === topic) return
+    previousTopic.current = topic
     setHotPaper(null)
   }, [topic])
   useEffect(() => {
