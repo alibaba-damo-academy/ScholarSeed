@@ -22,6 +22,7 @@ import {
   isUpdatePreflightFailure,
   UPDATE_PREFLIGHT_FAILURE,
   updateCandidateKey,
+  updateHandoffBlocked,
   type LatestVersionMeta,
   type UpdateErrorOrigin,
   type UpdateInstallFallback,
@@ -110,6 +111,11 @@ export function useLatestUpdateAttempt(state: UpdateSnapshot | null) {
 /** 当前相位下用户能发起的那一个动作。 */
 export type UpdateAction = 'check' | 'download' | 'install' | 'none'
 
+/** An active native handoff blocks new requests while the existing installation continues. */
+export function updateDisplayPhase(state: UpdateSnapshot | null): UpdateSnapshot['phase'] {
+  return state?.errorFallback === 'activation_pending' ? 'installing' : (state?.phase ?? 'idle')
+}
+
 /**
  * 两个表面共用同一份动作判定，才不会一个给「重试下载」另一个给「检查更新」。
  *
@@ -120,7 +126,7 @@ export type UpdateAction = 'check' | 'download' | 'install' | 'none'
 export function updateActionOf(state: UpdateSnapshot | null): UpdateAction {
   if (!state) return 'check'
   if (state.restartPending) return 'none'
-  if (state.errorFallback === 'activation_recovery_required') return 'none'
+  if (updateHandoffBlocked(state.errorFallback)) return 'none'
   switch (state.phase) {
     case 'ready':
       return 'install'
@@ -277,12 +283,18 @@ export const UPDATE_ENTRY_PHASES: ReadonlySet<UpdateSnapshot['phase']> = new Set
 ])
 
 export function isUpdateCompletionVisible(state: UpdateSnapshot | null): boolean {
-  return state?.startupVerification === 'verified' && !state.candidate && !updateFailureOf(state)
+  return (
+    state?.startupVerification === 'verified' &&
+    !state.candidate &&
+    !updateHandoffBlocked(state.errorFallback) &&
+    !updateFailureOf(state)
+  )
 }
 
 export function isUpdateEntryVisible(state: UpdateSnapshot | null): boolean {
   return (
-    state !== null && (isUpdateCompletionVisible(state) || UPDATE_ENTRY_PHASES.has(state.phase))
+    state !== null &&
+    (isUpdateCompletionVisible(state) || UPDATE_ENTRY_PHASES.has(updateDisplayPhase(state)))
   )
 }
 
@@ -321,8 +333,9 @@ export function updateEntryBadgeOf(
 ): UpdateEntryBadge {
   if (!isUpdateEntryVisible(state)) return 'none'
   if (updateFailureOf(state)) return 'warning'
-  if (state?.phase === 'ready') return 'ready'
-  return state?.phase === 'available' && unread ? 'unread' : 'none'
+  const phase = updateDisplayPhase(state)
+  if (phase === 'ready') return 'ready'
+  return phase === 'available' && unread ? 'unread' : 'none'
 }
 
 // 安装包体积按十进制 MB 报，与访达对同一个文件显示的数字一致。
@@ -390,7 +403,7 @@ export function visibleReleaseNotes(notes: readonly string[], expanded: boolean)
 export type UpdatePanelStage = 'available' | 'downloading' | 'ready' | 'failed'
 
 export function updatePanelStageOf(state: UpdateSnapshot | null): UpdatePanelStage {
-  switch (state?.phase) {
+  switch (updateDisplayPhase(state)) {
     case 'downloading':
     case 'preparing':
     case 'verifying':
@@ -408,7 +421,6 @@ export function updatePanelStageOf(state: UpdateSnapshot | null): UpdatePanelSta
     case 'up-to-date':
     case 'available':
     case 'unsupported':
-    case undefined:
       return 'available'
   }
 }
@@ -437,7 +449,7 @@ export interface UpdateFailure {
 }
 
 export function updateFailureOf(state: UpdateSnapshot | null): UpdateFailure | null {
-  if (!state) return null
+  if (!state || state.errorFallback === 'activation_pending') return null
   const rolledBack = state.phase === 'rolled-back' || state.rollbackVersion !== undefined
   if (state.errorFallback) {
     return { origin: state.errorOrigin, fallback: state.errorFallback, rolledBack }

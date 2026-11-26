@@ -20,7 +20,6 @@ import { ContextMenu, ContextMenuContent, ContextMenuTrigger, EmptyState } from 
 // FileContextMenu.tsx — 文件右键菜单 (PRD 2.1.5 图2)。四项: 打开 / 在文件系统中打开 /
 // 复制路径 / 打开方式(二级)。
 
-const TRIGGER_CLASS_NAME = 'contents'
 const MENU_CLASS_NAME = `${PRODUCT_MENU_CONTENT_CLASS} w-[190px] text-xs`
 
 export interface FileContextMenuTarget {
@@ -88,7 +87,7 @@ export function FileContextMenu({
   // 目录只给「在文件系统中打开 / 复制路径」两项 (打开=进入目录已由左键承担)。
   return (
     <ContextMenu key={`${target.absolute}:${resetKey}`}>
-      <ContextMenuTrigger className={TRIGGER_CLASS_NAME}>{children}</ContextMenuTrigger>
+      <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
       <ContextMenuContent className={MENU_CLASS_NAME} data-testid="file-context-menu">
         <FileMenuItems
           kind="context"

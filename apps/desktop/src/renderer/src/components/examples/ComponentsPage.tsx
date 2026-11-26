@@ -54,9 +54,10 @@ import { LabelFormScenes, LabelFormSample, FieldScenes } from './Fields'
 import { GeneralSample, GeneralScenes, GENERAL_SCENES, type GeneralKind } from './General'
 import { AnnotationDetails, type AnnotationDisplay } from '../../features/assistant/Notes'
 import { ConversationDirectory } from './Directory'
-import { conversationEntries } from './navigation'
+import { componentDirectoryLabel, conversationEntries } from './navigation'
 import {
   businessMenuItems,
+  businessExamplesUnderConstruction,
   LAYOUT_KINDS,
   componentMenuGroups,
   exampleMenuItems,
@@ -119,7 +120,6 @@ import { SessionContextMenu } from '../business/SessionContextMenu'
 import { SessionTitleEditor } from '../business/SessionTitle'
 import { Sidebar } from '../business/Sidebar'
 import { PluginInstallationCard } from '../business/Skills'
-import { ComposerSkillRefs } from '../business/SkillRefs'
 import { StatusStrip } from '../business/StatusStrip'
 import { ConversationControls, PendingHilDock, Stream, UserBubble } from '../business/Stream'
 import { TOOL_MATERIAL_STATES, toolMaterial, recordMaterial } from './tools'
@@ -145,6 +145,7 @@ import {
   AccordionItem,
   AccordionTrigger,
   Badge,
+  Tag,
   Button,
   Calendar,
   Page,
@@ -364,7 +365,7 @@ function exampleSectionClass(id: string, activeId: string): string {
 
 function exampleMenuItemClass(id: string, activeId: string): string {
   const baseClassName =
-    'block w-full min-w-0 cursor-pointer rounded-[var(--radius-3)] border-0 bg-transparent p-[var(--space-2)] text-left font-[inherit] text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-secondary)] no-underline [overflow-wrap:anywhere] hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)] focus-visible:bg-[var(--surface-muted)] focus-visible:text-[var(--text-primary)] focus-visible:outline-none max-[860px]:w-auto max-[860px]:flex-none'
+    'block w-full min-w-0 cursor-pointer rounded-[var(--radius-3)] border-0 bg-transparent p-[var(--space-2)] text-left font-[inherit] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)] no-underline [overflow-wrap:anywhere] hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)] focus-visible:bg-[var(--surface-muted)] focus-visible:text-[var(--text-primary)] focus-visible:outline-none max-[860px]:w-auto max-[860px]:flex-none'
   const activeClassName =
     '[background:var(--surface-muted)] font-[var(--fw-medium)] text-[var(--text-primary)] shadow-[inset_3px_0_0_var(--brand-6)] max-[860px]:shadow-[inset_0_-3px_0_var(--brand-6)]'
   return id === activeId ? `${baseClassName} ${activeClassName}` : baseClassName
@@ -396,7 +397,12 @@ function ComponentMenuGroup({
       onClick={() => onSelect(item.id)}
       type="button"
     >
-      {t(item.labelKey)}
+      {componentDirectoryLabel(t(item.labelKey))}
+      {businessExamplesUnderConstruction.has(item.id) && (
+        <Tag tone="neutral" size="small">
+          {t('atomicRevision.construction')}
+        </Tag>
+      )}
     </Button>
   )
   return (
@@ -647,9 +653,7 @@ export function AttachmentsExample({
           ? 'flex min-w-0 flex-col items-end gap-[var(--space-3)]'
           : scene === 'before' && referenceKind === 'mixed'
             ? 'flex min-w-0 flex-nowrap items-center gap-[var(--composer-attachment-gap)] overflow-x-auto p-[var(--space-1)] [&>*]:shrink-0'
-            : scene
-              ? 'grid min-w-0 gap-[var(--space-3)]'
-              : 'grid min-w-0 gap-[var(--space-3)] rounded-[var(--radius-4)] border border-[var(--border-default)] bg-[var(--bg-white-default)] p-[var(--space-4)]'
+            : 'grid min-w-0 gap-[var(--space-3)]'
       }
     >
       {showImages && (
@@ -1267,14 +1271,17 @@ export function AccountPanelExample({
   }, [i18n.language, t])
 
   return (
-    <div className="h-[620px] min-w-0 overflow-hidden rounded-[var(--radius-4)] border border-[var(--border-default)] bg-[var(--bg-white-default)]">
-      <AccountPanel
-        page={page}
-        onClose={() => undefined}
-        onLogin={() => undefined}
-        onLogout={async () => ({ ok: true, data: { local_cleared: true } })}
-        onPage={(nextPage) => setPage(nextPage)}
-      />
+    <div className="min-w-0 rounded-[var(--radius-6)] bg-[image:var(--component-stage-background)] bg-cover bg-center p-[var(--space-5)]">
+      <div className="h-[620px] min-w-0 overflow-hidden rounded-[var(--radius-8)] shadow-[var(--shadow-2-center)]">
+        <AccountPanel
+          embedded
+          page={page}
+          onClose={() => undefined}
+          onLogin={() => undefined}
+          onLogout={async () => ({ ok: true, data: { local_cleared: true } })}
+          onPage={(nextPage) => setPage(nextPage)}
+        />
+      </div>
     </div>
   )
 }
@@ -1606,7 +1613,7 @@ const CONVERSATION_INTERACTION_REQUESTS = {
 } as const
 
 function useBusinessPreviewFetch(
-  isolatedConversation = false,
+  conversation?: readonly ConvItem[],
   interaction?: InteractionPreview,
   guardMaterialWrites = false
 ): void {
@@ -1640,12 +1647,13 @@ function useBusinessPreviewFetch(
           answer_id: 'preview-agent-1',
         })
       }
-      if (isolatedConversation) {
+      if (conversation) {
         const response = materialSessionRead(
           parsedUrl,
           method,
           businessPreviewProject,
-          businessPreviewThread.sessionId ?? ''
+          businessPreviewThread.sessionId ?? '',
+          conversation
         )
         if (response) return response
       }
@@ -1797,7 +1805,7 @@ function useBusinessPreviewFetch(
         return json({ ok: true })
       return previousFetch(input, init)
     })
-  }, [i18n.language, t, isolatedConversation, interaction, guardMaterialWrites])
+  }, [i18n.language, t, conversation, interaction, guardMaterialWrites])
 }
 
 function BusinessPreviewSeed({
@@ -1815,7 +1823,7 @@ function BusinessPreviewSeed({
 }): React.JSX.Element {
   const { t, i18n } = useTranslation('examples')
   const { set } = useApp()
-  useBusinessPreviewFetch(Boolean(preview), interaction, guardMaterialWrites)
+  useBusinessPreviewFetch(preview?.conversation, interaction, guardMaterialWrites)
 
   useEffect(() => {
     set({
@@ -1950,7 +1958,7 @@ function BusinessPreviewFrame({
 }): React.JSX.Element {
   return (
     <div
-      className={`relative min-h-[360px] min-w-0 overflow-hidden rounded-[var(--radius-4)] border border-[var(--border-default)] bg-[var(--bg-gray-default)] [&_.auth-legal-scrim]:absolute [&_.feedback-scrim]:absolute [&_.project-form-dialog]:absolute [&_.project-form-scrim]:absolute ${className}`}
+      className={`relative min-h-[360px] min-w-0 overflow-hidden [&_.auth-legal-scrim]:absolute [&_.feedback-scrim]:absolute [&_.project-form-dialog]:absolute [&_.project-form-scrim]:absolute ${className}`}
     >
       <StoreProvider assistantSources={[]}>
         <BusinessPreviewSeed
@@ -2139,41 +2147,6 @@ export function SidebarExample(): React.JSX.Element {
   return (
     <BusinessPreviewFrame className="min-h-[640px]">
       <Sidebar />
-    </BusinessPreviewFrame>
-  )
-}
-
-export function SkillRefsExample({
-  variant = 'text',
-}: {
-  variant?: 'text' | 'default'
-}): React.JSX.Element {
-  const { t } = useTranslation('examples')
-  const [removed, setRemoved] = useState(false)
-  return (
-    <BusinessPreviewFrame className="!min-h-0 !overflow-visible !border-0 !bg-transparent">
-      <div className="min-w-0">
-        {removed ? (
-          <Button variant="outline" onClick={() => setRemoved(false)}>
-            {t('businessPreview.skill-refs.restore')}
-          </Button>
-        ) : (
-          <ComposerSkillRefs
-            variant={variant}
-            refs={[
-              {
-                type: 'skill',
-                id: 'literature-review',
-                title: 'literature-review',
-                path: '/tmp/scholarseed-preview/skills/literature-review',
-                status: 'ready',
-                version: '1.2.0',
-              },
-            ]}
-            onRemove={() => setRemoved(true)}
-          />
-        )}
-      </div>
     </BusinessPreviewFrame>
   )
 }
@@ -2891,11 +2864,13 @@ export function ConversationMaterialExample({
               interactive ? (sampleState === 'failed' ? 'failure' : 'success') : undefined
             }
             className={
-              material === 'clarification'
-                ? '!min-h-0 [&_[data-testid=hil-dock]]:flex-none [&_[data-testid=hil-card]]:!flex-none [&_[data-testid=hil-question-scroll-area]]:!h-auto [&_[data-testid=hil-question-scroll-area]]:max-h-[var(--reference-picker-max-height)]'
-                : material === 'plan'
-                  ? '!min-h-0 !overflow-visible !border-0 !bg-transparent'
-                  : 'h-[560px]'
+              recordOptions
+                ? '!min-h-0 !overflow-visible'
+                : material === 'clarification'
+                  ? '!min-h-0 [&_[data-testid=hil-dock]]:flex-none [&_[data-testid=hil-card]]:!flex-none [&_[data-testid=hil-question-scroll-area]]:!h-auto [&_[data-testid=hil-question-scroll-area]]:max-h-[var(--reference-picker-max-height)]'
+                  : material === 'plan'
+                    ? '!min-h-0 !overflow-visible !border-0 !bg-transparent'
+                    : 'h-[560px]'
             }
           >
             {interactive ? (
@@ -2910,9 +2885,11 @@ export function ConversationMaterialExample({
                 <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
                   <Stream />
                 </div>
-                <ConversationControls>
-                  <Composer surface="assistant" />
-                </ConversationControls>
+                {!recordOptions && (
+                  <ConversationControls>
+                    <Composer surface="assistant" />
+                  </ConversationControls>
+                )}
               </div>
             ) : material === 'plan' ? (
               <TodoPanel compact currentTurnOnly continueDisabled />
@@ -2967,6 +2944,7 @@ function BusinessMaterialScenes({
     | 'composer'
     | 'session-artifacts'
     | 'stream'
+    | 'model-menu'
   reference?: SceneReference
 }): React.JSX.Element {
   const { t } = useTranslation('examples')
@@ -2983,6 +2961,7 @@ function BusinessMaterialScenes({
     'account-panel': [
       {
         id: 'account-panel:account',
+        fullWidth: true,
         labelKey: 'businessPreview.account-panel.account.label',
         descriptionKey: 'businessPreview.account-panel.account.description',
         sample: <AccountPanelExample />,
@@ -2990,6 +2969,7 @@ function BusinessMaterialScenes({
       },
       {
         id: 'account-panel:developer',
+        fullWidth: true,
         labelKey: 'businessPreview.account-panel.developer.label',
         descriptionKey: 'businessPreview.account-panel.developer.description',
         sample: <AccountPanelExample initialPage="developer" />,
@@ -3112,22 +3092,6 @@ function BusinessMaterialScenes({
         descriptionKey: 'businessPreview.sidebar.navigation.description',
         sample: <SidebarExample />,
         code: businessExampleCode('SidebarExample', ''),
-      },
-    ],
-    'skill-refs': [
-      {
-        id: 'skill-refs:text',
-        labelKey: 'businessPreview.skill-refs.text.label',
-        descriptionKey: 'businessPreview.skill-refs.text.description',
-        sample: <SkillRefsExample />,
-        code: businessExampleCode('SkillRefsExample', ''),
-      },
-      {
-        id: 'skill-refs:card',
-        labelKey: 'businessPreview.skill-refs.card.label',
-        descriptionKey: 'businessPreview.skill-refs.card.description',
-        sample: <SkillRefsExample variant="default" />,
-        code: businessExampleCode('SkillRefsExample', 'variant="default"'),
       },
     ],
     'status-strip': [
@@ -3333,7 +3297,6 @@ export function ComponentSample({ id }: { id: string }): ReactNode {
       />
     ),
     sidebar: <SidebarExample />,
-    'skill-refs': <SkillRefsExample />,
     'status-strip': <StatusStripExample />,
     stream: <StreamExample />,
     'task-monitor': <TaskMonitorExample />,
@@ -3514,7 +3477,7 @@ export function ComponentsPage({
       activeExample
     ) ||
     businessMenuItems.some((item) => item.id === activeExample) ||
-    ['composer', 'session-artifacts', 'stream'].includes(activeExample) ||
+    ['composer', 'session-artifacts', 'stream', 'model-menu'].includes(activeExample) ||
     Boolean(researchKind) ||
     activeExample.startsWith('markdown-') ||
     [
@@ -3828,13 +3791,6 @@ export function ComponentsPage({
           )}
         </section>
 
-        <section className={exampleSectionClass('skill-refs', activeExample)} id="skill-refs">
-          <h2>{t('menu.skill-refs')}</h2>
-          {activeExample === 'skill-refs' && (
-            <BusinessMaterialScenes kind="skill-refs" reference={sceneReference} />
-          )}
-        </section>
-
         <section className={exampleSectionClass('status-strip', activeExample)} id="status-strip">
           <h2>{t('menu.status-strip')}</h2>
           {activeExample === 'status-strip' && (
@@ -3970,6 +3926,7 @@ export function ComponentsPage({
               variants={[
                 {
                   id: 'transition-progress:0',
+                  fullWidth: true,
                   labelKey: 'atomicPreview.transition-progress.v0.label',
                   descriptionKey: 'atomicPreview.transition-progress.v0.description',
                   sample: (
@@ -3989,6 +3946,7 @@ export function ComponentsPage({
                 },
                 {
                   id: 'transition-progress:1',
+                  fullWidth: true,
                   labelKey: 'atomicPreview.transition-progress.v1.label',
                   descriptionKey: 'atomicPreview.transition-progress.v1.description',
                   sample: (
@@ -4008,6 +3966,7 @@ export function ComponentsPage({
                 },
                 {
                   id: 'transition-progress:2',
+                  fullWidth: true,
                   labelKey: 'atomicPreview.transition-progress.v2.label',
                   descriptionKey: 'atomicPreview.transition-progress.v2.description',
                   sample: (
@@ -4030,6 +3989,7 @@ export function ComponentsPage({
                 },
                 {
                   id: 'transition-progress:3',
+                  fullWidth: true,
                   labelKey: 'atomicPreview.transition-progress.v3.label',
                   descriptionKey: 'atomicPreview.transition-progress.v3.description',
                   sample: (
@@ -5074,18 +5034,20 @@ export function ComponentsPage({
         data-testid="component-list-layout"
       >
         <aside
-          className="grid h-full min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] gap-[var(--space-3)] overflow-hidden rounded-[var(--radius-4)] border border-[var(--card-border)] bg-[var(--bg-white-default)] shadow-[var(--shadow-1-center)]"
+          className="grid h-full min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] gap-[var(--space-3)] overflow-hidden border-0 bg-transparent shadow-none group/component-directory"
           aria-label={t('shell.menu')}
         >
           <div className="grid min-w-0 gap-[var(--space-3)] px-[var(--space-3)] pt-[var(--space-3)]">
-            <div className="text-[13px] font-[var(--fw-medium)] uppercase leading-[var(--lh-caption)] text-[var(--text-secondary)]">
-              {externalNavigation?.title ?? t('shell.menu')}
-            </div>
+            {externalNavigation?.category !== 'conversation' && (
+              <div className="text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)]">
+                {externalNavigation?.title ?? t('shell.menu')}
+              </div>
+            )}
             {externalNavigation?.renderDirectoryHeader?.()}
           </div>
           <ScrollArea
             overlay
-            className="h-full min-h-0 min-w-0"
+            className="h-full min-h-0 min-w-0 [&>[role=scrollbar]]:invisible group-hover/component-directory:[&>[role=scrollbar]]:visible focus-within:[&>[role=scrollbar]]:visible"
             viewportClassName="h-full px-[var(--space-3)] pb-[var(--space-3)]"
             data-testid="component-menu-scroll"
             viewportProps={{ 'data-testid': 'component-menu-viewport' }}

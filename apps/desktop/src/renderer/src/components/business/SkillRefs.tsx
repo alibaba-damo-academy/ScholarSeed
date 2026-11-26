@@ -32,6 +32,7 @@ export function ComposerSkillRefs({
             icon={<Hammer size={12} strokeWidth={1.5} />}
             label={ref.title}
             closeLabel={t('skills.removeNamed', { title: ref.title })}
+            allowTextRemoval
             onClose={onRemove ? () => onRemove(index) : undefined}
           />
         </div>

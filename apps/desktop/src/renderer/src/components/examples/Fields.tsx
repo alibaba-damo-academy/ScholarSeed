@@ -1,3 +1,4 @@
+import { sizeOptions } from './Sizes'
 import { useState, type ReactNode } from 'react'
 import { RotateCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -63,11 +64,6 @@ const STATE_LABELS = {
   invalid: 'atomicRevision.error',
   checked: 'atomicPreview.checkbox.v1.label',
   disabledChecked: 'atomicPreview.switch.v5.label',
-} as const
-const SIZE_LABELS = {
-  sm: 'atomicRevision.fieldSizes.sm',
-  md: 'atomicRevision.fieldSizes.md',
-  standard: 'atomicRevision.fieldSizes.standard',
 } as const
 
 export function FieldSample({
@@ -378,18 +374,24 @@ export function FieldScenes({
   reference?: SceneReference
 }): ReactNode {
   const { t } = useTranslation('examples')
-  const [size, setSize] = useState<FieldSize>('md')
+  const defaultSize = kind === 'textarea' ? 'sm' : kind === 'select' ? 'standard' : 'md'
+  const [size, setSize] = useState<FieldSize>(defaultSize)
   const [state, setState] = useState<FieldState>('normal')
   const [revision, setRevision] = useState(0)
   const [showLimit, setShowLimit] = useState(false)
   const [labelSize, setLabelSize] = useState<'small' | 'medium'>('medium')
   const sized = kind !== 'radio' && kind !== 'switch' && kind !== 'slider' && kind !== 'input-otp'
-  const sizes = kind === 'checkbox' ? FIELD_SIZES.slice(0, 2) : FIELD_SIZES
+  const sizes =
+    kind === 'checkbox' || kind === 'loading'
+      ? FIELD_SIZES.slice(0, 2)
+      : kind === 'textarea' || kind === 'select'
+        ? ['sm', 'standard']
+        : FIELD_SIZES
   return (
     <div className="grid min-w-0 gap-[var(--space-4)]">
       <ExampleControls
         onReset={() => {
-          setSize('md')
+          setSize(defaultSize)
           setState('normal')
           setShowLimit(false)
           setLabelSize('medium')
@@ -400,7 +402,17 @@ export function FieldScenes({
           <ExampleChoice
             label={t('buttonPreview.controls.size')}
             value={size}
-            options={sizes.map((value) => ({ value, label: t(SIZE_LABELS[value]) }))}
+            options={sizeOptions(
+              t,
+              kind === 'checkbox'
+                ? 'checkbox'
+                : kind === 'textarea'
+                  ? 'textarea'
+                  : kind === 'loading'
+                    ? 'loading'
+                    : 'control',
+              sizes
+            )}
             onChange={(value) => setSize(FIELD_SIZES.find((size) => size === value) ?? 'md')}
           />
         )}
@@ -432,10 +444,7 @@ export function FieldScenes({
           <ExampleChoice
             label={t('atomicRevision.labelSize')}
             value={labelSize}
-            options={['small', 'medium'].map((value) => ({
-              value,
-              label: t(value === 'small' ? 'atomicRevision.small' : 'atomicRevision.medium'),
-            }))}
+            options={sizeOptions(t, 'typography', ['small', 'medium'])}
             onChange={(value) => setLabelSize(value === 'small' ? 'small' : 'medium')}
           />
         )}
@@ -516,10 +525,7 @@ export function LabelFormScenes({ reference }: { reference?: SceneReference }): 
         <ExampleChoice
           label={t('buttonPreview.controls.size')}
           value={size}
-          options={['small', 'medium'].map((value) => ({
-            value,
-            label: t(value === 'small' ? 'atomicRevision.small' : 'atomicRevision.medium'),
-          }))}
+          options={sizeOptions(t, 'typography', ['small', 'medium'])}
           onChange={(value) => setSize(value === 'small' ? 'small' : 'medium')}
         />
         <div className="flex items-center gap-[var(--space-2)]">

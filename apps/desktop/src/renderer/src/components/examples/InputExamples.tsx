@@ -1,3 +1,4 @@
+import { sizeOptions } from './Sizes'
 import { useState, type ReactNode } from 'react'
 import { BookOpen, NotebookPen, FileText, Highlighter, ZoomIn } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -107,10 +108,7 @@ export function ResearchToggleScenes({ reference }: { reference?: SceneReference
           <ExampleChoice
             label={t('buttonPreview.controls.size')}
             value={size}
-            options={[
-              { value: 'sm', label: t('atomicRevision.small') },
-              { value: 'lg', label: t('atomicRevision.large') },
-            ]}
+            options={sizeOptions(t, 'control', ['sm', 'lg'])}
             onChange={(value) => setSize(value === 'lg' ? 'lg' : 'sm')}
           />
         </ExampleControls>
