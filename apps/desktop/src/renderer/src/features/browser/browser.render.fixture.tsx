@@ -664,7 +664,7 @@ export function Fixture() {
           <Button>Animated overlay</Button>
         </TooltipTrigger>
         <TooltipContent
-          style={{ animation: 'vds-tooltip-in var(--vds-duration-fast) ease-out both paused' }}
+          style={{ animation: 'vds-tooltip-in var(--duration-fast) ease-out both paused' }}
         >
           Animated browser tooltip
         </TooltipContent>

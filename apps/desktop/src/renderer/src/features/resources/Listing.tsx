@@ -205,7 +205,7 @@ function ProjectResourceListing(): React.JSX.Element {
           <IconButton
             variant="ghost"
             size="sm"
-            className="!text-[var(--vds-icon-outline-default)] aria-expanded:!bg-[var(--vds-bg-gray-active)]"
+            className="!text-[var(--icon-outline-default)] aria-expanded:!bg-[var(--bg-gray-active)]"
             label={resourceText('panel.createIn', { name: directory })}
             icon={<Plus />}
           />
@@ -267,14 +267,14 @@ function ProjectResourceListing(): React.JSX.Element {
         {createMenu('')}
       </LibraryToolbar>
       <div
-        className="min-h-0 min-w-0 flex-1 overflow-auto rounded-[var(--vds-radius-6)] border border-[var(--vds-divider-default)]"
+        className="min-h-0 min-w-0 flex-1 overflow-auto rounded-[var(--radius-6)] border border-[var(--divider-default)]"
         role="region"
         aria-label={t('materials')}
         aria-busy={loading || undefined}
         tabIndex={0}
       >
         <Table
-          className={`${LIBRARY_TABLE_CLASS} min-w-[var(--vds-library-material-width)] [&_th:first-child]:!w-[calc(var(--vds-library-name-column)_-_var(--vds-library-material-action-column))] [&_th:last-child]:!w-[var(--vds-library-material-action-column)] [&_th_button]:!text-[var(--vds-text-tertiary)]`}
+          className={`${LIBRARY_TABLE_CLASS} min-w-[var(--library-material-width)] [&_th:first-child]:!w-[calc(var(--library-name-column)_-_var(--library-material-action-column))] [&_th:last-child]:!w-[var(--library-material-action-column)] [&_th_button]:!text-[var(--text-tertiary)]`}
         >
           <TableHeader>
             <TableRow>
@@ -329,7 +329,7 @@ function ProjectResourceListing(): React.JSX.Element {
               return (
                 <React.Fragment key={node.path}>
                   <TableRow
-                    className="group/material hover:!bg-[var(--vds-bg-gray-hover)]"
+                    className="group/material hover:!bg-[var(--bg-gray-hover)]"
                     key={node.path}
                     data-testid={`material-${node.path}`}
                     data-version-ready={node.version !== undefined || undefined}
@@ -343,8 +343,8 @@ function ProjectResourceListing(): React.JSX.Element {
                   >
                     <TableCell>
                       <div
-                        className="flex min-w-0 items-center gap-[var(--vds-space-1)] pl-[calc(var(--vds-library-tree-depth)*var(--vds-material-tree-indent))]"
-                        style={{ '--vds-library-tree-depth': depth } as React.CSSProperties}
+                        className="flex min-w-0 items-center gap-[var(--space-1)] pl-[calc(var(--library-tree-depth)*var(--material-tree-indent))]"
+                        style={{ '--library-tree-depth': depth } as React.CSSProperties}
                       >
                         {draft?.mode === 'rename' && draft.target === node.path ? (
                           editor()
@@ -377,24 +377,24 @@ function ProjectResourceListing(): React.JSX.Element {
                         )}
                       </div>
                     </TableCell>
-                    <TableCell className="!text-[var(--vds-text-tertiary)]">
+                    <TableCell className="!text-[var(--text-tertiary)]">
                       {typeLabel(node)}
                     </TableCell>
-                    <TableCell className="!text-[var(--vds-text-tertiary)]">
+                    <TableCell className="!text-[var(--text-tertiary)]">
                       {sourceLabel(node)}
                     </TableCell>
-                    <TableCell className="!text-[var(--vds-text-tertiary)]">
+                    <TableCell className="!text-[var(--text-tertiary)]">
                       {libraryUpdatedAt(node.updatedAt, i18n.language, Date.now(), t('justNow'))}
                     </TableCell>
-                    <TableCell className="!px-[var(--vds-space-3)]">
+                    <TableCell className="!px-[var(--space-3)]">
                       <div
-                        className={`flex items-center justify-end gap-[var(--vds-space-1)] ${createDirectory === node.path || resource.nodeMenu?.path === node.path ? 'opacity-[var(--vds-opacity-full)]' : 'opacity-0 group-hover/material:opacity-[var(--vds-opacity-full)] group-focus-within/material:opacity-[var(--vds-opacity-full)]'}`}
+                        className={`flex items-center justify-end gap-[var(--space-1)] ${createDirectory === node.path || resource.nodeMenu?.path === node.path ? 'opacity-[var(--opacity-full)]' : 'opacity-0 group-hover/material:opacity-[var(--opacity-full)] group-focus-within/material:opacity-[var(--opacity-full)]'}`}
                       >
                         {node.kind === 'dir' && createMenu(node.path)}
                         <IconButton
                           variant="ghost"
                           size="sm"
-                          className="!text-[var(--vds-icon-outline-default)] aria-expanded:!bg-[var(--vds-bg-gray-active)]"
+                          className="!text-[var(--icon-outline-default)] aria-expanded:!bg-[var(--bg-gray-active)]"
                           aria-expanded={resource.nodeMenu?.path === node.path}
                           label={resourceText('panel.more', { name: node.name })}
                           icon={<EllipsisVertical />}

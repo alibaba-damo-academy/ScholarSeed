@@ -1,10 +1,10 @@
 export const CARD_HEADER =
-  'flex h-[var(--vds-control-height-lg)] min-w-0 items-center justify-between gap-[var(--vds-space-2)] border-b-[length:var(--vds-code-divider-width)] border-solid border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-hover)] px-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]'
+  'flex h-[var(--control-height-lg)] min-w-0 items-center justify-between gap-[var(--space-2)] border-b-[length:var(--code-divider-width)] border-solid border-[var(--divider-default)] bg-[var(--bg-gray-hover)] px-[var(--space-3)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]'
 export const CARD_ACTIONS =
-  'ml-auto flex shrink-0 items-center gap-[var(--vds-space-2)] opacity-0 pointer-events-none group-hover/conversation-card:opacity-[var(--vds-opacity-full)] group-hover/conversation-card:pointer-events-auto group-focus-within/conversation-card:opacity-[var(--vds-opacity-full)] group-focus-within/conversation-card:pointer-events-auto [@media(hover:none)]:opacity-[var(--vds-opacity-full)] [@media(hover:none)]:pointer-events-auto'
-export const CARD_TABS = '!h-[var(--vds-control-height-sm)] !py-0'
+  'ml-auto flex shrink-0 items-center gap-[var(--space-2)] opacity-0 pointer-events-none group-hover/conversation-card:opacity-[var(--opacity-full)] group-hover/conversation-card:pointer-events-auto group-focus-within/conversation-card:opacity-[var(--opacity-full)] group-focus-within/conversation-card:pointer-events-auto [@media(hover:none)]:opacity-[var(--opacity-full)] [@media(hover:none)]:pointer-events-auto'
+export const CARD_TABS = '!h-[var(--control-height-sm)] !py-0'
 export const CARD_TAB =
-  '!h-[var(--vds-control-height-sm)] min-h-0 py-0 !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !font-[var(--vds-fw-regular)] data-[state=active]:!font-[var(--vds-fw-medium)] aria-pressed:!font-[var(--vds-fw-medium)]'
+  '!h-[var(--control-height-sm)] min-h-0 py-0 !text-[length:var(--font-body-lv1)] !leading-[var(--lh-body-lv1)] !font-[var(--fw-regular)] data-[state=active]:!font-[var(--fw-medium)] aria-pressed:!font-[var(--fw-medium)]'
 
 export type FileIconKind =
   'pdf' | 'ppt' | 'word' | 'excel' | 'image' | 'text' | 'html' | 'tsx' | 'mov' | 'zip' | 'music'

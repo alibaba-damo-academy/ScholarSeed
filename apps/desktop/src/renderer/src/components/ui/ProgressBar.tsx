@@ -57,7 +57,7 @@ export const ProgressBar = forwardRef<HTMLDivElement, ProgressBarProps>(
     const normalizedValue = normalizeProgressValue(value)
     const rootStyle: CSSProperties | undefined = indeterminate
       ? style
-      : ({ ...style, '--vds-progress-value': normalizedValue / MAX_PROGRESS } as CSSProperties)
+      : ({ ...style, '--progress-value': normalizedValue / MAX_PROGRESS } as CSSProperties)
 
     if (shape === 'circle') {
       return (
@@ -85,7 +85,7 @@ export const ProgressBar = forwardRef<HTMLDivElement, ProgressBarProps>(
               cy={RING_CENTER}
               r={RING_RADIUS}
               fill="none"
-              stroke="var(--vds-other-overlay-2)"
+              stroke="var(--other-overlay-2)"
               strokeWidth={RING_STROKE_WIDTH}
             />
             {(indeterminate || normalizedValue > MIN_PROGRESS) && (
@@ -94,7 +94,7 @@ export const ProgressBar = forwardRef<HTMLDivElement, ProgressBarProps>(
                 cy={RING_CENTER}
                 r={RING_RADIUS}
                 fill="none"
-                stroke="var(--vds-brand-bg-default)"
+                stroke="var(--brand-bg-default)"
                 strokeWidth={RING_STROKE_WIDTH}
                 strokeLinecap="round"
                 pathLength={MAX_PROGRESS}
@@ -102,7 +102,7 @@ export const ProgressBar = forwardRef<HTMLDivElement, ProgressBarProps>(
                 strokeDashoffset={
                   MAX_PROGRESS - (indeterminate ? MAX_PROGRESS / 4 : normalizedValue)
                 }
-                className="transition-[stroke-dashoffset] duration-[var(--vds-duration-fast)] ease-linear motion-reduce:transition-none"
+                className="transition-[stroke-dashoffset] duration-[var(--duration-fast)] ease-linear motion-reduce:transition-none"
               />
             )}
           </svg>
@@ -122,7 +122,7 @@ export const ProgressBar = forwardRef<HTMLDivElement, ProgressBarProps>(
       >
         {label && showLabel ? (
           <span
-            className="vds-progress-bar__label [font-family:var(--vds-font-main)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]"
+            className="vds-progress-bar__label [font-family:var(--font-main)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)]"
             id={labelId}
           >
             {label}
@@ -134,15 +134,15 @@ export const ProgressBar = forwardRef<HTMLDivElement, ProgressBarProps>(
           aria-valuemax={MAX_PROGRESS}
           aria-valuemin={MIN_PROGRESS}
           aria-valuenow={indeterminate ? undefined : normalizedValue}
-          className="vds-progress-bar__track block h-[var(--vds-progress-height)] overflow-hidden rounded-[var(--vds-radius-10)] bg-[var(--vds-progress-track)]"
+          className="vds-progress-bar__track block h-[var(--progress-height)] overflow-hidden rounded-[var(--radius-10)] bg-[var(--progress-track)]"
           role="progressbar"
         >
           <span
             className={cx(
-              'vds-progress-bar__value block h-full origin-left rounded-[inherit] bg-[var(--vds-progress-value-color)] [background-image:var(--vds-progress-value-image)] transition-transform duration-[var(--vds-duration-fast)] ease-[var(--vds-ease-standard)]',
+              'vds-progress-bar__value block h-full origin-left rounded-[inherit] bg-[var(--progress-value-color)] [background-image:var(--progress-value-image)] transition-transform duration-[var(--duration-fast)] ease-[var(--ease-standard)]',
               indeterminate
-                ? 'w-[var(--vds-progress-indeterminate-width)] animate-[vds-progress-indeterminate_var(--vds-progress-indeterminate-duration)_var(--vds-ease-standard)_infinite] [transform:translateX(var(--vds-progress-indeterminate-start))]'
-                : 'w-full [transform:scaleX(var(--vds-progress-value))]'
+                ? 'w-[var(--progress-indeterminate-width)] animate-[vds-progress-indeterminate_var(--progress-indeterminate-duration)_var(--ease-standard)_infinite] [transform:translateX(var(--progress-indeterminate-start))]'
+                : 'w-full [transform:scaleX(var(--progress-value))]'
             )}
           />
         </span>
@@ -179,7 +179,7 @@ export const Progress = forwardRef<HTMLDivElement, ProgressProps>(
         <ProgressBar
           className={cx(`vds-progress--${size}`, progressClassName, className)}
           ref={ref}
-          style={{ ...style, '--vds-progress-value-color': progressColor } as CSSProperties}
+          style={{ ...style, '--progress-value-color': progressColor } as CSSProperties}
           value={normalizedValue}
           {...props}
         />
@@ -191,21 +191,21 @@ export const Progress = forwardRef<HTMLDivElement, ProgressProps>(
         className={cx(progressCardClassName({ className }), progressCardStyleClassName())}
         data-tone={tone}
       >
-        <div className="vds-progress-card__header flex items-start justify-between gap-[var(--vds-space-3)]">
+        <div className="vds-progress-card__header flex items-start justify-between gap-[var(--space-3)]">
           <div className="vds-progress-card__copy min-w-0">
             {title ? (
-              <h3 className="vds-progress-card__title m-0 text-[length:var(--vds-font-body-lv2)] font-medium leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
+              <h3 className="vds-progress-card__title m-0 text-[length:var(--font-body-lv2)] font-medium leading-[var(--lh-body-lv2)] text-[var(--text-primary)]">
                 {title}
               </h3>
             ) : null}
             {subtitle ? (
-              <p className="vds-progress-card__subtitle m-0 overflow-hidden truncate text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
+              <p className="vds-progress-card__subtitle m-0 overflow-hidden truncate text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)]">
                 {subtitle}
               </p>
             ) : null}
           </div>
           {showPercentage ? (
-            <span className="vds-progress-card__percent shrink-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+            <span className="vds-progress-card__percent shrink-0 text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]">
               {Math.round(normalizedValue)}%
             </span>
           ) : null}
@@ -213,7 +213,7 @@ export const Progress = forwardRef<HTMLDivElement, ProgressProps>(
         <ProgressBar
           className={cx(`vds-progress--${size}`, progressClassName)}
           ref={ref}
-          style={{ ...style, '--vds-progress-value-color': progressColor } as CSSProperties}
+          style={{ ...style, '--progress-value-color': progressColor } as CSSProperties}
           value={normalizedValue}
           {...props}
         />

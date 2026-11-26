@@ -305,7 +305,7 @@ test('artifact cards constrain imported titles and keep both open actions reacha
         (element) => getComputedStyle(element).backgroundColor
       )
       const hoverShadow = await receipt.evaluate((element) =>
-        getComputedStyle(element).getPropertyValue('--vds-shadow-1-center').trim()
+        getComputedStyle(element).getPropertyValue('--shadow-1-center').trim()
       )
       await receipt.getByTestId('artifact-open').hover()
       await expect(receipt).toHaveCSS('--tw-shadow', hoverShadow)

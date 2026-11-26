@@ -165,7 +165,7 @@ export function MarkdownScenes({
   const [category, setCategory] = useState<MarkdownKind>(kind ?? 'text')
   const scenes = (markdownTypes.find((item) => item.id === category) ?? markdownTypes[0]).scenes
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-8)]">
+    <div className="grid min-w-0 gap-[var(--space-8)]">
       <ExampleCategories
         label={t('contextExamples.categories')}
         value={category}
@@ -223,14 +223,14 @@ export function MarkdownScenes({
 export function MarkdownComposition(): JSX.Element {
   const { t } = useTranslation('examples')
   return (
-    <article data-testid="markdown-composition" className="grid min-w-0 gap-[var(--vds-space-6)]">
+    <article data-testid="markdown-composition" className="grid min-w-0 gap-[var(--space-6)]">
       {markdownTypes.map((item) => (
         <section
           key={item.id}
           data-markdown-type={item.id}
-          className="grid min-w-0 gap-[var(--vds-space-3)]"
+          className="grid min-w-0 gap-[var(--space-3)]"
         >
-          <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-secondary)]">
+          <h3 className="m-0 text-[length:var(--font-body-lv2)] font-[var(--fw-medium)] text-[var(--text-secondary)]">
             {t(item.labelKey)}
           </h3>
           {item.id === 'charts' ? (

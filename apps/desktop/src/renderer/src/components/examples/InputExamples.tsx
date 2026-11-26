@@ -192,7 +192,7 @@ export function ResearchCommandSample({ dialog = false }: { dialog?: boolean }):
     setOpen(false)
   }
   return (
-    <div className="grid gap-[var(--vds-space-4)]">
+    <div className="grid gap-[var(--space-4)]">
       {dialog ? (
         <>
           <UI.Button className="w-fit" variant="outline" onClick={() => setOpen(true)}>

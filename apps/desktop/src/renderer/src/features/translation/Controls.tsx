@@ -28,7 +28,7 @@ import { useTranslationText } from './text'
 
 const MODEL_SETTINGS_OPTION = 'model-settings'
 const TRANSLATION_SETTINGS_OPTION = 'translation-settings'
-const documentSelectWidth = '!w-[var(--vds-layout-pdf-translation-select-width)]'
+const documentSelectWidth = '!w-[var(--layout-pdf-translation-select-width)]'
 
 export function EnginePicker({
   value,
@@ -74,8 +74,8 @@ export function EnginePicker({
         aria-label={text('chooseEngine')}
         className={
           compact
-            ? '!min-w-0 max-w-[var(--vds-layout-pdf-selection-model-min-width)] flex-1 !gap-[var(--vds-space-1)] !px-[var(--vds-space-2)] disabled:!bg-transparent'
-            : `${documentSettings ? documentSelectWidth : '!w-auto'} !min-w-0 !px-[var(--vds-space-2)]`
+            ? '!min-w-0 max-w-[var(--layout-pdf-selection-model-min-width)] flex-1 !gap-[var(--space-1)] !px-[var(--space-2)] disabled:!bg-transparent'
+            : `${documentSettings ? documentSelectWidth : '!w-auto'} !min-w-0 !px-[var(--space-2)]`
         }
       >
         <SelectValue>
@@ -90,7 +90,7 @@ export function EnginePicker({
       </SelectTrigger>
       <SelectContent
         minWidth={240}
-        className="max-h-[var(--vds-layout-pdf-panel-width)] overflow-y-auto whitespace-nowrap [&_.vds-select__item-label]:truncate"
+        className="max-h-[var(--layout-pdf-panel-width)] overflow-y-auto whitespace-nowrap [&_.vds-select__item-label]:truncate"
       >
         <SelectGroup>
           <SelectLabel>{text('ai')}</SelectLabel>
@@ -123,7 +123,7 @@ export function EnginePicker({
                   {needsConfiguration && (
                     <ArrowUpRight
                       aria-hidden="true"
-                      className="invisible absolute right-[var(--vds-space-2)] top-1/2 size-[var(--vds-icon-7)] -translate-y-1/2 text-[var(--vds-brand-text-primary)] group-hover:visible group-focus-visible:visible"
+                      className="invisible absolute right-[var(--space-2)] top-1/2 size-[var(--icon-7)] -translate-y-1/2 text-[var(--brand-text-primary)] group-hover:visible group-focus-visible:visible"
                     />
                   )}
                 </SelectItem>
@@ -172,7 +172,7 @@ export function TranslationControls({
     >
       <SelectTrigger
         aria-label={text(source ? 'sourceLanguage' : 'targetLanguage')}
-        className={`${source && group === 'languages' ? documentSelectWidth : '!w-auto'} !min-w-0 !px-[var(--vds-space-2)] ${compact ? '!gap-[var(--vds-space-1)] disabled:!bg-transparent' : ''}`}
+        className={`${source && group === 'languages' ? documentSelectWidth : '!w-auto'} !min-w-0 !px-[var(--space-2)] ${compact ? '!gap-[var(--space-1)] disabled:!bg-transparent' : ''}`}
       >
         <SelectValue>{text(`languages.${source ? value.source : value.target}`)}</SelectValue>
       </SelectTrigger>
@@ -193,7 +193,7 @@ export function TranslationControls({
           <IconButton
             size="sm"
             variant="ghost"
-            className={compact ? '[&_svg]:!text-[var(--vds-icon-outline-default)]' : undefined}
+            className={compact ? '[&_svg]:!text-[var(--icon-outline-default)]' : undefined}
             label={text('refresh')}
             icon={<RefreshCw />}
             disabled={disabled}
@@ -205,7 +205,7 @@ export function TranslationControls({
             data-testid="translation-refresh-pending"
             aria-hidden="true"
             tone="neutral"
-            className="pointer-events-none absolute right-0 top-0 text-[var(--vds-brand-bg-default)]"
+            className="pointer-events-none absolute right-0 top-0 text-[var(--brand-bg-default)]"
           />
         )}
       </span>
@@ -214,12 +214,12 @@ export function TranslationControls({
     <div
       className={
         compact
-          ? 'flex min-w-0 flex-1 flex-wrap items-center gap-[var(--vds-space-2)]'
-          : 'flex min-w-0 flex-wrap items-center gap-[var(--vds-space-1)]'
+          ? 'flex min-w-0 flex-1 flex-wrap items-center gap-[var(--space-2)]'
+          : 'flex min-w-0 flex-wrap items-center gap-[var(--space-1)]'
       }
       data-testid="translation-controls"
     >
-      <div className={compact ? 'flex min-w-0 items-center gap-[var(--vds-space-2)]' : 'contents'}>
+      <div className={compact ? 'flex min-w-0 items-center gap-[var(--space-2)]' : 'contents'}>
         {group !== 'languages' && (
           <EnginePicker
             compact={compact}
@@ -236,7 +236,7 @@ export function TranslationControls({
               <IconButton
                 size="sm"
                 variant="ghost"
-                className={compact ? '!w-[var(--vds-control-height-xs)]' : undefined}
+                className={compact ? '!w-[var(--control-height-xs)]' : undefined}
                 label={text('swap')}
                 icon={<ArrowLeftRight />}
                 disabled={
@@ -253,7 +253,7 @@ export function TranslationControls({
         )}
       </div>
       {group === 'engine' ? null : compact ? (
-        <div className="ml-auto flex shrink-0 items-center gap-[var(--vds-space-half)]">
+        <div className="ml-auto flex shrink-0 items-center gap-[var(--space-half)]">
           {refresh}
           {trailingActions}
         </div>
@@ -266,7 +266,7 @@ export function TranslationControls({
       {group !== 'engine' && changed && (
         <span
           role="status"
-          className="min-w-0 basis-full text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-placeholder)]"
+          className="min-w-0 basis-full text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] text-[var(--text-placeholder)]"
         >
           {appliedTarget
             ? t('translation.changedTarget', { language: text(`languages.${appliedTarget}`) })

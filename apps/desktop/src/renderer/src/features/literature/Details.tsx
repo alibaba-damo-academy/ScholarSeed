@@ -73,7 +73,7 @@ export function LiteratureDetails({
   }
   return (
     <DetailsContext.Provider value={{ ports, joining, saveCopy }}>
-      <div className="h-[var(--vds-conversation-details-height)] min-w-0 overflow-hidden">
+      <div className="h-[var(--conversation-details-height)] min-w-0 overflow-hidden">
         <ResultReport View={DetailsView} result={result} authorization={context?.authorization} />
       </div>
     </DetailsContext.Provider>

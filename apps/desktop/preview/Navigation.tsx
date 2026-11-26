@@ -15,9 +15,9 @@ import { PDFE_PAGE_GROUPS, pdfeNavigationGroup } from './hierarchy.ts'
 import { pdfeTitle, pdfeNavigationScenarios, type PdfeTranslate } from './collaboration.ts'
 
 const CONTENT_CLASS = '!rounded-none !border-0 !bg-transparent !p-0'
-const ICON_CLASS = 'size-[var(--vds-icon-8)] shrink-0'
+const ICON_CLASS = 'size-[var(--icon-8)] shrink-0'
 const CHILDREN_CLASS =
-  'ml-[var(--vds-space-3)] grid min-w-0 grid-cols-1 gap-[var(--vds-space-2)] border-l border-[var(--vds-border-default)] pl-[var(--vds-space-3)]'
+  'ml-[var(--space-3)] grid min-w-0 grid-cols-1 gap-[var(--space-2)] border-l border-[var(--border-default)] pl-[var(--space-3)]'
 
 function toggleExpanded(
   current: ReadonlySet<string>,
@@ -76,24 +76,24 @@ function ScenarioButtons({
               variant="ghost"
               size="content"
               disabled={pending || !(page.target || page.host)}
-              className="col-start-1 row-start-1 w-full items-start self-stretch !whitespace-normal py-[var(--vds-space-2)] pr-[var(--vds-space-10)] text-left aria-[current=page]:!bg-[var(--vds-other-overlay-2)] aria-[current=page]:!text-[var(--vds-text-primary)]"
+              className="col-start-1 row-start-1 w-full items-start self-stretch !whitespace-normal py-[var(--space-2)] pr-[var(--space-10)] text-left aria-[current=page]:!bg-[var(--other-overlay-2)] aria-[current=page]:!text-[var(--text-primary)]"
               title={translate(current ? 'replayScene' : 'openScene')}
               onClick={() => onLaunch(page, scenario.id)}
             >
-              <span className="grid min-w-0 flex-1 grid-cols-1 gap-[var(--vds-space-1)]">
-                <span className="flex flex-wrap items-center gap-[var(--vds-space-2)]">
+              <span className="grid min-w-0 flex-1 grid-cols-1 gap-[var(--space-1)]">
+                <span className="flex flex-wrap items-center gap-[var(--space-2)]">
                   <span id={titleId}>{title}</span>
                 </span>
                 {scheduleCard && <span
                   id={hintId}
                   data-testid={hintId}
-                  className="text-[length:var(--vds-font-body-lv3)] leading-[var(--vds-lh-body-lv3)] text-[var(--vds-text-secondary)]"
+                  className="text-[length:var(--font-body-lv3)] leading-[var(--lh-body-lv3)] text-[var(--text-secondary)]"
                 >
                   {originalTitle}
                 </span>}
               </span>
             </Button>
-            <div data-pdfe-copy-tools className="pointer-events-none z-[var(--vds-z-local-control)] col-start-1 row-start-1 my-[var(--vds-space-1)] mr-[var(--vds-space-1)] grid justify-self-end self-start opacity-0 group-hover/scene:pointer-events-auto group-hover/scene:opacity-[var(--vds-pdfe-copy-action-opacity)] group-focus-within/scene:pointer-events-auto group-focus-within/scene:opacity-[var(--vds-pdfe-copy-action-opacity)]">
+            <div data-pdfe-copy-tools className="pointer-events-none z-[var(--z-local-control)] col-start-1 row-start-1 my-[var(--space-1)] mr-[var(--space-1)] grid justify-self-end self-start opacity-0 group-hover/scene:pointer-events-auto group-hover/scene:opacity-[var(--pdfe-copy-action-opacity)] group-focus-within/scene:pointer-events-auto group-focus-within/scene:opacity-[var(--pdfe-copy-action-opacity)]">
               {onCopy && (page.target || page.host) && (
                 <div>
                   <CopyButton
@@ -153,7 +153,7 @@ export function PdfeNavigation(props: {
     if (autoExpandKey === null) setExpanded(current => toggleExpanded(current, key, value))
     else setFiltered(current => ({ ...current, collapsed: toggleExpanded(current.collapsed, key, !value) }))
   }
-  return <nav aria-label={translate('navigation')} aria-busy={props.pending} className="grid min-w-0 grid-cols-1 content-start gap-[var(--vds-space-2)]">
+  return <nav aria-label={translate('navigation')} aria-busy={props.pending} className="grid min-w-0 grid-cols-1 content-start gap-[var(--space-2)]">
     {PDFE_PAGE_GROUPS.map(group => {
       const entries = pages.filter(page => pdfeNavigationGroup(page).id === group.id)
       const locations = new Map<string, { page: PreviewPage; scenario: PreviewScenario }[]>()

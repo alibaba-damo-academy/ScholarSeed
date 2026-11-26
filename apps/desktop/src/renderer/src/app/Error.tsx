@@ -66,7 +66,7 @@ export function ErrorPage({
 
   return (
     <Container
-      className={`grid min-h-0 min-w-0 place-items-center overflow-auto bg-[var(--vds-bg-app)] p-[var(--vds-layout-page-padding)]${embedded ? ' h-full flex-1' : ' min-h-screen'}`}
+      className={`grid min-h-0 min-w-0 place-items-center overflow-auto bg-[var(--bg-app)] p-[var(--layout-page-padding)]${embedded ? ' h-full flex-1' : ' min-h-screen'}`}
     >
       <Page className="w-full" width="reading">
         <PageHeader description={t('errorBoundary.description')} title={t('errorBoundary.title')} />
@@ -78,7 +78,7 @@ export function ErrorPage({
             title={t('errorBoundary.notice')}
             tone="error"
           />
-          <div className="flex flex-wrap gap-[var(--vds-layout-control-gap)]">
+          <div className="flex flex-wrap gap-[var(--layout-control-gap)]">
             {onHome && <Button onClick={onHome}>{t('navigation.returnHome')}</Button>}
             <Button onClick={onReload} variant="secondary">
               {t('errorBoundary.reload')}

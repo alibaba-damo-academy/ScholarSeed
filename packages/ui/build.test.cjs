@@ -133,16 +133,16 @@ test('official UI compiles shared card interaction states and image gallery layo
     })
     const expected = [
       ['group-hover/conversation-card:pointer-events-auto', 'pointer-events', 'auto'],
-      ['group-hover/conversation-card:opacity-[var(--vds-opacity-full)]', 'opacity', 'var(--vds-opacity-full)'],
+      ['group-hover/conversation-card:opacity-[var(--opacity-full)]', 'opacity', 'var(--opacity-full)'],
       ['group-focus-within/conversation-card:pointer-events-auto', 'pointer-events', 'auto'],
-      ['group-focus-within/conversation-card:opacity-[var(--vds-opacity-full)]', 'opacity', 'var(--vds-opacity-full)'],
+      ['group-focus-within/conversation-card:opacity-[var(--opacity-full)]', 'opacity', 'var(--opacity-full)'],
       ['[@media(hover:none)]:pointer-events-auto', 'pointer-events', 'auto', '(hover:none)'],
-      ['[@media(hover:none)]:opacity-[var(--vds-opacity-full)]', 'opacity', 'var(--vds-opacity-full)', '(hover:none)'],
-      ['top-[var(--vds-image-preview-stage-top)]', 'top', 'var(--vds-image-preview-stage-top)'],
-      ['bottom-[var(--vds-image-preview-stage-bottom)]', 'bottom', 'var(--vds-image-preview-stage-bottom)'],
-      ['inset-x-[var(--vds-image-preview-stage-inset)]', 'inset-inline', 'var(--vds-image-preview-stage-inset)'],
-      ['!size-[var(--vds-image-preview-navigation-size)]', 'width', 'var(--vds-image-preview-navigation-size)'],
-      ['!size-[var(--vds-image-preview-navigation-size)]', 'height', 'var(--vds-image-preview-navigation-size)'],
+      ['[@media(hover:none)]:opacity-[var(--opacity-full)]', 'opacity', 'var(--opacity-full)', '(hover:none)'],
+      ['top-[var(--image-preview-stage-top)]', 'top', 'var(--image-preview-stage-top)'],
+      ['bottom-[var(--image-preview-stage-bottom)]', 'bottom', 'var(--image-preview-stage-bottom)'],
+      ['inset-x-[var(--image-preview-stage-inset)]', 'inset-inline', 'var(--image-preview-stage-inset)'],
+      ['!size-[var(--image-preview-navigation-size)]', 'width', 'var(--image-preview-navigation-size)'],
+      ['!size-[var(--image-preview-navigation-size)]', 'height', 'var(--image-preview-navigation-size)'],
     ]
     assert.deepEqual(expected.filter(expectation => !hasDeclaration(...expectation)), [])
   } finally {

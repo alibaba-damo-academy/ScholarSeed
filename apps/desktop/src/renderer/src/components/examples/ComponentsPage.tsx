@@ -212,7 +212,7 @@ import {
 } from '../ui'
 
 const examplesPageClassName =
-  'box-border grid h-screen min-h-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-[var(--vds-bg-white-default)] [--vds-example-page-padding:var(--vds-space-6)] p-[var(--vds-example-page-padding)] !pr-0 font-[var(--vds-font-main)] text-[var(--vds-text-primary)] max-[860px]:[--vds-example-page-padding:var(--vds-space-4)] [&_*]:scroll-mt-[var(--vds-space-6)]'
+  'box-border grid h-screen min-h-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-[var(--bg-white-default)] [--example-page-padding:var(--space-6)] p-[var(--example-page-padding)] !pr-0 font-[var(--font-main)] text-[var(--text-primary)] max-[860px]:[--example-page-padding:var(--space-4)] [&_*]:scroll-mt-[var(--space-6)]'
 
 const commandIconPaths = {
   bell: (
@@ -276,7 +276,7 @@ function CommandDemoIcon({ name }: { name: CommandIconName }): ReactNode {
   return (
     <svg
       aria-hidden="true"
-      className="flex-none [height:16px] [width:16px] text-[var(--vds-text-tertiary)]"
+      className="flex-none [height:16px] [width:16px] text-[var(--text-tertiary)]"
       fill="none"
       stroke="currentColor"
       strokeLinecap="round"
@@ -301,13 +301,13 @@ function NavigationListItem({
   return (
     <NavigationMenuLink asChild>
       <a
-        className="block min-h-0 rounded-[var(--vds-radius-3)] p-[var(--vds-space-3)] text-[var(--vds-text-primary)] no-underline hover:bg-[var(--vds-bg-white-hover)] hover:outline-none focus-visible:bg-[var(--vds-bg-white-hover)] focus-visible:outline-none"
+        className="block min-h-0 rounded-[var(--radius-3)] p-[var(--space-3)] text-[var(--text-primary)] no-underline hover:bg-[var(--bg-white-hover)] hover:outline-none focus-visible:bg-[var(--bg-white-hover)] focus-visible:outline-none"
         href={href}
       >
-        <div className="mb-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv1)]">
+        <div className="mb-[var(--space-1)] text-[length:var(--font-body-lv1)] font-[var(--fw-medium)] leading-[var(--lh-body-lv1)]">
           {title}
         </div>
-        <p className="m-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
+        <p className="m-0 text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)]">
           {children}
         </p>
       </a>
@@ -326,11 +326,11 @@ function ImagePreviewExample(): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const [index, setIndex] = useState(0)
   return (
-    <div className="grid gap-[var(--vds-space-3)]">
-      <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)]">
+    <div className="grid gap-[var(--space-3)]">
+      <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)]">
         {t('imagePreview.title')}
       </h2>
-      <p className="text-[var(--vds-text-secondary)]">{t('imagePreview.description')}</p>
+      <p className="text-[var(--text-secondary)]">{t('imagePreview.description')}</p>
       <div>
         <Button
           onClick={() => {
@@ -358,15 +358,15 @@ function ImagePreviewExample(): React.JSX.Element {
 
 function exampleSectionClass(id: string, activeId: string): string {
   const baseClassName =
-    'min-h-0 content-start gap-[var(--vds-space-4)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)] shadow-[var(--vds-shadow-1-center)]'
+    'min-h-0 content-start gap-[var(--space-4)] rounded-[var(--radius-4)] border border-[var(--border-default)] bg-[var(--bg-white-default)] p-[var(--space-4)] shadow-[var(--shadow-1-center)]'
   return id === activeId ? `grid ${baseClassName}` : `hidden ${baseClassName}`
 }
 
 function exampleMenuItemClass(id: string, activeId: string): string {
   const baseClassName =
-    'block w-full min-w-0 cursor-pointer rounded-[var(--vds-radius-3)] border-0 bg-transparent p-[var(--vds-space-2)] text-left font-[inherit] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-secondary)] no-underline [overflow-wrap:anywhere] hover:bg-[var(--vds-surface-muted)] hover:text-[var(--vds-text-primary)] focus-visible:bg-[var(--vds-surface-muted)] focus-visible:text-[var(--vds-text-primary)] focus-visible:outline-none max-[860px]:w-auto max-[860px]:flex-none'
+    'block w-full min-w-0 cursor-pointer rounded-[var(--radius-3)] border-0 bg-transparent p-[var(--space-2)] text-left font-[inherit] text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-secondary)] no-underline [overflow-wrap:anywhere] hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)] focus-visible:bg-[var(--surface-muted)] focus-visible:text-[var(--text-primary)] focus-visible:outline-none max-[860px]:w-auto max-[860px]:flex-none'
   const activeClassName =
-    '[background:var(--vds-surface-muted)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)] shadow-[inset_3px_0_0_var(--vds-brand-6)] max-[860px]:shadow-[inset_0_-3px_0_var(--vds-brand-6)]'
+    '[background:var(--surface-muted)] font-[var(--fw-medium)] text-[var(--text-primary)] shadow-[inset_3px_0_0_var(--brand-6)] max-[860px]:shadow-[inset_0_-3px_0_var(--brand-6)]'
   return id === activeId ? `${baseClassName} ${activeClassName}` : baseClassName
 }
 
@@ -401,28 +401,28 @@ function ComponentMenuGroup({
   )
   return (
     <Collapsible
-      className={`grid gap-[var(--vds-space-1)] ${group.id === 'conversation' ? 'max-[860px]:min-h-0 max-[860px]:grid-rows-[auto_minmax(0,1fr)]' : ''}`}
+      className={`grid gap-[var(--space-1)] ${group.id === 'conversation' ? 'max-[860px]:min-h-0 max-[860px]:grid-rows-[auto_minmax(0,1fr)]' : ''}`}
       onOpenChange={onOpenChange}
       open={open}
     >
-      <CollapsibleTrigger className="group flex min-h-0 w-full items-center justify-between gap-[var(--vds-space-2)] rounded-[var(--vds-radius-3)] border-0 bg-transparent !px-[var(--vds-space-3)] !py-[var(--vds-space-2)] text-left shadow-none hover:bg-[var(--vds-surface-muted)] focus-visible:bg-[var(--vds-surface-muted)] focus-visible:outline-none">
+      <CollapsibleTrigger className="group flex min-h-0 w-full items-center justify-between gap-[var(--space-2)] rounded-[var(--radius-3)] border-0 bg-transparent !px-[var(--space-3)] !py-[var(--space-2)] text-left shadow-none hover:bg-[var(--surface-muted)] focus-visible:bg-[var(--surface-muted)] focus-visible:outline-none">
         <span className="grid min-w-0 gap-0.5">
-          <span className="text-[13px] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-primary)]">
+          <span className="text-[13px] font-[var(--fw-medium)] leading-[var(--lh-caption)] text-[var(--text-primary)]">
             {t(group.titleKey)}
           </span>
-          <span className="truncate text-[11px] leading-[1.3] text-[var(--vds-text-tertiary)]">
+          <span className="truncate text-[11px] leading-[1.3] text-[var(--text-tertiary)]">
             {group.subtitle}
           </span>
         </span>
         <span
-          className="shrink-0 text-[12px] text-[var(--vds-text-tertiary)] transition-transform group-data-[state=open]:rotate-90"
+          className="shrink-0 text-[12px] text-[var(--text-tertiary)] transition-transform group-data-[state=open]:rotate-90"
           aria-hidden
         >
           ›
         </span>
       </CollapsibleTrigger>
       <CollapsibleContent
-        className={`grid min-h-0 gap-[var(--vds-space-1)] border-0 bg-transparent p-0 pl-[var(--vds-space-1)] shadow-none ${group.id === 'conversation' ? 'max-[860px]:overflow-y-auto' : ''}`}
+        className={`grid min-h-0 gap-[var(--space-1)] border-0 bg-transparent p-0 pl-[var(--space-1)] shadow-none ${group.id === 'conversation' ? 'max-[860px]:overflow-y-auto' : ''}`}
       >
         {group.id === 'conversation' ? (
           <ConversationDirectory activeId={activeExample} onSelect={onSelect} />
@@ -467,11 +467,11 @@ function extractSectionCode(source: string, id: string): string {
 function CodePreview({ code }: { code: string }): React.JSX.Element {
   const { t } = useTranslation('examples')
   return (
-    <details className="min-w-0 pt-[var(--vds-space-1)]" open>
-      <summary className="w-max max-w-full cursor-pointer list-outside text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-secondary)] hover:text-[var(--vds-text-primary)] focus-visible:text-[var(--vds-text-primary)] focus-visible:outline-none">
+    <details className="min-w-0 pt-[var(--space-1)]" open>
+      <summary className="w-max max-w-full cursor-pointer list-outside text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:text-[var(--text-primary)] focus-visible:outline-none">
         {t('shell.code')}
       </summary>
-      <pre className="m-0 mt-5 max-h-[420px] max-w-full overflow-auto whitespace-pre rounded-[var(--vds-radius-3)] border border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)] p-[var(--vds-space-3)] font-[var(--vds-font-mono)] text-[13px] leading-[1.7] text-[var(--vds-text-primary)] [tab-size:2] [&_code]:text-[13px]">
+      <pre className="m-0 mt-5 max-h-[420px] max-w-full overflow-auto whitespace-pre rounded-[var(--radius-3)] border border-[var(--border-default)] bg-[var(--surface-muted)] p-[var(--space-3)] font-[var(--font-code)] text-[13px] leading-[1.7] text-[var(--text-primary)] [tab-size:2] [&_code]:text-[13px]">
         <code>{code}</code>
       </pre>
     </details>
@@ -644,12 +644,12 @@ export function AttachmentsExample({
       data-attachment-scene={scene}
       className={
         scene === 'after'
-          ? 'flex min-w-0 flex-col items-end gap-[var(--vds-space-3)]'
+          ? 'flex min-w-0 flex-col items-end gap-[var(--space-3)]'
           : scene === 'before' && referenceKind === 'mixed'
-            ? 'flex min-w-0 flex-nowrap items-center gap-[var(--vds-composer-attachment-gap)] overflow-x-auto p-[var(--vds-space-1)] [&>*]:shrink-0'
+            ? 'flex min-w-0 flex-nowrap items-center gap-[var(--composer-attachment-gap)] overflow-x-auto p-[var(--space-1)] [&>*]:shrink-0'
             : scene
-              ? 'grid min-w-0 gap-[var(--vds-space-3)]'
-              : 'grid min-w-0 gap-[var(--vds-space-3)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)]'
+              ? 'grid min-w-0 gap-[var(--space-3)]'
+              : 'grid min-w-0 gap-[var(--space-3)] rounded-[var(--radius-4)] border border-[var(--border-default)] bg-[var(--bg-white-default)] p-[var(--space-4)]'
       }
     >
       {showImages && (
@@ -657,7 +657,7 @@ export function AttachmentsExample({
           {scene !== 'after' && (
             <>
               {!scene && (
-                <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)]">
+                <h3 className="m-0 text-[length:var(--font-body-lv2)] font-[var(--fw-medium)]">
                   {t(imagesOnly ? 'attachments.beforeSend' : 'attachments.imagesDraft')}
                 </h3>
               )}
@@ -672,7 +672,7 @@ export function AttachmentsExample({
                 />
               </ScrollArea>
               {!scene && (
-                <p className="m-0 text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+                <p className="m-0 text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
                   {t('attachments.imagesHelp')}
                 </p>
               )}
@@ -681,7 +681,7 @@ export function AttachmentsExample({
           {scene !== 'before' && (
             <>
               {!scene && (
-                <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)]">
+                <h3 className="m-0 text-[length:var(--font-body-lv2)] font-[var(--fw-medium)]">
                   {t(imagesOnly ? 'attachments.afterSend' : 'attachments.imagesSent')}
                 </h3>
               )}
@@ -714,7 +714,7 @@ export function AttachmentsExample({
               {scene !== 'after' && (
                 <>
                   {!scene && (
-                    <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)]">
+                    <h3 className="m-0 text-[length:var(--font-body-lv2)] font-[var(--fw-medium)]">
                       {t(filesOnly ? 'attachments.beforeSend' : 'attachments.filesTitle')}
                     </h3>
                   )}
@@ -739,7 +739,7 @@ export function AttachmentsExample({
               {scene !== 'before' && (
                 <>
                   {!scene && (
-                    <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)]">
+                    <h3 className="m-0 text-[length:var(--font-body-lv2)] font-[var(--fw-medium)]">
                       {t(filesOnly ? 'attachments.afterSend' : 'attachments.filesSent')}
                     </h3>
                   )}
@@ -766,7 +766,7 @@ export function AttachmentsExample({
                         <IconButton
                           size="xs"
                           variant="ghost"
-                          className="!rounded-[var(--vds-radius-2)] hover:!bg-[var(--vds-bg-white-hover-transparent)]"
+                          className="!rounded-[var(--radius-2)] hover:!bg-[var(--bg-white-hover-transparent)]"
                           label={assistantText('attachments.actions', { title: ref.title })}
                           icon={<EllipsisVertical size={12} strokeWidth={1.5} />}
                           onClick={() => setMessage({ kind: 'opened', title: ref.title })}
@@ -777,7 +777,7 @@ export function AttachmentsExample({
                     />
                   </ScrollArea>
                   {!scene && (
-                    <p className="m-0 text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+                    <p className="m-0 text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
                       {t('attachments.filesSentHelp')}
                     </p>
                   )}
@@ -790,11 +790,11 @@ export function AttachmentsExample({
               {scene !== 'after' && (
                 <>
                   {!scene && (
-                    <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)]">
+                    <h3 className="m-0 text-[length:var(--font-body-lv2)] font-[var(--fw-medium)]">
                       {t(referencesOnly ? 'attachments.beforeSend' : 'attachments.referencesTitle')}
                     </h3>
                   )}
-                  <div className="flex min-w-0 flex-nowrap gap-[var(--vds-space-2)] overflow-x-auto p-[var(--vds-space-1)]">
+                  <div className="flex min-w-0 flex-nowrap gap-[var(--space-2)] overflow-x-auto p-[var(--space-1)]">
                     {referenceTypes.map((kind) => {
                       const label = referenceLabels[kind]
                       const ReferencePreview =
@@ -865,7 +865,7 @@ export function AttachmentsExample({
                             side="top"
                             className={
                               kind === 'annotation'
-                                ? '!w-[var(--vds-assistant-notes-width)] !max-w-[var(--vds-assistant-notes-max-width)] overflow-hidden !rounded-[var(--vds-radius-6)] !border-0 !bg-[var(--vds-surface-raised)] !p-0 !shadow-[var(--vds-shadow-2-center)]'
+                                ? '!w-[var(--assistant-notes-width)] !max-w-[var(--assistant-notes-max-width)] overflow-hidden !rounded-[var(--radius-6)] !border-0 !bg-[var(--surface-raised)] !p-0 !shadow-[var(--shadow-2-center)]'
                                 : undefined
                             }
                           >
@@ -890,7 +890,7 @@ export function AttachmentsExample({
                                 }}
                               />
                             ) : (
-                              <div className="grid gap-[var(--vds-space-1)]">
+                              <div className="grid gap-[var(--space-1)]">
                                 {selectionSampleIds.map((id) => (
                                   <SelectionQuote
                                     key={id}
@@ -923,13 +923,13 @@ export function AttachmentsExample({
               {scene !== 'before' && (
                 <>
                   {!scene && (
-                    <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)]">
+                    <h3 className="m-0 text-[length:var(--font-body-lv2)] font-[var(--fw-medium)]">
                       {t(referencesOnly ? 'attachments.afterSend' : 'attachments.referencesSent')}
                     </h3>
                   )}
                   <div
                     data-testid="context-sent-selections"
-                    className="order-1 flex min-w-0 max-w-full flex-nowrap gap-[var(--vds-space-2)] overflow-x-auto p-[var(--vds-space-1)] empty:hidden"
+                    className="order-1 flex min-w-0 max-w-full flex-nowrap gap-[var(--space-2)] overflow-x-auto p-[var(--space-1)] empty:hidden"
                   >
                     {(['selection', 'annotation'] as const)
                       .filter((kind) => referenceKinds.includes(kind))
@@ -963,7 +963,7 @@ export function AttachmentsExample({
                             kind === 'selection' ? (
                               <div
                                 data-testid="sent-reference-attachment-details-selection"
-                                className="grid gap-[var(--vds-space-1)]"
+                                className="grid gap-[var(--space-1)]"
                               >
                                 {sentSelectionSampleIds.map((id) => (
                                   <SelectionQuote
@@ -988,7 +988,7 @@ export function AttachmentsExample({
                   </div>
                   <div
                     data-testid="context-sent-inline"
-                    className="order-4 flex min-w-0 flex-wrap justify-end gap-[var(--vds-space-1)] empty:hidden"
+                    className="order-4 flex min-w-0 flex-wrap justify-end gap-[var(--space-1)] empty:hidden"
                   >
                     {referenceKinds
                       .filter((kind) => kind === 'skill' || kind === 'session')
@@ -1019,7 +1019,7 @@ export function AttachmentsExample({
         </>
       )}
       {!scene && (
-        <div className="flex min-w-0 items-center justify-between gap-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-secondary)]">
+        <div className="flex min-w-0 items-center justify-between gap-[var(--space-3)] text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-secondary)]">
           <span className="min-w-0 truncate">{messageText}</span>
           <Button
             size="sm"
@@ -1086,7 +1086,7 @@ export function ContextScenes(): React.JSX.Element {
     }
   }
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-8)]">
+    <div className="grid min-w-0 gap-[var(--space-8)]">
       <ExampleCategories
         label={t('contextExamples.categories')}
         value={category}
@@ -1267,7 +1267,7 @@ export function AccountPanelExample({
   }, [i18n.language, t])
 
   return (
-    <div className="h-[620px] min-w-0 overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)]">
+    <div className="h-[620px] min-w-0 overflow-hidden rounded-[var(--radius-4)] border border-[var(--border-default)] bg-[var(--bg-white-default)]">
       <AccountPanel
         page={page}
         onClose={() => undefined}
@@ -1950,7 +1950,7 @@ function BusinessPreviewFrame({
 }): React.JSX.Element {
   return (
     <div
-      className={`relative min-h-[360px] min-w-0 overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-gray-default)] [&_.auth-legal-scrim]:absolute [&_.feedback-scrim]:absolute [&_.project-form-dialog]:absolute [&_.project-form-scrim]:absolute ${className}`}
+      className={`relative min-h-[360px] min-w-0 overflow-hidden rounded-[var(--radius-4)] border border-[var(--border-default)] bg-[var(--bg-gray-default)] [&_.auth-legal-scrim]:absolute [&_.feedback-scrim]:absolute [&_.project-form-dialog]:absolute [&_.project-form-scrim]:absolute ${className}`}
     >
       <StoreProvider assistantSources={[]}>
         <BusinessPreviewSeed
@@ -1997,11 +1997,11 @@ export function FileContextMenuExample({
   }
   return (
     <BusinessPreviewFrame className="!min-h-0 !overflow-visible !border-0 !bg-transparent">
-      <div className="relative min-w-0 text-[var(--vds-text-primary)]">
+      <div className="relative min-w-0 text-[var(--text-primary)]">
         <FileContextMenu target={target}>
-          <div className="inline-flex cursor-context-menu items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)] shadow-[var(--vds-shadow-1-center)]">
+          <div className="inline-flex cursor-context-menu items-center gap-[var(--space-2)] rounded-[var(--radius-4)] border border-[var(--border-default)] bg-[var(--bg-white-default)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-primary)] shadow-[var(--shadow-1-center)]">
             <span>{target.name}</span>
-            <span className="text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-secondary)]">
+            <span className="text-[length:var(--font-caption)] leading-[var(--lh-caption)] text-[var(--text-secondary)]">
               {t('attachments.context')}
             </span>
           </div>
@@ -2080,7 +2080,7 @@ export function ResearchContextExample(): React.JSX.Element {
 export function SessionArtifactsExample(): React.JSX.Element {
   return (
     <BusinessPreviewFrame className="!min-h-0 !overflow-visible !border-0 !bg-transparent">
-      <div className="w-[var(--vds-layout-reading-width)] max-w-full">
+      <div className="w-[var(--layout-reading-width)] max-w-full">
         <SessionArtifacts />
       </div>
     </BusinessPreviewFrame>
@@ -2096,7 +2096,7 @@ export function SessionContextMenuExample({
   const title = t('business.seed.recentTitle')
   return (
     <BusinessPreviewFrame className="!min-h-0 !overflow-visible !border-0 !bg-transparent">
-      <div className="relative min-w-0 text-[var(--vds-text-primary)]">
+      <div className="relative min-w-0 text-[var(--text-primary)]">
         <SessionContextMenu
           target={{
             inProject,
@@ -2104,9 +2104,9 @@ export function SessionContextMenuExample({
             title,
           }}
         >
-          <div className="inline-flex cursor-context-menu items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)] shadow-[var(--vds-shadow-1-center)]">
+          <div className="inline-flex cursor-context-menu items-center gap-[var(--space-2)] rounded-[var(--radius-4)] border border-[var(--border-default)] bg-[var(--bg-white-default)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-primary)] shadow-[var(--shadow-1-center)]">
             <span>{title}</span>
-            <span className="text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-secondary)]">
+            <span className="text-[length:var(--font-caption)] leading-[var(--lh-caption)] text-[var(--text-secondary)]">
               {t('attachments.context')}
             </span>
           </div>
@@ -2120,7 +2120,7 @@ export function SessionTitleExample({ long = false }: { long?: boolean }): React
   const { t } = useTranslation('examples')
   return (
     <BusinessPreviewFrame className="!min-h-0 !overflow-visible !border-0 !bg-transparent">
-      <div className="w-[var(--vds-layout-reading-width)] max-w-full">
+      <div className="w-[var(--layout-reading-width)] max-w-full">
         <SessionTitleEditor
           node={{
             ...businessPreviewSessionNode,
@@ -2310,7 +2310,7 @@ function NextStepsMaterialContent({
     }
   }, [composerSubmission, mode])
   return (
-    <div className="grid gap-[var(--vds-space-3)] p-[var(--vds-space-3)]">
+    <div className="grid gap-[var(--space-3)] p-[var(--space-3)]">
       <NextSteps
         cardId={MATERIAL_NEXT_STEP_CARD}
         turnId={CONVERSATION_SAMPLE_TURN}
@@ -2393,7 +2393,7 @@ export function TextMessageExample({
       : RESEARCH_MESSAGE_KEYS.map((key) => t(key)).join('\n\n'))
   const [editing, setEditing] = useState(initialEditing && editable)
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-3)]" data-testid="editable-message-example">
+    <div className="grid min-w-0 gap-[var(--space-3)]" data-testid="editable-message-example">
       {editing ? (
         <MessageRevisionEditor
           text={text}
@@ -2434,7 +2434,7 @@ export function TextMessageExample({
         </>
       )}
       {editable && (
-        <p className="m-0 text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+        <p className="m-0 text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
           {t('messageExamples.localEdit')}
         </p>
       )}
@@ -2447,7 +2447,7 @@ function MessageScenes(): React.JSX.Element {
   const [category, setCategory] = useState('regular')
   const [revision, setRevision] = useState(0)
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-4)]">
+    <div className="grid min-w-0 gap-[var(--space-4)]">
       <ExampleControls onReset={() => setRevision((value) => value + 1)} />
       <ExampleCategories
         label={t('contextExamples.categories')}
@@ -2549,7 +2549,7 @@ function ClarificationScenes({
         : conversationStateLabels[value]
     )
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-8)]">
+    <div className="grid min-w-0 gap-[var(--space-8)]">
       <ExampleCategories
         label={t('contextExamples.categories')}
         value={category}
@@ -2829,12 +2829,12 @@ export function ConversationMaterialExample({
     }
   }, [material, sampleState, t, interactive, questionKind, recordOptions])
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-4)]" data-testid="conversation-material">
+    <div className="grid min-w-0 gap-[var(--space-4)]" data-testid="conversation-material">
       {!compact && material !== 'context' && (
         <div
           role="group"
           aria-label={t('conversation.states')}
-          className="flex flex-wrap gap-[var(--vds-space-2)]"
+          className="flex flex-wrap gap-[var(--space-2)]"
         >
           {conversationStates[material].map((value) => (
             <Button
@@ -2878,7 +2878,7 @@ export function ConversationMaterialExample({
           />
         ) : material === 'context' ? (
           <div
-            className="grid min-w-0 gap-[var(--vds-space-3)]"
+            className="grid min-w-0 gap-[var(--space-3)]"
             data-testid="context-reference-examples"
           >
             <AttachmentsExample referencesOnly />
@@ -2892,7 +2892,7 @@ export function ConversationMaterialExample({
             }
             className={
               material === 'clarification'
-                ? '!min-h-0 [&_[data-testid=hil-dock]]:flex-none [&_[data-testid=hil-card]]:!flex-none [&_[data-testid=hil-question-scroll-area]]:!h-auto [&_[data-testid=hil-question-scroll-area]]:max-h-[var(--vds-reference-picker-max-height)]'
+                ? '!min-h-0 [&_[data-testid=hil-dock]]:flex-none [&_[data-testid=hil-card]]:!flex-none [&_[data-testid=hil-question-scroll-area]]:!h-auto [&_[data-testid=hil-question-scroll-area]]:max-h-[var(--reference-picker-max-height)]'
                 : material === 'plan'
                   ? '!min-h-0 !overflow-visible !border-0 !bg-transparent'
                   : 'h-[560px]'
@@ -3239,7 +3239,7 @@ function ToastExampleControls({
 function SheetDrawerExample(): React.JSX.Element {
   const { t } = useTranslation('examples')
   return (
-    <div className="grid justify-items-center gap-[var(--vds-space-3)]">
+    <div className="grid justify-items-center gap-[var(--space-3)]">
       <Sheet>
         <SheetTrigger>{t('sheet.open')}</SheetTrigger>
         <SheetOverlay />
@@ -3563,7 +3563,7 @@ export function ComponentsPage({
 
   const examples = (
     <>
-      <div className="mb-[var(--vds-space-4)] grid min-h-0 grid-cols-[minmax(0,1fr)] gap-[var(--vds-space-4)]">
+      <div className="mb-[var(--space-4)] grid min-h-0 grid-cols-[minmax(0,1fr)] gap-[var(--space-4)]">
         {selectedOfficialEntry && (
           <ExampleGrid
             examples={[
@@ -3597,7 +3597,7 @@ export function ComponentsPage({
             className={exampleSectionClass(activeExample, activeExample)}
             data-testid="conversation-unbuilt"
           >
-            <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
+            <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] text-[var(--text-primary)]">
               {t(selectedConversationEntry.labelKey)}
             </h2>
             <EmptyState
@@ -3637,7 +3637,7 @@ export function ComponentsPage({
         {(activeExample === 'conversation-approval' ||
           activeExample === 'conversation-confirmation') && (
           <section id={activeExample} className={exampleSectionClass(activeExample, activeExample)}>
-            <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
+            <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] text-[var(--text-primary)]">
               {t('conversation.approval')}
             </h2>
             <ConfirmationExample
@@ -3723,7 +3723,7 @@ export function ComponentsPage({
               id={activeExample}
               className={exampleSectionClass(activeExample, activeExample)}
             >
-              <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
+              <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] text-[var(--text-primary)]">
                 {t(selectedConversationEntry?.labelKey ?? conversationLabels[material])}
               </h2>
               {material === 'messages' || material === 'clarification' ? (
@@ -3867,7 +3867,7 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('attachments', activeExample)} id="attachments">
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('menu.attachments')}
           </h2>
           {activeExample === 'attachments' && (
@@ -3919,7 +3919,7 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('icon-font', activeExample)} id="icon-font">
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('menu.icon-font')}
           </h2>
           {activeExample === 'icon-font' && (
@@ -3951,7 +3951,7 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('markdown', activeExample)} id="markdown">
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('menu.markdown')}
           </h2>
           {activeExample === 'markdown' && <MarkdownScenes reference={sceneReference} />}
@@ -3961,7 +3961,7 @@ export function ComponentsPage({
           className={exampleSectionClass('transition-progress', activeExample)}
           id="transition-progress"
         >
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('menu.transition-progress')}
           </h2>
           {activeExample === 'transition-progress' && (
@@ -3976,7 +3976,7 @@ export function ComponentsPage({
                     <>
                       {' '}
                       {/* atomic:transition-progress:0:start */}
-                      <div className="grid min-h-[280px] min-w-0 overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)]">
+                      <div className="grid min-h-[280px] min-w-0 overflow-hidden rounded-[var(--radius-4)] border border-[var(--border-default)]">
                         <TransitionProgress
                           detail={t('transition.connecting')}
                           surface="conversation"
@@ -3995,7 +3995,7 @@ export function ComponentsPage({
                     <>
                       {' '}
                       {/* atomic:transition-progress:1:start */}
-                      <div className="grid min-h-[280px] min-w-0 overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)]">
+                      <div className="grid min-h-[280px] min-w-0 overflow-hidden rounded-[var(--radius-4)] border border-[var(--border-default)]">
                         <TransitionProgress
                           detail={t('transition.preparing')}
                           surface="workspace"
@@ -4014,7 +4014,7 @@ export function ComponentsPage({
                     <>
                       {' '}
                       {/* atomic:transition-progress:2:start */}
-                      <div className="grid min-h-[280px] min-w-0 overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)]">
+                      <div className="grid min-h-[280px] min-w-0 overflow-hidden rounded-[var(--radius-4)] border border-[var(--border-default)]">
                         <TransitionProgress
                           actionLabel={t('transition.reload')}
                           detail={t('transition.errorDescription')}
@@ -4049,7 +4049,7 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('label-form', activeExample)} id="label-form">
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('menu.label-form')}
           </h2>
           {activeExample === 'label-form' && <LabelFormScenes reference={sceneReference} />}
@@ -4075,7 +4075,7 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('calendar', activeExample)} id="calendar">
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('menu.calendar')}
           </h2>
           {activeExample === 'calendar' && (
@@ -4111,7 +4111,7 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('link', activeExample)} id="link">
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('link.title')}
           </h2>
           {activeExample === 'link' && <GeneralScenes kind="link" reference={sceneReference} />}
@@ -4124,12 +4124,12 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('ellipsis-text', activeExample)} id="ellipsis-text">
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('ellipsis.title')}
           </h2>
           {activeExample === 'ellipsis-text' && (
             <AtomicScenes
-              sampleClassName="grid w-[var(--vds-example-ellipsis-width)] max-w-full gap-[var(--vds-space-3)]"
+              sampleClassName="grid w-[var(--example-ellipsis-width)] max-w-full gap-[var(--space-3)]"
               reference={sceneReference}
               variants={[
                 {
@@ -4140,7 +4140,7 @@ export function ComponentsPage({
                     <>
                       {' '}
                       {/* atomic:ellipsis-text:0:start */}
-                      <div className="grid min-w-0 gap-[var(--vds-space-1)]">
+                      <div className="grid min-w-0 gap-[var(--space-1)]">
                         <EllipsisText wrapperClassName="!block !w-full">
                           {t('ellipsis.short')}
                         </EllipsisText>
@@ -4157,7 +4157,7 @@ export function ComponentsPage({
                     <>
                       {' '}
                       {/* atomic:ellipsis-text:1:start */}
-                      <div className="grid min-w-0 gap-[var(--vds-space-1)]">
+                      <div className="grid min-w-0 gap-[var(--space-1)]">
                         <EllipsisText
                           tooltipPortalled
                           tooltipSide="bottom"
@@ -4178,7 +4178,7 @@ export function ComponentsPage({
                     <>
                       {' '}
                       {/* atomic:ellipsis-text:2:start */}
-                      <div className="grid min-w-0 gap-[var(--vds-space-1)]">
+                      <div className="grid min-w-0 gap-[var(--space-1)]">
                         <EllipsisText
                           multiline
                           className="line-clamp-2 break-all"
@@ -4204,7 +4204,7 @@ export function ComponentsPage({
           className={exampleSectionClass('loading-overlay', activeExample)}
           id="loading-overlay"
         >
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('menu.loading-overlay')}
           </h2>
           {activeExample === 'loading-overlay' && (
@@ -4220,7 +4220,7 @@ export function ComponentsPage({
                     <>
                       {' '}
                       {/* atomic:loading-overlay:0:start */}
-                      <div className="relative grid min-h-[var(--vds-loading-overlay-preview-height)] place-items-center rounded-[var(--vds-radius-4)] border border-dashed border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)] p-[var(--vds-space-4)] text-[var(--vds-text-secondary)]">
+                      <div className="relative grid min-h-[var(--loading-overlay-preview-height)] place-items-center rounded-[var(--radius-4)] border border-dashed border-[var(--border-default)] bg-[var(--surface-muted)] p-[var(--space-4)] text-[var(--text-secondary)]">
                         <span>{t('loading.background')}</span>
                         <LoadingOverlay visible label={t('loading.syncing')} />
                       </div>
@@ -4243,19 +4243,19 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('breadcrumb', activeExample)} id="breadcrumb">
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('menu.breadcrumb')}
           </h2>
           {activeExample === 'breadcrumb' && <BreadcrumbScenes reference={sceneReference} />}
         </section>
 
         <section className={exampleSectionClass('collapsible', activeExample)} id="collapsible">
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('menu.collapsible')}
           </h2>
           {activeExample === 'collapsible' && (
             <AtomicScenes
-              sampleClassName="grid w-[min(460px,100%)] gap-[var(--vds-space-4)]"
+              sampleClassName="grid w-[min(460px,100%)] gap-[var(--space-4)]"
               onReset={() => {
                 setBasicCollapsibleOpen(false)
               }}
@@ -4283,10 +4283,10 @@ export function ComponentsPage({
                               {t('disclosure.expand')}
                             </Button>
                           </CollapsibleTrigger>
-                          <CollapsibleContent className="mt-[var(--vds-space-2)] gap-[var(--vds-space-2)] bg-transparent p-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)] [&_p]:m-0">
+                          <CollapsibleContent className="mt-[var(--space-2)] gap-[var(--space-2)] bg-transparent p-[var(--space-4)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-primary)] [&_p]:m-0">
                             <p>{t('disclosure.area')}</p>
                             <p>{t('disclosure.contents')}</p>
-                            <div className="mt-[var(--vds-space-1)] flex flex-wrap gap-[var(--vds-space-2)]">
+                            <div className="mt-[var(--space-1)] flex flex-wrap gap-[var(--space-2)]">
                               <Badge>{t('disclosure.badge1')}</Badge>
                               <Badge variant="secondary">{t('disclosure.badge2')}</Badge>
                             </div>
@@ -4313,9 +4313,9 @@ export function ComponentsPage({
                               <span className="inline-grid h-4 w-4 flex-none place-items-center text-current transition-transform duration-150 before:h-[6px] before:w-[6px] before:rotate-45 before:border-b-[1.5px] before:border-r-[1.5px] before:border-current before:content-[''] data-[state=open]:rotate-180" />
                             </Button>
                           </CollapsibleTrigger>
-                          <CollapsibleContent className="mt-[var(--vds-space-2)] gap-[var(--vds-space-2)] bg-transparent p-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)] [&_p]:m-0">
-                            <p className="font-[var(--vds-fw-medium)]">{t('disclosure.steps')}</p>
-                            <ol className="m-0 grid gap-[var(--vds-space-1)] pl-[var(--vds-space-5)] text-[var(--vds-text-secondary)]">
+                          <CollapsibleContent className="mt-[var(--space-2)] gap-[var(--space-2)] bg-transparent p-[var(--space-4)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-primary)] [&_p]:m-0">
+                            <p className="font-[var(--fw-medium)]">{t('disclosure.steps')}</p>
+                            <ol className="m-0 grid gap-[var(--space-1)] pl-[var(--space-5)] text-[var(--text-secondary)]">
                               <li>{t('disclosure.import')}</li>
                               <li>{t('disclosure.trigger')}</li>
                               <li>{t('disclosure.content')}</li>
@@ -4336,7 +4336,7 @@ export function ComponentsPage({
                     <>
                       {' '}
                       {/* atomic:collapsible:2:start */}
-                      <div className="grid w-[min(420px,100%)] gap-[var(--vds-space-2)]">
+                      <div className="grid w-[min(420px,100%)] gap-[var(--space-2)]">
                         {collapsibleSettingsItems.map((item) => (
                           <Collapsible
                             animated
@@ -4345,16 +4345,14 @@ export function ComponentsPage({
                           >
                             <CollapsibleTrigger asChild>
                               <Button
-                                className="h-auto w-full justify-between p-[var(--vds-space-3)]"
+                                className="h-auto w-full justify-between p-[var(--space-3)]"
                                 variant="ghost"
                               >
-                                <span className="font-[var(--vds-fw-medium)]">
-                                  {t(item.titleKey)}
-                                </span>
+                                <span className="font-[var(--fw-medium)]">{t(item.titleKey)}</span>
                                 <span className="inline-grid h-4 w-4 flex-none place-items-center text-current transition-transform duration-150 before:h-[6px] before:w-[6px] before:rotate-45 before:border-b-[1.5px] before:border-r-[1.5px] before:border-current before:content-[''] data-[state=open]:rotate-180" />
                               </Button>
                             </CollapsibleTrigger>
-                            <CollapsibleContent className="mx-[var(--vds-space-3)] mb-[var(--vds-space-3)] mt-0 border-0 bg-transparent p-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
+                            <CollapsibleContent className="mx-[var(--space-3)] mb-[var(--space-3)] mt-0 border-0 bg-transparent p-0 text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)]">
                               {t(item.contentKey)}
                             </CollapsibleContent>
                           </Collapsible>
@@ -4370,14 +4368,14 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('tabs', activeExample)} id="tabs">
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('menu.tabs')}
           </h2>
           {activeExample === 'tabs' && <ContentTabsScenes reference={sceneReference} />}
         </section>
 
         <section className={exampleSectionClass('accordion', activeExample)} id="accordion">
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('menu.accordion')}
           </h2>
           {activeExample === 'accordion' && (
@@ -4454,14 +4452,14 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('command', activeExample)} id="command">
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('menu.command')}
           </h2>
           {activeExample === 'command' && <ResearchCommandScenes reference={sceneReference} />}
         </section>
 
         <section className={exampleSectionClass('context-menu', activeExample)} id="context-menu">
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('menu.context-menu')}
           </h2>
           {activeExample === 'context-menu' && (
@@ -4477,7 +4475,7 @@ export function ComponentsPage({
           </section>
         </PortalProvider>
         <section className={exampleSectionClass('dropdown-menu', activeExample)} id="dropdown-menu">
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('menu.dropdown-menu')}
           </h2>
           {activeExample === 'dropdown-menu' && (
@@ -4492,7 +4490,7 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('menubar', activeExample)} id="menubar">
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('menu.menubar')}
           </h2>
           {activeExample === 'menubar' && (
@@ -4502,7 +4500,7 @@ export function ComponentsPage({
                 setShowUrls(false)
                 setMenubarTheme('auto')
               }}
-              sampleClassName="grid gap-[var(--vds-space-8)]"
+              sampleClassName="grid gap-[var(--space-8)]"
               reference={sceneReference}
               variants={[
                 {
@@ -4616,7 +4614,7 @@ export function ComponentsPage({
           className={exampleSectionClass('navigation-menu', activeExample)}
           id="navigation-menu"
         >
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('menu.navigation-menu')}
           </h2>
           {activeExample === 'navigation-menu' && (
@@ -4650,21 +4648,21 @@ export function ComponentsPage({
                                 {t('menus.products')}
                               </NavigationMenuTrigger>
                               <NavigationMenuContent>
-                                <div className="grid w-[min(500px,calc(100vw-48px))] grid-cols-[0.75fr_1fr] gap-[var(--vds-space-3)] p-[var(--vds-space-6)]">
+                                <div className="grid w-[min(500px,calc(100vw-48px))] grid-cols-[0.75fr_1fr] gap-[var(--space-3)] p-[var(--space-6)]">
                                   <div className="row-span-3">
                                     <NavigationMenuLink asChild>
                                       <a
-                                        className="flex h-full min-h-[180px] w-full flex-col justify-end rounded-[var(--vds-radius-3)] bg-[linear-gradient(180deg,var(--vds-bg-white-hover),var(--vds-bg-white-active))] p-[var(--vds-space-6)] text-[var(--vds-text-primary)] no-underline hover:shadow-[var(--vds-shadow-focus)] hover:outline-none focus-visible:shadow-[var(--vds-shadow-focus)] focus-visible:outline-none"
+                                        className="flex h-full min-h-[180px] w-full flex-col justify-end rounded-[var(--radius-3)] bg-[linear-gradient(180deg,var(--bg-white-hover),var(--bg-white-active))] p-[var(--space-6)] text-[var(--text-primary)] no-underline hover:shadow-[var(--shadow-focus)] hover:outline-none focus-visible:shadow-[var(--shadow-focus)] focus-visible:outline-none"
                                         href="/"
                                       >
                                         <IconFont
                                           className="h-6 w-6 text-2xl leading-none"
                                           type="line-tool-flash"
                                         />
-                                        <div className="mb-[var(--vds-space-2)] mt-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)]">
+                                        <div className="mb-[var(--space-2)] mt-[var(--space-4)] text-[length:var(--font-body-lv2)] font-[var(--fw-medium)] leading-[var(--lh-body-lv2)]">
                                           {t('atomicPreview.samples.exampleLibrary')}
                                         </div>
-                                        <p className="m-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
+                                        <p className="m-0 text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)]">
                                           {t('menus.template')}
                                         </p>
                                       </a>
@@ -4730,7 +4728,7 @@ export function ComponentsPage({
           className={exampleSectionClass('navigation-tabs', activeExample)}
           id="navigation-tabs"
         >
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('menu.navigation-tabs')}
           </h2>
           {activeExample === 'navigation-tabs' && (
@@ -4761,7 +4759,7 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('toast', activeExample)} id="toast">
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('menu.toast')}
           </h2>
           {activeExample === 'toast' && (
@@ -4822,7 +4820,7 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('sheet-drawer', activeExample)} id="sheet-drawer">
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('menu.sheet-drawer')}
           </h2>
           {activeExample === 'sheet-drawer' && (
@@ -4848,14 +4846,14 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('button', activeExample)} id="button">
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('menu.button')}
           </h2>
           {activeExample === 'button' && <ButtonScenes reference={sceneReference} />}
         </section>
 
         <section className={exampleSectionClass('icon-button', activeExample)} id="icon-button">
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('menu.icon-button')}
           </h2>
           {activeExample === 'icon-button' && (
@@ -4868,7 +4866,7 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('badge', activeExample)} id="badge">
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('menu.badge')}
           </h2>
           {activeExample === 'badge' && <MarkScenes kind="badge" reference={sceneReference} />}
@@ -4879,14 +4877,14 @@ export function ComponentsPage({
           data-registry-family="Tag classes"
           id="tag"
         >
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('menu.tag')}
           </h2>
           {activeExample === 'tag' && <MarkScenes kind="tag" reference={sceneReference} />}
         </section>
 
         <section className={exampleSectionClass('page', activeExample)} id="page">
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('page.name')}
           </h2>
           {activeExample === 'page' && (
@@ -4995,7 +4993,7 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('theme', activeExample)} id="theme">
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('menu.theme')}
           </h2>
           {activeExample === 'theme' && <GeneralScenes kind="theme" reference={sceneReference} />}
@@ -5005,7 +5003,7 @@ export function ComponentsPage({
           className={exampleSectionClass('token-swatches', activeExample)}
           id="token-swatches"
         >
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('menu.token-swatches')}
           </h2>
           {activeExample === 'token-swatches' && (
@@ -5024,16 +5022,16 @@ export function ComponentsPage({
   return (
     <main className={examplesPageClassName}>
       {externalNavigation?.renderToolbar ? (
-        <div className="mb-[var(--vds-space-5)] pr-[var(--vds-example-page-padding)]">
+        <div className="mb-[var(--space-5)] pr-[var(--example-page-padding)]">
           {externalNavigation.renderToolbar(activeExample, selectExample)}
         </div>
       ) : (
-        <header className="mb-[var(--vds-space-6)] flex flex-wrap items-center justify-between gap-[var(--vds-space-4)] pr-[var(--vds-example-page-padding)]">
-          <div className="grid gap-[var(--vds-space-2)]">
-            <h1 className="m-0 text-[length:var(--vds-font-headline)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-headline)]">
+        <header className="mb-[var(--space-6)] flex flex-wrap items-center justify-between gap-[var(--space-4)] pr-[var(--example-page-padding)]">
+          <div className="grid gap-[var(--space-2)]">
+            <h1 className="m-0 text-[length:var(--font-headline)] font-[var(--fw-medium)] leading-[var(--lh-headline)]">
               {externalNavigation?.heading ?? t('title')}
             </h1>
-            <p className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-secondary)]">
+            <p className="m-0 text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-secondary)]">
               {externalNavigation?.title ?? t('subtitle')}
             </p>
             {!externalNavigation && (
@@ -5052,7 +5050,7 @@ export function ComponentsPage({
             )}
           </div>
           {!externalNavigation && (
-            <div className="grid w-full gap-[var(--vds-space-2)] sm:w-40">
+            <div className="grid w-full gap-[var(--space-2)] sm:w-40">
               <Label htmlFor="theme-preview-mode">{t('theme.preview')}</Label>
               <Select
                 value={themePreview}
@@ -5072,15 +5070,15 @@ export function ComponentsPage({
       )}
 
       <div
-        className="grid h-full min-h-0 grid-cols-[180px_minmax(0,1fr)] items-start gap-[var(--vds-space-5)]"
+        className="grid h-full min-h-0 grid-cols-[180px_minmax(0,1fr)] items-start gap-[var(--space-5)]"
         data-testid="component-list-layout"
       >
         <aside
-          className="grid h-full min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] gap-[var(--vds-space-3)] overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-card-border)] bg-[var(--vds-bg-white-default)] shadow-[var(--vds-shadow-1-center)]"
+          className="grid h-full min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] gap-[var(--space-3)] overflow-hidden rounded-[var(--radius-4)] border border-[var(--card-border)] bg-[var(--bg-white-default)] shadow-[var(--shadow-1-center)]"
           aria-label={t('shell.menu')}
         >
-          <div className="grid min-w-0 gap-[var(--vds-space-3)] px-[var(--vds-space-3)] pt-[var(--vds-space-3)]">
-            <div className="text-[13px] font-[var(--vds-fw-medium)] uppercase leading-[var(--vds-lh-caption)] text-[var(--vds-text-secondary)]">
+          <div className="grid min-w-0 gap-[var(--space-3)] px-[var(--space-3)] pt-[var(--space-3)]">
+            <div className="text-[13px] font-[var(--fw-medium)] uppercase leading-[var(--lh-caption)] text-[var(--text-secondary)]">
               {externalNavigation?.title ?? t('shell.menu')}
             </div>
             {externalNavigation?.renderDirectoryHeader?.()}
@@ -5088,11 +5086,11 @@ export function ComponentsPage({
           <ScrollArea
             overlay
             className="h-full min-h-0 min-w-0"
-            viewportClassName="h-full px-[var(--vds-space-3)] pb-[var(--vds-space-3)]"
+            viewportClassName="h-full px-[var(--space-3)] pb-[var(--space-3)]"
             data-testid="component-menu-scroll"
             viewportProps={{ 'data-testid': 'component-menu-viewport' }}
           >
-            <nav className="grid min-w-0 content-start gap-[var(--vds-space-2)]">
+            <nav className="grid min-w-0 content-start gap-[var(--space-2)]">
               {externalNavigation
                 ? externalNavigation.renderDirectory(activeExample, selectExample)
                 : componentMenuGroups.map((group) => (
@@ -5112,7 +5110,7 @@ export function ComponentsPage({
         <ScrollArea
           overlay
           className="h-full min-h-0 min-w-0"
-          viewportClassName="h-full min-h-0 pr-[var(--vds-example-page-padding)]"
+          viewportClassName="h-full min-h-0 pr-[var(--example-page-padding)]"
           data-testid="component-page-scroll"
           viewportProps={{ 'data-testid': 'component-page-viewport' }}
           aria-label={t('shell.preview')}

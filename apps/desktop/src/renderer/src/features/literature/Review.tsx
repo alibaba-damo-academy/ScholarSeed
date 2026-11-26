@@ -40,10 +40,10 @@ export function LiteratureReviewCard({
     /06_output\/survey(?:[-_][^/]+)?\.(md|pdf|docx)$/.test(artifact.path)
   )
   return (
-    <div data-testid="literature-review-card" className="grid min-w-0 gap-[var(--vds-space-3)]">
+    <div data-testid="literature-review-card" className="grid min-w-0 gap-[var(--space-3)]">
       <ReviewDocument review={review} openSource={ports.openSource} />
       {body && (
-        <div className="flex flex-wrap items-center justify-between gap-[var(--vds-space-3)]">
+        <div className="flex flex-wrap items-center justify-between gap-[var(--space-3)]">
           <span>{body.title}</span>
           <Button variant="secondary" onClick={() => void ports.openArtifact(body.artifact_id)}>
             {t('review.openBody')}

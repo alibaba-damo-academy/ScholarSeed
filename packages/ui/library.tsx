@@ -23,7 +23,7 @@ const Conversation = defineComponent({
   props: z.object({ children: z.array(z.unknown()) }),
   description: 'A natural conversation answer: narrative, relevant components, then interpretation. No outer card or independent scroll area.',
   component: ({ props, renderNode }) => (
-    <div className="grid min-w-0 gap-[var(--vds-conversation-block-gap)]">{renderNode(props.children)}</div>
+    <div className="grid min-w-0 gap-[var(--conversation-block-gap)]">{renderNode(props.children)}</div>
   ),
 })
 

@@ -1,83 +1,83 @@
 :root {
-  --vds-z-base: 0;
-  --vds-z-content: 1;
+  --z-base: 0;
+  --z-content: 1;
   /* 局部 stacking context 内的装饰与命中层。它们不用于跨 portal 的浮层排序。 */
-  --vds-z-local-raised: 1;
-  --vds-z-local-control: 2;
-  --vds-z-local-decoration: 3;
-  --vds-z-local-top: 4;
+  --z-local-raised: 1;
+  --z-local-control: 2;
+  --z-local-decoration: 3;
+  --z-local-top: 4;
   /* 常驻工作区面板的 stacking context；仅用于同一 surface 的兄弟面板。 */
-  --vds-z-surface-panel: 3;
+  --z-surface-panel: 3;
   /* 会话内滚动控制与确认层，位于普通内容和全局浮层之间。 */
-  --vds-z-scroll-control: 8;
-  --vds-z-session-confirm: 90;
-  --vds-z-elevated: 10;
+  --z-scroll-control: 8;
+  --z-session-confirm: 90;
+  --z-elevated: 10;
   /* Markdown's editor-local slash menu preserves its established 12 layer. */
-  --vds-z-markdown-slash-menu: 12;
+  --z-markdown-slash-menu: 12;
   /* 活动栏：要盖住同层 chrome（模块面板/标签栏，均为 elevated），因为它的账户菜单
      向右溢出栏宽；但必须留在浮层带之下 —— 浮层带从 60 起（composer 弹层、skills
      遮罩），全局搜索遮罩 80、设置遮罩 95。越过 60 就会把这些浮层压在活动栏下面。 */
-  --vds-z-rail: 20;
+  --z-rail: 20;
   /* 分隔条：要盖住工作区面板内的 sticky 头部（如会话 header 的 45），否则负 margin
      叠进面板的那段命中区会被头部层抢走指针事件；仍须留在浮层带 60 之下。 */
-  --vds-z-sticky-header: 45;
-  --vds-z-resize-handle: 46;
+  --z-sticky-header: 45;
+  --z-resize-handle: 46;
   /* 非模态 AI 浮窗：要盖住工作区 chrome（sticky 头 45 / 拖拽条 46），但必须留在浮层带
      之下 —— background-task 55、inline-flyout 60、sheet 61+、dialog 70+ 都压在它上面，
      保证任何模态对话框与遮罩始终覆盖非模态浮窗。 */
-  --vds-z-floating-panel: 50;
+  --z-floating-panel: 50;
   /* Full-page surfaces replace the conversation body but remain below sheets. */
-  --vds-z-workspace-files: 35;
-  --vds-z-background-task: 55;
-  --vds-z-inline-flyout: 60;
+  --z-workspace-files: 35;
+  --z-background-task: 55;
+  --z-inline-flyout: 60;
   /* 抽屉(Sheet/Drawer)位于 inline-flyout 层之上，且高于工作区拖拽条；
      仍低于 dialog 族(70/71)，保证抽屉内弹窗和确认框继续覆盖抽屉。 */
-  --vds-z-sheet-overlay: 61;
-  --vds-z-sheet: 62;
-  --vds-z-sheet-flyout: 63;
-  --vds-z-dialog-overlay: 70;
-  --vds-z-dialog: 71;
+  --z-sheet-overlay: 61;
+  --z-sheet: 62;
+  --z-sheet-flyout: 63;
+  --z-dialog-overlay: 70;
+  --z-dialog: 71;
   /* A destructive confirmation opened from an existing Dialog must remain inside
      that modal family while painting above the parent content. */
-  --vds-z-dialog-nested-overlay: 72;
-  --vds-z-dialog-nested: 73;
+  --z-dialog-nested-overlay: 72;
+  --z-dialog-nested: 73;
   /* A surface-local readiness gate blocks its own workspace while leaving the
      global search and settings surfaces available above it. */
-  --vds-z-surface-gate: 78;
-  --vds-z-select-content: calc(var(--vds-z-modal) + 1);
-  --vds-z-navigation-menu: 10;
-  --vds-z-navigation-menu-content: 50;
-  --vds-z-navbar: 100;
-  --vds-z-sidebar: 200;
-  --vds-z-header: 300;
-  --vds-z-dropdown: 1000;
-  --vds-z-popover: 1100;
-  --vds-z-preferences-language-menu: calc(var(--vds-z-popover) + 1);
-  --vds-z-tooltip: 1200;
-  --vds-z-update-entry-panel: calc(var(--vds-z-tooltip) + 1);
-  --vds-z-update-entry-tooltip: calc(var(--vds-z-update-entry-panel) + 1);
-  --vds-z-context-menu: 1300;
-  --vds-z-overlay: 5000;
+  --z-surface-gate: 78;
+  --z-select-content: calc(var(--z-modal) + 1);
+  --z-navigation-menu: 10;
+  --z-navigation-menu-content: 50;
+  --z-navbar: 100;
+  --z-sidebar: 200;
+  --z-header: 300;
+  --z-dropdown: 1000;
+  --z-popover: 1100;
+  --z-preferences-language-menu: calc(var(--z-popover) + 1);
+  --z-tooltip: 1200;
+  --z-update-entry-panel: calc(var(--z-tooltip) + 1);
+  --z-update-entry-tooltip: calc(var(--z-update-entry-panel) + 1);
+  --z-context-menu: 1300;
+  --z-overlay: 5000;
   /* The signed-out landing page opens its language menu in the document portal. */
-  --vds-z-landing-language-menu: calc(var(--vds-z-overlay) + 1);
-  --vds-z-modal: 6000;
-  --vds-z-modal-nested-overlay: calc(var(--vds-z-modal) + 1);
-  --vds-z-modal-nested: calc(var(--vds-z-modal-nested-overlay) + 1);
-  --vds-z-modal-interaction: calc(var(--vds-z-modal-nested) + 1);
-  --vds-z-modal-nested-flyout: calc(var(--vds-z-modal-nested) + 1);
-  --vds-z-update-confirmation-overlay: calc(var(--vds-z-modal-nested) + 1);
-  --vds-z-update-confirmation: calc(var(--vds-z-update-confirmation-overlay) + 1);
-  --vds-z-notification: 8000;
+  --z-landing-language-menu: calc(var(--z-overlay) + 1);
+  --z-modal: 6000;
+  --z-modal-nested-overlay: calc(var(--z-modal) + 1);
+  --z-modal-nested: calc(var(--z-modal-nested-overlay) + 1);
+  --z-modal-interaction: calc(var(--z-modal-nested) + 1);
+  --z-modal-nested-flyout: calc(var(--z-modal-nested) + 1);
+  --z-update-confirmation-overlay: calc(var(--z-modal-nested) + 1);
+  --z-update-confirmation: calc(var(--z-update-confirmation-overlay) + 1);
+  --z-notification: 8000;
   /* Loading blocks ordinary product interaction. Feedback recording is a diagnostic
      surface and must remain reachable above every product-owned global layer. */
-  --vds-z-loading: 9000;
-  --vds-z-feedback-recorder: calc(var(--vds-z-loading) + 1);
-  --vds-z-feedback-recorder-overlay: calc(var(--vds-z-feedback-recorder) + 1);
-  --vds-z-feedback-recorder-dialog: calc(var(--vds-z-feedback-recorder-overlay) + 1);
-  --vds-z-feedback-recorder-nested-overlay: calc(var(--vds-z-feedback-recorder-dialog) + 1);
-  --vds-z-feedback-recorder-nested-dialog: calc(var(--vds-z-feedback-recorder-nested-overlay) + 1);
-  --vds-z-window-close-overlay: calc(var(--vds-z-feedback-recorder-nested-dialog) + 1);
-  --vds-z-window-close: calc(var(--vds-z-window-close-overlay) + 1);
+  --z-loading: 9000;
+  --z-feedback-recorder: calc(var(--z-loading) + 1);
+  --z-feedback-recorder-overlay: calc(var(--z-feedback-recorder) + 1);
+  --z-feedback-recorder-dialog: calc(var(--z-feedback-recorder-overlay) + 1);
+  --z-feedback-recorder-nested-overlay: calc(var(--z-feedback-recorder-dialog) + 1);
+  --z-feedback-recorder-nested-dialog: calc(var(--z-feedback-recorder-nested-overlay) + 1);
+  --z-window-close-overlay: calc(var(--z-feedback-recorder-nested-dialog) + 1);
+  --z-window-close: calc(var(--z-window-close-overlay) + 1);
   /* Toast 是全局反馈，必须盖住 modal（如设置弹窗 6000）；低于 loading。 */
-  --vds-z-toast: var(--vds-z-notification);
+  --z-toast: var(--z-notification);
 }

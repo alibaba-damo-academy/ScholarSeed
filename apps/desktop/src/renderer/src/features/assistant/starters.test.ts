@@ -202,12 +202,12 @@ test('task starter interaction shares the composer width and hands focus to the 
   )
   assert.match(
     panel,
-    /floatingContent \? '[^']*' : embedded \? '!w-\[calc\(100%-2\*\(var\(--vds-conversation-inline-gutter\)\+var\(--vds-conversation-scrollbar-width\)\)\)\] min-h-full max-w-\[var\(--vds-conversation-content-width\)\][^']*'/
+    /floatingContent \? '[^']*' : embedded \? '!w-\[calc\(100%-2\*\(var\(--conversation-inline-gutter\)\+var\(--conversation-scrollbar-width\)\)\)\] min-h-full max-w-\[var\(--conversation-content-width\)\][^']*'/
   )
-  assert.doesNotMatch(panel, /max-w-\[var\(--vds-project-(?:welcome|starters)-width\)\]/)
+  assert.doesNotMatch(panel, /max-w-\[var\(--project-(?:welcome|starters)-width\)\]/)
   assert.ok(
     panel.includes(
-      'vds-ai-stream-empty mx-auto w-[calc(100%-2*(var(--vds-conversation-inline-gutter)+var(--vds-conversation-scrollbar-width)))]'
+      'vds-ai-stream-empty mx-auto w-[calc(100%-2*(var(--conversation-inline-gutter)+var(--conversation-scrollbar-width)))]'
     )
   )
 })

@@ -103,12 +103,12 @@ export function AccountMenuPanel({
                 <span className="min-w-0 flex-1 truncate text-left">
                   {translate(appearance ? 'preferences.appearance' : 'preferences.language')}
                 </span>
-                <span className="min-w-0 truncate text-right text-[var(--vds-text-tertiary)]">
+                <span className="min-w-0 truncate text-right text-[var(--text-tertiary)]">
                   {appearance ? accountAppearanceText(view, appliedTheme) : selected?.label}
                 </span>
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent
-                className="w-max min-w-[var(--vds-account-language-menu-min-width)]!"
+                className="w-max min-w-[var(--account-language-menu-min-width)]!"
                 onKeyDown={(event) => {
                   if (event.key !== 'ArrowLeft') return
                   event.preventDefault()
@@ -123,7 +123,7 @@ export function AccountMenuPanel({
                         key={option.id}
                         role="menuitemradio"
                         aria-checked={option.checked}
-                        className="h-auto! whitespace-nowrap p-[var(--vds-space-2)]! aria-checked:bg-[var(--vds-surface-hover)]"
+                        className="h-auto! whitespace-nowrap p-[var(--space-2)]! aria-checked:bg-[var(--surface-hover)]"
                         disabled={option.disabled}
                         onClick={(event) => {
                           event.preventDefault()
@@ -143,7 +143,7 @@ export function AccountMenuPanel({
                           )
                         ) : option.value.kind === 'choice' &&
                           option.value.value === SYSTEM_LANGUAGE_MODE ? (
-                          <Globe className="size-[var(--vds-icon-8)] shrink-0 text-[var(--vds-text-tertiary)]" />
+                          <Globe className="size-[var(--icon-8)] shrink-0 text-[var(--text-tertiary)]" />
                         ) : (
                           <IconFont
                             type={
@@ -151,7 +151,7 @@ export function AccountMenuPanel({
                                 ? 'icon-yingwen'
                                 : 'icon-zhongwen'
                             }
-                            className="inline-flex size-[var(--vds-icon-8)] shrink-0 items-center justify-center text-[length:var(--vds-icon-8)] leading-none text-[var(--vds-text-tertiary)]"
+                            className="inline-flex size-[var(--icon-8)] shrink-0 items-center justify-center text-[length:var(--icon-8)] leading-none text-[var(--text-tertiary)]"
                           />
                         )}
                         {option.label}
@@ -182,7 +182,7 @@ export function AccountMenuPanel({
             {item.actionId === MENU_ACTION.profile ? (
               <span
                 aria-hidden
-                className="grid size-[var(--vds-space-7)] place-items-center rounded-[var(--vds-radius-circle)] bg-[var(--vds-brand-light-bg-default)] text-[var(--vds-brand-text-primary)]"
+                className="grid size-[var(--space-7)] place-items-center rounded-[var(--radius-circle)] bg-[var(--brand-light-bg-default)] text-[var(--brand-text-primary)]"
               >
                 {view.avatar}
               </span>
@@ -205,7 +205,7 @@ export function AccountMenuPanel({
             {item.actionId === MENU_ACTION.credits && (
               <span
                 data-testid="account-menu-credits-value"
-                className="flex-none tabular-nums text-[var(--vds-text-secondary)]"
+                className="flex-none tabular-nums text-[var(--text-secondary)]"
               >
                 {balance}
               </span>
@@ -215,7 +215,7 @@ export function AccountMenuPanel({
       })}
       {!view.alias && <DropdownMenuLabel>{translate('accountMenu.loginHint')}</DropdownMenuLabel>}
       {view.logoutError && (
-        <div role="alert" className="px-[var(--vds-space-2)] text-[var(--vds-error-text-primary)]">
+        <div role="alert" className="px-[var(--space-2)] text-[var(--error-text-primary)]">
           {view.logoutError}
         </div>
       )}

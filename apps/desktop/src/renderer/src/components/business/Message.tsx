@@ -19,10 +19,10 @@ export function MessageActions({
     <div
       data-testid="message-actions"
       className={cx(
-        'mt-[var(--vds-message-actions-margin-top)] flex items-center gap-[var(--vds-space-1)]',
+        'mt-[var(--message-actions-margin-top)] flex items-center gap-[var(--space-1)]',
         alignEnd && 'justify-end',
         !latest &&
-          'pointer-events-none opacity-0 group-hover/message:pointer-events-auto group-hover/message:opacity-[var(--vds-opacity-full)] group-focus-within/message:pointer-events-auto group-focus-within/message:opacity-[var(--vds-opacity-full)] [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-[var(--vds-opacity-full)]'
+          'pointer-events-none opacity-0 group-hover/message:pointer-events-auto group-hover/message:opacity-[var(--opacity-full)] group-focus-within/message:pointer-events-auto group-focus-within/message:opacity-[var(--opacity-full)] [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-[var(--opacity-full)]'
       )}
     >
       {children}
@@ -49,7 +49,7 @@ export function UserMessageText({ text }: { text: string }): React.JSX.Element {
     if (!element) return
     const measure = (): void => {
       const style = getComputedStyle(element)
-      const lines = Number(style.getPropertyValue('--vds-user-message-collapsed-lines'))
+      const lines = Number(style.getPropertyValue('--user-message-collapsed-lines'))
       const full = element.getBoundingClientRect().height
       const preview = Math.min(full, parseFloat(style.lineHeight) * lines)
       setHeights((current) =>
@@ -71,9 +71,9 @@ export function UserMessageText({ text }: { text: string }): React.JSX.Element {
         data-collapsed={collapsed}
         style={heights ? { height: collapsed ? heights.preview : heights.full } : undefined}
         className={cx(
-          'overflow-hidden whitespace-pre-wrap font-[var(--vds-font-serif)] font-[var(--vds-fw-regular)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-user-message-line-height)] text-[var(--vds-text-primary)] [overflow-wrap:anywhere] transition-[height] duration-[var(--vds-duration-normal)] ease-[var(--vds-ease-standard)] motion-reduce:transition-none',
+          'overflow-hidden whitespace-pre-wrap font-[var(--font-serif)] font-[var(--fw-regular)] text-[length:var(--font-body-lv2)] leading-[var(--user-message-line-height)] text-[var(--text-primary)] [overflow-wrap:anywhere] transition-[height] duration-[var(--duration-normal)] ease-[var(--ease-standard)] motion-reduce:transition-none',
           collapsed &&
-            '[mask-image:linear-gradient(to_bottom,black_calc(100%_-_var(--vds-user-message-fade-height)),transparent)]'
+            '[mask-image:linear-gradient(to_bottom,black_calc(100%_-_var(--user-message-fade-height)),transparent)]'
         )}
         onFocusCapture={() => {
           if (collapsed) setExpanded(true)
@@ -96,7 +96,7 @@ export function UserMessageText({ text }: { text: string }): React.JSX.Element {
               part.text
             )
             return part.strong ? (
-              <strong key={index} className="font-[var(--vds-fw-medium)]">
+              <strong key={index} className="font-[var(--fw-medium)]">
                 {value}
               </strong>
             ) : (
@@ -111,7 +111,7 @@ export function UserMessageText({ text }: { text: string }): React.JSX.Element {
           size="xs"
           aria-expanded={expanded}
           aria-controls={id}
-          className="mt-[var(--vds-space-1)] !border-0 !px-0 !text-[var(--vds-text-tertiary)]"
+          className="mt-[var(--space-1)] !border-0 !px-0 !text-[var(--text-tertiary)]"
           onClick={() => setExpanded((current) => !current)}
         >
           {t(expanded ? 'message.collapse' : 'message.expand')}

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 import test from 'node:test'
 import { chromium, expect } from '@playwright/test'
-import { createServer, type Plugin } from 'vite'
+import { createServer, transformWithEsbuild, type Plugin } from 'vite'
 import { renderFixture } from '../../../../test-helpers/render.ts'
 
 const ROOT = path.resolve(import.meta.dirname, '../..')
@@ -10,9 +10,9 @@ const ENTRY = '\0composer-material.tsx'
 const plugin: Plugin = {
   name: 'composer-material',
   resolveId: (source) => (source === 'composer-material' ? ENTRY : undefined),
-  load(id) {
+  async load(id) {
     if (id !== ENTRY) return
-    return `
+    const source = `
       import '/browser.ts'
       import React from 'react'
       import {createRoot} from 'react-dom/client'
@@ -33,6 +33,13 @@ const plugin: Plugin = {
           </DocumentWorkspaceContext.Provider>
         </ToastProvider></TooltipProvider></I18nextProvider>)
     `
+    return (
+      await transformWithEsbuild(source, 'composer-material.tsx', {
+        loader: 'tsx',
+        jsx: 'automatic',
+        tsconfigRaw: {},
+      })
+    ).code
   },
   configureServer(server) {
     server.middlewares.use('/composer-material.html', async (_request, response) => {
@@ -79,7 +86,7 @@ test(
     await expect(page.getByRole('tablist', { name: 'Content height', exact: true })).toHaveCount(0)
     await choose('Content', 'Empty')
     await expect(page.getByTestId('composer-send')).toBeDisabled()
-    const editor = page.locator('[contenteditable="plaintext-only"]').first()
+    const editor = page.getByTestId('composer-input')
     await editor.fill('Explain this paper')
     await expect(page.getByTestId('composer-send')).toBeEnabled()
     await page.getByTestId('composer-send').click()
@@ -89,11 +96,13 @@ test(
     await choose('Input state', 'Disabled')
     await expect(page.getByRole('combobox', { name: 'Content', exact: true })).toHaveCount(0)
     await expect(page.getByRole('tablist', { name: 'Task state', exact: true })).toHaveCount(0)
-    await expect(page.locator('[contenteditable="plaintext-only"]')).toHaveCount(0)
+    await expect(editor).not.toBeEditable()
     await page.getByRole('button', { name: 'Reset', exact: true }).click()
-    await expect(page.locator('[contenteditable="plaintext-only"]')).toHaveCount(1)
+    await expect(editor).toBeEditable()
     await choose('Content', 'Attachments')
-    await expect(page.getByText('paper.pdf', { exact: true }).first()).toBeVisible()
+    await expect(
+      page.getByTestId('composer-reference-tray').getByLabel('paper.pdf', { exact: true })
+    ).toBeVisible()
     await choose('Content', 'Quote')
     await expect(page.getByTestId('assistant-selection-quote')).toBeVisible()
     await categories.getByRole('tab', { name: 'Wide Composer', exact: true }).click()

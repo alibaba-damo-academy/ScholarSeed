@@ -504,7 +504,7 @@ export function AttachmentImages({
             <DropdownMenuTrigger asChild>
               <IconButton label={t('images.more')} icon={<MoreHorizontal />} disabled={busy} />
             </DropdownMenuTrigger>
-            <DropdownMenuContent className="!z-[var(--vds-z-modal-nested-flyout)]">
+            <DropdownMenuContent className="!z-[var(--z-modal-nested-flyout)]">
               <DropdownMenuItem
                 disabled={!current || !loaded[current.id] || loaded[current.id].failed}
                 onSelect={() => {
@@ -545,10 +545,7 @@ export function AttachmentImages({
               </DropdownMenuItem>
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger openOnHover>{t('images.openWith')}</DropdownMenuSubTrigger>
-                <DropdownMenuSubContent
-                  side="left"
-                  className="!z-[var(--vds-z-modal-nested-flyout)]"
-                >
+                <DropdownMenuSubContent side="left" className="!z-[var(--z-modal-nested-flyout)]">
                   <OpenWithApplications
                     apps={apps}
                     appsLoading={appsLoading}

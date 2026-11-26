@@ -1812,7 +1812,7 @@
           "identity": "5de96d1072e944091c285c4d27dcbb646d119c88eb2c7bccef2a4dbb774cd200",
           "kind": "property:error",
           "owner": "TOAST_ICON_TONE_CLASS_NAMES",
-          "text": "text-[var(--vds-error-bg-default)]",
+          "text": "text-[var(--error-bg-default)]",
           "line": 87
         }
       ],
@@ -1860,21 +1860,21 @@
           "identity": "a9b8522eb04f7296eb0b9b244529a30998a8015ea9d2e3d4812ee534f09edc6f",
           "kind": "property:error",
           "owner": "ALERT_TONE_CLASS_NAMES",
-          "text": "[--vds-alert-background:var(--vds-error-light-bg-default)] [--vds-alert-border:var(--vds-error-light-border)] [--vds-alert-color:var(--vds-error-text-primary)] [--vds-alert-icon-color:var(--vds-error-bg-default)]",
+          "text": "[--alert-background:var(--error-light-bg-default)] [--alert-border:var(--error-light-border)] [--alert-color:var(--error-text-primary)] [--alert-icon-color:var(--error-bg-default)]",
           "line": 178
         },
         {
           "identity": "dcc5fe6bfd236f75652f09bef1c1925ced560d36041621d1c280bc787cdb460e",
           "kind": "property:text",
           "owner": "SWITCH_VARIANT_CLASS_NAMES",
-          "text": "![background:var(--vds-fill-3)] aria-checked:![background:var(--vds-brand-bg-default)]",
+          "text": "![background:var(--fill-3)] aria-checked:![background:var(--brand-bg-default)]",
           "line": 279
         },
         {
           "identity": "2bf0e522703f373a7dce1662856e59c7d7cedac101abb45e792caddf08c00317",
           "kind": "property:error",
           "owner": "COPY_BUTTON_STATUS_CLASS_NAMES",
-          "text": "border-[var(--vds-error-light-border)] bg-[var(--vds-error-light-bg-default)] text-[var(--vds-error-text-primary)]",
+          "text": "border-[var(--error-light-border)] bg-[var(--error-light-bg-default)] text-[var(--error-text-primary)]",
           "line": 329
         }
       ],

@@ -41,9 +41,9 @@ export class SourceBoundary extends React.Component<SourceBoundaryProps, SourceB
     return (
       <section
         data-testid="markdown-render-fallback"
-        className="my-[var(--vds-space-3)] min-w-0 max-w-full"
+        className="my-[var(--space-3)] min-w-0 max-w-full"
       >
-        <div className="relative overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] bg-[var(--vds-surface-raised)]">
+        <div className="relative overflow-hidden rounded-[var(--radius-6)] border border-[var(--border-default)] bg-[var(--surface-raised)]">
           {this.props.onCopy && (
             <CopyButton
               iconOnly
@@ -54,19 +54,19 @@ export class SourceBoundary extends React.Component<SourceBoundaryProps, SourceB
               writeText={this.props.onCopy}
               size="sm"
               variant="ghost"
-              className="absolute right-[var(--vds-space-1)] top-[var(--vds-space-1)]"
+              className="absolute right-[var(--space-1)] top-[var(--space-1)]"
             />
           )}
           <pre
             tabIndex={0}
-            className="m-0 max-w-full overflow-x-auto whitespace-pre p-[var(--vds-space-3)] pr-[var(--vds-space-9)] font-[family-name:var(--font-mono)] text-[length:var(--vds-code-font-size)]"
+            className="m-0 max-w-full overflow-x-auto whitespace-pre p-[var(--space-3)] pr-[var(--space-9)] font-[family-name:var(--font-mono)] text-[length:var(--code-font-size)]"
           >
             {this.props.source}
           </pre>
         </div>
         <p
           role="status"
-          className="mt-[var(--vds-space-2)] flex items-start gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv3)] text-[var(--vds-text-tertiary)]"
+          className="mt-[var(--space-2)] flex items-start gap-[var(--space-2)] text-[length:var(--font-body-lv3)] text-[var(--text-tertiary)]"
         >
           <Info aria-hidden="true" size="1em" className="shrink-0" />
           {this.props.message}

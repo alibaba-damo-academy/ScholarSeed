@@ -26,10 +26,10 @@ export function PaperThumbnail({
     <figure
       className={
         expanded
-          ? 'm-0 w-full bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)]'
+          ? 'm-0 w-full bg-[var(--bg-white-default)] p-[var(--space-4)]'
           : compact
-            ? 'pointer-events-none relative order-last m-0 w-[var(--vds-discovery-figure-width)] max-w-[var(--vds-discovery-figure-ratio)] shrink-0 self-stretch bg-[var(--vds-bg-white-default)]'
-            : 'pointer-events-none relative order-last m-0 w-1/4 max-w-[var(--vds-discovery-card-min)] shrink-0 self-center bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)]'
+            ? 'pointer-events-none relative order-last m-0 w-[var(--discovery-figure-width)] max-w-[var(--discovery-figure-ratio)] shrink-0 self-stretch bg-[var(--bg-white-default)]'
+            : 'pointer-events-none relative order-last m-0 w-1/4 max-w-[var(--discovery-card-min)] shrink-0 self-center bg-[var(--bg-white-default)] p-[var(--space-4)]'
       }
       data-testid="paper-thumbnail"
     >
@@ -48,7 +48,7 @@ export function PaperThumbnail({
         className={
           compact
             ? 'sr-only'
-            : 'mt-[var(--vds-space-2)] line-clamp-2 text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]'
+            : 'mt-[var(--space-2)] line-clamp-2 text-[length:var(--font-caption)] text-[var(--text-tertiary)]'
         }
       >
         {t('discovery.figureCredit')}

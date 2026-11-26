@@ -127,7 +127,7 @@ export function ArtifactSample({
     revealLabel: t('artifactPreview.reveal'),
   }
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-3)]">
+    <div className="grid min-w-0 gap-[var(--space-3)]">
       <ArtifactGroup>
         {(scene === 'single'
           ? [files[{ md: 0, csv: 1, folder: 2, ppt: 3, pdf: 4 }[fileType]]]
@@ -187,7 +187,7 @@ export function ArtifactScenes({
   })
   if (kind === 'files')
     return (
-      <div className="grid min-w-0 gap-[var(--vds-space-8)]">
+      <div className="grid min-w-0 gap-[var(--space-8)]">
         <ExampleControls onReset={() => setRevision((value) => value + 1)} />
         <ExampleCategories
           label={t('contextExamples.categories')}
@@ -244,7 +244,7 @@ export function ArtifactScenes({
       </div>
     )
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-4)]">
+    <div className="grid min-w-0 gap-[var(--space-4)]">
       <ExampleControls onReset={() => setRevision((value) => value + 1)} />
       <ExampleGrid
         examples={scenes.map((item) => {

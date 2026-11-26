@@ -69,7 +69,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
           textareaClassName({ invalid: isInvalid, size }),
           !unstyled && textareaStyleClassName({ invalid: isInvalid, size }),
           className,
-          counter && 'pb-[var(--vds-space-8)]'
+          counter && 'pb-[var(--space-8)]'
         )}
         id={textareaId}
         ref={ref}
@@ -92,7 +92,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
         <span
           id={`${textareaId}-count`}
           data-slot="character-count"
-          className="pointer-events-none absolute bottom-[var(--vds-space-2)] right-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] tabular-nums text-[var(--vds-text-placeholder)]"
+          className="pointer-events-none absolute bottom-[var(--space-2)] right-[var(--space-4)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] tabular-nums text-[var(--text-placeholder)]"
         >
           {counter}
         </span>

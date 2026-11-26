@@ -28,7 +28,7 @@ export function BrowserToolbar({
   return (
     <form
       aria-label={t('navigation')}
-      className="flex shrink-0 items-center gap-[var(--vds-space-1)] px-[var(--vds-space-4)] py-[var(--vds-space-2)] text-[var(--vds-icon-outline-default)] [&_button]:!text-inherit [&_button:disabled]:!text-[var(--vds-text-disabled)]"
+      className="flex shrink-0 items-center gap-[var(--space-1)] px-[var(--space-4)] py-[var(--space-2)] text-[var(--icon-outline-default)] [&_button]:!text-inherit [&_button:disabled]:!text-[var(--text-disabled)]"
       onSubmit={(event) => {
         event.preventDefault()
         onSubmit?.()

@@ -183,7 +183,7 @@ test('module panel geometry snaps drag widths to whole pixels', () => {
   assert.equal(modulePanelWidthCss(parseModulePanelWidth('300.75px')), '301px')
   assert.equal(
     topBarLeftWidth(parseModulePanelWidth('300.75px'), true),
-    'calc(357px + var(--vds-resizable-handle-size) / 2 + var(--vds-border-width-1))'
+    'calc(357px + var(--resizable-handle-size) / 2 + var(--border-width-1))'
   )
 })
 

@@ -177,8 +177,8 @@ export function LiteratureExcerptImport({
         </DialogHeader>
 
         <div className="grid gap-4">
-          <div className="grid gap-2 rounded-[var(--vds-radius-3)] border border-[var(--vds-divider-default)] bg-[var(--vds-surface-muted)] p-3">
-            <div className="min-w-0 text-sm font-medium text-[var(--vds-text-primary)]">
+          <div className="grid gap-2 rounded-[var(--radius-3)] border border-[var(--divider-default)] bg-[var(--surface-muted)] p-3">
+            <div className="min-w-0 text-sm font-medium text-[var(--text-primary)]">
               {source.title}
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -190,7 +190,7 @@ export function LiteratureExcerptImport({
                   {t('excerpts.page', { page })}
                 </Badge>
               ))}
-              <span className="text-xs text-[var(--vds-text-tertiary)]">
+              <span className="text-xs text-[var(--text-tertiary)]">
                 {t('excerpts.libraryPath', { parent })}
               </span>
             </div>
@@ -203,25 +203,25 @@ export function LiteratureExcerptImport({
               onChange={(event) => setName(event.target.value)}
               value={name}
             />
-            <p className="m-0 text-xs leading-5 text-[var(--vds-text-tertiary)]">
+            <p className="m-0 text-xs leading-5 text-[var(--text-tertiary)]">
               {t('excerpts.nameHint')}
             </p>
           </div>
 
           <ScrollArea
             aria-label={t('excerpts.previewLabel')}
-            className="max-h-60 rounded-[var(--vds-radius-3)] border border-[var(--vds-divider-default)]"
+            className="max-h-60 rounded-[var(--radius-3)] border border-[var(--divider-default)]"
             viewportClassName="grid gap-2 p-3"
           >
             {pendingSelections.map((selection, index) => (
               <div
-                className="grid gap-1 border-b border-[var(--vds-divider-default)] pb-2 last:border-b-0 last:pb-0"
+                className="grid gap-1 border-b border-[var(--divider-default)] pb-2 last:border-b-0 last:pb-0"
                 key={`${selection.locator.page}:${index}`}
               >
-                <span className="text-xs font-medium text-[var(--vds-text-secondary)]">
+                <span className="text-xs font-medium text-[var(--text-secondary)]">
                   {t('excerpts.page', { page: selection.locator.page })}
                 </span>
-                <p className="m-0 whitespace-pre-wrap break-words text-sm leading-6 text-[var(--vds-text-primary)]">
+                <p className="m-0 whitespace-pre-wrap break-words text-sm leading-6 text-[var(--text-primary)]">
                   {previewText(selection.text)}
                 </p>
               </div>

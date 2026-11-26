@@ -23,10 +23,10 @@ function Comparison({ state }: { state: CardState }): React.JSX.Element {
     catch { setError(text.failed) }
     finally { setBusy(false) }
   }
-  return <section className="grid gap-[var(--vds-space-3)]" aria-label={text.title}>
+  return <section className="grid gap-[var(--space-3)]" aria-label={text.title}>
     <h3>{text.title}</h3>
     {choices.map(choice => <Checkbox key={choice.id} checked={selected.includes(choice.id)} disabled={disabled} onCheckedChange={() => { void choose(choice.id) }}>
-      <span>{choice.label}{choice.description && <span className="block text-[var(--vds-text-secondary)]">{choice.description}</span>}</span>
+      <span>{choice.label}{choice.description && <span className="block text-[var(--text-secondary)]">{choice.description}</span>}</span>
     </Checkbox>)}
     {error && <p role="alert">{error}</p>}
     <div className="flex justify-end"><Button disabled={disabled || selected.length === 0} loading={busy} onClick={() => window.plugin.submit(CONFIRM, { selected })}>{state.status === PENDING ? text.confirm : text.confirmed}</Button></div>

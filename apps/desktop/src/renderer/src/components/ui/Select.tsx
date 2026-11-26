@@ -246,7 +246,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
             className={cx(
               selectClassName({ className, invalid: Boolean(error), size }),
               selectStyleClassName({ invalid: Boolean(error), size }),
-              '!pr-[var(--vds-space-10)]',
+              '!pr-[var(--space-10)]',
               'peer'
             )}
             id={selectId}
@@ -265,13 +265,13 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
             aria-hidden="true"
             className={cx(
               selectTriggerIconClassName,
-              'pointer-events-none absolute top-1/2 -translate-y-1/2 peer-disabled:![color:var(--vds-text-disabled)]',
+              'pointer-events-none absolute top-1/2 -translate-y-1/2 peer-disabled:![color:var(--text-disabled)]',
               size === 'sm'
-                ? 'size-[var(--vds-icon-7)] !text-[length:var(--vds-icon-7)]'
-                : 'size-[var(--vds-icon-8)] !text-[length:var(--vds-icon-8)]',
+                ? 'size-[var(--icon-7)] !text-[length:var(--icon-7)]'
+                : 'size-[var(--icon-8)] !text-[length:var(--icon-8)]',
               size === 'lg'
-                ? 'right-[calc(var(--vds-space-4)+var(--vds-border-width-1))]'
-                : 'right-[calc(var(--vds-space-3)+var(--vds-border-width-1))]'
+                ? 'right-[calc(var(--space-4)+var(--border-width-1))]'
+                : 'right-[calc(var(--space-3)+var(--border-width-1))]'
             )}
           />
         </span>
@@ -395,8 +395,8 @@ const SelectTriggerInner = forwardRef<HTMLButtonElement, SelectTriggerProps>(
             className={cx(
               selectTriggerIconClassName,
               context?.size === 'sm'
-                ? 'size-[var(--vds-icon-7)] !text-[length:var(--vds-icon-7)]'
-                : 'size-[var(--vds-icon-8)] !text-[length:var(--vds-icon-8)]'
+                ? 'size-[var(--icon-7)] !text-[length:var(--icon-7)]'
+                : 'size-[var(--icon-8)] !text-[length:var(--icon-8)]'
             )}
           />
         )}
@@ -550,7 +550,7 @@ export const SelectContent = forwardRef<HTMLDivElement, SelectContentProps>(
               className="max-h-[inherit] [&:not(:hover)>[role=scrollbar]:not(:focus-within)]:invisible"
               viewportProps={{ 'aria-label': props['aria-label'], tabIndex: -1 }}
             >
-              <div className="grid gap-[var(--vds-space-1)] p-[var(--vds-space-1)]">{children}</div>
+              <div className="grid gap-[var(--space-1)] p-[var(--space-1)]">{children}</div>
             </ScrollArea>
           ) : (
             children
@@ -595,7 +595,7 @@ export const SelectItem = forwardRef<HTMLDivElement, SelectItemProps>(
         className={cx(
           selectItemBaseClassName,
           selected && selectItemSelectedClassName,
-          disabled && 'pointer-events-none opacity-[var(--vds-opacity-disabled)]',
+          disabled && 'pointer-events-none opacity-[var(--opacity-disabled)]',
           className
         )}
         data-value={value}

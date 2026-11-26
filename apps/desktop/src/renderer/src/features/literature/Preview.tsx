@@ -15,7 +15,7 @@ export function PreviewPointTitle({
 }: Pick<LiteratureVersionPreviewPoint, 'title' | 'category'>) {
   const { t } = useTranslation('literature')
   return (
-    <span className="inline-flex flex-wrap items-center gap-[var(--vds-space-1)] font-[var(--vds-fw-medium)]">
+    <span className="inline-flex flex-wrap items-center gap-[var(--space-1)] font-[var(--fw-medium)]">
       <span>{title}</span>
       {category && (
         <Tag size="small" tone="success">

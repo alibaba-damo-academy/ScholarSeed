@@ -126,18 +126,18 @@ function pruneStaleTags(visible: LiteratureTagFacet[]): void {
 }
 const PANEL_COLLAPSIBLE_CLASS_NAME = 'grid gap-2 border-0 bg-transparent p-0 shadow-none'
 const PANEL_COLLAPSIBLE_TRIGGER_CLASS_NAME =
-  "!h-[var(--vds-library-panel-collapsible-title-line-height)] !min-h-0 !rounded-none !border-0 !bg-transparent !px-[var(--vds-space-1)] !py-0 flex flex-1 items-center justify-start gap-[var(--vds-space-2)] text-left [font-family:'PingFang_SC'] text-[length:var(--vds-library-panel-collapsible-title-font-size)] !font-[var(--vds-fw-regular)] leading-[var(--vds-library-panel-collapsible-title-line-height)] tracking-[var(--vds-letter-spacing-normal)] !text-[var(--vds-text-primary)] shadow-none transition-colors hover:!bg-transparent hover:!text-[var(--vds-text-primary)] focus-visible:outline-none focus-visible:shadow-[var(--vds-focus-ring)]"
+  "!h-[var(--library-panel-collapsible-title-line-height)] !min-h-0 !rounded-none !border-0 !bg-transparent !px-[var(--space-1)] !py-0 flex flex-1 items-center justify-start gap-[var(--space-2)] text-left [font-family:'PingFang_SC'] text-[length:var(--library-panel-collapsible-title-font-size)] !font-[var(--fw-regular)] leading-[var(--library-panel-collapsible-title-line-height)] tracking-[var(--letter-spacing-normal)] !text-[var(--text-primary)] shadow-none transition-colors hover:!bg-transparent hover:!text-[var(--text-primary)] focus-visible:outline-none focus-visible:shadow-[var(--focus-ring)]"
 const PANEL_COLLAPSIBLE_ICON_CLASS_NAME =
-  'inline-grid size-4 shrink-0 place-items-center text-[var(--vds-text-tertiary)] transition-transform duration-150 data-[state=closed]:-rotate-90'
+  'inline-grid size-4 shrink-0 place-items-center text-[var(--text-tertiary)] transition-transform duration-150 data-[state=closed]:-rotate-90'
 const LITERATURE_NAV_ROW_CLASS_NAME =
-  'lit-nav-row !h-[var(--vds-control-height-standard)] !min-h-[var(--vds-control-height-standard)] !w-full !justify-start !rounded-[var(--vds-radius-4)] !pr-[calc(var(--vds-space-2)+var(--vds-border-width-1))] !pl-[var(--vds-space-2)] !text-[length:var(--vds-font-body-lv2)] !text-[var(--vds-text-secondary)] [&.is-active]:!rounded-[var(--vds-radius-5)] [&.is-active]:!bg-[var(--vds-bg-gray-hover)] [&.is-active]:!font-[var(--vds-fw-medium)] [&.is-active]:!text-[var(--vds-brand-text-primary)] [&.is-active_.lit-nav-name]:!font-[var(--vds-fw-medium)] [&.is-active_.lit-count]:!text-[var(--vds-brand-text-primary)]'
-const LITERATURE_TREE_NAV_ROW_CLASS_NAME = `${LITERATURE_NAV_ROW_CLASS_NAME} !flex-1 !min-w-0 !pl-[var(--vds-space-half)]`
+  'lit-nav-row !h-[var(--control-height-standard)] !min-h-[var(--control-height-standard)] !w-full !justify-start !rounded-[var(--radius-4)] !pr-[calc(var(--space-2)+var(--border-width-1))] !pl-[var(--space-2)] !text-[length:var(--font-body-lv2)] !text-[var(--text-secondary)] [&.is-active]:!rounded-[var(--radius-5)] [&.is-active]:!bg-[var(--bg-gray-hover)] [&.is-active]:!font-[var(--fw-medium)] [&.is-active]:!text-[var(--brand-text-primary)] [&.is-active_.lit-nav-name]:!font-[var(--fw-medium)] [&.is-active_.lit-count]:!text-[var(--brand-text-primary)]'
+const LITERATURE_TREE_NAV_ROW_CLASS_NAME = `${LITERATURE_NAV_ROW_CLASS_NAME} !flex-1 !min-w-0 !pl-[var(--space-half)]`
 const LITERATURE_NAV_NAME_CLASS_NAME =
-  'lit-nav-name min-w-0 flex-1 text-left font-[var(--vds-fw-regular)]'
+  'lit-nav-name min-w-0 flex-1 text-left font-[var(--fw-regular)]'
 const LITERATURE_COUNT_CLASS_NAME =
-  'lit-count text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]'
+  'lit-count text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]'
 const LITERATURE_SECTION_TRIGGER_CLASS_NAME =
-  "!h-[var(--vds-control-height-md)] !min-h-[var(--vds-control-height-md)] !rounded-none !border-0 !bg-transparent !px-[calc(var(--vds-space-1)+var(--vds-space-half)+var(--vds-border-width-1))] !py-0 flex flex-1 items-center justify-start gap-[var(--vds-space-2)] text-left [font-family:'PingFang_SC'] text-[length:var(--vds-font-body-lv2)] !font-[var(--vds-fw-medium)] leading-[var(--vds-control-label-line-height)] tracking-[var(--vds-letter-spacing-normal)] !text-[var(--vds-text-primary)] shadow-none transition-colors hover:!bg-transparent hover:!text-[var(--vds-text-primary)] focus-visible:outline-none focus-visible:shadow-[var(--vds-focus-ring)]"
+  "!h-[var(--control-height-md)] !min-h-[var(--control-height-md)] !rounded-none !border-0 !bg-transparent !px-[calc(var(--space-1)+var(--space-half)+var(--border-width-1))] !py-0 flex flex-1 items-center justify-start gap-[var(--space-2)] text-left [font-family:'PingFang_SC'] text-[length:var(--font-body-lv2)] !font-[var(--fw-medium)] leading-[var(--control-label-line-height)] tracking-[var(--letter-spacing-normal)] !text-[var(--text-primary)] shadow-none transition-colors hover:!bg-transparent hover:!text-[var(--text-primary)] focus-visible:outline-none focus-visible:shadow-[var(--focus-ring)]"
 type PanelError = LiteratureErrorMessage
 
 type CreateTarget = {
@@ -425,7 +425,7 @@ export function LiteraturePanel(): React.JSX.Element {
         <ContextMenu key={collection.id}>
           <ContextMenuTrigger asChild>
             <div
-              className={`lit-collection-row data-[join-flash=true]:ring-2 data-[join-flash=true]:ring-[var(--vds-brand-light-border)] data-[join-flash=true]:bg-[var(--vds-brand-light-bg-default)] group/collection relative ml-[var(--vds-space-4)] flex min-w-0 items-center rounded-[var(--vds-radius-4)] hover:bg-[var(--vds-bg-gray-hover)] focus-within:bg-[var(--vds-bg-gray-hover)]${active ? ' is-active bg-[var(--vds-bg-gray-hover)]' : ''}`}
+              className={`lit-collection-row data-[join-flash=true]:ring-2 data-[join-flash=true]:ring-[var(--brand-light-border)] data-[join-flash=true]:bg-[var(--brand-light-bg-default)] group/collection relative ml-[var(--space-4)] flex min-w-0 items-center rounded-[var(--radius-4)] hover:bg-[var(--bg-gray-hover)] focus-within:bg-[var(--bg-gray-hover)]${active ? ' is-active bg-[var(--bg-gray-hover)]' : ''}`}
               key={collection.id}
               data-testid={`literature-collection-${collection.id}`}
               data-join-collection={collection.id}
@@ -452,7 +452,7 @@ export function LiteraturePanel(): React.JSX.Element {
               ) : (
                 <span
                   aria-hidden="true"
-                  className="lit-tree-spacer h-[var(--vds-control-height-sm)] w-[var(--vds-control-height-sm)] flex-none"
+                  className="lit-tree-spacer h-[var(--control-height-sm)] w-[var(--control-height-sm)] flex-none"
                 />
               )}
               <Button
@@ -481,7 +481,7 @@ export function LiteraturePanel(): React.JSX.Element {
                   {collection.count}
                 </span>
               </Button>
-              <span className="lit-node-actions hidden flex-none gap-[calc(var(--vds-space-1)/2)] group-hover/collection:flex group-focus-within/collection:flex group-aria-expanded/collection:flex">
+              <span className="lit-node-actions hidden flex-none gap-[calc(var(--space-1)/2)] group-hover/collection:flex group-focus-within/collection:flex group-aria-expanded/collection:flex">
                 <DropdownMenuTrigger asChild>
                   <IconButton
                     label={t('panel.moreCollection', { name: collection.name })}
@@ -500,13 +500,13 @@ export function LiteraturePanel(): React.JSX.Element {
                       icon={
                         <IconFont
                           type="icon-line-operation-add"
-                          className="inline-flex shrink-0 items-center justify-center size-[var(--vds-icon-7)] !text-[length:var(--vds-icon-7)] !leading-none"
+                          className="inline-flex shrink-0 items-center justify-center size-[var(--icon-7)] !text-[length:var(--icon-7)] !leading-none"
                         />
                       }
                       onClick={(event) => event.stopPropagation()}
                     />
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent className="!z-[var(--vds-z-modal)] w-[var(--vds-library-import-menu-width)]">
+                  <DropdownMenuContent className="!z-[var(--z-modal)] w-[var(--library-import-menu-width)]">
                     {IMPORT_SOURCES.map((source) => (
                       <ImportSourceItem
                         key={source.value}
@@ -587,7 +587,7 @@ export function LiteraturePanel(): React.JSX.Element {
         </ContextMenu>,
         ...(expanded
           ? [
-              <div className="ml-[var(--vds-space-4)] min-w-0" key={`${collection.id}-children`}>
+              <div className="ml-[var(--space-4)] min-w-0" key={`${collection.id}-children`}>
                 {collectionNodes(collections, byParent, project, collection.id, nextAncestors)}
               </div>,
             ]
@@ -723,7 +723,7 @@ export function LiteraturePanel(): React.JSX.Element {
   }
   return (
     <aside
-      className="lit-side group/literature-panel box-border w-full h-full flex flex-none flex-col overflow-hidden px-[var(--vds-space-4)] pt-[var(--vds-space-5)] bg-[var(--vds-bg-gray-default)] text-[var(--vds-text-primary)] gap-[var(--vds-space-4)] [--lit-muted:var(--vds-text-tertiary)] [--lit-green:var(--vds-brand-bg-default)] [--lit-muted-bg:var(--vds-bg-gray-default)] [--lit-text:var(--vds-text-primary)] [--lit-line:var(--vds-divider-default)]"
+      className="lit-side group/literature-panel box-border w-full h-full flex flex-none flex-col overflow-hidden px-[var(--space-4)] pt-[var(--space-5)] bg-[var(--bg-gray-default)] text-[var(--text-primary)] gap-[var(--space-4)] [--lit-muted:var(--text-tertiary)] [--lit-green:var(--brand-bg-default)] [--lit-muted-bg:var(--bg-gray-default)] [--lit-text:var(--text-primary)] [--lit-line:var(--divider-default)]"
       data-testid="literature-panel"
       data-ob="literature"
     >
@@ -732,7 +732,7 @@ export function LiteraturePanel(): React.JSX.Element {
       ) : null}
       {/* 后续版本仍要使用，请不要删除 */}
       <div className="hidden" data-testid="literature-discovery-reserved">
-        <h2 className="lit-library-title font-[var(--vds-font-serif)] text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+        <h2 className="lit-library-title font-[var(--font-serif)] text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
           {t(projectId ? 'navigation.project' : 'navigation.overview')}
         </h2>
         <Collapsible
@@ -757,15 +757,15 @@ export function LiteraturePanel(): React.JSX.Element {
               <span className="font-normal">{t('panel.discover')}</span>
             </Button>
           </CollapsibleTrigger>
-          <CollapsibleContent className="border-0 bg-transparent p-0 text-[var(--vds-text-secondary)] shadow-none">
+          <CollapsibleContent className="border-0 bg-transparent p-0 text-[var(--text-secondary)] shadow-none">
             <div
               data-testid="literature-search-box"
-              className={`flex h-[76px] max-h-[280px] self-stretch items-start gap-2 rounded-[12px] border border-solid border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-3 shadow-none${authenticated ? '' : ' !rounded-b-none'}`}
+              className={`flex h-[76px] max-h-[280px] self-stretch items-start gap-2 rounded-[12px] border border-solid border-[var(--border-default)] bg-[var(--bg-white-default)] p-3 shadow-none${authenticated ? '' : ' !rounded-b-none'}`}
             >
               <Textarea
                 unstyled
                 aria-label={t('panel.discover')}
-                className="min-h-0 flex-1 resize-none border-0 bg-transparent p-0 font-['PingFang_SC'] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-5 text-[var(--vds-text-primary)] outline-none placeholder:font-['PingFang_SC'] placeholder:text-[length:var(--vds-font-body-lv2)] placeholder:font-[var(--vds-fw-regular)] placeholder:text-[var(--vds-text-5)]"
+                className="min-h-0 flex-1 resize-none border-0 bg-transparent p-0 font-['PingFang_SC'] text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] leading-5 text-[var(--text-primary)] outline-none placeholder:font-['PingFang_SC'] placeholder:text-[length:var(--font-body-lv2)] placeholder:font-[var(--fw-regular)] placeholder:text-[var(--text-5)]"
                 placeholder={t('panel.searchPlaceholder')}
                 rows={2}
                 value={discovery}
@@ -793,10 +793,10 @@ export function LiteraturePanel(): React.JSX.Element {
             </div>
             {!authenticated && (
               <div
-                className="flex items-center gap-[var(--vds-space-2)] rounded-b-[var(--vds-radius-5)] border border-t-0 border-[var(--vds-brand-light-border)] bg-[var(--vds-brand-light-bg-default)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] text-[var(--vds-brand-text-primary)]"
+                className="flex items-center gap-[var(--space-2)] rounded-b-[var(--radius-5)] border border-t-0 border-[var(--brand-light-border)] bg-[var(--brand-light-bg-default)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--font-body-lv2)] text-[var(--brand-text-primary)]"
                 data-testid="literature-search-login"
               >
-                <LockKeyhole className="size-[var(--vds-icon-7)] shrink-0" aria-hidden="true" />
+                <LockKeyhole className="size-[var(--icon-7)] shrink-0" aria-hidden="true" />
                 <span className="min-w-0 flex-1">{t('panel.loginRequired')}</span>
                 <Button size="xs" className="shrink-0" onClick={() => set({ loginOpen: true })}>
                   {t('panel.login')}
@@ -807,7 +807,7 @@ export function LiteraturePanel(): React.JSX.Element {
         </Collapsible>
         {discoveryOpen && searchError ? (
           <Alert
-            className="m-[var(--vds-space-2)]"
+            className="m-[var(--space-2)]"
             tone="error"
             title={t('panel.searchFailed')}
             description={searchError.detail ?? t(searchError.key)}
@@ -816,15 +816,15 @@ export function LiteraturePanel(): React.JSX.Element {
       </div>
       <ScrollArea
         overlay
-        className="-mr-[var(--vds-space-4)] flex-1 [--vds-overlay-scrollbar-size:var(--vds-space-2)] [&>[role=scrollbar]]:invisible group-hover/literature-panel:[&>[role=scrollbar]]:visible [&_[data-scroll-thumb]]:right-0 [&_[data-scroll-thumb]]:!w-[5px]"
-        viewportClassName="lit-side-scroll h-full pr-[var(--vds-space-4)] [&>div]:content-start [&>div]:pb-[var(--vds-space-4)]"
+        className="-mr-[var(--space-4)] flex-1 [--overlay-scrollbar-size:var(--space-2)] [&>[role=scrollbar]]:invisible group-hover/literature-panel:[&>[role=scrollbar]]:visible [&_[data-scroll-thumb]]:right-0 [&_[data-scroll-thumb]]:!w-[5px]"
+        viewportClassName="lit-side-scroll h-full pr-[var(--space-4)] [&>div]:content-start [&>div]:pb-[var(--space-4)]"
       >
         <Collapsible
           className={PANEL_COLLAPSIBLE_CLASS_NAME}
           open={libraryOpen}
           onOpenChange={setLibraryOpen}
         >
-          <div className="flex min-h-[var(--vds-control-height-sm)] items-center">
+          <div className="flex min-h-[var(--control-height-sm)] items-center">
             <CollapsibleTrigger asChild>
               <Button
                 data-ob="literature-library-toggle"
@@ -859,12 +859,12 @@ export function LiteraturePanel(): React.JSX.Element {
                   icon={
                     <IconFont
                       type="icon-line-operation-add"
-                      className="inline-flex shrink-0 items-center justify-center size-[var(--vds-icon-7)] !text-[length:var(--vds-icon-7)] !leading-none"
+                      className="inline-flex shrink-0 items-center justify-center size-[var(--icon-7)] !text-[length:var(--icon-7)] !leading-none"
                     />
                   }
                 />
               </DropdownMenuTrigger>
-              <DropdownMenuContent className="!z-[var(--vds-z-modal)] w-[var(--vds-library-import-menu-width)]">
+              <DropdownMenuContent className="!z-[var(--z-modal)] w-[var(--library-import-menu-width)]">
                 {projectId ? (
                   <>
                     <DropdownMenuItem
@@ -905,14 +905,14 @@ export function LiteraturePanel(): React.JSX.Element {
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-          <CollapsibleContent className="border-0 bg-transparent p-0 text-[var(--vds-text-secondary)] shadow-none">
+          <CollapsibleContent className="border-0 bg-transparent p-0 text-[var(--text-secondary)] shadow-none">
             {loading ? (
-              <div className="grid place-items-center p-[var(--vds-space-5)]">
+              <div className="grid place-items-center p-[var(--space-5)]">
                 <Spinner aria-label={t('panel.loading')} />
               </div>
             ) : (
               <>
-                <div className="lit-nav flex flex-col gap-[var(--vds-space-half)] ml-[var(--vds-space-6)]">
+                <div className="lit-nav flex flex-col gap-[var(--space-half)] ml-[var(--space-6)]">
                   {scope(
                     t('panel.all'),
                     counts.all,
@@ -947,7 +947,7 @@ export function LiteraturePanel(): React.JSX.Element {
                 </div>
                 <div
                   data-ob="literature-categories"
-                  className="lit-side-section mt-[calc(var(--vds-space-3)+var(--vds-space-half))] ml-[var(--vds-space-6)] flex flex-col gap-[var(--vds-space-2)] border-t-0 pt-0"
+                  className="lit-side-section mt-[calc(var(--space-3)+var(--space-half))] ml-[var(--space-6)] flex flex-col gap-[var(--space-2)] border-t-0 pt-0"
                 >
                   <div className="lit-section-head flex w-full items-center">
                     <Button
@@ -976,16 +976,16 @@ export function LiteraturePanel(): React.JSX.Element {
                       icon={
                         <IconFont
                           type="icon-line-operation-add"
-                          className="inline-flex shrink-0 items-center justify-center size-[var(--vds-icon-7)] !text-[length:var(--vds-icon-7)] !leading-none"
+                          className="inline-flex shrink-0 items-center justify-center size-[var(--icon-7)] !text-[length:var(--icon-7)] !leading-none"
                         />
                       }
                       onClick={() => openCreate({ kind: 'collection', projectId })}
                     />
                   </div>
                   {collectionsOpen && (
-                    <div className="lit-nav flex flex-col gap-[var(--vds-space-half)]">
+                    <div className="lit-nav flex flex-col gap-[var(--space-half)]">
                       {facets.collections.length === 0 ? (
-                        <div className="lit-side-empty ml-[var(--vds-space-4)] px-[var(--vds-space-3)] py-[calc(var(--vds-space-2)+var(--vds-space-half))] font-[var(--vds-fw-regular)] text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-tertiary)]">
+                        <div className="lit-side-empty ml-[var(--space-4)] px-[var(--space-3)] py-[calc(var(--space-2)+var(--space-half))] font-[var(--fw-regular)] text-[length:var(--font-body-lv2)] text-[var(--text-tertiary)]">
                           {projectId ? t('panel.noCollections') : t('panel.noCustom')}
                         </div>
                       ) : (
@@ -1004,7 +1004,7 @@ export function LiteraturePanel(): React.JSX.Element {
                 {!projectId && projectTree.length > 0 && (
                   <div
                     data-ob="literature-project-categories"
-                    className="lit-side-section mt-[calc(var(--vds-space-3)+var(--vds-space-half))] ml-[var(--vds-space-6)] flex flex-col gap-[var(--vds-space-2)] border-t-0 pt-0"
+                    className="lit-side-section mt-[calc(var(--space-3)+var(--space-half))] ml-[var(--space-6)] flex flex-col gap-[var(--space-2)] border-t-0 pt-0"
                   >
                     <div className="lit-section-head flex w-full items-center">
                       <Button
@@ -1027,11 +1027,11 @@ export function LiteraturePanel(): React.JSX.Element {
                     </div>
                     {projectsOpen && (
                       <div
-                        className="lit-nav ml-[var(--vds-space-4)] flex flex-col gap-[var(--vds-space-half)]"
+                        className="lit-nav ml-[var(--space-4)] flex flex-col gap-[var(--space-half)]"
                         data-testid="literature-project-tree"
                       >
                         {projectTree.length === 0 ? (
-                          <div className="lit-side-empty ml-[var(--vds-space-4)] px-[var(--vds-space-3)] py-[calc(var(--vds-space-2)+var(--vds-space-half))] font-[var(--vds-fw-regular)] text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-tertiary)]">
+                          <div className="lit-side-empty ml-[var(--space-4)] px-[var(--space-3)] py-[calc(var(--space-2)+var(--space-half))] font-[var(--fw-regular)] text-[length:var(--font-body-lv2)] text-[var(--text-tertiary)]">
                             {t('panel.noProjects')}
                           </div>
                         ) : (
@@ -1094,12 +1094,12 @@ export function LiteraturePanel(): React.JSX.Element {
                                       icon={
                                         <IconFont
                                           type="icon-line-operation-add"
-                                          className="inline-flex shrink-0 items-center justify-center size-[var(--vds-icon-7)] !text-[length:var(--vds-icon-7)] !leading-none"
+                                          className="inline-flex shrink-0 items-center justify-center size-[var(--icon-7)] !text-[length:var(--icon-7)] !leading-none"
                                         />
                                       }
                                     />
                                   </DropdownMenuTrigger>
-                                  <DropdownMenuContent className="!z-[var(--vds-z-modal)] w-[var(--vds-library-import-menu-width)]">
+                                  <DropdownMenuContent className="!z-[var(--z-modal)] w-[var(--library-import-menu-width)]">
                                     {IMPORT_SOURCES.map((source) => (
                                       <ImportSourceItem
                                         key={source.value}
@@ -1145,8 +1145,8 @@ export function LiteraturePanel(): React.JSX.Element {
             )}
           </CollapsibleContent>
         </Collapsible>
-        <div className="lit-side-section mt-[calc(var(--vds-space-3)+var(--vds-space-half))] flex flex-col gap-[var(--vds-space-2)] border-t-0 pt-0">
-          <div className="lit-section-head flex h-[var(--vds-control-height-sm)] w-full shrink-0 items-center">
+        <div className="lit-side-section mt-[calc(var(--space-3)+var(--space-half))] flex flex-col gap-[var(--space-2)] border-t-0 pt-0">
+          <div className="lit-section-head flex h-[var(--control-height-sm)] w-full shrink-0 items-center">
             {tagSearchOpen ? (
               <>
                 <Button
@@ -1170,7 +1170,7 @@ export function LiteraturePanel(): React.JSX.Element {
                   placeholder={t('panel.searchTags')}
                   size="sm"
                   value={tagSearch}
-                  containerClassName="ml-[var(--vds-space-2)] min-w-0 flex-1"
+                  containerClassName="ml-[var(--space-2)] min-w-0 flex-1"
                   onChange={(event) => setTagSearch(event.target.value)}
                   onBlur={() => {
                     setTagSearchOpen(false)
@@ -1213,9 +1213,9 @@ export function LiteraturePanel(): React.JSX.Element {
             )}
           </div>
           {tagsOpen && (
-            <div className="px-[var(--vds-library-tag-padding-inline)] py-[var(--vds-library-tag-padding-block)]">
+            <div className="px-[var(--library-tag-padding-inline)] py-[var(--library-tag-padding-block)]">
               <div
-                className="lit-tag-cloud flex flex-wrap gap-[var(--vds-library-tag-cloud-gap)] mt-[var(--vds-space-2)] data-[tag-filter=active]:[&>.vds-tag:not(.vds-tag--selected)]:opacity-[var(--vds-opacity-deemphasized)]"
+                className="lit-tag-cloud flex flex-wrap gap-[var(--library-tag-cloud-gap)] mt-[var(--space-2)] data-[tag-filter=active]:[&>.vds-tag:not(.vds-tag--selected)]:opacity-[var(--opacity-deemphasized)]"
                 data-tag-filter={query.tag_id?.length ? 'active' : undefined}
               >
                 {tagCreateOpen ? (
@@ -1225,7 +1225,7 @@ export function LiteraturePanel(): React.JSX.Element {
                       size="sm"
                       aria-label={t('panel.newTag')}
                       placeholder={t('panel.tagName')}
-                      className="!h-[var(--vds-library-tag-create-input-height)] w-full min-w-0"
+                      className="!h-[var(--library-tag-create-input-height)] w-full min-w-0"
                       disabled={tagCreating}
                       value={tagCreateName}
                       onBlur={() => {
@@ -1261,7 +1261,7 @@ export function LiteraturePanel(): React.JSX.Element {
                   />
                 ) : null}
                 {visibleTags.length === 0 ? (
-                  <div className="flex items-center gap-[var(--vds-space-2)]">
+                  <div className="flex items-center gap-[var(--space-2)]">
                     {tagCreateOpen ? null : (
                       <IconButton
                         label={t('panel.newTag')}
@@ -1270,7 +1270,7 @@ export function LiteraturePanel(): React.JSX.Element {
                         icon={
                           <IconFont
                             type="icon-line-operation-add"
-                            className="inline-flex shrink-0 items-center justify-center size-[var(--vds-icon-6)] !text-[length:var(--vds-icon-6)] !leading-none"
+                            className="inline-flex shrink-0 items-center justify-center size-[var(--icon-6)] !text-[length:var(--icon-6)] !leading-none"
                           />
                         }
                         onClick={() => {
@@ -1291,7 +1291,7 @@ export function LiteraturePanel(): React.JSX.Element {
                         icon={
                           <IconFont
                             type="icon-line-operation-add"
-                            className="inline-flex shrink-0 items-center justify-center size-[var(--vds-icon-6)] !text-[length:var(--vds-icon-6)] !leading-none"
+                            className="inline-flex shrink-0 items-center justify-center size-[var(--icon-6)] !text-[length:var(--icon-6)] !leading-none"
                           />
                         }
                         onClick={() => {
@@ -1353,7 +1353,7 @@ export function LiteraturePanel(): React.JSX.Element {
         }}
       >
         <DialogPortal>
-          <DialogContent className="lit-create-dialog w-[var(--vds-library-create-dialog-width)]">
+          <DialogContent className="lit-create-dialog w-[var(--library-create-dialog-width)]">
             <DialogHeader>
               <DialogTitle>
                 {t(createTarget?.parentId ? 'panel.createChild' : 'panel.createCollection')}
@@ -1368,7 +1368,7 @@ export function LiteraturePanel(): React.JSX.Element {
               autoFocus
               disabled={creating}
               label={t('panel.name')}
-              labelClassName="text-[length:var(--vds-font-body-lv2)]"
+              labelClassName="text-[length:var(--font-body-lv2)]"
               placeholder={t('panel.collectionName')}
               value={createName}
               error={createError ? (createError.detail ?? t(createError.key)) : undefined}
@@ -1377,7 +1377,7 @@ export function LiteraturePanel(): React.JSX.Element {
                 if (event.key === 'Enter' && !event.nativeEvent.isComposing) void submitCreate()
               }}
             />
-            <DialogFooter className="mt-[var(--vds-library-create-dialog-footer-margin-top)]">
+            <DialogFooter className="mt-[var(--library-create-dialog-footer-margin-top)]">
               <Button variant="ghost" disabled={creating} onClick={() => setCreateTarget(null)}>
                 {ui('cancel')}
               </Button>
@@ -1436,7 +1436,7 @@ export function LiteraturePanel(): React.JSX.Element {
               </AlertDialogCancel>
               <AlertDialogAction
                 aria-disabled={deleting}
-                className="![background:var(--vds-error-bg-default)] ![color:var(--vds-static-white)]"
+                className="![background:var(--error-bg-default)] ![color:var(--static-white)]"
                 onClick={(event) => {
                   event.preventDefault()
                   if (!deleting) void submitDelete()

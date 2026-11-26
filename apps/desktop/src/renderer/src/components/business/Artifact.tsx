@@ -24,12 +24,12 @@ import {
   DropdownMenuSubTrigger,
 } from '../ui'
 
-export const MENU_CLASS_NAME = `${PRODUCT_MENU_CONTENT_CLASS} text-[length:var(--vds-font-body-lv2)]`
-const SUBMENU_CLASS_NAME = `${PRODUCT_MENU_CONTENT_CLASS} max-w-[var(--vds-model-menu-max-width)] overflow-y-auto text-[length:var(--vds-font-body-lv2)]`
+export const MENU_CLASS_NAME = `${PRODUCT_MENU_CONTENT_CLASS} text-[length:var(--font-body-lv2)]`
+const SUBMENU_CLASS_NAME = `${PRODUCT_MENU_CONTENT_CLASS} max-w-[var(--model-menu-max-width)] overflow-y-auto text-[length:var(--font-body-lv2)]`
 const MENU_HINT_CLASS_NAME =
-  'px-[var(--vds-space-2)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]'
+  'px-[var(--space-2)] py-[var(--space-2)] text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]'
 export const ARTIFACT_ROWS_CLASS =
-  'my-[var(--vds-space-3)] grid min-w-0 items-start gap-[var(--vds-space-2)] grid-cols-[repeat(auto-fill,minmax(min(100%,max(var(--vds-artifact-card-min-width),calc((100%_-_var(--vds-space-2))_/_2))),1fr))]'
+  'my-[var(--space-3)] grid min-w-0 items-start gap-[var(--space-2)] grid-cols-[repeat(auto-fill,minmax(min(100%,max(var(--artifact-card-min-width),calc((100%_-_var(--space-2))_/_2))),1fr))]'
 export const ARTIFACT_ROW_ITEM_CLASS = 'min-w-0'
 
 type OpenWithApp = ApplicationCandidate & { icon?: string }
@@ -90,11 +90,11 @@ export function OpenWithApplications({
         applications.map((app) => (
           <Item
             key={app.path}
-            className="!h-auto max-w-[var(--vds-model-menu-max-width)] py-[var(--vds-space-2)]"
+            className="!h-auto max-w-[var(--model-menu-max-width)] py-[var(--space-2)]"
             onSelect={() => onOpenWith(app)}
           >
             {app.icon ? (
-              <img src={app.icon} alt="" className="size-[var(--vds-icon-8)] shrink-0" />
+              <img src={app.icon} alt="" className="size-[var(--icon-8)] shrink-0" />
             ) : (
               <AppWindow aria-hidden />
             )}
@@ -105,13 +105,13 @@ export function OpenWithApplications({
                   candidate.path !== app.path &&
                   candidate.name.trim().toLocaleLowerCase() === app.name.trim().toLocaleLowerCase()
               ) && (
-                <span className="block whitespace-normal break-all text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
+                <span className="block whitespace-normal break-all text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]">
                   {app.path}
                 </span>
               )}
             </span>
             {app.isDefault && (
-              <span className="ml-auto text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
+              <span className="ml-auto text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]">
                 {assistantText('artifactEntry.defaultApp')}
               </span>
             )}
@@ -199,7 +199,7 @@ export function FileMenuItems({
             {assistantText('artifactEntry.openWith')}
           </SubTrigger>
           <SubContent
-            className={`${SUBMENU_CLASS_NAME} ${imagePreview ? '!z-[var(--vds-z-modal-nested-flyout)]' : overview ? '!z-[var(--vds-z-inline-flyout)]' : ''}`}
+            className={`${SUBMENU_CLASS_NAME} ${imagePreview ? '!z-[var(--z-modal-nested-flyout)]' : overview ? '!z-[var(--z-inline-flyout)]' : ''}`}
             side={overview || imagePreview ? 'left' : undefined}
           >
             <OpenWithApplications {...{ apps, appsLoading, emptyApps, kind, onOpenWith }} />
@@ -344,7 +344,7 @@ export function Artifact({
           data-testid={`turn-artifact-${primary.artifact_id}`}
         >
           <Receipt
-            className="!border-[var(--vds-card-border)]"
+            className="!border-[var(--card-border)]"
             title={primary.title || primary.name}
             description={primaryMeta}
             titleTooltip={primary.name}
@@ -353,7 +353,7 @@ export function Artifact({
               <FileFormatIcon
                 name={primary.name}
                 kind={kind}
-                size={coloredIcon ? 'var(--vds-artifact-card-icon-size)' : 'var(--vds-icon-10)'}
+                size={coloredIcon ? 'var(--artifact-card-icon-size)' : 'var(--icon-10)'}
               />
             }
             onOpen={() => preview(primary)}

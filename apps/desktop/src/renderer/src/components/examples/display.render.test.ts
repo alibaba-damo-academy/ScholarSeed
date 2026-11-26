@@ -23,6 +23,9 @@ test(
     const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL })
     try {
       const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } })
+      await page.addInitScript(() => {
+        localStorage.setItem('scholarseed.web.preferences', JSON.stringify({ language: 'en' }))
+      })
       const errors: string[] = []
       page.on('pageerror', (error) => errors.push(error.message))
       await page.route(
@@ -237,7 +240,7 @@ test(
           verticalGeometry,
           root: await vertical.evaluate((node) => ({
             style: node.getAttribute('style'),
-            height: getComputedStyle(node).getPropertyValue('--vds-carousel-item-height'),
+            height: getComputedStyle(node).getPropertyValue('--carousel-item-height'),
           })),
         })
       )

@@ -31,10 +31,10 @@ removable chips that must align with secondary tabs; it does not create a tab ro
 <a id="resizable-独立拖拽"></a>
 ## Resizable Independent Dragging
 
-The divider handle's hover/focus pill consumes `--vds-bg-gray-default`,
-`--vds-divider-default`, and `--vds-icon-outline-default`. While dragging it consumes
-`--vds-brand-light-bg-default`, `--vds-brand-light-border`, and
-`--vds-brand-text-primary`, including the guide line. These semantic aliases apply
+The divider handle's hover/focus pill consumes `--bg-gray-default`,
+`--divider-default`, and `--icon-outline-default`. While dragging it consumes
+`--brand-light-bg-default`, `--brand-light-border`, and
+`--brand-text-primary`, including the guide line. These semantic aliases apply
 to light, explicit dark, and system dark themes; fixed light palette values must
 not be used for the handle surface or drag feedback (user feedback, 2026-11-23).
 
@@ -70,11 +70,11 @@ own layout. Conversation stages use the supplied local `showcase-background.png`
 image, centered with cover sizing in both themes. Business stages use the same
 theme surface as atomic examples. Only the decorative background is
 cropped; the component is never scaled. Code mode removes the brand image from
-the entire stage and uses `--vds-bg-gray-default`; preview mode restores the image.
+the entire stage and uses `--bg-gray-default`; preview mode restores the image.
 Transparent samples opt into the shared content-sized `Card` surface through
 `surfaceComponentExamples`. It stays centered, uses 16px horizontal and 12px
-vertical padding, a 12px radius, `--vds-bg-gray-default` (fill-2 in light mode),
-and a 1px `--vds-border-default` outline as explicitly requested for these previews.
+vertical padding, a 12px radius, `--bg-gray-default` (fill-2 in light mode),
+and a 1px `--border-default` outline as explicitly requested for these previews.
 Opaque components keep their existing surfaces; usage examples are unaffected.
 Wide panel samples fill the available stage content width, while compact samples
 use content sizing. Centering must not replace a panel's available width with
@@ -162,7 +162,7 @@ The answer-empty state reuses this variant and the existing action slot. Consume
 ## Navigation Tab Separator Spacing
 
 **required**: Keep equal spacing between the `NavigationTabs` hover background and the separators on both sides, defined by design's
-`--vds-navigation-tab-separator-gap`. Account for line width and transparent borders when positioning tab slots and separators.
+`--navigation-tab-separator-gap`. Account for line width and transparent borders when positioning tab slots and separators.
 Do not compensate by changing the tabs' internal padding. This is based on the user's screenshot and the spacing confirmed in this round, and does not constitute new MasterGo evidence.
 
 **required (latest user interaction adjustment)**: Document tabs adapt to their name length by default, retain the existing maximum width and long-title truncation, and keep the right-side close button visible with space reserved for it.
@@ -252,7 +252,7 @@ when the track is mounted outside that viewport; the container owns track length
 while scroll position and page movement remain bound to the viewport. The caller
 hides the native scrollbar and provides a labeled viewport with a stable ID.
 
-Horizontal edge gradients default to the theme-aware page surface (`--vds-bg-gray-default`). Hosts on a different surface override `--vds-scroll-area-horizontal-fade`, as the Composer does. Both edges retain overflow-based visibility; fixed light palette fills must not be used as the theme fallback.
+Horizontal edge gradients default to the theme-aware page surface (`--bg-gray-default`). Hosts on a different surface override `--scroll-area-horizontal-fade`, as the Composer does. Both edges retain overflow-based visibility; fixed light palette fills must not be used as the theme fallback.
 
 `verticalControls={{ previous, next }}` adds top/bottom arrow buttons only where content
 remains in that direction. Buttons scroll one viewport height and respect reduced motion;
@@ -269,7 +269,7 @@ The overlay viewport's content wrapper uses a grid with minimum full height: dir
 **current**: By default, the viewport inherits the root node's `max-height` and `min-height`. When callers explicitly pass `max-h-*` or `min-h-*`, only the corresponding default group is replaced; this does not depend on Tailwind output order.
 Responsive or state variants retain the unconditional defaults.
 
-**required**: In a flex dialog with a fixed header and footer, the root node owns the maximum height, shrinking, and clipping; the viewport scrolls in the remaining space through `flex-1 min-h-0`. The list height limit consumes `--vds-dialog-list-max-height`; `max-height` alone does not ensure that the viewport shrinks with the root.
+**required**: In a flex dialog with a fixed header and footer, the root node owns the maximum height, shrinking, and clipping; the viewport scrolls in the remaining space through `flex-1 min-h-0`. The list height limit consumes `--dialog-list-max-height`; `max-height` alone does not ensure that the viewport shrinks with the root.
 Do not change ScrollArea's global layout or clipping defaults, to preserve compatibility with ordinary content flow and horizontal scrolling.
 
 `shadow="auto"` uses the viewport, content size, and scroll position to show a gradient only on sides where content remains above or below. It fades at the boundary and switches immediately when reduced motion is preferred. The gradient uses semantic surface colors: white in light mode and the overlay surface in dark mode. The mask does not receive pointer events. `shadow=true` retains the existing two-sided mask semantics.
@@ -298,7 +298,7 @@ Update when a component family, barrel, registry field, reuse strategy, ownershi
 The activity rail reuses `resizableHandleClassName` through the UI barrel for its boundary
 toggle. The toggle uses the divider's pill geometry and semantic surface, outline, and
 foreground colors, replacing the grip dots with a solid directional triangle colored
-with `--vds-icon-outline-default`. Its centering area includes an immediately preceding
+with `--icon-outline-default`. Its centering area includes an immediately preceding
 workbench header so the toggle aligns with the adjacent full-height divider. It appears on
 boundary hover or keyboard focus. The shell owns the collapsed state in window session
 storage: navigation and renderer reloads retain the latest choice, while a full client
@@ -372,7 +372,7 @@ LoadingOverlay is a Loading composition rather than a separate atomic directory 
 **current**: Composed `SelectContent` is left-aligned by default; `align="end"` aligns it with the trigger's right edge. The overlay's width and horizontal position are constrained to the viewport. The Markdown view-mode selector uses right alignment without changing the mode value or keyboard selection behavior.
 
 Cancel actions default to `outline`: `DialogClose` and `AlertDialogCancel` retain a neutral surface instead of using the brand-light `secondary`. When Input has `required` and a label, it also displays the required-field asterisk.
-Selected Select items have no persistent background. Selected and unselected items share the `--vds-bg-gray-default-transparent` background on hover and keyboard focus; the selection indicator remains visible independently of those interaction states.
+Selected Select items have no persistent background. Selected and unselected items share the `--bg-gray-default-transparent` background on hover and keyboard focus; the selection indicator remains visible independently of those interaction states.
 
 **current**: Button, Input (including PasswordInput), and Select support `size="standard"`, with a height of 36px and a label line height of 20px. The design basis is the current HTTP properties of file 203335358980331, nodes 25:36281/25:36288/25:36297. Button sizes `md/sm/xs` correspond to design sizes M/S/XS: heights 32/28/24px, body text 14/14/12px, and icons 16/14/12px. Select's existing md size was already 36px; md on the other form controls remains 32px. The composed Select Trigger inherits its size from the root.
 
@@ -383,9 +383,9 @@ Evidence, implementation, and runtime status for the 19 foundational component f
 <a id="iconbutton几何与状态"></a>
 ## IconButton Geometry and States
 
-**required (user-confirmed, 2026-11-10)**: Disabled and loading `danger` / `destructive` variants of `Button` continue to use the `--vds-static-white` foreground and retain the existing disabled danger background. Generic disabled text colors must not override danger buttons; other variants retain their existing disabled rules.
+**required (user-confirmed, 2026-11-10)**: Disabled and loading `danger` / `destructive` variants of `Button` continue to use the `--static-white` foreground and retain the existing disabled danger background. Generic disabled text colors must not override danger buttons; other variants retain their existing disabled rules.
 
-**Required (user-confirmed, 2026-11-10)**: Disabled and loading `danger` / `destructive` buttons retain the `--vds-static-white` foreground and their existing disabled danger background. Generic disabled text colors must not override these variants; other variants keep their existing disabled styling.
+**Required (user-confirmed, 2026-11-10)**: Disabled and loading `danger` / `destructive` buttons retain the `--static-white` foreground and their existing disabled danger background. Generic disabled text colors must not override these variants; other variants keep their existing disabled styling.
 
 IconButton supports the mini/xs/sm/md/lg API, with actual square side lengths of 26/24/28/32/40px and icon sizes of 12/12/14/16/16px. mini corresponds to the user's supplemental Tertiary/Mini screenshot (12px icon, 7px padding on each side). Do not add text Button padding on top of these sizes. Explicitly override the icon font's unlayered vendor default size and retain normal weight so it does not inherit the text button's weight and thicken the strokes. md/sm/xs match the M/S/XS button contract at content-action node 5:027657; the 40px ghost still corresponds to node 5:81200. Use an 8px radius. In light mode, hover/selected use surface-hover/active (#F4F1EB/#EAE6DD); derive dark mode from the same semantics. Loading replaces the icon instead of squeezing in two pieces of content at once.
 
@@ -405,6 +405,6 @@ CopyButton's `copiedIcon` applies in both text and `iconOnly` modes; consumers c
 <a id="card按设计组合"></a>
 ## Card Composition by Design
 
-**current**: Card's default 8px radius remains for compatibility. The existing API can express the container geometry of 25:58306: use `padding="md"` with `className="grid gap-[var(--vds-space-3)] [--vds-card-radius:var(--vds-radius-6)]"`, which yields 16px padding, 12px gap, and a 12px radius. ComponentsPage's “Design Container” provides a copyable example; light and dark checks at 480px showed no horizontal overflow.
+**current**: Card's default 8px radius remains for compatibility. The existing API can express the container geometry of 25:58306: use `padding="md"` with `className="grid gap-[var(--space-3)] [--card-radius:var(--radius-6)]"`, which yields 16px padding, 12px gap, and a 12px radius. ComponentsPage's “Design Container” provides a copyable example; light and dark checks at 480px showed no horizontal overflow.
 
 **required**: 430×148 is the size of a project-card composition, not the default size for every Card; determine width and height from the page layout. Override only Card's existing custom property locally; do not add CSS selectors or duplicate card components. Whether business interactions and hover apply depends on the specific design role.

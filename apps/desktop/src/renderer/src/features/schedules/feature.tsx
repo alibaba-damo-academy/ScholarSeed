@@ -30,10 +30,10 @@ function Entry(): React.JSX.Element {
       variant="ghost"
       data-testid="project-schedules"
       aria-pressed={state.mainView === SCHEDULE_ROUTE}
-      className="w-full !h-[var(--vds-project-navigation-action-height)] !justify-start !gap-[var(--vds-navigation-button-gap)] !px-[var(--vds-space-2)] !font-[var(--vds-fw-regular)] aria-pressed:!bg-[var(--vds-surface-hover)]"
+      className="w-full !h-[var(--project-navigation-action-height)] !justify-start !gap-[var(--navigation-button-gap)] !px-[var(--space-2)] !font-[var(--fw-regular)] aria-pressed:!bg-[var(--surface-hover)]"
       onClick={() => act.openWorkbenchView(SCHEDULE_ROUTE, { preserveProject: true })}
     >
-      <Timer strokeWidth={1.5} className="text-[var(--vds-icon-outline-default)]" />
+      <Timer strokeWidth={1.5} className="text-[var(--icon-outline-default)]" />
       {t('title')}
     </Button>
   )
@@ -45,7 +45,8 @@ export function schedulesFeature(): FeatureModule {
     workbenchTools: ({ actions, getSnapshot }): WorkbenchTool[] => [
       {
         name: 'open_project_schedules',
-        description: 'Open the scheduled tasks page for the current project, preserving project scope.',
+        description:
+          'Open the scheduled tasks page for the current project, preserving project scope.',
         capability: 'project',
         scope: 'project',
         page: true,
@@ -62,7 +63,8 @@ export function schedulesFeature(): FeatureModule {
       },
       {
         name: 'read_project_schedule',
-        description: 'Read a schedule by exact ID or unique exact name in the current project, with execution statuses and session IDs.',
+        description:
+          'Read a schedule by exact ID or unique exact name in the current project, with execution statuses and session IDs.',
         capability: 'project',
         scope: 'project',
         page: true,
@@ -84,24 +86,33 @@ export function schedulesFeature(): FeatureModule {
               return toolFailure('context_changed')
             }
             const exactId = snapshot.tasks.find((task) => task.id === schedule)
-            const matches = exactId ? [exactId] : snapshot.tasks.filter((task) => task.name === schedule)
+            const matches = exactId
+              ? [exactId]
+              : snapshot.tasks.filter((task) => task.name === schedule)
             if (matches.length === 0) return toolFailure('schedule_not_found')
             if (matches.length > 1) return toolFailure('schedule_name_ambiguous')
             const [task] = matches
-            const runs = snapshot.runs.filter((run) => run.task_id === task.id)
+            const runs = snapshot.runs
+              .filter((run) => run.task_id === task.id)
               .sort((left, right) => right.started_at - left.started_at)
             const start = offset as number
             return {
               status: 'completed',
               projectId: project.id,
               schedule: {
-                id: task.id, name: task.name, frequency: task.frequency,
-                enabled: task.enabled, nextAt: task.next_at,
+                id: task.id,
+                name: task.name,
+                frequency: task.frequency,
+                enabled: task.enabled,
+                nextAt: task.next_at,
               },
               total: runs.length,
               runs: runs.slice(start, start + SCHEDULE_RUN_PAGE_SIZE).map((run) => ({
-                id: run.id, status: run.status, sessionId: run.session_id,
-                startedAt: run.started_at, finishedAt: run.finished_at,
+                id: run.id,
+                status: run.status,
+                sessionId: run.session_id,
+                startedAt: run.started_at,
+                finishedAt: run.finished_at,
               })),
             }
           } catch (error) {
@@ -140,7 +151,7 @@ export function schedulesFeature(): FeatureModule {
               <Timer
                 strokeWidth={1.5}
                 aria-hidden
-                className="size-[var(--vds-icon-7)] shrink-0 text-[var(--vds-text-tertiary)]"
+                className="size-[var(--icon-7)] shrink-0 text-[var(--text-tertiary)]"
               />
             ),
           }))

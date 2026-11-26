@@ -65,7 +65,7 @@ export function Badge({
       {onRemove ? (
         <button
           aria-label={t('badge.remove')}
-          className="vds-badge__remove ms-[var(--vds-space-1)] -me-[var(--vds-space-1)] inline-flex size-4 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 leading-none text-current [font:inherit] hover:bg-[color-mix(in_srgb,currentColor_12%,transparent)]"
+          className="vds-badge__remove ms-[var(--space-1)] -me-[var(--space-1)] inline-flex size-4 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 leading-none text-current [font:inherit] hover:bg-[color-mix(in_srgb,currentColor_12%,transparent)]"
           type="button"
           onClick={handleRemove}
         >
@@ -86,7 +86,7 @@ export function BadgeDot({
     <i
       className={cx(
         'block size-[6px] shrink-0 rounded-full',
-        tone === 'danger' ? 'bg-[var(--vds-error-bg-default)]' : 'bg-current',
+        tone === 'danger' ? 'bg-[var(--error-bg-default)]' : 'bg-current',
         className
       )}
       {...props}
