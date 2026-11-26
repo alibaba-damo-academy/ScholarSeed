@@ -150,7 +150,7 @@
   --vds-alert-content-gap: var(--vds-space-1);
   --vds-progress-gap: var(--vds-space-1);
   --vds-progress-height: var(--vds-space-2);
-  --vds-progress-track: var(--vds-bg-gray-default);
+  --vds-progress-track: var(--vds-other-overlay-2);
   --vds-progress-value-color: var(--vds-brand-bg-default);
   --vds-progress-value-image: none;
   --vds-carousel-indicator-track: var(--vds-fill-5);
@@ -194,9 +194,30 @@
   --vds-update-hero-glow-size: 110px;
   --vds-update-note-dot-size: 4px;
   --vds-update-notes-dot-size: 5px;
+  --vds-avatar-size-xs: 20px;
   --vds-avatar-size-sm: 24px;
-  --vds-avatar-size-md: 32px;
-  --vds-avatar-size-lg: 40px;
+  --vds-avatar-size-md: 28px;
+  --vds-avatar-size-lg: 32px;
+  --vds-avatar-size-xl: 36px;
+  --vds-dialog-width-sm: 360px;
+  --vds-dialog-width-md: 480px;
+  --vds-dialog-width-lg: 640px;
+  --vds-dialog-width-max: 960px;
+  --vds-dialog-viewport-inset: 24px;
+  --vds-dialog-responsive-lg: min(
+    var(--vds-dialog-width-lg),
+    calc(100vw - var(--vds-dialog-viewport-inset) * 2)
+  );
+  --vds-loading-gap-horizontal: 6px;
+  --vds-loading-gap-vertical: 8px;
+  --vds-loading-icon-sm: 14px;
+  --vds-loading-icon-md: 16px;
+  --vds-loading-font-sm: 12px;
+  --vds-loading-font-md: 14px;
+  --vds-loading-line-sm: 18px;
+  --vds-loading-line-md: 20px;
+  --vds-loading-skeleton-sm: 16px;
+  --vds-loading-skeleton-md: 24px;
   --vds-avatar-background: var(--vds-brand-light-bg-default);
   --vds-avatar-color: var(--vds-brand-text-primary);
   --vds-empty-state-gap: var(--vds-space-3);
@@ -339,8 +360,8 @@
   --vds-toast-content-gap: var(--vds-space-3);
   --vds-toast-text-gap: var(--vds-space-1);
   --vds-toast-indicator-width: var(--vds-space-1);
-  /* 与弹窗(Dialog)关闭按钮同尺寸: ghostIcon 默认 32px 盒 + 14px 字形 */
-  --vds-toast-close-size: var(--vds-control-height-md);
+  /* Compact toast close hit area; the glyph aligns with the first title line. */
+  --vds-toast-close-size: var(--vds-control-height-xs);
   --vds-toast-shadow: var(--vds-shadow-2-center);
   --vds-sheet-overlay-z-index: var(--vds-z-sheet-overlay);
   --vds-sheet-z-index: var(--vds-z-sheet);
@@ -416,7 +437,7 @@
   --vds-button-outline-bg-default: var(--vds-other-overlay-1);
   --vds-button-outline-bg-hover: var(--vds-other-overlay-2);
   --vds-button-outline-bg-active: var(--vds-other-overlay-3);
-  --vds-progress-track: var(--vds-bg-gray-default);
+  --vds-progress-track: var(--vds-other-overlay-2);
   --vds-progress-value-color: var(--vds-brand-bg-default);
   --vds-avatar-background: var(--vds-brand-light-bg-default);
   --vds-avatar-color: var(--vds-brand-text-primary);

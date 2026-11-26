@@ -1,4 +1,6 @@
 export const descriptionKeys = {
+  avatar: 'feedbackTemplate.descriptions.avatar',
+  'onboarding-dialog': 'feedbackTemplate.descriptions.onboarding-dialog',
   'markdown-text': 'markdownExamples.descriptions.text',
   'markdown-lists': 'markdownExamples.descriptions.lists',
   'markdown-quotes': 'markdownExamples.descriptions.quotes',

@@ -302,6 +302,13 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
     replaces: [],
     avoid: '不用于跨源文档或向外部网页提供产品内容',
   },
+  OnboardingDialog: {
+    exports: ['OnboardingDialog'],
+    intents: ['欢迎引导', '功能引导', 'onboarding', 'welcome', 'feature guidance'],
+    use: 'Welcome or feature guidance composed with Dialog; consumer owns visuals, steps and actions',
+    replaces: [],
+    avoid: 'Use ordinary Dialog for forms and AlertDialog for dangerous confirmation',
+  },
   Dialog: {
     exports: [
       'Dialog',
