@@ -76,7 +76,6 @@ export const businessMenuItems = [
   { id: 'transition-progress', labelKey: 'menu.transition-progress' },
   { id: 'account-panel', labelKey: 'menu.account-panel' },
   { id: 'chrome', labelKey: 'menu.chrome' },
-  { id: 'composer', labelKey: 'menu.composer' },
   { id: 'feedback', labelKey: 'menu.feedback' },
   { id: 'file-context-menu', labelKey: 'menu.file-context-menu' },
   { id: 'model-menu', labelKey: 'menu.model-menu' },
@@ -159,6 +158,29 @@ export const wideComponentExamples = new Set([
   'conversation-review',
   'conversation-canvas',
   'conversation-openui',
+])
+
+/** Compact previews keep their intrinsic width inside otherwise wide categories. */
+export const contentSizedComponentExamples: ReadonlySet<string> = new Set([
+  'conversation-plan',
+  'project-form',
+])
+
+/** Transparent samples need an opaque reading surface over the brand image. */
+export const surfaceComponentExamples: ReadonlySet<string> = new Set([
+  'conversation-messages',
+  'conversation-context',
+  'conversation-images',
+  'conversation-files',
+  'conversation-citation-sources',
+  'conversation-citation-markers',
+  'conversation-tools',
+  'markdown',
+  'model-menu',
+  'research-context',
+  'session-title',
+  'skill-refs',
+  'status-strip',
 ])
 
 export const componentNameKeys = {

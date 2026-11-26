@@ -3101,6 +3101,74 @@
       "groups": "Groups"
     }
   },
+  "composerPreview": {
+    "modes": {
+      "compact": "Compact Composer",
+      "wide": "Wide Composer",
+      "floating": "Floating Composer",
+      "bubble": "Bubble Composer"
+    },
+    "modeLabel": "Composer presentation",
+    "descriptions": {
+      "compact": "For side conversations and split views.",
+      "wide": "For main conversations and dedicated workspaces.",
+      "floating": "For reading workspaces, positioned at the bottom right by default.",
+      "bubble": "For selection questions and contextual input."
+    },
+    "controls": {
+      "content": "Content",
+      "disabled": "Input state",
+      "running": "Task state",
+      "disclaimer": "AI disclaimer",
+      "expanded": "Expansion",
+      "title": "Task title",
+      "free": "Position",
+      "quote": "Quote area"
+    },
+    "values": {
+      "empty": "Empty",
+      "text": "Text",
+      "attachment": "Attachments",
+      "reference": "Quote",
+      "mixed": "Mixed",
+      "disabled": {
+        "yes": "Disabled",
+        "no": "Default"
+      },
+      "running": {
+        "yes": "Running",
+        "no": "Ready"
+      },
+      "disclaimer": {
+        "yes": "Show",
+        "no": "Hide"
+      },
+      "expanded": {
+        "yes": "Expanded",
+        "no": "Collapsed"
+      },
+      "title": {
+        "yes": "Show",
+        "no": "Hide"
+      },
+      "free": {
+        "yes": "Free dragging",
+        "no": "Bottom right"
+      },
+      "quote": {
+        "yes": "Show",
+        "no": "Hide"
+      }
+    },
+    "drag": "Move composer (arrow keys supported)",
+    "source": "Research notes",
+    "quoteText": "Protein folding models learn relationships between sequences and structures to predict three-dimensional conformations.",
+    "usage": "Use the existing input and its context, permission and model controls.",
+    "selection": "Content: {{content}}.",
+    "collapse": "Collapse composer",
+    "expand": "Expand composer",
+    "ready": "Example ready"
+  },
   "displayRevision": {
     "status": "Badge status",
     "style": "Style",
