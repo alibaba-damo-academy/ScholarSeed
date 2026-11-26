@@ -57,5 +57,12 @@ export function startupAdmissionText(): typeof nativeZh.admissionRecovery {
     installing: t('admissionRecovery.installing'),
     restoring: t('admissionRecovery.restoring'),
     unconfirmed: t('admissionRecovery.unconfirmed'),
+    resumeRetirement: t('admissionRecovery.resumeRetirement'),
+    resumeRepair: t('admissionRecovery.resumeRepair'),
+    repairStopped: t('admissionRecovery.repairStopped'),
+    repairReportDetail: t('admissionRecovery.repairReportDetail'),
+    repairSend: t('admissionRecovery.repairSend'),
+    repairSent: t('admissionRecovery.repairSent'),
+    repairUnsent: t('admissionRecovery.repairUnsent'),
   }
 }

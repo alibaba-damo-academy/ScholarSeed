@@ -6,6 +6,7 @@ import { app, clipboard, dialog, Notification } from 'electron'
 import { startupAdmissionText } from './localization'
 import { redactDiagnosticError } from './redaction'
 import { repairFailureEvidence } from './restoration.ts'
+import { sendFeedbackForm } from './submission.ts'
 import type { SquirrelStartupStatus } from './squirrelstartup'
 
 const ACTION = { retry: 0, copy: 1, quit: 2 } as const
@@ -26,6 +27,80 @@ const REPORT_MAX_BYTES = 4096
 const REFUSAL_EXIT_CODE = 1
 const run = promisify(execFile)
 const activeNotifications = new Set<Notification>()
+const REPAIR_ENTRY_CODES = new Set([
+  'ERR_UPDATE_REPAIR_ARGUMENT',
+  'ERR_UPDATE_REPAIR_CAPABILITY',
+  'ERR_UPDATE_REPAIR_EXECUTABLE',
+  'ERR_UPDATE_REPAIR_PLATFORM',
+  'ERR_UPDATE_REPAIR_SCOPE',
+  'ERR_UPDATE_REPAIR_SELECTION_REQUIRED',
+  'ERR_UPDATE_REPAIR_STATE',
+])
+// The feedback service returns a Unix timestamp and eight hexadecimal UUID characters.
+const FEEDBACK_RECEIPT = /^[0-9]{1,12}_[a-f0-9]{8}$/
+
+function imageRepairEvidence(error: unknown) {
+  const reason =
+    error instanceof Error && REPAIR_ENTRY_CODES.has(error.message) ? error.message : undefined
+  return { reason, ...repairFailureEvidence(error) }
+}
+
+export async function confirmImageRetirement(target: string): Promise<boolean> {
+  await app.whenReady()
+  const text = startupAdmissionText()
+  const answer = await dialog.showMessageBox({
+    type: 'question',
+    title: text.title,
+    message: text.resumeRetirement,
+    detail: target,
+    buttons: [text.resumeRepair, text.quit],
+    defaultId: 0,
+    cancelId: 1,
+    noLink: true,
+  })
+  return answer.response === 0
+}
+
+export async function reportImageRepairFailure(
+  error: unknown,
+  baseUrl: string,
+  version: string
+): Promise<void> {
+  await app.whenReady()
+  const text = startupAdmissionText()
+  const choice = await dialog.showMessageBox({
+    type: 'warning',
+    title: text.title,
+    message: text.repairStopped,
+    detail: text.repairReportDetail,
+    buttons: [text.repairSend, text.quit],
+    defaultId: 1,
+    cancelId: 1,
+    noLink: true,
+  })
+  if (choice.response !== 0) return
+  // An image repair can run before a profile is admitted. Send only bounded
+  // machine-readable failure fields, without reading that profile or its credentials.
+  const body = new FormData()
+  body.set(
+    'description',
+    JSON.stringify({ event: 'mac-update-repair', ...imageRepairEvidence(error) })
+  )
+  body.set('client_version', version)
+  body.set('client_platform', 'macos')
+  body.set('client_arch', process.arch)
+  const report = await sendFeedbackForm(baseUrl, body, fetch).catch(() => null)
+  const receipt =
+    report?.ok && report.id && FEEDBACK_RECEIPT.test(report.id) ? report.id : undefined
+  await dialog.showMessageBox({
+    type: receipt ? 'info' : 'warning',
+    title: text.title,
+    message: receipt ? text.repairSent : text.repairUnsent,
+    detail: receipt,
+    buttons: [text.quit],
+    noLink: true,
+  })
+}
 
 export class MacStartupAdmissionError extends Error {
   constructor(
@@ -82,9 +157,7 @@ export async function reportMacRepair(
     version: app.getVersion(),
     hasSelection,
     ...(result ? { requestId: result.requestId, targetBuild: result.targetBuild } : {}),
-    ...(failure === undefined
-      ? {}
-      : { error: redactDiagnosticError(failure), repair: repairFailureEvidence(failure) }),
+    ...(failure === undefined ? {} : { repair: imageRepairEvidence(failure) }),
   })
   try {
     await run(SYSTEM_LOGGER, ['-p', 'user.notice', '-t', SYSTEM_LOG_TAG, diagnostic], {

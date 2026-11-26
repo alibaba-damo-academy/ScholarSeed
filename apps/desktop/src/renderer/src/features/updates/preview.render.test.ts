@@ -69,10 +69,12 @@ test(
       await page.getByRole('button', { name: 'Back', exact: true }).click()
       await expect(page.getByTestId('preview-update-dialog')).toHaveCount(0)
 
-      await visit('?installing')
-      await expect(page.getByTestId('preview-update-lines')).toBeDisabled()
-      await expect(page.getByTestId('preview-update-scope')).toBeDisabled()
-      assert.equal(await page.locator('#calls').textContent(), 'get')
+      for (const query of ['?installing', '?pending']) {
+        await visit(query)
+        await expect(page.getByTestId('preview-update-lines')).toBeDisabled()
+        await expect(page.getByTestId('preview-update-scope')).toBeDisabled()
+        assert.equal(await page.locator('#calls').textContent(), 'get')
+      }
 
       await visit('?bilingual')
       await page.getByTestId('preview-update-lines').click()

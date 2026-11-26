@@ -80,6 +80,7 @@ test(
         ['M', 28],
         ['L', 32],
         ['XL', 36],
+        ['XXL', 40],
       ] as const) {
         const option = avatar.getByRole('tab', { name: label, exact: true })
         await option.click()
@@ -100,12 +101,7 @@ test(
           avatar.getByTestId('component-example-card').first().locator('.vds-ui-avatar')
         ).toHaveCSS('width', `${pixels}px`)
         await option.hover()
-        await expect(
-          page
-            .getByRole('tooltip')
-            .filter({ hasText: `${pixels}px` })
-            .last()
-        ).toBeVisible()
+        await expect(page.getByRole('tooltip').last()).toHaveText(`${pixels}px`)
       }
       await open('Progress')
       await expect(page.locator('#progress-avatar [role=progressbar] svg').first()).toHaveCSS(

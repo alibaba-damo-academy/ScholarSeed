@@ -1,3 +1,4 @@
+import { sizeOptions } from './Sizes'
 import { useContext, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -68,26 +69,6 @@ const MESSAGE_KEYS = {
     withImage: 'feedbackTemplate.controls.withImage',
     withSteps: 'feedbackTemplate.controls.withSteps',
     arrow: 'feedbackTemplate.controls.arrow',
-  },
-  sizes: {
-    sm: 'feedbackTemplate.sizes.sm',
-    md: 'feedbackTemplate.sizes.md',
-    lg: 'feedbackTemplate.sizes.lg',
-    max: 'feedbackTemplate.sizes.max',
-  },
-  avatarSizes: {
-    xs: 'feedbackTemplate.avatarSizes.xs',
-    sm: 'feedbackTemplate.avatarSizes.sm',
-    md: 'feedbackTemplate.avatarSizes.md',
-    lg: 'feedbackTemplate.avatarSizes.lg',
-    xl: 'feedbackTemplate.avatarSizes.xl',
-  },
-  avatarHints: {
-    xs: 'feedbackTemplate.avatarHints.xs',
-    sm: 'feedbackTemplate.avatarHints.sm',
-    md: 'feedbackTemplate.avatarHints.md',
-    lg: 'feedbackTemplate.avatarHints.lg',
-    xl: 'feedbackTemplate.avatarHints.xl',
   },
   arrows: {
     none: 'feedbackTemplate.arrows.none',
@@ -763,10 +744,11 @@ export function FeedbackScenes({
         <ExampleChoice
           label={t('buttonPreview.controls.size')}
           value={configuration.size ?? 'md'}
-          options={(kind === 'loading'
-            ? (['sm', 'md'] as const)
-            : (['sm', 'md', 'lg', 'max'] as const)
-          ).map((value) => ({ value, label: t(MESSAGE_KEYS.sizes[value]) }))}
+          options={sizeOptions(
+            t,
+            kind === 'dialog' ? 'dialog' : category === 'skeleton' ? 'skeleton' : 'loading',
+            kind === 'loading' ? ['sm', 'md'] : ['sm', 'md', 'lg', 'max']
+          )}
           onChange={(value) =>
             setConfiguration((current) => ({ ...current, size: value as Configuration['size'] }))
           }
@@ -776,11 +758,7 @@ export function FeedbackScenes({
         <ExampleChoice
           label={t('buttonPreview.controls.size')}
           value={configuration.avatarSize ?? 'md'}
-          options={(['xs', 'sm', 'md', 'lg', 'xl'] as const).map((value) => ({
-            value,
-            label: t(MESSAGE_KEYS.avatarSizes[value]),
-            hint: t(MESSAGE_KEYS.avatarHints[value]),
-          }))}
+          options={sizeOptions(t, 'avatar')}
           onChange={(value) =>
             setConfiguration((current) => ({ ...current, avatarSize: value as UI.AvatarSize }))
           }

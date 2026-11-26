@@ -19,14 +19,19 @@ import {
   decodeSquirrelHandoff,
   squirrelHandoffRecordPath,
   type SquirrelHandoff,
+  validSquirrelBinding,
 } from './squirrel.ts'
 import {
   captureRecord,
   inspectTerminalRecovery,
+  INSPECTION_ERROR_CODES,
   inspectOrphanRecovery,
   verifyRetirementCapability,
   retirementOperation,
   orphanSource,
+  observeAbsentRecord,
+  verifyContextApplications,
+  verifyContextProof,
   sameRecord,
   TERMINAL_RECORD_LIMITS,
   DISTRIBUTION_LANE,
@@ -42,6 +47,8 @@ const SCHEMA = 1
 const KIND = 'mac-terminal-recovery'
 const SELECTED_SCHEMA = 2
 const SELECTED_KIND = 'mac-orphan-selection-recovery'
+const CONTEXT_SCHEMA = 3
+const CONTEXT_KIND = 'mac-context-recovery'
 const DIRECTORY = 'terminal-recovery'
 const INTENT_BYTES = 512 * 1024
 const MARKER_BYTES = 4096
@@ -117,17 +124,49 @@ export interface TerminalRestorationOptions extends TerminalRecoveryOptions {
   recovery?: 'orphan' | 'retire'
 }
 
-type RestorationCode =
-  | 'unsupported_platform'
-  | 'invalid_scope'
-  | 'invalid_intent'
-  | 'qualification_refused'
-  | 'evidence_changed'
-  | 'recovery_incomplete'
-  | 'release_uncertain'
-
-type RepairPhase =
-  'directories' | 'qualification' | 'intent' | 'native-retirement' | 'desktop-retirement'
+const RESTORATION_CODES = [
+  'unsupported_platform',
+  'invalid_scope',
+  'invalid_intent',
+  'qualification_refused',
+  'evidence_changed',
+  'recovery_incomplete',
+  'release_uncertain',
+] as const
+type RestorationCode = (typeof RESTORATION_CODES)[number]
+const REPAIR_PHASES = [
+  'directories',
+  'qualification',
+  'intent',
+  'native-retirement',
+  'desktop-retirement',
+] as const
+type RepairPhase = (typeof REPAIR_PHASES)[number]
+const DIAGNOSTIC_CODES = new Set<string>([...RESTORATION_CODES, ...INSPECTION_ERROR_CODES])
+const NATIVE_DIAGNOSTIC_CODES = new Set([
+  'ERR_TERMINAL_ABANDON',
+  'ERR_TERMINAL_ARGUMENT',
+  'ERR_TERMINAL_BUSY',
+  'ERR_TERMINAL_CLOSED',
+  'ERR_TERMINAL_HANDLE',
+  'ERR_TERMINAL_NATIVE',
+  'ERR_TERMINAL_OBSERVATION',
+  'ERR_TERMINAL_OPEN',
+  'ERR_TERMINAL_PARK',
+  'ERR_TERMINAL_RELEASE',
+  'ERR_DOMAIN_CHANGED',
+  'ERR_DOMAIN_RELEASE',
+  'ERR_LEASE_BUSY',
+  'ERR_LEASE_CHANGED',
+  'ERR_LEASE_IN_USE',
+  'ERR_LEASE_MAINTENANCE',
+  'ERR_LEASE_MISSING',
+  'ERR_LEASE_PERMISSION',
+  'ERR_LEASE_RELEASE',
+  'ERR_LEASE_RESULT_UNKNOWN',
+  'ERR_LEASE_SYNC',
+])
+const SYSTEM_DIAGNOSTIC_CODES = new Set<number>(Object.values(constants.errno))
 
 export class TerminalRestorationError extends Error {
   constructor(
@@ -145,13 +184,17 @@ export class TerminalRestorationError extends Error {
 
 export function repairFailureEvidence(error: unknown) {
   const failure = error as Partial<TerminalRestorationError> | null
-  const code = (value: unknown) =>
-    typeof value === 'string' && /^[A-Za-z0-9_-]+$/.test(value) ? value : undefined
   return {
-    code: code(failure?.code),
-    nativeCode: code(failure?.nativeCode),
-    systemCode: Number.isSafeInteger(failure?.systemCode) ? failure?.systemCode : undefined,
-    phase: code(failure?.phase),
+    code: failure?.code && DIAGNOSTIC_CODES.has(failure.code) ? failure.code : undefined,
+    nativeCode:
+      failure?.nativeCode && NATIVE_DIAGNOSTIC_CODES.has(failure.nativeCode)
+        ? failure.nativeCode
+        : undefined,
+    systemCode:
+      typeof failure?.systemCode === 'number' && SYSTEM_DIAGNOSTIC_CODES.has(failure.systemCode)
+        ? failure.systemCode
+        : undefined,
+    phase: failure?.phase && REPAIR_PHASES.includes(failure.phase) ? failure.phase : undefined,
     mutationPerformed:
       typeof failure?.mutationPerformed === 'boolean' ? failure.mutationPerformed : undefined,
     committed: typeof failure?.committed === 'boolean' ? failure.committed : undefined,
@@ -170,7 +213,7 @@ interface Intent {
   options: Omit<TerminalRestorationOptions, 'toolDirectory'>
   context: SavedRecord | null
   selection?: RepairSelection
-  handoff: SavedRecord
+  handoff: SavedRecord | null
   product: SavedRecord
   proof: unknown
 }
@@ -189,6 +232,22 @@ function canonical(value: unknown): string {
 
 function digest(value: Uint8Array): string {
   return createHash('sha256').update(value).digest('hex')
+}
+
+function stageMarker(
+  intent: Intent,
+  intentSha256: string,
+  stage: 'context' | 'handoff' | 'committed'
+): Buffer {
+  return Buffer.from(
+    canonical({
+      schema: intent.schema,
+      kind: intent.kind,
+      requestId: intent.requestId,
+      intentSha256,
+      stage,
+    }) + '\n'
+  )
 }
 
 function saved(record: CapturedRecord): SavedRecord {
@@ -284,13 +343,24 @@ function decodeIntent(
       intent.kind === SELECTED_KIND &&
       Boolean(options.selection) &&
       options.recovery !== undefined &&
+      !options.contextRequest &&
+      !!intent.handoff &&
       Boolean(intent.selection)
+  } else if (intent.handoff === null) {
+    validShape =
+      Object.keys(intent).sort().join(',') ===
+        'context,handoff,kind,options,product,proof,requestId,schema' &&
+      intent.schema === CONTEXT_SCHEMA &&
+      intent.kind === CONTEXT_KIND &&
+      Boolean(options.contextRequest) &&
+      options.recovery === 'orphan'
   } else {
     validShape =
       Object.keys(intent).sort().join(',') ===
         'context,handoff,kind,options,product,proof,requestId,schema' &&
       intent.schema === SCHEMA &&
-      intent.kind === KIND
+      intent.kind === KIND &&
+      !options.contextRequest
   }
   if (
     !validShape ||
@@ -299,7 +369,7 @@ function decodeIntent(
   )
     throw new TerminalRestorationError('invalid_intent')
   if (intent.context) restored(intent.context, TERMINAL_RECORD_LIMITS.context, [uid])
-  restored(intent.handoff, TERMINAL_RECORD_LIMITS.handoff, [uid])
+  if (intent.handoff) restored(intent.handoff, TERMINAL_RECORD_LIMITS.handoff, [uid])
   restored(intent.product, TERMINAL_RECORD_LIMITS.product, [0, uid])
   return intent
 }
@@ -344,25 +414,24 @@ export function pendingOrphanRecovery(
     decodeIntent(record, options, uid)
     const committed = optionalRecord(join(directory, `${requestId}.committed`), MARKER_BYTES, [uid])
     if (committed) {
-      const expected = Buffer.from(
-        canonical({
-          schema: raw.schema,
-          kind: raw.kind,
-          requestId,
-          intentSha256: digest(record.bytes),
-          stage: 'committed',
-        }) + '\n'
-      )
+      const expected = stageMarker(raw, digest(record.bytes), 'committed')
       if (!committed.bytes.equals(expected)) throw new TerminalRestorationError('invalid_intent')
       if (
-        [
+        ![
           [
             updateLaunchContextPath(scope.coordinator, scope.application),
             TERMINAL_RECORD_LIMITS.context,
           ],
           [options.handoff, TERMINAL_RECORD_LIMITS.handoff],
-          [options.nativeState, TERMINAL_RECORD_LIMITS.product],
         ].every(([filename, maximum]) => !optionalRecord(String(filename), Number(maximum), [uid]))
+      )
+        continue
+      const nativeState = optionalRecord(options.nativeState, TERMINAL_RECORD_LIMITS.product, [uid])
+      if (
+        options.contextRequest?.authorized
+          ? !!nativeState &&
+            canonical(nativeState.snapshot) === canonical(options.contextRequest.state)
+          : !nativeState
       )
         pending.push(options)
     } else pending.push(options)
@@ -387,26 +456,43 @@ export function pendingOrphanRecovery(
 
 function validateSelection(
   context: RepairSelection,
-  handoff: SquirrelHandoff,
+  handoff: SquirrelHandoff | null,
   options: TerminalRestorationOptions,
   uid: number
 ): void {
   if (
     context.uid !== uid ||
     context.application !== options.application ||
-    context.candidate !== handoff.candidate ||
-    context.targetBuild !== handoff.buildNumber ||
-    handoff.binding?.requestId !== options.requestId ||
-    (options.recovery === undefined &&
-      handoff.nativeRequest?.binding?.requestId !== options.requestId) ||
     squirrelHandoffRecordPath(context.home) !== options.handoff
+  )
+    throw new TerminalRestorationError('invalid_scope')
+  if (handoff) {
+    if (
+      context.candidate !== handoff.candidate ||
+      context.targetBuild !== handoff.buildNumber ||
+      handoff.binding?.requestId !== options.requestId ||
+      (options.recovery === undefined &&
+        handoff.nativeRequest?.binding?.requestId !== options.requestId)
+    )
+      throw new TerminalRestorationError('invalid_scope')
+    return
+  }
+  const binding = options.contextRequest?.binding
+  if (
+    options.recovery !== 'orphan' ||
+    !validSquirrelBinding(binding) ||
+    binding.requestId !== options.requestId ||
+    binding.candidate !== context.candidate ||
+    context.admittedHandoff !== undefined ||
+    context.targetBuild <= context.sourceBuild
   )
     throw new TerminalRestorationError('invalid_scope')
 }
 
 export async function applyTerminalRecovery(
   options: TerminalRestorationOptions,
-  runtime: TerminalRestorationRuntime
+  runtime: TerminalRestorationRuntime,
+  { requireIntent, automatic }: { requireIntent?: boolean; automatic?: true } = {}
 ) {
   if (runtime.platform !== 'darwin' || !Number.isSafeInteger(runtime.uid) || runtime.uid < 0)
     throw new TerminalRestorationError('unsupported_platform')
@@ -432,6 +518,8 @@ export async function applyTerminalRecovery(
     throw new TerminalRestorationError('invalid_scope')
   if (options.recovery !== undefined && !['orphan', 'retire'].includes(options.recovery))
     throw new TerminalRestorationError('invalid_scope')
+  if (automatic && options.recovery !== 'orphan')
+    throw new TerminalRestorationError('invalid_scope')
   if (
     options.selection &&
     (options.recovery === undefined ||
@@ -442,6 +530,7 @@ export async function applyTerminalRecovery(
   const recoveryDirectory = join(dirname(contextPath), DIRECTORY)
   const intentPath = join(recoveryDirectory, `${options.requestId}.intent`)
   const originalIntent = optionalRecord(intentPath, INTENT_BYTES, [runtime.uid])
+  if (requireIntent && !originalIntent) throw new TerminalRestorationError('invalid_intent')
   let intent = originalIntent ? decodeIntent(originalIntent, options, runtime.uid) : undefined
   let contextRecord: CapturedRecord | null
   if (intent) {
@@ -453,13 +542,18 @@ export async function applyTerminalRecovery(
   } else {
     contextRecord = captureRecord(contextPath, TERMINAL_RECORD_LIMITS.context, [runtime.uid])
   }
-  const handoffRecord = intent
-    ? restored(intent.handoff, TERMINAL_RECORD_LIMITS.handoff, [runtime.uid])
-    : captureRecord(options.handoff, TERMINAL_RECORD_LIMITS.handoff, [runtime.uid])
-  const originalHandoff = decodeSquirrelHandoff(handoffRecord.bytes)
+  const contextRequest = options.contextRequest
+  if (contextRequest && (!contextRecord || options.recovery !== 'orphan'))
+    throw new TerminalRestorationError('invalid_scope')
+  const handoffRecord = contextRequest
+    ? null
+    : intent
+      ? restored(intent.handoff!, TERMINAL_RECORD_LIMITS.handoff, [runtime.uid])
+      : captureRecord(options.handoff, TERMINAL_RECORD_LIMITS.handoff, [runtime.uid])
+  const originalHandoff = handoffRecord ? decodeSquirrelHandoff(handoffRecord.bytes) : null
   const handoff =
     options.recovery === 'retire'
-      ? { ...originalHandoff, binding: retirementOperation(handoffRecord.bytes) }
+      ? { ...originalHandoff!, binding: retirementOperation(handoffRecord!.bytes) }
       : originalHandoff
   const productPath = join(options.application, 'Contents', 'Resources', 'product.json')
   const productRecord = intent
@@ -475,7 +569,7 @@ export async function applyTerminalRecovery(
   } else if (intent?.selection) {
     context = intent.selection
   } else {
-    if (!options.selection || options.recovery === undefined)
+    if (!options.selection || options.recovery === undefined || !handoff)
       throw new TerminalRestorationError('invalid_scope')
     for (const root of Object.values(options.selection))
       if (
@@ -534,11 +628,46 @@ export async function applyTerminalRecovery(
     } else if (optionalRecord(contextPath, TERMINAL_RECORD_LIMITS.context, [runtime.uid]))
       throw new TerminalRestorationError('evidence_changed')
   }
+  const verifyRepairContext = () => {
+    if (
+      !contextRequest ||
+      !originalIntent ||
+      optionalRecord(contextPath, TERMINAL_RECORD_LIMITS.context, [runtime.uid])
+    ) {
+      checkContext()
+      return
+    }
+    const marker = captureRecord(
+      join(recoveryDirectory, `${options.requestId}.context`),
+      MARKER_BYTES,
+      [runtime.uid]
+    )
+    const expected = stageMarker(intent!, digest(originalIntent.bytes), 'context')
+    if (!marker.bytes.equals(expected)) throw new TerminalRestorationError('invalid_intent')
+  }
+  const checkContextRequest = (nativeConsumed: boolean) => {
+    if (!contextRequest) return
+    if (
+      canonical(observeAbsentRecord(options.handoff, runtime.uid)) !==
+        canonical(contextRequest.absentHandoff) ||
+      canonical(observeAbsentRecord(contextRequest.otherSlot.path, runtime.uid)) !==
+        canonical(contextRequest.otherSlot)
+    )
+      throw new TerminalRestorationError('evidence_changed')
+    const state = optionalRecord(options.nativeState, TERMINAL_RECORD_LIMITS.product, [runtime.uid])
+    if (
+      state
+        ? canonical(state.snapshot) !== canonical(contextRequest.state)
+        : !nativeConsumed || contextRequest.authorized
+    )
+      throw new TerminalRestorationError('evidence_changed')
+  }
   let qualification: Qualification | undefined
   let domains: Domains | undefined
   const pins: unknown[] = []
   let recordLock: unknown
   let writesStarted = Boolean(originalIntent)
+  let nativeRetirementStarted = Boolean(originalIntent)
   let committed = false
   let failure: unknown
   let releaseUncertain = false
@@ -589,17 +718,27 @@ export async function applyTerminalRecovery(
         context.userData,
         context.workspace,
         dirname(contextPath),
-        dirname(options.handoff),
+        // The home domain fences writers to updates/ even if the entire directory is missing.
+        ...(contextRequest ? [] : [dirname(options.handoff)]),
       ]),
     ])
     domains.occupy()
     const contextPin = tools.native.pin(dirname(contextPath), false)
     pins.push(contextPin)
-    const handoffPin = tools.native.pin(dirname(options.handoff), false)
-    pins.push(handoffPin)
+    const handoffPin = contextRequest
+      ? undefined
+      : tools.native.pin(dirname(options.handoff), false)
+    if (handoffPin !== undefined) pins.push(handoffPin)
     recordLock = acquireUpdateLaunchRecordLock(tools.native, contextPin)
     phase = 'qualification'
-    await runtime.verifyApplication(options.application, context.bundleId, options.expectedTeam)
+    if (contextRequest) {
+      verifyRepairContext()
+      checkContextRequest(!!intent)
+      await verifyContextApplications(options, context, runtime)
+      verifyRepairContext()
+      checkContextRequest(!!intent)
+    } else
+      await runtime.verifyApplication(options.application, context.bundleId, options.expectedTeam)
     if (options.recovery === 'retire')
       await verifyRetirementCapability(options.application, runtime.uid)
     if (originalIntent) {
@@ -608,17 +747,19 @@ export async function applyTerminalRecovery(
     } else {
       checkContext()
       if (
+        handoffRecord &&
         !sameRecord(options.handoff, handoffRecord, TERMINAL_RECORD_LIMITS.handoff, [runtime.uid])
       )
         throw new TerminalRestorationError('evidence_changed')
     }
     const source =
-      options.recovery !== undefined
+      contextRequest?.source ??
+      (options.recovery !== undefined
         ? orphanSource(options, intent?.proof, runtime.uid)
-        : handoff.nativeRequest!.source.path
+        : handoff!.nativeRequest!.source.path)
     if (
       options.recovery === 'retire' &&
-      handoff.nativeRequest &&
+      handoff?.nativeRequest &&
       (handoff.nativeRequest.source.path !== source ||
         handoff.nativeRequest.target.path !== options.application)
     )
@@ -632,15 +773,18 @@ export async function applyTerminalRecovery(
         source,
         target: options.application,
         state: options.nativeState,
-        binding: handoff.binding,
+        binding: contextRequest?.binding ?? handoff!.binding,
+        ...(automatic ? { automatic } : {}),
         selection: {
           schema: context.schema,
           paths: [context.home, context.userData, context.workspace],
           identities: context.identities,
         },
-        ...(options.recovery !== undefined
-          ? { mode: options.recovery, park: true, ...(intent ? { expected: intent.proof } : {}) }
-          : {}),
+        ...(contextRequest?.authorized
+          ? { mode: 'restored' }
+          : options.recovery !== undefined
+            ? { mode: options.recovery, park: true, ...(intent ? { expected: intent.proof } : {}) }
+            : {}),
       }),
       options.recovery === undefined
         ? undefined
@@ -650,10 +794,12 @@ export async function applyTerminalRecovery(
     )
     let recoveryPin: unknown
     const currentProof = proof(qualification)
+    if (contextRequest) verifyContextProof(currentProof, contextRequest, context)
     if (intent && canonical(currentProof) !== canonical(intent.proof))
       throw new TerminalRestorationError('evidence_changed')
     const verifyNative = () => {
       domains!.check()
+      checkContextRequest(nativeRetirementStarted)
       if (canonical(proof(qualification!)) !== canonical(intent?.proof ?? currentProof))
         throw new TerminalRestorationError('evidence_changed')
       if (!sameRecord(productPath, productRecord, TERMINAL_RECORD_LIMITS.product, [0, runtime.uid]))
@@ -661,7 +807,9 @@ export async function applyTerminalRecovery(
       domains!.check()
     }
     const verifySignature = async () => {
-      await runtime.verifyApplication(options.application, context.bundleId, options.expectedTeam)
+      if (contextRequest) await verifyContextApplications(options, context, runtime)
+      else
+        await runtime.verifyApplication(options.application, context.bundleId, options.expectedTeam)
       if (options.recovery === 'retire')
         await verifyRetirementCapability(options.application, runtime.uid)
       verifyNative()
@@ -686,37 +834,40 @@ export async function applyTerminalRecovery(
     if (!intent) {
       domains.checkWritable()
       checkContext()
-      byteCheck(options.handoff, handoffRecord, TERMINAL_RECORD_LIMITS.handoff, false)
+      if (handoffRecord)
+        byteCheck(options.handoff, handoffRecord, TERMINAL_RECORD_LIMITS.handoff, false)
+      else checkContextRequest(false)
       let inspectionUncertainty: unknown
       try {
         const inspect =
           options.recovery !== undefined ? inspectOrphanRecovery : inspectTerminalRecovery
-        await inspect(options, {
-          platform: runtime.platform,
-          uid: runtime.uid,
-          ...(!contextRecord ? { selection: context } : {}),
-          verifyApplication: runtime.verifyApplication,
-          probe: async () => {
-            try {
-              return proof(qualification!)
-            } catch (error) {
-              if (uncertain(error)) inspectionUncertainty = error
-              throw error
-            }
-          },
-        })
+        if (!contextRequest)
+          await inspect(options, {
+            platform: runtime.platform,
+            uid: runtime.uid,
+            ...(!contextRecord ? { selection: context } : {}),
+            verifyApplication: runtime.verifyApplication,
+            probe: async () => {
+              try {
+                return proof(qualification!)
+              } catch (error) {
+                if (uncertain(error)) inspectionUncertainty = error
+                throw error
+              }
+            },
+          })
       } catch (error) {
         throw inspectionUncertainty ?? error
       }
       verifyNative()
       intent = {
-        schema: contextRecord ? SCHEMA : SELECTED_SCHEMA,
-        kind: contextRecord ? KIND : SELECTED_KIND,
+        schema: contextRequest ? CONTEXT_SCHEMA : contextRecord ? SCHEMA : SELECTED_SCHEMA,
+        kind: contextRequest ? CONTEXT_KIND : contextRecord ? KIND : SELECTED_KIND,
         requestId: options.requestId,
         options: optionsWithoutTool(options),
         context: contextRecord ? saved(contextRecord) : null,
         ...(!contextRecord ? { selection: context } : {}),
-        handoff: saved(handoffRecord),
+        handoff: handoffRecord ? saved(handoffRecord) : null,
         product: saved(productRecord),
         proof: currentProof,
       }
@@ -753,15 +904,7 @@ export async function applyTerminalRecovery(
     }
     const marker = (stage: 'context' | 'handoff' | 'committed', create: boolean): boolean => {
       const name = `${options.requestId}.${stage}`
-      const bytes = Buffer.from(
-        canonical({
-          schema: intent!.schema,
-          kind: intent!.kind,
-          requestId: options.requestId,
-          intentSha256,
-          stage,
-        }) + '\n'
-      )
+      const bytes = stageMarker(intent!, intentSha256, stage)
       const previous = tools.native.readAt(recoveryPin, name, MARKER_BYTES)
       if (previous !== null) {
         if (!previous.equals(bytes)) throw new TerminalRestorationError('invalid_intent')
@@ -779,12 +922,14 @@ export async function applyTerminalRecovery(
           marker('context', false)
         )
       else checkContext()
-      byteCheck(
-        options.handoff,
-        handoffRecord,
-        TERMINAL_RECORD_LIMITS.handoff,
-        marker('handoff', false)
-      )
+      if (handoffRecord)
+        byteCheck(
+          options.handoff,
+          handoffRecord,
+          TERMINAL_RECORD_LIMITS.handoff,
+          marker('handoff', false)
+        )
+      else checkContextRequest(nativeRetirementStarted)
     }
     const consumer: QualifiedRecordConsumer = Object.freeze({
       consume(filename: string, expected: Buffer, device: string, inode: string) {
@@ -812,10 +957,11 @@ export async function applyTerminalRecovery(
     )
     writesStarted = true
     verifyNative()
-    if (options.recovery !== undefined) {
+    if (options.recovery !== undefined && !contextRequest?.authorized) {
       phase = 'native-retirement'
       if (typeof qualification.repair !== 'function')
         throw new TerminalRestorationError('qualification_refused')
+      nativeRetirementStarted = true
       qualification.repair()
       verifyNative()
     }
@@ -836,7 +982,7 @@ export async function applyTerminalRecovery(
       )
     validateRecords()
     await verifySignature()
-    if (options.recovery === 'orphan') {
+    if (options.recovery === 'orphan' && !contextRequest?.authorized) {
       phase = 'native-retirement'
       if (typeof qualification.repair !== 'function')
         throw new TerminalRestorationError('qualification_refused')
@@ -846,8 +992,10 @@ export async function applyTerminalRecovery(
     phase = 'desktop-retirement'
     marker('handoff', true)
     if (
+      handoffRecord &&
+      handoffPin !== undefined &&
       tools.native.readAt(handoffPin, basename(options.handoff), TERMINAL_RECORD_LIMITS.handoff) !==
-      null
+        null
     )
       consumeSquirrelHandoff(
         consumer,
@@ -860,8 +1008,12 @@ export async function applyTerminalRecovery(
     if (
       tools.native.readAt(contextPin, basename(contextPath), TERMINAL_RECORD_LIMITS.context) !==
         null ||
-      tools.native.readAt(handoffPin, basename(options.handoff), TERMINAL_RECORD_LIMITS.handoff) !==
-        null
+      (handoffPin !== undefined &&
+        tools.native.readAt(
+          handoffPin,
+          basename(options.handoff),
+          TERMINAL_RECORD_LIMITS.handoff
+        ) !== null)
     )
       throw new TerminalRestorationError('evidence_changed')
     await verifySignature()

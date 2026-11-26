@@ -1213,6 +1213,7 @@
       "scopeDescription": "是否允许下载、读取并使用以下文献，仅允许在本任务和已展示范围内读取全文。",
       "adjustScope": "调整授权范围",
       "scopeCount": "共 {{count}} 篇",
+      "scopeSelectedCount": "选中 {{count}} 篇 / {{total}} 篇",
       "rejectDescription": "不读取全文，并停止本次全文处理。",
       "preciseHeader": "精准检索授权",
       "preciseQuestion": "是否允许下载、读取并使用已展示文献的全文作为证据？",

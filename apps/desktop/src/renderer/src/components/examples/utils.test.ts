@@ -44,6 +44,29 @@ test('material sessions provide idle runtime and empty finalizations only inside
   assert.equal(read('/api/resource/finalizations?session_id=other&project=sample'), null)
 })
 
+test('material answer sources resolve only for the matching sample session and turn', async () => {
+  const conversation = [
+    { kind: 'agent' as const, turnId: 'record turn', itemId: 'answer', text: 'Sample answer' },
+  ]
+  const read = (path: string, method = 'GET') =>
+    materialSessionRead(
+      new URL(path, 'http://localhost'),
+      method,
+      { id: 'sample', path: '/sample' },
+      'material',
+      conversation
+    )
+  const path = '/api/assistant/sessions/material/turns/record%20turn/sources'
+  assert.deepEqual(await read(path)?.json(), {
+    sources: [],
+    markdown: 'Sample answer',
+    answer_id: 'answer',
+  })
+  assert.equal(read(path.replace('material', 'other')), null)
+  assert.equal(read(path.replace('record%20turn', 'other')), null)
+  assert.equal(read(path, 'POST'), null)
+})
+
 test('example source extraction follows the section indentation and preserves multiline headings', () => {
   const source = `
             <section className={exampleSectionClass('link', activeExample)} id="link">

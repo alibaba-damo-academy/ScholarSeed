@@ -55,6 +55,7 @@ export function LiteratureAuthorizationCard({
   const { t } = useTranslation('literature')
   const controlsDisabled = historical || disabled
   const selectedCount = papers.filter((paper) => selectedPaperIds.includes(paper.id)).length
+  const allSelected = selectedCount === papers.length
   const card = (
     <ConfirmationCard
       compact
@@ -98,9 +99,7 @@ export function LiteratureAuthorizationCard({
         >
           <div className="mx-[var(--space-2)] mt-[var(--space-2)] flex min-h-[var(--space-7)] min-w-0 shrink-0 items-center gap-[calc(var(--space-2)-var(--border-width-2))] px-[var(--space-2)] py-[var(--space-1)]">
             <Checkbox
-              checked={
-                selectedCount === 0 ? false : selectedCount === papers.length ? true : 'mixed'
-              }
+              checked={selectedCount === 0 ? false : allSelected ? true : 'mixed'}
               data-testid="hil-subset-all-0"
               className="!gap-[calc(var(--space-2)-var(--border-width-2))] !font-[var(--fw-regular)] !leading-[var(--control-label-line-height)]"
               disabled={controlsDisabled}
@@ -110,7 +109,12 @@ export function LiteratureAuthorizationCard({
               }
             />
             <span className="text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]">
-              {t('review.authorization.scopeCount', { count: papers.length })}
+              {allSelected
+                ? t('review.authorization.scopeCount', { count: papers.length })
+                : t('review.authorization.scopeSelectedCount', {
+                    count: selectedCount,
+                    total: papers.length,
+                  })}
             </span>
           </div>
           <ScrollArea
