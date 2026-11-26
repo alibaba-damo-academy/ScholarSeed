@@ -189,6 +189,8 @@ test(
         background: getComputedStyle(node).backgroundColor,
         border: getComputedStyle(node).borderColor,
       }))
+      await expect(primaryButtons.first().locator('svg')).toHaveCSS('width', '14px')
+      await expect(primaryButtons.first().locator('svg')).toHaveCSS('height', '14px')
       assert.notEqual(unselected.border, 'rgba(0, 0, 0, 0)')
       assert.notEqual(
         await primaryButtons.first().evaluate((node) => getComputedStyle(node).backgroundColor),
