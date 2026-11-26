@@ -3,10 +3,10 @@
 import asyncio
 import json
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
-from typing import Any, Mapping, Protocol
+from typing import Any, Callable, Mapping, Protocol
 
 from scholarseed_codex.protocol.constants import MCP_TOOL_NAME_PREFIX
 from scholarseed_codex.protocol.mcp import JsonValue
@@ -116,6 +116,7 @@ class NativeActivityState:
     execution_tree_blockers: tuple[str, ...]
     loaded_thread_ids: tuple[str, ...]
     process_generation: int
+    revision: int = 0
 
 
 class NativeActivityHost(Protocol):
@@ -203,6 +204,58 @@ class NativeActivity:
 
     async def inspect(self) -> NativeActivityState:
         return await self._inspect(root_absent=False)
+
+    def _actor_scope(
+        self, descendants: tuple[RuntimeExecutionThread, ...], actor_id: str
+    ) -> tuple[tuple[RuntimeExecutionThread, ...], tuple[RuntimeExecutionThread, ...]]:
+        nodes = {node.thread_id: node for node in descendants}
+        ancestry = []
+        ancestor = actor_id
+        while ancestor != self._root_thread_id:
+            if ancestor not in nodes:
+                raise _NativeActivityError(NativeActivityBlocker.UNKNOWN_OWNERSHIP)
+            ancestry.append(nodes[ancestor])
+            ancestor = nodes[ancestor].parent_thread_id
+        owned = []
+        for node in descendants:
+            ancestor = node.thread_id
+            while ancestor not in (self._root_thread_id, actor_id):
+                ancestor = nodes[ancestor].parent_thread_id
+            if ancestor == actor_id:
+                owned.append(node)
+        return tuple(ancestry), tuple(owned)
+
+    async def inspect_actor(
+        self, actor_id: str, *, activity_revision: Callable[[str], int]
+    ) -> NativeActivityState:
+        """Check a verified descendant's execution without using its parent's activity."""
+        generation = self._host.process_generation
+        try:
+            if not actor_id or actor_id == self._root_thread_id:
+                raise _NativeActivityError(NativeActivityBlocker.UNKNOWN_OWNERSHIP)
+            if self._root_thread_id not in await self._loaded(generation):
+                raise _NativeActivityError(NativeActivityBlocker.THREAD_NOT_LOADED)
+            scope = self._actor_scope(await self.descendants(), actor_id)
+            revision = sum(activity_revision(node.thread_id) for node in scope[1])
+            state = await NativeActivity(
+                self._host, actor_id, known_roots=tuple(self._known_roots)
+            ).inspect()
+            self._require_generation(generation)
+            if not state.complete:
+                return state
+            if self._root_thread_id not in state.loaded_thread_ids:
+                raise _NativeActivityError(NativeActivityBlocker.THREAD_NOT_LOADED)
+            if scope != self._actor_scope(await self.descendants(), actor_id):
+                raise _NativeActivityError(NativeActivityBlocker.UNKNOWN_OWNERSHIP)
+            if revision != sum(activity_revision(node.thread_id) for node in scope[1]):
+                raise _NativeActivityError(NativeActivityBlocker.LOADED_THREADS_CHANGED)
+            self._require_generation(generation)
+            return replace(state, revision=revision)
+        except _NativeActivityError as error:
+            reason = error.blocker
+        except AppServerError:
+            reason = NativeActivityBlocker.UNAVAILABLE
+        return self._state(False, {reason}, (), generation)
 
     async def inspect_absence(self) -> NativeActivityState:
         return await self._inspect(root_absent=True)

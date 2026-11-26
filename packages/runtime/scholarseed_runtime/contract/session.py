@@ -138,6 +138,37 @@ class RuntimeExecutionThread:
     parent_thread_id: str
 
 
+class ActorActivityState(str, Enum):
+    ACTIVE = "active"
+    INACTIVE = "inactive"
+    UNKNOWN = "unknown"
+
+
+RUNTIME_ACTOR_OBSERVATION_CHANGED = "runtime_actor_observation_changed"
+
+
+@dataclass(frozen=True)
+class ActorObservation:
+    """Fresh execution evidence for one verified descendant and its execution tree.
+
+    Inactive observations do not establish a logical task's terminal outcome.
+    The stamp binds the read to one attachment generation and observation revision.
+    Watermark covers the latest admitted event, including concurrent content deltas.
+    """
+
+    actor_id: str
+    state: ActorActivityState
+    generation: str
+    revision: int
+    watermark: int
+    safe_error: str = ""
+
+
+@runtime_checkable
+class RuntimeActorObservation(Protocol):
+    async def observe_actor(self, actor_id: str) -> ActorObservation: ...
+
+
 @dataclass(frozen=True)
 class RuntimeActivitySnapshot:
     """Activity evidence; transient tree observations were invalidated by same-generation churn."""
@@ -230,6 +261,10 @@ class RuntimeSession(Protocol):
 
 
 __all__ = [
+    "ActorActivityState",
+    "ActorObservation",
+    "RUNTIME_ACTOR_OBSERVATION_CHANGED",
+    "RuntimeActorObservation",
     "RuntimeThreadReplacement",
     "ThreadReplacementTarget",
     "ThreadReplacementTicket",

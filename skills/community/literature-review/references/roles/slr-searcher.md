@@ -29,6 +29,9 @@ a coverage limit instead of acquiring full text to fill them.
 Use the survey workspace as the AS working directory. Resolve its base once before
 changing directories. AS owns its result layout; use the returned result directory.
 Keep its installation path separate from the user's workspace.
+For a fresh attempt after an interrupted assignment, use a fresh result directory
+in the same survey workspace. Preserve any earlier result and import only the actual
+completed result.
 
 A discovered record needs a complete real abstract, at least one identifiable author
 and a source-provided publication year. Express these eligibility conditions in the

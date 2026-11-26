@@ -3042,7 +3042,7 @@ class TurnService:
                     )
                     last_activity = current_activity
                 if activity.execution_tree_idle and not has_pending_hil:
-                    if await live.settle_product_turn(pending.event):
+                    if await live.settle_product_turn(pending.event, execution_tree_idle=True):
                         return pending
             if activity_complete or has_pending_hil:
                 activity_deadline = proof_deadline = None
