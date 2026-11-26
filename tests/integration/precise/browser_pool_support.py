@@ -46,14 +46,15 @@ def cleanup_pool(root):
 
 
 class EmbeddedService:
-    def __init__(self, root):
+    def __init__(self, root, *, desktop_owner=None):
         self.root = Path(root)
-        self.owner = uuid4().hex
+        transport_id = uuid4().hex
+        self.owner = desktop_owner or transport_id
         self.active = True
         self.scope_allowed = True
         self.pool_root = self.root / "download-pool"
         self.pool_root.mkdir(mode=0o700, exist_ok=True)
-        self.work_root = self.root / ("download-host-" + self.owner)
+        self.work_root = self.root / ("download-host-" + transport_id)
         self.work_root.mkdir(mode=0o700)
         self.leases = {}
         self.download_scopes = set()
@@ -85,7 +86,7 @@ class EmbeddedService:
                         .decode()
                         .rstrip("=")
                         + ".fixture-"
-                        + owner.owner
+                        + transport_id
                     )
                     owner.download_scopes.add(scope)
                     self.send_response(200)

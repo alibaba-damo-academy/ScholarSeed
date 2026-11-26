@@ -129,6 +129,27 @@ test('file handoff streams large files through admitted roots without overwritin
   assert.throws(() => domains.copy(source, destination, 'paper', bytes.length), /admitted writer/)
 })
 
+test('file handoff continues a batch after an individual size or destination refusal', (context) => {
+  const { home: source, sibling: destination, coordinator } = domainFixture(context)
+  for (const name of ['large', 'existing', 'next']) {
+    fs.writeFileSync(path.join(source, name), name, { mode: 0o600 })
+  }
+  fs.writeFileSync(path.join(destination, 'existing'), 'original', { mode: 0o600 })
+  const domains = beginDomains(api, coordinator, [source, destination])
+  try {
+    domains.occupy()
+    domains.admit()
+    assert.throws(() => domains.copy(source, destination, 'large', 1), { code: 'ERR_LEASE_SIZE' })
+    assert.equal(fs.existsSync(path.join(destination, 'large')), false)
+    assert.throws(() => domains.copy(source, destination, 'existing', 100), { code: 'ERR_LEASE_EXISTS' })
+    assert.equal(fs.readFileSync(path.join(destination, 'existing'), 'utf8'), 'original')
+    domains.copy(source, destination, 'next', 100)
+    assert.equal(fs.readFileSync(path.join(destination, 'next'), 'utf8'), 'next')
+  } finally {
+    domains.close()
+  }
+})
+
 test('file handoff refuses excessive files, linked sources, unselected and changed roots', (context) => {
   for (const scenario of ['oversize', 'link', 'unselected', 'replacement']) {
     const { home: source, sibling: destination, coordinator, child } = domainFixture(context)
@@ -163,6 +184,8 @@ test('file handoff refuses excessive files, linked sources, unselected and chang
       )
       assert.equal(fs.existsSync(path.join(destination, 'paper')), false)
       assert.equal(fs.existsSync(path.join(child, 'paper')), false)
+      if (scenario === 'unselected' || scenario === 'replacement')
+        assert.throws(() => domains.copy(source, destination, 'paper', 100), /admitted writer/)
       if (scenario === 'replacement')
         assert.equal(fs.existsSync(path.join(`${destination}-moved`, 'paper')), false)
     } finally {

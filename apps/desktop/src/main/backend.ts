@@ -122,6 +122,7 @@ import { createAgentTransport, type AgentTransport } from './agenttransport'
 import {
   createDownloadBrowserTransport,
   DOWNLOAD_BROWSER_ENV,
+  DOWNLOAD_CLEANUP_PENDING,
   DOWNLOAD_SCOPE_KEY_ENV,
 } from './paperdownload.ts'
 import type { DownloadBrowserPort, DownloadBrowserTransport } from './paperdownload.ts'
@@ -805,34 +806,39 @@ async function drainBackendResources(
   if (failures.size === 1) throw failures.values().next().value
 }
 
-const retiringBackendDownloads = new Map<DownloadBrowserTransport, Promise<void> | null>()
+interface DownloadRetirement {
+  pending?: Promise<void>
+  cleanupOnly: boolean
+}
+
+const retiringBackendDownloads = new Map<DownloadBrowserTransport, DownloadRetirement>()
 
 export function retireBackendDownloadTransport(
   transport: DownloadBrowserTransport | undefined
 ): Promise<void> {
   if (!transport) return Promise.resolve()
-  const pending = retiringBackendDownloads.get(transport)
-  if (pending) return pending
-  const retirement = Promise.resolve()
+  const retirement = retiringBackendDownloads.get(transport) ?? { cleanupOnly: false }
+  if (retirement.pending) return retirement.pending
+  retirement.pending = Promise.resolve()
     .then(() => transport.close())
-    .then(
-      () => {
-        retiringBackendDownloads.delete(transport)
-      },
-      (error) => {
-        retiringBackendDownloads.set(transport, null)
-        throw error
-      }
-    )
+    .then((result) => {
+      if (result === DOWNLOAD_CLEANUP_PENDING) retirement.cleanupOnly = true
+      else retiringBackendDownloads.delete(transport)
+    })
+    .finally(() => {
+      delete retirement.pending
+    })
   retiringBackendDownloads.set(transport, retirement)
-  return retirement
+  return retirement.pending
 }
 
 export function drainRetiringBackendDownloads(): Promise<void> {
   return drainBackendResources(
-    ...[...retiringBackendDownloads.keys()].map(
-      (transport) => () => retireBackendDownloadTransport(transport)
-    )
+    ...[...retiringBackendDownloads].map(([transport, retirement]) => () => {
+      const retry = retireBackendDownloadTransport(transport)
+      if (!retirement.cleanupOnly) return retry
+      void retry.catch(() => console.warn('[download-browser] temporary cleanup retry failed'))
+    })
   )
 }
 
@@ -1699,7 +1705,7 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
       if (handle.proc) return
       await drainBackendResources(
         () => handle.agentTransport?.close(),
-        () => handle.downloadTransport?.close(),
+        () => retireBackendDownloadTransport(handle.downloadTransport),
         () => releaseBackendTexCache(handle),
         finish
       )
@@ -1758,7 +1764,7 @@ async function finishBackendStop(handle: BackendHandle): Promise<BackendStopResu
       () => handle.ready,
       () => backendDrains.get(handle),
       () => handle.agentTransport?.close(),
-      () => handle.downloadTransport?.close(),
+      () => retireBackendDownloadTransport(handle.downloadTransport),
       () => releaseBackendTexCache(handle),
       () => {
         if (stopError) throw stopError

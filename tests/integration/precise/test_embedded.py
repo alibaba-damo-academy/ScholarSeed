@@ -13,7 +13,7 @@ from urllib.request import OpenerDirector
 
 import yaml
 from browser_pool_support import EmbeddedService
-from embedded import EmbeddedBrowserPool, browser_request
+from embedded import EmbeddedBrowserPool, abandon, browser_request
 from leases import REFERENCE, PoolError
 from redact import redact_stream, redact_text
 
@@ -57,8 +57,8 @@ class EmbeddedBrowserTests(unittest.TestCase):
                     lease.release()
                     lease.close()
 
-    def service(self, root):
-        service = EmbeddedService(root)
+    def service(self, root, *, desktop_owner=None):
+        service = EmbeddedService(root, desktop_owner=desktop_owner)
         self.addCleanup(service.close)
         return service
 
@@ -66,13 +66,13 @@ class EmbeddedBrowserTests(unittest.TestCase):
         with mock.patch.dict(os.environ, service.environment):
             return EmbeddedBrowserPool()
 
-    def test_paused_profile_lease_requires_fresh_authority_after_restart(self):
+    def test_paused_lease_requires_fresh_scope_after_same_desktop_transport_restart(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             run = root / "run"
             run.mkdir()
             first = self.service(root)
-            second = self.service(root)
+            second = self.service(root, desktop_owner=first.owner)
             before, after = self.pool(first), self.pool(second)
             with mock.patch.dict(os.environ, first.environment):
                 lease = before.acquire(run)
@@ -143,13 +143,41 @@ class EmbeddedBrowserTests(unittest.TestCase):
                     resumed.close()
                 self.assertIsNone(after.state(slot))
 
-    def test_unclean_restart_requires_explicit_cleanup_of_registered_worker(self):
+    def test_different_desktop_cannot_resume_or_abandon_paused_run_in_same_profile(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             run = root / "run"
             run.mkdir()
             first = self.service(root)
             second = self.service(root)
+            before, after = self.pool(first), self.pool(second)
+            with mock.patch.dict(os.environ, first.environment):
+                lease = before.acquire(run)
+                try:
+                    lease.ensure_browser()
+                    lease.pause()
+                finally:
+                    lease.close()
+            state = before.state(1)
+            reference = (run / REFERENCE).read_bytes()
+            first.active = False
+            with mock.patch.dict(os.environ, second.environment):
+                for operation in (after.acquire, abandon):
+                    with self.subTest(operation=operation.__name__):
+                        with self.assertRaisesRegex(PoolError, "original Desktop"):
+                            operation(run)
+                        self.assertEqual(before.state(1), state)
+                        self.assertEqual((run / REFERENCE).read_bytes(), reference)
+            self.assertFalse(second.download_scopes)
+
+    def test_unclean_run_allows_only_original_desktop_to_clean_registered_worker(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            run = root / "run"
+            run.mkdir()
+            first = self.service(root)
+            foreign = self.service(root)
+            second = self.service(root, desktop_owner=first.owner)
             with mock.patch.dict(os.environ, first.environment):
                 before = self.pool(first)
                 lease = before.acquire(run)
@@ -162,16 +190,16 @@ class EmbeddedBrowserTests(unittest.TestCase):
                     lease.close()
             try:
                 first.active = False
+                retained = (run / REFERENCE).read_bytes()
+                with mock.patch.dict(os.environ, foreign.environment):
+                    with self.assertRaisesRegex(PoolError, "original Desktop"):
+                        abandon(run)
+                    self.assertIsNone(worker.poll())
+                    self.assertEqual((run / REFERENCE).read_bytes(), retained)
                 after = self.pool(second)
                 with mock.patch.dict(os.environ, second.environment):
                     with self.assertRaisesRegex(PoolError, "did not pause cleanly"):
                         after.acquire(run)
-                    retained = (run / REFERENCE).read_bytes()
-                    with self.assertRaisesRegex(PoolError, "explicit recovery"):
-                        after.acquire(
-                            run, existing_only=True, maintenance=True, allow_handoff=False
-                        )
-                    self.assertEqual((run / REFERENCE).read_bytes(), retained)
                     recovery = after.acquire(run, existing_only=True, maintenance=True)
                     try:
                         with mock.patch(

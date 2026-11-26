@@ -19,7 +19,7 @@ For interactive downloads, load the [PowerShell preset](../config/paid-download.
 
 If existing PowerShell policy disallows dot-sourcing, inspect the preset and apply its process-local environment settings directly, including clearing every external-browser override it lists. Do not change execution policy or configure an external Chrome or Edge. Desktop supplies the embedded browser connection.
 
-The embedded pool stays outside run directories on local NTFS. Resume a cleanly paused run in its original Desktop profile with fresh authorization. An interrupted run requires explicit cleanup after the adapter stops. Job/process ownership failures retain the slot rather than killing guessed PIDs. See [lifecycle](download-runtime-maintenance.md) ([中文](download-runtime-maintenance_zh.md)).
+The embedded pool stays outside run directories on local NTFS. Resume a cleanly paused run in its original Desktop process with fresh authorization. A Serve restart in that process is supported; a relaunched Desktop cannot take over an old lease, even with the same profile. An interrupted run requires explicit cleanup after the adapter stops. Job/process ownership failures retain the slot rather than killing guessed PIDs. See [lifecycle](download-runtime-maintenance.md) ([中文](download-runtime-maintenance_zh.md)).
 
 The downloader writes its library with native Windows paths, so its cache lives
 under the temporary working root supplied by Desktop, never inside the run

@@ -93,21 +93,20 @@ Never delete locks, profiles or private state to force capacity. Use
 remainder; it uses the same embedded lease owner. Successful PDFs and saved
 per-paper actions survive connection failures.
 
-After restarting the same Desktop profile, resume a cleanly paused run through
-the product task. Desktop must hold the profile owner lock, Serve must authorize
-the same run again, and the previous adapter must have released its execution
-lock. An interrupted run instead requires explicit abandonment: only its
-registered worker can be stopped. Uncertain worker identities remain reserved.
+While the original Desktop process is running, a Serve or download transport
+restart does not change the Desktop owner. To resume a cleanly paused run,
+the same Desktop must hold the profile lock, the previous adapter must have
+released the execution lock, and the current Serve session must reauthorize
+the same run. An interrupted run requires explicit abandonment in that Desktop;
+only its verified, registered worker can be stopped.
 
-If this profile does not own a run's lease, or its legacy reference has no
-verifiable profile record, this Desktop cannot confirm that the
-previous browser and download workers stopped. If the original Desktop is still
-running, return to it, stop the adapter and use the abandonment command there.
-If it is gone, leave the old run, reference and locks intact. An empty status
-in the new instance is not proof of cleanup. Neither `verify-manual` nor
-`skip-and-read` bypasses the release required to finish the run. To continue
-without the original owner, start a new task, select and authorize the papers
-again, and use only that task's own download or manual PDF targets.
+Relaunching Desktop creates a different owner, even with the same profile.
+It cannot resume or abandon an old lease or claim that cleanup succeeded.
+A legacy or damaged ownership record is not enough either. If the original
+Desktop is still running, return to it; otherwise keep the old run, verified
+PDFs, references and locks intact. Neither `verify-manual` nor `skip-and-read`
+can confirm release in another Desktop. Starting a new task does not free a
+reserved slot in the same profile.
 
 The old `browser_pool.py` CLI is only for explicit maintenance of pre-existing
 external-browser leases. It must not create a browser or login template for

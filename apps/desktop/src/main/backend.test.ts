@@ -682,6 +682,7 @@ test('backend stop attempts download cleanup and preserves both independent erro
   const handle = ownedHandle(child)
   const agentFailure = new Error('agent transport failed')
   const downloadFailure = new Error('download transport failed')
+  let downloadCloseAttempts = 0
   handle.agentTransport = {
     port: 0,
     key: '',
@@ -696,7 +697,7 @@ test('backend stop attempts download cleanup and preserves both independent erro
     scopeKey: '',
     async revoke() {},
     async close() {
-      throw downloadFailure
+      if (++downloadCloseAttempts === 1) throw downloadFailure
     },
   }
   await assert.rejects(backend.stopBackend(handle), (error) => {
@@ -704,6 +705,8 @@ test('backend stop attempts download cleanup and preserves both independent erro
     assert.deepEqual(error.errors, [agentFailure, downloadFailure])
     return true
   })
+  await backend.drainRetiringBackendDownloads()
+  assert.equal(downloadCloseAttempts, 2)
 })
 
 test('a successor and browser data clearing wait for the same retired download owner', async () => {
@@ -754,6 +757,36 @@ test('an unconfirmed download retirement remains a barrier for the next attempt'
   await assert.rejects(backend.drainRetiringBackendDownloads(), failure)
   await backend.drainRetiringBackendDownloads()
   assert.equal(attempts, 3)
+})
+
+test('released ownership lets a successor and clear-all proceed while scratch cleanup retries', async () => {
+  let attempts = 0
+  let cleaned!: () => void
+  const cleanup = new Promise<void>((resolve) => {
+    cleaned = resolve
+  })
+  const transport = {
+    environment: '',
+    scopeKey: '',
+    async revoke() {},
+    async close(): Promise<void | 'cleanup-pending'> {
+      if (++attempts === 1) return 'cleanup-pending'
+      await cleanup
+    },
+  }
+  await backend.retireBackendDownloadTransport(transport)
+  try {
+    await Promise.all([
+      backend.drainRetiringBackendDownloads(),
+      backend.drainRetiringBackendDownloads(),
+    ])
+    assert.equal(attempts, 2)
+  } finally {
+    cleaned()
+  }
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  await backend.drainRetiringBackendDownloads()
+  assert.equal(attempts, 2)
 })
 
 test('backend preserves the default project seed and independently decodes UTF-8 fragments', async (context) => {
