@@ -1476,6 +1476,11 @@ class WindowsSandboxContracts(unittest.IsolatedAsyncioTestCase):
 
             with self.assertRaises(AppServerError) as raised:
                 await bootstrap.ensure_ready(request, Path.cwd(), GENERATION)
+            if notification["success"] is False:
+                self.assertEqual(raised.exception.method, SANDBOX_COMPLETED_METHOD)
+                self.assertEqual(raised.exception.safe_error, SANDBOX_SETUP_ERROR)
+            else:
+                self.assertEqual(raised.exception.safe_error, SANDBOX_UNKNOWN_ERROR)
             self.assertNotIn("sensitive native detail", str(raised.exception))
 
     async def test_password_policy_completion_stops_until_explicit_new_generation(self) -> None:
