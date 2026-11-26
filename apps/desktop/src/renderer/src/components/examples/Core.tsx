@@ -209,7 +209,7 @@ export function CoreExample({ id, fallback }: { id: string; fallback?: ReactNode
       return (
         <UI.Dialog>
           <UI.DialogTrigger asChild>
-            <UI.Button>{t('sheet.open')}</UI.Button>
+            <UI.Button>{t('feedbackTemplate.openDialog')}</UI.Button>
           </UI.DialogTrigger>
           <UI.DialogContent>
             <UI.DialogHeader>
@@ -223,7 +223,7 @@ export function CoreExample({ id, fallback }: { id: string; fallback?: ReactNode
       return (
         <UI.Popover>
           <UI.PopoverTrigger asChild>
-            <UI.Button variant="secondary">{t('sheet.open')}</UI.Button>
+            <UI.Button variant="secondary">{t('feedbackTemplate.openPopover')}</UI.Button>
           </UI.PopoverTrigger>
           <UI.PopoverContent>{t('sheet.content')}</UI.PopoverContent>
         </UI.Popover>

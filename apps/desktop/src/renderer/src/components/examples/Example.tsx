@@ -1,4 +1,4 @@
-import { Children, useContext, useState, type ReactNode } from 'react'
+import { Children, Fragment, isValidElement, useContext, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Code2, Copy, Eye, RotateCcw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -159,7 +159,7 @@ export function ExampleChoice({
 }: {
   label: string
   value: string
-  options: readonly { value: string; label: string }[]
+  options: readonly { value: string; label: string; hint?: string }[]
   onChange: (value: string) => void
 }): ReactNode {
   return (
@@ -170,7 +170,12 @@ export function ExampleChoice({
       <Tabs value={value} onValueChange={onChange} className="w-fit !gap-0">
         <TabsList aria-label={label} className="!h-[var(--vds-control-height-sm)]">
           {options.map((option) => (
-            <TabsTrigger key={option.value} value={option.value} className="!min-h-0 !h-full !py-0">
+            <TabsTrigger
+              key={option.value}
+              value={option.value}
+              hint={option.hint}
+              className="!min-h-0 !h-full !py-0"
+            >
               {option.label}
             </TabsTrigger>
           ))}
@@ -200,6 +205,8 @@ export function ExampleCategories({
   children: ReactNode
   wrap?: boolean
 }): ReactNode {
+  if (options.length <= 1)
+    return <div className="grid min-w-0 gap-[var(--vds-space-4)]">{children}</div>
   return (
     <Tabs value={value} onValueChange={onChange} className="!gap-[var(--vds-space-4)]">
       <TabsList
@@ -237,7 +244,13 @@ export function ExampleControls({
 }): ReactNode {
   const { t } = useTranslation('examples')
   const headerTarget = useContext(ExampleResetTargetContext)
-  const hasControls = Children.toArray(children).length > 0
+  const containsControls = (nodes: ReactNode): boolean =>
+    Children.toArray(nodes).some((node) =>
+      isValidElement<{ children?: ReactNode }>(node) && node.type === Fragment
+        ? containsControls(node.props.children)
+        : true
+    )
+  const hasControls = containsControls(children)
   const resetTarget = hasControls ? null : headerTarget
   const reset = (
     <Button className="ml-auto" size="sm" variant="ghost" icon={<RotateCcw />} onClick={onReset}>

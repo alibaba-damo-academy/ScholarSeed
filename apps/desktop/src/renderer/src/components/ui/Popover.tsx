@@ -79,7 +79,8 @@ function PopoverContentView({
     style,
     side,
     align,
-    horizontalAnchorRef
+    horizontalAnchorRef,
+    context.anchorRef
   )
   const [arrowPosition, setArrowPosition] = useState<{
     side: Exclude<FloatingSide, 'auto'>
@@ -104,9 +105,10 @@ function PopoverContentView({
       const style = content.ownerDocument.defaultView!.getComputedStyle(content)
       const half = Number.parseFloat(style.getPropertyValue('--vds-popover-arrow-size')) / 2
       const inset = Number.parseFloat(style.borderTopLeftRadius) + half
+      const border = Number.parseFloat(horizontal ? style.borderLeftWidth : style.borderTopWidth)
       const center = horizontal
-        ? trigger.left + trigger.width / 2 - panel.left
-        : trigger.top + trigger.height / 2 - panel.top
+        ? trigger.left + trigger.width / 2 - panel.left - border
+        : trigger.top + trigger.height / 2 - panel.top - border
       const offset = Math.max(
         inset,
         Math.min(center, (horizontal ? panel.width : panel.height) - inset)
