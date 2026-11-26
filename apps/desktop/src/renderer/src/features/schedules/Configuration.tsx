@@ -9,6 +9,7 @@ import { createComposerDraftStore } from '../../draft'
 import { ComposerEditor } from '../../components/business/Editor'
 import { ComposerSkillRefs } from '../../components/business/SkillRefs'
 import { DraftAttachments } from '../assistant/Images'
+import { LiteratureAttachment } from '../assistant/Literature'
 import { ReferenceAttachment } from '../../components/primitive'
 import { declaredEffortValues, modelDefaultEffort, reasoningLabel } from '../../reasoning'
 import { skillCallable, skillName } from '../../skill'
@@ -288,6 +289,11 @@ export function Configuration({
       }}
     />
   )
+  const attachmentContexts = value.contexts.filter(
+    (entry) => !entry.anchor && (entry.kind === 'file' || entry.kind === 'literature')
+  )
+  const inlineContexts = value.contexts.filter((entry) => !attachmentContexts.includes(entry))
+
   return (
     <div
       className="grid min-w-0 gap-[var(--space-3)] rounded-[var(--radius-6)] border border-[var(--card-border)] bg-[var(--bg-white-default)] px-[var(--space-3)] py-[var(--schedule-composer-padding-block)]"
@@ -341,16 +347,34 @@ export function Configuration({
           />
         </div>
       )}
-      {value.contexts.some((entry) => entry.kind === 'file' && !entry.anchor) && (
+      {attachmentContexts.length > 0 && (
         <div
           className="flex min-w-0 flex-wrap gap-[var(--space-2)]"
           data-testid="schedule-context-files"
         >
-          {value.contexts
-            .filter((entry) => entry.kind === 'file' && !entry.anchor)
-            .map((entry) => (
+          {attachmentContexts.map((entry) => {
+            const key = `${entry.kind}:${entry.source_id}`
+            const remove = disabled
+              ? undefined
+              : () =>
+                  onChange({
+                    ...value,
+                    contexts: value.contexts.filter((item) => item !== entry),
+                  })
+            if (entry.kind === 'literature')
+              return (
+                <LiteratureAttachment
+                  key={key}
+                  id={entry.source_id}
+                  referenceId={key}
+                  title={entry.label}
+                  initialFileName={entry.display_file_name}
+                  onRemove={remove}
+                />
+              )
+            return (
               <DraftAttachments
-                key={`${entry.kind}:${entry.source_id}`}
+                key={key}
                 refs={[
                   {
                     type: 'file',
@@ -364,17 +388,10 @@ export function Configuration({
                     },
                   },
                 ]}
-                onRemove={
-                  disabled
-                    ? undefined
-                    : () =>
-                        onChange({
-                          ...value,
-                          contexts: value.contexts.filter((item) => item !== entry),
-                        })
-                }
+                onRemove={remove}
               />
-            ))}
+            )
+          })}
         </div>
       )}
       <ComposerEditor
@@ -411,30 +428,28 @@ export function Configuration({
                 removeOnBackspace: true,
               }
             }),
-          ...value.contexts
-            .filter((entry) => entry.kind !== 'file' || entry.anchor)
-            .map((entry) => {
-              const remove = disabled
-                ? undefined
-                : () =>
-                    onChange({
-                      ...value,
-                      contexts: value.contexts.filter((item) => item !== entry),
-                    })
-              return {
-                key: `${entry.kind}:${entry.source_id}`,
-                content: (
-                  <ReferenceAttachment
-                    variant="text"
-                    label={entry.label}
-                    title={entry.label}
-                    closeLabel={scheduleText('removeReference', { name: entry.label })}
-                    onClose={remove}
-                  />
-                ),
-                onRemove: remove,
-              }
-            }),
+          ...inlineContexts.map((entry) => {
+            const remove = disabled
+              ? undefined
+              : () =>
+                  onChange({
+                    ...value,
+                    contexts: value.contexts.filter((item) => item !== entry),
+                  })
+            return {
+              key: `${entry.kind}:${entry.source_id}`,
+              content: (
+                <ReferenceAttachment
+                  variant="text"
+                  label={entry.label}
+                  title={entry.label}
+                  closeLabel={scheduleText('removeReference', { name: entry.label })}
+                  onClose={remove}
+                />
+              ),
+              onRemove: remove,
+            }
+          }),
         ]}
         onRemoveAllReferences={
           disabled
@@ -443,9 +458,7 @@ export function Configuration({
                 onChange({
                   ...value,
                   references: value.references.filter((entry) => entry.type !== 'skill'),
-                  contexts: value.contexts.filter(
-                    (entry) => entry.kind === 'file' && !entry.anchor
-                  ),
+                  contexts: attachmentContexts,
                 })
         }
       />
