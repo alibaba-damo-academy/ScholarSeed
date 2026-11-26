@@ -5,7 +5,7 @@ import os
 import sys
 import tempfile
 import unittest
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -16,6 +16,23 @@ ADAPTER_SPEC.loader.exec_module(adapter)
 
 
 class DownloaderResolutionTests(unittest.TestCase):
+    def test_vendor_windows_budget_checks_only_native_input_and_scratch_paths(self):
+        root = PureWindowsPath("C:/work")
+        storage = root / "library"
+        report = root / "scratch" / "report"
+        long_attempt = root / ("a" * 235)
+        with mock.patch.object(adapter, "WINDOWS", True):
+            adapter.ensure_paper_dl_paths_fit_budget(storage, long_attempt)
+            adapter.ensure_paper_dl_paths_fit_budget(storage, long_attempt, report_dir=report)
+            with self.assertRaisesRegex(ValueError, adapter.LONG_PATH_STATE):
+                adapter.ensure_paper_dl_paths_fit_budget(storage, long_attempt / "overflow")
+            with self.assertRaisesRegex(ValueError, adapter.LONG_PATH_STATE):
+                adapter.ensure_paper_dl_paths_fit_budget(storage, root / ("📄" * 125))
+            with self.assertRaisesRegex(ValueError, adapter.LONG_PATH_STATE):
+                adapter.ensure_paper_dl_paths_fit_budget(
+                    storage, root / "attempt", report_dir=root / ("r" * 235)
+                )
+
     def test_batch_deadline_includes_finalization_without_extending_user_deadline(self):
         self.assertEqual(adapter.batch_timeout_seconds(120, 1), 300)
         self.assertEqual(adapter.batch_timeout_seconds(120, 3), 480)

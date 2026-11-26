@@ -678,6 +678,25 @@ test('narrow download toolbar announces publisher interaction only while it is r
     await status.getByRole('button', { name: browserEn.download.login_retry }).click()
     await updateLogin(second, 1)
     await expect(status).toContainText(browserEn.download.login_group.replace('{{papers}}', '1'))
+    await page.evaluate(() => {
+      const fixture = window as unknown as { updateActiveBrowserTab(changes: object): void }
+      fixture.updateActiveBrowserTab({ navigationError: 'navigation_failed' })
+    })
+    await expect(workspace.getByTestId('browser-error-page')).toBeVisible()
+    assert.equal(
+      await workspace.evaluate((element) => {
+        const ids = [...element.querySelectorAll('[id]')].map((node) => node.id)
+        return ids.length === new Set(ids).size
+      }),
+      true
+    )
+    await expect(
+      workspace.getByText(browserEn.errors.navigation_failed, { exact: true })
+    ).toHaveCount(1)
+    await page.evaluate(() => {
+      const fixture = window as unknown as { updateActiveBrowserTab(changes: object): void }
+      fixture.updateActiveBrowserTab({ navigationError: undefined })
+    })
     await status.getByRole('button', { name: browserEn.download.login_skip }).click()
     const decisions = await page.evaluate(() =>
       (window as unknown as { commands: BrowserCommand[] }).commands

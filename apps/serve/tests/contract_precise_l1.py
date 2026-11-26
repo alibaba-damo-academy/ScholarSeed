@@ -1,5 +1,6 @@
 import asyncio
 import json
+import sqlite3
 import tempfile
 import unittest
 from hashlib import sha256
@@ -11,9 +12,11 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from service.literature.api.precise import precise_source, register_precise_l1_routes
+from service.literature.service.comprehension import INPUT_TOO_LARGE, ComprehensionError
 from service.literature.service.preparation import ReviewMaterials
 from service.platform.activity import ActivityDomain
 from service.platform.bridge import LITERATURE_L1_ROUTE
+from service.platform.citations import CitationSourceChanged
 
 
 class PreciseL1MaterialsTests(unittest.IsolatedAsyncioTestCase):
@@ -236,7 +239,7 @@ class PreciseL1SourceTests(unittest.TestCase):
 
 
 class PreciseL1RouteTests(unittest.TestCase):
-    def route(self, *, denied=False, revoke_on_extract=None):
+    def route(self, *, denied=False, revoke_on_extract=None, raise_server_exceptions=True):
         app = FastAPI()
         live = SimpleNamespace(
             publication_turn_id="turn",
@@ -285,7 +288,12 @@ class PreciseL1RouteTests(unittest.TestCase):
         )
         write = self.enterContext(patch("service.literature.api.precise.write_reading_bundle"))
         register_precise_l1_routes(app, sessions, self.authorizer, materials, activities=activities)
-        return TestClient(app), source, materials.precise_asset, write
+        return (
+            TestClient(app, raise_server_exceptions=raise_server_exceptions),
+            source,
+            materials.precise_asset,
+            write,
+        )
 
     revision = "sha256:" + "a" * 64
 
@@ -327,6 +335,44 @@ class PreciseL1RouteTests(unittest.TestCase):
                 response = self.request(client)
                 self.assertEqual(response.status_code, 500)
                 self.assertEqual(response.json()["error"], "precise_l1_write_failed")
+
+    def test_source_model_and_preparation_failures_have_distinct_receipts(self):
+        private_diagnostic = "private diagnostic text"
+        for stage, failure, status, error in (
+            ("source", ValueError(private_diagnostic), 400, "precise_l1_source_invalid"),
+            (
+                "source",
+                sqlite3.OperationalError(private_diagnostic),
+                500,
+                "precise_l1_preparation_failed",
+            ),
+            (
+                "asset",
+                sqlite3.OperationalError(private_diagnostic),
+                500,
+                "precise_l1_preparation_failed",
+            ),
+            ("asset", ValueError(private_diagnostic), 500, "precise_l1_preparation_failed"),
+            ("asset", ComprehensionError(private_diagnostic), 500, "precise_l1_generation_failed"),
+            ("asset", ComprehensionError(INPUT_TOO_LARGE), 400, INPUT_TOO_LARGE),
+            ("asset", CitationSourceChanged(private_diagnostic), 400, "precise_l1_source_invalid"),
+        ):
+            with self.subTest(stage=stage, status=status, error=error):
+                client, source, extraction, write = self.route(raise_server_exceptions=False)
+                (source if stage == "source" else extraction).side_effect = failure
+                response = self.request(client)
+                self.assertEqual(response.status_code, status)
+                self.assertEqual(response.json(), {"ok": False, "error": error})
+                write.assert_not_called()
+
+    def test_oversized_bundle_is_not_an_invalid_source(self):
+        client, _, extraction, write = self.route()
+        with patch("service.literature.api.precise.BUNDLE_MAX_BYTES", 1):
+            response = self.request(client)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json(), {"ok": False, "error": "precise_l1_bundle_too_large"})
+        extraction.assert_awaited_once()
+        write.assert_not_called()
 
     def test_success_receipt_pins_written_evidence(self):
         client, source, extraction, write = self.route()

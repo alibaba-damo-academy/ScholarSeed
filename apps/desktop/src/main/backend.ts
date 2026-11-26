@@ -9,6 +9,7 @@ import {
   type FamilyNative,
 } from './family.ts'
 import {
+  assertDirectoryOwnership,
   desktopDirectoryMaintenance,
   desktopDownloadPool,
   desktopFileHandoff,
@@ -43,6 +44,7 @@ import {
 } from 'fs'
 import { tmpdir } from 'os'
 import { dirname, join, resolve, toNamespacedPath } from 'path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { app } from 'electron'
 import {
   TOOL_RESOURCES_ENV,
@@ -803,6 +805,52 @@ async function drainBackendResources(
   if (failures.size === 1) throw failures.values().next().value
 }
 
+const retiringBackendDownloads = new Map<DownloadBrowserTransport, Promise<void> | null>()
+
+export function retireBackendDownloadTransport(
+  transport: DownloadBrowserTransport | undefined
+): Promise<void> {
+  if (!transport) return Promise.resolve()
+  const pending = retiringBackendDownloads.get(transport)
+  if (pending) return pending
+  const retirement = Promise.resolve()
+    .then(() => transport.close())
+    .then(
+      () => {
+        retiringBackendDownloads.delete(transport)
+      },
+      (error) => {
+        retiringBackendDownloads.set(transport, null)
+        throw error
+      }
+    )
+  retiringBackendDownloads.set(transport, retirement)
+  return retirement
+}
+
+export function drainRetiringBackendDownloads(): Promise<void> {
+  return drainBackendResources(
+    ...[...retiringBackendDownloads.keys()].map(
+      (transport) => () => retireBackendDownloadTransport(transport)
+    )
+  )
+}
+
+async function waitForDownloadRetirementBeforeStartup(): Promise<void> {
+  if (!retiringBackendDownloads.size) return
+  const deadline = new AbortController()
+  try {
+    await Promise.race([
+      drainRetiringBackendDownloads(),
+      sleep(SHUTDOWN_DEADLINE_MS, undefined, { signal: deadline.signal, ref: false }).then(() => {
+        throw new Error('Previous download transport retirement timed out')
+      }),
+    ])
+  } finally {
+    deadline.abort()
+  }
+}
+
 export enum BackendStopKind {
   Clean = 'clean',
   FailedExit = 'failed-exit',
@@ -1208,6 +1256,7 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
     if (productConfig.features.browser && options.downloadBrowser) {
       enterPhase(BACKEND_STARTUP_PHASE.download)
       try {
+        await waitForDownloadRetirementBeforeStartup()
         handle.downloadTransport = await createDownloadBrowserTransport({
           registry: options.downloadBrowser,
           reveal: (tabId, sessionId) => options.downloadReveal?.(tabId, sessionId),
@@ -1227,7 +1276,8 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
           },
         })
       } catch (error) {
-        log(`[shell] download browser unavailable: ${String(error)}\n`)
+        persist(`[shell] download browser unavailable: ${String(error)}\n`)
+        assertDirectoryOwnership()
       } finally {
         log(
           `[shell] download transport preparation elapsedMs=${Math.round(performance.now() - phaseStartedAt)}\n`
@@ -1473,9 +1523,9 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
       }
       control.close()
       void agentTransport?.close()
-      void handle.downloadTransport
-        ?.close()
-        .catch(() => persist('[download-browser] cleanup failed\n'))
+      void retireBackendDownloadTransport(handle.downloadTransport).catch(() =>
+        persist('[download-browser] cleanup failed\n')
+      )
       const detail = String(error)
       startupDiagnostic = (startupDiagnostic + detail).slice(-BACKEND_STARTUP_DIAGNOSTIC_CHARS)
       persist(`[shell] backend spawn error: ${detail}\n`)
@@ -1485,9 +1535,9 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
       control.close()
       if (activeBackendLaunch === launch) activeBackendLaunch = null
       void agentTransport?.close()
-      void handle.downloadTransport
-        ?.close()
-        .catch(() => persist('[download-browser] cleanup failed\n'))
+      void retireBackendDownloadTransport(handle.downloadTransport).catch(() =>
+        persist('[download-browser] cleanup failed\n')
+      )
       persist(`[shell] backend exited code=${code} signal=${signal}\n`)
       resolveExit({ code, signal })
     })

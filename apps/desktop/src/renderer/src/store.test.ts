@@ -17,7 +17,11 @@ import {
   readComposerDrafts,
   serializeComposerDrafts,
 } from './draft.ts'
-import { changeProjectLayout, DEFAULT_PROJECT_LAYOUT } from '../../layout.ts'
+import {
+  changeProjectLayout,
+  DEFAULT_PROJECT_LAYOUT,
+  projectWorkspacePresentation,
+} from '../../layout.ts'
 import {
   closeTab,
   mainViewForWorkbenchTab,
@@ -29,6 +33,8 @@ import {
   literatureNavigation,
   synchronizeWorkbenchTab,
   shouldRestoreDocumentFocus,
+  tabMatchesProject,
+  workbenchTabVisible,
 } from './features/workbench/tabs.ts'
 import {
   DocumentWorkspace,
@@ -42,8 +48,10 @@ import { expandedResourceAncestors } from './features/resources/lifecycle.ts'
 import { observeNavigation, navigationDiagnostic, type NavigationCause } from './navigation.ts'
 import { findSessionNode, upsertSessionNode } from './tree.ts'
 import type { SessionNode, SessionStatus, Thread } from './model.ts'
+import { createAvailabilityPolicy } from './app/policy.ts'
 
 const storeSource = readFileSync(new URL('./store.tsx', import.meta.url), 'utf8')
+const browserPolicy = createAvailabilityPolicy(true)
 
 function runInNewContext(
   source: string,
@@ -716,6 +724,7 @@ test('downloads keep the sidebar state from before the first download page was r
       rememberSessionDraft: () => {},
       fixedTabForView: () => ({ id: 'browser', kind: 'browser', title: 'Browser' }),
       openFixedTab,
+      tabMatchesProject,
       documentWorkspaces: { forProject: () => ({ getSnapshot: () => ({ tabs: {} }) }) },
       assistantProject: () => ({ projectId: 'project' }),
       pageProjectRole,
@@ -732,6 +741,7 @@ test('downloads keep the sidebar state from before the first download page was r
     assert.equal(state.tabs[0].title, 'Existing title')
     assert.equal(state.tabs[0].browserPageOwned, true)
     assert.equal(state.tabs[0].keepVisibleWhenNarrow, true)
+    assert.ok(state.tabs.every((tab) => tab.projectId === 'project'))
     const marker = state.tabs[0].downloadWorkbench
     assert.ok(marker)
     assert.deepEqual(marker, state.tabs[1].downloadWorkbench)
@@ -1381,12 +1391,16 @@ function closeWorkbenchForTest(
     {
       closingId,
       stateRef,
-      closeTab,
+      closeTab: (...[tabs, activeId, id, context]: Parameters<typeof closeTab>) =>
+        closeTab(tabs, activeId, id, context && { ...context, policy: browserPolicy }),
       mainViewForWorkbenchTab,
       newProjectTab,
       openFixedTab,
       OVERVIEW_TAB,
       documentNavigationView,
+      tabMatchesProject,
+      workbenchTabVisible: (...[tab, view, sessionId]: Parameters<typeof workbenchTabVisible>) =>
+        workbenchTabVisible(tab, view, sessionId, browserPolicy),
       assistantProject: () => ({ projectId: null }),
       documentWorkspaces: {
         forProject: (projectId: string | null) => {
@@ -1550,6 +1564,112 @@ test('closing a download preserves a sidebar and browser tab the user already ha
   )
   assert.equal(fullState.activeTab, existing.id)
   assert.deepEqual({ ...fullState.workbenchLayout }, { ...DEFAULT_PROJECT_LAYOUT, ...restored })
+})
+
+test('closing a download never activates one outside the current project and view', () => {
+  const download = {
+    ...closingBrowser,
+    projectId: 'project',
+    navigationView: 'resource' as const,
+    downloadWorkbench: {
+      restore: { open: false, full: false, taskTab: false, conversationFull: false },
+    },
+  }
+  const otherView = {
+    ...download,
+    id: 'literature-download',
+    navigationView: 'literature' as const,
+  }
+  const otherProject = { ...download, id: 'foreign-download', projectId: 'other-project' }
+  const ordinary = newProjectTab('project')
+  const initial = {
+    ...browserClosingState([OVERVIEW_TAB, otherView, otherProject, ordinary, download]),
+    mainView: 'resource',
+  }
+  const next = closeWorkbenchForTest(
+    new Map([['project', new DocumentWorkspace(documentLoader)]]),
+    initial,
+    download.id
+  )
+  assert.equal(next.activeTab, ordinary.id)
+  assert.equal(next.mainView, 'resource')
+  assert.equal(next.workbenchLayout.open, true)
+})
+
+test('narrow workbench stays available on tab switch but respects explicit conversation layout', () => {
+  const workspaceSource = readFileSync(new URL('./shell/Workspace.tsx', import.meta.url), 'utf8')
+  const projection = block(workspaceSource, 'const splitAvailable =', 'const singlePaneFallback =')
+  const openWorkspaceTabs = block(
+    workspaceSource,
+    'const openWorkspaceTabs =',
+    'const workspaceToggle ='
+  )
+  const source = transformSync(
+    `${projection}; result.layout = layout; ${openWorkspaceTabs}; if (reopen) openWorkspaceTabs()`,
+    { loader: 'ts' }
+  ).code
+  const ordinary = newProjectTab('project')
+  const download = {
+    ...closingBrowser,
+    projectId: 'project',
+    navigationView: 'resource' as const,
+    keepVisibleWhenNarrow: true,
+  }
+  for (const alternative of [
+    { tab: download, open: true, conversationFull: false, full: true, reopen: false },
+    { tab: download, open: false, conversationFull: false, full: false, reopen: true },
+    { tab: download, open: true, conversationFull: true, full: false, reopen: false },
+    {
+      tab: { ...download, projectId: 'other-project' },
+      open: true,
+      conversationFull: false,
+      full: false,
+      reopen: false,
+    },
+    {
+      tab: { ...download, navigationView: 'literature' },
+      open: true,
+      conversationFull: false,
+      full: false,
+      reopen: false,
+    },
+  ]) {
+    const result: { layout?: typeof DEFAULT_PROJECT_LAYOUT; reopened?: boolean } = {}
+    runInNewContext(source, {
+      canSplit: false,
+      openingNavigationWidth: null,
+      activeTab: ordinary,
+      state: {
+        workbenchLayout: {
+          ...DEFAULT_PROJECT_LAYOUT,
+          open: alternative.open,
+          conversationFull: alternative.conversationFull,
+        },
+        tabs: [ordinary, alternative.tab],
+        homeSelectedProjectId: 'project',
+        mainView: 'resource',
+        activeSession: null,
+      },
+      availabilityPolicy: browserPolicy,
+      tabMatchesProject,
+      workbenchTabVisible,
+      projectWorkspacePresentation,
+      result,
+      reopen: alternative.reopen,
+      hostRef: { current: { clientWidth: 420 } },
+      workspaceTabCount: 2,
+      openNewTab: () => {},
+      patch: () => {
+        result.reopened = true
+      },
+      SPLIT_MIN_WIDTH: 800,
+      MODULE_PANEL_DEFAULT_WIDTH: 200,
+      navigationRef: { current: { offsetWidth: 200 } },
+    })
+    assert.equal(result.layout?.full, alternative.full)
+    assert.equal(result.layout?.open, alternative.open)
+    assert.equal(result.reopened === true, alternative.reopen)
+  }
 })
 
 test('closing an inactive temporary download does not hide a tab the user switched to', () => {

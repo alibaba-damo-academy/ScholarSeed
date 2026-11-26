@@ -238,6 +238,7 @@ import { BackendMaintenanceRejected } from './backend-control.ts'
 import {
   startBackend,
   stopBackend,
+  drainRetiringBackendDownloads,
   requireCleanBackendStop,
   type BackendStopResult,
   runtimeStoreRoot,
@@ -2674,7 +2675,7 @@ async function startManagedBackend(
     try {
       ready = await next.ready
     } catch (e) {
-      next.error = { kind: 'startupFailed', detail: String(e) }
+      next.error ??= { kind: 'startupFailed', detail: String(e) }
     }
     if (appQuitting || next.stopping || backend !== next) return false
     if (!ready) {
@@ -3349,7 +3350,10 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
     contents: () => mainWindow?.webContents ?? null,
     rendererOrigin: () => mainRendererOrigin,
     policy: () => browserPolicy,
-    revokeDownloads: () => backend?.downloadTransport?.revoke(),
+    revokeDownloads: async () => {
+      await drainRetiringBackendDownloads()
+      await backend?.downloadTransport?.revoke()
+    },
     host: () => browserHost,
     saveAutomationEnabled: async (enabled) => {
       await saveBrowserAutomationPreference(enabled)

@@ -369,6 +369,8 @@ import {
   literatureNavigation,
   literatureResultNavigation,
   mainViewForWorkbenchTab,
+  tabMatchesProject,
+  workbenchTabVisible,
   newProjectTab,
   type CloseTabContext,
   type LiteratureResultReference,
@@ -448,15 +450,21 @@ function closedWorkbenchTabState(
   current: AppState,
   id: string
 ): Pick<AppState, 'tabs' | 'activeTab' | 'mainView'> & Partial<Pick<AppState, 'workbenchLayout'>> {
-  const next = closeTab(current.tabs, current.activeTab, id, closeTabContext(current))
+  const context = closeTabContext(current)
+  const next = closeTab(current.tabs, current.activeTab, id, context)
   const retained = { tabs: next.tabs, activeTab: next.activeId, mainView: current.mainView }
   if (next.activeId === current.activeTab) return retained
   const downloadWorkbench = current.tabs.find((tab) => tab.id === id)?.downloadWorkbench
-  if (downloadWorkbench) {
-    const remaining = next.tabs.find((tab) => tab.downloadWorkbench)
-    if (remaining) return { ...retained, activeTab: remaining.id }
-  }
-  if (downloadWorkbench?.restore) {
+  const projectDownloads = downloadWorkbench
+    ? next.tabs.filter(
+        (tab) => tab.downloadWorkbench && tabMatchesProject(tab, current.homeSelectedProjectId)
+      )
+    : []
+  const remaining = projectDownloads.find((tab) =>
+    workbenchTabVisible(tab, context.view, context.sessionId, context.policy)
+  )
+  if (remaining) return { ...retained, activeTab: remaining.id }
+  if (downloadWorkbench?.restore && projectDownloads.length === 0) {
     const workbenchLayout = { ...current.workbenchLayout, ...downloadWorkbench.restore }
     if (!workbenchLayout.open || workbenchLayout.conversationFull)
       return { tabs: next.tabs, activeTab: OVERVIEW_TAB.id, mainView: 'resource', workbenchLayout }
@@ -1754,7 +1762,10 @@ export interface Actions extends AssistantIngress {
     id: string,
     original: string,
     revised: string,
-    options?: { documentPanel: string; onOpenedTabs: (originalTab: string, revisedTab: string) => void }
+    options?: {
+      documentPanel: string
+      onOpenedTabs: (originalTab: string, revisedTab: string) => void
+    }
   ) => Promise<boolean>
   /** 附件被删除后收掉它已打开的文档标签，避免界面继续显示已不存在的全文。 */
   closeLiteratureAttachment: (id: string, attachmentId: string) => void
@@ -4129,7 +4140,10 @@ export function StoreProvider({
             let downloadWorkbench: WorkbenchTab['downloadWorkbench']
             if (options?.downloadPage) {
               downloadWorkbench =
-                current.tabs.find((tab) => tab.downloadWorkbench)?.downloadWorkbench ?? {}
+                current.tabs.find(
+                  (tab) =>
+                    tab.downloadWorkbench && tabMatchesProject(tab, current.homeSelectedProjectId)
+                )?.downloadWorkbench ?? {}
               const { open, full, taskTab, conversationFull } = current.workbenchLayout
               if (
                 !downloadWorkbench.restore &&
@@ -4150,6 +4164,14 @@ export function StoreProvider({
                         : template.id),
                     browserPageId: options?.browserPageId,
                     browserPageOwned: options?.browserPageOwned,
+                    ...(options?.downloadPage
+                      ? {
+                          projectId:
+                            existingBrowser?.projectId === undefined
+                              ? current.homeSelectedProjectId
+                              : existingBrowser.projectId,
+                        }
+                      : {}),
                     downloadWorkbench: downloadWorkbench ?? existingBrowser?.downloadWorkbench,
                     keepVisibleWhenNarrow:
                       options?.keepVisibleWhenNarrow ?? existingBrowser?.keepVisibleWhenNarrow,
@@ -4173,10 +4195,12 @@ export function StoreProvider({
                     ...tab,
                     downloadWorkbench,
                     browserPageOwned: fixed.browserPageOwned ?? tab.browserPageOwned,
+                    projectId: fixed.projectId,
                     keepVisibleWhenNarrow: fixed.keepVisibleWhenNarrow,
                   }
                 if (
                   tab.downloadWorkbench &&
+                  tabMatchesProject(tab, current.homeSelectedProjectId) &&
                   !tab.downloadWorkbench.restore &&
                   downloadWorkbench.restore
                 )
@@ -7323,10 +7347,17 @@ export function StoreProvider({
         )
         const open = async (attachmentId: string): Promise<string | undefined> => {
           let openedTab: string | undefined
-          const opened = await actRef.current.openLiteratureAttachment(id, attachmentId, undefined, {
-            projectId: project,
-            onOpenedTab: (tabId) => { openedTab = tabId },
-          })
+          const opened = await actRef.current.openLiteratureAttachment(
+            id,
+            attachmentId,
+            undefined,
+            {
+              projectId: project,
+              onOpenedTab: (tabId) => {
+                openedTab = tabId
+              },
+            }
+          )
           return opened ? openedTab : undefined
         }
         const left = await open(original)
@@ -7337,7 +7368,8 @@ export function StoreProvider({
         if (options) {
           options.onOpenedTabs(left, right)
           const viewState = workspace.getSnapshot().tabs[right]?.viewState
-          const request = viewState?.[DOCUMENT_PANEL_REQUEST_KEY] as DocumentPanelRequest | undefined
+          const request = viewState?.[DOCUMENT_PANEL_REQUEST_KEY] as
+            DocumentPanelRequest | undefined
           workspace.setTabViewState(right, {
             ...viewState,
             [DOCUMENT_PANEL_REQUEST_KEY]: {

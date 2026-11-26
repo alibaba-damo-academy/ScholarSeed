@@ -35,6 +35,26 @@ def inline(text: str) -> str:
     )
 
 
+def context_preview(context: list[dict], chinese: bool) -> str:
+    previous_label, following_label = ("前文", "后文") if chinese else ("Before", "After")
+    parts = []
+    for relation, candidates, label in (
+        ("before", reversed(context), previous_label),
+        ("after", iter(context), following_label),
+    ):
+        closest = next((item for item in candidates if item["relation"] == relation), None)
+        if closest is None:
+            continue
+        text = closest["text"]
+        truncated = len(text) > SUMMARY_CHARS or closest["truncated"]
+        if relation == "before":
+            excerpt = ("…" if truncated else "") + text[-SUMMARY_CHARS:]
+        else:
+            excerpt = text[:SUMMARY_CHARS] + ("…" if truncated else "")
+        parts.append(f"{label}: {inline(excerpt)}")
+    return " / ".join(parts)
+
+
 def render_summary(outcome: dict) -> str:
     chinese = outcome.get("language") == "zh"
     heading = "# 论文证据摘要" if chinese else "# Paper evidence summary"
@@ -79,10 +99,8 @@ def render_summary(outcome: dict) -> str:
                 lines.extend(
                     [f'<a id="{source_id}"></a>', f"- **{role} · p. {pages}** — {inline(quote)}"]
                 )
-                context = entry.get("context", [])
-                if context:
-                    preview = [context[0], context[-1]] if len(context) > 1 else context
-                    nearby = " / ".join(inline(item["text"][:SUMMARY_CHARS]) for item in preview)
+                nearby = context_preview(entry.get("context", []), chinese)
+                if nearby:
                     label = "上下文（节选）" if chinese else "Context (abridged)"
                     lines.append(f"  {label}: {nearby}")
             if not paper["evidence"]:

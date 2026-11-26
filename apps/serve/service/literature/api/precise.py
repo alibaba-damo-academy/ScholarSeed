@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 from collections.abc import Callable
 from functools import partial
 from hashlib import sha256
@@ -28,6 +29,11 @@ from service.literature.persistence.files import (
     scoped_workspace_path,
     write_reading_bundle,
 )
+from service.literature.service.comprehension import (
+    INPUT_TOO_LARGE,
+    INPUT_UNAVAILABLE,
+    ComprehensionError,
+)
 from service.literature.service.fulltexts import PAPER_REF_PREFIX, ManagedFulltexts
 from service.literature.service.preparation import ReviewMaterials
 from service.literature.service.result import (
@@ -46,6 +52,9 @@ DOWNLOAD_PAPERS = ("downloads", "papers")
 L1_BUNDLE_DIRECTORY = "work-reading/l1"
 L1_SOURCE_INVALID = "precise_l1_source_invalid"
 L1_ACCESS_DENIED = "precise_l1_access_denied"
+L1_PREPARATION_FAILED = "precise_l1_preparation_failed"
+L1_GENERATION_FAILED = "precise_l1_generation_failed"
+L1_BUNDLE_TOO_LARGE = "precise_l1_bundle_too_large"
 L1_WRITE_FAILED = "precise_l1_write_failed"
 
 
@@ -167,15 +176,20 @@ def register_precise_l1_routes(
 
         try:
             await require_current()
-            payload, title = await activities.to_thread(
-                ActivityDomain.BRIDGE,
-                precise_source,
-                live.runtime_workdir,
-                ctx.workspace,
-                query.paper_id,
-                query.revision,
-                partial(fulltexts.managed_fulltext_document, ctx.project_id, task_context=ctx),
-            )
+            try:
+                payload, title = await activities.to_thread(
+                    ActivityDomain.BRIDGE,
+                    precise_source,
+                    live.runtime_workdir,
+                    ctx.workspace,
+                    query.paper_id,
+                    query.revision,
+                    partial(fulltexts.managed_fulltext_document, ctx.project_id, task_context=ctx),
+                )
+            except PermissionError:
+                raise
+            except (OSError, ValueError):
+                return JSONResponse({"ok": False, "error": L1_SOURCE_INVALID}, HTTP_400_BAD_REQUEST)
             await require_current()
             asset = await materials.precise_asset(
                 live,
@@ -188,7 +202,9 @@ def register_precise_l1_routes(
             )
             bundle = json.dumps(asset, ensure_ascii=False).encode("utf-8")
             if len(bundle) > BUNDLE_MAX_BYTES:
-                raise ValueError("precise_l1_bundle_too_large")
+                return JSONResponse(
+                    {"ok": False, "error": L1_BUNDLE_TOO_LARGE}, HTTP_400_BAD_REQUEST
+                )
             identifier = sha256(
                 f"{query.paper_id}\0{query.revision}\0{query.language}".encode()
             ).hexdigest()
@@ -209,8 +225,18 @@ def register_precise_l1_routes(
             await require_current()
         except PermissionError:
             return JSONResponse({"ok": False, "error": L1_ACCESS_DENIED}, HTTP_403_FORBIDDEN)
-        except (OSError, ValueError, CitationSourceChanged):
+        except CitationSourceChanged:
             return JSONResponse({"ok": False, "error": L1_SOURCE_INVALID}, HTTP_400_BAD_REQUEST)
+        except ComprehensionError as error:
+            if error.code in {INPUT_TOO_LARGE, INPUT_UNAVAILABLE}:
+                return JSONResponse({"ok": False, "error": error.code}, HTTP_400_BAD_REQUEST)
+            return JSONResponse(
+                {"ok": False, "error": L1_GENERATION_FAILED}, HTTP_500_INTERNAL_SERVER_ERROR
+            )
+        except (OSError, sqlite3.Error, ValueError):
+            return JSONResponse(
+                {"ok": False, "error": L1_PREPARATION_FAILED}, HTTP_500_INTERNAL_SERVER_ERROR
+            )
         return JSONResponse(
             {
                 "ok": True,

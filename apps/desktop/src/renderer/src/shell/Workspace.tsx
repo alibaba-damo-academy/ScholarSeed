@@ -115,10 +115,16 @@ export function Workspace({
       ? openingSplit.navigationWidth
       : null
   const splitAvailable = canSplit || openingNavigationWidth !== null
-  const layout = projectWorkspacePresentation(
-    state.workbenchLayout,
-    !splitAvailable && activeTab?.keepVisibleWhenNarrow === true
+  const visibleWorkbenchTabs = state.tabs.filter(
+    (tab) =>
+      tab.kind !== 'overview' &&
+      availabilityPolicy.tabAvailable(tab) &&
+      tabMatchesProject(tab, state.homeSelectedProjectId) &&
+      workbenchTabVisible(tab, state.mainView, state.activeSession, availabilityPolicy)
   )
+  const requiresSinglePane =
+    !splitAvailable && visibleWorkbenchTabs.some((tab) => tab.keepVisibleWhenNarrow === true)
+  const layout = projectWorkspacePresentation(state.workbenchLayout, requiresSinglePane)
   const singlePaneFallback = layout.full && !state.workbenchLayout.full
   const conversationMode = projectConversationMode(
     layout,
@@ -130,13 +136,7 @@ export function Workspace({
   const workspace = useWorkspaceController()
   const workspaceActionSize = hasSplitPanes(documents.layout) ? 'xs' : 'md'
   const workspaceTabCount =
-    state.tabs.filter(
-      (tab) =>
-        tab.kind !== 'overview' &&
-        availabilityPolicy.tabAvailable(tab) &&
-        tabMatchesProject(tab, state.homeSelectedProjectId) &&
-        workbenchTabVisible(tab, state.mainView, state.activeSession)
-    ).length +
+    visibleWorkbenchTabs.length +
     (documentTabsVisibleInView(state.mainView)
       ? Object.values(documents.tabs).filter(
           (tab) => !tab.embedded && documents.sessions[tab.sessionId]
@@ -684,6 +684,10 @@ export function Workspace({
     const open = workspaceTabCount
       ? () => patch({ open: true, full: false, taskTab: false })
       : openNewTab
+    if (requiresSinglePane) {
+      open()
+      return
+    }
     const missingWidth = SPLIT_MIN_WIDTH - host.clientWidth
     if (missingWidth <= 0) {
       setCanSplit(true)

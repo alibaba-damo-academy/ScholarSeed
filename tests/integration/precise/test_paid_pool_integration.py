@@ -397,6 +397,38 @@ class PaidPoolIntegrationTests(unittest.TestCase):
         self.assertTrue((run / manifest["external_report"]).is_file())
         self.assertEqual(json.loads((run / "progress.json").read_text())["status"], "cancelled")
 
+    def test_optional_summary_write_failure_preserves_completed_batch(self):
+        spec = importlib.util.spec_from_file_location("paid_summary_write_test", ADAPTER)
+        adapter = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(adapter)
+        run = self.prepare_run(["paper"])
+        download = EmbeddedLease.run_download
+        write = adapter.atomic_write_text
+
+        def produce_summary(lease, *args, **kwargs):
+            receipt = download(lease, *args, **kwargs)
+            (Path(lease.state["embedded_scratch"]) / "report" / "summary.md").write_text(
+                "Optional summary", encoding="utf-8"
+            )
+            return receipt
+
+        def fail_summary(path, text):
+            if path.name == "summary.md":
+                raise OSError("Summary archive unavailable")
+            write(path, text)
+
+        with (
+            mock.patch.object(EmbeddedLease, "run_download", produce_summary),
+            mock.patch.object(adapter, "atomic_write_text", fail_summary),
+        ):
+            result, manifest = self.run_adapter(run, adapter)
+        self.assertEqual(result, 0)
+        self.assertEqual(manifest["status"], "completed")
+        self.assertEqual(manifest["summary"]["downloaded"], 1)
+        self.assertIn("Could not preserve summary.md: OSError", manifest["warnings"])
+        self.assertTrue((run / manifest["external_report"]).is_file())
+        self.assertTrue(manifest["completion_notice"]["browser_pool_released"])
+
     def test_manifest_write_failure_preserves_prior_manifest_and_reports_terminal_progress(self):
         spec = importlib.util.spec_from_file_location("paid_manifest_disk_test", ADAPTER)
         adapter = importlib.util.module_from_spec(spec)

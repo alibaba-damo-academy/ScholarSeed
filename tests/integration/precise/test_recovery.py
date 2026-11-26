@@ -1,4 +1,6 @@
 import io
+import json
+import signal
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -9,8 +11,9 @@ import download_recovery
 import run_state
 import stage
 from io_utils import atomic_write_json, read_json
+from process_control import ChildProcessCancelled
 from progress import read_progress
-from validate_json import validate_data
+from validate_json import ContractError, validate_data
 
 
 class RecoveryTests(unittest.TestCase):
@@ -158,3 +161,39 @@ class RecoveryTests(unittest.TestCase):
         atomic_write_json(self.path, self.manifest)
         with self.assertRaisesRegex(ValueError, "settled download batch"):
             stage.prepare_reading(self.run, "user_explicit")
+
+    def test_cancelled_cleanup_returns_receipt_and_preserves_manual_pdf(self):
+        output = io.StringIO()
+        with (
+            mock.patch.object(
+                download_recovery, "abandon", side_effect=ChildProcessCancelled(signal.SIGTERM)
+            ),
+            redirect_stdout(output),
+        ):
+            result = download_recovery.finish_manual(self.run, self.plan)
+        self.assertEqual(result, 128 + signal.SIGTERM)
+        receipt = json.loads(output.getvalue())
+        self.assertEqual(receipt["verified_paper_ids"], ["one"])
+        self.assertEqual(receipt["browser_release"], "unconfirmed")
+        saved = read_json(self.path)
+        self.assertEqual(saved["papers"][0]["status"], "downloaded")
+        self.assertEqual(saved["browser_release"], "unconfirmed")
+        self.assertNotIn("completion_notice", saved)
+        with self.assertRaisesRegex(ValueError, "settled download batch"):
+            stage.prepare_reading(self.run, "user_explicit")
+
+    def test_manifest_validation_preserves_legacy_status_omission(self):
+        legacy = dict(self.manifest)
+        del legacy["status"]
+        del legacy["browser_release"]
+        validate_data("download-manifest", legacy)
+
+        for fields, label in (
+            ({"warnings": None}, "warnings"),
+            ({"warnings": [1]}, "warnings"),
+            ({"summary": {}}, "selected"),
+            ({"summary": {**legacy["summary"], "selected": True}}, "selected"),
+            ({"status": ["invalid"]}, "status"),
+        ):
+            with self.subTest(fields=fields), self.assertRaisesRegex(ContractError, label):
+                validate_data("download-manifest", {**legacy, **fields})

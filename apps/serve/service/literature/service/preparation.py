@@ -39,6 +39,7 @@ from service.literature.service.result import (
 from service.literature.service.reuse import SELECTED_MAX_BYTES, SELECTED_PAPERS
 from service.paths import SERVICE_BUNDLED_SKILLS_DIR
 from service.platform.activity import Activities, ActivityDomain
+from service.platform.citations import CitationSourceChanged
 
 MODEL_CONFIG = (
     SERVICE_BUNDLED_SKILLS_DIR / "literature-review" / "config" / "model_config.fast.json"
@@ -107,7 +108,7 @@ class ReviewMaterials:
                 database=self.database,
             )
             if source.snapshot["source_revision"] != revision:
-                raise ValueError("precise_l1_source_invalid")
+                raise CitationSourceChanged("precise_l1_source_invalid")
             lock = self.extractions.setdefault(revision, asyncio.Lock())
             async with lock:
                 await require_current()

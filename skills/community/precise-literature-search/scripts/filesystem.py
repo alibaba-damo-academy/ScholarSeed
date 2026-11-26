@@ -90,6 +90,10 @@ WINDOWS_PATH_BUDGET = 259
 _WINDOWS_PID_CEILING = 4294967295
 
 
+def windows_path_length(path: Path) -> int:
+    return len(os.fspath(path).encode("utf-16-le", errors="surrogatepass")) // 2
+
+
 def windows_worst_path_length(directory: Path, name: str) -> int:
     """Length of the longest path ``directory/name`` could take on disk.
 
@@ -97,7 +101,7 @@ def windows_worst_path_length(directory: Path, name: str) -> int:
     replacing the final name, and that form is longer than the final name, so it
     bounds the length any writer of this kind can require.
     """
-    return len(str(directory / f".{name}.tmp-{_WINDOWS_PID_CEILING}"))
+    return windows_path_length(directory / f".{name}.tmp-{_WINDOWS_PID_CEILING}")
 
 
 def error_details(error):

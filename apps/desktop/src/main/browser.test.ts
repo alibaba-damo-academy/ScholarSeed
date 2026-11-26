@@ -165,6 +165,74 @@ test(
 )
 
 test(
+  'download target capacity is reclaimed only after a tab closes',
+  { timeout: 30_000 },
+  async (context) => {
+    const temporary = await mkdtemp(join(tmpdir(), 'browser-download-capacity-'))
+    const fixture = nativeFixture(context, () => rm(temporary, { recursive: true, force: true }))
+    const application = await fixture.launch(() => launchRegistryProbe('', temporary))
+    const result = await application.evaluate(async () => {
+      const state = globalThis as unknown as BrowserFixture
+      await state.ready
+      const profile = await state.registry.createDownloadContext(1)
+      try {
+        const tabs = await Promise.all(
+          Array.from({ length: 8 }, () => profile.createTarget('about:blank', true))
+        )
+        const overflow = await profile.createTarget('about:blank', true).then(
+          () => null,
+          (error: Error) => error.message
+        )
+        await profile.closeTarget(tabs[0])
+        const replacement = await profile.createTarget('about:blank', true)
+        return { overflow, count: profile.tabIds().length, replaced: !tabs.includes(replacement) }
+      } finally {
+        await profile.dispose()
+      }
+    })
+    assert.deepEqual(result, { overflow: BROWSER_ERROR.cdpBusy, count: 8, replaced: true })
+  }
+)
+
+test(
+  'a rejected managed download reports the handoff failure to its navigation',
+  { timeout: 30_000 },
+  async (context) => {
+    const temporary = await mkdtemp(join(tmpdir(), 'browser-download-handoff-'))
+    const fixture = nativeFixture(context, () => rm(temporary, { recursive: true, force: true }))
+    const application = await fixture.launch(() => launchRegistryProbe('', temporary))
+    const result = await application.evaluate(async () => {
+      const state = globalThis as unknown as BrowserFixture
+      await state.ready
+      const profile = await state.registry.createDownloadContext(1, () => {
+        throw new Error('download unavailable')
+      })
+      try {
+        const tabId = await profile.createTarget('about:blank', true)
+        const contents = profile.target(tabId)
+        contents.getURL = () => 'https://example.org/'
+        contents.loadURL = async (url) => {
+          profile.session.emit(
+            'will-download',
+            { preventDefault() {} },
+            state.downloadItem(url, () => {}),
+            contents
+          )
+          throw Object.assign(new Error('download handoff'), { code: 'ERR_FAILED' })
+        }
+        return await profile.navigate(tabId, 'https://example.org/paper.pdf').then(
+          () => null,
+          (error: Error) => error.message
+        )
+      } finally {
+        await profile.dispose()
+      }
+    })
+    assert.equal(result, BROWSER_ERROR.automaticDownloadUnavailable)
+  }
+)
+
+test(
   'download profiles persist independently and never enter public or Agent targets',
   { timeout: 30_000 },
   async (context) => {
