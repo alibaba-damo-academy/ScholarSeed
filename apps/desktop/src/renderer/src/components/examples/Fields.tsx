@@ -105,9 +105,6 @@ export function FieldSample({
       : ''
   )
   const limit = kind === 'textarea' ? 300 : 80
-  const counter = showLimit
-    ? t('atomicRevision.characterCount', { count: text.length, limit })
-    : undefined
   const labelVariant = labelSize === 'small' ? 'display' : 'form'
   if (kind === 'input-otp') {
     const status = {
@@ -187,6 +184,7 @@ export function FieldSample({
             value={text}
             onChange={(event) => setText(event.target.value)}
             maxLength={showLimit ? limit : undefined}
+            showCount={showLimit}
             trailing={
               variant === 'v7' ? (
                 <IconButton
@@ -198,11 +196,6 @@ export function FieldSample({
               ) : undefined
             }
           />
-          {counter && (
-            <p className="m-0 text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]">
-              {counter}
-            </p>
-          )}
         </div>
       )
     const props = {
@@ -213,6 +206,7 @@ export function FieldSample({
       value: text,
       onChange: (event: React.ChangeEvent<HTMLInputElement>) => setText(event.target.value),
       maxLength: showLimit ? limit : undefined,
+      showCount: showLimit,
       placeholder: t(
         variant === 'v3' ? 'elements.passwordPlaceholder' : 'elements.namePlaceholder'
       ),
@@ -220,11 +214,6 @@ export function FieldSample({
     return (
       <div className="grid gap-[var(--vds-space-2)]">
         {variant === 'v3' ? <PasswordInput {...props} /> : <Input {...props} />}
-        {counter && (
-          <p className="m-0 text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]">
-            {counter}
-          </p>
-        )}
       </div>
     )
   }
@@ -241,12 +230,8 @@ export function FieldSample({
           value={text}
           onChange={(event) => setText(event.target.value)}
           maxLength={showLimit ? limit : undefined}
+          showCount={showLimit}
         />
-        {counter && (
-          <p className="m-0 text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]">
-            {counter}
-          </p>
-        )}
       </div>
     )
   if (kind === 'select' && variant === 'v0')

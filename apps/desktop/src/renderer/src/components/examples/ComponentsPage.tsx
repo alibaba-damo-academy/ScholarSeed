@@ -64,6 +64,7 @@ import { ConversationDirectory } from './Directory'
 import { conversationEntries } from './navigation'
 import {
   businessMenuItems,
+  LAYOUT_KINDS,
   componentMenuGroups,
   exampleMenuItems,
   primitiveMenuItems,
@@ -74,7 +75,10 @@ import { CoreExample } from './Core'
 import { AtomicScenes } from './Atomic'
 import { BusinessScenes } from './Business'
 import { Specimen } from './Specimen'
-import { MarkScenes } from './Marks'
+import { MarkScenes, MarkSample } from './Marks'
+import { LayoutScenes, LayoutSample, type LayoutKind } from './Layout'
+import layoutExampleSource from './Layout.tsx?raw'
+import markExampleSource from './Marks.tsx?raw'
 import { selectedContent, Showcase } from './Showcase'
 import {
   bilingualTitle,
@@ -166,18 +170,6 @@ import {
   PageBody,
   PageSection,
   Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-  Carousel,
-  CarouselContent,
-  CarouselIndicators,
-  CarouselItem,
-  CarouselNext,
-  CarouselPrevious,
-  ChartContainer,
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
@@ -189,7 +181,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Divider,
   Drawer,
   DrawerClose,
   DrawerContent,
@@ -227,14 +218,11 @@ import {
   NavigationMenuList,
   NavigationMenuTrigger,
   navigationMenuTriggerStyle,
-  Pagination,
   Popover,
   PopoverContent,
   PopoverTrigger,
   Progress,
   ProgressBar,
-  ResizableHandle,
-  ResizablePanel,
   Select,
   SelectContent,
   SelectItem,
@@ -250,13 +238,6 @@ import {
   SheetTitle,
   SheetTrigger,
   ScrollArea,
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -268,9 +249,6 @@ import {
 
 const examplesPageClassName =
   'box-border grid h-screen min-h-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-[var(--vds-bg-white-default)] [--vds-example-page-padding:var(--vds-space-6)] p-[var(--vds-example-page-padding)] !pr-0 font-[var(--vds-font-main)] text-[var(--vds-text-primary)] max-[860px]:[--vds-example-page-padding:var(--vds-space-4)] [&_*]:scroll-mt-[var(--vds-space-6)]'
-
-const chartSampleClassName =
-  'grid w-[min(520px,100%)] gap-[var(--vds-space-8)] [--vds-chart-blue:#3478b9] [--vds-chart-green:#2f7d3d] [--vds-chart-purple:#6f3df4]'
 
 const commandIconPaths = {
   bell: (
@@ -372,48 +350,6 @@ function NavigationListItem({
     </NavigationMenuLink>
   )
 }
-
-const carouselContentItems = [
-  {
-    contentKey: 'carousel.slide1.content',
-    tone: 'info',
-    titleKey: 'carousel.slide1.title',
-  },
-  {
-    contentKey: 'carousel.slide2.content',
-    tone: 'success',
-    titleKey: 'carousel.slide2.title',
-  },
-  {
-    contentKey: 'carousel.slide3.content',
-    tone: 'help',
-    titleKey: 'carousel.slide3.title',
-  },
-  {
-    contentKey: 'carousel.slide4.content',
-    tone: 'warning',
-    titleKey: 'carousel.slide4.title',
-  },
-] as const
-
-const monthlyChartData = [
-  { expenses: 2400, month: 'Jan', profit: 1800, revenue: 4200 },
-  { expenses: 2800, month: 'Feb', profit: 3000, revenue: 5800 },
-  { expenses: 3200, month: 'Mar', profit: 2000, revenue: 5200 },
-  { expenses: 3500, month: 'Apr', profit: 3600, revenue: 7100 },
-  { expenses: 3100, month: 'May', profit: 3300, revenue: 6400 },
-  { expenses: 3800, month: 'Jun', profit: 4400, revenue: 8200 },
-] as const
-
-const chartTicks = [0, 2500, 5000, 7500, 10000] as const
-const areaChartTicks = [0, 3000, 6000, 9000, 12000] as const
-const chartViewBoxWidth = 430
-const chartBaselineY = 212
-const chartTopY = 24
-const chartPlotLeftX = 92
-const chartPlotRightX = 404
-const chartAxisLabelX = 76
-const chartPointStep = (chartPlotRightX - chartPlotLeftX) / (monthlyChartData.length - 1)
 
 const collapsibleSettingsItems = [
   { contentKey: 'disclosure.accountBody', titleKey: 'disclosure.account' },
@@ -532,17 +468,6 @@ function ComponentMenuGroup({
       </CollapsibleContent>
     </Collapsible>
   )
-}
-
-const carouselContentCardClassNames = {
-  help: 'bg-[var(--vds-help-light-bg-default)]',
-  info: 'bg-[var(--vds-notice-light-bg-default)]',
-  success: 'bg-[var(--vds-success-light-bg-default)]',
-  warning: 'bg-[var(--vds-warning-light-bg-default)]',
-} as const
-
-function carouselContentCardClass(tone: keyof typeof carouselContentCardClassNames): string {
-  return `h-full min-h-[180px] w-full ${carouselContentCardClassNames[tone]}`
 }
 
 function extractSectionCode(source: string, id: string): string {
@@ -3361,178 +3286,6 @@ function BusinessMaterialScenes({
   return <BusinessScenes variants={[...variants[kind]]} reference={reference} />
 }
 
-function chartY(value: number, max: number): number {
-  return chartBaselineY - (value / max) * (chartBaselineY - chartTopY)
-}
-
-function chartPoints(key: 'expenses' | 'profit' | 'revenue', max: number): string {
-  return monthlyChartData
-    .map((item, index) => `${chartPlotLeftX + index * chartPointStep},${chartY(item[key], max)}`)
-    .join(' ')
-}
-
-function ChartGrid({ ticks, max }: { max: number; ticks: readonly number[] }): React.JSX.Element {
-  return (
-    <g>
-      {ticks.map((tick) => {
-        const y = chartY(tick, max)
-        return (
-          <g key={tick}>
-            <line
-              className="stroke-[#e5e7eb] [stroke-width:1]"
-              x1={chartPlotLeftX}
-              x2={chartPlotRightX}
-              y1={y}
-              y2={y}
-            />
-            <text className="fill-[#737373] text-xs" textAnchor="end" x={chartAxisLabelX} y={y + 4}>
-              {tick}
-            </text>
-          </g>
-        )
-      })}
-      {monthlyChartData.map((item, index) => (
-        <text
-          className="fill-[#737373] text-xs"
-          key={item.month}
-          textAnchor="middle"
-          x={chartPlotLeftX + index * chartPointStep}
-          y="232"
-        >
-          {item.month}
-        </text>
-      ))}
-    </g>
-  )
-}
-
-function ExampleChartLegend({
-  items,
-}: {
-  items: ReadonlyArray<{ color: string; label: string }>
-}): React.JSX.Element {
-  return (
-    <div className="mt-[var(--vds-space-3)] flex justify-center gap-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
-      {items.map((item) => (
-        <span className="inline-flex items-center gap-[var(--vds-space-2)]" key={item.label}>
-          <span className="h-2 w-2 rounded-sm" style={{ background: item.color }} />
-          {item.label}
-        </span>
-      ))}
-    </div>
-  )
-}
-
-function ExampleBarChart(): React.JSX.Element {
-  const { t } = useTranslation('examples')
-  return (
-    <svg
-      aria-label={t('chart.barLabel')}
-      className="block h-full w-full"
-      role="img"
-      viewBox={`0 0 ${chartViewBoxWidth} 260`}
-    >
-      <ChartGrid max={10000} ticks={chartTicks} />
-      {monthlyChartData.map((item, index) => {
-        const groupX = chartPlotLeftX + index * chartPointStep
-        const revenueHeight = chartBaselineY - chartY(item.revenue, 10000)
-        const expensesHeight = chartBaselineY - chartY(item.expenses, 10000)
-        return (
-          <g key={item.month}>
-            <rect
-              className="fill-[var(--vds-chart-purple)]"
-              height={revenueHeight}
-              rx="4"
-              width="22"
-              x={groupX - 18}
-              y={chartBaselineY - revenueHeight}
-            />
-            <rect
-              className="fill-[var(--vds-chart-blue)]"
-              height={expensesHeight}
-              rx="4"
-              width="22"
-              x={groupX + 8}
-              y={chartBaselineY - expensesHeight}
-            />
-          </g>
-        )
-      })}
-    </svg>
-  )
-}
-
-function ExampleLineChart(): React.JSX.Element {
-  const { t } = useTranslation('examples')
-  return (
-    <svg
-      aria-label={t('chart.lineLabel')}
-      className="block h-full w-full"
-      role="img"
-      viewBox={`0 0 ${chartViewBoxWidth} 260`}
-    >
-      <ChartGrid max={10000} ticks={chartTicks} />
-      <polyline
-        className="fill-none stroke-2 [stroke-linecap:round] [stroke-linejoin:round] stroke-[var(--vds-chart-purple)]"
-        points={chartPoints('revenue', 10000)}
-      />
-      <polyline
-        className="fill-none stroke-2 [stroke-linecap:round] [stroke-linejoin:round] stroke-[var(--vds-chart-green)]"
-        points={chartPoints('profit', 10000)}
-      />
-    </svg>
-  )
-}
-
-function ExampleAreaChart(): React.JSX.Element {
-  const { t } = useTranslation('examples')
-  const expensesPoints = chartPoints('expenses', 12000)
-  const revenuePoints = monthlyChartData
-    .map(
-      (item, index) =>
-        `${chartPlotLeftX + index * chartPointStep},${chartY(item.revenue + item.expenses, 12000)}`
-    )
-    .join(' ')
-  return (
-    <svg
-      aria-label={t('chart.areaLabel')}
-      className="block h-full w-full"
-      role="img"
-      viewBox={`0 0 ${chartViewBoxWidth} 260`}
-    >
-      <defs>
-        <linearGradient id="vds-example-chart-expenses" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0%" stopColor="var(--vds-chart-blue)" stopOpacity="0.42" />
-          <stop offset="100%" stopColor="var(--vds-chart-blue)" stopOpacity="0.18" />
-        </linearGradient>
-        <linearGradient id="vds-example-chart-revenue" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0%" stopColor="var(--vds-chart-purple)" stopOpacity="0.46" />
-          <stop offset="100%" stopColor="var(--vds-chart-purple)" stopOpacity="0.16" />
-        </linearGradient>
-      </defs>
-      <ChartGrid max={12000} ticks={areaChartTicks} />
-      <polygon
-        className="stroke-0"
-        points={`${chartPlotLeftX},${chartBaselineY} ${expensesPoints} ${chartPlotRightX},${chartBaselineY}`}
-        style={{ fill: 'url(#vds-example-chart-expenses)' }}
-      />
-      <polygon
-        className="stroke-0"
-        points={`${chartPlotLeftX},${chartBaselineY} ${revenuePoints} ${chartPlotRightX},${chartBaselineY}`}
-        style={{ fill: 'url(#vds-example-chart-revenue)' }}
-      />
-      <polyline
-        className="fill-none stroke-2 [stroke-linecap:round] [stroke-linejoin:round] stroke-[var(--vds-chart-blue)]"
-        points={expensesPoints}
-      />
-      <polyline
-        className="fill-none stroke-2 [stroke-linecap:round] [stroke-linejoin:round] stroke-[var(--vds-chart-purple)]"
-        points={revenuePoints}
-      />
-    </svg>
-  )
-}
-
 function ToastExampleMessage({
   kind,
 }: {
@@ -3700,12 +3453,8 @@ function SheetDrawerExample(): React.JSX.Element {
 
 export function ComponentSample({ id }: { id: string }): ReactNode {
   const { t } = useTranslation('examples')
-  if (id === 'badge' || id === 'tag')
-    return (
-      <div className="flex min-w-0 items-center">
-        <CoreExample id={id} />
-      </div>
-    )
+  if (id === 'badge' || id === 'tag') return <MarkSample kind={id} />
+  if (LAYOUT_KINDS.includes(id)) return <LayoutSample kind={id as LayoutKind} />
   if (id === 'alert-dialog') return <AlertDialogExample tone="info" />
   if (id === 'dialog') return <FeedbackDialogExample tone="info" />
   if (Object.hasOwn(GENERAL_SCENES, id)) {
@@ -3784,11 +3533,6 @@ export function ComponentSample({ id }: { id: string }): ReactNode {
     'conversation-context': <AttachmentsExample referencesOnly scene="before" />,
     'conversation-clarify': <ConversationMaterialExample material="clarification" compact />,
     'conversation-openui': <OpenUIPreview name={openUIEntries[0].name} />,
-    chart: (
-      <div className={chartSampleClassName}>
-        <ExampleBarChart />
-      </div>
-    ),
     toast: <ToastExampleControls />,
     'sheet-drawer': <SheetDrawerExample />,
   }
@@ -3815,30 +3559,11 @@ export function ComponentsPage({
   onExitPreview,
   instance,
 }: { onExitPreview?: () => void; instance?: string } = {}): React.JSX.Element {
-  const [resizeOffset, setResizeOffset] = useState(0)
   const portalDocument = usePortalDocument()
   const { state, act } = useApp()
   const { t } = useTranslation('examples')
   const externalNavigation = useContext(ExampleNavigationContext)
   const { t: officialText } = useTranslation('official')
-  const chartExampleConfig = {
-    expenses: {
-      color: 'var(--vds-chart-blue)',
-      label: t('chart.expenses'),
-    },
-    profit: {
-      color: 'var(--vds-chart-green)',
-      label: t('chart.profit'),
-    },
-    desktop: {
-      color: 'var(--vds-brand-6)',
-      label: t('chart.desktop'),
-    },
-    revenue: {
-      color: 'var(--vds-chart-purple)',
-      label: t('chart.revenue'),
-    },
-  }
   const [activeExample, setActiveExample] = useState<string>(
     instance?.split(':')[0] ?? externalNavigation?.initialExample ?? 'conversation-messages'
   )
@@ -3881,48 +3606,48 @@ export function ComponentsPage({
   const [menubarTheme, setMenubarTheme] = useState('auto')
   const [popoverOpen, setPopoverOpen] = useState(false)
   const [themePreview, setThemePreview] = useState<Exclude<Theme, 'system'>>('light')
-  const activeExampleCode = [
-    'breadcrumb',
-    'tabs',
-    'navigation-tabs',
-    'dropdown-menu',
-    'context-menu',
-  ].includes(activeExample)
-    ? navigationExampleSource
-    : ['command', 'toggle-group'].includes(activeExample)
-      ? inputExampleSource
-      : [
-            'label-form',
-            'input',
-            'textarea',
-            'select',
-            'checkbox',
-            'radio',
-            'switch',
-            'slider',
-            'input-otp',
-          ].includes(activeExample)
-        ? fieldExampleSource
-        : researchKind
-          ? researchExampleSource
-          : activeExample === 'markdown' || activeExample.startsWith('markdown-')
-            ? markdownExampleSource
-            : ['conversation-tools', 'conversation-plan', 'conversation-exceptions'].includes(
-                  activeExample
-                )
-              ? processingExampleSource
-              : activeExample === 'conversation-approval' ||
-                  activeExample === 'conversation-confirmation'
-                ? confirmationExampleSource
-                : activeExample === 'conversation-artifact-files' ||
-                    activeExample === 'conversation-artifact-images'
-                  ? artifactExampleSource
-                  : activeExample === 'conversation-citation-sources' ||
-                      activeExample === 'conversation-citation-markers'
-                    ? citationExampleSource
-                    : activeExample === 'alert'
-                      ? `${inlineAlertExampleSource}\n\n${extractSectionCode(componentsPageSource, activeExample)}`
-                      : extractSectionCode(componentsPageSource, activeExample)
+  const activeExampleCode = LAYOUT_KINDS.includes(activeExample)
+    ? layoutExampleSource
+    : ['badge', 'tag'].includes(activeExample)
+      ? markExampleSource
+      : ['breadcrumb', 'tabs', 'navigation-tabs', 'dropdown-menu', 'context-menu'].includes(
+            activeExample
+          )
+        ? navigationExampleSource
+        : ['command', 'toggle-group'].includes(activeExample)
+          ? inputExampleSource
+          : [
+                'label-form',
+                'input',
+                'textarea',
+                'select',
+                'checkbox',
+                'radio',
+                'switch',
+                'slider',
+                'input-otp',
+              ].includes(activeExample)
+            ? fieldExampleSource
+            : researchKind
+              ? researchExampleSource
+              : activeExample === 'markdown' || activeExample.startsWith('markdown-')
+                ? markdownExampleSource
+                : ['conversation-tools', 'conversation-plan', 'conversation-exceptions'].includes(
+                      activeExample
+                    )
+                  ? processingExampleSource
+                  : activeExample === 'conversation-approval' ||
+                      activeExample === 'conversation-confirmation'
+                    ? confirmationExampleSource
+                    : activeExample === 'conversation-artifact-files' ||
+                        activeExample === 'conversation-artifact-images'
+                      ? artifactExampleSource
+                      : activeExample === 'conversation-citation-sources' ||
+                          activeExample === 'conversation-citation-markers'
+                        ? citationExampleSource
+                        : activeExample === 'alert'
+                          ? `${inlineAlertExampleSource}\n\n${extractSectionCode(componentsPageSource, activeExample)}`
+                          : extractSectionCode(componentsPageSource, activeExample)
   const sceneExample =
     Boolean(selectedOfficialEntry) ||
     Boolean(selectedOpenUIEntry) ||
@@ -4802,252 +4527,13 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('carousel', activeExample)} id="carousel">
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-            {t('menu.carousel')}
-          </h2>
           {activeExample === 'carousel' && (
-            <AtomicScenes
-              sampleClassName="grid gap-[var(--vds-space-8)] bg-[repeating-linear-gradient(45deg,transparent,transparent_7px,var(--vds-other-overlay-1)_7px,var(--vds-other-overlay-1)_14px)] py-[var(--vds-space-2)] pb-[var(--vds-space-4)]"
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'carousel:0',
-                  labelKey: 'atomicPreview.carousel.v0.label',
-                  descriptionKey: 'atomicPreview.carousel.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:carousel:0:start */}
-                      <div className="mx-auto grid min-w-0 justify-items-center w-[min(320px,100%)]">
-                        <Carousel autoPlay className="w-full">
-                          <CarouselContent>
-                            {Array.from({ length: 5 }).map((_, index) => (
-                              <CarouselItem key={index}>
-                                <Card className="h-full w-full">
-                                  <CardContent className="grid min-h-[240px] place-items-center">
-                                    <span className="text-[length:var(--vds-font-display-lv4)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-display-lv4)] text-[var(--vds-text-primary)]">
-                                      {index + 1}
-                                    </span>
-                                  </CardContent>
-                                </Card>
-                              </CarouselItem>
-                            ))}
-                          </CarouselContent>
-                          <CarouselIndicators />
-                        </Carousel>
-                      </div>
-                      {/* atomic:carousel:0:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'carousel:1',
-                  labelKey: 'atomicPreview.carousel.v1.label',
-                  descriptionKey: 'atomicPreview.carousel.v1.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:carousel:1:start */}
-                      <div className="mx-auto grid min-w-0 justify-items-center w-[min(720px,100%)]">
-                        <Carousel className="w-full" opts={{ align: 'start' }} visibleItems={3}>
-                          <CarouselContent>
-                            {Array.from({ length: 10 }).map((_, index) => (
-                              <CarouselItem key={index}>
-                                <Card className="h-full w-full">
-                                  <CardContent className="grid min-h-[180px] place-items-center text-center">
-                                    <div className="mb-[var(--vds-space-2)] text-[length:var(--vds-font-display-lv1)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-display-lv1)]">
-                                      {t('carousel.item', { position: index + 1 })}
-                                    </div>
-                                    <div className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
-                                      {t('carousel.description')}
-                                    </div>
-                                  </CardContent>
-                                </Card>
-                              </CarouselItem>
-                            ))}
-                          </CarouselContent>
-                          <CarouselPrevious />
-                          <CarouselNext />
-                        </Carousel>
-                      </div>
-                      {/* atomic:carousel:1:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'carousel:2',
-                  labelKey: 'atomicPreview.carousel.v2.label',
-                  descriptionKey: 'atomicPreview.carousel.v2.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:carousel:2:start */}
-                      <div className="mx-auto grid min-w-0 justify-items-center w-[min(420px,100%)]">
-                        <Carousel className="w-full">
-                          <CarouselContent>
-                            {carouselContentItems.map((item, index) => (
-                              <CarouselItem key={index}>
-                                <Card className={carouselContentCardClass(item.tone)}>
-                                  <CardContent>
-                                    <h4 className="m-0 mb-[var(--vds-space-3)] text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)]">
-                                      {t(item.titleKey)}
-                                    </h4>
-                                    <p className="m-0 text-[var(--vds-text-secondary)]">
-                                      {t(item.contentKey)}
-                                    </p>
-                                  </CardContent>
-                                </Card>
-                              </CarouselItem>
-                            ))}
-                          </CarouselContent>
-                          <CarouselPrevious />
-                          <CarouselNext />
-                        </Carousel>
-                      </div>
-                      {/* atomic:carousel:2:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'carousel:3',
-                  labelKey: 'atomicPreview.carousel.v3.label',
-                  descriptionKey: 'atomicPreview.carousel.v3.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:carousel:3:start */}
-                      <div className="mx-auto grid min-w-0 justify-items-center w-[min(320px,100%)]">
-                        <Carousel
-                          className="w-full"
-                          opts={{ align: 'start' }}
-                          orientation="vertical"
-                          visibleItems={3}
-                        >
-                          <CarouselContent>
-                            {Array.from({ length: 5 }).map((_, index) => (
-                              <CarouselItem key={index}>
-                                <Card className="h-full w-full">
-                                  <CardContent className="grid min-h-[72px] place-items-center">
-                                    <span className="text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)]">
-                                      {t('carousel.verticalItem', { position: index + 1 })}
-                                    </span>
-                                  </CardContent>
-                                </Card>
-                              </CarouselItem>
-                            ))}
-                          </CarouselContent>
-                          <CarouselPrevious />
-                          <CarouselNext />
-                        </Carousel>
-                      </div>
-                      {/* atomic:carousel:3:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
+            <LayoutScenes kind="carousel" reference={sceneReference} />
           )}
         </section>
 
         <section className={exampleSectionClass('chart', activeExample)} id="chart">
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-            {t('menu.chart')}
-          </h2>
-          {activeExample === 'chart' && (
-            <AtomicScenes
-              sampleClassName={chartSampleClassName}
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'chart:0',
-                  labelKey: 'atomicPreview.chart.v0.label',
-                  descriptionKey: 'atomicPreview.chart.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:chart:0:start */}
-                      <div className="grid min-w-0">
-                        <p className="m-0 mb-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[#64748b]">
-                          {t('chart.compare')}
-                        </p>
-                        <ChartContainer
-                          className="h-[260px] w-full [aspect-ratio:auto]"
-                          config={chartExampleConfig}
-                        >
-                          <ExampleBarChart />
-                        </ChartContainer>
-                        <ExampleChartLegend
-                          items={[
-                            { color: 'var(--vds-chart-blue)', label: t('chart.expenses') },
-                            { color: 'var(--vds-chart-purple)', label: t('chart.revenue') },
-                          ]}
-                        />
-                      </div>
-                      {/* atomic:chart:0:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'chart:1',
-                  labelKey: 'atomicPreview.chart.v1.label',
-                  descriptionKey: 'atomicPreview.chart.v1.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:chart:1:start */}
-                      <div className="grid min-w-0">
-                        <p className="m-0 mb-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[#64748b]">
-                          {t('chart.trend')}
-                        </p>
-                        <ChartContainer
-                          className="h-[260px] w-full [aspect-ratio:auto]"
-                          config={chartExampleConfig}
-                        >
-                          <ExampleLineChart />
-                        </ChartContainer>
-                        <ExampleChartLegend
-                          items={[
-                            { color: 'var(--vds-chart-green)', label: t('chart.profit') },
-                            { color: 'var(--vds-chart-purple)', label: t('chart.revenue') },
-                          ]}
-                        />
-                      </div>
-                      {/* atomic:chart:1:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'chart:2',
-                  labelKey: 'atomicPreview.chart.v2.label',
-                  descriptionKey: 'atomicPreview.chart.v2.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:chart:2:start */}
-                      <div className="grid min-w-0">
-                        <p className="m-0 mb-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[#64748b]">
-                          {t('chart.stacked')}
-                        </p>
-                        <ChartContainer
-                          className="h-[260px] w-full [aspect-ratio:auto]"
-                          config={chartExampleConfig}
-                        >
-                          <ExampleAreaChart />
-                        </ChartContainer>
-                        <ExampleChartLegend
-                          items={[
-                            { color: 'var(--vds-chart-blue)', label: t('chart.expenses') },
-                            { color: 'var(--vds-chart-purple)', label: t('chart.revenue') },
-                          ]}
-                        />
-                      </div>
-                      {/* atomic:chart:2:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
+          {activeExample === 'chart' && <LayoutScenes kind="chart" reference={sceneReference} />}
         </section>
 
         <section className={exampleSectionClass('link', activeExample)} id="link">
@@ -5260,59 +4746,8 @@ export function ComponentsPage({
           className={exampleSectionClass('table-pagination', activeExample)}
           id="table-pagination"
         >
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-            {t('menu.table-pagination')}
-          </h2>
           {activeExample === 'table-pagination' && (
-            <AtomicScenes
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'table-pagination:0',
-                  labelKey: 'atomicPreview.table-pagination.v0.label',
-                  descriptionKey: 'atomicPreview.table-pagination.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:table-pagination:0:start */}
-                      <Table>
-                        <TableCaption>{t('table.recent')}</TableCaption>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead>{t('table.name')}</TableHead>
-                            <TableHead>{t('table.status')}</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          <TableRow>
-                            <TableCell>{t('atomicPreview.samples.brandDeepRD')}</TableCell>
-                            <TableCell>{t('table.progress')}</TableCell>
-                          </TableRow>
-                          <TableRow>
-                            <TableCell>{t('atomicPreview.samples.brandVeda')}</TableCell>
-                            <TableCell>{t('table.synced')}</TableCell>
-                          </TableRow>
-                        </TableBody>
-                      </Table>
-                      {/* atomic:table-pagination:0:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'table-pagination:1',
-                  labelKey: 'atomicPreview.table-pagination.v1.label',
-                  descriptionKey: 'atomicPreview.table-pagination.v1.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:table-pagination:1:start */}
-                      <Pagination page={4} pageCount={12} onPageChange={() => undefined} />
-                      {/* atomic:table-pagination:1:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
+            <LayoutScenes kind="table-pagination" reference={sceneReference} />
           )}
         </section>
 
@@ -5512,48 +4947,8 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('scroll-area', activeExample)} id="scroll-area">
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-            {t('menu.scroll-area')}
-          </h2>
           {activeExample === 'scroll-area' && (
-            <AtomicScenes
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'scroll-area:0',
-                  labelKey: 'atomicPreview.scroll-area.v0.label',
-                  descriptionKey: 'atomicPreview.scroll-area.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:scroll-area:0:start */}
-                      <ScrollArea
-                        className="max-h-[var(--vds-example-scroll-height)] max-w-[var(--vds-example-scroll-width)] border border-[var(--vds-border-default)] bg-[var(--vds-surface-raised)]"
-                        orientation="both"
-                        overlay
-                        shadow="auto"
-                        verticalControls={{
-                          previous: t('overview.scrollUp', { ns: 'components' }),
-                          next: t('overview.scrollDown', { ns: 'components' }),
-                          variant: 'image',
-                        }}
-                        horizontalControls={{
-                          previous: t('controls.scrollPrevious'),
-                          next: t('controls.scrollNext'),
-                          variant: 'image',
-                          hoverOnly: true,
-                        }}
-                      >
-                        <div className="w-[var(--vds-example-scroll-content-width)] p-[var(--vds-space-4)] text-[var(--vds-text-secondary)]">
-                          {t('controls.scroll')}
-                        </div>
-                      </ScrollArea>
-                      {/* atomic:scroll-area:0:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
+            <LayoutScenes kind="scroll-area" reference={sceneReference} />
           )}
         </section>
 
@@ -6275,100 +5670,8 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('resizable', activeExample)} id="resizable">
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-            {t('menu.resizable')}
-          </h2>
           {activeExample === 'resizable' && (
-            <AtomicScenes
-              sampleClassName="grid gap-[var(--vds-space-8)]"
-              onReset={() => {
-                setResizeOffset(0)
-              }}
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'resizable:0',
-                  labelKey: 'atomicPreview.resizable.v0.label',
-                  descriptionKey: 'atomicPreview.resizable.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:resizable:0:start */}
-                      <div className="relative h-[var(--vds-space-10)]">
-                        <output>{resizeOffset}</output>
-                        <ResizableHandle
-                          aria-label={t('interaction.columns')}
-                          appearance="invisible"
-                          className="!absolute inset-y-0 left-1/2 !h-auto !w-[var(--vds-space-3)]"
-                          onOffsetChange={setResizeOffset}
-                        />
-                      </div>
-                      {/* atomic:resizable:0:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'resizable:1',
-                  labelKey: 'atomicPreview.resizable.v1.label',
-                  descriptionKey: 'atomicPreview.resizable.v1.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:resizable:1:start */}
-                      <div>
-                        <div className="h-[300px] overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)]">
-                          <ResizablePanel
-                            animated
-                            leftPanel={
-                              <div className="flex h-full w-full items-center justify-center p-[var(--vds-space-6)] [&_span]:font-[var(--vds-fw-medium)] [&_span]:text-[var(--vds-text-primary)] [&_div]:text-[length:var(--vds-font-body-lv1)] [&_div]:leading-[var(--vds-lh-body-lv1)] [&_div]:text-[var(--vds-text-secondary)] bg-[var(--vds-bg-white-hover)]">
-                                <span>{t('interaction.leftPanel')}</span>
-                              </div>
-                            }
-                            leftWidth="50%"
-                            rightPanel={
-                              <div className="flex h-full w-full items-center justify-center p-[var(--vds-space-6)] [&_span]:font-[var(--vds-fw-medium)] [&_span]:text-[var(--vds-text-primary)] [&_div]:text-[length:var(--vds-font-body-lv1)] [&_div]:leading-[var(--vds-lh-body-lv1)] [&_div]:text-[var(--vds-text-secondary)]">
-                                <span>{t('interaction.rightPanel')}</span>
-                              </div>
-                            }
-                          />
-                        </div>
-                      </div>
-                      {/* atomic:resizable:1:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'resizable:2',
-                  labelKey: 'atomicPreview.resizable.v2.label',
-                  descriptionKey: 'atomicPreview.resizable.v2.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:resizable:2:start */}
-                      <div>
-                        <div className="h-[300px] overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)]">
-                          <ResizablePanel
-                            leftPanel={
-                              <div className="flex h-full w-full items-center justify-center p-[var(--vds-space-6)] [&_span]:font-[var(--vds-fw-medium)] [&_span]:text-[var(--vds-text-primary)] [&_div]:text-[length:var(--vds-font-body-lv1)] [&_div]:leading-[var(--vds-lh-body-lv1)] [&_div]:text-[var(--vds-text-secondary)] bg-[var(--vds-bg-white-hover)] flex-col gap-[var(--vds-space-2)] p-[var(--vds-space-4)] text-center">
-                                <span>{t('interaction.sidebar')}</span>
-                                <div>{t('interaction.initialWidth')}</div>
-                              </div>
-                            }
-                            leftWidth="250px"
-                            rightPanel={
-                              <div className="flex h-full w-full items-center justify-center p-[var(--vds-space-6)] [&_span]:font-[var(--vds-fw-medium)] [&_span]:text-[var(--vds-text-primary)] [&_div]:text-[length:var(--vds-font-body-lv1)] [&_div]:leading-[var(--vds-lh-body-lv1)] [&_div]:text-[var(--vds-text-secondary)]">
-                                <span>{t('interaction.mainContent')}</span>
-                              </div>
-                            }
-                          />
-                        </div>
-                      </div>
-                      {/* atomic:resizable:2:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
+            <LayoutScenes kind="resizable" reference={sceneReference} />
           )}
         </section>
 
@@ -6629,97 +5932,7 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('card', activeExample)} id="card">
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-            {t('menu.card')}
-          </h2>
-          {activeExample === 'card' && (
-            <AtomicScenes
-              sampleClassName="grid gap-[var(--vds-space-3)]"
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'card:0',
-                  labelKey: 'atomicPreview.card.v0.label',
-                  descriptionKey: 'atomicPreview.card.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:card:0:start */}
-                      <Card padding="sm">
-                        <div>
-                          <strong>{t('atomicPreview.samples.cardBordered')}</strong>
-                        </div>
-                        <div>{t('elements.container')}</div>
-                      </Card>
-                      {/* atomic:card:0:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'card:1',
-                  labelKey: 'atomicPreview.card.v1.label',
-                  descriptionKey: 'atomicPreview.card.v1.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:card:1:start */}
-                      <Card padding="md" variant="flat">
-                        <div>
-                          <strong>{t('atomicPreview.samples.cardFlat')}</strong>
-                        </div>
-                        <div>{t('elements.muted')}</div>
-                      </Card>
-                      {/* atomic:card:1:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'card:2',
-                  labelKey: 'atomicPreview.card.v2.label',
-                  descriptionKey: 'atomicPreview.card.v2.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:card:2:start */}
-                      <Card padding="lg" variant="elevated">
-                        <CardHeader>
-                          <CardTitle>{t('atomicPreview.samples.cardElevated')}</CardTitle>
-                          <CardDescription>{t('atomicPreview.samples.cardParts')}</CardDescription>
-                        </CardHeader>
-                        <CardContent>{t('elements.elevatedBody')}</CardContent>
-                        <CardFooter>
-                          <Button size="sm" variant="secondary">
-                            {t('elements.details')}
-                          </Button>
-                        </CardFooter>
-                      </Card>
-                      {/* atomic:card:2:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'card:3',
-                  labelKey: 'atomicPreview.card.v3.label',
-                  descriptionKey: 'atomicPreview.card.v3.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:card:3:start */}
-                      <Card
-                        aria-label={t('elements.designContainer')}
-                        className="grid gap-[var(--vds-space-3)] [--vds-card-radius:var(--vds-radius-6)]"
-                        padding="md"
-                      >
-                        <CardTitle>{t('elements.designContainerTitle')}</CardTitle>
-                        <CardContent>{t('elements.designContainerBody')}</CardContent>
-                      </Card>
-                      {/* atomic:card:3:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
+          {activeExample === 'card' && <LayoutScenes kind="card" reference={sceneReference} />}
         </section>
 
         <section
@@ -6783,49 +5996,8 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('divider', activeExample)} id="divider">
-          <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-            {t('menu.divider')}
-          </h2>
           {activeExample === 'divider' && (
-            <AtomicScenes
-              sampleClassName="grid gap-[var(--vds-space-3)]"
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'divider:0',
-                  labelKey: 'atomicPreview.divider.v0.label',
-                  descriptionKey: 'atomicPreview.divider.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:divider:0:start */}
-                      <div className="grid gap-[var(--vds-space-3)]">
-                        <span>{t('elements.above')}</span>
-                        <Divider />
-                        <span>{t('elements.below')}</span>
-                      </div>
-                      {/* atomic:divider:0:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'divider:1',
-                  labelKey: 'atomicPreview.divider.v1.label',
-                  descriptionKey: 'atomicPreview.divider.v1.description',
-                  sample: (
-                    <>
-                      {/* atomic:divider:1:start */}
-                      <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
-                        <span>{t('elements.left')}</span>
-                        <Divider orientation="vertical" />
-                        <span>{t('elements.right')}</span>
-                      </div>
-                      {/* atomic:divider:1:end */}
-                    </>
-                  ),
-                },
-              ]}
-            />
+            <LayoutScenes kind="divider" reference={sceneReference} />
           )}
         </section>
 
