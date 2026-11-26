@@ -1,4 +1,4 @@
-/** Order and numbering follow AI 对话区.html, GROUPS and SCENES_RAW. Available means a preview, not product acceptance. */
+/** Composer belongs to user input. Available means a preview, not product acceptance. */
 export const conversationOverview = {
   id: 'prototype-overview',
   labelKey: 'prototype.overview',
@@ -11,16 +11,17 @@ export const conversationSections = [
     id: 'input',
     labelKey: 'prototype.groups.input',
     items: [
+      { id: 'composer', labelKey: 'menu.composer', number: '01', status: 'available' },
       {
         id: 'conversation-messages',
         labelKey: 'conversation.messages',
-        number: '01',
+        number: '02',
         status: 'available',
       },
       {
         id: 'conversation-context',
         labelKey: 'conversation.context',
-        number: '02',
+        number: '03',
         status: 'available',
       },
     ],
@@ -29,35 +30,35 @@ export const conversationSections = [
     id: 'dialogue',
     labelKey: 'prototype.groups.dialogue',
     items: [
-      { id: 'stream', labelKey: 'menu.stream', number: '03', status: 'available' },
+      { id: 'stream', labelKey: 'menu.stream', number: '04', status: 'available' },
       {
         id: 'conversation-artifact-files',
         labelKey: 'artifactPreview.file',
-        number: '04',
+        number: '05',
         status: 'available',
       },
       {
         id: 'conversation-citation-sources',
         labelKey: 'citationPreview.sources',
-        number: '05',
+        number: '06',
         status: 'available',
       },
       {
         id: 'conversation-citation-markers',
         labelKey: 'citationPreview.markers',
-        number: '06',
+        number: '07',
         status: 'available',
       },
       {
         id: 'conversation-confirmation',
         labelKey: 'conversation.approval',
-        number: '07',
+        number: '08',
         status: 'available',
       },
       {
         id: 'conversation-clarify',
         labelKey: 'prototype.clarify',
-        number: '08',
+        number: '09',
         status: 'available',
       },
     ],
@@ -66,7 +67,7 @@ export const conversationSections = [
     id: 'markdown',
     labelKey: 'markdownExamples.title',
     items: [
-      { id: 'markdown', labelKey: 'markdownExamples.title', number: '09', status: 'available' },
+      { id: 'markdown', labelKey: 'markdownExamples.title', number: '10', status: 'available' },
     ],
   },
   {

@@ -58,6 +58,28 @@ and Small, with an independent required-field control.
 
 ## Navigation and Input Examples
 
+Conversation and business detail pages share the top preview layout in `Showcase` and
+the stage in `ExampleCard`. A named container query switches at 800px of content
+width. The wide layout allocates the remaining space after the 32px gap in a 2:3
+ratio, with 280px for the description and 480px for the stage as minimums; the stage
+minimum takes priority. Narrow containers stack both regions at full width.
+The stage uses 32px padding, a 240px minimum height and the shared 12px radius.
+Content determines its height without an aspect ratio or transform scaling, and
+components are centered by default. Usage examples and their controls keep their
+own layout. Conversation stages use the supplied local `showcase-background.png`
+image, centered with cover sizing in both themes. Business stages use the same
+theme surface as atomic examples. Only the decorative background is
+cropped; the component is never scaled. Code mode removes the brand image from
+the entire stage and uses `--bg-gray-default`; preview mode restores the image.
+Transparent samples opt into the shared content-sized `Card` surface through
+`surfaceComponentExamples`. It stays centered, uses 16px horizontal and 12px
+vertical padding, a 12px radius, `--bg-gray-default` (fill-2 in light mode),
+and a 1px `--border-default` outline as explicitly requested for these previews.
+Opaque components keep their existing surfaces; usage examples are unaffected.
+Wide panel samples fill the available stage content width, while compact samples
+use content sizing. Centering must not replace a panel's available width with
+intrinsic shrink-to-fit sizing, which can collapse nested percentage-based layouts.
+
 `Input`, `PasswordInput`, `SearchBox` and `Textarea` support optional `showCount`
 with `maxLength`. The count stays inside the control, reserves editing space, and
 remains visible alongside external error messages. Controlled and uncontrolled

@@ -67,6 +67,7 @@ import { AtomicInstanceContext, ExampleNavigationContext } from './context'
 import { CoreExample } from './Core'
 import { AtomicScenes } from './Atomic'
 import { BusinessScenes } from './Business'
+import { ComposerSample, ComposerScenes } from './Composer'
 import { Specimen } from './Specimen'
 import { MarkScenes, MarkSample } from './Marks'
 import { LayoutScenes, LayoutSample, type LayoutKind } from './Layout'
@@ -1350,99 +1351,28 @@ function localizedBusinessPreviewCatalog(
   }
 }
 
-function ComposerPreviewSeed({ empty = false }: { empty?: boolean }): React.JSX.Element {
-  const { t, i18n } = useTranslation('examples')
-  const { set } = useApp()
-
-  useEffect(() => {
-    set({
-      activeSession: 'composer-preview',
-      backendReady: true,
-      mainView: 'home',
-      model: 'gpt-5.6-sol',
-      catalog: localizedBusinessPreviewCatalog(t),
-      runtimeReadiness: {
-        action: 'retry',
-        code: 'ready',
-        message: 'preview ready',
-        ready: true,
-      },
-      sessions: [
-        {
-          id: 'composer-preview',
-          title: '论文阅读助手',
-          status: 'dormant',
-          meta: 'Codex',
-          timeLabel: '刚刚',
-          current: true,
-          activityAt: 1_788_100_000,
-          createdAt: 1_788_100_000,
-          projectPath: '/tmp/scholarseed-preview',
-        },
-      ],
-      threads: {
-        'composer-preview': {
-          id: 'composer-preview',
-          title: '论文阅读助手',
-          conversation: [],
-          sessionId: 'composer-preview',
-          lastSeq: 0,
-          running: false,
-          status: 'dormant',
-          projectPath: '/tmp/scholarseed-preview',
-          transportState: 'live',
-        },
-      },
-      workspacePath: '/tmp/scholarseed-preview',
-      defaultWorkspacePath: '/tmp/scholarseed-preview',
-      composerText: empty ? '' : t('businessPreview.composer.draftText'),
-      composerRefs: empty ? [] : attachmentExampleRefs.slice(0, 2),
-    })
-  }, [empty, set, t])
-
-  useEffect(() => {
-    set({
-      sessions: [
-        {
-          id: 'composer-preview',
-          title: t('business.seed.composerTitle'),
-          status: 'dormant',
-          meta: 'Codex',
-          timeLabel: t('business.seed.now'),
-          current: true,
-          activityAt: 1_788_100_000,
-          createdAt: 1_788_100_000,
-          projectPath: '/tmp/scholarseed-preview',
-        },
-      ],
-      threads: {
-        'composer-preview': {
-          id: 'composer-preview',
-          title: t('business.seed.composerTitle'),
-          conversation: [],
-          sessionId: 'composer-preview',
-          lastSeq: 0,
-          running: false,
-          status: 'dormant',
-          projectPath: '/tmp/scholarseed-preview',
-          transportState: 'live',
-        },
-      },
-    })
-  }, [i18n.language, set, t])
-
-  return <Composer surface="assistant" />
-}
-
 export function ComposerExample({ empty = false }: { empty?: boolean }): React.JSX.Element {
+  const { t } = useTranslation('examples')
+  const catalog = useMemo(() => localizedBusinessPreviewCatalog(t), [t])
   return (
-    <div className="grid min-w-0 gap-[var(--space-3)] rounded-[var(--radius-4)] border border-[var(--border-default)] bg-[var(--bg-white-default)] p-[var(--space-4)]">
-      <div className="flex min-w-0 flex-col justify-end rounded-[var(--radius-4)] border border-[var(--border-default)] bg-[var(--bg-gray-default)]">
-        <StoreProvider assistantSources={[]}>
-          <ComposerPreviewSeed empty={empty} />
-        </StoreProvider>
-      </div>
-    </div>
+    <ComposerSample
+      catalog={catalog}
+      attachments={attachmentExampleRefs}
+      options={
+        empty
+          ? {
+              content: 'empty',
+              disabled: false,
+              running: false,
+              disclaimer: true,
+              expanded: true,
+              title: true,
+              free: false,
+              quote: true,
+            }
+          : undefined
+      }
+    />
   )
 }
 
@@ -3034,10 +2964,21 @@ function BusinessMaterialScenes({
 }: {
   kind:
     | Exclude<(typeof businessMenuItems)[number]['id'], 'transition-progress'>
+    | 'composer'
     | 'session-artifacts'
     | 'stream'
   reference?: SceneReference
 }): React.JSX.Element {
+  const { t } = useTranslation('examples')
+  const composerCatalog = useMemo(() => localizedBusinessPreviewCatalog(t), [t])
+  if (kind === 'composer')
+    return (
+      <ComposerScenes
+        catalog={composerCatalog}
+        attachments={attachmentExampleRefs}
+        reference={reference}
+      />
+    )
   const variants = {
     'account-panel': [
       {
@@ -3062,22 +3003,6 @@ function BusinessMaterialScenes({
         descriptionKey: 'businessPreview.chrome.navigation.description',
         sample: <ChromeExample />,
         code: businessExampleCode('ChromeExample', ''),
-      },
-    ],
-    composer: [
-      {
-        id: 'composer:draft',
-        labelKey: 'businessPreview.composer.draft.label',
-        descriptionKey: 'businessPreview.composer.draft.description',
-        sample: <ComposerExample />,
-        code: businessExampleCode('ComposerExample', ''),
-      },
-      {
-        id: 'composer:empty',
-        labelKey: 'businessPreview.composer.empty.label',
-        descriptionKey: 'businessPreview.composer.empty.description',
-        sample: <ComposerExample empty />,
-        code: businessExampleCode('ComposerExample', 'empty'),
       },
     ],
     feedback: [
@@ -3314,7 +3239,7 @@ function ToastExampleControls({
 function SheetDrawerExample(): React.JSX.Element {
   const { t } = useTranslation('examples')
   return (
-    <div className="grid gap-[var(--space-3)]">
+    <div className="grid justify-items-center gap-[var(--space-3)]">
       <Sheet>
         <SheetTrigger>{t('sheet.open')}</SheetTrigger>
         <SheetOverlay />
@@ -3589,7 +3514,7 @@ export function ComponentsPage({
       activeExample
     ) ||
     businessMenuItems.some((item) => item.id === activeExample) ||
-    ['session-artifacts', 'stream'].includes(activeExample) ||
+    ['composer', 'session-artifacts', 'stream'].includes(activeExample) ||
     Boolean(researchKind) ||
     activeExample.startsWith('markdown-') ||
     [
