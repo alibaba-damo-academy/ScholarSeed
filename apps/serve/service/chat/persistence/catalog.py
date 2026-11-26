@@ -53,7 +53,12 @@ from service.chat.constants import (
     SessionTitleFallback,
 )
 from service.chat.persistence import journal
-from service.chat.persistence.utils import begin_write, validate_transaction
+from service.chat.persistence.utils import (
+    ATTENTION_COMPLETED_KIND,
+    ATTENTION_TABLE,
+    begin_write,
+    validate_transaction,
+)
 from service.paths import MANAGED_OUTPUT_CONFLICT, SESSION_CATALOG_DB, managed_output_directory
 from service.persistence.limits import SQLITE_VALUE_BYTES
 from service.persistence.notifications import NotificationConnection
@@ -115,7 +120,7 @@ QUEUE_RECOVERY_UNKNOWN_ERROR = "runtime_submission_outcome_unknown"
 QUEUE_RECOVERY_WAIT_INTERRUPTED = "runtime_resource_wait_interrupted"
 INITIAL_ATTACHMENT_GENERATION = 0
 PORTABLE_HISTORY_ROLES = frozenset(("user", "assistant"))
-SESSION_SCHEMA_REVISION = 2
+SESSION_SCHEMA_REVISION = 3
 SESSION_SCHEMA_OWNER = "session_catalog"
 LEGACY_SESSION_TABLE = "session_access"
 LEGACY_RUNTIME_ID = "legacy_damoagent"
@@ -231,6 +236,7 @@ CATALOG_ADDITIVE_COLUMNS = {
     "todo_product_seq": "INTEGER NOT NULL DEFAULT 0",
     "todo_explanation": "TEXT",
     "updated_at": "REAL NOT NULL DEFAULT 0",
+    "last_final_reply_at": "REAL",
 }
 
 
@@ -469,8 +475,13 @@ class SessionCatalogRecord:
     display_parent_session_id: str | None = None
     detached_parent_session_id: str | None = None
     display_order: int | None = None
+    last_final_reply_at: float | None = None
     output_policy: SessionOutputPolicy = SessionOutputPolicy.LEGACY
     managed_output_path: str | None = None
+
+    @property
+    def reply_order_at(self) -> float:
+        return self.created_at if self.last_final_reply_at is None else self.last_final_reply_at
 
     @property
     def runtime_workdir_path(self) -> Path | None:
@@ -814,13 +825,35 @@ class SessionCatalogStore:
             SESSION_SCHEMA_OWNER,
             (
                 Migration(1, 0, cls._initialize_structure),
-                Migration(SESSION_SCHEMA_REVISION, 1, cls._migrate_output),
+                Migration(2, 1, cls._migrate_output),
+                Migration(SESSION_SCHEMA_REVISION, 2, cls._migrate_reply_order),
             ),
         )
 
     @classmethod
     def _migrate_output(cls, connection: sqlite3.Connection) -> None:
         cls._add_catalog_columns(connection, cls._columns(connection, SESSION_CATALOG_TABLE))
+
+    @classmethod
+    def _migrate_reply_order(cls, connection: sqlite3.Connection) -> None:
+        cls._initialize_structure(connection)
+        if ATTENTION_TABLE not in cls._tables(connection):
+            return
+        # Completion reminders already record a summary of the final answer.
+        # Read acknowledgements leave those summaries and completion times intact.
+        connection.execute(
+            f"""
+            WITH replies AS (
+                SELECT session_id, MAX(created_at) AS completed_at
+                FROM {ATTENTION_TABLE} WHERE kind = ? AND body != '' GROUP BY session_id
+            )
+            UPDATE {SESSION_CATALOG_TABLE}
+            SET last_final_reply_at = replies.completed_at
+            FROM replies WHERE {SESSION_CATALOG_TABLE}.session_id = replies.session_id
+                AND last_final_reply_at IS NULL
+            """,
+            (ATTENTION_COMPLETED_KIND,),
+        )
 
     @classmethod
     def _inspect_structure(cls, connection: sqlite3.Connection) -> SessionSchema:
@@ -1355,6 +1388,7 @@ class SessionCatalogStore:
                 todo_explanation TEXT,
                 created_at REAL NOT NULL,
                 updated_at REAL NOT NULL,
+                last_final_reply_at REAL,
                 UNIQUE(runtime_id, vendor_thread_id)
             )
             """)
@@ -3526,6 +3560,11 @@ class SessionCatalogStore:
             todo_explanation=cls._optional(row, "todo_explanation"),
             created_at=float(row["created_at"]),
             updated_at=float(row["updated_at"]),
+            last_final_reply_at=(
+                float(row["last_final_reply_at"])
+                if row["last_final_reply_at"] is not None
+                else None
+            ),
         )
 
     @classmethod
@@ -6166,7 +6205,7 @@ class SessionCatalogStore:
         return (
             record.display_order is None,
             record.display_order or 0,
-            -record.updated_at,
+            -record.reply_order_at,
             record.session_id,
         )
 
@@ -6175,16 +6214,25 @@ class SessionCatalogStore:
         clauses: Sequence[str],
         params: Sequence[str | int | float],
         limit: int | None,
-        anchor: str | None,
+        after: tuple[float, str, bool | None] | None,
+        order_by_reply: bool,
     ) -> tuple[SessionCatalogRecord, ...]:
         # Rank narrow keys within the authorized scope. A pinned child moves its
         # whole family; only a root in the same scope can be a display parent.
-        start = (
-            "WHERE position >= (SELECT position FROM ranked WHERE session_id = ?)" if anchor else ""
-        )
+        anchor = after[1] if after else None
+        sort_time = "COALESCE(last_final_reply_at, created_at)" if order_by_reply else "updated_at"
+        anchor_params: list[str | float] = []
+        start = ""
+        if after:
+            anchor_filter = "session_id = ?"
+            anchor_params.append(after[1])
+            if order_by_reply:
+                anchor_filter += " AND sort_time = ?"
+                anchor_params.append(after[0])
+            start = f"WHERE position >= (SELECT position FROM ranked WHERE {anchor_filter})"
         page_params = [
             *params,
-            *([anchor] if anchor else []),
+            *anchor_params,
             -1 if limit is None else limit + int(bool(anchor)),
         ]
         with reader(self._database) as connection:
@@ -6192,7 +6240,7 @@ class SessionCatalogStore:
                 f"""
                 WITH scoped AS (
                     SELECT session_id, NULLIF(TRIM(display_parent_session_id), '') AS parent_id,
-                           display_order, pinned, updated_at
+                           display_order, pinned, {sort_time} AS sort_time
                     FROM {SESSION_CATALOG_TABLE} WHERE {" AND ".join(clauses)}
                 ), members AS (
                     SELECT s.*, COALESCE(p.session_id, s.session_id) AS root_id
@@ -6202,12 +6250,12 @@ class SessionCatalogStore:
                     SELECT root_id, MAX(pinned) AS pinned, COUNT(*) - 1 AS children
                     FROM members GROUP BY root_id
                 ), ranked AS (
-                    SELECT m.session_id, f.pinned AS group_pinned,
+                    SELECT m.session_id, m.sort_time, f.pinned AS group_pinned,
                         CASE WHEN m.session_id = r.session_id THEN f.children ELSE 0 END AS child_count,
                         ROW_NUMBER() OVER (ORDER BY
                         f.pinned DESC, r.display_order IS NULL, r.display_order,
-                        r.updated_at DESC, r.session_id, m.session_id != r.session_id,
-                        m.display_order IS NULL, m.display_order, m.updated_at DESC, m.session_id
+                        r.sort_time DESC, r.session_id, m.session_id != r.session_id,
+                        m.display_order IS NULL, m.display_order, m.sort_time DESC, m.session_id
                     ) AS position
                     FROM members m JOIN scoped r ON r.session_id = m.root_id
                     JOIN families f ON f.root_id = m.root_id
@@ -6356,6 +6404,7 @@ class SessionCatalogStore:
         created_before: float | None = None,
         after: tuple[float, str, bool | None] | None = None,
         archived: bool | None = None,
+        order_by_reply: bool = False,
     ) -> tuple[SessionCatalogRecord, ...]:
         """List one catalog scope with all filters applied before ``LIMIT``."""
 
@@ -6377,7 +6426,7 @@ class SessionCatalogStore:
         if scope is SessionListScope.PROJECT:
             clauses.append("project_path = ?")
             params.append(project_path or "")
-            return self._project_page(clauses, params, limit, after[1] if after else None)
+            return self._project_page(clauses, params, limit, after, order_by_reply)
         if scope is SessionListScope.UNASSIGNED:
             clauses.append("project_path IS NULL")
         elif scope is SessionListScope.LITERATURE:
