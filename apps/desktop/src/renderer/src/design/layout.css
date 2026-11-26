@@ -1,5 +1,6 @@
 /* Page composition defaults; reader width follows the paper discovery design. */
 :root {
+  --vds-conversation-split-min-width: 430px;
   --vds-settings-model-table-min-width: 600px;
   --vds-settings-model-columns: minmax(0, 1fr) 144px 72px minmax(160px, 1fr);
   --vds-popover-arrow-size: 8px;
@@ -76,6 +77,10 @@
   --vds-preview-width: min(var(--vds-layout-reading-width), 90vw);
   /* Component overview cards share one preview stage across all categories. */
   --vds-component-preview-height: 192px;
+  --vds-component-description-min-width: 280px;
+  --vds-component-stage-min-width: 480px;
+  --vds-component-stage-min-height: 240px;
+  --vds-component-stage-background: url('../assets/showcase-background.png');
   --vds-confirmation-example-height: 384px;
   --vds-preview-content-max-height: 60dvh;
   --vds-pdfe-copy-action-opacity: 1;
