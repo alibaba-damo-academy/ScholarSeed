@@ -28,6 +28,7 @@ MEMORY_BUDGET_TABLE = "memory_turn_budgets"
 MEMORY_RECEIPTS_TABLE = "memory_tool_receipts"
 MEMORY_COUNTING_TABLE = "memory_session_counting"
 INFLIGHT_JOB_STATES = ("queued", "running")
+UPDATE_INTERRUPTED = "update_interrupted"
 
 
 @dataclass(frozen=True)
@@ -341,6 +342,24 @@ class MemoryBindings:
                     job_id,
                 ),
             )
+
+    def interrupt_for_update(self, job_id: str) -> None:
+        with transaction(self.database, immediate=True, private=True) as db:
+            row = db.execute(
+                f"UPDATE {MEMORY_JOBS_TABLE} SET state='interrupted', result_json=NULL, "
+                "error=?, finished_at=? WHERE job_id=? AND state IN ('queued','running') "
+                "RETURNING owner,input_json",
+                (UPDATE_INTERRUPTED, time.time(), job_id),
+            ).fetchone()
+            if row is None:
+                return
+            payload = json.loads(row["input_json"])
+            # Stopping the daily scan leaves its existing day checkpoint pending.
+            if payload.get("reflection_day"):
+                return
+            sid = payload["session_id"]
+            MemoryVersions.register_in(db, sid, row["owner"])
+            db.execute("INSERT OR IGNORE INTO memory_update_resumptions VALUES (?)", (sid,))
 
     def job(self, owner: str, namespace: str, job_id: str) -> dict[str, Any] | None:
         with reader(self.database) as db:
