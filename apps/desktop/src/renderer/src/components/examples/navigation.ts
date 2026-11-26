@@ -1,5 +1,3 @@
-import { markdownTypes } from './prose.ts'
-
 /** Order and numbering follow AI 对话区.html, GROUPS and SCENES_RAW. Available means a preview, not product acceptance. */
 export const conversationOverview = {
   id: 'prototype-overview',
@@ -67,12 +65,9 @@ export const conversationSections = [
   {
     id: 'markdown',
     labelKey: 'markdownExamples.title',
-    items: markdownTypes.map((item, index) => ({
-      id: `markdown-${item.id}` as const,
-      labelKey: item.labelKey,
-      number: String(index + 9).padStart(2, '0'),
-      status: 'available' as const,
-    })),
+    items: [
+      { id: 'markdown', labelKey: 'markdownExamples.title', number: '09', status: 'available' },
+    ],
   },
   {
     id: 'processing',
@@ -81,20 +76,20 @@ export const conversationSections = [
       {
         id: 'session-artifacts',
         labelKey: 'menu.session-artifacts',
-        number: '21',
+        number: '22',
         status: 'available',
       },
       {
         id: 'conversation-tools',
-        labelKey: 'conversation.tools',
-        number: '22',
+        labelKey: 'processTemplate.records',
+        number: '23',
         status: 'available',
       },
-      { id: 'conversation-plan', labelKey: 'conversation.plan', number: '23', status: 'available' },
+      { id: 'conversation-plan', labelKey: 'conversation.plan', number: '24', status: 'available' },
       {
         id: 'conversation-exceptions',
         labelKey: 'processingPreview.exceptions',
-        number: '24',
+        number: '25',
         status: 'available',
       },
     ],
@@ -105,17 +100,10 @@ export const conversationSections = [
     items: [
       {
         id: 'conversation-results',
-        labelKey: 'workbenchPreview.results',
-        number: '25',
-        status: 'available',
-        preview: 'Results',
-      },
-      {
-        id: 'conversation-review',
-        labelKey: 'workbenchPreview.review',
+        labelKey: 'processTemplate.research',
         number: '26',
         status: 'available',
-        preview: 'Review',
+        preview: 'Results',
       },
     ],
   },

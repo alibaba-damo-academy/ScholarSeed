@@ -1,108 +1,59 @@
 import { useState, type JSX, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Alert, Button } from '../ui'
-import { ConversationAlertExamples } from './Alert'
+import { Alert, Button, Switch } from '../ui'
 import { instanceCode, type SceneReference } from './Scene'
-import { bilingualTitle, ExampleCard, ExampleChoice, ExampleControls, ExampleGrid } from './Example'
-import { TOOL_MATERIAL_STATES, type ToolMaterialState } from './tools'
+import { ExampleCategories, ExampleChoice, ExampleControls, ExampleGrid } from './Example'
+import type { RecordContent, RecordStatus, RecordOutcome } from './tools'
+import { PROCESS_LABELS } from './tools'
+const ALERT_KEYS = {
+  info: {
+    titleKey: 'processTemplate.alert.info.title',
+    descriptionKey: 'processTemplate.alert.info.description',
+    actionKey: 'processTemplate.alert.info.action',
+  },
+  warning: {
+    titleKey: 'processTemplate.alert.warning.title',
+    descriptionKey: 'processTemplate.alert.warning.description',
+    actionKey: 'processTemplate.alert.warning.action',
+  },
+  error: {
+    titleKey: 'processTemplate.alert.error.title',
+    descriptionKey: 'processTemplate.alert.error.description',
+    actionKey: 'processTemplate.alert.error.action',
+  },
+} as const
 
-const TOOL_SCENES = {
-  running: {
-    id: 'running',
-    labelKey: 'processingPreview.labels.running',
-    descriptionKey: 'processingPreview.usage.tools.running',
-  },
-  streaming: {
-    id: 'streaming',
-    labelKey: 'processingPreview.labels.streaming',
-    descriptionKey: 'processingPreview.usage.tools.streaming',
-  },
-  completed: {
-    id: 'completed',
-    labelKey: 'processingPreview.labels.completed',
-    descriptionKey: 'processingPreview.usage.tools.completed',
-  },
-  failed: {
-    id: 'failed',
-    labelKey: 'conversation.statesLabel.toolFailed',
-    descriptionKey: 'processingPreview.usage.tools.failed',
-  },
-  paused: {
-    id: 'paused',
-    labelKey: 'processingPreview.labels.paused',
-    descriptionKey: 'processingPreview.usage.tools.paused',
-  },
-  search: {
-    id: 'search',
-    labelKey: 'processingPreview.labels.search',
-    descriptionKey: 'processingPreview.usage.tools.search',
-  },
-} as const
-const SCENES = {
-  tools: TOOL_MATERIAL_STATES.map((id) => TOOL_SCENES[id]),
-  plan: [
-    {
-      id: 'running',
-      labelKey: 'processingPreview.labels.running',
-      descriptionKey: 'processingPreview.usage.plan.running',
-    },
-    {
-      id: 'completed',
-      labelKey: 'processingPreview.labels.completed',
-      descriptionKey: 'processingPreview.usage.plan.completed',
-    },
-    {
-      id: 'failed',
-      labelKey: 'processingPreview.labels.failed',
-      descriptionKey: 'processingPreview.usage.plan.failed',
-    },
-  ],
-  exceptions: [
-    {
-      id: 'info',
-      labelKey: 'processingPreview.labels.info',
-      descriptionKey: 'processingPreview.usage.exceptions.info',
-    },
-    {
-      id: 'warning',
-      labelKey: 'processingPreview.labels.warning',
-      descriptionKey: 'processingPreview.usage.exceptions.warning',
-    },
-    {
-      id: 'error',
-      labelKey: 'processingPreview.labels.error',
-      descriptionKey: 'processingPreview.usage.exceptions.error',
-    },
-  ],
-} as const
-type ProcessingKind = keyof typeof SCENES
-type ProcessingScene = (typeof SCENES)[ProcessingKind][number]['id']
+export interface ProcessingOptions {
+  content: RecordContent
+  status: RecordStatus
+  outcome: RecordOutcome
+}
+const contents = ['tool', 'authorization', 'clarification', 'compression', 'search'] as const
+const plans = ['running', 'completed', 'paused', 'failed'] as const
+const tones = ['info', 'warning', 'error'] as const
 
 export function ProcessingSample({
   kind,
-  scene = 'running',
+  scene = 'info',
+  withAction = true,
 }: {
   kind: 'exceptions'
-  scene?: ProcessingScene
-}): JSX.Element | null {
+  scene?: string
+  withAction?: boolean
+}): JSX.Element {
   const { t } = useTranslation('examples')
   const [retrying, setRetrying] = useState(false)
-  if (kind === 'exceptions') {
-    const tone = scene === 'warning' ? 'warning' : scene === 'error' ? 'error' : 'info'
-    if (tone !== 'error')
-      return (
-        <div className="grid gap-[var(--vds-space-3)]">
-          <ConversationAlertExamples tone={tone} />
-        </div>
-      )
-    return (
-      <Alert
-        data-testid="processing-alert"
-        tone={tone}
-        layout="stacked"
-        title={t('processingPreview.alerts.error.title')}
-        description={t('processingPreview.alerts.error.description')}
-        action={
+  const tone = scene === 'warning' ? 'warning' : scene === 'error' ? 'error' : 'info'
+  return (
+    <Alert
+      data-testid="processing-alert"
+      data-kind={kind}
+      tone={tone}
+      layout="stacked"
+      title={t(ALERT_KEYS[tone].titleKey)}
+      description={t(ALERT_KEYS[tone].descriptionKey)}
+      action={
+        withAction ? (
           <Button
             size="sm"
             variant="outline"
@@ -110,13 +61,12 @@ export function ProcessingSample({
             disabled={retrying}
             onClick={() => setRetrying(true)}
           >
-            {retrying ? t('alerts.retrying') : t('processingPreview.alerts.error.action')}
+            {retrying ? t('alerts.retrying') : t(ALERT_KEYS[tone].actionKey)}
           </Button>
-        }
-      />
-    )
-  }
-  return null
+        ) : undefined
+      }
+    />
+  )
 }
 
 export function ProcessingScenes({
@@ -124,71 +74,104 @@ export function ProcessingScenes({
   reference,
   renderMaterial,
 }: {
-  kind: ProcessingKind
+  kind: 'tools' | 'plan' | 'exceptions'
   reference?: SceneReference
-  renderMaterial: (kind: 'tools' | 'plan', scene: ToolMaterialState) => ReactNode
+  renderMaterial: (kind: 'tools' | 'plan', scene: string, options: ProcessingOptions) => ReactNode
 }): JSX.Element {
   const { t } = useTranslation('examples')
-  const [scene, setScene] = useState<ProcessingScene>(SCENES[kind][0].id)
   const [revision, setRevision] = useState(0)
-  const selected = SCENES[kind].find((item) => item.id === scene) ?? SCENES[kind][0]
-  const title = bilingualTitle(t(selected.labelKey), t(selected.labelKey, { lng: 'en' }))
-  const toolScene = TOOL_MATERIAL_STATES.find((value) => value === scene) ?? TOOL_MATERIAL_STATES[0]
-  const code = instanceCode('ConversationMaterialExample', './ComponentsPage', {
-    material: kind,
-    initialState: toolScene,
-    compact: true,
-  })
+  const [status, setStatus] = useState<RecordStatus>('success')
+  const [outcome, setOutcome] = useState<RecordOutcome>('completed')
+  const [withAction, setWithAction] = useState(true)
+  const category = kind === 'tools' ? 'content' : kind === 'plan' ? 'execution' : 'feedback'
+  const items = kind === 'tools' ? contents : kind === 'plan' ? plans : tones
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-4)]">
+    <ExampleCategories
+      label={t('contextExamples.categories')}
+      value={category}
+      options={[{ value: category, label: t(PROCESS_LABELS[category].labelKey) }]}
+      onChange={() => {}}
+    >
       <ExampleControls
         onReset={() => {
-          setScene(SCENES[kind][0].id)
-          setRevision((value) => value + 1)
+          setStatus('success')
+          setOutcome('completed')
+          setWithAction(true)
+          setRevision((v) => v + 1)
         }}
       >
-        {kind !== 'exceptions' && (
-          <ExampleChoice
-            label={t('buttonPreview.controls.state')}
-            value={scene}
-            options={SCENES[kind].map((item) => ({ value: item.id, label: t(item.labelKey) }))}
-            onChange={(value) => {
-              const item = SCENES[kind].find((item) => item.id === value)
-              if (item) setScene(item.id)
-            }}
-          />
+        {kind === 'tools' && (
+          <>
+            <ExampleChoice
+              label={t('processTemplate.status')}
+              value={status}
+              options={(['success', 'error', 'expired'] as const).map((value) => ({
+                value,
+                label: t(PROCESS_LABELS[value].labelKey),
+              }))}
+              onChange={(value) => setStatus(value as RecordStatus)}
+            />
+            <ExampleChoice
+              label={t('processTemplate.execution')}
+              value={outcome}
+              options={(['completed', 'interrupted', 'failed'] as const).map((value) => ({
+                value,
+                label: t(PROCESS_LABELS[value].labelKey),
+              }))}
+              onChange={(value) => setOutcome(value as RecordOutcome)}
+            />
+          </>
+        )}
+        {kind === 'exceptions' && (
+          <label className="flex items-center gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-secondary)]">
+            <span>{t('processTemplate.withAction')}</span>
+            <Switch
+              checked={withAction}
+              onCheckedChange={setWithAction}
+              label={t('processTemplate.withAction')}
+            />
+          </label>
         )}
       </ExampleControls>
-      {kind === 'exceptions' ? (
-        <ExampleGrid
-          examples={SCENES.exceptions.map((item) => {
-            const title = bilingualTitle(t(item.labelKey), t(item.labelKey, { lng: 'en' }))
-            const code = instanceCode('ProcessingSample', './Processing', { kind, scene: item.id })
-            return {
-              id: item.id,
-              title,
-              description: t(item.descriptionKey),
-              code,
-              wide: true,
-              reference: reference?.(() => [title], code),
-              preview: <ProcessingSample key={revision} kind={kind} scene={item.id} />,
-            }
-          })}
-        />
-      ) : (
-        <ExampleCard
-          example={{
-            id: scene,
+      <ExampleGrid
+        examples={items.map((item) => {
+          const options = { content: item as RecordContent, status, outcome }
+          const props =
+            kind === 'exceptions'
+              ? { kind, scene: item, withAction }
+              : {
+                  material: kind,
+                  initialState: kind === 'plan' ? item : 'completed',
+                  compact: true,
+                  ...(kind === 'tools' ? { recordOptions: options } : {}),
+                }
+          const code = instanceCode(
+            kind === 'exceptions' ? 'ProcessingSample' : 'ConversationMaterialExample',
+            kind === 'exceptions' ? './Processing' : './ComponentsPage',
+            props
+          )
+          const title =
+            item === 'error' && kind === 'exceptions'
+              ? t('processingPreview.labels.error')
+              : t(PROCESS_LABELS[item].labelKey)
+          return {
+            id: item,
             title,
-            description: t(selected.descriptionKey),
             code,
+            fullWidth: kind !== 'plan',
             reference: reference?.(() => [title], code),
             preview: (
-              <div key={`${kind}-${scene}-${revision}`}>{renderMaterial(kind, toolScene)}</div>
+              <div key={`${item}-${status}-${outcome}-${withAction}-${revision}`}>
+                {kind === 'exceptions' ? (
+                  <ProcessingSample kind="exceptions" scene={item} withAction={withAction} />
+                ) : (
+                  renderMaterial(kind, kind === 'plan' ? item : 'completed', options)
+                )}
+              </div>
             ),
-          }}
-        />
-      )}
-    </div>
+          }
+        })}
+      />
+    </ExampleCategories>
   )
 }

@@ -1,4 +1,181 @@
 {
+  "processTemplate": {
+    "reviewEmptyTitle": "尚未生成科研综述",
+    "reviewEmptyDescription": "暂无可供综述的文献，请调整检索条件或补充研究材料。",
+    "researchErrorTitle": "科研资料获取失败",
+    "paperTitles": {
+      "item0": "单细胞 RNA 测序解析肺癌免疫细胞异质性",
+      "item1": "空间转录组揭示肿瘤边缘的免疫排斥",
+      "item2": "多组学整合识别治疗响应相关细胞状态",
+      "item3": "批次校正对稀有免疫细胞识别的影响",
+      "item4": "组织切片分辨率与空间邻域推断",
+      "item5": "T 细胞受体谱系与克隆扩增关联分析",
+      "item6": "肿瘤相关巨噬细胞的代谢状态转换",
+      "item7": "细胞通讯模型的配体受体验证",
+      "item8": "病理图像与转录组联合表征",
+      "item9": "独立队列中的细胞注释迁移评估",
+      "item10": "差异表达分析中的样本层级伪重复",
+      "item11": "空间解卷积的参考图谱选择",
+      "item12": "免疫检查点治疗前后的细胞状态轨迹",
+      "item13": "低质量样本过滤对通路富集的影响",
+      "item14": "多中心数据中的生存分析校准",
+      "item15": "蛋白表达与 RNA 信号的一致性核验",
+      "item16": "肿瘤微环境图神经网络的外部验证",
+      "item17": "预印本文献筛选与版本追踪策略",
+      "item18": "公开数据集的患者重叠与泄漏审计",
+      "item19": "可复现单细胞分析环境与计算成本"
+    },
+    "paperNotes": {
+      "item0": "核对免疫细胞分群与患者间差异",
+      "item1": "比较肿瘤中心和边缘的浸润特征",
+      "item2": "保留治疗响应标签与时间点",
+      "item3": "检查稀有群体是否被过度校正",
+      "item4": "报告切片厚度及空间分辨率",
+      "item5": "区分克隆扩增与细胞数量变化",
+      "item6": "与代谢通路和蛋白标记交叉验证",
+      "item7": "优先保留具有实验验证的相互作用",
+      "item8": "按患者划分训练和验证数据",
+      "item9": "报告迁移后的未知细胞比例",
+      "item10": "统计检验以患者为独立单位",
+      "item11": "比较参考谱与组织来源的匹配度",
+      "item12": "保留治疗时间点和配对关系",
+      "item13": "记录过滤阈值与敏感性分析",
+      "item14": "报告校准曲线与外部验证指标",
+      "item15": "单独标记 RNA 与蛋白不一致的结果",
+      "item16": "评估跨中心泛化而非仅内部准确率",
+      "item17": "关联修订版本与纳入排除原因",
+      "item18": "检查数据集间患者身份重复",
+      "item19": "记录依赖锁定、随机种子与运行时间"
+    },
+    "researchError": "文献来源暂不可用，已保留筛选条件，请稍后重试。",
+    "reviewHeadings": {
+      "item0": "研究范围与纳入标准",
+      "item1": "数据质控与整合",
+      "item2": "细胞状态与空间邻域",
+      "item3": "统计验证与复现",
+      "item4": "局限与后续研究"
+    },
+    "reviewSummaries": {
+      "item0": "聚焦肺癌免疫微环境，按患者、治疗阶段与材料来源记录纳入边界。",
+      "item1": "比较质控阈值和批次校正，保留稀有细胞并检查患者重叠。",
+      "item2": "结合细胞注释、克隆谱系与空间邻域，区分相关线索和因果证据。",
+      "item3": "采用患者层级统计和独立队列验证，记录代码环境与计算预算。",
+      "item4": "示例材料尚未核验全文，需补充实验验证并追踪预印本更新。"
+    },
+    "records": "执行记录",
+    "research": "科研结果与综述",
+    "content": "执行内容",
+    "execution": "执行状态",
+    "feedback": "反馈状态",
+    "status": "状态",
+    "success": "成功",
+    "error": "异常",
+    "expired": "过期",
+    "completed": "已完成",
+    "interrupted": "已中断",
+    "failed": "已失败",
+    "running": "进行中",
+    "paused": "待继续",
+    "tool": "工具执行",
+    "authorization": "授权",
+    "clarification": "澄清",
+    "compression": "上下文压缩",
+    "search": "网页检索",
+    "info": "提示类",
+    "warning": "警示类",
+    "withAction": "含操作按钮",
+    "overviewType": "概览类型",
+    "schedule": "定时任务",
+    "sources": "任务引用来源",
+    "artifacts": "产物",
+    "memory": "记忆",
+    "display": "显示内容",
+    "normal": "默认",
+    "overflow": "超出",
+    "empty": "空态",
+    "fullOverview": "对话内任务概览面板",
+    "count": "数据量",
+    "twenty": "20 条",
+    "five": "5 条",
+    "cohort": "研究队列",
+    "cohortQuestion": "差异表达分析应使用哪个队列？",
+    "cohortAnswer": "使用治疗前基线队列，排除低质量样本。",
+    "sampleNotice": "科研场景示例数据，仅用于布局与交互演示。",
+    "researchTitle": "单细胞多组学与肿瘤微环境：方法与验证",
+    "researchIntent": "比较细胞注释、批次校正与空间验证方法，整理可复现实验边界。",
+    "requests": {
+      "tool": "对 RNA-seq 计数矩阵执行质控，并生成差异表达分析报告。",
+      "authorization": "授权分析脚本读取计数矩阵并写入研究结果目录。",
+      "clarification": "开始生存分析前，请确认患者队列的纳入标准。",
+      "compression": "整理单细胞分析长对话，保留样本筛选条件与实验决策。",
+      "search": "检索空间转录组在肿瘤免疫微环境中的应用与验证方法。"
+    },
+    "outcomes": {
+      "completed": "本轮处理已完成，研究记录与中间结果已保留。",
+      "interrupted": "已停止当前轮次，可核对现有结果后继续。",
+      "failed": "本轮执行失败，请核对输入数据和运行环境。"
+    },
+    "compressionStates": {
+      "success": "上下文已压缩，保留队列定义、统计方法与待办事项。",
+      "error": "压缩失败，原始上下文仍保留。",
+      "expired": "压缩请求已过期，等待下一次上下文整理。"
+    },
+    "alert": {
+      "info": {
+        "title": "发现可恢复的研究记录",
+        "description": "检测到上次未完成的文献筛选草稿，可恢复筛选条件后继续。",
+        "action": "恢复草稿"
+      },
+      "warning": {
+        "title": "外部文献服务暂时限流",
+        "description": "已保存当前检索进度，稍后可继续获取其余文献。",
+        "action": "继续检索"
+      },
+      "error": {
+        "title": "差异表达分析失败",
+        "description": "计数矩阵缺少样本分组列，请补充元数据后重试。",
+        "action": "重试分析"
+      }
+    },
+    "overviewRows": {
+      "schedule": {
+        "item0": "每周一 09:00 · 肿瘤免疫研究进展",
+        "item1": "每月 1 日 · 更新空间组学综述",
+        "item2": "周五 16:00 · 复核预印本",
+        "item3": "每日 08:30 · 单细胞方法追踪",
+        "item4": "每周三 · 整理实验组会",
+        "item5": "每月 15 日 · 更新数据集",
+        "item6": "周日 · 汇总待阅读全文"
+      },
+      "sources": {
+        "item0": "实验方案 v3.pdf",
+        "item1": "TCGA-LUAD 临床队列",
+        "item2": "空间转录组技术路线.md",
+        "item3": "PubMed 检索式与纳入标准",
+        "item4": "10x Visium 质控记录",
+        "item5": "免疫细胞标注参考表",
+        "item6": "统计分析计划.R"
+      },
+      "artifacts": {
+        "item0": "差异表达分析报告.md",
+        "item1": "通路富集结果.csv",
+        "item2": "细胞类型注释.tsv",
+        "item3": "样本质控图.png",
+        "item4": "研究组会汇报.pptx",
+        "item5": "生存分析.R",
+        "item6": "可复现环境.yml"
+      },
+      "memory": {
+        "item0": "研究背景 · 肿瘤免疫微环境",
+        "item1": "协作约定 · 报告附复现命令",
+        "item2": "表达偏好 · 优先中文摘要",
+        "item3": "研究重点 · 空间邻域与免疫浸润",
+        "item4": "当前进度 · 等待独立队列验证",
+        "item5": "方法偏好 · 报告效应量与置信区间",
+        "item6": "数据约束 · 排除低质量样本"
+      }
+    }
+  },
   "conversationTemplate": {
     "imageGeneration": "量子态制备与纠错电路图",
     "paperReference": "文献引用",
@@ -126,7 +303,7 @@
       "floating-toolbar": "浮动工具栏/FloatingToolbar",
       "loading-overlay": "加载遮罩/LoadingOverlay",
       "table-pagination": "表格与分页/Table/Pagination",
-      "aspect-breadcrumb": "宽高比与面包屑/AspectRatio/Breadcrumb",
+      "breadcrumb": "面包屑 Breadcrumb",
       "collapsible": "折叠/Collapsible",
       "tabs": "标签页/Tabs",
       "accordion": "手风琴/Accordion",
@@ -163,7 +340,7 @@
       "theme": "主题色/Theme",
       "token-swatches": "令牌色板/TokenSwatches",
       "attachments": "附件/Attachments",
-      "icon-font": "图标字体/IconFont",
+      "icon-font": "图标库/Icons",
       "markdown": "Markdown 渲染/Markdown",
       "transition-progress": "过渡进度/Progress",
       "account-panel": "账号面板/AccountPanel",
@@ -200,7 +377,7 @@
       "conversation-tools": "工具执行/ToolExecution",
       "conversation-plan": "执行计划/Plan",
       "conversation-exceptions": "异常与中断/Exceptions",
-      "conversation-results": "研究结果/ResearchResults",
+      "conversation-results": "科研结果与综述",
       "conversation-review": "文献综述/LiteratureReview",
       "conversation-canvas": "画布/Canvas",
       "conversation-openui": "生成界面/OpenUI",
@@ -223,6 +400,8 @@
       "conversation-references": "对话内引用/ConversationReferences"
     },
     "classification": "示例分类",
+    "linkTypes": "链接类型",
+    "iconTypes": "图标类型",
     "appearance": "表现形式",
     "content": "内容构成",
     "text": "纯文本/Text",
@@ -896,12 +1075,8 @@
         "description": "用于在多页记录之间切换。"
       }
     },
-    "aspect-breadcrumb": {
+    "breadcrumb": {
       "v0": {
-        "label": "固定宽高比",
-        "description": "用于让媒体区域保持一致的宽高比例。"
-      },
-      "v1": {
         "label": "面包屑",
         "description": "用于展示当前位置并返回上级路径。"
       }
@@ -1179,6 +1354,30 @@
       }
     }
   },
+  "iconCatalog": {
+    "title": "完整图标库",
+    "description": "展示项目内的 68 个 IconFont 图标。点击图标可复制组件用法或 type；字形线宽固定。",
+    "search": "搜索图标名称…",
+    "copyMode": "点击复制",
+    "copyCode": "复制代码",
+    "copyType": "复制 type",
+    "copyIcon": "复制 {{name}}",
+    "total_other": "共 {{count}} 个图标",
+    "filtered": "显示 {{visible}} / {{total}} 个图标",
+    "empty": "没有找到匹配的图标",
+    "lucideDescription": "展示当前项目安装版本的完整 Lucide 图标集。可搜索、分页浏览，并调整图标大小和线宽；复制用法包含当前参数。",
+    "copyName": "复制名称",
+    "size": "图标大小",
+    "strokeWidth": "线宽",
+    "sizeValue": "{{value}} px",
+    "strokeValue": "strokeWidth = {{value}}（以 24 × 24 视图为基准，随图标大小缩放）",
+    "pages": "Lucide 图标分页",
+    "pairTitle": "{{icon}}px 图标 + {{text}}px 文字",
+    "pairLabel": "搜索内容",
+    "pairDescription": "按设计规范将图标与文字垂直居中，分别展示 IconFont 和 Lucide 的搭配。",
+    "iconfont": "IconFont",
+    "lucide": "Lucide"
+  },
   "generalPreview": {
     "variants": "典型变体",
     "labels": {
@@ -1270,6 +1469,8 @@
       "ghost": "轻量操作",
       "destructive": "危险操作",
       "warning": "警示操作",
+      "text": "纯文本",
+      "iconText": "文本＋图标",
       "icon": "仅图标",
       "multiline": "多行内容",
       "dropzone": "文件选择区域",
@@ -1286,7 +1487,9 @@
       "icon": "用于含义明确、空间有限的快捷操作，比较带底色与无底色形式。",
       "multiline": "按钮高度随内容变化，适合需要标题与补充文字的多行操作。",
       "dropzone": "用虚线区域强调文件选择入口；此处仅展示按钮外观，不执行文件选择或上传。",
-      "navigation": "用于较长的操作或项目名称，比较普通按钮与导航入口的呈现。"
+      "text": "仅以文字说明操作，适合含义清晰的动作入口。纯图标操作请使用图标按钮 IconButton。",
+      "iconText": "文字说明操作，图标辅助识别，适合需要增强辨识度的动作入口。",
+      "navigation": "用于展示较长的项目或页面名称，超出可用宽度时省略，搭配图标和下拉箭头作为导航入口。"
     },
     "actions": {
       "save": "保存修改",
@@ -1341,7 +1544,7 @@
     "floating-toolbar": "用于为当前选区提供就近的上下文操作。",
     "loading-overlay": "用于在处理期间说明加载状态。",
     "table-pagination": "用于组织结构化数据，并按页浏览。",
-    "aspect-breadcrumb": "用于展示层级位置与内容比例。",
+    "breadcrumb": "用于展示当前位置的层级路径，并支持返回上级页面。",
     "collapsible": "用于按需展开或收起一段补充内容。",
     "accordion": "用于按分组展开内容，适合逐项查看。",
     "scroll-area": "用于为受限区域提供一致的滚动体验。",
@@ -1368,7 +1571,7 @@
     "token-swatches": "用于查看共享的语义颜色与设计变量。",
     "image-preview": "用于查看图片内容及其细节。",
     "attachments": "用于展示附加文件和图片，便于发送前核对。",
-    "icon-font": "用于使用统一图标表达操作和内容类型。",
+    "icon-font": "汇集 IconFont 与 Lucide 图标，支持浏览、搜索与复制；Lucide 可调整大小和线宽。",
     "markdown": "用于渲染带结构和格式的文本内容。",
     "transition-progress": "用于平滑地反馈任务进度变化。",
     "account-panel": "用于展示账户资料与偏好设置。",
@@ -1608,7 +1811,7 @@
     "floating-toolbar": "浮动工具栏 FloatingToolbar",
     "loading-overlay": "加载遮罩 LoadingOverlay",
     "table-pagination": "表格与分页 Table/Pagination",
-    "aspect-breadcrumb": "宽高比与面包屑 AspectRatio/Breadcrumb",
+    "breadcrumb": "面包屑 Breadcrumb",
     "collapsible": "折叠 Collapsible",
     "tabs": "标签页 Tabs",
     "accordion": "手风琴 Accordion",
@@ -1645,7 +1848,7 @@
     "theme": "主题色 Theme",
     "token-swatches": "令牌色板 TokenSwatches",
     "attachments": "附件 Attachments",
-    "icon-font": "图标字体 IconFont",
+    "icon-font": "图标库 Icons",
     "markdown": "Markdown 渲染 Markdown",
     "transition-progress": "过渡进度 Progress",
     "account-panel": "账号面板 AccountPanel",
@@ -2444,6 +2647,27 @@
     "open": "打开图片预览"
   },
   "markdownExamples": {
+    "composition": {
+      "title": "蛋白质结构预测复现实验记录",
+      "description": "以下数值、配置与结论均为科研场景 Mock，用于演示 Markdown 排版，不代表真实实验结果。",
+      "chartTitle": "三种配置的结构偏差对比（Mock）",
+      "configuration": "实验配置",
+      "deviation": "结构偏差",
+      "samples": {
+        "text": "# 蛋白质结构预测：复现实验记录\n\n## 研究问题\n比较三种推理配置的结构偏差，并记录可复现所需的输入、环境和评价方法。\n\n### 材料与边界\n本次演示包含 **3 个配置**、同一条示例序列和统一评价流程。*所有测量值均为 Mock*，尚未进行独立数据验证。\n\n**关键发现：** 在此合成样本中，加入序列信息和结构松弛后，结构偏差从 3.8 Å 降至 2.7 Å。",
+        "lists": "- 输入材料：示例蛋白序列 `target.fasta`\n- 控制变量：固定随机种子、依赖版本与评价参考\n- 比较配置：Baseline、MSA、MSA + Relax\n\n1. 校验序列与参考结构的残基对应关系。\n2. 分别运行三种配置并保存中间产物。\n3. 汇总结构偏差，再开展独立序列验证。\n\n- [x] 整理演示数据与配置清单\n- [x] 记录评价公式与输出格式\n- [ ] 在真实独立样本上检验稳定性",
+        "quotes": "> 实验记录约定：先记录输入和环境，再解释评价值。\n>\n> > 复核提醒：本页合成结果仅用于排版展示，不能作为方法优劣的研究证据。",
+        "links": "材料入口：[复现实验方案（示例）](https://example.org/protocols/protein-reproduction)。\n\n本地资料：[数据集清单](./datasets.tsv)、[运行配置](./configs/inference.yml)。这些路径仅用于展示科研记录中的链接形式。",
+        "images": "![蛋白质结构预测示意图](./structure-figure.png)\n\n图 1：用于实验记录布局的结构预测示意图；图片与本页合成评价值不构成真实实验对应关系。",
+        "formulas": "以结构偏差 $d$ 表示预测坐标与参考坐标的均方根差：\n\n$$\nd = \\sqrt{\\frac{1}{N}\\sum_{i=1}^{N}\\left\\|\\mathbf{x}_i-\\mathbf{y}_i\\right\\|^2}\n$$\n\n其中 $N$ 为已对齐的残基数，$\\mathbf{x}_i$ 与 $\\mathbf{y}_i$ 分别表示预测和参考坐标。",
+        "tables": "| 配置 | 结构偏差（Å） | 运行时间（分钟） | 复核状态 |\n| --- | ---: | ---: | --- |\n| Baseline | 3.8 | 4.2 | 演示数据 |\n| MSA | 3.1 | 7.6 | 演示数据 |\n| MSA + Relax | 2.7 | 9.3 | 演示数据 |\n\n注：三行均为不同配置的 Mock 测量值，未经过真实运行。",
+        "charts": "三种配置的结构偏差见图表，数值与上方表格一致。",
+        "citations": "实验记录应保留评价条件与材料来源，便于追溯每一步的假设与限制。[1](https://example.org/research)\n\n这里的引用标记演示原有来源组件，不表示已阅读或核验真实论文。",
+        "code": "读取合成评价值时，使用变量 `deviations` 保留三个配置的顺序：\n\n```python\nfrom statistics import mean\n\n# Synthetic values for the layout example only.\ndeviations = [3.8, 3.1, 2.7]\nprint(f\"Mean deviation: {mean(deviations):.1f} Å\")\n```\n\n```text\nMean deviation: 3.2 Å\n```\n\n实际复现时，应由真实评价程序输出结果，避免手工填写实验结论。",
+        "mermaid": "```mermaid\nflowchart LR\n  A[校验示例序列] --> B[固定环境与随机种子]\n  B --> C[运行三种配置]\n  C --> D[统一坐标对齐与评价]\n  D --> E[保存记录与复核差异]\n```",
+        "divider": "---\n\n**下一步：** 使用独立序列重复流程，报告误差分布与失败案例，并将真实测量值替换到记录中。"
+      }
+    },
     "title": "Markdown",
     "sceneLabel": "Markdown 场景",
     "types": {

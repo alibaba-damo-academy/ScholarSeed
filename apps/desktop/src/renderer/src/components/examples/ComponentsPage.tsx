@@ -28,12 +28,13 @@ import { ArtifactSample, ArtifactScenes } from './Artifacts'
 import citationExampleSource from './Citations.tsx?raw'
 import { CitationSample, CitationScenes } from './Citations'
 import inlineAlertExampleSource from './Alert.tsx?raw'
-import { ProcessingSample, ProcessingScenes } from './Processing'
+import { ProcessingSample, ProcessingScenes, type ProcessingOptions } from './Processing'
 import processingExampleSource from './Processing.tsx?raw'
 import { MarkdownSample, MarkdownScenes } from './Markdown'
 import { markdownTypes } from './prose'
 import markdownExampleSource from './Markdown.tsx?raw'
 import { ResearchSample, ResearchScenes } from './Research'
+import { OverviewSample, OverviewScenes } from './Overview'
 import researchExampleSource from './Research.tsx?raw'
 import { ConfirmationExample } from './Confirmation'
 import { ButtonScenes } from './Buttons'
@@ -104,7 +105,7 @@ import { PluginInstallationCard } from '../business/Skills'
 import { ComposerSkillRefs } from '../business/SkillRefs'
 import { StatusStrip } from '../business/StatusStrip'
 import { ConversationControls, PendingHilDock, Stream, UserBubble } from '../business/Stream'
-import { TOOL_MATERIAL_STATES, toolMaterial } from './tools'
+import { TOOL_MATERIAL_STATES, toolMaterial, recordMaterial } from './tools'
 import { TaskMonitor } from '../business/TaskMonitor'
 import { TodoPanel } from '../business/TodoPanel'
 import { WorkspaceFiles } from '../business/WorkspaceFiles'
@@ -136,7 +137,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AspectRatio,
   Avatar,
   AvatarFallback,
   AvatarImage,
@@ -2454,7 +2454,7 @@ export function StreamExample(): React.JSX.Element {
 const conversationStates = {
   messages: ['long', 'short', 'history'],
   tools: TOOL_MATERIAL_STATES,
-  plan: ['running', 'completed', 'failed'],
+  plan: ['running', 'completed', 'paused', 'failed'],
   clarification: ['pending', 'answered', 'skipped', 'submitting', 'failed', 'unknown', 'stale'],
   context: ['draft', 'sent', 'unavailable'],
   suggestions: ['actionable', 'rejected', 'expired'],
@@ -2863,11 +2863,13 @@ export function ConversationMaterialExample({
   compact = false,
   initialState,
   questionKind,
+  recordOptions,
 }: {
   material: ConversationMaterial
   compact?: boolean
   initialState?: ConversationSampleState
   questionKind?: 'single' | 'multiple' | 'text'
+  recordOptions?: ProcessingOptions
 }): React.JSX.Element {
   const { t, i18n } = useTranslation('examples')
   const [sampleState, setSampleState] = useState<ConversationSampleState>(
@@ -2880,6 +2882,8 @@ export function ConversationMaterialExample({
     setGeneration((value) => value + 1)
   }
   const preview = useMemo<Partial<Thread>>(() => {
+    if (material === 'tools' && recordOptions)
+      return recordMaterial(recordOptions, (key) => t(key), Date.now())
     if (material === 'tools')
       return toolMaterial(
         TOOL_MATERIAL_STATES.find((value) => value === sampleState) ?? TOOL_MATERIAL_STATES[0],
@@ -2887,7 +2891,13 @@ export function ConversationMaterialExample({
         Date.now()
       )
     const running = sampleState === 'running'
-    const outcome = running ? 'running' : sampleState === 'failed' ? 'failed' : 'completed'
+    const outcome = running
+      ? 'running'
+      : sampleState === 'paused'
+        ? 'interrupted'
+        : sampleState === 'failed'
+          ? 'failed'
+          : 'completed'
     const user: ConvItem = {
       kind: 'user',
       turnId: CONVERSATION_SAMPLE_TURN,
@@ -3047,7 +3057,7 @@ export function ConversationMaterialExample({
       backgroundTasks: {},
       artifacts: [],
     }
-  }, [material, sampleState, t, interactive, questionKind])
+  }, [material, sampleState, t, interactive, questionKind, recordOptions])
   return (
     <div className="grid min-w-0 gap-[var(--vds-space-4)]" data-testid="conversation-material">
       {!compact && material !== 'context' && (
@@ -3758,6 +3768,7 @@ export function ComponentSample({ id }: { id: string }): ReactNode {
     )
   if (id === 'conversation-results' || id === 'conversation-review')
     return <ResearchSample kind={id === 'conversation-results' ? 'results' : 'review'} />
+  if (id === 'markdown') return <MarkdownSample kind="text" scene="paragraphs" />
   const markdown = markdownTypes.find((item) => `markdown-${item.id}` === id)
   if (markdown) return <MarkdownSample kind={markdown.id} />
   const upstream = openUIEntries.find((item) => item.id === id)
@@ -3782,7 +3793,7 @@ export function ComponentSample({ id }: { id: string }): ReactNode {
       />
     ),
     'research-context': <ResearchContextExample />,
-    'session-artifacts': <SessionArtifactsExample />,
+    'session-artifacts': <OverviewSample />,
     'session-context-menu': <SessionContextMenuExample />,
     'session-title': (
       <SessionTitleEditor
@@ -4117,7 +4128,7 @@ export function ComponentsPage({
   const [themePreview, setThemePreview] = useState<Exclude<Theme, 'system'>>('light')
   const activeExampleCode = researchKind
     ? researchExampleSource
-    : activeExample.startsWith('markdown-')
+    : activeExample === 'markdown' || activeExample.startsWith('markdown-')
       ? markdownExampleSource
       : ['conversation-tools', 'conversation-plan', 'conversation-exceptions'].includes(
             activeExample
@@ -4169,7 +4180,7 @@ export function ComponentsPage({
       'ellipsis-text',
       'loading-overlay',
       'table-pagination',
-      'aspect-breadcrumb',
+      'breadcrumb',
       'tabs',
       'accordion',
       'scroll-area',
@@ -4354,8 +4365,13 @@ export function ComponentsPage({
               <ProcessingScenes
                 kind={kind}
                 reference={sceneReference}
-                renderMaterial={(material, scene) => (
-                  <ConversationMaterialExample material={material} compact initialState={scene} />
+                renderMaterial={(material, scene, options) => (
+                  <ConversationMaterialExample
+                    material={material}
+                    compact
+                    initialState={scene as ConversationSampleState}
+                    recordOptions={material === 'tools' ? options : undefined}
+                  />
                 )}
               />
             </section>
@@ -4476,9 +4492,7 @@ export function ComponentsPage({
           id="session-artifacts"
         >
           <h2>{t('menu.session-artifacts')}</h2>
-          {activeExample === 'session-artifacts' && (
-            <BusinessMaterialScenes kind="session-artifacts" reference={sceneReference} />
-          )}
+          {activeExample === 'session-artifacts' && <OverviewScenes />}
         </section>
 
         <section
@@ -4631,33 +4645,7 @@ export function ComponentsPage({
           <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
             {t('menu.markdown')}
           </h2>
-          {activeExample === 'markdown' && (
-            <AtomicScenes
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'markdown:0',
-                  labelKey: 'atomicPreview.markdown.v0.label',
-                  descriptionKey: 'atomicPreview.markdown.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:markdown:0:start */}
-                      <div className="grid gap-[var(--vds-space-3)]">
-                        <Markdown
-                          className="rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)] p-[var(--vds-space-4)]"
-                          orderedLists
-                          texMath
-                          text={t('business.seed.markdown')}
-                        />
-                      </div>
-                      {/* atomic:markdown:0:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
+          {activeExample === 'markdown' && <MarkdownScenes reference={sceneReference} />}
         </section>
 
         <section
@@ -5664,45 +5652,22 @@ export function ComponentsPage({
           )}
         </section>
 
-        <section
-          className={exampleSectionClass('aspect-breadcrumb', activeExample)}
-          id="aspect-breadcrumb"
-        >
+        <section className={exampleSectionClass('breadcrumb', activeExample)} id="breadcrumb">
           <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
-            {t('menu.aspect-breadcrumb')}
+            {t('menu.breadcrumb')}
           </h2>
-          {activeExample === 'aspect-breadcrumb' && (
+          {activeExample === 'breadcrumb' && (
             <AtomicScenes
               reference={sceneReference}
               variants={[
                 {
-                  id: 'aspect-breadcrumb:0',
-                  labelKey: 'atomicPreview.aspect-breadcrumb.v0.label',
-                  descriptionKey: 'atomicPreview.aspect-breadcrumb.v0.description',
+                  id: 'breadcrumb:0',
+                  labelKey: 'atomicPreview.breadcrumb.v0.label',
+                  descriptionKey: 'atomicPreview.breadcrumb.v0.description',
                   sample: (
                     <>
                       {' '}
-                      {/* atomic:aspect-breadcrumb:0:start */}
-                      <AspectRatio
-                        className="rounded-[var(--vds-radius-4)] bg-[var(--vds-brand-light-bg-default)]"
-                        ratio={16 / 9}
-                      >
-                        <div className="grid place-items-center text-[length:var(--vds-font-title)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-title)] text-[var(--vds-brand-text-primary)]">
-                          {t('atomicPreview.samples.ratioWide')}
-                        </div>
-                      </AspectRatio>
-                      {/* atomic:aspect-breadcrumb:0:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'aspect-breadcrumb:1',
-                  labelKey: 'atomicPreview.aspect-breadcrumb.v1.label',
-                  descriptionKey: 'atomicPreview.aspect-breadcrumb.v1.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:aspect-breadcrumb:1:start */}
+                      {/* atomic:breadcrumb:0:start */}
                       <Breadcrumb label={t('breadcrumb.path')}>
                         <BreadcrumbList>
                           <BreadcrumbItem>
@@ -5728,7 +5693,7 @@ export function ComponentsPage({
                           </BreadcrumbItem>
                         </BreadcrumbList>
                       </Breadcrumb>
-                      {/* atomic:aspect-breadcrumb:1:end */}{' '}
+                      {/* atomic:breadcrumb:0:end */}{' '}
                     </>
                   ),
                 },

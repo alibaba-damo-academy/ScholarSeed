@@ -346,6 +346,12 @@ source archives and stable file-memory rows live in `<project>/memory/memory.sql
 Raw observations retain at most 2000 rows by deterministic time/category ranking.
 File-memory rows remain stored when their decayed strength excludes automatic recall.
 
+Desktop refreshes literature memories at local 17:30 and on startup when the last
+successful refresh is more than 24 hours old. Startup waits for restored account
+access. Each refresh groups outstanding observations by project and literature.
+New annotation evidence takes precedence over the previous summary, using the latest
+state of each changed annotation. The original annotations remain attached to their PDF.
+
 New or revised file memories receive cached multilabel classification. Unchanged
 memories are not re-extracted or reclassified. Each project dimension independently
 selects up to 20 eligible rows by decayed operation strength and latest effective

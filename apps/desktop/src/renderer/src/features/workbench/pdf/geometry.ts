@@ -324,21 +324,27 @@ export function matchText(text: string, query: string): TextMatch[] {
     end: match.index! + match[0].length,
   }))
 }
-function readingText(text: string): { value: string; offsets: number[] } {
+function readingText(text: string, joinWrappedWords: boolean): { value: string; offsets: number[] } {
   let value = ''
   const offsets: number[] = []
+  const wrapped = joinWrappedWords ? /(?<=\p{L})-\n(?=\p{Ll})/uy : undefined
   for (let position = 0; position < text.length; position++) {
     const character = text[position]
     if (/\s/u.test(character)) continue
+    if (wrapped && (character === '-' || character === PDF_DISCRETIONARY_HYPHEN)) {
+      if (character === PDF_DISCRETIONARY_HYPHEN) continue
+      wrapped.lastIndex = position
+      if (wrapped.test(text)) continue
+    }
     const folded = character === PDF_DISCRETIONARY_HYPHEN ? '-' : character.toLowerCase()
     value += folded
     for (let unit = 0; unit < folded.length; unit++) offsets.push(position)
   }
   return { value, offsets }
 }
-export function matchReadingText(text: string, query: string): TextMatch[] {
-  const source = readingText(text)
-  const needle = readingText(query).value
+export function matchReadingText(text: string, query: string, joinWrappedWords = false): TextMatch[] {
+  const source = readingText(text, joinWrappedWords)
+  const needle = readingText(query, joinWrappedWords).value
   if (!needle) return []
   const matches: TextMatch[] = []
   let position = source.value.indexOf(needle)
@@ -350,6 +356,11 @@ export function matchReadingText(text: string, query: string): TextMatch[] {
     position = source.value.indexOf(needle, position + needle.length)
   }
   return matches
+}
+
+export function matchPassageText(text: string, query: string): TextMatch[] {
+  const matches = matchReadingText(text, query)
+  return matches.length ? matches : matchReadingText(text, query, true)
 }
 
 export function searchQuads(

@@ -830,6 +830,8 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-layout-overview-header-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-overview-title-inset` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-page-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-layout-pdf-floating-panel-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-layout-pdf-floating-panel-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-pdf-panel-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-pdf-rail-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-layout-pdf-selection-model-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |

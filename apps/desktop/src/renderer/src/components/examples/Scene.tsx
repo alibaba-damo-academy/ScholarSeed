@@ -2,13 +2,16 @@ import type { ReactNode } from 'react'
 import { ExampleCard, ExampleControls } from './Example'
 
 export type SceneReference = (selected: () => string[], code: string) => ReactNode
+type CodeValue =
+  string | boolean | number | null | readonly CodeValue[] | { [key: string]: CodeValue | undefined }
 
 export function instanceCode(
   name: string,
   module: string,
-  props: Record<string, string | boolean | number>
+  props: Record<string, CodeValue | undefined>
 ): string {
   const attributes = Object.entries(props)
+    .filter(([, value]) => value !== undefined)
     .map(([key, value]) =>
       typeof value === 'string'
         ? `${key}=${JSON.stringify(value)}`

@@ -23,6 +23,7 @@ import {
   commentLayout,
   clipQuads,
   enclosingRectangle,
+  matchPassageText,
   matchReadingText,
   normalizeHighlightQuads,
   searchQuads,
@@ -50,6 +51,49 @@ const NEAR_PAGE_MARGIN = '600px'
 const MAX_RENDER_PIXELS = 16_000_000
 const PDF_ZOOM_RENDER_DELAY_MS = 400
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
+
+export interface PdfPassageLocation {
+  page: HTMLElement
+  outline: HTMLElement | null
+}
+
+function flashReveal(node: HTMLElement): Animation {
+  const time = getComputedStyle(document.documentElement)
+    .getPropertyValue('--vds-selection-reveal-duration')
+    .trim()
+  const duration = Number.parseFloat(time) * (time.endsWith('s') && !time.endsWith('ms') ? 1000 : 1)
+  node.getAnimations().forEach((animation) => animation.cancel())
+  return node.animate(
+    window.matchMedia(REDUCED_MOTION_QUERY).matches
+      ? [{ opacity: 1 }, { opacity: 0 }]
+      : [{ opacity: 0 }, { opacity: 1 }, { opacity: 0 }, { opacity: 1 }, { opacity: 0 }],
+    { duration, fill: 'forwards' }
+  )
+}
+
+export function revealPdfPassages(
+  viewport: HTMLElement,
+  locations: readonly PdfPassageLocation[],
+  onComplete: () => void
+): void {
+  const outlines = locations.flatMap(({ outline }) => (outline ? [outline] : []))
+  const bounds = enclosingRectangle(outlines.map((outline) => outline.getBoundingClientRect()))
+  const target = bounds ?? locations[0]?.page.getBoundingClientRect()
+  if (!target) return
+  const visible = viewport.getBoundingClientRect()
+  const floating = viewport.closest('.vds-pdf-reader')
+    ?.querySelector('[data-pdf-floating-panel="true"]')?.getBoundingClientRect()
+  const belowPanel = floating && bounds && bounds.bottom - bounds.top <= visible.bottom - floating.bottom
+  const revealTop = belowPanel ? Math.max(visible.top, floating.bottom) : visible.top
+  viewport.scrollBy({
+    behavior: 'instant',
+    top: (target.top + target.bottom - revealTop - visible.bottom) / 2,
+    left: (target.left + target.right - visible.left - visible.right) / 2,
+  })
+  const animation = outlines.map(flashReveal).at(-1)
+  if (animation) animation.onfinish = onComplete
+  else window.requestAnimationFrame(onComplete)
+}
 const PDF_ANNOTATION_CLICK_MAX_MOVEMENT_PX = 6
 const PDF_READING_HIGHLIGHT_VERTICAL_INSET = 0.05
 
@@ -87,6 +131,13 @@ interface PdfLinkTarget {
 }
 
 export type PdfFocusTarget =
+  | { kind: 'page'; page: number; onReveal: (sequence: number) => void }
+  | {
+      kind: 'passage'
+      page: number
+      segments: readonly { page: number; text: string }[]
+      onLocate: (sequence: number, page: number, location: PdfPassageLocation) => void
+    }
   | { kind: 'reading'; page: number; text: string; quads?: number[][] }
   | { kind: 'search'; page: number; ordinal: number }
   | { kind: 'annotation'; page: number; id: string }
@@ -169,6 +220,7 @@ export function PdfPage({
   const renderSequence = useRef(0)
   const renderSettled = useRef<Promise<unknown>>(Promise.resolve())
   const [readingMatches, setReadingMatches] = useState<number[][]>([])
+  const [passageMatch, setPassageMatch] = useState<{ sequence: number; bounds?: Rectangle }>()
   const [links, setLinks] = useState<PdfInternalLink[]>([])
   const [externalLinks, setExternalLinks] = useState<ExternalPdfLink[]>([])
   const [linkTarget, setLinkTarget] = useState<PdfLinkTarget | null>(null)
@@ -448,6 +500,22 @@ export function PdfPage({
     )
   }, [ready, focus, scale])
 
+  useEffect(() => {
+    if (!ready || !text.current || focus?.kind !== 'passage') return
+    const segment = focus.segments.find((item) => item.page === page.pageNumber)
+    if (!segment) return
+    const quads = searchQuads(text.current, segment.text, matchPassageText)
+    setPassageMatch({
+      sequence: focus.sequence,
+      bounds: enclosingRectangle(
+        quads.map(({ quad: [left, top, right, bottom] }) => ({ left, top, right, bottom }))
+      ),
+    })
+  }, [ready, focus, page.pageNumber, scale])
+  const passageBounds = focus?.kind === 'passage' && passageMatch?.sequence === focus.sequence
+    ? passageMatch?.bounds
+    : undefined
+
   const searchMarks = matches.map(({ quad, ordinal }, index) => ({
     key: `search-${index}`,
     quad,
@@ -499,11 +567,21 @@ export function PdfPage({
       return
     }
     setLinkTarget(null)
-    if (focus.kind === 'citation' && !citationQuads.length) {
+    if (focus.kind === 'passage') {
+      if (passageMatch?.sequence !== focus.sequence) return
+      const pageHost = host.current
+      if (!pageHost) return
+      const outline = pageHost.querySelector<HTMLElement>('[data-testid="pdf-passage-outline"]')
+      consumedFocus.current = focus.sequence
+      focus.onLocate(focus.sequence, page.pageNumber, { page: pageHost, outline })
+      return
+    }
+    if (focus.kind === 'page' || (focus.kind === 'citation' && !citationQuads.length)) {
       const pageHost = host.current
       if (!pageHost) return
       pageHost.scrollIntoView({ behavior: 'instant', block: 'start', inline: 'nearest' })
       consumedFocus.current = focus.sequence
+      if (focus.kind === 'page') focus.onReveal(focus.sequence)
       return
     }
     const selector =
@@ -526,23 +604,7 @@ export function PdfPage({
         focus.region === undefined
           ? nodes
           : nodes.slice(start, start + (regions[focus.region]?.length ?? 0))
-      if (flashCitation) {
-        const duration = Number.parseFloat(
-          getComputedStyle(document.documentElement).getPropertyValue(
-            '--vds-selection-reveal-duration'
-          )
-        )
-        const reduced = window.matchMedia(REDUCED_MOTION_QUERY).matches
-        selected.forEach((node) => {
-          node.getAnimations().forEach((animation) => animation.cancel())
-          node.animate(
-            reduced
-              ? [{ opacity: 1 }, { opacity: 0 }]
-              : [{ opacity: 0 }, { opacity: 1 }, { opacity: 0 }, { opacity: 1 }, { opacity: 0 }],
-            { duration, fill: 'forwards' }
-          )
-        })
-      }
+      if (flashCitation) selected.forEach(flashReveal)
       const pageHost = host.current
       const viewport = pageHost?.closest<HTMLElement>('.vds-pdf-pages')
       if (selected.length && pageHost && viewport) {
@@ -563,7 +625,7 @@ export function PdfPage({
       }
     } else target.scrollIntoView({ block: 'center', inline: 'nearest' })
     consumedFocus.current = focus.sequence
-  }, [ready, focus, matches, citationQuads, readingMatches])
+  }, [ready, focus, matches, citationQuads, readingMatches, passageMatch, page.pageNumber])
 
   return (
     <PdfPageFrame size={viewport} thumbnail={thumbnail}>
@@ -900,6 +962,18 @@ export function PdfPage({
                 }
               />
             ))}
+            {passageBounds ? (
+              <span
+                data-testid="pdf-passage-outline"
+                className="pointer-events-none absolute border-[length:var(--vds-border-width-2)] border-dashed border-[var(--vds-notice-border-default)] opacity-0"
+                style={{
+                  left: `${passageBounds.left * 100}%`,
+                  top: `${passageBounds.top * 100}%`,
+                  width: `${(passageBounds.right - passageBounds.left) * 100}%`,
+                  height: `${(passageBounds.bottom - passageBounds.top) * 100}%`,
+                }}
+              />
+            ) : null}
             {searchMarks.map((mark) => (
               <span
                 key={mark.key}

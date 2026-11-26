@@ -315,6 +315,9 @@ export function isAccountMenuLanguageValue(value: MenuValue): boolean {
     ACCOUNT_MENU_LANGUAGE_CHOICES.some((choice) => choice === value.value)
   )
 }
+export function isAccountMenuAppearanceValue(value: MenuValue): boolean {
+  return value.kind === 'choice' && PREFERENCE_THEMES.some((theme) => theme === value.value)
+}
 export function parseMenuValue(value: unknown): MenuValue {
   const input = object(value)
   if (input.kind === 'none') {

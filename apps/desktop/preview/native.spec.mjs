@@ -1,4 +1,5 @@
 import { test, expect, _electron } from '@playwright/test'
+import { icons as lucideIcons } from 'lucide-react'
 import { createRequire } from 'node:module'
 import { createHash, randomUUID } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
@@ -14,6 +15,7 @@ import { conversationEntries } from '../src/renderer/src/components/examples/nav
 import { markdownTypes } from '../src/renderer/src/components/examples/prose.ts'
 import examplesZh from '../src/localization/locales/zh/examples.json' with { type: 'json' }
 import examplesEn from '../src/localization/locales/en/examples.json' with { type: 'json' }
+import iconfontCatalog from '../src/renderer/src/components/primitive/Iconfont/download/iconfont.json' with { type: 'json' }
 import { exampleMenuItems, primitiveMenuItems } from '../src/renderer/src/components/examples/catalog.ts'
 import { API_DIAGNOSTIC_PREFIX, SESSION_CATALOG_PATH } from '../src/requests.ts'
 import { NOTIFICATION_PATH } from '../src/notifications.ts'
@@ -360,6 +362,11 @@ test('native business storyboards expose selected scenes and preserve distinct c
   await expect(directory.getByRole('button', { name: /TodoPanel/ })).toHaveCount(0)
   for (const label of await directory.getByRole('button').allTextContents()) {
     await directory.getByRole('button', { name: label, exact: true }).click()
+    const categories = product.getByRole('tablist', { name: examplesZh.detail.classification, exact: true })
+    await expect(categories).toHaveCount(1)
+    await expect(categories.getByRole('tab')).toHaveCount(1)
+    await expect(categories.getByRole('tab')).toHaveText(examplesZh.detail.appearance)
+    await expect(categories.getByRole('tab')).toHaveAttribute('aria-selected', 'true')
     const scene = product.getByTestId('example-scene')
     await expect(scene.getByTestId('business-scene')).toBeVisible()
     const core = product.getByTestId('component-core')
@@ -646,10 +653,13 @@ test('native general examples preserve variants and loading geometry', { annotat
   const definitions = [
     ['图标按钮 IconButton', 'icon-button', ['主要操作', '次要操作', '中性操作', '轻量操作']],
     ['链接 Link', 'link', ['文字链接', '图标链接', '新窗口打开', '长地址']],
-    ['图标字体 IconFont', 'icon-font', ['语义图标', '图文按钮']],
   ]
   for (const [label, kind, names] of definitions) {
     await directory.getByRole('button', { name: label, exact: true }).click()
+    const categories = product.getByRole('tablist', { name: examplesZh.detail.classification, exact: true })
+    await expect(categories.getByRole('tab')).toHaveCount(1)
+    await expect(categories.getByRole('tab')).toHaveText(kind === 'link' ? examplesZh.detail.linkTypes : examplesZh.detail.appearance)
+    await expect(categories.getByRole('tab')).toHaveAttribute('aria-selected', 'true')
     const scene = product.getByTestId('example-scene')
     const variants = scene.getByRole('group', { name: '典型变体', exact: true })
     await expect(variants.getByRole('button')).toHaveText(names)
@@ -660,8 +670,6 @@ test('native general examples preserve variants and loading geometry', { annotat
     for (const name of names) {
       await variants.getByRole('button', { name, exact: true }).click()
       await expect(scene.getByTestId('general-sample')).toBeVisible()
-      if (kind === 'icon-font' && name === '语义图标') await expect(scene.getByTestId('general-sample').locator(':scope > span')).toHaveCount(4)
-      if (kind === 'icon-font' && name === '图文按钮') await expect(scene.getByTestId('general-sample').getByRole('button')).toHaveCount(3)
       if (kind === 'link' && name === '新窗口打开') await expect(scene.getByTestId('general-sample').getByRole('link')).toHaveAttribute('target', '_blank')
       if (kind === 'link' && name === '长地址') await expect(scene.getByTestId('general-sample')).toContainText('query=long-address-without-spaces-and-with-original-query-parameters&source=component-preview#result')
       await header.getByRole('tab', { name: '查看代码', exact: true }).click()
@@ -706,6 +714,96 @@ test('native general examples preserve variants and loading geometry', { annotat
     }
   }
   await product.screenshot({ path: testInfo.outputPath('button-icon-loading.png') })
+})
+
+test('native icon library exposes both catalogs, controls and text pairings', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
+  await controls.getByTestId('preview-materials-atomic').click()
+  await product.getByTestId('component-open-icon-font').click()
+  const scene = product.getByTestId('icon-library-examples')
+  const categories = product.getByRole('tablist', { name: examplesZh.detail.classification, exact: true })
+  await expect(categories.getByRole('tab')).toHaveText(['IconFont', 'Lucide'])
+  await expect(categories.getByRole('tab', { name: 'IconFont', exact: true })).toHaveAttribute('aria-selected', 'true')
+  const tiles = scene.locator('[data-icon-type]')
+  await expect(tiles).toHaveCount(iconfontCatalog.glyphs.length)
+  expect(await tiles.evaluateAll(elements => elements.map(element => element.dataset.iconType))).toEqual(iconfontCatalog.glyphs.map(glyph => glyph.font_class))
+  expect(await tiles.locator('[data-icon-glyph]').evaluateAll(elements => elements.map(element => element.dataset.iconGlyph))).toEqual(iconfontCatalog.glyphs.map(glyph => String.fromCodePoint(glyph.unicode_decimal)))
+  const search = scene.getByRole('searchbox', { name: examplesZh.iconCatalog.search })
+  const name = iconfontCatalog.glyphs[0].font_class
+  await search.fill(name)
+  await expect(tiles).toHaveCount(1)
+  await tiles.first().click()
+  await expect(tiles.first()).toHaveAttribute('data-copy-status', 'success')
+  expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe(`<IconFont type="${name}" />`)
+  await scene.getByRole('tab', { name: examplesZh.iconCatalog.copyType, exact: true }).click()
+  await tiles.first().focus()
+  await product.keyboard.press('Enter')
+  await expect(tiles.first()).toHaveAttribute('data-copy-status', 'success')
+  expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe(name)
+  await search.fill('no-matching-icon')
+  await expect(tiles).toHaveCount(0)
+  await expect(scene).toContainText(examplesZh.iconCatalog.empty)
+  await scene.getByRole('button', { name: '重置交互演示', exact: true }).click()
+  await expect(search).toHaveValue('')
+  await expect(tiles).toHaveCount(iconfontCatalog.glyphs.length)
+  await expect(scene.getByRole('tab', { name: examplesZh.iconCatalog.copyCode, exact: true })).toHaveAttribute('aria-selected', 'true')
+  await scene.scrollIntoViewIfNeeded()
+  await product.screenshot({ path: testInfo.outputPath('iconfont-grid-light.png'), fullPage: true })
+  await categories.getByRole('tab', { name: 'Lucide', exact: true }).click()
+  await expect(scene.getByTestId('lucide-grid')).toBeVisible()
+  await expect(tiles).toHaveCount(80)
+  await expect(scene.getByRole('status')).toContainText(String(Object.keys(lucideIcons).length))
+  const firstName = await tiles.first().getAttribute('data-icon-type')
+  await scene.getByRole('navigation', { name: examplesZh.iconCatalog.pages }).getByRole('button', { name: '第 2 页', exact: true }).click()
+  await expect(tiles.first()).not.toHaveAttribute('data-icon-type', firstName)
+  await search.fill('Search')
+  const searchIcon = scene.locator('[data-icon-type="Search"]')
+  const sizeControl = scene.getByRole('slider', { name: examplesZh.iconCatalog.size, exact: true })
+  await sizeControl.focus()
+  await product.keyboard.press('ArrowRight')
+  await expect(sizeControl).toHaveAttribute('aria-valuenow', '26')
+  const strokeControl = scene.getByRole('slider', { name: examplesZh.iconCatalog.strokeWidth, exact: true })
+  await strokeControl.focus()
+  await product.keyboard.press('ArrowRight')
+  await expect(strokeControl).toHaveAttribute('aria-valuenow', '2.25')
+  await expect(searchIcon.locator('svg')).toHaveAttribute('stroke-width', '2.25')
+  expect(await searchIcon.locator('svg').evaluate(element => getComputedStyle(element).width)).toBe('26px')
+  await searchIcon.click()
+  const copied = await app.evaluate(({ clipboard }) => clipboard.readText())
+  expect(copied).toContain("import { Search } from 'lucide-react'")
+  expect(copied).toContain('size={26} strokeWidth={2.25}')
+  await scene.getByRole('tab', { name: examplesZh.iconCatalog.copyName, exact: true }).click()
+  await searchIcon.click()
+  expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe('Search')
+  for (const [icon, text] of [[16, 14], [14, 12], [12, 10]]) {
+    const pair = scene.getByTestId(`icon-text-${icon}-${text}`)
+    for (const supplier of ['iconfont', 'lucide']) {
+      const metrics = await pair.locator(`[data-icon-text-pair="${supplier}"]`).evaluate(element => {
+        const symbol = element.firstElementChild
+        const label = element.lastElementChild
+        const iconBox = symbol.getBoundingClientRect()
+        const textBox = label.getBoundingClientRect()
+        return { icon: iconBox.width, font: parseFloat(getComputedStyle(label).fontSize), offset: Math.abs((iconBox.y + iconBox.height / 2) - (textBox.y + textBox.height / 2)) }
+      })
+      expect(metrics.icon).toBe(icon)
+      expect(metrics.font).toBe(text)
+      expect(metrics.offset).toBeLessThan(1)
+    }
+  }
+  await product.screenshot({ path: testInfo.outputPath('lucide-controls-and-pairings-light.png'), fullPage: true })
+  await scene.getByRole('button', { name: '重置交互演示', exact: true }).click()
+  await expect(sizeControl).toHaveAttribute('aria-valuenow', '24')
+  await expect(strokeControl).toHaveAttribute('aria-valuenow', '2')
+  await expect(tiles).toHaveCount(80)
+  for (const [label, option] of [[zh.theme, zh.dark], [zh.language, zh.english]]) {
+    await controls.getByRole('combobox', { name: label, exact: true }).click()
+    await controls.getByRole('option', { name: option, exact: true }).click()
+  }
+  await expect(scene.getByRole('searchbox', { name: examplesEn.iconCatalog.search })).toBeVisible()
+  await expect(tiles).toHaveCount(80)
+  const native = await app.browserWindow(controls)
+  await native.evaluate((window, size) => window.setSize(size.width, size.height), WORKSPACE_WINDOW_MINIMUM)
+  await expect(scene.getByTestId('lucide-grid')).toBeVisible()
+  await product.screenshot({ path: testInfo.outputPath('lucide-grid-dark-narrow.png'), fullPage: true })
 })
 
 test('native message and clarification examples share scene controls', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
