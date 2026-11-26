@@ -22,6 +22,16 @@ for (const [name, delivered, rejected, preparationMessage] of [
     'runtimePreparation.failed',
   ],
   [
+    'sandbox preparation failure restores the draft',
+    {
+      preparation_error: true,
+      error: 'windows_sandbox_setup_failed',
+      submissionOutcome: 'rejected',
+    },
+    true,
+    'composer.sandboxSetupFailed',
+  ],
+  [
     'unsupported preparation',
     { preparation_error: true, preparation_state: 'unsupported', submissionOutcome: 'rejected' },
     true,
@@ -55,7 +65,9 @@ for (const [name, delivered, rejected, preparationMessage] of [
     function visit(node: ts.Node): void {
       if (
         ts.isIfStatement(node) &&
-        node.expression.getText(parsed).includes('MODEL_SELECTION_UNCONFIRMED')
+        node.expression
+          .getText(parsed)
+          .includes('isComposerSubmissionRejectedBeforeEnqueue(delivered)')
       )
         branch = node.getText(parsed)
       ts.forEachChild(node, visit)

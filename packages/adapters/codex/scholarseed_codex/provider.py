@@ -114,7 +114,7 @@ PROVIDER_CONFIGURATION_CONFLICT = "runtime_provider_configuration_conflict"
 LOGGER = logging.getLogger(__name__)
 
 
-class _WarmupInitializeTimeout(AppServerError):
+class _ReleasedWarmupFailure(AppServerError):
     """The failed warmup Host has exited and released its physical lease."""
 
 
@@ -361,14 +361,14 @@ class CodexRuntimeProvider:
                 if (
                     not reconfigure
                     and isinstance(error, AppServerError)
-                    and error.safe_error == CODEX_RPC_TIMEOUT_ERROR
                     and reservation is not None
-                    and reservation.initialize_timeout_cleanup is not None
+                    and reservation.warmup_failure_cleanup is not None
+                    and error.safe_error == reservation.safe_error
                 ):
-                    await asyncio.shield(reservation.initialize_timeout_cleanup)
+                    await asyncio.shield(reservation.warmup_failure_cleanup)
                     self._pool.authorize_scope(request.process_sharing_scope)
-                    raise _WarmupInitializeTimeout(
-                        "Codex warmup initialization timed out", safe_error=error.safe_error
+                    raise _ReleasedWarmupFailure(
+                        error.safe_error, safe_error=error.safe_error
                     ) from error
                 raise
             finally:
@@ -417,13 +417,15 @@ class CodexRuntimeProvider:
                 )
             except RetiredExecutionAuthority as error:
                 return CommandReceipt(command, CommandState.REJECTED, safe_error=error.safe_error)
-            except _WarmupInitializeTimeout as error:
+            except _ReleasedWarmupFailure as error:
+                retry = retry_initialize and error.safe_error == CODEX_RPC_TIMEOUT_ERROR
                 LOGGER.info(
-                    "codex_warmup_initialize_timeout_released request_id=%s retry=%s",
+                    "codex_warmup_failure_released request_id=%s code=%s retry=%s",
                     request.request_id,
-                    retry_initialize,
+                    error.safe_error,
+                    retry,
                 )
-                if retry_initialize:
+                if retry:
                     retry_initialize = False
                     continue
                 return CommandReceipt(command, CommandState.REJECTED, safe_error=error.safe_error)
