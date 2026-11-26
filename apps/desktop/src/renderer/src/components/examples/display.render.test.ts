@@ -53,15 +53,56 @@ test(
       await expect(badgeSample.locator('.vds-badge svg')).toHaveCount(1)
       await badges.getByRole('tab', { name: 'Loading', exact: true }).click()
       await expect(badgeSample.locator('.vds-badge svg')).toHaveCSS('animation-name', 'spin')
-      await expect(badges.getByTestId('badge-composition').locator('.vds-badge')).toHaveCount(7)
+      await expect(badges.getByTestId('badge-composition').locator('.vds-badge')).toHaveCount(28)
+      for (const display of ['text', 'dot', 'leading', 'trailing']) {
+        await expect(
+          badges.getByTestId(`badge-composition-${display}`).locator('.vds-card')
+        ).toHaveCount(7)
+      }
       await expect(badgeSample.locator('.vds-badge')).toHaveCSS('border-radius', '6px')
-      await expect(badgeSample.locator('.vds-badge')).toHaveCSS('font-size', '14px')
+      await expect(badgeSample.locator('.vds-badge')).toHaveCSS('font-size', '12px')
+      const markMetrics: Record<string, unknown> = {}
+      for (const size of ['Small', 'Medium']) {
+        await badges
+          .getByRole('tablist', { name: 'Size', exact: true })
+          .getByRole('tab', { name: size, exact: true })
+          .click()
+        markMetrics[size] = await badgeSample.locator('.vds-badge').evaluate((node) => {
+          const style = getComputedStyle(node)
+          return [
+            node.getBoundingClientRect().height,
+            style.fontSize,
+            style.paddingLeft,
+            style.paddingRight,
+            style.lineHeight,
+            style.borderRadius,
+          ]
+        })
+      }
       await badges
         .getByTestId('badge-composition')
         .screenshot({ animations: 'disabled', path: resolve(evidence, 'badge-composition.png') })
       await page.screenshot({ animations: 'disabled', path: resolve(evidence, 'badge.png') })
       await open('Tag')
       const tags = page.locator('#tag')
+      for (const size of ['Small', 'Medium']) {
+        await tags
+          .getByRole('tablist', { name: 'Size', exact: true })
+          .getByRole('tab', { name: size, exact: true })
+          .click()
+        const metrics = await tags.locator('.vds-tag').evaluate((node) => {
+          const style = getComputedStyle(node)
+          return [
+            node.getBoundingClientRect().height,
+            style.fontSize,
+            style.paddingLeft,
+            style.paddingRight,
+            style.lineHeight,
+            style.borderRadius,
+          ]
+        })
+        assert.deepEqual(markMetrics[size], metrics)
+      }
       await expect(
         tags.getByRole('tablist', { name: 'Style', exact: true }).getByRole('tab')
       ).toHaveCount(5)

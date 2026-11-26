@@ -162,10 +162,6 @@ const BUTTON_STYLE_VARIANT_CLASS_NAMES: Record<ButtonVariant, string> = {
 }
 const BADGE_BASE_CLASS_NAME =
   'inline-flex max-w-full items-center whitespace-nowrap border border-solid border-transparent rounded-[var(--vds-radius-10)] [font-family:var(--vds-font-main)] font-[var(--vds-fw-regular)]'
-const BADGE_SIZE_CLASS_NAMES: Record<BadgeSize, string> = {
-  sm: 'h-[var(--vds-badge-height-sm)] px-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)]',
-  md: 'h-[var(--vds-badge-height-md)] px-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)]',
-}
 const BADGE_FILLED_CLASS_NAMES = {
   neutral: '![background:var(--vds-other-overlay-2)]',
   info: '![background:var(--vds-notice-light-bg-hover)]',
@@ -841,12 +837,11 @@ export function badgeStyleClassName({
           : tone
   return cx(
     BADGE_BASE_CLASS_NAME,
-    BADGE_SIZE_CLASS_NAMES[size],
+    TAG_SIZE_CLASS_NAMES[size === 'sm' ? 'small' : 'default'],
+    size === 'sm' ? '!rounded-[var(--vds-radius-2)]' : '!rounded-[var(--vds-radius-3)]',
     BADGE_TONE_CLASS_NAMES[visualTone],
-    filled &&
-      '![border-color:transparent] !rounded-[var(--vds-radius-3)] ![font-weight:var(--vds-fw-medium)]',
-    filled && BADGE_FILLED_CLASS_NAMES[visualTone],
-    filled && size === 'md' && '!text-[length:var(--vds-font-body-lv2)]'
+    filled && '![border-color:transparent]',
+    filled && BADGE_FILLED_CLASS_NAMES[visualTone]
   )
 }
 
