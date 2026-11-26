@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties, type JSX } from 'react'
 import { Check, Copy, Palette, Star } from 'lucide-react'
-import { Page, PageHeader, PageBody, PageSection, SearchBox, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, Tabs, TabsList, TabsTrigger, TabsContent, Button, CopyButton } from '../src/renderer/src/components/ui'
+import { Page, PageHeader, PageBody, PageSection, SearchBox, Table, TableCaption, TableHeader, TableBody, TableRow, TableHead, TableCell, Tabs, TabsList, TabsTrigger, TabsContent, Button, CopyButton } from '../src/renderer/src/components/ui'
 import tokens from '../src/renderer/src/design/tokens.css?raw'
 import theme from '../src/renderer/src/design/theme.css?raw'
 import layout from '../src/renderer/src/design/layout.css?raw'
@@ -20,6 +20,84 @@ const TABS = [
 type Mode = 'light' | 'dark'
 const MODES = ['light', 'dark'] as const
 type ThemeTokens = Record<Mode, Record<string, string>>
+const SHADOW_LEVELS = [
+  [1, 'shadowLevelOne', 'shadowLevelOneUsage'],
+  [2, 'shadowLevelTwo', 'shadowLevelTwoUsage'],
+  [3, 'shadowLevelThree', 'shadowLevelThreeUsage'],
+] as const
+const SHADOW_DIRECTIONS = [
+  ['center', 'shadowCenter'], ['up', 'shadowUp'], ['down', 'shadowDown'],
+  ['left', 'shadowLeft'], ['right', 'shadowRight'],
+] as const
+const LAYERED_SHADOWS = new Map<string, {
+  level: number
+  label: Parameters<PdfeTranslate>[0]
+  usage: Parameters<PdfeTranslate>[0]
+  directionLabel: Parameters<PdfeTranslate>[0]
+}>(SHADOW_LEVELS.flatMap(([level, label, usage]) =>
+  SHADOW_DIRECTIONS.map(([direction, directionLabel]) =>
+    [`--shadow-${level}-${direction}`, { level, label, usage, directionLabel }] as const),
+))
+
+function TokenCopy({ name, translate, className }: { name: string; translate: PdfeTranslate; className?: string }): JSX.Element {
+  return <CopyButton
+    className={className}
+    iconOnly
+    icon={<Copy />}
+    copiedIcon={<Check />}
+    size="mini"
+    variant="ghost"
+    idleLabel={translate('tokensCopy', { name })}
+    copiedLabel={translate('tokensCopied')}
+    errorLabel={translate('sceneCopyFailed')}
+    value={`var(${name})`}
+    writeText={window.pdfe?.copyComponent}
+  />
+}
+
+function ShadowMatrix({ matching, values, translate }: {
+  matching: Set<string>
+  values: Record<string, string>
+  translate: PdfeTranslate
+}): JSX.Element {
+  return <div className="overflow-x-auto" role="region" aria-label={translate('shadowLevel')} tabIndex={0}>
+    <Table density="compact" className="w-full min-w-[calc(var(--space-10)*24)] table-fixed" aria-label={translate('tokensShadow')}>
+      <TableCaption className="[caption-side:top]!">{translate('shadowParameters')}</TableCaption>
+      <TableHeader><TableRow>
+        <TableHead className="w-1/6">{translate('shadowLevel')}</TableHead>
+        {SHADOW_DIRECTIONS.map(([direction, label]) => <TableHead key={direction} className="text-center!">{translate(label)}</TableHead>)}
+      </TableRow></TableHeader>
+      <TableBody>{SHADOW_LEVELS.map(([level, label, usage]) => {
+        const names = SHADOW_DIRECTIONS.map(([direction]) => `--shadow-${level}-${direction}`)
+        if (!names.some(name => matching.has(name))) return null
+        return <TableRow key={level}>
+          <TableHead scope="row" className="h-auto whitespace-normal">
+            <span className="block">{translate('shadowLevelNumber', { level })}</span>
+            <span className="block">{translate(label)}</span>
+            <span className="block font-normal text-[var(--text-secondary)]">{translate(usage)}</span>
+          </TableHead>
+          {names.map(name => {
+            if (!matching.has(name)) return <TableCell key={name} />
+            const value = values[name]
+            const parameters = value?.match(/^(-?[\d.]+)px\s+(-?[\d.]+)px\s+([\d.]+)px\b/)
+            return <TableCell key={name} data-testid={'color-' + name} className="align-top">
+              {value && <span aria-hidden className="grid h-[calc(var(--space-10)*2)] place-items-center rounded-[var(--radius-8)] bg-[var(--bg-gray-default)]">
+                <span className="block h-[var(--space-10)] w-[calc(var(--space-7)*2)] rounded-[var(--radius-6)] bg-[var(--bg-white-default)]" style={{ boxShadow: value }} />
+              </span>}
+              <code className="mt-[var(--space-2)] block text-center text-[length:var(--font-body-lv1)]">{name}</code>
+              <div className="flex items-center justify-center gap-[var(--space-1)] whitespace-normal">
+                <code className="text-[length:var(--font-body-lv1)] text-[var(--text-secondary)] [overflow-wrap:anywhere]" data-color-value title={value}>
+                  {parameters ? parameters.slice(1).join(' / ') : value || translate('colorsMissing')}
+                </code>
+                {value && <TokenCopy className="shrink-0" name={name} translate={translate} />}
+              </div>
+            </TableCell>
+          })}
+        </TableRow>
+      })}</TableBody>
+    </Table>
+  </div>
+}
 
 function Preview({ group, values }: { group: string; values: string[] }): JSX.Element {
   const [value, second] = values
@@ -94,53 +172,58 @@ export function ColorManagement({ translate }: { translate: PdfeTranslate }): JS
         if (tab !== activeTab || !currentValues) return <TabsContent key={tab} value={tab} />
         const groups = TOKEN_GROUPS.filter(group => group.tab === tab).map(group => ({
           ...group,
-          rows: group.rows.filter(row => [row.names.join(' '), row.base, baseNames(row.base), row.description, translate(group.label),
-            ...MODES.flatMap(item => row.names.map(name => values?.[item][name] ?? '')),
-          ].join(' ').toLocaleLowerCase().includes(term)),
+          rows: group.rows.filter(row => {
+            const shadow = LAYERED_SHADOWS.get(row.names[0])
+            return [row.names.join(' '), row.base, baseNames(row.base), row.description, translate(group.label),
+              ...(shadow ? [translate('shadowLevelNumber', { level: shadow.level }), translate(shadow.label),
+                translate(shadow.usage), translate(shadow.directionLabel)] : []),
+              ...MODES.flatMap(item => row.names.map(name => values?.[item][name] ?? '')),
+            ].join(' ').toLocaleLowerCase().includes(term)
+          }),
         })).filter(group => group.rows.length)
+        const matchingShadows = new Set(groups.find(group => group.label === 'tokensShadow')?.rows
+          .flatMap(row => row.names).filter(name => LAYERED_SHADOWS.has(name)))
         return <TabsContent key={tab} value={tab}>
           <PageBody>
-            {groups.map(group => <PageSection key={group.label} title={translate(group.label)}>
-              <Table density="compact" className="w-full table-fixed [overflow-wrap:anywhere]" aria-label={translate(group.label)}>
-                <TableHeader className="bg-[var(--other-overlay-1)]"><TableRow>
-                  <TableHead className="w-1/4">{translate('colorsVariable')}</TableHead>
-                  <TableHead className="w-1/6">{translate('colorsBase')}</TableHead>
-                  <TableHead className="w-1/4">{tab === 'color' ? translate(mode === 'light' ? 'tokensLightValue' : 'tokensDarkValue') : translate('colorsValue')}</TableHead>
-                  <TableHead>{translate('colorsUsage')}</TableHead>
-                </TableRow></TableHeader>
-                <TableBody>{group.rows.map(row => {
-                  const resolved = row.names.map(name => currentValues[name])
-                  const defined = resolved.every(Boolean)
-                  return <TableRow key={row.names.join(' ')} data-testid={'color-' + row.names[0]}>
-                    <TableCell className="group/token-name"><div className="flex items-center gap-[var(--space-2)]">
-                      {defined && <Preview group={group.label} values={resolved} />}
-                      <div className="min-w-0">{row.names.map(name => {
-                        const confirmed = values?.light[name] || values?.dark[name]
-                        return <div className="flex items-center gap-[var(--space-1)]" key={name}>
-                          <code className="min-w-0">{confirmed ? name : name + ' · ' + translate('tokensUnverified')}</code>
-                          {confirmed && <CopyButton
-                            className="shrink-0 opacity-0 group-hover/token-name:opacity-[var(--opacity-full)] group-focus-within/token-name:opacity-[var(--opacity-full)] [@media(hover:none)]:opacity-[var(--opacity-full)]"
-                            iconOnly
-                            icon={<Copy />}
-                            copiedIcon={<Check />}
-                            size="mini"
-                            variant="ghost"
-                            idleLabel={translate('tokensCopy', { name })}
-                            copiedLabel={translate('tokensCopied')}
-                            errorLabel={translate('sceneCopyFailed')}
-                            value={`var(${name})`}
-                            writeText={window.pdfe?.copyComponent}
-                          />}
-                        </div>
-                      })}</div>
-                    </div></TableCell>
-                    <TableCell><code>{baseNames(row.base) || '—'}</code></TableCell>
-                    <TableCell data-color-value>{defined ? resolved.map((value, index) => <code className="block" key={row.names[index]}>{value}</code>) : translate('colorsMissing')}</TableCell>
-                    <TableCell lang={row.description ? 'zh' : undefined}>{row.description || '—'}</TableCell>
-                  </TableRow>
-                })}</TableBody>
-              </Table>
-            </PageSection>)}
+            {groups.map(group => {
+              const isShadow = group.label === 'tokensShadow'
+              const rows = isShadow ? group.rows.filter(row => !matchingShadows.has(row.names[0])) : group.rows
+              return <PageSection key={group.label} title={translate(group.label)}>
+                {isShadow && matchingShadows.size > 0 && <ShadowMatrix matching={matchingShadows} values={currentValues} translate={translate} />}
+                {rows.length > 0 && <Table density="compact" className="w-full table-fixed [overflow-wrap:anywhere]" aria-label={translate(isShadow ? 'shadowOther' : group.label)}>
+                  {isShadow && <TableCaption className="[caption-side:top]!">{translate('shadowOther')}</TableCaption>}
+                  <TableHeader className="bg-[var(--other-overlay-1)]"><TableRow>
+                    <TableHead className="w-1/4">{translate('colorsVariable')}</TableHead>
+                    <TableHead className="w-1/6">{translate('colorsBase')}</TableHead>
+                    <TableHead className="w-1/4">{tab === 'color' ? translate(mode === 'light' ? 'tokensLightValue' : 'tokensDarkValue') : translate('colorsValue')}</TableHead>
+                    <TableHead>{translate('colorsUsage')}</TableHead>
+                  </TableRow></TableHeader>
+                  <TableBody>{rows.map(row => {
+                    const resolved = row.names.map(name => currentValues[name])
+                    const defined = resolved.every(Boolean)
+                    return <TableRow key={row.names.join(' ')} data-testid={'color-' + row.names[0]}>
+                      <TableCell className="group/token-name"><div className="flex items-center gap-[var(--space-2)]">
+                        {defined && <Preview group={group.label} values={resolved} />}
+                        <div className="min-w-0">{row.names.map(name => {
+                          const confirmed = values?.light[name] || values?.dark[name]
+                          return <div className="flex items-center gap-[var(--space-1)]" key={name}>
+                            <code className="min-w-0">{confirmed ? name : name + ' · ' + translate('tokensUnverified')}</code>
+                            {confirmed && <TokenCopy
+                              className="shrink-0 opacity-0 group-hover/token-name:opacity-[var(--opacity-full)] group-focus-within/token-name:opacity-[var(--opacity-full)] [@media(hover:none)]:opacity-[var(--opacity-full)]"
+                              name={name}
+                              translate={translate}
+                            />}
+                          </div>
+                        })}</div>
+                      </div></TableCell>
+                      <TableCell><code>{baseNames(row.base) || '—'}</code></TableCell>
+                      <TableCell data-color-value>{defined ? resolved.map((value, index) => <code className="block" key={row.names[index]}>{value}</code>) : translate('colorsMissing')}</TableCell>
+                      <TableCell lang={row.description ? 'zh' : undefined}>{row.description || '—'}</TableCell>
+                    </TableRow>
+                  })}</TableBody>
+                </Table>}
+              </PageSection>
+            })}
             {groups.length === 0 && <p role="status">{translate('colorsEmpty')}</p>}
           </PageBody>
         </TabsContent>
