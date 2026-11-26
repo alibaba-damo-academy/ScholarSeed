@@ -536,6 +536,12 @@ class SessionListTiming:
         )
 
 
+class LocalFileNotFound(ValueError):
+    def __init__(self, name: str) -> None:
+        super().__init__("local_file_not_found")
+        self.name = name
+
+
 class SessionService:
     """Own product ids, durable vendor bindings, resume, and user controls."""
 
@@ -3771,7 +3777,7 @@ class SessionService:
             if canonical.is_dir() and (selected.is_symlink() or selected.is_junction()):
                 raise ValueError("local_path_link_not_allowed")
             if not canonical.exists() or not (canonical.is_file() or canonical.is_dir()):
-                raise ValueError("local_file_not_found")
+                raise LocalFileNotFound(selected.name)
             if canonical in seen:
                 continue
             seen.add(canonical)
