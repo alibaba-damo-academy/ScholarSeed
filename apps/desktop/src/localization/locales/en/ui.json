@@ -192,5 +192,8 @@
     "remove": "Remove image {{name}}",
     "scrollPrevious": "Scroll images left",
     "scrollNext": "Scroll images right"
+  },
+  "onboarding": {
+    "progress": "Step {{current}} of {{total}}"
   }
 }

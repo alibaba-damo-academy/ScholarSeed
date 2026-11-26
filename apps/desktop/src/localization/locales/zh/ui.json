@@ -192,5 +192,8 @@
     "remove": "移除图片 {{name}}",
     "scrollPrevious": "向左查看图片",
     "scrollNext": "向右查看图片"
+  },
+  "onboarding": {
+    "progress": "第 {{current}} 步，共 {{total}} 步"
   }
 }

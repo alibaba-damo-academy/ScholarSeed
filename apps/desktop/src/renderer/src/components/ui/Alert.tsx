@@ -87,7 +87,7 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
     const iconAlignment = closable
       ? cx(
           '!w-[var(--vds-icon-7)] [&_.iconfont]:!text-[length:var(--vds-icon-7)]',
-          title ? '!h-[var(--vds-lh-body-lv2)]' : '!h-[var(--vds-icon-7)]'
+          title ? '!h-[var(--vds-lh-body-lv2)]' : '!h-[var(--vds-lh-body-lv1)]'
         )
       : undefined
     const titleNode = title ? (
@@ -178,6 +178,7 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
         <div
           className={cx(
             alertContentClassName,
+            !title && !children && '!min-h-[var(--vds-lh-body-lv1)]',
             'font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)]'
           )}
         >

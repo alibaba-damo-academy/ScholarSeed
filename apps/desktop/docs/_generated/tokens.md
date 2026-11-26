@@ -234,6 +234,10 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 :root[data-theme='light']` | single |
 | `--vds-avatar-size-sm` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
+| `--vds-avatar-size-xl` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--vds-avatar-size-xs` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
 | `--vds-badge-height-md` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-badge-height-sm` | `src/renderer/src/design/theme.css` · `:root,
@@ -502,6 +506,18 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-diagram-viewer-height` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-dialog-list-max-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--vds-dialog-responsive-lg` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--vds-dialog-viewport-inset` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--vds-dialog-width-lg` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--vds-dialog-width-max` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--vds-dialog-width-md` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--vds-dialog-width-sm` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-discovery-abstract-line` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-discovery-abstract-size` | `src/renderer/src/design/layout.css` · `:root` | single |
@@ -1004,9 +1020,29 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-literature-search-query-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-literature-search-result-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-literature-search-row-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-loading-font-md` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--vds-loading-font-sm` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--vds-loading-gap-horizontal` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--vds-loading-gap-vertical` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--vds-loading-icon-md` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--vds-loading-icon-sm` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--vds-loading-line-md` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--vds-loading-line-sm` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
 | `--vds-loading-overlay-preview-height` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-loading-overlay-z-index` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--vds-loading-skeleton-md` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--vds-loading-skeleton-sm` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-markdown-katex-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-markdown-slash-menu-group-gap` | `src/renderer/src/design/layout.css` · `:root` | single |

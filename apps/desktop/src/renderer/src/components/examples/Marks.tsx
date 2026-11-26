@@ -113,7 +113,11 @@ export function MarkSample({
       appearance="filled"
       tone={item.tone}
       size={size}
-      className="gap-[var(--vds-space-1)] [&_svg]:size-[var(--vds-icon-7)]"
+      className={
+        size === 'sm'
+          ? 'gap-[var(--vds-space-1)] [&_svg]:size-[var(--vds-icon-6)]'
+          : 'gap-[var(--vds-space-1)] [&_svg]:size-[var(--vds-icon-7)]'
+      }
     >
       {(display === 'leading' || item.id === 'loading') && icon}
       {display === 'dot' && item.id !== 'loading' && (
@@ -235,19 +239,32 @@ export function MarkScenes({
 export function BadgeComposition(): ReactNode {
   const { t } = useTranslation('examples')
   return (
-    <div
-      data-testid="badge-composition"
-      className="grid grid-cols-4 gap-[var(--vds-space-4)] max-[900px]:grid-cols-2 max-[520px]:grid-cols-1"
-    >
-      {STATUSES.map((item) => (
-        <Card
-          key={item.id}
-          variant="plain"
-          className="flex min-h-[calc(var(--vds-component-preview-height)/2)] flex-col items-center justify-center gap-[var(--vds-space-4)] !shadow-none"
+    <div data-testid="badge-composition" className="grid gap-[var(--vds-space-4)]">
+      {DISPLAYS.map((display) => (
+        <section
+          key={display.value}
+          data-testid={`badge-composition-${display.value}`}
+          className="grid gap-[var(--vds-space-2)]"
         >
-          <MarkSample kind="badge" status={item.id} />
-          <span className="text-[var(--vds-text-tertiary)]">{t(item.labelKey)}</span>
-        </Card>
+          <h4 className="m-0 text-[length:var(--vds-font-body-lv1)] font-medium">
+            {t(display.labelKey)}
+          </h4>
+          <div className="grid grid-cols-7 gap-[var(--vds-space-2)] max-[900px]:grid-cols-4 max-[520px]:grid-cols-2">
+            {STATUSES.map((item) => (
+              <Card
+                key={item.id}
+                variant="plain"
+                padding="none"
+                className="flex min-h-[calc(var(--vds-component-preview-height)/3)] flex-col items-center justify-center gap-[var(--vds-space-1)] p-[var(--vds-space-2)] !shadow-none"
+              >
+                <MarkSample kind="badge" status={item.id} display={display.value} />
+                <span className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
+                  {t(item.labelKey)}
+                </span>
+              </Card>
+            ))}
+          </div>
+        </section>
       ))}
     </div>
   )
