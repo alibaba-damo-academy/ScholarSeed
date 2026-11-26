@@ -97,14 +97,20 @@ test('development builds verify at the same path and publish only verified bytes
   assert.equal(fs.existsSync(checkDirectory), false)
 })
 
-test('development verification cannot replace a candidate owned by another build', async t => {
+test('development verification waits while another build owns the fixed path', async t => {
   const f = fixture(t), bin = developmentBin(path.join(f.root, 'development'))
   const checkDirectory = path.join(path.dirname(bin), 'cli-check')
   const candidate = cliExecutablePath(checkDirectory)
   fs.mkdirSync(checkDirectory, { recursive: true })
   fs.writeFileSync(candidate, 'other build')
 
-  await assert.rejects(f.prepareDevelopment('development'), { code: 'EEXIST' })
+  const build = f.prepareDevelopment('development', 'new build')
   assert.equal(fs.readFileSync(candidate, 'utf8'), 'other build')
   assert.equal(f.calls.some(call => call.args[0] === 'history'), false)
+  fs.rmSync(checkDirectory, { recursive: true })
+
+  const executable = cliExecutablePath(bin)
+  assert.equal(await build, executable)
+  assert.equal(fs.readFileSync(executable, 'utf8'), 'new build')
+  assert.equal(f.calls.find(call => call.args[0] === 'history').command, candidate)
 })
