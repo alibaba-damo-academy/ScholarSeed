@@ -29,8 +29,14 @@ from scholarseed_codex.protocol.session import (
     CodexRuntimeStatus,
     CodexSessionOpenRequest,
 )
-from scholarseed_codex.protocol.state import AppServerError, CodexActivationStage
+from scholarseed_codex.protocol.state import (
+    SANDBOX_EXECUTION_METHOD,
+    AppServerError,
+    CodexActivationStage,
+)
 from scholarseed_codex.provider import CodexRuntimeProvider
+from scholarseed_codex.rpc import RPC_INTERNAL_ERROR
+from scholarseed_codex.sandbox import SANDBOX_COMPLETED_METHOD
 from scholarseed_runtime.contract import CommandState, OpenSessionRequest, ResumeSessionRequest
 from scholarseed_runtime.contract.binding import RuntimeBinding
 from scholarseed_runtime.contract.capability import CapabilitySet
@@ -59,6 +65,7 @@ from scholarseed_runtime.contract.resource import (
     ResourceState,
 )
 from scholarseed_runtime.contract.runtime import ProviderConfiguration
+from scholarseed_runtime.contract.sandbox import SANDBOX_SETUP_ERROR
 from tests.contract_codex_capacity import ControlledHost, TimingRecorder
 
 WAIT_SECONDS = 0.05
@@ -141,6 +148,60 @@ class CodexAdmissionContracts(unittest.IsolatedAsyncioTestCase):
                 ),
             ),
         )
+
+    async def test_completed_sandbox_failure_rejects_prewarm_until_manual_retry(self) -> None:
+        request = HostWarmupRequest(
+            "sandbox-check", self.root, "owner", model=self.request().session_request.model
+        )
+        failure = AppServerError(
+            "native setup failed", method=SANDBOX_COMPLETED_METHOD, safe_error=SANDBOX_SETUP_ERROR
+        )
+        with patch.object(ControlledHost, "start", AsyncMock(side_effect=failure)) as start:
+            result = await self.provider.prewarm(request)
+            self.assertEqual(
+                (result.state, result.safe_error), (CommandState.REJECTED, SANDBOX_SETUP_ERROR)
+            )
+            start.assert_awaited_once()
+            self.assertFalse(self.provider._pool._hosts)
+        retry = await self.provider.prewarm(replace(request, request_id="explicit-retry"))
+        self.assertIs(retry.state, CommandState.APPLIED)
+
+    async def test_native_setup_rejection_during_bootstrap_probe_is_reported_after_release(
+        self,
+    ) -> None:
+        request = HostWarmupRequest(
+            "bootstrap-probe", self.root, "owner", model=self.request().session_request.model
+        )
+        failure = AppServerError(
+            "native setup failed during command probe",
+            method=SANDBOX_EXECUTION_METHOD,
+            safe_error=SANDBOX_SETUP_ERROR,
+            native_stage="setup",
+            native_reason="windows_sandbox_failed",
+            rpc_code=RPC_INTERNAL_ERROR,
+        )
+        with patch.object(ControlledHost, "start", AsyncMock(side_effect=failure)) as start:
+            result = await self.provider.prewarm(request)
+            self.assertEqual(
+                (result.state, result.safe_error), (CommandState.REJECTED, SANDBOX_SETUP_ERROR)
+            )
+            start.assert_awaited_once()
+            self.assertFalse(self.provider._pool._hosts)
+        retry = await self.provider.prewarm(replace(request, request_id="retry-probe"))
+        self.assertIs(retry.state, CommandState.APPLIED)
+
+    async def test_unclassified_probe_failure_keeps_the_existing_failure_path(self) -> None:
+        request = HostWarmupRequest(
+            "unknown-probe", self.root, "owner", model=self.request().session_request.model
+        )
+        failure = AppServerError(
+            "probe stopped without evidence of a native setup refusal",
+            method=SANDBOX_EXECUTION_METHOD,
+            safe_error=SANDBOX_SETUP_ERROR,
+        )
+        with patch.object(ControlledHost, "start", AsyncMock(side_effect=failure)):
+            with self.assertRaises(AppServerError):
+                await self.provider.prewarm(request)
 
     async def test_host_warmup_keeps_one_host_without_materializing_a_session(self) -> None:
         first = await self.provider.prewarm(
