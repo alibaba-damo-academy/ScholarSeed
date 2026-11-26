@@ -9,6 +9,11 @@ Only component selection, business semantics, and consumption boundaries are spe
 
 ## Source of truth
 
+Vertical `Carousel` instances can set `itemHeight` with a design-token expression.
+The slide, viewport, and translation use the same geometry so each advance shows
+one complete card. Native and composed `Select` controls share indicator sizes
+and trailing insets within each size: 14px for small, 16px for standard and large.
+
 `Tag size="tab"` shares its font, padding, minimum height, and corner radius with
 `TabsTrigger`, while retaining tag content and close-button semantics. Use it for
 removable chips that must align with secondary tabs; it does not create a tab role.

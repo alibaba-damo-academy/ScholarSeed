@@ -186,7 +186,9 @@ export function LibraryTableSample({
       single ? [id] : value ? [...new Set([...current, id])] : current.filter((item) => item !== id)
     )
   const grid =
-    'var(--vds-space-10) minmax(var(--vds-library-name-column),1fr) var(--vds-library-detail-column) var(--vds-library-type-column) var(--vds-library-name-column)'
+    variant === 'fixed'
+      ? 'var(--vds-space-10) minmax(0,var(--vds-library-output-search-width)) minmax(0,2fr) minmax(0,1fr) minmax(0,3fr)'
+      : 'var(--vds-space-10) minmax(0,4fr) minmax(0,2fr) minmax(0,1fr) minmax(0,3fr)'
   const sticky =
     variant === 'fixed' ? 'sticky left-0 z-[var(--vds-z-local-decoration)] bg-inherit' : ''
   return (
@@ -202,7 +204,9 @@ export function LibraryTableSample({
         style={
           {
             '--literature-grid-width':
-              'calc(var(--vds-library-name-column)*2+var(--vds-library-detail-column)+var(--vds-library-type-column)+var(--vds-space-10))',
+              variant === 'fixed'
+                ? 'calc(var(--vds-library-paper-width) + var(--vds-library-material-width))'
+                : 'var(--vds-library-table-narrow-min-width)',
           } as CSSProperties
         }
       >
@@ -314,9 +318,10 @@ export function LibraryTableSample({
 export function CarouselSample({ variant = 'basic' }: { variant?: string }): ReactNode {
   const { t } = useTranslation('examples')
   return (
-    <div className="px-[var(--vds-space-10)] py-[var(--vds-space-5)]">
+    <div className="px-[var(--vds-space-10)] py-[var(--vds-space-10)]">
       <UI.Carousel
         className="!w-full"
+        itemHeight="calc(var(--vds-component-preview-height) + var(--vds-space-6) * 2)"
         orientation={variant === 'vertical' ? 'vertical' : 'horizontal'}
         visibleItems={variant === 'multiple' ? 2 : 1}
         opts={{ loop: variant === 'loop' }}
@@ -337,13 +342,21 @@ export function CarouselSample({ variant = 'basic' }: { variant?: string }): Rea
         </UI.CarouselContent>
         <UI.CarouselPrevious
           aria-label={t('displayRevision.previousSlide')}
-          className={variant === 'vertical' ? undefined : '!left-[calc(var(--vds-space-10)*-1)]'}
+          className={
+            variant === 'vertical'
+              ? '!top-[calc(var(--vds-space-10)*-1)]'
+              : '!left-[calc(var(--vds-space-10)*-1)]'
+          }
         >
           <ArrowLeft className="size-[var(--vds-icon-8)]" />
         </UI.CarouselPrevious>
         <UI.CarouselNext
           aria-label={t('displayRevision.nextSlide')}
-          className={variant === 'vertical' ? undefined : '!right-[calc(var(--vds-space-10)*-1)]'}
+          className={
+            variant === 'vertical'
+              ? '!bottom-[calc(var(--vds-space-10)*-1)]'
+              : '!right-[calc(var(--vds-space-10)*-1)]'
+          }
         >
           <ArrowRight className="size-[var(--vds-icon-8)]" />
         </UI.CarouselNext>
@@ -361,6 +374,7 @@ export function ScrollSample({
   return (
     <UI.ScrollArea
       orientation={orientation}
+      viewportClassName="h-full !min-h-0"
       className="h-[var(--vds-component-preview-height)] w-full rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)]"
     >
       <div
@@ -369,7 +383,7 @@ export function ScrollSample({
             ? 'flex w-max gap-[var(--vds-space-4)] p-[var(--vds-space-4)]'
             : UI.cx(
                 'grid gap-[var(--vds-space-3)] p-[var(--vds-space-4)]',
-                orientation === 'both' && 'min-w-[var(--vds-layout-reading-width)]'
+                orientation === 'both' && 'min-w-[calc(100%+var(--vds-component-preview-height))]'
               )
         }
       >
@@ -495,15 +509,22 @@ export function LayoutScenes({
   const [pagination, setPagination] = useState(true)
   const [revision, setRevision] = useState(0)
   const [category, setCategory] = useState('')
+  const [barVariant, setBarVariant] = useState('bar')
   const choices =
     kind === 'chart'
       ? markdownTypes
           .find((item) => item.id === 'charts')!
-          .scenes.map((item) => ({ id: item.id, labelKey: item.labelKey }))
+          .scenes.filter((item) => item.id !== 'grouped' && item.id !== 'stacked')
+          .map((item) => ({ id: item.id, labelKey: item.labelKey }))
       : VARIANTS[kind]
   const items = choices.map((item) => {
     const title = t(item.labelKey)
-    const props = { kind, variant: item.id, shadow, pagination }
+    const props = {
+      kind,
+      variant: kind === 'chart' && item.id === 'bar' ? barVariant : item.id,
+      shadow,
+      pagination,
+    }
     const code = instanceCode('LayoutSample', './Layout', props)
     return {
       id: item.id,
@@ -515,8 +536,20 @@ export function LayoutScenes({
               setShadow(false)
               setPagination(true)
               setRevision((value) => value + 1)
+              setBarVariant('bar')
             }}
           >
+            {kind === 'chart' && item.id === 'bar' && (
+              <ExampleChoice
+                label={t('displayRevision.style')}
+                value={barVariant}
+                options={markdownTypes
+                  .find((entry) => entry.id === 'charts')!
+                  .scenes.filter((entry) => ['bar', 'grouped', 'stacked'].includes(entry.id))
+                  .map((entry) => ({ value: entry.id, label: t(entry.labelKey) }))}
+                onChange={setBarVariant}
+              />
+            )}
             {(kind === 'card' || kind === 'table-pagination') && (
               <ExampleChoice
                 label={t(kind === 'card' ? 'displayRevision.shadow' : 'displayRevision.pagination')}
