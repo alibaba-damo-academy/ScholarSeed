@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next'
+import type { ProjectLayout } from '../../../../layout.ts'
 import { availabilityPolicy, type AvailabilityPolicy } from '../../app/policy.ts'
 
 import {
@@ -97,6 +98,10 @@ export interface WorkbenchTab {
   pageTitle?: string
   browserPageId?: string
   browserPageOwned?: boolean
+  downloadWorkbench?: {
+    restore?: Pick<ProjectLayout, 'open' | 'full' | 'taskTab' | 'conversationFull'>
+  }
+  keepVisibleWhenNarrow?: boolean
   favicon?: string
   titleFallback?:
     | 'literatureResult'

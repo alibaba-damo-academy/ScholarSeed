@@ -369,6 +369,8 @@ import {
   literatureNavigation,
   literatureResultNavigation,
   mainViewForWorkbenchTab,
+  tabMatchesProject,
+  workbenchTabVisible,
   newProjectTab,
   type CloseTabContext,
   type LiteratureResultReference,
@@ -447,10 +449,27 @@ function closeTabContext(current: AppState): CloseTabContext {
 function closedWorkbenchTabState(
   current: AppState,
   id: string
-): Pick<AppState, 'tabs' | 'activeTab' | 'mainView'> {
-  const next = closeTab(current.tabs, current.activeTab, id, closeTabContext(current))
+): Pick<AppState, 'tabs' | 'activeTab' | 'mainView'> & Partial<Pick<AppState, 'workbenchLayout'>> {
+  const context = closeTabContext(current)
+  const next = closeTab(current.tabs, current.activeTab, id, context)
   const retained = { tabs: next.tabs, activeTab: next.activeId, mainView: current.mainView }
   if (next.activeId === current.activeTab) return retained
+  const downloadWorkbench = current.tabs.find((tab) => tab.id === id)?.downloadWorkbench
+  const projectDownloads = downloadWorkbench
+    ? next.tabs.filter(
+        (tab) => tab.downloadWorkbench && tabMatchesProject(tab, current.homeSelectedProjectId)
+      )
+    : []
+  const remaining = projectDownloads.find((tab) =>
+    workbenchTabVisible(tab, context.view, context.sessionId, context.policy)
+  )
+  if (remaining) return { ...retained, activeTab: remaining.id }
+  if (downloadWorkbench?.restore && projectDownloads.length === 0) {
+    const workbenchLayout = { ...current.workbenchLayout, ...downloadWorkbench.restore }
+    if (!workbenchLayout.open || workbenchLayout.conversationFull)
+      return { tabs: next.tabs, activeTab: OVERVIEW_TAB.id, mainView: 'resource', workbenchLayout }
+    Object.assign(retained, { workbenchLayout })
+  }
   const projectId = current.homeSelectedProjectId ?? assistantProject(current).projectId
   const documents = documentWorkspaces.forProject(projectId).getSnapshot()
   const document = documents.tabs[next.activeId]
@@ -459,6 +478,7 @@ function closedWorkbenchTabState(
     return { ...retained, mainView: documentNavigationView(document, session) }
   }
   if (current.mainView === 'browser' && next.activeId === OVERVIEW_TAB.id) {
+    if (downloadWorkbench) return { ...retained, mainView: 'resource' }
     const tab = newProjectTab(current.homeSelectedProjectId)
     return {
       tabs: openFixedTab(next.tabs, tab),
@@ -1483,6 +1503,9 @@ export interface Actions extends AssistantIngress {
       browserPageOwned?: boolean
       navigationView?: 'resource' | 'literature' | 'discovery'
       preserveLayout?: boolean
+      background?: boolean
+      downloadPage?: boolean
+      keepVisibleWhenNarrow?: boolean
     }
   ) => void
   /** 打开指定回合的文本变更审阅，并保留右侧当前会话。 */
@@ -1739,7 +1762,10 @@ export interface Actions extends AssistantIngress {
     id: string,
     original: string,
     revised: string,
-    options?: { documentPanel: string; onOpenedTabs: (originalTab: string, revisedTab: string) => void }
+    options?: {
+      documentPanel: string
+      onOpenedTabs: (originalTab: string, revisedTab: string) => void
+    }
   ) => Promise<boolean>
   /** 附件被删除后收掉它已打开的文档标签，避免界面继续显示已不存在的全文。 */
   closeLiteratureAttachment: (id: string, attachmentId: string) => void
@@ -4082,15 +4108,21 @@ export function StoreProvider({
       },
       openWorkbenchView: (view, options) => {
         if (!availabilityPolicy.routeAvailable(view)) return
-        if (sessionDeparture.current!.defer(() => actRef.current.openWorkbenchView(view, options)))
+        if (
+          !options?.background &&
+          sessionDeparture.current!.defer(() => actRef.current.openWorkbenchView(view, options))
+        )
           return
         const leavesProjectScope =
           view === 'home' ||
           ((view === 'skills' || view === 'literature' || view === 'discovery') &&
             !options?.preserveProject)
-        cancelStartupTask(false)
-        const canRestoreScopeSession = scopeRecoveryPredicate()
-        rememberSessionDraft(true)
+        let canRestoreScopeSession: ReturnType<typeof scopeRecoveryPredicate> | undefined
+        if (!options?.background) {
+          cancelStartupTask(false)
+          if (view === 'literature') canRestoreScopeSession = scopeRecoveryPredicate()
+          rememberSessionDraft(true)
+        }
         setState(
           (current) => {
             if (
@@ -4098,10 +4130,15 @@ export function StoreProvider({
               options?.preserveProject &&
               current.homeSelectedProjectId
             ) {
+              const navigation = literatureNavigation(current.tabs, current.homeSelectedProjectId)
+              if (options.background)
+                return navigation.activeTab === current.activeTab
+                  ? current
+                  : { ...current, tabs: navigation.tabs }
               return {
                 ...current,
                 ...SURFACE_RESET,
-                ...literatureNavigation(current.tabs, current.homeSelectedProjectId),
+                ...navigation,
                 homeProjectMenuOpen: false,
                 workbenchReturnProjectId: null,
                 workbenchLayout: { ...current.workbenchLayout, open: true, taskTab: false },
@@ -4115,6 +4152,22 @@ export function StoreProvider({
                   (tab) => tab.kind === 'browser' && tab.browserPageId === options.browserPageId
                 )
               : undefined
+            let downloadWorkbench: WorkbenchTab['downloadWorkbench']
+            if (options?.downloadPage) {
+              downloadWorkbench =
+                current.tabs.find(
+                  (tab) =>
+                    tab.downloadWorkbench && tabMatchesProject(tab, current.homeSelectedProjectId)
+                )?.downloadWorkbench ?? {}
+              const { open, full, taskTab, conversationFull } = current.workbenchLayout
+              if (
+                !downloadWorkbench.restore &&
+                !options.background &&
+                !options.preserveLayout &&
+                (!open || full || taskTab || conversationFull)
+              )
+                downloadWorkbench = { restore: { open, full, taskTab, conversationFull } }
+            }
             const fixed =
               template?.kind === 'browser'
                 ? {
@@ -4126,6 +4179,17 @@ export function StoreProvider({
                         : template.id),
                     browserPageId: options?.browserPageId,
                     browserPageOwned: options?.browserPageOwned,
+                    ...(options?.downloadPage
+                      ? {
+                          projectId:
+                            existingBrowser?.projectId === undefined
+                              ? current.homeSelectedProjectId
+                              : existingBrowser.projectId,
+                        }
+                      : {}),
+                    downloadWorkbench: downloadWorkbench ?? existingBrowser?.downloadWorkbench,
+                    keepVisibleWhenNarrow:
+                      options?.keepVisibleWhenNarrow ?? existingBrowser?.keepVisibleWhenNarrow,
                     navigationView:
                       options?.navigationView ??
                       existingBrowser?.navigationView ??
@@ -4138,7 +4202,27 @@ export function StoreProvider({
                           : undefined),
                   }
                 : template
-            const tabs = fixed ? openFixedTab(current.tabs, fixed) : current.tabs
+            let tabs = fixed ? openFixedTab(current.tabs, fixed) : current.tabs
+            if (fixed?.kind === 'browser' && downloadWorkbench)
+              tabs = tabs.map((tab) => {
+                if (tab.id === existingBrowser?.id)
+                  return {
+                    ...tab,
+                    downloadWorkbench,
+                    browserPageOwned: fixed.browserPageOwned ?? tab.browserPageOwned,
+                    projectId: fixed.projectId,
+                    keepVisibleWhenNarrow: fixed.keepVisibleWhenNarrow,
+                  }
+                if (
+                  tab.downloadWorkbench &&
+                  tabMatchesProject(tab, current.homeSelectedProjectId) &&
+                  !tab.downloadWorkbench.restore &&
+                  downloadWorkbench.restore
+                )
+                  return { ...tab, downloadWorkbench }
+                return tab
+              })
+            if (options?.background) return { ...current, tabs }
             const activeTab =
               view === 'resource' && current.homeSelectedProjectId
                 ? restoreProjectWorkbenchTab(
@@ -4193,7 +4277,7 @@ export function StoreProvider({
               activeTab,
             }
             if (view === 'discovery') next.aiPanel = { ...next.aiPanel, open: false }
-            return view === LITERATURE_SCOPE_KEY && next.homeSelectedProjectId === null
+            return canRestoreScopeSession && next.homeSelectedProjectId === null
               ? restoreScopeConversation(next, LITERATURE_SCOPE_KEY, null, canRestoreScopeSession)
               : next
           },
@@ -7284,10 +7368,17 @@ export function StoreProvider({
         )
         const open = async (attachmentId: string): Promise<string | undefined> => {
           let openedTab: string | undefined
-          const opened = await actRef.current.openLiteratureAttachment(id, attachmentId, undefined, {
-            projectId: project,
-            onOpenedTab: (tabId) => { openedTab = tabId },
-          })
+          const opened = await actRef.current.openLiteratureAttachment(
+            id,
+            attachmentId,
+            undefined,
+            {
+              projectId: project,
+              onOpenedTab: (tabId) => {
+                openedTab = tabId
+              },
+            }
+          )
           return opened ? openedTab : undefined
         }
         const left = await open(original)
@@ -7298,7 +7389,8 @@ export function StoreProvider({
         if (options) {
           options.onOpenedTabs(left, right)
           const viewState = workspace.getSnapshot().tabs[right]?.viewState
-          const request = viewState?.[DOCUMENT_PANEL_REQUEST_KEY] as DocumentPanelRequest | undefined
+          const request = viewState?.[DOCUMENT_PANEL_REQUEST_KEY] as
+            DocumentPanelRequest | undefined
           workspace.setTabViewState(right, {
             ...viewState,
             [DOCUMENT_PANEL_REQUEST_KEY]: {

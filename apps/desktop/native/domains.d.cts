@@ -24,6 +24,7 @@ export interface DomainNative {
   persistentIdentity?(pin: unknown): string
   pruneLockOnlyAt?(pin: unknown, name: string): boolean
   createAt(pin: unknown, name: string, bytes: Buffer): void
+  copyAt?(source: unknown, destination: unknown, name: string, maxBytes: number): void
   /** Atomically replace one leaf relative to the pinned directory; ERR_LEASE_SYNC means the result is uncertain. */
   replaceAt(pin: unknown, name: string, bytes: Buffer): void
   clearCacheAt?(pin: unknown): void
@@ -51,6 +52,7 @@ export interface Domains {
   clearCache(root: string, aliases?: readonly (readonly [string, string])[]): void
   publishCache(root: string, staged: string, name: string): void
   create(root: string, name: string, bytes: Buffer): void
+  copy(source: string, destination: string, name: string, maxBytes: number): void
   replace(root: string, name: string, bytes: Buffer): void
   read(root: string, name: string, maxBytes: number): Buffer | null
   occupy(): void

@@ -3,6 +3,12 @@
   "$id": "download-manifest.schema.json",
   "title": "Download results and resumable download status",
   "type": "object",
+  "dependentSchemas": {
+    "browser_release": {
+      "required": ["status"],
+      "properties": {"status": {"enum": ["completed", "failed", "cancelled"]}}
+    }
+  },
   "required": [
     "schema_version",
     "run_id",
@@ -28,8 +34,14 @@
     "status": {
       "enum": [
         "action_required",
-        "completed"
+        "completed",
+        "failed",
+        "cancelled"
       ]
+    },
+    "browser_release": {
+      "description": "Whether the browser pool confirmed lease cleanup for this batch, independently of per-paper download results.",
+      "enum": ["released", "unconfirmed"]
     },
     "papers": {
       "type": "array",
@@ -103,7 +115,7 @@
               "run",
               null
             ],
-            "description": "Where the acquired bytes live: product managed storage or the run directory (paid route only)."
+            "description": "Where the acquired bytes live: product managed storage with no local PDF copy, or run-only storage."
           },
           "ref": {
             "type": [

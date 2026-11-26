@@ -9,13 +9,20 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
-from starlette.status import HTTP_400_BAD_REQUEST, HTTP_403_FORBIDDEN
+from pydantic import BaseModel, Field
+from starlette.status import HTTP_400_BAD_REQUEST, HTTP_403_FORBIDDEN, HTTP_503_SERVICE_UNAVAILABLE
 
+from service.assistant.service.authorization import PRECISE_SEARCH_FULLTEXT, FulltextAuthorizer
 from service.chat.api.bridge import bridge_caller, session_bridge_admission
 from service.chat.service.handoffs import ACTIVATION_RECEIPT, publish_receipt
 from service.chat.service.sessions import SessionService
 from service.chat.service.subtasks import observation_context, observe_subtask
-from service.chat.service.tasks import ProductTaskLease, activate_task, task_failure_action
+from service.chat.service.tasks import (
+    ProductTaskLease,
+    activate_task,
+    task_failure_action,
+    verified_authorization_context,
+)
 from service.platform.activity import (
     Activities,
     ActivityDomain,
@@ -29,12 +36,20 @@ from service.platform.bridge import (
     TaskObserve,
 )
 from service.platform.context import ProductTaskType
+from service.platform.download import DownloadScopeSigner, download_client_key
 from service.platform.grants import BridgeGrant
+from service.platform.storage import filesystem_path
 from service.platform.vocabulary import (
+    ARTIFACT_PATH_CHARS,
     BRIDGE_SESSION_HEADER,
+    DOWNLOAD_SCOPE_ROUTE,
     OBSERVATION_CONTEXT_ENV,
     OBSERVATION_TOKEN_HEADER,
 )
+
+
+class DownloadScopeRequest(BaseModel):
+    run: str = Field(min_length=1, max_length=ARTIFACT_PATH_CHARS)
 
 
 def _failure(reason: str, action: str, status: int = HTTP_400_BAD_REQUEST) -> JSONResponse:
@@ -58,10 +73,14 @@ def register_task_routes(
     prepare_inputs: (
         Callable[[str, Path, ProductTaskLease, Callable[[], None]], Awaitable[dict]] | None
     ) = None,
+    download_scopes: DownloadScopeSigner | None = None,
+    download_authorizer: FulltextAuthorizer | None = None,
 ) -> APIRouter:
-    router = APIRouter(dependencies=[Depends(session_bridge_admission(sessions, activities))])
+    router = APIRouter()
 
-    @router.post(TASK_ACTIVATE_ROUTE)
+    @router.post(
+        TASK_ACTIVATE_ROUTE, dependencies=[Depends(session_bridge_admission(sessions, activities))]
+    )
     async def activate(request: Request) -> JSONResponse:
         live = bridge_caller(request, sessions)
         if live is None:
@@ -147,6 +166,64 @@ def register_task_routes(
             )
             return _failure(reason, task_failure_action(reason))
         return JSONResponse(response)
+
+    @router.post(
+        DOWNLOAD_SCOPE_ROUTE,
+        include_in_schema=False,
+        dependencies=[
+            Depends(
+                session_bridge_admission(sessions, activities, transform_token=download_client_key)
+            )
+        ],
+    )
+    async def download_scope(request: Request, body: DownloadScopeRequest) -> JSONResponse:
+        caller = bridge_caller(request, sessions, transform_token=download_client_key)
+        if caller is None:
+            return JSONResponse({"ok": False, "error": "bridge_access_denied"}, HTTP_403_FORBIDDEN)
+        if download_scopes is None or not download_scopes.configured or download_authorizer is None:
+            return JSONResponse(
+                {"ok": False, "error": "download_browser_unavailable"}, HTTP_503_SERVICE_UNAVAILABLE
+            )
+
+        lease = caller.active_task_lease
+        activity = caller.turn_activity
+        task_type = ProductTaskType.PRECISE_SEARCH
+        try:
+            context = verified_authorization_context(caller, task_type)
+            if context is None or lease is None:
+                raise ValueError("download_task_missing")
+            expected = filesystem_path(caller.runtime_workdir / lease.workspace).resolve()
+            if filesystem_path(expected) != filesystem_path(Path(body.run)):
+                raise ValueError("download_workspace_mismatch")
+            scope = await activities.to_thread(
+                ActivityDomain.BRIDGE,
+                download_authorizer.effective_scope,
+                session_id=caller.id,
+                snapshot_id=caller.active_assistant_snapshot_id or "",
+                turn_id=caller.publication_turn_id or lease.turn_id,
+                client_turn_id=lease.turn_id,
+                authorization_type=PRECISE_SEARCH_FULLTEXT,
+                task_context=context,
+            )
+            if (
+                not scope.allowed
+                or bridge_caller(request, sessions, transform_token=download_client_key)
+                is not caller
+                or caller.turn_activity is not activity
+                or caller.active_task_lease is not lease
+                or verified_authorization_context(caller, task_type) != context
+            ):
+                raise ValueError("download_authorization_required")
+        except (OSError, ValueError):
+            return JSONResponse(
+                {"ok": False, "error": "download_authorization_required"}, HTTP_403_FORBIDDEN
+            )
+        token = download_scopes.issue(caller.id, lease.run_id, lease.workspace)
+        if token is None:
+            return JSONResponse(
+                {"ok": False, "error": "download_scope_invalid"}, HTTP_400_BAD_REQUEST
+            )
+        return JSONResponse({"ok": True, "download_scope": token})
 
     @router.post(TASK_OBSERVE_ROUTE)
     async def observe(request: Request) -> JSONResponse:

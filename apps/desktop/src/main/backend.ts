@@ -7,7 +7,14 @@ import {
   type ProcessFamily,
   type FamilyNative,
 } from './family.ts'
-import { desktopDirectoryMaintenance, desktopDirectoryWriter, type DirectoryWriter } from './writer'
+import {
+  assertDirectoryOwnership,
+  desktopDirectoryMaintenance,
+  desktopDownloadPool,
+  desktopFileHandoff,
+  desktopDirectoryWriter,
+  type DirectoryWriter,
+} from './writer'
 import { BackendControl } from './backend-control.ts'
 // backend.ts — spawn + supervise the Python agent backend (`service.cli.serve`).
 //
@@ -36,6 +43,7 @@ import {
 } from 'fs'
 import { tmpdir } from 'os'
 import { dirname, join, resolve, toNamespacedPath } from 'path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { app } from 'electron'
 import {
   TOOL_RESOURCES_ENV,
@@ -82,6 +90,7 @@ import {
   SCHOLARSEED_HOME_ENV,
   SCHOLARSEED_DEFAULT_WORKSPACE_ENV,
   desktopStorage,
+  downloadPoolRoot,
   desktopHome,
 } from './storage'
 import {
@@ -109,6 +118,13 @@ import { isFirstRun, resolveStartupBudgetMs, writeStartupMarker } from './startu
 import { clientVersion, STARTUP_BUILD_NUMBER } from './version'
 import { clientReleaseEnvironment } from './release-report'
 import { createAgentTransport, type AgentTransport } from './agenttransport'
+import {
+  createDownloadBrowserTransport,
+  DOWNLOAD_BROWSER_ENV,
+  DOWNLOAD_CLEANUP_PENDING,
+  DOWNLOAD_SCOPE_KEY_ENV,
+} from './paperdownload.ts'
+import type { DownloadBrowserPort, DownloadBrowserTransport } from './paperdownload.ts'
 import type { StorageLaunchProjection } from './vaultstorage'
 import { stopChildProcess } from './subprocess'
 import type { StorageSelection } from './storage'
@@ -138,6 +154,7 @@ const BACKEND_STARTUP_PHASE = Object.freeze({
   environment: 'environment',
   log: 'backend-log',
   agent: 'agent-transport',
+  download: 'download-transport',
   browser: 'browser-environment',
   texlive: 'texlive-environment',
   control: 'control-listen',
@@ -365,6 +382,7 @@ export interface BackendHandle {
   error: BackendFailure | null
   stopping: boolean
   agentTransport: AgentTransport | null
+  downloadTransport?: DownloadBrowserTransport
   storageLaunch: StorageLaunchProjection | null
 }
 
@@ -390,6 +408,8 @@ export interface BackendStartOptions {
   browserHistoryActions?: NonNullable<Parameters<typeof createAgentTransport>[6]>
   browserSearchAction?: NonNullable<Parameters<typeof createAgentTransport>[7]>
   workbenchToolAction?: NonNullable<Parameters<typeof createAgentTransport>[8]>['workbench']
+  downloadBrowser?: () => DownloadBrowserPort | null
+  downloadReveal?: (tabId: string, sessionId: string) => void
   componentCheck?: NonNullable<Parameters<typeof createAgentTransport>[8]>['componentCheck']
 }
 
@@ -770,6 +790,73 @@ function releaseBackendTexCache(handle: BackendHandle): void {
   backendTexCacheGuards.get(handle)?.close()
   backendTexCacheGuards.delete(handle)
 }
+
+async function drainBackendResources(
+  ...steps: Array<() => void | Promise<unknown>>
+): Promise<void> {
+  const failures = new Set<unknown>()
+  for (const step of steps) {
+    try {
+      await step()
+    } catch (error) {
+      failures.add(error)
+    }
+  }
+  if (failures.size > 1) throw new AggregateError(failures, 'Backend resource cleanup failed')
+  if (failures.size === 1) throw failures.values().next().value
+}
+
+interface DownloadRetirement {
+  pending?: Promise<void>
+  cleanupOnly: boolean
+}
+
+const retiringBackendDownloads = new Map<DownloadBrowserTransport, DownloadRetirement>()
+
+export function retireBackendDownloadTransport(
+  transport: DownloadBrowserTransport | undefined
+): Promise<void> {
+  if (!transport) return Promise.resolve()
+  const retirement = retiringBackendDownloads.get(transport) ?? { cleanupOnly: false }
+  if (retirement.pending) return retirement.pending
+  retirement.pending = Promise.resolve()
+    .then(() => transport.close())
+    .then((result) => {
+      if (result === DOWNLOAD_CLEANUP_PENDING) retirement.cleanupOnly = true
+      else retiringBackendDownloads.delete(transport)
+    })
+    .finally(() => {
+      delete retirement.pending
+    })
+  retiringBackendDownloads.set(transport, retirement)
+  return retirement.pending
+}
+
+export function drainRetiringBackendDownloads(): Promise<void> {
+  return drainBackendResources(
+    ...[...retiringBackendDownloads].map(([transport, retirement]) => () => {
+      const retry = retireBackendDownloadTransport(transport)
+      if (!retirement.cleanupOnly) return retry
+      void retry.catch(() => console.warn('[download-browser] temporary cleanup retry failed'))
+    })
+  )
+}
+
+async function waitForDownloadRetirementBeforeStartup(): Promise<void> {
+  if (!retiringBackendDownloads.size) return
+  const deadline = new AbortController()
+  try {
+    await Promise.race([
+      drainRetiringBackendDownloads(),
+      sleep(SHUTDOWN_DEADLINE_MS, undefined, { signal: deadline.signal, ref: false }).then(() => {
+        throw new Error('Previous download transport retirement timed out')
+      }),
+    ])
+  } finally {
+    deadline.abort()
+  }
+}
+
 export enum BackendStopKind {
   Clean = 'clean',
   FailedExit = 'failed-exit',
@@ -1173,6 +1260,37 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
           )
         : null
     handle.agentTransport = agentTransport
+    if (productConfig.features.browser && options.downloadBrowser) {
+      enterPhase(BACKEND_STARTUP_PHASE.download)
+      try {
+        await waitForDownloadRetirementBeforeStartup()
+        handle.downloadTransport = await createDownloadBrowserTransport({
+          registry: options.downloadBrowser,
+          reveal: (tabId, sessionId) => options.downloadReveal?.(tabId, sessionId),
+          log,
+          handoff: desktopFileHandoff,
+          claimPool: () => {
+            const storage = desktopStorage()
+            const root = downloadPoolRoot(storage, true)
+            const owner = desktopDownloadPool(root)
+            return {
+              ...owner,
+              check() {
+                owner.check()
+                if (downloadPoolRoot(storage) !== root) throw new Error('Download profile changed')
+              },
+            }
+          },
+        })
+      } catch (error) {
+        persist(`[shell] download browser unavailable: ${String(error)}\n`)
+        assertDirectoryOwnership()
+      } finally {
+        log(
+          `[shell] download transport preparation elapsedMs=${Math.round(performance.now() - phaseStartedAt)}\n`
+        )
+      }
+    }
     enterPhase(BACKEND_STARTUP_PHASE.browser)
     const env: NodeJS.ProcessEnv = {
       ...browserEnvironment(
@@ -1279,6 +1397,12 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
       }
     }
     delete env[SCHOLARSEED_AGENT_BROWSER_PORT_ENV]
+    delete env[DOWNLOAD_BROWSER_ENV]
+    delete env[DOWNLOAD_SCOPE_KEY_ENV]
+    if (handle.downloadTransport) {
+      env[DOWNLOAD_BROWSER_ENV] = handle.downloadTransport.environment
+      env[DOWNLOAD_SCOPE_KEY_ENV] = handle.downloadTransport.scopeKey
+    }
     delete env[SCHOLARSEED_AGENT_BROWSER_KEY_ENV]
     delete env[SCHOLARSEED_AGENT_WORKBENCH_PORT_ENV]
     delete env[SCHOLARSEED_AGENT_WORKBENCH_KEY_ENV]
@@ -1396,9 +1520,16 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
     }
     proc.stdout?.setEncoding('utf8').on('data', onData)
     proc.stderr?.setEncoding('utf8').on('data', onData)
-    proc.once('error', (error) => {
+    proc.on('error', (error) => {
+      if (proc.pid !== undefined && proc.exitCode === null && proc.signalCode === null) {
+        persist('[shell] backend child error before observed exit\n')
+        return
+      }
       control.close()
       void agentTransport?.close()
+      void retireBackendDownloadTransport(handle.downloadTransport).catch(() =>
+        persist('[download-browser] cleanup failed\n')
+      )
       const detail = String(error)
       startupDiagnostic = (startupDiagnostic + detail).slice(-BACKEND_STARTUP_DIAGNOSTIC_CHARS)
       persist(`[shell] backend spawn error: ${detail}\n`)
@@ -1408,6 +1539,9 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
       control.close()
       if (activeBackendLaunch === launch) activeBackendLaunch = null
       void agentTransport?.close()
+      void retireBackendDownloadTransport(handle.downloadTransport).catch(() =>
+        persist('[download-browser] cleanup failed\n')
+      )
       persist(`[shell] backend exited code=${code} signal=${signal}\n`)
       resolveExit({ code, signal })
     })
@@ -1566,14 +1700,13 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
     })
     .finally(async () => {
       if (handle.error) diagnostic('failed')
-      if (!handle.proc || handle.stopping) await handle.agentTransport?.close()
-      if (!handle.proc) {
-        try {
-          releaseBackendTexCache(handle)
-        } finally {
-          await finish()
-        }
-      }
+      if (handle.proc) return
+      await drainBackendResources(
+        () => handle.agentTransport?.close(),
+        () => retireBackendDownloadTransport(handle.downloadTransport),
+        () => releaseBackendTexCache(handle),
+        finish
+      )
     })
 
   return handle
@@ -1621,19 +1754,21 @@ async function finishBackendStop(handle: BackendHandle): Promise<BackendStopResu
       backendFamilyResults.set(handle, familyClean)
       backendFamilies.delete(handle)
     }
-    if (stopError) throw stopError
+    if (proc && proc.pid !== undefined && proc.exitCode === null && proc.signalCode === null)
+      throw stopError ?? new Error('backend process exit was not observed')
     // Also join provisioning that was in flight when stop was requested. Its
     // stopping check forbids a late spawn, and its finally closes any early log.
-    await handle.ready
-    await backendDrains.get(handle)
-    await handle.agentTransport?.close()
-    if (!proc || proc.pid === undefined) {
-      releaseBackendTexCache(handle)
-      return NO_BACKEND_STOP
-    }
-    if (proc.exitCode === null && proc.signalCode === null)
-      throw new Error('backend process exit was not observed')
-    releaseBackendTexCache(handle)
+    await drainBackendResources(
+      () => handle.ready,
+      () => backendDrains.get(handle),
+      () => handle.agentTransport?.close(),
+      () => retireBackendDownloadTransport(handle.downloadTransport),
+      () => releaseBackendTexCache(handle),
+      () => {
+        if (stopError) throw stopError
+      }
+    )
+    if (!proc || proc.pid === undefined) return NO_BACKEND_STOP
     const result: BackendStopResult = Object.freeze({
       kind:
         familyClean && proc.exitCode === 0 && proc.signalCode === null
