@@ -133,3 +133,37 @@ func TestReadsLargeReceipt(t *testing.T) {
 		t.Fatalf("receipt text was not preserved: got %d bytes, %v", len(decoded), err)
 	}
 }
+
+func TestObservationUsesOnlyDedicatedContextAndHeader(t *testing.T) {
+	registry := catalog.Load()
+	var op catalog.Operation
+	for _, candidate := range registry.Operations {
+		if candidate.Capability == "task" && candidate.Name == "observe" {
+			op = candidate
+		}
+	}
+	if op.ContextEnv == "" || op.TokenHeader == "" {
+		t.Fatal("missing dedicated observation transport")
+	}
+	var count atomic.Int32
+	grant := server(t, func(response http.ResponseWriter, request *http.Request) {
+		count.Add(1)
+		if request.URL.Path != op.Route || request.Header.Get(op.TokenHeader) != "test-token" || request.Header.Get(registry.Wire.TokenHeader) != "" {
+			t.Error("observation leaked generic authority or used wrong endpoint")
+		}
+		io.WriteString(response, `{"ok":true}`)
+	})
+	if _, err := Execute(context.Background(), registry.Wire, grant, op, []byte("{}"), "id", false); !errors.Is(err, ContextUnavailable) {
+		t.Fatalf("generic context authorized observation: %v", err)
+	}
+	if count.Load() != 0 {
+		t.Fatal("generic context reached server")
+	}
+	grant.ContextEnv = op.ContextEnv
+	if _, err := Execute(context.Background(), registry.Wire, grant, op, []byte("{}"), "id", false); err != nil {
+		t.Fatal(err)
+	}
+	if count.Load() != 1 {
+		t.Fatal("dedicated context did not dispatch once")
+	}
+}

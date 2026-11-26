@@ -15,6 +15,8 @@ type Prerequisite struct {
 }
 
 type Operation struct {
+	ContextEnv    string          `json:"context_env"`
+	TokenHeader   string          `json:"token_header"`
 	Capability    string          `json:"capability"`
 	Name          string          `json:"operation"`
 	Summary       string          `json:"summary"`

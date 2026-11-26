@@ -190,7 +190,11 @@ func run(command *cobra.Command, wire catalog.Wire, op catalog.Operation, values
 	contextFile := command.Flags().Lookup(contextFileFlag)
 	contextPath := contextFile.Value.String()
 	if !contextFile.Changed {
-		contextPath = os.Getenv(wire.ContextEnv)
+		contextEnv := wire.ContextEnv
+		if op.ContextEnv != "" {
+			contextEnv = op.ContextEnv
+		}
+		contextPath = os.Getenv(contextEnv)
 	}
 	var grant client.Grant
 	var err error

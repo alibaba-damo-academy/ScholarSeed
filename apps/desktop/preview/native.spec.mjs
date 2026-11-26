@@ -9764,6 +9764,56 @@ test('native long stream cancellation persists its interrupted answer through ac
   })
 })
 
+test('native subagent demo reconnects and continues the unfinished review assignment', { annotation: previewConsumption('page-conversation', 'conversation-subagents', ['running', 'disconnected', 'reconnecting', 'cancelled', 'recovered', 'completed']) }, async ({}, testInfo) => {
+  await scenario('page-conversation', 'conversation-subagents')
+  await workspaceShortcut('F8')
+  const reconnect = product.waitForRequest(request => {
+    const url = new URL(request.url())
+    return url.pathname.match(CONVERSATION_EXPECTED.route)?.[2] === 'events' && Number(url.searchParams.get('from_seq')) > 0
+  })
+  const first = await conversationSend('请整理文献综述，核查章节证据并规划方法图。')
+  const cards = product.getByTestId('native-activity-subagent_activity')
+  const evidence = cards.filter({ hasText: '章节证据核查' })
+  const figures = cards.filter({ hasText: '方法图规划' })
+  const expandTasks = async turnId => {
+    const process = product.locator(`[data-testid="turn-process"][data-turn-id="${turnId}"]`)
+    for (const id of ['turn-process-trigger', 'turn-activity-trigger']) {
+      const trigger = process.getByTestId(id).first()
+      if (await trigger.getAttribute('aria-expanded') === 'false') await trigger.click()
+    }
+  }
+  await expect(evidence).toBeVisible()
+  await expect(figures).toBeVisible()
+  await expect(product.getByTestId('subagent-elapsed')).toHaveCount(2)
+  await product.screenshot({ path: testInfo.outputPath('subagents-parallel.png') })
+
+  await expect(product.getByText(conversationZh.runtime.transportRetrying, { exact: true })).toBeVisible()
+  await product.screenshot({ path: testInfo.outputPath('subagents-reconnecting.png') })
+  expect(new URL((await reconnect).url()).pathname).toBe(`/api/serve/sessions/${first.sessionId}/events`)
+  await expect(evidence.getByTestId('subagent-elapsed')).toHaveCount(0)
+  await expect(figures.getByTestId('subagent-elapsed')).toHaveCount(1)
+  await conversationStop()
+  await expandTasks(first.turnId)
+  await expect(figures).toBeVisible()
+  await product.screenshot({ path: testInfo.outputPath('subagents-stopped.png'), animations: 'disabled' })
+
+  const second = await conversationSend('继续未完成的综述。')
+  expect(second.sessionId).toBe(first.sessionId)
+  expect(second.turnId).not.toBe(first.turnId)
+  await expect(product.getByText('已复用完成的检查点，正在继续剩余任务。', { exact: false }).first()).toBeVisible()
+  await expect(product.getByText('已汇合章节证据和方法图规划。', { exact: false }).first()).toBeVisible()
+  await expect(product.getByTestId('composer-stop')).not.toBeVisible()
+  await product.reload()
+  await expect(product.getByText('已汇合章节证据和方法图规划。', { exact: false }).first()).toBeVisible()
+  const { history } = await conversationInspection(first.sessionId)
+  const starts = history.activity_events.filter(event => event.type === 'subagent_started')
+  expect(starts.filter(event => event.turn_id === first.turnId)).toHaveLength(2)
+  expect(starts.filter(event => event.turn_id === second.turnId).map(event => event.data.display_name)).toEqual(['方法图规划'])
+  await expandTasks(second.turnId)
+  await expect(figures.last()).toBeVisible()
+  await product.screenshot({ path: testInfo.outputPath('subagents-resumed.png'), animations: 'disabled' })
+})
+
 test('native diagnostics link interrupted and reconnected conversation streams to the actual cursor', async ({}, testInfo) => {
   await scenario('page-conversation', 'conversation-recovery')
   const question = '模拟断流后核对诊断关联'

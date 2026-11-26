@@ -176,6 +176,7 @@ from service.platform.vocabulary import (
     BRIDGE_SOCKET_ENV,
     BRIDGE_TOKEN_ENV,
     INTERNAL_BASE_URL_ENV,
+    OBSERVATION_ENVIRONMENT_KEYS,
 )
 from service.settings.capabilities import REASONING_EFFORT_LEVELS
 
@@ -1887,6 +1888,8 @@ class LiveSessionService:
         )
         if live.cli_context is not None:
             execution_environment.update(live.cli_context.environment)
+        if live.observation_context is not None:
+            execution_environment.update(live.observation_context.environment)
         launch_secrets, secret_port = _launch_secret_contract(
             launch_environment,
             execution_environment=execution_environment,
@@ -2812,6 +2815,7 @@ class LiveSessionService:
             BRIDGE_TOKEN_ENV,
             BRIDGE_SOCKET_ENV,
             INTERNAL_BASE_URL_ENV,
+            *OBSERVATION_ENVIRONMENT_KEYS,
             BRIDGE_CONTEXT_ENV,
         }
         return {
