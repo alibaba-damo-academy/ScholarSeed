@@ -28,6 +28,7 @@ component-build-fastcdc = ["pip==26.2.1", "poetry-core==2.5.0", "setuptools==84.
 desktop = [
     # Preserve the published r3 runtime independently of the wheel builder.
     "packaging==26.2",
+    "filelock==3.32.5",
     "pip>=25",
     "jieba==0.42.1",
     "matplotlib==3.10.8",

@@ -3292,6 +3292,14 @@ declare module 'i18next' {
             "duration": "本轮用时 {{duration}}"
         },
         "subagent": {
+            "priorAttempt": "第 {{number}} 次执行",
+            "attemptStatus": {
+                "running": "执行中",
+                "interrupted": "已中断",
+                "failed": "失败",
+                "completed": "已完成",
+                "unconfirmed": "状态待确认"
+            },
             "running": "执行中",
             "numbered": "子代理 {{number}}",
             "named": "子代理 · {{name}}",
@@ -3306,6 +3314,8 @@ declare module 'i18next' {
             },
             "waiting": "等待回应",
             "elapsed": "已运行 {{duration}}",
+            "duration": "用时 {{duration}}",
+            "observedDuration": "已观测 {{duration}}",
             "lastObserved": "最近确认：{{activity}} · {{age}}前",
             "action": {
                 "message": "生成回复",
