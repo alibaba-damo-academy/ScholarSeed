@@ -10,10 +10,12 @@ import {
   repairInstalledUpdate,
 } from './repair.ts'
 import { verifyApplication } from './terminal.ts'
+import { installationFromImage } from './repairimage.ts'
 import { beginDomains } from '../../native/domains.cjs'
 import { removeLegacyCoordination } from '../../native/registry.cjs'
 import {
   ensureRepairLaunchDirectory,
+  pendingOrphanRecovery,
   type RecoveryNative,
   type TerminalRestorationRuntime,
 } from './restoration.ts'
@@ -84,6 +86,7 @@ import {
   observeUpdateLaunch,
   pruneUpdateLaunchDirectories,
   restoreUpdateLaunch,
+  updateLaunchContextPath,
 } from './relaunch.ts'
 import { SCHOLARSEED_HOME_ENV } from './storage'
 import { DEFAULT_LANGUAGE } from '../localization/catalog'
@@ -325,7 +328,13 @@ import { findCallbackUrl, handoffFingerprint, parseCallbackUrl } from './handoff
 import { callbackTimingLine, findCallbackTiming } from './handoff-timing'
 import { processIntegrityLevel } from './integrity'
 import { showStartupScreen, type StartupScreen } from './startup'
-import { MacStartupAdmissionError, recoverStartupAdmission, reportMacRepair } from './admission'
+import {
+  MacStartupAdmissionError,
+  recoverStartupAdmission,
+  reportMacRepair,
+  confirmImageRetirement,
+  reportImageRepairFailure,
+} from './admission'
 import * as updater from './updater'
 import { STARTUP_BUILD_NUMBER, clientVersion, isNewerRelease } from './version'
 import { clientReleaseForLogin } from './release-report'
@@ -341,6 +350,7 @@ import {
   UNSUPPORTED_UPDATE_ARCH,
   UPDATE_HEALTH_CHANNEL,
   updateCandidateKey,
+  updateHandoffBlocked,
 } from '../updates'
 import { AuthorizationScope, PathAuthorizer, isAuthorizationScope } from './authorization'
 import { saveFileCopy, savePathCopy, SAVE_COPY_SENDER_ERROR } from './save'
@@ -873,6 +883,33 @@ function currentUpdateSnapshot(): UpdateSnapshot {
 // Once native preparation owns a candidate, only its exact receipt can activate.
 const updateChecks = new UpdateChecks(async () => {
   const result = await updater.checkForUpdate(pushLog)
+  const blocked = currentUpdateSnapshot()
+  if (
+    process.platform === MACOS_PLATFORM &&
+    blocked.errorOrigin === 'preparation' &&
+    updateHandoffBlocked(blocked.errorFallback) &&
+    !completeUpdateLaunch &&
+    !macShutdownReady &&
+    !updatePreparation.running &&
+    !previewPolicyChanging &&
+    !updateInstallAbort &&
+    !updateRestartRequested &&
+    !updateInstallationInProgress &&
+    !macMaintenanceUncertain
+  ) {
+    if (updater.macPreparationRecoveryPending()) await updater.recoverMacPreparation(pushLog)
+    const handoff = await updater.inspectMacPreparationHandoff(pushLog, 'observe')
+    if (currentUpdateSnapshot() === blocked) {
+      if (handoff && handoff !== 'pending') {
+        publishUpdateSnapshot({ phase: 'idle', currentVersion: app.getVersion() })
+      } else {
+        const errorFallback =
+          handoff === 'pending' ? 'activation_pending' : 'activation_recovery_required'
+        if (blocked.errorFallback !== errorFallback)
+          publishUpdateSnapshot({ ...blocked, errorFallback })
+      }
+    }
+  }
   if (
     result.previewRevision !== undefined &&
     updater.isCurrentPreviewResult(result) &&
@@ -882,7 +919,7 @@ const updateChecks = new UpdateChecks(async () => {
     !updateInstallationInProgress &&
     !macMaintenanceUncertain &&
     !updater.macHandoffCommitted() &&
-    currentUpdateSnapshot().errorFallback !== 'activation_recovery_required'
+    !updateHandoffBlocked(currentUpdateSnapshot().errorFallback)
   ) {
     const candidate = currentUpdateSnapshot().candidate
     if (
@@ -925,7 +962,7 @@ function requirePreviewPolicyChange(): void {
     updateRestartRequested ||
     macMaintenanceUncertain ||
     updater.macHandoffCommitted() ||
-    currentUpdateSnapshot().errorFallback === 'activation_recovery_required'
+    updateHandoffBlocked(currentUpdateSnapshot().errorFallback)
   )
     throw new Error('Update installation is busy')
 }
@@ -1023,7 +1060,7 @@ function publishUpdateCheckResult(result: UpdateCheckResult): UpdateSnapshot {
   if (
     installationBlocksUpdateCheck() ||
     snapshot.phase === 'manual' ||
-    snapshot.errorFallback === 'activation_recovery_required'
+    updateHandoffBlocked(snapshot.errorFallback)
   )
     return snapshot
   const latest = result.has_update ? result.latest : null
@@ -1407,12 +1444,15 @@ const updatePreparation = new UpdatePreparation(
     })
     const windows = process.platform === WINDOWS_PLATFORM
     const snapshot = currentUpdateSnapshot()
-    const retainedCandidate =
-      snapshot.phase === 'ready' &&
-      process.platform === MACOS_PLATFORM &&
-      snapshot.candidate?.id !== candidate.id
-        ? snapshot.candidate
-        : undefined
+    const activeCandidate =
+      process.platform !== MACOS_PLATFORM
+        ? undefined
+        : snapshot.phase === 'ready'
+          ? snapshot.candidate
+          : updater.macHandoffReady()
+            ? retainedUpdateReady()?.meta
+            : undefined
+    const retainedCandidate = activeCandidate?.id !== candidate.id ? activeCandidate : undefined
     let windowsStage: WindowsPreparationStage | 'preview-candidate' = 'preview-candidate'
     let errorOrigin: 'download' | 'preparation' = windows ? 'preparation' : 'download'
     const progress = (next: UpdateProgress): void => {
@@ -1457,6 +1497,21 @@ const updatePreparation = new UpdatePreparation(
     try {
       await updater.validatePreviewCandidate(candidate, pushLog, signal)
       if (!isCurrent()) return false
+      if (
+        activeCandidate &&
+        snapshot.phase !== 'ready' &&
+        updater.macPreparationReady(activeCandidate)
+      ) {
+        if (activeCandidate.id === candidate.id) return publishMacReady(activeCandidate)
+        publishUpdateSnapshot({
+          ...currentUpdateSnapshot(),
+          phase: 'ready',
+          candidate: activeCandidate,
+          error: undefined,
+          errorOrigin: undefined,
+          errorFallback: undefined,
+        })
+      }
       if (retainedCandidate) {
         const canPromote = (): boolean => {
           const current = currentUpdateSnapshot()
@@ -1557,15 +1612,43 @@ const updatePreparation = new UpdatePreparation(
             phase: 'failed',
             candidate,
             errorOrigin: 'preparation',
-            errorFallback: 'preparation_failed',
+            errorFallback: 'activation_recovery_required',
             installation: undefined,
           })
           return false
         }
       }
+      const handoff = await updater.inspectMacPreparationHandoff(
+        pushLog,
+        completeUpdateLaunch || macShutdownReady ? 'preserve' : 'prepare',
+        candidate
+      )
+      if (!isCurrent()) return false
+      if (!handoff || handoff === 'pending') {
+        const errorFallback =
+          handoff === 'pending' ? 'activation_pending' : 'activation_recovery_required'
+        record('finish', errorFallback)
+        publishUpdateSnapshot({
+          ...currentUpdateSnapshot(),
+          phase: 'failed',
+          candidate,
+          error: undefined,
+          errorOrigin: 'preparation',
+          errorFallback,
+          installation: undefined,
+        })
+        return false
+      }
       if (!preparationPolicy) updater.supersedeStagedUpdate(candidate, pushLog)
       publishUpdateSnapshot({ phase: 'downloading', currentVersion: app.getVersion(), candidate })
-      const staged = await updater.stageUpdate(candidate, progress, pushLog, signal)
+      const staged = await updater.stageUpdate(
+        candidate,
+        progress,
+        pushLog,
+        signal,
+        undefined,
+        handoff
+      )
       if (!isCurrent()) {
         record('finish', 'interrupted')
         return false
@@ -1592,9 +1675,7 @@ const updatePreparation = new UpdatePreparation(
         progress,
         pushLog,
         signal,
-        // A failed source must retain its handoff while its original launch
-        // context can still be needed to resume before workbench readiness.
-        completeUpdateLaunch ? undefined : macStartupDecision,
+        handoff.startup,
         attempt.origin === 'manual'
       )
       if (!isCurrent()) {
@@ -3874,10 +3955,7 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
               )
                 return saved
               const current = currentUpdateSnapshot()
-              if (
-                current.errorOrigin === 'install' ||
-                current.errorFallback === 'activation_recovery_required'
-              )
+              if (current.errorOrigin === 'install' || updateHandoffBlocked(current.errorFallback))
                 return saved
               const retained = preparationPolicy ? retainedUpdateReady() : null
               if (retained) {
@@ -4367,7 +4445,10 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
         reason: updater.archType() ? LOCAL_LANE_UPDATE_REASON : UNSUPPORTED_UPDATE_ARCH,
       })
     }
-    if (!currentUpdateSnapshot().candidate)
+    if (
+      !currentUpdateSnapshot().candidate &&
+      !updateHandoffBlocked(currentUpdateSnapshot().errorFallback)
+    )
       publishUpdateSnapshot({
         ...currentUpdateSnapshot(),
         phase: 'checking',
@@ -4388,7 +4469,8 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
         policyRevision !== updater.previewPolicyRevision() ||
         updateInstallAbort ||
         updateRestartRequested ||
-        currentUpdateSnapshot().errorOrigin === 'install'
+        currentUpdateSnapshot().errorOrigin === 'install' ||
+        updateHandoffBlocked(currentUpdateSnapshot().errorFallback)
       )
         return currentUpdateSnapshot()
       return publishUpdateSnapshot({
@@ -4422,7 +4504,7 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
           : null
     if (
       previewPolicyChanging ||
-      snapshot.errorFallback === 'activation_recovery_required' ||
+      updateHandoffBlocked(snapshot.errorFallback) ||
       !requestedCandidate ||
       !['available', 'failed', 'ready'].includes(snapshot.phase) ||
       (snapshot.phase === 'ready' && requestedCandidate.id === snapshot.candidate?.id) ||
@@ -4466,7 +4548,7 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
       if (
         previewPolicyChanging ||
         snapshot.phase !== 'ready' ||
-        snapshot.errorFallback === 'activation_recovery_required' ||
+        updateHandoffBlocked(snapshot.errorFallback) ||
         updateInstallAbort ||
         updateRestartRequested
       ) {
@@ -5920,28 +6002,92 @@ function relaunchRepairedUpdate(result: Awaited<ReturnType<typeof repairInstalle
   app.exit(0)
 }
 
+function pendingImageRepair():
+  | { target: string; mode: ReturnType<typeof updateRepairMode>; requestId?: string }
+  | { error: unknown }
+  | null {
+  const application = applicationBundle(app.getPath('exe'))
+  const target = installationFromImage(application)
+  if (!target) return null
+  const coordinator = coordinationRoot()
+  const { expectedTeam } = repairBaseScope()
+  // Discovery selects the target. Repair independently verifies it and the native transaction.
+  try {
+    const intent = pendingOrphanRecovery(
+      { application: target, coordinator, expectedTeam, toolDirectory: application },
+      userInfo().uid
+    )
+    if (intent?.recovery) return { target, mode: intent.recovery, requestId: intent.requestId }
+  } catch (error) {
+    return { error }
+  }
+  return existsSync(updateLaunchContextPath(coordinator, target))
+    ? { target, mode: 'orphan' }
+    : null
+}
+
+async function performUpdateRepair(
+  target: string,
+  recovery: ReturnType<typeof updateRepairMode>,
+  selection: ReturnType<typeof updateRepairSelection>,
+  resumeRequestId?: string,
+  automatic?: true
+): Promise<void> {
+  await reportMacRepair('begin', Boolean(selection))
+  try {
+    const result = await repairInstalledUpdate(
+      {
+        ...repairBaseScope(),
+        application: target,
+        selection,
+        recovery,
+        resumeRequestId,
+        automatic,
+      },
+      repairRuntime()
+    )
+    await reportMacRepair('completed', Boolean(selection), result)
+    relaunchRepairedUpdate(result)
+  } catch (error) {
+    await reportMacRepair('failed', Boolean(selection), undefined, error)
+    throw error
+  }
+}
+
 async function startDesktop(): Promise<void> {
   const repairMode = updateRepairMode(process.argv)
   const repairTarget = updateRepairTarget(process.argv, process.platform, app.isPackaged)
-  if (repairTarget) {
-    const selection = updateRepairSelection(process.argv)
-    await reportMacRepair('begin', Boolean(selection))
-    try {
-      const result = await repairInstalledUpdate(
-        {
-          ...repairBaseScope(),
-          application: repairTarget,
-          selection,
-          recovery: repairMode,
-        },
-        repairRuntime()
-      )
-      await reportMacRepair('completed', Boolean(selection), result)
-      relaunchRepairedUpdate(result)
+  if (repairTarget)
+    return performUpdateRepair(repairTarget, repairMode, updateRepairSelection(process.argv))
+  if (process.platform === 'darwin' && app.isPackaged && !headless) {
+    const image = pendingImageRepair()
+    if (image) {
+      try {
+        if ('error' in image) throw image.error
+        if (image.mode === 'retire' && !(await confirmImageRetirement(image.target))) {
+          app.exit(0)
+          return
+        }
+        await performUpdateRepair(
+          image.target,
+          image.mode,
+          undefined,
+          image.requestId,
+          image.mode === 'orphan' ? true : undefined
+        )
+      } catch (error) {
+        const config = resolveProductConfig(pushLog)
+        try {
+          await reportImageRepairFailure(
+            error,
+            config.feedbackBaseUrl,
+            clientVersion(app.getVersion(), config.buildNumber)
+          )
+        } finally {
+          app.exit(1)
+        }
+      }
       return
-    } catch (error) {
-      await reportMacRepair('failed', Boolean(selection), undefined, error)
-      throw error
     }
   }
   if (process.platform === 'darwin' || process.platform === 'win32') {

@@ -18,7 +18,7 @@ import {
   type HandoffAuthorization,
 } from './update-authorization.ts'
 import { WindowsHandoffCancelled, WindowsHandoffExitUnconfirmed } from './transfer.ts'
-import type { LatestVersionMeta, UpdateSnapshot } from '../updates.ts'
+import { updateHandoffBlocked, type LatestVersionMeta, type UpdateSnapshot } from '../updates.ts'
 
 // Contract-test the real IPC handler with controlled installation boundaries;
 // this does not substitute for packaged update acceptance.
@@ -162,6 +162,9 @@ const preparationWorker = ts.transpileModule(
 for (const outcome of [
   'ready',
   'manual-ready',
+  'manual-blocked',
+  'background-blocked',
+  'native-active',
   'missing-receipt',
   'storage-exhausted',
   'candidate-replaced',
@@ -171,7 +174,9 @@ for (const outcome of [
     const snapshots: UpdateSnapshot[] = []
     let current = true
     let ready = false
-    const manual = outcome === 'manual-ready' || outcome === 'storage-exhausted'
+    const manual =
+      outcome === 'manual-ready' || outcome === 'manual-blocked' || outcome === 'storage-exhausted'
+    let staged = 0
     let request: { id: string; allowInteraction: boolean } | undefined
     let finishNative!: () => void
     const nativeGate = new Promise<void>((resolve) => {
@@ -184,6 +189,7 @@ for (const outcome of [
     const worker = runInNewContext(preparationWorker, {
       app: { getVersion: () => '0.2.0' },
       currentUpdateSnapshot: () => ({ phase: 'preparing', candidate: release }),
+      MACOS_PLATFORM: 'darwin',
       completeUpdateLaunch: undefined,
       macShutdownReady: false,
       macStartupDecision: undefined,
@@ -200,7 +206,17 @@ for (const outcome of [
         logUpdateEvent: () => {},
         resolveDesktopConfig: () => ({ buildNumber: '202610120900' }),
         validatePreviewCandidate: async () => {},
-        stageUpdate: async () => ({ ok: true, ready: { meta: release } }),
+        stageUpdate: async () => {
+          staged++
+          return { ok: true, ready: { meta: release } }
+        },
+        macHandoffReady: () => false,
+        inspectMacPreparationHandoff: async () =>
+          outcome.endsWith('-blocked')
+            ? null
+            : outcome === 'native-active'
+              ? 'pending'
+              : { publish: () => true },
         prepareMacUpdate: async (
           id: string,
           _progress: unknown,
@@ -227,6 +243,16 @@ for (const outcome of [
       isCurrent: () => current,
       signal: new AbortController().signal,
     })
+    if (outcome.endsWith('-blocked') || outcome === 'native-active') {
+      assert.equal(await pending, false)
+      assert.equal(staged, 0)
+      assert.equal(request, undefined)
+      assert.equal(
+        snapshots.at(-1)?.errorFallback,
+        outcome === 'native-active' ? 'activation_pending' : 'activation_recovery_required'
+      )
+      return
+    }
     await started
     assert.deepEqual(request, { id: release.id, allowInteraction: manual })
     assert.ok(snapshots.every((snapshot) => snapshot.phase !== 'ready'))
@@ -250,6 +276,7 @@ for (const outcome of [
 
 for (const outcome of [
   'promoted',
+  'restored-view',
   'failed',
   'exception',
   'receipt-lost',
@@ -261,7 +288,10 @@ for (const outcome of [
       next = candidate('202610131001')
     let active = first
     let receiptLost = false
-    let snapshot: UpdateSnapshot = { phase: 'ready', currentVersion: '0.2.0', candidate: first }
+    let snapshot: UpdateSnapshot =
+      outcome === 'restored-view'
+        ? { phase: 'available', currentVersion: '0.2.0', candidate: next }
+        : { phase: 'ready', currentVersion: '0.2.0', candidate: first }
     const publications: string[] = []
     const events: { event: string; result?: string; diagnostic?: { message: string } }[] = []
     let began!: () => void, finish!: () => void
@@ -288,6 +318,7 @@ for (const outcome of [
       publishUpdateProgress: () => assert.fail('background progress replaced the restart action'),
       requireDesktopWorkbench: () => {},
       runBackgroundUpdateCheck: () => {},
+      retainedUpdateReady: () => ({ meta: active }),
       updateInstallAbort: null,
       appQuitting: false,
       updateRestartRequested: false,
@@ -298,6 +329,7 @@ for (const outcome of [
         logUpdateEvent: (_log: unknown, event: (typeof events)[number]) => events.push(event),
         resolveDesktopConfig: () => ({ buildNumber: '202610120900' }),
         validatePreviewCandidate: async () => {},
+        macHandoffReady: () => true,
         macPreparationReady: (candidate: LatestVersionMeta) =>
           !receiptLost && candidate.id === active.id,
         prepareMacSuccessor: async (
@@ -366,12 +398,19 @@ for (const outcome of [
       )
       return
     }
-    const expected = outcome === 'promoted' ? next : first
+    const expected = outcome === 'promoted' || outcome === 'restored-view' ? next : first
     assert.equal(active.id, expected.id)
     assert.equal(snapshot.phase, 'ready')
     assert.equal(snapshot.candidate?.id, expected.id)
-    assert.equal(snapshot.readyOrigin, outcome === 'promoted' ? first.id : undefined)
-    assert.deepEqual(publications, ['promoted', 'archive-limit'].includes(outcome) ? [next.id] : [])
+    assert.equal(snapshot.readyOrigin, expected === next ? first.id : undefined)
+    assert.deepEqual(
+      publications,
+      outcome === 'restored-view'
+        ? [first.id, next.id]
+        : ['promoted', 'archive-limit'].includes(outcome)
+          ? [next.id]
+          : []
+    )
     if (outcome === 'promoted')
       assert.equal(
         queue.claim(first, () => active.id === first.id),
@@ -432,6 +471,7 @@ for (const windows of [false, true]) {
         macShutdownReady: false,
         previewPolicyChanging: false,
         updateChecks: { isCurrent: () => true },
+        updateHandoffBlocked,
         updateDebugArguments: () => [],
         preparationPolicy: undefined,
         latestUpdateCandidate: null,
@@ -1046,6 +1086,7 @@ for (const failure of [
         bundleId: 'com.scholarseed.desktop',
         buildNumber: '202610130001',
       }),
+      updateHandoffBlocked,
       persistUpdateLaunch: () => {
         events.push('context')
         return () => {}

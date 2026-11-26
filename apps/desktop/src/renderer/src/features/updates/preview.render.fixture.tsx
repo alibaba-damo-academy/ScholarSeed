@@ -81,7 +81,12 @@ createRoot(document.getElementById('root')!).render(
         >
           <PreviewUpdates
             state={{
-              phase: query.has('installing') ? 'installing' : 'idle',
+              phase: query.has('pending')
+                ? 'failed'
+                : query.has('installing')
+                  ? 'installing'
+                  : 'idle',
+              errorFallback: query.has('pending') ? 'activation_pending' : undefined,
               currentVersion: '0.2.0',
             }}
           />

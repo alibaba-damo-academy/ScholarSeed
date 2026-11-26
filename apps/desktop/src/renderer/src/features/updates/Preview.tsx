@@ -5,6 +5,7 @@ import { releaseNotesOf } from './state'
 import {
   isPreviewUpdateChannel,
   updateCandidateKey,
+  updateHandoffBlocked,
   type PreviewUpdateLine,
   type PreviewUpdatePolicy,
   type PreviewUpdateScope,
@@ -52,7 +53,7 @@ function PreviewControls({ state }: { state: UpdateSnapshot | null }): React.JSX
     state?.phase === 'installing' ||
     state?.phase === 'restarting' ||
     state?.phase === 'unsupported' ||
-    state?.errorFallback === 'activation_recovery_required'
+    updateHandoffBlocked(state?.errorFallback)
   )
   const candidate = lines.find((item) => item.latest.id === selected)?.latest
 

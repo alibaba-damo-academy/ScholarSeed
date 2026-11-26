@@ -3,6 +3,8 @@ import test, { mock } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { createContext, runInContext } from 'node:vm'
 import ts from 'typescript'
+import { repairFailureEvidence } from './restoration.ts'
+import { sendFeedbackForm } from './submission.ts'
 
 const source = readFileSync(new URL('./admission.ts', import.meta.url), 'utf8')
 const text = {
@@ -15,7 +17,7 @@ const text = {
 }
 
 function fixture(
-  responses: number[],
+  responses: (number | Promise<number>)[],
   failDialog = false,
   failRelaunch = false,
   platform = 'darwin'
@@ -26,6 +28,9 @@ function fixture(
   const copies: string[] = []
   const errors: string[] = []
   const systemLogs: string[][] = []
+  const reports: FormData[] = []
+  const feedbackId = '1795680000_0123abcd'
+  let reportReply: Response | Error = Response.json({ ok: true, id: feedbackId })
   const notifications: Record<string, unknown>[] = []
   const notificationInstances: { listeners: Map<string, () => void> }[] = []
   const timerCancellations: unknown[] = []
@@ -77,7 +82,7 @@ function fixture(
           dialogs.push(options)
           if (failDialog) throw new Error('native dialog failed')
           assert.ok(responses.length, 'unexpected extra recovery prompt')
-          return { response: responses.shift() }
+          return { response: await responses.shift() }
         },
         showErrorBox: (title: string, detail: string) => errors.push(`${title}: ${detail}`),
       },
@@ -88,8 +93,17 @@ function fixture(
         installing: 'installing',
         restoring: 'restoring',
         unconfirmed: 'unconfirmed',
+        resumeRetirement: 'Resume the interrupted repair?',
+        resumeRepair: 'Resume repair',
+        repairStopped: 'Repair stopped',
+        repairReportDetail: 'Send limited diagnostics?',
+        repairSend: 'Send',
+        repairSent: 'Report sent',
+        repairUnsent: 'Report could not be sent',
       }),
     },
+    './restoration.ts': { repairFailureEvidence },
+    './submission.ts': { sendFeedbackForm },
     './redaction': { redactDiagnosticError: () => ({ message: 'redacted failure' }) },
     'node:child_process': {
       execFile: async (executable: string, args: string[]) => {
@@ -104,6 +118,17 @@ function fixture(
   const exports: Record<string, unknown> = {}
   const context = createContext({
     exports,
+    Error,
+    FormData,
+    fetch: async (url: string, init: RequestInit) => {
+      assert.equal(url, 'https://feedback.example/api/v1/feedback/submit')
+      assert.equal(init.method, 'POST')
+      assert.equal(new Headers(init.headers).has('authorization'), false)
+      assert.ok(init.body instanceof FormData)
+      reports.push(init.body)
+      if (reportReply instanceof Error) throw reportReply
+      return reportReply
+    },
     process: {
       platform,
       arch: 'arm64',
@@ -144,6 +169,20 @@ function fixture(
     )
   }
   return {
+    confirmRetirement: exports.confirmImageRetirement as (target: string) => Promise<boolean>,
+    reportRepair: (error: unknown) =>
+      (
+        exports.reportImageRepairFailure as (
+          error: unknown,
+          base: string,
+          version: string
+        ) => Promise<void>
+      )(error, 'https://feedback.example', '0.4.0-202611260001'),
+    reports,
+    feedbackId,
+    respond: (reply: Response | Error) => {
+      reportReply = reply
+    },
     repairDiagnostic: exports.reportMacRepair as (
       stage: string,
       hasSelection: boolean,
@@ -191,10 +230,118 @@ test('repair entry diagnostics use only the OS logger and allowlisted fields bef
   assert.equal(records[0].hasSelection, true)
   assert.equal(records[1].requestId, 'a'.repeat(64))
   assert.equal(records[1].targetBuild, '202611101000')
-  assert.equal(records[2].error.message, 'redacted failure')
+  assert.equal(records[2].error, undefined)
   assert.equal(JSON.stringify(records).includes('/private/home'), false)
   assert.deepEqual(current.actions, [])
   assert.equal(current.dialogs.length, 0)
+})
+
+test('confirmation for a pending retirement waits for Electron and shows the installed target', async () => {
+  const target = '/Applications/ScholarSeed.app'
+  for (const response of [0, 1]) {
+    const current = fixture([response])
+    const pending = current.confirmRetirement(target)
+    assert.equal(current.dialogs.length, 0)
+    current.ready()
+    assert.equal(await pending, response === 0)
+    assert.equal(current.dialogs[0].message, 'Resume the interrupted repair?')
+    assert.deepEqual(Array.from(current.dialogs[0].buttons as string[]), ['Resume repair', 'quit'])
+    assert.equal(current.dialogs[0].detail, target)
+    assert.equal(current.dialogs[0].cancelId, 1)
+    assert.equal(current.reports.length, 0)
+  }
+})
+
+test('the repair failure dialog waits for Electron and sends nothing while undecided or after declining', async () => {
+  let decline!: (response: number) => void
+  const choice = new Promise<number>((resolve) => {
+    decline = resolve
+  })
+  const current = fixture([choice])
+  const pending = current.reportRepair(new Error('sensitive'))
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  assert.equal(current.dialogs.length, 0)
+  assert.deepEqual(current.reports, [])
+  current.ready()
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  assert.equal(current.dialogs.length, 1)
+  assert.equal(current.dialogs[0].message, 'Repair stopped')
+  assert.deepEqual(current.reports, [])
+  decline(1)
+  await pending
+  assert.equal(current.dialogs.length, 1)
+  assert.equal(current.dialogs[0].defaultId, 1)
+  assert.equal(current.dialogs[0].cancelId, 1)
+  assert.deepEqual(current.reports, [])
+})
+
+test('confirmed repair diagnostics send only allowlisted fields and show the feedback receipt', async () => {
+  const current = fixture([0, 0])
+  current.ready()
+  const error = Object.assign(new Error('path=/Users/private/workspace?token=private'), {
+    code: 'qualification_refused',
+    nativeCode: 'ERR_TERMINAL_PARK',
+    phase: 'qualification',
+    systemCode: 16,
+    mutationPerformed: false,
+    committed: false,
+    home: '/Users/private',
+    token: 'private',
+  })
+  await current.reportRepair(error)
+  const report = current.reports[0]
+  assert.deepEqual([...report.keys()].sort(), [
+    'client_arch',
+    'client_platform',
+    'client_version',
+    'description',
+  ])
+  assert.deepEqual(JSON.parse(String(report.get('description'))), {
+    event: 'mac-update-repair',
+    code: 'qualification_refused',
+    nativeCode: 'ERR_TERMINAL_PARK',
+    phase: 'qualification',
+    systemCode: 16,
+    mutationPerformed: false,
+    committed: false,
+  })
+  assert.equal(current.dialogs[1].detail, current.feedbackId)
+  assert.equal(current.dialogs[1].message, 'Report sent')
+})
+
+test('unknown error fields and a repair-looking private message stay out of reports', async () => {
+  const current = fixture([0, 0])
+  current.ready()
+  await current.reportRepair(
+    Object.assign(new Error('ERR_UPDATE_REPAIR_EXAMPLETOKEN'), {
+      code: 'PersonalIdentifier',
+      nativeCode: 'ERR_TERMINAL_EXAMPLETOKEN',
+      phase: 'PRIVATE',
+      systemCode: 123456789,
+    })
+  )
+  assert.deepEqual(JSON.parse(String(current.reports[0].get('description'))), {
+    event: 'mac-update-repair',
+  })
+})
+
+test('failed transport and invalid feedback IDs show the localized failure without server text', async () => {
+  for (const reply of [
+    new Error('private transport error'),
+    Response.json({ id: '/private/report\nretry' }),
+    Response.json({ id: '' }),
+  ]) {
+    const current = fixture([0, 0])
+    current.ready()
+    current.respond(reply)
+    await current.reportRepair(new Error('ERR_UPDATE_REPAIR_SCOPE'))
+    assert.equal(
+      JSON.parse(String(current.reports[0].get('description'))).reason,
+      'ERR_UPDATE_REPAIR_SCOPE'
+    )
+    assert.equal(current.dialogs[1].message, 'Report could not be sent')
+    assert.equal(current.dialogs[1].detail, undefined)
+  }
 })
 
 test('admission recovery waits for app readiness and quit is the Escape/close action', async () => {
