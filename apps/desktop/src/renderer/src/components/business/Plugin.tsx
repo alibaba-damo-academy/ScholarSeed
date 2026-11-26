@@ -52,9 +52,9 @@ export function PluginPreviewDialog({
     >
       <DialogPortal>
         <DialogContent
-          className="w-[var(--vds-preview-width)] !z-[var(--vds-z-modal-nested)]"
-          overlayClassName="!z-[var(--vds-z-modal-nested-overlay)]"
-          portalClassName="z-[var(--vds-z-modal-interaction)]"
+          className="w-[var(--preview-width)] !z-[var(--z-modal-nested)]"
+          overlayClassName="!z-[var(--z-modal-nested-overlay)]"
+          portalClassName="z-[var(--z-modal-interaction)]"
           data-testid="plugin-preview-dialog"
         >
           <DialogHeader>
@@ -121,10 +121,7 @@ function PreviewPages({ mount }: { mount: PluginMount }): React.JSX.Element {
   const [revision, setRevision] = useState(0)
   const component = mount.descriptor.components[page - 1]
   return (
-    <div
-      className="grid min-w-0 gap-[var(--vds-space-3)]"
-      data-testid="plugin-conversation-preview"
-    >
+    <div className="grid min-w-0 gap-[var(--space-3)]" data-testid="plugin-conversation-preview">
       <p>{t('plugin.sample')}</p>
       {mount.ui && (
         <p data-testid="preview-ui-release">
@@ -134,7 +131,7 @@ function PreviewPages({ mount }: { mount: PluginMount }): React.JSX.Element {
           })}
         </p>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-[var(--vds-space-2)]">
+      <div className="flex flex-wrap items-center justify-between gap-[var(--space-2)]">
         <span data-testid="preview-page" aria-live="polite">
           {t('plugin.page', { page, count: mount.descriptor.components.length })}
         </span>
@@ -199,8 +196,8 @@ function Scenario({
     : 'plugin.customComponent'
   return (
     <Card data-testid="preview-component" data-component={component.id}>
-      <CardHeader className="grid-cols-[minmax(0,1fr)_auto] items-center gap-[var(--vds-space-2)]">
-        <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
+      <CardHeader className="grid-cols-[minmax(0,1fr)_auto] items-center gap-[var(--space-2)]">
+        <div className="flex min-w-0 flex-wrap items-center gap-[var(--space-2)]">
           <CardTitle>{component.id}</CardTitle>
           <Badge data-testid="preview-origin" tone="neutral">
             {t(origin)}
@@ -212,10 +209,10 @@ function Scenario({
       </CardHeader>
       <CardContent
         key={revision}
-        className="grid max-h-[var(--vds-preview-content-max-height)] gap-[var(--vds-space-3)] overflow-auto"
+        className="grid max-h-[var(--preview-content-max-height)] gap-[var(--space-3)] overflow-auto"
       >
         {scenario.cases?.length ? (
-          <div className="flex flex-wrap gap-[var(--vds-space-2)]">
+          <div className="flex flex-wrap gap-[var(--space-2)]">
             {scenario.cases.map((variant, index) => (
               <Button
                 key={variant.label}
@@ -281,7 +278,7 @@ function ScenarioContent({
     null
   )
   const sampleView = viewer && (
-    <section data-testid="preview-viewer" className="grid gap-[var(--vds-space-3)]">
+    <section data-testid="preview-viewer" className="grid gap-[var(--space-3)]">
       <Button variant="outline" onClick={() => setViewer(null)}>
         {t('plugin.closeSample')}
       </Button>
@@ -300,7 +297,7 @@ function ScenarioContent({
       },
     }
     return (
-      <div className="grid gap-[var(--vds-space-3)]">
+      <div className="grid gap-[var(--space-3)]">
         <Button variant="outline" onClick={() => setTarget(null)}>
           {t('plugin.backToSummary')}
         </Button>

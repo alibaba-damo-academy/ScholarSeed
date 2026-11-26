@@ -32,12 +32,13 @@ var ContextUnavailable = Failure{
 }
 
 type Grant struct {
-	Version   int    `json:"version"`
-	SessionID string `json:"session_id"`
-	Token     string `json:"token"`
-	BaseURL   string `json:"base_url"`
-	Socket    string `json:"socket"`
-	Workdir   string `json:"workdir"`
+	ContextEnv string `json:"context_env"`
+	Version    int    `json:"version"`
+	SessionID  string `json:"session_id"`
+	Token      string `json:"token"`
+	BaseURL    string `json:"base_url"`
+	Socket     string `json:"socket"`
+	Workdir    string `json:"workdir"`
 }
 
 func ReadGrant(wire catalog.Wire, path string) (Grant, error) {
@@ -108,6 +109,9 @@ func endpoint(wire catalog.Wire, grant Grant) (base, network, destination string
 }
 
 func Execute(ctx context.Context, wire catalog.Wire, grant Grant, op catalog.Operation, body []byte, callID string, blocking bool) (map[string]json.RawMessage, error) {
+	if op.ContextEnv != "" && grant.ContextEnv != op.ContextEnv {
+		return nil, ContextUnavailable
+	}
 	base, network, destination, err := endpoint(wire, grant)
 	if err != nil {
 		return nil, err
@@ -134,7 +138,11 @@ func Execute(ctx context.Context, wire catalog.Wire, grant Grant, op catalog.Ope
 	}
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set(wire.SessionHeader, grant.SessionID)
-	request.Header.Set(wire.TokenHeader, grant.Token)
+	tokenHeader := wire.TokenHeader
+	if op.TokenHeader != "" {
+		tokenHeader = op.TokenHeader
+	}
+	request.Header.Set(tokenHeader, grant.Token)
 	request.Header.Set(wire.InvocationHeader, callID)
 	recovery := "Check the operation's existing receipt or read current product state. If you cannot verify the outcome, report it as unknown before deciding whether to retry."
 	response, err := httpClient.Do(request)

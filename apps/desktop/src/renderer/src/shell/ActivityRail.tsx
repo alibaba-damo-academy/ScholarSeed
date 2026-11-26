@@ -51,25 +51,25 @@ const ACTIVITY_ICON_BY_KEY: Partial<Record<string, React.JSX.Element>> = {
 const activityIconFor = (key: string, icon: ActivityItem['icon']): React.JSX.Element => {
   return ACTIVITY_ICON_BY_KEY[key] ?? <Icon name={icon} size={MENU_ICON_SIZE} sw={1.45} />
 }
-// 活动栏层级用 --vds-z-rail 而不是 elevated: 头像菜单要向右溢出栏宽浮在模块面板
+// 活动栏层级用 --z-rail 而不是 elevated: 头像菜单要向右溢出栏宽浮在模块面板
 // 之上, 同层级下 DOM 在后的面板会盖住本栏子元素; 但必须留在浮层带 (60 起) 之下,
 // 否则项目切换弹层/全局搜索遮罩会被本栏盖住。见 design/zindex.css 的不变量注释。
 const ACTIVITY_RAIL_CLASS_NAME =
-  'vds-activity-rail relative z-[var(--vds-z-rail)] has-[.vds-tooltip--open]:z-[var(--vds-z-tooltip)] box-border flex w-[var(--vds-layout-rail-width)] flex-none flex-col items-center gap-[var(--vds-space-2)] border-r border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-default)] py-[var(--vds-space-4)] transition-[width] duration-[var(--vds-duration-normal)] ease-[var(--vds-ease-standard)] motion-reduce:transition-none'
+  'vds-activity-rail relative z-[var(--z-rail)] has-[.vds-tooltip--open]:z-[var(--z-tooltip)] box-border flex w-[var(--layout-rail-width)] flex-none flex-col items-center gap-[var(--space-2)] border-r border-[var(--divider-default)] bg-[var(--bg-gray-default)] py-[var(--space-4)] transition-[width] duration-[var(--duration-normal)] ease-[var(--ease-standard)] motion-reduce:transition-none'
 const ACTIVITY_RAIL_MAIN_CLASS_NAME =
-  'grid content-start justify-items-center gap-[var(--vds-space-1)] [--vds-layout-rail-button-width:var(--vds-layout-rail-labeled-button-width)] [--vds-layout-rail-button-height:var(--vds-layout-rail-labeled-button-height)] [--vds-layout-rail-icon-size:var(--vds-layout-rail-labeled-icon-size)]'
-const ACTIVITY_RAIL_FOOTER_CLASS_NAME = 'mt-auto grid justify-items-center gap-[var(--vds-space-1)]'
+  'grid content-start justify-items-center gap-[var(--space-1)] [--layout-rail-button-width:var(--layout-rail-labeled-button-width)] [--layout-rail-button-height:var(--layout-rail-labeled-button-height)] [--layout-rail-icon-size:var(--layout-rail-labeled-icon-size)]'
+const ACTIVITY_RAIL_FOOTER_CLASS_NAME = 'mt-auto grid justify-items-center gap-[var(--space-1)]'
 const ACTIVITY_BUTTON_CLASS_NAME = cx(
   navigationRailButtonClassName,
-  '!transition-[width,height,gap,background-color,border-color,color,opacity] !duration-[var(--vds-duration-normal)] motion-reduce:!transition-none [&>svg]:transition-[width,height] [&>svg]:duration-[var(--vds-duration-normal)] [&>svg]:ease-[var(--vds-ease-standard)] motion-reduce:[&>svg]:transition-none'
+  '!transition-[width,height,gap,background-color,border-color,color,opacity] !duration-[var(--duration-normal)] motion-reduce:!transition-none [&>svg]:transition-[width,height] [&>svg]:duration-[var(--duration-normal)] [&>svg]:ease-[var(--ease-standard)] motion-reduce:[&>svg]:transition-none'
 )
 const RAIL_TOGGLE_ICON_CLASS_NAME =
-  'pointer-events-none absolute left-1/2 top-1/2 z-[var(--vds-z-local-raised)] size-[var(--vds-layout-rail-toggle-icon-size)] -translate-x-1/2 -translate-y-1/2 text-[var(--vds-icon-outline-default)] opacity-0 transition-[rotate,opacity] duration-[var(--vds-duration-normal)] ease-[var(--vds-ease-standard)] motion-reduce:transition-none group-hover/rail-toggle:opacity-[var(--vds-opacity-full)] group-focus-visible/rail-toggle:opacity-[var(--vds-opacity-full)]'
+  'pointer-events-none absolute left-1/2 top-1/2 z-[var(--z-local-raised)] size-[var(--layout-rail-toggle-icon-size)] -translate-x-1/2 -translate-y-1/2 text-[var(--icon-outline-default)] opacity-0 transition-[rotate,opacity] duration-[var(--duration-normal)] ease-[var(--ease-standard)] motion-reduce:transition-none group-hover/rail-toggle:opacity-[var(--opacity-full)] group-focus-visible/rail-toggle:opacity-[var(--opacity-full)]'
 // Keep the selected foreground above the shared rail button's default and hover colors.
 const ACTIVITY_BUTTON_ACTIVE_CLASS_NAME =
-  'is-active bg-[var(--vds-bg-gray-active)] !text-[var(--vds-text-primary)]'
+  'is-active bg-[var(--bg-gray-active)] !text-[var(--text-primary)]'
 const ACTIVITY_AVATAR_CLASS_NAME =
-  'grid size-[30px] place-items-center rounded-[var(--vds-radius-circle)] border border-[var(--vds-brand-light-border)] bg-[var(--vds-brand-light-bg-default)] text-[13px] font-[var(--vds-fw-medium)] leading-none text-[var(--vds-brand-text-primary)] shadow-[0_0_0_2px_var(--vds-bg-gray-default)] transition-[border-color,box-shadow] duration-150 ease-[var(--vds-ease-standard)] hover:border-[var(--vds-brand-bg-default)] hover:shadow-[0_0_0_3px_var(--vds-brand-light-bg-hover)]'
+  'grid size-[30px] place-items-center rounded-[var(--radius-circle)] border border-[var(--brand-light-border)] bg-[var(--brand-light-bg-default)] text-[13px] font-[var(--fw-medium)] leading-none text-[var(--brand-text-primary)] shadow-[0_0_0_2px_var(--bg-gray-default)] transition-[border-color,box-shadow] duration-150 ease-[var(--ease-standard)] hover:border-[var(--brand-bg-default)] hover:shadow-[0_0_0_3px_var(--brand-light-bg-hover)]'
 
 const avatarText = (name: string): string => Array.from(name).slice(0, 1).join('').toUpperCase()
 
@@ -146,9 +146,9 @@ export function ActivityRail({
           side="right"
           portalled
           className={cx(
-            '!absolute right-0 z-[var(--vds-z-local-control)] !w-[var(--vds-resizable-handle-active-size)] translate-x-1/2',
+            '!absolute right-0 z-[var(--z-local-control)] !w-[var(--resizable-handle-active-size)] translate-x-1/2',
             headerAbove
-              ? 'top-[calc(-1*var(--vds-workbench-header-height))] h-[calc(100%+var(--vds-workbench-header-height))]'
+              ? 'top-[calc(-1*var(--workbench-header-height))] h-[calc(100%+var(--workbench-header-height))]'
               : 'top-0 h-full'
           )}
         >
@@ -174,7 +174,7 @@ export function ActivityRail({
         <div
           className={
             collapsed
-              ? 'grid content-start justify-items-center gap-[var(--vds-space-1)]'
+              ? 'grid content-start justify-items-center gap-[var(--space-1)]'
               : ACTIVITY_RAIL_MAIN_CLASS_NAME
           }
         >
@@ -195,8 +195,8 @@ export function ActivityRail({
                     className={cx(
                       ACTIVITY_BUTTON_CLASS_NAME,
                       englishNavigation && 'grid-cols-[minmax(0,1fr)]',
-                      'content-center px-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] aria-[current=false]:hover:text-[var(--vds-text-tertiary)] focus-visible:shadow-[var(--vds-focus-ring)]',
-                      collapsed ? 'gap-0' : 'gap-[var(--vds-space-1)]',
+                      'content-center px-[var(--space-1)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] font-[var(--fw-regular)] aria-[current=false]:hover:text-[var(--text-tertiary)] focus-visible:shadow-[var(--focus-ring)]',
+                      collapsed ? 'gap-0' : 'gap-[var(--space-1)]',
                       current && ACTIVITY_BUTTON_ACTIVE_CLASS_NAME
                     )}
                     aria-label={label}
@@ -213,12 +213,12 @@ export function ActivityRail({
                     <span
                       aria-hidden={collapsed}
                       className={cx(
-                        'min-w-0 truncate transition-[max-height,opacity] duration-[var(--vds-duration-normal)] ease-[var(--vds-ease-standard)] motion-reduce:transition-none',
+                        'min-w-0 truncate transition-[max-height,opacity] duration-[var(--duration-normal)] ease-[var(--ease-standard)] motion-reduce:transition-none',
                         collapsed
                           ? 'max-h-0 opacity-0'
-                          : 'max-h-[var(--vds-lh-body-lv1)] opacity-[var(--vds-opacity-full)]',
+                          : 'max-h-[var(--lh-body-lv1)] opacity-[var(--opacity-full)]',
                         englishNavigation
-                          ? 'w-max max-w-[calc(var(--vds-layout-rail-width)-var(--vds-space-2))] justify-self-center'
+                          ? 'w-max max-w-[calc(var(--layout-rail-width)-var(--space-2))] justify-self-center'
                           : 'max-w-full'
                       )}
                     >
@@ -252,15 +252,15 @@ export function ActivityRail({
                 >
                   <IconFont type="icon-line-tool-bell" />
                   {activeCount ? (
-                    <span className="absolute -right-1 -top-1 grid min-w-4 place-items-center rounded-full bg-[var(--vds-error-bg-default)] px-1 text-[9px] leading-4 text-white">
+                    <span className="absolute -right-1 -top-1 grid min-w-4 place-items-center rounded-full bg-[var(--error-bg-default)] px-1 text-[9px] leading-4 text-white">
                       {activeCount}
                     </span>
                   ) : null}
                 </Button>
               </Tooltip>
             </PopoverTrigger>
-            {/* z 高于 tooltip：同 UpdateEntry，栏在 tooltip 打开时抬到 --vds-z-tooltip 会盖住本弹层。 */}
-            <PopoverContent className="no-drag !z-[var(--vds-z-update-entry-panel)] !w-[var(--vds-message-center-width)] !max-w-[var(--vds-popover-available-width)] overflow-hidden !rounded-[var(--vds-radius-6)] border border-solid border-[var(--vds-divider-default)] !bg-[var(--vds-bg-gray-default)] !p-0 !shadow-[var(--vds-shadow-2-center)]">
+            {/* z 高于 tooltip：同 UpdateEntry，栏在 tooltip 打开时抬到 --z-tooltip 会盖住本弹层。 */}
+            <PopoverContent className="no-drag !z-[var(--z-update-entry-panel)] !w-[var(--message-center-width)] !max-w-[var(--popover-available-width)] overflow-hidden !rounded-[var(--radius-6)] border border-solid border-[var(--divider-default)] !bg-[var(--bg-gray-default)] !p-0 !shadow-[var(--shadow-2-center)]">
               <TaskCenter />
             </PopoverContent>
           </Popover>
@@ -274,7 +274,7 @@ export function ActivityRail({
             <PopoverTrigger asChild>
               <Button
                 unstyled
-                className={cx(ACTIVITY_AVATAR_CLASS_NAME, 'mt-[var(--vds-space-2)]')}
+                className={cx(ACTIVITY_AVATAR_CLASS_NAME, 'mt-[var(--space-2)]')}
                 aria-label={ui('avatar.label', { name: displayName })}
                 data-testid="activity-account"
                 ref={accountTrigger}

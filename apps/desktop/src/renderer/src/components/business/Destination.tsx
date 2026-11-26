@@ -58,7 +58,7 @@ export function DestinationTree({
     if (!folderDraft || folderDraft.parent !== parent) return null
     return (
       <div
-        className="flex min-w-0 items-center gap-[var(--vds-space-1)] pl-[var(--destination-indent)]"
+        className="flex min-w-0 items-center gap-[var(--space-1)] pl-[var(--destination-indent)]"
         style={{ '--destination-indent': `${depth * INDENT_PX}px` } as CSSProperties}
       >
         <span aria-hidden="true" className="size-7 shrink-0" />
@@ -113,7 +113,7 @@ export function DestinationTree({
     return (
       <div key={node.path}>
         <div
-          className="flex min-w-0 items-center gap-[var(--vds-space-1)] pl-[var(--destination-indent)]"
+          className="flex min-w-0 items-center gap-[var(--space-1)] pl-[var(--destination-indent)]"
           style={geometry}
         >
           {node.kind === 'dir' ? (

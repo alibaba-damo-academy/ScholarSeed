@@ -24,6 +24,7 @@ import {
   type TabsOrientation,
 } from './classes'
 import { cx } from './utils'
+import { Tooltip } from './Tooltip'
 
 export type { TabsOrientation }
 
@@ -66,6 +67,7 @@ export interface TabsListProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onK
 
 export interface TabsTriggerProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'value'> {
   value: string
+  hint?: string
 }
 
 export interface TabsContentProps extends HTMLAttributes<HTMLDivElement> {
@@ -228,7 +230,7 @@ export const TabsList = forwardRef<HTMLDivElement, TabsListProps>(
         setIndicatorStyle({
           left: 0,
           opacity: 1,
-          transform: `translateX(${activeTrigger.offsetLeft}px)`,
+          transform: `translateX(${activeTrigger.getBoundingClientRect().left - listElement.getBoundingClientRect().left}px)`,
           width: activeTrigger.offsetWidth,
         })
       }
@@ -282,9 +284,9 @@ export const TabsList = forwardRef<HTMLDivElement, TabsListProps>(
         className={cx(
           tabsListClassName,
           appearance === 'lightweight' &&
-            '!bg-transparent !p-0 [&>span]:hidden [&>[role=tab]]:!shadow-none [&>[role=tab][data-state=inactive]]:!bg-transparent [&>[role=tab][data-state=active]]:!bg-[var(--vds-other-overlay-2)]',
+            '!bg-transparent !p-0 [&>span]:hidden [&>[role=tab]]:!shadow-none [&>[role=tab][data-state=inactive]]:!bg-transparent [&>[role=tab][data-state=active]]:!bg-[var(--other-overlay-2)]',
           appearance === 'navigation' &&
-            '!h-auto !justify-start !gap-[var(--vds-space-5)] !rounded-none !border-b !border-solid !border-[var(--vds-divider-menu)] !bg-transparent !p-0 [&>span]:hidden [&>[role=tab]]:!rounded-none [&>[role=tab]]:!border-b [&>[role=tab]]:!border-transparent [&>[role=tab]]:!bg-transparent [&>[role=tab]]:!shadow-none [&>[role=tab][data-state=active]]:!border-[var(--vds-brand-bg-default)] [&>[role=tab][data-state=active]]:!text-[var(--vds-brand-text-primary)]',
+            '!h-auto !justify-start !gap-[var(--space-5)] !rounded-none !border-b !border-solid !border-[var(--divider-menu)] !bg-transparent !p-0 [&>span]:hidden [&>[role=tab]]:!rounded-none [&>[role=tab]]:!border-b [&>[role=tab]]:!border-transparent [&>[role=tab]]:!bg-transparent [&>[role=tab]]:!shadow-none [&>[role=tab][data-state=active]]:!border-[var(--brand-bg-default)] [&>[role=tab][data-state=active]]:!text-[var(--brand-text-primary)]',
           className
         )}
         data-appearance={appearance}
@@ -319,12 +321,12 @@ export const TabsList = forwardRef<HTMLDivElement, TabsListProps>(
 TabsList.displayName = 'TabsList'
 
 export const TabsTrigger = forwardRef<HTMLButtonElement, TabsTriggerProps>(
-  ({ className, disabled, type = 'button', value, onClick, ...props }, ref) => {
+  ({ className, disabled, hint, type = 'button', value, onClick, ...props }, ref) => {
     const context = useTabsContext('TabsTrigger')
     const selected = context.activeValue === value
     const isDisabled = context.disabled || disabled
 
-    return (
+    const trigger = (
       <button
         aria-controls={getPanelId(context.baseId, value)}
         aria-disabled={isDisabled || undefined}
@@ -343,6 +345,13 @@ export const TabsTrigger = forwardRef<HTMLButtonElement, TabsTriggerProps>(
         }}
         {...props}
       />
+    )
+    return hint ? (
+      <Tooltip className="h-full" content={hint}>
+        {trigger}
+      </Tooltip>
+    ) : (
+      trigger
     )
   }
 )

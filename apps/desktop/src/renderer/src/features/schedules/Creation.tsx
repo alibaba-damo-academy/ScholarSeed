@@ -138,29 +138,29 @@ export function ScheduleCreationProvider({
             value={method}
             onValueChange={(value) => setMethod(value as CreationMethod)}
             aria-label={t('creation.methodHint')}
-            className="gap-[var(--vds-space-4)]"
+            className="gap-[var(--space-4)]"
           >
             <RadioGroupItem
               align="first-line"
               value={METHODS.conversation}
               label={t('creation.conversation')}
             >
-              <span className="grid gap-[var(--vds-space-1)]">
+              <span className="grid gap-[var(--space-1)]">
                 <strong>{t('creation.conversation')}</strong>
-                <span className="text-[var(--vds-text-secondary)]">
+                <span className="text-[var(--text-secondary)]">
                   {t('creation.conversationHint')}
                 </span>
               </span>
             </RadioGroupItem>
             <RadioGroupItem align="first-line" value={METHODS.form} label={t('creation.form')}>
-              <span className="grid gap-[var(--vds-space-1)]">
+              <span className="grid gap-[var(--space-1)]">
                 <strong>{t('creation.form')}</strong>
-                <span className="text-[var(--vds-text-secondary)]">{t('creation.formHint')}</span>
+                <span className="text-[var(--text-secondary)]">{t('creation.formHint')}</span>
               </span>
             </RadioGroupItem>
           </RadioGroup>
-          <div className="grid gap-[var(--vds-space-2)]">
-            <span className="text-[var(--vds-text-secondary)]">{t('creation.project')}</span>
+          <div className="grid gap-[var(--space-2)]">
+            <span className="text-[var(--text-secondary)]">{t('creation.project')}</span>
             {state.projects.length ? (
               <Select value={projectId} onValueChange={setProjectId}>
                 <SelectTrigger aria-label={t('creation.project')}>

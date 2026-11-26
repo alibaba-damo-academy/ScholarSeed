@@ -1,3 +1,4 @@
+export { OnboardingDialog, type OnboardingDialogProps } from './Onboarding'
 export {
   navigationRailButtonClassName,
   resizableHandleClassName,

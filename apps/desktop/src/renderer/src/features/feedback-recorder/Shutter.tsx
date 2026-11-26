@@ -61,17 +61,17 @@ export function ScreenshotShutter(): React.JSX.Element {
       data-testid="feedback-recorder-shutter"
       role="status"
       aria-label={t('feedbackRecorder.capturingScreenshot')}
-      className="pointer-events-auto fixed inset-0 z-[var(--vds-z-feedback-recorder-nested-dialog)] cursor-wait"
+      className="pointer-events-auto fixed inset-0 z-[var(--z-feedback-recorder-nested-dialog)] cursor-wait"
     >
       <div
         aria-hidden
-        className="absolute inset-0 bg-[var(--vds-static-white)] motion-safe:animate-[vds-feedback-shutter-flash_var(--vds-feedback-shutter-duration)_ease-out_both] motion-reduce:hidden"
+        className="absolute inset-0 bg-[var(--static-white)] motion-safe:animate-[vds-feedback-shutter-flash_var(--feedback-shutter-duration)_ease-out_both] motion-reduce:hidden"
       />
       <div
         aria-hidden
-        className="absolute inset-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] border-2 border-[var(--vds-static-white)] motion-safe:animate-[vds-feedback-shutter-frame_var(--vds-feedback-shutter-duration)_ease-out_both]"
+        className="absolute inset-[var(--space-2)] rounded-[var(--radius-4)] border-2 border-[var(--static-white)] motion-safe:animate-[vds-feedback-shutter-frame_var(--feedback-shutter-duration)_ease-out_both]"
       >
-        <div className="absolute left-1/2 top-1/2 grid size-[calc(var(--vds-space-10)*2)] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-[var(--vds-radius-circle)] bg-[var(--vds-bg-mask)] text-[var(--vds-static-white)]">
+        <div className="absolute left-1/2 top-1/2 grid size-[calc(var(--space-10)*2)] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-[var(--radius-circle)] bg-[var(--bg-mask)] text-[var(--static-white)]">
           <Camera size={32} />
         </div>
       </div>

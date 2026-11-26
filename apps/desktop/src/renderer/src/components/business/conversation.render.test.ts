@@ -10,6 +10,74 @@ import { ANSWER_SOURCES_CHANGED_EVENT } from '../../contracts/citations.ts'
 const ROOT = path.resolve(import.meta.dirname, '../..')
 const FIXTURE = '/components/business/conversation.render.fixture.html'
 
+test('named subtasks share the execution batch while tool details collapse and attempts keep their own clocks', async (context) => {
+  const fixture = await renderFixture(ROOT, {
+    launch: () => chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL }),
+  })
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  // Keep CSS transitions independent of the fake wall clock used for attempt timing.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.clock.install({ time: 12000 })
+  for (const state of ['completed', 'interrupted', 'unconfirmed', 'retry', 'running']) {
+    await page.clock.setSystemTime(12000)
+    await page.goto(new URL(`${FIXTURE}?subtaskState=${state}`, fixture.url).href)
+    await page.getByRole('button', { name: 'Named subtasks', exact: true }).click()
+    const process = page.getByTestId('turn-process')
+    const batch = process.getByTestId('turn-activity')
+    const tasks = batch.getByTestId('execution-batch-summary').locator(':scope > div')
+    await expect(process).toHaveCount(1)
+    await expect(page.getByTestId('turn-process-trigger')).toHaveCount(0)
+    await expect(tasks).toHaveCount(2)
+    const search = tasks.first()
+    const searchDuration = search.locator(':scope > button').getByTestId('subagent-elapsed')
+    await expect(search).toContainText('Search papers')
+    await expect(searchDuration).toContainText(state === 'running' ? '11 秒' : '4 秒')
+    await expect(tasks.last()).toContainText('Generate figures')
+    await expect(tasks.last().getByTestId('subagent-elapsed')).toContainText(
+      state === 'running' ? '10 秒' : '7 秒'
+    )
+    const trigger = batch.getByTestId('turn-activity-trigger')
+    if (state === 'running') await trigger.click()
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    await page.clock.runFor(1000)
+    const ordinaryDetails = batch.locator(':scope > [aria-hidden]')
+    await expect(ordinaryDetails).toHaveAttribute('aria-hidden', 'true')
+    await expect(ordinaryDetails).toHaveJSProperty('inert', true)
+    assert.equal(
+      await ordinaryDetails.evaluate((element) => element.getBoundingClientRect().height),
+      0
+    )
+    await expect(search).toBeVisible()
+    await search.locator(':scope > button').click()
+    await page.clock.runFor(1000)
+    await expect(search.getByText('search activity evidence', { exact: true })).toBeVisible()
+    await trigger.click()
+    await page.clock.runFor(1000)
+    await expect(page.getByTestId('tool-run-step')).toBeVisible()
+    await expect(
+      batch.getByTestId('native-activity-name').filter({ hasText: 'Search papers' })
+    ).toHaveCount(1)
+    if (state === 'retry') {
+      await expect(search.getByTestId('subtask-attempt-history')).toContainText('第 1 次执行')
+      await expect(
+        search.getByTestId('subtask-attempt-history').getByTestId('subagent-elapsed')
+      ).toContainText('0 秒')
+    }
+    const before = await searchDuration.textContent()
+    await page.clock.fastForward(5000)
+    if (state === 'running') await expect(searchDuration).not.toHaveText(before!)
+    else await expect(searchDuration).toHaveText(before!)
+    await page.getByRole('button', { name: '重建消息流', exact: true }).click()
+    await expect(
+      page
+        .getByTestId('execution-batch-summary')
+        .getByTestId('native-activity-name')
+        .filter({ hasText: 'Search papers' })
+    ).toHaveCount(1)
+  }
+})
+
 test('Escape after finding history preserves the reading position until following is resumed', async (context) => {
   const fixture = await renderFixture(ROOT)
   context.after(() => fixture.close())
@@ -1172,7 +1240,7 @@ test('tool details hide previews, retain batch timing, reveal the caret on hover
     await expect(text).toHaveCSS('font-weight', '400')
     const colors = await text.evaluate((e) => ({
       actual: getComputedStyle(e).color,
-      token: getComputedStyle(e).getPropertyValue('--vds-text-tertiary').trim(),
+      token: getComputedStyle(e).getPropertyValue('--text-tertiary').trim(),
     }))
     assert.ok(colors.actual && colors.token)
   }
@@ -1182,7 +1250,7 @@ test('tool details hide previews, retain batch timing, reveal the caret on hover
   await expect(durations.first()).toBeVisible()
   const typography = await durations.evaluateAll((elements) => {
     const probe = document.createElement('span')
-    probe.style.fontFamily = 'var(--vds-font-main)'
+    probe.style.fontFamily = 'var(--font-main)'
     document.body.append(probe)
     const expectedFamily = getComputedStyle(probe).fontFamily
     probe.remove()

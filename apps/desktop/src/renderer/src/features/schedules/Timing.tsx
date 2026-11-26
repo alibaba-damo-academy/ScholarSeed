@@ -45,13 +45,13 @@ export function Timing({
   }, [open])
   if (value.frequency === 'hourly')
     return (
-      <div className="flex items-center gap-[var(--vds-space-2)]">
+      <div className="flex items-center gap-[var(--space-2)]">
         <Select
           value={minute}
           onValueChange={(next) => onChange({ time: `00:${next}` })}
           disabled={disabled}
         >
-          <SelectTrigger className="!h-[var(--vds-control-height-md)]" aria-label={t('hourMinute')}>
+          <SelectTrigger className="!h-[var(--control-height-md)]" aria-label={t('hourMinute')}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent
@@ -64,14 +64,14 @@ export function Timing({
               <SelectItem
                 key={entry}
                 value={String(entry).padStart(2, '0')}
-                indicator={<Check className="block size-[var(--vds-icon-8)]" strokeWidth={1.8} />}
+                indicator={<Check className="block size-[var(--icon-8)]" strokeWidth={1.8} />}
               >
                 {String(entry).padStart(2, '0')}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
-        <span className="text-[var(--vds-text-secondary)]">{t('minutes')}</span>
+        <span className="text-[var(--text-secondary)]">{t('minutes')}</span>
       </div>
     )
   if (
@@ -88,7 +88,7 @@ export function Timing({
             </Button>
           </PopoverTrigger>
           <PopoverContent aria-label={t('monthDay')} className="!w-auto">
-            <div className="grid grid-cols-7 gap-[var(--vds-space-1)]">
+            <div className="grid grid-cols-7 gap-[var(--space-1)]">
               {MONTH_DAYS.map((day) => (
                 <Button
                   key={day}
@@ -114,19 +114,19 @@ export function Timing({
             variant="outline"
             disabled={disabled}
             aria-label={t('time')}
-            className="group gap-[var(--vds-space-2)] tabular-nums"
+            className="group gap-[var(--space-2)] tabular-nums"
             data-testid="schedule-time"
           >
             {t('timeValue', { time: value.time })}
             <IconFont
               type="a-line-switch-arrow-down-s"
               aria-hidden="true"
-              className="inline-flex flex-none items-center justify-center !text-[length:var(--vds-icon-8)] !leading-none text-[var(--vds-icon-outline-muted)] transition-transform duration-[var(--vds-duration-fast)] ease-[var(--vds-ease-standard)] group-aria-expanded:rotate-180"
+              className="inline-flex flex-none items-center justify-center !text-[length:var(--icon-8)] !leading-none text-[var(--icon-outline-muted)] transition-transform duration-[var(--duration-fast)] ease-[var(--ease-standard)] group-aria-expanded:rotate-180"
             />
           </Button>
         </PopoverTrigger>
-        <PopoverContent aria-label={t('time')} className="!w-[var(--vds-popover-width-sm)]">
-          <div ref={content} className="grid grid-cols-2 gap-[var(--vds-space-3)]">
+        <PopoverContent aria-label={t('time')} className="!w-[var(--popover-width-sm)]">
+          <div ref={content} className="grid grid-cols-2 gap-[var(--space-3)]">
             {(
               [
                 { label: t('timeHours'), entries: DAY_HOURS, selected: hour, part: 'hour' },
@@ -138,15 +138,15 @@ export function Timing({
                 },
               ] as const
             ).map((column) => (
-              <div key={column.part} className="grid min-h-0 gap-[var(--vds-space-2)]">
-                <span className="px-[var(--vds-space-3)] text-[var(--vds-text-tertiary)]">
+              <div key={column.part} className="grid min-h-0 gap-[var(--space-2)]">
+                <span className="px-[var(--space-3)] text-[var(--text-tertiary)]">
                   {column.label}
                 </span>
                 <ScrollArea
                   overlay
                   overlayScrollOnly
-                  className="[&>[role=scrollbar]]:-right-[var(--vds-space-1)] [&:not(:hover)>[role=scrollbar]:not(:focus-within)]:invisible"
-                  viewportClassName="max-h-[var(--vds-model-menu-list-max-height)] overscroll-contain"
+                  className="[&>[role=scrollbar]]:-right-[var(--space-1)] [&:not(:hover)>[role=scrollbar]:not(:focus-within)]:invisible"
+                  viewportClassName="max-h-[var(--model-menu-list-max-height)] overscroll-contain"
                   viewportProps={{ role: 'group', 'aria-label': column.label, tabIndex: -1 }}
                   onKeyDown={(event) => {
                     const controls = Array.from(event.currentTarget.querySelectorAll('button'))
@@ -178,7 +178,7 @@ export function Timing({
                         variant="ghost"
                         aria-pressed={selected}
                         tabIndex={selected ? 0 : -1}
-                        className="w-full !justify-between !rounded-[var(--vds-radius-4)] !pl-[var(--vds-space-3)] !pr-[var(--vds-space-2)] tabular-nums aria-pressed:!bg-[var(--vds-brand-light-bg-default)]"
+                        className="w-full !justify-between !rounded-[var(--radius-4)] !pl-[var(--space-3)] !pr-[var(--space-2)] tabular-nums aria-pressed:!bg-[var(--brand-light-bg-default)]"
                         onClick={() =>
                           onChange({
                             time:
@@ -188,10 +188,7 @@ export function Timing({
                       >
                         {number}
                         {selected && (
-                          <Check
-                            aria-hidden="true"
-                            className="text-[var(--vds-brand-bg-default)]"
-                          />
+                          <Check aria-hidden="true" className="text-[var(--brand-bg-default)]" />
                         )}
                       </Button>
                     )

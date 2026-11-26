@@ -46,11 +46,11 @@ export function DocumentPanelHost({
   return (
     <aside
       aria-labelledby={headingId}
-      className="flex w-80 max-w-[45%] flex-none flex-col overflow-hidden border-l border-[var(--vds-divider-default)] bg-[var(--vds-bg-white-default)]"
+      className="flex w-80 max-w-[45%] flex-none flex-col overflow-hidden border-l border-[var(--divider-default)] bg-[var(--bg-white-default)]"
       data-testid={`document-panel-${panel.id}`}
     >
-      <header className="flex min-h-12 items-center justify-between gap-2 border-b border-[var(--vds-divider-default)] px-3 py-2">
-        <h2 id={headingId} className="m-0 text-sm font-medium text-[var(--vds-text-primary)]">
+      <header className="flex min-h-12 items-center justify-between gap-2 border-b border-[var(--divider-default)] px-3 py-2">
+        <h2 id={headingId} className="m-0 text-sm font-medium text-[var(--text-primary)]">
           {panel.title}
         </h2>
         <IconButton

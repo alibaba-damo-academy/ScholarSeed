@@ -84,12 +84,12 @@ import { pushLibItem } from './join'
 import { resolveReadingRecord } from './continuation'
 import { CURATED_PAPERS, TOPIC_LABELS, type CuratedPaper } from './recommendations'
 
-const ICON = 'size-[var(--vds-icon-8)] shrink-0'
-const SECONDARY = 'text-[var(--vds-text-secondary)]'
+const ICON = 'size-[var(--icon-8)] shrink-0'
+const SECONDARY = 'text-[var(--text-secondary)]'
 const META =
-  'text-[length:var(--vds-discovery-meta)] leading-[var(--vds-discovery-small-line)] text-[var(--vds-text-tertiary)]'
+  'text-[length:var(--discovery-meta)] leading-[var(--discovery-small-line)] text-[var(--text-tertiary)]'
 const FEED_TAB =
-  '!h-[var(--vds-space-8)] !gap-[calc(var(--vds-space-3)/2)] !py-[calc(var(--vds-space-3)/2)] !ps-[var(--vds-space-2)] !pe-[var(--vds-space-3)] !rounded-[var(--vds-radius-4)] !shadow-none [font-family:var(--vds-font-serif)] !text-[length:var(--vds-font-subhead)] !font-[var(--vds-fw-medium)] !leading-[var(--vds-space-5)] !text-[var(--vds-text-tertiary)] data-[state=active]:!bg-[var(--vds-brand-light-bg-default)] data-[state=active]:!text-[var(--vds-brand-text-primary)]'
+  '!h-[var(--space-8)] !gap-[calc(var(--space-3)/2)] !py-[calc(var(--space-3)/2)] !ps-[var(--space-2)] !pe-[var(--space-3)] !rounded-[var(--radius-4)] !shadow-none [font-family:var(--font-serif)] !text-[length:var(--font-subhead)] !font-[var(--fw-medium)] !leading-[var(--space-5)] !text-[var(--text-tertiary)] data-[state=active]:!bg-[var(--brand-light-bg-default)] data-[state=active]:!text-[var(--brand-text-primary)]'
 
 // Personal recommendations are deferred from this release.
 const SHOW_PERSONAL_RECOMMENDATIONS = false
@@ -214,7 +214,8 @@ export function Discovery(): React.JSX.Element {
   const setPaper = (paper: CuratedPaper | null): void =>
     catalogue.discovery({ paperId: paper?.id ?? null, scroll: 0 })
   const hotFeed = useHotPapers(topic, mode === 'hot')
-  const [hotPaper, setHotPaper] = useState<HotPaper | null>(null)
+  const hotPaper = discovery.hotPaper
+  const setHotPaper = (paper: HotPaper | null): void => catalogue.discovery({ hotPaper: paper })
   const [hotSaved, setHotSaved] = useState<string[]>([])
   const hotPapers = (hotFeed.data?.papers ?? []).filter(
     (item) => !hidden.includes(item.id) && !disliked.includes(item.id)
@@ -255,7 +256,10 @@ export function Discovery(): React.JSX.Element {
   useEffect(() => {
     if (mode !== 'hot') setHotPaper(null)
   }, [mode])
+  const previousTopic = useRef(topic)
   useEffect(() => {
+    if (previousTopic.current === topic) return
+    previousTopic.current = topic
     setHotPaper(null)
   }, [topic])
   useEffect(() => {
@@ -414,10 +418,10 @@ export function Discovery(): React.JSX.Element {
           primary
             ? undefined
             : inline
-              ? '!h-auto !min-h-0 !gap-[var(--vds-space-1)] !bg-transparent hover:!bg-[var(--vds-bg-white-hover-transparent)] !text-[var(--vds-brand-text-primary)] !border-0 !px-[var(--vds-space-2)] !py-[var(--vds-space-half)] !leading-[var(--vds-lh-body-lv2)]'
+              ? '!h-auto !min-h-0 !gap-[var(--space-1)] !bg-transparent hover:!bg-[var(--bg-white-hover-transparent)] !text-[var(--brand-text-primary)] !border-0 !px-[var(--space-2)] !py-[var(--space-half)] !leading-[var(--lh-body-lv2)]'
               : iconOnly
-                ? '!size-[var(--vds-control-height-md)] !min-w-[var(--vds-control-height-md)] !p-0 [&_svg]:!size-[var(--vds-icon-8)] !border !border-[var(--vds-divider-default)] !rounded-[var(--vds-radius-4)] !text-[var(--vds-text-tertiary)] !bg-[var(--vds-bg-white-default)] hover:!bg-[var(--vds-bg-gray-hover)]'
-                : '!bg-[var(--vds-bg-white-default)] hover:!bg-[var(--vds-bg-gray-default)]'
+                ? '!size-[var(--control-height-md)] !min-w-[var(--control-height-md)] !p-0 [&_svg]:!size-[var(--icon-8)] !border !border-[var(--divider-default)] !rounded-[var(--radius-4)] !text-[var(--text-tertiary)] !bg-[var(--bg-white-default)] hover:!bg-[var(--bg-gray-hover)]'
+                : '!bg-[var(--bg-white-default)] hover:!bg-[var(--bg-gray-default)]'
         }
         onJoined={() => setSaved((current) => [...current, metadata.paper_id])}
       />
@@ -436,10 +440,8 @@ export function Discovery(): React.JSX.Element {
     <Button
       variant="primary"
       size="md"
-      icon={
-        <IconFont type="icon-line-operation-add" className="!text-[length:var(--vds-icon-7)]" />
-      }
-      className="min-w-[var(--vds-discovery-schedule-min-width)] shrink-0"
+      icon={<IconFont type="icon-line-operation-add" className="!text-[length:var(--icon-7)]" />}
+      className="min-w-[var(--discovery-schedule-min-width)] shrink-0"
       disabled={!createSchedule}
       onClick={prepareTracking}
     >
@@ -447,11 +449,11 @@ export function Discovery(): React.JSX.Element {
     </Button>
   )
   const paperActions = (item: CuratedPaper): React.JSX.Element => (
-    <div className="flex items-center gap-[var(--vds-space-1)]">
+    <div className="flex items-center gap-[var(--space-1)]">
       <Tooltip content={t('discovery.prototype.similar')} portalled side="top">
         <IconButton
           variant="ghost"
-          className="!text-[var(--vds-icon-outline-default)] aria-[pressed=true]:!text-[var(--vds-brand-text-primary)] aria-[pressed=true]:!bg-transparent aria-[pressed=true]:hover:!bg-[var(--vds-surface-hover)] aria-[pressed=true]:!border-transparent"
+          className="!text-[var(--icon-outline-default)] aria-[pressed=true]:!text-[var(--brand-text-primary)] aria-[pressed=true]:!bg-transparent aria-[pressed=true]:hover:!bg-[var(--surface-hover)] aria-[pressed=true]:!border-transparent"
           size="xs"
           label={t('discovery.prototype.similar')}
           aria-pressed={votes[item.id] === 'like'}
@@ -491,7 +493,7 @@ export function Discovery(): React.JSX.Element {
           variant="ghost"
           size="xs"
           label={t('discovery.prototype.more')}
-          className="!text-[var(--vds-icon-outline-default)]"
+          className="!text-[var(--icon-outline-default)]"
           icon={<MoreVertical />}
           disabled={!!dismissals[item.id]}
         />
@@ -513,7 +515,7 @@ export function Discovery(): React.JSX.Element {
   return (
     <Page
       padding="none"
-      className="h-full @container/discovery !gap-0 [[data-theme=dark]_&]:bg-[var(--vds-bg-page)]"
+      className="h-full @container/discovery !gap-0 [[data-theme=dark]_&]:bg-[var(--bg-page)]"
       ref={discoveryPage}
       data-testid="literature-discovery-page"
     >
@@ -573,20 +575,20 @@ export function Discovery(): React.JSX.Element {
           viewportClassName="min-h-0 flex-1"
           viewportRef={attachListViewport}
         >
-          <div className="catalog-content flex min-h-full min-w-0 flex-col gap-[var(--vds-space-8)] pt-[var(--vds-space-6)] pb-[var(--vds-space-8)] [--vds-catalog-inset:var(--vds-space-6)]">
-            <header className="flex flex-wrap items-start gap-[var(--vds-space-3)]">
-              <div className="grid min-w-0 grow gap-[var(--vds-space-2)]">
-                <h1 className="m-0 [font-family:var(--vds-font-serif)] text-[length:var(--vds-font-display-lv1)] leading-[var(--vds-control-height-md)] font-[var(--vds-fw-medium)]">
+          <div className="catalog-content flex min-h-full min-w-0 flex-col gap-[var(--space-8)] pt-[var(--space-6)] pb-[var(--space-8)] [--catalog-inset:var(--space-6)]">
+            <header className="flex flex-wrap items-start gap-[var(--space-3)]">
+              <div className="grid min-w-0 grow gap-[var(--space-2)]">
+                <h1 className="m-0 [font-family:var(--font-serif)] text-[length:var(--font-display-lv1)] leading-[var(--control-height-md)] font-[var(--fw-medium)]">
                   {t('discovery.title')}
                 </h1>
-                <p className="m-0 text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
+                <p className="m-0 text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)]">
                   {t('discovery.prototype.subtitle')}
                 </p>
               </div>
               {scheduleEntry()}
             </header>
             <section
-              className="flex h-[var(--vds-discovery-search-height)] items-center gap-[var(--vds-space-1)] rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] pe-[calc(var(--vds-space-3)-var(--vds-border-width-1))] ps-[calc(var(--vds-space-2)-var(--vds-border-width-1))] focus-within:border-[var(--vds-border-brand)]"
+              className="flex h-[var(--discovery-search-height)] items-center gap-[var(--space-1)] rounded-[var(--radius-6)] border border-[var(--border-default)] bg-[var(--bg-white-default)] pe-[calc(var(--space-3)-var(--border-width-1))] ps-[calc(var(--space-2)-var(--border-width-1))] focus-within:border-[var(--border-brand)]"
               aria-label={t('discovery.searchLabel')}
             >
               <IconButton
@@ -594,7 +596,7 @@ export function Discovery(): React.JSX.Element {
                 icon={<Search aria-hidden />}
                 size="mini"
                 variant="ghost"
-                className="!size-[var(--vds-space-6)] !min-w-[var(--vds-space-6)] ![--vds-icon-button-glyph:var(--vds-icon-8)] !text-[var(--vds-icon-outline-default)]"
+                className="!size-[var(--space-6)] !min-w-[var(--space-6)] ![--icon-button-glyph:var(--icon-8)] !text-[var(--icon-outline-default)]"
                 disabled={!query.trim() || searching}
                 loading={searching}
                 onClick={() => void search()}
@@ -602,7 +604,7 @@ export function Discovery(): React.JSX.Element {
               <div className="min-w-0 flex-1">
                 <Input
                   unstyled
-                  className="h-auto w-full min-w-0 border-0 bg-transparent p-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-space-5)] text-[var(--vds-text-primary)] outline-none placeholder:text-[var(--vds-text-placeholder)]"
+                  className="h-auto w-full min-w-0 border-0 bg-transparent p-0 text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] leading-[var(--space-5)] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-placeholder)]"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   aria-label={t('discovery.searchLabel')}
@@ -616,11 +618,11 @@ export function Discovery(): React.JSX.Element {
                 />
               </div>
             </section>
-            <div className="-mb-[var(--vds-space-4)] flex flex-wrap items-center justify-between gap-[var(--vds-space-3)]">
+            <div className="-mb-[var(--space-4)] flex flex-wrap items-center justify-between gap-[var(--space-3)]">
               <Tabs value={mode} onValueChange={setMode}>
                 <TabsList
                   aria-label={t('discovery.feed.label')}
-                  className="!gap-[var(--vds-space-2)] !bg-transparent !p-0 [&>.vds-tabs\_\_indicator]:hidden"
+                  className="!gap-[var(--space-2)] !bg-transparent !p-0 [&>.vds-tabs\_\_indicator]:hidden"
                 >
                   {SHOW_PERSONAL_RECOMMENDATIONS && (
                     <TabsTrigger value="personal" className={FEED_TAB}>
@@ -634,7 +636,7 @@ export function Discovery(): React.JSX.Element {
                   </TabsTrigger>
                 </TabsList>
               </Tabs>
-              <div className="flex items-center gap-[var(--vds-space-2)]">
+              <div className="flex items-center gap-[var(--space-2)]">
                 {mode === 'personal' && (
                   <Tooltip content={t('discovery.feed.refresh')} portalled side="top">
                     <span className="inline-flex">
@@ -676,21 +678,21 @@ export function Discovery(): React.JSX.Element {
                       arrow
                       align="end"
                       side="bottom"
-                      className="!w-[var(--vds-discovery-preferences-width)] !gap-[var(--vds-space-4)] !rounded-[var(--vds-radius-4)] !p-[var(--vds-space-4)]"
+                      className="!w-[var(--discovery-preferences-width)] !gap-[var(--space-4)] !rounded-[var(--radius-4)] !p-[var(--space-4)]"
                     >
-                      <div className="grid gap-[var(--vds-space-1)]">
-                        <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)]">
+                      <div className="grid gap-[var(--space-1)]">
+                        <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)]">
                           {t('discovery.feed.preferencesTitle')}
                         </h2>
-                        <p className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-space-5)] text-[var(--vds-text-placeholder)]">
+                        <p className="m-0 text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] leading-[var(--space-5)] text-[var(--text-placeholder)]">
                           {t('discovery.feed.coldStart')}
                         </p>
                       </div>
-                      <div className="flex items-center justify-between gap-[var(--vds-space-3)]">
+                      <div className="flex items-center justify-between gap-[var(--space-3)]">
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="!px-0 !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]"
+                          className="!px-0 !font-[var(--fw-regular)] !text-[var(--text-tertiary)]"
                           onClick={() => setPreferencesOpen(false)}
                         >
                           {t('discovery.feed.dismiss')}
@@ -742,12 +744,12 @@ export function Discovery(): React.JSX.Element {
                 <EmptyState
                   title={t('discovery.feed.empty')}
                   description={
-                    <span className="font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]">
+                    <span className="font-[var(--fw-regular)] text-[var(--text-tertiary)]">
                       {t('discovery.feed.emptyHint')}
                     </span>
                   }
                   action={
-                    <div className="flex flex-wrap justify-center gap-[var(--vds-space-3)]">
+                    <div className="flex flex-wrap justify-center gap-[var(--space-3)]">
                       <Button variant="primary" onClick={() => setMode('hot')}>
                         {t('discovery.feed.hot')}
                       </Button>
@@ -759,7 +761,7 @@ export function Discovery(): React.JSX.Element {
             {mode !== 'hot' && (
               <div
                 data-testid="discovery-paper-grid"
-                className="grid grid-cols-1 gap-x-[var(--vds-space-4)] discovery-wide:grid-cols-[repeat(2,minmax(var(--vds-discovery-wide-card-min-width),1fr))]"
+                className="grid grid-cols-1 gap-x-[var(--space-4)] discovery-wide:grid-cols-[repeat(2,minmax(var(--discovery-wide-card-min-width),1fr))]"
               >
                 {visible.map((item) => {
                   const copy = item.reading[language]
@@ -768,11 +770,11 @@ export function Discovery(): React.JSX.Element {
                       key={item.id}
                       data-testid={`discovery-dismissal-${item.id}`}
                       data-phase={dismissals[item.id] ?? 'visible'}
-                      className="min-w-0 pb-[var(--vds-space-4)] transition-[padding-bottom] duration-[var(--vds-discovery-dismiss-duration)] ease-[var(--vds-ease-standard)] data-[phase=closing]:pb-0 motion-reduce:transition-none"
+                      className="min-w-0 pb-[var(--space-4)] transition-[padding-bottom] duration-[var(--discovery-dismiss-duration)] ease-[var(--ease-standard)] data-[phase=closing]:pb-0 motion-reduce:transition-none"
                     >
                       <div
                         data-collapsed={!!dismissals[item.id]}
-                        className="grid grid-rows-[1fr] transition-[grid-template-rows] duration-[var(--vds-discovery-dismiss-duration)] ease-[var(--vds-ease-standard)] data-[collapsed=true]:grid-rows-[0fr] motion-reduce:transition-none"
+                        className="grid grid-rows-[1fr] transition-[grid-template-rows] duration-[var(--discovery-dismiss-duration)] ease-[var(--ease-standard)] data-[collapsed=true]:grid-rows-[0fr] motion-reduce:transition-none"
                       >
                         <div className="min-h-0 overflow-hidden">
                           <Card
@@ -791,7 +793,7 @@ export function Discovery(): React.JSX.Element {
                                 )
                               }
                             }}
-                            className="group/discovery-card relative isolate flex min-w-0 flex-row overflow-hidden !rounded-[var(--vds-radius-6)] !border-[var(--vds-card-border)] !bg-transparent !p-0 !shadow-none transition-[opacity,transform] duration-[var(--vds-discovery-dismiss-duration)] ease-[var(--vds-ease-standard)] data-[dismissing=true]:opacity-0 data-[dismissing=true]:-translate-y-[var(--vds-space-4)] motion-reduce:transition-none"
+                            className="group/discovery-card relative isolate flex min-w-0 flex-row overflow-hidden !rounded-[var(--radius-6)] !border-[var(--card-border)] !bg-transparent !p-0 !shadow-none transition-[opacity,transform] duration-[var(--discovery-dismiss-duration)] ease-[var(--ease-standard)] data-[dismissing=true]:opacity-0 data-[dismissing=true]:-translate-y-[var(--space-4)] motion-reduce:transition-none"
                           >
                             <Button
                               unstyled
@@ -799,24 +801,24 @@ export function Discovery(): React.JSX.Element {
                               ref={(node) => {
                                 if (lastCardId.current === item.id) lastCard.current = node
                               }}
-                              className="absolute inset-0 rounded-[var(--vds-radius-6)] focus-visible:shadow-[var(--vds-discovery-focus-shadow)]"
+                              className="absolute inset-0 rounded-[var(--radius-6)] focus-visible:shadow-[var(--discovery-focus-shadow)]"
                               onClick={(event) => openPaper(item, event.currentTarget)}
                             />
                             <PaperThumbnail paper={item.metadata} compact />
                             <div
                               data-testid="discovery-card-actions"
-                              className="pointer-events-none absolute right-[var(--vds-space-4)] top-[var(--vds-space-3)] z-[var(--vds-z-local-control)] flex gap-[var(--vds-space-1)] opacity-0 group-hover/discovery-card:pointer-events-auto group-hover/discovery-card:opacity-[var(--vds-opacity-full)] group-has-[:focus-visible]/discovery-card:pointer-events-auto group-has-[:focus-visible]/discovery-card:opacity-[var(--vds-opacity-full)] has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-[var(--vds-opacity-full)]"
+                              className="pointer-events-none absolute right-[var(--space-4)] top-[var(--space-3)] z-[var(--z-local-control)] flex gap-[var(--space-1)] opacity-0 group-hover/discovery-card:pointer-events-auto group-hover/discovery-card:opacity-[var(--opacity-full)] group-has-[:focus-visible]/discovery-card:pointer-events-auto group-has-[:focus-visible]/discovery-card:opacity-[var(--opacity-full)] has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-[var(--opacity-full)]"
                             >
                               {admissionMetadata(item.metadata, true)}
                             </div>
-                            <div className="pointer-events-none relative flex min-w-0 flex-1 flex-col gap-[var(--vds-space-2)] px-[var(--vds-space-4)] py-[var(--vds-space-3)] font-[var(--vds-fw-regular)]">
+                            <div className="pointer-events-none relative flex min-w-0 flex-1 flex-col gap-[var(--space-2)] px-[var(--space-4)] py-[var(--space-3)] font-[var(--fw-regular)]">
                               <div
                                 aria-hidden="true"
                                 data-testid="discovery-card-hover-mask"
-                                className="pointer-events-none absolute inset-0 z-[var(--vds-z-local-raised)] bg-[var(--vds-bg-white-hover-transparent)] opacity-0 group-hover/discovery-card:opacity-[var(--vds-opacity-full)]"
+                                className="pointer-events-none absolute inset-0 z-[var(--z-local-raised)] bg-[var(--bg-white-hover-transparent)] opacity-0 group-hover/discovery-card:opacity-[var(--opacity-full)]"
                               />
                               {mode === 'personal' && (
-                                <p className={`m-0 ${META} !text-[var(--vds-brand-text-primary)]`}>
+                                <p className={`m-0 ${META} !text-[var(--brand-text-primary)]`}>
                                   {
                                     feed.recommendations.find((entry) => entry.paperId === item.id)
                                       ?.reason[language]
@@ -825,16 +827,16 @@ export function Discovery(): React.JSX.Element {
                               )}
                               <div
                                 data-joined={saved.includes(item.metadata.paper_id)}
-                                className="relative flex flex-col gap-[var(--vds-space-half)] text-[var(--vds-brand-text-primary)] group-hover/discovery-card:pr-[calc(var(--vds-space-8)+var(--vds-space-4))] group-has-[:focus-visible]/discovery-card:pr-[calc(var(--vds-space-8)+var(--vds-space-4))] group-has-[[aria-expanded=true]]/discovery-card:pr-[calc(var(--vds-space-8)+var(--vds-space-4))] data-[joined=true]:pr-[calc(var(--vds-space-8)+var(--vds-space-4))]"
+                                className="relative flex flex-col gap-[var(--space-half)] text-[var(--brand-text-primary)] group-hover/discovery-card:pr-[calc(var(--space-8)+var(--space-4))] group-has-[:focus-visible]/discovery-card:pr-[calc(var(--space-8)+var(--space-4))] group-has-[[aria-expanded=true]]/discovery-card:pr-[calc(var(--space-8)+var(--space-4))] data-[joined=true]:pr-[calc(var(--space-8)+var(--space-4))]"
                               >
                                 <div
                                   data-testid="discovery-card-actions"
                                   data-joined={saved.includes(item.metadata.paper_id)}
-                                  className="pointer-events-none absolute right-0 top-0 z-[var(--vds-z-local-control)] flex gap-[var(--vds-space-1)] opacity-0 data-[joined=true]:opacity-[var(--vds-opacity-full)] group-hover/discovery-card:pointer-events-auto group-hover/discovery-card:opacity-[var(--vds-opacity-full)] group-has-[:focus-visible]/discovery-card:pointer-events-auto group-has-[:focus-visible]/discovery-card:opacity-[var(--vds-opacity-full)] has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-[var(--vds-opacity-full)]"
+                                  className="pointer-events-none absolute right-0 top-0 z-[var(--z-local-control)] flex gap-[var(--space-1)] opacity-0 data-[joined=true]:opacity-[var(--opacity-full)] group-hover/discovery-card:pointer-events-auto group-hover/discovery-card:opacity-[var(--opacity-full)] group-has-[:focus-visible]/discovery-card:pointer-events-auto group-has-[:focus-visible]/discovery-card:opacity-[var(--opacity-full)] has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-[var(--opacity-full)]"
                                 >
                                   {admissionMetadata(item.metadata, true)}
                                 </div>
-                                <h2 className="m-0 !text-[var(--vds-brand-text-primary)] !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !font-[var(--vds-fw-medium)]">
+                                <h2 className="m-0 !text-[var(--brand-text-primary)] !text-[length:var(--font-body-lv2)] !leading-[var(--lh-body-lv2)] !font-[var(--fw-medium)]">
                                   <EllipsisText
                                     tooltipPortalled
                                     wrapperClassName="pointer-events-auto !block !w-full"
@@ -842,7 +844,7 @@ export function Discovery(): React.JSX.Element {
                                     {copy.headline}
                                   </EllipsisText>
                                 </h2>
-                                <p className="m-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)]">
+                                <p className="m-0 text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)]">
                                   <EllipsisText
                                     tooltipPortalled
                                     wrapperClassName="pointer-events-auto !block !w-full"
@@ -852,7 +854,7 @@ export function Discovery(): React.JSX.Element {
                                 </p>
                               </div>
                               <p
-                                className={`m-0 h-[var(--vds-lh-body-lv1)] shrink-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] ${SECONDARY}`}
+                                className={`m-0 h-[var(--lh-body-lv1)] shrink-0 text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] ${SECONDARY}`}
                               >
                                 <EllipsisText
                                   tooltipPortalled
@@ -861,14 +863,14 @@ export function Discovery(): React.JSX.Element {
                                   {copy.summary}
                                 </EllipsisText>
                               </p>
-                              <div className="flex min-w-0 items-center gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+                              <div className="flex min-w-0 items-center gap-[var(--space-2)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]">
                                 {item.metadata.venue && (
                                   <>
                                     <span className="shrink-0">{item.metadata.venue}</span>
                                     <Divider
                                       aria-hidden="true"
                                       orientation="vertical"
-                                      className="!m-0 !min-h-0 !h-[var(--vds-space-2)] !self-center [--vds-divider-color:var(--vds-border-default)]"
+                                      className="!m-0 !min-h-0 !h-[var(--space-2)] !self-center [--divider-color:var(--border-default)]"
                                     />
                                   </>
                                 )}
@@ -880,7 +882,7 @@ export function Discovery(): React.JSX.Element {
                                     <Divider
                                       aria-hidden="true"
                                       orientation="vertical"
-                                      className="!m-0 !min-h-0 !h-[var(--vds-space-2)] !self-center [--vds-divider-color:var(--vds-border-default)]"
+                                      className="!m-0 !min-h-0 !h-[var(--space-2)] !self-center [--divider-color:var(--border-default)]"
                                     />
                                     <EllipsisText
                                       tooltipPortalled
@@ -891,12 +893,12 @@ export function Discovery(): React.JSX.Element {
                                   </>
                                 )}
                               </div>
-                              <div className="pointer-events-auto relative flex flex-wrap items-center justify-between gap-[var(--vds-space-2)]">
-                                <span className="flex min-w-0 items-center gap-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
-                                  <Tags className="size-[var(--vds-icon-6)] shrink-0" aria-hidden />
+                              <div className="pointer-events-auto relative flex flex-wrap items-center justify-between gap-[var(--space-2)]">
+                                <span className="flex min-w-0 items-center gap-[var(--space-1)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-placeholder)]">
+                                  <Tags className="size-[var(--icon-6)] shrink-0" aria-hidden />
                                   {t(TOPIC_LABELS[item.topic])}
                                 </span>
-                                <div className="flex flex-wrap items-center gap-[var(--vds-space-2)]">
+                                <div className="flex flex-wrap items-center gap-[var(--space-2)]">
                                   {paperActions(item)}
                                   {hideAction(item)}
                                 </div>
@@ -911,14 +913,14 @@ export function Discovery(): React.JSX.Element {
                           dismissals[item.id] === 'leaving' || dismissals[item.id] === 'feedback'
                         }
                         data-visible={dismissals[item.id] === 'feedback'}
-                        className="grid grid-rows-[0fr] opacity-0 transition-[grid-template-rows,opacity] duration-[var(--vds-discovery-dismiss-duration)] ease-[var(--vds-ease-standard)] data-[expanded=true]:grid-rows-[1fr] data-[visible=true]:opacity-[var(--vds-opacity-full)] motion-reduce:transition-none"
+                        className="grid grid-rows-[0fr] opacity-0 transition-[grid-template-rows,opacity] duration-[var(--discovery-dismiss-duration)] ease-[var(--ease-standard)] data-[expanded=true]:grid-rows-[1fr] data-[visible=true]:opacity-[var(--opacity-full)] motion-reduce:transition-none"
                       >
                         <div className="min-h-0 overflow-hidden">
                           {dismissals[item.id] && (
                             <p
                               role="status"
                               data-testid={`discovery-feedback-${item.id}`}
-                              className={`m-0 py-[var(--vds-space-1)] text-center font-[var(--vds-fw-regular)] ${META}`}
+                              className={`m-0 py-[var(--space-1)] text-center font-[var(--fw-regular)] ${META}`}
                             >
                               {t('discovery.prototype.hidden')}
                             </p>
@@ -937,7 +939,7 @@ export function Discovery(): React.JSX.Element {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t('discovery.feed.addKeywordTitle')}</DialogTitle>
-            <DialogDescription className="!text-[var(--vds-text-6)]">
+            <DialogDescription className="!text-[var(--text-6)]">
               {t('discovery.feed.coldStart')}
             </DialogDescription>
           </DialogHeader>

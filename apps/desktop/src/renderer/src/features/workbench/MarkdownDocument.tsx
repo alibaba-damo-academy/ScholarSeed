@@ -144,11 +144,11 @@ import {
 
 const EDITOR_CONTENT_SELECTOR = '.ProseMirror'
 const MARKDOWN_CITATION_MARKER_CLASS =
-  'cursor-pointer text-[var(--vds-brand-text-primary)]! no-underline! focus-visible:outline focus-visible:outline-[var(--vds-brand-text-primary)]'
+  'cursor-pointer text-[var(--brand-text-primary)]! no-underline! focus-visible:outline focus-visible:outline-[var(--brand-text-primary)]'
 const REFERENCE_PREVIEW_CLOSE_MS = 180
 const FRAGMENT_HIGHLIGHT_DURATION_MS = 1
 const MARKDOWN_PAPER_CLASS =
-  '!mx-auto !my-[var(--vds-space-6)] flex min-h-[calc(100%_-_var(--vds-space-6)*2)] w-[calc(100%_-_var(--vds-space-6)*2)] max-w-none flex-col rounded-[var(--vds-radius-2)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] !px-[calc(var(--vds-space-8)*2)] !py-[calc(var(--vds-space-8)*2)] shadow-[var(--vds-shadow-1-center)] [--crepe-font-default:var(--vds-font-main)] [--crepe-font-title:var(--vds-font-main)] [@container(max-width:760px)]:!mx-[var(--vds-space-3)] [@container(max-width:760px)]:!my-[var(--vds-space-3)] [@container(max-width:760px)]:w-[calc(100%_-_var(--vds-space-3)*2)] [@container(max-width:760px)]:!px-[var(--vds-space-8)] [@container(max-width:760px)]:!py-[var(--vds-space-8)] [&>.ProseMirror]:!m-0 [&>.ProseMirror]:!w-full [&>.ProseMirror]:!min-h-0 [&>.ProseMirror]:!flex-1 [&>.ProseMirror]:!border-0 [&>.ProseMirror]:!p-0 [&>.ProseMirror]:!outline-none [&>.ProseMirror]:!shadow-none [&>.ProseMirror]:!bg-transparent [&>.ProseMirror]:text-[var(--vds-text-primary)] [&>.ProseMirror]:text-[length:var(--vds-font-body-lv2)] [&>.ProseMirror]:leading-[var(--vds-lh-body-lv2)] [&>.ProseMirror]:![font-family:var(--vds-font-main)] [&>.ProseMirror]:![font-weight:var(--vds-fw-regular)] [&>.ProseMirror_:is(h1,h2,h3,h4,h5,h6)]:![font-weight:var(--vds-fw-medium)] [&>.ProseMirror>:nth-child(1_of_:not(.ProseMirror-widget,.prosemirror-virtual-cursor))]:!mt-0'
+  '!mx-auto !my-[var(--space-6)] flex min-h-[calc(100%_-_var(--space-6)*2)] w-[calc(100%_-_var(--space-6)*2)] max-w-none flex-col rounded-[var(--radius-2)] border border-[var(--border-default)] bg-[var(--bg-white-default)] !px-[calc(var(--space-8)*2)] !py-[calc(var(--space-8)*2)] shadow-[var(--shadow-1-center)] [--crepe-font-default:var(--font-main)] [--crepe-font-title:var(--font-main)] [@container(max-width:760px)]:!mx-[var(--space-3)] [@container(max-width:760px)]:!my-[var(--space-3)] [@container(max-width:760px)]:w-[calc(100%_-_var(--space-3)*2)] [@container(max-width:760px)]:!px-[var(--space-8)] [@container(max-width:760px)]:!py-[var(--space-8)] [&>.ProseMirror]:!m-0 [&>.ProseMirror]:!w-full [&>.ProseMirror]:!min-h-0 [&>.ProseMirror]:!flex-1 [&>.ProseMirror]:!border-0 [&>.ProseMirror]:!p-0 [&>.ProseMirror]:!outline-none [&>.ProseMirror]:!shadow-none [&>.ProseMirror]:!bg-transparent [&>.ProseMirror]:text-[var(--text-primary)] [&>.ProseMirror]:text-[length:var(--font-body-lv2)] [&>.ProseMirror]:leading-[var(--lh-body-lv2)] [&>.ProseMirror]:![font-family:var(--font-main)] [&>.ProseMirror]:![font-weight:var(--fw-regular)] [&>.ProseMirror_:is(h1,h2,h3,h4,h5,h6)]:![font-weight:var(--fw-medium)] [&>.ProseMirror>:nth-child(1_of_:not(.ProseMirror-widget,.prosemirror-virtual-cursor))]:!mt-0'
 
 const SOURCE_MAP_VERSION = 'milkdown-source-map-v3'
 const CODE_EDITOR_SELECTOR = '.cm-editor'
@@ -199,7 +199,7 @@ interface MarkdownToolbarAction {
 }
 const SLASH_MENU_SELECTOR = '.milkdown-slash-menu'
 const MARKDOWN_SLASH_MENU_CLASS =
-  '[&_.milkdown-slash-menu]:!z-[var(--vds-z-markdown-slash-menu)] [&_.milkdown-slash-menu]:!w-[var(--vds-markdown-slash-menu-width)] [&_.milkdown-slash-menu]:!max-h-[var(--vds-markdown-slash-menu-max-height)] [&_.milkdown-slash-menu]:!overflow-y-auto [&_.milkdown-slash-menu]:!border [&_.milkdown-slash-menu]:!border-[var(--vds-divider-default)] [&_.milkdown-slash-menu]:!rounded-[var(--vds-radius-5)] [&_.milkdown-slash-menu]:!bg-[var(--vds-bg-page)] [&_.milkdown-slash-menu]:!px-[calc(var(--vds-space-1)+var(--vds-space-half))] [&_.milkdown-slash-menu]:!py-[var(--vds-space-2)] [&_.milkdown-slash-menu]:!text-[var(--vds-text-primary)] [&_.milkdown-slash-menu]:!shadow-[var(--vds-markdown-slash-menu-shadow)] [&_.milkdown-slash-menu]:[scrollbar-width:thin] [&_.milkdown-slash-menu]:[scrollbar-color:var(--vds-markdown-slash-menu-scrollbar-color)_transparent] [&_.milkdown-slash-menu_.tab-group]:!hidden [&_.milkdown-slash-menu_.menu-groups]:!p-0 [&_.milkdown-slash-menu_.menu-group+.menu-group]:!mt-[var(--vds-markdown-slash-menu-group-gap)] [&_.milkdown-slash-menu_.menu-group+.menu-group]:!border-t [&_.milkdown-slash-menu_.menu-group+.menu-group]:!border-[var(--vds-divider-default)] [&_.milkdown-slash-menu_.menu-group+.menu-group]:!pt-[var(--vds-markdown-slash-menu-group-gap)] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!block [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!px-[calc(var(--vds-space-2)+var(--vds-space-half))] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!pb-[var(--vds-space-1)] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!pt-[calc(var(--vds-space-1)+var(--vds-space-half))] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!text-[var(--vds-text-tertiary)] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!text-[length:var(--vds-markdown-slash-menu-heading-font-size)] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!font-[var(--vds-fw-medium)] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!leading-[var(--vds-space-5)] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!normal-case [&_.milkdown-slash-menu_li]:!relative [&_.milkdown-slash-menu_li]:!flex [&_.milkdown-slash-menu_li]:!h-[var(--vds-markdown-slash-menu-item-height)] [&_.milkdown-slash-menu_li]:!box-border [&_.milkdown-slash-menu_li]:!items-center [&_.milkdown-slash-menu_li]:!rounded-[var(--vds-radius-3)] [&_.milkdown-slash-menu_li]:!px-[calc(var(--vds-space-2)+var(--vds-space-half))] [&_.milkdown-slash-menu_li]:!text-[length:var(--vds-font-body-lv1)] [&_.milkdown-slash-menu_li:is(:hover,.hover)]:!bg-[var(--vds-bg-white-default)]'
+  '[&_.milkdown-slash-menu]:!z-[var(--z-markdown-slash-menu)] [&_.milkdown-slash-menu]:!w-[var(--markdown-slash-menu-width)] [&_.milkdown-slash-menu]:!max-h-[var(--markdown-slash-menu-max-height)] [&_.milkdown-slash-menu]:!overflow-y-auto [&_.milkdown-slash-menu]:!border [&_.milkdown-slash-menu]:!border-[var(--divider-default)] [&_.milkdown-slash-menu]:!rounded-[var(--radius-5)] [&_.milkdown-slash-menu]:!bg-[var(--bg-page)] [&_.milkdown-slash-menu]:!px-[calc(var(--space-1)+var(--space-half))] [&_.milkdown-slash-menu]:!py-[var(--space-2)] [&_.milkdown-slash-menu]:!text-[var(--text-primary)] [&_.milkdown-slash-menu]:!shadow-[var(--markdown-slash-menu-shadow)] [&_.milkdown-slash-menu]:[scrollbar-width:thin] [&_.milkdown-slash-menu]:[scrollbar-color:var(--markdown-slash-menu-scrollbar-color)_transparent] [&_.milkdown-slash-menu_.tab-group]:!hidden [&_.milkdown-slash-menu_.menu-groups]:!p-0 [&_.milkdown-slash-menu_.menu-group+.menu-group]:!mt-[var(--markdown-slash-menu-group-gap)] [&_.milkdown-slash-menu_.menu-group+.menu-group]:!border-t [&_.milkdown-slash-menu_.menu-group+.menu-group]:!border-[var(--divider-default)] [&_.milkdown-slash-menu_.menu-group+.menu-group]:!pt-[var(--markdown-slash-menu-group-gap)] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!block [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!px-[calc(var(--space-2)+var(--space-half))] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!pb-[var(--space-1)] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!pt-[calc(var(--space-1)+var(--space-half))] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!text-[var(--text-tertiary)] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!text-[length:var(--markdown-slash-menu-heading-font-size)] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!font-[var(--fw-medium)] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!leading-[var(--space-5)] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!normal-case [&_.milkdown-slash-menu_li]:!relative [&_.milkdown-slash-menu_li]:!flex [&_.milkdown-slash-menu_li]:!h-[var(--markdown-slash-menu-item-height)] [&_.milkdown-slash-menu_li]:!box-border [&_.milkdown-slash-menu_li]:!items-center [&_.milkdown-slash-menu_li]:!rounded-[var(--radius-3)] [&_.milkdown-slash-menu_li]:!px-[calc(var(--space-2)+var(--space-half))] [&_.milkdown-slash-menu_li]:!text-[length:var(--font-body-lv1)] [&_.milkdown-slash-menu_li:is(:hover,.hover)]:!bg-[var(--bg-white-default)]'
 const EDITOR_ACTION_SELECTOR = 'button,[role="button"],[role="menuitem"]'
 const TOGGLE_INLINE_MATH_COMMAND = 'ToggleLatex'
 const MARKDOWN_DELETION_KEYS = new Set(['Backspace', 'Delete'])
@@ -470,11 +470,11 @@ function MarkdownHeader({
   }
   return (
     <div
-      className="vds-markdown-header flex min-h-12 min-w-0 flex-nowrap items-center gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-default)] px-[var(--vds-space-4)] py-[var(--vds-space-1)]"
+      className="vds-markdown-header flex min-h-12 min-w-0 flex-nowrap items-center gap-[var(--space-2)] border-b border-[var(--divider-default)] bg-[var(--bg-gray-default)] px-[var(--space-4)] py-[var(--space-1)]"
       data-save-state={session?.saveState ?? 'clean'}
     >
       {visualDisabled && (
-        <span className="min-w-0 truncate text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-tertiary)]">
+        <span className="min-w-0 truncate text-[length:var(--font-body-lv2)] text-[var(--text-tertiary)]">
           {t(session?.lightweightText ? 'markdown.large' : 'markdown.readonly')}
         </span>
       )}
@@ -484,14 +484,14 @@ function MarkdownHeader({
         <div className="flex min-w-0 flex-1 items-center overflow-hidden">
           <div
             ref={editorActionsRef}
-            className="flex min-w-0 flex-1 items-center gap-[var(--vds-toolbar-icon-gap)] overflow-x-auto"
+            className="flex min-w-0 flex-1 items-center gap-[var(--toolbar-icon-gap)] overflow-x-auto"
             data-testid="markdown-editor-actions"
           >
             {viewKind === 'edit' ? editorActions : null}
           </div>
         </div>
       </div>
-      <div className="ml-auto flex shrink-0 items-center gap-[var(--vds-space-2)]">
+      <div className="ml-auto flex shrink-0 items-center gap-[var(--space-2)]">
         {toolbarActions}
         {(() => {
           const control = (
@@ -508,7 +508,7 @@ function MarkdownHeader({
               <SelectTrigger
                 data-testid="markdown-mode-select"
                 aria-label={t('markdown.view')}
-                className="[&.vds-select]:!h-[var(--vds-control-height-md)] [&.vds-select]:!w-auto [&.vds-select]:!min-w-0 [&.vds-select]:!gap-[calc(var(--vds-space-1)+var(--vds-space-half))] [&.vds-select]:!px-[calc(var(--vds-space-3)-var(--vds-border-width-1))] [&.vds-select]:!py-[calc(var(--vds-space-1)+var(--vds-space-half)-var(--vds-border-width-1))] [&.vds-select]:!leading-[var(--vds-control-label-line-height)] [&.vds-select]:!text-[var(--vds-text-tertiary)] [&.vds-select]:!border-[var(--vds-divider-default)]"
+                className="[&.vds-select]:!h-[var(--control-height-md)] [&.vds-select]:!w-auto [&.vds-select]:!min-w-0 [&.vds-select]:!gap-[calc(var(--space-1)+var(--space-half))] [&.vds-select]:!px-[calc(var(--space-3)-var(--border-width-1))] [&.vds-select]:!py-[calc(var(--space-1)+var(--space-half)-var(--border-width-1))] [&.vds-select]:!leading-[var(--control-label-line-height)] [&.vds-select]:!text-[var(--text-tertiary)] [&.vds-select]:!border-[var(--divider-default)]"
               >
                 <SelectValue />
               </SelectTrigger>
@@ -641,9 +641,9 @@ function MarkdownVisualEditor({
         if (!currentElement) return
         fragmentHighlightRef.current = currentElement.animate(
           {
-            backgroundColor: 'var(--vds-pdf-citation-highlight)',
-            borderRadius: 'var(--vds-radius-2)',
-            boxShadow: '0 0 0 2px var(--vds-notice-border-default)',
+            backgroundColor: 'var(--pdf-citation-highlight)',
+            borderRadius: 'var(--radius-2)',
+            boxShadow: '0 0 0 2px var(--notice-border-default)',
           },
           { duration: FRAGMENT_HIGHLIGHT_DURATION_MS, fill: 'forwards' }
         )
@@ -1136,7 +1136,7 @@ function MarkdownVisualEditor({
               aria-label={t(action.labelKey)}
               aria-pressed={formatState[action.stateKey]}
               variant="ghost"
-              className="!h-9 !min-h-9 !w-9 !min-w-9 !shrink-0 !rounded-[6px] !border-0 !p-[6px] !text-base !font-medium !text-[var(--vds-text-primary)] !shadow-none hover:!bg-[var(--vds-bg-white-default)] aria-pressed:!bg-[var(--vds-bg-white-default)]"
+              className="!h-9 !min-h-9 !w-9 !min-w-9 !shrink-0 !rounded-[6px] !border-0 !p-[6px] !text-base !font-medium !text-[var(--text-primary)] !shadow-none hover:!bg-[var(--bg-white-default)] aria-pressed:!bg-[var(--bg-white-default)]"
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => runFormat(action.onRun)}
             >
@@ -1165,7 +1165,10 @@ function MarkdownVisualEditor({
 
     const initialText = session.text
     const t = i18n.getFixedT(editorLanguage, 'workbench')
-    const imageResolver = createMarkdownImageResolver(session.source)
+    const imageResolver = createMarkdownImageResolver(
+      session.source,
+      () => workspace.getSnapshot().sessions[sessionId]?.revision ?? ''
+    )
     const crepe = new Crepe({
       root: hostRef.current,
       defaultValue: session.text,
@@ -1783,7 +1786,7 @@ function MarkdownVisualEditor({
               {findResult && (
                 <p
                   aria-live="polite"
-                  className="m-0 text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-secondary)]"
+                  className="m-0 text-[length:var(--font-body-lv2)] text-[var(--text-secondary)]"
                 >
                   {findResult.total
                     ? t('markdown.findResult', {
@@ -1822,7 +1825,7 @@ function MarkdownVisualEditor({
                   pages: citation.pages.map((page) => page.page).join(', '),
                 })}
               </p>
-              <blockquote className="m-0 max-h-64 overflow-auto whitespace-pre-wrap text-[length:var(--vds-font-body-lv2)]">
+              <blockquote className="m-0 max-h-64 overflow-auto whitespace-pre-wrap text-[length:var(--font-body-lv2)]">
                 {citation.quote}
               </blockquote>
               {citation.state !== 'exact' && (
@@ -1847,7 +1850,7 @@ function MarkdownVisualEditor({
 
       {fragmentReturnAvailable ? (
         <IconButton
-          className="absolute right-[var(--vds-space-5)] top-[var(--vds-space-5)] z-[var(--vds-z-local-control)]"
+          className="absolute right-[var(--space-5)] top-[var(--space-5)] z-[var(--z-local-control)]"
           data-testid="markdown-return-to-source"
           icon={<Undo2 />}
           label={t('markdown.returnToSource')}
@@ -1859,7 +1862,7 @@ function MarkdownVisualEditor({
 
       <div
         ref={hostRef}
-        className={`vds-markdown-crepe h-full min-h-0 w-full [&>.milkdown]:block [&>.milkdown]:h-full [&>.milkdown]:min-h-0 [&>.milkdown]:w-full [&>.milkdown]:overflow-auto [&>.milkdown]:[scrollbar-gutter:stable] [&>.milkdown]:!bg-[var(--vds-bg-gray-default)] [&>.milkdown::-webkit-scrollbar]:w-[var(--vds-space-3)] [&>.milkdown::-webkit-scrollbar]:h-[var(--vds-space-3)] [&>.milkdown::-webkit-scrollbar-thumb]:min-h-[var(--vds-space-8)] [&>.milkdown::-webkit-scrollbar-thumb]:border-[length:var(--vds-border-width-3)] [&>.milkdown::-webkit-scrollbar-thumb]:border-solid [&>.milkdown::-webkit-scrollbar-thumb]:border-transparent [&>.milkdown::-webkit-scrollbar-thumb]:rounded-[var(--vds-radius-4)] [&>.milkdown::-webkit-scrollbar-thumb]:bg-[var(--vds-scrollbar-thumb)] [&>.milkdown::-webkit-scrollbar-thumb]:bg-clip-padding [&_.milkdown-top-bar]:!hidden [&_.milkdown-link-preview]:!hidden [&_.ProseMirror_a:not([data-citation-marker])]:!text-[var(--vds-link)] [&_.ProseMirror_a:not([data-citation-marker]):hover]:!text-[var(--vds-link-hover)] [&_.ProseMirror_a:not([data-citation-marker]):active]:!text-[var(--vds-link-active)] [&_.ProseMirror_a:not([data-citation-marker])]:cursor-pointer [&_.ProseMirror_a:not([data-citation-marker]):focus-visible]:outline [&_.ProseMirror_a:not([data-citation-marker]):focus-visible]:outline-[var(--vds-link)] [&_.ProseMirror_code:not(pre_code)]:!inline [&_.ProseMirror_code:not(pre_code)]:[overflow-wrap:anywhere] [&_.ProseMirror]:select-text ${MARKDOWN_SLASH_MENU_CLASS}`}
+        className={`vds-markdown-crepe h-full min-h-0 w-full [&>.milkdown]:block [&>.milkdown]:h-full [&>.milkdown]:min-h-0 [&>.milkdown]:w-full [&>.milkdown]:overflow-auto [&>.milkdown]:[scrollbar-gutter:stable] [&>.milkdown]:!bg-[var(--bg-gray-default)] [&>.milkdown::-webkit-scrollbar]:w-[var(--space-3)] [&>.milkdown::-webkit-scrollbar]:h-[var(--space-3)] [&>.milkdown::-webkit-scrollbar-thumb]:min-h-[var(--space-8)] [&>.milkdown::-webkit-scrollbar-thumb]:border-[length:var(--border-width-3)] [&>.milkdown::-webkit-scrollbar-thumb]:border-solid [&>.milkdown::-webkit-scrollbar-thumb]:border-transparent [&>.milkdown::-webkit-scrollbar-thumb]:rounded-[var(--radius-4)] [&>.milkdown::-webkit-scrollbar-thumb]:bg-[var(--scrollbar-thumb)] [&>.milkdown::-webkit-scrollbar-thumb]:bg-clip-padding [&_.milkdown-top-bar]:!hidden [&_.milkdown-link-preview]:!hidden [&_.ProseMirror_a:not([data-citation-marker])]:!text-[var(--link)] [&_.ProseMirror_a:not([data-citation-marker]):hover]:!text-[var(--link-hover)] [&_.ProseMirror_a:not([data-citation-marker]):active]:!text-[var(--link-active)] [&_.ProseMirror_a:not([data-citation-marker])]:cursor-pointer [&_.ProseMirror_a:not([data-citation-marker]):focus-visible]:outline [&_.ProseMirror_a:not([data-citation-marker]):focus-visible]:outline-[var(--link)] [&_.ProseMirror_code:not(pre_code)]:!inline [&_.ProseMirror_code:not(pre_code)]:[overflow-wrap:anywhere] [&_.ProseMirror]:select-text ${MARKDOWN_SLASH_MENU_CLASS}`}
         data-shortcut-scope="markdown"
         data-testid={readOnly ? 'markdown-preview' : 'markdown-visual-editor'}
         onBeforeInputCapture={markUserEdit}
@@ -2043,7 +2046,7 @@ export function MarkdownDocument({
   }
 
   return (
-    <section className="vds-markdown-workbench grid size-full min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-[var(--vds-bg-gray-default)]">
+    <section className="vds-markdown-workbench grid size-full min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-[var(--bg-gray-default)]">
       <MarkdownHeader
         modeControlHost={modeControlHost}
         sessionId={sessionId}

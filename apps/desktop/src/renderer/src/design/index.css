@@ -8,14 +8,13 @@
 
 @custom-variant library-narrow (@media (max-width: 1050px));
 @custom-variant discovery-wide (@container discovery (width > 1600px));
+@custom-variant preview-wide (@container component-preview (width >= 800px));
 
 @utility catalog-content {
   margin-inline: auto;
   width: 100%;
-  max-width: calc(
-    var(--vds-layout-catalog-content-width) + var(--vds-catalog-inset, var(--vds-space-0)) * 2
-  );
-  padding-inline: var(--vds-catalog-inset, var(--vds-space-0));
+  max-width: calc(var(--layout-catalog-content-width) + var(--catalog-inset, var(--space-0)) * 2);
+  padding-inline: var(--catalog-inset, var(--space-0));
 
   @media (width > 1600px) {
     max-width: none;

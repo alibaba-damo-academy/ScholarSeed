@@ -41,44 +41,45 @@ const IMAGE_MAX_TOTAL_BYTES = 40 * 1024 * 1024
 
 type Phase = 'editing' | 'submitting' | 'done'
 
-const scrimClassName = 'feedback-scrim z-[var(--vds-z-dialog-overlay)]'
+const scrimClassName = 'feedback-scrim z-[var(--z-dialog-overlay)]'
 const dialogClassName =
-  'feedback-dialog vds-panel z-[var(--vds-z-dialog)] flex w-[min(520px,calc(100vw-40px))] max-h-[calc(100vh-80px)] flex-col gap-[9px] overflow-y-auto px-[18px] pb-[15px] pt-[var(--vds-space-4)]'
+  'feedback-dialog vds-panel z-[var(--z-dialog)] flex w-[min(520px,calc(100vw-40px))] max-h-[calc(100vh-80px)] flex-col gap-[9px] overflow-y-auto px-[18px] pb-[15px] pt-[var(--space-4)]'
 const titleClassName =
-  'feedback-title m-[var(--vds-space-0)] text-[14px] font-[var(--vds-fw-medium)] text-[var(--text)]'
+  'feedback-title m-[var(--space-0)] text-[14px] font-[var(--fw-medium)] text-[var(--text)]'
 const doneClassName =
-  'feedback-done flex flex-col items-start gap-[7px] py-[var(--vds-space-1)] pb-[2px]'
+  'feedback-done flex flex-col items-start gap-[7px] py-[var(--space-1)] pb-[2px]'
 const doneTitleClassName =
-  'feedback-done-title m-[var(--vds-space-0)] text-[length:var(--vds-font-body-lv2)] text-[var(--text)]'
+  'feedback-done-title m-[var(--space-0)] text-[length:var(--font-body-lv2)] text-[var(--text)]'
 const doneIdClassName =
-  'feedback-done-id m-[var(--vds-space-0)] flex items-center gap-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv2)] text-[var(--text-3)]'
-const labelClassName = 'feedback-label text-[11.5px] text-[var(--text-2)]'
+  'feedback-done-id m-[var(--space-0)] flex items-center gap-[var(--space-1)] text-[length:var(--font-body-lv2)] text-[var(--legacy-text-3)]'
+const labelClassName = 'feedback-label text-[11.5px] text-[var(--legacy-text-2)]'
 const textareaClassName =
-  'feedback-textarea min-h-[116px] resize-y rounded-[7px] border border-[var(--border)] bg-[var(--paper)] px-[var(--vds-space-3)] py-[9px] text-[12.5px] leading-[1.55] text-[var(--text)] [font-family:var(--font)] focus:border-[var(--active-border)] focus:outline-none'
-const counterClassName = 'feedback-counter -mt-[5px] text-right text-[10px] text-[var(--text-3)]'
-const imagesClassName = 'feedback-images flex flex-wrap gap-[6px] py-[var(--vds-space-1)]'
+  'feedback-textarea min-h-[116px] resize-y rounded-[7px] border border-[var(--border)] bg-[var(--paper)] px-[var(--space-3)] py-[9px] text-[12.5px] leading-[1.55] text-[var(--text)] [font-family:var(--font)] focus:border-[var(--active-border)] focus:outline-none'
+const counterClassName =
+  'feedback-counter -mt-[5px] text-right text-[10px] text-[var(--legacy-text-3)]'
+const imagesClassName = 'feedback-images flex flex-wrap gap-[6px] py-[var(--space-1)]'
 const autoShotClassName =
-  'feedback-auto-screenshot flex items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-3)] border border-[var(--border-soft)] bg-[var(--bg-2)] px-[var(--vds-space-2)] py-[var(--vds-space-2)]'
+  'feedback-auto-screenshot flex items-center gap-[var(--space-2)] rounded-[var(--radius-3)] border border-[var(--border-soft)] bg-[var(--bg-2)] px-[var(--space-2)] py-[var(--space-2)]'
 const autoShotThumbClassName =
-  'feedback-auto-screenshot-thumb h-[var(--vds-control-height-lg)] w-auto flex-none rounded-[var(--vds-radius-2)] border border-[var(--border)]'
+  'feedback-auto-screenshot-thumb h-[var(--control-height-lg)] w-auto flex-none rounded-[var(--radius-2)] border border-[var(--border)]'
 const autoShotTextClassName =
-  'feedback-auto-screenshot-text flex min-w-0 flex-1 flex-col gap-[var(--vds-space-1)]'
+  'feedback-auto-screenshot-text flex min-w-0 flex-1 flex-col gap-[var(--space-1)]'
 const chipClassName =
-  'feedback-chip inline-flex max-w-full items-center gap-[5px] overflow-hidden text-ellipsis whitespace-nowrap rounded-full border border-[var(--border)] px-[var(--vds-space-2)] py-[var(--vds-space-1)] text-[10.5px] text-[var(--text-2)]'
+  'feedback-chip inline-flex max-w-full items-center gap-[5px] overflow-hidden text-ellipsis whitespace-nowrap rounded-full border border-[var(--border)] px-[var(--space-2)] py-[var(--space-1)] text-[10.5px] text-[var(--legacy-text-2)]'
 const attachClassName =
-  'feedback-attach inline-flex min-h-[26px] max-w-full cursor-pointer items-center gap-[5px] overflow-hidden text-ellipsis whitespace-nowrap rounded-full border border-dashed border-[var(--border)] px-[9px] py-[5px] text-[10.5px] text-[var(--text-2)] hover:bg-[var(--hover-bg)] hover:text-[var(--text)]'
+  'feedback-attach inline-flex min-h-[26px] max-w-full cursor-pointer items-center gap-[5px] overflow-hidden text-ellipsis whitespace-nowrap rounded-full border border-dashed border-[var(--border)] px-[9px] py-[5px] text-[10.5px] text-[var(--legacy-text-2)] hover:bg-[var(--hover-bg)] hover:text-[var(--text)]'
 const chipRemoveClassName =
-  'feedback-chip-remove grid cursor-pointer place-items-center border-0 bg-transparent p-[var(--vds-space-0)]'
+  'feedback-chip-remove grid cursor-pointer place-items-center border-0 bg-transparent p-[var(--space-0)]'
 const consentClassName =
-  'feedback-consent flex flex-col gap-[var(--vds-space-2)] rounded-[var(--vds-radius-3)] border border-[var(--vds-divider-default)] bg-[var(--vds-surface-muted)] p-[var(--vds-space-3)]'
-const checkTextClassName = 'flex flex-col gap-[var(--vds-space-1)] text-left'
+  'feedback-consent flex flex-col gap-[var(--space-2)] rounded-[var(--radius-3)] border border-[var(--divider-default)] bg-[var(--surface-muted)] p-[var(--space-3)]'
+const checkTextClassName = 'flex flex-col gap-[var(--space-1)] text-left'
 const checkTitleClassName =
-  'feedback-check-title text-[11.5px] font-[var(--vds-fw-medium)] text-[var(--text)]'
+  'feedback-check-title text-[11.5px] font-[var(--fw-medium)] text-[var(--text)]'
 const checkDescriptionClassName =
-  'feedback-check-description text-[10.5px] not-italic leading-normal text-[var(--text-3)]'
+  'feedback-check-description text-[10.5px] not-italic leading-normal text-[var(--legacy-text-3)]'
 const errorClassName = 'feedback-error text-[11px] leading-[1.45] text-[var(--c-tension)]'
 const actionsClassName = 'feedback-actions flex items-center justify-between gap-[10px] pt-[3px]'
-const contactClassName = 'feedback-contact text-[10.5px] text-[var(--text-3)]'
+const contactClassName = 'feedback-contact text-[10.5px] text-[var(--legacy-text-3)]'
 
 export function FeedbackRecovery({
   title,
@@ -125,6 +126,7 @@ export function FeedbackRecovery({
 export function Feedback({
   phone,
   sessionId,
+  initialDescription = '',
   autoScreenshot,
   diagnosticsAvailable = true,
   onClose,
@@ -133,6 +135,7 @@ export function Feedback({
   /** 登录手机号原值。上报用原值 (管理台要能真的拨回去), 展示用掩码。 */
   phone: string
   sessionId: string | null
+  initialDescription?: string
   /** 打开弹窗前抓取的当前窗口截图字节; null/缺省 = 没有自动截图 (抓取失败已静默降级)。 */
   autoScreenshot?: Uint8Array | null
   diagnosticsAvailable?: boolean
@@ -140,7 +143,7 @@ export function Feedback({
   onRecord?: () => void
 }): React.JSX.Element {
   const { t } = useTranslation('components')
-  const [description, setDescription] = React.useState('')
+  const [description, setDescription] = React.useState(initialDescription)
   const [includeLogs, setIncludeLogs] = React.useState(diagnosticsAvailable)
   const [includeTrace, setIncludeTrace] = React.useState(true)
   const [images, setImages] = React.useState<File[]>([])
@@ -365,7 +368,7 @@ export function Feedback({
                   data-testid="feedback-auto-screenshot-remove"
                   unstyled
                 >
-                  <Icon name="close" size={12} color="var(--text-3)" />
+                  <Icon name="close" size={12} color="var(--legacy-text-3)" />
                 </Button>
               </div>
             )}
@@ -391,13 +394,13 @@ export function Feedback({
                     className={chipRemoveClassName}
                     unstyled
                   >
-                    <Icon name="close" size={12} color="var(--text-3)" />
+                    <Icon name="close" size={12} color="var(--legacy-text-3)" />
                   </Button>
                 </span>
               ))}
               {feedbackImageRoom(images.length, autoShot !== null, FEEDBACK_MAX_IMAGES) > 0 && (
                 <label className={attachClassName}>
-                  <Icon name="plus" size={13} color="var(--text-2)" />
+                  <Icon name="plus" size={13} color="var(--legacy-text-2)" />
                   {t('feedback.attach')}
                   <input
                     type="file"
@@ -456,7 +459,7 @@ export function Feedback({
               <span className={contactClassName}>
                 {phone ? t('feedback.contact', { phone: maskPhone(phone) }) : ''}
               </span>
-              <div className="flex shrink-0 items-center gap-[var(--vds-space-2)]">
+              <div className="flex shrink-0 items-center gap-[var(--space-2)]">
                 {onRecord && (
                   <Tooltip
                     content={
@@ -494,11 +497,11 @@ export function Feedback({
             <DialogContent
               aria-label={t('feedback.preview', { name: previewName })}
               data-testid="feedback-preview-dialog"
-              className="!z-[var(--vds-z-dialog-nested)] !flex h-[var(--vds-image-preview-height)] !w-[var(--vds-image-preview-width)] flex-col"
-              overlayClassName="!z-[var(--vds-z-dialog-nested-overlay)]"
+              className="!z-[var(--z-dialog-nested)] !flex h-[var(--image-preview-height)] !w-[var(--image-preview-width)] flex-col"
+              overlayClassName="!z-[var(--z-dialog-nested-overlay)]"
               overlayProps={{ onClick: () => setPreview(null) }}
             >
-              <DialogTitle className="shrink-0 break-all pr-[var(--vds-space-8)]">
+              <DialogTitle className="shrink-0 break-all pr-[var(--space-8)]">
                 {previewName}
               </DialogTitle>
               {previewFailed ? (

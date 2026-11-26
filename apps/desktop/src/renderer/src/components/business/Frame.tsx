@@ -47,6 +47,7 @@ import { OPENUI_SLOT } from '../../../../../../../packages/ui/document'
 import type { PublicComponentProps } from '../../contracts/components'
 import { CANVAS_REVISION, CANVAS_SLOT } from '../../../../../../../packages/ui/canvas'
 import { CanvasMount, useCanvasLocation } from '../../features/canvas/Scope'
+import { pluginCanvasTitle } from '../../features/canvas/session'
 import { CanvasPreview } from '../primitive/Preview'
 import { writeClipboard, writeClipboardImage } from '../primitive/clipboard'
 import {
@@ -694,10 +695,7 @@ export function PluginInteraction(
       </CanvasMount>
     )
   if (reference.workbench === true) {
-    const title =
-      typeof props.data.title === 'string' && props.data.title.trim()
-        ? props.data.title.trim()
-        : reference.plugin
+    const title = pluginCanvasTitle(props.data, reference.plugin)
     return (
       <CanvasMount
         id={reference.binding}

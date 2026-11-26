@@ -86,7 +86,7 @@ export function DocumentFallbackActions({
     }
   }
   return (
-    <div className="flex flex-wrap justify-center gap-[var(--vds-space-2)]">
+    <div className="flex flex-wrap justify-center gap-[var(--space-2)]">
       <Button disabled={busy} onClick={() => void run(false)}>
         {t('dock.openExternal')}
       </Button>
@@ -122,7 +122,7 @@ function ExternalApplicationIcon({
     <img
       alt=""
       aria-hidden="true"
-      className="size-[var(--vds-icon-7)] shrink-0"
+      className="size-[var(--icon-7)] shrink-0"
       src={application.icon}
     />
   )
@@ -320,7 +320,7 @@ export function DocumentExternalOpen({
         <DropdownMenuTrigger asChild>
           <Button
             aria-label={t('dock.openWith')}
-            className="w-[var(--vds-control-height-sm)] rounded-l-none border-l-0 p-0"
+            className="w-[var(--control-height-sm)] rounded-l-none border-l-0 p-0"
             data-testid="external-open-menu"
             disabled={externalOpening || session.saveState === 'saving'}
             icon={<ChevronDown />}
@@ -330,17 +330,17 @@ export function DocumentExternalOpen({
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="end"
-          className={`${PRODUCT_MENU_CONTENT_CLASS} !w-[var(--vds-external-resource-menu-width)] !rounded-[var(--vds-radius-6)] !p-[var(--vds-space-2)]`}
+          className={`${PRODUCT_MENU_CONTENT_CLASS} !w-[var(--external-resource-menu-width)] !rounded-[var(--radius-6)] !p-[var(--space-2)]`}
         >
           {externalAppsLoading && (
-            <div className="px-[var(--vds-space-2)] py-[var(--vds-space-2)] text-[var(--vds-text-secondary)]">
+            <div className="px-[var(--space-2)] py-[var(--space-2)] text-[var(--text-secondary)]">
               {t('dock.openAppsLoading')}
             </div>
           )}
           {!externalAppsLoading &&
             externalApps?.map((application) => (
               <DropdownMenuItem
-                className={application.isDefault ? 'bg-[var(--vds-other-overlay-1)]' : undefined}
+                className={application.isDefault ? 'bg-[var(--other-overlay-1)]' : undefined}
                 key={application.path}
                 onSelect={() =>
                   void runExternalAction(() =>
@@ -355,7 +355,7 @@ export function DocumentExternalOpen({
               </DropdownMenuItem>
             ))}
           {!externalAppsLoading && externalApps?.length === 0 && (
-            <div className="px-[var(--vds-space-2)] py-[var(--vds-space-2)] text-[var(--vds-text-secondary)]">
+            <div className="px-[var(--space-2)] py-[var(--space-2)] text-[var(--text-secondary)]">
               {t('dock.openAppsEmpty')}
             </div>
           )}

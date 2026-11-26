@@ -124,7 +124,7 @@ import type { AccountSettingsPage } from '../../store'
 import type { BrowserSettingsSection } from '../../../../navigation'
 import { useApp } from '../../store'
 import { PREPARATION_SUPERSEDED_ERROR } from '../../preparation'
-import { UpdateAction } from './UpdateAction'
+import { UpdateAction, UpdateRecoveryFeedback } from './UpdateAction'
 import { PreviewUpdates } from '../../features/updates/Preview'
 import {
   isPreviewUpdateChannel,
@@ -148,6 +148,7 @@ import {
   formatInstallerSize,
   releaseNotesOf,
   updateActionOf,
+  updateDisplayPhase,
   updateFailureOf,
   updateFailureText,
   updateRestartLabelKey,
@@ -428,12 +429,12 @@ function PromptsPage(): React.JSX.Element {
       description={t('accountPanel.prompts.description')}
       descriptionAsNotice
       overlayScroll
-      className="gap-[var(--vds-space-5)] [&>[data-slot=page-body]]:gap-[var(--vds-space-5)]"
+      className="gap-[var(--space-5)] [&>[data-slot=page-body]]:gap-[var(--space-5)]"
     >
       <div className="contents">
         <PageSection>
           <SettingsGroup>
-            <div className="px-[var(--vds-card-padding-md)]">
+            <div className="px-[var(--card-padding-md)]">
               <SettingsRow
                 title={t('composer.predictionsEnabled')}
                 description={t('composer.predictionsDescription')}
@@ -450,14 +451,14 @@ function PromptsPage(): React.JSX.Element {
         </PageSection>
         {SELECTION_PROMPT_ACTIONS.filter((action) => action !== 'translate').map((action) => (
           <PageSection key={action}>
-            <div className="flex items-center justify-between gap-[var(--vds-space-2)]">
-              <span className="text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]">
+            <div className="flex items-center justify-between gap-[var(--space-2)]">
+              <span className="text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] text-[var(--text-tertiary)]">
                 {t(SELECTION_PROMPT_LABELS[action])}
               </span>
               <Tooltip
                 portalled
                 side="top"
-                contentClassName="!z-[var(--vds-z-modal-nested-flyout)]"
+                contentClassName="!z-[var(--z-modal-nested-flyout)]"
                 content={t('accountPanel.prompts.restore')}
               >
                 <span className="inline-flex">
@@ -487,7 +488,7 @@ function PromptsPage(): React.JSX.Element {
                 aria-label={t(SELECTION_PROMPT_LABELS[action])}
                 value={draft[action]}
                 disabled={saving}
-                className="h-[var(--vds-settings-prompt-height)] !rounded-[var(--vds-settings-prompt-radius)] pb-[var(--vds-space-7)] font-[var(--vds-fw-regular)]"
+                className="h-[var(--settings-prompt-height)] !rounded-[var(--settings-prompt-radius)] pb-[var(--space-7)] font-[var(--fw-regular)]"
                 data-testid={`selection-prompt-${action}`}
                 maxLength={MAX_SELECTION_PROMPT_CHARS}
                 onChange={(event) =>
@@ -497,7 +498,7 @@ function PromptsPage(): React.JSX.Element {
                   }))
                 }
               />
-              <span className="pointer-events-none absolute bottom-[var(--vds-space-2)] right-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
+              <span className="pointer-events-none absolute bottom-[var(--space-2)] right-[var(--space-3)] text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]">
                 {draft[action].length}-{MAX_SELECTION_PROMPT_CHARS}
               </span>
             </span>
@@ -658,7 +659,7 @@ export function DataStoragePage(): React.JSX.Element {
             </div>
             {storage && (
               <Input
-                className="mt-[var(--vds-space-2)]"
+                className="mt-[var(--space-2)]"
                 disabled
                 value={storage.home}
                 aria-label={t('accountPanel.storage.dataHomeTitle')}
@@ -702,7 +703,7 @@ export function DataStoragePage(): React.JSX.Element {
             </div>
             {workspace && (
               <Input
-                className="mt-[var(--vds-space-2)]"
+                className="mt-[var(--space-2)]"
                 disabled
                 value={workspace.configured || workspace.root}
                 aria-label={t('accountPanel.storage.containerRootTitle')}
@@ -821,7 +822,7 @@ function AboutPage(): React.JSX.Element {
   }
   const manualUrl = `${siteBase}${MANUAL_PAGE_PATH}`
   const siteLabel = siteHostLabel(siteBase)
-  const phase = update?.phase ?? 'idle'
+  const phase = updateDisplayPhase(update)
   const candidate = update?.candidate
   const notes = releaseNotesOf(candidate, i18n.resolvedLanguage || i18n.language)
   const candidateVersionLabel = updateCandidateKey(candidate) ?? ''
@@ -856,7 +857,7 @@ function AboutPage(): React.JSX.Element {
             {update.resumable ? t('update.failedRetained') : t('update.failedDiscarded')}
           </span>
         )}
-      {phase === 'ready' && (
+      {phase === 'ready' && action === 'install' && (
         <span className={ABOUT_ROW_DESCRIPTION_CLASS_NAME}>{t('update.installRetryHint')}</span>
       )}
     </>
@@ -904,7 +905,11 @@ function AboutPage(): React.JSX.Element {
     case 'installing':
       versionSub = (
         <span className={ABOUT_ROW_DESCRIPTION_CLASS_NAME} data-testid="version-status">
-          {update?.installStage === 'copying' ? t('update.preparingApp') : t('update.installing')}
+          {update?.errorFallback === 'activation_pending'
+            ? accountUpdateText('update.activationPending')
+            : update?.installStage === 'copying'
+              ? t('update.preparingApp')
+              : t('update.installing')}
         </span>
       )
       break
@@ -993,6 +998,8 @@ function AboutPage(): React.JSX.Element {
     )
   } else if (phase === 'verifying' || phase === 'installing' || phase === 'restarting') {
     versionControl = <Spinner size="sm" />
+  } else if (failure?.fallback === 'activation_recovery_required') {
+    versionControl = <UpdateRecoveryFeedback size="sm" />
   } else if (action !== 'none') {
     let actionLabel: string = t('update.check')
     let actionTestId = 'version-check'
@@ -1033,7 +1040,7 @@ function AboutPage(): React.JSX.Element {
         <div className={SECURITY_CARD_CLASS_NAME}>
           <div className={ABOUT_ROW_CLASS_NAME}>
             <div className={ABOUT_COPY_CLASS_NAME}>
-              <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]">
+              <div className="flex min-w-0 flex-wrap items-center gap-[var(--space-2)]">
                 <strong
                   className={cx(ABOUT_ROW_TITLE_CLASS_NAME, 'select-text cursor-text')}
                   data-testid="version-current"
@@ -1363,7 +1370,7 @@ function FileVersionPage(): React.JSX.Element {
         )}
         <Card
           padding="none"
-          className="grid !rounded-[var(--vds-settings-files-card-radius)] px-[var(--vds-card-padding-md)] py-[var(--vds-space-1)]"
+          className="grid !rounded-[var(--settings-files-card-radius)] px-[var(--card-padding-md)] py-[var(--space-1)]"
         >
           <SettingsRow
             title={t('fileSettings.autoSaveLabel')}
@@ -1403,7 +1410,7 @@ function FileVersionPage(): React.JSX.Element {
             <Input
               aria-label={t('fileSettings.versionCountLabel')}
               data-testid="file-version-limit"
-              className="w-[var(--vds-layout-compact-control-width)]"
+              className="w-[var(--layout-compact-control-width)]"
               size="standard"
               type="number"
               min={FILE_VERSION_MIN_COUNT}
@@ -1428,11 +1435,11 @@ function FileVersionPage(): React.JSX.Element {
             descriptionClassName={DEVELOPER_ROW_DESCRIPTION_CLASS_NAME}
             testid="file-version-size-row"
           >
-            <div className="flex items-center gap-[var(--vds-layout-control-gap)]">
+            <div className="flex items-center gap-[var(--layout-control-gap)]">
               <Input
                 aria-label={t('fileSettings.maxFileSizeLabel')}
                 data-testid="file-version-max-size"
-                className="w-[var(--vds-layout-compact-control-width)]"
+                className="w-[var(--layout-compact-control-width)]"
                 size="standard"
                 type="number"
                 min={FILE_VERSION_MIN_SIZE_MB}
@@ -1466,7 +1473,7 @@ function FileVersionPage(): React.JSX.Element {
                 </CollapsibleTrigger>
               </SettingsRow>
               <CollapsibleContent>
-                <div className="border-t border-[var(--vds-divider-menu)] py-[var(--vds-layout-page-padding)]">
+                <div className="border-t border-[var(--divider-menu)] py-[var(--layout-page-padding)]">
                   {saved && (
                     <VersionScope
                       mode={mode}
@@ -1570,65 +1577,64 @@ const PERMISSION_STATUS_KEYS = {
 } as const satisfies Record<SystemPermissionStatus, string>
 
 const SETTINGS_SHELL_CLASS_NAME =
-  'relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-[var(--paper)] [--vds-card-radius:var(--vds-settings-card-radius)] [&_.vds-card]:!shadow-none'
+  'relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-[var(--paper)] [--card-radius:var(--settings-card-radius)] [&_.vds-card]:!shadow-none'
 const SETTINGS_DIALOG_SHELL_CLASS_NAME = `${SETTINGS_SHELL_CLASS_NAME} h-full rounded-[inherit]`
-const SETTINGS_DRAG_CLASS_NAME = 'absolute inset-x-0 top-[var(--vds-space-0)] z-[3] h-[38px]'
+const SETTINGS_DRAG_CLASS_NAME = 'absolute inset-x-0 top-[var(--space-0)] z-[3] h-[38px]'
 const SETTINGS_NAV_CLASS_NAME =
-  'relative z-[4] w-[210px] flex-none border-r border-[var(--border-soft)] bg-[var(--vds-bg-component)] px-[10px] pb-[18px] pt-[0px] max-[760px]:w-[168px]'
+  'relative z-[4] w-[210px] flex-none border-r border-[var(--border-soft)] bg-[var(--bg-component)] px-[10px] pb-[18px] pt-[0px] max-[760px]:w-[168px]'
 const SETTINGS_DIALOG_NAV_CLASS_NAME =
-  'w-[150px] px-[8px] pb-[18px] pt-0 max-[760px]:w-[150px] max-[760px]:!w-[calc(var(--vds-space-6)*2+var(--vds-space-2))] max-[760px]:!px-[var(--vds-space-1)]'
+  'w-[150px] px-[8px] pb-[18px] pt-0 max-[760px]:w-[150px] max-[760px]:!w-[calc(var(--space-6)*2+var(--space-2))] max-[760px]:!px-[var(--space-1)]'
 const SETTINGS_DIALOG_TITLE_CLASS_NAME =
-  'flex h-[56px] items-center px-[16px] text-[16px] font-[var(--vds-fw-medium)] leading-[22px] text-[var(--vds-text-primary)]'
+  'flex h-[56px] items-center px-[16px] text-[16px] font-[var(--fw-medium)] leading-[22px] text-[var(--text-primary)]'
 const SETTINGS_BACK_CLASS_NAME =
-  'no-drag mb-[14px] !flex !h-8 !w-full !justify-start !gap-[10px] !rounded-[7px] !border-0 !bg-transparent !px-[10px] !py-[var(--vds-space-0)] !text-left !text-[11.5px] !font-[var(--vds-fw-regular)] !text-[var(--text-3)] hover:!bg-transparent [&_svg]:rotate-180'
-const SETTINGS_NAV_LIST_CLASS_NAME = 'grid grid-cols-1 gap-[3px] px-[var(--vds-space-2)]'
+  'no-drag mb-[14px] !flex !h-8 !w-full !justify-start !gap-[10px] !rounded-[7px] !border-0 !bg-transparent !px-[10px] !py-[var(--space-0)] !text-left !text-[11.5px] !font-[var(--fw-regular)] !text-[var(--legacy-text-3)] hover:!bg-transparent [&_svg]:rotate-180'
+const SETTINGS_NAV_LIST_CLASS_NAME = 'grid grid-cols-1 gap-[3px] px-[var(--space-2)]'
 const SETTINGS_NAV_BUTTON_CLASS_NAME =
-  '!flex !min-h-[38px] !w-full !min-w-0 !justify-start !gap-[10px] !rounded-lg !border-0 !bg-transparent !px-[var(--vds-space-3)] !py-[var(--vds-space-0)] !text-left !text-[length:var(--vds-font-body-lv2)] !font-[var(--vds-fw-regular)] !text-[var(--text-3)] [&_svg]:shrink-0 hover:![background:color-mix(in_srgb,var(--active-bg)_55%,transparent)] data-[active=true]:![background:var(--active-bg)] data-[active=true]:!font-[var(--vds-fw-medium)] data-[active=true]:!text-[var(--c-experience)]'
+  '!flex !min-h-[38px] !w-full !min-w-0 !justify-start !gap-[10px] !rounded-lg !border-0 !bg-transparent !px-[var(--space-3)] !py-[var(--space-0)] !text-left !text-[length:var(--font-body-lv2)] !font-[var(--fw-regular)] !text-[var(--legacy-text-3)] [&_svg]:shrink-0 hover:![background:color-mix(in_srgb,var(--active-bg)_55%,transparent)] data-[active=true]:![background:var(--active-bg)] data-[active=true]:!font-[var(--fw-medium)] data-[active=true]:!text-[var(--c-experience)]'
 const SETTINGS_DIALOG_NAV_BUTTON_CLASS_NAME =
-  '!min-h-9 !gap-[8px] !rounded-[8px] !px-[12px] !text-[14px] !font-[var(--vds-fw-regular)] !leading-5 !text-[var(--vds-text-secondary)] hover:![background:var(--vds-other-overlay-1)] hover:!text-[var(--vds-text-primary)] data-[active=true]:![background:var(--vds-other-overlay-1)] data-[active=true]:!font-[var(--vds-fw-medium)] data-[active=true]:!text-[var(--vds-text-primary)] max-[760px]:!px-[var(--vds-space-1)] max-[760px]:!justify-center'
+  '!min-h-9 !gap-[8px] !rounded-[8px] !px-[12px] !text-[14px] !font-[var(--fw-regular)] !leading-5 !text-[var(--text-secondary)] hover:![background:var(--other-overlay-1)] hover:!text-[var(--text-primary)] data-[active=true]:![background:var(--other-overlay-1)] data-[active=true]:!font-[var(--fw-medium)] data-[active=true]:!text-[var(--text-primary)] max-[760px]:!px-[var(--space-1)] max-[760px]:!justify-center'
 const SETTINGS_NAV_BUTTON_ACTIVE_CLASS_NAME = ''
 const SETTINGS_MAIN_CLASS_NAME =
-  'no-drag min-w-0 flex-1 overflow-auto bg-[var(--vds-bg-gray-light-default)]'
+  'no-drag min-w-0 flex-1 overflow-auto bg-[var(--bg-gray-light-default)]'
 const SETTINGS_MAIN_PADDING_CLASS_NAME =
-  '![padding:0_var(--vds-space-8)_calc(var(--vds-space-7)*2)] max-[760px]:![padding-right:calc(var(--vds-space-4)+var(--vds-space-half))] max-[760px]:![padding-left:calc(var(--vds-space-4)+var(--vds-space-half))]'
-const SETTINGS_CONTENT_CLASS_NAME =
-  'w-full pb-[var(--vds-space-5)] animate-[cardIn_0.14s_ease_both]'
+  '![padding:0_var(--space-8)_calc(var(--space-7)*2)] max-[760px]:![padding-right:calc(var(--space-4)+var(--space-half))] max-[760px]:![padding-left:calc(var(--space-4)+var(--space-half))]'
+const SETTINGS_CONTENT_CLASS_NAME = 'w-full pb-[var(--space-5)] animate-[cardIn_0.14s_ease_both]'
 const SETTINGS_PAGE_HEADER_CLASS_NAME =
   '-mx-[32px] mb-[22px] flex min-h-[56px] items-center justify-between gap-[16px] border-b border-[var(--border-soft)] px-[32px] pr-[56px] py-[12px] max-[760px]:-mx-[18px] max-[760px]:px-[18px] max-[760px]:pr-[48px]'
 const SETTINGS_PAGE_HEADER_COPY_CLASS_NAME =
   'flex min-w-0 max-w-[min(560px,100%)] items-baseline gap-[8px]'
 const SETTINGS_PAGE_HEADER_ACTION_CLASS_NAME = 'flex flex-none items-center'
 const SETTINGS_H1_CLASS_NAME =
-  'm-[var(--vds-space-0)] flex-none text-[14px] font-[var(--vds-fw-medium)] leading-[22px] text-[var(--vds-text-primary)]'
+  'm-[var(--space-0)] flex-none text-[14px] font-[var(--fw-medium)] leading-[22px] text-[var(--text-primary)]'
 const SETTINGS_H2_CLASS_NAME =
-  'mb-[var(--vds-space-2)] mt-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]'
-const SETTINGS_HEADING_ROW_CLASS_NAME = 'flex items-center justify-between gap-[var(--vds-space-4)]'
+  'mb-[var(--space-2)] mt-[var(--space-2)] text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] text-[var(--text-tertiary)]'
+const SETTINGS_HEADING_ROW_CLASS_NAME = 'flex items-center justify-between gap-[var(--space-4)]'
 const SETTINGS_LEAD_CLASS_NAME =
-  'm-[var(--vds-space-0)] min-w-0 truncate text-[11.5px] leading-[18px] text-[var(--vds-text-tertiary)]'
+  'm-[var(--space-0)] min-w-0 truncate text-[11.5px] leading-[18px] text-[var(--text-tertiary)]'
 const SETTINGS_CARD_CLASS_NAME =
-  'overflow-hidden rounded-[var(--vds-settings-card-radius)] border border-[color-mix(in_srgb,var(--border)_86%,transparent)] bg-[var(--vds-bg-white-default)] shadow-none'
-const ACCOUNT_SECTION_STACK_CLASS_NAME = 'grid gap-[var(--vds-space-2)]'
-const PROFILE_CARD_CLASS_NAME = `${SETTINGS_CARD_CLASS_NAME} flex min-h-[108px] items-center gap-[var(--vds-space-4)] px-[18px] py-[var(--vds-space-4)]`
+  'overflow-hidden rounded-[var(--settings-card-radius)] border border-[color-mix(in_srgb,var(--border)_86%,transparent)] bg-[var(--bg-white-default)] shadow-none'
+const ACCOUNT_SECTION_STACK_CLASS_NAME = 'grid gap-[var(--space-2)]'
+const PROFILE_CARD_CLASS_NAME = `${SETTINGS_CARD_CLASS_NAME} flex min-h-[108px] items-center gap-[var(--space-4)] px-[18px] py-[var(--space-4)]`
 const PROFILE_AVATAR_CLASS_NAME =
-  'grid size-[72px] flex-none place-items-center overflow-hidden rounded-[13px] bg-[radial-gradient(circle_at_70%_74%,#d3c49b_0_7%,transparent_8%),linear-gradient(145deg,#4b8768,#184b39_58%,#d9d0b9_59%_70%,#32644e_71%)] text-lg font-[var(--vds-fw-medium)] text-white [text-shadow:0_1px_5px_rgb(0_0_0_/_0.32)]'
-const PROFILE_COPY_CLASS_NAME = 'grid min-w-0 gap-[var(--vds-space-1)]'
-const PROFILE_CAPTION_CLASS_NAME = 'pl-[var(--vds-space-4)] text-[10px] text-[var(--text-3)]'
+  'grid size-[72px] flex-none place-items-center overflow-hidden rounded-[13px] bg-[radial-gradient(circle_at_70%_74%,#d3c49b_0_7%,transparent_8%),linear-gradient(145deg,#4b8768,#184b39_58%,#d9d0b9_59%_70%,#32644e_71%)] text-lg font-[var(--fw-medium)] text-white [text-shadow:0_1px_5px_rgb(0_0_0_/_0.32)]'
+const PROFILE_COPY_CLASS_NAME = 'grid min-w-0 gap-[var(--space-1)]'
+const PROFILE_CAPTION_CLASS_NAME = 'pl-[var(--space-4)] text-[10px] text-[var(--legacy-text-3)]'
 const PROFILE_NAME_CLASS_NAME =
-  '!inline-flex !h-auto !w-max !min-h-0 !gap-[6px] !border-0 !bg-transparent !p-[var(--vds-space-0)] !text-base !font-[var(--vds-fw-medium)] !text-[var(--text)] hover:!bg-transparent disabled:!cursor-not-allowed disabled:!opacity-45'
-const NAME_EDITOR_CLASS_NAME = 'flex items-center gap-[var(--vds-space-2)]'
+  '!inline-flex !h-auto !w-max !min-h-0 !gap-[6px] !border-0 !bg-transparent !p-[var(--space-0)] !text-base !font-[var(--fw-medium)] !text-[var(--text)] hover:!bg-transparent disabled:!cursor-not-allowed disabled:!opacity-45'
+const NAME_EDITOR_CLASS_NAME = 'flex items-center gap-[var(--space-2)]'
 const INLINE_INPUT_CLASS_NAME = 'w-[min(100%,240px)]'
 const PANEL_BUTTON_CLASS_NAME =
-  '!min-h-[30px] flex-none !rounded-[7px] !border ![border-color:var(--border)] !bg-transparent !px-[var(--vds-space-3)] !py-[var(--vds-space-0)] !text-[11px] !text-[var(--text-2)] hover:enabled:![border-color:var(--c-experience)] hover:enabled:!bg-transparent disabled:!cursor-not-allowed disabled:!opacity-45'
+  '!min-h-[30px] flex-none !rounded-[7px] !border ![border-color:var(--border)] !bg-transparent !px-[var(--space-3)] !py-[var(--space-0)] !text-[11px] !text-[var(--legacy-text-2)] hover:enabled:![border-color:var(--c-experience)] hover:enabled:!bg-transparent disabled:!cursor-not-allowed disabled:!opacity-45'
 const SECURITY_CARD_CLASS_NAME = `${SETTINGS_CARD_CLASS_NAME} px-[18px]`
 const SETTINGS_ROW_CLASS_NAME =
-  'flex min-h-[var(--vds-space-9)] items-center gap-[var(--vds-space-4)] border-b border-[var(--vds-divider-menu)] py-[var(--vds-space-4)] last:border-b-0 [&>button]:shrink-0 max-[760px]:gap-[var(--vds-space-2)]'
+  'flex min-h-[var(--space-9)] items-center gap-[var(--space-4)] border-b border-[var(--divider-menu)] py-[var(--space-4)] last:border-b-0 [&>button]:shrink-0 max-[760px]:gap-[var(--space-2)]'
 const SETTINGS_ROW_COPY_CLASS_NAME = 'min-w-0 flex-1'
 const SETTINGS_ROW_TITLE_CLASS_NAME =
-  'text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]'
+  'text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] leading-[var(--lh-body-lv2)] text-[var(--text-primary)]'
 const SETTINGS_ROW_DESCRIPTION_CLASS_NAME =
-  'mt-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)] [overflow-wrap:anywhere]'
+  'mt-[var(--space-1)] text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)] [overflow-wrap:anywhere]'
 const DEVELOPER_SECTION_HEADING_CLASS_NAME =
-  'mb-[var(--vds-space-2)] mt-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-tertiary)]'
+  'mb-[var(--space-2)] mt-[var(--space-2)] text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] leading-[var(--lh-body-lv2)] text-[var(--text-tertiary)]'
 const DEVELOPER_SECTION_HEADING_SPACED_CLASS_NAME = `${DEVELOPER_SECTION_HEADING_CLASS_NAME} !mt-[30px]`
 const DEVELOPER_ROW_TITLE_CLASS_NAME = SETTINGS_ROW_TITLE_CLASS_NAME
 const DEVELOPER_ROW_DESCRIPTION_CLASS_NAME = SETTINGS_ROW_DESCRIPTION_CLASS_NAME
@@ -1636,92 +1642,91 @@ const NOTIFICATION_ROW_TITLE_CLASS_NAME = SETTINGS_ROW_TITLE_CLASS_NAME
 const NOTIFICATION_ROW_DESCRIPTION_CLASS_NAME = SETTINGS_ROW_DESCRIPTION_CLASS_NAME
 const SECTION_HEADING_CLASS_NAME = `${SETTINGS_H2_CLASS_NAME} !mt-[30px]`
 const INLINE_FORM_CLASS_NAME =
-  'mb-[var(--vds-space-2)] rounded-[9px] bg-[color-mix(in_srgb,var(--active-bg)_42%,transparent)] p-[14px]'
+  'mb-[var(--space-2)] rounded-[9px] bg-[color-mix(in_srgb,var(--active-bg)_42%,transparent)] p-[14px]'
 const INLINE_FORM_HEAD_CLASS_NAME =
-  'mb-[10px] flex items-center justify-between text-[length:var(--vds-font-body-lv1)]'
+  'mb-[10px] flex items-center justify-between text-[length:var(--font-body-lv1)]'
 const API_KEY_SECRET_CLASS_NAME =
-  'select-all rounded-[7px] border border-[var(--border)] bg-[var(--bg-2)] px-[var(--vds-space-3)] py-[10px] font-[var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace)] text-[11.5px] leading-[1.5] text-[var(--text)] [overflow-wrap:anywhere]'
-const FORM_ERROR_CLASS_NAME = 'mt-[var(--vds-space-2)] text-[10.5px] text-[var(--c-tension)]'
+  'select-all rounded-[7px] border border-[var(--border)] bg-[var(--bg-2)] px-[var(--space-3)] py-[10px] font-[var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace)] text-[11.5px] leading-[1.5] text-[var(--text)] [overflow-wrap:anywhere]'
+const FORM_ERROR_CLASS_NAME = 'mt-[var(--space-2)] text-[10.5px] text-[var(--c-tension)]'
 const PAGE_ERROR_CLASS_NAME =
-  'mt-[var(--vds-space-2)] flex items-center justify-between gap-[var(--vds-space-3)] text-[10.5px] text-[var(--c-tension)]'
+  'mt-[var(--space-2)] flex items-center justify-between gap-[var(--space-3)] text-[10.5px] text-[var(--c-tension)]'
 const ACCOUNT_PAGE_ERROR_CLASS_NAME =
-  'flex items-center justify-between gap-[var(--vds-space-3)] text-[10.5px] text-[var(--c-tension)]'
-const FORM_NOTICE_CLASS_NAME = 'mt-[var(--vds-space-2)] text-[10.5px] text-[var(--c-experience)]'
+  'flex items-center justify-between gap-[var(--space-3)] text-[10.5px] text-[var(--c-tension)]'
+const FORM_NOTICE_CLASS_NAME = 'mt-[var(--space-2)] text-[10.5px] text-[var(--c-experience)]'
 const MODAL_SCRIM_CLASS_NAME =
-  'fixed inset-[var(--vds-space-0)] z-[95] grid place-items-center bg-[color-mix(in_srgb,var(--text)_24%,transparent)] p-[28px]'
+  'fixed inset-[var(--space-0)] z-[95] grid place-items-center bg-[color-mix(in_srgb,var(--text)_24%,transparent)] p-[28px]'
 const RESET_DIALOG_CLASS_NAME =
   'relative w-[min(400px,calc(100vw_-_56px))] overflow-hidden rounded-[14px] border border-[color-mix(in_srgb,var(--border)_82%,transparent)] bg-[color-mix(in_srgb,var(--bg-2)_96%,white)] shadow-[0_22px_56px_rgba(20,18,12,0.18)] animate-[cardIn_0.16s_ease_both]'
 const RESET_CLOSE_CLASS_NAME =
-  'absolute right-[14px] top-[14px] grid size-7 place-items-center rounded-full border-0 bg-transparent text-[var(--text-3)] hover:bg-[var(--bg-3)] hover:text-[var(--text)]'
+  'absolute right-[14px] top-[14px] grid size-7 place-items-center rounded-full border-0 bg-transparent text-[var(--legacy-text-3)] hover:bg-[var(--bg-3)] hover:text-[var(--text)]'
 const RESET_HEADER_CLASS_NAME =
-  'border-b border-[var(--border-soft)] px-[var(--vds-space-5)] pb-[14px] pt-[var(--vds-space-5)]'
+  'border-b border-[var(--border-soft)] px-[var(--space-5)] pb-[14px] pt-[var(--space-5)]'
 const RESET_TITLE_CLASS_NAME =
-  'm-[var(--vds-space-0)] text-xl font-medium tracking-[0] text-[var(--text)]'
+  'm-[var(--space-0)] text-xl font-medium tracking-[0] text-[var(--text)]'
 const RESET_DESCRIPTION_CLASS_NAME =
-  'mb-[var(--vds-space-0)] ml-[var(--vds-space-0)] mr-[34px] mt-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[1.45] text-[var(--text-3)]'
+  'mb-[var(--space-0)] ml-[var(--space-0)] mr-[34px] mt-[var(--space-1)] text-[length:var(--font-body-lv1)] leading-[1.45] text-[var(--legacy-text-3)]'
 const RESET_BODY_CLASS_NAME =
-  'grid gap-[var(--vds-space-3)] px-[var(--vds-space-5)] pb-[var(--vds-space-2)] pt-[14px]'
+  'grid gap-[var(--space-3)] px-[var(--space-5)] pb-[var(--space-2)] pt-[14px]'
 const RESET_LABEL_CLASS_NAME =
-  'grid gap-[7px] text-[11px] font-[var(--vds-fw-medium)] text-[var(--text)]'
+  'grid gap-[7px] text-[11px] font-[var(--fw-medium)] text-[var(--text)]'
 const RESET_INPUT_CLASS_NAME =
-  'h-11 w-full min-w-0 rounded-[9px] border border-[var(--border)] bg-[var(--bg)] px-[var(--vds-space-3)] text-[13px] text-[var(--text)] outline-0 focus:border-[var(--c-experience)] disabled:opacity-100 disabled:text-[var(--text)] disabled:[-webkit-text-fill-color:var(--text)]'
-const RESET_CODE_ROW_CLASS_NAME = 'grid grid-cols-[minmax(0,1fr)_104px] gap-[var(--vds-space-2)]'
+  'h-11 w-full min-w-0 rounded-[9px] border border-[var(--border)] bg-[var(--bg)] px-[var(--space-3)] text-[13px] text-[var(--text)] outline-0 focus:border-[var(--c-experience)] disabled:opacity-100 disabled:text-[var(--text)] disabled:[-webkit-text-fill-color:var(--text)]'
+const RESET_CODE_ROW_CLASS_NAME = 'grid grid-cols-[minmax(0,1fr)_104px] gap-[var(--space-2)]'
 const RESET_BUTTON_CLASS_NAME =
-  '!h-11 !rounded-[9px] !border !border-[var(--border)] !bg-[var(--bg)] !px-[var(--vds-space-0)] !text-[length:var(--vds-font-body-lv1)] !text-[var(--text-2)]'
+  '!h-11 !rounded-[9px] !border !border-[var(--border)] !bg-[var(--bg)] !px-[var(--space-0)] !text-[length:var(--font-body-lv1)] !text-[var(--legacy-text-2)]'
 const RESET_ACTIONS_CLASS_NAME =
-  'flex justify-end gap-[var(--vds-space-2)] px-[var(--vds-space-5)] pb-[var(--vds-space-5)] pt-[var(--vds-space-2)]'
+  'flex justify-end gap-[var(--space-2)] px-[var(--space-5)] pb-[var(--space-5)] pt-[var(--space-2)]'
 const NOTIFICATION_CARD_CLASS_NAME = SECURITY_CARD_CLASS_NAME
 const STORAGE_FOOTNOTE_CLASS_NAME =
-  'space-y-[var(--vds-space-1)] py-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)] [overflow-wrap:anywhere]'
+  'space-y-[var(--space-1)] py-[var(--space-3)] text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)] [overflow-wrap:anywhere]'
 const PERMISSION_CARD_CLASS_NAME = SECURITY_CARD_CLASS_NAME
 const PREFERENCE_CARD_CLASS_NAME = `${SETTINGS_CARD_CLASS_NAME} grid gap-[14px] px-[18px] py-[16px]`
 const PERMISSION_ROW_CLASS_NAME =
-  'flex min-h-[70px] w-full items-center gap-[var(--vds-space-3)] border-0 border-b border-[var(--border-soft)] bg-transparent p-[var(--vds-space-0)] text-left text-[var(--text)] last:border-b-0 hover:bg-[color-mix(in_srgb,var(--active-bg)_32%,transparent)] disabled:cursor-default disabled:opacity-100 disabled:hover:bg-transparent'
+  'flex min-h-[70px] w-full items-center gap-[var(--space-3)] border-0 border-b border-[var(--border-soft)] bg-transparent p-[var(--space-0)] text-left text-[var(--text)] last:border-b-0 hover:bg-[color-mix(in_srgb,var(--active-bg)_32%,transparent)] disabled:cursor-default disabled:opacity-100 disabled:hover:bg-transparent'
 const PERMISSION_ICON_CLASS_NAME =
   'grid size-[30px] flex-none place-items-center rounded-lg bg-[var(--active-bg)] text-[var(--c-experience)]'
 const PERMISSION_COPY_CLASS_NAME = 'grid min-w-0 flex-1 gap-[2px]'
 const STRONG_TEXT_CLASS_NAME =
-  'text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] text-[var(--text)]'
-const SMALL_TEXT_CLASS_NAME = 'text-[10.5px] leading-[1.45] text-[var(--text-3)]'
+  'text-[length:var(--font-body-lv1)] font-[var(--fw-medium)] text-[var(--text)]'
+const SMALL_TEXT_CLASS_NAME = 'text-[10.5px] leading-[1.45] text-[var(--legacy-text-3)]'
 const PERMISSION_STATUS_BASE_CLASS_NAME =
-  'flex-none rounded-full bg-[var(--bg-3)] px-[var(--vds-space-2)] py-[3px] text-[10px] text-[var(--text-3)] max-[760px]:hidden'
+  'flex-none rounded-full bg-[var(--bg-3)] px-[var(--space-2)] py-[3px] text-[10px] text-[var(--legacy-text-3)] max-[760px]:hidden'
 const PERMISSION_STATUS_GRANTED_CLASS_NAME =
   'bg-[color-mix(in_srgb,var(--c-experience)_13%,transparent)] text-[var(--c-experience)]'
 const PERMISSION_STATUS_DENIED_CLASS_NAME =
   'bg-[color-mix(in_srgb,var(--c-tension)_10%,transparent)] text-[var(--c-tension)]'
 const SHARING_LEAD_CLASS_NAME = `${SETTINGS_LEAD_CLASS_NAME} mb-[10px]`
-const SHARING_CARD_CLASS_NAME = `${SETTINGS_CARD_CLASS_NAME} flex min-h-[78px] items-center gap-[18px] px-[var(--vds-space-4)] py-[13px]`
+const SHARING_CARD_CLASS_NAME = `${SETTINGS_CARD_CLASS_NAME} flex min-h-[78px] items-center gap-[18px] px-[var(--space-4)] py-[13px]`
 const SHARING_COPY_CLASS_NAME = 'grid min-w-0 flex-1 gap-[2px]'
 const SHARING_SEGMENT_CLASS_NAME = 'flex flex-none rounded-lg bg-[var(--bg-3)] p-[3px]'
 const SHARING_SEGMENT_BUTTON_CLASS_NAME =
-  'min-h-7 rounded-md border-0 bg-transparent px-[var(--vds-space-3)] text-[10.5px] text-[var(--text-3)] disabled:opacity-50'
+  'min-h-7 rounded-md border-0 bg-transparent px-[var(--space-3)] text-[10.5px] text-[var(--legacy-text-3)] disabled:opacity-50'
 const SHARING_SEGMENT_ACTIVE_CLASS_NAME =
-  'bg-[var(--bg-2)] font-[var(--vds-fw-medium)] text-[var(--c-experience)] shadow-[0_1px_3px_rgb(0_0_0_/_0.1)]'
+  'bg-[var(--bg-2)] font-[var(--fw-medium)] text-[var(--c-experience)] shadow-[0_1px_3px_rgb(0_0_0_/_0.1)]'
 const ABOUT_ROW_CLASS_NAME =
-  'flex min-h-[62px] items-center gap-[var(--vds-space-3)] border-b border-[var(--border-soft)] py-[var(--vds-space-2)] last:border-b-0'
-const ABOUT_LINK_ROW_CLASS_NAME = `${ABOUT_ROW_CLASS_NAME} !w-full !justify-start !rounded-[var(--vds-space-0)] !border-x-0 !border-t-0 !bg-transparent !px-[var(--vds-space-0)] !py-[var(--vds-space-0)] !text-left !shadow-none hover:!bg-transparent max-[760px]:grid max-[760px]:grid-cols-1`
+  'flex min-h-[62px] items-center gap-[var(--space-3)] border-b border-[var(--border-soft)] py-[var(--space-2)] last:border-b-0'
+const ABOUT_LINK_ROW_CLASS_NAME = `${ABOUT_ROW_CLASS_NAME} !w-full !justify-start !rounded-[var(--space-0)] !border-x-0 !border-t-0 !bg-transparent !px-[var(--space-0)] !py-[var(--space-0)] !text-left !shadow-none hover:!bg-transparent max-[760px]:grid max-[760px]:grid-cols-1`
 const ABOUT_COPY_CLASS_NAME = 'grid min-w-0 flex-1 gap-[2px]'
 const ABOUT_ROW_TITLE_CLASS_NAME = SETTINGS_ROW_TITLE_CLASS_NAME
 const ABOUT_ROW_DESCRIPTION_CLASS_NAME = SETTINGS_ROW_DESCRIPTION_CLASS_NAME
 const ABOUT_VALUE_CLASS_NAME =
-  'flex min-w-0 items-center justify-end gap-[var(--vds-space-1)] break-words text-right text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-tertiary)] [overflow-wrap:anywhere] max-[760px]:justify-start max-[760px]:text-left'
+  'flex min-w-0 items-center justify-end gap-[var(--space-1)] break-words text-right text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] leading-[var(--lh-body-lv2)] text-[var(--text-tertiary)] [overflow-wrap:anywhere] max-[760px]:justify-start max-[760px]:text-left'
 const ABOUT_COPIED_CLASS_NAME = 'text-[12px] not-italic leading-[18px] text-[var(--c-experience)]'
 const ABOUT_VERSION_SUB_CLASS_NAME = 'flex min-w-0 items-center gap-[6px]'
 const ABOUT_VERSION_CHIP_CLASS_NAME =
-  'inline-flex flex-none items-center rounded-[var(--vds-radius-pill)] border border-[var(--vds-brand-light-border)] bg-[var(--vds-brand-light-bg-default)] px-[8px] py-[1px] text-[10.5px] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-caption)] text-[var(--vds-brand-text-primary)] tabular-nums'
+  'inline-flex flex-none items-center rounded-[var(--radius-pill)] border border-[var(--brand-light-border)] bg-[var(--brand-light-bg-default)] px-[8px] py-[1px] text-[10.5px] font-[var(--fw-medium)] leading-[var(--lh-caption)] text-[var(--brand-text-primary)] tabular-nums'
 const ABOUT_VERSION_SUMMARY_CLASS_NAME =
-  'min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[12px] leading-[18px] text-[var(--vds-text-tertiary)]'
+  'min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[12px] leading-[18px] text-[var(--text-tertiary)]'
 const ABOUT_VERSION_ERROR_CLASS_NAME =
-  'break-all text-[12px] leading-[18px] text-[var(--vds-error-text-primary)]'
+  'break-all text-[12px] leading-[18px] text-[var(--error-text-primary)]'
 const ABOUT_VERSION_CONTROL_CLASS_NAME =
-  'flex flex-none items-center justify-end gap-[var(--vds-space-2)]'
-const ABOUT_VERSION_MUTED_CLASS_NAME = 'text-[12px] text-[var(--vds-text-tertiary)]'
+  'flex flex-none items-center justify-end gap-[var(--space-2)]'
+const ABOUT_VERSION_MUTED_CLASS_NAME = 'text-[12px] text-[var(--text-tertiary)]'
 const ABOUT_VERSION_PROGRESS_CLASS_NAME = 'grid w-[150px] justify-items-end gap-[4px]'
 const ABOUT_VERSION_CAPTION_CLASS_NAME =
-  'text-[10px] leading-[var(--vds-lh-caption)] text-[var(--vds-text-tertiary)] tabular-nums'
+  'text-[10px] leading-[var(--lh-caption)] text-[var(--text-tertiary)] tabular-nums'
 const ABOUT_VERSION_CHECKING_CLASS_NAME = 'flex items-center gap-[6px]'
-const ABOUT_COPYRIGHT_CLASS_NAME =
-  'mt-[18px] text-center text-[10.5px] text-[var(--vds-text-tertiary)]'
+const ABOUT_COPYRIGHT_CLASS_NAME = 'mt-[18px] text-center text-[10.5px] text-[var(--text-tertiary)]'
 
 function Toggle({
   checked,
@@ -2577,7 +2582,7 @@ function DeveloperPage(): React.JSX.Element {
     >
       <PageBody>
         <PageSection title={t('accountPanel.developer.apiKeys')}>
-          <Card padding="none" className="px-[var(--vds-card-padding-md)]">
+          <Card padding="none" className="px-[var(--card-padding-md)]">
             {loadState === 'loading' && (
               <SettingsRow
                 title={t('accountPanel.developer.loading')}
@@ -2649,7 +2654,7 @@ function DeveloperPage(): React.JSX.Element {
         <PageSection title={t('accountPanel.developer.new')}>
           <Card
             padding="none"
-            className="!rounded-[var(--vds-settings-api-key-card-radius)] px-[var(--vds-card-padding-md)]"
+            className="!rounded-[var(--settings-api-key-card-radius)] px-[var(--card-padding-md)]"
           >
             <SettingsRow
               title={t('accountPanel.developer.name')}
@@ -2704,36 +2709,36 @@ function DeveloperPage(): React.JSX.Element {
 const MODEL_FORM_GRID_CLASS_NAME = 'grid gap-[10px]'
 const MODEL_FIELD_CLASS_NAME = 'grid gap-[5px]'
 const MODEL_FIELD_LABEL_CLASS_NAME =
-  'text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--text-2)]'
+  'text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] text-[var(--legacy-text-2)]'
 const MODEL_FIELD_HINT_CLASS_NAME =
-  'text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]'
-const MODEL_ROW_ACTIONS_CLASS_NAME = 'flex flex-none items-center gap-[var(--vds-space-2)]'
-const MODEL_NAME_ROW_CLASS_NAME = 'flex items-center gap-[var(--vds-space-2)]'
+  'text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]'
+const MODEL_ROW_ACTIONS_CLASS_NAME = 'flex flex-none items-center gap-[var(--space-2)]'
+const MODEL_NAME_ROW_CLASS_NAME = 'flex items-center gap-[var(--space-2)]'
 
 // 模型页在弹窗内分配剩余高度，订阅连接和端点内容分别滚动，操作栏保持可见。
 const MODEL_PAGE_CLASS_NAME = `${SETTINGS_CONTENT_CLASS_NAME} flex h-full min-h-[480px] flex-col [&>header]:shrink-0`
 const MODEL_CONFIGURATION_TABS_CLASS_NAME =
-  'h-full min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] [--vds-tabs-gap:16px]'
+  'h-full min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] [--tabs-gap:16px]'
 const MODEL_SERVICE_TAB_CONTENT_CLASS_NAME = 'min-h-0 flex-1 overflow-hidden'
 const MODEL_SETTINGS_TAB_CONTENT_CLASS_NAME = 'min-h-0 flex-1 overflow-hidden'
 const MODEL_SETTINGS_EMBEDDED_CLASS_NAME = 'flex h-full min-h-0 flex-col'
 const MODEL_SETTINGS_TABLE_CLASS_NAME =
-  'min-h-0 flex-1 overflow-auto rounded-[var(--vds-settings-card-radius)] border border-[color:var(--vds-divider-default)] bg-[var(--vds-surface-raised)] shadow-none'
-const MODEL_SETTINGS_TABLE_INNER_CLASS_NAME = 'min-w-[var(--vds-settings-model-table-min-width)]'
+  'min-h-0 flex-1 overflow-auto rounded-[var(--settings-card-radius)] border border-[color:var(--divider-default)] bg-[var(--surface-raised)] shadow-none'
+const MODEL_SETTINGS_TABLE_INNER_CLASS_NAME = 'min-w-[var(--settings-model-table-min-width)]'
 const MODEL_SETTINGS_TABLE_GRID_CLASS_NAME =
-  'grid w-full grid-cols-[var(--vds-settings-model-columns)] gap-[var(--vds-space-3)]'
-const MODEL_SETTINGS_TABLE_HEADER_CLASS_NAME = `${MODEL_SETTINGS_TABLE_GRID_CLASS_NAME} border-b border-[color:var(--vds-divider-menu)] bg-[var(--vds-other-overlay-1)] px-4 py-3 text-[14px] font-[var(--vds-fw-medium)] text-[var(--vds-text-secondary)]`
-const MODEL_SETTINGS_TABLE_ROW_CLASS_NAME = `${MODEL_SETTINGS_TABLE_GRID_CLASS_NAME} items-center border-b border-[color:var(--vds-divider-menu)] px-4 py-3 last:border-b-0`
+  'grid w-full grid-cols-[var(--settings-model-columns)] gap-[var(--space-3)]'
+const MODEL_SETTINGS_TABLE_HEADER_CLASS_NAME = `${MODEL_SETTINGS_TABLE_GRID_CLASS_NAME} border-b border-[color:var(--divider-menu)] bg-[var(--other-overlay-1)] px-4 py-3 text-[14px] font-[var(--fw-medium)] text-[var(--text-secondary)]`
+const MODEL_SETTINGS_TABLE_ROW_CLASS_NAME = `${MODEL_SETTINGS_TABLE_GRID_CLASS_NAME} items-center border-b border-[color:var(--divider-menu)] px-4 py-3 last:border-b-0`
 const MODEL_SHELL_CLASS_NAME = [
   'grid min-h-0 flex-1 grid-cols-2',
-  'overflow-hidden rounded-[var(--vds-settings-model-panel-radius)] border border-[var(--border-soft)]',
+  'overflow-hidden rounded-[var(--settings-model-panel-radius)] border border-[var(--border-soft)]',
 ].join(' ')
 const MODEL_PANE_CLASS_NAME =
   'flex min-h-0 flex-col border-r border-[var(--border-soft)] bg-[var(--bg-2)]'
 const MODEL_PANE_TITLE_CLASS_NAME =
-  'flex items-baseline justify-between gap-[var(--vds-space-2)] px-[12px] pb-[6px] pt-[12px]'
+  'flex items-baseline justify-between gap-[var(--space-2)] px-[12px] pb-[6px] pt-[12px]'
 const MODEL_PANE_TITLE_TEXT_CLASS_NAME =
-  'text-[14px] font-[var(--vds-fw-medium)] text-[var(--text-2)]'
+  'text-[14px] font-[var(--fw-medium)] text-[var(--legacy-text-2)]'
 const MODEL_PANE_COUNT_CLASS_NAME = MODEL_FIELD_HINT_CLASS_NAME
 const MODEL_PANE_SEARCH_CLASS_NAME = 'px-[12px] pb-[8px]'
 const MODEL_PANE_LIST_CLASS_NAME =
@@ -2742,48 +2747,48 @@ const MODEL_FOOT_CLASS_NAME =
   'flex min-h-[54px] flex-none items-center border-t border-[var(--border-soft)] p-[8px]'
 const MODEL_CONNECTION_ROW_CLASS_NAME = (selected: boolean): string =>
   [
-    'flex items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-3)] px-[8px] py-[6px]',
-    selected ? 'bg-[var(--vds-other-overlay-2)]' : 'bg-transparent hover:bg-[var(--bg-3)]',
+    'flex items-center gap-[var(--space-2)] rounded-[var(--radius-3)] px-[8px] py-[6px]',
+    selected ? 'bg-[var(--other-overlay-2)]' : 'bg-transparent hover:bg-[var(--bg-3)]',
   ].join(' ')
 const MODEL_CONNECTION_PICK_CLASS_NAME =
-  'flex min-w-0 flex-1 items-center gap-[var(--vds-space-2)] text-left'
+  'flex min-w-0 flex-1 items-center gap-[var(--space-2)] text-left'
 const MODEL_CONNECTION_TEXT_CLASS_NAME = 'flex min-w-0 flex-1 flex-col items-start'
 const MODEL_CONNECTION_NAME_CLASS_NAME =
-  'w-full break-words text-[14px] font-[var(--vds-fw-medium)] text-[var(--text)] line-clamp-2'
+  'w-full break-words text-[14px] font-[var(--fw-medium)] text-[var(--text)] line-clamp-2'
 const MODEL_CONNECTION_META_CLASS_NAME =
-  'w-full overflow-hidden text-ellipsis whitespace-nowrap text-[12px] text-[var(--text-3)]'
+  'w-full overflow-hidden text-ellipsis whitespace-nowrap text-[12px] text-[var(--legacy-text-3)]'
 const MODEL_PANE_EMPTY_CLASS_NAME =
-  'px-[12px] py-[10px] text-[12px] leading-[1.5] text-[var(--text-3)]'
-const MODEL_DETAIL_CLASS_NAME = 'flex min-h-0 flex-col bg-[var(--vds-bg-white-default)]'
+  'px-[12px] py-[10px] text-[12px] leading-[1.5] text-[var(--legacy-text-3)]'
+const MODEL_DETAIL_CLASS_NAME = 'flex min-h-0 flex-col bg-[var(--bg-white-default)]'
 const MODEL_DETAIL_SCROLL_CLASS_NAME =
   'flex min-h-0 flex-1 flex-col gap-[10px] overflow-y-auto p-[16px]'
-const MODEL_DETAIL_FOOT_CLASS_NAME = `${MODEL_FOOT_CLASS_NAME} justify-between gap-[var(--vds-space-2)]`
+const MODEL_DETAIL_FOOT_CLASS_NAME = `${MODEL_FOOT_CLASS_NAME} justify-between gap-[var(--space-2)]`
 const MODEL_SECTION_HEAD_CLASS_NAME =
-  'flex items-center justify-between gap-[var(--vds-space-2)] border-t border-[var(--border-soft)] pt-[10px]'
+  'flex items-center justify-between gap-[var(--space-2)] border-t border-[var(--border-soft)] pt-[10px]'
 const MODEL_SELECTION_ROW_CLASS_NAME =
-  'flex items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-3)] border border-transparent px-[8px] py-[6px] hover:bg-[var(--bg-3)]'
+  'flex items-center gap-[var(--space-2)] rounded-[var(--radius-3)] border border-transparent px-[8px] py-[6px] hover:bg-[var(--bg-3)]'
 const MODEL_SELECTION_NAME_CLASS_NAME =
-  'min-w-0 flex-1 break-all font-[var(--vds-font-code)] text-[length:var(--vds-font-body-lv2)] text-[var(--text)]'
+  'min-w-0 flex-1 break-all font-[var(--font-code)] text-[length:var(--font-body-lv2)] text-[var(--text)]'
 // 不给它 overflow: 右栏已经是滚动容器, 再套一层内滚会变成滚动套滚动 —— 指针停在
 // 列表上时外层滚不动, 看起来像卡住。
 const MODEL_SELECTION_LIST_CLASS_NAME = 'flex flex-col gap-[2px]'
 const MODEL_DETAIL_HEAD_CLASS_NAME =
-  'flex flex-none items-center gap-[var(--vds-space-2)] border-b border-[var(--border-soft)] px-[var(--vds-space-4)] py-[var(--vds-space-3)]'
+  'flex flex-none items-center gap-[var(--space-2)] border-b border-[var(--border-soft)] px-[var(--space-4)] py-[var(--space-3)]'
 const MODEL_DETAIL_HEAD_TEXT_CLASS_NAME = 'flex min-w-0 flex-1 flex-col'
-const MODEL_STATUS_ROW_CLASS_NAME = 'flex flex-none items-center gap-[var(--vds-space-2)]'
+const MODEL_STATUS_ROW_CLASS_NAME = 'flex flex-none items-center gap-[var(--space-2)]'
 const MODEL_STATUS_DOT_CLASS_NAME = (state: 'idle' | 'ok' | 'fail'): string =>
   [
-    'size-[var(--vds-space-1)] flex-none rounded-full',
+    'size-[var(--space-1)] flex-none rounded-full',
     state === 'ok'
       ? 'bg-[var(--c-experience)]'
       : state === 'fail'
         ? 'bg-[var(--c-tension)]'
-        : 'bg-[var(--text-3)]',
+        : 'bg-[var(--legacy-text-3)]',
   ].join(' ')
-// 连接测试结果弹窗嵌套在「设置」modal（--vds-z-modal:6000）内, 必须抬到 modal-nested 层级,
+// 连接测试结果弹窗嵌套在「设置」modal（--z-modal:6000）内, 必须抬到 modal-nested 层级,
 // 否则被设置面板盖住而点不动关闭按钮。
-const PROBE_RESULT_OVERLAY_CLASS_NAME = 'z-[var(--vds-z-modal-nested-overlay)]'
-const PROBE_RESULT_DIALOG_CLASS_NAME = 'z-[var(--vds-z-modal-nested)]'
+const PROBE_RESULT_OVERLAY_CLASS_NAME = 'z-[var(--z-modal-nested-overlay)]'
+const PROBE_RESULT_DIALOG_CLASS_NAME = 'z-[var(--z-modal-nested)]'
 
 // 上下文徽章沿用工程记法: 满百万写 M, 满千写 K, 不随界面语言做本地化数字格式。
 function formatContextBadge(tokens: number): string {
@@ -3499,10 +3504,10 @@ function ModelServicePage({
                     >
                       <span className={MODEL_CONNECTION_TEXT_CLASS_NAME}>
                         <EllipsisText
-                          className="text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--text)]"
+                          className="text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] text-[var(--text)]"
                           wrapperClassName="w-full"
                           tooltipPortalled
-                          tooltipContentClassName="!z-[var(--vds-z-modal-nested-flyout)]"
+                          tooltipContentClassName="!z-[var(--z-modal-nested-flyout)]"
                         >
                           {row.label}
                         </EllipsisText>
@@ -3531,12 +3536,12 @@ function ModelServicePage({
                       portalled
                       className="self-start"
                       disabled={row.kind !== 'empty'}
-                      contentClassName="!z-[var(--vds-z-modal-nested-flyout)]"
+                      contentClassName="!z-[var(--z-modal-nested-flyout)]"
                       content={t('accountPanel.modelsPage.enableRequiresService')}
                     >
                       <span
                         className={cx(
-                          'inline-flex h-lh items-center text-[length:var(--vds-font-body-lv2)]',
+                          'inline-flex h-lh items-center text-[length:var(--font-body-lv2)]',
                           (busy || row.kind === 'empty') && 'cursor-not-allowed'
                         )}
                         tabIndex={row.kind === 'empty' ? 0 : undefined}
@@ -3704,7 +3709,7 @@ function ModelServicePage({
                             }
                             className={
                               modelApiKeyShowsSavedMask(form.apiKey) || form.apiKey.value
-                                ? 'pr-[calc(var(--vds-space-8)+var(--vds-space-2))]'
+                                ? 'pr-[calc(var(--space-8)+var(--space-2))]'
                                 : undefined
                             }
                             data-testid="model-endpoint-api-key"
@@ -3721,7 +3726,7 @@ function ModelServicePage({
                               type="button"
                               size="sm"
                               variant="ghost"
-                              className="absolute right-[var(--vds-space-2)] top-1/2 -translate-y-1/2"
+                              className="absolute right-[var(--space-2)] top-1/2 -translate-y-1/2"
                               label={accountActions('models.apiKeyClear')}
                               icon={<X size={16} />}
                               disabled={busy}
@@ -3773,11 +3778,11 @@ function ModelServicePage({
                           <span className={MODEL_FIELD_LABEL_CLASS_NAME}>
                             {t('accountPanel.modelsPage.models')}
                           </span>
-                          <div className="flex flex-none items-center gap-[var(--vds-space-1)]">
+                          <div className="flex flex-none items-center gap-[var(--space-1)]">
                             <Tooltip
                               portalled
                               content={t('accountPanel.modelsPage.filter')}
-                              contentClassName="!z-[var(--vds-z-modal-nested-flyout)]"
+                              contentClassName="!z-[var(--z-modal-nested-flyout)]"
                             >
                               <span className="inline-flex">
                                 <IconButton
@@ -3800,7 +3805,7 @@ function ModelServicePage({
                             <Tooltip
                               portalled
                               content={t('accountPanel.modelsPage.refresh')}
-                              contentClassName="!z-[var(--vds-z-modal-nested-flyout)]"
+                              contentClassName="!z-[var(--z-modal-nested-flyout)]"
                             >
                               <span className="inline-flex">
                                 <IconButton
@@ -4031,7 +4036,7 @@ function ModelServicePage({
                       <Tooltip
                         portalled
                         content={accountActions('models.delete')}
-                        contentClassName="!z-[var(--vds-z-modal-nested-flyout)]"
+                        contentClassName="!z-[var(--z-modal-nested-flyout)]"
                       >
                         <span className="inline-flex">
                           <IconButton
@@ -4041,7 +4046,7 @@ function ModelServicePage({
                             icon={<Trash2 />}
                             label={accountActions('models.delete')}
                             title={undefined}
-                            className="!text-[var(--vds-error-text-primary)] hover:![background:var(--vds-error-light-bg-default)] active:![background:var(--vds-error-light-bg-active)]"
+                            className="!text-[var(--error-text-primary)] hover:![background:var(--error-light-bg-default)] active:![background:var(--error-light-bg-active)]"
                             disabled={busy}
                             data-testid={`model-endpoint-delete-${form.id}`}
                             onClick={() => void remove(form.id)}
@@ -4121,7 +4126,7 @@ function ModelServicePage({
               <DialogTitle>
                 {probeFailure ? t(PROBE_TITLE_KEYS[probeFailure.title]) : ''}
               </DialogTitle>
-              <DialogDescription className="flex items-center gap-[var(--vds-space-2)]">
+              <DialogDescription className="flex items-center gap-[var(--space-2)]">
                 <span className={MODEL_STATUS_DOT_CLASS_NAME('fail')} aria-hidden={true} />
                 {probeFailure?.vendor} · {t('accountPanel.modelsPage.probeFailed')}
               </DialogDescription>
@@ -4233,7 +4238,7 @@ function ModelReasoningSetting({ model }: { model: ModelInfo }): React.JSX.Eleme
   }
 
   return (
-    <div className="flex flex-col gap-[var(--vds-space-2)]">
+    <div className="flex flex-col gap-[var(--space-2)]">
       {editing ? (
         <>
           <Input
@@ -4247,7 +4252,7 @@ function ModelReasoningSetting({ model }: { model: ModelInfo }): React.JSX.Eleme
             data-testid={`model-reasoning-levels-${model.key}`}
             onChange={(event) => setDraft(event.target.value)}
           />
-          <div className="flex gap-[var(--vds-space-2)]">
+          <div className="flex gap-[var(--space-2)]">
             <Button size="sm" disabled={busy} onClick={() => void save()}>
               {t('models.saveEfforts')}
             </Button>
@@ -4265,7 +4270,7 @@ function ModelReasoningSetting({ model }: { model: ModelInfo }): React.JSX.Eleme
           </div>
         </>
       ) : (
-        <div className="flex items-center gap-[var(--vds-space-2)]">
+        <div className="flex items-center gap-[var(--space-2)]">
           {efforts.length ? (
             <Select
               value={selected}
@@ -4296,7 +4301,7 @@ function ModelReasoningSetting({ model }: { model: ModelInfo }): React.JSX.Eleme
               </SelectContent>
             </Select>
           ) : (
-            <span className="text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-secondary)]">
+            <span className="text-[length:var(--font-body-lv2)] text-[var(--text-secondary)]">
               {model.reasoning?.supported
                 ? conversation('reasoning.fixed')
                 : t('models.effortsUnconfirmed')}
@@ -4388,10 +4393,10 @@ function ModelSettingsPage({
             return (
               <div key={model.key} className={MODEL_SETTINGS_TABLE_ROW_CLASS_NAME}>
                 <div className="min-w-0">
-                  <div className="truncate text-[length:var(--vds-font-body-lv2)] font-medium">
+                  <div className="truncate text-[length:var(--font-body-lv2)] font-medium">
                     {model.model_label || model.label}
                   </div>
-                  <div className="truncate text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
+                  <div className="truncate text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]">
                     {builtin ? t('modelSettings.builtin') : model.provider_label || model.provider}
                   </div>
                 </div>
@@ -4425,7 +4430,7 @@ function ModelSettingsPage({
                       }))
                     }}
                   />
-                  <div className="mt-1 flex justify-between text-[11px] text-[var(--vds-text-tertiary)]">
+                  <div className="mt-1 flex justify-between text-[11px] text-[var(--text-tertiary)]">
                     {MODEL_CONTEXT_TICKS.map((value) => (
                       <span key={value}>{contextTickLabel(value)}</span>
                     ))}
@@ -4459,7 +4464,7 @@ function ModelConfigurationPage(): React.JSX.Element {
     >
       <PageBody className="min-h-0 flex-1 grid-rows-[minmax(0,1fr)]">
         <Tabs className={MODEL_CONFIGURATION_TABS_CLASS_NAME} value={tab} onValueChange={setTab}>
-          <div className="flex min-w-0 items-center justify-between gap-[var(--vds-space-3)]">
+          <div className="flex min-w-0 items-center justify-between gap-[var(--space-3)]">
             <TabsList
               className="w-fit justify-self-start"
               aria-label={t('accountPanel.modelsPage.tabsLabel')}
@@ -4785,7 +4790,7 @@ function ArchivedProjectsPage(): React.JSX.Element {
       )}
       {projects?.length === 0 && !loading && !loadFailed ? (
         <div
-          className="text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-tertiary)]"
+          className="text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-tertiary)]"
           data-testid="account-settings-archives-empty"
         >
           {t('accountPanel.archives.empty')}
@@ -4794,19 +4799,19 @@ function ArchivedProjectsPage(): React.JSX.Element {
         <Card padding="none" className="overflow-hidden">
           {selectionMode && (
             <div
-              className="flex min-w-0 max-w-full items-center gap-[var(--vds-space-3)] border-b border-[var(--vds-divider-menu)] px-[var(--vds-space-4)] py-[var(--vds-space-3)]"
+              className="flex min-w-0 max-w-full items-center gap-[var(--space-3)] border-b border-[var(--divider-menu)] px-[var(--space-4)] py-[var(--space-3)]"
               data-testid="account-archived-batch-bar"
             >
               <Checkbox
                 checked={allSelected ? true : someSelected ? 'mixed' : false}
                 label={t('accountPanel.archives.selectAll')}
-                className="!gap-[var(--vds-space-3)]"
+                className="!gap-[var(--space-3)]"
                 disabled={unavailable}
                 data-testid="account-archived-select-all"
                 onCheckedChange={(checked) => toggleAll(checked)}
               />
               <span
-                className="min-w-0 flex-1 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]"
+                className="min-w-0 flex-1 text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]"
                 data-testid="account-archived-selected-count"
               >
                 {t('accountPanel.archives.selectedCount', {
@@ -4836,7 +4841,7 @@ function ArchivedProjectsPage(): React.JSX.Element {
           {projects.map((project) => (
             <div
               key={project.id}
-              className="flex min-w-0 max-w-full items-center gap-[var(--vds-space-3)] border-b border-[var(--vds-divider-menu)] px-[var(--vds-space-4)] py-[var(--vds-space-3)] last:border-b-0"
+              className="flex min-w-0 max-w-full items-center gap-[var(--space-3)] border-b border-[var(--divider-menu)] px-[var(--space-4)] py-[var(--space-3)] last:border-b-0"
               data-testid={`account-archived-${project.id}`}
             >
               {selectionMode && (
@@ -4851,14 +4856,14 @@ function ArchivedProjectsPage(): React.JSX.Element {
               <span className="min-w-0 flex-1">
                 <EllipsisText
                   wrapperClassName="w-full"
-                  className="text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]"
+                  className="text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] leading-[var(--lh-body-lv2)] text-[var(--text-primary)]"
                   tooltipPortalled
                 >
                   {project.name}
                 </EllipsisText>
                 <EllipsisText
                   wrapperClassName="w-full"
-                  className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]"
+                  className="text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]"
                   tooltipPortalled
                 >
                   {project.root}
@@ -4866,7 +4871,7 @@ function ArchivedProjectsPage(): React.JSX.Element {
               </span>
               <Tooltip
                 content={t('accountPanel.archives.unarchive')}
-                contentClassName="z-[var(--vds-z-modal-nested-flyout)]"
+                contentClassName="z-[var(--z-modal-nested-flyout)]"
                 portalled
               >
                 <span className="inline-flex">
@@ -4874,7 +4879,7 @@ function ArchivedProjectsPage(): React.JSX.Element {
                     type="button"
                     variant="ghost"
                     label={t('accountPanel.archives.unarchive')}
-                    className="[&_svg]:!size-[var(--vds-icon-8)] [&_svg]:!text-[var(--vds-icon-outline-default)] [&_svg]:[stroke-width:var(--vds-settings-archive-icon-stroke)]"
+                    className="[&_svg]:!size-[var(--icon-8)] [&_svg]:!text-[var(--icon-outline-default)] [&_svg]:[stroke-width:var(--settings-archive-icon-stroke)]"
                     title={undefined}
                     icon={<RotateCw />}
                     disabled={unavailable}
@@ -4885,7 +4890,7 @@ function ArchivedProjectsPage(): React.JSX.Element {
               </Tooltip>
               <Tooltip
                 content={t('accountPanel.archives.delete')}
-                contentClassName="z-[var(--vds-z-modal-nested-flyout)]"
+                contentClassName="z-[var(--z-modal-nested-flyout)]"
                 portalled
               >
                 <span className="inline-flex">
@@ -4893,7 +4898,7 @@ function ArchivedProjectsPage(): React.JSX.Element {
                     type="button"
                     variant="ghost"
                     label={t('accountPanel.archives.delete')}
-                    className="[&_svg]:!size-[var(--vds-icon-8)] [&_svg]:!text-[var(--vds-error-text-primary)] [&_svg]:[stroke-width:var(--vds-settings-archive-icon-stroke)]"
+                    className="[&_svg]:!size-[var(--icon-8)] [&_svg]:!text-[var(--error-text-primary)] [&_svg]:[stroke-width:var(--settings-archive-icon-stroke)]"
                     title={undefined}
                     icon={<Trash2 />}
                     disabled={unavailable}
@@ -4914,8 +4919,8 @@ function ArchivedProjectsPage(): React.JSX.Element {
       >
         <AlertDialogPortal>
           <AlertDialogContent
-            className="!z-[var(--vds-z-modal-nested)]"
-            overlayClassName="!z-[var(--vds-z-modal-nested-overlay)]"
+            className="!z-[var(--z-modal-nested)]"
+            overlayClassName="!z-[var(--z-modal-nested-overlay)]"
             tone="danger"
           >
             <AlertDialogHeader>
@@ -5238,11 +5243,11 @@ export function SettingsContent({
         SETTINGS_MAIN_CLASS_NAME,
         '[&>[data-slot=page]]:!overflow-visible [&>[data-slot=page]>[data-slot=page-body]]:mr-[calc(-1*var(--settings-scroll-inset))] [&>[data-slot=page]>[data-slot=page-body]]:pr-[var(--settings-scroll-inset)]',
         activePage === 'browser'
-          ? '[--settings-scroll-inset:var(--vds-space-4)]'
-          : '[--settings-scroll-inset:var(--vds-space-8)] max-[760px]:[--settings-scroll-inset:calc(var(--vds-space-4)+var(--vds-space-half))]',
-        activePage === 'browser' ? 'px-[var(--vds-space-4)]' : SETTINGS_MAIN_PADDING_CLASS_NAME,
+          ? '[--settings-scroll-inset:var(--space-4)]'
+          : '[--settings-scroll-inset:var(--space-8)] max-[760px]:[--settings-scroll-inset:calc(var(--space-4)+var(--space-half))]',
+        activePage === 'browser' ? 'px-[var(--space-4)]' : SETTINGS_MAIN_PADDING_CLASS_NAME,
         activePage === 'skills'
-          ? '!overflow-hidden !pb-[calc(var(--vds-space-6)*2)]'
+          ? '!overflow-hidden !pb-[calc(var(--space-6)*2)]'
           : 'min-h-0 !overflow-hidden !pb-0'
       )}
     >
@@ -5256,7 +5261,7 @@ export function SettingsContent({
       {activePage === 'skills' && (
         <Page
           padding="none"
-          className={`${SETTINGS_CONTENT_CLASS_NAME} flex h-full min-h-0 flex-col py-[var(--vds-layout-page-padding)]`}
+          className={`${SETTINGS_CONTENT_CLASS_NAME} flex h-full min-h-0 flex-col py-[var(--layout-page-padding)]`}
           data-testid="account-settings-skills"
         >
           <PageHeader

@@ -1799,7 +1799,7 @@ test('native scene selection uses overlay and reveals copy on hover or focus', a
   await expect(row).toHaveAttribute('aria-current', 'page')
   await controls.getByRole('heading', { name: zh.title, exact: true }).hover()
   await expect(tools).toHaveCSS('opacity', '0')
-  await expect(row).toHaveCSS('background-color', await row.evaluate(element => getComputedStyle(element).getPropertyValue('--vds-other-overlay-2').trim()))
+  await expect(row).toHaveCSS('background-color', await row.evaluate(element => getComputedStyle(element).getPropertyValue('--other-overlay-2').trim()))
   await controls.screenshot({ path: testInfo.outputPath('scene-selected-overlay.png') })
   await row.hover()
   await expect(tools).toHaveCSS('opacity', '1')
@@ -2244,7 +2244,7 @@ test('native failure evidence captures rendered surfaces without showing hidden 
   expect((await nativeEvidenceSurfaces()).find(surface => surface.role === 'controls').viewVisible).toBe(false)
 })
 
-test('native color management compares both themes independently and gives principles cards an overlay surface', {
+test('native variable management switches five tabs and isolates its theme, and principles cards have an overlay surface', {
   annotation: [MATERIALS_INITIAL_TARGET],
 }, async ({}, testInfo) => {
   const entry = controls.getByTestId('preview-materials-colors')
@@ -2254,27 +2254,66 @@ test('native color management compares both themes independently and gives princ
   await controls.keyboard.press('Enter')
   await expect(product.getByTestId('color-management')).toBeVisible()
   await expect(controls.getByTestId('preview-materials-colors')).toHaveAttribute('aria-current', 'page')
-  const row = product.getByTestId('color---vds-text-primary')
-  const value = row.locator('[data-color-theme=light] [data-color-value]')
-  const darkValue = row.locator('[data-color-theme=dark] [data-color-value]')
-  await expect(product.getByTestId('colors-text').getByRole('columnheader')).toHaveText([zh.colorsVariable, `${zh.light} · ${zh.colorsValue}`, `${zh.dark} · ${zh.colorsValue}`])
-  await expect(row.getByRole('cell').nth(1)).toContainText('--vds-text-9')
+  const row = product.getByTestId('color---text-primary')
+  const value = row.locator('[data-color-value]')
+  const shadow = product.getByTestId('color---shadow-1-center').locator('[data-color-value]')
+  await expect(product.getByRole('table', { name: zh.colorsText, exact: true }).getByRole('columnheader')).toHaveText([zh.colorsVariable, zh.colorsBase, zh.tokensLightValue, zh.colorsUsage])
+  await expect(row.getByRole('cell').nth(1)).toContainText('--text-9')
   await expect(product.getByTestId('colors-palette')).toHaveCount(0)
   const light = await value.innerText()
-  const dark = await darkValue.innerText()
-  expect(dark).not.toBe(light)
-  expect(light).toBe(await product.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--vds-text-primary').trim()))
+  const matrix = product.getByRole('table', { name: zh.tokensShadow, exact: true })
+  await expect(matrix.getByRole('columnheader')).toHaveText([zh.shadowLevel, zh.shadowCenter, zh.shadowUp, zh.shadowDown, zh.shadowLeft, zh.shadowRight])
+  await expect(matrix.getByRole('rowheader')).toHaveCount(3)
+  await expect(matrix.locator('[data-color-value]')).toHaveCount(15)
+  await expect(shadow).toHaveText('1 / 1 / 4')
+  await expect(product.getByTestId('color---shadow-aidialog-1')).toBeAttached()
+  await expect(product.getByTestId('color---focus-ring')).toBeAttached()
+  const lightShadow = await shadow.getAttribute('title')
+  expect(light).toBe(await product.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--text-primary').trim()))
   await product.screenshot({ path: testInfo.outputPath('colors-light.png') })
   await controls.screenshot({ path: testInfo.outputPath('colors-navigation-light.png') })
+  await matrix.screenshot({ path: testInfo.outputPath('shadow-matrix-light.png') })
+  await expect(product.getByRole('tab')).toHaveCount(5)
+  await expect(product.getByRole('tablist', { name: zh.materialsColors })).toHaveCSS('overflow-x', 'visible')
+  for (const [label, token] of [[zh.tokensSpace, 'space-1'], [zh.tokensTypography, 'font-title'], [zh.tokensRadius, 'radius-4'], [zh.tokensIcon, 'icon-6']]) {
+    await product.getByRole('tab', { name: label, exact: true }).click()
+    await expect(product.getByTestId('color---' + token)).toBeVisible()
+  }
+  const hostTheme = await product.locator('html').getAttribute('data-theme')
+  await product.getByRole('button', { name: zh.dark, exact: true }).click()
+  await expect(product.getByRole('tab', { name: zh.tokensIcon })).toHaveAttribute('aria-selected', 'true')
+  expect(await product.locator('html').getAttribute('data-theme')).toBe(hostTheme)
+  await product.getByRole('tab', { name: zh.tokensColor, exact: true }).click()
+  const dark = await value.innerText()
+  expect(dark).not.toBe(light)
+  expect(await shadow.getAttribute('title')).not.toBe(lightShadow)
+  await matrix.screenshot({ path: testInfo.outputPath('shadow-matrix-dark.png') })
   const search = product.getByRole('searchbox', { name: zh.colorsSearch })
-  await search.fill('--vds-text-primary')
+  await search.fill('--shadow-3')
+  await expect(matrix.getByRole('rowheader')).toHaveCount(1)
+  const shadowCell = product.getByTestId('color---shadow-3-down')
+  const shadowSwatch = shadowCell.locator('span[style]')
+  await expect(shadowSwatch).toHaveCSS('background-color', 'rgb(48, 48, 48)')
+  await expect(shadowSwatch).toHaveCSS('box-shadow', 'rgba(0, 0, 0, 0.5) 0px 10px 18px 0px')
+  await shadowCell.getByRole('button', { name: '复制 --shadow-3-down' }).click()
+  await expect(shadowCell.getByRole('button', { name: zh.tokensCopied })).toBeVisible()
+  expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe('var(--shadow-3-down)')
+  await product.screenshot({ path: testInfo.outputPath('shadow-samples-dark.png') })
+  await search.clear()
+  await product.getByRole('tab', { name: zh.tokensRadius, exact: true }).click()
+  const radiusSwatch = product.getByTestId('color---radius-12').getByRole('cell').first().locator('span[style]')
+  expect((await radiusSwatch.boundingBox()).width).toBe(28)
+  await expect(radiusSwatch).toHaveCSS('border-radius', '24px')
+  await product.screenshot({ path: testInfo.outputPath('radius-samples-dark.png') })
+  await product.getByRole('tab', { name: zh.tokensColor, exact: true }).click()
+  await search.fill('--text-primary')
   await expect(product.getByRole('table')).toHaveCount(1)
   await expect(product.getByRole('row')).toHaveCount(2)
   await search.fill(dark)
   await expect(row).toBeVisible()
-  await search.fill('--vds-text-9')
+  await search.fill('--text-9')
   await expect(row).toBeVisible()
-  await expect(product.getByTestId('color---vds-text-9')).toHaveCount(0)
+  await expect(product.getByTestId('color---text-9')).toHaveCount(0)
   await search.fill('no-such-color-variable')
   await expect(product.getByText(zh.colorsEmpty, { exact: true })).toBeVisible()
   await search.fill('')
@@ -2286,9 +2325,8 @@ test('native color management compares both themes independently and gives princ
     controls.getByRole('option', { name: zh.dark, exact: true }).click(),
   ])
   await expect(product.locator('html')).toHaveAttribute('data-theme', 'dark')
-  await expect(value).toHaveText(light)
-  await expect(darkValue).toHaveText(dark)
-  expect(await darkValue.innerText()).toBe(await product.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--vds-text-primary').trim()))
+  await expect(value).toHaveText(dark)
+  expect(await value.innerText()).toBe(await product.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--text-primary').trim()))
   await product.screenshot({ path: testInfo.outputPath('colors-dark.png') })
   await controls.screenshot({ path: testInfo.outputPath('colors-navigation-dark.png') })
   await controls.getByTestId('preview-materials-principles').click()
@@ -2310,7 +2348,13 @@ test('native color management compares both themes independently and gives princ
   await native.evaluate((window, minimum) => window.setSize(minimum.width, minimum.height), WORKSPACE_WINDOW_MINIMUM)
   await expect(product.getByTestId('color-management')).toBeVisible()
   expect(await product.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  expect(await product.getByRole('tablist', { name: en.materialsColors }).evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true)
   await product.screenshot({ path: testInfo.outputPath('colors-dark-english-minimum.png') })
+  const shadowRegion = product.getByRole('region', { name: en.shadowLevel, exact: true })
+  await expect(shadowRegion.getByRole('columnheader')).toHaveText([en.shadowLevel, en.shadowCenter, en.shadowUp, en.shadowDown, en.shadowLeft, en.shadowRight])
+  await shadowRegion.scrollIntoViewIfNeeded()
+  expect(await shadowRegion.evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true)
+  await product.screenshot({ path: testInfo.outputPath('shadow-matrix-dark-english-minimum.png') })
 })
 
 test('native design system keeps category entries in the workbench and component directories on the left', {
@@ -4541,6 +4585,40 @@ test('native read-only authorization is compact without changing selectable auth
   await product.screenshot({ path: testInfo.outputPath('selectable-fulltext-authorized.png') })
 })
 
+test('native authorization count follows the selected papers', async ({}, testInfo) => {
+  await openNativeAuthorization('conversation-fulltext-pending')
+  const pending = product.getByTestId('hil-card')
+  const toggle = pending.getByRole('button', { name: '调整授权范围', exact: true })
+  const selectAll = pending.getByRole('checkbox', { name: '全选', exact: true })
+  const candidateCount = PREVIEW_AUTHORIZATION.papers.length
+  const total = pending.getByText(`共 ${candidateCount} 篇`, { exact: true })
+  const partial = pending.getByText(`选中 ${candidateCount - 1} 篇 / ${candidateCount} 篇`, { exact: true })
+  const authorize = pending.getByRole('button', { name: '确认授权', exact: true })
+
+  await toggle.click()
+  await expect(total).toBeVisible()
+  await product.screenshot({ path: testInfo.outputPath('authorization-count-all.png') })
+  await pending.getByRole('checkbox').nth(1).uncheck()
+  await expect(partial).toBeVisible()
+  await toggle.click()
+  await expect(partial).toBeHidden()
+  await toggle.click()
+  await expect(partial).toBeVisible()
+  await product.screenshot({ path: testInfo.outputPath('authorization-count-partial.png') })
+
+  await selectAll.click()
+  await expect(total).toBeVisible()
+  await selectAll.uncheck()
+  await expect(pending.getByText(`选中 0 篇 / ${candidateCount} 篇`, { exact: true })).toBeVisible()
+  await expect(authorize).toBeDisabled()
+  await selectAll.check()
+  await pending.getByRole('checkbox').nth(1).uncheck()
+  const reply = nativeAuthorizationReply()
+  await authorize.click()
+  const selected = (await (await reply).json()).interaction.selected_paper_ids
+  expect(selected).toEqual(['paper:preview-paper-2', 'paper:preview-paper-3', 'paper:preview-paper-4'])
+})
+
 test('native authorization shows one standalone status row without a separate receipt', async ({}, testInfo) => {
   test.setTimeout(CENTER_MATRIX_TIMEOUT_MS)
   for (const kind of ['fulltext', 'review-fulltext']) {
@@ -4980,10 +5058,10 @@ test('native scrollbar thumbs keep token colors and geometry in both themes', as
         global: describe(root), editor: describe(viewport),
         scrollbar: getComputedStyle(viewport, '::-webkit-scrollbar').width,
         expected: {
-          color: token('--vds-scrollbar-thumb').replaceAll(' ', ''),
-          globalBorder: token('--vds-border-width-2'), globalRadius: token('--vds-radius-3'),
-          editorBorder: token('--vds-border-width-3'), editorRadius: token('--vds-radius-4'),
-          scrollbar: token('--vds-space-3'),
+          color: token('--scrollbar-thumb').replaceAll(' ', ''),
+          globalBorder: token('--border-width-2'), globalRadius: token('--radius-3'),
+          editorBorder: token('--border-width-3'), editorRadius: token('--radius-4'),
+          scrollbar: token('--space-3'),
         },
         scrollHeight: viewport.scrollHeight, clientHeight: viewport.clientHeight,
       }
@@ -9762,6 +9840,56 @@ test('native long stream cancellation persists its interrupted answer through ac
     expect(observation.interruptions).toBe(2)
     await product.screenshot({ path: testInfo.outputPath('conversation-cancelled-reloaded.png') })
   })
+})
+
+test('native subagent demo reconnects and continues the unfinished review assignment', { annotation: previewConsumption('page-conversation', 'conversation-subagents', ['running', 'disconnected', 'reconnecting', 'cancelled', 'recovered', 'completed']) }, async ({}, testInfo) => {
+  await scenario('page-conversation', 'conversation-subagents')
+  await workspaceShortcut('F8')
+  const reconnect = product.waitForRequest(request => {
+    const url = new URL(request.url())
+    return url.pathname.match(CONVERSATION_EXPECTED.route)?.[2] === 'events' && Number(url.searchParams.get('from_seq')) > 0
+  })
+  const first = await conversationSend('请整理文献综述，核查章节证据并规划方法图。')
+  const cards = product.getByTestId('native-activity-subagent_activity')
+  const evidence = cards.filter({ hasText: '章节证据核查' })
+  const figures = cards.filter({ hasText: '方法图规划' })
+  const expandTasks = async turnId => {
+    const process = product.locator(`[data-testid="turn-process"][data-turn-id="${turnId}"]`)
+    for (const id of ['turn-process-trigger', 'turn-activity-trigger']) {
+      const trigger = process.getByTestId(id).first()
+      if (await trigger.getAttribute('aria-expanded') === 'false') await trigger.click()
+    }
+  }
+  await expect(evidence).toBeVisible()
+  await expect(figures).toBeVisible()
+  await expect(product.getByTestId('subagent-elapsed')).toHaveCount(2)
+  await product.screenshot({ path: testInfo.outputPath('subagents-parallel.png') })
+
+  await expect(product.getByText(conversationZh.runtime.transportRetrying, { exact: true })).toBeVisible()
+  await product.screenshot({ path: testInfo.outputPath('subagents-reconnecting.png') })
+  expect(new URL((await reconnect).url()).pathname).toBe(`/api/serve/sessions/${first.sessionId}/events`)
+  await expect(evidence.getByTestId('subagent-elapsed')).toHaveCount(0)
+  await expect(figures.getByTestId('subagent-elapsed')).toHaveCount(1)
+  await conversationStop()
+  await expandTasks(first.turnId)
+  await expect(figures).toBeVisible()
+  await product.screenshot({ path: testInfo.outputPath('subagents-stopped.png'), animations: 'disabled' })
+
+  const second = await conversationSend('继续未完成的综述。')
+  expect(second.sessionId).toBe(first.sessionId)
+  expect(second.turnId).not.toBe(first.turnId)
+  await expect(product.getByText('已复用完成的检查点，正在继续剩余任务。', { exact: false }).first()).toBeVisible()
+  await expect(product.getByText('已汇合章节证据和方法图规划。', { exact: false }).first()).toBeVisible()
+  await expect(product.getByTestId('composer-stop')).not.toBeVisible()
+  await product.reload()
+  await expect(product.getByText('已汇合章节证据和方法图规划。', { exact: false }).first()).toBeVisible()
+  const { history } = await conversationInspection(first.sessionId)
+  const starts = history.activity_events.filter(event => event.type === 'subagent_started')
+  expect(starts.filter(event => event.turn_id === first.turnId)).toHaveLength(2)
+  expect(starts.filter(event => event.turn_id === second.turnId).map(event => event.data.display_name)).toEqual(['方法图规划'])
+  await expandTasks(second.turnId)
+  await expect(figures.last()).toBeVisible()
+  await product.screenshot({ path: testInfo.outputPath('subagents-resumed.png'), animations: 'disabled' })
 })
 
 test('native diagnostics link interrupted and reconnected conversation streams to the actual cursor', async ({}, testInfo) => {

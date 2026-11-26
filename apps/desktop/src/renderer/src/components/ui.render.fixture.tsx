@@ -170,10 +170,7 @@ function AnnotationSummaryDemo({ sentOnly = false }: { sentOnly?: boolean }): Re
     },
   ])
   return (
-    <section
-      className="grid bg-[var(--vds-surface-raised)]"
-      data-testid="render-annotation-workspace"
-    >
+    <section className="grid bg-[var(--surface-raised)]" data-testid="render-annotation-workspace">
       {!sentOnly && (
         <AnnotationSummary
           annotations={annotations}
@@ -190,9 +187,7 @@ function AnnotationSummaryDemo({ sentOnly = false }: { sentOnly?: boolean }): Re
         />
       )}
       <div
-        className={
-          sentOnly ? 'flex bg-[var(--vds-other-overlay-2)]' : 'bg-[var(--vds-other-overlay-2)]'
-        }
+        className={sentOnly ? 'flex bg-[var(--other-overlay-2)]' : 'bg-[var(--other-overlay-2)]'}
         data-testid="render-annotation-message"
       >
         <AnnotationSummary
@@ -426,7 +421,7 @@ function Fixture(): React.JSX.Element {
   return (
     <main>
       <NavigationButton
-        className="w-[var(--vds-project-selector-width)]"
+        className="w-[var(--project-selector-width)]"
         data-testid="render-navigation-button"
         label="一个很长的项目名称用于验证省略与完整名称"
         onClick={() => setButtonClicks((value) => value + 1)}
@@ -575,7 +570,7 @@ function Fixture(): React.JSX.Element {
         data-i18n-placeholder="examples:input.placeholder"
         error="请输入有效名称"
         label="名称"
-        labelClassName="text-[length:var(--vds-font-body-lv2)]"
+        labelClassName="text-[length:var(--font-body-lv2)]"
         placeholder="请输入名称"
         data-testid="render-input"
       />
@@ -668,28 +663,28 @@ function Fixture(): React.JSX.Element {
       <Checkbox size="small" checked="mixed" data-testid="render-checkbox-small-mixed" />
       <Checkbox size="small" disabled data-testid="render-checkbox-small-disabled" />
       <section
-        className="grid w-[var(--vds-conversation-content-width)] gap-[var(--vds-space-3)]"
+        className="grid w-[var(--conversation-content-width)] gap-[var(--space-3)]"
         data-testid="render-question-options"
       >
         <Radio
           align="first-line"
           checked
-          className="flex w-full gap-[var(--vds-space-2)]"
+          className="flex w-full gap-[var(--space-2)]"
           data-testid="render-question-option-radio"
         >
-          <span className="min-w-0 flex-1 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)]">
-            <span className="mr-[var(--vds-space-2)] font-medium">外置持久记忆系统</span>
+          <span className="min-w-0 flex-1 text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)]">
+            <span className="mr-[var(--space-2)] font-medium">外置持久记忆系统</span>
             跨会话、跨任务的外部记忆库：写入/压缩/检索/更新与遗忘机制（如 MemGPT、记忆增强 Agent
             一类工作）
           </span>
         </Radio>
         <Checkbox
           align="first-line"
-          className="flex w-full gap-[var(--vds-space-2)]"
+          className="flex w-full gap-[var(--space-2)]"
           data-testid="render-question-option-checkbox"
         >
-          <span className="min-w-0 flex-1 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)]">
-            <span className="mr-[var(--vds-space-2)] font-medium">外置持久记忆系统</span>
+          <span className="min-w-0 flex-1 text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)]">
+            <span className="mr-[var(--space-2)] font-medium">外置持久记忆系统</span>
             跨会话、跨任务的外部记忆库：写入/压缩/检索/更新与遗忘机制（如 MemGPT、记忆增强 Agent
             一类工作）
           </span>
@@ -885,7 +880,7 @@ function Fixture(): React.JSX.Element {
         copiedIcon={<Check size={14} />}
         feedbackDuration={3000}
         size="xs"
-        className="![--vds-icon-button-glyph:var(--vds-icon-7)]"
+        className="![--icon-button-glyph:var(--icon-7)]"
         variant="ghost"
         value="icon-copy-value"
       />
@@ -1463,11 +1458,11 @@ function Fixture(): React.JSX.Element {
 
       <ResizablePanelGroup defaultSizes={[60, 40]}>
         <ResizablePanel data-testid="render-resizable-offset-parent">
-          <div className="relative h-[var(--vds-space-10)] w-[var(--vds-floating-conversation-width)]">
+          <div className="relative h-[var(--space-10)] w-[var(--floating-conversation-width)]">
             <ResizableHandle
               aria-label="独立调整宽度"
               appearance="invisible"
-              className="!absolute inset-y-0 left-1/2 !h-auto !w-[var(--vds-space-3)]"
+              className="!absolute inset-y-0 left-1/2 !h-auto !w-[var(--space-3)]"
               data-testid="render-resizable-standalone"
               onOffsetChange={setResizeOffset}
             />

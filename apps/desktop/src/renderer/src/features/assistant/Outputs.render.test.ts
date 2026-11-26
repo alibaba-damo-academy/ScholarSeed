@@ -78,6 +78,7 @@ const modules: Record<string, string> = {
     export const LibraryToolbar = ({onRefresh, refreshing, query, onQuery}) => <><input aria-label="Search outputs" value={query} onChange={event => onQuery(event.target.value)}/><button aria-busy={refreshing} onClick={onRefresh}>Refresh</button></>
   `,
   '../../components/business/utils': `export const libraryFileType = name => name.split('.').at(-1).toUpperCase(); export const libraryUpdatedAt = () => ''`,
+  '../../components/business/DragPreview': `export const setFileDragPreview = () => {}`,
   '../../components/primitive': `export const FileFormatIcon = () => null`,
   '../../components/markdown/links': `export const absoluteSessionFilePath = (root, path) => root + '/' + path`,
   '../project/events': `export const subscribeFileEvents = () => () => {}`,
@@ -230,6 +231,63 @@ test('filters without a search query remove empty groups and restore nested file
     await page.getByLabel('outputStage').selectOption('final')
     await expect(page.getByText('noMatchingOutputs', { exact: true })).toBeVisible()
     await expect(page.locator('[data-testid^="output-group-"]')).toHaveCount(0)
+  } finally {
+    await browser.close()
+    await server.close()
+  }
+})
+
+test('same-named scheduled outputs show their own execution date and time', async () => {
+  const server = await servers.create({
+    configFile: false,
+    root: ROOT,
+    plugins: [plugin, react()],
+    cacheKey: 'outputs',
+    optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom/client', 'lucide-react'] },
+    server: { host: '127.0.0.1', port: 0 },
+  })
+  await server.listen()
+  const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL })
+  try {
+    const page = await browser.newPage({ timezoneId: 'Asia/Shanghai' })
+    await page.goto(`${server.resolvedUrls!.local[0]}__outputs`)
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as ProbeWindow).probe.pending.length))
+      .toBe(1)
+    const files = {
+      root: '/task',
+      path: '',
+      items: [{ name: 'report.md', dir: false, size: 1 }],
+    }
+    await page.evaluate(
+      (entries) => (window as unknown as ProbeWindow).probe.pending.shift()!({ entries }),
+      [
+        {
+          session: {
+            session_id: 'first',
+            title: 'Daily report',
+            scheduled_started_at: Date.parse('2026-11-26T07:13:15Z') / 1000,
+          },
+          files,
+        },
+        {
+          session: {
+            session_id: 'second',
+            title: 'Daily report',
+            scheduled_started_at: Date.parse('2026-11-26T07:13:52Z') / 1000,
+          },
+          files,
+        },
+        { session: { session_id: 'ordinary', title: 'Ordinary task' }, files },
+      ]
+    )
+    await expect(page.getByTestId('output-group-first')).toContainText(
+      /Daily report.*Nov 26, 2026.*15:13:15/
+    )
+    await expect(page.getByTestId('output-group-second')).toContainText(
+      /Daily report.*Nov 26, 2026.*15:13:52/
+    )
+    await expect(page.getByTestId('output-group-ordinary').getByText('Ordinary task')).toBeVisible()
   } finally {
     await browser.close()
     await server.close()

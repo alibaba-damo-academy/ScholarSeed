@@ -94,6 +94,9 @@ class ImageKeepaliveTest(unittest.TestCase):
         self.assertEqual(attempts[1]['usage'],{'input_tokens':12,'output_tokens':5})
         self.assertIsNone(attempts[0]['usage'])
         self.assertEqual(len(requests),len(attempts))
+        for attempt in attempts:
+            self.assertGreater(attempt.get('started_at', -1), 0)
+            self.assertGreaterEqual(attempt.get('completed_at', -1), attempt['started_at'])
 
     def test_authentication_is_one_failed_attempt(self):
         class Client:

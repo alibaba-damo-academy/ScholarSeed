@@ -72,14 +72,14 @@ function ServiceConfiguration({
           <CollapsibleTrigger asChild>
             <Button
               variant="ghost"
-              className="h-auto! w-full !justify-between !rounded-none p-[var(--vds-space-4)] !text-left"
+              className="h-auto! w-full !justify-between !rounded-none p-[var(--space-4)] !text-left"
               aria-label={text(`services.${service.id}`)}
             >
-              <span className="font-[var(--vds-fw-regular)]">{text(`services.${service.id}`)}</span>
-              <span className="inline-flex items-center gap-[var(--vds-space-2)] text-[var(--vds-text-secondary)]">
+              <span className="font-[var(--fw-regular)]">{text(`services.${service.id}`)}</span>
+              <span className="inline-flex items-center gap-[var(--space-2)] text-[var(--text-secondary)]">
                 <span
                   className={
-                    status === 'configured' ? 'text-[var(--vds-brand-text-primary)]' : undefined
+                    status === 'configured' ? 'text-[var(--brand-text-primary)]' : undefined
                   }
                 >
                   {text(`serviceStatus.${status}`)}
@@ -88,8 +88,8 @@ function ServiceConfiguration({
               </span>
             </Button>
           </CollapsibleTrigger>
-          <CollapsibleContent className="m-[var(--vds-space-3)] !bg-[var(--vds-bg-gray-light-default)] !p-0">
-            <div className="grid gap-[var(--vds-space-3)] p-[var(--vds-space-3)]">
+          <CollapsibleContent className="m-[var(--space-3)] !bg-[var(--bg-gray-light-default)] !p-0">
+            <div className="grid gap-[var(--space-3)] p-[var(--space-3)]">
               {service.fields.map((field) => (
                 <Input
                   key={field}
@@ -111,7 +111,7 @@ function ServiceConfiguration({
                   }}
                 />
               ))}
-              <div className="flex flex-wrap items-center gap-[var(--vds-space-3)]">
+              <div className="flex flex-wrap items-center gap-[var(--space-3)]">
                 <Button
                   data-testid={`translation-save-${service.id}`}
                   disabled={!backend || busy}
@@ -120,7 +120,7 @@ function ServiceConfiguration({
                 >
                   {text('save')}
                 </Button>
-                <span role="status" className="text-[var(--vds-text-secondary)]">
+                <span role="status" className="text-[var(--text-secondary)]">
                   {error ||
                     (status === 'configured'
                       ? text(backend?.live ? 'verified' : 'verificationSuccess')
@@ -163,7 +163,7 @@ function OfflineLanguages(): React.JSX.Element {
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
       <div>
-        <div className="flex items-center gap-[var(--vds-space-2)] p-[var(--vds-space-4)]">
+        <div className="flex items-center gap-[var(--space-2)] p-[var(--space-4)]">
           <Tooltip portalled content={text('offlineHelp')}>
             <span tabIndex={0} aria-label={text('offlineHelp')}>
               <Info aria-hidden="true" />
@@ -175,8 +175,8 @@ function OfflineLanguages(): React.JSX.Element {
               className="h-auto! min-w-0 flex-1 !justify-between"
               aria-label={text('services.offline')}
             >
-              <span className="font-[var(--vds-fw-regular)]">{text('services.offline')}</span>
-              <span className="inline-flex items-center gap-[var(--vds-space-2)] text-[var(--vds-text-secondary)]">
+              <span className="font-[var(--fw-regular)]">{text('services.offline')}</span>
+              <span className="inline-flex items-center gap-[var(--space-2)] text-[var(--text-secondary)]">
                 {text('builtIn')}
                 {open ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
               </span>
@@ -184,8 +184,8 @@ function OfflineLanguages(): React.JSX.Element {
           </CollapsibleTrigger>
         </div>
         <CollapsibleContent>
-          <div className="grid gap-[var(--vds-space-3)] border-t border-[var(--vds-divider-menu)] p-[var(--vds-space-4)]">
-            <div className="flex flex-wrap gap-[var(--vds-space-2)]">
+          <div className="grid gap-[var(--space-3)] border-t border-[var(--divider-menu)] p-[var(--space-4)]">
+            <div className="flex flex-wrap gap-[var(--space-2)]">
               <Input
                 className="min-w-0 flex-1"
                 aria-label={text('searchLanguage')}
@@ -206,21 +206,21 @@ function OfflineLanguages(): React.JSX.Element {
                 </SelectContent>
               </Select>
             </div>
-            <span className="text-[var(--vds-text-secondary)]">
+            <span className="text-[var(--text-secondary)]">
               {text('installedCount')} {installed} / {TRANSLATION_LANGUAGES.length}
             </span>
             <div
-              className="max-h-[var(--vds-layout-pdf-panel-width)] overflow-y-auto rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] px-[var(--vds-space-3)]"
+              className="max-h-[var(--layout-pdf-panel-width)] overflow-y-auto rounded-[var(--radius-4)] border border-[var(--divider-default)] px-[var(--space-3)]"
               data-testid="translation-language-list"
             >
               {languages.map((language) => (
                 <div
                   key={language}
-                  className="flex items-center justify-between gap-[var(--vds-space-3)] border-b border-[var(--vds-divider-menu)] py-[var(--vds-space-3)]"
+                  className="flex items-center justify-between gap-[var(--space-3)] border-b border-[var(--divider-menu)] py-[var(--space-3)]"
                 >
                   <span>{text(`languages.${language}`)}</span>
                   {packages[language] === 'installed' ? (
-                    <span className="text-[var(--vds-brand-text-primary)]">
+                    <span className="text-[var(--brand-text-primary)]">
                       {text('packageStatus.installed')}
                     </span>
                   ) : (
@@ -241,7 +241,7 @@ function OfflineLanguages(): React.JSX.Element {
               ))}
               {!languages.length && <p>{text('noLanguages')}</p>}
             </div>
-            <p role="status" className="m-0 text-[var(--vds-text-secondary)]">
+            <p role="status" className="m-0 text-[var(--text-secondary)]">
               {error || text('offlineDemo')}
             </p>
           </div>
@@ -285,7 +285,7 @@ export function TranslationSettings(): React.JSX.Element {
       title={text('title')}
       description={text('description')}
       data-testid="account-settings-translation"
-      className="gap-[var(--vds-space-5)] [&>[data-slot=page-body]]:gap-[var(--vds-space-5)]"
+      className="gap-[var(--space-5)] [&>[data-slot=page-body]]:gap-[var(--space-5)]"
     >
       <PageSection title={text('defaultService')}>
         <SettingsGroup>
@@ -325,8 +325,8 @@ export function TranslationSettings(): React.JSX.Element {
         <TranslationPreferenceStatus />
       </PageSection>
       <PageSection>
-        <div className="flex flex-wrap items-center justify-between gap-[var(--vds-space-2)]">
-          <span className="text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]">
+        <div className="flex flex-wrap items-center justify-between gap-[var(--space-2)]">
+          <span className="text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] text-[var(--text-tertiary)]">
             {text('prompt')}
           </span>
           <Tooltip portalled={false} content={text('restore')}>
@@ -351,13 +351,13 @@ export function TranslationSettings(): React.JSX.Element {
             maxLength={MAX_SELECTION_PROMPT_CHARS}
             onChange={(event) => savePrompt(event.target.value)}
             data-testid="translation-prompt"
-            className="h-[var(--vds-settings-prompt-height)] rounded-[var(--vds-settings-prompt-radius)] pb-[var(--vds-space-7)] font-[var(--vds-fw-regular)]"
+            className="h-[var(--settings-prompt-height)] rounded-[var(--settings-prompt-radius)] pb-[var(--space-7)] font-[var(--fw-regular)]"
           />
-          <span className="pointer-events-none absolute bottom-[var(--vds-space-2)] right-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-placeholder)]">
+          <span className="pointer-events-none absolute bottom-[var(--space-2)] right-[var(--space-3)] text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] text-[var(--text-placeholder)]">
             {prompt.length} / {MAX_SELECTION_PROMPT_CHARS}
           </span>
         </div>
-        <div className="flex justify-between gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]">
+        <div className="flex justify-between gap-[var(--space-2)] text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] text-[var(--text-tertiary)]">
           <span role="status">
             {error ||
               (saving
@@ -374,7 +374,7 @@ export function TranslationSettings(): React.JSX.Element {
           <p role="status">{text('unavailable')}</p>
         ) : (
           <>
-            <p className="m-0 text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]">
+            <p className="m-0 text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] text-[var(--text-tertiary)]">
               {text(backend.live ? 'credentialsHelp' : 'demo')}
             </p>
             <SettingsGroup>

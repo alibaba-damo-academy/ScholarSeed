@@ -91,7 +91,7 @@ export function CoreExample({ id, fallback }: { id: string; fallback?: ReactNode
       )
     case 'switch':
       return (
-        <div className="flex items-center gap-[var(--vds-space-3)]">
+        <div className="flex items-center gap-[var(--space-3)]">
           <UI.Switch checked={value} onCheckedChange={setValue} aria-label={t('elements.push')} />
           <span>{t('elements.push')}</span>
         </div>
@@ -139,7 +139,7 @@ export function CoreExample({ id, fallback }: { id: string; fallback?: ReactNode
       )
     case 'divider':
       return (
-        <div className="grid w-full gap-[var(--vds-space-4)]">
+        <div className="grid w-full gap-[var(--space-4)]">
           <span>{t('elements.above')}</span>
           <UI.Divider />
           <span>{t('elements.below')}</span>
@@ -161,13 +161,13 @@ export function CoreExample({ id, fallback }: { id: string; fallback?: ReactNode
       return <UI.Link href="https://example.com">{t('menus.support')}</UI.Link>
     case 'ellipsis-text':
       return (
-        <UI.EllipsisText tooltipPortalled wrapperClassName="w-[var(--vds-example-ellipsis-width)]">
+        <UI.EllipsisText tooltipPortalled wrapperClassName="w-[var(--example-ellipsis-width)]">
           {t('theme.description')}
         </UI.EllipsisText>
       )
     case 'label-form':
       return (
-        <div className="grid w-full gap-[var(--vds-space-2)]">
+        <div className="grid w-full gap-[var(--space-2)]">
           <UI.Label htmlFor="core-name">{t('elements.bio')}</UI.Label>
           <UI.Input id="core-name" placeholder={t('elements.bioPlaceholder')} />
         </div>
@@ -209,7 +209,7 @@ export function CoreExample({ id, fallback }: { id: string; fallback?: ReactNode
       return (
         <UI.Dialog>
           <UI.DialogTrigger asChild>
-            <UI.Button>{t('sheet.open')}</UI.Button>
+            <UI.Button>{t('feedbackTemplate.openDialog')}</UI.Button>
           </UI.DialogTrigger>
           <UI.DialogContent>
             <UI.DialogHeader>
@@ -223,7 +223,7 @@ export function CoreExample({ id, fallback }: { id: string; fallback?: ReactNode
       return (
         <UI.Popover>
           <UI.PopoverTrigger asChild>
-            <UI.Button variant="secondary">{t('sheet.open')}</UI.Button>
+            <UI.Button variant="secondary">{t('feedbackTemplate.openPopover')}</UI.Button>
           </UI.PopoverTrigger>
           <UI.PopoverContent>{t('sheet.content')}</UI.PopoverContent>
         </UI.Popover>
@@ -330,7 +330,7 @@ export function CoreExample({ id, fallback }: { id: string; fallback?: ReactNode
         </UI.InputOTP>
       )
     case 'icon-font':
-      return <File className="size-[var(--vds-icon-10)]" aria-hidden />
+      return <File className="size-[var(--icon-10)]" aria-hidden />
     case 'theme':
       return (
         <UI.Card>
@@ -344,10 +344,10 @@ export function CoreExample({ id, fallback }: { id: string; fallback?: ReactNode
       )
     case 'token-swatches':
       return (
-        <div className="flex gap-[var(--vds-space-2)]">
-          <span className="size-12 rounded-[var(--vds-radius-3)] bg-[var(--vds-brand-bg-default)]" />
-          <span className="size-12 rounded-[var(--vds-radius-3)] bg-[var(--vds-bg-gray-default)]" />
-          <span className="size-12 rounded-[var(--vds-radius-3)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)]" />
+        <div className="flex gap-[var(--space-2)]">
+          <span className="size-12 rounded-[var(--radius-3)] bg-[var(--brand-bg-default)]" />
+          <span className="size-12 rounded-[var(--radius-3)] bg-[var(--bg-gray-default)]" />
+          <span className="size-12 rounded-[var(--radius-3)] border border-[var(--border-default)] bg-[var(--bg-white-default)]" />
         </div>
       )
     case 'alert-dialog':

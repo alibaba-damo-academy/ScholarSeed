@@ -44,8 +44,7 @@
         "sandbox": "workspace-write",
         "approval_policy": "on-request",
         "full_access_sandbox": "danger-full-access",
-        "no_approval_policy": "never",
-        "allowed_network_domains": ["scholarseed.damo.alibaba.com"]
+        "no_approval_policy": "never"
       },
       "distribution": "official-vendored",
       "configuration": {

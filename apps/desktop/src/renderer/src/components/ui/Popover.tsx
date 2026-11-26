@@ -79,7 +79,8 @@ function PopoverContentView({
     style,
     side,
     align,
-    horizontalAnchorRef
+    horizontalAnchorRef,
+    context.anchorRef
   )
   const [arrowPosition, setArrowPosition] = useState<{
     side: Exclude<FloatingSide, 'auto'>
@@ -102,11 +103,12 @@ function PopoverContentView({
               : 'right'
       const horizontal = placement === 'top' || placement === 'bottom'
       const style = content.ownerDocument.defaultView!.getComputedStyle(content)
-      const half = Number.parseFloat(style.getPropertyValue('--vds-popover-arrow-size')) / 2
+      const half = Number.parseFloat(style.getPropertyValue('--popover-arrow-size')) / 2
       const inset = Number.parseFloat(style.borderTopLeftRadius) + half
+      const border = Number.parseFloat(horizontal ? style.borderLeftWidth : style.borderTopWidth)
       const center = horizontal
-        ? trigger.left + trigger.width / 2 - panel.left
-        : trigger.top + trigger.height / 2 - panel.top
+        ? trigger.left + trigger.width / 2 - panel.left - border
+        : trigger.top + trigger.height / 2 - panel.top - border
       const offset = Math.max(
         inset,
         Math.min(center, (horizontal ? panel.width : panel.height) - inset)
@@ -176,7 +178,7 @@ export function PopoverArrow({
       data-slot="popover-arrow"
       data-side={side}
       className={cxWithOverrides(
-        `pointer-events-none absolute size-[var(--vds-popover-arrow-size)] rotate-45 bg-[var(--vds-bg-white-default)] ${side === 'bottom' ? 'top-0 -translate-x-1/2 -translate-y-1/2' : side === 'top' ? 'bottom-0 -translate-x-1/2 translate-y-1/2' : side === 'left' ? 'right-0 translate-x-1/2 -translate-y-1/2' : 'left-0 -translate-x-1/2 -translate-y-1/2'}`,
+        `pointer-events-none absolute size-[var(--popover-arrow-size)] rotate-45 bg-[var(--bg-white-default)] ${side === 'bottom' ? 'top-0 -translate-x-1/2 -translate-y-1/2' : side === 'top' ? 'bottom-0 -translate-x-1/2 translate-y-1/2' : side === 'left' ? 'right-0 translate-x-1/2 -translate-y-1/2' : 'left-0 -translate-x-1/2 -translate-y-1/2'}`,
         className
       )}
       style={{ ...(horizontal ? { left: offset ?? '50%' } : { top: offset ?? '50%' }), ...style }}

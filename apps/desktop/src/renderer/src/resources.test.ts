@@ -1481,7 +1481,7 @@ test('resource import selection follows the dual dropzone reference with shared 
     /pickAndImport\(choice\.mode, IMPORT_PICKER_TARGET\.DIRECTORY\)/
   )
   assert.match(resourceImportDialogSource, /<DropdownMenu/)
-  assert.match(resourceImportDialogSource, /!z-\[calc\(var\(--vds-z-modal\)\+1\)\]/)
+  assert.match(resourceImportDialogSource, /!z-\[calc\(var\(--z-modal\)\+1\)\]/)
   assert.doesNotMatch(
     resourceImportDialogSource,
     /data-testid=\{`import-\$\{choice\.mode\}-drop-hint`\}/
@@ -2871,7 +2871,7 @@ test('split pane tabs reuse the same NavigationTabs presentation as the top bar'
 })
 
 test('top navigation split uses the document width while actions reserve only trailing tab space', () => {
-  assert.match(topBarSource, /TOPBAR_ACTIONS_WIDTH_PROPERTY = '--vds-top-bar-actions-width'/)
+  assert.match(topBarSource, /TOPBAR_ACTIONS_WIDTH_PROPERTY = '--top-bar-actions-width'/)
   assert.match(topBarSource, /new ResizeObserver\(updateActionsWidth\)/)
   assert.match(
     topBarSource,
@@ -2883,14 +2883,14 @@ test('top navigation split uses the document width while actions reserve only tr
   )
   assert.match(
     tabBarSource,
-    /TOPBAR_TRAILING_NAVIGATION_CLASS_NAME =[\s\S]*?'vds-top-bar-navigation-trailing !w-auto me-\[var\(--vds-top-bar-actions-width\)\]'/
+    /TOPBAR_TRAILING_NAVIGATION_CLASS_NAME =[\s\S]*?'vds-top-bar-navigation-trailing !w-auto me-\[var\(--top-bar-actions-width\)\]'/
   )
   const layoutSource = readFileSync(new URL('./design/layout.css', import.meta.url), 'utf8')
-  assert.match(layoutSource, /:root\s*\{[^}]*--vds-top-bar-actions-width:\s*0px;/)
+  assert.match(layoutSource, /:root\s*\{[^}]*--top-bar-actions-width:\s*0px;/)
   assert.match(tabBarSource, /renderSplitTabs\(node\.first, leading, false\)/)
   assert.match(tabBarSource, /renderSplitTabs\(node\.second, false, trailing\)/)
   assert.match(topBarSource, /vds-top-bar-actions no-drag absolute/)
-  assert.match(topBarSource, /border-\[var\(--vds-divider-default\)\]/)
+  assert.match(topBarSource, /border-\[var\(--divider-default\)\]/)
 })
 
 test('document tab menu groups available splits before dynamic move targets', () => {

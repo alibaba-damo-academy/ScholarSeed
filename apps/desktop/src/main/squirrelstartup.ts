@@ -1007,13 +1007,15 @@ export async function inspectSquirrelStartup(
   handoff: SquirrelHandoff,
   cache: string,
   bundle: string,
-  application: string
+  application: string,
+  inspectActivePreparation = false
 ): Promise<SquirrelStartupStatus> {
   if (handoff.state === 'failed')
     return validSquirrelBinding(handoff.binding) && handoff.binding.candidate === handoff.candidate
       ? 'failed'
       : 'unconfirmed'
   if (
+    !inspectActivePreparation &&
     validSquirrelBinding(handoff.binding) &&
     handoff.binding.candidate === handoff.candidate &&
     ['requested', 'downloaded'].includes(handoff.state)

@@ -52,7 +52,7 @@ test('project table painting covers the visible column grid for every row type',
   for (const selector of ['lit-table-head', 'lit-row', 'lit-attachment-row']) {
     assert.ok(
       listSource.includes(
-        `[&>.${selector}]:min-w-[max(var(--vds-library-paper-width),var(--literature-grid-width))]`
+        `[&>.${selector}]:min-w-[max(var(--library-paper-width),var(--literature-grid-width))]`
       ),
       `${selector} must cover the grid, including resized and newly visible columns`
     )
@@ -71,7 +71,7 @@ test('group picker scrolls only its bounded collection list', () => {
   assert.doesNotMatch(outer, /overflow-y-auto/)
   assert.match(
     popover,
-    /<ScrollArea\s+data-testid="literature-group-list"[\s\S]*?max-h-\[var\(--vds-library-group-menu-height\)\][\s\S]*?\{rows\(null\)\}\s*<\/div>\s*<\/ScrollArea>/
+    /<ScrollArea\s+data-testid="literature-group-list"[\s\S]*?max-h-\[var\(--library-group-menu-height\)\][\s\S]*?\{rows\(null\)\}\s*<\/div>\s*<\/ScrollArea>/
   )
   assert.ok(popover.indexOf("{t('groups.new')}") > popover.indexOf('</ScrollArea>'))
 })
@@ -374,11 +374,11 @@ test('double-clicking a row opens its primary fulltext and nothing else', () => 
   assert.match(listSource, /const ROW_SELECTOR_CLASS = 'lit-row'/)
   assert.match(
     listSource,
-    /const ROW_CLASS =\s*'lit-row relative grid min-w-\[var\(--literature-grid-width\)\] library-narrow:min-w-\[max\(var\(--vds-library-table-narrow-min-width\),var\(--literature-grid-width\)\)\] items-center/
+    /const ROW_CLASS =\s*'lit-row relative grid min-w-\[var\(--literature-grid-width\)\] library-narrow:min-w-\[max\(var\(--library-table-narrow-min-width\),var\(--literature-grid-width\)\)\] items-center/
   )
   assert.match(
     listSource,
-    /className=\{`\$\{ROW_CLASS\} group\/literature font-\[var\(--vds-fw-regular\)\]/
+    /className=\{`\$\{ROW_CLASS\} group\/literature font-\[var\(--fw-regular\)\]/
   )
   assert.match(
     listSource,

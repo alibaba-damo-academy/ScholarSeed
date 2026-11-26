@@ -23,6 +23,9 @@ test(
     const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL })
     try {
       const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
+      await page.addInitScript(() => {
+        localStorage.setItem('scholarseed.web.preferences', JSON.stringify({ language: 'en' }))
+      })
       const errors: string[] = []
       page.on('pageerror', (error) => errors.push(error.message))
       await page.route(
@@ -43,11 +46,30 @@ test(
           .click()
       }
       await page.getByRole('button', { name: /components\/ui/ }).click()
+      await open('Button')
+      for (const [grade, pixels] of [
+        ['S', 24],
+        ['M', 28],
+        ['L', 32],
+        ['XL', 36],
+        ['XXL', 40],
+      ] as const) {
+        const option = page
+          .locator('#button')
+          .getByRole('tablist', { name: 'Size', exact: true })
+          .getByRole('tab', { name: grade, exact: true })
+        await option.click()
+        await expect(
+          page.getByTestId('button-sample').first().getByRole('button').first()
+        ).toHaveCSS('height', `${pixels}px`)
+        await option.hover()
+        await expect(page.getByRole('tooltip').last()).toHaveText(`${pixels}px`)
+      }
       await open('Breadcrumb')
       await expect(
         page.getByRole('tablist', { name: 'Example categories', exact: true })
       ).toHaveCount(0)
-      await page.locator('#breadcrumb').getByRole('tab', { name: 'Large', exact: true }).click()
+      await page.locator('#breadcrumb').getByRole('tab', { name: 'L', exact: true }).click()
       await expect(page.locator('#breadcrumb [data-breadcrumb-size=large]')).toBeVisible()
       await page.screenshot({ animations: 'disabled', path: resolve(evidence, 'breadcrumb.png') })
       await open('NavigationTabs')
@@ -127,6 +149,23 @@ test(
         await expect(
           section.getByText(id === 'input' ? '7 / 80' : '7 / 300', { exact: true }).first()
         ).toBeVisible()
+        const counterInside = await field.evaluate((node) => {
+          const counter = node.parentElement?.querySelector('[data-slot="character-count"]')
+          if (!counter) return false
+          const box = node.getBoundingClientRect()
+          const count = counter.getBoundingClientRect()
+          return (
+            count.x >= box.x &&
+            count.right <= box.right &&
+            count.y >= box.y &&
+            count.bottom <= box.bottom
+          )
+        })
+        assert.ok(counterInside, 'character count must be inside the control outline')
+        await page.screenshot({
+          animations: 'disabled',
+          path: resolve(evidence, `${id}-count.png`),
+        })
         await section
           .getByRole('tablist', { name: 'State', exact: true })
           .getByRole('tab', { name: 'Error', exact: true })
@@ -148,10 +187,42 @@ test(
       for (const checkbox of await checkboxes.getByRole('checkbox').all())
         await expect(checkbox).toBeDisabled()
       await open('Select')
+      for (const controlSize of ['M', 'XL']) {
+        await page
+          .locator('#select')
+          .getByRole('tablist', { name: 'Size', exact: true })
+          .getByRole('tab', { name: controlSize, exact: true })
+          .click()
+        const selectGeometry = await page
+          .locator('#select [data-example-id] .vds-select__trigger-icon')
+          .evaluateAll((icons) =>
+            icons.map((icon) => {
+              const control = icon.closest('button') ?? icon.parentElement?.querySelector('select')
+              const rect = icon.getBoundingClientRect()
+              return {
+                size: getComputedStyle(icon).fontSize,
+                height: control?.getBoundingClientRect().height,
+                right: (control?.getBoundingClientRect().right ?? 0) - rect.right,
+              }
+            })
+          )
+        assert.equal(selectGeometry.length, 4)
+        for (const geometry of selectGeometry) {
+          assert.equal(geometry.size, controlSize === 'M' ? '14px' : '16px')
+          assert.equal(geometry.height, controlSize === 'M' ? 28 : 36)
+          assert.ok(
+            Math.abs(geometry.right - selectGeometry[0].right) < 1,
+            JSON.stringify(selectGeometry)
+          )
+        }
+        await page
+          .locator('#select')
+          .screenshot({ path: resolve(evidence, `select-${controlSize.toLowerCase()}.png`) })
+      }
       await page
         .locator('#select')
         .getByRole('tablist', { name: 'Label size' })
-        .getByRole('tab', { name: 'Small', exact: true })
+        .getByRole('tab', { name: 'S', exact: true })
         .click()
       await expect(
         page.locator('#select [data-example-id="select:v0"] .vds-field__label')
@@ -212,12 +283,12 @@ test(
       ).toHaveCount(6)
       await toggles
         .getByRole('tablist', { name: 'Size' })
-        .getByRole('tab', { name: 'Large', exact: true })
+        .getByRole('tab', { name: 'XXL', exact: true })
         .click()
       await expect(
         toggles
           .getByRole('tablist', { name: 'Size' })
-          .getByRole('tab', { name: 'Large', exact: true })
+          .getByRole('tab', { name: 'XXL', exact: true })
       ).toHaveAttribute('aria-selected', 'true')
       await expect(
         usage

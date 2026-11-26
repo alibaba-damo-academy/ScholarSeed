@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import rocketGlyph from '../../assets/update-rocket.png'
 import {
   isUpdateEntryVisible,
+  updateDisplayPhase,
   updateEntryBadgeOf,
   useUpdateAnnouncement,
   useUpdateEntryPopup,
@@ -20,7 +21,7 @@ import { UpdatePanel } from './UpdatePanel'
 //
 // 表达方式与活动栏其它条目一致：一枚设计系统的 IconButton（lg 档 = 栏内 40px 命中区），
 //
-// z 高于 tooltip：活动栏在 tooltip 打开时会把自身抬到 --vds-z-tooltip（见 ActivityRail），
+// z 高于 tooltip：活动栏在 tooltip 打开时会把自身抬到 --z-tooltip（见 ActivityRail），
 // 本弹层仍挂在栏上触发，若停在 popover 带会被栏盖掉一角。
 //
 // 这里只做定位，**不定宽、不画视觉**：宽度由 UpdatePanel 按版式自己决定（summary/failed
@@ -28,19 +29,19 @@ import { UpdatePanel } from './UpdatePanel'
 // 双重投影，overflow-hidden 还会把浮窗的 elevation 投影切掉。POPOVER 基座自带
 // w-max / max-w-320 / gap / p-1 / 底色 / 投影，逐项用 important 盖掉。
 const ENTRY_POPOVER_CLASS_NAME = [
-  'no-drag !z-[var(--vds-z-update-entry-panel)]',
+  'no-drag !z-[var(--z-update-entry-panel)]',
   '!max-w-none !gap-0 !p-0 !border-0 !bg-transparent !shadow-none',
 ].join(' ')
 const ENTRY_BUTTON_CLASS_NAME = 'no-drag relative flex-none overflow-hidden'
-// 图片按图标槽尺寸铺满（槽位 = --vds-icon-button-glyph），槽位自带居中，
+// 图片按图标槽尺寸铺满（槽位 = --icon-button-glyph），槽位自带居中，
 // object-contain 保证非方形素材也不被拉变形。
 const ENTRY_GLYPH_CLASS_NAME = 'size-full object-contain'
 const ENTRY_DOT_CLASS_NAME =
-  'absolute right-[var(--vds-update-ready-dot-offset)] top-[var(--vds-update-ready-dot-offset)] size-[var(--vds-update-ready-dot-size)] rounded-[var(--vds-radius-circle)] border-[length:var(--vds-update-ready-dot-border)] border-solid border-[var(--vds-bg-white-default)] bg-[var(--vds-error-bg-default)]'
+  'absolute right-[var(--update-ready-dot-offset)] top-[var(--update-ready-dot-offset)] size-[var(--update-ready-dot-size)] rounded-[var(--radius-circle)] border-[length:var(--update-ready-dot-border)] border-solid border-[var(--bg-white-default)] bg-[var(--error-bg-default)]'
 const ENTRY_BADGE_CLASS_NAME =
-  'absolute right-[var(--vds-update-entry-badge-offset)] top-[var(--vds-update-entry-badge-offset)] grid size-[var(--vds-update-entry-badge-size)] place-items-center rounded-[var(--vds-radius-circle)] leading-none [--vds-icon-button-glyph:var(--vds-update-entry-badge-size)]'
-const ENTRY_WARNING_CLASS_NAME = `${ENTRY_BADGE_CLASS_NAME} bg-[var(--vds-surface-raised)] text-[var(--vds-error-bg-default)]`
-const ENTRY_READY_CLASS_NAME = `${ENTRY_BADGE_CLASS_NAME} bg-[var(--vds-surface-raised)] text-[var(--vds-success-bg-default)]`
+  'absolute right-[var(--update-entry-badge-offset)] top-[var(--update-entry-badge-offset)] grid size-[var(--update-entry-badge-size)] place-items-center rounded-[var(--radius-circle)] leading-none [--icon-button-glyph:var(--update-entry-badge-size)]'
+const ENTRY_WARNING_CLASS_NAME = `${ENTRY_BADGE_CLASS_NAME} bg-[var(--surface-raised)] text-[var(--error-bg-default)]`
+const ENTRY_READY_CLASS_NAME = `${ENTRY_BADGE_CLASS_NAME} bg-[var(--surface-raised)] text-[var(--success-bg-default)]`
 
 export function UpdateEntry(): React.JSX.Element | null {
   const { t } = useTranslation('components')
@@ -55,19 +56,22 @@ export function UpdateEntry(): React.JSX.Element | null {
     setOpen(false)
   }
 
-  const phase = state?.phase ?? 'idle'
+  const phase = updateDisplayPhase(state)
   const percent = state?.percent ?? 0
   const downloading = phase === 'downloading' || phase === 'verifying'
   // 与浮窗同一份判据：安装失败时相位停在 ready，入口不能继续报「待重启」的正常态。
   const badge = updateEntryBadgeOf(state, announcement.unread)
   const failed = badge === 'warning'
-  const label = downloading
-    ? t('update.entryPercent', { percent })
-    : failed
-      ? t('update.entryFailed')
-      : phase === 'ready'
-        ? `${t('update.entry')} · ${t('update.entryReady')}`
-        : t('update.entry')
+  const label =
+    phase === 'installing'
+      ? t('update.installing')
+      : downloading
+        ? t('update.entryPercent', { percent })
+        : failed
+          ? t('update.entryFailed')
+          : phase === 'ready'
+            ? `${t('update.entry')} · ${t('update.entryReady')}`
+            : t('update.entry')
 
   return (
     <>

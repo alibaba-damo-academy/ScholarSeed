@@ -98,7 +98,7 @@ export function MessageRevisionEditor({
 
   return (
     <div
-      className="mb-[var(--vds-space-6)] rounded-[var(--vds-radius-4)] bg-[var(--vds-other-overlay-1)] p-[var(--vds-message-revision-spacing)]"
+      className="mb-[var(--space-6)] rounded-[var(--radius-4)] bg-[var(--other-overlay-1)] p-[var(--message-revision-spacing)]"
       data-testid="message-revision-editor"
       onKeyDown={(event) => {
         if (pendingNavigation) return
@@ -147,7 +147,7 @@ export function MessageRevisionEditor({
         maxHeight={REVISION_EDITOR_MAX_HEIGHT}
         maxRows={REVISION_EDITOR_MAX_ROWS}
         unstyled
-        className="block w-full resize-none border-0 bg-transparent p-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)] outline-none"
+        className="block w-full resize-none border-0 bg-transparent p-0 text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] font-[var(--fw-regular)] text-[var(--text-primary)] outline-none"
         disabled={pending}
         aria-label={allowAttachments ? t('revision.input') : componentText('stream.editMessage')}
         references={attachments.map((reference, index) => ({
@@ -186,7 +186,7 @@ export function MessageRevisionEditor({
         }}
       />
       {failed && (
-        <Alert className="mt-[var(--vds-space-3)]">
+        <Alert className="mt-[var(--space-3)]">
           {allowAttachments ? t('revision.failed') : componentText('stream.forkFailed')}
         </Alert>
       )}
@@ -225,7 +225,7 @@ export function MessageRevisionEditor({
           }}
         />
       )}
-      <div className="mt-[var(--vds-message-revision-spacing)] flex flex-wrap items-center gap-[var(--vds-space-2)]">
+      <div className="mt-[var(--message-revision-spacing)] flex flex-wrap items-center gap-[var(--space-2)]">
         {allowAttachments && (
           <IconButton
             label={t('revision.attach')}
@@ -235,7 +235,7 @@ export function MessageRevisionEditor({
             onClick={() => fileRef.current?.click()}
           />
         )}
-        <div className="ml-auto flex flex-wrap gap-[var(--vds-space-2)]">
+        <div className="ml-auto flex flex-wrap gap-[var(--space-2)]">
           <Button variant="outline" size="sm" disabled={pending} onClick={onCancel}>
             {t('revision.cancel')}
           </Button>

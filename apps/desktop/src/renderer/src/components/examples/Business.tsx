@@ -12,6 +12,7 @@ export interface BusinessVariant {
   sample: ReactNode
   code: string
   options?: ReactNode
+  fullWidth?: boolean
 }
 
 export function BusinessScenes({
@@ -24,7 +25,7 @@ export function BusinessScenes({
   const { t } = useTranslation('examples')
   const [revision, setRevision] = useState(0)
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-4)]" data-testid="business-scenes">
+    <div className="grid min-w-0 gap-[var(--space-4)]" data-testid="business-scenes">
       <ExampleControls
         onReset={() => {
           setRevision((value) => value + 1)
@@ -39,6 +40,7 @@ export function BusinessScenes({
             title,
             description: t(variant.descriptionKey),
             wide: wideComponentExamples.has(variant.id.split(':')[0]),
+            fullWidth: variant.fullWidth,
             code,
             reference: reference?.(() => [title], code),
             preview: (

@@ -9,16 +9,16 @@ import { ProjectActionsMenu } from '../components/business/ProjectActions'
 import { useApp } from '../store'
 
 /** Project selection is a navigation flyout: above chrome, below modal surfaces. */
-export const PROJECT_POPOVER_CONTENT_CLASS = ['z-[var(--vds-z-inline-flyout)] w-auto'].join(' ')
+export const PROJECT_POPOVER_CONTENT_CLASS = ['z-[var(--z-inline-flyout)] w-auto'].join(' ')
 
 const PROJECT_MENU_ITEM_CLASS_NAME =
-  'flex h-[var(--vds-control-height-standard)] max-h-[var(--vds-control-height-standard)] min-h-[var(--vds-control-height-standard)] w-full items-center justify-start gap-[var(--vds-space-2)] rounded-[var(--vds-project-menu-item-radius)] border-0 px-[var(--vds-space-3)] py-0 text-left text-[length:var(--vds-font-body-lv2)] transition-[background-color] duration-150 hover:bg-[var(--vds-bg-gray-hover-transparent)]'
-const PROJECT_MENU_SUBMENU_GAP = '--vds-project-submenu-gap'
+  'flex h-[var(--control-height-standard)] max-h-[var(--control-height-standard)] min-h-[var(--control-height-standard)] w-full items-center justify-start gap-[var(--space-2)] rounded-[var(--project-menu-item-radius)] border-0 px-[var(--space-3)] py-0 text-left text-[length:var(--font-body-lv2)] transition-[background-color] duration-150 hover:bg-[var(--bg-gray-hover-transparent)]'
+const PROJECT_MENU_SUBMENU_GAP = '--project-submenu-gap'
 const PROJECT_MENU_ITEM_ACTIVE_CLASS_NAME =
-  '![background:var(--vds-brand-light-bg-default)] !text-[var(--vds-brand-bg-default)] hover:![background:var(--vds-brand-light-bg-default)] active:![background:var(--vds-brand-light-bg-default)]'
+  '![background:var(--brand-light-bg-default)] !text-[var(--brand-bg-default)] hover:![background:var(--brand-light-bg-default)] active:![background:var(--brand-light-bg-default)]'
 const PROJECT_MENU_LABEL_CLASS_NAME =
-  'min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[var(--vds-text-primary)]'
-const PROJECT_MENU_LABEL_ACTIVE_CLASS_NAME = '!text-[var(--vds-brand-bg-default)]'
+  'min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[var(--text-primary)]'
+const PROJECT_MENU_LABEL_ACTIVE_CLASS_NAME = '!text-[var(--brand-bg-default)]'
 
 /**
  * 项目切换下拉（顶栏、0.1 首页与工作台空态共用）。
@@ -73,9 +73,7 @@ export function ProjectMenu({
         }}
         variant="ghost"
       >
-        <Box
-          className={homeActive ? 'text-[var(--vds-brand-bg-default)]' : 'text-[var(--vds-text-7)]'}
-        />
+        <Box className={homeActive ? 'text-[var(--brand-bg-default)]' : 'text-[var(--text-7)]'} />
         <span
           className={cx(
             PROJECT_MENU_LABEL_CLASS_NAME,
@@ -87,21 +85,21 @@ export function ProjectMenu({
         {homeActive && (
           <Check
             aria-hidden="true"
-            className="shrink-0 text-[var(--vds-brand-bg-default)]"
+            className="shrink-0 text-[var(--brand-bg-default)]"
             size={18}
             strokeWidth={1.8}
           />
         )}
       </Button>
-      <div className="mx-[var(--vds-space-2)] my-[var(--vds-space-2)] h-px shrink-0 bg-[var(--vds-divider-menu)]" />
-      <div className="flex min-h-0 flex-col gap-[var(--vds-space-1)] overflow-y-auto">
+      <div className="mx-[var(--space-2)] my-[var(--space-2)] h-px shrink-0 bg-[var(--divider-menu)]" />
+      <div className="flex min-h-0 flex-col gap-[var(--space-1)] overflow-y-auto">
         {ordered.map((project) => {
           const active = project.id === activeProjectId
 
           return (
             <div
               key={project.id}
-              className="group/project-row relative rounded-[var(--vds-project-menu-item-radius)] has-[[aria-expanded=true]]:bg-[var(--vds-bg-gray-hover-transparent)]"
+              className="group/project-row relative rounded-[var(--project-menu-item-radius)] has-[[aria-expanded=true]]:bg-[var(--bg-gray-hover-transparent)]"
             >
               <Button
                 className={cx(
@@ -128,14 +126,14 @@ export function ProjectMenu({
                 </span>
                 <span
                   className={cx(
-                    'w-[var(--vds-control-height-sm)] shrink-0 items-center justify-end group-hover/project-row:flex group-has-[[aria-expanded=true]]/project-row:flex group-has-[button[aria-haspopup]:focus-visible]/project-row:flex',
+                    'w-[var(--control-height-sm)] shrink-0 items-center justify-end group-hover/project-row:flex group-has-[[aria-expanded=true]]/project-row:flex group-has-[button[aria-haspopup]:focus-visible]/project-row:flex',
                     active ? 'flex' : 'hidden'
                   )}
                 >
                   {active && (
                     <Check
                       aria-hidden="true"
-                      className="shrink-0 text-[var(--vds-brand-bg-default)] group-hover/project-row:hidden group-has-[[aria-expanded=true]]/project-row:hidden group-has-[button:focus-visible]/project-row:hidden"
+                      className="shrink-0 text-[var(--brand-bg-default)] group-hover/project-row:hidden group-has-[[aria-expanded=true]]/project-row:hidden group-has-[button:focus-visible]/project-row:hidden"
                       size={18}
                       strokeWidth={1.8}
                     />
@@ -148,7 +146,7 @@ export function ProjectMenu({
                 side="right"
                 horizontalAnchorRef={horizontalAnchorRef}
                 sideOffset={PROJECT_MENU_SUBMENU_GAP}
-                triggerClassName="absolute inset-y-0 my-auto right-[var(--vds-space-1)] opacity-0 transition-opacity group-hover/project-row:opacity-100 focus-visible:opacity-100 aria-[expanded=true]:opacity-100"
+                triggerClassName="absolute inset-y-0 my-auto right-[var(--space-1)] opacity-0 transition-opacity group-hover/project-row:opacity-100 focus-visible:opacity-100 aria-[expanded=true]:opacity-100"
                 triggerTestId={`project-menu-actions-${project.id}`}
                 onAction={onClose}
               />
@@ -158,7 +156,7 @@ export function ProjectMenu({
       </div>
       {createEntry && (
         <>
-          <div className="mx-2 my-2 h-px shrink-0 bg-[var(--vds-divider-menu)]" />
+          <div className="mx-2 my-2 h-px shrink-0 bg-[var(--divider-menu)]" />
           <Button
             className={cx(PROJECT_MENU_ITEM_CLASS_NAME, 'justify-start')}
             data-testid="project-menu-create"

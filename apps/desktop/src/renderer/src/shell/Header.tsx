@@ -24,10 +24,10 @@ export function HomeHeader({
   }, [])
   return (
     <header
-      className={`flex h-[var(--vds-workbench-header-height)] shrink-0 items-center border-b border-[var(--vds-divider-default)]${withActivityRail ? ' pl-[var(--vds-layout-rail-width)]' : ''} [-webkit-app-region:drag]`}
+      className={`flex h-[var(--workbench-header-height)] shrink-0 items-center border-b border-[var(--divider-default)]${withActivityRail ? ' pl-[var(--layout-rail-width)]' : ''} [-webkit-app-region:drag]`}
     >
       <div
-        className={`flex min-w-0 flex-1 items-center gap-[var(--vds-space-2)] px-[var(--vds-space-5)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)]${avoidWindowControls ? ' !pl-[var(--vds-layout-overview-title-inset)]' : ''}`}
+        className={`flex min-w-0 flex-1 items-center gap-[var(--space-2)] px-[var(--space-5)] text-[length:var(--font-body-lv2)] font-[var(--fw-medium)]${avoidWindowControls ? ' !pl-[var(--layout-overview-title-inset)]' : ''}`}
       >
         {leading && <div className="no-drag flex shrink-0 items-center">{leading}</div>}
         <h1 className={hasNavigation ? 'sr-only' : undefined}>{title}</h1>
@@ -35,7 +35,7 @@ export function HomeHeader({
       </div>
       <div
         data-home-header-actions
-        className="no-drag flex shrink-0 items-center gap-[var(--vds-space-3)] pr-[var(--vds-space-4)] empty:hidden"
+        className="no-drag flex shrink-0 items-center gap-[var(--space-3)] pr-[var(--space-4)] empty:hidden"
       />
     </header>
   )

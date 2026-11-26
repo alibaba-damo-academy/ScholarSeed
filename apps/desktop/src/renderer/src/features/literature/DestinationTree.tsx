@@ -18,9 +18,9 @@ import type { JoinDestination, JoinNode } from './hierarchy'
 const MENU_TRACK = '[grid-template-columns:minmax(0,1fr)]'
 // 内容层只限宽并钉住轨道, 不自身滚动: 纵向滚动交给内部 TREE_SCROLL_CLASS_NAME,
 // 这样「新建分类」能作为内容的独立 grid 行固定在菜单底部, 不随分类列表滚走。
-export const MENU_BOUNDS = `max-w-[var(--vds-popover-width-md)] ${MENU_TRACK}`
+export const MENU_BOUNDS = `max-w-[var(--popover-width-md)] ${MENU_TRACK}`
 // 分类树滚动区: 限高(比整菜单滚动时更矮, 避免菜单顶满视口) + 纵向滚动; 轨道同样钉住以保证省略生效。
-const TREE_SCROLL_CLASS_NAME = `grid ${MENU_TRACK} max-h-[var(--vds-library-destination-tree-max-height)] overflow-y-auto`
+const TREE_SCROLL_CLASS_NAME = `grid ${MENU_TRACK} max-h-[var(--library-destination-tree-max-height)] overflow-y-auto`
 
 /**
  * 文献库检索结果与 AI 助手参考文献卡片共用的「加入分类」目录树行。

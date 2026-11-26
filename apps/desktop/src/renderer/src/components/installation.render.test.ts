@@ -360,6 +360,76 @@ test('storage exhaustion stays concise, localized and retryable in the update pa
   })
 })
 
+test('both update entry points explain native preparation disk pressure and retry the candidate', async () => {
+  for (const [query, messageId, actionId] of [
+    ['', 'update-panel-error', 'update-panel-action'],
+    ['?about', 'version-status', 'version-download'],
+  ]) {
+    await withFixture(async (page) => {
+      await page.evaluate(() => {
+        Reflect.set(window.scholarseed, 'platform', 'darwin')
+        window.scholarseed.startUpdate = async (id) => {
+          Reflect.set(window, 'retriedCandidate', id)
+          return { ok: true }
+        }
+        Reflect.get(window, 'updateFixture').publish({
+          phase: 'failed',
+          errorOrigin: 'preparation',
+          errorFallback: 'storage_exhausted',
+        })
+      })
+      if (!query) await page.getByTestId('activity-update').click()
+      const message = page.getByTestId(messageId)
+      await expect(message).toBeVisible()
+      await expect(message).toContainText('请释放空间后重试')
+      await page.evaluate(() => Reflect.get(window, 'updateFixture').language('en'))
+      await expect(message).toContainText('Free up disk space and try again')
+      await page.getByTestId(actionId).click()
+      await expect
+        .poll(() => page.evaluate(() => Reflect.get(window, 'retriedCandidate')))
+        .toBe('render-update')
+    }, query)
+  }
+})
+
+test('active native installation shows a waiting status without retry or feedback on both surfaces', async () => {
+  for (const query of ['', '?about']) {
+    await withFixture(async (page) => {
+      await page.evaluate(() =>
+        Reflect.get(window, 'updateFixture').publish({
+          phase: 'failed',
+          errorOrigin: 'preparation',
+          errorFallback: 'activation_pending',
+        })
+      )
+      if (!query) await page.getByTestId('activity-update').click()
+      const status = page.getByTestId(query ? 'version-status' : 'update-panel-hint')
+      await expect(status).toContainText('正在等待上一次更新完成')
+      await page.evaluate(() => Reflect.get(window, 'updateFixture').language('en'))
+      await expect(status).toContainText('Waiting for the previous update to finish')
+      if (!query)
+        await expect(page.getByTestId('update-panel-title')).toHaveText('Installing the update')
+      for (const id of [
+        'update-panel-error',
+        'update-panel-action',
+        'update-panel-retry-hint',
+        'update-recovery-feedback',
+        'version-install',
+        'version-download',
+        'version-check',
+        'update-overlay',
+      ])
+        await expect(page.getByTestId(id)).toHaveCount(0)
+      await page.evaluate(() =>
+        Reflect.get(window, 'updateFixture').publish({
+          errorFallback: 'activation_recovery_required',
+        })
+      )
+      await expect(page.getByTestId('update-recovery-feedback')).toBeVisible()
+    }, query)
+  }
+})
+
 test('update installation shows source and staged steps, elapsed time, cancellation and restart in both languages', async () => {
   await withFixture(async (page) => {
     const now = new Date('2026-09-28T03:56:20Z')

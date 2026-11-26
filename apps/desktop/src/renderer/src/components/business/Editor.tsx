@@ -127,7 +127,7 @@ function TemplateText({
       spellCheck={false}
       className={
         field
-          ? 'box-decoration-clone break-all rounded-[var(--vds-radius-3)] bg-[var(--vds-brand-light-bg-default)] px-[var(--vds-space-2)] py-[var(--vds-space-half)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)] focus:outline-none aria-disabled:bg-[var(--vds-bg-white-disable)] aria-disabled:text-[var(--vds-text-disabled)] data-[placeholder]:break-normal data-[placeholder]:after:pointer-events-none data-[placeholder]:after:text-[var(--vds-brand-text-placeholder)] data-[placeholder]:after:content-[attr(data-placeholder)] data-[placeholder]:focus:caret-transparent data-[placeholder]:focus:before:pointer-events-none data-[placeholder]:focus:before:inline-block data-[placeholder]:focus:before:h-[var(--vds-space-4)] data-[placeholder]:focus:before:w-0 data-[placeholder]:focus:before:align-text-bottom data-[placeholder]:focus:before:outline data-[placeholder]:focus:before:outline-[var(--vds-text-primary)]'
+          ? 'box-decoration-clone break-all rounded-[var(--radius-3)] bg-[var(--brand-light-bg-default)] px-[var(--space-2)] py-[var(--space-half)] text-[length:var(--font-body-lv2)] font-[var(--fw-medium)] text-[var(--text-primary)] focus:outline-none aria-disabled:bg-[var(--bg-white-disable)] aria-disabled:text-[var(--text-disabled)] data-[placeholder]:break-normal data-[placeholder]:after:pointer-events-none data-[placeholder]:after:text-[var(--brand-text-placeholder)] data-[placeholder]:after:content-[attr(data-placeholder)] data-[placeholder]:focus:caret-transparent data-[placeholder]:focus:before:pointer-events-none data-[placeholder]:focus:before:inline-block data-[placeholder]:focus:before:h-[var(--space-4)] data-[placeholder]:focus:before:w-0 data-[placeholder]:focus:before:align-text-bottom data-[placeholder]:focus:before:outline data-[placeholder]:focus:before:outline-[var(--text-primary)]'
           : 'focus:outline-none'
       }
       onFocus={placeEmptyCaret}
@@ -244,8 +244,8 @@ export const ComposerEditor = React.memo(function ComposerEditor({
     const measure = (): void => {
       const style = getComputedStyle(input)
       const bounds = prefix.getBoundingClientRect()
-      const gap = Number.parseFloat(style.getPropertyValue('--vds-space-2'))
-      const minimum = Number.parseFloat(style.getPropertyValue('--vds-control-height-standard'))
+      const gap = Number.parseFloat(style.getPropertyValue('--space-2'))
+      const minimum = Number.parseFloat(style.getPropertyValue('--control-height-standard'))
       const lineHeight = Number.parseFloat(style.lineHeight)
       const padding = Number.parseFloat(style.paddingBottom)
       const last = Array.from(prefix.children).flatMap(referenceBounds).at(-1) ?? bounds
@@ -320,8 +320,8 @@ export const ComposerEditor = React.memo(function ComposerEditor({
         prefix &&
         (prefix.getBoundingClientRect().height > lineHeight + SCROLL_EDGE_TOLERANCE_PX ||
           prefix.getBoundingClientRect().width +
-            Number.parseFloat(style.getPropertyValue('--vds-space-2')) +
-            Number.parseFloat(style.getPropertyValue('--vds-control-height-standard')) >
+            Number.parseFloat(style.getPropertyValue('--space-2')) +
+            Number.parseFloat(style.getPropertyValue('--control-height-standard')) >
             input.getBoundingClientRect().width)
       )
       input.style.width = previousWidth
@@ -421,7 +421,7 @@ export const ComposerEditor = React.memo(function ComposerEditor({
       unstyled
       disabled={!editable}
       value=""
-      className={`!h-auto !w-[var(--vds-space-2)] !min-w-0 cursor-text !rounded-none !border-0 !bg-transparent !p-0 !shadow-none !outline-none [font:inherit]${template ? ' shrink-0 focus:!bg-[var(--vds-brand-light-bg-default)]' : ''}`}
+      className={`!h-auto !w-[var(--space-2)] !min-w-0 cursor-text !rounded-none !border-0 !bg-transparent !p-0 !shadow-none !outline-none [font:inherit]${template ? ' shrink-0 focus:!bg-[var(--brand-light-bg-default)]' : ''}`}
       onChange={(event) => {
         const value = event.target.value
         if (template) {
@@ -542,7 +542,7 @@ export const ComposerEditor = React.memo(function ComposerEditor({
     return (
       <div data-testid="composer-template" className={`w-full min-w-0 ${typographyClassName}`}>
         <div
-          className="whitespace-pre-wrap pr-[var(--vds-space-2)] [overflow-wrap:anywhere] leading-[var(--vds-composer-template-field-height)]"
+          className="whitespace-pre-wrap pr-[var(--space-2)] [overflow-wrap:anywhere] leading-[var(--composer-template-field-height)]"
           onClick={(event) => {
             if (!editable || event.target !== event.currentTarget) return
             const host = templateInput.current?.parentElement
@@ -559,7 +559,7 @@ export const ComposerEditor = React.memo(function ComposerEditor({
           {references?.map((reference, index) => (
             <div
               key={reference.key}
-              className="mr-[var(--vds-space-2)] inline-flex max-w-full items-center align-baseline"
+              className="mr-[var(--space-2)] inline-flex max-w-full items-center align-baseline"
             >
               {editable &&
                 referenceBoundary(index, () => focusTemplateStart(templateInput.current))}
@@ -690,7 +690,7 @@ export const ComposerEditor = React.memo(function ComposerEditor({
         const range = scrollHeight - clientHeight
         if (range > 0 && clientHeight > 0) {
           const minimum = Number.parseFloat(
-            getComputedStyle(input).getPropertyValue('--vds-scrollbar-thumb-min-size')
+            getComputedStyle(input).getPropertyValue('--scrollbar-thumb-min-size')
           )
           const height = Math.min(clientHeight, Math.max(minimum, clientHeight ** 2 / scrollHeight))
           setScrollIndicator({ height, top: (scrollTop / range) * (clientHeight - height) })
@@ -781,14 +781,14 @@ export const ComposerEditor = React.memo(function ComposerEditor({
           data-testid="composer-reference-list"
           data-composer-inline-references
           style={{ top: referenceOffset }}
-          className={`pointer-events-none absolute left-0 top-0 z-[var(--vds-z-local-control)] flex w-max max-w-full flex-wrap items-center gap-y-[var(--vds-space-1)] [&>*]:pointer-events-auto ${scrolled ? 'invisible' : ''}`}
+          className={`pointer-events-none absolute left-0 top-0 z-[var(--z-local-control)] flex w-max max-w-full flex-wrap items-center gap-y-[var(--space-1)] [&>*]:pointer-events-auto ${scrolled ? 'invisible' : ''}`}
         >
           {references?.map((reference, index) => (
             <React.Fragment key={reference.key}>
               {referenceBoundary(index, focusPlainStart)}
               <div
                 data-testid={allSelected ? 'composer-selected-reference' : undefined}
-                className={`flex max-w-full shrink-0 items-center ${allSelected ? 'bg-[var(--vds-brand-light-bg-default)]' : ''}`}
+                className={`flex max-w-full shrink-0 items-center ${allSelected ? 'bg-[var(--brand-light-bg-default)]' : ''}`}
               >
                 {reference.content}
               </div>
@@ -801,7 +801,7 @@ export const ComposerEditor = React.memo(function ComposerEditor({
         <span
           aria-hidden="true"
           data-testid="composer-scroll-indicator"
-          className="pointer-events-none absolute right-[calc(-1*var(--vds-composer-right-padding,var(--vds-space-0)))] z-[var(--vds-z-local-control)] w-[var(--vds-overlay-scrollbar-size)] rounded-[var(--vds-scrollbar-radius)] bg-[var(--vds-scrollbar-thumb)]"
+          className="pointer-events-none absolute right-[calc(-1*var(--composer-right-padding,var(--space-0)))] z-[var(--z-local-control)] w-[var(--overlay-scrollbar-size)] rounded-[var(--scrollbar-radius)] bg-[var(--scrollbar-thumb)]"
           style={scrollIndicator}
         />
       )}

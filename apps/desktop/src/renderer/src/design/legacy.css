@@ -1,40 +1,40 @@
 :root,
 :root[data-theme='dark'] {
-  --bg: var(--vds-bg-white-default);
-  --bg-2: var(--vds-bg-white-default);
-  --bg-3: var(--vds-bg-component);
-  --hover-bg: var(--vds-bg-gray-hover);
-  --border: var(--vds-border-default);
-  --border-soft: var(--vds-divider-default);
-  --text: var(--vds-text-primary);
-  --text-1: var(--vds-text-primary);
-  --text-2: var(--vds-text-secondary);
-  --text-3: var(--vds-text-tertiary);
-  --text-4: var(--vds-text-placeholder);
-  --accent: var(--vds-brand-3);
-  --accent-soft: var(--vds-brand-light-bg-default);
-  --accent-ink: var(--vds-text-primary);
-  --icon: var(--vds-icon-outline-default);
-  --active-bg: var(--vds-brand-light-bg-default);
-  --active-border: var(--vds-brand-light-border);
-  --active-text: var(--vds-text-primary);
-  --on-accent: var(--vds-static-white);
-  --desktop: var(--vds-bg-page);
-  --sidebar-surface: var(--vds-fill-3);
-  --sidebar-row-icon: var(--vds-icon-outline-muted);
-  --shadow: var(--vds-shadow-2-center);
-  --shadow-card: var(--vds-shadow-1-center);
-  --radius: var(--vds-radius-3);
-  --radius-lg: var(--vds-radius-4);
-  --card-radius: var(--vds-radius-6);
-  --font: var(--vds-font-main);
-  --font-sans: var(--vds-font-main);
-  --font-serif: var(--vds-font-serif);
-  --font-mono: var(--vds-font-code);
-  --serif-display: var(--vds-font-serif);
-  --paper: var(--vds-bg-page);
-  --auth-text: var(--vds-text-secondary);
-  --auth-muted: var(--vds-text-tertiary);
+  --bg: var(--bg-white-default);
+  --bg-2: var(--bg-white-default);
+  --bg-3: var(--bg-component);
+  --hover-bg: var(--bg-gray-hover);
+  --border: var(--border-default);
+  --border-soft: var(--divider-default);
+  --text: var(--text-primary);
+  --legacy-text-1: var(--text-primary);
+  --legacy-text-2: var(--text-secondary);
+  --legacy-text-3: var(--text-tertiary);
+  --legacy-text-4: var(--text-placeholder);
+  --accent: var(--brand-3);
+  --accent-soft: var(--brand-light-bg-default);
+  --accent-ink: var(--text-primary);
+  --icon: var(--icon-outline-default);
+  --active-bg: var(--brand-light-bg-default);
+  --active-border: var(--brand-light-border);
+  --active-text: var(--text-primary);
+  --on-accent: var(--static-white);
+  --desktop: var(--bg-page);
+  --sidebar-surface: var(--fill-3);
+  --sidebar-row-icon: var(--icon-outline-muted);
+  --shadow: var(--shadow-2-center);
+  --shadow-card: var(--shadow-1-center);
+  --radius: var(--radius-3);
+  --radius-lg: var(--radius-4);
+  --legacy-card-radius: var(--radius-6);
+  --font: var(--font-main);
+  --font-sans: var(--font-main);
+  --legacy-font-serif: var(--font-serif);
+  --font-mono: var(--font-code);
+  --serif-display: var(--font-serif);
+  --paper: var(--bg-page);
+  --auth-text: var(--text-secondary);
+  --auth-muted: var(--text-tertiary);
 }
 
 :root {
@@ -43,12 +43,12 @@
   --bg-3: #f3f3f2;
   --hover-bg: #e0e7df;
   --border: #dededb;
-  --border-soft: var(--vds-divider-default);
+  --border-soft: var(--divider-default);
   --text: #171716;
-  --text-1: #171716;
-  --text-2: #30302e;
-  --text-3: #4d4d49;
-  --text-4: #aaa8a0;
+  --legacy-text-1: #171716;
+  --legacy-text-2: #30302e;
+  --legacy-text-3: #4d4d49;
+  --legacy-text-4: #aaa8a0;
   --accent: #b9cbd4;
   --accent-soft: #eaf1f4;
   --accent-ink: #171716;
@@ -80,13 +80,12 @@
     -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI',
     system-ui, 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --font-sans: var(--font);
-  --font-serif: var(--font);
+  --legacy-font-serif: var(--font);
   --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
-  --conversation-inline-gutter: clamp(10px, 1.6vw, 18px);
-  --conversation-split-min-width: 430px;
+  --legacy-conversation-inline-gutter: clamp(10px, 1.6vw, 18px);
   --conversation-user-message-max: 85%;
   --paper: #faf7f3;
-  --card-radius: 10px;
+  --legacy-card-radius: 10px;
   --shadow-card: 0 1px 2px rgb(0 0 0 / 4%), 0 6px 20px rgb(0 0 0 / 5%);
   --serif-display: 'Newsreader', 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
   --auth-text: #3d3a34;
@@ -94,20 +93,20 @@
 }
 
 :root[data-theme='dark'] {
-  --bg: var(--vds-bg-gray-default);
-  --bg-2: var(--vds-bg-white-default);
-  --bg-3: var(--vds-bg-component);
-  --text: var(--vds-text-primary);
-  --text-1: oklch(0.94 0.006 245);
-  --text-2: oklch(0.84 0.004 90);
-  --text-3: oklch(0.74 0.004 90);
-  --text-4: oklch(0.54 0.004 90);
-  --hover-bg: var(--vds-bg-gray-hover);
+  --bg: var(--bg-gray-default);
+  --bg-2: var(--bg-white-default);
+  --bg-3: var(--bg-component);
+  --text: var(--text-primary);
+  --legacy-text-1: oklch(0.94 0.006 245);
+  --legacy-text-2: oklch(0.84 0.004 90);
+  --legacy-text-3: oklch(0.74 0.004 90);
+  --legacy-text-4: oklch(0.54 0.004 90);
+  --hover-bg: var(--bg-gray-hover);
   --accent: #718793;
-  --accent-soft: var(--vds-brand-light-bg-default);
+  --accent-soft: var(--brand-light-bg-default);
   --accent-ink: oklch(0.94 0.006 245);
   --icon: oklch(0.94 0.006 245);
-  --active-bg: var(--vds-brand-light-bg-default);
+  --active-bg: var(--brand-light-bg-default);
   --active-border: #718994;
   --active-text: oklch(0.94 0.006 245);
   --on-accent: oklch(0.16 0.012 245);
@@ -116,8 +115,8 @@
   --c-opinion: oklch(0.76 0.1 75);
   --c-experience: oklch(0.72 0.08 155);
   --c-tension: oklch(0.72 0.1 32);
-  --desktop: var(--vds-bg-page);
-  --sidebar-surface: var(--vds-bg-gray-default);
+  --desktop: var(--bg-page);
+  --sidebar-surface: var(--bg-gray-default);
   --sidebar-divider: linear-gradient(
     to bottom,
     transparent 0%,
@@ -128,7 +127,7 @@
   );
   --shadow: 0 1px 2px rgb(0 0 0 / 0.25), 0 6px 20px rgb(0 0 0 / 0.22);
   /* Legacy surfaces share the current semantic background palette. */
-  --paper: var(--vds-bg-gray-default);
+  --paper: var(--bg-gray-default);
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.25), 0 6px 20px rgb(0 0 0 / 0.2);
 }
 
@@ -140,10 +139,10 @@
   --border: #dededb;
   --border-soft: #ececea;
   --text: #171716;
-  --text-1: #171716;
-  --text-2: #30302e;
-  --text-3: #4d4d49;
-  --text-4: #aaa8a0;
+  --legacy-text-1: #171716;
+  --legacy-text-2: #30302e;
+  --legacy-text-3: #4d4d49;
+  --legacy-text-4: #aaa8a0;
   --accent: #b9cbd4;
   --accent-soft: #eaf1f4;
   --accent-ink: #171716;

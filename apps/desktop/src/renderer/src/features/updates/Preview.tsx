@@ -5,6 +5,7 @@ import { releaseNotesOf } from './state'
 import {
   isPreviewUpdateChannel,
   updateCandidateKey,
+  updateHandoffBlocked,
   type PreviewUpdateLine,
   type PreviewUpdatePolicy,
   type PreviewUpdateScope,
@@ -52,7 +53,7 @@ function PreviewControls({ state }: { state: UpdateSnapshot | null }): React.JSX
     state?.phase === 'installing' ||
     state?.phase === 'restarting' ||
     state?.phase === 'unsupported' ||
-    state?.errorFallback === 'activation_recovery_required'
+    updateHandoffBlocked(state?.errorFallback)
   )
   const candidate = lines.find((item) => item.latest.id === selected)?.latest
 
@@ -122,7 +123,7 @@ function PreviewControls({ state }: { state: UpdateSnapshot | null }): React.JSX
 
   return (
     <div
-      className="grid gap-[var(--vds-space-3)] border-t border-[var(--vds-divider-default)] p-[var(--vds-space-4)]"
+      className="grid gap-[var(--space-3)] border-t border-[var(--divider-default)] p-[var(--space-4)]"
       data-testid="preview-update-controls"
     >
       <Select
@@ -139,20 +140,20 @@ function PreviewControls({ state }: { state: UpdateSnapshot | null }): React.JSX
         <option value="current-line">{t('update.preview.currentLine')}</option>
         <option value="current-version">{t('update.preview.currentVersion')}</option>
       </Select>
-      <p className="text-[length:var(--vds-type-body-size)] leading-[var(--vds-type-body-line)] text-[var(--vds-text-secondary)]">
+      <p className="text-[length:var(--type-body-size)] leading-[var(--type-body-line)] text-[var(--text-secondary)]">
         {t('update.preview.scopeHelp')}
       </p>
       {policy?.target && state?.reason === 'preview-target-unavailable' && (
         <p
           role="alert"
-          className="text-[length:var(--vds-type-body-size)] leading-[var(--vds-type-body-line)] text-[var(--vds-text-secondary)]"
+          className="text-[length:var(--type-body-size)] leading-[var(--type-body-line)] text-[var(--text-secondary)]"
         >
           {t('update.preview.targetUnavailable')}
         </p>
       )}
       {policy?.target ? (
-        <div className="flex flex-wrap items-center gap-[var(--vds-space-3)]">
-          <p className="min-w-0 break-words text-[length:var(--vds-type-body-size)] leading-[var(--vds-type-body-line)] text-[var(--vds-text-secondary)]">
+        <div className="flex flex-wrap items-center gap-[var(--space-3)]">
+          <p className="min-w-0 break-words text-[length:var(--type-body-size)] leading-[var(--type-body-line)] text-[var(--text-secondary)]">
             {t('update.preview.target', {
               version: policy.target.version,
               build: policy.target.build_number,
@@ -184,7 +185,7 @@ function PreviewControls({ state }: { state: UpdateSnapshot | null }): React.JSX
       {failed && !open && (
         <div
           role="alert"
-          className="text-[length:var(--vds-type-body-size)] leading-[var(--vds-type-body-line)] text-[var(--vds-text-secondary)]"
+          className="text-[length:var(--type-body-size)] leading-[var(--type-body-line)] text-[var(--text-secondary)]"
         >
           {t('update.preview.failed')}
           {!policy && (
@@ -228,8 +229,8 @@ function PreviewControls({ state }: { state: UpdateSnapshot | null }): React.JSX
             aria-labelledby={titleId}
             aria-describedby={descriptionId}
             data-testid="preview-update-dialog"
-            className="!z-[var(--vds-z-update-confirmation)]"
-            overlayClassName="!z-[var(--vds-z-update-confirmation-overlay)]"
+            className="!z-[var(--z-update-confirmation)]"
+            overlayClassName="!z-[var(--z-update-confirmation-overlay)]"
           >
             <DialogHeader>
               <DialogTitle id={titleId}>{t('update.preview.switchLine')}</DialogTitle>
@@ -260,13 +261,13 @@ function PreviewControls({ state }: { state: UpdateSnapshot | null }): React.JSX
               </Select>
             )}
             {!loading && !failed && lines.length === 0 && (
-              <p className="text-[length:var(--vds-type-body-size)] leading-[var(--vds-type-body-line)] text-[var(--vds-text-secondary)]">
+              <p className="text-[length:var(--type-body-size)] leading-[var(--type-body-line)] text-[var(--text-secondary)]">
                 {t('update.preview.noLines')}
               </p>
             )}
             {candidate && (
-              <div className="grid gap-[var(--vds-space-2)] text-[length:var(--vds-type-body-size)] leading-[var(--vds-type-body-line)] text-[var(--vds-text-secondary)]">
-                <p className="max-h-[var(--vds-dialog-list-max-height)] overflow-auto whitespace-pre-wrap break-words">
+              <div className="grid gap-[var(--space-2)] text-[length:var(--type-body-size)] leading-[var(--type-body-line)] text-[var(--text-secondary)]">
+                <p className="max-h-[var(--dialog-list-max-height)] overflow-auto whitespace-pre-wrap break-words">
                   {releaseNotesOf(candidate, i18n.resolvedLanguage || i18n.language) ||
                     t('update.preview.noNotes')}
                 </p>
@@ -276,7 +277,7 @@ function PreviewControls({ state }: { state: UpdateSnapshot | null }): React.JSX
             {failed && (
               <p
                 role="alert"
-                className="text-[length:var(--vds-type-body-size)] leading-[var(--vds-type-body-line)] text-[var(--vds-text-secondary)]"
+                className="text-[length:var(--type-body-size)] leading-[var(--type-body-line)] text-[var(--text-secondary)]"
               >
                 {t('update.preview.failed')}
               </p>

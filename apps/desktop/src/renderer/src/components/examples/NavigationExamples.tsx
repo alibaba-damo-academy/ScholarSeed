@@ -1,3 +1,4 @@
+import { sizeOptions } from './Sizes'
 import { useState, type ReactNode } from 'react'
 import {
   BookOpen,
@@ -86,14 +87,7 @@ export function BreadcrumbScenes({ reference }: { reference?: SceneReference }):
         <ExampleChoice
           label={t('buttonPreview.controls.size')}
           value={size}
-          options={['small', 'large'].map((value) => ({
-            value,
-            label: t(
-              value === 'small'
-                ? 'atomicPreview.dimensions.small'
-                : 'atomicPreview.dimensions.large'
-            ),
-          }))}
+          options={sizeOptions(t, 'breadcrumb', ['small', 'large'])}
           onChange={(value) => setSize(value === 'large' ? 'large' : 'small')}
         />
       </ExampleControls>
@@ -132,7 +126,7 @@ export function ContentTabsSample({
               key={value}
               value={value}
               aria-label={label}
-              className="gap-[var(--vds-space-2)] [&_svg]:size-[var(--vds-icon-8)]"
+              className="gap-[var(--space-2)] [&_svg]:size-[var(--icon-8)]"
             >
               {content !== 'text' && <Icon aria-hidden />}
               {content !== 'icon' && label}
@@ -142,9 +136,7 @@ export function ContentTabsSample({
       </UI.TabsList>
       {TAB_KEYS.map((value) => (
         <UI.TabsContent key={value} value={value}>
-          <p className="m-0 text-[var(--vds-text-secondary)]">
-            {t(ATOMIC_LABELS[`${value}Content`])}
-          </p>
+          <p className="m-0 text-[var(--text-secondary)]">{t(ATOMIC_LABELS[`${value}Content`])}</p>
         </UI.TabsContent>
       ))}
     </UI.Tabs>
@@ -329,7 +321,7 @@ export function MenuSample({
   const radios = variant === 'radio' || variant === 'radioIcons' || variant === 'complex'
   const action = (key: 'copy' | 'download' | 'remove') => setSelected(t(ATOMIC_LABELS[key]))
   return (
-    <div className="grid gap-[var(--vds-space-4)] p-[var(--vds-space-4)]">
+    <div className="grid gap-[var(--space-4)] p-[var(--space-4)]">
       <Root defaultOpen={!context && initiallyOpen}>
         <Trigger asChild>
           <UI.Button variant="outline" className="w-fit">

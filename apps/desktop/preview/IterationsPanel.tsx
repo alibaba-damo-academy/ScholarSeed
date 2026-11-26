@@ -13,15 +13,15 @@ import type { PreviewPage } from './catalog.ts'
 import type { PdfeTranslate } from './collaboration.ts'
 import { pdfeIterationReferences, type PdfeIterationReadState } from './iterations.ts'
 
-const STACK = 'grid min-w-0 content-start gap-[var(--vds-space-2)]'
-const SECONDARY = 'text-[var(--vds-text-secondary)]'
+const STACK = 'grid min-w-0 content-start gap-[var(--space-2)]'
+const SECONDARY = 'text-[var(--text-secondary)]'
 const ERROR = {
   'invalid-edit': 'iterationInvalidEdit', duplicate: 'iterationDuplicate', 'unknown-version': 'iterationUnknownVersion',
   'confirm-release': 'iterationConfirmReleaseError', downgrade: 'iterationDowngrade', baseline: 'iterationCannotDeleteBaseline',
   current: 'iterationCannotDeleteCurrent', released: 'iterationCannotDeleteReleased', referenced: 'iterationCannotDeleteReferenced',
 } as const satisfies Record<PdfeIterationEditErrorCode, Parameters<PdfeTranslate>[0]>
 const ACTION = { create: 'iterationCreate', edit: 'iterationEdit', select: 'iterationSelect', delete: 'iterationDelete' } as const
-const ACTIONS = 'flex flex-wrap gap-[var(--vds-space-2)]'
+const ACTIONS = 'flex flex-wrap gap-[var(--space-2)]'
 type Editor = { kind: 'create' } | { kind: 'edit' | 'select' | 'delete'; entry: PdfeIteration }
 type SaveIteration = (revision: string, edit: PdfeIterationEdit) => Promise<PdfeIterationSaveResult>
 
@@ -46,7 +46,7 @@ export function PdfeIterationsPanel({ state, pages, onRefresh, onSave, onDraft, 
     setEditor(next)
   }
   return <section className={STACK} aria-label={translate('iterationMaintenance')}>
-    <h2 className="font-[var(--vds-fw-semibold)]">{translate('iterationMaintenance')}</h2>
+    <h2 className="font-[var(--fw-semibold)]">{translate('iterationMaintenance')}</h2>
     <p className={SECONDARY}>{translate(onSave ? 'iterationWritable' : 'iterationReadOnly')}</p>
     <div className={ACTIONS}>
       <Button variant="secondary" disabled={state.loading} onClick={() => void onRefresh()}>{translate('iterationReload')}</Button>
@@ -58,8 +58,8 @@ export function PdfeIterationsPanel({ state, pages, onRefresh, onSave, onDraft, 
     {manifest && <ul className={STACK}>
       {manifest.iterations.map(entry => {
         const blocker = pdfeIterationDeletionBlocker(manifest, entry)
-        return <li key={entry.version} data-testid={'preview-iteration-entry-' + entry.version} className="grid min-w-0 gap-[var(--vds-space-1)] rounded-[var(--vds-radius-3)] border border-[var(--vds-border-default)] p-[var(--vds-space-3)]">
-        <h3 className="flex flex-wrap items-center gap-[var(--vds-space-2)] font-[var(--vds-fw-semibold)]">
+        return <li key={entry.version} data-testid={'preview-iteration-entry-' + entry.version} className="grid min-w-0 gap-[var(--space-1)] rounded-[var(--radius-3)] border border-[var(--border-default)] p-[var(--space-3)]">
+        <h3 className="flex flex-wrap items-center gap-[var(--space-2)] font-[var(--fw-semibold)]">
           <span>v{entry.version}</span>
           <Badge variant="outline">{translate(entry.status === 'released' ? 'iterationReleased' : 'iterationPrototype')}</Badge>
           {entry.version === manifest.current && <Badge>{translate('iterationCurrent')}</Badge>}
@@ -158,7 +158,7 @@ function IterationEditor({ editor, startingRevision, blocked, onDraft, onRefresh
       : failure?.status === 'unknown' ? 'iterationUnknown'
         : failure?.status === 'unavailable' ? 'iterationSaveUnavailable' : undefined
   return <Dialog open onOpenChange={next => { if (!next) close() }}>
-    <DialogPortal><DialogContent className="max-h-[calc(100dvh_-_var(--vds-space-6))] overflow-auto" aria-label={translate(ACTION[editor.kind])}>
+    <DialogPortal><DialogContent className="max-h-[calc(100dvh_-_var(--space-6))] overflow-auto" aria-label={translate(ACTION[editor.kind])}>
       <DialogHeader><DialogTitle>{translate(ACTION[editor.kind])}</DialogTitle>
         <DialogDescription>{translate(editor.kind === 'delete' ? 'iterationDeleteConfirm' : 'iterationWritable')}</DialogDescription>
       </DialogHeader>

@@ -171,7 +171,7 @@ const PDF_AUTOMATIC_TRANSLATION_PREFERENCE = 'scholarseed.pdf.automaticTranslati
 function FigureGuide({ t }: { t: (key: string) => string }): React.JSX.Element {
   return (
     <div className="grid items-center" style={{ gridTemplateColumns: '220px minmax(0, 1fr)' }}>
-      <div className="flex flex-col items-center gap-[var(--vds-space-3)] pr-[var(--vds-space-6)]">
+      <div className="flex flex-col items-center gap-[var(--space-3)] pr-[var(--space-6)]">
         <svg aria-hidden="true" height="190" viewBox="0 0 240 240" width="190">
           <rect
             x="20"
@@ -179,51 +179,51 @@ function FigureGuide({ t }: { t: (key: string) => string }): React.JSX.Element {
             width="196"
             height="190"
             fill="none"
-            stroke="var(--vds-text-tertiary)"
+            stroke="var(--text-tertiary)"
             strokeDasharray="7 7"
             strokeWidth="2"
           />
-          <g fill="var(--vds-text-tertiary)">
+          <g fill="var(--text-tertiary)">
             <rect x="14" y="10" width="12" height="12" />
             <rect x="210" y="10" width="12" height="12" />
             <rect x="14" y="200" width="12" height="12" />
             <rect x="210" y="200" width="12" height="12" />
           </g>
-          <path d="M44 36V132H194" fill="none" stroke="var(--vds-text-tertiary)" strokeWidth="3" />
-          <g fill="var(--vds-text-tertiary)" opacity=".42">
+          <path d="M44 36V132H194" fill="none" stroke="var(--text-tertiary)" strokeWidth="3" />
+          <g fill="var(--text-tertiary)" opacity=".42">
             <rect x="58" y="96" width="24" height="36" />
             <rect x="92" y="78" width="24" height="54" />
             <rect x="126" y="58" width="24" height="74" />
             <rect x="160" y="36" width="24" height="96" />
           </g>
-          <g fill="var(--vds-border-default)">
+          <g fill="var(--border-default)">
             <rect x="44" y="150" width="142" height="8" rx="4" />
             <rect x="44" y="166" width="142" height="8" rx="4" />
             <rect x="44" y="182" width="104" height="8" rx="4" />
           </g>
           <path
             d="M178 168L190 224L202 207L220 223L230 212L212 196L230 184L178 168Z"
-            fill="var(--vds-bg-white-default)"
-            stroke="var(--vds-text-tertiary)"
+            fill="var(--bg-white-default)"
+            stroke="var(--text-tertiary)"
             strokeLinejoin="round"
             strokeWidth="4"
           />
         </svg>
-        <span className="text-[length:var(--vds-font-subhead)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-secondary)]">
+        <span className="text-[length:var(--font-subhead)] leading-[var(--lh-subhead)] text-[var(--text-secondary)]">
           {t('reading.figureGuide.caption')}
         </span>
       </div>
-      <div className="min-w-0 border-l border-[var(--vds-divider-default)] pl-[var(--vds-space-6)]">
-        <h3 className="m-0 text-[length:var(--vds-font-display-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-pdf-reading-header-line-height)]">
+      <div className="min-w-0 border-l border-[var(--divider-default)] pl-[var(--space-6)]">
+        <h3 className="m-0 text-[length:var(--font-display-lv2)] font-[var(--fw-medium)] leading-[var(--pdf-reading-header-line-height)]">
           {t('reading.figureGuide.title')}
         </h3>
-        <p className="mb-0 mt-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-secondary)]">
+        <p className="mb-0 mt-[var(--space-2)] text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-secondary)]">
           {t('reading.figureGuide.description')}
         </p>
-        <h4 className="mb-[var(--vds-space-3)] mt-[var(--vds-space-5)] text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)]">
+        <h4 className="mb-[var(--space-3)] mt-[var(--space-5)] text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)]">
           {t('reading.figureGuide.method')}
         </h4>
-        <ol className="m-0 grid list-none gap-[var(--vds-space-2)] p-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-secondary)]">
+        <ol className="m-0 grid list-none gap-[var(--space-2)] p-0 text-[length:var(--font-body-lv2)] leading-[var(--lh-subhead)] text-[var(--text-secondary)]">
           {[
             t('reading.figureGuide.step1'),
             t('reading.figureGuide.step2'),
@@ -231,17 +231,17 @@ function FigureGuide({ t }: { t: (key: string) => string }): React.JSX.Element {
           ].map((step, index) => (
             <li
               key={step}
-              className="grid items-start gap-[var(--vds-space-2)]"
+              className="grid items-start gap-[var(--space-2)]"
               style={{ gridTemplateColumns: '28px minmax(0, 1fr)' }}
             >
-              <span className="flex h-[var(--vds-space-7)] w-[var(--vds-space-7)] items-center justify-center rounded-full bg-[var(--vds-surface-muted)] font-[var(--vds-fw-medium)] text-[var(--vds-brand-text-primary)]">
+              <span className="flex h-[var(--space-7)] w-[var(--space-7)] items-center justify-center rounded-full bg-[var(--surface-muted)] font-[var(--fw-medium)] text-[var(--brand-text-primary)]">
                 {index + 1}
               </span>
               <span>{step}</span>
             </li>
           ))}
         </ol>
-        <p className="mb-0 mt-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-tertiary)]">
+        <p className="mb-0 mt-[var(--space-4)] text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-tertiary)]">
           {t('reading.figureGuide.exit')}
         </p>
       </div>
@@ -1170,7 +1170,7 @@ export function usePdfAnalysis({
     <>
       <Markdown text={content.text ?? ''} math />
       {content.uncertain && (
-        <p className="mt-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-tertiary)]">
+        <p className="mt-[var(--space-3)] text-[length:var(--font-body-lv2)] text-[var(--text-tertiary)]">
           {t('reading.uncertain')}
         </p>
       )}
@@ -1207,10 +1207,10 @@ export function usePdfAnalysis({
         {busy && !SELECTION_ACTIONS.has(kind) && (
           <div
             role="status"
-            className="flex shrink-0 items-center justify-between p-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv2)]"
+            className="flex shrink-0 items-center justify-between p-[var(--space-3)] text-[length:var(--font-body-lv2)]"
           >
             <span>{progressText}</span>
-            <div className="flex items-center gap-[var(--vds-space-2)]">
+            <div className="flex items-center gap-[var(--space-2)]">
               <Button
                 variant="ghost"
                 size="sm"
@@ -1231,25 +1231,25 @@ export function usePdfAnalysis({
           kind !== 'selection_explanation' && (
             <p
               role="status"
-              className="px-[var(--vds-space-4)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-tertiary)]"
+              className="px-[var(--space-4)] py-[var(--space-2)] text-[length:var(--font-body-lv2)] text-[var(--text-tertiary)]"
             >
               {t('reading.completed')}
             </p>
           )}
         {task?.status === 'cancelled' && (
-          <p role="status" className="p-[var(--vds-space-3)]">
+          <p role="status" className="p-[var(--space-3)]">
             {t('reading.cancelled')}
           </p>
         )}
         {(error || failed) && (
           <div
             role="alert"
-            className="p-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-secondary)]"
+            className="p-[var(--space-4)] text-[length:var(--font-body-lv2)] text-[var(--text-secondary)]"
           >
             <p className="whitespace-pre-wrap">
               {error ? pdfAiFailureText(error, t) : t('reading.failed')}
             </p>
-            <div className="mt-[var(--vds-space-2)] flex gap-[var(--vds-space-2)]">
+            <div className="mt-[var(--space-2)] flex gap-[var(--space-2)]">
               {recovery.configure && (
                 <Button size="sm" variant="outline" onClick={() => actions.openSettings('models')}>
                   {t('reading.configure')}
@@ -1279,10 +1279,7 @@ export function usePdfAnalysis({
           </div>
         )}
         {notice && (
-          <p
-            role="status"
-            className="p-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv2)]"
-          >
+          <p role="status" className="p-[var(--space-3)] text-[length:var(--font-body-lv2)]">
             {t('reading.unlocated')}
           </p>
         )}
@@ -1390,7 +1387,7 @@ export function usePdfAnalysis({
   const selectionResultActions = (
     <div
       data-testid="pdf-selection-result-actions"
-      className="ml-auto inline-flex shrink-0 items-center gap-[var(--vds-space-half)] [&_svg]:!text-[var(--vds-icon-outline-default)]"
+      className="ml-auto inline-flex shrink-0 items-center gap-[var(--space-half)] [&_svg]:!text-[var(--icon-outline-default)]"
     >
       {!busy &&
         (selectionRefreshPending ||
@@ -1422,7 +1419,7 @@ export function usePdfAnalysis({
                 data-testid="pdf-selection-explanation-refresh-pending"
                 aria-hidden="true"
                 tone="neutral"
-                className="pointer-events-none absolute right-0 top-0 text-[var(--vds-brand-bg-default)]"
+                className="pointer-events-none absolute right-0 top-0 text-[var(--brand-bg-default)]"
               />
             )}
           </span>
@@ -1495,7 +1492,7 @@ export function usePdfAnalysis({
       {...documentSelectionInteractionProps}
       aria-label={LABELS[selectionResultKind]}
       aria-busy={busy}
-      className={`flex min-h-0 min-w-0 flex-1 flex-col gap-[var(--vds-space-3)] overflow-hidden py-[var(--vds-space-3)] ${selectionResultFillsReader ? '' : 'border-t border-[var(--vds-divider-default)]'}`}
+      className={`flex min-h-0 min-w-0 flex-1 flex-col gap-[var(--space-3)] overflow-hidden py-[var(--space-3)] ${selectionResultFillsReader ? '' : 'border-t border-[var(--divider-default)]'}`}
       data-testid={`pdf-selection-${selectionResultName}-inline`}
       onKeyDown={(event) => {
         if (selectionResultFillsReader && event.key === 'Escape' && !event.defaultPrevented) {
@@ -1505,7 +1502,7 @@ export function usePdfAnalysis({
         }
       }}
     >
-      <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)] px-[var(--vds-space-3)]">
+      <div className="flex min-w-0 flex-wrap items-center gap-[var(--space-2)] px-[var(--space-3)]">
         {modelControl(selectionResultKind)}
         {floating === 'selection_translation' && languageControl(floating)}
         {(floating !== 'selection_translation' || !translationBackend || !translationSettings) &&
@@ -1517,7 +1514,7 @@ export function usePdfAnalysis({
           <p
             role="status"
             data-testid="pdf-selection-translation-corrected"
-            className="px-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-placeholder)]"
+            className="px-[var(--space-3)] text-[length:var(--font-body-lv1)] text-[var(--text-placeholder)]"
           >
             {t('reading.translationCorrected')}
           </p>
@@ -1525,21 +1522,21 @@ export function usePdfAnalysis({
         <ScrollArea
           overlay
           shadow="auto"
-          className={`flex min-h-0 flex-col overflow-hidden !rounded-none ${selectionResultFillsReader ? 'flex-1' : 'max-h-[var(--vds-pdf-selection-result-max-height)] group-data-[resized=true]/pdf-selection:max-h-none group-data-[resized=true]/pdf-selection:flex-1'}`}
-          viewportClassName="!min-h-0 flex-1 cursor-text select-text text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] [&_.md]:!text-[length:var(--vds-font-body-lv2)] [&_.md]:!leading-[var(--vds-lh-body-lv2)]"
+          className={`flex min-h-0 flex-col overflow-hidden !rounded-none ${selectionResultFillsReader ? 'flex-1' : 'max-h-[var(--pdf-selection-result-max-height)] group-data-[resized=true]/pdf-selection:max-h-none group-data-[resized=true]/pdf-selection:flex-1'}`}
+          viewportClassName="!min-h-0 flex-1 cursor-text select-text text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] [&_.md]:!text-[length:var(--font-body-lv2)] [&_.md]:!leading-[var(--lh-body-lv2)]"
           viewportProps={{ 'data-testid': `pdf-selection-${selectionResultName}-content` }}
         >
-          <div className="box-border min-h-[calc(var(--vds-lh-body-lv2)*3)] min-w-0 max-w-full px-[var(--vds-space-3)] [overflow-wrap:anywhere]">
+          <div className="box-border min-h-[calc(var(--lh-body-lv2)*3)] min-w-0 max-w-full px-[var(--space-3)] [overflow-wrap:anywhere]">
             {busy && !resultText ? (
               <div
                 role="status"
                 aria-label={t('reading.generating')}
                 data-testid="pdf-selection-result-skeleton"
-                className="flex min-h-[calc(var(--vds-lh-body-lv2)*3)] flex-col justify-around motion-reduce:[&_*]:after:animate-none"
+                className="flex min-h-[calc(var(--lh-body-lv2)*3)] flex-col justify-around motion-reduce:[&_*]:after:animate-none"
               >
-                <Skeleton height="var(--vds-font-body-lv2)" />
-                <Skeleton height="var(--vds-font-body-lv2)" />
-                <Skeleton height="var(--vds-font-body-lv2)" width="66%" />
+                <Skeleton height="var(--font-body-lv2)" />
+                <Skeleton height="var(--font-body-lv2)" />
+                <Skeleton height="var(--font-body-lv2)" width="66%" />
               </div>
             ) : floatingResult ? (
               output(floatingResult, true)
@@ -1550,7 +1547,7 @@ export function usePdfAnalysis({
         </ScrollArea>
       </div>
       {resultReady && (
-        <div className="flex shrink-0 flex-wrap justify-end gap-[var(--vds-space-3)] px-[var(--vds-space-3)]">
+        <div className="flex shrink-0 flex-wrap justify-end gap-[var(--space-3)] px-[var(--space-3)]">
           <Button
             data-testid={`pdf-selection-${selectionResultName}-conversation`}
             size="sm"
@@ -1598,10 +1595,10 @@ export function usePdfAnalysis({
         <Button
           variant="ghost"
           size="sm"
-          icon={<MessageCircleMore className="size-[var(--vds-icon-7)]" />}
+          icon={<MessageCircleMore className="size-[var(--icon-7)]" />}
           aria-pressed={selectionExplanationOpen || floating === 'selection_explanation'}
           onClick={openSelectionExplanation}
-          className="!text-[var(--vds-text-secondary)] [&_svg]:!text-[var(--vds-text-secondary)]"
+          className="!text-[var(--text-secondary)] [&_svg]:!text-[var(--text-secondary)]"
         >
           {t('selectionExplain')}
         </Button>
@@ -1610,7 +1607,7 @@ export function usePdfAnalysis({
           size="sm"
           icon={<Languages size={14} />}
           aria-pressed={floating === 'selection_translation'}
-          className="!text-[var(--vds-text-secondary)] [&_svg]:!text-[var(--vds-text-secondary)]"
+          className="!text-[var(--text-secondary)] [&_svg]:!text-[var(--text-secondary)]"
           onClick={() => {
             dismissSelectionActions(tabId)
             setSelectionExplanationOpen(false)
@@ -1657,7 +1654,7 @@ export function usePdfAnalysis({
       <div
         className={
           kind === 'document_translation'
-            ? 'shrink-0 [&_button]:!w-auto [&_button]:!min-w-0 [&_button]:!px-[var(--vds-space-2)] [&_button]:text-[length:var(--vds-pdf-reading-toolbar-font-size)]'
+            ? 'shrink-0 [&_button]:!w-auto [&_button]:!min-w-0 [&_button]:!px-[var(--space-2)] [&_button]:text-[length:var(--pdf-reading-toolbar-font-size)]'
             : undefined
         }
       >
@@ -1836,17 +1833,17 @@ export function usePdfAnalysis({
       >
         <Card
           padding="none"
-          className="box-border flex flex-col overflow-hidden rounded-none! ![border:0] bg-[var(--vds-bg-white-default)] ![box-shadow:none]"
+          className="box-border flex flex-col overflow-hidden rounded-none! ![border:0] bg-[var(--bg-white-default)] ![box-shadow:none]"
           style={{ width: pageSize.width, height: pageSize.height, zoom: pageScale }}
         >
-          <CardHeader className="relative mb-0 flex! flex-wrap items-center justify-between border-b border-[var(--vds-divider-default)] bg-transparent px-[var(--vds-space-4)] py-[var(--vds-space-2)]">
+          <CardHeader className="relative mb-0 flex! flex-wrap items-center justify-between border-b border-[var(--divider-default)] bg-transparent px-[var(--space-4)] py-[var(--space-2)]">
             <CardTitle
               aria-label={t('reading.pageTranslation', { page: sourcePage, total: pageCount })}
-              className="text-[length:var(--vds-font-body-lv1)]! leading-[var(--vds-lh-body-lv1)]!"
+              className="text-[length:var(--font-body-lv1)]! leading-[var(--lh-body-lv1)]!"
             >
               {sourcePage}/{pageCount}
             </CardTitle>
-            <div className="flex shrink-0 items-center gap-[var(--vds-space-half)]">
+            <div className="flex shrink-0 items-center gap-[var(--space-half)]">
               <IconButton
                 label={t('reading.retranslatePage')}
                 icon={<RefreshCw size={14} />}
@@ -1876,16 +1873,16 @@ export function usePdfAnalysis({
               />
             </div>
           </CardHeader>
-          <CardContent className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[var(--vds-space-6)] pt-[var(--vds-space-4)] pb-[var(--vds-space-6)] [scrollbar-gutter:stable]">
+          <CardContent className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[var(--space-6)] pt-[var(--space-4)] pb-[var(--space-6)] [scrollbar-gutter:stable]">
             {pageFailed && (
               <div
                 role="alert"
-                className="mb-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-secondary)]"
+                className="mb-[var(--space-3)] text-[length:var(--font-body-lv2)] text-[var(--text-secondary)]"
               >
                 <p className="whitespace-pre-wrap">
                   {job?.error ? pdfAiFailureText(job.error, t) : t('reading.failed')}
                 </p>
-                <div className="mt-[var(--vds-space-2)] flex gap-[var(--vds-space-2)]">
+                <div className="mt-[var(--space-2)] flex gap-[var(--space-2)]">
                   {recovery.configure && (
                     <Button
                       size="sm"
@@ -1909,7 +1906,7 @@ export function usePdfAnalysis({
               </div>
             )}
             {pageBusy && content && !preview && (
-              <p className="mb-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
+              <p className="mb-[var(--space-3)] text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]">
                 {t('reading.previousResult')}
               </p>
             )}
@@ -1929,13 +1926,13 @@ export function usePdfAnalysis({
                 }
               />
             ) : !pageFailed ? (
-              <div className="grid h-full place-content-center justify-items-center gap-[var(--vds-space-2)] text-center text-[length:var(--vds-font-body-lv2)]">
+              <div className="grid h-full place-content-center justify-items-center gap-[var(--space-2)] text-center text-[length:var(--font-body-lv2)]">
                 {closed ? (
                   <Button size="sm" onClick={() => setTranslationPageClosed(sourcePage, false)}>
                     {t('reading.openTranslationPage')}
                   </Button>
                 ) : waiting || pageBusy ? (
-                  <div role="status" className="grid justify-items-center gap-[var(--vds-space-2)]">
+                  <div role="status" className="grid justify-items-center gap-[var(--space-2)]">
                     <Spinner size="sm" aria-hidden="true" />
                     {pageBusy && (!automaticTranslation || job?.task?.status === 'running')
                       ? t('reading.generating')
@@ -2022,7 +2019,7 @@ export function usePdfAnalysis({
     }
     return (
       <div
-        className={`min-w-0 ${kind === 'document_translation' ? 'w-[var(--vds-layout-pdf-translation-model-width)] shrink-0 text-[length:var(--vds-pdf-reading-toolbar-font-size)]' : 'max-w-[var(--vds-pdf-reading-toolbar-action-max-width)]'}`}
+        className={`min-w-0 ${kind === 'document_translation' ? 'w-[var(--layout-pdf-translation-model-width)] shrink-0 text-[length:var(--pdf-reading-toolbar-font-size)]' : 'max-w-[var(--pdf-reading-toolbar-action-max-width)]'}`}
       >
         <ModelMenu
           compact
@@ -2108,7 +2105,7 @@ export function usePdfAnalysis({
               >
                 <IconButton
                   data-testid="pdf-figure-explanation"
-                  className="enabled:hover:![background:var(--vds-other-overlay-1)] aria-pressed:enabled:hover:![background:var(--vds-other-overlay-2)]"
+                  className="enabled:hover:![background:var(--other-overlay-1)] aria-pressed:enabled:hover:![background:var(--other-overlay-2)]"
                   data-ob="pdf-figure"
                   aria-pressed={figure}
                   label={t('reading.figure')}
@@ -2120,7 +2117,7 @@ export function usePdfAnalysis({
               </HoverCardTrigger>
               <HoverCardContent
                 side="bottom"
-                className="overflow-hidden rounded-[var(--vds-radius-5)] p-0"
+                className="overflow-hidden rounded-[var(--radius-5)] p-0"
                 style={{
                   boxSizing: 'border-box',
                   maxWidth: 'none',
@@ -2128,7 +2125,7 @@ export function usePdfAnalysis({
                 }}
               >
                 <div
-                  className="p-[var(--vds-space-6)]"
+                  className="p-[var(--space-6)]"
                   style={{
                     boxSizing: 'border-box',
                     width: `${FIGURE_GUIDE_SOURCE_WIDTH_PX}px`,
@@ -2205,9 +2202,9 @@ export function usePdfAnalysis({
             <PopoverContent
               side="left"
               aria-label={t('reading.documentTranslationSettings')}
-              className="p-[var(--vds-space-3)]"
+              className="p-[var(--space-3)]"
             >
-              <div className="flex items-center justify-between gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] pb-[var(--vds-space-2)] text-sm font-[var(--vds-fw-medium)]">
+              <div className="flex items-center justify-between gap-[var(--space-2)] border-b border-[var(--divider-default)] pb-[var(--space-2)] text-sm font-[var(--fw-medium)]">
                 {t('reading.documentTranslationSettings')}
                 <IconButton
                   label={t('ui:close')}
@@ -2217,7 +2214,7 @@ export function usePdfAnalysis({
                   onClick={() => changeTranslationMenu(false)}
                 />
               </div>
-              <div className="grid auto-rows-[minmax(var(--vds-control-height-sm),auto)] grid-cols-[auto_minmax(0,1fr)] items-center gap-x-[var(--vds-space-5)] gap-y-[var(--vds-space-3)] text-sm font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)]">
+              <div className="grid auto-rows-[minmax(var(--control-height-sm),auto)] grid-cols-[auto_minmax(0,1fr)] items-center gap-x-[var(--space-5)] gap-y-[var(--space-3)] text-sm font-[var(--fw-regular)] text-[var(--text-secondary)]">
                 <span>{LABELS.document_translation}</span>
                 <Switch
                   data-testid="pdf-translation-enabled"
@@ -2254,7 +2251,7 @@ export function usePdfAnalysis({
                 data-testid="pdf-interpretation"
                 label={LABELS.interpretation}
                 title={undefined}
-                icon={<Sparkles className="size-[var(--vds-icon-10)]" />}
+                icon={<Sparkles className="size-[var(--icon-10)]" />}
                 variant="ghostIcon"
                 aria-pressed={panel === 'interpretation'}
                 onClick={() => changeInterpretation(panel !== 'interpretation')}
@@ -2267,11 +2264,11 @@ export function usePdfAnalysis({
       panel === 'interpretation' ? (
         <PdfPanel
           ariaLabel={LABELS[panel]}
-          bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--vds-surface-muted)]"
+          bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--surface-muted)]"
           closeLabel={t('reading.close')}
           expanded={panelExpanded}
           inline
-          icon={<img src={sproutIcon} alt="" className="size-[var(--vds-icon-7)] object-contain" />}
+          icon={<img src={sproutIcon} alt="" className="size-[var(--icon-7)] object-contain" />}
           testId="pdf-reading-panel"
           headerDivider={false}
           title={LABELS[panel]}
@@ -2336,7 +2333,7 @@ export function usePdfAnalysis({
                 >
                   {t('reading.continueSelecting')}
                 </Button>
-                <span className="shrink-0 text-xs text-[var(--vds-text-tertiary)]">
+                <span className="shrink-0 text-xs text-[var(--text-tertiary)]">
                   {t('reading.currentModel')}
                 </span>
                 {modelControl('figure_explanation', true)}
@@ -2354,7 +2351,7 @@ export function usePdfAnalysis({
           }
         >
           <div className="flex min-h-0 flex-1 flex-col">
-            <div className="min-h-0 flex-1 space-y-[var(--vds-space-3)] overflow-auto p-[var(--vds-space-4)]">
+            <div className="min-h-0 flex-1 space-y-[var(--space-3)] overflow-auto p-[var(--space-4)]">
               {floatingResult ||
               busy ||
               cropPreview ||
@@ -2362,7 +2359,7 @@ export function usePdfAnalysis({
               jobs.figure_explanation?.failed ? (
                 <Card padding="sm">
                   <CardHeader>
-                    <CardTitle className="!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)]">
+                    <CardTitle className="!text-[length:var(--font-body-lv2)] !leading-[var(--lh-body-lv2)]">
                       {floatingResult
                         ? t('reading.figureResult', { page: floatingResult.page })
                         : t('reading.figureResultPending')}
@@ -2376,13 +2373,13 @@ export function usePdfAnalysis({
                       />
                     )}
                     {(floatingResult?.text || figureText) && (
-                      <div className="mt-[var(--vds-space-3)] cursor-text select-text text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-pdf-reading-content-line-height)]">
+                      <div className="mt-[var(--space-3)] cursor-text select-text text-[length:var(--font-body-lv2)] leading-[var(--pdf-reading-content-line-height)]">
                         <Markdown text={floatingResult?.text ?? figureText} math />
                       </div>
                     )}
                     {feedback('figure_explanation')}
                     <PromptSettingsGuide
-                      className="mt-[var(--vds-space-3)] border-t border-[var(--vds-divider-default)] pt-[var(--vds-space-3)]"
+                      className="mt-[var(--space-3)] border-t border-[var(--divider-default)] pt-[var(--space-3)]"
                       prefix={t('reading.figurePromptGuide')}
                       linkLabel={t('reading.promptSettings')}
                       suffix={t('reading.promptGuideSuffix')}
@@ -2390,7 +2387,7 @@ export function usePdfAnalysis({
                   </CardContent>
                 </Card>
               ) : (
-                <p className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
+                <p className="text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]">
                   {t('reading.selectionScope')}
                 </p>
               )}

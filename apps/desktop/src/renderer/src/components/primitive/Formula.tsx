@@ -166,17 +166,15 @@ export function Formula({
       onValueChange={(value) => setSourceView(value === 'source')}
       data-testid="conversation-formula"
       className={cx(
-        'group/conversation-card !block relative my-[var(--vds-space-3)] min-w-0 max-w-full overflow-hidden rounded-[var(--vds-radius-6)] border border-solid bg-[var(--vds-bg-white-default)]',
-        rendered.failed
-          ? 'border-[var(--vds-warning-light-border)]'
-          : 'border-[var(--vds-divider-default)]'
+        'group/conversation-card !block relative my-[var(--space-3)] min-w-0 max-w-full overflow-hidden rounded-[var(--radius-6)] border border-solid bg-[var(--bg-white-default)]',
+        rendered.failed ? 'border-[var(--warning-light-border)]' : 'border-[var(--divider-default)]'
       )}
     >
       <div data-testid="formula-toolbar" className={CARD_HEADER}>
         {caption ? (
           <span
             data-testid="formula-caption"
-            className="min-w-0 truncate [font-weight:var(--vds-fw-regular)]"
+            className="min-w-0 truncate [font-weight:var(--fw-regular)]"
           >
             {caption}
           </span>
@@ -216,9 +214,9 @@ export function Formula({
         {rendered.failed && !pending ? (
           <p
             role="status"
-            className="m-0 flex items-center gap-[var(--vds-space-2)] px-[var(--vds-space-4)] pt-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv3)] text-[var(--vds-warning-text-primary)]"
+            className="m-0 flex items-center gap-[var(--space-2)] px-[var(--space-4)] pt-[var(--space-3)] text-[length:var(--font-body-lv3)] text-[var(--warning-text-primary)]"
           >
-            <TriangleAlert aria-hidden="true" className="size-[var(--vds-icon-8)] shrink-0" />
+            <TriangleAlert aria-hidden="true" className="size-[var(--icon-8)] shrink-0" />
             {t('markdown.formulaFailed')}
           </p>
         ) : null}
@@ -228,7 +226,7 @@ export function Formula({
             overlay
             viewportProps={{ tabIndex: 0, 'aria-label': t('markdown.latex') }}
           >
-            <pre className="m-0 min-w-full whitespace-pre px-[var(--vds-space-3)] py-[var(--vds-space-2)] font-[family-name:var(--font-mono)] text-[length:var(--vds-code-font-size)] leading-[var(--vds-code-line-height)]">
+            <pre className="m-0 min-w-full whitespace-pre px-[var(--space-3)] py-[var(--space-2)] font-[family-name:var(--font-mono)] text-[length:var(--code-font-size)] leading-[var(--code-line-height)]">
               {source}
             </pre>
           </ScrollArea>
@@ -244,7 +242,7 @@ export function Formula({
             viewportClassName="overflow-y-hidden [&_.katex-display]:w-max [&_.katex-display]:min-w-full"
           >
             <div
-              className="flex min-h-[var(--vds-formula-content-height)] w-max min-w-full items-center justify-center px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[var(--vds-text-primary)] [&_.katex-display]:m-0"
+              className="flex min-h-[var(--formula-content-height)] w-max min-w-full items-center justify-center px-[var(--space-3)] py-[var(--space-2)] text-[var(--text-primary)] [&_.katex-display]:m-0"
               onCopy={copyFormulaSelection}
               dangerouslySetInnerHTML={{ __html: rendered.html }}
             />
@@ -254,7 +252,7 @@ export function Formula({
       {React.Children.count(references) > 0 ? (
         <div
           data-testid="formula-references"
-          className="flex flex-wrap justify-end gap-[var(--vds-space-1)] px-[var(--vds-space-3)] pb-[var(--vds-space-2)]"
+          className="flex flex-wrap justify-end gap-[var(--space-1)] px-[var(--space-3)] pb-[var(--space-2)]"
         >
           {references}
         </div>
@@ -262,7 +260,7 @@ export function Formula({
       {notes ? (
         <div
           data-testid="formula-notes"
-          className="min-w-0 border-t border-dashed border-[var(--vds-divider-default)] px-[var(--vds-space-4)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv3)] text-[var(--vds-text-secondary)] [&_p]:my-[var(--vds-space-1)] [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_.katex-display]:max-w-full [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden"
+          className="min-w-0 border-t border-dashed border-[var(--divider-default)] px-[var(--space-4)] py-[var(--space-2)] text-[length:var(--font-body-lv3)] text-[var(--text-secondary)] [&_p]:my-[var(--space-1)] [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_.katex-display]:max-w-full [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden"
         >
           <ReactMarkdown
             skipHtml
@@ -315,15 +313,15 @@ export function AnswerFormula({
     return rendered ? (
       <span className="inline" dangerouslySetInnerHTML={{ __html: rendered.html }} />
     ) : (
-      <span className="font-[var(--vds-font-code)] text-[var(--vds-text-secondary)]">{source}</span>
+      <span className="font-[var(--font-code)] text-[var(--text-secondary)]">{source}</span>
     )
   const raw = sourceView || !rendered
   return (
     <figure className="group/conversation-card relative m-0 min-w-0" data-testid="answer-formula">
-      <div className="overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-divider-default)]">
+      <div className="overflow-hidden rounded-[var(--radius-6)] border border-[var(--divider-default)]">
         <div className={CARD_HEADER}>
           {title && (
-            <figcaption className="mr-auto min-w-0 truncate [font-weight:var(--vds-fw-regular)]">
+            <figcaption className="mr-auto min-w-0 truncate [font-weight:var(--fw-regular)]">
               {title}
             </figcaption>
           )}
@@ -365,9 +363,9 @@ export function AnswerFormula({
           orientation="horizontal"
           viewportProps={{ tabIndex: 0, 'aria-label': title ?? t('answer.formula') }}
         >
-          <div className="min-w-full px-[var(--vds-space-4)] py-[var(--vds-space-3)]">
+          <div className="min-w-full px-[var(--space-4)] py-[var(--space-3)]">
             {raw ? (
-              <pre className="m-0 whitespace-pre font-[var(--vds-font-code)] text-[length:var(--vds-font-body-lv1)]">
+              <pre className="m-0 whitespace-pre font-[var(--font-code)] text-[length:var(--font-body-lv1)]">
                 {source}
               </pre>
             ) : (
@@ -379,13 +377,13 @@ export function AnswerFormula({
       {!rendered && (
         <p
           role="status"
-          className="mb-0 mt-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]"
+          className="mb-0 mt-[var(--space-2)] text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]"
         >
           {t('answer.formulaError')}
         </p>
       )}
       {children && (
-        <div className="mt-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+        <div className="mt-[var(--space-3)] text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
           {children}
         </div>
       )}

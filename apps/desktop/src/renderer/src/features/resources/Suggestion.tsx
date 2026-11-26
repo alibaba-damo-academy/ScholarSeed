@@ -117,8 +117,8 @@ function TranslationSource({ text }: { text: string }): React.JSX.Element {
     return () => observer.disconnect()
   }, [text])
   return (
-    <div className="border-b border-[var(--vds-divider-default)] bg-[var(--vds-bg-component)] p-[var(--vds-space-4)]">
-      <div className="mb-[var(--vds-space-2)] flex items-center justify-between gap-[var(--vds-space-2)] text-[var(--vds-text-tertiary)]">
+    <div className="border-b border-[var(--divider-default)] bg-[var(--bg-component)] p-[var(--space-4)]">
+      <div className="mb-[var(--space-2)] flex items-center justify-between gap-[var(--space-2)] text-[var(--text-tertiary)]">
         <span>{t('suggestion.original')}</span>
         {collapsible && (
           <Button
@@ -599,8 +599,8 @@ export function ResourceSuggestion({
     <strong
       className={
         integratedInput
-          ? 'cursor-move touch-none px-[var(--vds-space-2)]'
-          : 'flex-1 cursor-move touch-none px-[var(--vds-space-2)]'
+          ? 'cursor-move touch-none px-[var(--space-2)]'
+          : 'flex-1 cursor-move touch-none px-[var(--space-2)]'
       }
       tabIndex={0}
       aria-label={ui('floatingWindow.move', { title: t(LABELS[action]) })}
@@ -677,7 +677,7 @@ export function ResourceSuggestion({
       ref={root}
       data-resource-ai-suggestion
       data-testid="resource-ai-suggestion"
-      className={`fixed z-[var(--vds-z-floating-panel)] flex flex-col overflow-hidden [&>[role=toolbar]]:shrink-0 [&>[role=toolbar]]:flex-wrap ${integratedInput ? 'max-w-[var(--vds-resource-suggestion-max-width)]' : submitted ? 'max-w-[88vw]' : 'max-w-[86vw] [&_[role=toolbar]]:gap-[var(--vds-space-2)] [&_[role=toolbar]>label]:flex-1'}`}
+      className={`fixed z-[var(--z-floating-panel)] flex flex-col overflow-hidden [&>[role=toolbar]]:shrink-0 [&>[role=toolbar]]:flex-wrap ${integratedInput ? 'max-w-[var(--resource-suggestion-max-width)]' : submitted ? 'max-w-[88vw]' : 'max-w-[86vw] [&_[role=toolbar]]:gap-[var(--space-2)] [&_[role=toolbar]>label]:flex-1'}`}
       style={{
         left,
         top,
@@ -728,7 +728,7 @@ export function ResourceSuggestion({
       )}
       {submitted && (output || busy || action === 'translate') && (
         <div
-          className={`flex min-h-0 flex-col cursor-text select-text break-words text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-resource-ai-line-height)] text-[var(--vds-text-primary)]${size ? ' flex-1' : ''}`}
+          className={`flex min-h-0 flex-col cursor-text select-text break-words text-[length:var(--font-body-lv2)] leading-[var(--resource-ai-line-height)] text-[var(--text-primary)]${size ? ' flex-1' : ''}`}
         >
           {action === 'translate' && (
             <ScrollArea
@@ -749,14 +749,14 @@ export function ResourceSuggestion({
                 size
                   ? 'flex min-h-0 flex-1 flex-col'
                   : action === 'translate'
-                    ? 'max-h-[var(--vds-resource-ai-result-height)] shrink-0'
+                    ? 'max-h-[var(--resource-ai-result-height)] shrink-0'
                     : 'min-h-0 max-h-[320px]'
               }
               viewportClassName={
                 size
                   ? 'min-h-0 flex-1'
                   : action === 'translate'
-                    ? 'max-h-[var(--vds-resource-ai-result-height)]'
+                    ? 'max-h-[var(--resource-ai-result-height)]'
                     : 'max-h-[320px]'
               }
               viewportProps={{
@@ -765,9 +765,9 @@ export function ResourceSuggestion({
                   action === 'translate' ? t('suggestion.translation') : t(LABELS[action]),
               }}
             >
-              <div className="p-[var(--vds-space-4)]" data-testid="resource-translation-result">
+              <div className="p-[var(--space-4)]" data-testid="resource-translation-result">
                 {action === 'translate' && (
-                  <div className="mb-[var(--vds-space-2)] text-[var(--vds-text-tertiary)]">
+                  <div className="mb-[var(--space-2)] text-[var(--text-tertiary)]">
                     {t('suggestion.translation')}
                   </div>
                 )}
@@ -798,7 +798,7 @@ export function ResourceSuggestion({
       {error && (
         <div className="shrink-0 p-3">
           <Alert tone="error" description={t(error.key)} />
-          <div className="mt-2 flex gap-[var(--vds-space-2)]">
+          <div className="mt-2 flex gap-[var(--space-2)]">
             <Button size="sm" variant="outline" onClick={() => act.openSettings('models')}>
               {t('suggestion.configure')}
             </Button>
@@ -813,7 +813,7 @@ export function ResourceSuggestion({
       {serviceError && <Alert tone="error" description={serviceError} />}
       {submitted && (
         <div
-          className={`flex shrink-0 items-center justify-between gap-[var(--vds-space-3)] border-t border-[var(--vds-divider-default)] bg-[var(--vds-bg-component)] px-[var(--vds-space-4)] py-[var(--vds-space-3)]${size ? ' flex-wrap' : ''}`}
+          className={`flex shrink-0 items-center justify-between gap-[var(--space-3)] border-t border-[var(--divider-default)] bg-[var(--bg-component)] px-[var(--space-4)] py-[var(--space-3)]${size ? ' flex-wrap' : ''}`}
         >
           {action === 'translate' ? (
             <PromptSettingsGuide
@@ -824,11 +824,11 @@ export function ResourceSuggestion({
               suffix={t('suggestion.promptGuideSuffix')}
             />
           ) : (
-            <span className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
+            <span className="text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]">
               {action === 'polish' ? t('suggestion.pending') : t('suggestion.resultHint')}
             </span>
           )}
-          <div className="ml-auto flex shrink-0 items-center gap-[var(--vds-space-2)]">
+          <div className="ml-auto flex shrink-0 items-center gap-[var(--space-2)]">
             {onAnnotate && action !== 'polish' ? (
               <Button
                 size="sm"
@@ -866,7 +866,7 @@ export function ResourceSuggestion({
         aria-label={ui('floatingWindow.resize')}
         tabIndex={0}
         data-testid="resource-suggestion-resize"
-        className="absolute bottom-0 right-0 h-[var(--vds-space-4)] w-[var(--vds-space-4)] cursor-se-resize touch-none rounded-br-[var(--vds-radius-2)] border-b-[length:var(--vds-border-width-2)] border-r-[length:var(--vds-border-width-2)] border-[var(--vds-divider-default)] focus-visible:shadow-[var(--vds-focus-ring)]"
+        className="absolute bottom-0 right-0 h-[var(--space-4)] w-[var(--space-4)] cursor-se-resize touch-none rounded-br-[var(--radius-2)] border-b-[length:var(--border-width-2)] border-r-[length:var(--border-width-2)] border-[var(--divider-default)] focus-visible:shadow-[var(--focus-ring)]"
         onPointerDown={startResize}
         onPointerMove={moveResize}
         onPointerUp={stopResize}

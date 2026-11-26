@@ -1,15 +1,11 @@
-import { readColors, type ColorRow } from './colors'
-
-export type ThemeColors = { rows: ColorRow[]; canvas: string }
-
 /** Isolated document roots honor :root theme selectors without changing the workbench. */
-export async function readThemeColors(names: readonly string[], mode: 'light' | 'dark'): Promise<ThemeColors> {
+export async function readThemeTokens(names: readonly string[], mode: 'light' | 'dark'): Promise<Record<string, string>> {
   const sources = [...document.querySelectorAll('style, link[rel="stylesheet"]')]
   const frame = document.createElement('iframe')
   frame.hidden = true
   frame.tabIndex = -1
   frame.setAttribute('aria-hidden', 'true')
-  frame.title = `Color inspection: ${mode}`
+  frame.title = `Token inspection: ${mode}`
   document.body.append(frame)
   const pending: Array<() => void> = []
   try {
@@ -32,11 +28,10 @@ export async function readThemeColors(names: readonly string[], mode: 'light' | 
       return Promise.resolve()
     }))
     const computed = frame.contentWindow!.getComputedStyle(doc.documentElement)
-    const read = (name: string): string => computed.getPropertyValue(name)
-    return {
-      rows: readColors(names, read, value => CSS.supports('color', value) || value.includes('gradient(') && CSS.supports('background-image', value)),
-      canvas: read('--vds-bg-gray-default').trim(),
-    }
+    return Object.fromEntries(names.flatMap(name => {
+      const value = computed.getPropertyValue(name).trim()
+      return value ? [[name, value]] : []
+    }))
   } finally {
     pending.forEach(clear => clear())
     frame.remove()

@@ -94,7 +94,6 @@ from service.capabilities.service.skills import (
     save_skill_state,
 )
 from service.chat.active import (
-    RUNTIME_ALLOWED_NETWORK_DOMAINS,
     base_instructions,
     developer_instructions,
 )
@@ -168,7 +167,6 @@ from service.platform.resources import AgentResourceChangeSink
 from service.platform.startup import startup_phase
 from service.platform.storage import filesystem_path
 from service.platform.toolchain import (
-    COMPONENT_CHECK_LAUNCH_ENV,
     CompilerResources,
     ToolchainReadiness,
     ToolchainState,
@@ -668,7 +666,6 @@ class LiveSessionService:
             revision=f"permission:{mode.value}",
             writable_roots=writable_roots,
             local_socket=self._local_socket,
-            network_domains=RUNTIME_ALLOWED_NETWORK_DOMAINS,
         )
 
     def bind_project_resolver(
@@ -1491,7 +1488,6 @@ class LiveSessionService:
             project_id=project_id,
             resource_changes=self._resource_changes,
             local_socket=self._local_socket,
-            network_domains=RUNTIME_ALLOWED_NETWORK_DOMAINS,
             publications=self._publications,
             cards=self._cards,
             activity_observer=self._activity_observer,
@@ -1887,11 +1883,10 @@ class LiveSessionService:
         execution_environment = (
             compiler.prepare_environment(live.runtime_workdir) if compiler else {}
         )
-        component_check_launch = os.environ.get(COMPONENT_CHECK_LAUNCH_ENV)
-        if component_check_launch:
-            execution_environment[COMPONENT_CHECK_LAUNCH_ENV] = component_check_launch
         if live.cli_context is not None:
             execution_environment.update(live.cli_context.environment)
+        if live.observation_context is not None:
+            execution_environment.update(live.observation_context.environment)
         launch_secrets, secret_port = _launch_secret_contract(
             launch_environment,
             tool_environment=download_environment,

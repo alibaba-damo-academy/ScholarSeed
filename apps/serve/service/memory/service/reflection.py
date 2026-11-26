@@ -45,6 +45,31 @@ class MemoryReflection:
         self.scan_events = scan_events
         self.settings = settings
         self.lock = asyncio.Lock()
+        self.task: asyncio.Task | None = None
+
+    def start(self):
+        if self.task is None:
+            self.jobs.closed = False
+            self.task = asyncio.create_task(self.run(), name="memory-reflection")
+
+    async def stop(self):
+        task = self.task
+        if task is not None:
+            if not task.cancelling():
+                task.cancel()
+            await asyncio.wait((task,))
+            if not task.cancelled():
+                task.result()
+            self.task = None
+
+    async def prepare_for_update(self):
+        self.jobs.closed = True
+        if self.task is not None and not self.task.cancelling():
+            self.task.cancel()
+        try:
+            await self.jobs.cancel_jobs(for_update=True)
+        finally:
+            await self.stop()
 
     def busy(self, row):
         session_id = row["session_id"]
@@ -77,7 +102,10 @@ class MemoryReflection:
             unknown = [
                 r
                 for r in registered
-                if r["due_at"] == 0 and not r["pending_release"] and not r["pending_reflection"]
+                if r["due_at"] == 0
+                and not r["pending_release"]
+                and not r["pending_reflection"]
+                and not r["resume_update"]
             ]
             clocks = self.scan_events.last_conversation_activity_times(
                 [r["session_id"] for r in unknown]
@@ -134,7 +162,9 @@ class MemoryReflection:
             return PreparedMemory(next_check=0)
         if not any(self.memory.switches(sid).values()):
             return PreparedMemory()
-        return self.synchronization.prepare(sid, owner, idle_before=None if daily else idle_before)
+        return self.synchronization.prepare(
+            sid, owner, idle_before=None if daily or row["resume_update"] else idle_before
+        )
 
     async def _reflect(self, now=None):
         now = now or datetime.now().astimezone()
@@ -252,6 +282,7 @@ class MemoryReflection:
 
     async def process(self, rows, due_day, idle_before):
         checks = []
+        resumed = []
         daily_rows = []
         for row in rows:
             daily = bool(due_day) or row["pending_release"] or row["pending_reflection"]
@@ -260,7 +291,7 @@ class MemoryReflection:
                 sid, owner = row["session_id"], row["owner"]
                 if plan.batches:
                     # The project, switches or idle clock may change during worker reads.
-                    if not daily:
+                    if not daily and not row["resume_update"]:
                         latest = await self.work(
                             self.synchronization.events.last_conversation_activity_at, sid
                         )
@@ -276,6 +307,8 @@ class MemoryReflection:
                         ):
                             self.synchronization.submit(owner, namespace, sid, snapshot, scopes)
                 checks.append((plan.next_check, sid, row["generation"]))
+                if row["resume_update"] and (plan.batches or plan.next_check != 0):
+                    resumed.append((sid, row["generation"]))
                 if daily:
                     daily_rows.append(row)
             except (ValueError, PermissionError, KeyError):
@@ -285,12 +318,13 @@ class MemoryReflection:
                 if daily:
                     self.versions.defer(row["session_id"], due_day)
                 continue
-        await self.work(self.versions.finish_checks, checks)
+        await self.work(self.versions.finish_checks, checks, resumed)
         return daily_rows
 
     async def run(self):
         while True:
             try:
+                await self.jobs.activities.wait_open()
                 await self.tick()
             except asyncio.CancelledError:
                 raise

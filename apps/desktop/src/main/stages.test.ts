@@ -31,6 +31,7 @@ import {
   decodeSquirrelHandoff,
   readSquirrelHandoff,
   SquirrelSourceVerificationRetry,
+  SquirrelHandoffConflict,
   type SquirrelHandoff,
 } from './squirrel.ts'
 import {
@@ -855,8 +856,7 @@ function fixture(
       if (!committed) {
         events.push('helper')
         const guard = await authorize()
-        if (handoff.current && (!allowInteraction || !mayReplace?.(handoff.current)))
-          throw new Error('handoff exists')
+        if (handoff.current && !mayReplace?.(handoff.current)) throw new Error('handoff exists')
         guard()
         committed = true
       }
@@ -918,6 +918,7 @@ function fixture(
     updateLog: undefined,
     discardOnTerminalSquirrelFailure: () => {},
     ActivationCandidateChanged,
+    SquirrelHandoffConflict,
     PreparedArtifactChangedError: class extends Error {},
     UpdateVerifyError,
     SquirrelSourceVerificationRetry,
@@ -973,7 +974,7 @@ function fixture(
   return { prepare, install, events, progress, nativeSpaceChecks, handoff, environment }
 }
 
-test('preparation retries a restored installation only with a manual request and current failure evidence', async () => {
+test('manual and background preparation both require current restoration evidence', async () => {
   const prior: SquirrelHandoff = {
     version: '0.3.1',
     buildNumber: '202611100001',
@@ -984,7 +985,7 @@ test('preparation retries a restored installation only with a manual request and
   const evidence = { home: '/home', record: { bytes: Buffer.from(JSON.stringify(prior)) } }
   for (const [outcome, expectedChecks] of [
     ['restored', ['inspect', 'recheck']],
-    ['background', []],
+    ['background', ['inspect', 'recheck']],
     ['wrong-home', ['inspect']],
     ['withdrawn', ['inspect', 'recheck']],
     ['record-changed', ['inspect']],
@@ -995,7 +996,22 @@ test('preparation retries a restored installation only with a manual request and
     let nativeProof = true
     let recordMatches = true
     const grant = current.environment.authorizeActivation
+    const owner = current.environment.squirrel
     Object.assign(current.environment, {
+      squirrel: null,
+      autoUpdater: {},
+      SquirrelInstallation: class {
+        constructor(...args: unknown[]) {
+          const replace = args[7] as (prior: SquirrelHandoff) => boolean
+          return {
+            ...owner,
+            prepare: (...input: Parameters<typeof owner.prepare>) => {
+              input[4] = replace
+              return owner.prepare(...input)
+            },
+          }
+        }
+      },
       process: {
         platform: 'darwin',
         execPath: '/App.app/Contents/MacOS/ScholarSeed',
@@ -1011,7 +1027,7 @@ test('preparation retries a restored installation only with a manual request and
       desktopHome: () => '/home',
       squirrelHandoffPath: () => '/home/updates/squirrel.json',
       TERMINAL_RECORD_LIMITS: { handoff: 4096 },
-      inspectRestoredSquirrelInstallation: async (
+      inspectFinishedSquirrelRequest: async (
         cache: string,
         bundle: string,
         app: string,
@@ -1022,10 +1038,11 @@ test('preparation retries a restored installation only with a manual request and
           ['/cache', 'fixture.bundle', '/App.app', prior]
         )
         inspected.push('inspect')
-        return () => {
-          inspected.push('recheck')
-          return nativeProof
-        }
+        return { request: {}, recheck: () => nativeProof }
+      },
+      qualifyMacRetry: (_: unknown, check: () => boolean) => {
+        inspected.push('recheck')
+        return check() ? { close() {} } : undefined
       },
       sameRecord: (_path: string, record: unknown) => record === evidence.record && recordMatches,
       authorizeActivation: async () => {
@@ -1039,9 +1056,10 @@ test('preparation retries a restored installation only with a manual request and
       evidence: { ...evidence, home: outcome === 'wrong-home' ? '/other' : evidence.home },
     }
     const result = await current.prepare(outcome !== 'background', startup)
-    assert.equal(result.ok, outcome === 'restored', `${outcome}: ${result.error ?? ''}`)
+    const permitted = outcome === 'restored' || outcome === 'background'
+    assert.equal(result.ok, permitted, `${outcome}: ${result.error ?? ''}`)
     assert.equal(current.events.includes('grant'), true, outcome)
-    assert.equal(current.events.includes('ready'), outcome === 'restored', outcome)
+    assert.equal(current.events.includes('ready'), permitted, outcome)
     assert.deepEqual(inspected, expectedChecks, outcome)
   }
 })

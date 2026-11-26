@@ -57,6 +57,7 @@ import {
   getModels,
   setPersonalApiProfileEnabled,
   type ProductEvent,
+  type ProductSubagentData,
 } from '../src/renderer/src/api.ts'
 import {
   loadTrashHistory,
@@ -181,6 +182,85 @@ async function replayR1Events(
     }
   }
 }
+
+test('subagent demo replays the same children and continues only the unfinished assignment', async () => {
+  const runtime = await fixture()
+  const instance = 'subagent-demo'
+  const session = 'preview-session'
+  const route = `/api/serve/sessions/${session}`
+  const history = async (): Promise<ProductEvent[]> =>
+    (await runtime.request(`/api/serve/history/${session}`, instance)).body.activity_events
+  const subagents = (events: ProductEvent[]) => events.filter(
+    (event): event is Extract<ProductEvent, { data: ProductSubagentData }> =>
+      event.type.startsWith('subagent_')
+  )
+  try {
+    const reset = await runtime.request('/__preview/reset', instance, {
+      pageId: 'page-conversation',
+      scene: 'conversation-subagents',
+    })
+    assert.equal(reset.status, 200)
+    const first = await runtime.request(`${route}/turns`, instance, {
+      input: [{ type: 'text', text: 'Prepare the literature review.' }],
+    })
+    assert.equal(first.status, 200)
+
+    const deadline = performance.now() + CONVERSATION_STATE_TIMEOUT_MS
+    let prefix = await history()
+    while (!prefix.some((event) => event.type === 'subagent_completed')) {
+      assert.ok(performance.now() < deadline, 'Expected the first subagent to finish independently')
+      await new Promise((resolve) => setTimeout(resolve, CONVERSATION_POLL_MS))
+      prefix = await history()
+    }
+    const started = subagents(prefix).filter((event) => event.type === 'subagent_started')
+    assert.equal(new Set(started.map((event) => event.data.subagent_id)).size, 2)
+    const completed = subagents(prefix).filter((event) => event.type === 'subagent_completed')
+    assert.equal(completed.length, 1)
+    assert.ok(started.every((event) => event.seq < completed[0].seq))
+    assert.ok(started.every((event) => event.turn_id === first.body.turn_id))
+    await replayR1Events(runtime, instance, session, prefix.filter((event) => event.seq > started[0].seq), started[0].seq)
+    assert.equal((await runtime.request(`${route}/interrupt`, instance, {})).status, 200)
+    const stopped = subagents(await history()).filter((event) => event.type === 'subagent_interrupted')
+    assert.equal(stopped.length, 1)
+    assert.notEqual(stopped[0].data.subagent_id, completed[0].data.subagent_id)
+
+    const resumed = await runtime.request(`${route}/turns`, instance, {
+      input: [{ type: 'text', text: 'Continue the review.' }],
+    })
+    assert.equal(resumed.status, 200)
+    await waitPreviewSession(runtime, instance, session, 'completed')
+    const events = await history()
+    const resumedStarts = subagents(events).filter((event) =>
+      event.type === 'subagent_started' && event.turn_id === resumed.body.turn_id
+    )
+    assert.equal(resumedStarts.length, 1)
+    assert.equal(resumedStarts[0].data.display_name, stopped[0].data.display_name)
+    assert.notEqual(resumedStarts[0].data.subagent_id, stopped[0].data.subagent_id)
+    assert.equal(events.filter((event) => event.type === 'user_message').length, 2)
+
+    const fresh = await runtime.request(`${route}/turns`, instance, {
+      input: [{ type: 'text', text: 'Start a different review.' }],
+    })
+    assert.equal(fresh.status, 200)
+    assert.equal((await runtime.request(`${route}/interrupt`, instance, {})).status, 200)
+    const retry = await runtime.request(`${route}/turns`, instance, {
+      input: [{ type: 'text', text: 'Continue the review.' }],
+    })
+    assert.equal(retry.status, 200)
+    const retryDeadline = performance.now() + CONVERSATION_STATE_TIMEOUT_MS
+    let retried = await history()
+    while (!retried.some((event) => event.turn_id === retry.body.turn_id && event.type === 'message_delta')) {
+      assert.ok(performance.now() < retryDeadline, 'Expected progress from the restarted assignments')
+      await new Promise((resolve) => setTimeout(resolve, CONVERSATION_POLL_MS))
+      retried = await history()
+    }
+    const retryEvents = retried.filter((event) => event.turn_id === retry.body.turn_id)
+    assert.equal(retryEvents.filter((event) => event.type === 'subagent_started').length, 2)
+    assert.ok(JSON.stringify(retryEvents.find((event) => event.type === 'message_delta')).includes('两项独立任务正在并行处理'))
+  } finally {
+    runtime.close()
+  }
+})
 
 for (const toolPolicy of ['delayed', 'failed'] as const) {
   test(`R1 tool ${toolPolicy} preserves pending progress and completes the same tool and turn`, async () => {

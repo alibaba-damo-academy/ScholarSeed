@@ -205,7 +205,7 @@ function Fixture(): JSX.Element {
         <div
           ref={panel}
           data-testid="floating-fixture-panel"
-          className="absolute bottom-4 right-4 flex w-96 gap-2 rounded border bg-[var(--vds-bg-white-default)] p-3"
+          className="absolute bottom-4 right-4 flex w-96 gap-2 rounded border bg-[var(--bg-white-default)] p-3"
         >
           <Input
             aria-label="Draft"

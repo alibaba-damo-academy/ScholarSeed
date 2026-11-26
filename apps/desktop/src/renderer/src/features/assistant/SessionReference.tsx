@@ -19,7 +19,7 @@ export function SessionReference({
   return (
     <SentReferenceAttachment
       variant="text"
-      className="[&>span:last-of-type]:!text-[var(--vds-brand-bg-default)] hover:[&>span:last-of-type]:!text-[var(--vds-brand-bg-hover)]"
+      className="[&>span:last-of-type]:!text-[var(--brand-bg-default)] hover:[&>span:last-of-type]:!text-[var(--brand-bg-hover)]"
       disabled={!sourceId}
       onOpen={sourceId ? () => void act.openSession(sourceId) : undefined}
       icon={<MessageCircle size={12} strokeWidth={1.5} />}

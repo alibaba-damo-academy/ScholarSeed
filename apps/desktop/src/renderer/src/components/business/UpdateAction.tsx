@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { updateCandidateKey, type UpdateSnapshot } from '../../../../updates'
+import { Feedback } from './Feedback'
 import {
   matchesRestartConfirmation,
   runLatestUpdateAction,
@@ -28,6 +29,33 @@ import {
 interface UpdateActionProps extends Omit<ButtonProps, 'onClick'> {
   state: UpdateSnapshot | null
   onAction?: () => void
+}
+
+export function UpdateRecoveryFeedback(
+  props: Pick<ButtonProps, 'className' | 'size'>
+): React.JSX.Element {
+  const { t } = useTranslation('account')
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button
+        {...props}
+        variant="outline"
+        data-testid="update-recovery-feedback"
+        onClick={() => setOpen(true)}
+      >
+        {t('update.reportIssue')}
+      </Button>
+      {open && (
+        <Feedback
+          phone=""
+          sessionId={null}
+          initialDescription={t('update.handoffReport')}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  )
 }
 
 export function UpdateAction({ state, onAction, ...props }: UpdateActionProps): React.JSX.Element {
@@ -122,8 +150,8 @@ export function UpdateAction({ state, onAction, ...props }: UpdateActionProps): 
           aria-labelledby={titleId}
           aria-describedby={descriptionId}
           data-testid="update-restart-confirmation"
-          className="!z-[var(--vds-z-update-confirmation)]"
-          overlayClassName="!z-[var(--vds-z-update-confirmation-overlay)]"
+          className="!z-[var(--z-update-confirmation)]"
+          overlayClassName="!z-[var(--z-update-confirmation-overlay)]"
         >
           <AlertDialogHeader>
             <AlertDialogTitle id={titleId}>{t('update.confirmRestartTitle')}</AlertDialogTitle>

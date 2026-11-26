@@ -17,7 +17,7 @@ const STATUS_DOT: Record<string, string> = {
   failed: 'var(--c-tension)',
   lost: 'var(--c-tension)',
   timed_out: 'var(--c-tension)',
-  cancelled: 'var(--text-3)',
+  cancelled: 'var(--legacy-text-3)',
 }
 const KIND_KEYS = {
   bash: 'strip.kind.bash',
@@ -38,7 +38,7 @@ const STATUS_KEYS = {
   cancelled: 'strip.status.cancelled',
 } as const
 const STATUS_STRIP_CLASS_NAME =
-  'flex items-center gap-[14px] px-[2px] pb-[7px] text-[10px] text-[var(--text-3)]'
+  'flex items-center gap-[14px] px-[2px] pb-[7px] text-[10px] text-[var(--legacy-text-3)]'
 const STATUS_INLINE_CLASS_NAME = 'flex items-center gap-[5px]'
 const STATUS_DOT_CLASS_NAME = 'size-[6px] flex-none rounded-full'
 const STATUS_DOT_PULSE_CLASS_NAME =
@@ -48,11 +48,11 @@ const BACKGROUND_BUTTON_CLASS_NAME =
   'flex cursor-pointer items-center gap-[5px] border-0 bg-transparent [padding:0] font-[inherit] text-[inherit] shadow-none'
 const BACKGROUND_CARET_CLASS_NAME = 'text-[8px]'
 const BACKGROUND_MENU_CLASS_NAME =
-  'absolute bottom-[150%] left-[var(--vds-space-0)] z-[var(--vds-z-inline-flyout)] min-w-[240px] max-w-[360px] rounded-[9px] border border-[var(--border)] bg-[var(--bg-2)] py-[7px] shadow-[0_6px_24px_rgba(10,9,6,0.18)]'
+  'absolute bottom-[150%] left-[var(--space-0)] z-[var(--z-inline-flyout)] min-w-[240px] max-w-[360px] rounded-[9px] border border-[var(--border)] bg-[var(--bg-2)] py-[7px] shadow-[0_6px_24px_rgba(10,9,6,0.18)]'
 const BACKGROUND_ROW_CLASS_NAME = 'flex items-center gap-[7px] px-[11px] py-[4px]'
-const BACKGROUND_KIND_CLASS_NAME = 'flex-none text-[10.5px] text-[var(--text-2)]'
+const BACKGROUND_KIND_CLASS_NAME = 'flex-none text-[10.5px] text-[var(--legacy-text-2)]'
 const BACKGROUND_LABEL_CLASS_NAME =
-  'overflow-hidden text-ellipsis whitespace-nowrap text-[10px] text-[var(--text-3)]'
+  'overflow-hidden text-ellipsis whitespace-nowrap text-[10px] text-[var(--legacy-text-3)]'
 const BACKGROUND_STATUS_CLASS_NAME = 'ml-auto flex-none text-[9.5px]'
 const MEMORY_LABEL_CLASS_NAME = 'text-[var(--c-experience)]'
 const CONSTRAINT_LABEL_CLASS_NAME = 'text-[var(--c-opinion)]'
@@ -126,7 +126,9 @@ export function StatusStrip(): React.JSX.Element | null {
                 return (
                   <div key={task.id} className={BACKGROUND_ROW_CLASS_NAME}>
                     <Dot
-                      color={STATUS_DOT[task.status] || STATUS_DOT[task.event] || 'var(--text-3)'}
+                      color={
+                        STATUS_DOT[task.status] || STATUS_DOT[task.event] || 'var(--legacy-text-3)'
+                      }
                       pulse={!task.terminal}
                     />
                     <span className={BACKGROUND_KIND_CLASS_NAME}>
@@ -135,7 +137,7 @@ export function StatusStrip(): React.JSX.Element | null {
                     <span className={BACKGROUND_LABEL_CLASS_NAME}>{task.label || task.id}</span>
                     <span
                       className={BACKGROUND_STATUS_CLASS_NAME}
-                      style={{ color: STATUS_DOT[task.status] || 'var(--text-3)' }}
+                      style={{ color: STATUS_DOT[task.status] || 'var(--legacy-text-3)' }}
                     >
                       {statusKey ? t(statusKey) : status}
                     </span>

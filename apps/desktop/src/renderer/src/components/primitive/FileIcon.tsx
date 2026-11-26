@@ -27,7 +27,7 @@ import music from '../../assets/fileIcon/fill-file-music-l.svg'
 import folder from '../../assets/fileIcon/fill-file-folder-l.svg'
 import { fileIconKind, type FileIconKind } from './utils'
 
-export const FILE_FALLBACK_ICON_CLASS_NAME = '!size-3/4 text-[var(--vds-icon-outline-default)]'
+export const FILE_FALLBACK_ICON_CLASS_NAME = '!size-3/4 text-[var(--icon-outline-default)]'
 
 interface FileIconProps extends HTMLAttributes<HTMLSpanElement> {
   size?: number | string
@@ -76,7 +76,7 @@ function assetIcon(kind: keyof typeof FILE_ICON_ASSETS): ComponentType<FileIconP
       <span
         aria-hidden="true"
         {...props}
-        className={`inline-flex size-[var(--vds-icon-8)] shrink-0 items-center justify-center align-middle ${className}`}
+        className={`inline-flex size-[var(--icon-8)] shrink-0 items-center justify-center align-middle ${className}`}
         style={size === undefined ? style : { width: size, height: size, ...style }}
       >
         <img alt="" className="size-full object-contain" src={FILE_ICON_ASSETS[kind]} />
@@ -104,7 +104,7 @@ function DocumentIcon({
     <span
       {...props}
       aria-hidden="true"
-      className={`inline-flex size-[var(--vds-icon-8)] shrink-0 items-center justify-center align-middle ${className}`}
+      className={`inline-flex size-[var(--icon-8)] shrink-0 items-center justify-center align-middle ${className}`}
       style={size === undefined ? style : { width: size, height: size, ...style }}
     >
       <Icon className="size-full" strokeWidth={strokeWidth} />

@@ -73,8 +73,8 @@ const FILE_CATEGORIES = [
   },
 ] as const
 const DIALOG_CLASS =
-  'ob-dialog !z-[var(--vds-z-modal)] !w-max !max-w-[var(--vds-onboarding-card-width)] max-h-[var(--vds-onboarding-card-height)] overflow-y-auto'
-const OVERLAY_CLASS = 'ob-overlay !z-[var(--vds-z-overlay)]'
+  'ob-dialog !z-[var(--z-modal)] !w-max !max-w-[var(--onboarding-card-width)] max-h-[var(--onboarding-card-height)] overflow-y-auto'
+const OVERLAY_CLASS = 'ob-overlay !z-[var(--z-overlay)]'
 
 function Spotlight({
   step,
@@ -149,7 +149,7 @@ function Spotlight({
   return (
     <>
       <svg
-        className="ob-mask pointer-events-none fixed inset-0 z-[var(--vds-z-overlay)] h-full w-full"
+        className="ob-mask pointer-events-none fixed inset-0 z-[var(--z-overlay)] h-full w-full"
         aria-hidden
       >
         <defs>
@@ -168,7 +168,7 @@ function Spotlight({
             ))}
           </mask>
         </defs>
-        <rect width="100%" height="100%" fill="var(--vds-bg-mask)" mask={`url(#${maskId})`} />
+        <rect width="100%" height="100%" fill="var(--bg-mask)" mask={`url(#${maskId})`} />
       </svg>
       <Dialog
         open
@@ -181,10 +181,10 @@ function Spotlight({
           hideCloseButton
           data-ob="guide-card"
           overlayClassName={`${OVERLAY_CLASS} !bg-transparent`}
-          className={`${step.id.startsWith('project-') ? DIALOG_CLASS.replace('!w-max', '!w-[var(--vds-onboarding-project-width)]') : DIALOG_CLASS} !left-[var(--ob-left)] !top-[var(--ob-top)] ![transform:none]`}
+          className={`${step.id.startsWith('project-') ? DIALOG_CLASS.replace('!w-max', '!w-[var(--onboarding-project-width)]') : DIALOG_CLASS} !left-[var(--ob-left)] !top-[var(--ob-top)] ![transform:none]`}
           style={style}
         >
-          <div className="ob-card grid gap-[var(--vds-space-4)]">{children}</div>
+          <div className="ob-card grid gap-[var(--space-4)]">{children}</div>
         </DialogContent>
       </Dialog>
     </>
@@ -459,15 +459,15 @@ export function OnboardingHost({ blocked }: { blocked: boolean }): React.JSX.Ele
             <DialogHeader>
               <DialogTitle>{t(OB_COPY.center)}</DialogTitle>
             </DialogHeader>
-            <div className="ob-list grid gap-[var(--vds-space-4)]">
+            <div className="ob-list grid gap-[var(--space-4)]">
               {ONBOARDING_GROUPS.filter((key) => key !== 'project').map((key) => (
                 <div
                   key={key}
-                  className="ob-row flex flex-wrap items-center gap-[var(--vds-space-3)] border-b border-[var(--vds-divider-default)] py-[var(--vds-space-3)]"
+                  className="ob-row flex flex-wrap items-center gap-[var(--space-3)] border-b border-[var(--divider-default)] py-[var(--space-3)]"
                 >
                   <div className="ob-label min-w-0 flex-1">
                     <strong>{t(OB_COPY[key].name)}</strong>
-                    <p className="m-0 text-[var(--vds-text-secondary)]">
+                    <p className="m-0 text-[var(--text-secondary)]">
                       {t(OB_COPY[key].descriptionKey)}
                     </p>
                   </div>
@@ -505,7 +505,7 @@ export function OnboardingHost({ blocked }: { blocked: boolean }): React.JSX.Ele
                 </div>
               ))}
             </div>
-            <div className="ob-footer mt-[var(--vds-space-4)] flex flex-wrap items-center justify-between gap-[var(--vds-space-3)]">
+            <div className="ob-footer mt-[var(--space-4)] flex flex-wrap items-center justify-between gap-[var(--space-3)]">
               <Button
                 variant="ghost"
                 data-ob="guide-reset"
@@ -522,32 +522,32 @@ export function OnboardingHost({ blocked }: { blocked: boolean }): React.JSX.Ele
       {spotlightVisible && step && stepCopy && (
         <Spotlight step={step} ready={snapshot.ready} onSkip={skip}>
           <DialogTitle>{t(stepCopy.titleKey)}</DialogTitle>
-          <p className="ob-body m-0 text-[var(--vds-text-secondary)]">{t(stepCopy.body)}</p>
+          <p className="ob-body m-0 text-[var(--text-secondary)]">{t(stepCopy.body)}</p>
           {step.id === 'project-files' && (
-            <div className="grid gap-[var(--vds-space-2)]">
+            <div className="grid gap-[var(--space-2)]">
               {FILE_CATEGORIES.map(({ anchor, titleKey, bodyKey }) => (
                 <Button
                   key={anchor}
                   variant="ghost"
                   size="content"
-                  className="!justify-start !whitespace-normal !text-left !p-[var(--vds-space-3)] !bg-[var(--vds-surface-muted)] hover:!bg-[var(--vds-brand-light-bg-default)] focus-visible:!bg-[var(--vds-brand-light-bg-default)]"
+                  className="!justify-start !whitespace-normal !text-left !p-[var(--space-3)] !bg-[var(--surface-muted)] hover:!bg-[var(--brand-light-bg-default)] focus-visible:!bg-[var(--brand-light-bg-default)]"
                   onMouseEnter={() => activateCategory(anchor)}
                   onFocus={() => activateCategory(anchor)}
                   onClick={() => activateCategory(anchor)}
                 >
-                  <span className="grid gap-[var(--vds-space-1)]">
+                  <span className="grid gap-[var(--space-1)]">
                     <strong>{t(titleKey)}</strong>
-                    <span className="text-[var(--vds-text-secondary)]">{t(bodyKey)}</span>
+                    <span className="text-[var(--text-secondary)]">{t(bodyKey)}</span>
                   </span>
                 </Button>
               ))}
             </div>
           )}
-          <div className="ob-footer flex flex-wrap items-center justify-between gap-[var(--vds-space-4)]">
-            <span className="ob-count text-[var(--vds-text-tertiary)]">
+          <div className="ob-footer flex flex-wrap items-center justify-between gap-[var(--space-4)]">
+            <span className="ob-count text-[var(--text-tertiary)]">
               {t(OB_COPY.step, { current: snapshot.index + 1, total: snapshot.steps.length })}
             </span>
-            <div className="ob-buttons flex max-w-full flex-wrap justify-end gap-[var(--vds-space-2)]">
+            <div className="ob-buttons flex max-w-full flex-wrap justify-end gap-[var(--space-2)]">
               {group === 'project' && snapshot.index > 0 && (
                 <Button
                   variant="ghost"
@@ -561,7 +561,7 @@ export function OnboardingHost({ blocked }: { blocked: boolean }): React.JSX.Ele
               )}
               <Button
                 variant="ghost"
-                className="ob-dismiss !text-[var(--vds-text-tertiary)]"
+                className="ob-dismiss !text-[var(--text-tertiary)]"
                 onClick={skip}
               >
                 {t(OB_COPY.skip)}

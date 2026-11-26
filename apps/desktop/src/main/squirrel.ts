@@ -24,6 +24,8 @@ const HANDOFF_FILE = 'squirrel.json'
 export function squirrelHandoffRecordPath(home: string): string {
   return join(home, UPDATE_STATE_DIRECTORY, HANDOFF_FILE)
 }
+
+export class SquirrelHandoffConflict extends Error {}
 export function validSquirrelBundleId(bundle: string): boolean {
   return typeof bundle === 'string' && /^[A-Za-z0-9.-]+$/.test(bundle)
 }
@@ -666,7 +668,8 @@ export class SquirrelInstallation {
         if (this.nativeFailed || this.detached) throw new Error('Squirrel initialization failed')
         this.mutateRecord((write) => {
           const prior = readSquirrelHandoff(this.recordPath)
-          if (!prior && mayReplaceHandoff) throw new Error('Squirrel handoff disappeared')
+          if (!prior && mayReplaceHandoff)
+            throw new SquirrelHandoffConflict('Squirrel handoff disappeared')
           let replacement: boolean | SquirrelNativeRequest | undefined
           if (prior) {
             const replaceable =
@@ -685,7 +688,7 @@ export class SquirrelInstallation {
                 ? this.mayReplaceHandoff(prior)
                 : replaceableHandoff(prior, allowInteraction) && mayReplaceHandoff?.(prior))
             if (!replacement || (prior.state === 'installing' && replacement === true))
-              throw new Error('Squirrel handoff already exists')
+              throw new SquirrelHandoffConflict('Squirrel handoff already exists')
           }
           guard()
           const requested: SquirrelHandoff = {

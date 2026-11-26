@@ -107,14 +107,14 @@ function Preview(): React.JSX.Element {
     setSource(new File([blob], 'preview.png', { type: 'image/png' }))
   }
   return (
-    <main className="min-h-screen bg-[var(--vds-bg-page)] p-[var(--vds-space-8)] text-[var(--vds-text-primary)]">
+    <main className="min-h-screen bg-[var(--bg-page)] p-[var(--space-8)] text-[var(--text-primary)]">
       <h1>问题反馈 · 交互验收</h1>
       <p>
         组件预览：点击下面的页面操作，观察右下角步骤更新。截图为示例图片，提交为模拟回执，不会上传后台。
       </p>
       <div
         data-feedback-recorder-root="preview-controls"
-        className="flex flex-wrap gap-[var(--vds-space-2)]"
+        className="flex flex-wrap gap-[var(--space-2)]"
       >
         <Button
           variant="outline"
@@ -137,7 +137,7 @@ function Preview(): React.JSX.Element {
           {fail ? '模拟提交失败' : '模拟提交成功'}
         </Button>
       </div>
-      <section className="mt-[var(--vds-space-8)] flex flex-wrap gap-[var(--vds-space-3)]">
+      <section className="mt-[var(--space-8)] flex flex-wrap gap-[var(--space-3)]">
         {['项目总览', '新任务', '搜索文献', '项目文件', '文献库', '任务列表'].map((name) => (
           <Button key={name} variant="secondary" onClick={() => setPage(name)}>
             {name}
@@ -146,7 +146,7 @@ function Preview(): React.JSX.Element {
       </section>
       <h2>{page}</h2>
       {!exited && !source && !review && (
-        <div className="relative z-[var(--vds-z-feedback-recorder)]">
+        <div className="relative z-[var(--z-feedback-recorder)]">
           <Capture
             capturing={shutter.busy}
             error=""

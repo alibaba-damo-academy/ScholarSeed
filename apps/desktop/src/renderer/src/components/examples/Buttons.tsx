@@ -1,3 +1,4 @@
+import { sizeOptions } from './Sizes'
 import { useState, type ReactNode } from 'react'
 import { RotateCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -47,13 +48,6 @@ const BUTTON_DESCRIPTIONS = {
   multiline: 'buttonPreview.descriptions.multiline',
   dropzone: 'buttonPreview.descriptions.dropzone',
   navigation: 'buttonPreview.descriptions.navigation',
-} as const
-const BUTTON_SIZES = {
-  xs: 'buttonPreview.sizeLabels.xs',
-  sm: 'buttonPreview.sizeLabels.sm',
-  md: 'buttonPreview.sizeLabels.md',
-  standard: 'buttonPreview.sizeLabels.standard',
-  lg: 'buttonPreview.sizeLabels.lg',
 } as const
 const BUTTON_STATES = {
   normal: 'buttonPreview.stateLabels.normal',
@@ -127,7 +121,7 @@ export function ButtonPair({ id }: { id: (typeof BUTTON_PAIRS)[number]['id'] }):
   const { t } = useTranslation('examples')
   const pair = BUTTON_PAIRS.find((pair) => pair.id === id)!
   return (
-    <div className="flex flex-wrap items-center justify-center gap-[var(--vds-space-2)]">
+    <div className="flex flex-wrap items-center justify-center gap-[var(--space-2)]">
       {pair.variants.map((variant, index) => (
         <Button key={variant} variant={variant}>
           {t(pair.labels[index])}
@@ -163,7 +157,7 @@ export function ButtonSample({
         : t('buttonPreview.actions.save')
   return (
     <div
-      className="flex min-w-0 flex-wrap items-center justify-center gap-[var(--vds-space-3)]"
+      className="flex min-w-0 flex-wrap items-center justify-center gap-[var(--space-3)]"
       data-testid="button-sample"
       data-variant={scene}
       data-size={size}
@@ -196,14 +190,14 @@ export function ButtonSample({
       ) : scene === 'dropzone' ? (
         <Button {...props} size="content" variant="dropzone" className="min-h-24 min-w-48 flex-col">
           <span>{t('buttonPreview.actions.choose')}</span>
-          <span className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+          <span className="text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
             {t('buttonPreview.actions.chooseHelp')}
           </span>
         </Button>
       ) : scene === 'navigation' ? (
         <NavigationButton
           disabled={state === 'disabled'}
-          className="w-[var(--vds-project-selector-width)]"
+          className="w-[var(--project-selector-width)]"
           label={t('elements.long')}
           title={t('elements.long')}
         />
@@ -238,7 +232,7 @@ export function ButtonScenes({ reference }: { reference?: SceneReference }): Rea
         }))
       : content
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-5)]">
+    <div className="grid min-w-0 gap-[var(--space-5)]">
       <ExampleCategories
         label={t('detail.classification')}
         value={dimension}
@@ -258,10 +252,10 @@ export function ButtonScenes({ reference }: { reference?: SceneReference }): Rea
           <ExampleChoice
             label={t('buttonPreview.controls.size')}
             value={size}
-            options={SIZES.map((value) => ({ value, label: t(BUTTON_SIZES[value]) }))}
+            options={sizeOptions(t, 'control', SIZES)}
             onChange={(value) => setSize(SIZES.find((item) => item === value) ?? 'standard')}
           />
-          <div className="flex items-center gap-[var(--vds-space-2)]">
+          <div className="flex items-center gap-[var(--space-2)]">
             <span>{t('buttonPreview.controls.state')}</span>
             <Select
               size="sm"

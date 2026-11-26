@@ -612,7 +612,8 @@ export function useFloatingContentStyle(
   style?: CSSProperties,
   side: FloatingSide = 'auto',
   align: FloatingAlign = 'start',
-  horizontalAnchorRef?: RefObject<HTMLElement | null>
+  horizontalAnchorRef?: RefObject<HTMLElement | null>,
+  sideBoundaryRef?: RefObject<HTMLElement | null>
 ): CSSProperties | undefined {
   const { open, position } = context
   const floatingStyle = useTrackedFloatingStyle(
@@ -620,7 +621,7 @@ export function useFloatingContentStyle(
     open,
     side,
     align,
-    undefined,
+    sideBoundaryRef,
     horizontalAnchorRef
   )
 
