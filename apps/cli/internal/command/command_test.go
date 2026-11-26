@@ -65,11 +65,83 @@ func TestUsageRecovery(t *testing.T) {
 		{[]string{"history", "list", "--bad"}, "scholarseed-cli history list --help"},
 		{[]string{"history", "list", "--call-id", "invalid"}, "scholarseed-cli history list --help"},
 		{[]string{"history", "list", "--stdin", "--json", "{}"}, "scholarseed-cli history list --help"},
+		{[]string{"plugin", "verify-render", "--request-file", "render.json"}, "scholarseed-cli plugin verify-render --help"},
 	} {
 		exit, stdout, stderr := invoke(tt.args...)
 		if exit != 2 || stdout != "" || !strings.Contains(stderr, "Run "+tt.help+".") {
 			t.Errorf("%v returned %d, %q, %q", tt.args, exit, stdout, stderr)
 		}
+	}
+}
+
+func TestRenderHelpAndHostRequirement(t *testing.T) {
+	t.Setenv(catalog.Load().Wire.ContextEnv, "")
+	t.Setenv(renderLaunchEnv, "")
+	exit, help, stderr := invoke("plugin", "verify-render", "--help")
+	if exit != 0 || stderr != "" ||
+		!strings.Contains(help, "--request-file") || !strings.Contains(help, "--output-dir") {
+		t.Fatalf("render help returned %d, %q, %q", exit, help, stderr)
+	}
+	exit, stdout, stderr := invoke("plugin", "verify-render", "--request-file", "render.json", "--output-dir", "result")
+	if exit != 2 || stdout != "" || !strings.Contains(stderr, "Desktop component verification is unavailable") {
+		t.Fatalf("render without Desktop returned %d, %q, %q", exit, stdout, stderr)
+	}
+}
+
+func TestHostedRenderRequiresItsGrantEvenWhenLegacyLauncherIsConfigured(t *testing.T) {
+	t.Setenv(renderLaunchEnv, `["/launcher"]`)
+	t.Setenv(catalog.Load().Wire.ContextEnv, filepath.Join(t.TempDir(), "missing.json"))
+	exit, stdout, stderr := invoke("plugin", "verify-render", "--request-file", "render.json", "--output-dir", "result")
+	if exit != 2 || stdout != "" || !strings.Contains(stderr, "bridge_context_unavailable") {
+		t.Fatalf("render with missing turn grant returned %d, %q, %q", exit, stdout, stderr)
+	}
+}
+
+func TestRenderRejectsSingleSelectorBeforeReadingPackage(t *testing.T) {
+	wire := catalog.Load().Wire
+	workspace, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(workspace, 0700); err != nil {
+		t.Fatal(err)
+	}
+	grantPath := filepath.Join(workspace, "context.json")
+	grant, err := json.Marshal(client.Grant{
+		Version: wire.ContextVersion, SessionID: "render-test", Token: "test-token", Workdir: workspace,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(grantPath, grant, 0600); err != nil {
+		t.Fatal(err)
+	}
+	request := filepath.Join(workspace, "render.json")
+	if err := os.WriteFile(request, []byte(`{
+        "package":"missing.zip","component":"card","data":{},"readySelector":"h1",
+        "checks":[{"name":"alignment","selectors":[".stage"],"tolerance":1}]
+    }`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	output := filepath.Join(workspace, "result")
+	for _, entry := range []struct{ name, context string }{
+		{"standalone", ""}, {"hosted", grantPath},
+	} {
+		t.Run(entry.name, func(t *testing.T) {
+			t.Setenv(wire.ContextEnv, entry.context)
+			launcher, err := json.Marshal([]string{filepath.Join(workspace, "unused-launcher.exe")})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv(renderLaunchEnv, string(launcher))
+			exit, stdout, stderr := invoke("plugin", "verify-render", "--request-file", request, "--output-dir", output)
+			if exit != 2 || stdout != "" || !strings.Contains(stderr, "checks[0].selectors requires at least two CSS selectors (got 1)") {
+				t.Fatalf("expected an actionable request error; got exit %d, stdout %q, stderr %q", exit, stdout, stderr)
+			}
+			if _, err := os.Stat(output); !os.IsNotExist(err) {
+				t.Fatalf("invalid request should not create output: %v", err)
+			}
+		})
 	}
 }
 
@@ -168,6 +240,52 @@ func TestContextFileSelection(t *testing.T) {
 			var result struct{ Error string }
 			if exit != 1 || stderr != "" || json.Unmarshal([]byte(stdout), &result) != nil || result.Error != tt.code {
 				t.Fatalf("want %q, got exit %d, stdout %q, stderr %q", tt.code, exit, stdout, stderr)
+			}
+		})
+	}
+}
+
+func TestObservationContextSelectionDoesNotFallBackToGeneric(t *testing.T) {
+	registry := catalog.Load()
+	var op catalog.Operation
+	for _, candidate := range registry.Operations {
+		if candidate.Capability == "task" && candidate.Name == "observe" {
+			op = candidate
+		}
+	}
+	workspace, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(workspace, 0700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(workspace, "observe.json")
+	raw, err := json.Marshal(client.Grant{Version: registry.Wire.ContextVersion,
+		SessionID: "turn", Token: "read-only", Workdir: workspace, ContextEnv: op.ContextEnv})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name, observation, generic, code string
+		args                             []string
+	}{
+		{"dedicated default", path, "", "bridge_address_invalid", nil},
+		{"no generic fallback", "", path, "bridge_context_unavailable", nil},
+		{"explicit dedicated", "", "", "bridge_address_invalid", []string{"--context-file", path}},
+		{"invalid explicit wins", path, "", "bridge_context_unavailable", []string{"--context-file", path + ".missing"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv(op.ContextEnv, tt.observation)
+			t.Setenv(registry.Wire.ContextEnv, tt.generic)
+			args := append([]string{"task", "observe"}, tt.args...)
+			exit, stdout, stderr := invoke(args...)
+			var result struct{ Error string }
+			if exit != 1 || stderr != "" || json.Unmarshal([]byte(stdout), &result) != nil || result.Error != tt.code {
+				t.Fatalf("want %q, got exit %d stdout %q stderr %q", tt.code, exit, stdout, stderr)
 			}
 		})
 	}

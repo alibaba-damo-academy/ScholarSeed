@@ -852,6 +852,19 @@ test('uses one stable activity identity for every subagent lifecycle update', ()
   assert.equal(changed.data.activity_id, 'agent-1')
   assert.equal(changed.data.details?.recent_activity, 'web_search')
   assert.equal(changed.data.details?.last_observed_at, 15000)
+
+  const native = projectNativeActivityEvent([], started)
+  const stopped = settleInterruptedActivities(native, base.turn_id, 17_000)
+  assert.equal(stopped[0].kind === 'native_activity' && stopped[0].nativeStatus, 'unconfirmed')
+  const interrupted = projectSubagentActivity({
+    ...base,
+    seq: 4,
+    ts: 21,
+    item_id: 'interrupted-event',
+    type: 'subagent_interrupted',
+  })
+  const confirmed = projectNativeActivityEvent(stopped, interrupted)
+  assert.equal(confirmed[0].kind === 'native_activity' && confirmed[0].nativeStatus, 'interrupted')
 })
 
 test('replays ordered subagent stages and updates one public summary without raw reasoning', () => {

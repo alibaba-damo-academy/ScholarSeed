@@ -7,6 +7,9 @@ import copy
 import json
 import time
 from pathlib import Path
+from publication_files import source_bundle
+from native_table_layout import inspect_native_tables
+from native_asset_checks import inspect_chapter_figures, inspect_native_assets
 
 from abstract_contract import (
     ABSTRACT_CHAPTER_GUIDANCE,
@@ -45,6 +48,10 @@ from templates import LATEX_AUTHORING_GUIDANCE
 from usage import WRITING_STAGES, accumulate, summarize
 from writing_contract import digest, read_request, section_label
 from writing_prompt_guidance import MANUSCRIPT_WRITING_GUIDANCE, TASK_GUIDANCE
+
+from load_model_config import load_stage_config
+from observation import observe as observe_owner, load_context, OBSERVE_TIMEOUT_SECONDS
+from rendering import (active as render_active, FIGURE_RENDERING, FIGURE_REPORT, FIGURE_WAIT_TIMEOUT_KEY, FIGURE_WAIT_TIMEOUT_SECONDS, WAITING_FIGURE_DISPATCH, POLL_SECONDS)
 
 PUBLISH_ACTION = (
     "After inspecting v2 and before workflow publish, read host update_plan/get and finish the actual writing step. "
@@ -444,18 +451,95 @@ def prepare_packets(ws, contract, outline, assets, cards, keys, task, spec):
     return entries
 
 
-async def generate(workspace, chapter_cfg=None, refine_cfg=None, client=None):
+async def generate(workspace,chapter_cfg=None,refine_cfg=None,client=None,execution_ref=None):
     if is_quick(workspace):
-        return await generate_quick(workspace, config=chapter_cfg, client=client)
-    ws = Path(workspace).resolve()
-    internal = ws / "05_generation/_internal"
-    internal.mkdir(parents=True, exist_ok=True)
-    with file_lock(internal / "chapter_pipeline.lock"):
-        return await _generate(ws, chapter_cfg, refine_cfg, client)
+        return await generate_quick(workspace,config=chapter_cfg,client=client)
+    ws=Path(workspace).resolve();internal=ws/'05_generation/_internal'
+    expected_context = load_context(ws) if execution_ref else None
+    internal.mkdir(parents=True,exist_ok=True)
+    with file_lock(internal/'chapter_pipeline.lock'):
+        return await _generate(ws,chapter_cfg,refine_cfg,client,execution_ref,expected_context)
 
 
-async def _generate(ws, chapter_cfg, refine_cfg, client):
-    from load_model_config import load_stage_config
+async def wait_figures(ws, preparation_id, figures, timeout, dispatch=False,
+                       execution_ref=None, failure=None, owner_state=None, expected_context=None):
+    """Join the current worker's dispatch or completed assets, preserving old completed runs."""
+    deadline = time.monotonic() + timeout
+    owner_state = owner_state if owner_state is not None else {}
+
+    def snapshot():
+        worklist = read(ws/'05_generation/_internal/figures_worklist.json')
+        if worklist.get('preparation_id') != preparation_id:
+            raise GenerationError('PREPARATION_CHANGED', 'Figure preparation changed while waiting; preserve completed work and inspect the current inventory.')
+        path = ws / FIGURE_REPORT
+        return worklist['items'], read(path) if path.exists() else {}
+
+    def complete(items, report, exact=False):
+        current = report.get('preparation_id') == preparation_id
+        compatible = current if exact else current or 'preparation_id' not in report
+        return (compatible and (not exact or report.get('execution_ref') == execution_ref)
+                and report.get('status') == 'SUCCESS' and not figure_files(ws, items))
+
+    def retain(report):
+        if (failure and report.get('preparation_id') == preparation_id
+                and report.get('status') in ('FAILED', 'PARTIAL_SUCCESS', 'CANCELLED')):
+            failure(report)
+
+    while figures:
+        figures, report = snapshot()
+        current = bool(preparation_id) and report.get('preparation_id') == preparation_id
+        # Historical SUCCESS receipts had no preparation ID. They are reusable
+        # only with every prepared asset present; unbound active work is not a handoff.
+        if complete(figures, report):
+            return figures
+        assigned = current and report.get('execution_ref') == execution_ref
+        if current and not assigned and execution_ref is None:
+            raise GenerationError('FIGURE_EXECUTION_CHANGED', 'Figure execution reference changed; do not follow another actor or attempt.')
+        if current and report.get('status') in ('FAILED', 'PARTIAL_SUCCESS', 'CANCELLED'):
+            retain(report)
+            if assigned and not execution_ref:
+                raise GenerationError('FIGURES_FAILED', 'Figure command failed without a bound Host observation capability; preserve its diagnostic and completed work.')
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            code = 'FIGURES_DISPATCH_TIMEOUT' if dispatch else 'FIGURES_WAIT_TIMEOUT'
+            reason = ('Prepared figure rendering was not dispatched for this preparation; '
+                      if dispatch else 'Figures are not complete; ')
+            raise GenerationError(code, reason + 'arrange a supported figure retry and immediately resume manuscript generate while the figure task continues; completed work remains.')
+        if execution_ref:
+            try:
+                observation = await asyncio.to_thread(observe_owner, ws, execution_ref,
+                                                       timeout=min(remaining, OBSERVE_TIMEOUT_SECONDS),
+                                                       expected_context=expected_context)
+            except GenerationError as exc:
+                if exc.code in ('FIGURE_OWNER_TERMINAL', 'FIGURE_OWNER_UNKNOWN'):
+                    latest, receipt = snapshot()
+                    retain(receipt)
+                    if complete(latest, receipt, exact=True):
+                        return latest
+                raise
+            attempt = observation['subtask']['attempt_id']
+            if owner_state.get('attempt_id', attempt) != attempt:
+                raise GenerationError('FIGURE_EXECUTION_CHANGED', 'The assigned figure attempt was superseded; preserve the original task diagnostics.')
+            owner_state.update(execution_ref=execution_ref, attempt_id=attempt,
+                               observation=observation['observation'])
+            # The RPC is an async boundary: neither the old report nor an old
+            # held-lease probe proves that rendering still exists afterwards.
+            latest, receipt = snapshot()
+            retain(receipt)
+            if complete(latest, receipt, exact=True):
+                return latest
+            if receipt.get('render_nonce') != report.get('render_nonce'):
+                continue
+            figures, report = latest, receipt
+            assigned = report.get('preparation_id') == preparation_id and report.get('execution_ref') == execution_ref
+        if (dispatch and assigned and report.get('status') == 'RUNNING'
+                and report.get('stage') == FIGURE_RENDERING and render_active(ws, report) is True):
+            return figures
+        await asyncio.sleep(min(POLL_SECONDS, max(0, deadline-time.monotonic())))
+    return figures
+
+
+async def _generate(ws,chapter_cfg,refine_cfg,client,execution_ref=None,expected_context=None):
     from manuscript import prepare
     from scripted_generation import invoke, parse_response
 
@@ -489,47 +573,29 @@ async def _generate(ws, chapter_cfg, refine_cfg, client):
         result["model_calls"] = result["model_usage"]["totals"]["attempts"]
         save(status_path, result)
         return result
-    saved_packet = read(gen / "refine.packet.json") if (gen / "refine.packet.json").exists() else {}
-    if (
-        (gen / "_internal/refinement_task.json").exists()
-        or (gen / "refine.commit.json").exists()
-        or "audit_contract" in saved_packet
-    ):
-        raise GenerationError(
-            "LEGACY_WORKSPACE",
-            "Preserve this historical audit task; use a new workspace for ordinary refinement.",
-        )
-    contract_path = gen / "_internal/manuscript_contract.json"
-    if not contract_path.exists() or not (gen / "_internal/chapter_packets.json").exists():
-        prepare(ws)
-    contract = read(contract_path)
-    if contract.get("pipeline") != "native_v2":
-        raise GenerationError(
-            "LEGACY_WORKSPACE",
-            "Use a new workspace for native generation; import an existing publication source separately.",
-        )
-    spec = contract["publication"]
-    suffix = extension(spec["format"])
-    entries = read(gen / "_internal/chapter_packets.json")["packets"]
-    packets = [read(e["path"]) for e in entries]
-    cite_key_map = read(ws / "03_process/cite_keys.json")
-    chapter_cfg = chapter_cfg or load_stage_config("chapter_generation")
-    refine_cfg = refine_cfg or load_stage_config("refinement_delta")
-    if not chapter_cfg or not refine_cfg:
-        raise GenerationError(
-            "INPUT_MISSING", "chapter and refinement model configurations required"
-        )
-    started = time.monotonic()
-    status_path = ws / "_status/writing.json"
-    previous = read(status_path) if status_path.exists() else {}
-    status = {
-        "status": "RUNNING",
-        "state": "drafting",
-        "pipeline": "native_v2",
-        "model_calls": 0,
-        "jobs": previous.get("jobs", {}),
-    }
-
+    saved_packet=read(gen/'refine.packet.json') if (gen/'refine.packet.json').exists() else {}
+    if ((gen/'_internal/refinement_task.json').exists() or (gen/'refine.commit.json').exists()
+            or 'audit_contract' in saved_packet):
+        raise GenerationError('LEGACY_WORKSPACE','Preserve this historical audit task; use a new workspace for ordinary refinement.')
+    contract_path=gen/'_internal/manuscript_contract.json'
+    if not contract_path.exists() or not (gen/'_internal/chapter_packets.json').exists():prepare(ws)
+    contract=read(contract_path)
+    if contract.get('pipeline')!='native_v2':
+        raise GenerationError('LEGACY_WORKSPACE','Use a new workspace for native generation; import an existing publication source separately.')
+    spec=contract['publication'];suffix=extension(spec['format'])
+    entries=read(gen/'_internal/chapter_packets.json')['packets']
+    packets=[read(e['path']) for e in entries]
+    cite_key_map=read(ws/'03_process/cite_keys.json')
+    chapter_cfg=chapter_cfg or load_stage_config('chapter_generation')
+    refine_cfg=refine_cfg or load_stage_config('refinement_delta')
+    if not chapter_cfg or not refine_cfg:raise GenerationError('INPUT_MISSING','chapter and refinement model configurations required')
+    started=time.monotonic();status_path=ws/'_status/writing.json'
+    previous=read(status_path) if status_path.exists() else {}
+    status={'status':'RUNNING','state':'drafting','pipeline':'native_v2','model_calls':0,
+            'jobs':previous.get('jobs',{}), 'execution_ref':execution_ref,
+            'figure_command_failures':previous.get('figure_command_failures',[])}
+    owner_state = previous.get('figure_owner', {}) if previous.get('execution_ref') == execution_ref else {}
+    status['figure_owner'] = owner_state
     def update(state=None):
         if state:
             status["state"] = state
@@ -543,12 +609,19 @@ async def _generate(ws, chapter_cfg, refine_cfg, client):
         save(status_path, report)
 
     update()
-    semaphore = asyncio.Semaphore(read_request(ws)["chapter_concurrency"])
+    def figure_failure(report):
+        if report not in status['figure_command_failures']:
+            status['figure_command_failures'].append(report)
+        update()
+    semaphore=asyncio.Semaphore(read_request(ws)['chapter_concurrency'])
+    def completed(packet):
+        sid = packet['chapter_ids'][0]
+        return (status['jobs'].get(sid, {}).get('state') == 'complete'
+                and (gen/'chapters'/f'{sid}.{suffix}').exists())
 
     async def author(packet):
-        sid = packet["chapter_ids"][0]
-        path = gen / "chapters" / f"{sid}.{suffix}"
-        if status["jobs"].get(sid, {}).get("state") == "complete" and path.exists():
+        sid=packet['chapter_ids'][0];path=gen/'chapters'/f'{sid}.{suffix}'
+        if completed(packet):
             return
         status["jobs"][sid] = {"state": "running"}
         update()
@@ -574,37 +647,27 @@ async def _generate(ws, chapter_cfg, refine_cfg, client):
             update()
 
     try:
-        # All siblings finish; only failed calls are attempted on a later resume.
-        results = await asyncio.gather(
-            *(author(packet) for packet in packets), return_exceptions=True
-        )
+        figure_path = gen/'_internal/figures_worklist.json'
+        figures = read(figure_path)['items'] if figure_path.exists() else []
+        remainder = {packet['chapter_ids'][0] for packet in packets}
+        if figures and any(packet['chapter_ids'][0] in remainder and not completed(packet) for packet in packets):
+            update(WAITING_FIGURE_DISPATCH)
+            await wait_figures(ws, contract.get('preparation_id'), figures,
+                               refine_cfg.get(FIGURE_WAIT_TIMEOUT_KEY, FIGURE_WAIT_TIMEOUT_SECONDS), dispatch=True,
+                               execution_ref=execution_ref, failure=figure_failure, owner_state=owner_state,
+                               expected_context=expected_context)
+            update('drafting')
+        # All siblings finish; resume only unfinished chapter calls.
+        results = await asyncio.gather(*(author(packet) for packet in packets), return_exceptions=True)
         failures = [result for result in results if isinstance(result, BaseException)]
         if failures:
             raise failures[0]
-        update("waiting_figures")
-        deadline = time.monotonic() + refine_cfg.get("figure_wait_timeout_sec", 1800)
-        while True:
-            figure_path = gen / "_internal/figures_worklist.json"
-            figures = read(figure_path)["items"] if figure_path.exists() else []
-            if not figures:
-                break
-            report_path = gen / "_status/figures_plan_generate.json"
-            report = read(report_path) if report_path.exists() else {}
-            if report.get("status") == "SUCCESS" and not figure_files(ws, figures):
-                break
-            if report.get("status") in ("FAILED", "PARTIAL_SUCCESS"):
-                raise GenerationError(
-                    "FIGURES_FAILED",
-                    "Retry the failed figure task, then resume manuscript generate; completed chapters remain.",
-                )
-            if time.monotonic() >= deadline:
-                raise GenerationError(
-                    "FIGURES_WAIT_TIMEOUT",
-                    "Figures are not complete; finish the figure task and resume manuscript generate.",
-                )
-            await asyncio.sleep(0.5)
-        v1 = gen / f"full_draft_v1.{suffix}"
-        v2 = gen / f"full_draft_v2.{suffix}"
+        update('waiting_figures')
+        figures = await wait_figures(ws, contract.get('preparation_id'), figures,
+                                     refine_cfg.get(FIGURE_WAIT_TIMEOUT_KEY, FIGURE_WAIT_TIMEOUT_SECONDS),
+                                     execution_ref=execution_ref, failure=figure_failure, owner_state=owner_state,
+                                     expected_context=expected_context)
+        v1=gen/f'full_draft_v1.{suffix}';v2=gen/f'full_draft_v2.{suffix}'
         if not v1.exists():
             update("assembling")
             outline = read(gen / "_internal/manuscript_outline.json")["outline"]
@@ -620,9 +683,6 @@ async def _generate(ws, chapter_cfg, refine_cfg, client):
         update("refining")
         # V1 includes actual image wrappers/captions. Included text dependencies
         # are supplied in full as independent delta targets, never just paths.
-        from native_asset_checks import inspect_chapter_figures, inspect_native_assets
-        from native_table_layout import inspect_native_tables
-        from publication_files import source_bundle
 
         packet_path = gen / "refine.packet.json"
         sources, paths = source_bundle(v1)

@@ -570,3 +570,103 @@ test(
     }
   }
 )
+
+test(
+  'background render verification leaves regular plugin frames loadable in the same Desktop',
+  { timeout: 60_000 },
+  async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'plugin-check-'))
+    const fixture = join(directory, 'main.cjs')
+    await build({
+      stdin: {
+        contents: `
+      import { app, BrowserWindow, protocol } from 'electron';
+      import { renderComponent } from ${JSON.stringify(resolve(DESKTOP, 'src/main/componentcheck.ts'))};
+      import { createPluginHost } from ${JSON.stringify(resolve(DESKTOP, 'src/main/plugins.ts'))};
+      import { PLUGIN_SCHEME, PLUGIN_SCHEME_PRIVILEGES } from ${JSON.stringify(resolve(DESKTOP, 'src/plugins.ts'))};
+      app.setPath('userData', ${JSON.stringify(join(directory, 'profile'))});
+      protocol.registerSchemesAsPrivileged([{scheme: PLUGIN_SCHEME, privileges: PLUGIN_SCHEME_PRIVILEGES}]);
+      app.whenReady().then(async () => {
+        const host = createPluginHost();
+        const owner = new BrowserWindow({
+          show: false,
+          webPreferences: {sandbox: true, contextIsolation: true, nodeIntegration: false}
+        });
+        await owner.loadURL('data:text/html,<body></body>');
+        const entry = "document.getElementById('root').innerHTML = '<h1>Plugin ready</h1><p>Second row</p>';";
+        const snapshot = {
+          descriptor: {id: 'render-check', version: '1.0.0', capabilities: [], components: [
+            {id: 'card', entry: 'card.js', preview: 'card.json', actions: []}
+          ]},
+          fingerprint: 'render-check',
+          scenarios: {},
+          files: {'card.js': Buffer.from(entry).toString('base64')}
+        };
+        const reopen = async () => {
+          const mount = await host.open(owner.webContents, snapshot, false);
+          const showFrame = (url) => {
+            const frame = document.createElement('iframe');
+            frame.sandbox = 'allow-scripts';
+            frame.src = url;
+            document.body.replaceChildren(frame);
+          };
+          await owner.webContents.executeJavaScript('(' + showFrame.toString() + ')(' + JSON.stringify(mount.frames.card.url) + ')');
+        };
+        globalThis.fixture = {
+          reopen,
+          verify: async (selectors) => {
+            const {receipt, screenshot} = await renderComponent({
+              snapshot, component: 'card', data: {}, readySelector: 'h1',
+              checks: [{name: 'center', selectors, tolerance: 1}]
+            });
+            return {
+              ok: receipt.ok, visible: receipt.visible, focused: receipt.focused,
+              errors: receipt.renderErrors, hasScreenshot: screenshot.length > 0
+            };
+          }
+        };
+        await reopen();
+      });`,
+        resolveDir: DESKTOP,
+        sourcefile: 'plugin-check.ts',
+      },
+      outfile: fixture,
+      bundle: true,
+      platform: 'node',
+      format: 'cjs',
+      external: ['electron'],
+    })
+    const application = await _electron.launch({ args: [fixture], env: electronEnvironment })
+    try {
+      const page = await application.firstWindow()
+      const heading = page.frameLocator('iframe').locator('h1')
+      await expect(heading).toHaveText('Plugin ready')
+      for (const { selectors, ok } of [
+        { selectors: ['h1', 'p'], ok: true },
+        { selectors: ['h1', '#missing'], ok: false },
+      ]) {
+        const receipt = await application.evaluate(
+          (_, selectors) =>
+            (
+              globalThis as unknown as { fixture: { verify: (selectors: string[]) => unknown } }
+            ).fixture.verify(selectors),
+          selectors
+        )
+        assert.deepEqual(receipt, {
+          ok,
+          visible: false,
+          focused: false,
+          errors: [],
+          hasScreenshot: true,
+        })
+        await application.evaluate(() =>
+          (globalThis as unknown as { fixture: { reopen: () => Promise<void> } }).fixture.reopen()
+        )
+        await expect(heading).toHaveText('Plugin ready')
+      }
+    } finally {
+      await application.close()
+      await rm(directory, { recursive: true, force: true })
+    }
+  }
+)

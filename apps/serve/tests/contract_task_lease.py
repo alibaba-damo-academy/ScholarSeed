@@ -21,8 +21,11 @@ from fastapi.testclient import TestClient
 
 from scholarseed_runtime.contract.input import InputItem, InputKind, TurnInput
 from service.chat.api.tasks import register_task_routes
+from service.chat.constants import PRODUCT_EVENT_NATIVE_ACTIVITY_COMPLETED
 from service.chat.persistence.catalog import SessionCatalogStore, SessionPrincipal, SessionStatus
+from service.chat.persistence.events import ProductEventStore
 from service.chat.runtime.live import LiveSession
+from service.chat.service.subtasks import task_scope
 from service.chat.service.tasks import (
     TASK_ACTIVATION_POLICIES,
     ProductTaskLease,
@@ -101,6 +104,7 @@ class TaskLeaseContract(unittest.TestCase):
             project_path=None,
             bridge_token="private",
             cli_context=None,
+            observation_context=None,
             runtime_workdir=self.root,
             active_product_turn_id="turn-1",
             product_turn_generation=1,
@@ -110,6 +114,7 @@ class TaskLeaseContract(unittest.TestCase):
             terminating=False,
             terminated=False,
             active_task_lease=None,
+            ledger=SimpleNamespace(active_turn_id=""),
             task_lease_revision=0,
             active_task_type="",
             skill_identity_by_name=identity,
@@ -194,7 +199,16 @@ class TaskLeaseContract(unittest.TestCase):
             saved["response"], {key: value for key, value in result.items() if key != "receipt_ref"}
         )
         retried = self.client.post(TASK_ACTIVATE_ROUTE, json=self.payload(), headers=self.headers)
-        self.assertEqual(retried.json()["receipt_ref"], result["receipt_ref"])
+        self.assertNotEqual(retried.json()["receipt_ref"], result["receipt_ref"])
+        self.assertNotEqual(retried.json()["observation_context"], result["observation_context"])
+        self.assertEqual(json.loads((self.root / result["receipt_ref"]).read_text()), saved)
+        self.assertEqual(retried.json()["workspace"], result["workspace"])
+        self.assertEqual(retried.json()["run_id"], result["run_id"])
+        latest = json.loads((self.root / retried.json()["receipt_ref"]).read_text())
+        self.assertEqual(
+            latest["response"],
+            {key: value for key, value in retried.json().items() if key != "receipt_ref"},
+        )
 
     def test_activation_does_not_return_success_when_receipt_cannot_be_saved(self) -> None:
         with patch("service.chat.api.tasks.publish_receipt", side_effect=OSError("disk full")):
@@ -549,6 +563,26 @@ class TaskLeaseContract(unittest.TestCase):
 
     def test_new_runtime_turn_receives_fresh_activation_not_historical_failure(self) -> None:
         self.client.post(TASK_ACTIVATE_ROUTE, json=self.payload(), headers=self.headers)
+        initial = cast(ProductTaskLease, self.live.active_task_lease)
+        scope = task_scope(self.live.id, initial.skill_name, initial.workspace, initial.run_id)
+        self.live._events = ProductEventStore(self.catalog.database.resolve())
+        for attempt, saved_scope in (("child-1", scope), ("unrelated-child", "other-run")):
+            self.live._events.append(
+                session_id=self.live.id,
+                runtime_id="codex",
+                vendor_thread_id="native-session",
+                vendor_turn_id="native-turn-1",
+                vendor_item_id=f"spawn:{attempt}",
+                kind=PRODUCT_EVENT_NATIVE_ACTIVITY_COMPLETED,
+                payload={
+                    "subtask": {
+                        "key": "literature-review.search",
+                        "scope": saved_scope,
+                        "attempt_id": attempt,
+                    }
+                },
+                idempotency_key=attempt,
+            )
         self.live.active_task_lease = None
         self.live.active_task_type = ""
         self.live.product_turn_generation = 2
@@ -560,20 +594,30 @@ class TaskLeaseContract(unittest.TestCase):
         async def refresh(*, force_reload: bool = False):
             self.assertFalse(force_reload)
 
+        async def persistence(function):
+            return function()
+
+        self.live._persistence = SimpleNamespace(run=persistence)
+        self.live._subtask_scope = lambda: LiveSession._subtask_scope(self.live)
+        self.live.subtask_recovery = lambda: LiveSession.subtask_recovery(self.live)
         self.live.runtime_driver = SimpleNamespace(submit=submit)
         self.live.submission_retry_authorizer = None
         self.live.refresh_skills = refresh
         self.live.model_run = None
         self.live.model_id = "contract-model"
         self.live.plans = SimpleNamespace(current=lambda: {})
-        turn = TurnInput((InputItem(InputKind.TEXT, text="继续"),), client_user_message_id="turn-2")
+        turn = TurnInput(
+            (InputItem(InputKind.TEXT, text="请继续"),), client_user_message_id="turn-2"
+        )
         asyncio.run(LiveSession.run_runtime(self.live, turn))
         self.assertIsNone(submitted[0].retry_authorizer)
         lease = cast(ProductTaskLease, self.live.active_task_lease)
         self.assertEqual(lease.turn_id, "turn-2")
         self.assertIn("activation succeeded", submitted[0].items[0]["text"])
         self.assertIn("Historical failures are not new attempts", submitted[0].items[0]["text"])
-        self.assertEqual(submitted[0].items[-1]["text"], "继续")
+        self.assertIn('"attempt_id": "child-1"', submitted[0].items[0]["text"])
+        self.assertNotIn("unrelated-child", submitted[0].items[0]["text"])
+        self.assertEqual(submitted[0].items[-1]["text"], "请继续")
 
     def test_new_explicit_task_does_not_resume_previous_task_type(self) -> None:
         self.client.post(TASK_ACTIVATE_ROUTE, json=self.payload(), headers=self.headers)
@@ -866,6 +910,7 @@ class PreciseSearchTaskLeaseContract(unittest.TestCase):
             terminating=False,
             terminated=False,
             active_task_lease=None,
+            ledger=SimpleNamespace(active_turn_id=""),
             task_lease_revision=0,
             active_task_type="",
             skill_identity_by_name=identity,
