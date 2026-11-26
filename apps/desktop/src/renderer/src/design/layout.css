@@ -1,5 +1,6 @@
 /* Page composition defaults; reader width follows the paper discovery design. */
 :root {
+  --conversation-split-min-width: 430px;
   --settings-model-table-min-width: 600px;
   --settings-model-columns: minmax(0, 1fr) 144px 72px minmax(160px, 1fr);
   --popover-arrow-size: 8px;
@@ -76,6 +77,10 @@
   --preview-width: min(var(--layout-reading-width), 90vw);
   /* Component overview cards share one preview stage across all categories. */
   --component-preview-height: 192px;
+  --component-description-min-width: 280px;
+  --component-stage-min-width: 480px;
+  --component-stage-min-height: 240px;
+  --component-stage-background: url('../assets/showcase-background.png');
   --confirmation-example-height: 384px;
   --preview-content-max-height: 60dvh;
   --pdfe-copy-action-opacity: 1;

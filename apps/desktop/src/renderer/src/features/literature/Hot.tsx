@@ -49,7 +49,9 @@ import {
   hotPaperDate,
   hotPaperInterpretation,
   hotSearchPaper,
+  isPrimaryCategory,
   paperCategories,
+  primaryCategory,
   relatedSearchPaper,
   useHotDetail,
   type HotLanguage,
@@ -100,9 +102,13 @@ export function HotSubjects({
   const groups = [...new Set(visible.map((entry) => entry.parent))].map((parent) => ({
     parent,
     entries: visible.filter((entry) => entry.parent === parent),
-    hasChildren: entries.some((entry) => entry.parent === parent && entry.child),
   }))
   const selected = entries.find((entry) => entry.raw === value)
+  const selectedLabel = selected
+    ? selected.label
+    : isPrimaryCategory(value)
+      ? categoryLabel(value, language)
+      : t('discovery.hot.allCategories')
   const choose = (raw: string): void => {
     onChange(raw)
     setOpen(false)
@@ -126,7 +132,7 @@ export function HotSubjects({
           icon={<Tags className={`${ICON} text-[var(--icon-outline-default)]`} />}
           aria-label={t('discovery.hot.filter')}
         >
-          {selected ? selected.label : t('discovery.hot.allCategories')}
+          {selectedLabel}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" autoFocus={false} className="w-[var(--popover-width-md)]">
@@ -155,8 +161,9 @@ export function HotSubjects({
           >
             {t('discovery.hot.allCategories')}
           </DropdownMenuRadioItem>
-          {groups.map((group) =>
-            group.hasChildren ? (
+          {groups.map((group) => {
+            const primaryRaw = primaryCategory(group.entries[0].raw)
+            return (
               <DropdownMenuSub
                 key={group.parent}
                 open={primary === group.parent}
@@ -182,36 +189,35 @@ export function HotSubjects({
                     className="max-h-[var(--command-list-max-height)]"
                     aria-label={group.parent}
                   >
-                    {group.entries.map((entry) => (
-                      <DropdownMenuRadioItem
-                        key={entry.raw}
-                        variant="select"
-                        className="aria-checked:!bg-transparent aria-checked:!text-[var(--text-primary)] [&>svg]:!text-[var(--brand-text-primary)]"
-                        checked={value === entry.raw}
-                        onSelect={() => choose(entry.raw)}
-                      >
-                        <span className="min-w-0 flex-1 whitespace-normal">
-                          {entry.child || t('discovery.hot.allSubcategories')}
-                        </span>
-                      </DropdownMenuRadioItem>
-                    ))}
+                    <DropdownMenuRadioItem
+                      key={primaryRaw}
+                      variant="select"
+                      className="aria-checked:!bg-transparent aria-checked:!text-[var(--text-primary)] [&>svg]:!text-[var(--brand-text-primary)]"
+                      checked={value === primaryRaw}
+                      onSelect={() => choose(primaryRaw)}
+                    >
+                      <span className="min-w-0 flex-1 whitespace-normal">
+                        {t('discovery.hot.allSubcategories')}
+                      </span>
+                    </DropdownMenuRadioItem>
+                    {group.entries
+                      .filter((entry) => entry.child)
+                      .map((entry) => (
+                        <DropdownMenuRadioItem
+                          key={entry.raw}
+                          variant="select"
+                          className="aria-checked:!bg-transparent aria-checked:!text-[var(--text-primary)] [&>svg]:!text-[var(--brand-text-primary)]"
+                          checked={value === entry.raw}
+                          onSelect={() => choose(entry.raw)}
+                        >
+                          <span className="min-w-0 flex-1 whitespace-normal">{entry.child}</span>
+                        </DropdownMenuRadioItem>
+                      ))}
                   </ScrollArea>
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
-            ) : (
-              group.entries.map((entry) => (
-                <DropdownMenuRadioItem
-                  key={entry.raw}
-                  variant="select"
-                  className="aria-checked:!bg-transparent aria-checked:!text-[var(--text-primary)] [&>svg]:!text-[var(--brand-text-primary)]"
-                  checked={value === entry.raw}
-                  onSelect={() => choose(entry.raw)}
-                >
-                  <span className="min-w-0 flex-1 truncate">{entry.label}</span>
-                </DropdownMenuRadioItem>
-              ))
             )
-          )}
+          })}
           {!visible.length && (
             <p className={`m-0 px-[var(--space-3)] py-[var(--space-2)] ${META}`}>
               {t('discovery.hot.noMatches')}

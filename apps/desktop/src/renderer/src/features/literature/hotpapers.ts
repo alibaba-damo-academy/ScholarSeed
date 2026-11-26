@@ -73,6 +73,24 @@ export function paperCategories(paper: HotPaper, language: HotLanguage): string[
   return [...new Set(names)]
 }
 
+/** The bilingual primary ("primary|Primary") of a raw category, dropping any secondary. */
+export function primaryCategory(raw: string): string {
+  return raw
+    .split(CATEGORY_SEPARATOR)
+    .map((half) => half.split(LEVEL_SEPARATOR)[0])
+    .join(CATEGORY_SEPARATOR)
+}
+
+/** A whole-primary selection (no secondary level); distinct from the global "all" sentinel. */
+export function isPrimaryCategory(raw: string): boolean {
+  return raw !== HOT_ALL && !raw.includes(LEVEL_SEPARATOR)
+}
+
+/** Whether a paper belongs to a primary, directly or through any of its secondaries. */
+export function paperInPrimary(paper: HotPaper, primary: string): boolean {
+  return paper.category.some((raw) => primaryCategory(raw) === primary)
+}
+
 export function hotPaperYear(pubdate: string): number | null {
   const match = PUBDATE_YEAR.exec(pubdate.trim())
   return match ? Number(match[1]) : null
@@ -159,9 +177,15 @@ export function useHotPapers(category: string, enabled = true): HotFeedState {
     let active = true
     setLoading(true)
     setError(null)
-    fetchHotPapers(category === HOT_ALL ? '' : category, controller.signal)
+    const primary = isPrimaryCategory(category) ? category : null
+    fetchHotPapers(category === HOT_ALL || primary ? '' : category, controller.signal)
       .then((list) => {
-        if (active) setData(list)
+        if (!active) return
+        setData(
+          primary
+            ? { ...list, papers: list.papers.filter((paper) => paperInPrimary(paper, primary)) }
+            : list
+        )
       })
       .catch((cause: unknown) => {
         if (!active || controller.signal.aborted) return
