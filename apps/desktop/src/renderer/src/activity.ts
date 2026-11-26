@@ -2,11 +2,12 @@ import type {
   ConvItem,
   DisplayCardData,
   SubagentProgress,
+  SubtaskAttemptStatus,
   TurnOutcome,
   WebSearchAction,
   WebSearchResult,
 } from './model'
-import { artifactIsOutput } from './model.ts'
+import { artifactIsOutput, SUBAGENT_UNCONFIRMED } from './model.ts'
 import { commandOutcome } from './command.ts'
 
 export type ActivityItem = Extract<
@@ -139,6 +140,71 @@ export function subagentIdentities(items: readonly ConvItem[]): Map<string, stri
     if (name) identities.set(item.activityId, name.trim())
   }
   return identities
+}
+
+export function subtaskAttemptStatus(item: NativeActivity): SubtaskAttemptStatus {
+  if (item.activityType === 'agent_collaboration' || item.nativeStatus === SUBAGENT_UNCONFIRMED) {
+    return SUBAGENT_UNCONFIRMED
+  }
+  if (item.nativeStatus === 'interrupted' || item.nativeStatus === 'cancelled') {
+    return 'interrupted'
+  }
+  if (item.status === 'error') return 'failed'
+  return item.status === 'done' ? 'completed' : 'running'
+}
+
+export function subtaskAttemptTiming(
+  item: NativeActivity,
+  now: number
+): { startedAt: number; endedAt: number } | undefined {
+  if (item.activityType !== 'subagent_activity' || item.startedAt === undefined) return undefined
+  const endedAt =
+    item.status === 'running'
+      ? now
+      : (item.completedAt ??
+        (typeof item.details.last_observed_at === 'number'
+          ? item.details.last_observed_at
+          : undefined))
+  return endedAt === undefined ? undefined : { startedAt: item.startedAt, endedAt }
+}
+
+function groupedSubtasks(items: ConvItem[]): ConvItem[] {
+  const attemptKey = (turn: string | undefined, actor: string) => `${turn ?? ''}\0${actor}`
+  const children = new Map<string, NativeActivity>()
+  for (const item of items) {
+    if (item.kind === 'native_activity' && item.activityType === 'subagent_activity') {
+      children.set(attemptKey(item.turnId, item.activityId), item)
+    }
+  }
+
+  const calls = new Set<NativeActivity>()
+  const attempts = new Map<string, Map<NativeActivity, NativeActivity>>()
+  for (const item of items) {
+    if (item.kind !== 'native_activity' || !item.subtask) continue
+    const child = children.get(attemptKey(item.turnId, item.subtask.attempt_id))
+    if (child && child !== item) calls.add(item)
+    const group = attempts.get(item.subtask.id) ?? new Map<NativeActivity, NativeActivity>()
+    group.set(child ?? item, item)
+    attempts.set(item.subtask.id, group)
+  }
+  if (!attempts.size) return items
+
+  const grouped = new Map<NativeActivity, NativeActivity | null>()
+  for (const group of attempts.values()) {
+    const ordered = [...group.entries()]
+    const [current, call] = ordered[ordered.length - 1]
+    const priorAttempts = ordered.slice(0, -1).map(([item]) => {
+      grouped.set(item, null)
+      return item
+    })
+    grouped.set(current, { ...current, subtask: call.subtask, priorAttempts })
+  }
+  return items.flatMap<ConvItem>((item) => {
+    if (item.kind !== 'native_activity') return [item]
+    if (calls.has(item)) return []
+    const groupedItem = grouped.get(item)
+    return groupedItem === null ? [] : [groupedItem ?? item]
+  })
 }
 
 export function subagentActivityItem(
@@ -389,13 +455,17 @@ export function hasVisibleTurnProgress(rows: readonly ActivityRow[], turnId?: st
   if (
     rows.some(
       (row) =>
+        (row.kind === 'activity' &&
+          row.turnId === turnId &&
+          (row.tail || row.items.some((item) => 'status' in item && item.status === 'running'))) ||
+        (row.kind === 'item' &&
+          row.item.turnId === turnId &&
+          row.item.kind === 'native_activity' &&
+          row.item.status === 'running') ||
         (row.kind === 'item' &&
           row.item.turnId === turnId &&
           row.item.kind === 'status' &&
-          row.item.compactionPhase === 'started') ||
-        (row.kind === 'activity' &&
-          row.turnId === turnId &&
-          (row.tail || row.items.some((item) => 'status' in item && item.status === 'running')))
+          row.item.compactionPhase === 'started')
     )
   )
     return true
@@ -493,6 +563,7 @@ export function activityRows(
   outcomes?: Record<string, TurnOutcome>,
   postDeliveryCardTypes: ReadonlySet<string> = new Set()
 ): ActivityRow[] {
+  items = groupedSubtasks(items)
   const postDeliveryCard = (item: ConvItem): boolean =>
     item.kind === 'display_card' && postDeliveryCardTypes.has(item.card.type)
   const artifactDeferred = (item: ArtifactItem): boolean =>

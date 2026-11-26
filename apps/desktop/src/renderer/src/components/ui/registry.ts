@@ -149,7 +149,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
   Badge: {
     exports: ['Badge', 'BadgeDot', 'badgeVariants'],
     intents: ['标签', '徽标', '状态', '计数', 'badge', 'tag', 'chip', 'pill', '角标'],
-    use: '短状态/分类/计数标记, 有 tone 与 size 变体; BadgeDot 用于页签未保存红点与图标角标',
+    use: '短状态/分类/计数标记, 有 tone 与 size 变体，info 为信息状态; BadgeDot 用于页签未保存红点与图标角标',
     replaces: ['div', 'span'],
     avoid: '可关闭的标签用 Tag; 可点击筛选 chip 用 Toggle 或 Button',
   },
@@ -193,7 +193,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
   Card: {
     exports: ['Card', 'CardContent', 'CardDescription', 'CardFooter', 'CardHeader', 'CardTitle'],
     intents: ['卡片', '内容块', '分区容器', 'card', 'panel', 'section', '列表项容器'],
-    use: '带边框/内边距的内容分区, header/content/footer 三段结构, 有 variant 与 padding 档',
+    use: '带边框/内边距的内容分区, header/content/footer 三段结构, 有 variant 与 padding 档；emphasis 强调表面、plain 仅分割线描边且无填充，原有变体保持兼容',
     replaces: ['div'],
     avoid: '不要用它做整页布局骨架(用 shell/ 下的布局组件)',
   },
@@ -435,7 +435,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
       'text field',
       'search box',
     ],
-    use: '**所有**单行输入, 含 text/search/number/date 等 type；startContent 可组合 Tag，在输入框内换行展示可删除标签；密码输入优先用 PasswordInput，内置显隐切换；size=standard 对应设计表单36px',
+    use: '**所有**单行输入, 含 text/search/number/date 等 type；startContent 可组合 Tag，在输入框内换行展示可删除标签；密码输入优先用 PasswordInput，内置显隐切换；size=standard 对应设计表单36px；showCount 配合 maxLength 在控件内部显示字数统计',
     replaces: ['input'],
     avoid: '多行用 Textarea; 验证码分格用 InputOTP; 带候选列表用 Command',
   },
@@ -690,7 +690,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
   Textarea: {
     exports: ['Textarea'],
     intents: ['多行输入', '文本域', '备注', '长文本', 'textarea', 'multiline'],
-    use: '多行文本输入',
+    use: '多行文本输入；showCount 配合 maxLength 在控件内部右下角显示字数统计，错误提示仍在外部',
     replaces: ['textarea'],
     avoid: '单行用 Input; 富文本/编辑器不在设计系统范围内',
   },

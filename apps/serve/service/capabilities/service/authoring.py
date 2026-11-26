@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 from typing import Any, Mapping
 
@@ -17,6 +18,7 @@ from service.capabilities.service.descriptor import (
 )
 from service.capabilities.service.package import declaration, digest, read_package
 from service.capabilities.service.syntax import check_entry_syntax
+from service.capabilities.service.utils import json_object
 from service.platform.bridge import (
     BRIDGE_COMMAND,
     PLAN_REQUESTS,
@@ -111,6 +113,51 @@ def describe_contract() -> dict[str, Any]:
         "identity": {
             "version": AUTHORING_CONTRACT_VERSION,
             "sha256": digest(canonical.encode("utf-8")),
+        },
+    }
+
+
+def prepare_render(
+    payload: bytes, component_id: str, data: Any, *, host_version: str
+) -> dict[str, Any]:
+    """Validate an ephemeral executable component without installing its package."""
+    report = inspect_package(payload, host_version=host_version)
+    if not report["valid"]:
+        return report
+    component = next(
+        (item for item in report["descriptor"]["components"] if item["id"] == component_id),
+        None,
+    )
+    if (
+        not component
+        or not component.get("entry")
+        or component.get("openui")
+        or component.get("public")
+    ):
+        raise ValueError("rendering requires a private executable component")
+    files = {name: item.data for name, item in read_package(payload).files.items()}
+    validation = validate_request(
+        json_object(files[".scholarseed-plugin.json"]),
+        {
+            "request_id": "render-check",
+            "slot": component["slot"],
+            "title": "Component verification",
+            "data": data,
+        },
+        files,
+    )
+    if not validation["valid"]:
+        return validation
+    return {
+        "valid": True,
+        "sha256": report["sha256"],
+        "snapshot": {
+            "descriptor": {**report["descriptor"], "components": [component]},
+            "fingerprint": report["fingerprint"],
+            "scenarios": {},
+            "files": {
+                name: base64.b64encode(content).decode("ascii") for name, content in files.items()
+            },
         },
     }
 

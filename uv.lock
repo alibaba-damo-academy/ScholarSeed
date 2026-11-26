@@ -3287,6 +3287,7 @@ component-build-jieba = [
     { name = "wheel" },
 ]
 desktop = [
+    { name = "filelock" },
     { name = "jieba" },
     { name = "matplotlib" },
     { name = "packaging", version = "26.2", source = { registry = "https://mirrors.aliyun.com/pypi/simple" } },
@@ -3348,6 +3349,7 @@ component-build-jieba = [
     { name = "wheel", specifier = "==0.48.0" },
 ]
 desktop = [
+    { name = "filelock", specifier = "==3.32.5" },
     { name = "jieba", specifier = "==0.42.1" },
     { name = "matplotlib", specifier = "==3.10.8" },
     { name = "packaging", specifier = "==26.2" },

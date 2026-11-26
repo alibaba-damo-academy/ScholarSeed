@@ -17,7 +17,6 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from scholarseed_runtime.contract.permission import PermissionIntent, RuntimePermissionMode
-from service.chat.active import RUNTIME_ALLOWED_NETWORK_DOMAINS
 from service.chat.runtime.composition import LiveSessionService
 from service.chat.service.search import SEARCH_PROFILES, search_prompt
 from service.chat.service.settings import SettingsService
@@ -135,15 +134,10 @@ class ResourceSearchContract(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(permission.revision, f"permission:{mode.value}")
                 self.assertEqual(permission.writable_roots, ())
                 self.assertEqual(permission.local_sockets, (socket,))
-                self.assertFalse(permission.network_access)
                 self.assertEqual(
-                    permission.network_domains,
-                    (
-                        ()
-                        if mode is RuntimePermissionMode.READ_ONLY
-                        else RUNTIME_ALLOWED_NETWORK_DOMAINS
-                    ),
+                    permission.network_access, mode is not RuntimePermissionMode.READ_ONLY
                 )
+                self.assertEqual(permission.network_domains, ())
                 self.assertEqual(
                     permission.deny_read_roots,
                     service_deny_read_roots() if mode is RuntimePermissionMode.READ_ONLY else (),

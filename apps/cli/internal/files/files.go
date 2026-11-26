@@ -89,6 +89,32 @@ func relative(root, absolute string) (string, bool) {
 }
 
 func Request(workdir, path string) ([]byte, error) {
+	file, err := openRequest(workdir, path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	raw, err := io.ReadAll(file)
+	if err == nil && !utf8.Valid(raw) {
+		return nil, InvalidEncoding
+	}
+	return raw, err
+}
+
+func Binary(workdir, path string, limit int64) ([]byte, error) {
+	file, err := openRequest(workdir, path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	raw, err := io.ReadAll(io.LimitReader(file, limit+1))
+	if err == nil && int64(len(raw)) > limit {
+		return nil, errors.New("request file exceeds its size limit")
+	}
+	return raw, err
+}
+
+func openRequest(workdir, path string) (*os.File, error) {
 	if path == "" || (!filepath.IsAbs(path) && filepath.VolumeName(path) != "") ||
 		(runtime.GOOS == "windows" && !filepath.IsAbs(path) && os.IsPathSeparator(path[0])) {
 		return nil, InvalidPath
@@ -113,14 +139,5 @@ func Request(workdir, path string) ([]byte, error) {
 	if !inside {
 		return nil, InvalidPath
 	}
-	file, err := rooted(filepath.Join(canonical, rel), false)
-	if err != nil {
-		return nil, err
-	}
-	defer file.Close()
-	raw, err := io.ReadAll(file)
-	if err == nil && !utf8.Valid(raw) {
-		return nil, InvalidEncoding
-	}
-	return raw, err
+	return rooted(filepath.Join(canonical, rel), false)
 }

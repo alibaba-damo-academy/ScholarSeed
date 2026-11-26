@@ -6,6 +6,7 @@ import asyncio
 import copy
 import unittest
 from collections import defaultdict
+from dataclasses import FrozenInstanceError
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -26,6 +27,7 @@ from scholarseed_codex.activity import (
 from scholarseed_codex.admission import NativeQuiescence
 from scholarseed_codex.attachment import ThreadAttachment
 from scholarseed_codex.control import CodexRuntimeControl
+from scholarseed_codex.loop import ToolLoopGuard
 from scholarseed_codex.process import CodexProcessHost
 from scholarseed_codex.protocol.session import CodexSessionOpenRequest
 from scholarseed_codex.protocol.state import (
@@ -37,6 +39,7 @@ from scholarseed_codex.protocol.state import (
 from scholarseed_codex.rpc import RPC_INTERNAL_ERROR
 from scholarseed_codex.session import CodexRuntimeSession
 from scholarseed_codex.turn import CodexTurnRuntime
+from scholarseed_runtime.contract import session as runtime_session_contract
 from scholarseed_runtime.contract.command import InterruptRequest
 from scholarseed_runtime.contract.sandbox import SANDBOX_CANCELLED_ERROR
 from scholarseed_runtime.contract.session import (
@@ -62,6 +65,7 @@ class ScriptedNativeHost:
         self.activity_revision = 0
         self.unscoped_activity_revision = 0
         self.thread_revisions: dict[str, int] = defaultdict(int)
+        self.actor_revisions: dict[str, int] = defaultdict(int)
         self.known_roots = (ROOT_THREAD,)
         self.threads = {ROOT_THREAD: idle_thread(ROOT_THREAD)}
         self.responses: dict[tuple[str, str, str], Any] = {}
@@ -75,6 +79,9 @@ class ScriptedNativeHost:
 
     def thread_activity_revision(self, thread_id: str) -> int:
         return self.unscoped_activity_revision + self.thread_revisions[thread_id]
+
+    def actor_activity_revision(self, thread_id: str) -> int:
+        return self.unscoped_activity_revision + self.actor_revisions[thread_id]
 
     def retain_loaded_roots(self, _loaded: tuple[str, ...]) -> None:
         return None
@@ -123,6 +130,317 @@ class ScriptedNativeHost:
 
 
 class NativeActivityTests(unittest.IsolatedAsyncioTestCase):
+    def notification_session(self):
+        host = CodexProcessHost()
+        host._generation = 1
+        session = self.runtime_session(host)
+        session._request = SimpleNamespace(product_session_id="product", artifact_directives=())
+        session._generation_only = False
+        session._generation_error = ""
+        session._binding = None
+        session._sequence = 0
+        session._seen_subagents = set()
+        session._committed_commands = set()
+        session._loop_guard = ToolLoopGuard()
+        session._observe_evidence = AsyncMock()
+        attachment = ThreadAttachment(
+            request=CodexSessionOpenRequest(
+                request_id="actor-observation", runtime_id="codex", cwd=Path.cwd()
+            ),
+            listener=session._on_native_event,
+            thread_id=ROOT_THREAD,
+        )
+        attachment.turn = CodexTurnRuntime(
+            attachment,
+            admission=host.admission,
+            request=host._request_connected,
+            ensure_attached=host.ensure_attached,
+            stale_requests=host._stale_requests,
+            emitter=host._emitter,
+            router=host._router,
+            watcher=host._watcher,
+            diagnostic=host._diagnostics.append,
+            protocol_error=host._protocol_errors.append,
+        )
+        host._threads[ROOT_THREAD] = attachment
+        host._router.register_agents(
+            ROOT_THREAD,
+            "owner-turn",
+            {"type": CODEX_COLLAB_TOOL_CALL_ITEM_TYPE, "receiverThreadIds": [CHILD_THREAD]},
+            host._threads,
+        )
+        return session, host
+
+    async def test_actor_observation_accepts_native_output_deltas_during_rpc(self) -> None:
+        for identity in (ROOT_THREAD, CHILD_THREAD):
+            for method in ("item/agentMessage/delta", "item/reasoning/summaryTextDelta"):
+                with self.subTest(identity=identity, method=method):
+                    session, host = self.notification_session()
+                    replies = ScriptedNativeHost()
+                    replies.threads[CHILD_THREAD] = idle_thread(CHILD_THREAD, ROOT_THREAD)
+                    replies.threads[CHILD_THREAD]["status"] = {"type": "active", "activeFlags": []}
+
+                    async def request(
+                        native_method,
+                        params,
+                        *,
+                        generation=None,
+                        method=method,
+                        identity=identity,
+                        host=host,
+                        replies=replies,
+                    ):
+                        if native_method == NATIVE_THREAD_READ_METHOD:
+                            await host._handle_notification(
+                                method,
+                                {
+                                    "threadId": identity,
+                                    "turnId": "owner-turn",
+                                    "itemId": "streamed-item",
+                                    "delta": "ordinary output",
+                                },
+                            )
+                        return await replies.request(native_method, params, generation=generation)
+
+                    host.request = request
+                    observation = await session.observe_actor(CHILD_THREAD)
+                    self.assertGreater(session._watermark, 0)
+                    self.assertGreater(session._activity_revision, 0)
+                    self.assertGreater(host.thread_activity_revision(ROOT_THREAD), 0)
+                    self.assertEqual(observation.state.value, "active")
+                    self.assertEqual(observation.watermark, session._watermark)
+
+    async def test_actor_observation_rejects_execution_changes_and_unknown_notifications(
+        self,
+    ) -> None:
+        notifications = (
+            (CHILD_THREAD, "turn/completed"),
+            (CHILD_THREAD, "thread/status/changed"),
+            (CHILD_THREAD, "item/started"),
+            (CHILD_THREAD, "contract/unknown"),
+            (ROOT_THREAD, "contract/unknown"),
+            ("", "contract/unknown"),
+        )
+        for identity, method in notifications:
+            with self.subTest(identity=identity, method=method):
+                session, host = self.notification_session()
+                replies = ScriptedNativeHost()
+                replies.threads[CHILD_THREAD] = idle_thread(CHILD_THREAD, ROOT_THREAD)
+                replies.threads[CHILD_THREAD]["status"] = {"type": "active", "activeFlags": []}
+                sent = False
+
+                async def request(
+                    native_method,
+                    params,
+                    *,
+                    generation=None,
+                    method=method,
+                    identity=identity,
+                    host=host,
+                    replies=replies,
+                ):
+                    nonlocal sent
+                    if native_method == NATIVE_BACKGROUND_TERMINALS_LIST_METHOD and not sent:
+                        sent = True
+                        await host._handle_notification(
+                            method,
+                            {
+                                "threadId": identity,
+                                "turnId": "child-turn",
+                                "item": {"id": "command", "type": "commandExecution"},
+                                "turn": {"id": "child-turn", "status": "completed"},
+                                "status": {"type": "idle"},
+                            },
+                        )
+                    return await replies.request(native_method, params, generation=generation)
+
+                host.request = request
+                observation = await session.observe_actor(CHILD_THREAD)
+                self.assertTrue(sent)
+                self.assertEqual(observation.state.value, "unknown")
+                self.assertTrue(observation.safe_error)
+
+    async def test_actor_observation_ignores_a_new_sibling_execution(self) -> None:
+        session, host = self.notification_session()
+        replies = ScriptedNativeHost()
+        replies.threads[CHILD_THREAD] = idle_thread(CHILD_THREAD, ROOT_THREAD)
+        replies.threads[CHILD_THREAD]["status"] = {"type": "active", "activeFlags": []}
+
+        async def request(method, params, *, generation=None):
+            if method == NATIVE_BACKGROUND_TERMINALS_LIST_METHOD:
+                replies.threads[SIBLING_THREAD] = idle_thread(SIBLING_THREAD, ROOT_THREAD)
+                replies.threads[SIBLING_THREAD]["status"] = {"type": "active", "activeFlags": []}
+                await host._handle_notification("thread/started", {"threadId": SIBLING_THREAD})
+            return await replies.request(method, params, generation=generation)
+
+        host.request = request
+        observation = await session.observe_actor(CHILD_THREAD)
+        self.assertEqual(observation.state.value, "active")
+
+    async def test_actor_observation_rejects_a_new_execution_descendant(self) -> None:
+        host = ScriptedNativeHost()
+        host.threads[CHILD_THREAD] = idle_thread(CHILD_THREAD, ROOT_THREAD)
+
+        def mutate(method, _params, count):
+            if method == NATIVE_BACKGROUND_TERMINALS_LIST_METHOD and count == 1:
+                host.threads["grandchild"] = idle_thread("grandchild", CHILD_THREAD)
+
+        host.mutation = mutate
+        observation = await self.observe_actor(host)
+        self.assertEqual(observation.state.value, "unknown")
+        self.assertTrue(observation.safe_error)
+
+    async def observe_actor(self, host: ScriptedNativeHost, actor: str = CHILD_THREAD):
+        session = self.runtime_session(host)
+        self.assertTrue(callable(getattr(session, "observe_actor", None)))
+        return await session.observe_actor(actor)
+
+    async def test_actor_observation_is_optional_and_immutable(self) -> None:
+        self.assertTrue(hasattr(runtime_session_contract, "RuntimeActorObservation"))
+        protocol = runtime_session_contract.RuntimeActorObservation
+        self.assertFalse(isinstance(SimpleNamespace(), protocol))
+        host = ScriptedNativeHost()
+        host.threads[CHILD_THREAD] = idle_thread(CHILD_THREAD, ROOT_THREAD)
+        session = self.runtime_session(host)
+        self.assertIsInstance(session, protocol)
+        observation = await session.observe_actor(CHILD_THREAD)
+        self.assertEqual(observation.actor_id, CHILD_THREAD)
+        self.assertEqual(observation.generation, "fixture:1")
+        self.assertEqual((observation.revision, observation.watermark), (0, 0))
+        with self.assertRaises(FrozenInstanceError):
+            observation.watermark = 1
+
+    async def test_actor_idle_ignores_active_parent_and_sibling(self) -> None:
+        host = ScriptedNativeHost()
+        host.threads[CHILD_THREAD] = idle_thread(CHILD_THREAD, ROOT_THREAD)
+        host.threads[SIBLING_THREAD] = idle_thread(SIBLING_THREAD, ROOT_THREAD)
+        for identity in (ROOT_THREAD, SIBLING_THREAD):
+            host.threads[identity]["status"] = {"type": "active", "activeFlags": []}
+        observation = await self.observe_actor(host)
+        self.assertEqual(observation.state.value, "inactive")
+        self.assertEqual(observation.safe_error, "")
+
+    async def test_actor_observation_includes_its_own_execution_descendants(self) -> None:
+        for active_actor in (CHILD_THREAD, "grandchild"):
+            with self.subTest(active_actor=active_actor):
+                host = ScriptedNativeHost()
+                host.threads[CHILD_THREAD] = idle_thread(CHILD_THREAD, ROOT_THREAD)
+                host.threads["grandchild"] = idle_thread("grandchild", CHILD_THREAD)
+                host.threads[active_actor]["status"] = {"type": "active", "activeFlags": []}
+                observation = await self.observe_actor(host)
+                self.assertEqual(observation.state.value, "active")
+                self.assertEqual(set(host.request_generations), {1})
+
+    async def test_actor_background_execution_is_active(self) -> None:
+        host = ScriptedNativeHost()
+        host.threads[CHILD_THREAD] = idle_thread(CHILD_THREAD, ROOT_THREAD)
+        host.threads["grandchild"] = idle_thread("grandchild", CHILD_THREAD)
+        host.responses[(NATIVE_BACKGROUND_TERMINALS_LIST_METHOD, "grandchild", "")] = {
+            "data": [{"processId": "process", "itemId": "command"}],
+            "nextCursor": None,
+        }
+        observation = await self.observe_actor(host)
+        self.assertEqual(observation.state.value, "active")
+
+    async def test_actor_observation_requires_verified_descendant_before_activity_reads(
+        self,
+    ) -> None:
+        for actor in ("", ROOT_THREAD, "missing", SIBLING_THREAD):
+            with self.subTest(actor=actor):
+                host = ScriptedNativeHost()
+                host.threads[SIBLING_THREAD] = idle_thread(SIBLING_THREAD)
+                observation = await self.observe_actor(host, actor)
+                self.assertEqual(observation.state.value, "unknown")
+                self.assertTrue(observation.safe_error)
+                self.assertFalse(
+                    any(
+                        method == NATIVE_BACKGROUND_TERMINALS_LIST_METHOD
+                        for method, _params in host.calls
+                    )
+                )
+
+    async def test_actor_observation_preserves_unavailable_or_unloaded_state(self) -> None:
+        for unavailable in (True, False):
+            with self.subTest(unavailable=unavailable):
+                host = ScriptedNativeHost()
+                host.threads[CHILD_THREAD] = idle_thread(CHILD_THREAD, ROOT_THREAD)
+                if unavailable:
+                    host.responses[(NATIVE_THREAD_LIST_METHOD, "", "")] = AppServerError("offline")
+                else:
+                    host.threads[CHILD_THREAD]["status"] = {"type": "notLoaded"}
+                observation = await self.observe_actor(host)
+                self.assertEqual(observation.state.value, "unknown")
+                self.assertTrue(observation.safe_error)
+
+    async def test_actor_observation_rejects_every_changed_stamp_component(self) -> None:
+        for component in ("generation", "revision", "actor_revision", "attachment"):
+            with self.subTest(component=component):
+                host = ScriptedNativeHost()
+                host.threads[CHILD_THREAD] = idle_thread(CHILD_THREAD, ROOT_THREAD)
+                session = self.runtime_session(host)
+                self.assertTrue(callable(getattr(session, "observe_actor", None)))
+
+                def mutate(method, _params, count, component=component, host=host, session=session):
+                    boundary = (
+                        NATIVE_BACKGROUND_TERMINALS_LIST_METHOD
+                        if component == "actor_revision"
+                        else NATIVE_THREAD_LIST_METHOD
+                    )
+                    if method != boundary or count != 1:
+                        return
+                    if component == "generation":
+                        host.process_generation += 1
+                    elif component == "revision":
+                        session._actor_observation_revision += 1
+                    elif component == "actor_revision":
+                        host.actor_revisions[CHILD_THREAD] += 1
+                    else:
+                        session._native = SimpleNamespace(host=host, session_id=ROOT_THREAD)
+
+                host.mutation = mutate
+                observation = await session.observe_actor(CHILD_THREAD)
+                self.assertEqual(observation.state.value, "unknown")
+                self.assertTrue(observation.safe_error)
+
+    async def test_actor_observation_revalidates_native_parentage(self) -> None:
+        host = ScriptedNativeHost()
+        host.threads[CHILD_THREAD] = idle_thread(CHILD_THREAD, ROOT_THREAD)
+
+        def mutate(method, _params, count):
+            if method == NATIVE_BACKGROUND_TERMINALS_LIST_METHOD and count == 1:
+                host.threads[CHILD_THREAD]["parentThreadId"] = SIBLING_THREAD
+                host.threads[SIBLING_THREAD] = idle_thread(SIBLING_THREAD)
+
+        host.mutation = mutate
+        observation = await self.observe_actor(host)
+        self.assertEqual(observation.state.value, "unknown")
+        self.assertTrue(observation.safe_error)
+
+    async def test_actor_observation_does_not_start_a_disconnected_host(self) -> None:
+        host = CodexProcessHost()
+        host._generation = 1
+        host.state = CodexProcessState.UNAVAILABLE
+        host._start_process = AsyncMock()
+        observation = await self.observe_actor(host)
+        self.assertEqual(observation.state.value, "unknown")
+        self.assertTrue(observation.safe_error)
+        self.assertEqual(host.process_generation, 1)
+        host._start_process.assert_not_awaited()
+
+    async def test_actor_observation_propagates_cancellation(self) -> None:
+        host = ScriptedNativeHost()
+        host.responses[(NATIVE_THREAD_LOADED_LIST_METHOD, "", "")] = asyncio.CancelledError()
+        with self.assertRaises(asyncio.CancelledError):
+            await self.observe_actor(host)
+
+    async def test_actor_without_loaded_parent_root_is_unconfirmed(self) -> None:
+        host = ScriptedNativeHost()
+        host.threads[CHILD_THREAD] = idle_thread(CHILD_THREAD, ROOT_THREAD)
+        host.threads.pop(ROOT_THREAD)
+        observation = await self.observe_actor(host)
+        self.assertEqual(observation.state.value, "unknown")
+        self.assertEqual(observation.safe_error, NativeActivityBlocker.THREAD_NOT_LOADED.value)
+
     async def test_missing_parent_diagnostics_preserve_refusal_without_thread_body(self) -> None:
         host = ScriptedNativeHost()
         host.threads[ROOT_THREAD].pop("parentThreadId")
@@ -328,6 +646,7 @@ class NativeActivityTests(unittest.IsolatedAsyncioTestCase):
         session._suspend_receipt = None
         session._active_operations = 0
         session._activity_revision = 0
+        session._actor_observation_revision = 0
         session._events = SimpleNamespace(close=AsyncMock())
         host = ScriptedNativeHost()
         host.attachment = lambda _key: SimpleNamespace(turn=SimpleNamespace(interrupt=AsyncMock()))
@@ -684,6 +1003,7 @@ class NativeActivityTests(unittest.IsolatedAsyncioTestCase):
         session._tasks = set()
         session._active_operations = 0
         session._activity_revision = 0
+        session._actor_observation_revision = 0
         session._watermark = 0
         session._events = asyncio.Queue()
         return session
