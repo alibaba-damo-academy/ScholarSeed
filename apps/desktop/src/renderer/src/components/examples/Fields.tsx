@@ -50,7 +50,7 @@ const FIELD_STATES: Record<FieldKind, readonly FieldState[]> = {
   input: ['normal', 'disabled', 'error'],
   textarea: ['normal', 'disabled', 'error'],
   select: ['normal', 'disabled', 'error'],
-  checkbox: ['normal', 'checked', 'disabled', 'disabledChecked'],
+  checkbox: ['normal', 'checked', 'disabled'],
   radio: ['normal', 'checked', 'disabled', 'disabledChecked'],
   switch: ['normal', 'checked', 'disabled', 'disabledChecked'],
   slider: ['normal', 'disabled'],
@@ -89,7 +89,9 @@ export function FieldSample({
   const [checked, setChecked] = useState<boolean | 'mixed'>(
     variant === 'v3' && kind === 'checkbox'
       ? 'mixed'
-      : state === 'checked' || state === 'disabledChecked'
+      : (kind === 'checkbox' && variant === 'v1') ||
+          state === 'checked' ||
+          state === 'disabledChecked'
   )
   const [selected, setSelected] = useState(
     state === 'checked' || state === 'disabledChecked' ? 'second' : 'first'
@@ -211,27 +213,41 @@ export function FieldSample({
       value: text,
       onChange: (event: React.ChangeEvent<HTMLInputElement>) => setText(event.target.value),
       maxLength: showLimit ? limit : undefined,
-      helperText: counter,
       placeholder: t(
         variant === 'v3' ? 'elements.passwordPlaceholder' : 'elements.namePlaceholder'
       ),
     }
-    return variant === 'v3' ? <PasswordInput {...props} /> : <Input {...props} />
+    return (
+      <div className="grid gap-[var(--vds-space-2)]">
+        {variant === 'v3' ? <PasswordInput {...props} /> : <Input {...props} />}
+        {counter && (
+          <p className="m-0 text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]">
+            {counter}
+          </p>
+        )}
+      </div>
+    )
   }
   if (kind === 'textarea')
     return (
-      <Textarea
-        size={size === 'standard' ? 'lg' : size}
-        disabled={disabled}
-        error={error}
-        label={variant === 'v0' ? undefined : t('atomicRevision.objective')}
-        aria-label={t('atomicRevision.objective')}
-        placeholder={t('atomicRevision.objectivePlaceholder')}
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        maxLength={showLimit ? limit : undefined}
-        helperText={counter}
-      />
+      <div className="grid gap-[var(--vds-space-2)]">
+        <Textarea
+          size={size === 'standard' ? 'lg' : size}
+          disabled={disabled}
+          error={error}
+          label={variant === 'v0' ? undefined : t('atomicRevision.objective')}
+          aria-label={t('atomicRevision.objective')}
+          placeholder={t('atomicRevision.objectivePlaceholder')}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          maxLength={showLimit ? limit : undefined}
+        />
+        {counter && (
+          <p className="m-0 text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]">
+            {counter}
+          </p>
+        )}
+      </div>
     )
   if (kind === 'select' && variant === 'v0')
     return (
@@ -440,7 +456,10 @@ export function FieldScenes({
         )}
       </ExampleControls>
       <ExampleGrid
-        examples={FIELD_VARIANTS[kind].map((variant) => {
+        examples={(kind === 'checkbox' && state === 'disabled'
+          ? [...FIELD_VARIANTS[kind], 'v1']
+          : FIELD_VARIANTS[kind]
+        ).map((variant) => {
           const labelKey = `atomicPreview.${kind}.${variant}.label` as Extract<
             ParseKeys<'examples'>,
             `atomicPreview.${string}.label`
