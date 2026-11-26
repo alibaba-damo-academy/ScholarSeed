@@ -130,9 +130,9 @@ class Scheduler:
         return {"ok": True, "run_id": run["run_id"]}
 
     async def perform(self, run: dict) -> None:
-        async def finish(status: RunState, reason: str) -> None:
+        async def finish(status: RunState, reason: str, detail: str | None = None) -> None:
             await _store_io(
-                partial(self.store.finish, run["project_id"], run["run_id"], status, reason)
+                partial(self.store.finish, run["project_id"], run["run_id"], status, reason, detail)
             )
 
         try:
@@ -142,7 +142,7 @@ class Scheduler:
             raise
         except ScheduleExecutionError as error:
             logger.exception("Scheduled task execution failed run=%s", run["run_id"])
-            await finish(RunState.FAILED, error.reason)
+            await finish(RunState.FAILED, error.reason, error.detail)
         except Exception:
             logger.exception("Scheduled task execution failed run=%s", run["run_id"])
             await finish(RunState.FAILED, "schedule_execution_failed")

@@ -59,8 +59,9 @@ class RunFailure(StrEnum):
 
 
 class ScheduleExecutionError(RuntimeError):
-    def __init__(self, reason: RunFailure) -> None:
+    def __init__(self, reason: RunFailure, detail: str | None = None) -> None:
         self.reason = reason
+        self.detail = detail
         super().__init__(reason)
 
 

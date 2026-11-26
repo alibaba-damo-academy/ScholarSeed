@@ -70,7 +70,7 @@ export function Records({
                   minutes: Math.floor(seconds / SECONDS_PER_MINUTE),
                   seconds: seconds % SECONDS_PER_MINUTE,
                 })
-        const reason = run.error
+        const summary = run.error
           ? t(
               FAILURE_REASONS[run.error as keyof typeof FAILURE_REASONS] ??
                 'failureReasons.unknown',
@@ -79,6 +79,7 @@ export function Records({
           : status === 'failed'
             ? t('failureReasons.unavailable')
             : null
+        const reason = [summary, run.error_detail].filter(Boolean).join(' ')
         const time = new Intl.DateTimeFormat(i18n.language, {
           hour: '2-digit',
           minute: '2-digit',
