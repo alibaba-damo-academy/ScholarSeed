@@ -61,13 +61,7 @@ export const conversationSections = [
         number: '09',
         status: 'available',
       },
-    ],
-  },
-  {
-    id: 'markdown',
-    labelKey: 'markdownExamples.title',
-    items: [
-      { id: 'markdown', labelKey: 'markdownExamples.title', number: '10', status: 'available' },
+      { id: 'markdown', labelKey: 'directory.markdown', number: '10', status: 'available' },
     ],
   },
   {
@@ -138,3 +132,13 @@ export const conversationEntries: readonly ConversationDirectoryEntry[] = [
     (section): readonly ConversationDirectoryEntry[] => section.items
   ),
 ]
+
+/** Hide the implementation-name suffix in localized component directories. */
+export function componentDirectoryLabel(label: string): string {
+  return /[\p{Script=Han}]/u.test(label)
+    ? label
+        .replace(/\s*[/ ]+[A-Za-z].*$/, '')
+        .replace(/^[A-Za-z][A-Za-z0-9]*\s*(?=[\p{Script=Han}])/u, '')
+        .trim()
+    : label
+}

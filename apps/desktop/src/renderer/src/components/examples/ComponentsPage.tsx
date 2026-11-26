@@ -54,7 +54,7 @@ import { LabelFormScenes, LabelFormSample, FieldScenes } from './Fields'
 import { GeneralSample, GeneralScenes, GENERAL_SCENES, type GeneralKind } from './General'
 import { AnnotationDetails, type AnnotationDisplay } from '../../features/assistant/Notes'
 import { ConversationDirectory } from './Directory'
-import { conversationEntries } from './navigation'
+import { componentDirectoryLabel, conversationEntries } from './navigation'
 import {
   businessMenuItems,
   LAYOUT_KINDS,
@@ -364,7 +364,7 @@ function exampleSectionClass(id: string, activeId: string): string {
 
 function exampleMenuItemClass(id: string, activeId: string): string {
   const baseClassName =
-    'block w-full min-w-0 cursor-pointer rounded-[var(--radius-3)] border-0 bg-transparent p-[var(--space-2)] text-left font-[inherit] text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-secondary)] no-underline [overflow-wrap:anywhere] hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)] focus-visible:bg-[var(--surface-muted)] focus-visible:text-[var(--text-primary)] focus-visible:outline-none max-[860px]:w-auto max-[860px]:flex-none'
+    'block w-full min-w-0 cursor-pointer rounded-[var(--radius-3)] border-0 bg-transparent p-[var(--space-2)] text-left font-[inherit] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)] no-underline [overflow-wrap:anywhere] hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)] focus-visible:bg-[var(--surface-muted)] focus-visible:text-[var(--text-primary)] focus-visible:outline-none max-[860px]:w-auto max-[860px]:flex-none'
   const activeClassName =
     '[background:var(--surface-muted)] font-[var(--fw-medium)] text-[var(--text-primary)] shadow-[inset_3px_0_0_var(--brand-6)] max-[860px]:shadow-[inset_0_-3px_0_var(--brand-6)]'
   return id === activeId ? `${baseClassName} ${activeClassName}` : baseClassName
@@ -396,7 +396,7 @@ function ComponentMenuGroup({
       onClick={() => onSelect(item.id)}
       type="button"
     >
-      {t(item.labelKey)}
+      {componentDirectoryLabel(t(item.labelKey))}
     </Button>
   )
   return (
@@ -5074,18 +5074,20 @@ export function ComponentsPage({
         data-testid="component-list-layout"
       >
         <aside
-          className="grid h-full min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] gap-[var(--space-3)] overflow-hidden rounded-[var(--radius-4)] border border-[var(--card-border)] bg-[var(--bg-white-default)] shadow-[var(--shadow-1-center)]"
+          className="grid h-full min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] gap-[var(--space-3)] overflow-hidden border-0 bg-transparent shadow-none group/component-directory"
           aria-label={t('shell.menu')}
         >
           <div className="grid min-w-0 gap-[var(--space-3)] px-[var(--space-3)] pt-[var(--space-3)]">
-            <div className="text-[13px] font-[var(--fw-medium)] uppercase leading-[var(--lh-caption)] text-[var(--text-secondary)]">
-              {externalNavigation?.title ?? t('shell.menu')}
-            </div>
+            {externalNavigation?.category !== 'conversation' && (
+              <div className="text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)]">
+                {externalNavigation?.title ?? t('shell.menu')}
+              </div>
+            )}
             {externalNavigation?.renderDirectoryHeader?.()}
           </div>
           <ScrollArea
             overlay
-            className="h-full min-h-0 min-w-0"
+            className="h-full min-h-0 min-w-0 [&>[role=scrollbar]]:invisible group-hover/component-directory:[&>[role=scrollbar]]:visible focus-within:[&>[role=scrollbar]]:visible"
             viewportClassName="h-full px-[var(--space-3)] pb-[var(--space-3)]"
             data-testid="component-menu-scroll"
             viewportProps={{ 'data-testid': 'component-menu-viewport' }}
