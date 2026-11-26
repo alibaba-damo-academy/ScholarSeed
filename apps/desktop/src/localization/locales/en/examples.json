@@ -2621,6 +2621,27 @@
     "open": "Open image preview"
   },
   "markdownExamples": {
+    "composition": {
+      "title": "Protein structure reproduction notebook",
+      "description": "All values, configurations and conclusions are illustrative Mock data for Markdown layout, not real experimental results.",
+      "chartTitle": "Structure deviation across three configurations (Mock)",
+      "configuration": "Configuration",
+      "deviation": "Structure deviation",
+      "samples": {
+        "text": "# Protein structure prediction: reproduction notebook\n\n## Research question\nCompare structure deviation across three inference configurations, retaining inputs, environment and evaluation criteria.\n\n### Materials and scope\nThis example uses **three configurations**, one illustrative sequence and a shared evaluation procedure. *Every measurement is Mock data* and has not been independently validated.\n\n**Illustrative observation:** Adding sequence information and structural relaxation reduces deviation from 3.8 Å to 2.7 Å in this synthetic sample.",
+        "lists": "- Input: the illustrative protein sequence `target.fasta`\n- Controls: fixed seed, dependencies and reference structure\n- Configurations: Baseline, MSA and MSA + Relax\n\n1. Verify residue alignment between the sequence and reference.\n2. Run each configuration and retain intermediate artifacts.\n3. Summarize deviation before independent-sequence validation.\n\n- [x] Prepare illustrative data and configuration inventory\n- [x] Record the evaluation formula and output format\n- [ ] Check stability on real independent samples",
+        "quotes": "> Recording convention: document inputs and environment before interpreting measurements.\n>\n> > Review reminder: these synthetic results demonstrate layout and cannot establish comparative method performance.",
+        "links": "Protocol: [reproduction plan (illustrative)](https://example.org/protocols/protein-reproduction).\n\nLocal materials: [dataset inventory](./datasets.tsv) and [inference configuration](./configs/inference.yml). These paths illustrate research-note links only.",
+        "images": "![Protein structure prediction illustration](./structure-figure.png)\n\nFigure 1: An illustration for notebook layout. It does not correspond to the synthetic measurements on this page.",
+        "formulas": "Let structure deviation $d$ be the root-mean-square difference between predicted and reference coordinates:\n\n$$\nd = \\sqrt{\\frac{1}{N}\\sum_{i=1}^{N}\\left\\|\\mathbf{x}_i-\\mathbf{y}_i\\right\\|^2}\n$$\n\nHere $N$ is the aligned residue count; $\\mathbf{x}_i$ and $\\mathbf{y}_i$ denote predicted and reference coordinates.",
+        "tables": "| Configuration | Deviation (Å) | Runtime (minutes) | Verification |\n| --- | ---: | ---: | --- |\n| Baseline | 3.8 | 4.2 | Illustrative |\n| MSA | 3.1 | 7.6 | Illustrative |\n| MSA + Relax | 2.7 | 9.3 | Illustrative |\n\nAll three rows are distinct configuration samples and were not produced by actual execution.",
+        "charts": "The chart uses the same three structure deviations as the table above.",
+        "citations": "Preserve evaluation conditions and source materials to trace assumptions and limitations.[1](https://example.org/research)\n\nThe citation demonstrates the existing source component; it does not claim that a real paper was read or verified.",
+        "code": "Use `deviations` to preserve configuration order when reading synthetic measurements:\n\n```python\nfrom statistics import mean\n\n# Synthetic values for the layout example only.\ndeviations = [3.8, 3.1, 2.7]\nprint(f\"Mean deviation: {mean(deviations):.1f} Å\")\n```\n\n```text\nMean deviation: 3.2 Å\n```\n\nFor real reproduction, take results from the actual evaluator rather than manually entering conclusions.",
+        "mermaid": "```mermaid\nflowchart LR\n  A[Validate sequence] --> B[Freeze environment and seed]\n  B --> C[Run three configurations]\n  C --> D[Align and evaluate coordinates]\n  D --> E[Save records and review differences]\n```",
+        "divider": "---\n\n**Next steps:** Repeat with independent sequences, report error distributions and failure cases, then replace the illustrative values with real measurements."
+      }
+    },
     "title": "Markdown",
     "sceneLabel": "Markdown scenarios",
     "types": {

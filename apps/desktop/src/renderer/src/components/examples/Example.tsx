@@ -191,18 +191,20 @@ export function ExampleCategories({
   options,
   onChange,
   children,
+  wrap = false,
 }: {
   label: string
   value: string
   options: readonly { value: string; label: string }[]
   onChange: (value: string) => void
   children: ReactNode
+  wrap?: boolean
 }): ReactNode {
   return (
     <Tabs value={value} onValueChange={onChange} className="!gap-[var(--vds-space-4)]">
       <TabsList
         aria-label={label}
-        className="!h-auto !justify-start !gap-[var(--vds-space-5)] !rounded-none !border-b !border-solid !border-[var(--vds-divider-menu)] !bg-transparent !p-0 [&>span]:hidden"
+        className={`!h-auto !justify-start !gap-[var(--vds-space-5)] !rounded-none !border-b !border-solid !border-[var(--vds-divider-menu)] !bg-transparent !p-0 [&>span]:hidden ${wrap ? '!flex-wrap !gap-y-[var(--vds-space-2)]' : ''}`}
       >
         {options.map((option) => (
           <TabsTrigger
