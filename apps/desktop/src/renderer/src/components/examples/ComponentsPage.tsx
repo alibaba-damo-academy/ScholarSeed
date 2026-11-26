@@ -4108,6 +4108,7 @@ export function ComponentsPage({
                 },
                 {
                   id: 'transition-progress:3',
+                  fullWidth: true,
                   labelKey: 'atomicPreview.transition-progress.v3.label',
                   descriptionKey: 'atomicPreview.transition-progress.v3.description',
                   sample: (
