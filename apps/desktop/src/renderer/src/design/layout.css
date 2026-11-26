@@ -10,30 +10,6 @@
   --vds-discovery-wide-card-min-width: 720px;
   --vds-discovery-figure-width: 260px;
   --vds-discovery-figure-ratio: 26%;
-  --vds-discovery-ai-bg: #edf2ee;
-  --vds-discovery-ai-ink: #3c6a51;
-  --vds-discovery-robot-bg: #eef1f5;
-  --vds-discovery-robot-ink: #4a6380;
-  --vds-discovery-math-bg: #f1f1ec;
-  --vds-discovery-math-ink: #55594f;
-  --vds-discovery-life-bg: #f1f3e8;
-  --vds-discovery-life-ink: #5e6b2e;
-  --vds-discovery-neuro-bg: #f5eef3;
-  --vds-discovery-neuro-ink: #784a69;
-  --vds-discovery-med-bg: #f7eeec;
-  --vds-discovery-med-ink: #94473a;
-  --vds-discovery-chem-bg: #f1eff5;
-  --vds-discovery-chem-ink: #594f78;
-  --vds-discovery-energy-bg: #f7f1e6;
-  --vds-discovery-energy-ink: #86611a;
-  --vds-discovery-quantum-bg: #edf1f6;
-  --vds-discovery-quantum-ink: #355a7a;
-  --vds-discovery-astro-bg: #eff0f7;
-  --vds-discovery-astro-ink: #3f4a7e;
-  --vds-discovery-earth-bg: #f6f0e8;
-  --vds-discovery-earth-ink: #7c4f1c;
-  --vds-discovery-eco-bg: #edf3ee;
-  --vds-discovery-eco-ink: #3d6a4a;
   --vds-discovery-focus-shadow: inset var(--vds-focus-brand);
   --vds-discovery-tight-gap: 10px;
   --vds-discovery-soft-inset: 14px;
@@ -265,18 +241,8 @@
     var(--vds-control-height-md) + var(--vds-space-1) + var(--vds-space-1) +
       var(--vds-border-width-1)
   );
-  --vds-library-output-surface: #fff;
-  --vds-library-output-header: var(--vds-bg-gray-hover);
-  --vds-library-output-group: #f8f8f8;
   --vds-library-output-border: var(--vds-divider-default);
   --vds-library-output-divider: #f0f0f0;
-  --vds-library-output-tag-background: #f0f4f2;
-  --vds-library-output-tag-text: #637d70;
-  --vds-library-process-tag-background: #f4f1ea;
-  --vds-library-process-tag-text: #978568;
-  --vds-library-markdown-icon: #4e8b67;
-  --vds-library-spreadsheet-icon: #598e93;
-  --vds-library-document-icon: #c6c8cc;
   --vds-library-tree-indent: 22px;
   --vds-material-tree-indent: calc(var(--vds-icon-8) + var(--vds-space-2));
   --vds-library-name-column: 52%;
@@ -445,6 +411,8 @@
   --vds-reading-info-body-font-size: var(--vds-font-body-lv1);
   --vds-reading-info-title-line-height: var(--vds-lh-subhead);
   --vds-layout-pdf-panel-width: 390px;
+  --vds-layout-pdf-floating-panel-max-width: 55%;
+  --vds-layout-pdf-floating-panel-max-height: 50%;
   --vds-layout-pdf-translation-model-width: 96px;
   --vds-layout-pdf-selection-model-min-width: 100px;
   --vds-layout-pdf-translation-language-width: 100px;
@@ -708,40 +676,6 @@
 }
 
 :root[data-theme='dark'] {
-  --vds-discovery-ai-bg: #24332a;
-  --vds-discovery-ai-ink: #a5c9b1;
-  --vds-discovery-robot-bg: #29313c;
-  --vds-discovery-robot-ink: #aec3de;
-  --vds-discovery-math-bg: #303229;
-  --vds-discovery-math-ink: #c2c6af;
-  --vds-discovery-life-bg: #30351f;
-  --vds-discovery-life-ink: #c2ce8d;
-  --vds-discovery-neuro-bg: #382b35;
-  --vds-discovery-neuro-ink: #d5afca;
-  --vds-discovery-med-bg: #3d2d29;
-  --vds-discovery-med-ink: #e1b1a7;
-  --vds-discovery-chem-bg: #302d3b;
-  --vds-discovery-chem-ink: #c2b6df;
-  --vds-discovery-energy-bg: #383122;
-  --vds-discovery-energy-ink: #ddc58f;
-  --vds-discovery-quantum-bg: #273440;
-  --vds-discovery-quantum-ink: #a8c9e4;
-  --vds-discovery-astro-bg: #2b2e43;
-  --vds-discovery-astro-ink: #b7bee9;
-  --vds-discovery-earth-bg: #3c3024;
-  --vds-discovery-earth-ink: #dec09a;
-  --vds-discovery-eco-bg: #28382b;
-  --vds-discovery-eco-ink: #abcdb3;
-  --vds-library-output-surface: var(--vds-surface-raised);
-  --vds-library-output-header: var(--vds-surface-muted);
-  --vds-library-output-group: var(--vds-surface-muted);
   --vds-library-output-border: var(--vds-divider-default);
   --vds-library-output-divider: var(--vds-divider-default);
-  --vds-library-output-tag-background: var(--vds-brand-light-bg-default);
-  --vds-library-output-tag-text: var(--vds-brand-text-primary);
-  --vds-library-process-tag-background: var(--vds-warning-light-bg-default);
-  --vds-library-process-tag-text: var(--vds-warning-text-primary);
-  --vds-library-markdown-icon: var(--vds-brand-text-primary);
-  --vds-library-spreadsheet-icon: var(--vds-success-text-primary);
-  --vds-library-document-icon: var(--vds-text-tertiary);
 }

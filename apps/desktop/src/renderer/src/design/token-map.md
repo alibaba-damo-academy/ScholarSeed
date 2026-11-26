@@ -37,7 +37,7 @@ authorization to re-import an entire vendor theme.
 | `--ds-accent-bg-default` | `--vds-accent-bg-default` | `platform_frontend/src/styles/token.css` | `design/tokens.css` | Migrated | Value retained from DeepRD |
 | `--ds-accent-light-bg-default` | `--vds-accent-light-bg-default` | `platform_frontend/src/styles/token.css` | `design/tokens.css` | Migrated | Value retained from DeepRD |
 | `--ds-accent-light-border` | `--vds-accent-light-border` | `platform_frontend/src/styles/token.css` | `design/tokens.css` | Migrated | Value retained from DeepRD |
-| `--ds-accent-text-primary` | `--vds-accent-text-primary` | `platform_frontend/src/styles/token.css` | `design/tokens.css` | Migrated | Value retained from DeepRD |
+| `--ds-accent-text-primary` | `--vds-accent-text-primary` | `platform_frontend/src/styles/token.css` | `design/tokens.css` | Removed | Removed after all consumers were retired |
 | `--ds-bg-component` | `--vds-bg-component` | `platform_frontend/src/styles/token.css` | `design/tokens.css` | Migrated | Value retained from DeepRD |
 | `--ds-bg-gray-active` | `--vds-bg-gray-active` | `platform_frontend/src/styles/token.css` | `design/tokens.css` | Migrated | Value retained from DeepRD |
 | `--ds-bg-gray-active-transparent` | `--vds-bg-gray-active-transparent` | `platform_frontend/src/styles/token.css` | `design/tokens.css` | Migrated | Value retained from DeepRD |

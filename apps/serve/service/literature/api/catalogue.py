@@ -10,7 +10,7 @@ from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import PurePath
-from typing import Any, Sequence
+from typing import Any, Literal, Sequence
 from uuid import uuid4
 
 from fastapi import FastAPI, Header, HTTPException, Query, Request
@@ -20,6 +20,7 @@ from starlette.responses import JSONResponse
 from service.content.domain.model import ContentError
 from service.identity.utils import request_owner_id
 from service.literature.api.papermeta import resolve_timeout_seconds
+from service.literature.api.versions import register_version_routes
 from service.literature.domain.cards import CARD_MAX_BYTES
 from service.literature.domain.model import (
     IMPORT_COLLECTION_UNAVAILABLE,
@@ -57,7 +58,11 @@ from service.literature.schema import (
     PublicationType,
     new_item_id,
 )
-from service.literature.service.arxiv import ARXIV_INVALID, ArxivDownloadError
+from service.literature.service.arxiv import (
+    ARXIV_INVALID,
+    ArxivDownloadError,
+    arxiv_attachment_identifier,
+)
 from service.literature.service.attachment import (
     ARXIV_ALREADY_ATTACHED,
     ATTACHMENT_INVALID,
@@ -105,7 +110,9 @@ from service.literature.service.zotero import (
     preview_zotero,
 )
 from service.paths import SERVICE_LITERATURE_FILES_DIR
+from service.platform.activity import Activities
 from service.platform.citations import PDF_INDEX_STATE
+from service.platform.inference import OneShotModelProvider
 from service.platform.limits import UPLOAD_CHUNK_BYTES
 from service.platform.records import RecordOwner, RecordTarget
 
@@ -547,7 +554,10 @@ def _availability(attachment: dict[str, Any]) -> str:
     makes the item still look like it has readable full text, so the check is
     done here once per projected attachment instead of at open time only.
     """
-    return AVAILABLE if is_available_attachment(str(attachment["path"])) else MISSING
+    path = str(attachment["path"])
+    if not path and attachment["role"] == AttachmentRole.VERSION.value:
+        return MISSING
+    return AVAILABLE if is_available_attachment(path) else MISSING
 
 
 def _pdf_indexes(request: Request):
@@ -567,6 +577,9 @@ def _attachment_payload(
         "kind": attachment["kind"],
         "availability": _availability(attachment),
         "role": attachment["role"],
+        "version_identifier": arxiv_attachment_identifier(
+            literature_id, attachment["id"], attachment["name"]
+        ),
         "media_type": attachment["media_type"],
         "size": attachment_size(str(attachment["path"])),
         "created_at": _iso(attachment["created_at"]),
@@ -674,6 +687,9 @@ def _summaries(
     ]
     saved = reading_attachments(repository.database, identifiers)
     for summary in summaries:
+        for attachment in summary["attachments"]:
+            if attachment["role"] != AttachmentRole.SUPPLEMENTARY.value:
+                attachment["has_reading"] = attachment["id"] in saved
         summary["has_reading"] = (summary.get("primary_attachment") or {}).get("id") in saved
     return summaries
 
@@ -867,7 +883,11 @@ def _export_payload(
 
 
 def register_global_routes(
-    app: FastAPI, *, catalogue_repository: LiteratureRepository | None = None
+    app: FastAPI,
+    *,
+    catalogue_repository: LiteratureRepository | None = None,
+    preview_model: OneShotModelProvider | None = None,
+    preview_activities: Activities | None = None,
 ) -> None:
     """Register the catalogue API consumed by the refactored Desktop feature."""
 
@@ -883,6 +903,8 @@ def register_global_routes(
             ),
             content={"detail": error.code},
         )
+
+    register_version_routes(app, API_PREFIX, model=preview_model, activities=preview_activities)
 
     tasks: dict[str, dict[str, Any]] = {}
     #: Zotero 导入意图 → 还在跑的任务 id。路由是同步的、跑在线程池里, 两个并发
@@ -927,6 +949,7 @@ def register_global_routes(
         without_collection: bool = False,
         without_project: bool = False,
         recent: bool = False,
+        attachment: Literal["any", "with_pdf", "without_pdf"] = "any",
         sort: str = "created_at",
         order: str = "desc",
         page: int = DEFAULT_PAGE,
@@ -938,6 +961,7 @@ def register_global_routes(
         current = max(page, DEFAULT_PAGE)
         collection_ids = tuple(collection_id)
         tag_ids = tuple(tag_id)
+        has_pdf = None if attachment == "any" else attachment == "with_pdf"
         items = repository.list(
             q=q.strip(),
             project_id=project_id,
@@ -946,6 +970,7 @@ def register_global_routes(
             without_collection=without_collection,
             without_project=without_project,
             recent_only=recent,
+            has_pdf=has_pdf,
             sort=sort,
             order=order,
             limit=size,
@@ -964,6 +989,7 @@ def register_global_routes(
                 without_collection=without_collection,
                 without_project=without_project,
                 recent_only=recent,
+                has_pdf=has_pdf,
             ),
             "next_cursor": str(current + 1) if len(items) == size else None,
         }
@@ -1101,12 +1127,17 @@ def register_global_routes(
 
     @app.post(f"{API_PREFIX}/literatures/{{item_id}}/attachments", status_code=201)
     async def upload_attachment(
-        item_id: str, request: Request, primary: bool = Query(default=False)
+        item_id: str,
+        request: Request,
+        primary: bool = Query(default=False),
+        version: bool = Query(default=False),
     ) -> dict[str, Any]:
         repository = LiteratureRepository()
         item = repository.get(item_id)
         if item is None:
             raise HTTPException(status_code=404, detail={"code": LITERATURE_NOT_FOUND})
+        if primary and version:
+            raise _pdf_error(400, PDF_INVALID)
         form = await request.form()
         upload = form.get(PDF_FIELD)
         if not isinstance(upload, UploadFile) or not upload.filename:
@@ -1121,7 +1152,7 @@ def register_global_routes(
                 )
             except AttachmentFormatError as error:
                 raise _attachment_error(422, error.code) from error
-            if primary and attachment_format.media_type != PDF_MEDIA_TYPE:
+            if (primary or version) and attachment_format.media_type != PDF_MEDIA_TYPE:
                 raise _pdf_error(400, PDF_INVALID)
         finally:
             await upload.close()
@@ -1157,7 +1188,7 @@ def register_global_routes(
                     path,
                     attachment_format.kind,
                     revision=published.revision,
-                    role=AttachmentRole.SUPPLEMENTARY,
+                    role=AttachmentRole.VERSION if version else AttachmentRole.SUPPLEMENTARY,
                     media_type=attachment_format.media_type,
                 )
             )

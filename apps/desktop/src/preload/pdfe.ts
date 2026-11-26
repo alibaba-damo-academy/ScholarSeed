@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { PDFE_CHANNEL, type PdfeNativeBridge, type PdfeScreenshot } from '../pdfe'
 import { WINDOW_FULLSCREEN_CHANNEL } from '../window'
+import { FEEDBACK_SHORTCUT_CHANNEL } from '../feedback'
 
 if (process.isMainFrame) {
   const boot = ipcRenderer.sendSync(PDFE_CHANNEL.boot) as Pick<
@@ -31,6 +32,7 @@ if (process.isMainFrame) {
       ? {
           copyScene: (target, locale) => ipcRenderer.invoke(PDFE_CHANNEL.copyScene, target, locale),
           captureScreenshot: () => ipcRenderer.invoke(PDFE_CHANNEL.captureScreenshot),
+          openFeedback: () => ipcRenderer.invoke(PDFE_CHANNEL.openFeedback),
           ...(restartAvailable ? { restart: () => ipcRenderer.invoke(PDFE_CHANNEL.restart) } : {}),
           readDiagnostics: () => ipcRenderer.invoke(PDFE_CHANNEL.diagnostics),
           copyDiagnostics: (generation, sequences) =>
@@ -38,6 +40,16 @@ if (process.isMainFrame) {
           readIterations: () => ipcRenderer.invoke(PDFE_CHANNEL.iterations),
         }
       : {
+          onFeedbackRequested: (callback) => {
+            const receive = (): void => callback()
+            ipcRenderer.on(PDFE_CHANNEL.feedbackRequested, receive)
+            return () => ipcRenderer.removeListener(PDFE_CHANNEL.feedbackRequested, receive)
+          },
+          onFeedbackShortcut: (callback: () => void) => {
+            const receive = (): void => callback()
+            ipcRenderer.on(FEEDBACK_SHORTCUT_CHANNEL, receive)
+            return () => ipcRenderer.removeListener(FEEDBACK_SHORTCUT_CHANNEL, receive)
+          },
           captureFeedbackScreenshot: () =>
             ipcRenderer.invoke(PDFE_CHANNEL.captureFeedbackScreenshot),
           copyComponent: (text) => ipcRenderer.invoke(PDFE_CHANNEL.copyComponent, text),

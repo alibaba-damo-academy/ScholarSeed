@@ -1,6 +1,7 @@
 """Regression checks for single-call, independently scoped memory generation."""
 
 import asyncio
+import json
 import tempfile
 import unittest
 from copy import deepcopy
@@ -97,19 +98,34 @@ class OverviewSchemaContract(unittest.TestCase):
 
         check(overview.schema(1, {"r1": "research_focus"}))
 
-    def test_reference_uniqueness_and_scope_still_fail_before_publication(self):
+    def test_cross_dimension_evidence_is_preserved_for_readback(self):
+        dimensions = {"r1": "research_focus", "r2": "research_focus", "r3": "collaboration_arrangements"}
+        texts = {key: f"Record {key}." for key in dimensions}
+        document = self.document()
+        work = document["works"][0]
+        work["title_support_ids"] = ["r3"]
+        item = work["research_focus"][0]
+        item["support_record_ids"] = ["r3", "r2"]
+        published = overview.project_for_publication(document, 1, dimensions, texts)
+        self.assertEqual(published["items"][0]["support_record_ids"], ["r1", "r3", "r2"])
+
+    def test_duplicate_summary_evidence_is_published_once_in_first_seen_order(self):
+        document = self.document()
+        document["works"][0]["research_focus"][0]["support_record_ids"] = ["r2", "r1", "r2"]
+        dimensions = {"r1": "research_focus", "r2": "research_focus"}
+        texts = {key: f"Record {key}." for key in dimensions}
+        overview.validate(document, 1, dimensions, texts)
+        published = overview.project_for_publication(document, 1, dimensions, texts)
+        self.assertEqual(published["items"][0]["support_record_ids"], ["r1", "r2"])
+
+    def test_duplicate_title_evidence_and_unknown_summary_evidence_fail(self):
         dimensions = {"r1": "research_focus"}
         texts = {"r1": "Study drought resistance in rice."}
         overview.validate(self.document(), 1, dimensions, texts)
-        for field in ("title_support_ids", "support_record_ids"):
-            with self.subTest(field=field):
-                document = self.document()
-                target = document["works"][0]
-                if field == "support_record_ids":
-                    target = target["research_focus"][0]
-                target[field] = ["r1", "r1"]
-                with self.assertRaises((ValueError, ValidationError)):
-                    overview.validate(document, 1, dimensions, texts)
+        document = self.document()
+        document["works"][0]["title_support_ids"] = ["r1", "r1"]
+        with self.assertRaises(ValueError):
+            overview.validate(document, 1, dimensions, texts)
         document = self.document()
         document["works"][0]["research_focus"][0]["support_record_ids"] = ["unknown"]
         with self.assertRaises(ValidationError):
@@ -181,7 +197,7 @@ class ScopedModel:
             facts.extend(
                 fact(dimension, research)
                 for dimension in (
-                    "collaboration_process",
+                    "collaboration_arrangements",
                     "output_requirements",
                     "research_arrangements_and_progress",
                 )
@@ -372,6 +388,35 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(entries)
         self.assertTrue(all(item["text"].strip() for item in entries))
 
+    async def test_cross_dimension_primary_publishes_markdown_and_resolves_to_source(self):
+        complete = self.model.complete
+
+        async def misplaced(system, payload, schema, purpose):
+            result = await complete(system, payload, schema, purpose)
+            if purpose == "overview":
+                work = result["output"]["works"][0]
+                work["output_requirements"], work["research_focus"] = work["research_focus"], []
+            return result
+
+        with patch.object(self.model, "complete", side_effect=misplaced):
+            result = await self.service.ingest(
+                self.owner, self.a, self.snapshot("A"), maintenance_scopes=("project",)
+            )
+        self.assertTrue(result["overview_published"], result["overview_error"])
+        path = self.document_directory(self.owner, self.a) / "MEMORY.md"
+        self.assertIn("Evaluate A-private baseline. [p1]", path.read_text())
+        self.assertEqual(
+            self.store.overview(self.owner, self.a, 1)[0]["dimension"], "output_requirements"
+        )
+        agent = SessionMemory(self.service, self.bindings, project_for_session=lambda *_: "A")
+        agent.set_switches(
+            "session", self.owner, MemoryBindingRequest(global_enabled=False, project_enabled=True)
+        )
+        page = agent.query("session", "read", "read", {"refs": ["p1"]})
+        self.assertEqual([m["dimension"] for m in page["memories"]], ["research_focus"])
+        source = agent.query("session", "source", "source", {"source_ids": page["source_ids"]})
+        self.assertEqual(source["sources"][0]["text"], self.snapshot("A")["messages"][0]["text"])
+
     def test_empty_groups_are_absent_from_candidates_and_references(self):
         empty = {dim: [] for dim in model.DIMENSIONS}
         empty.update(title="Unused task", title_support_ids=["unused"])
@@ -461,6 +506,47 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         result = await self.service.ingest(self.owner, self.a, self.snapshot("A"))
         self.assertEqual(1, self.model.extractions)
         self.assertEqual(result["scope_revisions"], {"global": 1, "project": 1})
+
+    async def test_overview_examples_match_the_scope_sent_to_the_model(self):
+        with patch.object(self.model, "complete", wraps=self.model.complete) as complete:
+            result = await self.service.ingest(self.owner, self.a, self.snapshot("A"))
+        self.assertTrue(result["overview_published"])
+        observed = []
+        for call in complete.await_args_list:
+            system, payload, _, purpose = call.args
+            if purpose != "overview":
+                continue
+            global_scope = payload["entries"][0]["dimension"] == "personal_background"
+            observed.append(global_scope)
+            expected = (
+                {"personal_background"}
+                if global_scope
+                else set(model.DIMENSIONS) - {"personal_background"}
+            )
+            definitions = {
+                line[2:].split(":", 1)[0] for line in system.splitlines() if line.startswith("- ")
+            }
+            self.assertEqual(definitions, expected)
+            sample = system.split("Complete example (fictional, not actual evidence):\n")[
+                1
+            ].splitlines()
+            entries = json.loads(sample[0].removeprefix("Input: "))["entries"]
+            output = json.loads(sample[1].removeprefix("Output: "))
+            dimensions = {entry["id"]: entry["dimension"] for entry in entries}
+            self.assertEqual(set(dimensions.values()), expected)
+            overview.validate(
+                output,
+                output["store_revision"],
+                dimensions,
+                {e["id"]: e["memory"] for e in entries},
+            )
+            if not global_scope:
+                self.assertTrue(
+                    any(
+                        work["title"] is None and work["research_focus"] for work in output["works"]
+                    )
+                )
+        self.assertCountEqual(observed, [True, False])
 
     async def test_project_overview_can_finish_while_global_overview_waits(self):
         global_started = asyncio.Event()
@@ -608,6 +694,24 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         self.administration().clear(self.owner, self.a)
         self.assertEqual(self.store.consolidated_update_times(self.owner, self.a), {})
 
+    def test_overview_sends_flat_records_even_for_a_receipt_with_the_old_layout_marker(self):
+        entries = [
+            {"id": "r1", "dimension": "research_focus", "memory": "Question. | Scope: project"},
+            {"id": "r2", "dimension": "research_focus", "memory": "A general interest."},
+            {"id": "r3", "dimension": "output_requirements", "memory": "方法段可含公式。适用范围：内部记录。"},
+        ]
+        payload = {"entries": entries, "record_update_times": {row["id"]: None for row in entries}}
+        schema = overview.schema(1, {row["id"]: row["dimension"] for row in entries})
+        current = RequestIdentifiers("overview", payload, schema)
+        archived = RequestIdentifiers(
+            "overview", {**payload, "entry_layout": "dimension-and-scope-label-v1"}, schema
+        )
+        expected_entries = [dict(row, id=current.forward[row["id"]]) for row in entries]
+        self.assertEqual(current.payload["entries"], expected_entries)
+        self.assertEqual(archived.payload, current.payload)
+        self.assertEqual(archived.schema, current.schema)
+        self.assertEqual(archived.reverse, current.reverse)
+
     def test_candidate_overview_dates_use_the_same_reference_aliases(self):
         work = {dimension: [] for dimension in model.DIMENSIONS}
         work.update(title="A task", title_support_ids=["task"])
@@ -641,6 +745,23 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("private baseline", document["text"])
         self.administration().clear(self.owner, "global")
         self.assertTrue(all(not Path(document["path"]).exists() for document in group["files"]))
+
+    async def test_invalid_project_projection_is_isolated_until_repaired(self):
+        projects = [SimpleNamespace(id=name, name=name) for name in self.projects]
+        for project, namespace in zip(projects, (self.a, self.b)):
+            await self.service.ingest(self.owner, namespace, self.snapshot(project.id))
+        path = self.projects["A"] / "memory" / "research-focus.md"
+        original = path.read_bytes()
+        damaged = original + b"\n<!-- MemoryProjection -->\nmanual note\n"
+        path.write_bytes(damaged)
+        broken, healthy = [library_group(self.service, self.owner, project) for project in projects]
+        self.assertTrue(broken["unavailable"])
+        self.assertEqual(broken["id"], "A")
+        self.assertTrue(healthy["entries"])
+        self.administration().clear(self.owner, self.b)
+        self.assertEqual(path.read_bytes(), damaged)
+        path.write_bytes(original)
+        self.assertTrue(library_group(self.service, self.owner, projects[0])["entries"])
 
     async def test_project_documents_and_clear_are_scoped_to_project_root(self):
         for name, namespace in (("A", self.a), ("B", self.b)):
@@ -686,7 +807,7 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             {r["dimension"] for r in partitions["project"]["records"]},
             {
-                "collaboration_process",
+                "collaboration_arrangements",
                 "output_requirements",
                 "research_focus",
                 "research_arrangements_and_progress",
@@ -743,13 +864,13 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         self.model.all_dimensions = True
         with patch(
             "service.memory.service.generation.MEMORY_GLOBAL_DIMENSIONS",
-            {"personal_background", "collaboration_process", "output_requirements"},
+            {"personal_background", "collaboration_arrangements", "output_requirements"},
         ):
             await self.service.ingest(self.owner, self.a, self.snapshot("A"))
         original = self.store.consolidated(self.owner, "global")
         await self.service.ingest(self.owner, self.b, self.snapshot("B"))
         current = self.store.consolidated(self.owner, "global")
-        for dimension in ("collaboration_process", "output_requirements"):
+        for dimension in ("collaboration_arrangements", "output_requirements"):
             self.assertEqual(
                 [row for row in original if row["dimension"] == dimension],
                 [row for row in current if row["dimension"] == dimension],
@@ -865,7 +986,7 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
             content = (prompt_root / prompt).read_text()
             prompt_headings = {
                 **MEMORY_DIMENSION_HEADINGS,
-                "collaboration_process": "Collaboration with the AI Assistant",
+                "collaboration_arrangements": "Collaboration with the AI Assistant",
             }
             for dimension, heading in prompt_headings.items():
                 self.assertIn(f"{dimension} — {heading}", content)

@@ -6,9 +6,9 @@ import { bindWorkbenchTurn, captureWorkbenchTurn } from '../workbench-turn.ts'
 import { pageToolRegistry, type PageTool } from './webmcp.ts'
 import { connectWorkbenchToolBridge } from './workbench-tools.ts'
 import { executeWorkbenchTool as executeRegisteredTool } from '../contracts/operationtools.ts'
-import { literatureTools } from '../features/literature/tools.ts'
+import { literatureTools } from '../features/literature/commands.ts'
 import { pdfTools } from '../features/workbench/pdf/operationtools.ts'
-import { settingsTools } from '../features/settings/tools.ts'
+import { settingsTools } from '../features/settings/operations.ts'
 
 const bound = { projectId: 'project-a', projectRevision: 1 }
 const context = {
@@ -164,6 +164,7 @@ test('auto-save cannot report completion from a matching visible value alone', a
 })
 
 test('a confirmed preference write returns the applied value', async () => {
+  assert.equal(settingsTools(context).find((tool) => tool.name === 'set_file_autosave')?.page, true)
   assert.deepEqual(
     await executeWorkbenchTool('set_file_autosave', { enabled: true }, bound, context),
     {
@@ -209,6 +210,51 @@ test('discovery only returns tools for the requested capability', async () => {
     assert.ok(Array.isArray(listing.tools))
     assert.ok(listing.tools.some((tool) => tool.name === 'set_file_autosave'))
     assert.ok(listing.tools.every((tool) => tool.name !== 'open_literature'))
+  } finally {
+    dispose()
+  }
+})
+
+test('page-only tools are neither discoverable nor callable through the session Bridge', async () => {
+  const name = 'test_page_only'
+  let handle: Parameters<WorkbenchToolBridge['onRequest']>[0] | undefined
+  const dispose = connectWorkbenchToolBridge(
+    {
+      bindTurn: async () => true,
+      onRequest: (run) => {
+        handle = run
+        return () => {}
+      },
+    },
+    () => ({
+      currentContext: () => bound,
+      entries: [{
+        name,
+        description: 'Exercise page-only registration.',
+        capability: 'literature',
+        scope: 'project',
+        page: true,
+        bridge: false,
+        inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+        execute: async () => assert.fail('a page-only tool must not execute through the Bridge'),
+      }],
+    })
+  )
+  try {
+    const turn = { sessionId: 'task', productTurnId: 'page-only' }
+    await bindWorkbenchTurn(turn, captureWorkbenchTurn())
+    assert.ok(handle)
+    const request = { id: 'page-only', turn, deadline: Date.now() + 5000 }
+    const listing = await handle({
+      ...request,
+      operation: { operation: 'list_tools', capability: 'literature' },
+    })
+    assert.deepEqual(listing, { status: 'completed', tools: [] })
+    const invocation = await handle({
+      ...request,
+      operation: { operation: 'invoke_tool', name, input: {} },
+    })
+    assert.deepEqual(invocation, { status: 'failed', error: 'tool_unavailable' })
   } finally {
     dispose()
   }

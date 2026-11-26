@@ -21,7 +21,7 @@ import time
 from contextlib import closing, contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Callable, Iterator
+from typing import Callable, Iterable, Iterator
 from uuid import uuid4
 
 from service.content.domain import naming
@@ -39,7 +39,7 @@ from service.persistence.project import (
     table_clauses,
 )
 from service.platform.content import AssetKind, BuiltinProjectRole, ProjectLayout
-from service.platform.notifications import ChangeHub, ChangeTopic
+from service.platform.notifications import Change, ChangeHub, ChangeTopic
 
 #: 表名。
 PROJECTS_TABLE = "projects"
@@ -556,6 +556,7 @@ class ContentCatalog:
 
     def __init__(self, path: Path) -> None:
         self.changes: ChangeHub | None = None
+        self.project_changed: Callable[[str], None] | None = None
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self._connect()) as connection, schema_transaction(connection):
@@ -673,17 +674,29 @@ class ContentCatalog:
     def _create_external_roots(connection: sqlite3.Connection, table: str) -> None:
         connection.execute(f"CREATE TABLE {table} {_EXTERNAL_ROOT_SCHEMA}")
 
+    def _publish_projects(self, changes: Iterable[Change]) -> None:
+        if self.changes is not None:
+            self.changes.publish((Change(ChangeTopic.PROJECTS),))
+        if self.project_changed is not None:
+            for change in changes:
+                self.project_changed(change.subject)
+
     def _connect(self) -> sqlite3.Connection:
         connection = open_database(str(self.path), timeout=5.0, factory=NotificationConnection)
         connection.row_factory = sqlite3.Row
         # 桌面端可能同时有 serve 与 CLI 进程读同一个库, WAL 让读不被写阻塞。
         connection.execute("PRAGMA journal_mode=WAL")
         connection.execute("PRAGMA foreign_keys=ON")
-        if self.changes is not None:
+        if self.changes is not None or self.project_changed is not None:
             connection.observe(
-                self.changes.publish,
+                self._publish_projects,
                 (
-                    NotificationRule(PROJECTS_TABLE, operation, ChangeTopic.PROJECTS)
+                    NotificationRule(
+                        PROJECTS_TABLE,
+                        operation,
+                        ChangeTopic.PROJECTS,
+                        subject="OLD.project_id" if operation == "DELETE" else "NEW.project_id",
+                    )
                     for operation in ("INSERT", "UPDATE", "DELETE")
                 ),
             )

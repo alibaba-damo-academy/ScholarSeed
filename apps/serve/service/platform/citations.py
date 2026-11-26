@@ -176,6 +176,7 @@ class LiteraturePageRead:
     document: CitationDocument
     total_pages: int
     pages: tuple[PdfPageContent, ...]
+    scope: str
 
 
 @dataclass(frozen=True)

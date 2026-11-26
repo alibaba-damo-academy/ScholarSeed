@@ -10,12 +10,21 @@ import { expressions } from '../../../../test-helpers/syntax.ts'
 import type { PdfRecordSnapshot } from './api.ts'
 import { buildAnnotatedPdf } from './pdf/export.ts'
 import { evidencePages } from './pdf/evidence.ts'
+import { matchPassageText } from './pdf/geometry.ts'
 import { externalPdfLinks, PDF_ANNOTATION_INTENT } from './pdf/links.ts'
 import { PDF_HIGHLIGHT_VISUAL_CLASS, pdfMarkVisualClass } from './pdf/records.ts'
 
 const documentExpressions = expressions(
   readFileSync(new URL('./PdfDocument.tsx', import.meta.url), 'utf8')
 )
+
+test('comparison passages match words split at the end of a PDF line', () => {
+  const text = 'SMAC in-\ndeed outperformed random search.'
+  assert.deepEqual(matchPassageText(text, 'indeed outperformed'), [
+    { start: 5, end: text.indexOf(' random') },
+  ])
+  assert.deepEqual(matchPassageText('an in-depth study', 'in-depth'), [{ start: 3, end: 11 }])
+})
 
 test('selection explanation and translation share the toolbar and can fill the PDF reader', () => {
   const reading = readFileSync(new URL('./pdf/Reading.tsx', import.meta.url), 'utf8')

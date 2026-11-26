@@ -6,12 +6,26 @@ import { renderFixture } from '../../../../test-helpers/render.ts'
 let preparing: ReturnType<typeof renderFixture> | undefined
 after(async () => (await preparing)?.close())
 
-for (const source of ['resource', 'literature']) {
+test('a task in the conversation menu is added immediately', async (context) => {
+  preparing ??= renderFixture(path.resolve(import.meta.dirname, '..'))
+  const fixture = await preparing
+  const page = await fixture.page(context)
+  await page.goto(`${fixture.url}business/references.render.fixture.html?source=session&menu`)
+  await page.getByRole('menuitem', { name: 'Alpha' }).click()
+  await expect(page.getByTestId('confirmed')).toHaveText('Alpha')
+})
+
+for (const source of ['resource', 'literature', 'session']) {
   test(`${source} reference shortcuts select rows but preserve native search selection`, async (context) => {
     preparing ??= renderFixture(path.resolve(import.meta.dirname, '..'))
     const fixture = await preparing
     const page = await fixture.page(context)
     await page.goto(`${fixture.url}business/references.render.fixture.html?source=${source}`)
+    const columns = source === 'session' ? 3 : 4
+    await expect(page.getByRole('columnheader', { name: 'Type', exact: true })).toHaveCount(
+      source === 'session' ? 0 : 1
+    )
+    await expect(page.getByRole('row').nth(1).getByRole('cell')).toHaveCount(columns)
     const all = page.getByTestId('reference-picker-select-all')
     const kind = source === 'resource' ? 'file' : source
     const alpha = page.getByTestId(`ai-context-select-${kind}-Alpha`)

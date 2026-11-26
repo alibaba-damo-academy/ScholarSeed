@@ -26,6 +26,8 @@ import { retryUpdate } from './retry.ts'
 import { repairNativePaths } from './repair.ts'
 import {
   SquirrelInstallation,
+  SquirrelSourceVerificationRetry,
+  squirrelRecordWriter,
   abandonedSquirrelRequest,
   validSquirrelBinding,
   discardOnTerminalSquirrelFailure,
@@ -33,11 +35,13 @@ import {
   readSquirrelHandoff,
   sameSquirrelBinding,
   squirrelPublisherExited,
+  squirrelJobLabel,
   type SquirrelHandoff,
 } from './squirrel.ts'
 import { captureRecord, sameRecord, TERMINAL_RECORD_LIMITS } from './terminal.ts'
 import {
   bindSquirrelRequest,
+  inspectCancelledSquirrelPreparation,
   inspectSquirrelStartup,
   inspectSquirrelIdle,
   inspectFinishedSquirrelRequest,
@@ -48,7 +52,7 @@ import {
 } from './squirrelstartup.ts'
 import { isNewerRelease } from './version.ts'
 import { parseDownloadInfo, UPDATE_PATH_PREFIX } from './release.ts'
-import { isPreviewUpdateChannel, type UpdateSnapshot } from '../updates.ts'
+import { isPreviewUpdateChannel, MACOS_UPDATE_ZIP, type UpdateSnapshot } from '../updates.ts'
 import type * as Updater from './updater.ts'
 import type { DomainNative } from '../../native/domains.cjs'
 import {
@@ -84,6 +88,8 @@ const updaterCode = functions('./updater.ts', [
   'initialUpdateSnapshot',
   'abandonMacPreparation',
   'qualifyMacRetry',
+  'revalidateMacArchive',
+  'macZipSourceVerifier',
   'prepareMacUpdate',
   'macHandoffCommitted',
   'macPreparationRecoveryPending',
@@ -259,6 +265,7 @@ function harness(home: string, recordPath: string, channel: string, platform = '
     squirrelAdmission,
     squirrelLaunchSuperseded,
     settleSquirrelStartup,
+    inspectCancelledSquirrelPreparation,
     inspectSquirrelStartup,
     inspectSquirrelIdle,
     inspectFinishedSquirrelRequest,
@@ -270,6 +277,8 @@ function harness(home: string, recordPath: string, channel: string, platform = '
     systemCacheDir: () => home,
     resolve,
     dirname,
+    join,
+    squirrelJobLabel,
     basename,
     isNewerRelease,
     isPreviewUpdateChannel,
@@ -438,10 +447,10 @@ async function restoredRecord(home: string, bytes: string) {
   await writeFile(
     state,
     JSON.stringify({
+      bundleIdentifier: 'fixture',
+      binding: handoff.binding,
       targetBundleURL: pathToFileURL(target).href,
       updateBundleURL: pathToFileURL(source).href,
-      binding: handoff.binding,
-      bundleIdentifier: 'fixture',
       installationAuthorized: true,
       launchAfterInstallation: true,
       useUpdateBundleName: true,
@@ -579,6 +588,9 @@ for (const next of [
         ActivationCandidateChanged,
         retryUpdate,
         SquirrelInstallation,
+        SquirrelSourceVerificationRetry,
+        MACOS_UPDATE_ZIP,
+        squirrelRecordWriter,
         abandonedSquirrelRequest,
         validSquirrelBinding,
         squirrelNativeRequestAbsent,
@@ -651,6 +663,7 @@ for (const next of [
         }),
         authorizeActivation: async () => () => undefined,
         assertSquirrelInstallSpace: () => undefined,
+        assertSquirrelPreparationSpace: () => undefined,
         logTiming: () => undefined,
         persistUpdateLog: (message: string) => diagnostics.push(message),
         updateLog: undefined,
@@ -877,7 +890,7 @@ async function sourceRecovery(context: test.TestContext) {
   await mkdir(selection.userData)
   await mkdir(selection.workspace)
   const identity = {
-    uid: 501,
+    uid: userInfo().uid,
     application: join(fixture.home, 'target.app'),
     bundleId: 'fixture',
     build: '202611030001',

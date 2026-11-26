@@ -1,3 +1,4 @@
+import type { ProjectDraftQuestion } from '../../contracts/assistant.ts'
 import type { ConvItem, Thread } from '../../model'
 import { artifactIsOutput } from '../../model.ts'
 import { visibleMarkdownText } from '../../../../markdown/source.ts'
@@ -65,6 +66,7 @@ interface ComposerSubmissionEntry {
   sessionId: string | null
   disabled: boolean
   submit: (message: string) => Promise<boolean>
+  submitDraftQuestion?: (request: ProjectDraftQuestion) => Promise<boolean>
 }
 
 /** One mounted product composer, scoped to its StoreProvider rather than a window global. */
@@ -105,6 +107,19 @@ export function createComposerSubmission() {
       turns.add(turnId)
       dismissed.set(sessionId, turns)
       notify()
+    },
+    async submitDraftQuestion(request: ProjectDraftQuestion): Promise<boolean> {
+      const current = entry
+      if (pending || !current || current.disabled || current.sessionId !== null) return false
+      if (!current.submitDraftQuestion) return false
+      pending = true
+      notify()
+      try {
+        return await current.submitDraftQuestion(request)
+      } finally {
+        pending = false
+        notify()
+      }
     },
     async submit(sessionId: string, actionId: string, message: string): Promise<boolean> {
       const current = entry

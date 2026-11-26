@@ -12,12 +12,12 @@ import sqlite3
 import time
 import uuid
 from collections.abc import AsyncIterator
-from contextlib import AsyncExitStack, asynccontextmanager, contextmanager, nullcontext
+from contextlib import AsyncExitStack, asynccontextmanager, closing, contextmanager, nullcontext
 from dataclasses import asdict, dataclass, field, is_dataclass
 from enum import Enum, StrEnum
 from functools import partial
 from hashlib import sha256
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Awaitable, Callable, Iterator, Mapping
 
 from scholarseed_runtime.contract import (
@@ -181,6 +181,7 @@ from service.chat.service.handoff import (
     CONTINUATION_UNAVAILABLE,
     continuation_snapshot,
 )
+from service.chat.service.lifecycle import SessionOperations
 from service.chat.service.models import RETIRED_NATIVE_MODEL_KEY, SessionModelUnavailableError
 from service.chat.service.retry import (
     RECOVERY_EVENT_KINDS,
@@ -211,11 +212,14 @@ from service.identity.service.skill_credentials import (
 from service.identity.utils import LOCAL_USER_ID
 from service.inference.source import ContentSource
 from service.paths import (
+    PROJECT_SESSION_OUTPUT_DIRNAME,
     SESSION_ATTACHMENT_DIRNAME,
     SESSION_OUTPUT_DIRNAME,
     SESSION_RUNTIME_DIR,
+    managed_output_directory,
     session_attachment_root,
 )
+from service.perception.policy import is_project_memory_database
 from service.platform.activity import (
     Activities,
     ActivityDomain,
@@ -235,7 +239,9 @@ from service.platform.files import (
     read_file_raw,
     resolve_child,
 )
+from service.platform.latency import RequestPhases
 from service.platform.memory import MemoryBindingRequest
+from service.platform.storage import open_directory
 from service.platform.vocabulary import (
     COMPONENT_ANSWER_CAPABILITY,
 )
@@ -570,7 +576,7 @@ class SessionService:
         self._settings = settings
         self._credentials = credentials
         self._logger = logger
-        self._open_lock = asyncio.Lock()
+        self._operations = SessionOperations()
         self._update_shutdown_generation: str | None = None
         self._update_shutdown_sessions: tuple[LiveSession, ...] = ()
         self._update_shutdown_prepared = False
@@ -579,6 +585,7 @@ class SessionService:
         self._queue_cancellation: Callable[[str], Awaitable[None]] | None = None
         self._settlement_resume: Callable[[LiveSession], None] | None = None
         self._deletion: Callable[[SessionCatalogRecord], None] | None = None
+        self._card_deletion: tuple[Callable[[str], None], Callable[[str], None]] | None = None
         self._storage_check: Callable[[], None] | None = None
         self._task_documents: Callable[[str, str], tuple[dict, ...]] = lambda _session, _project: ()
         self._memory_binding: Callable[[str, str, object, str], None] | None = None
@@ -615,6 +622,11 @@ class SessionService:
 
     def bind_preparation_cancellation(self, callback: Callable[[str], Awaitable[bool]]) -> None:
         self._preparation_cancellation = callback
+
+    def bind_card_deletion(
+        self, prepare: Callable[[str], None], complete: Callable[[str], None]
+    ) -> None:
+        self._card_deletion = (prepare, complete)
 
     def bind_storage_check(self, callback: Callable[[], None]) -> None:
         self._storage_check = callback
@@ -822,7 +834,7 @@ class SessionService:
     ) -> tuple[dict[str, Any], int]:
         """Read a bounded draft snapshot without opening or mutating either task."""
 
-        async with self._open_lock:
+        async with self._operations.operation(session_id):
             self.require_access(session_id, principal)
             async with AsyncExitStack() as guards:
                 live = self._sessions.get(session_id)
@@ -926,7 +938,13 @@ class SessionService:
         if resume_id:
             mutable_resume_fields = sorted(
                 name
-                for name in ("model_id", "permission_mode", "project_path", "project_role", "memory")
+                for name in (
+                    "model_id",
+                    "permission_mode",
+                    "project_path",
+                    "project_role",
+                    "memory",
+                )
                 if body.get(name)
             )
             if SESSION_REQUIRED_CAPABILITIES_FIELD in body:
@@ -939,10 +957,11 @@ class SessionService:
                     "error": "resume_session_fields_immutable",
                     "fields": mutable_resume_fields,
                 }, HTTP_CONFLICT
-        # _open_lock 是进程级全局串行锁: 整段冷恢复都握在锁内, 客户端 abort 也不会提前释放。
-        # 记录锁等待与总耗时, 才能把「服务端慢恢复」与「重试排队等锁」区分开 (Aone #87119853)。
+        fork_id = str(body.get("fork_session_id") or "").strip()
+        target_id = resume_id or uuid.uuid4().hex
         lock_requested_at = time.perf_counter()
-        async with self._open_lock, AsyncExitStack() as admission:
+        lock_id = fork_id if not resume_id and fork_id else target_id
+        async with self._operations.operation(lock_id), AsyncExitStack() as admission:
             admission.enter_context(self._activities.enter(ActivityDomain.RUNTIME, root=True))
             lock_wait_ms = (time.perf_counter() - lock_requested_at) * 1000.0
             opened_at = time.perf_counter()
@@ -952,8 +971,11 @@ class SessionService:
                     payload, status = await self._resume(
                         resume_id, principal, actor_id, skill_environment
                     )
-                elif body.get("fork_session_id"):
-                    payload, status = await self._fork(body, principal, actor_id, skill_environment)
+                elif fork_id:
+                    async with self._operations.session(target_id):
+                        payload, status = await self._fork(
+                            body, principal, actor_id, skill_environment, target_id=target_id
+                        )
                 else:
                     payload, status = await self._create(
                         body,
@@ -961,6 +983,7 @@ class SessionService:
                         actor_id,
                         skill_environment,
                         required_capabilities,
+                        session_id=target_id,
                     )
             except asyncio.CancelledError:
                 # 客户端断开是否取消本协程, 决定「排队等锁后自愈」还是「半启动进程被弃」两种机制;
@@ -992,6 +1015,8 @@ class SessionService:
         principal: SessionPrincipal,
         actor_id: str,
         skill_environment: Mapping[str, str] | None,
+        *,
+        target_id: str,
     ) -> tuple[dict[str, Any], int]:
         source_id = str(body["fork_session_id"]).strip()
         self.require_access(source_id, principal)
@@ -1075,6 +1100,7 @@ class SessionService:
             required_capabilities=required_capabilities,
             fork_origin=origin,
             display_parent_session_id=record.display_parent_session_id or source_id,
+            session_id=target_id,
         )
 
     def _fork_source_busy(self, source: SessionCatalogRecord, live: LiveSession | None) -> bool:
@@ -1246,8 +1272,9 @@ class SessionService:
         required_capabilities: tuple[RuntimeCapabilityName, ...] = (),
         fork_origin: SessionForkOrigin | None = None,
         display_parent_session_id: str | None = None,
+        *,
+        session_id: str,
     ) -> tuple[dict[str, Any], int]:
-        session_id = uuid.uuid4().hex
         supported = {
             capability.name
             for capability in self._runtime.gateway_capabilities.entries
@@ -1317,6 +1344,7 @@ class SessionService:
             output_root.mkdir(parents=True, exist_ok=True)
         live: LiveSession | None = None
         allocated: SessionCatalogRecord | None = None
+        published = False
         try:
             selected_model = str(body.get("model_id") or self._settings.runtime_model()).strip()
             reasoning_effort = str(body.get("reasoning_effort") or "").strip()
@@ -1408,13 +1436,18 @@ class SessionService:
                 if source is not None:
                     self._access.name_fork(session_id, source.session_id, principal)
             self._sessions[session_id] = live
+            published = True
+        except asyncio.CancelledError:
+            if live is not None:
+                await self._discard_cancelled_open(session_id, live)
+            raise
         except SessionModelUnavailableError as exc:
             if live is not None:
-                await live.aclose()
+                await self._discard_failed_open(session_id, live)
             return {"ok": False, "error": str(exc)}, HTTP_BAD_REQUEST
         except Exception as exc:
             if live is not None:
-                await live.aclose()
+                await self._discard_failed_open(session_id, live)
             failure = _runtime_failure_payload(exc, operation="open")
             self._logger.error(
                 "%s session_id=%s failure_type=%s code=%s rpc_method=%s rpc_code=%s",
@@ -1428,13 +1461,46 @@ class SessionService:
             )
             return failure, 500
         finally:
-            if (
-                fork_origin is not None
-                and allocated is not None
-                and session_id not in self._sessions
-            ):
+            if fork_origin is not None and allocated is not None and not published:
                 self._access.set_archived(session_id, principal, True)
         return await self._snapshot(live, readiness=readiness), HTTP_OK
+
+    async def _discard_cancelled_open(self, session_id: str, live: LiveSession) -> None:
+        try:
+            await self._discard_failed_open(session_id, live)
+        except asyncio.CancelledError:
+            # The cleanup has settled. The caller re-raises its original cancellation.
+            if live.terminating:
+                self._logger.warning(
+                    "Cancelled session close interrupted session_id=%s", session_id, exc_info=True
+                )
+
+    async def _discard_failed_open(self, session_id: str, live: LiveSession) -> None:
+        def retain_owner() -> None:
+            # Keep the uncertain owner visible to shutdown and block reopening.
+            live.terminating = True
+            self._sessions[session_id] = live
+
+        async def close() -> None:
+            try:
+                await live.aclose()
+            except BaseException as error:
+                retain_owner()
+                if not isinstance(error, (Exception, asyncio.CancelledError)):
+                    raise
+                self._logger.warning(
+                    "Session close failed during open cleanup session_id=%s",
+                    session_id,
+                    exc_info=True,
+                )
+
+        try:
+            await self._activities.finish(ActivityDomain.RUNTIME, close)
+        except Exception:
+            retain_owner()
+            self._logger.warning(
+                "Session cleanup did not finish session_id=%s", session_id, exc_info=True
+            )
 
     def fork_origin(
         self, session_id: str, principal: SessionPrincipal
@@ -1559,6 +1625,8 @@ class SessionService:
                 return {"ok": False, "error": str(error)}, HTTP_CONFLICT
         existing = self._sessions.get(session_id)
         if existing is not None:
+            if existing.closing:
+                return {"ok": False, "error": SESSION_TERMINATED}, HTTP_CONFLICT
             executable = self._settings.runtime_executable()
             with resume_stage(session_id, ResumeStage.READINESS):
                 readiness = await self._runtime.readiness(
@@ -1635,7 +1703,6 @@ class SessionService:
                 await live.activate()
             with resume_stage(session_id, ResumeStage.FORK):
                 await self._restore_fork_history(live)
-            self._sessions[session_id] = live
             pending = await self._activities.finish_thread(
                 ActivityDomain.RUNTIME, self._access.pending_turn_settlement, session_id
             )
@@ -1650,6 +1717,11 @@ class SessionService:
                 )
             elif was_inflight:
                 await self._publish_recovery(live, record, recovery_hil)
+            self._sessions[session_id] = live
+        except asyncio.CancelledError:
+            if live is not None:
+                await self._discard_cancelled_open(session_id, live)
+            raise
         except Exception as exc:
             if isinstance(exc, SessionModelUnavailableError) and live is None:
                 failure = _runtime_failure_payload(exc, operation="resume")
@@ -1660,11 +1732,16 @@ class SessionService:
                     failure["code"],
                 )
                 return failure, HTTP_CONFLICT
-            await self._activities.finish_thread(
-                ActivityDomain.RUNTIME, self._access.mark_turn_recovery_blocked, session_id, True
-            )
-            if live is not None:
-                await live.aclose()
+            try:
+                await self._activities.finish_thread(
+                    ActivityDomain.RUNTIME,
+                    self._access.mark_turn_recovery_blocked,
+                    session_id,
+                    True,
+                )
+            finally:
+                if live is not None:
+                    await self._discard_failed_open(session_id, live)
             failure = _runtime_failure_payload(exc, operation="resume")
             self._logger.error(
                 "%s session_id=%s failure_type=%s code=%s rpc_method=%s rpc_code=%s",
@@ -2420,7 +2497,7 @@ class SessionService:
         return {"ok": True, "idle": False, "interrupting": False}
 
     async def prepare_for_update_shutdown(self, generation: str) -> None:
-        async with self._open_lock:
+        async with self._operations.exclusive():
             snapshot = self._activities.snapshot()
             if snapshot.phase is not ActivityPhase.DRAINING or snapshot.generation != generation:
                 raise MaintenanceStale("update_maintenance_stale")
@@ -2469,6 +2546,10 @@ class SessionService:
             if snapshot.phase is not ActivityPhase.DRAINING or snapshot.generation != generation:
                 raise MaintenanceStale("update_maintenance_stale")
             self._update_shutdown_prepared = True
+
+    async def stop_session_operations(self, deadline: float | None) -> None:
+        async with asyncio.timeout_at(deadline):
+            await self._operations.stop()
 
     def resume_after_update_shutdown(self, generation: str) -> None:
         snapshot = self._activities.snapshot()
@@ -2551,6 +2632,12 @@ class SessionService:
 
     async def terminate(
         self, session_id: str, *, require_idle: bool = False
+    ) -> tuple[dict[str, Any], int]:
+        async with self._operations.operation(session_id):
+            return await self._terminate(session_id, require_idle=require_idle)
+
+    async def _terminate(
+        self, session_id: str, *, require_idle: bool
     ) -> tuple[dict[str, Any], int]:
         live = self._sessions.get(session_id)
         if live is None:
@@ -2914,7 +3001,7 @@ class SessionService:
         *,
         actor_id: str = "",
     ) -> tuple[dict[str, Any], int]:
-        async with self._open_lock:
+        async with self._operations.operation(session_id):
             return await self._activities.finish(
                 ActivityDomain.RESOURCE, lambda: self._delete(session_id, principal, actor_id)
             )
@@ -2932,11 +3019,22 @@ class SessionService:
         if status != HTTP_OK:
             return {"ok": False, "error": SESSION_DELETE_STOP_FAILED}, status
         try:
+            if self._card_deletion is not None:
+                await self._activities.to_thread(
+                    ActivityDomain.RESOURCE, self._card_deletion[0], session_id
+                )
             await self._activities.to_thread(ActivityDomain.RESOURCE, self._deletion, record)
         except Exception:
             self._logger.exception("session_deletion_failed session_id=%s", session_id)
             return {"ok": False, "error": SESSION_DELETION_FAILED}, HTTP_INTERNAL_ERROR
         self._access.release(session_id, principal)
+        if self._card_deletion is not None and self._access.get(session_id) is None:
+            try:
+                await self._activities.to_thread(
+                    ActivityDomain.RESOURCE, self._card_deletion[1], session_id
+                )
+            except Exception:
+                self._logger.exception("session_card_cleanup_deferred session_id=%s", session_id)
         if self._storage_check is not None:
             self._storage_check()
         return {"ok": True, "session_id": session_id}, HTTP_OK
@@ -2980,7 +3078,7 @@ class SessionService:
         skill_environment: Mapping[str, str] | None = None,
         stop_running: bool = True,
     ) -> tuple[dict[str, Any], int]:
-        async with self._open_lock:
+        async with self._operations.operation(session_id):
             self.require_access(session_id, principal)
             record = self._access.get(session_id)
             if record is None:
@@ -3063,7 +3161,7 @@ class SessionService:
                 return payload, status
             live = self._sessions.get(session_id)
         if live is not None or needs_stop:
-            return await self.terminate(session_id, require_idle=True)
+            return await self._terminate(session_id, require_idle=True)
         return {"ok": True}, HTTP_OK
 
     def detach(self, session_id: str, principal: SessionPrincipal) -> dict[str, Any]:
@@ -3119,6 +3217,22 @@ class SessionService:
         return {"ok": True, "session_id": session_id, "pinned": record.pinned}
 
     async def assign_project(
+        self,
+        *,
+        session_id: str,
+        principal: SessionPrincipal,
+        project_path: str,
+        stop_running: bool = False,
+    ) -> tuple[dict[str, Any], int]:
+        async with self._operations.operation(session_id):
+            return await self._assign_project(
+                session_id=session_id,
+                principal=principal,
+                project_path=project_path,
+                stop_running=stop_running,
+            )
+
+    async def _assign_project(
         self,
         *,
         session_id: str,
@@ -3280,18 +3394,29 @@ class SessionService:
             "output_root": assigned.output_root,
         }, HTTP_OK
 
-    def history(self, session_id: str) -> dict[str, Any]:
+    def history(self, session_id: str, *, phases: RequestPhases | None = None) -> dict[str, Any]:
         record = self._access.get(session_id)
         live = self._sessions.get(session_id)
+        if phases is not None:
+            phases.mark("catalog")
         if record is not None:
             if live is not None:
                 live.recover_publications()
             else:
                 self._runtime.recover_publications(session_id)
+        if phases is not None:
+            phases.mark("publication")
         detached = live is None or live.runtime_session is None
-        durable_history = self._events.history_payload(session_id) if detached else []
-        return {
-            "turns": (live.history() if live is not None and not detached else durable_history),
+        turns = (
+            live.history()
+            if live is not None and not detached
+            else self._events.history_payload(session_id)
+        )
+        if phases is not None:
+            phases.count("attached", int(not detached))
+            phases.mark("history_rows")
+        payload = {
+            "turns": turns,
             "recovery_blocked": bool(
                 (pending := self._access.pending_turn_settlement(session_id))
                 and (live is None or pending.recovery_blocked)
@@ -3306,12 +3431,17 @@ class SessionService:
             ),
             "todo_turn_id": record.todo_turn_id if record is not None else None,
             "todo_explanation": record.todo_explanation if record is not None else None,
-            "artifacts": (
-                artifact_snapshot_payload(self._artifacts.list_session(session_id))
-                if record is not None
-                else []
-            ),
         }
+        if phases is not None:
+            phases.mark("settlement")
+        payload["artifacts"] = (
+            artifact_snapshot_payload(self._artifacts.list_session(session_id))
+            if record is not None
+            else []
+        )
+        if phases is not None:
+            phases.mark("artifacts")
+        return payload
 
     def files(
         self, session_id: str, path: str = "", offset: int = 0, *, outputs_only: bool = False
@@ -3442,7 +3572,11 @@ class SessionService:
 
     def _output_files(self, record: SessionCatalogRecord, path: str, offset: int) -> dict[str, Any]:
         root = Path(record.runtime_workdir)
-        artifacts = self._artifacts.list_session(record.session_id)
+        artifacts = tuple(
+            artifact
+            for artifact in self._artifacts.list_session(record.session_id)
+            if not is_project_memory_database(root, Path(artifact.canonical_path))
+        )
         directory = resolve_child(root, path)
         items = {}
         for artifact in artifacts:
@@ -3484,6 +3618,43 @@ class SessionService:
         if local_file is not None:
             return read_file_raw(local_file.parent, local_file.name)
         return read_file_raw(*self._session_file_path(session_id, path))
+
+    def resolve_chat_file_link(self, session_id: str, path: str) -> str:
+        """Resolve one missing chat link against its session's persisted output binding."""
+        relative = PurePosixPath(path)
+        parts = relative.parts
+        # generate by onesec-code-guardian skill
+        if (
+            not parts
+            or relative.is_absolute()
+            or ".." in parts
+            or any(character in path for character in "\\:\x00")
+            or parts[0] == PROJECT_SESSION_OUTPUT_DIRNAME
+        ):
+            return path
+        record = self._access.get(session_id)
+        if record is None or not record.managed_output_path:
+            return path
+        root = self._session_root(session_id)
+        if record.project_path != str(root) or record.runtime_workdir != str(root):
+            return path
+        try:
+            resolve_child(root, path).stat()
+        except FileNotFoundError:
+            pass
+        except OSError:
+            return path
+        else:
+            return path
+        try:
+            with managed_output_directory(root, record.managed_output_path, record.title) as bound:
+                resolved = PurePosixPath(bound) / relative
+                with closing(open_directory(root, resolved.parts[:-1])) as directory:
+                    os.close(directory.open_regular(resolved.name))
+        except (OSError, ValueError):
+            return path
+        self._logger.info("session_chat_file_link_resolved session_id=%s", session_id)
+        return resolved.as_posix()
 
     def _session_file_path(self, session_id: str, path: str) -> tuple[Path, str]:
         root = self._session_root(session_id)
@@ -4379,7 +4550,7 @@ class SessionService:
         thinking: ModelThinking | None = None,
         remember_default: bool = False,
     ) -> tuple[dict[str, Any], int]:
-        async with self._open_lock:
+        async with self._operations.operation(session_id):
             with self._activities.enter(ActivityDomain.RUNTIME, root=True):
                 return await self._activities.finish(
                     ActivityDomain.RUNTIME,

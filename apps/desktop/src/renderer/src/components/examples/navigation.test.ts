@@ -6,7 +6,10 @@ import { CHART_KINDS } from '../ui/statistics.ts'
 import { chartExamples } from '../../../../../../../packages/ui/preview/samples/charts.mjs'
 
 test('Markdown replaces the legacy body and chart directory entries', () => {
-  assert.equal(conversationSections.find((section) => section.id === 'markdown')?.items.length, 12)
+  assert.deepEqual(
+    conversationSections.find((section) => section.id === 'markdown')?.items.map((item) => item.id),
+    ['markdown']
+  )
   assert.ok(
     !conversationEntries.some((item) =>
       ['conversation-body', 'conversation-chart'].includes(item.id)
@@ -32,7 +35,7 @@ test('processing has its own group after dialogue with independent components', 
     conversationSections
       .find((section) => section.id === 'processing')
       ?.items.map((item) => item.id),
-    ['conversation-tools', 'conversation-plan', 'conversation-exceptions']
+    ['session-artifacts', 'conversation-tools', 'conversation-plan', 'conversation-exceptions']
   )
 })
 
@@ -46,69 +49,26 @@ test('conversation directory merges permission and literature confirmation into 
     [
       'prototype-overview',
       'conversation-messages',
-      'conversation-images',
-      'conversation-files',
       'conversation-context',
+      'stream',
       'conversation-artifact-files',
-      'conversation-artifact-images',
       'conversation-citation-sources',
       'conversation-citation-markers',
       'conversation-confirmation',
       'conversation-clarify',
-      'markdown-text',
-      'markdown-lists',
-      'markdown-quotes',
-      'markdown-links',
-      'markdown-images',
-      'markdown-formulas',
-      'markdown-tables',
-      'markdown-charts',
-      'markdown-citations',
-      'markdown-code',
-      'markdown-mermaid',
-      'markdown-divider',
+      'markdown',
+      'session-artifacts',
       'conversation-tools',
       'conversation-plan',
       'conversation-exceptions',
       'conversation-results',
-      'conversation-review',
       'conversation-canvas',
       'conversation-openui',
     ]
   )
   assert.deepEqual(
     conversationEntries.slice(1).map((entry) => entry.number),
-    [
-      '01',
-      '02',
-      '03',
-      '04',
-      '05',
-      '06',
-      '07',
-      '08',
-      '09',
-      '10',
-      '11',
-      '12',
-      '13',
-      '14',
-      '15',
-      '16',
-      '17',
-      '18',
-      '19',
-      '20',
-      '21',
-      '22',
-      '23',
-      '24',
-      '25',
-      '26',
-      '27',
-      '28',
-      '29',
-    ]
+    ['01', '02', '03', '04', '05', '06', '07', '08', '09', '22', '23', '24', '25', '26', '27', '28']
   )
 })
 
@@ -118,28 +78,25 @@ test('A2UI follows workbench with the existing Canvas and OpenUI directory', () 
     {
       id: 'conversation-canvas',
       labelKey: 'a2uiPreview.canvas',
-      number: '28',
+      number: '27',
       status: 'available',
       preview: 'Canvas',
     },
     {
       id: 'conversation-openui',
       labelKey: 'a2uiPreview.components',
-      number: '29',
+      number: '28',
       status: 'available',
       directory: 'openui',
     },
   ])
 })
 
-test('workbench follows charts and reuses the Results and Review previews', () => {
+test('workbench exposes the unified research results and review entry', () => {
   const workbench = conversationSections.find((section) => section.id === 'workbench')
   assert.deepEqual(
     workbench?.items.map((item) => ({ id: item.id, preview: item.preview })),
-    [
-      { id: 'conversation-results', preview: 'Results' },
-      { id: 'conversation-review', preview: 'Review' },
-    ]
+    [{ id: 'conversation-results', preview: 'Results' }]
   )
 })
 
@@ -147,19 +104,19 @@ test('dialogue components keep artifacts, citations, confirmation and clarificat
   assert.deepEqual(
     conversationSections[1].items.map(({ id, number }) => ({ id, number })),
     [
-      { id: 'conversation-artifact-files', number: '05' },
-      { id: 'conversation-artifact-images', number: '06' },
-      { id: 'conversation-citation-sources', number: '07' },
-      { id: 'conversation-citation-markers', number: '08' },
-      { id: 'conversation-confirmation', number: '09' },
-      { id: 'conversation-clarify', number: '10' },
+      { id: 'stream', number: '03' },
+      { id: 'conversation-artifact-files', number: '04' },
+      { id: 'conversation-citation-sources', number: '05' },
+      { id: 'conversation-citation-markers', number: '06' },
+      { id: 'conversation-confirmation', number: '07' },
+      { id: 'conversation-clarify', number: '08' },
     ]
   )
 })
 
-test('user input exposes images, files and references as independent entries', () => {
+test('user input consolidates images and files into references and context', () => {
   assert.deepEqual(
     conversationSections[0].items.map((entry) => entry.id),
-    ['conversation-messages', 'conversation-images', 'conversation-files', 'conversation-context']
+    ['conversation-messages', 'conversation-context']
   )
 })

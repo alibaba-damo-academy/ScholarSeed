@@ -2,8 +2,14 @@ import { useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CitationLink, CitationSources, WebCitationLink } from '../business/Citation'
 import { groupCitationReferences } from '../business/grouping'
-import { Button } from '../ui'
-import { Scene, instanceCode, type SceneReference } from './Scene'
+import { instanceCode, type SceneReference } from './Scene'
+import {
+  bilingualTitle,
+  ExampleCategories,
+  ExampleCompositions,
+  ExampleControls,
+  ExampleGrid,
+} from './Example'
 import { citationReferenceUrl, type CitationResolution } from '../../contracts/citations'
 import type { AnswerSource } from '../../model'
 
@@ -14,20 +20,8 @@ const SCENES = [
   { id: 'group', labelKey: 'citationPreview.group', descriptionKey: 'citationPreview.usage.group' },
   { id: 'long', labelKey: 'citationPreview.long', descriptionKey: 'citationPreview.usage.long' },
 ] as const
-const SOURCE_SCENES = [
-  {
-    id: 'mixed',
-    labelKey: 'citationPreview.mixed',
-    descriptionKey: 'citationPreview.usage.sources',
-  },
-  {
-    id: 'repeated',
-    labelKey: 'citationPreview.repeated',
-    descriptionKey: 'citationPreview.usage.repeated',
-  },
-] as const
 type CitationScene = (typeof SCENES)[number]['id']
-type SourceScene = (typeof SOURCE_SCENES)[number]['id'] | 'web'
+type SourceScene = 'mixed' | 'repeated' | 'web' | 'paper' | 'file'
 type CitationKind = 'sources' | 'markers'
 const ignoreOpen = (): void => undefined
 const ignoreReveal = async (): Promise<void> => undefined
@@ -51,7 +45,7 @@ export function CitationSample({
     path: 'preview/notes.md',
     title: t('citationPreview.sample.file'),
     revision: 'sample-v1',
-    quote: t('citationPreview.sample.quote'),
+    quote: t('conversationTemplate.fileQuote'),
     version_bound: true,
     state: 'exact',
     pages: [],
@@ -61,7 +55,7 @@ export function CitationSample({
       version: 1,
       mode: 'structured_text',
       precision: 'source',
-      text: t('citationPreview.sample.quote'),
+      text: t('conversationTemplate.fileQuote'),
       quality_reasons: [],
       manual_check: false,
     },
@@ -73,6 +67,8 @@ export function CitationSample({
     source_id: 'sample-paper',
     path: 'preview/review.pdf',
     title: t('citationPreview.sample.paper'),
+    quote: t('conversationTemplate.paperQuote'),
+    presentation: { ...file.presentation, text: t('conversationTemplate.paperQuote') },
     pages: [{ page: 1, quads: [] }],
     bibliography: {
       version: 1,
@@ -92,7 +88,7 @@ export function CitationSample({
     search_kind: 'web',
     search_id: 'sample-web',
     citation_urls: ['https://example.org/research'],
-    excerpt: t('citationPreview.sample.quote'),
+    excerpt: t('conversationTemplate.webQuote'),
   }
   if (kind === 'sources') {
     const resolutions =
@@ -101,20 +97,32 @@ export function CitationSample({
             ...paper,
             handle: `sample-paper-page-${page}`,
             pages: [{ page, quads: [] }],
-            quote: t('citationPreview.sample.pageQuote', { page }),
+            quote: t(
+              page === 1
+                ? 'conversationTemplate.paperQuote'
+                : 'conversationTemplate.secondFileQuote'
+            ),
             presentation: {
               ...paper.presentation,
-              text: t('citationPreview.sample.pageQuote', { page }),
+              text: t(
+                page === 1
+                  ? 'conversationTemplate.paperQuote'
+                  : 'conversationTemplate.secondFileQuote'
+              ),
             },
           }))
         : sourceScene === 'web'
           ? []
-          : [paper, file]
+          : sourceScene === 'paper'
+            ? [paper]
+            : sourceScene === 'file'
+              ? [file]
+              : [paper, file]
     return (
       <CitationSources
         sourceKey={JSON.stringify([web, resolutions])}
         answerSources={[
-          ...(sourceScene !== 'repeated' ? [web] : []),
+          ...(sourceScene === 'mixed' || sourceScene === 'web' ? [web] : []),
           ...resolutions.map((source, index) => ({
             number: index + (sourceScene === 'mixed' ? 2 : 1),
             kind: 'receipt' as const,
@@ -154,6 +162,8 @@ export function CitationSample({
       source_id: 'sample-records',
       path: 'preview/records.md',
       title: t('citationPreview.sample.secondFile'),
+      quote: t('conversationTemplate.secondFileQuote'),
+      presentation: { ...file.presentation, text: t('conversationTemplate.secondFileQuote') },
     },
   ]
   const references =
@@ -192,51 +202,113 @@ export function CitationScenes({
   reference?: SceneReference
 }): JSX.Element {
   const { t } = useTranslation('examples')
-  const [scene, setScene] = useState<CitationScene | SourceScene>(
-    kind === 'sources' ? 'mixed' : 'web'
-  )
   const [revision, setRevision] = useState(0)
-  const scenes = kind === 'sources' ? SOURCE_SCENES : SCENES
-  const selected = scenes.find((item) => item.id === scene) ?? scenes[0]
-  const code = instanceCode(
-    'CitationSample',
-    './Citations',
-    kind === 'sources' ? { kind, sourceScene: scene } : { kind, scene }
-  )
+  const [category, setCategory] = useState('types')
+  const scenes = kind === 'sources' ? [SCENES[1], SCENES[2]] : SCENES
   return (
-    <Scene
-      controls={
-        <div
-          role="group"
-          aria-label={t('citationPreview.scenes')}
-          className="flex flex-wrap items-center gap-[var(--vds-space-2)]"
-        >
-          {scenes.map((item) => (
-            <Button
-              key={item.id}
-              size="sm"
-              variant={scene === item.id ? 'primary' : 'outline'}
-              aria-pressed={scene === item.id}
-              onClick={() => setScene(item.id)}
-            >
-              {t(item.labelKey)}
-            </Button>
-          ))}
-        </div>
-      }
-      description={t(selected.descriptionKey)}
-      code={code}
-      label={t(selected.labelKey)}
-      reference={reference}
-      onReset={() => setRevision((value) => value + 1)}
-      testId="citation-scene"
-    >
-      <CitationSample
-        key={`${scene}-${revision}`}
-        kind={kind}
-        scene={scene === 'mixed' || scene === 'repeated' ? undefined : scene}
-        sourceScene={scene === 'repeated' ? 'repeated' : 'mixed'}
+    <div className="grid min-w-0 gap-[var(--vds-space-4)]">
+      <ExampleControls onReset={() => setRevision((value) => value + 1)} />
+      <ExampleCategories
+        label={t('contextExamples.categories')}
+        value={category}
+        onChange={setCategory}
+        options={[
+          {
+            value: 'types',
+            label: t(
+              kind === 'sources' ? 'contextExamples.types' : 'conversationTemplate.markerTypes'
+            ),
+          },
+        ]}
+      >
+        <ExampleGrid
+          examples={scenes.map((item) => {
+            const titleKey =
+              kind === 'sources'
+                ? item.id === 'paper'
+                  ? 'conversationTemplate.paperReference'
+                  : 'conversationTemplate.fileReference'
+                : item.labelKey
+            const title = bilingualTitle(t(titleKey), t(titleKey, { lng: 'en' }))
+            const code = instanceCode(
+              'CitationSample',
+              './Citations',
+              kind === 'sources' ? { kind, sourceScene: item.id } : { kind, scene: item.id }
+            )
+            return {
+              id: item.id,
+              title,
+              description: t(item.descriptionKey),
+              code,
+              wide: false,
+              reference: reference?.(() => [title], code),
+              preview: (
+                <CitationSample
+                  key={`${item.id}-${revision}`}
+                  kind={kind}
+                  scene={item.id}
+                  sourceScene={item.id === 'paper' || item.id === 'file' ? item.id : 'mixed'}
+                />
+              ),
+            }
+          })}
+        />
+      </ExampleCategories>
+      <ExampleCompositions
+        examples={[
+          kind === 'sources' ? 'mixed' : 'inline',
+          ...(kind === 'sources' ? ['repeated'] : []),
+        ].map((id) => ({
+          id,
+          fullWidth: true,
+          title: t(
+            kind === 'sources'
+              ? id === 'repeated'
+                ? 'citationPreview.repeated'
+                : 'conversationTemplate.sourcesFooter'
+              : 'conversationTemplate.inlineMarkers'
+          ),
+          description: t('citationPreview.usage.sources'),
+          code: instanceCode('CitationComposition', './Citations', {
+            kind,
+            repeated: id === 'repeated',
+          }),
+          preview: (
+            <CitationComposition
+              key={`${id}-${revision}`}
+              kind={kind}
+              repeated={id === 'repeated'}
+            />
+          ),
+        }))}
       />
-    </Scene>
+    </div>
+  )
+}
+
+export function CitationComposition({
+  kind,
+  repeated = false,
+}: {
+  kind: CitationKind
+  repeated?: boolean
+}): JSX.Element {
+  const { t } = useTranslation('examples')
+  return (
+    <div className="grid min-w-0 gap-[var(--vds-conversation-block-gap)]">
+      <p className="m-0 leading-[var(--vds-lh-body-lv2)]">
+        {t('conversationTemplate.citedAnswer')}
+        {kind === 'markers' && <CitationSample kind="markers" scene="paper" />}
+      </p>
+      {kind === 'markers' ? (
+        <p className="m-0">
+          {t('conversationTemplate.validationAnswer')} <CitationSample kind="markers" scene="web" />{' '}
+          <CitationSample kind="markers" scene="file" />{' '}
+          <CitationSample kind="markers" scene="group" />
+        </p>
+      ) : (
+        <CitationSample kind="sources" sourceScene={repeated ? 'repeated' : 'mixed'} />
+      )}
+    </div>
   )
 }

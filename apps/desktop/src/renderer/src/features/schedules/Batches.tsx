@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { markdownSummary } from '../../../../markdown/summary.ts'
 import { deleteSession, setSessionArchived } from '../../api'
 import { useApp } from '../../store'
 import { IconFont } from '../../components/primitive/Iconfont'
@@ -167,7 +168,7 @@ export function Batches({
         {displayed.map((run, index) => (
           <div
             key={run.id}
-            className="group/batch relative flex min-w-0 items-center rounded-[var(--vds-radius-2)] after:pointer-events-none after:absolute after:inset-x-[calc(var(--vds-space-1)+var(--vds-space-half))] after:bottom-0 after:h-[var(--vds-border-width-1)] after:bg-[var(--vds-divider-menu)] data-[last=true]:after:hidden hover:bg-[var(--vds-bg-white-hover-transparent)]"
+            className="group/batch relative flex min-w-0 items-center rounded-[var(--vds-radius-2)] after:pointer-events-none after:absolute after:inset-x-[calc(var(--vds-space-1)+var(--vds-space-half))] after:bottom-0 after:h-[var(--vds-border-width-1)] after:bg-[var(--vds-divider-menu)] data-[last=true]:after:hidden hover:bg-[var(--vds-bg-white-hover-transparent)] aria-[current=true]:bg-[var(--vds-other-overlay-1)]"
             aria-current={run.session_id === sessionId ? 'true' : undefined}
             data-testid="schedule-overview-run"
             data-last={index === displayed.length - 1}
@@ -215,7 +216,7 @@ export function Batches({
                 className="block min-w-0 truncate text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-placeholder)]"
                 data-testid="schedule-overview-run-description"
               >
-                {descriptions[run.status]}
+                {(run.summary && markdownSummary(run.summary)) || descriptions[run.status]}
               </span>
             </Button>
             {!selecting && run.session_id && (

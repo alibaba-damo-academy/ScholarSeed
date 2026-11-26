@@ -115,7 +115,7 @@
     "commandNotFound": "A program or statement in the command was not found.",
     "permissionDenied": "This step did not have permission to run.",
     "fileMissing": "The file or directory to search does not exist.",
-    "nonzero": "The command did not complete successfully (exit code {{code}}).",
+    "nonzero": "The command did not complete successfully.",
     "unknown": "The command did not complete successfully; the cause is not yet known.",
     "toolFailed": "This tool step did not complete successfully.",
     "failedHelp": "This step may affect the task result. The agent can continue trying. Raw information is for troubleshooting only.",
@@ -319,6 +319,10 @@
       "message": "The ChatGPT subscription connection does not support this request capability.",
       "action": "Use a compatible model source or start a task without that capability; retrying unchanged will fail. Your task history has been retained."
     },
+    "historyContent": {
+      "message": "The selected model cannot accept part of this conversation’s history.",
+      "action": "Switch models or start a new task with the visible conversation text."
+    },
     "subscriptionLimit": {
       "message": "Your ChatGPT subscription usage limit was reached, so generation has stopped.",
       "action": "Generated content, your question and context have been retained. Wait for the subscription limit to reset, or switch to another model source before starting generation again."
@@ -329,6 +333,10 @@
     "title": "Answer generation failed",
     "frame": "The model service returned an unrecognized error.",
     "runtime": "The request did not reach Codex Runtime.",
+    "outputLimit": {
+      "message": "This response reached the model's output token limit.",
+      "action": "Generated content, your question and context have been retained. Continue the task to generate the remaining content, or switch models."
+    },
     "quota": {
       "message": "Model rate limit reached",
       "action": "Try again later or switch models."
@@ -409,7 +417,8 @@
   },
   "context": {
     "compacting": "Compacting context…",
-    "compacted": "Context compacted. Continuing execution."
+    "compacted": "Context automatically compacted",
+    "compactionIncomplete": "Context compaction did not complete."
   },
   "artifactFailure": {
     "missing": "The file does not exist, so the artifact could not be displayed.",
@@ -522,7 +531,7 @@
     "overviewTitle": "Memory overview",
     "dimensions": {
       "personal_context": "Personal Background",
-      "collaboration_process": "Collaboration process",
+      "collaboration_arrangements": "Collaboration arrangements",
       "research_question": "Research Focus",
       "research_implementation": "Research Arrangements and Progress",
       "output_requirements": "Output requirements"

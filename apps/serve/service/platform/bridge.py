@@ -115,7 +115,9 @@ WORKBENCH_TOOL_ROUTE_PREFIX = BRIDGE_ROUTE_PREFIX + "workbench/"
 class WorkbenchToolList(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    capability: Literal["literature", "pdf", "settings", "skills"] | None = None
+    capability: (
+        Literal["literature", "pdf", "settings", "skills", "discovery", "project", "browser"] | None
+    ) = None
 
 
 class WorkbenchToolInvocation(BaseModel):
@@ -181,6 +183,7 @@ BLOCKING_OPERATIONS = frozenset(
         ("resource", "import"),
         ("resource", "read-text"),
         ("resource", "read-external"),
+        ("pdf", "read-url"),
         ("literature", "acquire"),
         ("literature", "fulltext"),
         ("literature", "authorize"),
@@ -740,6 +743,15 @@ class PdfQuery(BaseModel):
     retry: bool = False
 
 
+class PdfReadUrl(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    url: str = Field(min_length=1, max_length=2048, description="Public full-text PDF URL")
+    query: str = Field(default="", max_length=PDF_QUERY_CHARS, description="Text to locate")
+    offset: int = Field(default=0, ge=0)
+    limit: int = Field(default=PDF_READ_LIMIT, ge=1, le=PDF_MAX_LIMIT)
+
+
 class PdfMaterialize(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
@@ -932,6 +944,7 @@ PDF_REQUESTS: dict[str, type[BaseModel]] = {
     name: PdfQuery for name in ("list", "prepare", "status", "read", "search", "library")
 }
 
+PDF_REQUESTS["read-url"] = PdfReadUrl
 PDF_REQUESTS[PDF_MATERIALIZE_OPERATION] = PdfMaterialize
 PDF_REQUESTS[PAPERCARD_REGISTER_OPERATION] = PaperCardRegister
 PDF_REQUESTS[ANNOTATIONS_OPERATION] = PdfAnnotations
@@ -1126,7 +1139,7 @@ BRIDGE_REQUESTS[("schedule", "create")] = BridgeOperation(
     approval=NO_APPROVAL,
     response_type=CreatedSchedule,
     requires_turn_context=True,
-    guidance="Use only when the user explicitly asks to schedule future work and the instructions, timing and timezone are complete. Clarify missing information in conversation. Do not ask for a confirmation card. Reuse request_id on retries. The host saves the current model; do not supply execution. After success publish a scheduled-task display card with only the returned task_id. Never claim success on failure.",
+    guidance="Use only when the user explicitly asks to schedule future work and the instructions, timing and timezone are complete. Clarify missing information in conversation. Do not ask for a confirmation card. Reuse request_id on retries. The host saves the current model; do not supply execution. After success publish a scheduled-task display card with only the returned task_id. In the accompanying chat reply, state the first planned run date, time and UTC offset from first_run_at. Never claim success on failure.",
 )
 SCHEDULE_MANAGEMENT = {
     "list": (
@@ -2071,7 +2084,12 @@ LITERATURE_CURATION_ROUTES = {
 }
 LITERATURE_CURATION_READS = frozenset(("counts", "facets", "tag-facets", "projects", "notes"))
 LITERATURE_CURATION_DESTRUCTIVE = frozenset(
-    ("delete", "attachment-delete", "tag-delete", "collection-delete")
+    (
+        "delete",
+        "attachment-delete",
+        "tag-delete",
+        "collection-delete",
+    )
 )
 LITERATURE_CURATION_EXTERNAL = frozenset(("import-identifier", "fulltext"))
 BRIDGE_REQUESTS.update(

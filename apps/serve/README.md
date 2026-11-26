@@ -5,8 +5,8 @@ FastAPI backend and product composition root. The distribution is `scholarseed`,
 
 ## On-demand product plans / 按需产品计划
 
-Ordinary sessions retain the native lightweight plan tool and artifact delivery;
-they do not register the structured product `update_plan`. The optional
+Ordinary sessions expose the Bridge and artifact delivery with native planning disabled.
+Users can request progress tracking, and an active Skill can explicitly require it. The
 `plan/enable` Bridge operation requires a declared user or workflow need. It
 persists selection without creating steps, authorizing work or starting clocks.
 Until enabled, execution and contract discovery reject the other plan operations;
@@ -21,7 +21,7 @@ without a new database or schema migration. Product retrieval, PDF and artifact
 operations remain independent. The literature-review execution workflow enables
 its tracker through the shared product plan guide, not by merely loading a Skill.
 
-普通会话保留原生轻量计划和产物交付，不默认注册结构化产品 `update_plan`。
+普通会话提供 Bridge 和产物交付，原生轻量计划默认关闭。用户可明确要求跟踪进度，生效的 Skill 也可明确要求维护执行计划。
 只有明确的用户或工作流需求才通过 `plan/enable` 启用；该操作只持久保存选择，
 不创建步骤、不授权工作、不开始计时。未启用时，其他计划操作及其完整契约发现均被拒绝，
 发现只提供启用契约。启用本身不是安全授权。本轮通过 Bridge 使用，下一回合才通过
@@ -67,6 +67,8 @@ the Desktop confirmation. Manual execution returns a run ID that can be
 retrieved through history.
 
 Schedules support one-time, interval, hourly, daily, weekly, monthly, and custom cron frequencies in an explicit IANA time zone. The lifespan-owned scheduler persists task and run state, allows overlapping automatic batches while atomically claiming each scheduled deadline once, and records completed, failed, interrupted, or missed runs. Each run opens a product session and submits the configured prompt through the normal session and turn services; the conversation endpoint only reopens an available execution session and never creates one. Scheduled execution does not bypass normal model, credential, or turn admission. Manual runs remain blocked while another batch of that task is running. Existing databases drop the former single-running-batch index without removing history.
+
+The scheduler reads the active projects on startup and waits for the earliest enabled deadline across them. An empty schedule has no timer. Committed schedule edits and project catalog changes invalidate only the affected project. At a deadline, the scheduler rechecks eligibility and claims due runs in the existing database transactions. Desktop forwards system resume over its private backend channel so Serve can compare wall-clock deadlines again. Database and filesystem access for scheduling runs on worker threads.
 
 At scheduler startup, an overdue deadline less than 300 seconds before the fixed startup boundary is replayed once through the normal execution flow. Deadlines at least 300 seconds overdue are recorded as missed without creating sessions. Recovery duration does not change this admission decision. Scheduled execution waits for the existing toolchain readiness gate before opening a session; failed preparation fails the batch, and shutdown can cancel the wait. The next deadline retains the original cadence; a deadline at the startup boundary remains eligible. Recording the batch and advancing the plan are atomic, and recovery runs once per project per scheduler instance. Missed records expose their reason in the execution history. The existing online lateness allowance remains unchanged.
 
@@ -181,6 +183,12 @@ after the worker completes, so the caller retains its open/lifecycle locks and
 activity ownership until actual I/O cleanup. Maintenance still rejects new roots
 and waits for admitted work; this is not permission to skip resource draining.
 
+Open and lifecycle commands serialize by product session identity. A new session
+holds its key through activation, and a fork holds both source and child keys.
+Update preparation takes an exclusive fence, waits for active commands to
+finish, then snapshots live sessions. Serve shutdown closes admission before
+draining the same operations.
+
 Runtime calls, asynchronous locks, live session state and final memory projections
 remain on the event loop. Durable fork replay is loaded in a worker before local
 input references are applied on the loop; the existing worker-owned constructor
@@ -194,6 +202,10 @@ corresponding installed package; local contracts are not that evidence.
 项目校验、可写根准入、模型持久化、恢复写入、分支历史事务和持久快照读取复用该
 机制。重复取消也须等工作线程完成才向调用方交付，因此打开锁、生命周期锁和活动
 归属持续到实际 I/O 清理完成。维护仍拒绝新 root 并等待已准入工作，不跳过资源排空。
+
+打开和生命周期操作按产品会话身份串行。新建会话在激活完成前持有自己的锁，分叉
+同时持有来源和子会话的锁。更新准备建立独占屏障，等已准入操作结束后再采集
+会话快照。Serve 关闭先停止准入，再排空同一批操作。
 
 Runtime 调用、异步锁、会话内存状态和最终内存投影仍由事件循环持有。分支历史先在
 工作线程读取，再在循环内恢复本地输入引用；既有工作线程构造路径仍完成首次历史

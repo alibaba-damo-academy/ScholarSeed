@@ -10,12 +10,13 @@ import {
   breadcrumbListClassName,
   breadcrumbPageClassName,
   breadcrumbSeparatorClassName,
-  breadcrumbStyleClassName
+  breadcrumbStyleClassName,
 } from './classes'
 import { cx, cxWithOverrides } from './utils'
 
 export interface BreadcrumbProps extends HTMLAttributes<HTMLElement> {
   label?: string
+  size?: 'small' | 'large'
 }
 
 export type BreadcrumbListProps = HTMLAttributes<HTMLOListElement>
@@ -28,10 +29,22 @@ export interface BreadcrumbEllipsisProps extends HTMLAttributes<HTMLSpanElement>
 }
 
 export const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
-  ({ className, label, ...props }, ref) => {
+  ({ className, label, size = 'small', ...props }, ref) => {
     const { t } = useTranslation('ui')
     return (
-    <nav aria-label={label ?? t('breadcrumb.label')} className={cx(breadcrumbClassName({ className }), breadcrumbStyleClassName())} ref={ref} {...props} />
+      <nav
+        aria-label={label ?? t('breadcrumb.label')}
+        data-breadcrumb-size={size}
+        className={cx(
+          breadcrumbClassName({ className }),
+          breadcrumbStyleClassName(),
+          size === 'large' &&
+            '[&_ol]:!text-[length:var(--vds-font-subhead)] [&_ol]:!leading-[var(--vds-lh-subhead)]',
+          className
+        )}
+        ref={ref}
+        {...props}
+      />
     )
   }
 )
@@ -64,7 +77,12 @@ BreadcrumbLink.displayName = 'BreadcrumbLink'
 
 export const BreadcrumbPage = forwardRef<HTMLSpanElement, BreadcrumbPageProps>(
   ({ className, ...props }, ref) => (
-    <span aria-current="page" className={cx(breadcrumbPageClassName, className)} ref={ref} {...props} />
+    <span
+      aria-current="page"
+      className={cx(breadcrumbPageClassName, className)}
+      ref={ref}
+      {...props}
+    />
   )
 )
 
@@ -72,7 +90,12 @@ BreadcrumbPage.displayName = 'BreadcrumbPage'
 
 export const BreadcrumbSeparator = forwardRef<HTMLSpanElement, BreadcrumbSeparatorProps>(
   ({ children = '/', className, ...props }, ref) => (
-    <span aria-hidden="true" className={cx(breadcrumbSeparatorClassName, className)} ref={ref} {...props}>
+    <span
+      aria-hidden="true"
+      className={cx(breadcrumbSeparatorClassName, className)}
+      ref={ref}
+      {...props}
+    >
       {children}
     </span>
   )
@@ -84,15 +107,15 @@ export const BreadcrumbEllipsis = forwardRef<HTMLSpanElement, BreadcrumbEllipsis
   ({ className, label, ...props }, ref) => {
     const { t } = useTranslation('ui')
     return (
-    <span
-      aria-label={label ?? t('breadcrumb.more')}
-      className={cx(breadcrumbEllipsisClassName, className)}
-      ref={ref}
-      role="img"
-      {...props}
-    >
-      ...
-    </span>
+      <span
+        aria-label={label ?? t('breadcrumb.more')}
+        className={cx(breadcrumbEllipsisClassName, className)}
+        ref={ref}
+        role="img"
+        {...props}
+      >
+        ...
+      </span>
     )
   }
 )

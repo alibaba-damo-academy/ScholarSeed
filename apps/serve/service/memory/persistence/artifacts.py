@@ -27,8 +27,10 @@ MEMORY_DOCUMENT_NAMES = (
 
 PROJECTION_START = b"<!-- MemoryProjection -->\n"
 PROJECTION_END = b"<!-- /MemoryProjection -->\n"
+_MARKER_LINE = rb"^<!-- %sMemoryProjection -->(?:\r?\n|\Z)"
+_PROJECTION_MARKER = re.compile(_MARKER_LINE % b"/?", re.MULTILINE)
 PROJECTION_BLOCK = re.compile(
-    rb"<!-- MemoryProjection -->\r?\n.*?<!-- /MemoryProjection -->\r?\n", re.DOTALL
+    (_MARKER_LINE % b"") + rb".*?" + (_MARKER_LINE % b"/"), re.MULTILINE | re.DOTALL
 )
 
 
@@ -55,18 +57,26 @@ def read_published_document(path: Path) -> str:
             handle.close()
 
 
-def _merge_projection(before: bytes, text: bytes) -> bytes:
-    """Own only explicit projection blocks; all other bytes are opaque data.
+class MemoryFileConflict(ValueError):
+    """A document cannot be safely synchronized in its current state."""
 
-    Unmarked legacy files have no provable ownership and are retained verbatim.
-    """
+
+def projection_blocks(before: bytes) -> list[re.Match[bytes]]:
     blocks = list(PROJECTION_BLOCK.finditer(before))
-    if before.count(PROJECTION_START.rstrip()) != len(blocks) or before.count(
-        PROJECTION_END.rstrip()
-    ) != len(blocks):
-        raise ValueError("memory_projection_invalid")
+    if len(_PROJECTION_MARKER.findall(before)) != 2 * len(blocks):
+        raise MemoryFileConflict("memory_projection_invalid")
+    return blocks
+
+
+def _merge_projection(before: bytes, text: bytes) -> bytes:
+    """Replace only explicit projection blocks, retaining unmarked bytes verbatim."""
+    blocks = projection_blocks(before)
+    if text and not text.endswith(b"\n"):
+        text += b"\n"
     replacement = PROJECTION_START + text + PROJECTION_END if text else b""
     if not blocks:
+        if replacement and before and not before.endswith(b"\n"):
+            before += b"\n"
         return before + replacement
     for block in reversed(blocks):
         before = before[: block.start()] + replacement + before[block.end() :]
@@ -87,7 +97,7 @@ def _write_document(handle, name: str, payload: bytes, before: bytes) -> None:
             stream.flush()
             os.fsync(stream.fileno())
         if _document_bytes(handle, name) != before:
-            raise ValueError("memory_file_changed")
+            raise MemoryFileConflict("memory_file_changed")
         handle.replace_private(pending, name)
     finally:
         try:
@@ -140,7 +150,7 @@ def publish_document(
                 if (expected_text is None and status != "missing") or (
                     expected_text is not None and (status != "ok" or observed != expected_text)
                 ):
-                    raise ValueError("memory_file_changed")
+                    raise MemoryFileConflict("memory_file_changed")
             payload = text.encode("utf-8")
             if latest and directory is not None and filename != MEMORY_INDEX:
                 payload = _merge_projection(before, payload)
@@ -184,7 +194,7 @@ def remove_documents(
                                 _write_document(child, name, after, before)
                             else:
                                 if _document_bytes(child, name) != before:
-                                    raise ValueError("memory_file_changed")
+                                    raise MemoryFileConflict("memory_file_changed")
                                 child.remove_private(name)
                         try:
                             child.remove_private(name + OVERVIEW_PENDING_SUFFIX)

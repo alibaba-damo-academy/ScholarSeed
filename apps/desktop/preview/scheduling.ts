@@ -118,7 +118,7 @@ export function previewScheduleRoute(path: string) {
   const match = ROUTE.exec(path)
   if (!match) return null
   const template = '/api/serve/projects/:projectId/schedules' +
-    (match[2] === 'groups' && !match[3] ? '/groups' : match[2] ? '/:scheduleId' : '') +
+    (['groups', 'history'].includes(match[2]) && !match[3] ? '/' + match[2] : match[2] ? '/:scheduleId' : '') +
     (match[3] ? '/' + match[3] : '')
   try {
     return {
@@ -211,6 +211,28 @@ export class PreviewSchedules {
     ports: SessionPorts
   ): Reply {
     const { identity, action } = route
+    if (method === 'GET' && identity === 'history' && !action) {
+      if (this.policy === 'read-failure' && !this.readRecovered) return fail(503, 'schedule_request_failed')
+      const params = url.searchParams
+      const task = params.get('task_id')
+      const status = params.get('status')
+      const before = params.get('before')
+      const time = Number(params.get('before_time'))
+      const ordered = [...this.runs].sort((left, right) =>
+        right.started_at - left.started_at || right.id.localeCompare(left.id))
+      const matching = ordered.filter(run =>
+        (!task || run.task_id === task) &&
+        (!status || run.status === status || (status === 'failed' && run.status === 'missed')) &&
+        (!before || run.started_at < time || (run.started_at === time && run.id.localeCompare(before) < 0)))
+      const names = new Map<string, string>()
+      if (params.get('include_tasks') === 'true') {
+        for (const run of ordered) if (!names.has(run.task_id)) names.set(run.task_id, run.name)
+      }
+      return ok({
+        runs: matching.slice(0, Number(params.get('limit') ?? 50)),
+        tasks: Array.from(names, ([task_id, name]) => ({ task_id, name })),
+      })
+    }
     if (method === 'GET' && !identity) {
       if (this.policy === 'read-failure' && !this.readRecovered) return fail(503, 'schedule_request_failed')
       return ok({ tasks: [...this.tasks.values()], runs: this.runs })

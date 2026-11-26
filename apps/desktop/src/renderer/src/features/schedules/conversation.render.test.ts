@@ -20,6 +20,7 @@ const modules: Record<string, string> = {
   `,
   './api': `
     export const cachedSchedules = () => ({tasks: [], runs: []})
+    export const loadRunPage = async () => ({tasks: [], runs: [], next: null})
     export const loadSchedules = async () => {
       window.probe.listReads++
       const value = {tasks: [{...window.probe.tasks.a}], runs: []}
@@ -28,10 +29,10 @@ const modules: Record<string, string> = {
     }
     export const openScheduleConversation = async () => ({session_id: 'a'})
     export const runSchedule = async () => ({run_id: 'run'})
-    export const loadScheduleGroups = async () => { window.probe.groupReads++; return ['a', 'b'].map(id => ({id, sessionIds: [id]})) }
+    export const loadScheduleGroups = async () => { window.probe.groupReads++; return ['a', 'b'].map(id => ({id, sessionIds: id === 'a' ? [id, ...window.probe.runs.map(run => run.session_id)] : [id]})) }
     export const loadScheduleConversation = async (_project, id) => {
       window.probe.conversationReads++
-      const value = {task: {...window.probe.tasks[id]}, runs: [], session_id: id}
+      const value = {task: {...window.probe.tasks[id]}, runs: window.probe.relatedRuns && id === 'a' ? window.probe.runs : [], session_id: id}
       if (!window.probe.holdReads) return value
       return new Promise(resolve => window.probe.reads.push(() => resolve(value)))
     }
@@ -53,7 +54,6 @@ const modules: Record<string, string> = {
   './Creation': `export const useScheduleCreation = () => ({showHistory: () => {}}); export const useScheduleExecution = () => async () => {}`,
   './Editor': `export const Editor = () => null`,
   './Menu': `export const ScheduleMenu = () => null`,
-  './Batches': `export const Batches = () => null`,
   './Records': `export const Records = () => null`,
   './Suggestions': `export const Suggestions = () => null`,
   '../../api': `export const interruptSession = async () => ({ok: true}); export const deleteSession = async () => ({ok: true}); export const setSessionArchived = async () => ({ok: true})`,
@@ -96,9 +96,9 @@ const plugin: Plugin = {
       const root = createRoot(document.getElementById('root'))
       const ScheduleOverview = () => <ToastProvider><OverviewContent/><Toaster/></ToastProvider>
       const Shared = () => { const [open, setOpen] = React.useState(false); return <ToastProvider><ScheduleOverviewAnchor requestOverviewOpen={() => setOpen(true)}/>{open && <ScheduleOverview/>}</ToastProvider> }
-      const runs = Array.from({length: 7}, (_, index) => ({id: 'run-' + index, task_id: 'a', session_id: 'session-' + index, name: 'Task A', title: index === 2 ? undefined : 'Result title ' + index, status: index === 1 ? 'interrupted' : 'completed', started_at: Date.now() / 1000 - index * 86400, finished_at: Date.now() / 1000, error: null}))
+      const runs = Array.from({length: 7}, (_, index) => ({id: 'run-' + index, task_id: 'a', session_id: 'session-' + index, name: 'Task A', title: index === 2 ? undefined : 'Result title ' + index, summary: index === 0 ? '**Found three papers** on A2UI.' : undefined, status: index === 1 ? 'interrupted' : 'completed', started_at: Date.now() / 1000 - index * 86400, finished_at: Date.now() / 1000, error: null}))
       const render = () => root.render(location.search.includes('toolbar') ? <><ScheduleConversationTitle>Conversation title</ScheduleConversationTitle><ScheduleConversationEdit/></> : location.search.includes('records') ? <Records runs={[{...runs[0], status:'missed', error:'schedule_missed_offline', session_id:null}]} tasks={[task]} busy={false} isTaskRunning={()=>false} onOpen={()=>{window.probe.opened='unexpected'}} onRetry={()=>{}} onStop={()=>{}}/> : location.search.includes('batches') ? <Batches projectId='project' runs={runs} sessionId='session-0'/> : location.search.includes('receipt') ? <ToastProvider><Proposal cardId='new' content={{task_id: 'a'}}/></ToastProvider> : location.search.includes('draft') ? <ToastProvider><Proposal cardId='old' content={task}/></ToastProvider> : location.search.includes('shared') ? <Shared/> : location.search.includes('page') ? <ToastProvider><SchedulesPage/></ToastProvider> : <ScheduleOverview/>)
-      window.probe = {session: 'a', tasks: {a: {...task, id: 'a'}, b: {...task, id: 'b', name: 'Task B'}},
+      window.probe = {session: 'a', runs, tasks: {a: {...task, id: 'a'}, b: {...task, id: 'b', name: 'Task B'}},
         reads: [], attempts: [], listReads: 0, groupReads: 0, conversationReads: 0, holdReads: false, save: null,
         control(action) {
           if (action === 'hold') this.holdReads = true
@@ -108,6 +108,8 @@ const plugin: Plugin = {
           if (action === 'release-old') this.reads.shift()?.()
           if (action === 'release-all') {this.holdReads = false; this.reads.splice(0).forEach(resolve => resolve())}
           if (action === 'switch') {this.session = 'b'; flushSync(render)}
+          if (action === 'related-runs') {this.relatedRuns = true; window.dispatchEvent(new Event(SCHEDULE_CHANGED))}
+          if (action === 'switch-related') {this.session = 'session-1'; flushSync(render)}
         }}
       render()
     `
@@ -175,7 +177,7 @@ async function withOverview(
   }
 }
 
-test('overview records show names above status descriptions and keep navigation and expansion', async () => {
+test('overview records show the result excerpt or status fallback and keep navigation and expansion', async () => {
   await withOverview(async (page) => {
     const rows = page.getByTestId('schedule-overview-run')
     await expect(rows).toHaveCount(5)
@@ -183,7 +185,7 @@ test('overview records show names above status descriptions and keep navigation 
       'Result title 0'
     )
     await expect(rows.first().getByTestId('schedule-overview-run-description')).toHaveText(
-      'overviewDescriptions.completed'
+      'Found three papers on A2UI.'
     )
     await expect(rows.nth(1).getByTestId('schedule-overview-run-description')).toHaveText(
       'overviewDescriptions.interrupted'
@@ -202,6 +204,27 @@ test('overview records show names above status descriptions and keep navigation 
     await page.getByRole('button', { name: 'showLessHistory', exact: true }).click()
     await expect(rows).toHaveCount(5)
   }, 'batches')
+})
+
+test('switching within a schedule retains the expanded history while fresh reads are pending', async () => {
+  await withOverview(async (page) => {
+    await command(page, 'related-runs')
+    const history = page.getByTestId('schedule-overview-history')
+    const rows = page.getByTestId('schedule-overview-run')
+    await expect(rows).toHaveCount(5)
+    await page.getByRole('button', { name: 'showMoreHistory', exact: true }).click()
+    await expect(rows).toHaveCount(7)
+    const originalHistory = await history.elementHandle()
+    assert.ok(originalHistory)
+    await command(page, 'hold')
+    await command(page, 'switch-related')
+    assert.equal(await originalHistory.evaluate((element) => element.isConnected), true)
+    await expect(rows).toHaveCount(7)
+    await expect(rows.nth(1)).toHaveAttribute('aria-current', 'true')
+    await expect(page.getByTestId('schedule-overview-title')).toHaveText('Scheduled task: Task A')
+    await command(page, 'release-all')
+    await expect(rows).toHaveCount(7)
+  })
 })
 
 test('batch rename receives the displayed name for renamed and default date records', async () => {
@@ -364,6 +387,7 @@ test('overview switch explains its next action and confirms only successful save
     await toggle.hover()
     await expect(page.getByRole('tooltip')).toContainText('turnOnTask')
     await toggle.press('Space')
+    await page.mouse.move(0, 0)
     await expect(page.getByText('taskEnabled', { exact: true })).toHaveCount(0)
     await command(page, 'saved')
     await expect(page.getByText('taskEnabled', { exact: true })).toBeVisible()
@@ -427,10 +451,11 @@ test('execution history uses list rows and exposes offline failure on keyboard f
   await withOverview(async (page) => {
     await expect(page.getByRole('columnheader')).toHaveCount(0)
     await expect(page.getByRole('list', { name: 'history' })).toBeVisible()
+    const row = page.getByTestId('schedule-run-row')
+    await expect(row.getByText(/ -$/)).toBeVisible()
     const status = page.getByTestId('schedule-run-status')
     await status.focus()
     await expect(page.getByText('failureReasons.offline')).toBeVisible()
-    const row = page.getByTestId('schedule-run-row')
     await row.click()
     assert.equal(
       await page.evaluate(() => (window as unknown as { probe: { opened?: string } }).probe.opened),
