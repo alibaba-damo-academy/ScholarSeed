@@ -9,7 +9,7 @@ import type { PreparationCheckpoint } from './preparation.ts'
 import { nextUpdateCheckAt } from './checks.ts'
 import { samePreviewArtifact } from './preview.ts'
 import { isNewerRelease } from './version.ts'
-import { updateCandidateKey } from '../updates.ts'
+import { updateCandidateKey, updateHandoffBlocked } from '../updates.ts'
 import type { LatestVersionMeta, UpdateSnapshot } from '../updates.ts'
 
 const source = ts.createSourceFile(
@@ -54,6 +54,71 @@ const code = ts.transpileModule(declarations.join('\n'), {
 const first = { id: 'first', version: '0.2.0', build_number: '202610152235' } as LatestVersionMeta
 const newer = { ...first, id: 'newer', build_number: '202610160100' }
 
+test('checks resample blocked preparation without downloading or abandoning the old native request', async () => {
+  const registration = source.statements
+    .filter(ts.isVariableStatement)
+    .flatMap((statement) => Array.from(statement.declarationList.declarations))
+    .find((declaration) => declaration.name.getText(source) === 'updateChecks')!.initializer
+  assert.ok(registration && ts.isNewExpression(registration))
+  const check = ts.transpileModule(`(${registration.arguments![0].getText(source)})`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022 },
+  }).outputText
+  let snapshot: UpdateSnapshot = {
+    phase: 'failed',
+    currentVersion: '0.4.0',
+    candidate: first,
+    errorOrigin: 'preparation',
+    errorFallback: 'activation_recovery_required',
+  }
+  let inspection: 'pending' | null | object = 'pending'
+  let reads = 0
+  const run = runInNewContext(check, {
+    MACOS_PLATFORM: 'darwin',
+    process: { platform: 'darwin' },
+    pushLog: () => {},
+    updateHandoffBlocked,
+    currentUpdateSnapshot: () => snapshot,
+    completeUpdateLaunch: undefined,
+    macShutdownReady: false,
+    updatePreparation: { running: false },
+    previewPolicyChanging: false,
+    updateInstallAbort: null,
+    updateRestartRequested: false,
+    updateInstallationInProgress: false,
+    macMaintenanceUncertain: false,
+    publishUpdateSnapshot: (next: UpdateSnapshot) => {
+      snapshot = next
+    },
+    app: { getVersion: () => '0.4.0' },
+    updater: {
+      checkForUpdate: async () => ({ has_update: true, latest: newer }),
+      macPreparationRecoveryPending: () => false,
+      inspectMacPreparationHandoff: async (_log: unknown, mode: string) => {
+        assert.equal(mode, 'observe')
+        reads++
+        return inspection
+      },
+    },
+  })
+  await run()
+  assert.equal(snapshot.errorFallback, 'activation_pending')
+  inspection = null
+  await run()
+  assert.equal(snapshot.errorFallback, 'activation_recovery_required')
+  inspection = {}
+  await run()
+  assert.equal(snapshot.phase, 'idle')
+  snapshot = {
+    ...snapshot,
+    phase: 'failed',
+    errorOrigin: 'install',
+    errorFallback: 'activation_recovery_required',
+  }
+  await run()
+  assert.equal(snapshot.errorFallback, 'activation_recovery_required')
+  assert.equal(reads, 3)
+})
+
 async function harness(platform: 'win32' | 'darwin' = 'win32') {
   const ipc = new Map<string, (...args: unknown[]) => Promise<unknown>>()
   let prepares = 0
@@ -87,6 +152,7 @@ async function harness(platform: 'win32' | 'darwin' = 'win32') {
     latestUpdateCandidate: null,
     updateAnnouncedKey: null,
     updateCandidateKey,
+    updateHandoffBlocked,
     sendToMainWindow: (_channel: string, _snapshot: UpdateSnapshot) => {},
     updateSnapshot: { phase: 'ready', currentVersion: '0.2.0', candidate: first } as UpdateSnapshot,
     updateInstallAbort: null as AbortController | null,

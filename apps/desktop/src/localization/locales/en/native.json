@@ -59,15 +59,22 @@
     "unconfirmed": "The update outcome and process shutdown could not be confirmed. ScholarSeed was not restarted. Do not start another update or repair while update processes may still be running. Contact support with the diagnostics below. Your existing research data has not been deleted."
   },
   "admissionRecovery": {
+    "resumeRetirement": "A manual cleanup of an old update was interrupted. Resume that cleanup and reopen your workspace?",
+    "resumeRepair": "Resume cleanup",
+    "repairStopped": "Repair could not reopen ScholarSeed",
+    "repairReportDetail": "The report tells ScholarSeed support your app version, platform and architecture, which repair stage was reached, whether any changes were made or committed, and the error codes.",
+    "repairSend": "Send repair report",
+    "repairSent": "Support received your report. Your reference number is shown below.",
+    "repairUnsent": "Your report could not be delivered. You can reopen the official installer image later.",
     "title": "ScholarSeed startup recovery",
     "message": "ScholarSeed cannot start safely yet",
     "detail": "The update may still be in progress, or startup security checks did not pass. The workbench has not started, update records have been retained, and the data location has not changed. Wait until installation has finished, then retry. If this continues, copy the diagnostics and contact support.",
     "retry": "Retry startup",
     "copy": "Copy diagnostics",
     "quit": "Quit",
-    "installing": "ScholarSeed is installing an update. This launch has exited to avoid blocking installation. Wait for the updater to reopen the app. Find diagnostics by searching for ScholarSeedStartup in macOS Console. Do not delete update records.",
-    "restoring": "Recovery from a failed update is still finishing. This launch has exited. Wait for the updater to stop, then open the app again. If startup still fails, search for ScholarSeedStartup in macOS Console and contact support.",
-    "unconfirmed": "The update outcome could not be confirmed. This launch has exited safely; update records and research data are retained. Search for ScholarSeedStartup in macOS Console and contact support. Do not start another update, replace the app, or delete update records until the updater is confirmed stopped."
+    "installing": "ScholarSeed is installing an update. The updater will reopen the app when it finishes.",
+    "restoring": "ScholarSeed is restoring the previous version. If the app stays closed, open ScholarSeed from the latest official macOS installer image to check the installed copy.",
+    "unconfirmed": "ScholarSeed could not confirm the last update and has exited with your research data and update records preserved. Open ScholarSeed from the latest official macOS installer image to check the installed copy."
   },
   "browserDownload": {
     "recoveryTitle": "A browser download needs your attention",

@@ -1,3 +1,4 @@
+import { sizeOptions } from './Sizes'
 import { useState, type ReactNode } from 'react'
 import {
   BookOpen,
@@ -86,14 +87,7 @@ export function BreadcrumbScenes({ reference }: { reference?: SceneReference }):
         <ExampleChoice
           label={t('buttonPreview.controls.size')}
           value={size}
-          options={['small', 'large'].map((value) => ({
-            value,
-            label: t(
-              value === 'small'
-                ? 'atomicPreview.dimensions.small'
-                : 'atomicPreview.dimensions.large'
-            ),
-          }))}
+          options={sizeOptions(t, 'breadcrumb', ['small', 'large'])}
           onChange={(value) => setSize(value === 'large' ? 'large' : 'small')}
         />
       </ExampleControls>

@@ -660,8 +660,41 @@ the native observer confirms the exact failed request under the existing
 locks, Desktop detaches its failed updater and can prepare a fresh request. The
 durable record remains in place until normal guarded replacement.
 
-The signed maintenance entry is invoked with an explicit target. An unresolved
-startup admission records diagnostics and exits before opening product storage.
+Manual and scheduled preparation inspect the retained request before staging the
+next download. A live matching request shows a wait status. An unresolved request
+pauses preparation and offers a prefilled feedback form in the update panel and
+About settings. Subsequent checks observe the request again. Replacing a proven
+failed request requires a fresh check under the handoff lock at publication.
+
+手动准备和后台准备都会在下载前核对旧请求。已确认仍在进行的请求显示等待状态。
+结果不明时会暂停准备，更新面板和“关于书深”提供预填好的反馈表单。后续更新检查会再次核对原生状态。
+替换已确认失败的旧请求之前，程序会在交接记录锁内重新核验。
+
+The signed maintenance entry accepts an explicit target. Opening the app on the official
+installer image automatically checks the matching installation in `/Applications`.
+When the retained launch context or orphan-recovery intent and native evidence identify
+an idle request eligible for recovery, the app repairs it and opens the original workspace.
+Resuming a previously requested manual retirement still requires confirmation of that operation.
+If verification fails, the image offers to send a bounded diagnostic report and
+displays the reference returned by support after a successful submission.
+Ordinary startup admission exits before opening product storage when the update
+outcome is unresolved.
+
+When `context.json` survives without `squirrel.json`, independent repair reads
+the exact native request from the occupied ShipIt slot. It checks the other slot,
+the signed installed app, the original storage identities and the native journals.
+An unauthorized orphan and an authorized, terminally failed installation with
+its original app restored require different native proof. In the latter case
+the failure receipt and request remain intact. The durable repair intent lets
+a later attempt finish consuming the same context after interruption. It also
+preserves the original Home, profile and workspace for relaunch.
+
+从官方安装映像在访达中打开书深时，应用会检查 `/Applications` 下同名安装的启动上下文和修复记录。
+修复程序会自动核对签名、原存储目录、两个 ShipIt 槽和请求的实际结果。确认旧请求可安全恢复时，会直接修复并打开原工作区。
+如果检测到之前手动发起的旧更新记录清理中断，界面会询问是否继续该次清理。
+仅剩 `context.json` 时，程序从原生记录读取请求。安装已授权、失败且旧版已恢复时，会保留原生请求和失败回执。
+修复中断后可以从已记录的步骤继续，并用原来的数据目录、用户配置和工作区重新打开应用。
+仍无法确认结果时，用户可在安装映像内发送修复报告，发送成功后会显示反馈编号。
 
 The source UI reports non-modal preparation, saving/exit and handoff, never a
 premature restart. Cancellation disappears once handoff begins. A context-bound

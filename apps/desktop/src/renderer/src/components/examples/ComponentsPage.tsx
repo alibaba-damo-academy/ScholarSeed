@@ -647,9 +647,7 @@ export function AttachmentsExample({
           ? 'flex min-w-0 flex-col items-end gap-[var(--space-3)]'
           : scene === 'before' && referenceKind === 'mixed'
             ? 'flex min-w-0 flex-nowrap items-center gap-[var(--composer-attachment-gap)] overflow-x-auto p-[var(--space-1)] [&>*]:shrink-0'
-            : scene
-              ? 'grid min-w-0 gap-[var(--space-3)]'
-              : 'grid min-w-0 gap-[var(--space-3)] rounded-[var(--radius-4)] border border-[var(--border-default)] bg-[var(--bg-white-default)] p-[var(--space-4)]'
+            : 'grid min-w-0 gap-[var(--space-3)]'
       }
     >
       {showImages && (
@@ -1267,7 +1265,7 @@ export function AccountPanelExample({
   }, [i18n.language, t])
 
   return (
-    <div className="h-[620px] min-w-0 overflow-hidden rounded-[var(--radius-4)] border border-[var(--border-default)] bg-[var(--bg-white-default)]">
+    <div className="h-[620px] min-w-0 overflow-hidden">
       <AccountPanel
         page={page}
         onClose={() => undefined}
@@ -1606,7 +1604,7 @@ const CONVERSATION_INTERACTION_REQUESTS = {
 } as const
 
 function useBusinessPreviewFetch(
-  isolatedConversation = false,
+  conversation?: readonly ConvItem[],
   interaction?: InteractionPreview,
   guardMaterialWrites = false
 ): void {
@@ -1640,12 +1638,13 @@ function useBusinessPreviewFetch(
           answer_id: 'preview-agent-1',
         })
       }
-      if (isolatedConversation) {
+      if (conversation) {
         const response = materialSessionRead(
           parsedUrl,
           method,
           businessPreviewProject,
-          businessPreviewThread.sessionId ?? ''
+          businessPreviewThread.sessionId ?? '',
+          conversation
         )
         if (response) return response
       }
@@ -1797,7 +1796,7 @@ function useBusinessPreviewFetch(
         return json({ ok: true })
       return previousFetch(input, init)
     })
-  }, [i18n.language, t, isolatedConversation, interaction, guardMaterialWrites])
+  }, [i18n.language, t, conversation, interaction, guardMaterialWrites])
 }
 
 function BusinessPreviewSeed({
@@ -1815,7 +1814,7 @@ function BusinessPreviewSeed({
 }): React.JSX.Element {
   const { t, i18n } = useTranslation('examples')
   const { set } = useApp()
-  useBusinessPreviewFetch(Boolean(preview), interaction, guardMaterialWrites)
+  useBusinessPreviewFetch(preview?.conversation, interaction, guardMaterialWrites)
 
   useEffect(() => {
     set({
@@ -1950,7 +1949,7 @@ function BusinessPreviewFrame({
 }): React.JSX.Element {
   return (
     <div
-      className={`relative min-h-[360px] min-w-0 overflow-hidden rounded-[var(--radius-4)] border border-[var(--border-default)] bg-[var(--bg-gray-default)] [&_.auth-legal-scrim]:absolute [&_.feedback-scrim]:absolute [&_.project-form-dialog]:absolute [&_.project-form-scrim]:absolute ${className}`}
+      className={`relative min-h-[360px] min-w-0 overflow-hidden [&_.auth-legal-scrim]:absolute [&_.feedback-scrim]:absolute [&_.project-form-dialog]:absolute [&_.project-form-scrim]:absolute ${className}`}
     >
       <StoreProvider assistantSources={[]}>
         <BusinessPreviewSeed
@@ -2891,11 +2890,13 @@ export function ConversationMaterialExample({
               interactive ? (sampleState === 'failed' ? 'failure' : 'success') : undefined
             }
             className={
-              material === 'clarification'
-                ? '!min-h-0 [&_[data-testid=hil-dock]]:flex-none [&_[data-testid=hil-card]]:!flex-none [&_[data-testid=hil-question-scroll-area]]:!h-auto [&_[data-testid=hil-question-scroll-area]]:max-h-[var(--reference-picker-max-height)]'
-                : material === 'plan'
-                  ? '!min-h-0 !overflow-visible !border-0 !bg-transparent'
-                  : 'h-[560px]'
+              recordOptions
+                ? '!min-h-0 !overflow-visible'
+                : material === 'clarification'
+                  ? '!min-h-0 [&_[data-testid=hil-dock]]:flex-none [&_[data-testid=hil-card]]:!flex-none [&_[data-testid=hil-question-scroll-area]]:!h-auto [&_[data-testid=hil-question-scroll-area]]:max-h-[var(--reference-picker-max-height)]'
+                  : material === 'plan'
+                    ? '!min-h-0 !overflow-visible !border-0 !bg-transparent'
+                    : 'h-[560px]'
             }
           >
             {interactive ? (
@@ -2910,9 +2911,11 @@ export function ConversationMaterialExample({
                 <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
                   <Stream />
                 </div>
-                <ConversationControls>
-                  <Composer surface="assistant" />
-                </ConversationControls>
+                {!recordOptions && (
+                  <ConversationControls>
+                    <Composer surface="assistant" />
+                  </ConversationControls>
+                )}
               </div>
             ) : material === 'plan' ? (
               <TodoPanel compact currentTurnOnly continueDisabled />
@@ -3970,6 +3973,7 @@ export function ComponentsPage({
               variants={[
                 {
                   id: 'transition-progress:0',
+                  fullWidth: true,
                   labelKey: 'atomicPreview.transition-progress.v0.label',
                   descriptionKey: 'atomicPreview.transition-progress.v0.description',
                   sample: (
@@ -3989,6 +3993,7 @@ export function ComponentsPage({
                 },
                 {
                   id: 'transition-progress:1',
+                  fullWidth: true,
                   labelKey: 'atomicPreview.transition-progress.v1.label',
                   descriptionKey: 'atomicPreview.transition-progress.v1.description',
                   sample: (
@@ -4008,6 +4013,7 @@ export function ComponentsPage({
                 },
                 {
                   id: 'transition-progress:2',
+                  fullWidth: true,
                   labelKey: 'atomicPreview.transition-progress.v2.label',
                   descriptionKey: 'atomicPreview.transition-progress.v2.description',
                   sample: (
@@ -4030,6 +4036,7 @@ export function ComponentsPage({
                 },
                 {
                   id: 'transition-progress:3',
+                  fullWidth: true,
                   labelKey: 'atomicPreview.transition-progress.v3.label',
                   descriptionKey: 'atomicPreview.transition-progress.v3.description',
                   sample: (

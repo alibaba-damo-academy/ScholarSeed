@@ -54,6 +54,46 @@ static inline BOOL SSParkingSystemAbsent(NSString *label, NSError **error) {
   return job && !job.count ? YES : SSObservationFail(error, EBUSY);
 }
 
+static inline BOOL SSParkingSiblingStateAbsent(NSString *state, NSString *sibling, NSError **error) {
+  NSString *cache = state.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent;
+  int root = SSObservationOpenDirectory(cache);
+  if (root < 0) return SSObservationFail(error, errno);
+  int directory = openat(root, sibling.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+  int failure = directory < 0 && errno != ENOENT ? errno : 0;
+  if (directory >= 0) {
+    struct stat file;
+    if (fstatat(directory, state.lastPathComponent.fileSystemRepresentation, &file, AT_SYMLINK_NOFOLLOW) == 0)
+      failure = EBUSY;
+    else if (errno != ENOENT) failure = errno;
+    if (close(directory) != 0) failure = errno;
+  }
+  if (close(root) != 0) failure = errno;
+  return failure ? SSObservationFail(error, failure) : YES;
+}
+
+static inline BOOL SSParkingExclusiveSlot(NSString *bundle, NSDictionary *config, NSError **error) {
+  NSString *state = config[@"state"], *label = SSSuccessionStateLabel(bundle, state);
+  if (!label) return SSObservationFail(error, EINVAL);
+  NSString *standard = [bundle stringByAppendingString:SSSuccessionHelperSuffix];
+  NSString *other = [label isEqual:standard] ? [bundle stringByAppendingString:SSSuccessionAlternateSuffix] : standard;
+  NSDictionary *job = SSParkingJob(other, error);
+  if (!job || job.count) return SSObservationFail(error, EBUSY);
+  return SSParkingSystemAbsent(other, error) && SSParkingSystemAbsent(label, error) &&
+    SSSuccessionRollbackAbsent(other, SSSuccessionRollbackKey, error) &&
+    (![config[@"automatic"] boolValue] || SSParkingSiblingStateAbsent(state, other, error));
+}
+
+static inline BOOL SSParkingDormant(NSDictionary *job) {
+  id pid = job[@"PID"];
+  return job && (!pid || (SSObservationInteger(pid) && [pid isEqual:@0]));
+}
+
+static inline BOOL SSParkingAutomaticSlotsIdle(NSString *bundle, NSDictionary *config, NSError **error) {
+  if (!SSParkingExclusiveSlot(bundle, config, error)) return NO;
+  NSDictionary *job = SSParkingJob(SSSuccessionStateLabel(bundle, config[@"state"]), error);
+  return job && !job.count ? YES : SSObservationFail(error, EBUSY);
+}
+
 static inline BOOL SSParkingMatches(NSDictionary *job, NSString *helper, NSString *label, NSString *state) {
   NSArray *arguments = job[@"ProgramArguments"];
   if (![job[@"Label"] isEqual:label] || ![arguments isKindOfClass:NSArray.class] || arguments.count != SSParkingArguments ||
@@ -69,9 +109,47 @@ static inline BOOL SSParkingPublisherExited(NSDictionary *config) {
     [publisher longLongValue] <= INT_MAX && kill([publisher intValue], 0) == -1 && errno == ESRCH;
 }
 
+// The failed request and its acknowledgement stay pinned by the read-only
+// holder. Only the dormant user job for that exact request may be removed.
+static inline BOOL SSParkRestoredJob(NSString *bundle, NSDictionary *config, BOOL allowRemoval,
+    BOOL (^verify)(NSError **), NSError **error) {
+  NSString *state = config[@"state"], *label = SSSuccessionStateLabel(bundle, state);
+  if (!label || !verify) return SSObservationFail(error, EINVAL);
+  BOOL (^otherAbsent)(NSError **) = ^BOOL(NSError **failure) {
+    return SSParkingExclusiveSlot(bundle, config, failure);
+  };
+  if (!otherAbsent(error) || !verify(error)) return NO;
+  NSDictionary *job = SSParkingJob(label, error);
+  if (!job) return NO;
+  if (!job.count) return otherAbsent(error);
+  char resolved[PATH_MAX];
+  NSString *target = config[@"target"];
+  NSString *executable = [target stringByAppendingPathComponent:SSParkingHelperPath];
+  if (!allowRemoval || !realpath(executable.fileSystemRepresentation, resolved))
+    return SSObservationFail(error, EBUSY);
+  NSString *helper = @(resolved);
+  BOOL (^matches)(NSDictionary *) = ^BOOL(NSDictionary *entry) {
+    return SSParkingDormant(entry) &&
+      [helper hasPrefix:[target stringByAppendingPathComponent:@"Contents/"]] &&
+      SSParkingMatches(entry, helper, label, state);
+  };
+  if (!matches(job) || !otherAbsent(error) || !verify(error) || !matches(SSParkingJob(label, error)))
+    return SSObservationFail(error, ESTALE);
+  CFErrorRef failure = NULL;
+  if (!SMJobRemove(kSMDomainUserLaunchd, (__bridge CFStringRef)label, NULL, true, &failure)) {
+    if (error && failure) *error = CFBridgingRelease(failure); else if (failure) CFRelease(failure);
+    return NO;
+  }
+  NSDictionary *remaining = SSParkingJob(label, error);
+  if (!remaining || remaining.count || !verify(error) || !otherAbsent(error)) return NO;
+  remaining = SSParkingJob(label, error);
+  return remaining && !remaining.count;
+}
+
 static inline BOOL SSParkRequestJob(NSDictionary *config, NSString *expectedBundle,
     NSDictionary **parkedRequest, NSDictionary **preparationSnapshot, NSError **error) {
   BOOL retirement = [config[@"mode"] isEqual:@"retire"];
+  BOOL automatic = [config[@"automatic"] boolValue];
   BOOL abandon = parkedRequest != NULL;
   if (abandon && !preparationSnapshot) return SSObservationFail(error, EINVAL);
   NSString *label = nil;
@@ -86,7 +164,7 @@ static inline BOOL SSParkRequestJob(NSDictionary *config, NSString *expectedBund
     NSDictionary *expected = config[@"expected"];
     label = SSSuccessionStateLabel(expected[@"bundleIdentifier"], state.path);
     if (!label) return SSObservationFail(error, EINVAL);
-    if (!SSParkingSystemAbsent(label, error)) return NO;
+    if (automatic ? !SSParkingExclusiveSlot(expected[@"bundleIdentifier"], config, error) : !SSParkingSystemAbsent(label, error)) return NO;
     NSDictionary *job = SSParkingJob(label, error);
     return job && !job.count ? YES : SSObservationFail(error, EBUSY);
   }
@@ -103,9 +181,11 @@ static inline BOOL SSParkRequestJob(NSDictionary *config, NSString *expectedBund
   if (!label) return SSObservationFail(error, EINVAL);
   if (abandon && ![request[@"bundleIdentifier"] isEqual:expectedBundle])
     return SSObservationFail(error, EPERM);
-  if (!SSParkingSystemAbsent(label, error)) return NO;
+  NSString *bundle = request[@"bundleIdentifier"];
+  if (automatic ? !SSParkingExclusiveSlot(bundle, config, error) : !SSParkingSystemAbsent(label, error)) return NO;
   NSDictionary *job = SSParkingJob(label, error);
   if (!job) return NO;
+  if (automatic && !SSParkingDormant(job)) return SSObservationFail(error, EBUSY);
   BOOL allowMissingCandidate = !job.count && [config[@"allowMissingCandidate"] isEqual:@YES];
   __block NSDictionary *prepared = nil;
   NSURL *source = request[@"updateBundleURL"], *target = request[@"targetBundleURL"];
@@ -159,7 +239,14 @@ static inline BOOL SSParkRequestJob(NSDictionary *config, NSString *expectedBund
           ^SSPreparationActivity { return SSParkingActivity(config, config[@"expected"], exemption); }, error)
       : SSPreparationOrphanSnapshot(source, target, config[@"binding"], state, config[@"expected"],
           ^SSPreparationActivity { return SSParkingActivity(config, config[@"expected"], exemption); }, error);
-    if (!proof || !SSPreparationArchiveSnapshot(proof, error)) return NO;
+    if (!proof) return NO;
+    if (automatic) {
+      if (!SSParkingExclusiveSlot(bundle, config, error)) return NO;
+      NSDictionary *beforeArchive = SSParkingJob(label, error);
+      if (!SSParkingDormant(beforeArchive) || !SSParkingMatches(beforeArchive, helper, label, state.path))
+        return SSObservationFail(error, EBUSY);
+    }
+    if (!SSPreparationArchiveSnapshot(proof, error)) return NO;
   } else if (process && [process intValue] > 0 && !exemption) {
     // The inventory can race a respawn. Re-observe on the next recovery attempt.
     return SSObservationFail(error, ESTALE);
@@ -175,10 +262,11 @@ static inline BOOL SSParkRequestJob(NSDictionary *config, NSString *expectedBund
         }, ^NSString *(pid_t pid) { return ObserveExecutable(pid); }, &image, &exited) ||
         exited || !image || !exemption(identity, image)) return SSObservationFail(error, ESTALE);
   }
+  if (!verify(error) || (automatic && !SSParkingExclusiveSlot(bundle, config, error))) return NO;
   NSDictionary *fresh = SSParkingJob(label, error);
   if (!fresh || !SSParkingMatches(fresh, helper, label, state.path) ||
-      (abandon && ![(fresh[@"PID"] ?: @0) isEqual:process ?: @0]) ||
-      !verify(error)) return SSObservationFail(error, ESTALE);
+      (automatic && !SSParkingDormant(fresh)) ||
+      (abandon && ![(fresh[@"PID"] ?: @0) isEqual:process ?: @0])) return SSObservationFail(error, ESTALE);
   // A ready journal is saved before the live helper finishes candidate
   // metadata and signing checks. Wait for its bound readiness publication.
   if (abandon && [process intValue] > 0 &&
@@ -190,7 +278,8 @@ static inline BOOL SSParkRequestJob(NSDictionary *config, NSString *expectedBund
     return NO;
   }
   NSDictionary *remaining = SSParkingJob(label, error);
-  if (!remaining || remaining.count || !verify(error)) return SSObservationFail(error, ESTALE);
+  if (!remaining || remaining.count || !verify(error) ||
+      (automatic && !SSParkingExclusiveSlot(bundle, config, error))) return SSObservationFail(error, ESTALE);
   if (abandon) { *parkedRequest = request; *preparationSnapshot = prepared; }
   NSLog(@"[shipit-preparation] event=legacy-user-job-parked label=%@", label);
   return YES;

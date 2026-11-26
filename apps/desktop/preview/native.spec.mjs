@@ -4585,6 +4585,40 @@ test('native read-only authorization is compact without changing selectable auth
   await product.screenshot({ path: testInfo.outputPath('selectable-fulltext-authorized.png') })
 })
 
+test('native authorization count follows the selected papers', async ({}, testInfo) => {
+  await openNativeAuthorization('conversation-fulltext-pending')
+  const pending = product.getByTestId('hil-card')
+  const toggle = pending.getByRole('button', { name: '调整授权范围', exact: true })
+  const selectAll = pending.getByRole('checkbox', { name: '全选', exact: true })
+  const candidateCount = PREVIEW_AUTHORIZATION.papers.length
+  const total = pending.getByText(`共 ${candidateCount} 篇`, { exact: true })
+  const partial = pending.getByText(`选中 ${candidateCount - 1} 篇 / ${candidateCount} 篇`, { exact: true })
+  const authorize = pending.getByRole('button', { name: '确认授权', exact: true })
+
+  await toggle.click()
+  await expect(total).toBeVisible()
+  await product.screenshot({ path: testInfo.outputPath('authorization-count-all.png') })
+  await pending.getByRole('checkbox').nth(1).uncheck()
+  await expect(partial).toBeVisible()
+  await toggle.click()
+  await expect(partial).toBeHidden()
+  await toggle.click()
+  await expect(partial).toBeVisible()
+  await product.screenshot({ path: testInfo.outputPath('authorization-count-partial.png') })
+
+  await selectAll.click()
+  await expect(total).toBeVisible()
+  await selectAll.uncheck()
+  await expect(pending.getByText(`选中 0 篇 / ${candidateCount} 篇`, { exact: true })).toBeVisible()
+  await expect(authorize).toBeDisabled()
+  await selectAll.check()
+  await pending.getByRole('checkbox').nth(1).uncheck()
+  const reply = nativeAuthorizationReply()
+  await authorize.click()
+  const selected = (await (await reply).json()).interaction.selected_paper_ids
+  expect(selected).toEqual(['paper:preview-paper-2', 'paper:preview-paper-3', 'paper:preview-paper-4'])
+})
+
 test('native authorization shows one standalone status row without a separate receipt', async ({}, testInfo) => {
   test.setTimeout(CENTER_MATRIX_TIMEOUT_MS)
   for (const kind of ['fulltext', 'review-fulltext']) {

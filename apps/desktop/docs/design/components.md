@@ -20,6 +20,28 @@ removable chips that must align with secondary tabs; it does not create a tab ro
 
 `components/ui/registry.ts` is the source of truth for intents and family metadata, and `components/ui/index.ts` is the sole consumption entry point. Refer to implementation source for specific props and behavior; `ComponentsPage.tsx` provides the coverage preview.
 
+## Example size notation
+
+The catalogue uses uppercase size grades and dimension-specific pixel mappings from
+`components/examples/Sizes.ts`. These are presentation aliases: example code and
+production consumers retain their existing component prop values.
+
+| Dimension | Size grades and pixels |
+| --- | --- |
+| Control height / avatar diameter | XS 20, S 24, M 28, L 32, XL 36, XXL 40 |
+| Icon / loading glyph and checkbox box | S 12, M 14, L 16, XL 20, XXL 24, XXXL 32, XXXXL 48 |
+| Typography | S 12, M 14, L 16 |
+| Skeleton row height | S 16, M 24 |
+| Textarea minimum height | S 60, M 120 |
+| Dialog preferred width | S 360, M 480, L 640, XL 960 |
+
+Only supported sizes appear; gaps do not renumber the scale. Button `standard`
+and Avatar `xl` both appear as XL (36px). Dialog widths remain constrained by the
+viewport. Legacy IconButton `mini` (26px) remains API-compatible but is outside
+the standard catalogue size choices. Textarea's duplicate 60px aliases and
+Select's duplicate 36px aliases each share one choice. Size controls show grade
+labels; hover or focus shows only the pixel size (for example, `36px`).
+
 ## Current / Required / Gap / Advisory
 
 - **current**: The registry, barrel, preview, and reuse gate now form a component discovery and coverage chain.
@@ -320,7 +342,16 @@ Once an existing family is identified, read its implementation and types directl
 
 ## Feedback and Overlay Presentation
 
-Avatar sizes XS/S/M/L/XL map to 20/24/28/32/36px and share a 1px
+Execution-record specimens use the real `Stream` transcript projection. Terminal
+command permissions are hidden in production history, so the authorization
+sample includes the subsequent tool result, or an expiry notice without tool
+execution. Confirmed clarification answers use the production read-only replay;
+cancelled and expired questions retain their corresponding terminal states.
+Record specimens omit the unrelated composer and grow with expanded content.
+Public link examples and web-search results use verified destinations from
+`components/examples/Sources.ts`, with matching publication titles for results.
+
+Avatar sizes XS/S/M/L/XL/XXL map to 20/24/28/32/36/40px and share a 1px
 `border-default` outline. The example size controls show the size name; their
 hover/focus hints show the pixel value. The bundled portrait sample comes from
 [Joseph Gonzalez's portrait](https://unsplash.com/photos/man-wearing-white-v-neck-shirt-iFgRcqHznqg)
