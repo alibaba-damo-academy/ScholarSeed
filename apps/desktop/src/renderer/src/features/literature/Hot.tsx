@@ -1,4 +1,4 @@
-import React, { useContext, useMemo, useState } from 'react'
+import React, { useContext, useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeft,
   Check,
@@ -42,6 +42,7 @@ import type { LiteratureErrorMessage } from './error'
 import { JoinLibraryMenu } from './JoinMenu'
 import { JoinedIcon, JoinedLabel } from './Joining'
 import { PaperThumbnail } from './Thumbnail'
+import { loadSearchLibraryStatus } from './api'
 import {
   HOT_ALL,
   categoryLabel,
@@ -400,6 +401,19 @@ export function HotDetail({
   const metadata = hotSearchPaper(paper)
   const date = hotPaperDate(paper.pubdate)
   const related = detail?.related_papers ?? []
+  useEffect(() => {
+    const entries = detail?.related_papers ?? []
+    if (!entries.length) return
+    let active = true
+    void loadSearchLibraryStatus(entries.map(relatedSearchPaper))
+      .then((ids) => {
+        if (active) setJoinedRelated((current) => [...new Set([...current, ...ids])])
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [detail])
   const originalUrl = paper.doi ? `https://doi.org/${paper.doi}` : paper.url
   const openOriginal = (url: string): void => {
     try {
