@@ -214,6 +214,13 @@ export function Landing({
       role="dialog"
     >
       <div className={WINDOW_BAR_CLASS_NAME}>
+        {window.scholarseed?.platform === 'darwin' && (
+          <div
+            aria-hidden="true"
+            className="ml-[var(--vds-layout-window-controls-end)] h-full flex-1 [-webkit-app-region:drag]"
+            data-testid="landing-drag-region"
+          />
+        )}
         <LanguagePopoverControl
           className={LANGUAGE_CLASS_NAME}
           showChevron
