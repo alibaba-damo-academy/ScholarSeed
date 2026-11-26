@@ -27,6 +27,7 @@ import { ConversationDirectory } from '../src/renderer/src/components/examples/D
 import { ExampleNavigationContext } from '../src/renderer/src/components/examples/context'
 import {
   businessMenuItems,
+  businessExamplesUnderConstruction,
   exampleMenuItems,
   primitiveMenuItems,
   atomicExamplesUnderConstruction,
@@ -256,7 +257,9 @@ function MaterialDirectory({
                     className="w-full min-w-0 justify-start !whitespace-normal text-left [overflow-wrap:anywhere] aria-[current=page]:!bg-[var(--other-overlay-2)] aria-[current=page]:!text-[var(--text-primary)]"
                   >
                     <span className="min-w-0 break-words">{t(item.labelKey)}</span>
-                    {category === 'atomic' && atomicExamplesUnderConstruction.has(item.id) && (
+                    {((category === 'atomic' && atomicExamplesUnderConstruction.has(item.id)) ||
+                      (category === 'business' &&
+                        businessExamplesUnderConstruction.has(item.id))) && (
                       <Tag tone="neutral" size="small" className="ml-auto shrink-0">
                         {t('atomicRevision.construction')}
                       </Tag>
@@ -417,6 +420,12 @@ export function PdfeMaterialsProvider({
                       data-testid={'component-open-' + item.id}
                     >
                       {t(item.labelKey)}
+                      {category === 'business' &&
+                        businessExamplesUnderConstruction.has(item.id) && (
+                          <Tag tone="neutral" size="small" className="ml-auto shrink-0">
+                            {t('atomicRevision.construction')}
+                          </Tag>
+                        )}
                     </Button>
                   </CardTitle>
                   <CardDescription>{description(item.id)}</CardDescription>
