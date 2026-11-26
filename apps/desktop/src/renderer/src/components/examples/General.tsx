@@ -1,3 +1,4 @@
+import { sizeOptions } from './Sizes'
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { RotateCw, Link2, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -152,13 +153,6 @@ const COLOR_SWATCHES = [
   { id: 'help', labelKey: 'generalPreview.colors.help', className: 'bg-[var(--help-6)]' },
 ] as const
 
-const GENERAL_SIZES = {
-  mini: 'generalPreview.sizes.mini',
-  xs: 'generalPreview.sizes.xs',
-  sm: 'generalPreview.sizes.sm',
-  md: 'generalPreview.sizes.md',
-  lg: 'generalPreview.sizes.lg',
-} as const
 const GENERAL_STATES = {
   normal: 'generalPreview.states.normal',
   disabled: 'generalPreview.states.disabled',
@@ -166,7 +160,7 @@ const GENERAL_STATES = {
   selected: 'generalPreview.states.selected',
 } as const
 
-const ICON_SIZES = ['mini', 'xs', 'sm', 'md', 'lg'] as const
+const ICON_SIZES = ['xs', 'sm', 'md', 'lg'] as const
 const STATES = ['normal', 'disabled', 'loading', 'selected'] as const
 type GeneralState = (typeof STATES)[number]
 const URL =
@@ -382,7 +376,7 @@ export function GeneralScenes({
           <ExampleChoice
             label={t('buttonPreview.controls.size')}
             value={size}
-            options={ICON_SIZES.map((value) => ({ value, label: t(GENERAL_SIZES[value]) }))}
+            options={sizeOptions(t, 'control', ICON_SIZES)}
             onChange={(value) => setSize(ICON_SIZES.find((item) => item === value) ?? 'md')}
           />
         )}

@@ -3259,6 +3259,16 @@
     "previousSlide": "上一项",
     "nextSlide": "下一项"
   },
+  "sizeStandard": {
+    "xs": "XS",
+    "s": "S",
+    "m": "M",
+    "l": "L",
+    "xl": "XL",
+    "xxl": "XXL",
+    "xxxl": "XXXL",
+    "xxxxl": "XXXXL"
+  },
   "feedbackTemplate": {
     "hideOverlay": "关闭遮罩层",
     "showOverlay": "显示遮罩层",
@@ -3384,7 +3394,7 @@
       "alert": "页面内的状态说明，可配置行动点与标题。",
       "alert-dialog": "信息和警告使用确认，危险操作使用危险按钮；描述使用常规字重。",
       "progress-avatar": "展示确定、不确定、环形和完成进度。",
-      "avatar": "五档带描边头像，图片不可用时显示文字回退。",
+      "avatar": "六档带描边头像，图片不可用时显示文字回退。",
       "empty-copy": "完整、简洁与极简布局，适应不同层级的空内容区域。",
       "floating-toolbar": "复用真实页面的浮动工具栏，操作反馈保留在当前示例。",
       "dialog": "复用对话框与表单组件，支持关闭按钮和四档宽度。",
