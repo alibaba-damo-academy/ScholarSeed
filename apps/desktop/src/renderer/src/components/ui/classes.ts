@@ -371,9 +371,9 @@ const SELECT_BASE_CLASS_NAME = [
 const SELECT_SIZE_CLASS_NAMES: Record<ControlSize, string> = {
   standard:
     '[height:var(--vds-control-height-standard)] ![padding:0_var(--vds-space-3)] ![font-size:var(--vds-font-body-lv2)] ![line-height:var(--vds-control-label-line-height)]',
-  sm: '[height:var(--vds-control-height-sm)] ![padding:var(--vds-select-padding-sm)] ![font-size:var(--vds-font-body-lv1)] ![line-height:var(--vds-lh-body-lv1)]',
+  sm: '[height:var(--vds-control-height-sm)] ![padding:0_var(--vds-space-3)] ![font-size:var(--vds-font-body-lv1)] ![line-height:var(--vds-lh-body-lv1)]',
   md: '[height:var(--vds-control-height-standard)] ![padding:0_var(--vds-space-3)] ![font-size:var(--vds-font-body-lv2)] ![line-height:var(--vds-lh-body-lv2)]',
-  lg: '![height:var(--vds-control-height-lg)] ![padding:var(--vds-select-padding-lg)] ![font-size:var(--vds-font-subhead)] ![line-height:var(--vds-lh-subhead)]',
+  lg: '![height:var(--vds-control-height-lg)] ![padding:0_var(--vds-space-4)] ![font-size:var(--vds-font-subhead)] ![line-height:var(--vds-lh-subhead)]',
 }
 const SLIDER_BASE_CLASS_NAME =
   'group grid gap-[var(--vds-slider-gap)] text-[var(--vds-text-primary)]'

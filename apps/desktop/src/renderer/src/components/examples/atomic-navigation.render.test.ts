@@ -165,6 +165,36 @@ test(
       for (const checkbox of await checkboxes.getByRole('checkbox').all())
         await expect(checkbox).toBeDisabled()
       await open('Select')
+      for (const controlSize of ['Small', 'Standard', 'Large']) {
+        await page
+          .locator('#select')
+          .getByRole('tablist', { name: 'Size', exact: true })
+          .getByRole('tab', { name: controlSize, exact: true })
+          .click()
+        const selectGeometry = await page
+          .locator('#select [data-example-id] .vds-select__trigger-icon')
+          .evaluateAll((icons) =>
+            icons.map((icon) => {
+              const control = icon.closest('button') ?? icon.parentElement?.querySelector('select')
+              const rect = icon.getBoundingClientRect()
+              return {
+                size: getComputedStyle(icon).fontSize,
+                right: (control?.getBoundingClientRect().right ?? 0) - rect.right,
+              }
+            })
+          )
+        assert.equal(selectGeometry.length, 4)
+        for (const geometry of selectGeometry) {
+          assert.equal(geometry.size, controlSize === 'Small' ? '14px' : '16px')
+          assert.ok(
+            Math.abs(geometry.right - selectGeometry[0].right) < 1,
+            JSON.stringify(selectGeometry)
+          )
+        }
+        await page
+          .locator('#select')
+          .screenshot({ path: resolve(evidence, `select-${controlSize.toLowerCase()}.png`) })
+      }
       await page
         .locator('#select')
         .getByRole('tablist', { name: 'Label size' })
