@@ -1,3 +1,5 @@
+import { sizeOptions } from './Sizes'
+import { LONG_RESEARCH_URL, PAPER_URL, PROJECT_URL, SHORT_RESEARCH_URL } from './Sources'
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { RotateCw, Link2, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -152,13 +154,6 @@ const COLOR_SWATCHES = [
   { id: 'help', labelKey: 'generalPreview.colors.help', className: 'bg-[var(--help-6)]' },
 ] as const
 
-const GENERAL_SIZES = {
-  mini: 'generalPreview.sizes.mini',
-  xs: 'generalPreview.sizes.xs',
-  sm: 'generalPreview.sizes.sm',
-  md: 'generalPreview.sizes.md',
-  lg: 'generalPreview.sizes.lg',
-} as const
 const GENERAL_STATES = {
   normal: 'generalPreview.states.normal',
   disabled: 'generalPreview.states.disabled',
@@ -166,11 +161,9 @@ const GENERAL_STATES = {
   selected: 'generalPreview.states.selected',
 } as const
 
-const ICON_SIZES = ['mini', 'xs', 'sm', 'md', 'lg'] as const
+const ICON_SIZES = ['xs', 'sm', 'md', 'lg'] as const
 const STATES = ['normal', 'disabled', 'loading', 'selected'] as const
 type GeneralState = (typeof STATES)[number]
-const URL =
-  'https://example.com/research?query=long-address-without-spaces-and-with-original-query-parameters&source=component-preview#result'
 
 export function GeneralSample({
   kind,
@@ -222,20 +215,24 @@ export function GeneralSample({
     return (
       <div className="min-w-0" data-testid="general-sample">
         <Link
-          href={scene === 'external' ? 'https://example.com/' : scene === 'long' ? URL : '#link'}
+          href={
+            scene === 'icon'
+              ? SHORT_RESEARCH_URL
+              : scene === 'external'
+                ? PROJECT_URL
+                : scene === 'long'
+                  ? LONG_RESEARCH_URL
+                  : PAPER_URL
+          }
           target={scene === 'external' ? '_blank' : undefined}
           disabled={state === 'disabled'}
           icon={scene === 'icon' ? <Link2 /> : undefined}
         >
-          {scene === 'long'
-            ? URL
-            : t(
-                scene === 'external'
-                  ? 'link.newTab'
-                  : scene === 'icon'
-                    ? 'link.icon'
-                    : 'link.default'
-              )}
+          {scene === 'icon'
+            ? SHORT_RESEARCH_URL
+            : scene === 'long'
+              ? LONG_RESEARCH_URL
+              : t(scene === 'external' ? 'link.newTab' : 'link.default')}
         </Link>
       </div>
     )
@@ -382,7 +379,7 @@ export function GeneralScenes({
           <ExampleChoice
             label={t('buttonPreview.controls.size')}
             value={size}
-            options={ICON_SIZES.map((value) => ({ value, label: t(GENERAL_SIZES[value]) }))}
+            options={sizeOptions(t, 'control', ICON_SIZES)}
             onChange={(value) => setSize(ICON_SIZES.find((item) => item === value) ?? 'md')}
           />
         )}
