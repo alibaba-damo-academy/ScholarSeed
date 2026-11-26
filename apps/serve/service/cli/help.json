@@ -137,6 +137,7 @@
       "materialize": {"summary":"Copy an authorized PDF to a declared workspace target.","result":"Returns the materialized path and receipt.","example":{"ref_id":"literature:paper-123","target":"papers/source.pdf"}},
       "prepare": {"summary":"Prepare evidence extraction for an authorized PDF.","result":"Returns preparation status for the source.","example":{"ref_id":"literature:paper-123"}},
       "read": {"summary":"Read a bounded page of evidence fragments from an authorized PDF.","result":"Returns fragments and next_offset for continued reading.","example":{"ref_id":"literature:paper-123"}},
+      "read-url": {"summary":"Read evidence fragments from a public PDF URL when web reading is allowed.","result":"Returns evidence fragments with page citations, a session-scoped ref_id for read or search, and next_offset when more fragments are available.","example":{"url":"https://example.org/paper.pdf","query":"sample size"}},
       "register-card": {"summary":"Associate a workspace paper card with its authorized PDF reference.","result":"Returns the registration receipt.","example":{"ref_id":"literature:paper-123","path":"papers/card.json"}},
       "search": {"summary":"Find matching evidence fragments in an authorized PDF.","result":"Returns evidence results and next_offset when another page is available.","example":{"ref_id":"literature:paper-123","query":"graph neural networks"}},
       "status": {"summary":"Read the preparation status for an authorized PDF.","result":"Returns the current extraction state.","example":{"ref_id":"literature:paper-123"}}
@@ -211,7 +212,7 @@
       "enable": {"summary":"Request enabling a locally installed Skill.","result":"Returns the decision and resulting local state.","example":{"name":"research-notes","client_op_id":"operation-123"}},
       "install": {"summary":"Request installation of a specified marketplace Skill version.","result":"Returns the decision and resulting local identity.","example":{"slug":"research-notes","client_op_id":"operation-123","version":"1.0.0"}},
       "list": {"summary":"List locally discovered Skills and their availability.","result":"Returns active, enabled and installed state.","example":{}},
-      "search": {"summary":"Search the Skill marketplace.","result":"Returns matching entries and their identities.","example":{}},
+      "search": {"summary":"Search the Skill marketplace.","result":"Returns matching entries and their identities.","example":{"query":"research notes"}},
       "update": {"summary":"Request updating a Skill from its expected installed version.","result":"Returns the decision and resulting version.","example":{"name":"research-notes","client_op_id":"operation-123","version":"1.0.0","expected_version":"0.9.0"}}
     }
   },

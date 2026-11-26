@@ -13,6 +13,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from service.perception.policy import DIMENSIONS, MAX_SUMMARY_SOURCES
+from service.perception.policy import MEMORY_DIRECTORY_NAME as DIRECTORY_NAME
 from service.perception.store import encode
 from service.persistence.project import reader, transaction
 from service.platform.documents import PERCEPTION_MARKER as MARKER
@@ -34,7 +35,6 @@ FILE_NAMES = {
     "research_progress": "research-progress.md",
 }
 INDEX_NAME = "MEMORY.md"
-DIRECTORY_NAME = "memory"
 CLASSIFICATION_PURPOSE = "memory.classify"
 CLASSIFICATION_TIMEOUT = 45.0
 CLASSIFICATION_BATCH = 30

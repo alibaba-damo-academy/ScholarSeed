@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Clock3, FolderOpen, LibraryBig, MessageCircle } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
-import { Button, EmptyState, Input } from '../../components/ui'
+import { Button, EmptyState, Input, searchPanelClassName } from '../../components/ui'
 import { findSessionNode } from '../../tree'
 import type { SessionNode } from '../../model'
 import type { RecentFileEntry } from '../../../../preferences'
@@ -237,7 +237,9 @@ export function GlobalSearch(): React.JSX.Element {
   return (
     <div className="vds-modal-scrim" data-testid="global-search" ref={scrimRef}>
       <div className="vds-modal-backdrop" onClick={close} />
-      <div className="vds-search-modal relative flex flex-col gap-[var(--vds-space-4)] self-start mt-[var(--vds-global-search-panel-offset-top)] w-[var(--vds-global-search-panel-width)] max-h-[var(--vds-global-search-panel-max-height)] pb-[var(--vds-space-3)] border border-[var(--vds-border-default)] rounded-[var(--vds-radius-8)] bg-[var(--vds-bg-white-default)] shadow-[var(--vds-global-search-panel-shadow)]">
+      <div
+        className={`vds-search-modal relative self-start mt-[var(--vds-global-search-panel-offset-top)] ${searchPanelClassName}`}
+      >
         <label className="vds-search-field flex items-center gap-[var(--vds-space-2)] px-[var(--vds-space-4)] py-[var(--vds-space-3)] border-b border-[var(--vds-divider-menu)] text-[var(--vds-text-placeholder)] [&>.vds-field]:min-w-0 [&>.vds-field]:flex-1">
           <Input
             ref={inputRef}
@@ -284,10 +286,7 @@ export function GlobalSearch(): React.JSX.Element {
                     onClick={() => openRecentFile(entry)}
                   >
                     <span className="flex min-w-0 items-center justify-between gap-[var(--vds-space-3)]">
-                      <span
-                        className={`${SEARCH_ROW_TITLE_CLASS} min-w-0 flex-1`}
-                        title={resourceFileName(entry.path)}
-                      >
+                      <span className={`${SEARCH_ROW_TITLE_CLASS} min-w-0 flex-1`}>
                         {resourceFileName(entry.path)}
                       </span>
                       <span className="shrink-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-6)]">
@@ -301,10 +300,7 @@ export function GlobalSearch(): React.JSX.Element {
                         })}
                       </span>
                     </span>
-                    <span
-                      className={`${SEARCH_ROW_SUBTITLE_CLASS} line-clamp-1`}
-                      title={`${project.name}/${entry.path}`}
-                    >
+                    <span className={`${SEARCH_ROW_SUBTITLE_CLASS} line-clamp-1`}>
                       {t('search.recent.path', {
                         project: project.name,
                         path: resourceDisplayPath(entry.path),
@@ -365,11 +361,11 @@ export function GlobalSearch(): React.JSX.Element {
                       data-testid={`search-hit-${hit.domain}-${hit.id}`}
                       onClick={() => openHit(hit)}
                     >
-                      <span className={SEARCH_ROW_TITLE_CLASS} title={hit.title}>
+                      <span className={SEARCH_ROW_TITLE_CLASS}>
                         <Highlight text={hit.title} keyword={query} />
                       </span>
                       {hit.subtitle && (
-                        <span className={SEARCH_ROW_SUBTITLE_CLASS} title={hit.subtitle}>
+                        <span className={SEARCH_ROW_SUBTITLE_CLASS}>
                           <Highlight text={hit.subtitle} keyword={query} />
                         </span>
                       )}

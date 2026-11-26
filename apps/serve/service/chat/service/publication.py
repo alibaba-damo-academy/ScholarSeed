@@ -20,6 +20,7 @@ from service.chat.persistence.events import ProductEventRecord, ProductEventStor
 from service.chat.persistence.publications import PublicationRecord, PublicationStore
 from service.chat.runtime.projection import ARTIFACT_CHANGE_UPDATE, artifact_payload
 from service.paths import SESSION_ARTIFACT_OBJECTS_RELATIVE, SESSION_RUNTIME_DIR
+from service.perception.policy import is_project_memory_database
 from service.platform.content import (
     ArtifactContentKind,
     ArtifactFileEntry,
@@ -124,9 +125,12 @@ class PublicationService:
         return (cwd / path).relative_to(project).as_posix()
 
     def outside_session_root(self, project_id: str, output_root: Path, path: Path) -> bool:
-        """Registered session roots are private output scopes even for project-cwd sessions."""
+        """Ignore private session roots and service-owned memory storage."""
         if not project_id:
             return False
+        project_root = Path(self._content.resolve(project_id, ""))
+        if is_project_memory_database(project_root, path):
+            return True
         for kind in SESSION_OUTPUT_ROOT_KINDS:
             if self._content.locate(project_id, kind, str(path)) is not None:
                 return not (

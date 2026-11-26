@@ -8,7 +8,9 @@ export function useWorkbenchLayout(native: PdfeNativeBridge, onError: () => void
   useEffect(() => {
     document.documentElement.classList.add('!bg-transparent')
     document.body.classList.add('!bg-transparent')
-    let open = false
+    // The native view survives renderer reloads, including theme changes with an open menu.
+    // Publish the first observation even when closed to release its previous input layer.
+    let open: boolean | undefined
     const synchronize = () => {
       const next = [...document.querySelectorAll('[role="dialog"]:not([data-pdfe-console]), [role="alertdialog"], [role="listbox"], [role="menu"], [role="tooltip"], [data-radix-popper-content-wrapper], [data-pdfe-overlay]')]
         .some(element => element.getAttribute('data-state') !== 'closed' && element.getClientRects().length > 0)

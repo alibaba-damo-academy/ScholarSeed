@@ -38,11 +38,7 @@ import {
 import IconFont from '../primitive'
 import { useEffort } from './Effort'
 import { HOST_CONFIGURATION_CONFLICT } from '../../../../reconfiguration'
-import {
-  PREPARATION_SUPERSEDED_ERROR,
-  runtimePreparationForegroundFailure,
-  runtimePreparationRequestFailure,
-} from '../../preparation'
+import { PREPARATION_SUPERSEDED_ERROR } from '../../preparation'
 
 // ModelMenu.tsx — the model picker, anchored under the composer control row
 // (PRD 2.1.2 modification 1). It keeps the three catalogue groups the product
@@ -195,7 +191,6 @@ function ModelRow({
       size="content"
       unstyled
       onClick={() => !model.disabled && onSelect(model)}
-      title={model.disabled ? modelDisabledReason(model, account) : undefined}
     >
       <EllipsisText
         wrapperClassName="flex-1"
@@ -228,7 +223,7 @@ export function ModelMenu({
   modelKey,
   onModelSelect,
   modelFilter,
-  showEffort = true,
+  showEffort: allowEffort = true,
   effortControl,
   variant = 'ghost',
 }: {
@@ -243,16 +238,7 @@ export function ModelMenu({
   effortControl?: ReturnType<typeof useEffort>
   variant?: 'ghost' | 'outline'
 }): React.JSX.Element {
-  const {
-    state,
-    set,
-    act,
-    patchThread,
-    getSnapshot,
-    prepareModel,
-    runModelSelection,
-    rememberEffort,
-  } = useApp()
+  const { state, set, act, patchThread, getSnapshot, runModelSelection, rememberEffort } = useApp()
   const { t } = useTranslation('components')
   const { t: account } = useTranslation('account')
   const { models, subscriptionGroups } = state.catalog
@@ -274,6 +260,7 @@ export function ModelMenu({
   )
   const controlled = onModelSelect !== undefined
   const selectedModelKey = controlled ? (modelKey ?? '') : sessionModelKey
+  const showEffort = allowEffort && selectedModelKey !== 'auto'
   const selectedModel = models.find((model) => model.key === selectedModelKey)
   const visibleModels = React.useMemo(
     () => (modelFilter ? models.filter(modelFilter) : models),
@@ -343,7 +330,8 @@ export function ModelMenu({
     model: ModelInfo,
     selectionCurrent: () => boolean
   ): Promise<boolean> => {
-    const result = await setDefaultModel(model.key)
+    let result = await setDefaultModel(model.key)
+    if (!result && selectionCurrent()) result = await getModels()
     if (!selectionCurrent()) return false
     set({ model: model.key })
     if (result?.current_model !== model.key) {
@@ -364,52 +352,7 @@ export function ModelMenu({
     }
     const sessionId = state.activeSession
     if (!sessionId) {
-      const generation = state.draftGeneration
-      const instance = state.serviceInstanceId
-      const projectId = state.homeSelectedProjectId
-      const effort = reasoningPreference(model, getSnapshot().reasoningPreferences)
-      const preparation = prepareModel(model.key, true)
-      const selectionGeneration = getSnapshot().modelSelectionGeneration
-      const selectionCurrent = (): boolean => {
-        const current = getSnapshot()
-        return (
-          current.activeSession === null &&
-          current.model === model.key &&
-          current.draftGeneration === generation &&
-          current.serviceInstanceId === instance &&
-          current.modelSelectionGeneration === selectionGeneration &&
-          current.homeSelectedProjectId === projectId
-        )
-      }
-      void preparation
-        .then(
-          async (operation) => {
-            if (!selectionCurrent()) return
-            if (operation.state !== 'applied') {
-              const failure = runtimePreparationForegroundFailure(operation)
-              if (failure) set({ foregroundError: failure })
-              return
-            }
-            if (declaredEffortValues(model).includes(effort)) {
-              await rememberEffort(model.key, effort)
-            }
-          },
-          (error: unknown) => {
-            if (
-              selectionCurrent() &&
-              !(error instanceof Error && error.message === PREPARATION_SUPERSEDED_ERROR)
-            )
-              set({ foregroundError: runtimePreparationRequestFailure(error) })
-          }
-        )
-        .catch((error) => {
-          if (
-            !selectionCurrent() ||
-            (error instanceof Error && error.message === PREPARATION_SUPERSEDED_ERROR)
-          )
-            return
-          set({ foregroundError: feedback('components', 'models.retryFailed') })
-        })
+      await act.selectDraftModel(model.key)
       return
     }
     switching.current = sessionId
@@ -540,7 +483,7 @@ export function ModelMenu({
             unstyled={variant !== 'outline'}
             disabled={Boolean(pendingHere)}
             aria-busy={Boolean(pendingHere) || effort.pending}
-            title={
+            aria-label={
               pendingHere
                 ? t('models.switchingTo', {
                     model: modelDisplayLabels(pendingHere.model, account).label,
@@ -558,10 +501,7 @@ export function ModelMenu({
               />
             ) : (
               <>
-                <span
-                  className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-left text-[var(--text)]"
-                  title={unavailableModelId ? t('models.reenable') : undefined}
-                >
+                <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-left text-[var(--text)]">
                   {pendingHere ? t('models.switching') : selectedLabel}
                 </span>
                 {showEffort ? (

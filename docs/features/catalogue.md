@@ -6,6 +6,7 @@ Read this page when changing the literature category tree, project navigation, c
 
 - [Literature storage](../../apps/serve/service/literature/persistence/store.py) owns categories and literature associations. The [Catalogue API](../../apps/serve/service/literature/api/catalogue.py) validates project scope and projects navigation data.
 - Content owns project identity and the live project directory. Literature stores stable project IDs; it does not copy project names or paths, maintain a second project registry, or delete projects in the literature domain.
+- Conversations in the built-in Literature Overview can reference and read any paper in the personal catalogue, including papers linked only to other projects. A citation retains the conversation's project ID. Ordinary project conversations resolve paper references within their own project's catalogue.
 - Literature metadata can be reused across projects, while category relationships are isolated by scope. An empty project scope means a global category. Parent and child categories must share a scope, and reparenting must reject cycles. Category IDs and names are not project identities.
 - Desktop callers such as [Collection](../../apps/desktop/src/renderer/src/features/literature/Collection.tsx) consume this protocol. Write targets must explicitly include the project/category parent; permissions must not be inferred from the current list filter.
 

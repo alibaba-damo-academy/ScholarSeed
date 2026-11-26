@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { I18nextProvider } from 'react-i18next'
 import { createLocalization } from '../../../../localization/engine'
@@ -42,6 +42,8 @@ const pluginQuestion = new URLSearchParams(location.search).has('pluginQuestion'
 const copyCollapse = new URLSearchParams(location.search).get('copyCollapse')
 const cancelledQuestion = new URLSearchParams(location.search).get('cancelledQuestion')
 const batchTiming = new URLSearchParams(location.search).get('batchTiming')
+const turnSourceViewport = new URLSearchParams(location.search).has('turnSourceViewport')
+const startupPresentation = new URLSearchParams(location.search).get('startupPresentation')
 const publicComponents = new Map(
   literaturePublicComponents.map((component) => [component.slot, component])
 )
@@ -50,12 +52,23 @@ if (new URLSearchParams(location.search).has('dark'))
   document.documentElement.dataset.theme = 'dark'
 
 export function Fixture(): React.JSX.Element {
-  const { set, patchThread } = useApp()
+  const { act, set, patchThread } = useApp()
   const [streamRevision, setStreamRevision] = useState(0)
   const [findOpen, setFindOpen] = useState(false)
   const [scrollControlTarget, setScrollControlTarget] = useState<HTMLDivElement | null>(null)
   const [scrollbarTarget, setScrollbarTarget] = useState<HTMLDivElement | null>(null)
   const externalScrollbar = new URLSearchParams(location.search).has('externalScrollbar')
+  const [showStartupStream, setShowStartupStream] = useState(true)
+  const [readableSessions, setReadableSessions] = useState<string[]>([])
+  useLayoutEffect(() => {
+    if (!startupPresentation) return
+    const original = act.startupTaskReadable
+    act.startupTaskReadable = (sessionId) =>
+      setReadableSessions((sessions) => [...sessions, sessionId])
+    return () => {
+      act.startupTaskReadable = original
+    }
+  }, [act])
   const scrollControlScenario = new URLSearchParams(location.search).has('scrollControl')
   const pdfReferences = new URLSearchParams(location.search).has('pdfReferences')
   const openGeometry = (): void => {
@@ -80,12 +93,39 @@ export function Fixture(): React.JSX.Element {
         turnId: `turn-${index}`,
       },
     ]).flat()
-    conversation.push({
-      kind: 'agent',
-      text: '正在整理公开结果。',
-      itemId: 'tail',
-      turnId: 'active',
-    })
+    if (turnSourceViewport) {
+      conversation.splice(1, 2, {
+        kind: 'display_card',
+        itemId: 'card-only-turn',
+        turnId: 'turn-0',
+        card: {
+          cardId: 'card-only-turn',
+          type: 'literature-search',
+          content: {
+            schema_version: '1.0',
+            session_id: SESSION_ID,
+            status: 'success',
+            papers: [{ id: 'source-paper', title: 'Card-only source result' }],
+            criteria: [],
+            sources: [],
+            warnings: [],
+            retained: 1,
+          },
+        },
+      })
+      conversation.splice(
+        0,
+        conversation.length,
+        ...conversation.filter((item) => item.kind !== 'tool')
+      )
+    }
+    if (!turnSourceViewport)
+      conversation.push({
+        kind: 'agent',
+        text: '正在整理公开结果。',
+        itemId: 'tail',
+        turnId: 'active',
+      })
     set({
       activeSession: SESSION_ID,
       threads: {
@@ -94,9 +134,13 @@ export function Fixture(): React.JSX.Element {
           sessionId: SESSION_ID,
           title: '组合几何',
           lastSeq: 1,
-          running: true,
-          status: 'running',
-          turnOutcomes: { active: 'running' },
+          running: !turnSourceViewport,
+          status: turnSourceViewport ? 'done' : 'running',
+          turnOutcomes: turnSourceViewport
+            ? Object.fromEntries(
+                Array.from({ length: 20 }, (_, index) => [`turn-${index}`, 'completed'])
+              )
+            : { active: 'running' },
           conversation,
         },
       },
@@ -223,11 +267,12 @@ export function Fixture(): React.JSX.Element {
       {
         kind: 'tool',
         toolId: 'before',
-        name: 'Read',
+        name: 'bash',
         status: 'done',
         turnId,
-        input: { command: 'cat research.md' },
+        input: { command: 'cat research.md', cwd: '/workspace' },
         result: 'Research evidence\n'.repeat(80),
+        exitCode: 0,
         startedAt: batchTiming === 'missing' ? undefined : 1000,
         completedAt: batchTiming === 'missing' ? undefined : batchTiming ? 41000 : 2000,
       },
@@ -235,7 +280,7 @@ export function Fixture(): React.JSX.Element {
       {
         kind: 'tool',
         toolId: 'failed-step',
-        name: 'Command',
+        name: 'bash',
         status: 'error',
         exitCode: 2,
         result: 'Failed command',
@@ -579,6 +624,42 @@ export function Fixture(): React.JSX.Element {
       </DisplayCardProvider>
     </DocumentWorkspaceContext.Provider>
   )
+  if (startupPresentation) {
+    return (
+      <div className="flex h-screen min-h-0 flex-col">
+        <div className="flex-none">
+          <Button
+            onClick={() => {
+              set({
+                activeSession: SESSION_ID,
+                startupTaskRecovery: 'presenting',
+                threads: {
+                  [SESSION_ID]: {
+                    id: SESSION_ID,
+                    title: 'Recovered conversation',
+                    sessionId: SESSION_ID,
+                    lastSeq: 1,
+                    startupHistoryLoaded: true,
+                    conversation:
+                      startupPresentation === 'empty'
+                        ? []
+                        : [{ kind: 'agent', text: 'Recovered transcript' }],
+                  },
+                },
+              })
+            }}
+          >
+            Present recovered conversation
+          </Button>
+          <Button onClick={() => set({ startupTaskRecovery: 'skipped' })}>Leave recovery</Button>
+          <Button onClick={() => setShowStartupStream(false)}>Unmount transcript</Button>
+          <Textarea aria-label="Focus probe" />
+          <output aria-label="Readable sessions">{readableSessions.join(', ') || 'none'}</output>
+        </div>
+        {showStartupStream && stream}
+      </div>
+    )
+  }
   return (
     <div
       className="flex h-screen min-h-0 flex-col"
@@ -730,6 +811,12 @@ export function Fixture(): React.JSX.Element {
           >
             Runtime failure
           </Button>
+        )}
+        {turnSourceViewport && (
+          <>
+            <Button onClick={openGeometry}>来源历史</Button>
+            <Button onClick={() => set({ activeSession: null })}>退出来源会话</Button>
+          </>
         )}
         {new URLSearchParams(location.search).has('geometry') && (
           <>

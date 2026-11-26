@@ -20,7 +20,7 @@ test('transcript refresh skips initial recovery but reloads after a running turn
     if (
       ts.isCallExpression(node) &&
       node.expression.getText(source) === 'useEffect' &&
-      node.arguments[0]?.getText(source).includes('getHistoryWithTodos(sessionId)')
+      node.arguments[0]?.getText(source).includes("getHistoryWithTodos(sessionId, 'transcript',")
     ) {
       callback = node.arguments[0].getText(source)
     }
@@ -33,9 +33,12 @@ test('transcript refresh skips initial recovery but reloads after a running turn
   const context = {
     thread: { id: 'a', sessionId: 'a' },
     busy: false,
+    AbortController,
     historyActivity: { current: null },
     sessionRef: { current: 'a' },
-    getHistoryWithTodos: async () => {
+    getHistoryWithTodos: async (_sessionId: string, scope: string, signal: AbortSignal) => {
+      assert.ok(signal instanceof AbortSignal)
+      assert.equal(scope, 'transcript')
       reads++
       return {}
     },
@@ -48,29 +51,29 @@ test('transcript refresh skips initial recovery but reloads after a running turn
       compilerOptions: { target: ts.ScriptTarget.ES2022 },
     }).outputText,
     context
-  ) as () => () => void
+  ) as () => (() => void) | undefined
   let cleanup = effect()
   assert.equal(reads, 0)
-  cleanup()
+  cleanup?.()
   context.busy = true
   cleanup = effect()
   assert.equal(reads, 0)
-  cleanup()
+  cleanup?.()
   context.busy = false
   cleanup = effect()
   assert.equal(reads, 1)
   await Promise.resolve()
   assert.equal(patches, 1)
-  cleanup()
+  cleanup?.()
   context.busy = true
   cleanup = effect()
-  cleanup()
+  cleanup?.()
   context.busy = false
   context.thread = { id: 'b', sessionId: 'b' }
   context.sessionRef.current = 'b'
   cleanup = effect()
   assert.equal(reads, 1, 'switching away from a running session must not reload another session')
-  cleanup()
+  cleanup?.()
 })
 
 test('turn preview keeps navigation before the transcript and separates one-line input from three-line answer', () => {
@@ -108,7 +111,7 @@ test('answer content retains per-message sources and image loading', () => {
   expressions(streamSource)('loadAnswerImage', { attribute: 'loadRemoteImage' })
 })
 
-test('turn sources use one footer for answers and card-only turns', () => {
+test('turn sources use the final answer anchor with a card-only fallback', () => {
   const contains = expressions(streamSource)
   contains(
     'turnId && !rows.slice(index + 1).some((candidate) => rowTurnId(candidate) === turnId) && renderTurnSources(turnId)'

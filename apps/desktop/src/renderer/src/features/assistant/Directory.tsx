@@ -124,7 +124,7 @@ export function ArtifactDirectory({
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-wrap items-center justify-between gap-[var(--vds-space-2)]">
-            <Badge title={snapshot?.sha256}>{t('artifactEntry.directoryReadOnly')}</Badge>
+            <Badge>{t('artifactEntry.directoryReadOnly')}</Badge>
             {sourceAvailable && (
               <Button
                 size="sm"

@@ -124,7 +124,6 @@ function SourceDirectoryContent({
   icon,
   origin,
   title,
-  details,
   excerpt,
   attribution,
   typeLabel,
@@ -164,7 +163,6 @@ function SourceDirectoryContent({
           size="sm"
           tone="neutral"
           className={`![font-weight:var(--vds-fw-regular)] ${CITATION_TYPE_CLASS}`}
-          title={details}
         >
           {typeLabel}
         </Badge>
@@ -423,27 +421,17 @@ function SourcePreview({
         <Button
           unstyled
           className={`${CITATION_PREVIEW_TITLE_CLASS} flex-1 cursor-pointer whitespace-normal break-words rounded-[var(--vds-radius-2)] hover:text-[var(--vds-brand-text-primary)] focus-visible:ring-2 focus-visible:ring-[var(--vds-brand-text-primary)] ${grouped ? 'leading-[var(--vds-space-5)]' : 'leading-[var(--vds-lh-body-lv2)]'}`}
-          title={source.title}
           onClick={() => onOpenOriginal()}
         >
           {source.title}
         </Button>
         {!grouped && (
-          <Badge
-            size="sm"
-            tone="neutral"
-            className={CITATION_TYPE_CLASS}
-            title={source.source_kind}
-          >
+          <Badge size="sm" tone="neutral" className={CITATION_TYPE_CLASS}>
             {citationText(citationSourceType(source.source_kind).labelKey)}
           </Badge>
         )}
       </div>
-      {byline && (
-        <p className={`m-0 ${CITATION_ATTRIBUTION_CLASS}`} title={source.bibliography?.authors}>
-          {byline}
-        </p>
-      )}
+      {byline && <p className={`m-0 ${CITATION_ATTRIBUTION_CLASS}`}>{byline}</p>}
       {(excerpts?.length ? excerpts : [{ source }]).map((target) => {
         const excerptSource = target.source.handle === source.handle ? source : target.source
         return (
@@ -673,7 +661,12 @@ export function CitationLink({
           <HoverCardTrigger asChild>{marker}</HoverCardTrigger>
           <HoverCardContent
             hosted
+            fitAvailableHeight
             aria-label={citationText('citations.preview')}
+            style={{
+              maxHeight:
+                'min(var(--vds-assistant-citation-panel-height), var(--floating-available-height, 100vh))',
+            }}
             onKeyDown={(event) => {
               if (
                 !references ||
@@ -800,15 +793,6 @@ export function CitationLink({
   )
 }
 
-function webSourceLabel(source: Extract<AnswerSource, { kind: 'searched' }>) {
-  if (source.search_kind === 'paper') return 'citations.paperSearchSource' as const
-  if (source.evidence?.some((evidence) => evidence.origin === 'page'))
-    return 'citations.pageEvidenceSource' as const
-  if (source.origin === 'tool_declared' || !source.search_id)
-    return 'citations.declaredSource' as const
-  return 'citations.webSearchSource' as const
-}
-
 function webCitationDomain(source: Extract<AnswerSource, { kind: 'searched' }>): string {
   try {
     return new URL(source.url).hostname
@@ -855,7 +839,7 @@ function WebSourcePreview({
   return (
     <Button
       unstyled
-      className="group grid w-full cursor-pointer gap-[calc(var(--vds-space-3)/2)] rounded-[var(--vds-radius-3)] py-[var(--vds-space-2)] text-left [font-weight:var(--vds-fw-regular)] focus-visible:ring-2 focus-visible:ring-[var(--vds-brand-text-primary)]"
+      className="group grid w-full min-w-0 cursor-pointer gap-[calc(var(--vds-space-3)/2)] rounded-[var(--vds-radius-3)] py-[var(--vds-space-2)] text-left [font-weight:var(--vds-fw-regular)] focus-visible:ring-2 focus-visible:ring-[var(--vds-brand-text-primary)]"
       onClick={onOpen}
     >
       <span className="flex min-w-0 items-center gap-[calc(var(--vds-space-3)/2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
@@ -876,7 +860,7 @@ function WebSourcePreview({
         {preview?.title || citationDisplay(source).title}
       </span>
       {summary && (
-        <span className="break-words text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-secondary)]">
+        <span className="text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-secondary)] [overflow-wrap:anywhere]">
           {summary}
         </span>
       )}
@@ -929,7 +913,6 @@ export function WebCitationLink({
             </span>
             <span
               data-citation-source-domain
-              title={citationText(webSourceLabel(source))}
               className="truncate text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]"
             >
               {domain}
@@ -956,9 +939,15 @@ export function WebCitationLink({
       <HoverCardContent
         hosted
         aria-label={citationText('citations.webPreview')}
-        className="!w-[var(--vds-assistant-source-list-width)] !max-w-[var(--vds-popover-available-width)] rounded-[var(--vds-radius-6)] border border-solid border-[var(--vds-pophover-default)] bg-[var(--vds-surface-raised)] p-[var(--vds-space-3)] !shadow-[var(--vds-shadow-2-center)] [font-weight:var(--vds-fw-regular)]"
+        className="!w-[var(--vds-assistant-source-list-width)] !max-w-[var(--vds-popover-available-width)] rounded-[var(--vds-radius-6)] border border-solid border-[var(--vds-pophover-default)] bg-[var(--vds-surface-raised)] py-[var(--vds-space-3)] pl-[var(--vds-space-3)] pr-0 !shadow-[var(--vds-shadow-2-center)] [font-weight:var(--vds-fw-regular)]"
       >
-        <ScrollArea viewportClassName="max-h-[var(--vds-assistant-citation-expanded-max-height)]">
+        <ScrollArea
+          overlay
+          overlayScrollOnly
+          className="[&>[role=scrollbar]:focus-visible]:outline-none"
+          viewportClassName="max-h-[var(--vds-assistant-citation-expanded-max-height)] pr-[var(--vds-space-3)]"
+          viewportProps={{ 'aria-label': citationText('citations.webPreview') }}
+        >
           {[source, ...additionalSources].map((item) => (
             <WebSourcePreview
               key={item.url}

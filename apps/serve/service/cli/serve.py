@@ -43,6 +43,7 @@ from service.bootstrap import (  # noqa: E402
     PRODUCT_ALL,
     PRODUCT_CHOICES,
     create_app,
+    maintain_component_storage_offline,
     maintain_session_storage_offline,
 )
 
@@ -72,6 +73,7 @@ from service.identity.utils import (  # noqa: E402
 )
 from service.paths import SERVICE_BRIDGE_DIR, SERVICE_CASES_DIR  # noqa: E402
 from service.platform.activity import Activities, ActivityDomain  # noqa: E402
+from service.platform.content import DISK_FULL_ERROR  # noqa: E402
 from service.platform.executables import (  # noqa: E402
     SKILL_PYTHON_COMMAND,
     SKILL_PYTHON_ENV,
@@ -81,14 +83,24 @@ from service.platform.executables import (  # noqa: E402
     probe_command,
     resolve_command,
 )
-from service.platform.parent_control import ParentControl  # noqa: E402
+from service.platform.parent_control import ParentControl, UpdateStorageRefusal  # noqa: E402
 from service.platform.server import ProductServer  # noqa: E402
 from service.platform.shutdown import DEFAULT_SHUTDOWN_SECONDS  # noqa: E402
 from service.platform.startup import startup_phase  # noqa: E402
 from service.platform.toolchain import ToolchainReadiness  # noqa: E402
 from service.platform.vocabulary import INTERNAL_BASE_URL_ENV  # noqa: E402
+from service.resources.service.jobs import (  # noqa: E402
+    RESOURCE_IMPORT_WORKER_UNAVAILABLE,
+    STORAGE_IO_FAILED_ERROR,
+    ResourceImportError,
+)
 
 startup_checkpoint("serve.imports_ready")
+
+STORAGE_MAINTENANCE_COMMANDS = {
+    "maintain-session-storage": ("Session", maintain_session_storage_offline),
+    "maintain-component-storage": ("Component", maintain_component_storage_offline),
+}
 
 
 def _find_skill_python_launcher() -> Path | None:
@@ -229,28 +241,30 @@ def serve_main(argv: Optional[List[str]] = None) -> int:
     argv = list(argv if argv is not None else sys.argv[1:])
     if argv and argv[0] == "client":
         return _client_main(argv[1:])
-    if argv and argv[0] == "maintain-session-storage":
+    if argv and argv[0] in STORAGE_MAINTENANCE_COMMANDS:
+        command = argv[0]
+        domain, maintain = STORAGE_MAINTENANCE_COMMANDS[command]
         parser = argparse.ArgumentParser(
-            prog="scholarseed-serve maintain-session-storage",
-            description="Maintain local session storage after all users of the data directory exit.",
+            prog=f"scholarseed-serve {command}",
+            description=f"Maintain local {domain.lower()} storage after all users of the data directory exit.",
         )
         parser.parse_args(argv[1:])
         logging.basicConfig(level=logging.INFO)
         try:
-            pending = maintain_session_storage_offline()
+            pending = maintain()
         except Exception as error:
-            print(f"Session storage maintenance failed: {error}", file=sys.stderr)
+            print(f"{domain} storage maintenance failed: {error}", file=sys.stderr)
             return 1
         if pending is None:
             print(
-                "Session storage probe was busy or exceeded its budget. Retry later.",
+                f"{domain} storage probe was busy or exceeded its budget. Retry later.",
                 file=sys.stderr,
             )
             return 1
         print(
-            "Session storage maintenance pending; run again."
+            f"{domain} storage maintenance pending; run again."
             if pending
-            else "Session storage maintenance complete."
+            else f"{domain} storage maintenance complete."
         )
         return 0
 
@@ -279,6 +293,7 @@ def serve_main(argv: Optional[List[str]] = None) -> int:
         help="stop normally when the owning launcher's stdin pipe closes",
     )
     ap.add_argument("--await-toolchain", action="store_true")
+    ap.add_argument("--await-schedule-credentials", action="store_true")
     ap.add_argument("--tex-cache-root", default="")
     ap.add_argument("--await-skill-python", action="store_true")
     ap.add_argument(
@@ -392,6 +407,8 @@ def serve_main(argv: Optional[List[str]] = None) -> int:
     )
     if args.await_toolchain:
         app.state.runtime_service.toolchain.defer()
+    if args.await_schedule_credentials:
+        app.state.schedule_credentials_ready.clear()
     skill_python = ToolchainReadiness() if args.await_skill_python else None
     if skill_python is not None:
         skill_python.defer()
@@ -422,6 +439,26 @@ def serve_main(argv: Optional[List[str]] = None) -> int:
             return not _is_shutdown_cancellation(record)
 
     logging.getLogger("uvicorn.error").addFilter(_LifespanCancelFilter())
+
+    async def check_update_storage(generation: str) -> UpdateStorageRefusal | None:
+        try:
+            await app.state.resource_imports.prepare_for_update_shutdown(generation)
+        except ResourceImportError as error:
+            if error.code == DISK_FULL_ERROR:
+                return UpdateStorageRefusal.DISK_FULL
+            if error.code in (STORAGE_IO_FAILED_ERROR, RESOURCE_IMPORT_WORKER_UNAVAILABLE):
+                return UpdateStorageRefusal.IMPORT_UNAVAILABLE
+            raise
+        return None
+
+    async def prepare_update(generation: str) -> None:
+        await app.state.memory_reflection.prepare_for_update()
+        await app.state.session_service.prepare_for_update_shutdown(generation)
+
+    def resume_update(generation: str) -> None:
+        app.state.session_service.resume_after_update_shutdown(generation)
+        app.state.memory_reflection.start()
+
     ProductServer(
         uvicorn.Config(app, host=args.host, port=args.port, log_level=log_level),
         app.state.activities,
@@ -434,10 +471,12 @@ def serve_main(argv: Optional[List[str]] = None) -> int:
         parent_control=(
             ParentControl(
                 app.state.activities,
+                system_resumed=app.state.system_resumed,
                 interrupt_running=app.state.session_service.interrupt_running_for_update,
                 drain_attachments=app.state.runtime_service.drain_for_update,
-                prepare_update=app.state.session_service.prepare_for_update_shutdown,
-                resume_update=app.state.session_service.resume_after_update_shutdown,
+                prepare_update=prepare_update,
+                check_update_storage=check_update_storage,
+                resume_update=resume_update,
                 toolchain_complete=(
                     app.state.runtime_service.toolchain.complete if args.await_toolchain else None
                 ),

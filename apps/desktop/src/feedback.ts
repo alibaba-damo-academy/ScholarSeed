@@ -8,7 +8,7 @@ export const FEEDBACK_HTTP_RATE_LIMITED = 429
 export const FEEDBACK_LIMITS = Object.freeze({
   description: 5000,
   filename: 255,
-  images: 5,
+  images: 10,
   imageBytes: 20 * 1024 * 1024,
   imagesBytes: 40 * 1024 * 1024,
   reportBytes: 2 * 1024 * 1024,

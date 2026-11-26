@@ -268,7 +268,7 @@ export function ArchivedTasksPage(): React.JSX.Element {
     setHistory(null)
     setHistoryFailed(false)
     if (selected)
-      void getHistoryWithTodos(selected.session_id).then((result) => {
+      void getHistoryWithTodos(selected.session_id, 'archive').then((result) => {
         if (!alive) return
         setHistory(result)
         setHistoryFailed(result === null)
@@ -375,10 +375,7 @@ export function ArchivedTasksPage(): React.JSX.Element {
               >
                 <span className="grid min-w-0 gap-[var(--vds-space-1)] text-left">
                   <EllipsisText>{sessionDisplayTitle(row, assistantText)}</EllipsisText>
-                  <EllipsisText
-                    className="text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]"
-                    title={row.project_path ?? undefined}
-                  >
+                  <EllipsisText className="text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]">
                     {projectLabel(row)}
                   </EllipsisText>
                 </span>

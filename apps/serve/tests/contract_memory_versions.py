@@ -1,6 +1,7 @@
 """Durable file snapshots, local edits and daily session release contracts."""
 
 import asyncio
+import sqlite3
 import tempfile
 import unittest
 from datetime import datetime
@@ -9,6 +10,7 @@ from types import SimpleNamespace
 
 from service.memory.api.routes import SessionMemoryJobs
 from service.memory.persistence.store import MemoryStore
+from service.memory.persistence.upgrade_dimensions import OLD_DIMENSION, OLD_HEADING
 from service.memory.persistence.versions import MemoryVersions
 from service.memory.service.binding import SessionMemory
 from service.memory.service.reflection import MemoryReflection, reflection_day
@@ -26,6 +28,25 @@ class VersionsTest(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.store = MemoryStore(self.root / "memory.sqlite3")
         self.versions = MemoryVersions(self.store.path)
+
+    def test_dimension_upgrade_preserves_pins_and_user_authored_text(self):
+        entry = {"dimension": OLD_DIMENSION, "text": f"User wrote {OLD_DIMENSION}."}
+        text = f"# Research memory overview\n\n## {OLD_HEADING}\n\n- {entry['text']}\n"
+        versions = {}
+        for local in (False, True):
+            file = {"text": text, "overview": [entry], "local": local}
+            version = self.versions.publish("u", "project", 1, {"MEMORY.md": file})
+            self.versions.pin(str(local), "u", "project", version)
+            versions[local] = version
+        with sqlite3.connect(self.store.path) as db:
+            db.execute("DROP TABLE memory_schema_revision")
+        MemoryStore(self.store.path)
+        self.assertFalse(MemoryStore.inspect_schema(self.store.path).needs_write)
+        for local, version in versions.items():
+            self.assertEqual(self.versions.pins(str(local))["project"], version)
+            migrated = self.versions.read(version)["files"]["MEMORY.md"]
+            self.assertEqual(migrated["overview"], [{**entry, "dimension": "collaboration_arrangements"}])
+            self.assertEqual(migrated["text"], text if local else text.replace(OLD_HEADING, "Collaboration arrangements"))
 
     def test_copy_on_write_and_last_reference_collection(self):
         first = self.versions.publish("u", "global", 1, {"MEMORY.md": {"text": "one"}})

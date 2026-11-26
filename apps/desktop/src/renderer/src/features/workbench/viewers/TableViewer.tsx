@@ -59,7 +59,7 @@ function parseRow(line: string, delimiter: string): string[] {
  */
 export function TableViewer({
   path,
-  project
+  project,
 }: {
   path: string
   project?: string | null
@@ -103,7 +103,8 @@ export function TableViewer({
       />
     )
   }
-  if (loadState === 'loading') return <div className="vds-viewer-empty">{t('table.loading', { path })}</div>
+  if (loadState === 'loading')
+    return <div className="vds-viewer-empty">{t('table.loading', { path })}</div>
   if (loadState === 'error') {
     return <div className="vds-viewer-empty">{t('table.unavailable')}</div>
   }
@@ -115,17 +116,16 @@ export function TableViewer({
       <div className="vds-viewer-bar">
         <span className="vds-viewer-path">{path}</span>
         <span className="vds-viewer-meta">
-          {truncated ? t('table.limited', { total: rows?.length ?? 0, limit: MAX_ROWS }) : t('table.rows', { total: rows?.length ?? 0 })}
+          {truncated
+            ? t('table.limited', { total: rows?.length ?? 0, limit: MAX_ROWS })
+            : t('table.rows', { total: rows?.length ?? 0 })}
         </span>
         <div className="vds-viewer-tools">
           <button
             type="button"
             className="vds-btn"
             data-testid="table-ask-ai"
-            title={t('table.askHint')}
-            onClick={() =>
-              act.askAiFromPanel(t('table.analysisDraft', { path }))
-            }
+            onClick={() => act.askAiFromPanel(t('table.analysisDraft', { path }))}
           >
             {t('table.ask')}
           </button>

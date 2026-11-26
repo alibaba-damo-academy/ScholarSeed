@@ -10,6 +10,7 @@ import {
   MENU_ACTION,
   MENU_CHANNEL,
   isAccountMenuLanguageValue,
+  isAccountMenuAppearanceValue,
   menuActions,
   parseMenuEvent,
   parseMenuModel,
@@ -19,6 +20,36 @@ import type { MenuActionResult } from '../menu.ts'
 import type { FindState } from '../browser.ts'
 
 type IpcHandler = Parameters<IpcMain['handle']>[1]
+
+test('account appearance choices are accepted only on the account surface', () => {
+  const registry = new MenuActionRegistry()
+  registry.register(MENU_ACTION.appearance, {
+    surface: 'account-menu',
+    close: 'keep-open',
+    validateValue: isAccountMenuAppearanceValue,
+    execute: () => undefined,
+  })
+  const model = parseMenuModel(accountModel)
+  const item = { ...menuActions(model.items)[0], actionId: MENU_ACTION.appearance }
+  for (const theme of ['light', 'dark', 'system']) {
+    const value = { kind: 'choice', value: theme } as const
+    assert.equal(registry.displays({ ...item, value }, model), true)
+    assert.ok(registry.resolve(item.actionId, model, value))
+    assert.equal(
+      registry.resolve(item.actionId, { ...model, surface: 'browser-menu' }, value),
+      null
+    )
+  }
+  for (const value of [
+    { kind: 'none' },
+    { kind: 'boolean', value: true },
+    { kind: 'choice', value: 'en' },
+    { kind: 'choice', value: 'unsupported' },
+  ] as const) {
+    assert.equal(registry.displays({ ...item, value }, model), false)
+    assert.equal(registry.resolve(item.actionId, model, value), null)
+  }
+})
 
 test('account language display and execution share a bounded surface-specific value contract', () => {
   const registry = new MenuActionRegistry()

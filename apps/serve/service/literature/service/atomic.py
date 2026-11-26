@@ -127,17 +127,18 @@ async def material_asset(
     paper=None,
     pdf_payload=None,
     require_current=None,
+    run_in_thread=asyncio.to_thread,
 ) -> dict:
     """Extract task-local content, using a shared cache only when its owner supplies the database."""
     store = MaterialAssets(database) if database is not None else None
     if store is not None and pdf_payload is not None and paper:
         if require_current is not None:
             require_current()
-        await asyncio.to_thread(
+        await run_in_thread(
             store.save_source, source.snapshot["source_revision"], paper, pdf_payload
         )
     if store is not None:
-        saved = await asyncio.to_thread(
+        saved = await run_in_thread(
             cached_material, store, source.snapshot["source_revision"], source.language
         )
         if saved:
@@ -148,7 +149,7 @@ async def material_asset(
         if store is not None and error.diagnostics:
             if require_current is not None:
                 require_current()
-            await asyncio.to_thread(
+            await run_in_thread(
                 store.save_failure,
                 source.snapshot["source_revision"],
                 source.language,
@@ -166,5 +167,5 @@ async def material_asset(
     if store is not None:
         if require_current is not None:
             require_current()
-        await asyncio.to_thread(store.save, asset)
+        await run_in_thread(store.save, asset)
     return asset

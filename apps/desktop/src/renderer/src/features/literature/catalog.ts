@@ -33,7 +33,7 @@ interface LiteraturePanelSnapshot {
 }
 
 interface CatalogueState {
-  readingRequest?: { id: string; action: 'reading'; nonce: number } | null
+  detailRequest?: { id: string; action: 'reading' | 'note'; nonce: number } | null
   discovery: DiscoverySnapshot
   showRecommendations: boolean
   discoveryInterests: string[]
@@ -299,23 +299,23 @@ export const catalogue = {
     if (state.importRequest === null) return
     update({ importRequest: null })
   },
-  focus(focusedId: string | null, view?: 'reading'): void {
+  focus(focusedId: string | null, view?: 'reading' | 'note'): void {
     update({
       showRecommendations: false,
       focusedId,
       focusedAttachmentId: null,
-      readingRequest:
-        focusedId && view === 'reading'
-          ? { id: focusedId, action: 'reading', nonce: Date.now() }
+      detailRequest:
+        focusedId && view
+          ? { id: focusedId, action: view, nonce: Date.now() }
           : null,
     })
     recordOpen(focusedId)
   },
-  consumeReadingRequest(): void {
-    update({ readingRequest: null })
+  consumeDetailRequest(): void {
+    update({ detailRequest: null })
   },
   focusAttachment(focusedId: string, focusedAttachmentId: string): void {
-    update({ showRecommendations: false, focusedId, focusedAttachmentId, readingRequest: null })
+    update({ showRecommendations: false, focusedId, focusedAttachmentId, detailRequest: null })
     recordOpen(focusedId)
   },
   items(items: LiteratureSummary[]): void {

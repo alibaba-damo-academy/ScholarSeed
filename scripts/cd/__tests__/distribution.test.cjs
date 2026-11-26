@@ -11,9 +11,10 @@ const workspace = require('../../../package.json')
 const { resolveCommand } = require('../../shared/commands.cjs')
 const desktop = require('../../../apps/desktop/package.json')
 const ROOT = path.resolve(sourceDirectory, '../..')
-const STAGES = [['pre/toolchain', 'ensure'], ['shared/python', 'prepare-dev'], ['ci/smoke'], ['shared/desktop', 'package:distribution']]
+const STAGES = [['pre/toolchain', 'ensure'], ['shared/python', 'prepare-dev'], ['shared/desktop', 'package:distribution']]
+const BUILD_STAGE = STAGES.length - 1
 
-test('both package roots use the dependency and smoke gated entry', () => {
+test('both package roots use the distribution entry', () => {
   assert.equal(workspace.scripts.ops, 'node scripts/ops-cli.cjs')
   assert.equal(workspace.scripts['package:dist'], 'node scripts/desktop.cjs package:dist')
   assert.deepEqual(resolveCommand(['cd', 'build', 'release', '--workflow', 'distribution']).steps,
@@ -21,9 +22,9 @@ test('both package roots use the dependency and smoke gated entry', () => {
   assert.equal(desktop.scripts['package:dist'], 'node ../../scripts/cd/distribution.cjs')
 })
 
-test('every failed preparation, smoke or build stops the pipeline and preserves exit status', () => {
+test('the wrapper delegates smoke to the builder and stops on child failure', () => {
   const forwarded = ['--channel', 'preview', '--result', 'a path & 中文.json']
-  for (const failure of [-1, 0, 1, 2, 3]) {
+  for (const failure of [-1, 0, 1, 2]) {
     for (const status of [7, null]) {
       const calls = []
       const result = main(forwarded, { launch: (exe, args, options) => {
@@ -35,8 +36,8 @@ test('every failed preparation, smoke or build stops the pipeline and preserves 
         return { status: index === failure ? status : 0 }
       } })
       assert.equal(result, failure < 0 ? 0 : status ?? 1)
-      assert.equal(calls.length, failure < 0 ? 4 : failure + 1)
-      calls.forEach((args, index) => assert.deepEqual(args, [path.join(ROOT, 'scripts', `${STAGES[index][0]}.cjs`), ...STAGES[index].slice(1), ...(index === 3 ? forwarded : [])]))
+      assert.equal(calls.length, failure < 0 ? STAGES.length : failure + 1)
+      calls.forEach((args, index) => assert.deepEqual(args, [path.join(ROOT, 'scripts', `${STAGES[index][0]}.cjs`), ...STAGES[index].slice(1), ...(index === BUILD_STAGE ? forwarded : [])]))
     }
   }
   assert.throws(() => main([], { launch: () => ({ error: new Error('spawn failed') }) }), /spawn failed/)
@@ -61,7 +62,7 @@ test('real npm entry preserves argv and stops after any failed child process', (
         `process.exitCode=(args[0] || '${file}')===process.env.FAIL_STAGE?7:0;\n`)
     }
     for (const prefix of [[], ['--prefix', 'apps/desktop']]) {
-      for (const failure of [-1, 0, 1, 2, 3]) {
+      for (const failure of [-1, 0, 1, 2]) {
         fs.writeFileSync(capture, '')
         const result = spawnSync(npm.executable, [...npm.args, ...prefix, 'run', 'package:dist', '--', ...forwarded], {
           cwd: directory, encoding: 'utf8', timeout: 30000,
@@ -69,8 +70,8 @@ test('real npm entry preserves argv and stops after any failed child process', (
         })
         assert.equal(result.status === 0, failure < 0, result.stderr)
         const calls = fs.readFileSync(capture, 'utf8').trim().split('\n').map(JSON.parse)
-        assert.equal(calls.length, failure < 0 ? 4 : failure + 1)
-        calls.forEach((call, index) => assert.deepEqual(call, { file: STAGES[index][0], args: [...STAGES[index].slice(1), ...(index === 3 ? forwarded : [])] }))
+        assert.equal(calls.length, failure < 0 ? STAGES.length : failure + 1)
+        calls.forEach((call, index) => assert.deepEqual(call, { file: STAGES[index][0], args: [...STAGES[index].slice(1), ...(index === BUILD_STAGE ? forwarded : [])] }))
       }
     }
   } finally { fs.rmSync(directory, { recursive: true, force: true }) }

@@ -7,14 +7,14 @@ import type { LiteratureSummary } from '../../contracts/literature'
 
 test('reading navigation targets one record and is consumed without losing focus', () => {
   catalogue.focus('reading-paper', 'reading')
-  assert.equal(catalogue.getSnapshot().readingRequest?.id, 'reading-paper')
-  assert.equal(catalogue.getSnapshot().readingRequest?.action, 'reading')
-  catalogue.consumeReadingRequest()
+  assert.equal(catalogue.getSnapshot().detailRequest?.id, 'reading-paper')
+  assert.equal(catalogue.getSnapshot().detailRequest?.action, 'reading')
+  catalogue.consumeDetailRequest()
   assert.equal(catalogue.getSnapshot().focusedId, 'reading-paper')
-  assert.equal(catalogue.getSnapshot().readingRequest, null)
+  assert.equal(catalogue.getSnapshot().detailRequest, null)
   catalogue.focus('reading-paper', 'reading')
   catalogue.focus('other-paper')
-  assert.equal(catalogue.getSnapshot().readingRequest, null)
+  assert.equal(catalogue.getSnapshot().detailRequest, null)
   catalogue.focus(null)
 })
 

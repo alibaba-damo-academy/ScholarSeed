@@ -23,6 +23,7 @@ import {
 } from '../contracts/features'
 import { assistantFeature } from '../features/assistant/feature'
 import { canvasFeature } from '../features/canvas/feature'
+import { memoryWorkbenchTools } from '../features/memory/tools'
 import { browserFeature } from '../features/browser/feature'
 import { feedbackRecorderFeature } from '../features/feedback-recorder/feature'
 import { literatureFeature } from '../features/literature/feature'
@@ -50,6 +51,7 @@ const MODULES: readonly FeatureModule[] = [
   workbenchFeature(),
   assistantFeature(),
   canvasFeature(),
+  { id: 'memory', workbenchTools: memoryWorkbenchTools },
   ...(availabilityPolicy.browserEnabled ? [browserFeature()] : []),
   feedbackRecorderFeature(),
 ]

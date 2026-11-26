@@ -1,20 +1,11 @@
 :root,
 :root[data-theme='light'] {
   color-scheme: light;
-  --vds-stream-stopped-border: #dedad3;
-  --vds-stream-stopped-color: #5f5a52;
   --vds-stream-error-border: #ead0c7;
   --vds-stream-error-bg: #fdf8f6;
   --vds-stream-error-text: #9a4a35;
   --vds-access-border: #eda9a1;
   --vds-access-heading: #b93f32;
-  --vds-access-heading-background: linear-gradient(100deg, #fff4f1, #f9e0dc);
-  --vds-access-surface: #fff;
-  --vds-file-notice-bg: #efebe5;
-  --vds-access-code: #f5f4f1;
-  --vds-access-description: #706b64;
-  --vds-access-action: #353431;
-  --vds-access-action-text: #fff;
   --brand-ink: #22453a;
   --brand-ink-hover: #18382f;
   --brand-spark: #f2c14e;
@@ -63,13 +54,11 @@
   --vds-chart-heat-mid: #a7b58c;
   --vds-chart-heat-high: #2c5545;
   --vds-chart-zoom-fill: rgba(44, 85, 69, 0.12);
-  --vds-chart-header: var(--vds-fill-4);
   --vds-chart-surface: var(--vds-fill-2);
   --vds-chart-text: var(--vds-text-tertiary);
   --vds-chart-font-size: var(--vds-font-body-lv1);
   --vds-chart-font-weight: var(--vds-fw-regular);
   --vds-artifact-card-bg: var(--vds-bg-white-default);
-  --vds-artifact-card-hover: var(--vds-bg-white-hover);
   --vds-artifact-card-pressed: var(--vds-bg-white-active);
   --vds-artifact-card-icon-size: var(--vds-space-10);
   --vds-conversation-block-gap: var(--vds-space-3);
@@ -217,8 +206,6 @@
   --vds-empty-state-image-width: 120px;
   --vds-empty-state-content-width: 360px;
   --vds-loading-overlay-z-index: var(--vds-z-rail);
-  --vds-loading-overlay-bg: rgb(255 255 255 / 72%);
-  --vds-loading-overlay-muted-bg: rgb(247 247 247 / 80%);
   --vds-loading-overlay-preview-height: 120px;
   --vds-table-cell-padding-x: var(--vds-space-3);
   --vds-table-cell-padding-y: var(--vds-space-3);
@@ -276,6 +263,7 @@
   --vds-execution-batch-leading: 1.45;
   --vds-execution-batch-transition: 150ms;
   --vds-execution-disclosure-size: 24px;
+  --vds-execution-disclosure-glyph: 13px;
   --vds-execution-tone-running: var(--c-fact);
   --vds-execution-tone-done: var(--c-experience);
   --vds-execution-tone-error: var(--c-tension);
@@ -384,6 +372,7 @@
   --vds-tooltip-color: var(--vds-static-white);
   --vds-tooltip-shadow: var(--vds-shadow-2-center);
   --vds-example-scroll-width: 220px;
+  --vds-example-ellipsis-width: 190px;
   --vds-example-scroll-height: 96px;
   --vds-example-scroll-content-width: 420px;
   --vds-sr-size: 1px;
@@ -402,7 +391,6 @@
   --vds-chart-heat-mid: #6f8c68;
   --vds-chart-heat-high: #c8d6a4;
   --vds-chart-zoom-fill: rgba(139, 181, 157, 0.18);
-  --vds-chart-header: var(--vds-bg-gray-default);
   --vds-chart-surface: var(--vds-bg-white-default);
   --vds-code-text: var(--vds-text-primary);
   --vds-code-keyword: #e59de3;
@@ -413,17 +401,8 @@
   --vds-stream-error-border: var(--vds-error-light-border);
   --vds-stream-error-bg: var(--vds-error-light-bg-default);
   --vds-stream-error-text: var(--vds-error-text-primary);
-  --vds-stream-stopped-border: var(--vds-divider-default);
-  --vds-stream-stopped-color: var(--vds-text-secondary);
   --vds-access-border: var(--vds-error-light-border);
   --vds-access-heading: var(--vds-error-text-primary);
-  --vds-access-heading-background: var(--vds-error-light-bg-default);
-  --vds-access-surface: var(--vds-surface-raised);
-  --vds-file-notice-bg: var(--vds-surface-muted);
-  --vds-access-code: var(--vds-surface-muted);
-  --vds-access-description: var(--vds-text-secondary);
-  --vds-access-action: var(--vds-text-primary);
-  --vds-access-action-text: var(--vds-surface-raised);
   --vds-surface-raised: var(--vds-bg-white-default);
   --vds-surface-muted: var(--vds-bg-gray-default);
   --vds-surface-hover: var(--vds-bg-gray-hover);
@@ -433,7 +412,7 @@
   --vds-tabs-active-shadow: 0 0 0 0 transparent;
   --vds-icon-tile-background: var(--vds-surface-muted);
   --vds-control-border-hover: #585858;
-  --vds-card-border: var(--vds-divider-default);
+  --vds-card-border: var(--vds-control-border);
   --vds-button-outline-bg-default: var(--vds-other-overlay-1);
   --vds-button-outline-bg-hover: var(--vds-other-overlay-2);
   --vds-button-outline-bg-active: var(--vds-other-overlay-3);
@@ -441,8 +420,6 @@
   --vds-progress-value-color: var(--vds-brand-bg-default);
   --vds-avatar-background: var(--vds-brand-light-bg-default);
   --vds-avatar-color: var(--vds-brand-text-primary);
-  --vds-loading-overlay-bg: rgb(20 20 20 / 64%);
-  --vds-loading-overlay-muted-bg: rgb(29 29 29 / 72%);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -452,7 +429,7 @@
     --vds-icon-tile-background: var(--vds-surface-muted);
     --vds-control-border: #464646;
     --vds-control-border-hover: #585858;
-    --vds-card-border: var(--vds-divider-default);
+    --vds-card-border: var(--vds-control-border);
     --vds-button-outline-bg-default: var(--vds-other-overlay-1);
     --vds-button-outline-bg-hover: var(--vds-other-overlay-2);
     --vds-button-outline-bg-active: var(--vds-other-overlay-3);
@@ -468,7 +445,6 @@
     --vds-chart-heat-mid: #6f8c68;
     --vds-chart-heat-high: #c8d6a4;
     --vds-chart-zoom-fill: rgba(139, 181, 157, 0.18);
-    --vds-chart-header: var(--vds-bg-gray-default);
     --vds-chart-surface: var(--vds-bg-white-default);
     --vds-code-text: var(--vds-text-primary);
     --vds-code-keyword: #e59de3;
@@ -480,12 +456,5 @@
     --vds-stream-error-text: var(--vds-error-text-primary);
     --vds-access-border: var(--vds-error-light-border);
     --vds-access-heading: var(--vds-error-text-primary);
-    --vds-access-heading-background: var(--vds-error-light-bg-default);
-    --vds-access-surface: var(--vds-surface-raised);
-    --vds-file-notice-bg: var(--vds-surface-muted);
-    --vds-access-code: var(--vds-surface-muted);
-    --vds-access-description: var(--vds-text-secondary);
-    --vds-access-action: var(--vds-text-primary);
-    --vds-access-action-text: var(--vds-surface-raised);
   }
 }

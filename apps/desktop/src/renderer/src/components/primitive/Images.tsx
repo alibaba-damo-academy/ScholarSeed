@@ -142,9 +142,7 @@ export function Images({
                   )}
                 </div>
                 {captions && !compact && (
-                  <div className="truncate text-[var(--vds-text-secondary)]" title={item.title}>
-                    {item.title}
-                  </div>
+                  <div className="truncate text-[var(--vds-text-secondary)]">{item.title}</div>
                 )}
               </div>
             ))}
@@ -218,7 +216,10 @@ export function ImageAttachments({
   if (!images.length) return null
   return (
     <div
-      className="group/images relative flex w-max shrink-0 gap-[var(--vds-composer-attachment-gap)] py-[var(--vds-space-1)]"
+      className={cx(
+        'group/images relative flex w-max shrink-0 gap-[var(--vds-composer-attachment-gap)] py-[var(--vds-space-1)]',
+        onRemove && 'px-[var(--vds-space-1)]'
+      )}
       data-testid="attachment-images"
     >
       {images.map((item, imageIndex) => (
