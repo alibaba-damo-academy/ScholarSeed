@@ -83,7 +83,7 @@ export function Classification({
   return (
     <div
       ref={containerRef}
-      className="relative flex min-w-0 items-start gap-[var(--vds-space-3)] py-[var(--vds-space-1)]"
+      className="relative flex min-w-0 items-start gap-[var(--space-3)] py-[var(--space-1)]"
       data-testid="skills-classification-scroll"
     >
       <ToggleGroup
@@ -96,7 +96,7 @@ export function Classification({
         aria-label={t('classification.label')}
         variant="ghost"
         size="sm"
-        className="relative min-w-0 flex-1 flex-wrap !justify-start !gap-[var(--vds-space-3)] !border-0 !bg-transparent !p-0"
+        className="relative min-w-0 flex-1 flex-wrap !justify-start !gap-[var(--space-3)] !border-0 !bg-transparent !p-0"
         data-testid="skills-classifications"
       >
         {items.map((item, index) => {
@@ -107,7 +107,7 @@ export function Classification({
               value={item.slug}
               disabled={concealed}
               aria-hidden={concealed || undefined}
-              className={`max-w-full shrink-0 truncate !font-[var(--vds-fw-regular)] !rounded-[var(--vds-radius-4)] data-[state=on]:!bg-[var(--vds-bg-gray-active)] data-[state=on]:!text-[var(--vds-text-primary)] data-[state=off]:![background:var(--vds-other-overlay-1)] ${concealed ? 'invisible absolute left-0 top-0 pointer-events-none' : ''}`}
+              className={`max-w-full shrink-0 truncate !font-[var(--fw-regular)] !rounded-[var(--radius-4)] data-[state=on]:!bg-[var(--bg-gray-active)] data-[state=on]:!text-[var(--text-primary)] data-[state=off]:![background:var(--other-overlay-1)] ${concealed ? 'invisible absolute left-0 top-0 pointer-events-none' : ''}`}
               data-testid={`skills-classification-${item.slug || 'all'}`}
             >
               {item.displayName}
@@ -119,7 +119,7 @@ export function Classification({
         ref={moreRef}
         variant="tertiary"
         size="sm"
-        className={`shrink-0 !rounded-[var(--vds-radius-4)] ${overflowing ? '' : 'invisible absolute right-0 pointer-events-none'}`}
+        className={`shrink-0 !rounded-[var(--radius-4)] ${overflowing ? '' : 'invisible absolute right-0 pointer-events-none'}`}
         aria-hidden={!overflowing || undefined}
         aria-expanded={expanded}
         aria-controls={id}

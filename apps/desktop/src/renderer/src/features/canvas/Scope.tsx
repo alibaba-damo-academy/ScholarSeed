@@ -255,7 +255,7 @@ function CanvasSurface({ tabId }: { tabId: string }): React.JSX.Element {
     return () => registry?.target(id, null)
   }, [registry, id])
   return (
-    <div className="h-full min-h-0 min-w-0 p-[var(--vds-space-3)]" ref={target}>
+    <div className="h-full min-h-0 min-w-0 p-[var(--space-3)]" ref={target}>
       {!present && <p role="status">{t('canvas.reopen')}</p>}
     </div>
   )

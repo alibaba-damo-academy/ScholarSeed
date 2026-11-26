@@ -45,7 +45,7 @@ export function ScheduleDate({
   const selected = localDate(value)
   return (
     <Popover open={open && !disabled} onOpenChange={setOpen} outsidePointerDownCapture>
-      <div ref={field} className="relative w-[var(--vds-schedule-date-width)] max-w-full">
+      <div ref={field} className="relative w-[var(--schedule-date-width)] max-w-full">
         <Input
           aria-label={t('date')}
           placeholder={t('dateFormat')}
@@ -53,7 +53,7 @@ export function ScheduleDate({
           required
           disabled={disabled}
           invalid={Boolean(value) && !validDate(value)}
-          className="!h-[var(--vds-control-height-md)] pr-[var(--vds-space-8)] tabular-nums [font-weight:var(--vds-fw-regular)]"
+          className="!h-[var(--control-height-md)] pr-[var(--space-8)] tabular-nums [font-weight:var(--fw-regular)]"
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={(event) => {
             if (event.altKey && event.key === 'ArrowDown') {
@@ -76,7 +76,7 @@ export function ScheduleDate({
       <PopoverContent
         aria-label={t('date')}
         horizontalAnchorRef={field}
-        className="!w-[var(--vds-calendar-width)] !max-w-[var(--vds-popover-available-width)] !border-0 !p-0"
+        className="!w-[var(--calendar-width)] !max-w-[var(--popover-available-width)] !border-0 !p-0"
       >
         <Calendar
           value={selected}

@@ -67,7 +67,7 @@ test('answer entrance animation releases its stacking context before the annotat
   )
   assert.match(stream, /animate-\[vds-answer-in_[^\]]+_backwards\]/)
   assert.doesNotMatch(stream, /animate-\[vds-answer-in_[^\]]+_both\]/)
-  assert.match(source, /answer-selection-anchor[^`]+!z-\[var\(--vds-z-inline-flyout\)\]/)
+  assert.match(source, /answer-selection-anchor[^`]+!z-\[var\(--z-inline-flyout\)\]/)
 })
 
 test('annotation recall editor uses the design surface and an unframed five-line editable field', () => {
@@ -76,11 +76,11 @@ test('annotation recall editor uses the design surface and an unframed five-line
     notes.indexOf('function AnnotationCommentEditor'),
     notes.indexOf('export function AnnotationBadgeNote')
   )
-  assert.match(notes, /!w-\[var\(--vds-answer-annotation-editor-width\)\]/)
-  assert.match(notes, /!shadow-\[var\(--vds-shadow-aidialog-2\)\]/)
+  assert.match(notes, /!w-\[var\(--answer-annotation-editor-width\)\]/)
+  assert.match(notes, /!shadow-\[var\(--shadow-aidialog-2\)\]/)
   assert.match(editor, /\[field-sizing:content\]/)
   assert.match(editor, /vds-answer-annotation-editor-max-height/)
-  assert.match(editor, /text-\[length:var\(--vds-font-body-lv2\)\]/)
+  assert.match(editor, /text-\[length:var\(--font-body-lv2\)\]/)
   assert.match(editor, /rows=\{2\}/)
   assert.doesNotMatch(editor, /focus-visible:border-/)
   assert.match(editor, /variant="tertiary"/)

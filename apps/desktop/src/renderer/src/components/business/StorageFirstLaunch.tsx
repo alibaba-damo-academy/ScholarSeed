@@ -99,7 +99,7 @@ export function StorageFirstLaunchDialog(): React.JSX.Element | null {
         <DialogContent
           hideCloseButton
           data-testid="storage-first-launch-dialog"
-          className="no-drag [font-family:var(--vds-font-main)]"
+          className="no-drag [font-family:var(--font-main)]"
           overlayClassName="no-drag"
         >
           <DialogHeader>

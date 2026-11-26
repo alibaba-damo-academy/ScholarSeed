@@ -18,7 +18,7 @@ export function selectedContent(children: ReactNode, id: string): ReactNode {
     if (!isValidElement<{ id?: string; children?: ReactNode; className?: string }>(child)) continue
     if (child.type === 'section' && child.props.id === id) {
       return cloneElement(child, {
-        className: 'grid min-w-0 gap-[var(--vds-space-4)]',
+        className: 'grid min-w-0 gap-[var(--space-4)]',
         children: Children.toArray(child.props.children).filter(
           (item) => !isValidElement(item) || item.type !== 'h2'
         ),
@@ -67,16 +67,13 @@ export function Showcase({
     ? t(componentExampleCategoryKeys[componentId as keyof typeof componentExampleCategoryKeys])
     : t('detail.appearance')
   return (
-    <div
-      className="grid min-w-0 content-start gap-[var(--vds-space-8)]"
-      data-testid="component-detail"
-    >
-      <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,calc(var(--vds-layout-reading-width)/3)),1fr))] items-start gap-[var(--vds-space-5)]">
-        <header className="grid min-w-0 gap-[var(--vds-space-3)]">
-          <h1 className="m-0 [font-family:var(--vds-font-serif)] text-[length:var(--vds-font-headline)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-headline)] !text-[color:var(--vds-brand-text-primary)]">
+    <div className="grid min-w-0 content-start gap-[var(--space-8)]" data-testid="component-detail">
+      <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,calc(var(--layout-reading-width)/3)),1fr))] items-start gap-[var(--space-5)]">
+        <header className="grid min-w-0 gap-[var(--space-3)]">
+          <h1 className="m-0 [font-family:var(--font-serif)] text-[length:var(--font-headline)] font-[var(--fw-medium)] leading-[var(--lh-headline)] !text-[color:var(--brand-text-primary)]">
             {name}
           </h1>
-          <p className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
+          <p className="m-0 text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-primary)]">
             {description}
           </p>
         </header>
@@ -103,15 +100,15 @@ export function Showcase({
           />
         </section>
       </div>
-      <section className="grid min-w-0 gap-[var(--vds-space-4)]" aria-label={t('detail.examples')}>
-        <div className="flex min-w-0 items-center justify-between gap-[var(--vds-space-3)]">
-          <h2 className="m-0 [font-family:var(--vds-font-serif)] text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] !text-[color:var(--vds-brand-text-primary)]">
+      <section className="grid min-w-0 gap-[var(--space-4)]" aria-label={t('detail.examples')}>
+        <div className="flex min-w-0 items-center justify-between gap-[var(--space-3)]">
+          <h2 className="m-0 [font-family:var(--font-serif)] text-[length:var(--font-subhead)] font-[var(--fw-medium)] !text-[color:var(--brand-text-primary)]">
             {t('detail.examples')}
           </h2>
           <div ref={setResetTarget} />
         </div>
         <ExampleResetTargetContext.Provider value={resetTarget}>
-          <div className="grid min-w-0 gap-[var(--vds-space-4)]">
+          <div className="grid min-w-0 gap-[var(--space-4)]">
             {categorizedComponentExamples.has(componentId) ? (
               content
             ) : (

@@ -260,34 +260,34 @@ const INLINE_COMPOSER_MAX_ROWS = 10
 /* assistant 面 pt-12 与 TodoPanel compact 的 -mb-4 相抵，使执行计划与输入框容器间距为 8px。 */
 const composerRootPaddingClass = (home: boolean, surface: SessionSurface): string =>
   home
-    ? 'px-[var(--conversation-inline-gutter)] pb-[var(--vds-space-0)] pt-[var(--vds-space-2)]'
+    ? 'px-[var(--legacy-conversation-inline-gutter)] pb-[var(--space-0)] pt-[var(--space-2)]'
     : surface === 'assistant'
-      ? 'px-[var(--vds-conversation-inline-gutter)] pb-[var(--vds-space-0)] pt-[var(--vds-space-3)]'
-      : 'px-[var(--vds-conversation-inline-gutter)] pb-[var(--vds-space-4)] pt-[var(--vds-space-3)]'
+      ? 'px-[var(--conversation-inline-gutter)] pb-[var(--space-0)] pt-[var(--space-3)]'
+      : 'px-[var(--conversation-inline-gutter)] pb-[var(--space-4)] pt-[var(--space-3)]'
 const composerDropZoneClass = (
   home: boolean,
   draggingFiles: boolean,
   surface: SessionSurface
 ): string =>
   [
-    'relative flex flex-col rounded-[var(--vds-radius-4)] border border-solid [interpolate-size:allow-keywords] transition-[height,background-color,border-color] motion-reduce:transition-none',
-    '[transition-duration:var(--vds-duration-normal),var(--vds-duration-fast),var(--vds-duration-fast)] ease-[var(--vds-ease-standard)]',
+    'relative flex flex-col rounded-[var(--radius-4)] border border-solid [interpolate-size:allow-keywords] transition-[height,background-color,border-color] motion-reduce:transition-none',
+    '[transition-duration:var(--duration-normal),var(--duration-fast),var(--duration-fast)] ease-[var(--ease-standard)]',
     surface === 'assistant'
-      ? '!rounded-[var(--vds-radius-6)] bg-[var(--vds-bg-white-default)] p-[var(--vds-composer-right-padding)] [--vds-composer-right-padding:var(--vds-space-3)]'
+      ? '!rounded-[var(--radius-6)] bg-[var(--bg-white-default)] p-[var(--composer-right-padding)] [--composer-right-padding:var(--space-3)]'
       : home
-        ? 'px-[var(--vds-composer-right-padding)] pb-[15px] pt-[var(--vds-space-4)] shadow-[0_14px_36px_rgb(45_35_20_/_0.08)] [--vds-composer-right-padding:18px]'
-        : 'pb-[9px] pl-[13px] pr-[var(--vds-composer-right-padding)] pt-[var(--vds-space-0)] [--vds-composer-right-padding:11px]',
+        ? 'px-[var(--composer-right-padding)] pb-[15px] pt-[var(--space-4)] shadow-[0_14px_36px_rgb(45_35_20_/_0.08)] [--composer-right-padding:18px]'
+        : 'pb-[9px] pl-[13px] pr-[var(--composer-right-padding)] pt-[var(--space-0)] [--composer-right-padding:11px]',
     draggingFiles
       ? 'border-[var(--active-border)] bg-[color-mix(in_srgb,var(--active-bg)_72%,var(--bg-2))]'
       : surface === 'assistant'
-        ? 'border-[var(--border)] bg-[var(--vds-bg-white-default)]'
+        ? 'border-[var(--border)] bg-[var(--bg-white-default)]'
         : 'border-[var(--border)] bg-[var(--bg-2)]',
   ].join(' ')
 const composerToolbarClass = (home: boolean, surface: SessionSurface): string =>
   [
     '@container/toolbar flex items-center',
     surface === 'assistant'
-      ? 'mt-[var(--vds-space-2)] gap-[2px] pt-[var(--vds-space-0)]'
+      ? 'mt-[var(--space-2)] gap-[2px] pt-[var(--space-0)]'
       : 'mt-[10px] gap-[7px] pt-[10px]',
     home ? '-ml-[18px] -mr-[17px] flex-nowrap px-[18px] pr-[17px]' : 'flex-nowrap',
   ].join(' ')
@@ -298,21 +298,21 @@ const readingColumnClass = (home: boolean, inline: boolean): string =>
       ? 'w-full'
       : inline
         ? 'w-full min-w-0'
-        : 'w-full min-w-0 max-w-[var(--vds-conversation-content-width)]',
+        : 'w-full min-w-0 max-w-[var(--conversation-content-width)]',
   ].join(' ')
 const composerInputShellClass = (surface: SessionSurface): string =>
-  `relative ${surface === 'assistant' ? 'mb-[var(--vds-space-1)]' : ''}`
+  `relative ${surface === 'assistant' ? 'mb-[var(--space-1)]' : ''}`
 // 待处理消息随排队增多而变长; 与执行计划 (TodoPanel) 同处 flex:0 0 auto 的 composer-host,
 // 不设上限时会把上方的执行计划顶出视口。限高并在本区域内滚动, 保证计划等始终可见。
 const queuedMessageClass =
-  'mx-[var(--vds-space-3)] grid max-h-[var(--vds-composer-suggestion-list-max-height)] divide-y divide-[var(--vds-divider-default)] overflow-y-auto overscroll-contain rounded-t-[var(--vds-radius-4)] border border-b-0 border-solid border-[var(--vds-divider-default)] px-[var(--vds-space-3)] py-0 [scrollbar-color:var(--vds-scrollbar-thumb)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-[var(--vds-scrollbar-size)] [&::-webkit-scrollbar-thumb]:rounded-[var(--vds-scrollbar-radius)] [&::-webkit-scrollbar-thumb]:bg-[var(--vds-scrollbar-thumb)] [&::-webkit-scrollbar-track]:bg-transparent'
+  'mx-[var(--space-3)] grid max-h-[var(--composer-suggestion-list-max-height)] divide-y divide-[var(--divider-default)] overflow-y-auto overscroll-contain rounded-t-[var(--radius-4)] border border-b-0 border-solid border-[var(--divider-default)] px-[var(--space-3)] py-0 [scrollbar-color:var(--scrollbar-thumb)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-[var(--scrollbar-size)] [&::-webkit-scrollbar-thumb]:rounded-[var(--scrollbar-radius)] [&::-webkit-scrollbar-thumb]:bg-[var(--scrollbar-thumb)] [&::-webkit-scrollbar-track]:bg-transparent'
 const queuedMessageRowClass =
-  'flex min-h-[var(--vds-control-height-lg)] min-w-0 flex-wrap items-center gap-[var(--vds-space-2)] py-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)]'
+  'flex min-h-[var(--control-height-lg)] min-w-0 flex-wrap items-center gap-[var(--space-2)] py-[var(--space-1)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] font-[var(--fw-regular)]'
 const queuedAlertClass =
-  'mb-[var(--vds-space-3)] [&_.vds-alert__title]:text-[length:var(--vds-font-body-lv1)] [&_.vds-alert__title]:leading-[var(--vds-lh-body-lv1)] [&_.vds-alert__title]:font-[var(--vds-fw-regular)]'
+  'mb-[var(--space-3)] [&_.vds-alert__title]:text-[length:var(--font-body-lv1)] [&_.vds-alert__title]:leading-[var(--lh-body-lv1)] [&_.vds-alert__title]:font-[var(--fw-regular)]'
 const referenceTrayClass = 'mt-[5px] overflow-visible'
 const referenceTrayScrollerClass =
-  'flex w-max min-w-full flex-nowrap items-center gap-[var(--vds-composer-attachment-gap)] py-[var(--vds-space-1)] pl-[var(--vds-space-0)] pr-[var(--vds-space-1)]'
+  'flex w-max min-w-full flex-nowrap items-center gap-[var(--composer-attachment-gap)] py-[var(--space-1)] pl-[var(--space-0)] pr-[var(--space-1)]'
 const PLUS_MENU_PAGE_SIZE = COMPOSER_SELECTION_PAGE_SIZE
 
 const composerTextareaClass = (
@@ -332,22 +332,22 @@ const composerTextareaClass = (
   ].join(' ')
 const stopButtonClass = (interrupting: boolean): string =>
   [
-    'ml-auto grid size-8 min-h-8 min-w-8 place-items-center rounded-[var(--vds-radius-4)] border-0 bg-[var(--vds-brand-light-bg-default)] text-[var(--vds-brand-bg-default)] p-0 transition-colors duration-[var(--vds-duration-fast)] hover:bg-[var(--vds-brand-light-bg-hover)]',
+    'ml-auto grid size-8 min-h-8 min-w-8 place-items-center rounded-[var(--radius-4)] border-0 bg-[var(--brand-light-bg-default)] text-[var(--brand-bg-default)] p-0 transition-colors duration-[var(--duration-fast)] hover:bg-[var(--brand-light-bg-hover)]',
     interrupting ? 'cursor-wait opacity-[0.68]' : 'cursor-pointer opacity-100',
   ].join(' ')
 const sendButtonClass = (surface: SessionSurface, canSend: boolean, launching: boolean): string =>
   surface === 'assistant'
-    ? 'grid size-8 min-w-8 shrink-0 place-items-center rounded-[var(--vds-radius-4)] border-0 bg-[var(--vds-brand-bg-default)] p-0 text-[var(--vds-text-on-brand)] enabled:hover:text-[var(--vds-text-on-brand-hover)] enabled:active:text-[var(--vds-text-on-brand-active)] disabled:cursor-not-allowed disabled:bg-[var(--vds-surface-muted)] disabled:text-[var(--vds-text-tertiary)]'
+    ? 'grid size-8 min-w-8 shrink-0 place-items-center rounded-[var(--radius-4)] border-0 bg-[var(--brand-bg-default)] p-0 text-[var(--text-on-brand)] enabled:hover:text-[var(--text-on-brand-hover)] enabled:active:text-[var(--text-on-brand-active)] disabled:cursor-not-allowed disabled:bg-[var(--surface-muted)] disabled:text-[var(--text-tertiary)]'
     : [
         'grid h-[34px] min-h-[34px] w-[34px] min-w-[34px] place-items-center rounded-full border-0 [padding:0] transition-[background,color,transform] duration-[150ms]',
         canSend || launching
-          ? '[background:var(--brand-ink)] text-[var(--vds-text-on-brand)] enabled:hover:text-[var(--vds-text-on-brand-hover)] enabled:active:text-[var(--vds-text-on-brand-active)] opacity-100 hover:[background:var(--brand-ink-hover)]'
-          : 'bg-[var(--vds-surface-muted)] text-[var(--vds-text-tertiary)]',
+          ? '[background:var(--brand-ink)] text-[var(--text-on-brand)] enabled:hover:text-[var(--text-on-brand-hover)] enabled:active:text-[var(--text-on-brand-active)] opacity-100 hover:[background:var(--brand-ink-hover)]'
+          : 'bg-[var(--surface-muted)] text-[var(--text-tertiary)]',
         launching ? 'cursor-wait' : canSend ? 'cursor-pointer' : 'cursor-not-allowed',
       ].join(' ')
 // 无可用模型提示行: 小圆点与两条下划线出口与正文同基线, 钉在输入卡片上方。
 const NO_MODEL_HINT_CLASS =
-  'mb-[var(--vds-space-3)] flex flex-wrap items-center gap-x-[var(--vds-space-2)] gap-y-[var(--vds-space-1)] px-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]'
+  'mb-[var(--space-3)] flex flex-wrap items-center gap-x-[var(--space-2)] gap-y-[var(--space-1)] px-[var(--space-1)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-primary)]'
 // 会话尚未创建时（首页首条消息才 openSession）的本地待选清单。
 const PRE_SESSION_MODES: GlobalPermissionMode[] = ['ask', 'safe_auto', 'bypassPermissions']
 const COLLABORATION_MODE_OPTIONS: ReadonlyArray<{
@@ -484,18 +484,18 @@ export function ComposerQueue({
                     disabled={!summary}
                   >
                     <span
-                      className="min-w-0 truncate text-[var(--vds-text-primary)]"
+                      className="min-w-0 truncate text-[var(--text-primary)]"
                       data-testid={`queued-summary-${queued.queuedMessageId}`}
                       tabIndex={summary ? 0 : undefined}
                     >
                       {summary}
                     </span>
                   </Tooltip>
-                  <div className="ml-auto flex shrink-0 flex-nowrap items-center gap-[var(--vds-space-2)]">
+                  <div className="ml-auto flex shrink-0 flex-nowrap items-center gap-[var(--space-2)]">
                     <Button
                       size="xs"
                       variant="ghost"
-                      className="!text-[var(--vds-text-secondary)]"
+                      className="!text-[var(--text-secondary)]"
                       data-testid={`queued-steer-${queued.queuedMessageId}`}
                       icon={<CornerDownRight aria-hidden="true" />}
                       disabled={
@@ -515,7 +515,7 @@ export function ComposerQueue({
                     {(blockedByUnknown ||
                       queued.state === 'failed' ||
                       queued.state === 'outcome_unknown') && (
-                      <span className="whitespace-nowrap rounded-[var(--vds-radius-3)] bg-[var(--vds-surface-raised)] px-[var(--vds-space-2)] py-[var(--vds-space-1)] text-[var(--vds-text-secondary)]">
+                      <span className="whitespace-nowrap rounded-[var(--radius-3)] bg-[var(--surface-raised)] px-[var(--space-2)] py-[var(--space-1)] text-[var(--text-secondary)]">
                         {blockedByUnknown
                           ? t('composer.waitingUnknown')
                           : t(QUEUE_PRESENTATION_MESSAGE_KEYS[queued.state])}
@@ -601,7 +601,7 @@ export function ComposerQueue({
                   )}
                   {queued.retryBlockedErrorCode || queued.safeErrorCode ? (
                     <div
-                      className="w-full min-w-0 basis-full whitespace-pre-wrap break-words text-[var(--vds-error-text-primary)]"
+                      className="w-full min-w-0 basis-full whitespace-pre-wrap break-words text-[var(--error-text-primary)]"
                       data-error-code={queued.safeErrorCode}
                     >
                       {queuedMessageErrorText(
@@ -650,7 +650,7 @@ export function Composer({
   }) => React.ReactNode
   /**
    * 外部对齐锚点：透传到输入框所在的会话内容列（readingColumnClass 那一列，
-   * 窄时贴合面板、宽时被 --vds-conversation-content-width 封顶并居中）。
+   * 窄时贴合面板、宽时被 --conversation-content-width 封顶并居中）。
    * 历史浮层等需要「与输入框同宽同左」的层据此测量，不再各自复刻内容列布局。
    */
   inputBoxRef?: React.Ref<HTMLDivElement>
@@ -3246,7 +3246,7 @@ export function Composer({
         className={cx(
           'relative z-20 isolate flex-none border-t-0 bg-transparent',
           inline ? 'p-0' : composerRootPaddingClass(home, surface),
-          confirmation.pending && '!pt-[var(--vds-space-2)]'
+          confirmation.pending && '!pt-[var(--space-2)]'
         )}
       >
         <LoginPrompt open={loginPromptOpen} onOpenChange={setLoginPromptOpen} />
@@ -3289,7 +3289,7 @@ export function Composer({
             state.runtimePreparation.state
           ) ? (
             <Alert
-              className="mb-[var(--vds-space-3)]"
+              className="mb-[var(--space-3)]"
               data-testid="runtime-preparation"
               tone="error"
               description={renderFeedback(
@@ -3316,13 +3316,13 @@ export function Composer({
 
           {creditBlocked && (
             <div
-              className="mb-[var(--vds-space-3)]"
+              className="mb-[var(--space-3)]"
               data-testid="composer-credits-exhausted"
               id={CREDITS_EXHAUSTED_NOTICE_ID}
               role="alert"
             >
               <ConfirmationCard
-                icon={<Database strokeWidth={1.5} className="size-[var(--vds-icon-8)]" />}
+                icon={<Database strokeWidth={1.5} className="size-[var(--icon-8)]" />}
                 title={t('composer.creditsExhaustedTitle')}
                 description={t('composer.creditsExhaustedDescription')}
                 allowLabel={t('composer.creditsMore')}
@@ -3333,15 +3333,9 @@ export function Composer({
           )}
 
           {!modelAvailable && showModelHint && (
-            <div
-              role="status"
-              className="mb-[var(--vds-space-3)]"
-              data-testid="composer-no-model-hint"
-            >
+            <div role="status" className="mb-[var(--space-3)]" data-testid="composer-no-model-hint">
               <ConfirmationCard
-                icon={
-                  <LogIn className="size-[var(--vds-icon-8)] text-[var(--vds-text-secondary)]" />
-                }
+                icon={<LogIn className="size-[var(--icon-8)] text-[var(--text-secondary)]" />}
                 title={t(
                   authenticated ? 'composer.noModelAuthenticatedTitle' : 'composer.noModelTitle'
                 )}
@@ -3430,11 +3424,11 @@ export function Composer({
               className={cx(
                 composerDropZoneClass(home, draggingFiles, surface),
                 inline &&
-                  '!min-h-[var(--vds-floating-composer-height)] !flex-row flex-wrap items-center gap-[var(--vds-space-1)] !rounded-[var(--vds-radius-6)] !px-[var(--vds-space-3)] !py-[var(--vds-space-2)]'
+                  '!min-h-[var(--floating-composer-height)] !flex-row flex-wrap items-center gap-[var(--space-1)] !rounded-[var(--radius-6)] !px-[var(--space-3)] !py-[var(--space-2)]'
               )}
             >
               {draggingFiles && (
-                <div className="pointer-events-none absolute inset-[var(--vds-space-2)] z-[var(--vds-z-local-control)] grid place-items-center rounded-[var(--vds-radius-3)] border border-dashed border-[var(--vds-border-brand)] bg-[var(--vds-surface-active)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
+                <div className="pointer-events-none absolute inset-[var(--space-2)] z-[var(--z-local-control)] grid place-items-center rounded-[var(--radius-3)] border border-dashed border-[var(--border-brand)] bg-[var(--surface-active)] text-[length:var(--font-body-lv2)] font-[var(--fw-medium)] text-[var(--text-primary)]">
                   {COMPOSER_DROP_LABEL}
                 </div>
               )}
@@ -3444,7 +3438,7 @@ export function Composer({
                 className={inline ? '-order-1 w-full empty:hidden' : 'contents'}
               >
                 {editing && (
-                  <div className="text-[length:var(--vds-font-caption)] text-[var(--vds-text-secondary)]">
+                  <div className="text-[length:var(--font-caption)] text-[var(--text-secondary)]">
                     {queuedReferenceSummary(
                       editing.message.input.filter((item) => item.type !== 'skill'),
                       editing.message.assistantReferences,
@@ -3457,10 +3451,10 @@ export function Composer({
                 )}
                 {(referenceGroups.attachments.length > 0 || (!editing && contextTray)) && (
                   <div
-                    className={`${referenceTrayClass} ${surface === 'assistant' ? '!mt-0' : !home && !inline ? '!mt-[var(--vds-space-3)]' : ''}`}
+                    className={`${referenceTrayClass} ${surface === 'assistant' ? '!mt-0' : !home && !inline ? '!mt-[var(--space-3)]' : ''}`}
                   >
                     <ScrollArea
-                      className="[--vds-scroll-area-horizontal-fade:var(--vds-bg-white-default)]"
+                      className="[--scroll-area-horizontal-fade:var(--bg-white-default)]"
                       orientation="horizontal"
                       horizontalControls={{
                         previous: assistantText('attachments.scrollPrevious'),
@@ -3470,7 +3464,7 @@ export function Composer({
                     >
                       <div
                         data-testid="composer-reference-tray"
-                        className={`${referenceTrayScrollerClass} ${!home && !inline ? '[&_[data-testid=attachment-images]]:!py-[var(--vds-space-0)] [&_[data-slot=attachment-list]]:!py-[var(--vds-space-0)]' : ''}`}
+                        className={`${referenceTrayScrollerClass} ${!home && !inline ? '[&_[data-testid=attachment-images]]:!py-[var(--space-0)] [&_[data-slot=attachment-list]]:!py-[var(--space-0)]' : ''}`}
                       >
                         {!editing && contextTray}
                         <AttachmentImages
@@ -3504,7 +3498,7 @@ export function Composer({
                 }
               >
                 <ComposerEditor
-                  typographyClassName={`font-[var(--font-serif)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] ${inline ? 'leading-[var(--vds-space-6)]' : 'leading-[var(--vds-lh-body-lv2)]'}`}
+                  typographyClassName={`font-[var(--legacy-font-serif)] text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] ${inline ? 'leading-[var(--space-6)]' : 'leading-[var(--lh-body-lv2)]'}`}
                   references={referenceGroups.inline}
                   onRemoveAllReferences={
                     editing || thread.readOnly
@@ -3567,21 +3561,21 @@ export function Composer({
                   aria-busy={launching}
                   className={cx(
                     composerTextareaClass(home, surface, launching),
-                    inline && '!min-h-0 min-w-0 py-[var(--vds-space-1)]'
+                    inline && '!min-h-0 min-w-0 py-[var(--space-1)]'
                   )}
                 />
                 {inline && inlineEditorLayout.above && (
                   <span
                     aria-hidden="true"
                     data-testid="composer-fade-top"
-                    className="pointer-events-none absolute inset-x-0 top-0 h-[var(--vds-space-6)] bg-gradient-to-b from-[var(--vds-bg-white-default)] to-transparent"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-[var(--space-6)] bg-gradient-to-b from-[var(--bg-white-default)] to-transparent"
                   />
                 )}
                 {inline && inlineEditorLayout.below && (
                   <span
                     aria-hidden="true"
                     data-testid="composer-fade-bottom"
-                    className="pointer-events-none absolute inset-x-0 bottom-0 h-[var(--vds-space-6)] bg-gradient-to-t from-[var(--vds-bg-white-default)] to-transparent"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-[var(--space-6)] bg-gradient-to-t from-[var(--bg-white-default)] to-transparent"
                   />
                 )}
               </div>
@@ -3591,7 +3585,7 @@ export function Composer({
                 className={
                   inline
                     ? inlineEditorLayout.multiline
-                      ? 'order-2 flex w-full items-center gap-[var(--vds-space-1)] pt-[var(--vds-space-2)]'
+                      ? 'order-2 flex w-full items-center gap-[var(--space-1)] pt-[var(--space-2)]'
                       : 'order-2 contents'
                     : composerToolbarClass(home, surface)
                 }
@@ -3628,10 +3622,7 @@ export function Composer({
                         attaching ? (
                           <span className="leading-none">…</span>
                         ) : (
-                          <Plus
-                            className="text-[var(--vds-icon-outline-default)]"
-                            aria-hidden="true"
-                          />
+                          <Plus className="text-[var(--icon-outline-default)]" aria-hidden="true" />
                         )
                       }
                     />
@@ -3744,11 +3735,11 @@ export function Composer({
                       disabled={modeChanging}
                       aria-busy={modeChanging}
                       aria-haspopup="menu"
-                      className={`min-h-[var(--vds-control-height-md)] min-w-[var(--vds-control-height-md)] overflow-hidden gap-[var(--vds-space-2)] px-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] ${inline ? 'order-2 !size-[var(--vds-space-8)] !p-0' : ''} ${activeModeMeta.tone === 'danger' ? '!text-[var(--vds-error-text-primary)]' : ''}`}
+                      className={`min-h-[var(--control-height-md)] min-w-[var(--control-height-md)] overflow-hidden gap-[var(--space-2)] px-[var(--space-2)] text-[length:var(--font-body-lv1)] ${inline ? 'order-2 !size-[var(--space-8)] !p-0' : ''} ${activeModeMeta.tone === 'danger' ? '!text-[var(--error-text-primary)]' : ''}`}
                       icon={
                         <IconFont
                           type={modeControlIcon}
-                          className={`text-[length:var(--vds-font-body-lv2)] leading-none ${activeModeMeta.tone === 'danger' ? 'text-[var(--vds-error-text-primary)]' : 'text-[var(--vds-icon-outline-default)]'}`}
+                          className={`text-[length:var(--font-body-lv2)] leading-none ${activeModeMeta.tone === 'danger' ? 'text-[var(--error-text-primary)]' : 'text-[var(--icon-outline-default)]'}`}
                         />
                       }
                     >
@@ -3760,7 +3751,7 @@ export function Composer({
                       {currentModeInfo?.switch_warning && (
                         <span
                           data-testid="mode-warning"
-                          className="whitespace-nowrap text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]"
+                          className="whitespace-nowrap text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]"
                         >
                           {t('composer.modePendingConfirmation')}
                         </span>
@@ -3769,11 +3760,11 @@ export function Composer({
                   </PopoverTrigger>
                   {/* 权限模式菜单: 内容照设计稿, 图标 + 档位名 + 描述; 位置由 Popover 自动上翻。 */}
                   <PopoverContent
-                    className="no-drag z-[var(--vds-z-popover)] !max-w-[var(--vds-composer-mode-menu-viewport-max-width)] !gap-[var(--vds-space-1)] rounded-[var(--vds-radius-4)]"
+                    className="no-drag z-[var(--z-popover)] !max-w-[var(--composer-mode-menu-viewport-max-width)] !gap-[var(--space-1)] rounded-[var(--radius-4)]"
                     data-testid="mode-menu"
                   >
                     {currentModeInfo?.switch_warning && (
-                      <p className="px-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-warning-text-primary)] [contain:inline-size]">
+                      <p className="px-[var(--space-2)] text-[length:var(--font-body-lv1)] text-[var(--warning-text-primary)] [contain:inline-size]">
                         {t('composer.modeUnconfirmed')}
                       </p>
                     )}
@@ -3788,43 +3779,43 @@ export function Composer({
                           size="content"
                           unstyled
                           className={[
-                            'flex w-full items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-3)] border-0 px-[var(--vds-space-2)] py-1.5 text-left',
+                            'flex w-full items-center gap-[var(--space-2)] rounded-[var(--radius-3)] border-0 px-[var(--space-2)] py-1.5 text-left',
                             active
-                              ? 'bg-[var(--vds-bg-white-active-transparent)]'
-                              : 'bg-transparent hover:bg-[var(--vds-bg-white-hover-transparent)]',
+                              ? 'bg-[var(--bg-white-active-transparent)]'
+                              : 'bg-transparent hover:bg-[var(--bg-white-hover-transparent)]',
                           ].join(' ')}
                           onClick={() => requestMode(m)}
                         >
                           <span
-                            className={`grid size-[var(--vds-space-8)] flex-none place-items-center rounded-[var(--vds-radius-4)] border-[length:var(--vds-border-width-1)] bg-[var(--vds-bg-white-default)] ${meta.tone === 'danger' ? 'border-[var(--vds-error-light-border)] text-[var(--vds-error-text-primary)]' : 'border-[var(--vds-border-default)] text-[var(--vds-icon-outline-default)]'}`}
+                            className={`grid size-[var(--space-8)] flex-none place-items-center rounded-[var(--radius-4)] border-[length:var(--border-width-1)] bg-[var(--bg-white-default)] ${meta.tone === 'danger' ? 'border-[var(--error-light-border)] text-[var(--error-text-primary)]' : 'border-[var(--border-default)] text-[var(--icon-outline-default)]'}`}
                           >
                             <IconFont
                               type={PERMISSION_MODE_ICON_TYPES[m] ?? 'icon-qingqiupizhun'}
-                              className="text-[length:var(--vds-icon-7)] leading-none"
+                              className="text-[length:var(--icon-7)] leading-none"
                             />
                           </span>
                           <span className="min-w-0 flex-1">
                             <span
-                              className={`flex items-center gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] ${meta.tone === 'danger' ? 'text-[var(--vds-error-text-primary)]' : 'text-[var(--vds-text-primary)]'}`}
+                              className={`flex items-center gap-[var(--space-2)] text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] font-[var(--fw-regular)] ${meta.tone === 'danger' ? 'text-[var(--error-text-primary)]' : 'text-[var(--text-primary)]'}`}
                             >
                               {meta.label}
                               {active &&
                                 (currentModeInfo?.deferred ? (
-                                  <span className="whitespace-nowrap text-[11.5px] text-[var(--text-3)]">
+                                  <span className="whitespace-nowrap text-[11.5px] text-[var(--legacy-text-3)]">
                                     {showsNextTurn
                                       ? MODE_PENDING_LABEL
                                       : t('composer.modePendingConfirmation')}
                                   </span>
                                 ) : (
                                   <span
-                                    className={`text-[12.5px] ${meta.tone === 'danger' ? 'text-[var(--vds-error-text-primary)]' : 'text-[var(--accent-ink)]'}`}
+                                    className={`text-[12.5px] ${meta.tone === 'danger' ? 'text-[var(--error-text-primary)]' : 'text-[var(--accent-ink)]'}`}
                                   >
                                     ✓
                                   </span>
                                 ))}
                             </span>
                             <span
-                              className={`block min-w-0 whitespace-normal break-words text-left text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] ${meta.tone === 'danger' ? 'text-[var(--vds-error-text-primary)]' : 'text-[var(--vds-text-6)]'}`}
+                              className={`block min-w-0 whitespace-normal break-words text-left text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] leading-[var(--lh-body-lv1)] ${meta.tone === 'danger' ? 'text-[var(--error-text-primary)]' : 'text-[var(--text-6)]'}`}
                             >
                               {meta.hint}
                             </span>
@@ -3834,15 +3825,15 @@ export function Composer({
                     })}
                     {fullAccessConfirmOpen && (
                       /* 上边框去掉: 确认区仅靠警告底色与圆角与菜单项区分, 不再加分割线。 */
-                      <div className="mx-[var(--vds-space-1)] mb-[var(--vds-space-1)] mt-[var(--vds-space-2)] rounded-[var(--vds-radius-3)] bg-[var(--vds-error-light-bg-default)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] [contain:inline-size]">
+                      <div className="mx-[var(--space-1)] mb-[var(--space-1)] mt-[var(--space-2)] rounded-[var(--radius-3)] bg-[var(--error-light-bg-default)] px-[var(--space-3)] py-[var(--space-2)] [contain:inline-size]">
                         {/* 标题前不再加 shield icon; 按钮统一用 Button 组件 variant/size, 不手写样式。 */}
-                        <div className="text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] text-[var(--vds-error-text-primary)]">
+                        <div className="text-[length:var(--font-body-lv1)] font-[var(--fw-medium)] text-[var(--error-text-primary)]">
                           <span>{MODE_FULL_ACCESS_CONFIRM_TITLE}</span>
                         </div>
-                        <p className="mb-[var(--vds-space-2)] mt-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+                        <p className="mb-[var(--space-2)] mt-[var(--space-1)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]">
                           {MODE_FULL_ACCESS_CONFIRM_BODY}
                         </p>
-                        <div className="flex flex-wrap justify-end gap-[var(--vds-space-1)]">
+                        <div className="flex flex-wrap justify-end gap-[var(--space-1)]">
                           <Button
                             type="button"
                             variant="ghost"
@@ -3864,8 +3855,8 @@ export function Composer({
                       </div>
                     )}
                     {(showsNextTurn || currentModeInfo?.switch_warning) && running && (
-                      <div className="mt-[var(--vds-space-2)] mb-[var(--vds-space-1)] flex items-center justify-between gap-[var(--vds-space-2)] border-t border-solid border-[var(--vds-divider-menu)] pt-[var(--vds-space-2)]">
-                        <p className="m-0 min-w-0 flex-1 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-6)]">
+                      <div className="mt-[var(--space-2)] mb-[var(--space-1)] flex items-center justify-between gap-[var(--space-2)] border-t border-solid border-[var(--divider-menu)] pt-[var(--space-2)]">
+                        <p className="m-0 min-w-0 flex-1 text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-6)]">
                           {t('composer.modeCurrentTask', { mode: activeModeMeta.label })}
                         </p>
                         <Button
@@ -3952,18 +3943,18 @@ export function Composer({
                         variant="ghost"
                         size="content"
                         unstyled
-                        className="group flex h-8 min-w-[146px] items-center justify-between gap-[6px] rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] px-3 py-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)] transition-colors duration-[var(--vds-duration-fast)] hover:border-[var(--vds-control-border-hover)] hover:bg-[var(--vds-surface-hover)] focus-visible:border-[var(--vds-border-brand)] focus-visible:bg-[var(--vds-surface-hover)]"
+                        className="group flex h-8 min-w-[146px] items-center justify-between gap-[6px] rounded-[var(--radius-4)] border border-solid border-[var(--border-default)] bg-[var(--bg-white-default)] px-3 py-[var(--space-1)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-primary)] transition-colors duration-[var(--duration-fast)] hover:border-[var(--control-border-hover)] hover:bg-[var(--surface-hover)] focus-visible:border-[var(--border-brand)] focus-visible:bg-[var(--surface-hover)]"
                       >
                         <span className="whitespace-nowrap">{collaborationModeLabel}</span>
                         <IconFont
                           aria-hidden="true"
-                          className="text-[14px] leading-none text-[var(--vds-text-tertiary)]"
+                          className="text-[14px] leading-none text-[var(--text-tertiary)]"
                           type="a-line-switch-arrow-down-s"
                         />
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent
-                      className="no-drag z-[var(--vds-z-popover)] min-w-[128px] gap-[var(--vds-space-1)] rounded-[var(--vds-radius-4)] p-[var(--vds-space-1)]"
+                      className="no-drag z-[var(--z-popover)] min-w-[128px] gap-[var(--space-1)] rounded-[var(--radius-4)] p-[var(--space-1)]"
                       data-testid="collaboration-mode-menu"
                     >
                       {COLLABORATION_MODE_OPTIONS.map((option) => {
@@ -3978,10 +3969,10 @@ export function Composer({
                             size="content"
                             unstyled
                             className={[
-                              'flex min-h-[var(--vds-control-height-sm)] w-full items-center rounded-[var(--vds-radius-3)] border-0 px-[var(--vds-space-3)] py-[var(--vds-space-1)] text-left text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]',
+                              'flex min-h-[var(--control-height-sm)] w-full items-center rounded-[var(--radius-3)] border-0 px-[var(--space-3)] py-[var(--space-1)] text-left text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-primary)]',
                               selected
-                                ? 'bg-[var(--vds-bg-white-active)]'
-                                : 'bg-transparent hover:bg-[var(--vds-bg-white-hover)]',
+                                ? 'bg-[var(--bg-white-active)]'
+                                : 'bg-transparent hover:bg-[var(--bg-white-hover)]',
                             ].join(' ')}
                             onClick={() => {
                               if (isCollaborationMode(option.value)) {
@@ -4044,7 +4035,7 @@ export function Composer({
                     ) : (
                       <ArrowUp
                         size={16}
-                        className="[--vds-icon-stroke-width:var(--vds-composer-send-icon-stroke)]"
+                        className="[--icon-stroke-width:var(--composer-send-icon-stroke)]"
                         aria-hidden="true"
                       />
                     )}
@@ -4074,7 +4065,7 @@ export function Composer({
           className={
             inline
               ? 'hidden'
-              : 'pointer-events-none select-none px-[var(--vds-space-2)] pb-[var(--vds-composer-hint-padding-bottom)] pt-[var(--vds-space-0)] text-center text-[length:var(--vds-font-caption)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-3)]'
+              : 'pointer-events-none select-none px-[var(--space-2)] pb-[var(--composer-hint-padding-bottom)] pt-[var(--space-0)] text-center text-[length:var(--font-caption)] font-[var(--fw-regular)] leading-[var(--lh-caption)] text-[var(--text-3)]'
           }
           data-testid="composer-ai-disclaimer"
         >

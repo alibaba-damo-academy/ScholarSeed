@@ -2532,7 +2532,7 @@ test(
       )
       await tooltip.evaluate((element) => {
         const content = element as HTMLElement
-        content.style.transition = 'top var(--vds-duration-fast) linear'
+        content.style.transition = 'top var(--duration-fast) linear'
         content.getBoundingClientRect()
         content.style.top = `${document.querySelector('[data-browser-viewport]')!.getBoundingClientRect().top}px`
       })

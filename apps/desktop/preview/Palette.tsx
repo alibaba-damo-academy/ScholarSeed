@@ -23,17 +23,17 @@ type ThemeTokens = Record<Mode, Record<string, string>>
 
 function Preview({ group, values }: { group: string; values: string[] }): JSX.Element {
   const [value, second] = values
-  const sample = 'block shrink-0 rounded-[var(--vds-radius-2)]'
+  const sample = 'block shrink-0 rounded-[var(--radius-2)]'
   if (group === 'tokensIcon') return <Star aria-hidden style={{ width: value, height: value }} />
-  if (group === 'tokensSpace') return <span aria-hidden className={sample + ' h-[var(--vds-space-2)] bg-[var(--vds-brand-bg-default)]'} style={{ width: value }} />
+  if (group === 'tokensSpace') return <span aria-hidden className={sample + ' h-[var(--space-2)] bg-[var(--brand-bg-default)]'} style={{ width: value }} />
   if (group === 'tokensFont' || group === 'tokensWeight') return <span aria-hidden style={group === 'tokensFont' ? { fontSize: value, lineHeight: second } : { fontWeight: value }}>Aa</span>
-  if (group === 'tokensRadius') return <span aria-hidden className="relative block size-[var(--vds-space-7)] shrink-0">
-    <span className="absolute left-0 top-0 size-[calc(var(--vds-space-7)*2)] origin-top-left scale-50 border-2 border-[var(--vds-text-tertiary)] bg-[var(--vds-other-overlay-3)]" style={{ borderRadius: value }} />
+  if (group === 'tokensRadius') return <span aria-hidden className="relative block size-[var(--space-7)] shrink-0">
+    <span className="absolute left-0 top-0 size-[calc(var(--space-7)*2)] origin-top-left scale-50 border-2 border-[var(--text-tertiary)] bg-[var(--other-overlay-3)]" style={{ borderRadius: value }} />
   </span>
-  if (group === 'tokensShadow') return <span aria-hidden className="grid shrink-0 place-items-center rounded-[var(--vds-radius-3)] bg-[var(--vds-static-white)] px-[var(--vds-space-5)] py-[var(--vds-space-4)]">
-    <span className={sample + ' size-[var(--vds-space-6)] bg-[var(--vds-static-white)]'} style={{ boxShadow: value }} />
+  if (group === 'tokensShadow') return <span aria-hidden className="grid shrink-0 place-items-center rounded-[var(--radius-3)] bg-[var(--static-white)] px-[var(--space-5)] py-[var(--space-4)]">
+    <span className={sample + ' size-[var(--space-6)] bg-[var(--static-white)]'} style={{ boxShadow: value }} />
   </span>
-  return <span aria-hidden className={sample + ' size-[var(--vds-space-5)] overflow-hidden border border-[var(--vds-divider-default)]'} style={{ backgroundImage: 'conic-gradient(var(--vds-bg-gray-active) 25%, var(--vds-bg-white-default) 0 50%, var(--vds-bg-gray-active) 0 75%, var(--vds-bg-white-default) 0)', backgroundSize: 'var(--vds-space-2) var(--vds-space-2)' }}>
+  return <span aria-hidden className={sample + ' size-[var(--space-5)] overflow-hidden border border-[var(--divider-default)]'} style={{ backgroundImage: 'conic-gradient(var(--bg-gray-active) 25%, var(--bg-white-default) 0 50%, var(--bg-gray-active) 0 75%, var(--bg-white-default) 0)', backgroundSize: 'var(--space-2) var(--space-2)' }}>
     <span className="block size-full" style={{ background: value }} />
   </span>
 }
@@ -72,21 +72,21 @@ export function ColorManagement({ translate }: { translate: PdfeTranslate }): JS
   const term = query.trim().toLocaleLowerCase()
   const currentValues = values?.[mode]
   const baseNames = (base: string): string => base.split(' / ').map(name => {
-    const cssName = '--vds-' + name.replace(/^iconsize-/, 'icon-')
+    const cssName = '--' + name.replace(/^iconsize-/, 'icon-')
     return values?.light[cssName] ? cssName : name
   }).join(' / ')
-  return <Page className="h-screen overflow-y-auto bg-[var(--vds-bg-page)] text-[var(--vds-text-primary)]" data-testid="color-management" data-token-theme={mode} style={currentValues && { ...currentValues, colorScheme: mode } as CSSProperties}>
-    <PageHeader title={<span className="flex items-center gap-[var(--vds-space-3)]"><Palette aria-hidden className="size-[var(--vds-icon-10)]" />{translate('materialsColors')}</span>} description={translate('colorsDescription')} />
+  return <Page className="h-screen overflow-y-auto bg-[var(--bg-page)] text-[var(--text-primary)]" data-testid="color-management" data-token-theme={mode} style={currentValues && { ...currentValues, colorScheme: mode } as CSSProperties}>
+    <PageHeader title={<span className="flex items-center gap-[var(--space-3)]"><Palette aria-hidden className="size-[var(--icon-10)]" />{translate('materialsColors')}</span>} description={translate('colorsDescription')} />
     <Tabs value={activeTab} onValueChange={setActiveTab} className="min-w-0">
-      <div className="flex flex-wrap items-center justify-between gap-[var(--vds-space-3)]">
+      <div className="flex flex-wrap items-center justify-between gap-[var(--space-3)]">
         <TabsList aria-label={translate('materialsColors')}>
           {TABS.map(([tab, label]) => <TabsTrigger key={tab} value={tab}>{translate(label)}</TabsTrigger>)}
         </TabsList>
-        <div role="group" aria-label={translate('tokensTheme')} className="ml-auto flex gap-[var(--vds-space-1)]">
+        <div role="group" aria-label={translate('tokensTheme')} className="ml-auto flex gap-[var(--space-1)]">
           {MODES.map(item => <Button key={item} variant={mode === item ? 'secondary' : 'ghost'} size="sm" aria-pressed={mode === item} onClick={() => setMode(item)}>{translate(item)}</Button>)}
         </div>
       </div>
-      <div className="my-[var(--vds-space-4)]">
+      <div className="my-[var(--space-4)]">
         <SearchBox aria-label={translate('colorsSearch')} placeholder={translate('colorsSearch')} value={query} onChange={event => setQuery(event.target.value)} />
       </div>
       {state !== 'ready' && <p role="status">{translate(state === 'loading' ? 'colorsLoading' : 'colorsLoadError')}</p>}
@@ -102,7 +102,7 @@ export function ColorManagement({ translate }: { translate: PdfeTranslate }): JS
           <PageBody>
             {groups.map(group => <PageSection key={group.label} title={translate(group.label)}>
               <Table density="compact" className="w-full table-fixed [overflow-wrap:anywhere]" aria-label={translate(group.label)}>
-                <TableHeader className="bg-[var(--vds-other-overlay-1)]"><TableRow>
+                <TableHeader className="bg-[var(--other-overlay-1)]"><TableRow>
                   <TableHead className="w-1/4">{translate('colorsVariable')}</TableHead>
                   <TableHead className="w-1/6">{translate('colorsBase')}</TableHead>
                   <TableHead className="w-1/4">{tab === 'color' ? translate(mode === 'light' ? 'tokensLightValue' : 'tokensDarkValue') : translate('colorsValue')}</TableHead>
@@ -112,14 +112,14 @@ export function ColorManagement({ translate }: { translate: PdfeTranslate }): JS
                   const resolved = row.names.map(name => currentValues[name])
                   const defined = resolved.every(Boolean)
                   return <TableRow key={row.names.join(' ')} data-testid={'color-' + row.names[0]}>
-                    <TableCell className="group/token-name"><div className="flex items-center gap-[var(--vds-space-2)]">
+                    <TableCell className="group/token-name"><div className="flex items-center gap-[var(--space-2)]">
                       {defined && <Preview group={group.label} values={resolved} />}
                       <div className="min-w-0">{row.names.map(name => {
                         const confirmed = values?.light[name] || values?.dark[name]
-                        return <div className="flex items-center gap-[var(--vds-space-1)]" key={name}>
+                        return <div className="flex items-center gap-[var(--space-1)]" key={name}>
                           <code className="min-w-0">{confirmed ? name : name + ' · ' + translate('tokensUnverified')}</code>
                           {confirmed && <CopyButton
-                            className="shrink-0 opacity-0 group-hover/token-name:opacity-[var(--vds-opacity-full)] group-focus-within/token-name:opacity-[var(--vds-opacity-full)] [@media(hover:none)]:opacity-[var(--vds-opacity-full)]"
+                            className="shrink-0 opacity-0 group-hover/token-name:opacity-[var(--opacity-full)] group-focus-within/token-name:opacity-[var(--opacity-full)] [@media(hover:none)]:opacity-[var(--opacity-full)]"
                             iconOnly
                             icon={<Copy />}
                             copiedIcon={<Check />}

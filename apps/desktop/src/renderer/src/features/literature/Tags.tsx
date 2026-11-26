@@ -93,15 +93,15 @@ export function TagFilter(): React.JSX.Element {
           size="md"
           aria-label={t('tagFilter.label')}
           data-active={selected.length > 0}
-          className={`${LIBRARY_HEADER_ACTION_CLASS} !mx-[var(--vds-space-2)] max-w-[calc(100%-var(--vds-space-2)-var(--vds-space-2))] text-left data-[active=true]:!text-[var(--vds-brand-text-primary)]`}
+          className={`${LIBRARY_HEADER_ACTION_CLASS} !mx-[var(--space-2)] max-w-[calc(100%-var(--space-2)-var(--space-2))] text-left data-[active=true]:!text-[var(--brand-text-primary)]`}
         >
           {t('columns.tags')}
-          <Filter className="size-[var(--vds-icon-7)] shrink-0" />
+          <Filter className="size-[var(--icon-7)] shrink-0" />
         </Button>
       </PopoverTrigger>
       <PopoverContent
         aria-label={t('tagFilter.label')}
-        className="w-[var(--vds-library-tag-menu-width)]"
+        className="w-[var(--library-tag-menu-width)]"
       >
         <Input
           aria-label={t('panel.searchTags')}
@@ -109,7 +109,7 @@ export function TagFilter(): React.JSX.Element {
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
-        <div className="grid max-h-[var(--vds-library-tag-options-height)] gap-[var(--vds-space-1)] overflow-y-auto">
+        <div className="grid max-h-[var(--library-tag-options-height)] gap-[var(--space-1)] overflow-y-auto">
           {loading ? (
             <Spinner size="sm" aria-label={t('tagFilter.loading')} />
           ) : failed ? (
@@ -136,7 +136,7 @@ export function TagFilter(): React.JSX.Element {
               />
             ))
           ) : (
-            <small className="text-[var(--vds-text-tertiary)]">
+            <small className="text-[var(--text-tertiary)]">
               {search.trim() ? t('tagFilter.noMatches') : t('panel.noTags')}
             </small>
           )}
@@ -197,11 +197,11 @@ export function TagPicker({
       </PopoverTrigger>
       <PopoverContent
         data-testid="literature-tag-picker"
-        className="w-[var(--vds-library-tag-menu-width)]"
+        className="w-[var(--library-tag-menu-width)]"
       >
         <div
           role="menu"
-          className="grid max-h-[var(--vds-library-tag-options-height)] gap-[var(--vds-space-1)] overflow-y-auto"
+          className="grid max-h-[var(--library-tag-options-height)] gap-[var(--space-1)] overflow-y-auto"
         >
           {loading ? (
             <Spinner size="sm" />
@@ -213,31 +213,31 @@ export function TagPicker({
                 role="menuitemcheckbox"
                 aria-checked={linked.has(tag.id)}
                 aria-disabled={disabled || loading}
-                className={`w-full !justify-start gap-[var(--vds-space-2)] ${linked.has(tag.id) ? '![background:var(--vds-brand-light-bg-default)] !text-[var(--vds-brand-text-primary)]' : ''}`}
+                className={`w-full !justify-start gap-[var(--space-2)] ${linked.has(tag.id) ? '![background:var(--brand-light-bg-default)] !text-[var(--brand-text-primary)]' : ''}`}
                 onClick={() => {
                   if (!disabled && !loading) void onToggle(tag)
                 }}
               >
                 <TagIcon
-                  className={`size-[var(--vds-icon-6)] shrink-0 ${linked.has(tag.id) ? '' : 'text-[var(--vds-icon-fill-default)]'}`}
+                  className={`size-[var(--icon-6)] shrink-0 ${linked.has(tag.id) ? '' : 'text-[var(--icon-fill-default)]'}`}
                 />
                 <span className="min-w-0 flex-1 truncate text-left">{tag.name}</span>
-                {linked.has(tag.id) && <Check className="size-[var(--vds-icon-6)] shrink-0" />}
+                {linked.has(tag.id) && <Check className="size-[var(--icon-6)] shrink-0" />}
               </Button>
             ))
           ) : (
-            <small className="flex w-full items-center justify-center px-[var(--vds-space-2)] py-[var(--vds-space-4)] text-center text-[var(--vds-text-tertiary)]">
+            <small className="flex w-full items-center justify-center px-[var(--space-2)] py-[var(--space-4)] text-center text-[var(--text-tertiary)]">
               {t('panel.noTags')}
             </small>
           )}
         </div>
-        <div className="mt-[var(--vds-space-2)] border-t border-[var(--vds-divider-menu)] pt-[var(--vds-space-2)]">
+        <div className="mt-[var(--space-2)] border-t border-[var(--divider-menu)] pt-[var(--space-2)]">
           {creating ? (
             <div className="relative">
               <Input
                 autoFocus
                 maxLength={TAG_NAME_MAX_LENGTH}
-                className="pr-[calc(var(--vds-space-8)+var(--vds-space-4))]"
+                className="pr-[calc(var(--space-8)+var(--space-4))]"
                 aria-label={t('detail.newTagPlaceholder')}
                 placeholder={t('detail.newTagPlaceholder')}
                 value={draft}
@@ -260,18 +260,18 @@ export function TagPicker({
                   void onCreate(name)
                 }}
               />
-              <span className="pointer-events-none absolute right-[var(--vds-space-3)] top-1/2 -translate-y-1/2 text-[var(--vds-text-tertiary)]">
+              <span className="pointer-events-none absolute right-[var(--space-3)] top-1/2 -translate-y-1/2 text-[var(--text-tertiary)]">
                 {draft.length}/{TAG_NAME_MAX_LENGTH}
               </span>
             </div>
           ) : (
             <Button
               variant="ghost"
-              className="w-full !justify-start gap-[var(--vds-space-2)]"
+              className="w-full !justify-start gap-[var(--space-2)]"
               disabled={disabled || loading}
               onClick={() => setCreating(true)}
             >
-              <Plus className="size-[var(--vds-icon-6)]" />
+              <Plus className="size-[var(--icon-6)]" />
               {t('panel.newTag')}
             </Button>
           )}
@@ -408,7 +408,7 @@ export function RowTags({
   )
   return (
     <span
-      className="flex min-w-0 items-center gap-[var(--vds-space-1)]"
+      className="flex min-w-0 items-center gap-[var(--space-1)]"
       data-testid="literature-row-tags"
       onClick={(event) => event.stopPropagation()}
       onDoubleClick={(event) => event.stopPropagation()}
@@ -416,7 +416,7 @@ export function RowTags({
         if (event.key !== 'Escape') event.stopPropagation()
       }}
     >
-      <span ref={content} className="flex w-max shrink-0 items-center gap-[var(--vds-space-1)]">
+      <span ref={content} className="flex w-max shrink-0 items-center gap-[var(--space-1)]">
         {item.tags[0] && (
           <Tooltip className="shrink-0" content={item.tags[0].name} portalled>
             {chip(item.tags[0])}
@@ -426,7 +426,7 @@ export function RowTags({
           <Tooltip
             portalled
             content={
-              <span className="flex flex-wrap gap-[var(--vds-space-1)]">
+              <span className="flex flex-wrap gap-[var(--space-1)]">
                 {item.tags.slice(1).map((tag) => (
                   <Tag key={tag.id} color={semanticTagColorFor(tag.id)}>
                     {tag.name}
@@ -453,7 +453,7 @@ export function RowTags({
           </Tooltip>
         )}
         <span
-          className={`ml-auto shrink-0 ${pickerOpen ? 'opacity-[var(--vds-opacity-full)]' : 'opacity-0 group-hover/literature:opacity-[var(--vds-opacity-full)] group-focus-within/literature:opacity-[var(--vds-opacity-full)]'}`}
+          className={`ml-auto shrink-0 ${pickerOpen ? 'opacity-[var(--opacity-full)]' : 'opacity-0 group-hover/literature:opacity-[var(--opacity-full)] group-focus-within/literature:opacity-[var(--opacity-full)]'}`}
         >
           <TagPicker
             size="xs"

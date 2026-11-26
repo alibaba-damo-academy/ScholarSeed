@@ -45,15 +45,15 @@ export function MemoryPreview({
       <DialogPortal>
         <DialogContent
           headerLayout="aligned"
-          className={`!flex !flex-col !gap-[var(--vds-space-3)] ${nested ? '!z-[var(--vds-z-modal-nested)]' : ''}`}
-          overlayClassName={nested ? '!z-[var(--vds-z-modal-nested-overlay)]' : undefined}
+          className={`!flex !flex-col !gap-[var(--space-3)] ${nested ? '!z-[var(--z-modal-nested)]' : ''}`}
+          overlayClassName={nested ? '!z-[var(--z-modal-nested-overlay)]' : undefined}
           data-testid="memory-file-preview"
         >
-          <div className="flex min-w-0 shrink-0 flex-col gap-[var(--vds-space-1)]">
+          <div className="flex min-w-0 shrink-0 flex-col gap-[var(--space-1)]">
             <DialogHeader className="!text-left">
               <DialogTitle className="[overflow-wrap:anywhere]">{file?.name}</DialogTitle>
             </DialogHeader>
-            <DialogDescription className="!text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]">
+            <DialogDescription className="!text-[length:var(--font-body-lv1)] !leading-[var(--lh-body-lv1)] !font-[var(--fw-regular)] !text-[var(--text-tertiary)]">
               {changes && <span className="block">{t('sessionDescription')}</span>}
               {file && (
                 <span className="block break-all">
@@ -65,25 +65,25 @@ export function MemoryPreview({
           <ScrollArea
             overlay
             overlayScrollOnly
-            className={`${MARKDOWN_DOCUMENT_CLASS_NAME} flex max-h-[var(--vds-dialog-list-max-height)] flex-col !overflow-hidden !p-0`}
-            viewportClassName="!min-h-0 flex-1 p-[var(--vds-space-4)]"
+            className={`${MARKDOWN_DOCUMENT_CLASS_NAME} flex max-h-[var(--dialog-list-max-height)] flex-col !overflow-hidden !p-0`}
+            viewportClassName="!min-h-0 flex-1 p-[var(--space-4)]"
             data-testid="memory-document-content"
           >
             {changes ? (
-              <div className="grid gap-[var(--vds-space-4)]">
+              <div className="grid gap-[var(--space-4)]">
                 {file?.entries.map((entry) => (
                   <article
                     key={entry.id}
-                    className="grid gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] pb-[var(--vds-space-3)]"
+                    className="grid gap-[var(--space-2)] border-b border-[var(--divider-default)] pb-[var(--space-3)]"
                     data-testid="memory-change"
                   >
-                    <div className="flex flex-wrap items-center gap-[var(--vds-space-2)]">
+                    <div className="flex flex-wrap items-center gap-[var(--space-2)]">
                       <Badge size="sm" tone="neutral">
                         {t(entry.change)}
                       </Badge>
                       <time
                         dateTime={entry.updatedAt}
-                        className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]"
+                        className="text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]"
                       >
                         {new Intl.DateTimeFormat(i18n.language, {
                           dateStyle: 'short',
@@ -93,14 +93,14 @@ export function MemoryPreview({
                     </div>
                     {entry.change === 'updated' && (
                       <div data-testid="memory-change-before">
-                        <p className="m-0 text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
+                        <p className="m-0 text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]">
                           {t('previousContent')}
                         </p>
                         <Markdown text={entry.previous ?? t('previousUnavailable')} />
                       </div>
                     )}
                     <div data-testid="memory-change-after">
-                      <p className="m-0 text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
+                      <p className="m-0 text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]">
                         {t('currentContent')}
                       </p>
                       <Markdown text={entry.content} />

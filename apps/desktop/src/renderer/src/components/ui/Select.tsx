@@ -533,7 +533,7 @@ export const SelectContent = forwardRef<HTMLDivElement, SelectContentProps>(
               className="max-h-[inherit] [&:not(:hover)>[role=scrollbar]:not(:focus-within)]:invisible"
               viewportProps={{ 'aria-label': props['aria-label'], tabIndex: -1 }}
             >
-              <div className="grid gap-[var(--vds-space-1)] p-[var(--vds-space-1)]">{children}</div>
+              <div className="grid gap-[var(--space-1)] p-[var(--space-1)]">{children}</div>
             </ScrollArea>
           ) : (
             children
@@ -578,7 +578,7 @@ export const SelectItem = forwardRef<HTMLDivElement, SelectItemProps>(
         className={cx(
           selectItemBaseClassName,
           selected && selectItemSelectedClassName,
-          disabled && 'pointer-events-none opacity-[var(--vds-opacity-disabled)]',
+          disabled && 'pointer-events-none opacity-[var(--opacity-disabled)]',
           className
         )}
         data-value={value}

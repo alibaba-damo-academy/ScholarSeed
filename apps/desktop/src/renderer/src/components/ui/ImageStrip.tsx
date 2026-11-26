@@ -56,17 +56,17 @@ export function ImageStrip({
           scrollBy: 'items',
         }}
       >
-        <div className="ml-auto flex w-max gap-[var(--vds-image-strip-gap)]">
+        <div className="ml-auto flex w-max gap-[var(--image-strip-gap)]">
           {images.map((image, index) => (
             <div
               key={image.id}
-              className="group/image relative w-[var(--vds-image-strip-size)] shrink-0"
+              className="group/image relative w-[var(--image-strip-size)] shrink-0"
             >
               <Tooltip content={image.name} disabled={!image.error} portalled>
                 <Button
                   unstyled
                   data-slot="image-strip-item"
-                  className="relative grid size-[var(--vds-image-strip-size)] shrink-0 place-items-center overflow-hidden rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-divider-default)] bg-[var(--vds-surface-muted)]"
+                  className="relative grid size-[var(--image-strip-size)] shrink-0 place-items-center overflow-hidden rounded-[var(--radius-4)] border border-solid border-[var(--divider-default)] bg-[var(--surface-muted)]"
                   aria-label={t('imageAttachments.open', {
                     name: image.name,
                     index: index + 1,
@@ -83,7 +83,7 @@ export function ImageStrip({
                       onError={() => onImageError?.(index)}
                     />
                   ) : image.error ? (
-                    <span className="block w-full min-w-0 p-[var(--vds-space-1)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-secondary)]">
+                    <span className="block w-full min-w-0 p-[var(--space-1)] text-[length:var(--font-caption)] leading-[var(--lh-caption)] text-[var(--text-secondary)]">
                       <span className="block">{t('imagePreview.loadFailed')}</span>
                       <span className="block truncate">{image.name}</span>
                     </span>
@@ -95,7 +95,7 @@ export function ImageStrip({
                       size="sm"
                       tone="neutral"
                       data-slot="image-source-label"
-                      className="pointer-events-none absolute left-[var(--vds-space-2)] top-[var(--vds-space-2)] max-w-[calc(100%-var(--vds-space-4))] !h-auto !min-h-0 !rounded-[var(--vds-radius-2)] !border-0 ![background:var(--vds-other-white-overlay-1)] !px-[var(--vds-space-1)] !py-[var(--vds-border-width-1)] !text-[length:var(--vds-font-caption)] !font-[var(--vds-fw-regular)] !leading-[var(--vds-lh-caption)] !text-[var(--vds-text-6)] !shadow-none"
+                      className="pointer-events-none absolute left-[var(--space-2)] top-[var(--space-2)] max-w-[calc(100%-var(--space-4))] !h-auto !min-h-0 !rounded-[var(--radius-2)] !border-0 ![background:var(--other-white-overlay-1)] !px-[var(--space-1)] !py-[var(--border-width-1)] !text-[length:var(--font-caption)] !font-[var(--fw-regular)] !leading-[var(--lh-caption)] !text-[var(--text-6)] !shadow-none"
                     >
                       <span className="truncate">{image.sourceLabel}</span>
                     </Badge>
@@ -103,14 +103,14 @@ export function ImageStrip({
                 </Button>
               </Tooltip>
               {showNames && (
-                <div className="truncate text-[var(--vds-text-secondary)]">{image.name}</div>
+                <div className="truncate text-[var(--text-secondary)]">{image.name}</div>
               )}
               {renderActions && (
                 <div
                   className={cx(
-                    'absolute right-[var(--vds-space-1)] top-[var(--vds-space-1)]',
+                    'absolute right-[var(--space-1)] top-[var(--space-1)]',
                     !showNames &&
-                      'opacity-0 group-hover/image:opacity-[var(--vds-opacity-full)] group-focus-within/image:opacity-[var(--vds-opacity-full)]'
+                      'opacity-0 group-hover/image:opacity-[var(--opacity-full)] group-focus-within/image:opacity-[var(--opacity-full)]'
                   )}
                 >
                   {renderActions(index)}

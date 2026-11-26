@@ -19,7 +19,7 @@ interface ViewerBoundaryState {
 function ViewerFailure(): React.JSX.Element {
   const { t } = useTranslation('workbench')
   return (
-    <div className="p-[var(--vds-space-4)]" data-testid="document-view-error">
+    <div className="p-[var(--space-4)]" data-testid="document-view-error">
       <Alert tone="error" title={t('dock.viewFailed')} description={t('dock.viewFailedHint')} />
     </div>
   )

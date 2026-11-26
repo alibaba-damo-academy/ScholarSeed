@@ -32,7 +32,7 @@ export function ComponentReferenceButton({ reference, usage, translate }: {
 }) {
   return <CopyButton
     data-testid={usage ? 'component-copy-usage' : 'component-copy-' + reference.componentId}
-    icon={<Copy className="size-[var(--vds-icon-8)]" />}
+    icon={<Copy className="size-[var(--icon-8)]" />}
     iconOnly={Boolean(usage)}
     size="sm"
     tooltip={Boolean(usage)}

@@ -1172,7 +1172,7 @@ test('tool details hide previews, retain batch timing, reveal the caret on hover
     await expect(text).toHaveCSS('font-weight', '400')
     const colors = await text.evaluate((e) => ({
       actual: getComputedStyle(e).color,
-      token: getComputedStyle(e).getPropertyValue('--vds-text-tertiary').trim(),
+      token: getComputedStyle(e).getPropertyValue('--text-tertiary').trim(),
     }))
     assert.ok(colors.actual && colors.token)
   }
@@ -1182,7 +1182,7 @@ test('tool details hide previews, retain batch timing, reveal the caret on hover
   await expect(durations.first()).toBeVisible()
   const typography = await durations.evaluateAll((elements) => {
     const probe = document.createElement('span')
-    probe.style.fontFamily = 'var(--vds-font-main)'
+    probe.style.fontFamily = 'var(--font-main)'
     document.body.append(probe)
     const expectedFamily = getComputedStyle(probe).fontFamily
     probe.remove()

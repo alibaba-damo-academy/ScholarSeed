@@ -122,8 +122,8 @@ export function UpdateAction({ state, onAction, ...props }: UpdateActionProps): 
           aria-labelledby={titleId}
           aria-describedby={descriptionId}
           data-testid="update-restart-confirmation"
-          className="!z-[var(--vds-z-update-confirmation)]"
-          overlayClassName="!z-[var(--vds-z-update-confirmation-overlay)]"
+          className="!z-[var(--z-update-confirmation)]"
+          overlayClassName="!z-[var(--z-update-confirmation-overlay)]"
         >
           <AlertDialogHeader>
             <AlertDialogTitle id={titleId}>{t('update.confirmRestartTitle')}</AlertDialogTitle>

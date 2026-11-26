@@ -41,10 +41,10 @@ export function Suggestions({
       <div
         data-testid="next-steps-card"
         aria-busy={busy}
-        className="grid min-w-0 gap-[var(--vds-space-2)]"
+        className="grid min-w-0 gap-[var(--space-2)]"
       >
-        <div className="flex min-w-0 items-center gap-[var(--vds-space-2)]">
-          <span className="text-[length:var(--vds-font-caption)] text-[var(--vds-text-secondary)]">
+        <div className="flex min-w-0 items-center gap-[var(--space-2)]">
+          <span className="text-[length:var(--font-caption)] text-[var(--text-secondary)]">
             {t('suggestions.title')}
           </span>
           {onDismiss ? (
@@ -58,13 +58,13 @@ export function Suggestions({
             />
           ) : null}
         </div>
-        <div className="flex min-w-0 flex-wrap gap-[var(--vds-space-2)]">
+        <div className="flex min-w-0 flex-wrap gap-[var(--space-2)]">
           {payload.options.map((option) => (
             <Button
               key={option.label}
               variant="secondary"
               size="sm"
-              className="!h-auto min-h-[var(--vds-control-height-sm)] max-w-full !whitespace-normal rounded-full text-left [overflow-wrap:anywhere]"
+              className="!h-auto min-h-[var(--control-height-sm)] max-w-full !whitespace-normal rounded-full text-left [overflow-wrap:anywhere]"
               disabled={!available || busy}
               onClick={() => void onSend(nextStepMessage(option))}
             >
@@ -85,7 +85,7 @@ export function Suggestions({
       <CardHeader>
         <CardTitle>{payload.title}</CardTitle>
       </CardHeader>
-      <CardContent className="grid gap-[var(--vds-space-3)]">
+      <CardContent className="grid gap-[var(--space-3)]">
         {payload.options.map((option) => (
           <Button
             key={option.label}

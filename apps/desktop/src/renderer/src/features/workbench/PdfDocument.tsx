@@ -244,7 +244,7 @@ function searchSnippet(text: string, query: string): React.ReactNode {
   return (
     <>
       {text.slice(0, matchIndex)}
-      <mark className="rounded-[var(--vds-radius-2)] bg-[var(--vds-brand-bg-light)] px-[var(--vds-space-half)] text-inherit">
+      <mark className="rounded-[var(--radius-2)] bg-[var(--brand-bg-light)] px-[var(--space-half)] text-inherit">
         {text.slice(matchIndex, matchEnd)}
       </mark>
       {text.slice(matchEnd)}
@@ -288,7 +288,7 @@ function EncryptedPdfState({
 
 function pdfSelectionBoundary(host: HTMLElement): SelectionBounds {
   const bounds = host.getBoundingClientRect()
-  const margin = parseFloat(getComputedStyle(host).getPropertyValue('--vds-pdf-selection-margin'))
+  const margin = parseFloat(getComputedStyle(host).getPropertyValue('--pdf-selection-margin'))
   return selectionSurfaceBoundary(
     {
       left: Math.max(0, bounds.left),
@@ -995,12 +995,19 @@ export function PdfDocument({
   useEffect(() => {
     if (!active || !passageRequest || !pageCount) return
     const page = pageNumber(passageRequest.page, pageCount)
-    const segments = passageRequest.segments?.filter((segment) => segment.page >= 1 && segment.page <= pageCount)
+    const segments = passageRequest.segments?.filter(
+      (segment) => segment.page >= 1 && segment.page <= pageCount
+    )
     const expected = segments?.length ? segments : [{ page, text: passageRequest.text }]
     let cancelled = false
     void Promise.all(expected.map((segment) => loadPage(segment.page))).then((loaded) => {
       const viewState = controller.getSnapshot().tabs[tabId]?.viewState
-      if (cancelled || !loaded.every(Boolean) || viewState?.[PDF_PASSAGE_REQUEST_KEY] !== passageRequest) return
+      if (
+        cancelled ||
+        !loaded.every(Boolean) ||
+        viewState?.[PDF_PASSAGE_REQUEST_KEY] !== passageRequest
+      )
+        return
       // Fit the target page before scrolling, especially when the old page has a comment rail.
       readingIntent.current = 0
       const next: Record<string, unknown> = { ...viewState, page }
@@ -1475,7 +1482,7 @@ export function PdfDocument({
           />
           <Divider
             orientation="vertical"
-            className="!self-center !min-h-0 !h-[var(--vds-lh-body-lv1)] [--vds-divider-margin-vertical:0_var(--vds-space-1)]"
+            className="!self-center !min-h-0 !h-[var(--lh-body-lv1)] [--divider-margin-vertical:0_var(--space-1)]"
           />
         </>
       ),
@@ -1515,7 +1522,7 @@ export function PdfDocument({
           }
         : {}),
       panel: commentFormOpen ? (
-        <div className="vds-selection-action-result !border-t-0 !gap-[var(--vds-space-3)] !p-[var(--vds-space-3)]">
+        <div className="vds-selection-action-result !border-t-0 !gap-[var(--space-3)] !p-[var(--space-3)]">
           <PdfCommentInput
             autoFocus
             aria-label={t('annotationContent')}
@@ -1556,7 +1563,7 @@ export function PdfDocument({
   const copyContribution = useMemo(
     () => ({
       actions: (
-        <div className="ml-auto flex shrink-0 items-center gap-[var(--vds-space-1)]">
+        <div className="ml-auto flex shrink-0 items-center gap-[var(--space-1)]">
           <CopyButton
             value={selectedText}
             iconOnly
@@ -1819,15 +1826,16 @@ export function PdfDocument({
     const elements = Array.from(host.querySelectorAll<HTMLElement>('.vds-pdf-page'))
     const userScroll = Date.now() < readingIntent.current
     if (userScroll && focus?.kind === 'passage') setFocus(undefined)
-    const page = focus?.kind === 'passage' && !userScroll
-      ? focus.page
-      : mostVisiblePage(
-          elements.map((element) => {
-            const { top, bottom } = element.getBoundingClientRect()
-            return { page: Number(element.dataset.page), top, bottom }
-          }),
-          host.getBoundingClientRect()
-        )
+    const page =
+      focus?.kind === 'passage' && !userScroll
+        ? focus.page
+        : mostVisiblePage(
+            elements.map((element) => {
+              const { top, bottom } = element.getBoundingClientRect()
+              return { page: Number(element.dataset.page), top, bottom }
+            }),
+            host.getBoundingClientRect()
+          )
     if (page && selectionDragSpan)
       setSelectionDragSpan((current) =>
         current && current.focus !== page ? { ...current, focus: page } : current
@@ -1837,12 +1845,7 @@ export function PdfDocument({
       scrollTop: host.scrollTop,
       scrollLeft: host.scrollLeft,
     }
-    readingObserver?.change(
-      'scroll',
-      readingPrevious.current,
-      position,
-      userScroll
-    )
+    readingObserver?.change('scroll', readingPrevious.current, position, userScroll)
     readingPrevious.current = position
     if (page && page !== readingRef.current?.page) update({ page })
     syncSelectionViewport()
@@ -1986,7 +1989,7 @@ export function PdfDocument({
       const handle = group.children[1] as HTMLElement | undefined
       const available = group.clientWidth - (handle?.offsetWidth ?? 0)
       const panelWidth = parseFloat(
-        getComputedStyle(group).getPropertyValue('--vds-layout-pdf-panel-width')
+        getComputedStyle(group).getPropertyValue('--layout-pdf-panel-width')
       )
       if (available <= 0 || !Number.isFinite(panelWidth)) return
       const percent = Math.min(100 - READING_SPLIT_MINIMUM, (panelWidth / available) * 100)
@@ -2284,7 +2287,7 @@ export function PdfDocument({
   return (
     <div
       ref={documentRef}
-      className="vds-pdf-document flex h-full min-h-0 flex-col !bg-[var(--vds-bg-gray-default)] text-[var(--text-1)]"
+      className="vds-pdf-document flex h-full min-h-0 flex-col !bg-[var(--bg-gray-default)] text-[var(--legacy-text-1)]"
       data-pdf-active={active}
       data-shortcut-scope="pdf"
       data-testid="pdf-document"
@@ -2304,19 +2307,19 @@ export function PdfDocument({
             <div
               aria-label={t('figureRegion')}
               style={cropBox}
-              className="pointer-events-none fixed z-[var(--vds-z-popover)] border-2 border-[var(--vds-brand-default)]"
+              className="pointer-events-none fixed z-[var(--z-popover)] border-2 border-[var(--brand-default)]"
             />
           )}
           <div
-            className="vds-pdf-tools [&_.vds-icon-button]:!size-[var(--vds-control-height-md)] [&_.vds-icon-button]:!min-w-[var(--vds-control-height-md)] [&_.vds-icon-button>span]:!text-[var(--vds-icon-outline-default)] [&_svg]:!text-[var(--vds-icon-outline-default)] [&_.iconfont]:!text-[var(--vds-icon-outline-default)] relative flex min-h-[var(--vds-library-toolbar-height)] flex-wrap items-center gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-default)] px-[var(--vds-space-4)] py-[var(--vds-space-2)] text-[length:var(--vds-pdf-selection-font-size)]"
+            className="vds-pdf-tools [&_.vds-icon-button]:!size-[var(--control-height-md)] [&_.vds-icon-button]:!min-w-[var(--control-height-md)] [&_.vds-icon-button>span]:!text-[var(--icon-outline-default)] [&_svg]:!text-[var(--icon-outline-default)] [&_.iconfont]:!text-[var(--icon-outline-default)] relative flex min-h-[var(--library-toolbar-height)] flex-wrap items-center gap-[var(--space-2)] border-b border-[var(--divider-default)] bg-[var(--bg-gray-default)] px-[var(--space-4)] py-[var(--space-2)] text-[length:var(--pdf-selection-font-size)]"
             role="toolbar"
             aria-label={t('pdfToolbar.toolbar')}
           >
-            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-center gap-[var(--vds-toolbar-icon-gap)] px-[calc(var(--vds-control-height-md)*2+var(--vds-space-2))]">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-center gap-[var(--toolbar-icon-gap)] px-[calc(var(--control-height-md)*2+var(--space-2))]">
               <Tooltip
                 portalled
                 content={t('pdfToolbar.directory')}
-                className="!absolute left-[var(--vds-space-3)] top-[var(--vds-space-2)]"
+                className="!absolute left-[var(--space-3)] top-[var(--space-2)]"
               >
                 <IconButton
                   label={t('pdfToolbar.directory')}
@@ -2325,7 +2328,7 @@ export function PdfDocument({
                   size="sm"
                   variant="ghostIcon"
                   data-testid="pdf-sidebar-toggle"
-                  className="hover:!text-[var(--vds-text-secondary)] aria-pressed:!text-[var(--vds-text-primary)] hover:[&_svg]:!text-[var(--vds-text-secondary)] aria-pressed:[&_svg]:!text-[var(--vds-text-primary)] aria-pressed:hover:!text-[var(--vds-text-primary)] aria-pressed:hover:[&_svg]:!text-[var(--vds-text-primary)]"
+                  className="hover:!text-[var(--text-secondary)] aria-pressed:!text-[var(--text-primary)] hover:[&_svg]:!text-[var(--text-secondary)] aria-pressed:[&_svg]:!text-[var(--text-primary)] aria-pressed:hover:!text-[var(--text-primary)] aria-pressed:hover:[&_svg]:!text-[var(--text-primary)]"
                   aria-pressed={sidebar}
                   onClick={toggleNavigation}
                 />
@@ -2369,7 +2372,7 @@ export function PdfDocument({
               />
               <Divider
                 orientation="vertical"
-                className="!self-center !min-h-0 !h-[var(--vds-lh-body-lv1)] [--vds-divider-margin-vertical:0_var(--vds-space-2)]"
+                className="!self-center !min-h-0 !h-[var(--lh-body-lv1)] [--divider-margin-vertical:0_var(--space-2)]"
               />
               <IconButton
                 label={t('pdfToolbar.previousPage')}
@@ -2385,7 +2388,7 @@ export function PdfDocument({
                 onClick={() => navigate(currentPage - 1, true)}
               />
               <Input
-                className="!h-[var(--vds-control-height-sm)] !w-[var(--vds-pdf-page-number-width)] !px-0 text-center tabular-nums"
+                className="!h-[var(--control-height-sm)] !w-[var(--pdf-page-number-width)] !px-0 text-center tabular-nums"
                 size="sm"
                 aria-label={t('pdfToolbar.pageNumber')}
                 data-testid="pdf-page-input"
@@ -2404,7 +2407,7 @@ export function PdfDocument({
                   setPageInput(String(target))
                 }}
               />
-              <span className="whitespace-nowrap text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] [font-weight:var(--vds-fw-regular)] text-[var(--vds-text-tertiary)] tabular-nums">
+              <span className="whitespace-nowrap text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] [font-weight:var(--fw-regular)] text-[var(--text-tertiary)] tabular-nums">
                 / {pageCount || '…'}
               </span>
               <IconButton
@@ -2418,22 +2421,22 @@ export function PdfDocument({
               />
               <Divider
                 orientation="vertical"
-                className="!self-center !min-h-0 !h-[var(--vds-lh-body-lv1)] [--vds-divider-margin-vertical:0_var(--vds-space-2)]"
+                className="!self-center !min-h-0 !h-[var(--lh-body-lv1)] [--divider-margin-vertical:0_var(--space-2)]"
               />
               <span
                 {...documentSelectionInteractionProps}
-                className="inline-flex items-center gap-[var(--vds-toolbar-icon-gap)] [&>[data-pdf-annotation-tools]]:order-first"
+                className="inline-flex items-center gap-[var(--toolbar-icon-gap)] [&>[data-pdf-annotation-tools]]:order-first"
               >
                 {analysis.toolbar}
                 {analysis.toolbar && (
                   <Divider
                     orientation="vertical"
                     data-testid="pdf-selection-toolbar-divider"
-                    className="!self-center !min-h-0 !h-[var(--vds-lh-body-lv1)] [--vds-divider-margin-vertical:0_var(--vds-space-2)]"
+                    className="!self-center !min-h-0 !h-[var(--lh-body-lv1)] [--divider-margin-vertical:0_var(--space-2)]"
                   />
                 )}
                 {translationBackend ? (
-                  <span className="inline-flex items-center gap-[var(--vds-space-2)] whitespace-nowrap">
+                  <span className="inline-flex items-center gap-[var(--space-2)] whitespace-nowrap">
                     <Switch
                       data-testid="pdf-selection-toolbar"
                       label={translationText('toolbar')}
@@ -2441,7 +2444,7 @@ export function PdfDocument({
                       disabled={selectionToolbarDisabled}
                       onCheckedChange={setSelectionToolbarEnabled}
                     />
-                    <span className="font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)]">
+                    <span className="font-[var(--fw-regular)] text-[var(--text-secondary)]">
                       {translationText('toolbar')}
                     </span>
                   </span>
@@ -2452,7 +2455,7 @@ export function PdfDocument({
                       onPressedChange={setSelectionToolbarEnabled}
                       aria-label={t('selectionToolbar')}
                       data-testid="pdf-selection-toolbar-toggle"
-                      className="!text-[length:var(--vds-pdf-selection-font-size)]"
+                      className="!text-[length:var(--pdf-selection-font-size)]"
                       size="sm"
                     >
                       {t('selectionToolbar')}
@@ -2481,7 +2484,7 @@ export function PdfDocument({
               </span>
               <TranslationPreferenceStatus showProgress={false} />
             </div>
-            <div className="absolute right-[var(--vds-space-4)] top-[var(--vds-space-2)] flex items-center gap-[var(--vds-space-2)]">
+            <div className="absolute right-[var(--space-4)] top-[var(--space-2)] flex items-center gap-[var(--space-2)]">
               <Tooltip portalled content={translationText('settingsButton')} side="bottom">
                 <IconButton
                   size="sm"
@@ -2539,7 +2542,7 @@ export function PdfDocument({
           </div>
           {(loadError !== null || (sidecar && sidecar.source_state !== 'available')) && (
             <div
-              className="px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] [overflow-wrap:anywhere]"
+              className="px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--font-body-lv1)] [overflow-wrap:anywhere]"
               role="status"
             >
               {loadError?.kind === PDF_LOAD_FAILURE_KIND.unknown
@@ -2570,27 +2573,27 @@ export function PdfDocument({
               <ResizablePanel
                 minSize={readingPanelOpen && !readingPanelExpanded ? READING_SPLIT_MINIMUM : 0}
                 maxSize={100}
-                className="relative flex min-h-0 min-w-0 overflow-hidden !p-0 bg-[var(--vds-bg-gray-default)]"
+                className="relative flex min-h-0 min-w-0 overflow-hidden !p-0 bg-[var(--bg-gray-default)]"
               >
                 {sidebar && (
                   <ResizablePanel
-                    className="pointer-events-none! absolute inset-y-0 left-0 z-[var(--vds-z-surface-panel)] !rounded-none !border-0 [&>button]:pointer-events-auto! [&>div:first-child]:pointer-events-auto! [&>div:first-child]:overflow-hidden! [&>div:last-child]:pointer-events-none!"
+                    className="pointer-events-none! absolute inset-y-0 left-0 z-[var(--z-surface-panel)] !rounded-none !border-0 [&>button]:pointer-events-auto! [&>div:first-child]:pointer-events-auto! [&>div:first-child]:overflow-hidden! [&>div:last-child]:pointer-events-none!"
                     data-testid="pdf-navigation-resizable"
                     leftPanel={
                       <aside
-                        className="vds-pdf-sidebar box-border h-full w-full min-w-0 overflow-x-hidden! overflow-y-auto! p-0! bg-[var(--vds-bg-gray-default)]! [&_nav]:flex [&_nav]:flex-col [&_nav]:items-center [&_nav]:gap-[var(--vds-space-2)] [&_nav]:pt-[var(--vds-space-3)]"
+                        className="vds-pdf-sidebar box-border h-full w-full min-w-0 overflow-x-hidden! overflow-y-auto! p-0! bg-[var(--bg-gray-default)]! [&_nav]:flex [&_nav]:flex-col [&_nav]:items-center [&_nav]:gap-[var(--space-2)] [&_nav]:pt-[var(--space-3)]"
                         aria-label={t('navigation')}
                       >
                         <Tabs
-                          className="h-full min-h-0 !gap-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden [&>[role=tablist]]:!pt-[var(--vds-space-4)]"
+                          className="h-full min-h-0 !gap-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden [&>[role=tablist]]:!pt-[var(--space-4)]"
                           value={sidebarTab}
                           onValueChange={(value) => update({ sidebarTab: value })}
                         >
-                          <TabsList className="h-auto! w-full min-w-0 justify-start! gap-[var(--vds-space-1)]! rounded-none! border-b! border-solid! border-[var(--vds-divider-default)]! bg-transparent! px-[var(--vds-space-3)]! py-[var(--vds-space-2)]! [&>span[aria-hidden=true]]:hidden! [&_button[role=tab]]:!size-[var(--vds-control-height-md)] [&_button[role=tab]]:!rounded-[var(--vds-radius-4)] [&_button[role=tab]]:!p-0 [&_button[role=tab]_svg]:!size-[var(--vds-icon-7)] [&_button[role=tab]]:data-[state=active]:bg-[var(--vds-other-overlay-2)] [&_button[role=tab]]:data-[state=active]:text-[var(--vds-text-primary)]">
+                          <TabsList className="h-auto! w-full min-w-0 justify-start! gap-[var(--space-1)]! rounded-none! border-b! border-solid! border-[var(--divider-default)]! bg-transparent! px-[var(--space-3)]! py-[var(--space-2)]! [&>span[aria-hidden=true]]:hidden! [&_button[role=tab]]:!size-[var(--control-height-md)] [&_button[role=tab]]:!rounded-[var(--radius-4)] [&_button[role=tab]]:!p-0 [&_button[role=tab]_svg]:!size-[var(--icon-7)] [&_button[role=tab]]:data-[state=active]:bg-[var(--other-overlay-2)] [&_button[role=tab]]:data-[state=active]:text-[var(--text-primary)]">
                             <TabsTrigger
                               value="outline"
                               aria-label={t('outlineTab')}
-                              className="min-w-0 flex-none px-[var(--vds-space-2)]! whitespace-nowrap"
+                              className="min-w-0 flex-none px-[var(--space-2)]! whitespace-nowrap"
                             >
                               <Tooltip
                                 portalled
@@ -2606,7 +2609,7 @@ export function PdfDocument({
                             <TabsTrigger
                               value="pages"
                               aria-label={t('pagesTab')}
-                              className="min-w-0 flex-none px-[var(--vds-space-2)]! whitespace-nowrap"
+                              className="min-w-0 flex-none px-[var(--space-2)]! whitespace-nowrap"
                             >
                               <Tooltip
                                 portalled
@@ -2623,7 +2626,7 @@ export function PdfDocument({
                               value="annotations"
                               data-testid="pdf-annotations-tab"
                               aria-label={t('pdfAnnotation.records')}
-                              className="min-w-0 flex-none px-[var(--vds-space-2)]! whitespace-nowrap"
+                              className="min-w-0 flex-none px-[var(--space-2)]! whitespace-nowrap"
                             >
                               <Tooltip
                                 portalled
@@ -2639,7 +2642,7 @@ export function PdfDocument({
                             <TabsTrigger
                               value="search"
                               aria-label={t('searchTab')}
-                              className="ml-auto min-w-0 flex-none px-[var(--vds-space-2)]! whitespace-nowrap"
+                              className="ml-auto min-w-0 flex-none px-[var(--space-2)]! whitespace-nowrap"
                             >
                               <Icon name="search" size={15} />
                               <span className="sr-only">{t('searchTab')}</span>
@@ -2647,13 +2650,13 @@ export function PdfDocument({
                           </TabsList>
                           <TabsContent
                             value="outline"
-                            className="min-h-0 overflow-x-hidden overflow-y-auto !p-[var(--vds-space-3)] [&_nav]:!pt-0"
+                            className="min-h-0 overflow-x-hidden overflow-y-auto !p-[var(--space-3)] [&_nav]:!pt-0"
                           >
                             {!outline.length && (
                               <EmptyState
                                 variant="compact"
                                 title={t('noOutline')}
-                                className="h-full [&>div>div]:text-[length:var(--vds-font-body-lv1)] [&>div>div]:leading-[var(--vds-lh-body-lv1)]"
+                                className="h-full [&>div>div]:text-[length:var(--font-body-lv1)] [&>div>div]:leading-[var(--lh-body-lv1)]"
                               />
                             )}
                             <PdfOutline items={outline} onNavigate={navigate} />
@@ -2662,7 +2665,7 @@ export function PdfDocument({
                             value="pages"
                             className="min-h-0 overflow-x-hidden overflow-y-auto"
                           >
-                            <nav aria-label={t('thumbnails')} className="!gap-[var(--vds-space-3)]">
+                            <nav aria-label={t('thumbnails')} className="!gap-[var(--space-3)]">
                               {pageNumbers.map((number) => (
                                 <Button
                                   key={number}
@@ -2673,8 +2676,8 @@ export function PdfDocument({
                                   aria-current={currentPage === number ? 'page' : undefined}
                                   onClick={() => navigate(number, true)}
                                 >
-                                  <span className="vds-pdf-thumbnail grid !gap-[var(--vds-space-2)] text-center">
-                                    <span className="flex h-[var(--vds-pdf-thumbnail-height)] w-[var(--vds-pdf-thumbnail-width)] items-center justify-center overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)]">
+                                  <span className="vds-pdf-thumbnail grid !gap-[var(--space-2)] text-center">
+                                    <span className="flex h-[var(--pdf-thumbnail-height)] w-[var(--pdf-thumbnail-width)] items-center justify-center overflow-hidden rounded-[var(--radius-4)] border border-[var(--border-default)] bg-[var(--bg-white-default)]">
                                       <PdfPageSlot
                                         estimatedSize={estimatedPageSize}
                                         fonts={fonts}
@@ -2732,7 +2735,7 @@ export function PdfDocument({
                           </TabsContent>
                           <TabsContent
                             value="search"
-                            className="min-h-0 overflow-hidden !p-[var(--vds-space-3)]"
+                            className="min-h-0 overflow-hidden !p-[var(--space-3)]"
                           >
                             <div
                               role="search"
@@ -2751,7 +2754,7 @@ export function PdfDocument({
                               />
                               <span
                                 role="status"
-                                className="py-[var(--vds-space-3)] text-center text-xs text-[var(--text-3)]"
+                                className="py-[var(--space-3)] text-center text-xs text-[var(--legacy-text-3)]"
                               >
                                 {query.trim()
                                   ? searching
@@ -2796,7 +2799,7 @@ export function PdfDocument({
                                   <EmptyState
                                     variant="compact"
                                     title={hasText ? t('noMatches') : t('noText')}
-                                    className="h-full [&>div>div]:text-[length:var(--vds-font-body-lv1)] [&>div>div]:leading-[var(--vds-lh-body-lv1)]"
+                                    className="h-full [&>div>div]:text-[length:var(--font-body-lv1)] [&>div>div]:leading-[var(--lh-body-lv1)]"
                                   />
                                 ) : null}
                                 {hits.map((hit, index) => (
@@ -2838,14 +2841,14 @@ export function PdfDocument({
                   <div
                     data-testid="pdf-citation-navigation"
                     ref={citationNavigationRef}
-                    className="pointer-events-none absolute inset-x-[var(--vds-space-4)] top-[var(--vds-space-4)] z-[var(--vds-z-local-top)] flex justify-end"
+                    className="pointer-events-none absolute inset-x-[var(--space-4)] top-[var(--space-4)] z-[var(--z-local-top)] flex justify-end"
                     style={{
-                      left: sidebar ? `calc(${navigationWidth}px + var(--vds-space-4))` : undefined,
+                      left: sidebar ? `calc(${navigationWidth}px + var(--space-4))` : undefined,
                     }}
                   >
                     <FloatingToolbar
                       label={t('citationNavigation')}
-                      className="pointer-events-auto max-w-full [&>[role=toolbar]]:flex-wrap [&>[role=toolbar]]:justify-center [&>[role=toolbar]]:gap-[var(--vds-space-2)]"
+                      className="pointer-events-auto max-w-full [&>[role=toolbar]]:flex-wrap [&>[role=toolbar]]:justify-center [&>[role=toolbar]]:gap-[var(--space-2)]"
                       actions={
                         <>
                           <Button
@@ -2854,7 +2857,7 @@ export function PdfDocument({
                             className="min-w-0 max-w-full"
                             aria-label={t('previousEvidence')}
                             icon={
-                              <ArrowUp className="size-[var(--vds-icon-7)] text-[var(--vds-icon-outline-default)]" />
+                              <ArrowUp className="size-[var(--icon-7)] text-[var(--icon-outline-default)]" />
                             }
                             disabled={citationTargetIndex <= 0}
                             onClick={() => {
@@ -2867,7 +2870,7 @@ export function PdfDocument({
                           <EllipsisText
                             tooltipPortalled
                             wrapperClassName="max-w-full"
-                            className="text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)] tabular-nums"
+                            className="text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] text-[var(--text-secondary)] tabular-nums"
                           >
                             {citationTargetIndex < 0
                               ? t('evidenceCount', { total: citationTargets.length })
@@ -2879,7 +2882,7 @@ export function PdfDocument({
                             className="min-w-0 max-w-full"
                             aria-label={t('nextEvidence')}
                             icon={
-                              <ArrowDown className="size-[var(--vds-icon-7)] text-[var(--vds-icon-outline-default)]" />
+                              <ArrowDown className="size-[var(--icon-7)] text-[var(--icon-outline-default)]" />
                             }
                             disabled={citationTargetIndex === citationTargets.length - 1}
                             onClick={() => {
@@ -2897,11 +2900,11 @@ export function PdfDocument({
                 <div
                   ref={viewportRef}
                   data-ob="pdf-viewport"
-                  className={`vds-pdf-pages min-h-0 min-w-0 flex-1 overflow-auto bg-transparent px-[var(--vds-space-4)] pt-[var(--vds-space-4)] pb-[var(--vds-pdf-reading-bottom-inset)] [overflow-anchor:none] [scrollbar-gutter:stable_both-edges]${analysis.figure ? ' cursor-crosshair' : ''}`}
+                  className={`vds-pdf-pages min-h-0 min-w-0 flex-1 overflow-auto bg-transparent px-[var(--space-4)] pt-[var(--space-4)] pb-[var(--pdf-reading-bottom-inset)] [overflow-anchor:none] [scrollbar-gutter:stable_both-edges]${analysis.figure ? ' cursor-crosshair' : ''}`}
                   style={{
                     marginLeft: sidebar ? `${navigationWidth}px` : undefined,
                     paddingTop: citationNavigationHeight
-                      ? `calc(${citationNavigationHeight}px + var(--vds-space-4) * 2)`
+                      ? `calc(${citationNavigationHeight}px + var(--space-4) * 2)`
                       : undefined,
                   }}
                   onWheelCapture={(event) => {
@@ -2995,10 +2998,10 @@ export function PdfDocument({
                 >
                   <div
                     data-testid="pdf-pages-track"
-                    className={`box-border min-h-full${rightPanelOpen && !readingPanelOpen && !activeDocumentPanel?.floating ? ' min-w-[calc(100%+var(--vds-layout-pdf-panel-width))] pr-[var(--vds-layout-pdf-panel-width)]' : ' min-w-full'}`}
+                    className={`box-border min-h-full${rightPanelOpen && !readingPanelOpen && !activeDocumentPanel?.floating ? ' min-w-[calc(100%+var(--layout-pdf-panel-width))] pr-[var(--layout-pdf-panel-width)]' : ' min-w-full'}`}
                   >
                     {!pageCount && loadError === null && (
-                      <div className="px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] [overflow-wrap:anywhere]">
+                      <div className="px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--font-body-lv1)] [overflow-wrap:anywhere]">
                         {t('loading')}
                       </div>
                     )}
@@ -3087,7 +3090,7 @@ export function PdfDocument({
                       )
                       return analysis.translationOpen ? (
                         <div
-                          className="relative mx-auto mb-[var(--vds-space-4)] grid w-max items-start shadow-[var(--vds-shadow-2-center)] before:pointer-events-none before:absolute before:inset-y-0 before:left-[var(--pdf-source-page-width)] before:z-[var(--vds-z-content)] before:w-[var(--vds-border-width-1)] before:bg-[var(--vds-divider-default)] before:content-[''] [&>.vds-pdf-page-frame]:m-0 [&_.vds-pdf-page]:![box-shadow:none]"
+                          className="relative mx-auto mb-[var(--space-4)] grid w-max items-start shadow-[var(--shadow-2-center)] before:pointer-events-none before:absolute before:inset-y-0 before:left-[var(--pdf-source-page-width)] before:z-[var(--z-content)] before:w-[var(--border-width-1)] before:bg-[var(--divider-default)] before:content-[''] [&>.vds-pdf-page-frame]:m-0 [&_.vds-pdf-page]:![box-shadow:none]"
                           data-page-pair={number}
                           data-testid={`pdf-page-pair-${number}`}
                           key={number}
@@ -3104,7 +3107,7 @@ export function PdfDocument({
                             aria-valuemin={PDF_TRANSLATION_MIN_RATIO * PERCENTAGE_TOTAL}
                             aria-valuemax={PDF_TRANSLATION_MAX_RATIO * PERCENTAGE_TOTAL}
                             aria-valuenow={Math.round(translationRatio * PERCENTAGE_TOTAL)}
-                            className="!absolute inset-y-0 left-[var(--pdf-source-page-width)] z-[var(--vds-z-local-control)] !h-auto !w-[var(--vds-space-2)] -translate-x-1/2 bg-transparent! before:invisible hover:before:visible focus-visible:before:visible data-[resizing=true]:before:visible"
+                            className="!absolute inset-y-0 left-[var(--pdf-source-page-width)] z-[var(--z-local-control)] !h-auto !w-[var(--space-2)] -translate-x-1/2 bg-transparent! before:invisible hover:before:visible focus-visible:before:visible data-[resizing=true]:before:visible"
                             data-testid={`pdf-translation-resize-${number}`}
                             onResizeStart={() => {
                               translationResize.current = {
@@ -3150,7 +3153,7 @@ export function PdfDocument({
                 aria-label={t('reading.resize')}
                 className={
                   readingPanelOpen && !readingPanelExpanded
-                    ? '[&:not(:hover):not(:focus-visible):not([data-resizing=true])]:!bg-transparent [&:not(:hover):not(:focus-visible):not([data-resizing=true])]:[background:linear-gradient(var(--vds-divider-default),var(--vds-divider-default))_center/var(--vds-border-width-1)_100%_no-repeat]'
+                    ? '[&:not(:hover):not(:focus-visible):not([data-resizing=true])]:!bg-transparent [&:not(:hover):not(:focus-visible):not([data-resizing=true])]:[background:linear-gradient(var(--divider-default),var(--divider-default))_center/var(--border-width-1)_100%_no-repeat]'
                     : 'hidden'
                 }
               />
@@ -3167,7 +3170,7 @@ export function PdfDocument({
               <nav
                 aria-label={t('pdfToolbar.toolbar')}
                 data-ob="pdf-tools"
-                className={`flex w-[var(--vds-layout-pdf-rail-width)] flex-none flex-col items-center gap-[var(--vds-space-2)] border-l border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-default)] px-[var(--vds-space-4)] py-[var(--vds-space-4)] [&_button]:!size-[var(--vds-control-height-md)] [&_button]:!shrink-0 [&_button]:!p-0 ${analysis.expandedSelectionResult ? 'invisible' : ''}`}
+                className={`flex w-[var(--layout-pdf-rail-width)] flex-none flex-col items-center gap-[var(--space-2)] border-l border-[var(--divider-default)] bg-[var(--bg-gray-default)] px-[var(--space-4)] py-[var(--space-4)] [&_button]:!size-[var(--control-height-md)] [&_button]:!shrink-0 [&_button]:!p-0 ${analysis.expandedSelectionResult ? 'invisible' : ''}`}
               >
                 {documentPanelActions('start')}
                 {analysis.railActions}
@@ -3177,7 +3180,7 @@ export function PdfDocument({
             {analysis.expandedSelectionResult && (
               <div
                 data-testid="pdf-selection-result-expanded"
-                className="absolute inset-0 z-[var(--vds-z-surface-panel)] flex min-h-0 flex-col bg-[var(--vds-bg-white-default)]"
+                className="absolute inset-0 z-[var(--z-surface-panel)] flex min-h-0 flex-col bg-[var(--bg-white-default)]"
               >
                 {analysis.expandedSelectionResult}
               </div>

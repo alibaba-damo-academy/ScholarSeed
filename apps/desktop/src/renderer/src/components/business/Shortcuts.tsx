@@ -225,7 +225,7 @@ const GROUP_MESSAGE_KEYS = {
   pdf: 'groups.pdf',
 } as const
 
-const SETTINGS_CONTENT_CLASS_NAME = 'mx-auto w-full max-w-[var(--vds-settings-content-width)]'
+const SETTINGS_CONTENT_CLASS_NAME = 'mx-auto w-full max-w-[var(--settings-content-width)]'
 const SHORTCUT_GROUPS: readonly {
   id: 'markdown' | 'code' | 'pdf'
   scopes: readonly ShortcutScope[]
@@ -322,37 +322,37 @@ export function Shortcuts(): React.JSX.Element {
               key={group.id}
               title={group.label}
             >
-              <Card padding="none" className="!rounded-[var(--vds-settings-shortcut-card-radius)]">
-                <ul className="m-0 list-none divide-y divide-[var(--vds-divider-menu)] p-0">
+              <Card padding="none" className="!rounded-[var(--settings-shortcut-card-radius)]">
+                <ul className="m-0 list-none divide-y divide-[var(--divider-menu)] p-0">
                   {group.shortcuts.map((shortcut) => {
                     const text = shortcutText(shortcut, t)
                     const bindings = effectiveShortcutBindings(shortcut.id, state.shortcutOverrides)
                     return (
                       <li
-                        className="flex min-w-0 flex-wrap items-center justify-between gap-[var(--vds-layout-control-gap)] px-[var(--vds-space-4)] py-[var(--vds-space-3)]"
+                        className="flex min-w-0 flex-wrap items-center justify-between gap-[var(--layout-control-gap)] px-[var(--space-4)] py-[var(--space-3)]"
                         data-shortcut-id={shortcut.id}
                         key={shortcut.id}
                       >
-                        <span className="grid min-w-0 flex-1 gap-[var(--vds-space-1)]">
-                          <span className="font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
+                        <span className="grid min-w-0 flex-1 gap-[var(--space-1)]">
+                          <span className="font-[var(--fw-medium)] text-[var(--text-primary)]">
                             {text.title}
                           </span>
-                          <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
+                          <span className="text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)]">
                             {text.description}
                           </span>
                         </span>
-                        <span className="flex shrink-0 items-center gap-[var(--vds-space-1)]">
+                        <span className="flex shrink-0 items-center gap-[var(--space-1)]">
                           {bindings.length ? (
                             bindings.map((binding) => (
                               <kbd
-                                className="rounded-[var(--vds-radius-2)] border border-[var(--vds-divider-default)] bg-[var(--vds-surface-muted)] px-[var(--vds-space-2)] py-[var(--vds-space-1)] font-[var(--vds-font-mono)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-primary)] shadow-[var(--vds-shadow-1-center)]"
+                                className="rounded-[var(--radius-2)] border border-[var(--divider-default)] bg-[var(--surface-muted)] px-[var(--space-2)] py-[var(--space-1)] font-[var(--font-code)] text-[length:var(--font-caption)] leading-[var(--lh-caption)] text-[var(--text-primary)] shadow-[var(--shadow-1-center)]"
                                 key={`${binding.modifiers.join('-')}-${binding.key}`}
                               >
                                 {formatShortcut(binding, platform)}
                               </kbd>
                             ))
                           ) : (
-                            <span className="text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]">
+                            <span className="text-[length:var(--font-caption)] text-[var(--text-tertiary)]">
                               {t('unassigned')}
                             </span>
                           )}
@@ -395,7 +395,7 @@ export function Shortcuts(): React.JSX.Element {
           </DialogHeader>
           <Button
             autoFocus
-            className="min-h-[var(--vds-control-height-lg)] w-full justify-center font-[var(--vds-font-mono)]"
+            className="min-h-[var(--control-height-lg)] w-full justify-center font-[var(--font-code)]"
             data-testid="shortcut-recorder"
             onKeyDown={(event) => {
               if (event.key === 'Escape') return
@@ -411,7 +411,7 @@ export function Shortcuts(): React.JSX.Element {
           </Button>
           {recordingInvalid ? (
             <p
-              className="m-0 text-[length:var(--vds-font-caption)] text-[var(--vds-error-text-primary)]"
+              className="m-0 text-[length:var(--font-caption)] text-[var(--error-text-primary)]"
               role="alert"
             >
               {t('editor.invalid', { primary: platform === 'mac' ? 'Command' : 'Control' })}
@@ -419,7 +419,7 @@ export function Shortcuts(): React.JSX.Element {
           ) : null}
           {conflicts.length ? (
             <p
-              className="m-0 text-[length:var(--vds-font-caption)] text-[var(--vds-error-text-primary)]"
+              className="m-0 text-[length:var(--font-caption)] text-[var(--error-text-primary)]"
               role="alert"
             >
               {t('editor.conflict', {

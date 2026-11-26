@@ -155,12 +155,12 @@ function GenerateNote({
           <Button
             className={
               placement === 'panel'
-                ? 'min-h-[var(--vds-control-height-sm)] min-w-0 flex-1 !whitespace-normal'
+                ? 'min-h-[var(--control-height-sm)] min-w-0 flex-1 !whitespace-normal'
                 : 'w-full'
             }
             variant={placement === 'panel' ? 'secondary' : 'primary'}
             size={placement === 'panel' ? 'content' : 'md'}
-            icon={<WandSparkles className="size-[var(--vds-icon-8)]" />}
+            icon={<WandSparkles className="size-[var(--icon-8)]" />}
             disabled={generationDisabled}
             data-testid={
               placement === 'panel' ? 'reader-generate-note' : 'annotations-generate-note'
@@ -173,15 +173,15 @@ function GenerateNote({
       <DialogPortal>
         <DialogContent
           headerLayout="aligned"
-          className="flex min-h-0 flex-col overflow-hidden !gap-[var(--vds-space-3)] !px-[var(--vds-space-5)] !py-[var(--vds-space-3)] !bg-[var(--vds-bg-gray-light-default)]"
+          className="flex min-h-0 flex-col overflow-hidden !gap-[var(--space-3)] !px-[var(--space-5)] !py-[var(--space-3)] !bg-[var(--bg-gray-light-default)]"
           data-testid="note-generation-dialog"
         >
           <DialogHeader>
             <DialogTitle>{t('generation.action')}</DialogTitle>
             <DialogDescription className="sr-only">{t('generation.description')}</DialogDescription>
           </DialogHeader>
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-[var(--vds-space-3)]">
-            <div className="flex items-center gap-[var(--vds-space-2)]">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-[var(--space-3)]">
+            <div className="flex items-center gap-[var(--space-2)]">
               <Checkbox
                 label={t('generation.all')}
                 checked={
@@ -195,12 +195,12 @@ function GenerateNote({
                   setChosen(new Set(checked ? marks.map((mark) => mark.id) : []))
                 }
               />
-              <span className="text-[var(--vds-text-tertiary)]">
+              <span className="text-[var(--text-tertiary)]">
                 {t('generation.selected', { count: chosen.size })}
               </span>
             </div>
-            <div className="flex items-center gap-[var(--vds-space-2)]">
-              <span className="text-[var(--vds-text-tertiary)]">{t('generation.model')}</span>
+            <div className="flex items-center gap-[var(--space-2)]">
+              <span className="text-[var(--text-tertiary)]">{t('generation.model')}</span>
               <ModelMenu
                 compact
                 variant="outline"
@@ -214,11 +214,11 @@ function GenerateNote({
           </div>
           <ScrollArea
             overlay
-            className="flex min-h-0 max-h-[var(--vds-dialog-list-max-height)] flex-1 flex-col -mr-[var(--vds-space-5)]"
-            viewportClassName="min-h-0 flex-1 pr-[var(--vds-space-5)]"
+            className="flex min-h-0 max-h-[var(--dialog-list-max-height)] flex-1 flex-col -mr-[var(--space-5)]"
+            viewportClassName="min-h-0 flex-1 pr-[var(--space-5)]"
             shadow={false}
           >
-            <div className="flex flex-col gap-[var(--vds-space-3)]">
+            <div className="flex flex-col gap-[var(--space-3)]">
               {marks.map((mark) => {
                 const MarkIcon = ICONS[mark.style]
                 const comments =
@@ -227,7 +227,7 @@ function GenerateNote({
                 return (
                   <div
                     key={mark.id}
-                    className="flex items-start gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] bg-[var(--vds-bg-component)] px-[var(--vds-space-3)] pb-[var(--vds-space-3)] pt-[var(--vds-space-2)]"
+                    className="flex items-start gap-[var(--space-2)] rounded-[var(--radius-4)] border border-[var(--divider-default)] bg-[var(--bg-component)] px-[var(--space-3)] pb-[var(--space-3)] pt-[var(--space-2)]"
                   >
                     <Checkbox
                       aria-label={`${label} ${mark.style === 'comment' ? (comments[0]?.body ?? '') : mark.text}`}
@@ -242,7 +242,7 @@ function GenerateNote({
                       }
                     />
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-[var(--vds-space-2)] text-[var(--vds-text-tertiary)]">
+                      <div className="flex items-center justify-between gap-[var(--space-2)] text-[var(--text-tertiary)]">
                         <span>{label}</span>
                         <span>
                           <MarkIcon size={14} />
@@ -250,7 +250,7 @@ function GenerateNote({
                       </div>
                       {mark.style !== 'comment' ? (
                         <p
-                          className="mb-0 mt-[var(--vds-space-2)] line-clamp-2 border-l-[length:var(--vds-border-width-2)] border-[var(--pdf-mark-color)] pl-[var(--vds-space-2)] text-[var(--vds-text-tertiary)]"
+                          className="mb-0 mt-[var(--space-2)] line-clamp-2 border-l-[length:var(--border-width-2)] border-[var(--pdf-mark-color)] pl-[var(--space-2)] text-[var(--text-tertiary)]"
                           style={
                             {
                               '--pdf-mark-color': PDF_MARK_COLORS[mark.color],
@@ -262,7 +262,7 @@ function GenerateNote({
                       ) : null}
                       {comments.map((comment) => (
                         <p
-                          className="my-[var(--vds-space-2)] whitespace-pre-wrap break-words"
+                          className="my-[var(--space-2)] whitespace-pre-wrap break-words"
                           key={comment.id}
                         >
                           {comment.body}
@@ -278,12 +278,12 @@ function GenerateNote({
           {chosen.size > NOTE_SOURCE_LIMIT ? (
             <p role="alert">{t('generation.limit', { count: NOTE_SOURCE_LIMIT })}</p>
           ) : null}
-          <DialogFooter className="pb-[var(--vds-space-2)]">
+          <DialogFooter className="pb-[var(--space-2)]">
             <Button variant="ghost" onClick={() => setOpen(false)}>
               {t('notes.cancel')}
             </Button>
             <Button
-              icon={<WandSparkles className="size-[var(--vds-icon-8)]" />}
+              icon={<WandSparkles className="size-[var(--icon-8)]" />}
               disabled={
                 disabled ||
                 changed ||

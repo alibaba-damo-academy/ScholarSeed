@@ -95,8 +95,8 @@ test('Assistant selection references use an Assistant-owned composition of publi
   // 浮层视觉值全部取设计 token，页面不写死透明度等数值；水平方向不再固定宽度，
   // 而是与输入框同宽同左（宽度随会话区域自适应、区域过宽时同输入框被内容列宽封顶），
   // 经 PopoverContent 的 inline style 覆盖定位层的 left/width。
-  assert.match(panel, /opacity:var\(--vds-opacity-full\)/)
-  assert.doesNotMatch(panel, /w-\[var\(--vds-popover-width-md\)\]/)
+  assert.match(panel, /opacity:var\(--opacity-full\)/)
+  assert.doesNotMatch(panel, /w-\[var\(--popover-width-md\)\]/)
   // 浮层边界必须由输入框内容列测量而来（而非面板），以保证与输入框对齐。
   assert.match(panel, /inputBoxRef=\{composerInputBoxRef\}/)
   assert.match(panel, /const box = composerInputBoxRef\.current/)

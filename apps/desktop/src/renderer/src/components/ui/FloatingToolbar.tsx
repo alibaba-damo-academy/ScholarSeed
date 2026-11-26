@@ -23,49 +23,49 @@ const RESIZE_EDGES = [
     name: 'top',
     x: 0,
     y: -1,
-    className: 'inset-x-[var(--vds-space-1)] top-0 h-[var(--vds-space-1)] cursor-n-resize',
+    className: 'inset-x-[var(--space-1)] top-0 h-[var(--space-1)] cursor-n-resize',
   },
   {
     name: 'bottom',
     x: 0,
     y: 1,
-    className: 'inset-x-[var(--vds-space-1)] bottom-0 h-[var(--vds-space-1)] cursor-s-resize',
+    className: 'inset-x-[var(--space-1)] bottom-0 h-[var(--space-1)] cursor-s-resize',
   },
   {
     name: 'left',
     x: -1,
     y: 0,
-    className: 'inset-y-[var(--vds-space-1)] left-0 w-[var(--vds-space-1)] cursor-w-resize',
+    className: 'inset-y-[var(--space-1)] left-0 w-[var(--space-1)] cursor-w-resize',
   },
   {
     name: 'right',
     x: 1,
     y: 0,
-    className: 'inset-y-[var(--vds-space-1)] right-0 w-[var(--vds-space-1)] cursor-e-resize',
+    className: 'inset-y-[var(--space-1)] right-0 w-[var(--space-1)] cursor-e-resize',
   },
   {
     name: 'top-left',
     x: -1,
     y: -1,
-    className: 'left-0 top-0 size-[var(--vds-space-1)] cursor-nw-resize',
+    className: 'left-0 top-0 size-[var(--space-1)] cursor-nw-resize',
   },
   {
     name: 'top-right',
     x: 1,
     y: -1,
-    className: 'right-0 top-0 size-[var(--vds-space-1)] cursor-ne-resize',
+    className: 'right-0 top-0 size-[var(--space-1)] cursor-ne-resize',
   },
   {
     name: 'bottom-left',
     x: -1,
     y: 1,
-    className: 'bottom-0 left-0 size-[var(--vds-space-1)] cursor-sw-resize',
+    className: 'bottom-0 left-0 size-[var(--space-1)] cursor-sw-resize',
   },
   {
     name: 'bottom-right',
     x: 1,
     y: 1,
-    className: 'bottom-0 right-0 size-[var(--vds-space-1)] cursor-se-resize',
+    className: 'bottom-0 right-0 size-[var(--space-1)] cursor-se-resize',
   },
 ]
 
@@ -176,7 +176,7 @@ export const FloatingToolbar = forwardRef<HTMLDivElement, FloatingToolbarProps>(
               aria-orientation={edge.x === 0 ? 'horizontal' : 'vertical'}
               tabIndex={0}
               data-resize-edge={edge.name}
-              className={`absolute z-[var(--vds-z-local-control)] touch-none focus-visible:shadow-[var(--vds-focus-ring)] ${edge.className}`}
+              className={`absolute z-[var(--z-local-control)] touch-none focus-visible:shadow-[var(--focus-ring)] ${edge.className}`}
               {...controls((delta) => onResize(delta, edge))}
             />
           ))}

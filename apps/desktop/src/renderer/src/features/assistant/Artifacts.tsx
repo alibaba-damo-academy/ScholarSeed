@@ -89,7 +89,7 @@ function importError(
 const MARKDOWN_MEDIA_TYPES = new Set(['text/markdown', 'text/x-markdown'])
 const LITERATURE_SUFFIXES = new Set(['bib', 'bibtex', 'ris', 'pdf'])
 const OVERVIEW_ACTION_CLASS =
-  'mr-[var(--vds-space-1)] shrink-0 opacity-0 group-hover/overview-file:opacity-[var(--vds-opacity-full)] group-focus-within/overview-file:opacity-[var(--vds-opacity-full)] data-[state=open]:opacity-[var(--vds-opacity-full)]'
+  'mr-[var(--space-1)] shrink-0 opacity-0 group-hover/overview-file:opacity-[var(--opacity-full)] group-focus-within/overview-file:opacity-[var(--opacity-full)] data-[state=open]:opacity-[var(--opacity-full)]'
 
 export function OverviewLiteratureActions({
   document,
@@ -126,11 +126,11 @@ export function OverviewLiteratureActions({
         />
       </DropdownMenuTrigger>
       <DropdownMenuContent
-        className={`${MENU_CLASS_NAME} !z-[var(--vds-z-inline-flyout)]`}
+        className={`${MENU_CLASS_NAME} !z-[var(--z-inline-flyout)]`}
         side="left"
         align="start"
         horizontalAnchorRef={rowAnchorRef}
-        sideOffset="--vds-space-3"
+        sideOffset="--space-3"
       >
         <DropdownMenuItem
           disabled={!document.literature_id}
@@ -224,11 +224,11 @@ function WorkingFileActions({
         />
       </DropdownMenuTrigger>
       <DropdownMenuContent
-        className={`${MENU_CLASS_NAME} !z-[var(--vds-z-inline-flyout)]`}
+        className={`${MENU_CLASS_NAME} !z-[var(--z-inline-flyout)]`}
         side="left"
         align="start"
         horizontalAnchorRef={rowAnchorRef}
-        sideOffset="--vds-space-3"
+        sideOffset="--space-3"
       >
         <ArtifactMenuItems
           kind="dropdown"
@@ -752,7 +752,7 @@ export function ArtifactEntry({
       <img
         src={window.scholarseed?.platform === 'darwin' ? finderIcon : folderIcon}
         alt=""
-        className="size-[var(--vds-icon-8)] shrink-0"
+        className="size-[var(--icon-8)] shrink-0"
       />
     ),
   }
@@ -762,7 +762,7 @@ export function ArtifactEntry({
       {sessionProject && (linksState === 'idle' || linksState === 'loading') ? (
         <p
           role="status"
-          className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-secondary)]"
+          className="text-[length:var(--font-body-lv1)] leading-[var(--lh-caption)] text-[var(--text-secondary)]"
         >
           {a('artifactEntry.loadingLinks')}
         </p>
@@ -770,7 +770,7 @@ export function ArtifactEntry({
       {sessionProject && linksState === 'error' ? (
         <div
           role="alert"
-          className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-secondary)]"
+          className="text-[length:var(--font-body-lv1)] leading-[var(--lh-caption)] text-[var(--text-secondary)]"
         >
           {a('artifactEntry.linksUnknown')}
           <Button
@@ -788,7 +788,7 @@ export function ArtifactEntry({
           <div
             key={link.link_id}
             data-artifact-link={link.link_id}
-            className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-secondary)]"
+            className="text-[length:var(--font-body-lv1)] leading-[var(--lh-caption)] text-[var(--text-secondary)]"
           >
             {link.state === 'pending'
               ? a('artifactEntry.savePending')
@@ -803,7 +803,7 @@ export function ArtifactEntry({
           <div
             key={link.link_id}
             data-artifact-link={link.link_id}
-            className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-secondary)]"
+            className="text-[length:var(--font-body-lv1)] leading-[var(--lh-caption)] text-[var(--text-secondary)]"
           >
             {link.error ? (
               a('artifactEntry.linkUnavailable', { detail: link.error })
@@ -816,7 +816,7 @@ export function ArtifactEntry({
         ) : null
       )}
       {literatureTargets.length ? (
-        <div className="min-w-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-secondary)]">
+        <div className="min-w-0 text-[length:var(--font-body-lv1)] leading-[var(--lh-caption)] text-[var(--text-secondary)]">
           <p>{a('artifactEntry.imported', { count: literatureTargets.length })}</p>
           {literatureTargets.map((item) => (
             <Button
@@ -865,10 +865,10 @@ export function ArtifactEntry({
             />
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            className={`${MENU_CLASS_NAME} ${mode === 'preview' ? '!z-[var(--vds-z-modal-nested-flyout)]' : mode === 'overview' ? '!z-[var(--vds-z-inline-flyout)]' : ''}`}
+            className={`${MENU_CLASS_NAME} ${mode === 'preview' ? '!z-[var(--z-modal-nested-flyout)]' : mode === 'overview' ? '!z-[var(--z-inline-flyout)]' : ''}`}
             side={mode === 'overview' ? 'left' : undefined}
             horizontalAnchorRef={mode === 'overview' ? rowAnchorRef : undefined}
-            sideOffset={mode === 'overview' ? '--vds-space-3' : undefined}
+            sideOffset={mode === 'overview' ? '--space-3' : undefined}
           >
             {mode === 'preview' && (
               <DropdownMenuItem
@@ -934,7 +934,7 @@ export function ArtifactEntry({
                   {a('artifactEntry.previousVersion', { version: versions.length - index - 1 })}
                 </DropdownMenuItem>
               ))}
-            <div className="grid min-w-0 gap-[var(--vds-space-2)] whitespace-normal break-words px-[var(--vds-space-2)] text-left [&_p]:m-0">
+            <div className="grid min-w-0 gap-[var(--space-2)] whitespace-normal break-words px-[var(--space-2)] text-left [&_p]:m-0">
               {feedback}
             </div>
           </DropdownMenuContent>

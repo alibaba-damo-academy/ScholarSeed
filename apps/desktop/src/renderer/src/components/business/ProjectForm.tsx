@@ -36,14 +36,14 @@ import {
 } from '../ui'
 
 const OVERLAY_CLASS_NAME = 'project-form-scrim'
-const CONFIRM_OVERLAY_CLASS_NAME = 'project-form-scrim !z-[var(--vds-z-dialog-nested-overlay)]'
+const CONFIRM_OVERLAY_CLASS_NAME = 'project-form-scrim !z-[var(--z-dialog-nested-overlay)]'
 const DIALOG_CLASS_NAME = 'project-form-dialog w-[min(520px,calc(100vw-48px))]'
 const CONFIRM_DIALOG_CLASS_NAME =
-  'project-form-dialog !z-[var(--vds-z-dialog-nested)] w-[min(360px,calc(100vw-48px))]'
+  'project-form-dialog !z-[var(--z-dialog-nested)] w-[min(360px,calc(100vw-48px))]'
 const FIELD_LABEL_CLASS_NAME =
-  'text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-control-label-line-height)] !font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)]'
+  'text-[length:var(--font-body-lv2)] !leading-[var(--control-label-line-height)] !font-[var(--fw-regular)] text-[var(--text-primary)]'
 const FIELD_INPUT_CLASS_NAME =
-  '!px-[var(--vds-space-3)] !leading-[var(--vds-control-label-line-height)] !font-[var(--vds-fw-regular)]'
+  '!px-[var(--space-3)] !leading-[var(--control-label-line-height)] !font-[var(--fw-regular)]'
 
 export interface ProjectFormTarget {
   mode: 'create' | 'edit'
@@ -244,9 +244,9 @@ export function ProjectForm({
           <DialogTitle>{heading ?? t(editing ? 'project.edit' : 'project.new')}</DialogTitle>
           {introduction && <DialogDescription>{introduction}</DialogDescription>}
         </DialogHeader>
-        <div className="grid min-w-0 gap-[var(--vds-space-3)] font-[family-name:var(--vds-font-main)]">
-          <FormField id="project-name" className="!gap-[var(--vds-space-2)]">
-            <div className="flex items-baseline justify-between gap-[var(--vds-space-2)]">
+        <div className="grid min-w-0 gap-[var(--space-3)] font-[family-name:var(--font-main)]">
+          <FormField id="project-name" className="!gap-[var(--space-2)]">
+            <div className="flex items-baseline justify-between gap-[var(--space-2)]">
               <FormLabel required className={FIELD_LABEL_CLASS_NAME}>
                 {t('project.nameLabel')}
               </FormLabel>
@@ -255,7 +255,7 @@ export function ProjectForm({
               <FormControl invalid={Boolean(error)}>
                 <Input
                   size="md"
-                  className={`${FIELD_INPUT_CLASS_NAME} !pr-[calc(var(--vds-space-10)+var(--vds-space-4))]`}
+                  className={`${FIELD_INPUT_CLASS_NAME} !pr-[calc(var(--space-10)+var(--space-4))]`}
                   aria-describedby="project-name-count"
                   value={name}
                   data-testid={editing ? 'project-edit-name' : 'project-create-name'}
@@ -271,7 +271,7 @@ export function ProjectForm({
               </FormControl>
               <span
                 id="project-name-count"
-                className="pointer-events-none absolute right-[var(--vds-space-3)] top-1/2 -translate-y-1/2 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] tabular-nums text-[var(--vds-text-placeholder)]"
+                className="pointer-events-none absolute right-[var(--space-3)] top-1/2 -translate-y-1/2 text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] font-[var(--fw-regular)] tabular-nums text-[var(--text-placeholder)]"
               >
                 {name.length}/{PROJECT_NAME_MAX}
               </span>
@@ -281,14 +281,14 @@ export function ProjectForm({
             )}
           </FormField>
 
-          <FormField id="project-description" className="!gap-[var(--vds-space-2)]">
+          <FormField id="project-description" className="!gap-[var(--space-2)]">
             <FormLabel className={FIELD_LABEL_CLASS_NAME}>
               {t('project.descriptionLabel')}
             </FormLabel>
             <div className="relative min-w-0">
               <FormControl>
                 <Textarea
-                  className="!h-[var(--vds-project-form-description-height)] !min-h-[var(--vds-project-form-description-height)] resize-none !px-[var(--vds-space-3)] !pt-[calc(var(--vds-space-1)+var(--vds-border-width-1))] !pb-[var(--vds-space-6)] !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-control-label-line-height)] !font-[var(--vds-fw-regular)]"
+                  className="!h-[var(--project-form-description-height)] !min-h-[var(--project-form-description-height)] resize-none !px-[var(--space-3)] !pt-[calc(var(--space-1)+var(--border-width-1))] !pb-[var(--space-6)] !text-[length:var(--font-body-lv2)] !leading-[var(--control-label-line-height)] !font-[var(--fw-regular)]"
                   value={description}
                   maxLength={PROJECT_DESCRIPTION_MAX}
                   aria-describedby="project-description-count"
@@ -298,27 +298,27 @@ export function ProjectForm({
               </FormControl>
               <span
                 id="project-description-count"
-                className="pointer-events-none absolute right-[var(--vds-space-3)] bottom-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] tabular-nums text-[var(--vds-text-placeholder)]"
+                className="pointer-events-none absolute right-[var(--space-3)] bottom-[var(--space-1)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] font-[var(--fw-regular)] tabular-nums text-[var(--text-placeholder)]"
               >
                 {description.length}/{PROJECT_DESCRIPTION_MAX}
               </span>
             </div>
           </FormField>
 
-          <FormField id="project-folder" className="!gap-[var(--vds-space-2)]">
-            <div className="flex items-center gap-[var(--vds-space-1)]">
+          <FormField id="project-folder" className="!gap-[var(--space-2)]">
+            <div className="flex items-center gap-[var(--space-1)]">
               <FormLabel className={FIELD_LABEL_CLASS_NAME}>{t('project.folderLabel')}</FormLabel>
               <Tooltip content={layoutText('rootHint')}>
                 <IconButton
                   variant="ghost"
                   size="xs"
-                  className="!size-[var(--vds-icon-8)] !min-w-0 !p-0 !text-[var(--vds-icon-outline-default)] [&_svg]:!size-[var(--vds-icon-8)]"
+                  className="!size-[var(--icon-8)] !min-w-0 !p-0 !text-[var(--icon-outline-default)] [&_svg]:!size-[var(--icon-8)]"
                   label={layoutText('rootHint')}
                   icon={<Info />}
                 />
               </Tooltip>
             </div>
-            <div className="flex items-center gap-[var(--vds-space-2)]">
+            <div className="flex items-center gap-[var(--space-2)]">
               <div className="min-w-0 flex-1">
                 <FormControl>
                   <Input
@@ -333,7 +333,7 @@ export function ProjectForm({
                 <Button
                   variant="outline"
                   size="sm"
-                  className="!h-[var(--vds-control-height-md)] shrink-0 !gap-[calc(var(--vds-space-1)+var(--vds-space-half))] !leading-[var(--vds-control-label-line-height)] !font-[var(--vds-fw-regular)]"
+                  className="!h-[var(--control-height-md)] shrink-0 !gap-[calc(var(--space-1)+var(--space-half))] !leading-[var(--control-label-line-height)] !font-[var(--fw-regular)]"
                   disabled={busy || creationLocked}
                   onClick={() => {
                     void window.scholarseed

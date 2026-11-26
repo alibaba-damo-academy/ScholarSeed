@@ -127,16 +127,16 @@ export function LiteratureResultReceipt({
 function SearchPreview({ papers }: { papers: ConversationSearchPaper[] }): React.JSX.Element {
   const { t } = useTranslation('literature')
   const rowClass =
-    'flex h-[var(--vds-literature-search-result-line-height)] min-w-0 items-center gap-[var(--vds-space-1)] rounded-[var(--vds-radius-2)] bg-[var(--vds-other-overlay-1)] px-[var(--vds-space-2)] py-[var(--vds-space-1)]'
+    'flex h-[var(--literature-search-result-line-height)] min-w-0 items-center gap-[var(--space-1)] rounded-[var(--radius-2)] bg-[var(--other-overlay-1)] px-[var(--space-2)] py-[var(--space-1)]'
 
   return (
-    <div className="text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-tertiary)]">
+    <div className="text-[length:var(--font-caption)] leading-[var(--lh-caption)] text-[var(--text-tertiary)]">
       {papers.length ? (
-        <ul role="list" className="m-0 grid list-none gap-[var(--vds-space-1)] p-0">
+        <ul role="list" className="m-0 grid list-none gap-[var(--space-1)] p-0">
           {papers.map((paper) => (
             <li key={paper.id} className={rowClass}>
-              <BookOpenText aria-hidden className="size-[var(--vds-icon-6)] shrink-0" />
-              <span className="min-w-0 flex-1 truncate font-[var(--vds-fw-regular)]">
+              <BookOpenText aria-hidden className="size-[var(--icon-6)] shrink-0" />
+              <span className="min-w-0 flex-1 truncate font-[var(--fw-regular)]">
                 {paper.title}
               </span>
             </li>
@@ -175,8 +175,8 @@ export function LiteratureResults({
       previewOverlay
       previewOverlayScrollOnly
       previewPlacement="inside"
-      previewViewportClassName="max-h-[var(--vds-literature-search-preview-height)] overscroll-contain"
-      previewContentClassName="px-[var(--vds-space-3)]"
+      previewViewportClassName="max-h-[var(--literature-search-preview-height)] overscroll-contain"
+      previewContentClassName="px-[var(--space-3)]"
       preview={<SearchPreview papers={result.papers} />}
       onOpen={ports.openResults}
     />

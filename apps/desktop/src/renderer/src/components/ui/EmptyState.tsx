@@ -41,8 +41,8 @@ export const EmptyState = forwardRef<HTMLDivElement, EmptyStateProps>(
       <div
         className={cx(
           emptyStateClassName({ className }),
-          'grid justify-items-center p-[var(--vds-empty-state-padding)] text-center text-[var(--vds-text-secondary)]',
-          compact ? 'content-center gap-[var(--vds-space-4)]' : 'gap-[var(--vds-space-2)]'
+          'grid justify-items-center p-[var(--empty-state-padding)] text-center text-[var(--text-secondary)]',
+          compact ? 'content-center gap-[var(--space-4)]' : 'gap-[var(--space-2)]'
         )}
         data-variant={variant}
         ref={ref}
@@ -53,7 +53,7 @@ export const EmptyState = forwardRef<HTMLDivElement, EmptyStateProps>(
             alt={image.alt ?? ''}
             aria-hidden={image.alt ? undefined : true}
             className={cx(
-              'vds-empty-state__image h-[var(--vds-empty-state-image-height)] w-[var(--vds-empty-state-image-width)] object-contain',
+              'vds-empty-state__image h-[var(--empty-state-image-height)] w-[var(--empty-state-image-width)] object-contain',
               image.className
             )}
             draggable={false}
@@ -64,17 +64,17 @@ export const EmptyState = forwardRef<HTMLDivElement, EmptyStateProps>(
           <div
             aria-hidden="true"
             className={cx(
-              'vds-empty-state__icon grid place-items-center text-[var(--vds-text-tertiary)]',
+              'vds-empty-state__icon grid place-items-center text-[var(--text-tertiary)]',
               iconTone === 'subtle'
-                ? 'bg-[var(--vds-other-overlay-1)]'
+                ? 'bg-[var(--other-overlay-1)]'
                 : panel
-                  ? 'bg-[var(--vds-surface-active)]'
-                  : 'bg-[var(--vds-surface-muted)]',
+                  ? 'bg-[var(--surface-active)]'
+                  : 'bg-[var(--surface-muted)]',
               panel
-                ? 'size-[var(--vds-space-9)] rounded-[var(--vds-radius-4)] text-[length:var(--vds-icon-7)] leading-none [&>*]:size-[var(--vds-icon-7)] [&>*]:!text-[length:var(--vds-icon-7)]'
+                ? 'size-[var(--space-9)] rounded-[var(--radius-4)] text-[length:var(--icon-7)] leading-none [&>*]:size-[var(--icon-7)] [&>*]:!text-[length:var(--icon-7)]'
                 : compact
-                  ? 'size-[var(--vds-space-9)] rounded-[var(--vds-radius-4)] text-[length:var(--vds-icon-8)] leading-none [&>*]:size-[var(--vds-icon-8)] [&>*]:!text-[length:var(--vds-icon-8)]'
-                  : 'size-[var(--vds-empty-state-icon-size)] rounded-[var(--vds-radius-4)] text-[length:var(--vds-font-title)] leading-[var(--vds-lh-title)]'
+                  ? 'size-[var(--space-9)] rounded-[var(--radius-4)] text-[length:var(--icon-8)] leading-none [&>*]:size-[var(--icon-8)] [&>*]:!text-[length:var(--icon-8)]'
+                  : 'size-[var(--empty-state-icon-size)] rounded-[var(--radius-4)] text-[length:var(--font-title)] leading-[var(--lh-title)]'
             )}
           >
             {icon}
@@ -82,18 +82,18 @@ export const EmptyState = forwardRef<HTMLDivElement, EmptyStateProps>(
         ) : null}
         <div
           className={cx(
-            'vds-empty-state__content grid max-w-[var(--vds-empty-state-content-width)]',
-            panel ? 'gap-[var(--vds-space-2)]' : 'gap-[var(--vds-space-1)]'
+            'vds-empty-state__content grid max-w-[var(--empty-state-content-width)]',
+            panel ? 'gap-[var(--space-2)]' : 'gap-[var(--space-1)]'
           )}
         >
           <div
             className={cx(
               'vds-empty-state__title',
               panel
-                ? 'text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]'
+                ? 'text-[length:var(--font-body-lv2)] font-[var(--fw-medium)] leading-[var(--lh-body-lv2)] text-[var(--text-primary)]'
                 : compact
-                  ? 'text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-tertiary)]'
-                  : 'text-[length:var(--vds-font-subhead)] font-medium leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]'
+                  ? 'text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] leading-[var(--lh-body-lv2)] text-[var(--text-tertiary)]'
+                  : 'text-[length:var(--font-subhead)] font-medium leading-[var(--lh-subhead)] text-[var(--text-primary)]'
             )}
             {...(titleSource ? { 'data-i18n-text': titleSource } : {})}
           >
@@ -102,10 +102,10 @@ export const EmptyState = forwardRef<HTMLDivElement, EmptyStateProps>(
           {description ? (
             <div
               className={cx(
-                'vds-empty-state__description text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)]',
+                'vds-empty-state__description text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)]',
                 compact || panel
-                  ? 'font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]'
-                  : 'text-[var(--vds-text-secondary)]'
+                  ? 'font-[var(--fw-regular)] text-[var(--text-tertiary)]'
+                  : 'text-[var(--text-secondary)]'
               )}
               {...(descriptionSource ? { 'data-i18n-text': descriptionSource } : {})}
             >

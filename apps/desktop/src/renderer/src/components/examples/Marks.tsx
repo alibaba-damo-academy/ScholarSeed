@@ -97,7 +97,7 @@ export function MarkScenes({
     values: readonly string[],
     onChange: (value: string) => void
   ) => (
-    <div className="flex items-center gap-[var(--vds-space-2)]">
+    <div className="flex items-center gap-[var(--space-2)]">
       <span>{label}</span>
       <Select size="sm" value={value} onValueChange={onChange}>
         <SelectTrigger aria-label={label}>
@@ -114,7 +114,7 @@ export function MarkScenes({
     </div>
   )
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-4)]">
+    <div className="grid min-w-0 gap-[var(--space-4)]">
       <ExampleControls
         onReset={() => {
           setAppearance('default')

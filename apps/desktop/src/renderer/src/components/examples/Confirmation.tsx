@@ -185,7 +185,7 @@ export function Example() {
       {(!open || state !== 'pending') && (
         <p
           role="status"
-          className="m-0 text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]"
+          className="m-0 text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]"
         >
           {t(
             state === 'expired'
@@ -223,7 +223,7 @@ export function ConfirmationExample({
   const [category, setCategory] = useState('permissions')
   const [content, setContent] = useState<'details' | 'selection'>('details')
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-4)]">
+    <div className="grid min-w-0 gap-[var(--space-4)]">
       <ExampleCategories
         label={t('contextExamples.categories')}
         value={category}
@@ -335,7 +335,7 @@ export function LiteratureAuthorizationFlow(): JSX.Element {
   const [selected, setSelected] = useState<string[]>([...SAMPLE_PAPERS])
   return (
     <div
-      className="grid min-w-0 gap-[var(--vds-conversation-block-gap)]"
+      className="grid min-w-0 gap-[var(--conversation-block-gap)]"
       data-testid="literature-authorization-flow"
     >
       <Message text={t('conversationTemplate.authorizationRequest')} />

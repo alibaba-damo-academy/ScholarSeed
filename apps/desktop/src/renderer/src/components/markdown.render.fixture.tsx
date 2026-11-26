@@ -966,7 +966,7 @@ function Fixture() {
       <div data-testid="fallback-table">
         <Markdown text={'| 研究 | 效率变化 |\n| --- |\n| Noy & Zhang | -40% |'} />
       </div>
-      <div data-testid="fallback-links" className="w-[var(--vds-preview-width)]">
+      <div data-testid="fallback-links" className="w-[var(--preview-width)]">
         <MarkdownContent
           text={
             'https://example.com/research/appendix?query=' +
@@ -1013,7 +1013,7 @@ function Fixture() {
       <div data-testid="fallback-theme">
         <MarkdownContent text={'```mermaid\ngraph LR\nA[Input] --> B[Output]\n```'} />
       </div>
-      <div data-testid="fallback-nonstandard" className="min-w-0 max-w-[var(--vds-preview-width)]">
+      <div data-testid="fallback-nonstandard" className="min-w-0 max-w-[var(--preview-width)]">
         <MarkdownContent
           sourceMapped
           text={[

@@ -75,32 +75,32 @@ function boundedVisibleItems(visibleItems: number, count: number): number {
 const CAROUSEL_CLASS_NAME = 'vds-carousel relative w-[min(420px,100%)]'
 const CAROUSEL_VERTICAL_CLASS_NAME = 'vds-carousel--vertical w-[min(320px,100%)]'
 const CAROUSEL_VIEWPORT_CLASS_NAME =
-  'vds-carousel__viewport overflow-hidden rounded-[var(--vds-radius-4)]'
+  'vds-carousel__viewport overflow-hidden rounded-[var(--radius-4)]'
 const CAROUSEL_CONTENT_CLASS_NAME =
-  'vds-carousel__content flex gap-[var(--vds-space-4)] transition-transform duration-[var(--vds-carousel-transition-duration)] ease-[var(--vds-carousel-transition-ease)] will-change-transform motion-reduce:transition-none'
+  'vds-carousel__content flex gap-[var(--space-4)] transition-transform duration-[var(--carousel-transition-duration)] ease-[var(--carousel-transition-ease)] will-change-transform motion-reduce:transition-none'
 const CAROUSEL_CONTENT_VERTICAL_CLASS_NAME =
-  'vds-carousel__content--vertical flex-col h-[calc(96px*var(--vds-carousel-visible-items,1)+var(--vds-space-4)*(var(--vds-carousel-visible-items,1)-1))]'
+  'vds-carousel__content--vertical flex-col h-[calc(96px*var(--carousel-visible-items,1)+var(--space-4)*(var(--carousel-visible-items,1)-1))]'
 const CAROUSEL_ITEM_CLASS_NAME =
-  'vds-carousel__item grid min-h-60 min-w-0 flex-[0_0_calc((100%-var(--vds-space-4)*(var(--vds-carousel-visible-items,1)-1))/var(--vds-carousel-visible-items,1))] place-items-center rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-divider-default)] bg-[var(--vds-surface-muted)]'
+  'vds-carousel__item grid min-h-60 min-w-0 flex-[0_0_calc((100%-var(--space-4)*(var(--carousel-visible-items,1)-1))/var(--carousel-visible-items,1))] place-items-center rounded-[var(--radius-4)] border border-solid border-[var(--divider-default)] bg-[var(--surface-muted)]'
 const CAROUSEL_ITEM_VERTICAL_CLASS_NAME = 'vds-carousel__item--vertical h-24 min-h-0 basis-[96px]'
 const CAROUSEL_CONTROL_CLASS_NAME =
-  'vds-carousel__control absolute z-[var(--vds-z-local-raised)] rounded-full'
+  'vds-carousel__control absolute z-[var(--z-local-raised)] rounded-full'
 const CAROUSEL_PREVIOUS_CLASS_NAME =
-  'vds-carousel__control--previous top-1/2 left-[var(--vds-space-2)] -translate-y-1/2'
+  'vds-carousel__control--previous top-1/2 left-[var(--space-2)] -translate-y-1/2'
 const CAROUSEL_NEXT_CLASS_NAME =
-  'vds-carousel__control--next top-1/2 right-[var(--vds-space-2)] -translate-y-1/2'
+  'vds-carousel__control--next top-1/2 right-[var(--space-2)] -translate-y-1/2'
 const CAROUSEL_PREVIOUS_VERTICAL_CLASS_NAME =
-  'vds-carousel__control--vertical top-[var(--vds-space-2)] left-1/2 -translate-x-1/2 translate-y-0 rotate-90'
+  'vds-carousel__control--vertical top-[var(--space-2)] left-1/2 -translate-x-1/2 translate-y-0 rotate-90'
 const CAROUSEL_NEXT_VERTICAL_CLASS_NAME =
-  'vds-carousel__control--vertical top-auto right-auto bottom-[var(--vds-space-2)] left-1/2 -translate-x-1/2 translate-y-0 rotate-90'
+  'vds-carousel__control--vertical top-auto right-auto bottom-[var(--space-2)] left-1/2 -translate-x-1/2 translate-y-0 rotate-90'
 const CAROUSEL_CONTROL_ICON_CLASS_NAME =
-  'vds-carousel__control-icon inline-grid place-items-center text-[length:var(--vds-font-subhead)] leading-none'
+  'vds-carousel__control-icon inline-grid place-items-center text-[length:var(--font-subhead)] leading-none'
 const CAROUSEL_INDICATORS_CLASS_NAME =
-  'vds-carousel__indicators mt-[var(--vds-space-4)] flex items-center justify-center gap-[var(--vds-carousel-indicator-gap)]'
+  'vds-carousel__indicators mt-[var(--space-4)] flex items-center justify-center gap-[var(--carousel-indicator-gap)]'
 const CAROUSEL_INDICATOR_CLASS_NAME =
-  'vds-carousel__indicator relative h-[var(--vds-carousel-indicator-height)] w-[var(--vds-carousel-indicator-width)] overflow-hidden rounded-[var(--vds-radius-pill)] border-0 bg-[var(--vds-carousel-indicator-track)] p-0 [appearance:none] transition-[background-color,width] duration-[var(--vds-duration-fast)] ease-[var(--vds-ease-standard)] data-[active=true]:w-[var(--vds-carousel-indicator-active-width)] focus-visible:outline-none focus-visible:shadow-[var(--vds-focus-brand)]'
+  'vds-carousel__indicator relative h-[var(--carousel-indicator-height)] w-[var(--carousel-indicator-width)] overflow-hidden rounded-[var(--radius-pill)] border-0 bg-[var(--carousel-indicator-track)] p-0 [appearance:none] transition-[background-color,width] duration-[var(--duration-fast)] ease-[var(--ease-standard)] data-[active=true]:w-[var(--carousel-indicator-active-width)] focus-visible:outline-none focus-visible:shadow-[var(--focus-brand)]'
 const CAROUSEL_INDICATOR_PROGRESS_CLASS_NAME =
-  'vds-carousel__indicator-progress absolute inset-y-0 left-0 w-full origin-left rounded-[var(--vds-radius-pill)] bg-[var(--vds-carousel-indicator-value)]'
+  'vds-carousel__indicator-progress absolute inset-y-0 left-0 w-full origin-left rounded-[var(--radius-pill)] bg-[var(--carousel-indicator-value)]'
 const DEFAULT_AUTO_PLAY_INTERVAL_MS = 4000
 const MILLISECONDS_PER_SECOND = 1000
 const INERT_ATTRIBUTE = { inert: true } as const
@@ -112,8 +112,8 @@ function carouselTransform(
 ): string {
   const offset =
     orientation === 'vertical'
-      ? `calc(-${index} * (96px + var(--vds-space-4)))`
-      : `calc(-${index} * ((100% + var(--vds-space-4)) / ${visibleItems}))`
+      ? `calc(-${index} * (96px + var(--space-4)))`
+      : `calc(-${index} * ((100% + var(--space-4)) / ${visibleItems}))`
   return orientation === 'vertical' ? `translateY(${offset})` : `translateX(${offset})`
 }
 
@@ -335,7 +335,7 @@ export const CarouselContent = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDiv
           style={
             {
               ...style,
-              '--vds-carousel-visible-items': String(visibleItems),
+              '--carousel-visible-items': String(visibleItems),
               transform: carouselTransform(activeIndex + cloneCount, orientation, visibleItems),
             } as CSSProperties
           }

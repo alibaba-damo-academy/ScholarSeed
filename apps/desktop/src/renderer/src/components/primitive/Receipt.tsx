@@ -20,16 +20,16 @@ import {
 import { PRODUCT_MENU_CONTENT_CLASS } from './menu'
 
 export const ARTIFACT_ICON_CLASS =
-  'flex size-[var(--vds-artifact-card-icon-size)] shrink-0 items-center justify-center'
+  'flex size-[var(--artifact-card-icon-size)] shrink-0 items-center justify-center'
 const ARTIFACT_ICON_COLOR_CLASS =
-  'bg-[var(--vds-brand-light-bg-default)] text-[var(--vds-brand-text-primary)] [&_svg]:!text-[var(--vds-brand-text-primary)]'
-export const ARTIFACT_OUTLINE_ICON_CLASS = `rounded-[var(--vds-radius-5)] [&_svg]:size-[var(--vds-icon-10)] ${ARTIFACT_ICON_COLOR_CLASS}`
+  'bg-[var(--brand-light-bg-default)] text-[var(--brand-text-primary)] [&_svg]:!text-[var(--brand-text-primary)]'
+export const ARTIFACT_OUTLINE_ICON_CLASS = `rounded-[var(--radius-5)] [&_svg]:size-[var(--icon-10)] ${ARTIFACT_ICON_COLOR_CLASS}`
 export const ARTIFACT_BORDERED_ICON_CLASS =
-  'rounded-[var(--vds-radius-5)] border border-[var(--vds-divider-default)] text-[var(--vds-text-primary)] [&_svg]:size-[var(--vds-icon-10)]'
+  'rounded-[var(--radius-5)] border border-[var(--divider-default)] text-[var(--text-primary)] [&_svg]:size-[var(--icon-10)]'
 export const ARTIFACT_TITLE_CLASS =
-  'text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]'
+  'text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] font-[var(--fw-medium)] text-[var(--text-primary)]'
 export const ARTIFACT_DESCRIPTION_CLASS =
-  'text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]'
+  'text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] font-[var(--fw-regular)] text-[var(--text-tertiary)]'
 
 export function ArtifactOpenButton({
   onOpen,
@@ -120,8 +120,8 @@ export function Receipt({
   previewOverlay = false,
   previewOverlayScrollOnly = false,
   previewPlacement = 'separate',
-  previewViewportClassName = 'max-h-[var(--vds-literature-receipt-preview-height)]',
-  previewContentClassName = 'p-[var(--vds-space-4)]',
+  previewViewportClassName = 'max-h-[var(--literature-receipt-preview-height)]',
+  previewContentClassName = 'p-[var(--space-4)]',
 }: {
   title: string
   className?: string
@@ -159,7 +159,7 @@ export function Receipt({
   const { t } = useTranslation('assistant')
   const [expanded, setExpanded] = React.useState(defaultExpanded)
   const collapsiblePreview = preview && !inlinePreview
-  const headerLayout = 'flex h-[var(--vds-artifact-card-height)] w-full min-w-0 items-center'
+  const headerLayout = 'flex h-[var(--artifact-card-height)] w-full min-w-0 items-center'
   const header = (
     <>
       <Button
@@ -171,23 +171,23 @@ export function Receipt({
         data-testid="artifact-open"
         onClick={onOpen}
         className={cx(
-          'flex min-w-0 flex-1 shrink items-center self-stretch justify-start gap-[var(--vds-space-2)] overflow-hidden !rounded-none !bg-transparent !py-0 text-left',
+          'flex min-w-0 flex-1 shrink items-center self-stretch justify-start gap-[var(--space-2)] overflow-hidden !rounded-none !bg-transparent !py-0 text-left',
           compact
-            ? '!border-0 !pl-[calc(var(--vds-space-4)-var(--vds-border-width-1))] !pr-[var(--vds-space-3)]'
-            : 'px-[var(--vds-space-4)]'
+            ? '!border-0 !pl-[calc(var(--space-4)-var(--border-width-1))] !pr-[var(--space-3)]'
+            : 'px-[var(--space-4)]'
         )}
       >
         <span
           aria-hidden
           className={cx(
             compact
-              ? 'flex size-[var(--vds-control-height-standard)] shrink-0 items-center justify-center'
+              ? 'flex size-[var(--control-height-standard)] shrink-0 items-center justify-center'
               : ARTIFACT_ICON_CLASS,
             iconAppearance === 'bordered' && ARTIFACT_BORDERED_ICON_CLASS,
-            compact && iconAppearance === 'bordered' && '!rounded-[var(--vds-radius-4)]',
+            compact && iconAppearance === 'bordered' && '!rounded-[var(--radius-4)]',
             iconAppearance === 'outline' &&
               (compact
-                ? `rounded-[var(--vds-radius-4)] [&_svg]:size-[var(--vds-icon-8)] ${ARTIFACT_ICON_COLOR_CLASS}`
+                ? `rounded-[var(--radius-4)] [&_svg]:size-[var(--icon-8)] ${ARTIFACT_ICON_COLOR_CLASS}`
                 : ARTIFACT_OUTLINE_ICON_CLASS)
           )}
         >
@@ -196,14 +196,13 @@ export function Receipt({
         <span
           className={cx(
             'grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)]',
-            compact &&
-              '-my-[calc(var(--vds-space-1)-var(--vds-border-width-1))] gap-[var(--vds-space-1)]'
+            compact && '-my-[calc(var(--space-1)-var(--border-width-1))] gap-[var(--space-1)]'
           )}
         >
           <EllipsisText
             className={cx(
               ARTIFACT_TITLE_CLASS,
-              compact && '!leading-[var(--vds-control-label-line-height)]'
+              compact && '!leading-[var(--control-label-line-height)]'
             )}
             tooltip={titleTooltip ?? [title, count].filter(Boolean).join(' ')}
             tooltipContentClassName="whitespace-pre-wrap"
@@ -239,14 +238,12 @@ export function Receipt({
       </Button>
       <div
         className={cx(
-          'relative ml-auto flex shrink-0 items-center gap-[var(--vds-space-1)] py-[var(--vds-space-2)]',
-          compact
-            ? 'pr-[calc(var(--vds-space-4)-var(--vds-border-width-1))]'
-            : 'pr-[var(--vds-space-4)]'
+          'relative ml-auto flex shrink-0 items-center gap-[var(--space-1)] py-[var(--space-2)]',
+          compact ? 'pr-[calc(var(--space-4)-var(--border-width-1))]' : 'pr-[var(--space-4)]'
         )}
       >
         {actionRevealOnHover && action ? (
-          <span className="absolute inset-y-0 right-full hidden items-center bg-[var(--receipt-background)] pr-[var(--vds-space-1)] group-hover/receipt:inline-flex group-focus-within/receipt:inline-flex before:pointer-events-none before:absolute before:inset-y-0 before:right-full before:w-[var(--vds-space-4)] before:bg-[linear-gradient(to_right,transparent,var(--receipt-background))] before:content-['']">
+          <span className="absolute inset-y-0 right-full hidden items-center bg-[var(--receipt-background)] pr-[var(--space-1)] group-hover/receipt:inline-flex group-focus-within/receipt:inline-flex before:pointer-events-none before:absolute before:inset-y-0 before:right-full before:w-[var(--space-4)] before:bg-[linear-gradient(to_right,transparent,var(--receipt-background))] before:content-['']">
             {action}
           </span>
         ) : (
@@ -313,7 +310,7 @@ export function Receipt({
           className={
             previewInside
               ? undefined
-              : 'rounded-b-[var(--vds-radius-6)] border border-solid border-[var(--vds-border-default)] bg-[var(--vds-surface-raised)]'
+              : 'rounded-b-[var(--radius-6)] border border-solid border-[var(--border-default)] bg-[var(--surface-raised)]'
           }
         >
           <div className={previewContentClassName}>{preview}</div>
@@ -326,16 +323,16 @@ export function Receipt({
       padding="none"
       data-artifact-receipt
       className={cx(
-        'group/receipt relative box-border w-full min-w-0 overflow-hidden [--vds-card-radius:var(--vds-radius-6)] [--receipt-background:var(--vds-artifact-card-bg)] !bg-[var(--receipt-background)] active:[--receipt-background:var(--vds-artifact-card-pressed)] [&:has([aria-expanded=true])]:[--receipt-background:var(--vds-artifact-card-pressed)] !shadow-none',
+        'group/receipt relative box-border w-full min-w-0 overflow-hidden [--card-radius:var(--radius-6)] [--receipt-background:var(--artifact-card-bg)] !bg-[var(--receipt-background)] active:[--receipt-background:var(--artifact-card-pressed)] [&:has([aria-expanded=true])]:[--receipt-background:var(--artifact-card-pressed)] !shadow-none',
         stacked ? 'flex flex-col' : headerLayout,
-        previewInside && expanded && 'pb-[var(--vds-space-3)]',
-        compact && '!border-[var(--vds-card-border)]',
+        previewInside && expanded && 'pb-[var(--space-3)]',
+        compact && '!border-[var(--card-border)]',
         className
       )}
     >
       {stacked ? <div className={headerLayout}>{header}</div> : header}
       {inlinePreview && preview && (
-        <div className="px-[var(--vds-space-3)] pb-[var(--vds-space-3)]">{preview}</div>
+        <div className="px-[var(--space-3)] pb-[var(--space-3)]">{preview}</div>
       )}
       {previewInside && scrollablePreview}
     </Card>

@@ -290,7 +290,7 @@ export function Configuration({
   )
   return (
     <div
-      className="grid min-w-0 gap-[var(--vds-space-3)] rounded-[var(--vds-radius-6)] border border-[var(--vds-card-border)] bg-[var(--vds-bg-white-default)] px-[var(--vds-space-3)] py-[var(--vds-schedule-composer-padding-block)]"
+      className="grid min-w-0 gap-[var(--space-3)] rounded-[var(--radius-6)] border border-[var(--card-border)] bg-[var(--bg-white-default)] px-[var(--space-3)] py-[var(--schedule-composer-padding-block)]"
       data-testid="schedule-composer"
       onCompositionStartCapture={() => {
         composing.current = true
@@ -323,7 +323,7 @@ export function Configuration({
       {value.references.some((entry) => entry.type !== 'skill') && (
         <div
           data-testid="schedule-references"
-          className="flex min-w-0 flex-wrap gap-[var(--vds-space-2)]"
+          className="flex min-w-0 flex-wrap gap-[var(--space-2)]"
         >
           <DraftAttachments
             refs={value.references.filter((entry) => entry.type !== 'skill')}
@@ -343,7 +343,7 @@ export function Configuration({
       )}
       {value.contexts.some((entry) => entry.kind === 'file' && !entry.anchor) && (
         <div
-          className="flex min-w-0 flex-wrap gap-[var(--vds-space-2)]"
+          className="flex min-w-0 flex-wrap gap-[var(--space-2)]"
           data-testid="schedule-context-files"
         >
           {value.contexts
@@ -390,8 +390,8 @@ export function Configuration({
         unstyled
         disabled={disabled}
         placeholder={scheduleText('promptPlaceholder')}
-        className="min-h-[var(--vds-schedule-composer-min-height)] w-full resize-none !overflow-y-hidden border-0 bg-transparent p-[var(--vds-space-0)] text-[var(--vds-text-primary)] outline-none"
-        typographyClassName="font-[var(--font-serif)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv2)]"
+        className="min-h-[var(--schedule-composer-min-height)] w-full resize-none !overflow-y-hidden border-0 bg-transparent p-[var(--space-0)] text-[var(--text-primary)] outline-none"
+        typographyClassName="font-[var(--legacy-font-serif)] text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] leading-[var(--lh-body-lv2)]"
         onChange={changePrompt}
         references={[
           ...value.references
@@ -449,7 +449,7 @@ export function Configuration({
                 })
         }
       />
-      <div className="flex flex-wrap items-center gap-[var(--vds-space-2)]">
+      <div className="flex flex-wrap items-center gap-[var(--space-2)]">
         <DropdownMenu
           open={menuOpen}
           onOpenChange={(open) => {
@@ -476,7 +476,7 @@ export function Configuration({
             key={menuEntry}
             side="top"
             coordinateNavigation
-            className="!z-[var(--vds-z-modal-nested-flyout)]"
+            className="!z-[var(--z-modal-nested-flyout)]"
             onKeyDown={selectFirstMenuItem}
           >
             {menuEntry === 'skills' ? (
@@ -493,7 +493,7 @@ export function Configuration({
                   }
                 }}
                 skills={skillMenu}
-                submenuClassName="!z-[var(--vds-z-modal-nested-flyout)]"
+                submenuClassName="!z-[var(--z-modal-nested-flyout)]"
                 onFile={() =>
                   void pickLocal(
                     unifiedPicker ? IMPORT_PICKER_TARGET.RESOURCE : IMPORT_PICKER_TARGET.FILE
@@ -533,7 +533,7 @@ export function Configuration({
                         setSourceId((current) => (current === entry.id ? null : current))
                       }
                     }}
-                    submenuClassName="!z-[var(--vds-z-modal-nested-flyout)]"
+                    submenuClassName="!z-[var(--z-modal-nested-flyout)]"
                   >
                     {sourceId === entry.id && picker}
                   </ReferenceMenuEntry>
@@ -542,7 +542,7 @@ export function Configuration({
             )}
           </DropdownMenuContent>
         </DropdownMenu>
-        <div className="ml-auto min-w-0 font-[var(--vds-fw-regular)]" inert={disabled}>
+        <div className="ml-auto min-w-0 font-[var(--fw-regular)]" inert={disabled}>
           <ModelMenu
             independent
             modelKey={value.model_key}
@@ -586,7 +586,7 @@ export function Configuration({
       <Dialog open={skillMarketOpen} onOpenChange={setSkillMarketOpen}>
         <DialogContent
           aria-describedby={undefined}
-          className="!max-w-[var(--vds-layout-reading-width)]"
+          className="!max-w-[var(--layout-reading-width)]"
         >
           <DialogHeader>
             <DialogTitle>{t('composer.skillMarket')}</DialogTitle>

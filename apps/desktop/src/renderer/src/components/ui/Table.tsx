@@ -4,19 +4,18 @@ import { forwardRef } from 'react'
 import { tableClassName, tableStyleClassName, type TableDensity } from './classes'
 import { cx } from './utils'
 
-const TABLE_HEADER_CLASS_NAME = 'vds-table__header text-[var(--vds-text-secondary)]'
-const TABLE_BODY_CLASS_NAME =
-  'vds-table__body [&_.vds-table__row:hover]:bg-[var(--vds-surface-hover)]'
+const TABLE_HEADER_CLASS_NAME = 'vds-table__header text-[var(--text-secondary)]'
+const TABLE_BODY_CLASS_NAME = 'vds-table__body [&_.vds-table__row:hover]:bg-[var(--surface-hover)]'
 const TABLE_FOOTER_CLASS_NAME =
-  'vds-table__footer [border-top:var(--vds-border-width-1)_solid_var(--vds-divider-default)] bg-[var(--vds-surface-muted)] text-[var(--vds-text-primary)] [font-weight:var(--vds-fw-medium)]'
+  'vds-table__footer [border-top:var(--border-width-1)_solid_var(--divider-default)] bg-[var(--surface-muted)] text-[var(--text-primary)] [font-weight:var(--fw-medium)]'
 const TABLE_ROW_CLASS_NAME =
-  'vds-table__row [border-bottom:var(--vds-border-width-1)_solid_var(--vds-divider-default)]'
+  'vds-table__row [border-bottom:var(--border-width-1)_solid_var(--divider-default)]'
 const TABLE_CELL_CLASS_NAME =
-  '[padding:var(--vds-table-cell-padding-y)_var(--vds-table-cell-padding-x)] text-left align-middle group-[.vds-table--compact]:[padding:var(--vds-table-cell-compact-padding-y)_var(--vds-table-cell-padding-x)]'
-const TABLE_HEAD_CLASS_NAME = `vds-table__head ${TABLE_CELL_CLASS_NAME} [font-weight:var(--vds-fw-medium)]`
+  '[padding:var(--table-cell-padding-y)_var(--table-cell-padding-x)] text-left align-middle group-[.vds-table--compact]:[padding:var(--table-cell-compact-padding-y)_var(--table-cell-padding-x)]'
+const TABLE_HEAD_CLASS_NAME = `vds-table__head ${TABLE_CELL_CLASS_NAME} [font-weight:var(--fw-medium)]`
 const TABLE_DATA_CELL_CLASS_NAME = `vds-table__cell ${TABLE_CELL_CLASS_NAME}`
 const TABLE_CAPTION_CLASS_NAME =
-  'vds-table__caption [padding:var(--vds-space-2)_0] text-left [caption-side:bottom] text-[var(--vds-text-secondary)]'
+  'vds-table__caption [padding:var(--space-2)_0] text-left [caption-side:bottom] text-[var(--text-secondary)]'
 
 export interface TableProps extends TableHTMLAttributes<HTMLTableElement> {
   density?: TableDensity

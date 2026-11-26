@@ -20,14 +20,14 @@ import {
 export const COMPOSER_SELECTION_PAGE_SIZE = 10
 const PLUS_MENU_PAGE_SIZE = COMPOSER_SELECTION_PAGE_SIZE
 const skillPanelClass = [
-  'flex max-h-[var(--vds-composer-selection-max-height)] w-[var(--vds-composer-selection-width)] min-w-0 flex-col overflow-hidden bg-[var(--vds-surface-raised)] p-0',
+  'flex max-h-[var(--composer-selection-max-height)] w-[var(--composer-selection-width)] min-w-0 flex-col overflow-hidden bg-[var(--surface-raised)] p-0',
 ].join(' ')
 const skillPanelHeadClass = [
-  'grid flex-none gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-menu)]',
-  'bg-[var(--bg-2)] px-[var(--vds-space-2)] pb-[var(--vds-space-3)] pt-[var(--vds-space-2)]',
+  'grid flex-none gap-[var(--space-2)] border-b border-[var(--divider-menu)]',
+  'bg-[var(--bg-2)] px-[var(--space-2)] pb-[var(--space-3)] pt-[var(--space-2)]',
 ].join(' ')
 const skillMenuRowClass =
-  'w-full rounded-[var(--vds-radius-3)] border-0 px-[var(--vds-space-3)] py-[calc(var(--vds-space-2)+var(--vds-border-width-1))] text-left text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] hover:bg-[var(--vds-bg-white-hover-transparent)] focus:bg-[var(--vds-bg-white-hover-transparent)]'
+  'w-full rounded-[var(--radius-3)] border-0 px-[var(--space-3)] py-[calc(var(--space-2)+var(--border-width-1))] text-left text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] font-[var(--fw-regular)] hover:bg-[var(--bg-white-hover-transparent)] focus:bg-[var(--bg-white-hover-transparent)]'
 
 export function selectFirstMenuItem(event: React.KeyboardEvent<HTMLDivElement>): void {
   if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return
@@ -131,7 +131,7 @@ export function SkillSelection({
           />
           {skillQuery && (
             <IconButton
-              className="absolute right-[var(--vds-space-1)] top-1/2 -translate-y-1/2"
+              className="absolute right-[var(--space-1)] top-1/2 -translate-y-1/2"
               icon={<X size={13} />}
               label={t('composer.clearSearch')}
               onClick={() => {
@@ -146,7 +146,7 @@ export function SkillSelection({
       </div>
       <div className="min-h-0 overflow-y-auto overscroll-contain" data-testid="composer-skill-list">
         {skillRowsLoading || skillRows === null ? (
-          <p className="m-[var(--vds-space-0)] px-[var(--vds-space-3)] py-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv2)] text-[var(--text-3)]">
+          <p className="m-[var(--space-0)] px-[var(--space-3)] py-[var(--space-3)] text-[length:var(--font-body-lv2)] text-[var(--legacy-text-3)]">
             {t('composer.loadSkills')}
           </p>
         ) : (
@@ -202,12 +202,12 @@ export function SkillSelection({
                         className={`block ${skillMenuRowClass}`}
                         onClick={() => onSelect(skill)}
                       >
-                        <span className="flex min-w-0 flex-wrap items-center justify-between gap-[var(--vds-space-2)]">
-                          <span className="min-w-0 whitespace-normal break-words text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)]">
+                        <span className="flex min-w-0 flex-wrap items-center justify-between gap-[var(--space-2)]">
+                          <span className="min-w-0 whitespace-normal break-words text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] text-[var(--text-primary)]">
                             {skillName(skill, language)}
                           </span>
                           {skill.category ? (
-                            <span className="flex-none whitespace-nowrap rounded-[var(--vds-radius-2)] bg-[var(--bg-3)] px-[var(--vds-space-2)] py-[var(--vds-space-half)] text-[length:var(--vds-font-caption)] text-[var(--text-3)]">
+                            <span className="flex-none whitespace-nowrap rounded-[var(--radius-2)] bg-[var(--bg-3)] px-[var(--space-2)] py-[var(--space-half)] text-[length:var(--font-caption)] text-[var(--legacy-text-3)]">
                               {skillCategory(skill, skillText)}
                             </span>
                           ) : null}
@@ -225,7 +225,7 @@ export function SkillSelection({
                   variant="ghost"
                   size="content"
                   unstyled
-                  className="flex w-full items-center justify-center border-0 px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] text-[var(--text-3)] hover:bg-[var(--vds-bg-white-hover-transparent)] hover:text-[var(--text)]"
+                  className="flex w-full items-center justify-center border-0 px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--font-body-lv2)] text-[var(--legacy-text-3)] hover:bg-[var(--bg-white-hover-transparent)] hover:text-[var(--text)]"
                   onClick={() => setSkillVisibleCount((count) => count + PLUS_MENU_PAGE_SIZE)}
                 >
                   {t('composer.viewMore')} ({rows.length - visibleRows.length})
@@ -235,14 +235,14 @@ export function SkillSelection({
           })()
         )}
       </div>
-      <div className="shrink-0 border-t border-[var(--vds-divider-menu)] bg-[var(--bg-2)] p-[calc(var(--vds-space-1)+var(--vds-border-width-1))] [&_button]:!font-[var(--vds-fw-regular)]">
+      <div className="shrink-0 border-t border-[var(--divider-menu)] bg-[var(--bg-2)] p-[calc(var(--space-1)+var(--border-width-1))] [&_button]:!font-[var(--fw-regular)]">
         <Button
           data-testid="composer-skill-upload"
           variant="ghost"
           size="content"
           unstyled
-          className={`flex items-center justify-start gap-[var(--vds-space-2)] ${skillMenuRowClass}`}
-          icon={<Upload aria-hidden className="size-[var(--vds-icon-7)]" />}
+          className={`flex items-center justify-start gap-[var(--space-2)] ${skillMenuRowClass}`}
+          icon={<Upload aria-hidden className="size-[var(--icon-7)]" />}
           onClick={onUpload}
         >
           {t('composer.uploadSkill')}
@@ -252,8 +252,8 @@ export function SkillSelection({
           variant="ghost"
           size="content"
           unstyled
-          className={`flex items-center justify-start gap-[var(--vds-space-2)] ${skillMenuRowClass}`}
-          icon={<Hammer aria-hidden className="size-[var(--vds-icon-7)]" />}
+          className={`flex items-center justify-start gap-[var(--space-2)] ${skillMenuRowClass}`}
+          icon={<Hammer aria-hidden className="size-[var(--icon-7)]" />}
           onClick={onExplore}
         >
           {t('composer.skillMarket')}
@@ -288,7 +288,7 @@ export function ComposerMenuEntries({
     <>
       <DropdownMenuSub open={skillsOpen} onOpenChange={onSkillsOpenChange}>
         <DropdownMenuSubTrigger data-testid="composer-skills-menu" openOnHover>
-          <Hammer className="size-[var(--vds-icon-8)]" />
+          <Hammer className="size-[var(--icon-8)]" />
           <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-left">
             {t('composer.skill')}
           </span>
@@ -308,7 +308,7 @@ export function ComposerMenuEntries({
         onPointerEnter={closeSkills}
         onSelect={onFile}
       >
-        <Paperclip className="size-[var(--vds-icon-8)]" />
+        <Paperclip className="size-[var(--icon-8)]" />
         <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-left">
           {t('composer.addLocal')}
         </span>
@@ -320,7 +320,7 @@ export function ComposerMenuEntries({
           onPointerEnter={closeSkills}
           onSelect={onFolder}
         >
-          <Folder className="size-[var(--vds-icon-8)]" />
+          <Folder className="size-[var(--icon-8)]" />
           <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-left">
             {t('composer.addLocalFolder')}
           </span>

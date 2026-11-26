@@ -48,7 +48,7 @@ export function Specimen({ title, children }: { title: string; children: ReactNo
       <iframe
         ref={setFrame}
         title={title}
-        className="h-[calc(var(--vds-component-preview-height)*2)] w-full border-0"
+        className="h-[calc(var(--component-preview-height)*2)] w-full border-0"
       />
       {document &&
         createPortal(

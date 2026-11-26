@@ -117,7 +117,7 @@ export function TurnCitationSources({
         return (
           <Button
             unstyled
-            className="inline text-[var(--vds-link)] underline [overflow-wrap:anywhere]"
+            className="inline text-[var(--link)] underline [overflow-wrap:anywhere]"
             data-testid="answer-project-source"
             onClick={() => {
               if (target.kind === 'resource') act.openResourceFile(target.path, project.id)

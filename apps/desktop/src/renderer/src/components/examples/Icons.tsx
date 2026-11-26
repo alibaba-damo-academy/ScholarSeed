@@ -24,23 +24,23 @@ const PAIRINGS = [
   {
     icon: 16,
     text: 14,
-    iconClass: 'size-[var(--vds-icon-8)]',
-    fontIconClass: '!text-[length:var(--vds-icon-8)]',
-    textClass: 'text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)]',
+    iconClass: 'size-[var(--icon-8)]',
+    fontIconClass: '!text-[length:var(--icon-8)]',
+    textClass: 'text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)]',
   },
   {
     icon: 14,
     text: 12,
-    iconClass: 'size-[var(--vds-icon-7)]',
-    fontIconClass: '!text-[length:var(--vds-icon-7)]',
-    textClass: 'text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)]',
+    iconClass: 'size-[var(--icon-7)]',
+    fontIconClass: '!text-[length:var(--icon-7)]',
+    textClass: 'text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)]',
   },
   {
     icon: 12,
     text: 10,
-    iconClass: 'size-[var(--vds-icon-6)]',
-    fontIconClass: '!text-[length:var(--vds-icon-6)]',
-    textClass: 'text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)]',
+    iconClass: 'size-[var(--icon-6)]',
+    fontIconClass: '!text-[length:var(--icon-6)]',
+    textClass: 'text-[length:var(--font-caption)] leading-[var(--lh-caption)]',
   },
 ] as const
 
@@ -86,13 +86,13 @@ export function IconLibraryExamples({ reference }: { reference?: SceneReference 
         preview: (
           <IconFont
             type={glyph.font_class}
-            className="inline-flex size-[calc(var(--vds-icon-8)*2)] items-center justify-center !text-[length:calc(var(--vds-icon-8)*2)] leading-none"
+            className="inline-flex size-[calc(var(--icon-8)*2)] items-center justify-center !text-[length:calc(var(--icon-8)*2)] leading-none"
           />
         ),
       }))
 
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-8)]" data-testid="icon-library-examples">
+    <div className="grid min-w-0 gap-[var(--space-8)]" data-testid="icon-library-examples">
       <ExampleControls
         onReset={() => {
           setQuery('')
@@ -128,8 +128,8 @@ export function IconLibraryExamples({ reference }: { reference?: SceneReference 
               code,
               reference: reference?.(() => [title], code),
               preview: (
-                <div className="grid min-w-0 gap-[var(--vds-space-6)]">
-                  <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-4)]">
+                <div className="grid min-w-0 gap-[var(--space-6)]">
+                  <div className="flex min-w-0 flex-wrap items-center gap-[var(--space-4)]">
                     <SearchBox
                       value={query}
                       onChange={(event) => {
@@ -156,7 +156,7 @@ export function IconLibraryExamples({ reference }: { reference?: SceneReference 
                     />
                     <span
                       role="status"
-                      className="text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-secondary)]"
+                      className="text-[length:var(--font-body-lv2)] text-[var(--text-secondary)]"
                     >
                       {term
                         ? t('iconCatalog.filtered', { visible: count, total })
@@ -165,10 +165,10 @@ export function IconLibraryExamples({ reference }: { reference?: SceneReference 
                   </div>
                   {isLucide && (
                     <div
-                      className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,calc(var(--vds-space-10)*6)),1fr))] gap-[var(--vds-space-6)]"
+                      className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,calc(var(--space-10)*6)),1fr))] gap-[var(--space-6)]"
                       data-testid="lucide-controls"
                     >
-                      <div className="grid gap-[var(--vds-space-3)]">
+                      <div className="grid gap-[var(--space-3)]">
                         <Slider
                           label={t('iconCatalog.size')}
                           value={size}
@@ -177,11 +177,11 @@ export function IconLibraryExamples({ reference }: { reference?: SceneReference 
                           step={ICON_SIZE.step}
                           onValueChange={setSize}
                         />
-                        <output className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+                        <output className="text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
                           {t('iconCatalog.sizeValue', { value: size })}
                         </output>
                       </div>
-                      <div className="grid gap-[var(--vds-space-3)]">
+                      <div className="grid gap-[var(--space-3)]">
                         <Slider
                           label={t('iconCatalog.strokeWidth')}
                           value={strokeWidth}
@@ -190,7 +190,7 @@ export function IconLibraryExamples({ reference }: { reference?: SceneReference 
                           step={STROKE_WIDTH.step}
                           onValueChange={setStrokeWidth}
                         />
-                        <output className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+                        <output className="text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
                           {t('iconCatalog.strokeValue', { value: strokeWidth })}
                         </output>
                       </div>
@@ -198,7 +198,7 @@ export function IconLibraryExamples({ reference }: { reference?: SceneReference 
                   )}
                   {entries.length > 0 ? (
                     <div
-                      className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(min(100%,calc(var(--vds-space-10)*4)),1fr))] gap-[var(--vds-space-3)] [&>.vds-tooltip]:min-w-0 [&>.vds-tooltip]:w-full"
+                      className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(min(100%,calc(var(--space-10)*4)),1fr))] gap-[var(--space-3)] [&>.vds-tooltip]:min-w-0 [&>.vds-tooltip]:w-full"
                       data-testid={isLucide ? 'lucide-grid' : 'iconfont-grid'}
                     >
                       {entries.map((entry) => (
@@ -212,12 +212,12 @@ export function IconLibraryExamples({ reference }: { reference?: SceneReference 
                           writeText={navigation?.writeCode}
                           data-icon-type={entry.name}
                           data-icon-library={library}
-                          className="!grid !h-[calc(var(--vds-space-10)*3)] w-full min-w-0 !grid-cols-[minmax(0,1fr)] !content-center !justify-items-center !gap-[var(--vds-space-4)] !px-[var(--vds-space-3)] !py-[var(--vds-space-4)]"
+                          className="!grid !h-[calc(var(--space-10)*3)] w-full min-w-0 !grid-cols-[minmax(0,1fr)] !content-center !justify-items-center !gap-[var(--space-4)] !px-[var(--space-3)] !py-[var(--space-4)]"
                         >
-                          <span className="flex size-[calc(var(--vds-icon-8)*3)] items-center justify-center text-[var(--vds-text-primary)]">
+                          <span className="flex size-[calc(var(--icon-8)*3)] items-center justify-center text-[var(--text-primary)]">
                             {entry.preview}
                           </span>
-                          <span className="block w-full min-w-0 truncate text-center text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
+                          <span className="block w-full min-w-0 truncate text-center text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)]">
                             {entry.name}
                           </span>
                         </CopyButton>
@@ -244,7 +244,7 @@ export function IconLibraryExamples({ reference }: { reference?: SceneReference 
         examples={PAIRINGS.map((pair) => {
           const name = t('iconCatalog.pairTitle', { icon: pair.icon, text: pair.text })
           const label = t('iconCatalog.pairLabel')
-          const pairingCode = `import { Search } from 'lucide-react'\nimport { IconFont } from '../primitive'\n\nexport function Example() {\n  return (\n    <div className="grid gap-[var(--vds-space-4)]">\n      <span className="inline-flex items-center gap-[var(--vds-space-1)] ${pair.textClass}">\n        <IconFont type="line-operation-search" className="${pair.fontIconClass}" />${label}\n      </span>\n      <span className="inline-flex items-center gap-[var(--vds-space-1)] ${pair.textClass}">\n        <Search className="${pair.iconClass}" strokeWidth={${strokeWidth}} />${label}\n      </span>\n    </div>\n  )\n}`
+          const pairingCode = `import { Search } from 'lucide-react'\nimport { IconFont } from '../primitive'\n\nexport function Example() {\n  return (\n    <div className="grid gap-[var(--space-4)]">\n      <span className="inline-flex items-center gap-[var(--space-1)] ${pair.textClass}">\n        <IconFont type="line-operation-search" className="${pair.fontIconClass}" />${label}\n      </span>\n      <span className="inline-flex items-center gap-[var(--space-1)] ${pair.textClass}">\n        <Search className="${pair.iconClass}" strokeWidth={${strokeWidth}} />${label}\n      </span>\n    </div>\n  )\n}`
           return {
             id: `icon-text-${pair.icon}-${pair.text}`,
             title: name,
@@ -253,16 +253,16 @@ export function IconLibraryExamples({ reference }: { reference?: SceneReference 
             reference: reference?.(() => [name], pairingCode),
             preview: (
               <div
-                className="grid gap-[var(--vds-space-5)]"
+                className="grid gap-[var(--space-5)]"
                 data-testid={`icon-text-${pair.icon}-${pair.text}`}
               >
                 {(['iconfont', 'lucide'] as const).map((supplier) => (
-                  <div key={supplier} className="grid gap-[var(--vds-space-2)]">
-                    <span className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+                  <div key={supplier} className="grid gap-[var(--space-2)]">
+                    <span className="text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
                       {t(supplier === 'lucide' ? 'iconCatalog.lucide' : 'iconCatalog.iconfont')}
                     </span>
                     <span
-                      className={`inline-flex items-center gap-[var(--vds-space-1)] text-[var(--vds-text-primary)] ${pair.textClass}`}
+                      className={`inline-flex items-center gap-[var(--space-1)] text-[var(--text-primary)] ${pair.textClass}`}
                       data-icon-text-pair={supplier}
                     >
                       {supplier === 'lucide' ? (

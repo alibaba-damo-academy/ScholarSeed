@@ -74,18 +74,18 @@ import {
   type ScheduleSnapshot,
 } from './model'
 
-const GRID = 'grid grid-cols-1 gap-[var(--vds-space-4)] @[480px]:grid-cols-2 @[640px]:grid-cols-3'
+const GRID = 'grid grid-cols-1 gap-[var(--space-4)] @[480px]:grid-cols-2 @[640px]:grid-cols-3'
 const HISTORY_FILTER_TRIGGER =
-  '!h-[var(--vds-control-height-md)] !px-[var(--vds-space-2)] !leading-[var(--vds-control-label-line-height)]'
+  '!h-[var(--control-height-md)] !px-[var(--space-2)] !leading-[var(--control-label-line-height)]'
 const HISTORY_FILTER_ITEM =
-  'aria-selected:!text-[var(--vds-text-primary)] [&>.vds-select__item-indicator]:!text-[var(--vds-brand-text-primary)]'
+  'aria-selected:!text-[var(--text-primary)] [&>.vds-select__item-indicator]:!text-[var(--brand-text-primary)]'
 // Reserve twenty full-width glyphs, an ellipsis, selection marker and menu padding.
 const CARD_TITLE =
-  'text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]'
+  'text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] font-[var(--fw-medium)] text-[var(--text-primary)]'
 const CARD_DESCRIPTION =
-  'text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]'
+  'text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] font-[var(--fw-regular)] text-[var(--text-tertiary)]'
 const CARD_METADATA =
-  'text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]'
+  'text-[length:var(--font-caption)] leading-[var(--lh-caption)] font-[var(--fw-regular)] text-[var(--text-tertiary)]'
 
 export function SchedulesPage(): React.JSX.Element {
   const { state } = useApp()
@@ -300,11 +300,11 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
   }
   return (
     <div className="@container h-full min-h-0 overflow-auto" data-testid="schedules-page">
-      <Page className="max-w-[var(--vds-schedule-page-width)] !min-h-full !gap-[var(--vds-space-8)] !px-[var(--vds-space-5)] !pt-[var(--vds-space-6)] !pb-[var(--vds-space-5)]">
+      <Page className="max-w-[var(--schedule-page-width)] !min-h-full !gap-[var(--space-8)] !px-[var(--space-5)] !pt-[var(--space-6)] !pb-[var(--space-5)]">
         <PageHeader
           title={t('title')}
           description={t('description')}
-          className="[&_h1]:[font-family:var(--vds-font-serif)] [&_h1]:text-[length:var(--vds-font-display-lv1)] [&_h1]:leading-[var(--vds-space-8)] [&_h1]:!font-[var(--vds-fw-medium)] [&_p]:text-[length:var(--vds-font-body-lv1)] [&_p]:leading-[var(--vds-lh-body-lv1)] [&_p]:text-[var(--vds-text-tertiary)]"
+          className="[&_h1]:[font-family:var(--font-serif)] [&_h1]:text-[length:var(--font-display-lv1)] [&_h1]:leading-[var(--space-8)] [&_h1]:!font-[var(--fw-medium)] [&_p]:text-[length:var(--font-body-lv1)] [&_p]:leading-[var(--lh-body-lv1)] [&_p]:text-[var(--text-tertiary)]"
           actions={
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -315,8 +315,8 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align="end"
-                sideOffset="--vds-space-2"
-                className="!w-[var(--vds-schedule-create-menu-width)] max-w-[var(--vds-popover-available-width)] !min-w-0"
+                sideOffset="--space-2"
+                className="!w-[var(--schedule-create-menu-width)] max-w-[var(--popover-available-width)] !min-w-0"
               >
                 <DropdownMenuItem
                   icon={<PencilLine />}
@@ -344,7 +344,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
         />
         <PageBody className={showEmptyState ? '!flex flex-1 flex-col' : undefined}>
           <Suggestions onChoose={create} />
-          <div className="mt-[var(--vds-space-4)] flex shrink-0 flex-wrap items-center justify-between gap-[var(--vds-space-3)]">
+          <div className="mt-[var(--space-4)] flex shrink-0 flex-wrap items-center justify-between gap-[var(--space-3)]">
             <Tabs value={tab} onValueChange={(value) => setTab(String(value))}>
               <TabsList aria-label={t('sections')}>
                 <TabsTrigger value="tasks">{t('myTasks')}</TabsTrigger>
@@ -355,18 +355,18 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
               <div className="relative min-w-0 max-w-full">
                 <Search
                   aria-hidden="true"
-                  className="pointer-events-none absolute start-[var(--vds-space-3)] top-1/2 size-[var(--vds-icon-7)] -translate-y-1/2 text-[var(--vds-text-tertiary)]"
+                  className="pointer-events-none absolute start-[var(--space-3)] top-1/2 size-[var(--icon-7)] -translate-y-1/2 text-[var(--text-tertiary)]"
                 />
                 <Input
                   aria-label={t('search')}
                   placeholder={t('search')}
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  className="!w-auto max-w-full !ps-[var(--vds-space-8)] !text-[length:var(--vds-font-body-lv2)]"
+                  className="!w-auto max-w-full !ps-[var(--space-8)] !text-[length:var(--font-body-lv2)]"
                 />
               </div>
             ) : (
-              <div className="flex min-w-0 max-w-full flex-wrap items-center gap-[var(--vds-space-2)]">
+              <div className="flex min-w-0 max-w-full flex-wrap items-center gap-[var(--space-2)]">
                 <Select
                   value={taskFilter}
                   onValueChange={(value) => {
@@ -378,12 +378,12 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                     aria-label={t('filterTask')}
                     hideIndicator
                     variant="ghost"
-                    className={`${HISTORY_FILTER_TRIGGER} max-w-[var(--vds-schedule-filter-trigger-width)]`}
+                    className={`${HISTORY_FILTER_TRIGGER} max-w-[var(--schedule-filter-trigger-width)]`}
                   >
                     <span
-                      className={`flex min-w-0 items-center gap-[calc(var(--vds-space-1)+var(--vds-space-half))] ${taskFilter === ALL_FILTER ? 'text-[var(--vds-text-tertiary)]' : 'text-[var(--vds-brand-text-primary)]'}`}
+                      className={`flex min-w-0 items-center gap-[calc(var(--space-1)+var(--space-half))] ${taskFilter === ALL_FILTER ? 'text-[var(--text-tertiary)]' : 'text-[var(--brand-text-primary)]'}`}
                     >
-                      <Filter aria-hidden="true" className="size-[var(--vds-icon-7)] shrink-0" />
+                      <Filter aria-hidden="true" className="size-[var(--icon-7)] shrink-0" />
                       <SelectValue className="min-w-0 truncate" />
                     </span>
                   </SelectTrigger>
@@ -401,7 +401,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                           content={task.name}
                           portalled
                           className="min-w-0"
-                          contentClassName="!z-[var(--vds-z-modal-nested-flyout)]"
+                          contentClassName="!z-[var(--z-modal-nested-flyout)]"
                         >
                           <span className="block truncate">{taskFilterLabel(task.name)}</span>
                         </Tooltip>
@@ -423,9 +423,9 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                     variant="ghost"
                   >
                     <span
-                      className={`flex items-center gap-[calc(var(--vds-space-1)+var(--vds-space-half))] ${statusFilter === ALL_FILTER ? 'text-[var(--vds-text-tertiary)]' : 'text-[var(--vds-brand-text-primary)]'}`}
+                      className={`flex items-center gap-[calc(var(--space-1)+var(--space-half))] ${statusFilter === ALL_FILTER ? 'text-[var(--text-tertiary)]' : 'text-[var(--brand-text-primary)]'}`}
                     >
-                      <Filter aria-hidden="true" className="size-[var(--vds-icon-7)] shrink-0" />
+                      <Filter aria-hidden="true" className="size-[var(--icon-7)] shrink-0" />
                       <SelectValue />
                     </span>
                   </SelectTrigger>
@@ -474,7 +474,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                       key={task.id}
                       padding="none"
                       data-testid="schedule-card"
-                      className="group/schedule min-w-0 cursor-pointer overflow-hidden !rounded-[var(--vds-radius-6)] !bg-transparent !shadow-none hover:!bg-[var(--vds-other-overlay-1)]"
+                      className="group/schedule min-w-0 cursor-pointer overflow-hidden !rounded-[var(--radius-6)] !bg-transparent !shadow-none hover:!bg-[var(--other-overlay-1)]"
                       onClick={(event) => {
                         if (
                           !(event.target instanceof Element) ||
@@ -484,8 +484,8 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                         openTask(task)
                       }}
                     >
-                      <div className="flex h-full flex-col py-[var(--vds-space-3)]">
-                        <div className="mb-[var(--vds-space-2)] flex items-center justify-between gap-[var(--vds-space-2)] px-[var(--vds-space-4)]">
+                      <div className="flex h-full flex-col py-[var(--space-3)]">
+                        <div className="mb-[var(--space-2)] flex items-center justify-between gap-[var(--space-2)] px-[var(--space-4)]">
                           <Button
                             aria-label={task.name}
                             variant="ghost"
@@ -497,7 +497,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                               <EllipsisText tooltipPortalled>{task.name}</EllipsisText>
                             </strong>
                           </Button>
-                          <div className="flex shrink-0 items-center gap-[var(--vds-space-2)]">
+                          <div className="flex shrink-0 items-center gap-[var(--space-2)]">
                             <ScheduleMenu
                               busy={busy !== null}
                               running={running(task)}
@@ -555,25 +555,25 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                         <EllipsisText
                           multiline
                           tooltipPortalled
-                          wrapperClassName="mb-[var(--vds-space-3)] !w-full px-[var(--vds-space-4)]"
-                          className={`line-clamp-2 min-h-[calc(2*var(--vds-lh-body-lv1))] break-words ${CARD_DESCRIPTION}`}
+                          wrapperClassName="mb-[var(--space-3)] !w-full px-[var(--space-4)]"
+                          className={`line-clamp-2 min-h-[calc(2*var(--lh-body-lv1))] break-words ${CARD_DESCRIPTION}`}
                         >
                           {task.prompt}
                         </EllipsisText>
-                        <div className="mx-[var(--vds-space-4)] mt-auto mb-[var(--vds-space-2)]">
+                        <div className="mx-[var(--space-4)] mt-auto mb-[var(--space-2)]">
                           <Divider className="!my-0" />
                         </div>
-                        <div className="mx-[var(--vds-space-4)] flex items-center justify-between gap-[var(--vds-space-2)]">
+                        <div className="mx-[var(--space-4)] flex items-center justify-between gap-[var(--space-2)]">
                           <Tag
                             size="small"
                             tone="neutral"
-                            className="min-w-0 !max-w-1/2 shrink-0 !border-transparent !bg-[var(--vds-bg-gray-default-transparent)] !font-[var(--vds-fw-regular)]"
+                            className="min-w-0 !max-w-1/2 shrink-0 !border-transparent !bg-[var(--bg-gray-default-transparent)] !font-[var(--fw-regular)]"
                           >
-                            <span className="flex min-w-0 items-center gap-[var(--vds-space-1)]">
+                            <span className="flex min-w-0 items-center gap-[var(--space-1)]">
                               <Timer
                                 strokeWidth={1.5}
                                 aria-hidden="true"
-                                className="size-[length:var(--vds-font-caption)] shrink-0"
+                                className="size-[length:var(--font-caption)] shrink-0"
                               />
                               <EllipsisText tooltipPortalled>{cadence(task)}</EllipsisText>
                             </span>
@@ -600,7 +600,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                   icon={<Timer strokeWidth={1.5} />}
                   title={t(query ? 'noMatches' : 'empty')}
                   description={
-                    <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
+                    <span className="text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-placeholder)]">
                       {t(query ? 'changeSearch' : 'emptyDescription')}
                     </span>
                   }
@@ -614,7 +614,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
           ) : runs.length ? (
             <Card
               padding="none"
-              className="overflow-hidden !rounded-[var(--vds-radius-6)] !bg-transparent !shadow-none"
+              className="overflow-hidden !rounded-[var(--radius-6)] !bg-transparent !shadow-none"
             >
               <div role="region" aria-label={t('history')}>
                 <Records
@@ -640,14 +640,14 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
               icon={<History />}
               title={t(filteringRuns ? 'noMatchingRuns' : 'noRuns')}
               description={
-                <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
+                <span className="text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-placeholder)]">
                   {t(filteringRuns ? 'changeFilters' : 'noRunsDescription')}
                 </span>
               }
             />
           )}
           {tab === 'runs' && cursors.length > 0 && (
-            <div className="flex items-center justify-end gap-[var(--vds-space-2)]">
+            <div className="flex items-center justify-end gap-[var(--space-2)]">
               {page && !page.next && <span>{t('historyEnd')}</span>}
               <Pagination
                 ariaLabel={t('history')}

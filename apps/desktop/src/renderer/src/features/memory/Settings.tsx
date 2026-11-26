@@ -136,7 +136,7 @@ export function MemorySettings(): React.JSX.Element | null {
   const errorNotice = openError && (
     <p
       role="alert"
-      className="m-0 text-[length:var(--vds-font-body-lv1)] text-[var(--vds-error-text-primary)]"
+      className="m-0 text-[length:var(--font-body-lv1)] text-[var(--error-text-primary)]"
     >
       {openError}
     </p>
@@ -151,25 +151,25 @@ export function MemorySettings(): React.JSX.Element | null {
     return (
       <div
         key={group.id}
-        className="flex min-w-0 items-center gap-[var(--vds-space-3)] p-[var(--vds-space-3)]"
+        className="flex min-w-0 items-center gap-[var(--space-3)] p-[var(--space-3)]"
         data-testid={`memory-group-row-${group.id}`}
       >
-        <div className="grid min-w-0 flex-1 justify-items-start gap-[var(--vds-space-1)]">
+        <div className="grid min-w-0 flex-1 justify-items-start gap-[var(--space-1)]">
           {group.scope === 'global' ? (
             <Button
               unstyled
-              className="max-w-full cursor-pointer truncate text-left text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-primary)]"
+              className="max-w-full cursor-pointer truncate text-left text-[length:var(--font-body-lv2)] text-[var(--text-primary)]"
               data-testid={`memory-directory-${group.id}`}
               onClick={openDirectory}
             >
               {title(group)}
             </Button>
           ) : (
-            <span className="max-w-full truncate text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-primary)]">
+            <span className="max-w-full truncate text-[length:var(--font-body-lv2)] text-[var(--text-primary)]">
               {title(group)}
             </span>
           )}
-          <span className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
+          <span className="text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]">
             {group.unavailable
               ? t('fileUnreadable')
               : documents.length
@@ -179,17 +179,17 @@ export function MemorySettings(): React.JSX.Element | null {
         </div>
         {documents.length > 0 && (
           <time
-            className="shrink-0 text-right text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]"
+            className="shrink-0 text-right text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]"
             dateTime={documents[0].updatedAt}
           >
             {formatDate(documents[0].updatedAt)}
           </time>
         )}
         {(group.scope === 'global' || group.unavailable || documents.length > 0) && (
-          <div className="flex shrink-0 items-center gap-[var(--vds-space-1)]">
+          <div className="flex shrink-0 items-center gap-[var(--space-1)]">
             <Tooltip
               content={openLocationLabel}
-              contentClassName="!z-[var(--vds-z-modal-nested-flyout)]"
+              contentClassName="!z-[var(--z-modal-nested-flyout)]"
             >
               <IconButton
                 icon={<Icon name="external" />}
@@ -204,11 +204,11 @@ export function MemorySettings(): React.JSX.Element | null {
             </Tooltip>
             <Tooltip
               content={t('clearConfirm')}
-              contentClassName="!z-[var(--vds-z-modal-nested-flyout)]"
+              contentClassName="!z-[var(--z-modal-nested-flyout)]"
             >
               <span className="inline-flex has-[:disabled]:cursor-not-allowed">
                 <IconButton
-                  icon={<Trash2 className="text-[var(--vds-error-text-primary)]" />}
+                  icon={<Trash2 className="text-[var(--error-text-primary)]" />}
                   size="sm"
                   variant="ghost"
                   label={t('clear', { name: title(group) })}
@@ -244,12 +244,12 @@ export function MemorySettings(): React.JSX.Element | null {
       <SettingsPage
         data-testid="memory-files"
         title={
-          <Breadcrumb className="!text-[length:var(--vds-font-subhead)] !leading-[var(--vds-lh-subhead)]">
+          <Breadcrumb className="!text-[length:var(--font-subhead)] !leading-[var(--lh-subhead)]">
             <BreadcrumbList>
               <BreadcrumbItem>
                 <BreadcrumbLink
                   href="#"
-                  className="!text-[var(--vds-text-tertiary)]"
+                  className="!text-[var(--text-tertiary)]"
                   data-testid="memory-files-back"
                   onClick={(event) => {
                     event.preventDefault()
@@ -276,14 +276,14 @@ export function MemorySettings(): React.JSX.Element | null {
               {files.map((file) => (
                 <div
                   key={file.path}
-                  className="flex min-w-0 items-center gap-[var(--vds-space-3)] p-[var(--vds-space-3)]"
+                  className="flex min-w-0 items-center gap-[var(--space-3)] p-[var(--space-3)]"
                   data-testid={`memory-file-row-${file.name}`}
                 >
-                  <FileFormatIcon name={file.name} size="var(--vds-icon-8)" className="shrink-0" />
-                  <div className="grid min-w-0 flex-1 justify-items-start gap-[var(--vds-space-1)]">
+                  <FileFormatIcon name={file.name} size="var(--icon-8)" className="shrink-0" />
+                  <div className="grid min-w-0 flex-1 justify-items-start gap-[var(--space-1)]">
                     <Button
                       unstyled
-                      className="max-w-full cursor-pointer truncate text-left text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]"
+                      className="max-w-full cursor-pointer truncate text-left text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-primary)]"
                       data-testid={`memory-file-${file.name}`}
                       onClick={() => setSelectedPath(file.path)}
                     >
@@ -291,14 +291,14 @@ export function MemorySettings(): React.JSX.Element | null {
                     </Button>
                   </div>
                   <time
-                    className="shrink-0 text-right text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]"
+                    className="shrink-0 text-right text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]"
                     dateTime={file.updatedAt}
                   >
                     {formatDate(file.updatedAt)}
                   </time>
                   <Tooltip
                     content={openLocationLabel}
-                    contentClassName="!z-[var(--vds-z-modal-nested-flyout)]"
+                    contentClassName="!z-[var(--z-modal-nested-flyout)]"
                   >
                     <IconButton
                       icon={<Icon name="external" />}
@@ -315,7 +315,7 @@ export function MemorySettings(): React.JSX.Element | null {
               ))}
             </SettingsGroup>
           ) : (
-            <p className="text-[var(--vds-text-tertiary)]">
+            <p className="text-[var(--text-tertiary)]">
               {t(directory.unavailable ? 'fileUnreadable' : 'empty')}
             </p>
           )}
@@ -389,7 +389,7 @@ export function MemorySettings(): React.JSX.Element | null {
           <EmptyState
             variant="compact"
             title={
-              <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)]">
+              <span className="text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)]">
                 {t('noGlobalMemory')}
               </span>
             }
@@ -406,7 +406,7 @@ export function MemorySettings(): React.JSX.Element | null {
           <EmptyState
             variant="compact"
             title={
-              <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)]">
+              <span className="text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)]">
                 {t('noProjects')}
               </span>
             }
@@ -426,8 +426,8 @@ export function MemorySettings(): React.JSX.Element | null {
         <AlertDialogPortal>
           <AlertDialogContent
             tone="danger"
-            className="!z-[var(--vds-z-modal-nested)]"
-            overlayClassName="!z-[var(--vds-z-modal-nested-overlay)]"
+            className="!z-[var(--z-modal-nested)]"
+            overlayClassName="!z-[var(--z-modal-nested-overlay)]"
           >
             <AlertDialogHeader>
               <AlertDialogTitle>

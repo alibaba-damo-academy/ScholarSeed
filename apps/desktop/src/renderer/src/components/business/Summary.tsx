@@ -63,12 +63,12 @@ const SECTION_TITLE_KEYS = {
   Record<'problem' | 'method' | 'results' | 'limitations', string>
 >
 const SECTION_HEADING_CLASS =
-  '!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-subhead)] ![font-weight:var(--vds-fw-medium)] !text-[var(--vds-text-primary)]'
+  '!text-[length:var(--font-body-lv2)] !leading-[var(--lh-subhead)] ![font-weight:var(--fw-medium)] !text-[var(--text-primary)]'
 const READING_TEXT_CLASS =
-  '![font-family:var(--vds-font-main)] !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-subhead)] !text-[var(--vds-text-primary)] [&_strong]:!text-inherit [&_.md-h]:!text-[length:var(--vds-font-body-lv2)] [&_.md-h]:!leading-[var(--vds-lh-subhead)] [&_.md-h]:!text-inherit [&_.md-quote]:!text-inherit [&_.md-table]:![font-family:inherit] [&_.md-table]:!text-[length:var(--vds-font-body-lv2)] [&_th]:!text-inherit [&_.katex-display]:max-w-full [&_.katex-display]:overflow-x-auto [&_.katex-display]:py-[var(--vds-space-2)] [&_.katex-display]:text-left'
+  '![font-family:var(--font-main)] !text-[length:var(--font-body-lv2)] !leading-[var(--lh-subhead)] !text-[var(--text-primary)] [&_strong]:!text-inherit [&_.md-h]:!text-[length:var(--font-body-lv2)] [&_.md-h]:!leading-[var(--lh-subhead)] [&_.md-h]:!text-inherit [&_.md-quote]:!text-inherit [&_.md-table]:![font-family:inherit] [&_.md-table]:!text-[length:var(--font-body-lv2)] [&_th]:!text-inherit [&_.katex-display]:max-w-full [&_.katex-display]:overflow-x-auto [&_.katex-display]:py-[var(--space-2)] [&_.katex-display]:text-left'
 // Keep equation layout and mathematical typography intact while prose shares one text style.
 const FORMULA_CLASS =
-  '[&_.md-p:first-child>.katex:first-of-type]:block [&_.md-p:first-child>.katex:first-of-type]:max-w-full [&_.md-p:first-child>.katex:first-of-type]:overflow-x-auto [&_.md-p:first-child>.katex:first-of-type]:py-[var(--vds-space-3)]'
+  '[&_.md-p:first-child>.katex:first-of-type]:block [&_.md-p:first-child>.katex:first-of-type]:max-w-full [&_.md-p:first-child>.katex:first-of-type]:overflow-x-auto [&_.md-p:first-child>.katex:first-of-type]:py-[var(--space-3)]'
 
 function SummarySection({
   title,
@@ -78,13 +78,13 @@ function SummarySection({
   children: React.ReactNode
 }): React.JSX.Element {
   return (
-    <Collapsible defaultOpen className="!gap-[var(--vds-space-3)]">
+    <Collapsible defaultOpen className="!gap-[var(--space-3)]">
       <h3 className={SECTION_HEADING_CLASS}>
         <CollapsibleTrigger asChild>
           <Button
             variant="ghost"
             size="content"
-            className="group w-full !justify-start !gap-[var(--vds-space-1)] !p-0 !text-left ![font:inherit] !text-inherit hover:!bg-transparent"
+            className="group w-full !justify-start !gap-[var(--space-1)] !p-0 !text-left ![font:inherit] !text-inherit hover:!bg-transparent"
           >
             <span
               aria-hidden="true"
@@ -96,7 +96,7 @@ function SummarySection({
           </Button>
         </CollapsibleTrigger>
       </h3>
-      <CollapsibleContent className="!rounded-none !border-0 !bg-transparent !p-0 !text-inherit space-y-[var(--vds-space-3)]">
+      <CollapsibleContent className="!rounded-none !border-0 !bg-transparent !p-0 !text-inherit space-y-[var(--space-3)]">
         {children}
       </CollapsibleContent>
     </Collapsible>
@@ -120,7 +120,7 @@ function Evidence({
       <HoverCardTrigger asChild>
         <CitationMarker
           label={`[${index}]`}
-          className="inline-flex cursor-pointer items-center border-0 bg-transparent p-0 align-baseline text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-brand-text-primary)] [font-weight:var(--vds-fw-regular)] hover:underline focus-visible:underline focus-visible:outline-none"
+          className="inline-flex cursor-pointer items-center border-0 bg-transparent p-0 align-baseline text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--brand-text-primary)] [font-weight:var(--fw-regular)] hover:underline focus-visible:underline focus-visible:outline-none"
           aria-label={citationText('citations.view', { label: `[${index}]` })}
           onClick={() => {
             setOpen(false)
@@ -130,9 +130,9 @@ function Evidence({
       </HoverCardTrigger>
       <HoverCardContent
         aria-label={t('summary.source')}
-        className="!flex flex-col !w-[var(--vds-reading-source-width)] !max-w-[var(--vds-popover-available-width)] max-h-[var(--vds-dialog-list-max-height)] overflow-auto !gap-[var(--vds-space-2)] !rounded-[var(--vds-radius-6)] border-0 !bg-[var(--vds-surface-raised)] !p-[var(--vds-space-3)] !shadow-[var(--vds-shadow-2-center)] [font-family:var(--vds-font-main)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] !text-[var(--vds-text-secondary)] [font-weight:var(--vds-fw-regular)]"
+        className="!flex flex-col !w-[var(--reading-source-width)] !max-w-[var(--popover-available-width)] max-h-[var(--dialog-list-max-height)] overflow-auto !gap-[var(--space-2)] !rounded-[var(--radius-6)] border-0 !bg-[var(--surface-raised)] !p-[var(--space-3)] !shadow-[var(--shadow-2-center)] [font-family:var(--font-main)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] !text-[var(--text-secondary)] [font-weight:var(--fw-regular)]"
       >
-        <div className="flex items-center justify-between gap-[var(--vds-space-3)]">
+        <div className="flex items-center justify-between gap-[var(--space-3)]">
           <h4 className="text-inherit [font:inherit]">{t('summary.source')}</h4>
           <Button
             size="content"
@@ -147,10 +147,10 @@ function Evidence({
           </Button>
         </div>
         <Divider className="!my-0" />
-        <p className="text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-placeholder)]">
+        <p className="text-[length:var(--font-caption)] leading-[var(--lh-caption)] text-[var(--text-placeholder)]">
           {t('summary.reference', { page: source.page, index })}
         </p>
-        <blockquote className="whitespace-pre-wrap [overflow-wrap:anywhere] border-l-[length:var(--vds-border-width-2)] border-[var(--vds-divider-default)] pl-[calc(var(--vds-space-1)+var(--vds-space-half))] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
+        <blockquote className="whitespace-pre-wrap [overflow-wrap:anywhere] border-l-[length:var(--border-width-2)] border-[var(--divider-default)] pl-[calc(var(--space-1)+var(--space-half))] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)]">
           {source.quote || source.label}
         </blockquote>
       </HoverCardContent>
@@ -209,7 +209,7 @@ export function Summary({
         className={
           body
             ? // Leave room for the table's existing copy control without covering a citation.
-              'min-w-0 [&_tbody_tr:last-child>td:last-child]:!pr-[calc(var(--vds-space-10)+var(--vds-space-2))]'
+              'min-w-0 [&_tbody_tr:last-child>td:last-child]:!pr-[calc(var(--space-10)+var(--space-2))]'
             : 'min-w-0'
         }
       >
@@ -293,23 +293,23 @@ export function Summary({
   const metadata = result?.metadata
   return (
     <article
-      className="min-w-0 cursor-text select-text space-y-[var(--vds-space-5)] p-[var(--vds-space-4)] [font-family:var(--vds-font-main)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]"
+      className="min-w-0 cursor-text select-text space-y-[var(--space-5)] p-[var(--space-4)] [font-family:var(--font-main)] text-[length:var(--font-body-lv2)] leading-[var(--lh-subhead)] text-[var(--text-primary)]"
       data-testid="reading-summary"
     >
       {value.organization === 'abstract' && (
-        <p role="status" className="text-[var(--vds-text-tertiary)]">
+        <p role="status" className="text-[var(--text-tertiary)]">
           {t('summary.abstractFallback')}
         </p>
       )}
       {overview.text?.trim() && (
-        <section className="rounded-[var(--vds-radius-3)] bg-[var(--vds-brand-light-bg-default)] p-[var(--vds-space-4)]">
+        <section className="rounded-[var(--radius-3)] bg-[var(--brand-light-bg-default)] p-[var(--space-4)]">
           <SummarySection title={t('summary.overview')}>{content(overview)}</SummarySection>
         </section>
       )}
       {sections.map((section) => (
         <section
           key={section.key}
-          className="space-y-[var(--vds-space-5)]"
+          className="space-y-[var(--space-5)]"
           data-testid={`reading-section-${section.key}`}
         >
           <Divider />
@@ -337,7 +337,7 @@ export function Summary({
             <Generation metadata={metadata} />
           ) : (
             <GenerationDetails label={t('summary.details')} testId="reading-details">
-              <dl className="mt-[var(--vds-space-3)]">
+              <dl className="mt-[var(--space-3)]">
                 <div>
                   <dt>{t('summary.generatedModel')}</dt>
                   <dd>{result.model_key}</dd>

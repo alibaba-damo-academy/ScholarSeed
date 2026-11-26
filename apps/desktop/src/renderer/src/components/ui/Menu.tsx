@@ -582,7 +582,7 @@ export function MenuItem({
         <span
           data-slot="menu-item-icon"
           aria-hidden="true"
-          className="grid size-[var(--vds-space-8)] shrink-0 place-items-center rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-divider-default)] bg-[var(--vds-icon-tile-background)] text-[var(--vds-icon-outline-default)] [&>svg]:size-[var(--vds-icon-8)] [&>.iconfont]:text-[length:var(--vds-icon-8)] [&>.iconfont]:leading-none"
+          className="grid size-[var(--space-8)] shrink-0 place-items-center rounded-[var(--radius-4)] border border-solid border-[var(--divider-default)] bg-[var(--icon-tile-background)] text-[var(--icon-outline-default)] [&>svg]:size-[var(--icon-8)] [&>.iconfont]:text-[length:var(--icon-8)] [&>.iconfont]:leading-none"
         >
           {icon}
         </span>
@@ -590,10 +590,10 @@ export function MenuItem({
       {description != null ? (
         <span
           data-slot="menu-item-copy"
-          className="flex min-w-0 flex-col text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-space-5)]"
+          className="flex min-w-0 flex-col text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] leading-[var(--space-5)]"
         >
           <span>{children}</span>
-          <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
+          <span className="text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-placeholder)]">
             {description}
           </span>
         </span>
@@ -649,7 +649,7 @@ export function MenuCheckboxItem({
     <MenuItem
       aria-checked={checked}
       className={cx(
-        indicatorAlign === 'end' ? 'relative pr-[var(--vds-space-8)]' : menuItemCheckableClassName,
+        indicatorAlign === 'end' ? 'relative pr-[var(--space-8)]' : menuItemCheckableClassName,
         className
       )}
       role="menuitemcheckbox"
@@ -663,7 +663,7 @@ export function MenuCheckboxItem({
         aria-hidden="true"
         className={cx(
           menuIndicatorClassName,
-          indicatorAlign === 'end' && '!left-auto right-[var(--vds-space-2)]'
+          indicatorAlign === 'end' && '!left-auto right-[var(--space-2)]'
         )}
       >
         {checked ? '✓' : null}
@@ -686,7 +686,7 @@ export function MenuRadioItem({
       className={cx(
         menuItemCheckableClassName,
         variant === 'select' &&
-          '!px-[var(--vds-space-3)] aria-checked:!bg-[var(--vds-brand-light-bg-default)] aria-checked:!text-[var(--vds-brand-text-primary)]',
+          '!px-[var(--space-3)] aria-checked:!bg-[var(--brand-light-bg-default)] aria-checked:!text-[var(--brand-text-primary)]',
         className
       )}
       role="menuitemradio"
@@ -699,10 +699,7 @@ export function MenuRadioItem({
       )}
       {children}
       {variant === 'select' && checked && (
-        <Check
-          aria-hidden="true"
-          className="ml-auto size-[var(--vds-icon-7)] shrink-0 !text-current"
-        />
+        <Check aria-hidden="true" className="ml-auto size-[var(--icon-7)] shrink-0 !text-current" />
       )}
     </MenuItem>
   )

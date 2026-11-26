@@ -83,7 +83,7 @@ function LiteratureNotesPanelContent({
   if (state.loading && !retainedDraft) {
     return (
       <div
-        className="grid h-full min-h-0 place-items-center text-[var(--vds-text-tertiary)]"
+        className="grid h-full min-h-0 place-items-center text-[var(--text-tertiary)]"
         role="status"
       >
         <Spinner aria-label={t('readerNotes.loading')} />
@@ -92,9 +92,9 @@ function LiteratureNotesPanelContent({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[var(--vds-surface-muted)]">
+    <div className="flex h-full min-h-0 flex-col bg-[var(--surface-muted)]">
       {state.failed && (
-        <div className="p-[var(--vds-space-3)]">
+        <div className="p-[var(--space-3)]">
           <Alert
             layout="stacked"
             action={

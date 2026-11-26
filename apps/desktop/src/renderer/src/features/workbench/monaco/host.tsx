@@ -19,7 +19,7 @@ function applyTheme(context: MonacoFrameContext, theme: 'light' | 'dark'): void 
   context.element.contentDocument!.documentElement.dataset.theme = theme
   if (theme === 'dark') {
     const background = getComputedStyle(document.documentElement)
-      .getPropertyValue('--vds-bg-page')
+      .getPropertyValue('--bg-page')
       .trim()
     context.runtime.monaco.editor.defineTheme(MONACO_DARK_THEME, {
       base: 'vs-dark',

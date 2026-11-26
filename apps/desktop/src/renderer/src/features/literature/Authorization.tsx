@@ -35,16 +35,13 @@ function LiteratureAuthorizationHistory({
     <div role={warning ? 'alert' : undefined}>
       <ExecutionBatch
         label={label}
-        icon={<IconFont type="icon-qingqiupizhun" className="text-[length:var(--vds-icon-6)]" />}
+        icon={<IconFont type="icon-qingqiupizhun" className="text-[length:var(--icon-6)]" />}
         warning={warning}
         expanded={expanded}
         onExpandedChange={setExpanded}
         animated={false}
       >
-        <div
-          className="mt-[var(--vds-space-2)] min-w-0"
-          data-testid="literature-authorization-history"
-        >
+        <div className="mt-[var(--space-2)] min-w-0" data-testid="literature-authorization-history">
           <LiteratureAuthorizationCard
             historical
             selectable={papers.length > 0}
@@ -86,14 +83,14 @@ export function LiteratureAuthorizationNode({
         ? 'review.authorization.timedOut'
         : sourceLabel || labels[status]
   )
-  const icon = <IconFont type="icon-qingqiupizhun" className="text-[length:var(--vds-icon-6)]" />
+  const icon = <IconFont type="icon-qingqiupizhun" className="text-[length:var(--icon-6)]" />
   const question =
     request?.questions?.find((question) => question.resultCardId === cardId) ??
     (request?.questions?.length === 1 ? request.questions[0] : undefined)
   const papers = question?.papers ?? []
   return (
     <section
-      className="mb-[var(--vds-conversation-block-gap)] min-w-0"
+      className="mb-[var(--conversation-block-gap)] min-w-0"
       data-testid="literature-authorization-node"
     >
       {request &&
@@ -116,8 +113,8 @@ export function LiteratureAuthorizationNode({
         {children}
       </div>
       {status === 'rejected' && request && (
-        <div className="mt-[var(--vds-space-2)] grid justify-items-start gap-[var(--vds-space-2)]">
-          <p className="m-0 text-[var(--vds-text-secondary)]">
+        <div className="mt-[var(--space-2)] grid justify-items-start gap-[var(--space-2)]">
+          <p className="m-0 text-[var(--text-secondary)]">
             {t('review.authorizationReplyRejected')}
           </p>
           <LiteratureReauthorization key={request.requestId} requestId={request.requestId} />
@@ -166,7 +163,7 @@ function LiteratureReauthorization({ requestId }: { requestId: string }): React.
         {t(requested ? 'review.authorization.retryRequested' : 'review.authorization.retry')}
       </Button>
       {error && (
-        <p role="alert" className="m-0 text-[var(--vds-error-text-primary)]">
+        <p role="alert" className="m-0 text-[var(--error-text-primary)]">
           {t('review.authorization.retryFailed')}
         </p>
       )}
@@ -253,8 +250,8 @@ export function LiteratureAuthorizationReceipt({
         }
       />
       {rejected && literatureAuthorizationRetryable(question) && (
-        <div className="grid justify-items-start gap-[var(--vds-space-2)]">
-          <p className="m-0 text-[var(--vds-text-secondary)]">
+        <div className="grid justify-items-start gap-[var(--space-2)]">
+          <p className="m-0 text-[var(--text-secondary)]">
             {t('review.authorizationReplyRejected')}
           </p>
           <LiteratureReauthorization requestId={requestId} />

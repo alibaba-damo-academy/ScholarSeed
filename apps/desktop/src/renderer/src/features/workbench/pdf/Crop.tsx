@@ -14,7 +14,7 @@ export function Crop({ image, page }: { image: string; page: number }): React.JS
   const drag = useRef<{ x: number; y: number; left: number; top: number } | undefined>(undefined)
   return (
     <div className="flex-none px-4 pt-3">
-      <div className="mb-2 flex items-center gap-2 text-xs text-[var(--vds-text-tertiary)]">
+      <div className="mb-2 flex items-center gap-2 text-xs text-[var(--text-tertiary)]">
         <span>{t('crop.region')}</span>
         <span>{t('page', { page })}</span>
         <div className="ml-auto flex gap-1">
@@ -48,7 +48,7 @@ export function Crop({ image, page }: { image: string; page: number }): React.JS
         ref={host}
         role="region"
         aria-label={t('crop.preview')}
-        className="h-40 cursor-grab overflow-auto rounded-lg border border-[var(--vds-divider-default)] bg-[var(--vds-surface-muted)]"
+        className="h-40 cursor-grab overflow-auto rounded-lg border border-[var(--divider-default)] bg-[var(--surface-muted)]"
         onPointerDown={(event) => {
           if (!host.current) return
           drag.current = {

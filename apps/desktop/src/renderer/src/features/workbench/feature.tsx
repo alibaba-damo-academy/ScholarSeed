@@ -293,7 +293,7 @@ function UnavailableViewer({
     return (
       <div className="grid h-full min-h-0 place-items-center">
         <EmptyState
-          className="gap-[var(--vds-space-6)]"
+          className="gap-[var(--space-6)]"
           image={{ src: emptyImage, alt: '' }}
           title={t('viewer.previewUnavailable')}
           description={detail}
