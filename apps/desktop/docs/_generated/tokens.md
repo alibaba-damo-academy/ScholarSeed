@@ -422,7 +422,11 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 :root[data-theme='light']` | single |
 | `--vds-command-separator-margin` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
+| `--vds-component-description-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-component-preview-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-component-stage-background` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-component-stage-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-component-stage-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-composer-attachment-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-composer-hint-padding-bottom` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-composer-mode-menu-viewport-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
@@ -497,6 +501,7 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--vds-conversation-reference-width` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-conversation-scrollbar-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-conversation-split-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--vds-conversation-table-cell-max-width` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--vds-conversation-table-cell-min-width` | `src/renderer/src/design/theme.css` · `:root,
