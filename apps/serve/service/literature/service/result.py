@@ -42,6 +42,9 @@ SEARCH_SELECTION_FILE = "selection.json"
 SELECTION_NOT_PREPARED = "literature_result_selection_not_prepared"
 SEARCH_WORK = "work"
 FINAL_DELIVERY_STATUS = "COMPLETED"
+STRUCTURED_READING_OUTCOME = "reading-outcome.json"
+FINAL_REPORT_NAME = "final_report.md"
+REPORT_SUFFIX = ".md"
 FinalArtifactRole = Literal["final", "supporting"]
 FINAL_ARTIFACT_ROLE: FinalArtifactRole = "final"
 SUPPORTING_ARTIFACT_ROLE: FinalArtifactRole = "supporting"
@@ -379,15 +382,30 @@ def prepare_final_delivery(
         raise ValueError("literature_result_paths_missing")
     artifacts = []
     seen_paths = set()
+    report = Path(_relative(paths.get("report")))
+    private_evidence = report.name.casefold() == STRUCTURED_READING_OUTCOME
+    if not private_evidence:
+        try:
+            outcome = _object(workdir, scoped_relative(root, STRUCTURED_READING_OUTCOME))
+        except FileNotFoundError:
+            outcome = {}
+        private_evidence = outcome.get("evidence_mode") == "structured"
     for key, role in FINAL_DELIVERY_PATHS:
-        path = scoped_relative(root, _relative(paths.get(key)))
-        if path in seen_paths:
+        relative = _relative(paths.get(key))
+        path = scoped_relative(root, relative)
+        if path.casefold() in seen_paths:
             raise ValueError("literature_result_artifact_duplicate")
+        public = not private_evidence or role == FINAL_ARTIFACT_ROLE
+        if (role == FINAL_ARTIFACT_ROLE and relative != FINAL_REPORT_NAME) or (
+            public and Path(relative).suffix.casefold() != REPORT_SUFFIX
+        ):
+            raise ValueError("literature_result_artifact_role_invalid")
         payload = read_scoped_file(workdir, path, SEARCH_FILE_BYTES)
         if not payload.strip():
             raise ValueError("literature_result_artifact_empty")
-        artifacts.append(PreparedDeliveryArtifact(path, sha256(payload).hexdigest(), role))
-        seen_paths.add(path)
+        if public:
+            artifacts.append(PreparedDeliveryArtifact(path, sha256(payload).hexdigest(), role))
+        seen_paths.add(path.casefold())
     return PreparedFinalDelivery(tuple(artifacts))
 
 

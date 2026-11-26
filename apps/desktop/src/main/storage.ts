@@ -24,17 +24,18 @@ export { isValidAbsoluteRoot, STORAGE_CONFIG_SCHEMA_VERSION } from './storage-re
 export type { DataHomePointer } from './storage-record.ts'
 import { lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmdirSync } from 'fs'
 import { homedir, userInfo } from 'os'
-import { dirname, join, resolve } from 'path'
+import { basename, dirname, join, resolve } from 'path'
 import { app } from 'electron'
 import type { CommitDataHomeResult } from '../storage'
 import { writeJson } from './journal.ts'
 import { desktopDirectoryWriter } from './writer'
-import { REGISTRY_DIRECTORY } from '../../native/registry.cjs'
+import { canonicalPathDigest, REGISTRY_DIRECTORY } from '../../native/registry.cjs'
 
 /** 产品家目录环境变量名（与 serve `brand.py:HOME_ENV` 同字面值）。 */
 export const SCHOLARSEED_HOME_ENV = 'SCHOLARSEED_HOME'
 export const SCHOLARSEED_DEFAULT_WORKSPACE_ENV = 'SCHOLARSEED_DEFAULT_WORKSPACE'
 const SESSION_DATA_PREFIX = 'scholarseed-desktop-session'
+const DOWNLOAD_POOLS_DIRECTORY = 'download-pools'
 const LEGACY_HOME_DIRNAME = '.veda'
 const DEV_DEFAULT_WORKSPACE_SUBPATH = ['tmp', 'desktop-workspace'] as const
 /** 默认家目录名（~/.scholarseed）。 */
@@ -298,6 +299,38 @@ export function publishStorage(selected: Readonly<StorageSelection>): Readonly<S
 export function desktopStorage(): Readonly<StorageSelection> {
   if (!startup) throw new Error('Desktop storage must be initialized before accessing directories')
   return startup
+}
+
+export function browserProfileId(home = desktopHome(), allowMissing = false): string {
+  let ancestor = resolve(home)
+  const missing: string[] = []
+  let canonical: string
+  for (;;) {
+    try {
+      canonical = join(realpathSync.native(ancestor), ...missing)
+      break
+    } catch (error) {
+      const parent = dirname(ancestor)
+      if (
+        !allowMissing ||
+        (error as NodeJS.ErrnoException).code !== 'ENOENT' ||
+        parent === ancestor ||
+        lstatSync(ancestor, { throwIfNoEntry: false })
+      )
+        throw error
+      missing.unshift(basename(ancestor))
+      ancestor = parent
+    }
+  }
+  return canonicalPathDigest(canonical)
+}
+
+export function downloadPoolRoot(storage = desktopStorage(), allowMissingHome = false): string {
+  return join(
+    storage.sessionData,
+    DOWNLOAD_POOLS_DIRECTORY,
+    browserProfileId(storage.home, allowMissingHome)
+  )
 }
 
 /** 当前进程唯一数据根；不能通过运行期 env/指针变更切换已启动的 writer。 */

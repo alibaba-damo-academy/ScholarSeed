@@ -10,6 +10,7 @@ const MODES = Object.freeze({
   exclusive: { a: true, b: true },
 })
 const IDENTITY = /^(?:posix:[a-f0-9]{16}:[a-f0-9]{16}|windows:[a-f0-9]{16}:[a-f0-9]{32})$/
+const COPY_FILE_REFUSALS = new Set(['ERR_LEASE_EXISTS', 'ERR_LEASE_SIZE'])
 const FAMILY_INDEX = 'domains-v1'
 const FAMILY_RECORDS = 4096
 const FAMILY_BYTES = 1024 * 1024
@@ -447,6 +448,32 @@ function beginDomains(native, coordinatorPath, roots, maintenance = false, roles
         } catch (error) {
           state = ['ERR_LEASE_RELEASE', 'ERR_DOMAIN_RELEASE'].includes(error.code)
             ? 'uncertain' : 'failed'
+          cleanup(native, [], error)
+        }
+      },
+      copy(source, destination, name, maxBytes) {
+        if (state !== 'admitted') throw new Error('file handoff requires an admitted writer')
+        let phase = 'binding'
+        try {
+          if (!readers.has(source) || !readers.has(destination))
+            throw new Error('file handoff requires selected roots')
+          revalidate(native, bindings)
+          phase = 'copying'
+          native.copyAt(readers.get(source), readers.get(destination), name, maxBytes)
+          phase = 'published'
+          revalidate(native, bindings)
+        } catch (error) {
+          if (phase === 'copying' && COPY_FILE_REFUSALS.has(error.code)) throw error
+          if (phase === 'published') {
+            state = 'uncertain'
+            throw Object.assign(new Error('published handoff could not be revalidated', { cause: error }), {
+              code: 'ERR_LEASE_SYNC',
+            })
+          }
+          state =
+            ['ERR_LEASE_RELEASE', 'ERR_DOMAIN_RELEASE', 'ERR_LEASE_SYNC'].includes(error.code)
+              ? 'uncertain'
+              : 'failed'
           cleanup(native, [], error)
         }
       },

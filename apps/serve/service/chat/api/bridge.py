@@ -54,6 +54,8 @@ def invalid_bridge_request(request: Request, error: ValueError) -> JSONResponse:
 def scoped_bridge_caller(
     request: Request,
     resolver: Callable[[str], BridgeCallerT | None],
+    *,
+    transform_token: Callable[[str], str] | None = None,
 ) -> BridgeCallerT | None:
     """Authenticate one active product execution scope with its private token."""
 
@@ -71,7 +73,8 @@ def scoped_bridge_caller(
     owner = getattr(caller, "identity", caller)
     grant = getattr(owner, "cli_context", None)
     if (
-        isinstance(grant, BridgeGrant)
+        transform_token is None
+        and isinstance(grant, BridgeGrant)
         and grant.context_env == BRIDGE_CONTEXT_ENV
         and grant.session_id == caller.id
         and grant.authenticates(owner, token)
@@ -80,11 +83,10 @@ def scoped_bridge_caller(
         return caller
     if request.headers.get(BRIDGE_INVOCATION_HEADER):
         return None
-    if not caller.bridge_token or not secrets.compare_digest(
-        token.encode(), caller.bridge_token.encode()
-    ):
+    if not caller.bridge_token:
         return None
-    return caller
+    expected = transform_token(caller.bridge_token) if transform_token else caller.bridge_token
+    return caller if secrets.compare_digest(token.encode(), expected.encode()) else None
 
 
 def callback_headers(request: Request):
@@ -99,15 +101,23 @@ def callback_headers(request: Request):
     }
 
 
-def bridge_caller(request: Request, sessions: SessionService) -> LiveSession | None:
+def bridge_caller(
+    request: Request,
+    sessions: SessionService,
+    *,
+    transform_token: Callable[[str], str] | None = None,
+) -> LiveSession | None:
     """Return the active session only when the private capability token matches."""
 
-    caller = scoped_bridge_caller(request, sessions.bridge_caller)
+    caller = scoped_bridge_caller(request, sessions.bridge_caller, transform_token=transform_token)
     return cast(LiveSession | None, caller)
 
 
 def session_bridge_admission(
-    sessions: SessionService, activities: Activities
+    sessions: SessionService,
+    activities: Activities,
+    *,
+    transform_token: Callable[[str], str] | None = None,
 ) -> Callable[[Request], AsyncIterator[None]]:
     """Continue a server-owned turn, never create a new root from a bridge token.
 
@@ -116,7 +126,7 @@ def session_bridge_admission(
     """
 
     async def admit(request: Request) -> AsyncIterator[None]:
-        live = bridge_caller(request, sessions)
+        live = bridge_caller(request, sessions, transform_token=transform_token)
         if live is None:
             yield
             return

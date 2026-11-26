@@ -58,7 +58,11 @@ import { hasSplitPanes } from '../features/workbench/layout'
 import { archivedTaskForProject } from '../session'
 import { activeThread, selectedProject, useApp } from '../store'
 import { findSessionNode } from '../tree'
-import { changeProjectLayout, projectConversationMode } from '../../../layout'
+import {
+  changeProjectLayout,
+  projectConversationMode,
+  projectWorkspacePresentation,
+} from '../../../layout'
 import { TabBar } from './TabBar'
 import { Motion } from './Motion'
 import { HomeHeader } from './Header'
@@ -99,10 +103,29 @@ export function Workspace({
   const { t: shellText } = useTranslation('shell')
   const [tabOverflowTarget, setTabOverflowTarget] = useState<HTMLSpanElement | null>(null)
   const [findActionTarget, setFindActionTarget] = useState<HTMLSpanElement | null>(null)
-  const activeViewer = featureRegistry.viewers.get(
-    state.tabs.find((tab) => tab.id === state.activeTab)?.kind ?? ''
+  const activeTab = state.tabs.find((tab) => tab.id === state.activeTab)
+  const activeViewer = featureRegistry.viewers.get(activeTab?.kind ?? '')
+  const [canSplit, setCanSplit] = useState(true)
+  const [openingSplit, setOpeningSplit] = useState<{
+    projectId: typeof state.homeSelectedProjectId
+    navigationWidth: number
+  } | null>(null)
+  const openingNavigationWidth =
+    openingSplit && openingSplit.projectId === state.homeSelectedProjectId
+      ? openingSplit.navigationWidth
+      : null
+  const splitAvailable = canSplit || openingNavigationWidth !== null
+  const visibleWorkbenchTabs = state.tabs.filter(
+    (tab) =>
+      tab.kind !== 'overview' &&
+      availabilityPolicy.tabAvailable(tab) &&
+      tabMatchesProject(tab, state.homeSelectedProjectId) &&
+      workbenchTabVisible(tab, state.mainView, state.activeSession, availabilityPolicy)
   )
-  const layout = state.workbenchLayout
+  const requiresSinglePane =
+    !splitAvailable && visibleWorkbenchTabs.some((tab) => tab.keepVisibleWhenNarrow === true)
+  const layout = projectWorkspacePresentation(state.workbenchLayout, requiresSinglePane)
+  const singlePaneFallback = layout.full && !state.workbenchLayout.full
   const conversationMode = projectConversationMode(
     layout,
     activeViewer?.conversationLayout === 'native-floating'
@@ -113,13 +136,7 @@ export function Workspace({
   const workspace = useWorkspaceController()
   const workspaceActionSize = hasSplitPanes(documents.layout) ? 'xs' : 'md'
   const workspaceTabCount =
-    state.tabs.filter(
-      (tab) =>
-        tab.kind !== 'overview' &&
-        availabilityPolicy.tabAvailable(tab) &&
-        tabMatchesProject(tab, state.homeSelectedProjectId) &&
-        workbenchTabVisible(tab, state.mainView, state.activeSession)
-    ).length +
+    visibleWorkbenchTabs.length +
     (documentTabsVisibleInView(state.mainView)
       ? Object.values(documents.tabs).filter(
           (tab) => !tab.embedded && documents.sessions[tab.sessionId]
@@ -182,16 +199,6 @@ export function Workspace({
   )
   const conversationFull = !projectPage && layout.conversationFull
   const fullSurface = layout.full || conversationFull
-  const [canSplit, setCanSplit] = useState(true)
-  const [openingSplit, setOpeningSplit] = useState<{
-    projectId: typeof state.homeSelectedProjectId
-    navigationWidth: number
-  } | null>(null)
-  const openingNavigationWidth =
-    openingSplit && openingSplit.projectId === state.homeSelectedProjectId
-      ? openingSplit.navigationWidth
-      : null
-  const splitAvailable = canSplit || openingNavigationWidth !== null
   const citationTab = Boolean(documents.tabs[state.activeTab]?.viewState?.[CITATION_VIEW_STATE_KEY])
   const workspaceOpen = layout.open && (fullSurface || splitAvailable)
   const workspaceVisible = workspaceOpen && !conversationFull
@@ -677,6 +684,10 @@ export function Workspace({
     const open = workspaceTabCount
       ? () => patch({ open: true, full: false, taskTab: false })
       : openNewTab
+    if (requiresSinglePane) {
+      open()
+      return
+    }
     const missingWidth = SPLIT_MIN_WIDTH - host.clientWidth
     if (missingWidth <= 0) {
       setCanSplit(true)
@@ -1154,7 +1165,7 @@ export function Workspace({
                             {workspaceControls()}
                           </>
                         )}
-                        {conversationMode === 'hidden' && (
+                        {conversationMode === 'hidden' && !singlePaneFallback && (
                           <Tooltip content={t('expandConversation')} side="bottom">
                             <IconButton
                               variant="ghostIcon"
@@ -1171,17 +1182,19 @@ export function Workspace({
                           className="contents"
                           data-testid="workspace-tab-overflow-slot"
                         />
-                        <Tooltip content={t(layout.full ? 'exitFull' : 'full')} side="bottom">
-                          <IconButton
-                            variant="ghostIcon"
-                            size="md"
-                            title={undefined}
-                            label={t(layout.full ? 'exitFull' : 'full')}
-                            icon={layout.full ? <Minimize2 /> : <Maximize2 />}
-                            onClick={() => changeLayout('toggleFull')}
-                            data-testid="workspace-full"
-                          />
-                        </Tooltip>
+                        {!singlePaneFallback && (
+                          <Tooltip content={t(layout.full ? 'exitFull' : 'full')} side="bottom">
+                            <IconButton
+                              variant="ghostIcon"
+                              size="md"
+                              title={undefined}
+                              label={t(layout.full ? 'exitFull' : 'full')}
+                              icon={layout.full ? <Minimize2 /> : <Maximize2 />}
+                              onClick={() => changeLayout('toggleFull')}
+                              data-testid="workspace-full"
+                            />
+                          </Tooltip>
+                        )}
                         <Tooltip content={t('hideTabs')} side="bottom">
                           <IconButton
                             variant="ghostIcon"

@@ -1,145 +1,130 @@
 # Download runtime maintenance
 
-For runtime maintainers and explicit browser-pool recovery only. Routine
-research runs call the adapter; they do not reproduce these algorithms.
+[中文](download-runtime-maintenance_zh.md)
 
-## Provisioned configuration
+## Download ownership
 
-The adapter resolves `PAPER_DL_EXECUTABLE` or `PAPER_DL_ROOT` overrides first.
-Under the ScholarSeed product the host pins the interpreter (`SCHOLARSEED_PYTHON`
-is set), so the adapter runs the provisioned module entry `-m paper_dl` on that
-active interpreter rather than the `paper-dl` console script: the pip-generated
-console script embeds a build-machine-absolute shebang that breaks once the
-bundled backend is relocated. A missing `paper_dl` module is an environment
-blocker, never a trigger to install packages or switch environments. Without a
-pinned interpreter (standalone use) it falls back to the skill's
-`.venv/bin/paper-dl` (`.venv/Scripts/paper-dl.exe` on Windows), then `PATH`.
-Supply one tested runtime during installation. The runtime reports PDFs through
-`original_path`.
+paper-dl resolves and downloads non-arXiv papers itself. Serve's acquisition
+chain is not a replacement. Desktop supplies only an embedded browser lease,
+scoped CDP connection and browser download-file handoff. Both interactive and
+`autodev` modes use this connection; no external Chrome, Edge or headless
+Chromium is launched. Missing Desktop connectivity is an environment error.
 
-All skill copies share the user-level browser pool at `~/.paper-dl/browser-pool/`.
-Set `PAPER_DL_BROWSER_POOL_DIR` consistently to override it, outside every run.
-`PAPER_DL_CHROME_EXECUTABLE` selects Chrome or Edge. Unsupported `PAPER_DL_CDP_ENDPOINT`,
-`PAPER_DL_CDP_PROFILE`, `PAPER_DL_PROFILE` and disabled-auto-launch settings are rejected. Other
-settings are `PAPER_DL_CONFIG`, `PAPER_DL_EMAIL`, `PAPER_DL_PAPER_TIMEOUT` and
-`PAPER_DL_BATCH_TIMEOUT`; use `PAPER_DL_PROFILE_TEMPLATE` for an offline login
-template in either mode. Credentials,
-cookies and tokens must not enter tracked configuration or run artifacts.
+The product pins `SCHOLARSEED_PYTHON` and invokes `-m paper_dl`.
+An explicitly selected `PAPER_DL_EXECUTABLE` or `PAPER_DL_ROOT` overrides only
+the downloader. Do not install dependencies or change environments during a run.
+`PAPER_DL_CONFIG`, `PAPER_DL_EMAIL`, `PAPER_DL_PAPER_TIMEOUT` and
+`PAPER_DL_BATCH_TIMEOUT` retain their meaning. The per-paper limit is at most
+120 seconds. Zotero stays `off`.
 
-On macOS and Windows, automatic discovery prefers Chrome, then Edge, then
-Chromium. An explicit `PAPER_DL_CHROME_EXECUTABLE` selects either browser.
-Invalid overrides and startup failures are errors, not fallback triggers.
-Edge uses `<pool>/slot-N/edge-profile`, separate from Chrome login data.
-The three slots remain shared. Paused runs retain their original browser,
-endpoint and profile even if configuration or installed browsers change.
-This applies to both interactive and `autodev` downloads.
+For interactive development, source [the bash/zsh preset](../config/paid-download.env)
+or dot-source [the PowerShell preset](../config/paid-download.ps1). Both clear retired
+external-browser overrides in the current shell only; neither stores credentials.
+
+## Profiles and leases
+
+A single leased download profile reuses the persistent Electron partition
+under the current Desktop profile. The authenticated Desktop transport
+provides a private lease pool for this profile. Its slot records identify the
+run, lease, Desktop generation and registered download worker. CDP endpoints,
+credentials and scratch paths are not stored in these records. The paper-dl
+library cache and working files stay in temporary directories.
+The Skill does not write to `~/.paper-dl`. When the sandbox restricts Desktop
+loopback, submit the confirmed batch's bundled download command for one-time
+host approval before its first execution. Approval covers the command and its
+children, not just the port. Do not request it for a custom downloader or a
+later batch on the strength of this confirmation. With sufficient access, run
+normally; if required approval is denied or unavailable, do not start the batch.
+Contention within one instance waits at most 30 seconds; do not attach to
+another run or switch profiles.
+
+The adapter requests a signed browser scope from Serve just before acquiring the
+lease. Serve checks the current task and its persisted full-text grant. The
+scope binds the side browser to the originating conversation, where the workbench
+shows control at CDP startup and signals live verification or login prompts.
+Neither the signed scope nor the session's private client capability belongs in
+logs or artifacts.
+
+`PAPER_DL_CDP_STARTUP_TIMEOUT` (15 seconds by default) is the shared budget for
+the embedded browser's startup requests, including scope and lease acquisition.
+After startup, ordinary requests such as heartbeats use a 10-second timeout.
+
+Do not set `PAPER_DL_CDP_ENDPOINT`, `PAPER_DL_CDP_PROFILE`, `PAPER_DL_PROFILE`,
+`PAPER_DL_CHROME_EXECUTABLE`, `PAPER_DL_PROFILE_TEMPLATE` or
+`PAPER_DL_AUTO_LAUNCH_CHROME`; the adapter rejects external browser selections.
+The private host capability is inherited via `SCHOLARSEED_DOWNLOAD_BROWSER`;
+never copy it, print it or put it in artifacts.
+
+An active adapter renews its lease and owns the original paper-dl process's
+stdin pipe. It forwards a retry or skip from the live institutional-login prompt
+only once. The per-group limit is three minutes and the cumulative limit is ten
+minutes, separate from download execution time. Unresolved items retain article
+URLs; a timed-out login does not record that an institution lacks access.
+Completion, cancellation and explicit abandonment release only the registered
+processes, owned pages, CDP connections and temporary files. This leaves
+login state, the Desktop window, and ordinary tabs in place. Uncertain
+cleanup retains the lease instead of force-reusing it.
+
+Download pages and cookies are excluded from ordinary Agent and public CDP
+targets. Browser downloads pass through a private staging directory and a
+pinned-directory, no-overwrite file handoff, with a 512 MiB per-file browser
+handoff limit. This does not replace paper-dl's fetching, reporting, cache or
+PDF validation. Connection capabilities are redacted from streamed output and
+staged reports before publishing them to the run.
 
 | Behavior | macOS | Windows |
 | --- | --- | --- |
-| Discovery | System/user Applications and PATH | LOCALAPPDATA, PROGRAMFILES, PROGRAMFILES(X86), then PATH within each browser family |
-| Explicit Edge | Microsoft Edge application executable | Microsoft/Edge/Application/msedge.exe |
-| Profiles/templates | Separate Edge profile and template per pool | Same isolation, with existing private Windows ACL handling |
-| Ownership | Registered process group and loopback CDP | Existing Job/process ownership and loopback CDP |
+| Browser/profile | Embedded Electron persistent partition | Same ownership and isolation |
+| Downloader cancellation | Registered process group | Registered Job/process ownership |
+| Login and finish input | Inherited private stdin pipe (no TTY) | Inherited private stdin pipe (no console) |
+| File handoff | Descriptor-relative no-follow copy | Handle-relative copy, no reparse traversal |
+| Resume | Same slot; fresh connection when necessary | Same slot; fresh connection when necessary |
 
-Both execution modes need process inspection, private profile writes and
-loopback access. Use the host's normal filesystem/process permissions; no integration hook is needed.
+Native Windows build, download, login and cancellation must be verified on
+Windows; macOS tests do not establish Windows acceptance.
 
-## Owned browser lifecycle
+## Inspect and recover
 
-The three-slot pool allocates only for real pending papers. Each lease owns a
-Chrome or Edge process group, a persistent profile and an explicit nonzero loopback
-port. Port 0 changes Chrome's automation semantics and is not used. The pool
-verifies the owned child's CDP stderr announcement against the endpoint;
-an external process winning the bind race is not accepted. Other stderr is
-discarded. The runtime connects with
-`--connect-cdp … --no-headless --keep-open --no-zotero` and disconnects without
-taking browser ownership. Unattended mode adds `--autodev` to the same CDP
-connection; login/CAPTCHA/manual-solve items are skipped without pausing.
-It never launches the downloader's headless Chromium runtime.
-
-Run, allocation and slot-execution locks protect ownership. A lease ID and
-resolved run path reject stale resume/release attempts. Supervisors acknowledge
-initialization over a pipe before registration, avoiding transient macOS Python
-launcher identities. Only after registration is saved does the parent open the
-startup gate. Timeout/EOF reaps the still-unauthorized direct child. Completion
-and cancellation stop and verify both owned process groups before release;
-unknown cleanup stays reserved for explicit abandonment. Never kill by name.
-
-Fresh profile reuse clears page-restoration and download/history state while
-retaining login stores; unexpected restored pages are rejected. Paused resumes
-preserve pages. The default logical slots use `~/.paper-dl-cdp-profile`,
-`~/.paper-dl-cdp-profile-pool/slot-1` and `~/.paper-dl-cdp-profile-pool/slot-2`.
-A custom pool stores profiles at `<pool>/slot-N/profile`. Saved leases retain
-their recorded paths. Skip a profile held by an unrelated browser; never attach to
-or close that browser.
-
-The adapter saves per-paper successes and pending actions before intervention
-tab setup, and writes PDF identity bindings before relocation. Core retains
-`action_reason`, `manual_challenge` and institutional-access state. EOF exits
-interactive prompts into resumable actions. Per-paper timeout is a hard limit
-(autodev caps it at 180 seconds); batch timeout separately limits the process
-group.
-
-## Optional user-installed translators
-
-The bundled downloader does not contain Zotero translator sources or generated
-adapters. Normal skill downloads leave translators disabled. If an operator
-explicitly chooses to enable trusted, separately obtained translators, convert
-them with `scholarseed-skill-python -m paper_dl.translators.sync` and keep the resulting adapter
-directory outside the repository, skill installation and run directories.
-
-Set `browser.translators_dir` in the YAML selected by `PAPER_DL_CONFIG` to that
-absolute directory. The downloader validates its manifest and containment before
-loading adapters. Translator code executes in the active browser page and keeps
-its upstream license; never enable an unreviewed directory. The direct downloader
-CLI can use `--no-translators` to override YAML without changing the skill's
-tracked configuration. Zotero Desktop/Connector remains a separate integration
-and stays disabled by this skill.
-
-## Inspect or abandon
+Run inside the same Desktop environment:
 
 ```bash
-scholarseed-skill-python "$SKILL_DIR/scripts/browser_pool.py" status
-# Explicit abandonment only; stop the active adapter first.
-scholarseed-skill-python "$SKILL_DIR/scripts/browser_pool.py" abandon --run-dir "$RUN_DIR"
+scholarseed-skill-python "$SKILL_DIR/scripts/embedded.py" status
+scholarseed-skill-python "$SKILL_DIR/scripts/embedded.py" abandon --run-dir "$RUN_DIR"
 ```
 
-Abandon refuses an executing run. If ownership cannot be verified, resolve the
-known processes through explicit maintenance and retry; never delete state to
-force reuse. Keep the original pool setting when resuming or abandoning a run.
+Abandon only when explicitly requested and after the active adapter stops.
+Never delete locks, profiles or private state to force capacity. Use
+`download_recovery.py` for verified manual PDFs, retries or skipping the
+remainder; it uses the same embedded lease owner. Successful PDFs and saved
+per-paper actions survive connection failures.
 
-## Optional authorized login template
+While the original Desktop process is running, a Serve or download transport
+restart does not change the Desktop owner. To resume a cleanly paused run,
+the same Desktop must hold the profile lock, the previous adapter must have
+released the execution lock, and the current Serve session must reauthorize
+the same run. An interrupted run requires explicit abandonment in that Desktop;
+only its verified, registered worker can be stopped.
 
-Fully quit the Chrome or Edge owning the source profile and keep it closed while
-creating an authorized template:
+Relaunching Desktop creates a different owner, even with the same profile.
+It cannot resume or abandon an old lease or claim that cleanup succeeded.
+A legacy or damaged ownership record is not enough either. If the original
+Desktop is still running, return to it; otherwise keep the old run, verified
+PDFs, references and locks intact. Neither `verify-manual` nor `skip-and-read`
+can confirm release in another Desktop. Starting a new task does not free a
+reserved slot in the same profile.
 
-```bash
-scholarseed-skill-python "$SKILL_DIR/scripts/browser_pool.py" create-template \
-  --source-profile "$HOME/.paper-dl-cdp-profile"
-```
+The old `browser_pool.py` CLI is only for explicit maintenance of pre-existing
+external-browser leases. It must not create a browser or login template for
+an embedded run. Old data stays untouched; migration requires a separate decision.
+On macOS, a legacy command line and start time cannot authorize stopping a
+live process group. If you recognize the original task, stop it through its
+own controls and retry abandonment; an empty group requires no signal.
+Otherwise keep the lease reserved. Do not signal a PID or delete its receipt or locks.
 
-The private `<pool>/profile-template` imports `Default` and `Local State`.
-New slots copy it; existing profiles and paused browsers are never overwritten.
-For an Edge source, add `--browser edge`; its default output is
-`<pool>/edge-profile-template`. Explicit templates from the other browser are
-rejected. Never copy Chrome login data into an Edge slot or vice versa.
-No live login synchronization occurs. Creation rejects active/changing sources,
-links, special files, overlap and existing destinations. It retains login
-stores, clears page/download history and old download-directory preferences.
-Never launch a browser on the template or log its contents. A copied login does
-not guarantee access or avoid CAPTCHA.
+## Optional translators
 
-To refresh, create a distinct `--template-dir /new/template/path` and configure
-`PAPER_DL_PROFILE_TEMPLATE` consistently. Missing/invalid explicit templates
-fail initialization, not silently fall back. Updates affect only profiles not
-yet created. To provision fresh slots, use a new shared pool after existing
-runs finish; do not delete an owned slot profile.
-
-## Replacement invariants
-
-Retain ownership checks, authorization pauses, no-bypass behavior, cancellation,
-resumable actions, unattended manual-item skipping, verified identity-bound PDF
-recovery, per-item continuation and completion notices. Keep login/session
-material only in private profiles/templates. Verify pause, partial failure,
-resume, cancellation, containment, identity and smoke-test behavior when
-replacing the runtime.
+Bundled paper-dl contains no Zotero translator sources or generated adapters.
+Normal downloads leave translators disabled. Only an explicitly selected,
+reviewed directory outside the repository, skill and run may be used through
+`browser.translators_dir` in `PAPER_DL_CONFIG`. Translator code executes in
+the browser and retains its upstream license; never enable unreviewed code.

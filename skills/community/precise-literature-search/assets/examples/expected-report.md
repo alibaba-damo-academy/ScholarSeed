@@ -1,32 +1,24 @@
-# Full-Text PDF Report
+# Evidence and final report
 
-An actual report from the single batch PDF-reading sub agent lists verified and
-readable PDF coverage, readable/excluded paper IDs, exclusions with reasons,
-evidence provenance and material limitations. It never substitutes
-metadata or an abstract for unreadable full text.
+The program writes a single `reading-outcome.json` with available original
+excerpts, structured L1 notes, attribution context, page numbers, PDF revisions
+and exclusions. It renders `paper_summary.md` as a short review view with
+addressable evidence anchors, or an explicit evidence gap. Neither excerpt selection nor
+successful L1 generation implies complete reading.
 
-The companion `paper_summary.md` is the sole per-paper evidence record. It
-identifies each paper, explains its full-text relevance to the query/feedback,
-and records the necessary method, findings and limitations with page/section
-support. It corrects a metadata selection reason when the PDF does not support
-it; generic background and empty field-by-field narratives are omitted. Each paper has an
-exactly three-sentence `Interaction summary` covering problem/background,
-method/contribution, and result/conclusion plus relevance. The host displays
-those summaries verbatim without another full-file summarization pass.
-Fixture/demo manifests remain explicitly disclosed and are not treated as
-verified bibliographic evidence.
+After the finish decision, the model writes the synthesis body of
+`final_report.md` and uses `[@N:e_ID]` sentence markers copied from the catalog.
+For example, a claim followed by a valid marker becomes a numbered link to the
+matching evidence anchor in a program-rendered local index. Key or high-risk claims
+in any section use `!` and receive checks against retained original text and
+context, with targeted same-PDF expansion only when insufficient. Ordinary
+background citations need no inspection receipts. The program appends references. A strongly
+relevant abstract for an unavailable paper may be identified separately as
+`[A1]` with explicit abstract provenance; it cannot support a full-text claim.
 
-When the user chooses to finish, a separate `final_report.md` answers the
-confirmed research question using these reading artifacts plus recorded search
-and report feedback, without repeating their per-paper inventory. It uses numbered inline citations grounded in readable
-papers and ends with a references heading in the user's language containing the
-matching numbered bibliography. Use `## References` in English. For Chinese, use
-the exact heading accepted by the final-report validator in `scripts/run_state.py`.
-A selected paper without readable full text may appear as
-a separate `[A#]` abstract-level alert only when its substantive abstract is
-exceptionally relevant. These alerts use attributed wording, explicitly state
-that the full text was not read, appear in a dedicated section immediately before
-the final references, and never enter the numbered full-text bibliography.
-Separate abstract-alert entries with blank lines. Separate numbered bibliography
-entries with blank lines or make every entry a Markdown list item, so both
-sections remain readable in the document editor.
+Only `final_report.md` is published as a final file card. The rendered
+`paper_summary.md` and structured `reading-outcome.json` remain in the run
+directory for review, archiving and resume, without separate cards or new controls.
+
+只将 `final_report.md` 发布为最终文件卡片；`paper_summary.md` 和 `reading-outcome.json`
+仍保留在运行目录供审阅、归档和恢复，不展示独立卡片，不新增展开交互。

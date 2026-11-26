@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import re
 import secrets
 import shutil
@@ -13,21 +14,39 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from io_utils import atomic_write_json, read_json, utc_now
 from filesystem import canonical_path, filesystem_path, path_exists
+from io_utils import atomic_write_json, atomic_write_text, read_json, utc_now
+from reading import (
+    L1_BUNDLE_DIR,
+    OUTCOME_FILE,
+    STRUCTURED,
+    citation_catalog,
+    manifest_bindings,
+    render_references,
+    validate_targeted_checks,
+)
 from task_binding import RUN_ROOT_NAME, write_binding
 from validate_json import validate_reading_outcome, validate_report_review, validate_run_state
 
-
 STATUSES = {
-    "INITIALIZED", "INTENT_DRAFTED", "INTENT_CONFIRMED", "SEARCHING",
-    "REVIEW_PENDING", "REFINEMENT_REQUESTED", "RESULTS_ACCEPTED",
-    "DOWNLOAD_DECISION_PENDING", "DOWNLOADING_OPEN", "PAID_DOWNLOAD_PENDING",
-    "PAID_ACTION_REQUIRED", "DOWNLOADING_PAID", "READING",
-    "REPORT_REVIEW_PENDING", "FINAL_REPORTING", "COMPLETED", "FAILED",
+    "INITIALIZED",
+    "INTENT_DRAFTED",
+    "INTENT_CONFIRMED",
+    "SEARCHING",
+    "REVIEW_PENDING",
+    "REFINEMENT_REQUESTED",
+    "RESULTS_ACCEPTED",
+    "DOWNLOAD_DECISION_PENDING",
+    "DOWNLOADING_OPEN",
+    "PAID_DOWNLOAD_PENDING",
+    "PAID_ACTION_REQUIRED",
+    "DOWNLOADING_PAID",
+    "READING",
+    "REPORT_REVIEW_PENDING",
+    "FINAL_REPORTING",
+    "COMPLETED",
+    "FAILED",
 }
-
-MANAGED_STORAGE = "managed"
 
 
 def new_run_id() -> str:
@@ -54,11 +73,13 @@ def initialize_run(
             break
         except FileExistsError:
             continue
-    for relative in ("search", "downloads/papers", "downloads/paper-dl-logs"):
+    for relative in ("search", "downloads/papers", "downloads/paper-dl-logs", L1_BUNDLE_DIR):
         filesystem_path((run_dir / relative)).mkdir(parents=True, exist_ok=True)
     write_binding(run_dir, work_dir)
     if request is not None:
-        filesystem_path((run_dir / "request.txt")).write_text(request.rstrip() + "\n", encoding="utf-8")
+        filesystem_path((run_dir / "request.txt")).write_text(
+            request.rstrip() + "\n", encoding="utf-8"
+        )
     now = utc_now()
     state = {
         "schema_version": "2.0",
@@ -90,7 +111,10 @@ def initialize_run(
     if session_dir is not None:
         state["activation_workspace"] = run_dir.relative_to(work_dir).as_posix()
     atomic_write_json(run_dir / "state.json", state)
-    atomic_write_json(run_dir / "workflow.json", {"schema_version": "2.0", "run_id": run_dir.name, "auto_delegated": False})
+    atomic_write_json(
+        run_dir / "workflow.json",
+        {"schema_version": "2.0", "run_id": run_dir.name, "auto_delegated": False},
+    )
     return run_dir
 
 
@@ -124,14 +148,11 @@ def update_status(
         if paths is not None and "paper_summary" in paths
         else state["paths"].get("paper_summary")
     )
-    has_full_text_reading = (
-        isinstance(prospective_paper_summary, str)
-        or any(event.get("to") == "READING" for event in state["events"])
+    has_full_text_reading = isinstance(prospective_paper_summary, str) or any(
+        event.get("to") == "READING" for event in state["events"]
     )
     if status == "COMPLETED" and has_full_text_reading:
-        raise ValueError(
-            "a full-text run may enter COMPLETED only through stage.py complete"
-        )
+        raise ValueError("a full-text run may enter COMPLETED only through stage.py complete")
     previous = state["status"]
     now = utc_now()
     state["status"] = status
@@ -140,9 +161,7 @@ def update_status(
         if unknown:
             raise ValueError(f"unknown state path key(s): {', '.join(unknown)}")
         state["paths"].update(paths)
-    state["events"].append(
-        {"timestamp": now, "from": previous, "to": status, "message": message}
-    )
+    state["events"].append({"timestamp": now, "from": previous, "to": status, "message": message})
     write_state(run_dir, state)
     return state
 
@@ -171,6 +190,8 @@ def increment_search_round(run_dir: Path, message: str = "Started search round")
 
 def _resolve_run_path(run_dir: Path, value: str) -> Path:
     root = canonical_path(run_dir)
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("run artifact path must be a nonempty relative path")
     relative = Path(value)
     if relative.is_absolute():
         raise ValueError(f"run artifact path must be relative: {value}")
@@ -187,7 +208,10 @@ def _copy_immutable(source: Path, destination: Path) -> None:
         raise ValueError(f"run artifact does not exist: {source}")
     filesystem_path(destination.parent).mkdir(parents=True, exist_ok=True)
     if path_exists(destination):
-        if not filesystem_path(destination).is_file() or filesystem_path(destination).read_bytes() != filesystem_path(source).read_bytes():
+        if (
+            not filesystem_path(destination).is_file()
+            or filesystem_path(destination).read_bytes() != filesystem_path(source).read_bytes()
+        ):
             raise ValueError(f"refusing to overwrite archived artifact: {destination}")
         return
     shutil.copy2(filesystem_path(source), filesystem_path(destination))
@@ -234,13 +258,14 @@ def record_report_review(
     archive_dir = run_dir / "iterations" / f"round-{round_number:03d}"
     archived: dict[str, str] = {}
     if decision == "refine":
+        structured = report_value == state["paths"].get("reading_outcome")
         candidates = {
             "selection": (state["paths"].get("selection"), "selection.json"),
             "download_manifest": (
                 state["paths"].get("download_manifest"),
                 "download-manifest.json",
             ),
-            "report": (report_value, "read_report.md"),
+            "report": (report_value, OUTCOME_FILE if structured else "read_report.md"),
         }
         candidates["paper_summary"] = (paper_summary_value, "paper_summary.md")
         paid_action = run_dir / "paid-action.json"
@@ -252,7 +277,7 @@ def record_report_review(
             "native_results": (state["paths"].get("native_results"), "native-results.json"),
         }
         for key, candidate in optional_reader_artifacts.items():
-            if isinstance(candidate[0], str):
+            if not (structured and key == "reading_outcome") and isinstance(candidate[0], str):
                 candidates[key] = candidate
         for key, (source_value, archive_name) in candidates.items():
             if not isinstance(source_value, str):
@@ -261,6 +286,8 @@ def record_report_review(
             destination = archive_dir / archive_name
             _copy_immutable(source, destination)
             archived[key] = destination.relative_to(run_dir).as_posix()
+        if structured:
+            archived["reading_outcome"] = archived["report"]
 
     review_path = archive_dir / "review.json"
     review = {
@@ -279,9 +306,11 @@ def record_report_review(
         existing = read_json(review_path)
         validate_report_review(existing)
         comparable = {key: value for key, value in review.items() if key != "reviewed_at"}
-        existing_comparable = {
-            key: value for key, value in existing.items() if key != "reviewed_at"
-        } if isinstance(existing, dict) else None
+        existing_comparable = (
+            {key: value for key, value in existing.items() if key != "reviewed_at"}
+            if isinstance(existing, dict)
+            else None
+        )
         if comparable != existing_comparable:
             raise ValueError(f"refusing to overwrite report review: {review_path}")
         review = existing
@@ -296,25 +325,30 @@ def record_report_review(
     state["status"] = next_status
     state["paths"]["report_review"] = review_path.relative_to(run_dir).as_posix()
     if decision == "refine":
-        state["paths"].update({
-            "selection": None,
-            "download_manifest": None,
-            "reading_plan": None,
-            "native_results": None,
-            "report": None,
-            "paper_summary": None,
-            "reading_outcome": None,
-        })
-    state["events"].append({
-        "timestamp": utc_now(),
-        "from": previous,
-        "to": next_status,
-        "message": (
-            "Report review completed; final cited report requested"
-            if decision == "complete"
-            else f"Post-report refinement requested; archived round {round_number} artifacts"
-        ) + (f"; decision source: {decision_source}" if decision_source else ""),
-    })
+        state["paths"].update(
+            {
+                "selection": None,
+                "download_manifest": None,
+                "reading_plan": None,
+                "native_results": None,
+                "report": None,
+                "paper_summary": None,
+                "reading_outcome": None,
+            }
+        )
+    state["events"].append(
+        {
+            "timestamp": utc_now(),
+            "from": previous,
+            "to": next_status,
+            "message": (
+                "Report review completed; final cited report requested"
+                if decision == "complete"
+                else f"Post-report refinement requested; archived round {round_number} artifacts"
+            )
+            + (f"; decision source: {decision_source}" if decision_source else ""),
+        }
+    )
     write_state(run_dir, state)
     return review_path
 
@@ -342,31 +376,47 @@ def _no_readable_fulltext(run_dir: Path, state: dict[str, Any]) -> bool:
         validate_reading_outcome(outcome)
         manifest_path = _resolve_run_path(run_dir, manifest_value)
         manifest = read_json(manifest_path)
-        if (outcome.get("schema_version") != "1.0" or outcome.get("run_id") != state["run_id"]
-                or outcome.get("search_round") != round_number
-                or outcome.get("manifest_sha256") != hashlib.sha256(filesystem_path(manifest_path).read_bytes()).hexdigest()):
-            raise ValueError("reading outcome must match the run, round and download manifest SHA-256")
+        if (
+            outcome.get("schema_version") != "1.0"
+            or outcome.get("run_id") != state["run_id"]
+            or outcome.get("search_round") != round_number
+            or outcome.get("manifest_sha256")
+            != hashlib.sha256(filesystem_path(manifest_path).read_bytes()).hexdigest()
+        ):
+            raise ValueError(
+                "reading outcome must match the run, round and download manifest SHA-256"
+            )
         papers = outcome.get("papers")
         if not isinstance(manifest, dict) or not isinstance(manifest.get("papers"), list):
             raise ValueError("reading outcome and manifest require paper arrays")
-        if any(not isinstance(p, dict) or not isinstance(p.get("paper_id"), str)
-               or (p.get("file_path") is not None and not isinstance(p["file_path"], str))
-               for p in manifest["papers"]):
+        if any(
+            not isinstance(p, dict)
+            or not isinstance(p.get("paper_id"), str)
+            or (p.get("file_path") is not None and not isinstance(p["file_path"], str))
+            for p in manifest["papers"]
+        ):
             raise ValueError("invalid download manifest paper identity")
         expected = {p["paper_id"]: p for p in manifest["papers"] if p.get("status") == "downloaded"}
+        structured = outcome.get("evidence_mode") == STRUCTURED
         seen: set[str] = set()
         has_readable = False
         for paper in papers:
             paper_id = paper.get("paper_id")
             entry = expected.get(paper_id) if isinstance(paper_id, str) else None
-            if paper_id in seen or entry is None or paper.get("status") not in {"readable", "unreadable"}:
+            if (
+                paper_id in seen
+                or entry is None
+                or paper.get("status") not in {"readable", "unreadable"}
+            ):
                 raise ValueError("reading outcomes must uniquely cover downloaded manifest entries")
             evidence = paper.get("file_path")
-            if entry.get("storage") == MANAGED_STORAGE:
-                # Managed bytes never enter the run, so the outcome must instead name the
-                # run-contained text the reader actually used.
-                if not isinstance(evidence, str) or not evidence:
-                    raise ValueError("a managed paper must name the run-contained text it was read from")
+            if entry.get("storage") == "managed" and not structured:
+                if paper["status"] == "readable" and not evidence:
+                    raise ValueError("legacy managed reading requires run-contained text evidence")
+                if evidence is not None:
+                    _resolve_run_path(run_dir, evidence)
+                if paper.get("revision") not in (None, entry.get("revision")):
+                    raise ValueError("legacy managed reading must match its recorded revision")
             elif evidence != entry.get("file_path"):
                 raise ValueError("reading outcome must name the downloaded file it used")
             seen.add(paper_id)
@@ -380,7 +430,83 @@ def _no_readable_fulltext(run_dir: Path, state: dict[str, Any]) -> bool:
     return True
 
 
-def complete_final_report(run_dir: Path, report: str = "final_report.md", *, _stage_authorized=False) -> Path:
+def _round_bindings(run_dir, manifest_path, outcome, run_id, round_number):
+    validate_reading_outcome(outcome)
+    if not isinstance(manifest_path, str) or not manifest_path.strip():
+        raise ValueError(f"Reading evidence for round {round_number} requires a download manifest path")
+    binary = filesystem_path(_resolve_run_path(run_dir, manifest_path)).read_bytes()
+    if (
+        outcome["run_id"] != run_id
+        or outcome["search_round"] != round_number
+        or outcome["manifest_sha256"] != hashlib.sha256(binary).hexdigest()
+    ):
+        raise ValueError("reading evidence does not match its run, round and manifest")
+    document = json.loads(binary)
+    return manifest_bindings(outcome, document.get("papers") if isinstance(document, dict) else None)
+
+
+def report_catalog(run_dir: Path, state: dict) -> tuple[str | None, dict, list[str]]:
+    active = state["paths"].get("reading_outcome")
+    if not active:
+        return None, {}, []
+    current = read_json(_resolve_run_path(run_dir, active))
+    if current.get("evidence_mode") != STRUCTURED:
+        return None, {}, []
+    _round_bindings(run_dir, state["paths"].get("download_manifest"), current, state["run_id"], state["search_round"])
+    records, paths = [], []
+    reviews = sorted(filesystem_path(run_dir / "iterations").glob("round-*/review.json"))
+    for review_path in reviews:
+        review = read_json(review_path)
+        validate_report_review(review)
+        if review["run_id"] != state["run_id"]:
+            raise ValueError("archived review belongs to another run")
+        if review["decision"] != "refine":
+            continue
+        archived = review["archived_artifacts"]
+        if not archived.get("reading_outcome"):
+            continue
+        path = _resolve_run_path(run_dir, archived["reading_outcome"])
+        outcome = read_json(path)
+        entries = _round_bindings(run_dir, archived.get("download_manifest"), outcome, state["run_id"], review["search_round"])
+        if outcome.get("evidence_mode") != STRUCTURED:
+            if any(not isinstance(entry.get("title"), str) or not entry["title"].strip() for entry in entries.values()):
+                raise ValueError("archived download manifest requires paper titles")
+            outcome["papers"] = [
+                {**row, "title": entries[row["paper_id"]]["title"]} for row in outcome["papers"]
+            ]
+        paths.append(str(path))
+        records.append(outcome)
+    paths.append(str(_resolve_run_path(run_dir, active)))
+    return current["language"], citation_catalog([*records, current]), paths
+
+
+def report_evidence_inputs(run_dir: Path, state: dict) -> dict:
+    language, catalog, paths = report_catalog(run_dir, state)
+    if language is None:
+        return {}
+    return {
+        "evidence_records": paths,
+        "citation_catalog": {
+            number: {
+                **{key: row.get(key) for key in ("paper_id", "title", "revision", "file_path")},
+                "evidence": [
+                    {
+                        "evidence_id": entry["evidence_id"],
+                        "pages": entry["pages"],
+                        "attribution": entry["attribution"],
+                    }
+                    for entry in row.get("evidence", [])
+                    if "evidence_id" in entry
+                ],
+            }
+            for number, row in catalog.items()
+        },
+    }
+
+
+def complete_final_report(
+    run_dir: Path, report: str = "final_report.md", *, _stage_authorized=False
+) -> Path:
     """Validate the cited answer report and make a reviewed run terminal."""
     if not _stage_authorized:
         raise ValueError("reports must complete through stage.py with their stage token")
@@ -410,30 +536,53 @@ def complete_final_report(run_dir: Path, report: str = "final_report.md", *, _st
     contents = filesystem_path(report_path).read_text(encoding="utf-8").strip()
     if not contents:
         raise ValueError(f"final report is empty: {report}")
-    reference_headings = list(re.finditer(
-        r"^##\s+(?:References|参考资料)\s*$",
-        contents,
-        re.MULTILINE,
-    ))
+    language, catalog, _ = report_catalog(run_dir, state)
+    if language is not None:
+        heading = re.search(r"^##\s+(?:References|参考资料)\s*$", contents, re.MULTILINE)
+        body = contents[: heading.start()] if heading else contents
+        lease_path = run_dir / "stage-lease.json"
+        checks = (
+            read_json(lease_path).get("evidence_checks", {})
+            if filesystem_path(lease_path).is_file()
+            else {}
+        )
+        validate_targeted_checks(body, catalog, checks)
+        rendered = render_references(body, catalog, language).strip()
+        if heading and contents != rendered:
+            raise ValueError(
+                "write only the final report body; references are generated from the evidence catalog"
+            )
+        contents = rendered
+    reference_headings = list(
+        re.finditer(
+            r"^##\s+(?:References|参考资料)\s*$",
+            contents,
+            re.MULTILINE,
+        )
+    )
     if len(reference_headings) != 1:
-        raise ValueError("final report must end with exactly one ## References or ## 参考资料 section")
+        raise ValueError(
+            "final report must end with exactly one ## References or ## 参考资料 section"
+        )
     reference_heading = reference_headings[0]
-    body = contents[:reference_heading.start()]
-    references = contents[reference_heading.end():]
-    abstract_alert_headings = list(re.finditer(
-        r"^##\s+(?:高度相关但未获得全文的文献（摘要级提醒）|"
-        r"Highly relevant papers without full text \(abstract-level alerts\))\s*$",
-        body,
-        re.MULTILINE,
-    ))
+    body = contents[: reference_heading.start()]
+    references = contents[reference_heading.end() :]
+    abstract_alert_headings = list(
+        re.finditer(
+            r"^##\s+(?:高度相关但未获得全文的文献（摘要级提醒）|"
+            r"Highly relevant papers without full text \(abstract-level alerts\))\s*$",
+            body,
+            re.MULTILINE,
+        )
+    )
     if len(abstract_alert_headings) > 1:
         raise ValueError("final report may contain at most one abstract-alert section")
 
     full_text_body = body
     if abstract_alert_headings:
         abstract_heading = abstract_alert_headings[0]
-        full_text_body = body[:abstract_heading.start()]
-        abstract_alerts = body[abstract_heading.end():]
+        full_text_body = body[: abstract_heading.start()]
+        abstract_alerts = body[abstract_heading.end() :]
         if re.search(r"^##\s+", abstract_alerts, re.MULTILINE):
             raise ValueError(
                 "the abstract-alert section must appear immediately before final references"
@@ -458,12 +607,8 @@ def complete_final_report(run_dir: Path, report: str = "final_report.md", *, _st
                 and "未阅读全文" in stripped
             )
             english_label = (
-                re.search(r"Evidence level\s*:\s*abstract", stripped, re.IGNORECASE)
-                is not None
-                and re.search(
-                    r"full text (?:was )?not read", stripped, re.IGNORECASE
-                )
-                is not None
+                re.search(r"Evidence level\s*:\s*abstract", stripped, re.IGNORECASE) is not None
+                and re.search(r"full text (?:was )?not read", stripped, re.IGNORECASE) is not None
             )
             if not chinese_label and not english_label:
                 raise ValueError(
@@ -476,23 +621,25 @@ def complete_final_report(run_dir: Path, report: str = "final_report.md", *, _st
             raise ValueError("abstract-alert entry numbers must be unique")
         abstract_citation_numbers = set(re.findall(r"\[A(\d+)\]", full_text_body))
         if abstract_citation_numbers != set(abstract_entry_numbers):
-            raise ValueError(
-                "every inline abstract alert must map to exactly one [A#] entry"
-            )
+            raise ValueError("every inline abstract alert must map to exactly one [A#] entry")
         if re.search(r"\[(\d+(?:\s*,\s*\d+)*)\]", abstract_alerts):
-            raise ValueError(
-                "abstract-alert entries must not use numbered full-text citations"
-            )
+            raise ValueError("abstract-alert entries must not use numbered full-text citations")
     elif re.search(r"\[A\d+\]", body):
         raise ValueError("inline abstract alerts require a dedicated abstract-alert section")
 
-    no_fulltext = _no_readable_fulltext(run_dir, state)
+    no_fulltext = not catalog and _no_readable_fulltext(run_dir, state)
     citation_groups = re.findall(r"\[(\d+(?:\s*,\s*\d+)*)\]", full_text_body)
     if no_fulltext:
-        if not re.search(r"^##\s+(?:No readable full text|无可读全文证据)\s*$", full_text_body, re.MULTILINE):
-            raise ValueError("no-fulltext report requires an explicit No readable full text limitation section")
+        if not re.search(
+            r"^##\s+(?:No readable full text|无可读全文证据)\s*$", full_text_body, re.MULTILINE
+        ):
+            raise ValueError(
+                "no-fulltext report requires an explicit No readable full text limitation section"
+            )
         if citation_groups or references.strip():
-            raise ValueError("no-fulltext report must not contain numbered full-text citations or references")
+            raise ValueError(
+                "no-fulltext report must not contain numbered full-text citations or references"
+            )
     elif not citation_groups:
         raise ValueError("final report must contain numbered inline citations such as [1]")
     reference_numbers: list[str] = []
@@ -508,17 +655,17 @@ def complete_final_report(run_dir: Path, report: str = "final_report.md", *, _st
                 "the final reference section may contain only numbered reference entries"
             )
         is_list_item = re.match(r"[-*]\s+", stripped) is not None
-        if previous_entry_is_list_item is not None and not (previous_entry_is_list_item and is_list_item):
-            raise ValueError("reference entries must be separated by blank lines or Markdown list markers")
+        if previous_entry_is_list_item is not None and not (
+            previous_entry_is_list_item and is_list_item
+        ):
+            raise ValueError(
+                "reference entries must be separated by blank lines or Markdown list markers"
+            )
         previous_entry_is_list_item = is_list_item
         reference_numbers.append(match.group(1))
     if not reference_numbers and not no_fulltext:
         raise ValueError("final report reference section must contain numbered entries")
-    cited_numbers = {
-        number.strip()
-        for group in citation_groups
-        for number in group.split(",")
-    }
+    cited_numbers = {number.strip() for group in citation_groups for number in group.split(",")}
     if len(reference_numbers) != len(set(reference_numbers)):
         raise ValueError("final report reference numbers must be unique")
     if cited_numbers != set(reference_numbers):
@@ -529,13 +676,20 @@ def complete_final_report(run_dir: Path, report: str = "final_report.md", *, _st
     state["status"] = "COMPLETED"
     state["completion_outcome"] = "no_readable_fulltext" if no_fulltext else "full_text"
     state["paths"]["final_report"] = report_path.relative_to(canonical_path(run_dir)).as_posix()
-    state["events"].append({
-        "timestamp": utc_now(),
-        "from": previous,
-        "to": "COMPLETED",
-        "message": ("No readable full text; limitations report finalized without full-text claims"
-                    if no_fulltext else "Final cited answer report generated; run finalized"),
-    })
+    state["events"].append(
+        {
+            "timestamp": utc_now(),
+            "from": previous,
+            "to": "COMPLETED",
+            "message": (
+                "No readable full text; limitations report finalized without full-text claims"
+                if no_fulltext
+                else "Final cited answer report generated; run finalized"
+            ),
+        }
+    )
+    if language is not None:
+        atomic_write_text(report_path, contents + "\n")
     write_state(run_dir, state)
     return report_path
 
@@ -600,12 +754,14 @@ def main() -> int:
         elif args.command == "round":
             print(increment_search_round(args.run_dir))
         elif args.command == "report-review":
-            print(record_report_review(
-                args.run_dir,
-                args.decision,
-                args.feedback,
-                args.decision_source,
-            ))
+            print(
+                record_report_review(
+                    args.run_dir,
+                    args.decision,
+                    args.feedback,
+                    args.decision_source,
+                )
+            )
         else:
             record_error(args.run_dir, args.step, args.message)
             print(args.run_dir / "state.json")

@@ -131,33 +131,31 @@ own managed-object map and the authorized subset; a mismatch refuses delivery
 with `literature_result_fulltext_unverified`.
 
 Acquired entries are bound into `downloads/manifest.json` as `storage: managed`
-with the serve-returned `ref` and `revision` and `file_path: null`. The skill
+with the Serve-returned `ref` and `revision`, and no local PDF `file_path`.
+Serve checks the exact authorized revision before L1 generation. The skill
 never fetches, downloads or unpacks full-text bytes inside the sandbox, and
 never requests sandbox escalation or any elevated permission.
 
-Acquisition provides managed, authorized evidence only. It does not save files to a user directory or add papers to the library. Research results own explicit library and BibTeX actions.
+Acquisition provides authorized managed evidence without local PDF copies. It does
+not export PDFs or add papers to the library. Research results own explicit
+library and BibTeX actions.
 
-Reading managed full texts uses the `pdf read` tool operation with the entry's
-`ref_id` (`paper:<id>`); serve checks the authorization of every ref on every
-read. Follow the [reader prompt](../modules/pdf-reader/PDF_READER_AGENT.md) for
-tool use and [reading outcomes](reading-outcome.md) for scope and completion.
-The text the reader actually used is cached at
-`work-reading/<paper_id>.txt` and is the run-contained evidence named by
-`reading-outcome.json`; that cache may be regenerated on demand and is never an
-authoritative copy. Serve's managed store stays the source of truth.
+The [evidence batch](../modules/pdf-reader/MODULE.md) resolves verified download
+entries through Serve after the host checks the receipt. Missing execution tools
+block the batch, not individual papers. Serve verifies managed revisions at delivery.
 
 ## Downloads, reading and reports
 
 Downloads write `downloads/manifest.json`; the managed route leaves its acquired
-bytes in product storage, while the paid (paper-dl) route additionally writes PDF
-files in `downloads/papers/` and attempt logs in `downloads/paper-dl-logs/`. The
+bytes in product storage; the paid (paper-dl) route writes local PDFs to
+`downloads/papers/` and attempt logs in `downloads/paper-dl-logs/`. The
 paid route is a recovery path, not a metadata-driven non-arXiv downloader: its
 targets come only from the manifest — granted papers recorded as `failed` (what
 serve reported) or `action_required` — and a terminal `skipped` entry is never a
 target. `download_route` identifies the managed (open-download) or paper-dl
 (paid-download) adapter; `access_type` records evidence of open access
 independently. A successful entry requires verification
-against the truth of its own storage scope: a serve-held revision for `managed`,
+against the truth of its own storage scope: a Serve-held ref and revision for `managed`,
 a real run-contained file with a PDF signature for `run`.
 Retry preserves verified successes and checks file identity, not a title alone.
 Use `download_recovery.py --help` for explicit manual recovery/retry/skip actions;
@@ -168,12 +166,29 @@ Follow [reading outcomes](reading-outcome.md) for manifest binding, reading
 completion and the no-readable-full-text case. Abstract-level alerts follow the
 [final-report prompt](../modules/final-report/FINAL_REPORT_AGENT.md#abstract-level-alerts).
 
-`read_report.md` records coverage and exclusions; `paper_summary.md` holds source-based
-per-paper findings and three-sentence interaction summaries; `final_report.md`
-answers the question with numbered citations and a matching References section.
+`reading-outcome.json` records structured L1 notes, original passages, attribution
+context and exclusions; `paper_summary.md` is its rendered review view. The model
+writes sentence evidence markers in the body of `final_report.md`; the program
+generates numbered links and references. Key or high-risk claims marked `!`
+require original-evidence inspection receipts in the existing stage lease,
+not a second reading artifact. Inspection reuses retained original text and
+context; `--pdf` expands same-version pages only for evidence gaps.
 Use only the returned stage completion command for finalization. Refinement
 archives the current round and preserves its evidence; later search excludes
 previously considered download candidates rather than repeatedly offering them.
+The final delivery checkpoint validates all three retained files but publishes
+only `final_report.md`. Keep `paper_summary.md` and `reading-outcome.json` inside
+the run; do not publish additional cards or add evidence-expansion controls.
+
+最终交付仍校验并保留三份文件，但只发布 `final_report.md`。`paper_summary.md` 与
+`reading-outcome.json` 留在运行目录，不额外发布卡片，也不新增证据展开交互。
+
+Web provider JSON files are retained and registered as internal query evidence,
+including failures and empty outcomes. They are never published as file cards;
+only the existing search-result and final-report checkpoints deliver results.
+
+Web 查询的成功、空结果和失败 JSON 均留作内部证据并登记，不发布文件卡片；
+对外交付仍使用既有检索结果和最终报告检查点。
 
 ## Validation and failure
 

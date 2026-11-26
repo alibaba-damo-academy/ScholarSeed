@@ -39,10 +39,19 @@ from service.literature.service.result import (
 from service.literature.service.reuse import SELECTED_MAX_BYTES, SELECTED_PAPERS
 from service.paths import SERVICE_BUNDLED_SKILLS_DIR
 from service.platform.activity import Activities, ActivityDomain
+from service.platform.citations import CitationSourceChanged
 
 MODEL_CONFIG = (
     SERVICE_BUNDLED_SKILLS_DIR / "literature-review" / "config" / "model_config.fast.json"
 )
+
+
+def processing_model() -> str:
+    settings = json.loads(MODEL_CONFIG.read_text(encoding="utf-8"))
+    model = settings.get("stages", {}).get("processing", {}).get("model")
+    if not isinstance(model, str) or not model:
+        raise ValueError("review_processing_model_missing")
+    return model
 
 
 class ReviewMaterials:
@@ -51,8 +60,65 @@ class ReviewMaterials:
         self.actions = actions
         self._finish_thread = partial(activities.finish_thread, ActivityDomain.BRIDGE)
         self.extractions: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
+        self.precise_admissions: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
+        self._model_key: str | None = None
+        self._model_lock = asyncio.Lock()
         # Bound simultaneous PDF decoding and model calls across review workspaces.
         self.slots = asyncio.Semaphore(4)
+
+    def _reading_client(self, live, paper_id, source, require_current):
+        action_id = uuid4().hex
+
+        async def invoke(compiled, number):
+            await require_current()
+            if self._model_key is None:
+                async with self._model_lock:
+                    if self._model_key is None:
+                        self._model_key = await self._finish_thread(processing_model)
+                await require_current()
+            attempt = f"{action_id}-{number}"
+            record = await self.actions.invoke_compiled(
+                owner_id=live.user_id,
+                client_action_id=attempt,
+                client_attempt_id=attempt,
+                retry_of_attempt_id=None,
+                project_id=live.project_id or "",
+                source_id=paper_id,
+                source_revision=source.snapshot["source_revision"],
+                evidence_hash=sha256(compiled.input_text.encode()).hexdigest(),
+                compiled=compiled,
+                model_key=self._model_key,
+            )
+            await require_current()
+            return record
+
+        return ReadingClient(source, invoke)
+
+    async def precise_asset(
+        self, live, paper_id, revision, language, title, payload, require_current
+    ):
+        admission = self.precise_admissions.setdefault(revision, asyncio.Lock())
+        async with admission, self.slots:
+            await require_current()
+            source = await self._finish_thread(
+                prepare_pdf,
+                payload,
+                title,
+                language=language,
+                database=self.database,
+            )
+            if source.snapshot["source_revision"] != revision:
+                raise CitationSourceChanged("precise_l1_source_invalid")
+            lock = self.extractions.setdefault(revision, asyncio.Lock())
+            async with lock:
+                await require_current()
+                return await material_asset(
+                    source,
+                    self._reading_client(live, paper_id, source, require_current),
+                    database=self.database,
+                    require_current=require_current,
+                    run_in_thread=self._finish_thread,
+                )
 
     async def prepare(self, live, workspace, require_current, authorize, context):
         require_current()
@@ -203,32 +269,9 @@ class ReviewMaterials:
             else prepare_abstract(title, abstract)
         )
         check()
-        action_id = uuid4().hex
-        model_key = None
 
-        async def invoke(compiled, number):
-            nonlocal model_key
+        async def check_asset():
             check()
-            if model_key is None:
-                settings = json.loads(MODEL_CONFIG.read_text(encoding="utf-8"))
-                model_key = settings.get("stages", {}).get("processing", {}).get("model")
-                if not isinstance(model_key, str) or not model_key:
-                    raise ValueError("review_processing_model_missing")
-            attempt = f"{action_id}-{number}"
-            record = await self.actions.invoke_compiled(
-                owner_id=live.user_id,
-                client_action_id=attempt,
-                client_attempt_id=attempt,
-                retry_of_attempt_id=None,
-                project_id=live.project_id or "",
-                source_id=pid,
-                source_revision=source.snapshot["source_revision"],
-                evidence_hash=sha256(compiled.input_text.encode()).hexdigest(),
-                compiled=compiled,
-                model_key=model_key,
-            )
-            check()
-            return record
 
         # Only product-bound source identities may associate external identifiers with
         # stored PDF bytes. Other task-supplied bytes still reuse L1 by content hash.
@@ -256,14 +299,14 @@ class ReviewMaterials:
                 try:
                     asset = await material_asset(
                         source,
-                        ReadingClient(source, invoke),
+                        self._reading_client(live, pid, source, check_asset),
                         database=self.database,
                         paper=paper if verified else None,
                         pdf_payload=payload,
                         paper_type=(
                             (paper.get("paper_type") or "") if verified or payload is None else ""
                         ),
-                        require_current=check,
+                        require_current=check_asset,
                         run_in_thread=self._finish_thread,
                     )
                 except ComprehensionError as error:

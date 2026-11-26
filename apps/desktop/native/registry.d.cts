@@ -1,4 +1,9 @@
+import type { DomainNative } from './domains.cjs'
+
 export const REGISTRY_DIRECTORY: string
+export function canonicalPathDigest(canonical: string): string
+export function downloadPoolLockName(canonical: string): string
+export function bindRegistry(native: DomainNative, coordinator: string, pin: unknown): DomainNative
 export function removeLegacyCoordination(coordinator: string): void
 export interface RegistryTiming {
   timestampMs: number

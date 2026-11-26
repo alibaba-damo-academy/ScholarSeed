@@ -7,8 +7,25 @@ import argparse
 import json
 import os
 import re
+import sys
 import time
 from pathlib import Path
+
+
+def download(identifier, storage):
+    slug = re.sub(r"[^a-zA-Z0-9._-]+", "_", identifier)
+    pdf_path = (storage / slug / "original.pdf").resolve()
+    pdf_path.parent.mkdir(parents=True, exist_ok=True)
+    pdf_path.write_bytes(b"%PDF-1.4\n% offline fake\n%%EOF\n")
+    return {
+        "identifier": {"kind": "doi", "value": identifier, "original": identifier},
+        "status": "success",
+        "reason": None,
+        "title": f"Fake downloaded paper for {identifier}",
+        "content_type": "pdf",
+        "clean_path": str(pdf_path),
+        "original_path": str(pdf_path),
+    }
 
 
 def main() -> int:
@@ -138,21 +155,30 @@ def main() -> int:
                 }
             )
             continue
-        slug = re.sub(r"[^a-zA-Z0-9._-]+", "_", identifier)
-        pdf_path = (args.storage / slug / "original.pdf").resolve()
-        pdf_path.parent.mkdir(parents=True, exist_ok=True)
-        pdf_path.write_bytes(b"%PDF-1.4\n% offline fake\n%%EOF\n")
-        results.append(
-            {
-                "identifier": {"kind": "doi", "value": identifier, "original": identifier},
-                "status": "success",
-                "reason": None,
-                "title": f"Fake downloaded paper for {identifier}",
-                "content_type": "pdf",
-                "clean_path": str(pdf_path),
-                "original_path": str(pdf_path),
-            }
-        )
+        results.append(download(identifier, args.storage))
+    with_groups = interactive and os.getenv("PAPER_DL_TEST_LOGIN_GROUPS") == "1"
+    if with_groups:
+        assert not sys.stdin.isatty()
+        groups = {}
+        for index, row in enumerate(results):
+            if row["reason"] == "needs_institutional_login":
+                platform = row["identifier"]["value"].split("-", 1)[0]
+                groups.setdefault(platform, []).append(index)
+        print("\nInstitutional login assistance", flush=True)
+        for order, (platform, group) in enumerate(groups.items(), 1):
+            print(f"\n[{order}/{len(groups)}] {platform} ({len(group)} paper(s))", flush=True)
+            choice = input(
+                "Enter=login complete, retry group; n=Institute no access "
+                "(marks whole platform; be cautious); s=skip group; q=stop login assistance: "
+            )
+            if choice == "s":
+                print(f"Leaving {len(group)} paper(s) for {platform}", flush=True)
+                continue
+            assert choice == ""
+            for item_order, index in enumerate(group, 1):
+                print(f"Retrying [{item_order}/{len(group)}]", flush=True)
+                results[index] = download(identifiers[index], args.storage)
+                unable -= 1
     report = {
         "summary": {
             "total": len(results),
@@ -170,6 +196,9 @@ def main() -> int:
     (args.out / "report.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
+    if with_groups:
+        print("Press Enter alone to finish.", flush=True)
+        assert sys.stdin.read() == ""
     return 1 if unable else 0
 
 

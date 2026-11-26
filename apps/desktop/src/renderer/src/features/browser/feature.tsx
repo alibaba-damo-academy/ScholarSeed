@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { BrowserBridge } from '../../../../browser'
+import type { BrowserBridge, BrowserSnapshot } from '../../../../browser'
 import { Alert, Spinner } from '../../components/ui'
 import type { FeatureModule } from '../../contracts/features'
 import { Browser } from './Browser'
@@ -24,6 +24,14 @@ function browserPages(): BrowserPages {
 function BrowserNavigation(): null {
   const { state, act, set } = useApp()
   const hasBrowserTab = state.tabs.some((tab) => tab.kind === 'browser')
+  const downloadTargets = state.tabs
+    .flatMap((tab) =>
+      tab.kind === 'browser' && tab.downloadWorkbench && tab.browserPageId
+        ? [tab.browserPageId]
+        : []
+    )
+    .sort()
+    .join(',')
   const observedPages = useRef(new Set<string>())
   const previousTabs = useRef(state.tabs)
   useEffect(() => {
@@ -41,19 +49,26 @@ function BrowserNavigation(): null {
       browserPages().remember()
       return
     }
-    return subscribeBrowserPages(window.scholarseed.browser, (snapshot) => {
+    const downloadPageIds = downloadTargets
+      ? new Set(downloadTargets.split(','))
+      : new Set<string>()
+    const closeTab = (tabId: string) => {
+      browserPages().forget(tabId)
+      current.current.act.closeWorkbenchTab(tabId)
+    }
+    const pageIds = (snapshot: BrowserSnapshot) => new Set(snapshot.tabs.map((page) => page.tabId))
+    const publish = (snapshot: BrowserSnapshot) => {
       browserPages().remember(snapshot)
-      const available = new Set(snapshot.tabs.map((page) => page.tabId))
+      const available = pageIds(snapshot)
       for (const tab of current.current.state.tabs) {
         if (
           tab.kind === 'browser' &&
           tab.browserPageId &&
+          !tab.downloadWorkbench &&
           observedPages.current.has(tab.browserPageId) &&
           !available.has(tab.browserPageId)
-        ) {
-          browserPages().forget(tab.id)
-          current.current.act.closeWorkbenchTab(tab.id)
-        }
+        )
+          closeTab(tab.id)
       }
       observedPages.current = available
       const activePage = snapshot.tabs.find((page) => page.tabId === snapshot.activeTabId)
@@ -72,6 +87,8 @@ function BrowserNavigation(): null {
           preserveLayout: true,
           browserPageId: activePage.tabId,
           browserPageOwned: true,
+          downloadPage: Boolean(activePage.downloadControl),
+          keepVisibleWhenNarrow: Boolean(activePage.downloadControl),
         })
       }
       set((current) => {
@@ -85,8 +102,33 @@ function BrowserNavigation(): null {
         })
         return tabs.every((tab, index) => tab === current.tabs[index]) ? current : { tabs }
       })
-    })
-  }, [hasBrowserTab, set])
+    }
+    return subscribeBrowserPages(
+      window.scholarseed.browser,
+      publish,
+      downloadPageIds.size
+        ? {
+            needed(snapshot) {
+              const available = pageIds(snapshot)
+              return [...downloadPageIds].some((pageId) => !available.has(pageId))
+            },
+            receive(snapshot) {
+              const available = pageIds(snapshot)
+              for (const tab of current.current.state.tabs) {
+                if (
+                  tab.kind === 'browser' &&
+                  tab.downloadWorkbench &&
+                  tab.browserPageId &&
+                  downloadPageIds.has(tab.browserPageId) &&
+                  !available.has(tab.browserPageId)
+                )
+                  closeTab(tab.id)
+              }
+            },
+          }
+        : undefined
+    )
+  }, [hasBrowserTab, downloadTargets, set])
   const current = useRef({ state, act })
   current.current = { state, act }
   useEffect(
@@ -94,8 +136,14 @@ function BrowserNavigation(): null {
       subscribeBrowserReveal(
         window.scholarseed.browser,
         () => current.current.state.aiPanel.sessionId,
-        (browserPageId) =>
-          current.current.act.openWorkbenchView('browser', { preserveProject: true, browserPageId })
+        (browserPageId, downloadPage) =>
+          current.current.act.openWorkbenchView('browser', {
+            preserveProject: true,
+            browserPageId,
+            browserPageOwned: downloadPage,
+            downloadPage,
+            keepVisibleWhenNarrow: downloadPage,
+          })
       ),
     []
   )

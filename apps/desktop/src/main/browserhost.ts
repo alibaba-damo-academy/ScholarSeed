@@ -21,13 +21,21 @@ export type BrowserUiPort = Pick<
 export type BrowserAgentHostPort = AgentBrowserPort &
   Pick<
     BrowserRegistry,
-    'onAgentTargetInvalidated' | 'createAgentTarget' | 'closeAgentTarget' | 'isAgentTarget'
+    | 'onAgentTargetInvalidated'
+    | 'createAgentTarget'
+    | 'closeAgentTarget'
+    | 'isAgentTarget'
+    | 'isDownloadTarget'
   >
 
 export interface ActiveBrowserHost {
   readonly ui: BrowserUiPort
   readonly agent: BrowserAgentHostPort
   readonly search: BrowserSearchHostPort
+  readonly download: Pick<
+    BrowserRegistry,
+    'createDownloadContext' | 'onDebuggerDetach' | 'snapshot'
+  >
   readonly historyAgent: BrowserRegistry['historyAgent']
   readonly automation: Pick<CdpBroker, 'start' | 'stop' | 'copyEndpoint' | 'syncTargets'>
   snapshot(): BrowserSnapshot
@@ -59,6 +67,7 @@ export function createLegacyBrowserHost(
     ui: registry,
     agent: registry,
     search: registry,
+    download: registry,
     historyAgent: registry.historyAgent,
     automation: {
       start() {
