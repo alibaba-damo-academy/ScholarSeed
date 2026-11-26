@@ -78,17 +78,18 @@ export const businessMenuItems = [
   { id: 'chrome', labelKey: 'menu.chrome' },
   { id: 'feedback', labelKey: 'menu.feedback' },
   { id: 'file-context-menu', labelKey: 'menu.file-context-menu' },
-  { id: 'model-menu', labelKey: 'menu.model-menu' },
   { id: 'project-form', labelKey: 'menu.project-form' },
   { id: 'research-context', labelKey: 'menu.research-context' },
   { id: 'session-context-menu', labelKey: 'menu.session-context-menu' },
   { id: 'session-title', labelKey: 'menu.session-title' },
   { id: 'sidebar', labelKey: 'menu.sidebar' },
-  { id: 'skill-refs', labelKey: 'menu.skill-refs' },
   { id: 'status-strip', labelKey: 'menu.status-strip' },
   { id: 'task-monitor', labelKey: 'menu.task-monitor' },
   { id: 'workspace-files', labelKey: 'menu.workspace-files' },
 ] as const
+
+/** Catalogue examples awaiting refinement; production consumers remain available. */
+export const businessExamplesUnderConstruction: ReadonlySet<string> = new Set(['task-monitor'])
 
 export const componentMenuGroups = [
   {
@@ -178,7 +179,6 @@ export const surfaceComponentExamples: ReadonlySet<string> = new Set([
   'markdown',
   'model-menu',
   'research-context',
-  'session-title',
   'skill-refs',
   'status-strip',
 ])
