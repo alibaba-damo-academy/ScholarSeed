@@ -96,7 +96,7 @@ test('toast class contract exposes tone state and top-aligns its content', () =>
 
 test('caller utility classes override matching default layout groups', () => {
   assert.equal(
-    cxWithOverrides('grid w-max max-w-[320px] gap-[var(--vds-space-2)] p-1', 'w-[188px] gap-0'),
+    cxWithOverrides('grid w-max max-w-[320px] gap-[var(--space-2)] p-1', 'w-[188px] gap-0'),
     'grid max-w-[320px] p-1 w-[188px] gap-0'
   )
 })
@@ -150,26 +150,17 @@ test('menu content does not add item gap by default', () => {
 })
 
 test('menu items tint leading icons by item tone', () => {
-  assert.match(menuItemClassName, /\[&>svg:first-child\]:size-\[var\(--vds-icon-8\)\]/)
-  assert.match(menuItemClassName, /\[&>svg:first-child\]:text-\[var\(--vds-text-tertiary\)\]/)
-  assert.match(menuItemClassName, /\[&>\.vds-icon:first-child\]:size-\[var\(--vds-icon-8\)\]/)
-  assert.match(
-    menuItemClassName,
-    /\[&>\.vds-icon:first-child\]:text-\[var\(--vds-text-tertiary\)\]/
-  )
-  assert.match(menuItemClassName, /\[&>\.iconfont:first-child\]:size-\[var\(--vds-icon-8\)\]/)
-  assert.match(
-    menuItemClassName,
-    /\[&>\.iconfont:first-child\]:text-\[length:var\(--vds-icon-8\)\]/
-  )
-  assert.match(
-    menuItemClassName,
-    /\[&>\.iconfont:first-child\]:text-\[var\(--vds-text-tertiary\)\]/
-  )
-  assert.match(menuItemDestructiveClassName, /\[&>svg:first-child\]:size-\[var\(--vds-icon-8\)\]/)
+  assert.match(menuItemClassName, /\[&>svg:first-child\]:size-\[var\(--icon-8\)\]/)
+  assert.match(menuItemClassName, /\[&>svg:first-child\]:text-\[var\(--text-tertiary\)\]/)
+  assert.match(menuItemClassName, /\[&>\.vds-icon:first-child\]:size-\[var\(--icon-8\)\]/)
+  assert.match(menuItemClassName, /\[&>\.vds-icon:first-child\]:text-\[var\(--text-tertiary\)\]/)
+  assert.match(menuItemClassName, /\[&>\.iconfont:first-child\]:size-\[var\(--icon-8\)\]/)
+  assert.match(menuItemClassName, /\[&>\.iconfont:first-child\]:text-\[length:var\(--icon-8\)\]/)
+  assert.match(menuItemClassName, /\[&>\.iconfont:first-child\]:text-\[var\(--text-tertiary\)\]/)
+  assert.match(menuItemDestructiveClassName, /\[&>svg:first-child\]:size-\[var\(--icon-8\)\]/)
   assert.match(
     menuItemDestructiveClassName,
-    /\[&>svg:first-child\]:text-\[var\(--vds-error-text-primary\)\]/
+    /\[&>svg:first-child\]:text-\[var\(--error-text-primary\)\]/
   )
 })
 
@@ -253,11 +244,8 @@ test('empty, copy, overlay, table and pagination class contracts expose their st
     'vds-table vds-table--compact data'
   )
   assert.equal(paginationClassName({ className: 'pager' }), 'vds-pagination pager')
-  assert.match(
-    paginationItemClassName,
-    /aria-\[current=page\]:bg-\[var\(--vds-brand-bg-default\)\]/
-  )
-  assert.match(paginationItemActiveClassName, /text-\[var\(--vds-static-white\)\]/)
+  assert.match(paginationItemClassName, /aria-\[current=page\]:bg-\[var\(--brand-bg-default\)\]/)
+  assert.match(paginationItemActiveClassName, /text-\[var\(--static-white\)\]/)
 })
 
 test('pagination item builder keeps edges, current siblings and ellipsis', () => {
@@ -311,21 +299,21 @@ test('button class contract includes variant, size and caller class', () => {
     buttonClassName({ variant: 'warning' }),
     'vds-button vds-button--warning vds-button--md'
   )
-  assert.match(buttonStyleClassName({}), /font-\[var\(--vds-fw-regular\)\]/)
+  assert.match(buttonStyleClassName({}), /font-\[var\(--fw-regular\)\]/)
   assert.match(buttonStyleClassName({ variant: 'dropzone' }), /\[border-style:dashed\]/)
   assert.match(buttonStyleClassName({ variant: 'dropzone' }), /data-\[drop-active=true\]/)
-  assert.match(buttonStyleClassName({ size: 'md' }), /text-\[length:var\(--vds-font-body-lv2\)\]/)
-  assert.match(buttonStyleClassName({ size: 'md' }), /\[&_svg\]:size-\[var\(--vds-icon-8\)\]/)
-  assert.match(buttonStyleClassName({ size: 'sm' }), /text-\[length:var\(--vds-font-body-lv2\)\]/)
-  assert.match(buttonStyleClassName({ size: 'sm' }), /\[&_svg\]:size-\[var\(--vds-icon-7\)\]/)
-  assert.match(buttonStyleClassName({ size: 'xs' }), /h-\[var\(--vds-control-height-xs\)\]/)
-  assert.match(buttonStyleClassName({ size: 'xs' }), /text-\[length:var\(--vds-font-body-lv1\)\]/)
-  assert.match(buttonStyleClassName({ size: 'xs' }), /\[&_svg\]:size-\[var\(--vds-icon-6\)\]/)
+  assert.match(buttonStyleClassName({ size: 'md' }), /text-\[length:var\(--font-body-lv2\)\]/)
+  assert.match(buttonStyleClassName({ size: 'md' }), /\[&_svg\]:size-\[var\(--icon-8\)\]/)
+  assert.match(buttonStyleClassName({ size: 'sm' }), /text-\[length:var\(--font-body-lv2\)\]/)
+  assert.match(buttonStyleClassName({ size: 'sm' }), /\[&_svg\]:size-\[var\(--icon-7\)\]/)
+  assert.match(buttonStyleClassName({ size: 'xs' }), /h-\[var\(--control-height-xs\)\]/)
+  assert.match(buttonStyleClassName({ size: 'xs' }), /text-\[length:var\(--font-body-lv1\)\]/)
+  assert.match(buttonStyleClassName({ size: 'xs' }), /\[&_svg\]:size-\[var\(--icon-6\)\]/)
 })
 
 test('secondary buttons retain the brand border only when enabled', () => {
   const classes = buttonStyleClassName({ variant: 'secondary' }).split(' ')
-  assert.ok(classes.includes('![border-color:var(--vds-brand-light-border)]'))
+  assert.ok(classes.includes('![border-color:var(--brand-light-border)]'))
   assert.ok(classes.includes('disabled:![border-color:transparent]'))
 })
 
@@ -342,23 +330,23 @@ test('icon button class contract keeps stable square size class', () => {
     'vds-icon-button vds-icon-button--sm quiet'
   )
   const className = iconButtonStyleClassName({ size: 'sm' })
-  assert.match(className, /size-\[var\(--vds-control-height-sm\)\]/)
+  assert.match(className, /size-\[var\(--control-height-sm\)\]/)
   assert.match(className, /p-0/)
-  assert.match(className, /--vds-icon-button-glyph:var\(--vds-icon-7\)/)
+  assert.match(className, /--icon-button-glyph:var\(--icon-7\)/)
   const extraSmallClassName = iconButtonStyleClassName({ size: 'xs' })
-  assert.match(extraSmallClassName, /size-\[var\(--vds-control-height-xs\)\]/)
-  assert.match(extraSmallClassName, /--vds-icon-button-glyph:var\(--vds-icon-6\)/)
+  assert.match(extraSmallClassName, /size-\[var\(--control-height-xs\)\]/)
+  assert.match(extraSmallClassName, /--icon-button-glyph:var\(--icon-6\)/)
 })
 
 test('small ghost icon buttons keep compact icon geometry', () => {
   const className = buttonStyleClassName({ size: 'sm', variant: 'ghostIcon' })
-  assert.match(className, /size-\[var\(--vds-control-height-sm\)\]/)
-  assert.match(className, /\[&_svg\]:size-\[var\(--vds-icon-7\)\]/)
+  assert.match(className, /size-\[var\(--control-height-sm\)\]/)
+  assert.match(className, /\[&_svg\]:size-\[var\(--icon-7\)\]/)
   const extraSmallClassName = buttonStyleClassName({ size: 'xs', variant: 'ghostIcon' })
-  assert.match(extraSmallClassName, /size-\[var\(--vds-control-height-xs\)\]/)
-  assert.match(extraSmallClassName, /\[&_svg\]:size-\[var\(--vds-icon-6\)\]/)
-  assert.match(className, /aria-pressed:\[background:var\(--vds-other-overlay-2\)\]/)
-  assert.match(className, /aria-pressed:text-\[var\(--vds-text-primary\)\]/)
+  assert.match(extraSmallClassName, /size-\[var\(--control-height-xs\)\]/)
+  assert.match(extraSmallClassName, /\[&_svg\]:size-\[var\(--icon-6\)\]/)
+  assert.match(className, /aria-pressed:\[background:var\(--other-overlay-2\)\]/)
+  assert.match(className, /aria-pressed:text-\[var\(--text-primary\)\]/)
 })
 
 test('input class contract marks invalid state only when requested', () => {
@@ -389,7 +377,7 @@ test('badge and spinner class contracts expose tone and size', () => {
 })
 
 test('tag variant contract maps badge-style tones to semantic colors', () => {
-  assert.match(tagVariants(), /--vds-tag-background:var\(--vds-brand-light-bg-default\)/)
+  assert.match(tagVariants(), /--tag-background:var\(--brand-light-bg-default\)/)
   assert.match(tagVariants(), /\[border-radius:6px\]/)
   assert.match(tagVariants(), /h-\[24px\]/)
   assert.match(tagVariants({ size: 'small' }), /\[border-radius:4px\]/)
@@ -397,27 +385,21 @@ test('tag variant contract maps badge-style tones to semantic colors', () => {
   assert.match(tagVariants({ size: 'small' }), /text-\[length:10px\]/)
   assert.match(tagVariants({ size: 'small' }), /leading-\[16px\]/)
   assert.match(tagVariants({ size: 'small' }), /\[padding:2px_6px\]/)
-  assert.match(
-    tagVariants({ variant: 'secondary' }),
-    /--vds-tag-background:var\(--vds-bg-gray-default\)/
-  )
-  assert.match(tagVariants({ variant: 'outline' }), /--vds-tag-border:var\(--vds-divider-default\)/)
+  assert.match(tagVariants({ variant: 'secondary' }), /--tag-background:var\(--bg-gray-default\)/)
+  assert.match(tagVariants({ variant: 'outline' }), /--tag-border:var\(--divider-default\)/)
   assert.match(
     tagVariants({ variant: 'destructive' }),
-    /--vds-tag-background:var\(--vds-error-light-bg-default\)/
+    /--tag-background:var\(--error-light-bg-default\)/
   )
   assert.match(
     tagVariants({ tone: 'success' }),
-    /--vds-tag-background:var\(--vds-success-light-bg-default\)/
+    /--tag-background:var\(--success-light-bg-default\)/
   )
   assert.match(
     tagVariants({ tone: 'warning' }),
-    /--vds-tag-background:var\(--vds-warning-light-bg-default\)/
+    /--tag-background:var\(--warning-light-bg-default\)/
   )
-  assert.match(
-    tagVariants({ tone: 'danger' }),
-    /--vds-tag-background:var\(--vds-error-light-bg-default\)/
-  )
+  assert.match(tagVariants({ tone: 'danger' }), /--tag-background:var\(--error-light-bg-default\)/)
   // 选中态只挂状态钩子, 自身不画视觉: 对比由容器把未选中的 chip 压淡来表达。
   // chip 上任何尺寸/字重/描边变化都会让换行排布的标签云在点击瞬间重排跳位。
   assert.equal(tagVariants({ selected: true }), `${tagVariants()} vds-tag--selected`)
@@ -431,12 +413,12 @@ test('semantic tag colors validate persisted values and select from the shared p
   assert.equal(semanticTagColorFor('stable-id'), semanticTagColorFor('stable-id'))
   assert.ok(['brand', 'error', 'warning', 'notice'].includes(semanticTagColorFor('new-id')))
   assert.deepEqual(semanticTagVariables('notice'), {
-    '--vds-tag-background': 'var(--vds-notice-light-bg-default)',
-    '--vds-tag-border': 'var(--vds-notice-light-border)',
-    '--vds-tag-color': 'var(--vds-notice-bg-active)',
-    '--vds-tag-accent': 'var(--vds-notice-bg-active)',
-    '--vds-tag-close-color': 'var(--vds-notice-bg-default)',
-    '--vds-tag-close-hover-color': 'var(--vds-notice-bg-hover)',
+    '--tag-background': 'var(--notice-light-bg-default)',
+    '--tag-border': 'var(--notice-light-border)',
+    '--tag-color': 'var(--notice-bg-active)',
+    '--tag-accent': 'var(--notice-bg-active)',
+    '--tag-close-color': 'var(--notice-bg-default)',
+    '--tag-close-hover-color': 'var(--notice-bg-hover)',
   })
 })
 
@@ -455,8 +437,8 @@ test('floating toolbar owns an opaque raised surface', () => {
   const className = floatingToolbarClassName({ className: 'selection-actions', expanded: true })
 
   assert.match(className, /vds-floating-toolbar--expanded/)
-  assert.match(className, /bg-\[var\(--vds-surface-raised\)\]/)
-  assert.match(className, /shadow-\[var\(--vds-shadow-2-center\)\]/)
+  assert.match(className, /bg-\[var\(--surface-raised\)\]/)
+  assert.match(className, /shadow-\[var\(--shadow-2-center\)\]/)
   assert.match(className, /selection-actions/)
 })
 
@@ -503,10 +485,10 @@ test('standard form sizing is opt-in and retains existing medium size contracts'
     inputStyleClassName({ size: 'standard' }),
     selectStyleClassName({ size: 'standard' }),
   ]) {
-    assert.ok(styles.includes('--vds-control-height-standard'))
-    assert.ok(styles.includes('--vds-control-label-line-height'))
+    assert.ok(styles.includes('--control-height-standard'))
+    assert.ok(styles.includes('--control-label-line-height'))
   }
-  assert.ok(buttonStyleClassName({ size: 'md' }).includes('--vds-control-height-md'))
-  assert.ok(inputStyleClassName({ size: 'md' }).includes('--vds-control-height-md'))
-  assert.ok(selectStyleClassName({ size: 'md' }).includes('--vds-control-height-standard'))
+  assert.ok(buttonStyleClassName({ size: 'md' }).includes('--control-height-md'))
+  assert.ok(inputStyleClassName({ size: 'md' }).includes('--control-height-md'))
+  assert.ok(selectStyleClassName({ size: 'md' }).includes('--control-height-standard'))
 })

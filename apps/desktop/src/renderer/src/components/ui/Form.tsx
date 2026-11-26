@@ -82,7 +82,7 @@ export type FormItemProps = HTMLAttributes<HTMLDivElement>
 export const FormItem = forwardRef<HTMLDivElement, FormItemProps>(
   ({ className, ...props }, ref) => (
     <div
-      className={['vds-form-field__item grid min-w-0 gap-[var(--vds-form-field-gap)]', className]
+      className={['vds-form-field__item grid min-w-0 gap-[var(--form-field-gap)]', className]
         .filter(Boolean)
         .join(' ')}
       ref={ref}

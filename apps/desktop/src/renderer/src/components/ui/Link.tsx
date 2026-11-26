@@ -56,10 +56,10 @@ export const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
       aria-disabled={disabled || undefined}
       tabIndex={disabled ? -1 : tabIndex}
       className={cx(
-        'no-underline [overflow-wrap:anywhere] focus-visible:[box-shadow:var(--vds-focus-brand)]',
+        'no-underline [overflow-wrap:anywhere] focus-visible:[box-shadow:var(--focus-brand)]',
         disabled
-          ? 'cursor-not-allowed text-[var(--vds-link-disabled)]!'
-          : 'text-[var(--vds-link)]! hover:text-[var(--vds-link-hover)]! active:text-[var(--vds-link-active)]!',
+          ? 'cursor-not-allowed text-[var(--link-disabled)]!'
+          : 'text-[var(--link)]! hover:text-[var(--link-hover)]! active:text-[var(--link-active)]!',
         className
       )}
       onClick={(event) => activate(event, onClick)}
@@ -68,7 +68,7 @@ export const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
       {icon && (
         <span
           aria-hidden
-          className="mr-[var(--vds-space-1)] inline-flex items-center align-middle [&>svg]:block [&>svg]:size-[var(--vds-font-body-lv2)]"
+          className="mr-[var(--space-1)] inline-flex items-center align-middle [&>svg]:block [&>svg]:size-[var(--font-body-lv2)]"
         >
           <LinkIcon strokeWidth={1.5} />
         </span>

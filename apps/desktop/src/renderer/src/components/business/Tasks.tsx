@@ -211,18 +211,18 @@ export function TaskCenter(): React.JSX.Element {
   const hasCompleted = tasks.some((task) => task.status === 'completed')
   return (
     <section
-      className="flex w-full min-w-0 flex-col gap-[var(--vds-space-3)] overflow-hidden p-[var(--vds-space-4)]"
+      className="flex w-full min-w-0 flex-col gap-[var(--space-3)] overflow-hidden p-[var(--space-4)]"
       aria-label={t('center.title')}
       data-testid="task-center"
     >
-      <div className="flex items-center justify-between gap-[var(--vds-space-3)]">
-        <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+      <div className="flex items-center justify-between gap-[var(--space-3)]">
+        <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
           {t('center.title')}
         </h2>
         {tasks.length > 0 && (
           <Tooltip
             content={t('center.clearCompleted')}
-            contentClassName="!z-[var(--vds-z-update-entry-tooltip)]"
+            contentClassName="!z-[var(--z-update-entry-tooltip)]"
             side="bottom"
             portalled
           >
@@ -240,13 +240,13 @@ export function TaskCenter(): React.JSX.Element {
           </Tooltip>
         )}
       </div>
-      <ScrollArea className="min-w-0 max-h-[var(--vds-message-center-list-height)]">
+      <ScrollArea className="min-w-0 max-h-[var(--message-center-list-height)]">
         {tasks.length === 0 ? (
-          <div className="px-4 py-8 text-center text-[12px] text-[var(--vds-text-secondary)]">
+          <div className="px-4 py-8 text-center text-[12px] text-[var(--text-secondary)]">
             {t('center.empty')}
           </div>
         ) : (
-          <div className="grid min-w-0 grid-cols-1 gap-[var(--vds-space-2)]">
+          <div className="grid min-w-0 grid-cols-1 gap-[var(--space-2)]">
             {tasks.map((task) => {
               const active = isActiveProductTask(task)
               const source = sources.find((candidate) => candidate.id === task.sourceId)
@@ -271,7 +271,7 @@ export function TaskCenter(): React.JSX.Element {
                 <EllipsisText
                   key={`${index}:${name}`}
                   tooltip={name}
-                  tooltipContentClassName="!z-[var(--vds-z-update-entry-tooltip)]"
+                  tooltipContentClassName="!z-[var(--z-update-entry-tooltip)]"
                   tooltipPortalled
                   tabIndex={0}
                   data-testid="task-source-name"
@@ -290,16 +290,16 @@ export function TaskCenter(): React.JSX.Element {
               return (
                 <article
                   key={`${task.sourceId}:${task.id}`}
-                  className="min-w-0 overflow-hidden rounded-[var(--vds-radius-4)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-3)]"
+                  className="min-w-0 overflow-hidden rounded-[var(--radius-4)] bg-[var(--bg-white-default)] p-[var(--space-3)]"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <EllipsisText
                         tooltip={title}
-                        tooltipContentClassName="!z-[var(--vds-z-update-entry-tooltip)]"
+                        tooltipContentClassName="!z-[var(--z-update-entry-tooltip)]"
                         tooltipPortalled
                         tabIndex={0}
-                        className="truncate text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]"
+                        className="truncate text-[length:var(--font-body-lv2)] font-[var(--fw-medium)] leading-[var(--lh-body-lv2)] text-[var(--text-primary)]"
                       >
                         {title}
                       </EllipsisText>
@@ -308,10 +308,10 @@ export function TaskCenter(): React.JSX.Element {
                       {t(STATUS_MESSAGE_KEYS[task.status])}
                     </Tag>
                   </div>
-                  <TaskBody className="mt-[var(--vds-message-center-content-gap)] !grid min-w-0 grid-cols-1 !gap-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+                  <TaskBody className="mt-[var(--message-center-content-gap)] !grid min-w-0 grid-cols-1 !gap-[var(--space-1)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]">
                     {row ? (
                       <>
-                        <p className="m-0 break-words text-[var(--vds-text-secondary)]">
+                        <p className="m-0 break-words text-[var(--text-secondary)]">
                           {active ? progress.label : row.summary}
                         </p>
                         <p className="m-0 break-words">{row.context}</p>
@@ -321,10 +321,10 @@ export function TaskCenter(): React.JSX.Element {
                     ) : (
                       <p className="m-0">{t('center.noFiles')}</p>
                     )}
-                    <div className="flex flex-wrap items-center justify-between gap-[var(--vds-space-1)]">
+                    <div className="flex flex-wrap items-center justify-between gap-[var(--space-1)]">
                       <time dateTime={createdAt.toISOString()}>{createdAtText}</time>
                       {sourceListLabel || canCancel || canRetry ? (
-                        <div className="ml-auto flex flex-wrap justify-end gap-[var(--vds-space-2)]">
+                        <div className="ml-auto flex flex-wrap justify-end gap-[var(--space-2)]">
                           {sourceListLabel ? (
                             <CollapsibleTrigger asChild>
                               <Button
@@ -354,7 +354,7 @@ export function TaskCenter(): React.JSX.Element {
                               icon={
                                 <IconFont
                                   type="icon-line-operation-refresh"
-                                  className="text-[var(--vds-icon-outline-default)]"
+                                  className="text-[var(--icon-outline-default)]"
                                 />
                               }
                               onClick={() => void retry(task)}
@@ -366,14 +366,14 @@ export function TaskCenter(): React.JSX.Element {
                       ) : null}
                     </div>
                     {sourceListLabel ? (
-                      <CollapsibleContent className="grid grid-cols-1 gap-[var(--vds-space-1)]">
+                      <CollapsibleContent className="grid grid-cols-1 gap-[var(--space-1)]">
                         {sourceItems}
                       </CollapsibleContent>
                     ) : null}
                   </TaskBody>
                   {active ? (
                     <ProgressBar
-                      className="mt-[var(--vds-space-3)] w-full max-w-full"
+                      className="mt-[var(--space-3)] w-full max-w-full"
                       indeterminate={!progress.determinate}
                       label={progress.label}
                       showLabel={!row}

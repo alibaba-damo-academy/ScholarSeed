@@ -118,7 +118,7 @@ export function ArchiveDialog(): React.JSX.Element {
       <AlertDialogPortal>
         <AlertDialogContent data-testid="task-archive-confirm">
           <AlertDialogHeader>
-            <div className="flex items-start justify-between gap-[var(--vds-space-2)]">
+            <div className="flex items-start justify-between gap-[var(--space-2)]">
               <AlertDialogTitle>
                 {t(stopRequired ? 'taskArchive.stopTitle' : 'taskArchive.confirmTitle')}
               </AlertDialogTitle>
@@ -175,9 +175,7 @@ export function ArchivedMessages({
   return (
     <div
       className={
-        conversation
-          ? 'grid min-w-0 gap-[var(--vds-space-6)]'
-          : 'grid min-w-0 gap-[var(--vds-space-3)]'
+        conversation ? 'grid min-w-0 gap-[var(--space-6)]' : 'grid min-w-0 gap-[var(--space-3)]'
       }
       data-testid="archived-task-history"
     >
@@ -188,7 +186,7 @@ export function ArchivedMessages({
             key={`${turn.turn_id ?? ''}-${turn.item_id ?? ''}-${index}`}
             className={
               conversation && isUserHistoryTurn(turn)
-                ? 'ml-auto max-w-full rounded-[var(--vds-radius-4)] bg-[var(--vds-surface-muted)] px-[var(--vds-space-4)] py-[var(--vds-space-3)]'
+                ? 'ml-auto max-w-full rounded-[var(--radius-4)] bg-[var(--surface-muted)] px-[var(--space-4)] py-[var(--space-3)]'
                 : 'min-w-0'
             }
           >
@@ -196,7 +194,7 @@ export function ArchivedMessages({
               className={
                 conversation
                   ? 'sr-only'
-                  : 'text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]'
+                  : 'text-[length:var(--font-caption)] text-[var(--text-tertiary)]'
               }
             >
               {isUserHistoryTurn(turn)
@@ -320,8 +318,8 @@ export function ArchivedTasksPage(): React.JSX.Element {
     >
       {(failed || loadFailed) && <Alert tone="error" description={t('taskArchive.loadFailed')} />}
       {selected ? (
-        <div className="grid min-w-0 gap-[var(--vds-space-3)]">
-          <div className="flex flex-wrap gap-[var(--vds-space-2)]">
+        <div className="grid min-w-0 gap-[var(--space-3)]">
+          <div className="flex flex-wrap gap-[var(--space-2)]">
             <Button variant="outline" onClick={() => setSelected(null)}>
               <ArrowLeft />
               {t('taskArchive.back')}
@@ -348,7 +346,7 @@ export function ArchivedTasksPage(): React.JSX.Element {
           <Button disabled>{t('taskArchive.send')}</Button>
         </div>
       ) : (
-        <div className="grid gap-[var(--vds-space-2)]">
+        <div className="grid gap-[var(--space-2)]">
           {!rows && !failed && !loadFailed && <Spinner />}
           {(failed || loadFailed) && (
             <Button onClick={() => setRevision((value) => value + 1)}>
@@ -357,14 +355,14 @@ export function ArchivedTasksPage(): React.JSX.Element {
           )}
           {rows?.length === 0 && <EmptyState title={t('taskArchive.empty')} />}
           {rows && (
-            <p className="text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]">
+            <p className="text-[length:var(--font-caption)] text-[var(--text-tertiary)]">
               {t('taskArchive.count', { count: rows.length })}
             </p>
           )}
           {rows?.map((row) => (
             <Card
               key={row.session_id}
-              className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]"
+              className="flex min-w-0 flex-wrap items-center gap-[var(--space-2)]"
               data-testid={`archived-task-${row.session_id}`}
             >
               <Button
@@ -373,9 +371,9 @@ export function ArchivedTasksPage(): React.JSX.Element {
                 className="min-w-0 flex-1 !justify-start"
                 onClick={() => setSelected(row)}
               >
-                <span className="grid min-w-0 gap-[var(--vds-space-1)] text-left">
+                <span className="grid min-w-0 gap-[var(--space-1)] text-left">
                   <EllipsisText>{sessionDisplayTitle(row, assistantText)}</EllipsisText>
-                  <EllipsisText className="text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]">
+                  <EllipsisText className="text-[length:var(--font-caption)] text-[var(--text-tertiary)]">
                     {projectLabel(row)}
                   </EllipsisText>
                 </span>
@@ -406,8 +404,8 @@ export function ArchivedTasksPage(): React.JSX.Element {
       >
         <AlertDialogPortal>
           <AlertDialogContent
-            className="!z-[var(--vds-z-modal-nested)]"
-            overlayClassName="!z-[var(--vds-z-modal-nested-overlay)]"
+            className="!z-[var(--z-modal-nested)]"
+            overlayClassName="!z-[var(--z-modal-nested-overlay)]"
           >
             <AlertDialogHeader>
               <AlertDialogTitle>{t('taskArchive.delete')}</AlertDialogTitle>

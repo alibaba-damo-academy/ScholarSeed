@@ -123,7 +123,7 @@ export function ProcessingScenes({
           </>
         )}
         {kind === 'exceptions' && (
-          <label className="flex items-center gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-secondary)]">
+          <label className="flex items-center gap-[var(--space-2)] text-[length:var(--font-body-lv2)] text-[var(--text-secondary)]">
             <span>{t('processTemplate.withAction')}</span>
             <Switch
               checked={withAction}

@@ -54,14 +54,11 @@ function Fixture(): React.JSX.Element {
     referenceLabels
   )
   return (
-    <div
-      ref={container}
-      className="flex w-full flex-wrap gap-[var(--vds-space-1)] p-[var(--vds-space-3)]"
-    >
+    <div ref={container} className="flex w-full flex-wrap gap-[var(--space-1)] p-[var(--space-3)]">
       {ordering && referenceGroups.attachments.length > 0 && (
         <div data-testid="fixture-attachments" className="w-full min-w-0">
           <ScrollArea orientation="horizontal">
-            <div className="flex w-max min-w-full flex-nowrap items-center gap-[var(--vds-space-2)]">
+            <div className="flex w-max min-w-full flex-nowrap items-center gap-[var(--space-2)]">
               {referenceGroups.attachments.map((reference) => (
                 <React.Fragment key={reference.key}>{reference.content}</React.Fragment>
               ))}
@@ -71,7 +68,7 @@ function Fixture(): React.JSX.Element {
       )}
       <div data-testid="fixture-inline" className={layout.multiline ? 'w-full' : 'min-w-0 flex-1'}>
         <ComposerEditor
-          typographyClassName={`font-[var(--font-serif)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] ${standard ? 'leading-[var(--vds-lh-body-lv2)]' : 'leading-[var(--vds-space-6)]'}`}
+          typographyClassName={`font-[var(--legacy-font-serif)] text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] ${standard ? 'leading-[var(--lh-body-lv2)]' : 'leading-[var(--space-6)]'}`}
           inputRef={input}
           draft={draft}
           references={referenceGroups.inline}
@@ -112,10 +109,10 @@ function Fixture(): React.JSX.Element {
               : undefined
           }
           data-testid="editor"
-          className="block w-full min-h-0 resize-none py-[var(--vds-space-1)] [font:inherit]"
+          className="block w-full min-h-0 resize-none py-[var(--space-1)] [font:inherit]"
         />
       </div>
-      <div data-testid="toolbar" className="w-[var(--vds-space-8)] shrink-0" />
+      <div data-testid="toolbar" className="w-[var(--space-8)] shrink-0" />
       {hints && (
         <div className="w-full">
           {['idle', 'running', 'prediction'].map((value) => (

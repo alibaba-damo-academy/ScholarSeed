@@ -27,7 +27,7 @@ export function PdfExplanation({
         maxLength={MAX_SELECTION_REQUIREMENT_CHARS}
         rows={2}
         value={value}
-        className="placeholder:font-[var(--vds-fw-regular)]"
+        className="placeholder:font-[var(--fw-regular)]"
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
           if (
@@ -42,7 +42,7 @@ export function PdfExplanation({
           if (!disabled) onSubmit()
         }}
       />
-      <div className="flex flex-wrap items-center justify-between gap-[var(--vds-space-2)]">
+      <div className="flex flex-wrap items-center justify-between gap-[var(--space-2)]">
         <Button
           size="sm"
           variant="ghost"

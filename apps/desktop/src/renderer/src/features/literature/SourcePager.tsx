@@ -37,7 +37,7 @@ export function SourcePager({ items }: { items: SourcePagerItem[] }): React.JSX.
     }
   }
   return (
-    <span className="inline-flex max-w-full items-center gap-[var(--vds-space-1)]">
+    <span className="inline-flex max-w-full items-center gap-[var(--space-1)]">
       <Badge
         data-testid="note-source-current"
         tone={current.selected ? 'brand' : 'neutral'}
@@ -55,7 +55,7 @@ export function SourcePager({ items }: { items: SourcePagerItem[] }): React.JSX.
         onClick={() => void select(single ? index : index - 1)}
       />
       <span
-        className="whitespace-nowrap text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] tabular-nums text-[var(--vds-text-secondary)]"
+        className="whitespace-nowrap text-[length:var(--font-subhead)] font-[var(--fw-medium)] tabular-nums text-[var(--text-secondary)]"
         data-testid="note-source-position"
         aria-live="polite"
         aria-label={t('noteSources.position', { position: index + 1, count: items.length })}

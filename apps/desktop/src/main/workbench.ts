@@ -3435,7 +3435,7 @@ export async function runWorkbenchCheck(win: BrowserWindow, log: LogSink): Promi
           display: style.display,
           height: rect.height,
           left: rect.left,
-          modalZIndex: rootStyle.getPropertyValue('--vds-z-modal').trim(),
+          modalZIndex: rootStyle.getPropertyValue('--z-modal').trim(),
           opacity: style.opacity,
           top: rect.top,
           toasterZIndex: toasterStyle?.zIndex ?? '',

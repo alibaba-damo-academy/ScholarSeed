@@ -206,7 +206,7 @@ export function CitationScenes({
   const [category, setCategory] = useState('types')
   const scenes = kind === 'sources' ? [SCENES[1], SCENES[2]] : SCENES
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-4)]">
+    <div className="grid min-w-0 gap-[var(--space-4)]">
       <ExampleControls onReset={() => setRevision((value) => value + 1)} />
       <ExampleCategories
         label={t('contextExamples.categories')}
@@ -295,8 +295,8 @@ export function CitationComposition({
 }): JSX.Element {
   const { t } = useTranslation('examples')
   return (
-    <div className="grid min-w-0 gap-[var(--vds-conversation-block-gap)]">
-      <p className="m-0 leading-[var(--vds-lh-body-lv2)]">
+    <div className="grid min-w-0 gap-[var(--conversation-block-gap)]">
+      <p className="m-0 leading-[var(--lh-body-lv2)]">
         {t('conversationTemplate.citedAnswer')}
         {kind === 'markers' && <CitationSample kind="markers" scene="paper" />}
       </p>

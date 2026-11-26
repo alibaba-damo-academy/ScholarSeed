@@ -251,7 +251,7 @@ test('batch archive confirmation uses danger actions and preserves selection on 
     await page.getByRole('button', { name: 'batchActions', exact: true }).first().click()
     await page.getByRole('menuitem', { name: 'batchSelect', exact: true }).click()
     const archive = page.getByRole('button', { name: 'archiveSelected', exact: true })
-    await expect(archive.locator('svg')).toHaveClass(/text-\[var\(--vds-error-text-primary\)\]/)
+    await expect(archive.locator('svg')).toHaveClass(/text-\[var\(--error-text-primary\)\]/)
     await archive.click()
     const dialog = page.getByRole('alertdialog')
     await expect(dialog.getByRole('button', { name: 'archiveBatch', exact: true })).toHaveClass(

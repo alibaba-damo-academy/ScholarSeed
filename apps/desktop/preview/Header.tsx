@@ -5,7 +5,7 @@ import { FEEDBACK_SHORTCUT } from '../src/feedback.ts'
 import type { PdfeDock } from '../src/pdfe.ts'
 import type zh from './locales/zh.json'
 
-const ICON_CLASS = 'size-[var(--vds-icon-8)]'
+const ICON_CLASS = 'size-[var(--icon-8)]'
 
 export function PdfeHeader({ dock, pending, platform, translate, onFeedback, onHelp, onDock, onReload, onScreenshot, onRestart, navigationVisible, onNavigation, children }: {
   dock: PdfeDock
@@ -23,13 +23,13 @@ export function PdfeHeader({ dock, pending, platform, translate, onFeedback, onH
   children?: React.ReactNode
 }): React.JSX.Element {
   const feedbackShortcut = platform === 'darwin' ? FEEDBACK_SHORTCUT.macLabel : FEEDBACK_SHORTCUT.otherLabel
-  return <div className="grid min-w-0 gap-[var(--vds-space-4)]">
-    <div className="flex min-w-0 items-center justify-between gap-[var(--vds-space-2)]">
+  return <div className="grid min-w-0 gap-[var(--space-4)]">
+    <div className="flex min-w-0 items-center justify-between gap-[var(--space-2)]">
       <DialogHeader className="min-w-0">
         <DialogTitle className="truncate">{translate('title')}</DialogTitle>
         <DialogDescription className="sr-only">{translate('description')}</DialogDescription>
       </DialogHeader>
-      <div role="group" aria-label={translate('workbenchActions')} className="ml-auto flex shrink-0 items-center gap-[var(--vds-space-1)] [-webkit-app-region:no-drag] [&_*]:[-webkit-app-region:no-drag]">
+      <div role="group" aria-label={translate('workbenchActions')} className="ml-auto flex shrink-0 items-center gap-[var(--space-1)] [-webkit-app-region:no-drag] [&_*]:[-webkit-app-region:no-drag]">
         {onFeedback && (
           <Tooltip content={translate('feedbackEntry') + ' · ' + feedbackShortcut} side="bottom" portalled={false}>
             <IconButton variant="ghost" size="sm" data-testid="preview-feedback-entry" label={translate('feedbackEntry')} icon={<MessageCircleQuestion className={ICON_CLASS} />} disabled={pending} onClick={onFeedback} />

@@ -358,26 +358,26 @@ const OUTLINE_HOVER_BUTTON_CLASS =
   '[transition:background_0.12s,color_0.12s,border-color_0.12s] hover:bg-[var(--hover-bg)] hover:text-[var(--text)]'
 const ACCENT_HOVER_BUTTON_CLASS = '[transition:filter_0.12s] hover:brightness-[1.06]'
 const CHIP_BUTTON_CLASS =
-  'rounded-[5px] border border-transparent bg-transparent px-[var(--vds-space-2)] py-[3px] text-[10px] text-[var(--text-3)] [transition:border-color_0.12s,color_0.12s] hover:bg-[var(--hover-bg)] hover:text-[var(--text-2)]'
+  'rounded-[5px] border border-transparent bg-transparent px-[var(--space-2)] py-[3px] text-[10px] text-[var(--legacy-text-3)] [transition:border-color_0.12s,color_0.12s] hover:bg-[var(--hover-bg)] hover:text-[var(--legacy-text-2)]'
 const READING_COLUMN_CLASS =
-  'box-border w-full max-w-[var(--vds-conversation-content-width)] min-w-0 mx-auto'
+  'box-border w-full max-w-[var(--conversation-content-width)] min-w-0 mx-auto'
 const TOOL_RUN_CLASS =
-  'my-[10px] mb-[var(--vds-space-4)] overflow-clip rounded-[9px] bg-[color-mix(in_oklch,var(--bg-3)_56%,var(--bg-2))] shadow-[inset_0_0_0_1px_var(--border-soft)] [animation:tool-run-enter_240ms_cubic-bezier(0.2,0.8,0.2,1)_both] motion-reduce:animate-none'
+  'my-[10px] mb-[var(--space-4)] overflow-clip rounded-[9px] bg-[color-mix(in_oklch,var(--bg-3)_56%,var(--bg-2))] shadow-[inset_0_0_0_1px_var(--border-soft)] [animation:tool-run-enter_240ms_cubic-bezier(0.2,0.8,0.2,1)_both] motion-reduce:animate-none'
 const TOOL_RUN_TRIGGER_CLASS =
-  'grid min-h-[46px] w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] items-center gap-[9px] border-0 bg-transparent px-[11px] py-[var(--vds-space-2)] pl-[10px] text-left text-[var(--text)] [transition:background_160ms_ease,color_160ms_ease] hover:bg-[color-mix(in_oklch,var(--hover-bg)_86%,transparent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[color-mix(in_oklch,var(--active-border)_76%,transparent)]'
+  'grid min-h-[46px] w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] items-center gap-[9px] border-0 bg-transparent px-[11px] py-[var(--space-2)] pl-[10px] text-left text-[var(--text)] [transition:background_160ms_ease,color_160ms_ease] hover:bg-[color-mix(in_oklch,var(--hover-bg)_86%,transparent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[color-mix(in_oklch,var(--active-border)_76%,transparent)]'
 const TOOL_RUN_ICON_CLASS =
   'grid w-[25px] h-[25px] place-items-center rounded-[7px] bg-[color-mix(in_oklch,var(--accent-soft)_72%,var(--bg-2))] group-[.has-error]:bg-[color-mix(in_oklch,var(--c-tension)_12%,var(--bg-2))] group-[.is-running]:bg-[color-mix(in_oklch,var(--active-bg)_54%,var(--bg-2))]'
 const TOOL_RUN_COPY_CLASS = 'grid min-w-0 gap-px'
 const TOOL_RUN_TITLE_CLASS =
-  'overflow-hidden text-ellipsis whitespace-nowrap font-mono text-[11.5px] font-[var(--vds-fw-medium)] text-[var(--text)]'
+  'overflow-hidden text-ellipsis whitespace-nowrap font-mono text-[11.5px] font-[var(--fw-medium)] text-[var(--text)]'
 const TOOL_RUN_SUMMARY_CLASS =
-  'overflow-hidden text-ellipsis whitespace-nowrap text-[10.5px] text-[var(--text-3)]'
+  'overflow-hidden text-ellipsis whitespace-nowrap text-[10.5px] text-[var(--legacy-text-3)]'
 const TOOL_RUN_STATE_CLASS =
-  'inline-flex items-center justify-end gap-[5px] overflow-hidden text-ellipsis whitespace-nowrap text-[10.5px] text-[var(--text-3)]'
+  'inline-flex items-center justify-end gap-[5px] overflow-hidden text-ellipsis whitespace-nowrap text-[10.5px] text-[var(--legacy-text-3)]'
 const TOOL_RUN_PULSE_CLASS =
   'size-[6px] flex-none rounded-full bg-current [animation:tool-run-pulse_1.2s_ease-in-out_infinite] motion-reduce:animate-none'
 const TOOL_RUN_MARKDOWN_CLASS =
-  '[&_*]:!font-[var(--vds-fw-regular)] [&_*]:!text-[var(--vds-text-tertiary)] !font-[var(--vds-font-code)] !font-[var(--vds-fw-regular)] !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !text-[var(--vds-text-tertiary)] [&_code]:!text-[length:var(--vds-font-body-lv1)] [&_code]:!leading-[var(--vds-lh-body-lv1)] [&_table]:!text-[length:var(--vds-font-body-lv1)] [&_.md-p]:!my-[var(--vds-space-2)] [&_.md-p:first-child]:!mt-0 [&_.md-p:last-child]:!mb-0'
+  '[&_*]:!font-[var(--fw-regular)] [&_*]:!text-[var(--text-tertiary)] !font-[var(--font-code)] !font-[var(--fw-regular)] !text-[length:var(--font-body-lv1)] !leading-[var(--lh-body-lv1)] !text-[var(--text-tertiary)] [&_code]:!text-[length:var(--font-body-lv1)] [&_code]:!leading-[var(--lh-body-lv1)] [&_table]:!text-[length:var(--font-body-lv1)] [&_.md-p]:!my-[var(--space-2)] [&_.md-p:first-child]:!mt-0 [&_.md-p:last-child]:!mb-0'
 const LEGACY_USER_STOPPED_STATUS = '已停止'
 
 type ToolItem = Extract<ConvItem, { kind: 'tool' }>
@@ -459,9 +459,9 @@ function Btn({
         filled
           ? 'border-0 bg-[var(--btn-tone)] text-[var(--on-accent)]'
           : 'border border-[var(--border)] bg-transparent text-[var(--btn-tone)]',
-        ghost && !filled && 'text-[var(--text-2)]'
+        ghost && !filled && 'text-[var(--legacy-text-2)]'
       )}
-      style={{ '--btn-tone': tone ?? 'var(--text-2)' } as React.CSSProperties}
+      style={{ '--btn-tone': tone ?? 'var(--legacy-text-2)' } as React.CSSProperties}
     >
       {children}
     </Button>
@@ -478,7 +478,7 @@ const cardBox = (color: string): React.CSSProperties => ({
 const rewindOverlayStyle: React.CSSProperties = {
   position: 'fixed',
   inset: 0,
-  zIndex: 'var(--vds-z-session-confirm)',
+  zIndex: 'var(--z-session-confirm)',
   display: 'grid',
   placeItems: 'center',
   padding: 20,
@@ -535,7 +535,7 @@ function useScrollControlPlacement(
       )
       const bounds = plan?.getBoundingClientRect()
       const size = bounds?.height ?? 0
-      const gap = parseFloat(getComputedStyle(target).getPropertyValue('--vds-space-2'))
+      const gap = parseFloat(getComputedStyle(target).getPropertyValue('--space-2'))
       const center = (target.clientWidth - size) / 2
       const minimum = (bounds?.width ?? 0) + gap
       const left = center >= minimum ? center : target.clientWidth - size
@@ -1354,17 +1354,17 @@ export function Stream({
     if (result.ok && current.resumeState === 'failed') requestSessionResume(thread.sessionId)
   }
   const scrollOverlap = scrollControlPlacement
-    ? `calc(${scrollControlPlacement.size}px + var(--vds-space-2))`
+    ? `calc(${scrollControlPlacement.size}px + var(--space-2))`
     : undefined
   const scrollControl = showScrollToBottom ? (
     <Button
       unstyled
       type="button"
       className={cx(
-        'z-[var(--vds-z-scroll-control)] grid size-[var(--vds-control-height-md)] cursor-pointer place-items-center rounded-[var(--vds-radius-6)] border border-[var(--border)] bg-[color-mix(in_srgb,var(--bg-2)_94%,transparent)] p-0 text-[var(--text-2)] shadow-[var(--vds-shadow-1-center)] hover:bg-[var(--hover-bg)] hover:text-[var(--text)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--text)]',
+        'z-[var(--z-scroll-control)] grid size-[var(--control-height-md)] cursor-pointer place-items-center rounded-[var(--radius-6)] border border-[var(--border)] bg-[color-mix(in_srgb,var(--bg-2)_94%,transparent)] p-0 text-[var(--legacy-text-2)] shadow-[var(--shadow-1-center)] hover:bg-[var(--hover-bg)] hover:text-[var(--text)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--text)]',
         scrollControlPlacement
           ? 'pointer-events-auto absolute top-0'
-          : 'sticky bottom-[var(--vds-space-3)] mx-auto mb-[var(--vds-space-2)] mt-[calc(-1*(var(--vds-control-height-md)+var(--vds-space-4)))]'
+          : 'sticky bottom-[var(--space-3)] mx-auto mb-[var(--space-2)] mt-[calc(-1*(var(--control-height-md)+var(--space-4)))]'
       )}
       style={
         scrollControlPlacement
@@ -1401,7 +1401,7 @@ export function Stream({
             ref={navigationRef}
             data-testid="turn-navigation"
             aria-label={t('stream.navigation.label')}
-            className="absolute left-0 top-1/2 z-[var(--vds-z-scroll-control)] flex max-h-full w-[var(--vds-space-10)] -translate-y-1/2 flex-col overflow-y-auto overscroll-contain py-[var(--vds-space-2)] [scrollbar-width:none]"
+            className="absolute left-0 top-1/2 z-[var(--z-scroll-control)] flex max-h-full w-[var(--space-10)] -translate-y-1/2 flex-col overflow-y-auto overscroll-contain py-[var(--space-2)] [scrollbar-width:none]"
             onMouseLeave={() => setHoveredNavigationIndex(null)}
             onBlur={(event) => {
               if (!event.currentTarget.contains(event.relatedTarget as Node | null))
@@ -1418,20 +1418,20 @@ export function Stream({
               >
                 <HoverCardContent
                   side="right"
-                  className="!w-[var(--vds-tooltip-max-width)] overflow-hidden border border-[var(--vds-divider-default)] !p-[var(--vds-space-2)] motion-reduce:!animate-none"
+                  className="!w-[var(--tooltip-max-width)] overflow-hidden border border-[var(--divider-default)] !p-[var(--space-2)] motion-reduce:!animate-none"
                 >
-                  <span className="grid min-w-0 max-w-[var(--vds-tooltip-max-width)] gap-[var(--vds-space-1)]">
+                  <span className="grid min-w-0 max-w-[var(--tooltip-max-width)] gap-[var(--space-1)]">
                     <span className="sr-only">{t('stream.navigation.question', { text: '' })}</span>
                     <span
                       data-testid="turn-preview-question"
-                      className="block truncate text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)] [font-weight:var(--vds-fw-regular)]"
+                      className="block truncate text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-primary)] [font-weight:var(--fw-regular)]"
                     >
                       {turn.question || t('stream.navigation.emptyQuestion')}
                     </span>
                     <span className="sr-only">{t('stream.navigation.answer', { text: '' })}</span>
                     <span
                       data-testid="turn-preview-answer"
-                      className="line-clamp-3 whitespace-normal text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)] [font-weight:var(--vds-fw-regular)] [overflow-wrap:anywhere]"
+                      className="line-clamp-3 whitespace-normal text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)] [font-weight:var(--fw-regular)] [overflow-wrap:anywhere]"
                     >
                       <TurnAnswerSummary
                         text={turn.answer || t(TURN_NAVIGATION_STATE_MESSAGES[turn.state])}
@@ -1448,7 +1448,7 @@ export function Stream({
                     aria-current={currentNavigationKey === turn.key ? 'step' : undefined}
                     onMouseEnter={() => setHoveredNavigationIndex(index)}
                     onFocus={() => setHoveredNavigationIndex(index)}
-                    className="group grid h-[var(--vds-space-3)] w-full shrink-0 items-center justify-items-start rounded-[var(--vds-radius-2)] pl-[var(--vds-space-3)] focus-visible:outline-none focus-visible:shadow-[var(--vds-focus-brand)]"
+                    className="group grid h-[var(--space-3)] w-full shrink-0 items-center justify-items-start rounded-[var(--radius-2)] pl-[var(--space-3)] focus-visible:outline-none focus-visible:shadow-[var(--focus-brand)]"
                     onClick={() => {
                       navigationFocusRef.current = turn.key
                       set((current) => ({
@@ -1467,10 +1467,10 @@ export function Stream({
                       aria-hidden="true"
                       data-proximity={turnMarkerProximity(index, hoveredNavigationIndex)}
                       className={cx(
-                        'h-[var(--vds-border-width-2)] w-[calc(var(--vds-space-1)+var(--vds-space-half))] rounded-full transition-[width,background-color] duration-[var(--vds-duration-normal)] ease-[var(--vds-ease-standard)] motion-reduce:transition-none data-[proximity=outer]:w-[calc(var(--vds-space-2)+var(--vds-space-half))] data-[proximity=far]:w-[calc(var(--vds-space-3)+var(--vds-space-half))] data-[proximity=near]:w-[var(--vds-space-5)] data-[proximity=focused]:w-[calc(var(--vds-space-6)+var(--vds-space-half))] data-[proximity=focused]:!bg-[var(--vds-icon-fill-default)] group-focus-visible:!bg-[var(--vds-icon-fill-default)]',
+                        'h-[var(--border-width-2)] w-[calc(var(--space-1)+var(--space-half))] rounded-full transition-[width,background-color] duration-[var(--duration-normal)] ease-[var(--ease-standard)] motion-reduce:transition-none data-[proximity=outer]:w-[calc(var(--space-2)+var(--space-half))] data-[proximity=far]:w-[calc(var(--space-3)+var(--space-half))] data-[proximity=near]:w-[var(--space-5)] data-[proximity=focused]:w-[calc(var(--space-6)+var(--space-half))] data-[proximity=focused]:!bg-[var(--icon-fill-default)] group-focus-visible:!bg-[var(--icon-fill-default)]',
                         visibleNavigationKeys.includes(turn.key)
-                          ? 'bg-[var(--vds-icon-fill-default)]'
-                          : 'bg-[var(--vds-border-default)]'
+                          ? 'bg-[var(--icon-fill-default)]'
+                          : 'bg-[var(--border-default)]'
                       )}
                     />
                   </Button>
@@ -1510,21 +1510,21 @@ export function Stream({
           resumeFollowOnScroll.current = false
         }}
         className={cx(
-          '[&::highlight(conversation-find-match)]:text-[var(--vds-text-highlight)] [&::highlight(conversation-find-active)]:text-[var(--vds-text-highlight)] [&::highlight(conversation-find-active)]:underline',
-          'conversation-stream [--vds-card-radius:var(--vds-radius-6)] [container-name:conversation-stream] [container-type:inline-size] [scrollbar-gutter:stable_both-edges] [overflow-anchor:none] [&::-webkit-scrollbar]:w-[var(--vds-conversation-scrollbar-width)] [&_.vds-card:not([data-artifact-receipt])]:!shadow-none',
-          home ? 'pt-0' : 'pt-[var(--vds-space-4)]',
+          '[&::highlight(conversation-find-match)]:text-[var(--text-highlight)] [&::highlight(conversation-find-active)]:text-[var(--text-highlight)] [&::highlight(conversation-find-active)]:underline',
+          'conversation-stream [--card-radius:var(--radius-6)] [container-name:conversation-stream] [container-type:inline-size] [scrollbar-gutter:stable_both-edges] [overflow-anchor:none] [&::-webkit-scrollbar]:w-[var(--conversation-scrollbar-width)] [&_.vds-card:not([data-artifact-receipt])]:!shadow-none',
+          home ? 'pt-0' : 'pt-[var(--space-4)]',
           scrollbarTarget && '![scrollbar-width:none] [&::-webkit-scrollbar]:!hidden',
           scrollOverlap &&
-            '[mask-image:linear-gradient(to_bottom,black_calc(100%_-_2*var(--vds-space-8)),transparent)]',
+            '[mask-image:linear-gradient(to_bottom,black_calc(100%_-_2*var(--space-8)),transparent)]',
           scrollbarVisible
-            ? '[scrollbar-color:var(--vds-scrollbar-thumb)_transparent] [&::-webkit-scrollbar-thumb]:bg-[var(--vds-scrollbar-thumb)]'
+            ? '[scrollbar-color:var(--scrollbar-thumb)_transparent] [&::-webkit-scrollbar-thumb]:bg-[var(--scrollbar-thumb)]'
             : '[scrollbar-color:transparent_transparent] [&::-webkit-scrollbar-thumb]:bg-transparent'
         )}
         style={{
           flex: home ? 'none' : 1,
           minHeight: 0,
           overflowY: home ? 'visible' : 'auto',
-          paddingInline: 'var(--vds-conversation-inline-gutter)',
+          paddingInline: 'var(--conversation-inline-gutter)',
           paddingBottom: home ? '8px' : '10px',
           userSelect: 'text',
           WebkitUserSelect: 'text',
@@ -1543,7 +1543,7 @@ export function Stream({
               key={threadKey}
               className={cx(
                 READING_COLUMN_CLASS,
-                '[font-family:var(--vds-font-main)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)]'
+                '[font-family:var(--font-main)] text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)]'
               )}
               data-testid="conversation-content"
               style={{ animation: 'overlayIn .32s cubic-bezier(.4,0,.2,1) both' }}
@@ -1555,7 +1555,7 @@ export function Stream({
                   data-recovery-session-id={thread.sessionId}
                   data-recovery-incident-id={thread.recoveryIncidentId ?? undefined}
                   tone="warning"
-                  className="mb-[var(--vds-space-4)]"
+                  className="mb-[var(--space-4)]"
                   title={t('stream.recoveryBlocked')}
                   description={t(
                     recoveryError ? 'stream.recoveryCheckFailed' : 'stream.recoveryBlockedDetail'
@@ -1578,7 +1578,7 @@ export function Stream({
                 (thread.resumeState === 'pending' || busy || admitting ? (
                   <Loading />
                 ) : emptyContent ? (
-                  <div className="pt-[var(--vds-project-welcome-top)] pb-[var(--vds-space-8)]">
+                  <div className="pt-[var(--project-welcome-top)] pb-[var(--space-8)]">
                     {emptyContent}
                   </div>
                 ) : (
@@ -1596,7 +1596,7 @@ export function Stream({
                     tone="warning"
                     layout="inline"
                     role="status"
-                    className="mb-[var(--vds-space-3)] w-full"
+                    className="mb-[var(--space-3)] w-full"
                     data-testid="fork-history-failure"
                     description={conversation('failure.interrupted.message')}
                   />
@@ -1675,8 +1675,8 @@ export function Stream({
                       className={
                         row.item.kind === 'user'
                           ? cx(
-                              'outline-none focus-visible:shadow-[var(--vds-focus-brand)]',
-                              index > 0 && 'mt-[var(--vds-space-10)]'
+                              'outline-none focus-visible:shadow-[var(--focus-brand)]',
+                              index > 0 && 'mt-[var(--space-10)]'
                             )
                           : 'contents'
                       }
@@ -1708,7 +1708,7 @@ export function Stream({
                               )}
                               {stoppedNotice && <StatusLine item={stoppedNotice} />}
                               {answerCards.map((item) => (
-                                <div key={item.card.cardId} className="mt-[var(--vds-space-4)]">
+                                <div key={item.card.cardId} className="mt-[var(--space-4)]">
                                   <DisplayCardView card={item.card} turnId={item.turnId} />
                                 </div>
                               ))}
@@ -1765,7 +1765,7 @@ export function Stream({
                     <div
                       className={cx(
                         'group/message empty:hidden',
-                        finalAgentRow && 'mb-[var(--vds-space-7)]',
+                        finalAgentRow && 'mb-[var(--space-7)]',
                         row.kind === 'artifacts' && '[&_[data-answer-source-list]]:mt-0'
                       )}
                     >
@@ -1908,7 +1908,7 @@ export function Stream({
               className={cx(
                 'pointer-events-auto',
                 !scrollbarVisible &&
-                  'opacity-0 focus:opacity-[var(--vds-opacity-full)] hover:opacity-[var(--vds-opacity-full)]'
+                  'opacity-0 focus:opacity-[var(--opacity-full)] hover:opacity-[var(--opacity-full)]'
               )}
             />,
             scrollbarTarget
@@ -1958,14 +1958,14 @@ export function PendingHilDock({
     <div
       className={cx(
         'relative flex min-h-0 flex-[1_1_auto] flex-col overflow-hidden bg-transparent',
-        !floating && 'px-[var(--vds-conversation-inline-gutter)] pt-[var(--vds-space-2)]',
+        !floating && 'px-[var(--conversation-inline-gutter)] pt-[var(--space-2)]',
         adjacentComposer
-          ? 'z-[var(--vds-z-local-top)]'
+          ? 'z-[var(--z-local-top)]'
           : attached
-            ? 'z-auto pb-[var(--vds-space-2)]'
+            ? 'z-auto pb-[var(--space-2)]'
             : isQuestionHil(interaction)
-              ? 'z-[var(--vds-z-local-top)] pb-[var(--vds-space-3)]'
-              : 'z-[var(--vds-z-local-top)] pb-[var(--vds-space-1)]'
+              ? 'z-[var(--z-local-top)] pb-[var(--space-3)]'
+              : 'z-[var(--z-local-top)] pb-[var(--space-1)]'
       )}
       data-testid="hil-dock"
       data-hil-attached={attached || undefined}
@@ -2020,15 +2020,15 @@ export function ConversationControls({
           data-scroll-control-displaced=""
           className={cx(
             'grid min-h-0 grid-rows-[minmax(0,1fr)]',
-            !floatingComposer && 'px-[var(--vds-conversation-inline-gutter)]'
+            !floatingComposer && 'px-[var(--conversation-inline-gutter)]'
           )}
           viewportClassName="min-h-0"
         >
           <div
             className={cx(
               READING_COLUMN_CLASS,
-              '@container flex flex-col gap-[var(--vds-space-2)] pt-[var(--vds-space-2)]',
-              floatingComposer && 'pb-[var(--vds-space-2)]'
+              '@container flex flex-col gap-[var(--space-2)] pt-[var(--space-2)]',
+              floatingComposer && 'pb-[var(--space-2)]'
             )}
           >
             {installations.map((item) => (
@@ -2072,7 +2072,7 @@ export function Working({
       : t('stream.thinking')
   return (
     <div
-      className="mb-[var(--vds-space-5)] flex items-center gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-stream-content-line-height)] text-[var(--vds-text-secondary)]"
+      className="mb-[var(--space-5)] flex items-center gap-[var(--space-2)] text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] leading-[var(--stream-content-line-height)] text-[var(--text-secondary)]"
       role="status"
       data-testid="assistant-working"
     >
@@ -2082,7 +2082,7 @@ export function Working({
         <Spinner
           imageSrc={aiThinking}
           size="sm"
-          className="!size-[var(--vds-icon-8)]"
+          className="!size-[var(--icon-8)]"
           aria-hidden="true"
         />
       )}
@@ -2096,13 +2096,13 @@ function Loading(): React.JSX.Element {
     <div
       data-testid="conversation-loading"
       aria-hidden="true"
-      className="grid gap-[var(--vds-space-6)] py-[var(--vds-space-4)]"
+      className="grid gap-[var(--space-6)] py-[var(--space-4)]"
     >
-      <div className="ml-auto grid w-3/5 gap-[var(--vds-space-2)]">
-        <Skeleton height="var(--vds-space-6)" />
+      <div className="ml-auto grid w-3/5 gap-[var(--space-2)]">
+        <Skeleton height="var(--space-6)" />
         <Skeleton width="70%" />
       </div>
-      <div className="grid gap-[var(--vds-space-3)]">
+      <div className="grid gap-[var(--space-3)]">
         <Skeleton width="30%" />
         <Skeleton />
         <Skeleton width="90%" />
@@ -2119,7 +2119,7 @@ function Empty({ home = false }: { home?: boolean }): React.JSX.Element {
       style={{
         marginTop: home ? 0 : 84,
         textAlign: 'center',
-        color: 'var(--text-3)',
+        color: 'var(--legacy-text-3)',
       }}
     >
       <div
@@ -2141,13 +2141,15 @@ function Empty({ home = false }: { home?: boolean }): React.JSX.Element {
             background: 'var(--accent)',
           }}
         />
-        <span style={{ fontSize: 11, color: 'var(--text-2)' }}>{t('stream.newWorkspace')}</span>
+        <span style={{ fontSize: 11, color: 'var(--legacy-text-2)' }}>
+          {t('stream.newWorkspace')}
+        </span>
       </div>
       <div
         style={{
-          fontFamily: 'var(--font-serif)',
+          fontFamily: 'var(--legacy-font-serif)',
           fontSize: 18,
-          color: 'var(--text-2)',
+          color: 'var(--legacy-text-2)',
           marginBottom: 6,
         }}
       >
@@ -2254,16 +2256,16 @@ function Item({
           data-testid="generation-preview"
           data-preview-id={item.preview.preview_id}
           data-preview-status={item.preview.status}
-          className="mb-[var(--vds-space-5)] min-w-0 rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-3)]"
+          className="mb-[var(--space-5)] min-w-0 rounded-[var(--radius-4)] border border-solid border-[var(--border-default)] bg-[var(--bg-white-default)] p-[var(--space-3)]"
         >
           <div
             role="status"
-            className="mb-[var(--vds-space-3)] flex flex-wrap items-center gap-[var(--vds-space-2)]"
+            className="mb-[var(--space-3)] flex flex-wrap items-center gap-[var(--space-2)]"
           >
             <Tag size="small" tone="neutral">
               {conversation(GENERATION_PREVIEW_STATUS_KEYS[item.preview.status])}
             </Tag>
-            <span className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
+            <span className="text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]">
               {conversation('generationPreview.unverified')}
             </span>
           </div>
@@ -2279,11 +2281,11 @@ function Item({
                       : block.text
                 }
                 math
-                className="!text-[length:var(--vds-font-body-lv2)]"
+                className="!text-[length:var(--font-body-lv2)]"
               />
             ))
           ) : item.preview.status === 'streaming' ? (
-            <p className="m-0 text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+            <p className="m-0 text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
               {conversation('generationPreview.waiting')}
             </p>
           ) : null}
@@ -2356,7 +2358,7 @@ function DeliveryCard({
     <Card
       padding="none"
       variant="flat"
-      className="my-[var(--vds-space-3)] box-border flex h-[var(--vds-artifact-card-height)] items-center gap-[var(--vds-space-2)] !border-[var(--vds-divider-default)] !bg-[var(--vds-artifact-card-bg)] px-[var(--vds-card-padding-sm)]"
+      className="my-[var(--space-3)] box-border flex h-[var(--artifact-card-height)] items-center gap-[var(--space-2)] !border-[var(--divider-default)] !bg-[var(--artifact-card-bg)] px-[var(--card-padding-sm)]"
       data-testid="delivery-card"
     >
       <span className={cx(ARTIFACT_ICON_CLASS, ARTIFACT_OUTLINE_ICON_CLASS)} aria-hidden>
@@ -2693,7 +2695,7 @@ function TurnProcess({
             <Markdown
               text={row.item.text}
               math
-              className="!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)] !text-[var(--vds-text-primary)]"
+              className="!text-[length:var(--font-body-lv2)] !leading-[var(--lh-body-lv2)] !text-[var(--text-primary)]"
             />
           </div>
         ) : null
@@ -2911,7 +2913,7 @@ function ThinkingActivityStep({
           className={cx(
             TOOL_RUN_STEP_TRIGGER_CLASS,
             TOOL_ACTIVITY_LABEL_CLASS,
-            '!min-h-[var(--vds-control-height-sm)] !py-[var(--vds-space-half)]'
+            '!min-h-[var(--control-height-sm)] !py-[var(--space-half)]'
           )}
           aria-label={t('stream.thinkingContent')}
           tabIndex={groupOpen ? 0 : -1}
@@ -2930,7 +2932,7 @@ function ThinkingActivityStep({
         className={cx(
           TOOL_RUN_IO_CLASS,
           TOOL_ACTIVITY_DETAIL_INSET_CLASS,
-          '!border-[var(--vds-divider-default)] !px-[var(--vds-space-3)] !py-[var(--vds-space-2)] !whitespace-normal !bg-[var(--vds-surface-muted)]'
+          '!border-[var(--divider-default)] !px-[var(--space-3)] !py-[var(--space-2)] !whitespace-normal !bg-[var(--surface-muted)]'
         )}
         data-testid="thinking-activity-content"
         data-conversation-search-text
@@ -3087,7 +3089,7 @@ function NativeActivityStep({
         tabIndex={groupOpen ? 0 : -1}
         onClick={() => hasDetails && setUserExpanded(!open)}
       >
-        <span className="flex w-full min-w-0 items-center gap-[var(--vds-space-2)]">
+        <span className="flex w-full min-w-0 items-center gap-[var(--space-2)]">
           <ActivityStatusIcon status={stateTone === 'is-cancelled' ? 'cancelled' : item.status} />
           <span
             className={cx(TOOL_RUN_STEP_NAME_CLASS, item.subtask && '!shrink min-w-0 truncate')}
@@ -3122,7 +3124,7 @@ function NativeActivityStep({
           )}
         </span>
         {subagentRunning && (
-          <span className="flex w-full min-w-0 flex-wrap gap-x-[var(--vds-space-3)] gap-y-[var(--vds-space-1)] pl-[var(--vds-space-4)] text-[var(--vds-text-tertiary)]">
+          <span className="flex w-full min-w-0 flex-wrap gap-x-[var(--space-3)] gap-y-[var(--space-1)] pl-[var(--space-4)] text-[var(--text-tertiary)]">
             {!attemptStatus && item.startedAt !== undefined && (
               <span data-testid="subagent-elapsed">
                 {conversation('subagent.elapsed', {
@@ -3601,7 +3603,7 @@ function Chip({ label, tone }: { label: string; tone?: string }): React.JSX.Elem
     <span
       style={{
         fontSize: 10.5,
-        color: tone ?? 'var(--text-2)',
+        color: tone ?? 'var(--legacy-text-2)',
         border: `1px solid ${tone ?? 'var(--border)'}`,
         borderRadius: 6,
         padding: '1.5px 7px',
@@ -3848,8 +3850,8 @@ function BrowserHistoryApprovalCard({
       data-hil-resolved={done ? 'true' : 'false'}
       className={
         presentation === 'dock'
-          ? 'min-w-0 outline-none focus-visible:shadow-[var(--vds-focus-brand)]'
-          : 'my-[var(--vds-conversation-block-gap)] min-w-0'
+          ? 'min-w-0 outline-none focus-visible:shadow-[var(--focus-brand)]'
+          : 'my-[var(--conversation-block-gap)] min-w-0'
       }
       onKeyDownCapture={blockModifiedDecisionKey}
       onKeyUpCapture={blockModifiedDecisionKey}
@@ -3875,18 +3877,18 @@ function BrowserHistoryApprovalCard({
         }
       }}
     >
-      <CardContent className="grid min-w-0 gap-[var(--vds-space-3)]">
-        <div className="flex flex-wrap items-center gap-[var(--vds-space-2)]">
-          <strong className="text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-primary)]">
+      <CardContent className="grid min-w-0 gap-[var(--space-3)]">
+        <div className="flex flex-wrap items-center gap-[var(--space-2)]">
+          <strong className="text-[length:var(--font-body-lv2)] text-[var(--text-primary)]">
             {t('historyApproval.title')}
           </strong>
           {queueCount > 1 && (
-            <span className="text-[var(--vds-text-secondary)]">
+            <span className="text-[var(--text-secondary)]">
               {conversationT('queuePosition', { current: 1, total: queueCount })}
             </span>
           )}
         </div>
-        <dl className="grid min-w-0 gap-[var(--vds-space-2)] break-words text-[length:var(--vds-font-body-lv1)]">
+        <dl className="grid min-w-0 gap-[var(--space-2)] break-words text-[length:var(--font-body-lv1)]">
           <div>
             <dt>
               <strong>{t('historyApproval.task')}</strong>
@@ -3929,17 +3931,17 @@ function BrowserHistoryApprovalCard({
             </dd>
           </div>
         </dl>
-        <p className="m-0 text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+        <p className="m-0 text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
           {t('historyApproval.risk')}
         </p>
         <p
           role="status"
-          className="m-0 text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]"
+          className="m-0 text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]"
         >
           {status}
         </p>
         {!done && !expired && (
-          <div className="flex flex-wrap justify-end gap-[var(--vds-space-2)]">
+          <div className="flex flex-wrap justify-end gap-[var(--space-2)]">
             <Button
               variant="outline"
               size="md"
@@ -4161,7 +4163,7 @@ function BrowserApprovalCard({
   const approvalIcon = (
     <IconFont
       type="icon-qingqiupizhun"
-      className="inline-flex size-[var(--vds-icon-6)] items-center justify-center !text-[length:var(--vds-icon-6)] leading-none text-[var(--vds-icon-outline-default)]"
+      className="inline-flex size-[var(--icon-6)] items-center justify-center !text-[length:var(--icon-6)] leading-none text-[var(--icon-outline-default)]"
     />
   )
   const confirmation = (
@@ -4208,7 +4210,7 @@ function BrowserApprovalCard({
           label: t('approval.scope'),
           value:
             (expired && !done) || item.resolvedMessage?.kind === 'browserExpired' ? (
-              <span className="text-[var(--vds-warning-text-primary)]">
+              <span className="text-[var(--warning-text-primary)]">
                 {t('approval.scopeExpired')}
               </span>
             ) : item.resolvedMessage?.kind === 'denied' ? (
@@ -4239,30 +4241,30 @@ function BrowserApprovalCard({
       ]}
     >
       {queueCount > 1 && (
-        <p className="m-0 text-[var(--vds-text-secondary)]">
+        <p className="m-0 text-[var(--text-secondary)]">
           {conversationT('queuePosition', { current: 1, total: queueCount })}
         </p>
       )}
       {(approval?.action === 'snapshot' || approval?.action === 'read') && !done && !expired && (
-        <p className="m-0 text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+        <p className="m-0 text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
           {t('approval.readRisk')}
         </p>
       )}
       {['click', 'fill', 'submit'].includes(approval?.action ?? '') && !done && !expired && (
-        <p className="m-0 text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+        <p className="m-0 text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
           {t('approval.actionRisk')}
         </p>
       )}
       {!done && !expired && (submitting || !mainTab) && (
         <p
           role="status"
-          className="m-0 text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]"
+          className="m-0 text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]"
         >
           {status}
         </p>
       )}
       {item.hilState === 'failed' && (
-        <p role="alert" className="m-0 text-[var(--vds-error-text-primary)]">
+        <p role="alert" className="m-0 text-[var(--error-text-primary)]">
           {item.submissionError || t('approval.failed')}
         </p>
       )}
@@ -4282,8 +4284,8 @@ function BrowserApprovalCard({
       data-hil-resolved={done ? 'true' : 'false'}
       className={
         presentation === 'dock'
-          ? 'min-h-0 min-w-0 !border-0 !bg-transparent !p-0 shadow-none outline-none focus-visible:shadow-[var(--vds-focus-brand)]'
-          : 'my-[var(--vds-conversation-block-gap)] min-w-0 !border-0 !bg-transparent !p-0 shadow-none'
+          ? 'min-h-0 min-w-0 !border-0 !bg-transparent !p-0 shadow-none outline-none focus-visible:shadow-[var(--focus-brand)]'
+          : 'my-[var(--conversation-block-gap)] min-w-0 !border-0 !bg-transparent !p-0 shadow-none'
       }
       onKeyDownCapture={blockModifiedDecisionKey}
       onKeyUpCapture={blockModifiedDecisionKey}
@@ -4891,7 +4893,7 @@ function HilCard({
         maxWidth: '100%',
         fontSize: 11,
         lineHeight: 1.5,
-        color: denied ? 'var(--text-3)' : 'var(--c-experience)',
+        color: denied ? 'var(--legacy-text-3)' : 'var(--c-experience)',
         overflowWrap: 'anywhere',
         marginTop: 3,
       }}
@@ -4913,7 +4915,7 @@ function HilCard({
       style={{
         display: 'block',
         marginTop: fixedClarification ? undefined : 5,
-        fontSize: fixedClarification ? 'var(--vds-font-body-lv1)' : 11.5,
+        fontSize: fixedClarification ? 'var(--font-body-lv1)' : 11.5,
         lineHeight: 1.5,
         color: 'var(--c-tension)',
         overflowWrap: 'anywhere',
@@ -4934,14 +4936,12 @@ function HilCard({
         alignItems: 'center',
         gap: 7,
         fontSize:
-          isQuestion && !fixedClarification
-            ? 'var(--vds-font-body-lv2)'
-            : 'var(--vds-font-body-lv1)',
+          isQuestion && !fixedClarification ? 'var(--font-body-lv2)' : 'var(--font-body-lv1)',
         color: fixedClarification
-          ? 'var(--vds-text-secondary)'
+          ? 'var(--text-secondary)'
           : isQuestion
             ? undefined
-            : 'var(--text-3)',
+            : 'var(--legacy-text-3)',
         whiteSpace: 'nowrap',
         marginTop: isQuestion ? 0 : 4,
       }}
@@ -5102,12 +5102,12 @@ function HilCard({
           onDeny={() => decideQuestion(question, question.options[1])}
         >
           {prepareFailed && (
-            <p role="alert" className="m-0 text-[var(--vds-error-text-primary)]">
+            <p role="alert" className="m-0 text-[var(--error-text-primary)]">
               {questionPolicy.prepareFailure?.(localization)}
             </p>
           )}
           {item.hilState === 'failed' && (
-            <p data-testid="hil-submit-error" className="m-0 text-[var(--vds-error-text-primary)]">
+            <p data-testid="hil-submit-error" className="m-0 text-[var(--error-text-primary)]">
               {formatHilSubmissionError(item, t)}
             </p>
           )}
@@ -5133,14 +5133,14 @@ function HilCard({
         data-hil-kind="question"
         data-interaction-request-id={item.requestId}
         data-hil-resolved="false"
-        className="min-w-0 !border-[var(--vds-access-border)] !shadow-none"
+        className="min-w-0 !border-[var(--access-border)] !shadow-none"
       >
-        <div className="flex flex-wrap items-center gap-[var(--vds-space-2)] px-[var(--vds-space-3)] py-[var(--vds-space-2)]">
+        <div className="flex flex-wrap items-center gap-[var(--space-2)] px-[var(--space-3)] py-[var(--space-2)]">
           <CircleX
-            className="size-[var(--vds-icon-6)] shrink-0 text-[var(--vds-access-heading)]"
+            className="size-[var(--icon-6)] shrink-0 text-[var(--access-heading)]"
             aria-hidden
           />
-          <span className="min-w-0 flex-1 text-[length:var(--vds-font-body-lv1)]">
+          <span className="min-w-0 flex-1 text-[length:var(--font-body-lv1)]">
             {displayed.header}
           </span>
           <Button
@@ -5172,14 +5172,14 @@ function HilCard({
           />
         </div>
         {codeOpen && (
-          <div className="whitespace-pre-wrap border-t border-[var(--vds-divider-default)] p-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] [overflow-wrap:anywhere]">
+          <div className="whitespace-pre-wrap border-t border-[var(--divider-default)] p-[var(--space-3)] text-[length:var(--font-body-lv1)] [overflow-wrap:anywhere]">
             {displayed.question}
           </div>
         )}
         {item.hilState === 'failed' && (
           <p
             data-testid="hil-submit-error"
-            className="px-[var(--vds-space-3)] text-[var(--vds-access-heading)]"
+            className="px-[var(--space-3)] text-[var(--access-heading)]"
           >
             {formatHilSubmissionError(item, t)}
           </p>
@@ -5207,7 +5207,7 @@ function HilCard({
         data-interaction-request-id={item.requestId}
         data-hil-resolved="false"
         data-hil-state={item.hilState ?? 'pending'}
-        className="min-w-0 outline-none focus-visible:shadow-[var(--vds-focus-brand)]"
+        className="min-w-0 outline-none focus-visible:shadow-[var(--focus-brand)]"
         onKeyDown={(event) => {
           if (event.defaultPrevented || event.repeat || submitting) return
           if (event.key === 'Escape') {
@@ -5297,7 +5297,7 @@ function HilCard({
             <span>{hilT('queuePosition', { current: 1, total: queueCount })}</span>
           )}
           {item.hilState === 'failed' && (
-            <p data-testid="hil-submit-error" className="m-0 text-[var(--vds-error-text-primary)]">
+            <p data-testid="hil-submit-error" className="m-0 text-[var(--error-text-primary)]">
               {t('stream.hil.submitFailed', {
                 message: item.submissionRequestFailure
                   ? formatApplicationRequestFailure(item.submissionRequestFailure, hilT)
@@ -5330,7 +5330,7 @@ function HilCard({
         data-interaction-request-id={item.requestId}
         data-hil-resolved="false"
         data-hil-state={item.hilState ?? 'pending'}
-        className="min-w-0 outline-none focus-visible:shadow-[var(--vds-focus-brand)]"
+        className="min-w-0 outline-none focus-visible:shadow-[var(--focus-brand)]"
         onKeyDown={(event) => {
           if (event.defaultPrevented || event.repeat || submitting) return
           if (event.key === 'Escape') {
@@ -5404,14 +5404,14 @@ function HilCard({
             <span>{hilT('queuePosition', { current: 1, total: queueCount })}</span>
           )}
           {!commandApproval && codeText && !summary.includes(codeText.trim()) && (
-            <pre className="max-h-[var(--vds-authorization-list-max-height)] overflow-auto whitespace-pre-wrap break-words font-[family-name:var(--vds-font-code)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+            <pre className="max-h-[var(--authorization-list-max-height)] overflow-auto whitespace-pre-wrap break-words font-[family-name:var(--font-code)] text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
               {codeText}
             </pre>
           )}
           {(item.path || item.networkTarget || item.permissions || item.diff) && (
             <div
               data-testid="hil-permission-details"
-              className="grid min-w-0 gap-[var(--vds-space-2)] break-words text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)] [overflow-wrap:anywhere]"
+              className="grid min-w-0 gap-[var(--space-2)] break-words text-[length:var(--font-body-lv1)] text-[var(--text-secondary)] [overflow-wrap:anywhere]"
             >
               {!commandApproval && item.path && (
                 <div>
@@ -5434,7 +5434,7 @@ function HilCard({
               {item.diff && (
                 <pre
                   data-testid="hil-file-diff"
-                  className="max-h-[var(--vds-authorization-list-max-height)] overflow-auto whitespace-pre-wrap"
+                  className="max-h-[var(--authorization-list-max-height)] overflow-auto whitespace-pre-wrap"
                 >
                   {item.diff}
                 </pre>
@@ -5443,7 +5443,7 @@ function HilCard({
           )}
           {item.hilState === 'failed' && (
             <span
-              className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--c-tension)]"
+              className="text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--c-tension)]"
               data-testid="hil-submit-error"
             >
               {t('stream.hil.submitFailed', {
@@ -5455,7 +5455,7 @@ function HilCard({
             </span>
           )}
           {scopeOptions.length > 0 && (
-            <div className="flex flex-wrap items-center justify-end gap-[var(--vds-space-2)]">
+            <div className="flex flex-wrap items-center justify-end gap-[var(--space-2)]">
               {scopeOptions.map((option) => {
                 const info = scopeInfo(option, item, t)
                 return (
@@ -5695,22 +5695,22 @@ function HilCard({
       }}
       className={cx(
         presentation === 'dock'
-          ? 'mb-0 min-w-0 p-[var(--vds-space-4)]'
-          : 'my-[var(--vds-conversation-block-gap)] min-w-0 p-[var(--vds-space-4)]',
-        'border border-solid border-[var(--vds-border-default)]',
+          ? 'mb-0 min-w-0 p-[var(--space-4)]'
+          : 'my-[var(--conversation-block-gap)] min-w-0 p-[var(--space-4)]',
+        'border border-solid border-[var(--border-default)]',
         /* 权限卡保持 raised 表面；问句卡标题行按执行计划卡片的紧凑间距组合。 */
         isQuestion
-          ? 'rounded-[var(--vds-radius-6)] bg-[var(--vds-bg-white-default)] !p-0'
-          : 'rounded-[var(--vds-radius-6)] bg-[var(--vds-surface-raised)]',
+          ? 'rounded-[var(--radius-6)] bg-[var(--bg-white-default)] !p-0'
+          : 'rounded-[var(--radius-6)] bg-[var(--surface-raised)]',
         scrollableQuestion && '!flex min-h-0 flex-1 flex-col overflow-hidden'
       )}
     >
       {fixedClarification ? (
-        <div className="flex shrink-0 items-start justify-between gap-[var(--vds-space-2)] px-[var(--vds-space-4)] pt-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv1)] font-[number:var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
-          <div className="flex min-w-0 items-center gap-[var(--vds-space-2)]">
+        <div className="flex shrink-0 items-start justify-between gap-[var(--space-2)] px-[var(--space-4)] pt-[var(--space-4)] text-[length:var(--font-body-lv1)] font-[number:var(--fw-regular)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)]">
+          <div className="flex min-w-0 items-center gap-[var(--space-2)]">
             <IconFont
               type="line-tool-batch-follow-up"
-              className="shrink-0 text-[length:var(--vds-icon-7)]"
+              className="shrink-0 text-[length:var(--icon-7)]"
             />
             <span role="status">{pill}</span>
           </div>
@@ -5722,7 +5722,7 @@ function HilCard({
         <CollapsibleTrigger asChild>
           <Button
             unstyled
-            className="group flex w-full min-w-0 items-center gap-[var(--vds-space-2)] !border-0 !bg-transparent !px-[var(--vds-space-3)] !py-[var(--vds-space-2)] text-left !shadow-none"
+            className="group flex w-full min-w-0 items-center gap-[var(--space-2)] !border-0 !bg-transparent !px-[var(--space-3)] !py-[var(--space-2)] text-left !shadow-none"
             data-testid="hil-question-toggle"
           >
             <span className="shrink-0 transition-transform [[data-state=open]>&]:rotate-90">
@@ -5730,7 +5730,7 @@ function HilCard({
             </span>
             <span className="min-w-0 flex-1">
               {questionPolicy ? (
-                <span className="block min-w-0 font-[var(--vds-font-serif)] text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--text)] [overflow-wrap:anywhere]">
+                <span className="block min-w-0 font-[var(--font-serif)] text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text)] [overflow-wrap:anywhere]">
                   {typeof questionPolicy.title === 'function'
                     ? questionPolicy.title(localization)
                     : questionPolicy.title}
@@ -5738,7 +5738,7 @@ function HilCard({
               ) : null}
               {pill}
               {item.timeoutCancelled && (
-                <span className="block text-[var(--vds-text-secondary)]">
+                <span className="block text-[var(--text-secondary)]">
                   {hilT('clarification.editing')}
                 </span>
               )}
@@ -5746,7 +5746,7 @@ function HilCard({
             {plainClarification && (
               <span
                 data-testid="hil-question-position"
-                className="shrink-0 text-[var(--vds-text-secondary)]"
+                className="shrink-0 text-[var(--text-secondary)]"
               >
                 {visibleQuestionPage} / {qs.length}
               </span>
@@ -5758,9 +5758,9 @@ function HilCard({
           <div
             style={{
               minWidth: 0,
-              fontFamily: 'var(--font-serif)',
+              fontFamily: 'var(--legacy-font-serif)',
               fontSize: 17.5,
-              fontWeight: 'var(--vds-fw-medium)',
+              fontWeight: 'var(--fw-medium)',
               color: 'var(--text)',
               lineHeight: 1.35,
               overflowWrap: 'anywhere',
@@ -5775,8 +5775,8 @@ function HilCard({
       {isQuestion ? (
         <CollapsibleContent
           className={cx(
-            'mx-[var(--vds-space-4)] mb-[var(--vds-space-4)] !rounded-none !border-0 !bg-transparent !p-0',
-            fixedClarification ? 'mt-[var(--vds-space-3)]' : 'mt-[var(--vds-space-1)]',
+            'mx-[var(--space-4)] mb-[var(--space-4)] !rounded-none !border-0 !bg-transparent !p-0',
+            fixedClarification ? 'mt-[var(--space-3)]' : 'mt-[var(--space-1)]',
             scrollableQuestion && 'flex min-h-0 flex-1 flex-col'
           )}
         >
@@ -5786,12 +5786,10 @@ function HilCard({
             </Button>
           )}
           {plainClarification && !fixedClarification && (
-            <div className="mb-[var(--vds-space-4)] flex flex-wrap items-center gap-[var(--vds-space-2)] text-[var(--vds-text-primary)]">
+            <div className="mb-[var(--space-4)] flex flex-wrap items-center gap-[var(--space-2)] text-[var(--text-primary)]">
               <IconFont type="line-tool-batch-follow-up" />
-              <strong className="text-[length:var(--vds-font-body-lv2)]">
-                {hilT('reply.title')}
-              </strong>
-              <span className="text-[var(--vds-text-tertiary)]">
+              <strong className="text-[length:var(--font-body-lv2)]">{hilT('reply.title')}</strong>
+              <span className="text-[var(--text-tertiary)]">
                 {hilT('clarification.scrollHint')}
               </span>
             </div>
@@ -5838,7 +5836,7 @@ function HilCard({
           >
             {questionPolicy?.directDecision &&
             questionPolicy.directPresentation === 'primary-secondary' ? (
-              <div className="grid gap-[var(--vds-space-4)]">
+              <div className="grid gap-[var(--space-4)]">
                 {qs.map((q, qi) => {
                   const subsetIds = subsetIdsFor(qi, q)
                   const selectedCount =
@@ -5850,8 +5848,8 @@ function HilCard({
                         ? true
                         : 'mixed'
                   return (
-                    <div className="grid gap-[var(--vds-space-3)]" key={qi}>
-                      <div className="min-w-0 whitespace-pre-wrap text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)] [overflow-wrap:anywhere]">
+                    <div className="grid gap-[var(--space-3)]" key={qi}>
+                      <div className="min-w-0 whitespace-pre-wrap text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-primary)] [overflow-wrap:anywhere]">
                         {presentedQuestions[qi]?.question ?? q.question}
                       </div>
                       {q.component && (
@@ -5903,10 +5901,10 @@ function HilCard({
                           aria-label={localization.t('review.authorization.subsetHint', {
                             ns: 'literature',
                           })}
-                          className="flex flex-col gap-[var(--vds-space-2)]"
+                          className="flex flex-col gap-[var(--space-2)]"
                           role="group"
                         >
-                          <div className="min-w-0 whitespace-pre-wrap text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-secondary)] [overflow-wrap:anywhere]">
+                          <div className="min-w-0 whitespace-pre-wrap text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-secondary)] [overflow-wrap:anywhere]">
                             {localization.t('review.authorization.subsetHint', {
                               ns: 'literature',
                             })}
@@ -5959,7 +5957,7 @@ function HilCard({
                       {!done && (
                         <div
                           aria-label={presentedQuestions[qi]?.header || q.header || q.question}
-                          className="flex min-w-0 items-center gap-[var(--vds-space-3)] border-t border-[var(--vds-divider-default)] pt-[var(--vds-space-3)]"
+                          className="flex min-w-0 items-center gap-[var(--space-3)] border-t border-[var(--divider-default)] pt-[var(--space-3)]"
                           role="group"
                         >
                           {q.options.map((option, optionIndex) => {
@@ -5973,7 +5971,7 @@ function HilCard({
                                 className={
                                   primary
                                     ? 'min-w-0 flex-1'
-                                    : 'flex-none text-[var(--vds-text-secondary)]'
+                                    : 'flex-none text-[var(--text-secondary)]'
                                 }
                                 data-hil-decision={decision}
                                 data-testid={`hil-question-option-${qi}-${optionIndex}`}
@@ -6010,10 +6008,10 @@ function HilCard({
                     <div
                       style={{
                         minWidth: 0,
-                        fontFamily: 'var(--font-serif)',
+                        fontFamily: 'var(--legacy-font-serif)',
                         fontSize: 14.5,
                         color: 'var(--text)',
-                        marginBottom: 'var(--vds-space-3)',
+                        marginBottom: 'var(--space-3)',
                         lineHeight: 1.5,
                         overflowWrap: 'anywhere',
                       }}
@@ -6022,7 +6020,7 @@ function HilCard({
                         {plainClarification && `${qi + 1}. `}
                         {presentedQuestions[qi]?.question ?? q.question}
                         {plainClarification && q.options.length > 0 && (
-                          <span className="ml-[var(--vds-space-2)] text-[var(--vds-text-tertiary)]">
+                          <span className="ml-[var(--space-2)] text-[var(--text-tertiary)]">
                             {hilT(
                               q.multiSelect ? 'clarification.multiple' : 'clarification.single'
                             )}
@@ -6109,7 +6107,7 @@ function HilCard({
                     ) : q.options.length > 0 ? (
                       <div
                         aria-label={presentedQuestions[qi]?.header || q.header || q.question}
-                        className="flex flex-col gap-[var(--vds-space-3)]"
+                        className="flex flex-col gap-[var(--space-3)]"
                         role={q.multiSelect ? 'group' : 'radiogroup'}
                       >
                         {q.component && (
@@ -6142,7 +6140,7 @@ function HilCard({
                                     rows={2}
                                     disabled={submitting}
                                     value={texts[qi] || ''}
-                                    className="mt-[var(--vds-space-3)] w-full resize-y placeholder:font-[number:var(--vds-fw-regular)]"
+                                    className="mt-[var(--space-3)] w-full resize-y placeholder:font-[number:var(--fw-regular)]"
                                     onChange={(event) => {
                                       const value = event.target.value
                                       setTexts((previous) => ({ ...previous, [qi]: value }))
@@ -6250,7 +6248,7 @@ function HilCard({
                           })}
                         {done ? (
                           item.answers?.[q.id || q.header || q.question] && (
-                            <p className="m-0 whitespace-pre-wrap break-words text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+                            <p className="m-0 whitespace-pre-wrap break-words text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
                               {t('stream.submittedAnswer')}
                               {questionPolicy?.presentAnswer?.(
                                 q,
@@ -6275,7 +6273,7 @@ function HilCard({
                               const value = event.target.value
                               setTexts((t) => ({ ...t, [qi]: value }))
                             }}
-                            className="w-full resize-y placeholder:font-[number:var(--vds-fw-regular)]"
+                            className="w-full resize-y placeholder:font-[number:var(--fw-regular)]"
                           />
                         )}
                       </div>
@@ -6296,7 +6294,7 @@ function HilCard({
                             : texts[qi] || ''
                         }
                         onChange={(e) => setTexts((t) => ({ ...t, [qi]: e.target.value }))}
-                        className="box-border w-full resize-y rounded-lg border border-[var(--border)] bg-[var(--bg)] px-[10px] py-[var(--vds-space-2)] text-[13px] text-[var(--text)] [font:inherit]"
+                        className="box-border w-full resize-y rounded-lg border border-[var(--border)] bg-[var(--bg)] px-[10px] py-[var(--space-2)] text-[13px] text-[var(--text)] [font:inherit]"
                       />
                     )}
                   </div>
@@ -6306,10 +6304,10 @@ function HilCard({
           </ScrollArea>
           {pagedQuestions && !fixedClarification && !plainClarification && (
             <div
-              className="mt-[var(--vds-space-3)] flex flex-wrap items-center justify-between gap-[var(--vds-space-2)]"
+              className="mt-[var(--space-3)] flex flex-wrap items-center justify-between gap-[var(--space-2)]"
               data-testid="hil-question-pages"
             >
-              <span className="text-[length:var(--vds-font-caption)] text-[var(--vds-text-secondary)]">
+              <span className="text-[length:var(--font-caption)] text-[var(--text-secondary)]">
                 {visibleQuestionPage} / {qs.length}
               </span>
               <Pagination
@@ -6327,11 +6325,11 @@ function HilCard({
                 question.installation || (question.component && question.options.length === 0)
             ) && (
               <div
-                className="mt-[var(--vds-space-4)] flex flex-none items-center justify-end gap-[var(--vds-space-2)]"
+                className="mt-[var(--space-4)] flex flex-none items-center justify-end gap-[var(--space-2)]"
                 data-testid="hil-question-actions"
               >
                 {plainClarification && (
-                  <span className="mr-auto text-[var(--vds-text-tertiary)]">
+                  <span className="mr-auto text-[var(--text-tertiary)]">
                     {hilT('clarification.directReply')}
                   </span>
                 )}
@@ -6427,7 +6425,7 @@ function HilCard({
                   style={{
                     fontFamily: 'var(--font-mono)',
                     fontSize: 12,
-                    color: 'var(--text-3)',
+                    color: 'var(--legacy-text-3)',
                   }}
                 >
                   {item.toolName.toLowerCase()}
@@ -6446,12 +6444,12 @@ function HilCard({
                 unstyled
                 type="button"
                 onClick={() => setCodeOpen((v) => !v)}
-                className="inline-flex cursor-pointer items-center gap-[6px] border-0 bg-transparent p-[var(--vds-space-0)] text-xs text-[var(--text-2)]"
+                className="inline-flex cursor-pointer items-center gap-[6px] border-0 bg-transparent p-[var(--space-0)] text-xs text-[var(--legacy-text-2)]"
               >
                 <span
                   style={{
                     fontSize: 9,
-                    color: 'var(--text-3)',
+                    color: 'var(--legacy-text-3)',
                     transform: codeOpen ? 'rotate(90deg)' : 'none',
                     transition: 'transform .15s',
                   }}
@@ -6489,7 +6487,7 @@ function HilCard({
               style={{
                 marginTop: 12,
                 fontSize: 12,
-                color: 'var(--text-3)',
+                color: 'var(--legacy-text-3)',
                 lineHeight: 1.6,
               }}
             >
@@ -6508,7 +6506,7 @@ function HilCard({
                 background: 'var(--bg-3)',
                 fontSize: 11,
                 lineHeight: 1.55,
-                color: 'var(--text-2)',
+                color: 'var(--legacy-text-2)',
               }}
             >
               {item.path && (
@@ -6544,7 +6542,7 @@ function HilCard({
                 border: '1px solid var(--border-soft)',
                 borderRadius: 8,
                 background: 'var(--bg-3)',
-                color: 'var(--text-2)',
+                color: 'var(--legacy-text-2)',
                 fontFamily: 'var(--font-mono)',
                 fontSize: 10.5,
                 lineHeight: 1.5,
@@ -6557,7 +6555,7 @@ function HilCard({
           )}
 
           {!done && (
-            <div className="mt-[15px] flex flex-wrap items-center gap-[var(--vds-space-2)]">
+            <div className="mt-[15px] flex flex-wrap items-center gap-[var(--space-2)]">
               {orderedAllows.map((o, i) => {
                 const oi = scopeInfo(o, item, t)
                 const primary = i === 0
@@ -6569,11 +6567,11 @@ function HilCard({
                     data-testid={`hil-permission-${o.id}`}
                     disabled={submitting}
                     className={cx(
-                      'min-h-[var(--vds-control-height-lg)] cursor-pointer whitespace-nowrap rounded-lg border px-[var(--vds-space-4)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] disabled:cursor-default disabled:opacity-60',
+                      'min-h-[var(--control-height-lg)] cursor-pointer whitespace-nowrap rounded-lg border px-[var(--space-4)] py-[var(--space-2)] text-[length:var(--font-body-lv2)] disabled:cursor-default disabled:opacity-60',
                       primary
                         ? cx(
                             ACCENT_HOVER_BUTTON_CLASS,
-                            'border-[var(--accent)] bg-[var(--accent)] font-[var(--vds-fw-medium)] text-[var(--on-accent)]'
+                            'border-[var(--accent)] bg-[var(--accent)] font-[var(--fw-medium)] text-[var(--on-accent)]'
                           )
                         : cx(
                             OUTLINE_HOVER_BUTTON_CLASS,
@@ -6597,7 +6595,7 @@ function HilCard({
                 data-testid={`hil-permission-${denyOpt.id}`}
                 className={cx(
                   OUTLINE_HOVER_BUTTON_CLASS,
-                  'min-h-[var(--vds-control-height-lg)] cursor-pointer whitespace-nowrap rounded-lg border border-[var(--border)] bg-transparent px-[var(--vds-space-4)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] text-[var(--text-2)] disabled:cursor-default disabled:opacity-60'
+                  'min-h-[var(--control-height-lg)] cursor-pointer whitespace-nowrap rounded-lg border border-[var(--border)] bg-transparent px-[var(--space-4)] py-[var(--space-2)] text-[length:var(--font-body-lv2)] text-[var(--legacy-text-2)] disabled:cursor-default disabled:opacity-60'
                 )}
                 disabled={submitting}
                 onClick={() =>
@@ -6618,7 +6616,7 @@ function HilCard({
         !questions.some((question) => question.installation) &&
         (item.hilKind !== 'question' ||
           questions.every((question) => question.component && question.options.length === 0)) && (
-          <div className="mt-[var(--vds-space-3)] flex gap-[var(--vds-space-2)]">
+          <div className="mt-[var(--space-3)] flex gap-[var(--space-2)]">
             {item.hilState === 'failed' && lastAction && (
               <Button
                 unstyled
@@ -6656,7 +6654,7 @@ function PromptCard({ text }: { text: string }): React.JSX.Element {
           fontSize: 9,
           letterSpacing: '0.16em',
           textTransform: 'uppercase',
-          color: 'var(--text-3)',
+          color: 'var(--legacy-text-3)',
           marginBottom: 7,
         }}
       >
@@ -6664,9 +6662,9 @@ function PromptCard({ text }: { text: string }): React.JSX.Element {
       </div>
       <div
         style={{
-          fontFamily: 'var(--font-serif)',
+          fontFamily: 'var(--legacy-font-serif)',
           fontSize: 15,
-          color: 'var(--text-2)',
+          color: 'var(--legacy-text-2)',
           lineHeight: 1.55,
         }}
       >
@@ -6687,7 +6685,7 @@ function Thinking({
 }): React.JSX.Element {
   const messageId = itemId ? `item:${itemId}` : undefined
   const markdownClassName =
-    '!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-conversation-answer-line-height)] text-[var(--text-2)] [&>*:last-child]:mb-0'
+    '!text-[length:var(--font-body-lv2)] !leading-[var(--conversation-answer-line-height)] text-[var(--legacy-text-2)] [&>*:last-child]:mb-0'
   return (
     <div className="min-w-0" data-testid="turn-commentary" data-conversation-search-text>
       {messageId ? (
@@ -6715,7 +6713,9 @@ function Day({ text }: { text: string }): React.JSX.Element {
         margin: '4px 0 26px',
       }}
     >
-      <span style={{ fontSize: 10, letterSpacing: '0.2em', color: 'var(--text-3)' }}>{text}</span>
+      <span style={{ fontSize: 10, letterSpacing: '0.2em', color: 'var(--legacy-text-3)' }}>
+        {text}
+      </span>
       <span style={{ flex: 1, height: 1, background: 'var(--border-soft)' }} />
     </div>
   )
@@ -6751,7 +6751,7 @@ function Reentry({ item }: { item: Extract<ConvItem, { kind: 'reentry' }> }): Re
         >
           {item.topic}
         </span>
-        <span style={{ fontSize: 10.5, color: 'var(--text-3)' }}>{item.sub}</span>
+        <span style={{ fontSize: 10.5, color: 'var(--legacy-text-3)' }}>{item.sub}</span>
       </div>
       <div
         style={{
@@ -6763,10 +6763,10 @@ function Reentry({ item }: { item: Extract<ConvItem, { kind: 'reentry' }> }): Re
       >
         {item.rows.map(([label, value, tone], i) => (
           <React.Fragment key={i}>
-            <span style={{ fontSize: 11, color: 'var(--text-3)' }}>{label}</span>
+            <span style={{ fontSize: 11, color: 'var(--legacy-text-3)' }}>{label}</span>
             <span
               style={{
-                fontFamily: 'var(--font-serif)',
+                fontFamily: 'var(--legacy-font-serif)',
                 fontSize: 16,
                 color: tone ? TONE[tone] : 'var(--text)',
               }}
@@ -6970,7 +6970,7 @@ export function UserBubble({
   const annotationSummary = (
     <AnnotationSummary
       annotations={annotations}
-      className="mb-[var(--vds-space-2)]"
+      className="mb-[var(--space-2)]"
       location={state.aiPanel.answerAnnotationFocus}
       numberForAnnotation={(annotationId, index) => {
         const raw = state.aiPanel.annotations.find((item) => item.annotation_id === annotationId)
@@ -7049,7 +7049,7 @@ export function UserBubble({
             )) && (
             <ScrollArea
               orientation="horizontal"
-              className="mb-[var(--vds-space-3)] min-w-0 max-w-full"
+              className="mb-[var(--space-3)] min-w-0 max-w-full"
               horizontalControls={{
                 previous: assistantText('attachments.scrollPrevious'),
                 next: assistantText('attachments.scrollNext'),
@@ -7059,7 +7059,7 @@ export function UserBubble({
             >
               <div
                 data-testid="sent-context-layer-selections"
-                className="flex w-max min-w-full flex-nowrap items-center gap-[var(--vds-composer-attachment-gap)] empty:hidden"
+                className="flex w-max min-w-full flex-nowrap items-center gap-[var(--composer-attachment-gap)] empty:hidden"
               >
                 {contextRefs
                   .filter((reference) => reference.kind === 'pdf_comment')
@@ -7107,10 +7107,7 @@ export function UserBubble({
           {imageCount > 0 && (
             <div
               data-testid="sent-context-layer-images"
-              className={cx(
-                'mb-[var(--vds-space-3)] min-w-0 max-w-full',
-                imageCount > 1 && 'w-full'
-              )}
+              className={cx('mb-[var(--space-3)] min-w-0 max-w-full', imageCount > 1 && 'w-full')}
             >
               <SentAttachments
                 imagesOnly
@@ -7156,7 +7153,7 @@ export function UserBubble({
             )) && (
             <ScrollArea
               orientation="horizontal"
-              className="mb-[var(--vds-space-3)] min-w-0 max-w-full"
+              className="mb-[var(--space-3)] min-w-0 max-w-full"
               horizontalControls={{
                 previous: assistantText('attachments.scrollPrevious'),
                 next: assistantText('attachments.scrollNext'),
@@ -7166,7 +7163,7 @@ export function UserBubble({
             >
               <div
                 data-testid="sent-context-layer-references"
-                className="flex w-max min-w-full flex-nowrap items-center gap-[var(--vds-composer-attachment-gap)] empty:hidden"
+                className="flex w-max min-w-full flex-nowrap items-center gap-[var(--composer-attachment-gap)] empty:hidden"
               >
                 {hasFileAttachments && (
                   <div data-testid="sent-context-layer-files" className="contents">
@@ -7274,7 +7271,7 @@ export function UserBubble({
               'relative min-w-0',
               imageCount > 1 ? 'max-w-[var(--conversation-user-message-max)]' : 'max-w-full',
               hasMessageText &&
-                'box-border w-auto overflow-hidden rounded-[var(--vds-radius-4)] bg-[var(--vds-other-overlay-1)] px-[15px] pb-[12px] pt-[11px]',
+                'box-border w-auto overflow-hidden rounded-[var(--radius-4)] bg-[var(--other-overlay-1)] px-[15px] pb-[12px] pt-[11px]',
               hasMessageText && steer && 'border border-dashed border-[var(--accent)]'
             )}
             data-testid={hasMessageText ? 'user-bubble' : undefined}
@@ -7285,7 +7282,7 @@ export function UserBubble({
                 type="button"
                 className={cx(
                   OUTLINE_HOVER_BUTTON_CLASS,
-                  'absolute right-[10px] top-[-10px] grid size-[24px] place-items-center rounded-[7px] border border-[var(--border)] bg-[var(--bg-2)] p-[var(--vds-space-0)] text-[var(--text-3)]'
+                  'absolute right-[10px] top-[-10px] grid size-[24px] place-items-center rounded-[7px] border border-[var(--border)] bg-[var(--bg-2)] p-[var(--space-0)] text-[var(--legacy-text-3)]'
                 )}
                 onClick={() => setConfirming(true)}
                 data-testid="rewind-prompt"
@@ -7294,7 +7291,7 @@ export function UserBubble({
                 <Icon name="rewind" size={13} />
               </Button>
             )}
-            <div className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-1)]">
+            <div className="flex min-w-0 flex-wrap items-center gap-[var(--space-1)]">
               {inlineRefs.map((reference) => (
                 <SentReferenceAttachment
                   key={reference.type + reference.id}
@@ -7351,7 +7348,7 @@ export function UserBubble({
               {sentAt !== undefined && Number.isFinite(sentAt) && (
                 <time
                   dateTime={new Date(sentAt).toISOString()}
-                  className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]"
+                  className="text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]"
                 >
                   {userMessageTime(sentAt, localization.resolvedLanguage ?? localization.language)}
                 </time>
@@ -7369,7 +7366,7 @@ export function UserBubble({
                 statusStyle={false}
                 tooltip
               >
-                <Copy size={14} className="text-[var(--vds-icon-outline-default)]" />
+                <Copy size={14} className="text-[var(--icon-outline-default)]" />
               </CopyButton>
               {canEdit && (
                 <Tooltip content={editLabel} portalled>
@@ -7379,7 +7376,7 @@ export function UserBubble({
                     size="xs"
                     variant={reviseMessage ? 'ghost' : 'ghostIcon'}
                     label={editLabel}
-                    icon={<Pencil size={14} className="text-[var(--vds-icon-outline-default)]" />}
+                    icon={<Pencil size={14} className="text-[var(--icon-outline-default)]" />}
                     data-testid={reviseMessage ? undefined : 'message-edit-fork'}
                     disabled={messageEditing.activeId !== null}
                     onClick={() => setEditing(true)}
@@ -7463,31 +7460,26 @@ function InteractionReply({
             : conversation(skipped ? 'reply.skippedSummary' : 'reply.confirmedSummary')
         }
         warning={item.timedOut ? receiptText : skipped ? conversation('reply.skipped') : undefined}
-        icon={
-          <IconFont type="line-tool-batch-follow-up" className="text-[length:var(--vds-icon-6)]" />
-        }
+        icon={<IconFont type="line-tool-batch-follow-up" className="text-[length:var(--icon-6)]" />}
         expanded={open}
         onExpandedChange={setOpen}
       >
         <div
           data-testid="interaction-reply"
           data-interaction-request-id={item.requestId}
-          className="mt-[var(--vds-space-2)] w-full min-w-0 max-w-[var(--vds-conversation-interaction-reply-max-width)] rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)]"
+          className="mt-[var(--space-2)] w-full min-w-0 max-w-[var(--conversation-interaction-reply-max-width)] rounded-[var(--radius-6)] border border-[var(--border-default)] bg-[var(--bg-white-default)] p-[var(--space-4)]"
         >
-          <div className="mb-[var(--vds-space-3)] flex items-center gap-[var(--vds-space-2)] text-[var(--vds-text-primary)]">
-            <IconFont
-              type="line-tool-batch-follow-up"
-              className="text-[length:var(--vds-icon-7)]"
-            />
-            <span className="text-[length:var(--vds-font-body-lv1)] font-[number:var(--vds-fw-regular)]">
+          <div className="mb-[var(--space-3)] flex items-center gap-[var(--space-2)] text-[var(--text-primary)]">
+            <IconFont type="line-tool-batch-follow-up" className="text-[length:var(--icon-7)]" />
+            <span className="text-[length:var(--font-body-lv1)] font-[number:var(--fw-regular)]">
               {conversation('reply.title')}
             </span>
             {skipped && (
-              <span className="text-[var(--vds-text-tertiary)]">
+              <span className="text-[var(--text-tertiary)]">
                 {conversation('clarification.skipped')}
               </span>
             )}
-            <span className="ml-auto text-right text-[length:var(--vds-font-body-lv1)] !font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]">
+            <span className="ml-auto text-right text-[length:var(--font-body-lv1)] !font-[var(--fw-regular)] text-[var(--text-tertiary)]">
               {conversation('reply.readOnly')}
             </span>
             {!item.timedOut && copyValue && (
@@ -7505,7 +7497,7 @@ function InteractionReply({
             )}
           </div>
           {item.freeText && (
-            <p className="whitespace-pre-wrap text-[var(--vds-text-secondary)] [overflow-wrap:anywhere]">
+            <p className="whitespace-pre-wrap text-[var(--text-secondary)] [overflow-wrap:anywhere]">
               {item.freeText}
             </p>
           )}
@@ -7520,10 +7512,10 @@ function InteractionReply({
             return (
               <div
                 key={question.id || index}
-                className="mb-[var(--vds-space-3)] grid min-w-0 gap-[var(--vds-space-3)]"
+                className="mb-[var(--space-3)] grid min-w-0 gap-[var(--space-3)]"
               >
-                <div className="flex min-w-0 items-start justify-between gap-[var(--vds-space-2)]">
-                  <div className="min-w-0 flex-1 text-[var(--vds-text-primary)] [overflow-wrap:anywhere]">
+                <div className="flex min-w-0 items-start justify-between gap-[var(--space-2)]">
+                  <div className="min-w-0 flex-1 text-[var(--text-primary)] [overflow-wrap:anywhere]">
                     <QuestionPrompt presentation={question.presentation}>
                       {index + 1}. {question.question}
                     </QuestionPrompt>
@@ -7538,7 +7530,7 @@ function InteractionReply({
                   <div
                     aria-label={question.header || question.question}
                     role={question.multiSelect ? 'group' : 'radiogroup'}
-                    className="grid min-w-0 gap-[var(--vds-space-3)]"
+                    className="grid min-w-0 gap-[var(--space-3)]"
                   >
                     {question.options.map((option, position) => (
                       <QuestionOption
@@ -7619,9 +7611,7 @@ function InteractionReply({
               ? (replyText ?? title)
               : conversation(skipped ? 'reply.skippedSummary' : 'reply.confirmedSummary')
       }
-      icon={
-        <IconFont type="line-tool-batch-follow-up" className="text-[length:var(--vds-icon-6)]" />
-      }
+      icon={<IconFont type="line-tool-batch-follow-up" className="text-[length:var(--icon-6)]" />}
       expanded={open}
       onExpandedChange={setOpen}
       warning={
@@ -7635,26 +7625,26 @@ function InteractionReply({
       <div
         data-testid="interaction-reply"
         data-interaction-request-id={item.requestId}
-        className="grid w-full min-w-0 max-w-[var(--vds-conversation-interaction-reply-max-width)] gap-[var(--vds-space-4)] rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)]"
+        className="grid w-full min-w-0 max-w-[var(--conversation-interaction-reply-max-width)] gap-[var(--space-4)] rounded-[var(--radius-6)] border border-[var(--border-default)] bg-[var(--bg-white-default)] p-[var(--space-4)]"
       >
-        <div className="flex min-w-0 items-center gap-[var(--vds-space-2)] text-[var(--vds-text-secondary)]">
-          <IconFont type="line-tool-batch-follow-up" className="text-[length:var(--vds-icon-7)]" />
-          <span className="text-[length:var(--vds-font-body-lv1)] font-[number:var(--vds-fw-regular)]">
+        <div className="flex min-w-0 items-center gap-[var(--space-2)] text-[var(--text-secondary)]">
+          <IconFont type="line-tool-batch-follow-up" className="text-[length:var(--icon-7)]" />
+          <span className="text-[length:var(--font-body-lv1)] font-[number:var(--fw-regular)]">
             {title}
           </span>
           {!expired && (
-            <span className="ml-auto text-right text-[length:var(--vds-font-body-lv1)] !font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]">
+            <span className="ml-auto text-right text-[length:var(--font-body-lv1)] !font-[var(--fw-regular)] text-[var(--text-tertiary)]">
               {conversation('reply.readOnly')}
             </span>
           )}
         </div>
         {receiptText && (
-          <p className="m-0 whitespace-pre-wrap text-[var(--vds-text-tertiary)]">{receiptText}</p>
+          <p className="m-0 whitespace-pre-wrap text-[var(--text-tertiary)]">{receiptText}</p>
         )}
         {rows.map((row, index) => (
           <div
             key={index}
-            className="grid min-w-0 gap-[var(--vds-space-2)]"
+            className="grid min-w-0 gap-[var(--space-2)]"
             aria-label={
               expired
                 ? undefined
@@ -7664,8 +7654,8 @@ function InteractionReply({
                   })
             }
           >
-            <div className="flex min-w-0 items-start justify-between gap-[var(--vds-space-2)]">
-              <div className="min-w-0 flex-1 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)] [overflow-wrap:anywhere]">
+            <div className="flex min-w-0 items-start justify-between gap-[var(--space-2)]">
+              <div className="min-w-0 flex-1 text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-primary)] [overflow-wrap:anywhere]">
                 <QuestionPrompt presentation={row.presentation}>
                   {index + 1}. {row.question}
                 </QuestionPrompt>
@@ -7695,7 +7685,7 @@ function InteractionReply({
               />
             )}
             {!expired && row.answer && (
-              <p className="m-0 whitespace-pre-wrap text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-tertiary)] [overflow-wrap:anywhere]">
+              <p className="m-0 whitespace-pre-wrap text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-tertiary)] [overflow-wrap:anywhere]">
                 {row.answer}
               </p>
             )}
@@ -7747,9 +7737,9 @@ function RewindConfirmation({
         <div
           style={{
             color: 'var(--text)',
-            fontFamily: 'var(--font-serif)',
+            fontFamily: 'var(--legacy-font-serif)',
             fontSize: 18,
-            fontWeight: 'var(--vds-fw-medium)',
+            fontWeight: 'var(--fw-medium)',
             lineHeight: 1.35,
             textAlign: 'center',
           }}
@@ -7759,7 +7749,7 @@ function RewindConfirmation({
         <div
           style={{
             marginTop: 7,
-            color: 'var(--text-2)',
+            color: 'var(--legacy-text-2)',
             fontSize: 13,
             lineHeight: 1.55,
             textAlign: 'center',
@@ -7787,7 +7777,7 @@ function RewindConfirmation({
             type="button"
             onClick={onCancel}
             disabled={restoring}
-            className="h-9 flex-1 rounded-[9px] border border-[var(--border)] bg-[var(--bg)] text-[12.5px] text-[var(--text-2)] disabled:cursor-default"
+            className="h-9 flex-1 rounded-[9px] border border-[var(--border)] bg-[var(--bg)] text-[12.5px] text-[var(--legacy-text-2)] disabled:cursor-default"
           >
             {t('stream.cancel')}
           </Button>
@@ -7797,7 +7787,7 @@ function RewindConfirmation({
             onClick={() => void onConfirm()}
             data-testid="rewind-confirm"
             disabled={restoring}
-            className="h-9 flex-1 rounded-[9px] border-0 bg-[var(--accent)] text-[12.5px] font-[var(--vds-fw-medium)] text-[var(--on-accent)] disabled:cursor-default disabled:opacity-[0.65]"
+            className="h-9 flex-1 rounded-[9px] border-0 bg-[var(--accent)] text-[12.5px] font-[var(--fw-medium)] text-[var(--on-accent)] disabled:cursor-default disabled:opacity-[0.65]"
           >
             {restoring ? t('stream.rewinding') : error ? t('stream.retry') : t('stream.rewind')}
           </Button>
@@ -7953,7 +7943,7 @@ function AgentMessageActions({
         </MessageActions>
       )}
       {forkError ? (
-        <p role="alert" className="text-[var(--vds-error-text-primary)]">
+        <p role="alert" className="text-[var(--error-text-primary)]">
           {forkError}
         </p>
       ) : null}
@@ -7984,7 +7974,7 @@ function AgentMsg({
     <div
       className={cx(
         'group/message',
-        Boolean(actionsContent) && (compact ? 'mb-[var(--vds-space-2)]' : 'mb-[var(--vds-space-7)]')
+        Boolean(actionsContent) && (compact ? 'mb-[var(--space-2)]' : 'mb-[var(--space-7)]')
       )}
       style={{ display: 'flex', gap: 11 }}
     >
@@ -7992,7 +7982,7 @@ function AgentMsg({
         {!empty ? (
           <div
             data-conversation-search-text
-            className="motion-safe:animate-[vds-answer-in_var(--vds-duration-fast)_var(--vds-ease-standard)_backwards]"
+            className="motion-safe:animate-[vds-answer-in_var(--duration-fast)_var(--ease-standard)_backwards]"
           >
             <AnnotatedAnswer
               loadRemoteImage={loadAnswerImage}
@@ -8008,7 +7998,7 @@ function AgentMsg({
               answerCoverage={item.answerCoverage}
               showSources={!item.turnId}
               citationPending={!citationEnabled}
-              markdownClassName="!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-conversation-answer-line-height)]"
+              markdownClassName="!text-[length:var(--font-body-lv2)] !leading-[var(--conversation-answer-line-height)]"
             />
             {trailingContent}
           </div>
@@ -8020,7 +8010,7 @@ function AgentMsg({
         )}
         {actionsContent}
         {item.evidence?.length ? (
-          <div style={{ marginTop: 8, color: 'var(--text-3)', fontSize: 10.5 }}>
+          <div style={{ marginTop: 8, color: 'var(--legacy-text-3)', fontSize: 10.5 }}>
             {t('stream.evidence', { count: item.evidence.length })}
           </div>
         ) : null}
@@ -8054,7 +8044,7 @@ function TurnDuration({ timing }: { timing?: TurnTiming }): React.JSX.Element | 
     <Tooltip content={label} portalled>
       <span
         aria-label={label}
-        className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]"
+        className="text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]"
         data-testid="turn-duration"
         tabIndex={0}
       >
@@ -8089,15 +8079,15 @@ function StatusLine({
             <Spinner
               aria-hidden="true"
               size="sm"
-              className="!size-[var(--vds-icon-7)] motion-reduce:animate-none"
+              className="!size-[var(--icon-7)] motion-reduce:animate-none"
             />
           ) : item.compactionPhase === 'failed' ? (
             <TriangleAlert
               aria-hidden="true"
-              className="size-[var(--vds-icon-7)] text-[var(--vds-warning-text-primary)]"
+              className="size-[var(--icon-7)] text-[var(--warning-text-primary)]"
             />
           ) : (
-            <ScrollText aria-hidden="true" className="size-[var(--vds-icon-7)]" />
+            <ScrollText aria-hidden="true" className="size-[var(--icon-7)]" />
           )
         }
       />
@@ -8114,7 +8104,7 @@ function StatusLine({
         role="status"
         aria-live="polite"
         data-testid="task-interrupted-card"
-        className="mb-[var(--vds-space-3)] w-full"
+        className="mb-[var(--space-3)] w-full"
         layout="stacked"
         title={t('stream.interruptedTitle')}
         description={t('stream.interruptedDescription')}
@@ -8128,7 +8118,7 @@ function StatusLine({
         description={t('stream.stopped')}
         role="status"
         data-testid="user-stopped-card"
-        className="mt-[var(--vds-space-1)] mb-[var(--vds-stream-stopped-margin-bottom)] w-full"
+        className="mt-[var(--space-1)] mb-[var(--stream-stopped-margin-bottom)] w-full"
       />
     )
   const description = item.displayMessage
@@ -8157,7 +8147,7 @@ function StatusLine({
           </Button>
         }
         actionLayout="responsive"
-        className="mb-[var(--vds-space-5)] w-full"
+        className="mb-[var(--space-5)] w-full"
         description={description}
         icon={hasIcon ? undefined : false}
         layout="stacked"
@@ -8166,7 +8156,7 @@ function StatusLine({
     )
   return (
     <div
-      className="mb-[var(--vds-space-5)] flex flex-wrap items-start gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-stream-content-line-height)] text-[var(--vds-text-secondary)]"
+      className="mb-[var(--space-5)] flex flex-wrap items-start gap-[var(--space-2)] text-[length:var(--font-body-lv1)] leading-[var(--stream-content-line-height)] text-[var(--text-secondary)]"
       role="status"
     >
       {hasIcon ? <IconFont type="fill-status-tips" className="shrink-0 leading-[22px]" /> : null}
@@ -8187,7 +8177,7 @@ function NoticeLine({
   // 真实通知文本 (checkout 历史化 / 后端错误 等), 不再写死任何示例内容。
   return (
     <div
-      className="mb-[var(--vds-space-5)] flex items-start gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-stream-content-line-height)] text-[var(--vds-text-secondary)]"
+      className="mb-[var(--space-5)] flex items-start gap-[var(--space-2)] text-[length:var(--font-body-lv1)] leading-[var(--stream-content-line-height)] text-[var(--text-secondary)]"
       role="status"
     >
       <IconFont type="fill-status-tips" className="shrink-0" />
@@ -8320,7 +8310,7 @@ function ErrorCard({
             </Button>
           ) : null
         }
-        className="mb-[var(--vds-space-3)] w-full"
+        className="mb-[var(--space-3)] w-full"
         data-testid="turn-interrupted-notice"
         layout="stacked"
         title={failureText.title}
@@ -8328,7 +8318,7 @@ function ErrorCard({
       >
         <AlertDescription truncate={false}>{failureDescription}</AlertDescription>
         {item.actionError ? (
-          <span className="text-[var(--vds-error-text-primary)]">
+          <span className="text-[var(--error-text-primary)]">
             {item.actionErrorMessage
               ? formatApplicationRequestFailure(item.actionErrorMessage, conversation)
               : renderFeedback(i18n, item.actionError)}
@@ -8340,7 +8330,7 @@ function ErrorCard({
   if (item.failure?.kind === 'credits') {
     return (
       <Alert
-        className="mb-[var(--vds-space-5)] w-full !rounded-[var(--vds-radius-6)]"
+        className="mb-[var(--space-5)] w-full !rounded-[var(--radius-6)]"
         data-testid="turn-credits-exhausted"
         layout="stacked"
         tone="warning"
@@ -8353,11 +8343,11 @@ function ErrorCard({
   if (recoverableFailure) {
     return (
       <Alert
-        className="mb-[var(--vds-space-5)] w-full !items-center !rounded-[var(--vds-radius-5)] [--vds-alert-background:var(--vds-stream-error-bg)] [--vds-alert-border:var(--vds-stream-error-border)] [--vds-alert-icon-color:var(--vds-stream-error-text)]"
+        className="mb-[var(--space-5)] w-full !items-center !rounded-[var(--radius-5)] [--alert-background:var(--stream-error-bg)] [--alert-border:var(--stream-error-border)] [--alert-icon-color:var(--stream-error-text)]"
         data-testid="turn-recoverable-notice"
         layout="inline"
         actionLayout="responsive"
-        icon={<TriangleAlert className="size-[var(--vds-icon-8)]" aria-hidden />}
+        icon={<TriangleAlert className="size-[var(--icon-8)]" aria-hidden />}
         tone="warning"
         action={
           recoveryAvailable ? (
@@ -8392,7 +8382,7 @@ function ErrorCard({
           ) : null
         }
       >
-        <AlertTitle className="!font-[var(--vds-fw-regular)] !text-[var(--vds-stream-error-text)]">
+        <AlertTitle className="!font-[var(--fw-regular)] !text-[var(--stream-error-text)]">
           {item.failure?.kind === 'unknown'
             ? conversation('failure.interrupted.message')
             : failureText.message}
@@ -8400,7 +8390,7 @@ function ErrorCard({
         <AlertDescription truncate={false}>{failureText.action}</AlertDescription>
         {item.actionError ? (
           <span
-            className="col-span-full break-words text-[var(--vds-error-text-primary)]"
+            className="col-span-full break-words text-[var(--error-text-primary)]"
             data-testid="turn-continue-error"
           >
             {item.actionErrorMessage
@@ -8446,8 +8436,8 @@ function CardView({ card }: { card: ConvCard }): React.JSX.Element {
     return (
       <div style={cardBox('var(--border)')}>
         <Head>
-          <span style={{ color: 'var(--text-2)' }}>{card.head}</span>
-          <span style={{ color: 'var(--text-3)' }}>{card.meta}</span>
+          <span style={{ color: 'var(--legacy-text-2)' }}>{card.head}</span>
+          <span style={{ color: 'var(--legacy-text-3)' }}>{card.meta}</span>
         </Head>
         {card.entries.map((e) => (
           <div key={e.id} style={{ marginBottom: 11 }}>
@@ -8464,7 +8454,7 @@ function CardView({ card }: { card: ConvCard }): React.JSX.Element {
               />
               <span
                 style={{
-                  fontFamily: 'var(--font-serif)',
+                  fontFamily: 'var(--legacy-font-serif)',
                   fontSize: 14.5,
                   color: 'var(--text)',
                   lineHeight: 1.55,
@@ -8476,7 +8466,7 @@ function CardView({ card }: { card: ConvCard }): React.JSX.Element {
             <div
               style={{
                 fontSize: 9.5,
-                color: 'var(--text-3)',
+                color: 'var(--legacy-text-3)',
                 marginLeft: 14,
                 marginTop: 2,
               }}
@@ -8513,7 +8503,7 @@ function CardView({ card }: { card: ConvCard }): React.JSX.Element {
         </div>
         <div
           style={{
-            fontFamily: 'var(--font-serif)',
+            fontFamily: 'var(--legacy-font-serif)',
             fontSize: 16.5,
             color: 'var(--text)',
             lineHeight: 1.6,
@@ -8535,7 +8525,7 @@ function CardView({ card }: { card: ConvCard }): React.JSX.Element {
           <Note color="var(--c-experience)">{t('stream.card.hypothesisSet')}</Note>
         )}
         {state.tension === 'ignored' && (
-          <Note color="var(--text-3)">{t('stream.card.ignored')}</Note>
+          <Note color="var(--legacy-text-3)">{t('stream.card.ignored')}</Note>
         )}
       </div>
     )
@@ -8546,7 +8536,7 @@ function CardView({ card }: { card: ConvCard }): React.JSX.Element {
       <div style={cardBox('var(--accent)')}>
         <Head>
           <span style={{ color: 'var(--accent-ink)' }}>{t('stream.card.judgmentCaptured')}</span>
-          <span style={{ color: 'var(--text-3)' }}>{t('stream.card.lowConfidence')}</span>
+          <span style={{ color: 'var(--legacy-text-3)' }}>{t('stream.card.lowConfidence')}</span>
         </Head>
         <div
           style={{
@@ -8556,12 +8546,16 @@ function CardView({ card }: { card: ConvCard }): React.JSX.Element {
             alignItems: 'baseline',
           }}
         >
-          <span style={{ fontSize: 11, color: 'var(--text-3)' }}>{t('stream.card.action')}</span>
-          <span style={{ fontSize: 13.5, color: 'var(--text-2)' }}>{card.action}</span>
-          <span style={{ fontSize: 11, color: 'var(--text-3)' }}>{t('stream.card.judgment')}</span>
+          <span style={{ fontSize: 11, color: 'var(--legacy-text-3)' }}>
+            {t('stream.card.action')}
+          </span>
+          <span style={{ fontSize: 13.5, color: 'var(--legacy-text-2)' }}>{card.action}</span>
+          <span style={{ fontSize: 11, color: 'var(--legacy-text-3)' }}>
+            {t('stream.card.judgment')}
+          </span>
           <span
             style={{
-              fontFamily: 'var(--font-serif)',
+              fontFamily: 'var(--legacy-font-serif)',
               fontSize: 15,
               color: 'var(--text)',
             }}
@@ -8584,7 +8578,7 @@ function CardView({ card }: { card: ConvCard }): React.JSX.Element {
             <Btn ghost>{t('stream.card.rewrite')}</Btn>
             <Btn ghost>{t('stream.card.leaveBlank')}</Btn>
             <span style={{ flex: 1 }} />
-            <span style={{ fontSize: 10, color: 'var(--text-3)' }}>
+            <span style={{ fontSize: 10, color: 'var(--legacy-text-3)' }}>
               {t('stream.card.provenanceSaved')}
             </span>
           </div>
@@ -8600,11 +8594,11 @@ function CardView({ card }: { card: ConvCard }): React.JSX.Element {
     <div style={cardBox('var(--c-experience)')}>
       <Head>
         <span style={{ color: 'var(--c-experience)' }}>{card.head}</span>
-        <span style={{ color: 'var(--text-3)' }}>{card.meta}</span>
+        <span style={{ color: 'var(--legacy-text-3)' }}>{card.meta}</span>
       </Head>
       <div
         style={{
-          fontFamily: 'var(--font-serif)',
+          fontFamily: 'var(--legacy-font-serif)',
           fontSize: 15.5,
           color: 'var(--text)',
           lineHeight: 1.6,
@@ -8612,7 +8606,7 @@ function CardView({ card }: { card: ConvCard }): React.JSX.Element {
       >
         {card.text}
       </div>
-      <div style={{ fontSize: 11.5, color: 'var(--text-2)', marginTop: 8 }}>
+      <div style={{ fontSize: 11.5, color: 'var(--legacy-text-2)', marginTop: 8 }}>
         {t('stream.card.artifactSavedPrefix')}{' '}
         <span style={{ color: 'var(--accent-ink)' }}>{card.artifact}</span>{' '}
         {t('stream.card.artifactSavedSuffix')}

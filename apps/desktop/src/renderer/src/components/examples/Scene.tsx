@@ -45,7 +45,7 @@ export function Scene({
   children: ReactNode
 }): ReactNode {
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-4)]" data-testid="example-scene">
+    <div className="grid min-w-0 gap-[var(--space-4)]" data-testid="example-scene">
       <ExampleControls onReset={onReset}>{controls}</ExampleControls>
       {options}
       <div data-testid={testId} className={stageClassName}>

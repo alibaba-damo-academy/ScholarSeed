@@ -44,7 +44,7 @@ test('inline references indent only the first line without narrowing the text ar
     width: element.clientWidth,
     prefix: element.parentElement!.firstElementChild!.getBoundingClientRect().width,
     indent: getComputedStyle(element).textIndent,
-    gap: getComputedStyle(element).getPropertyValue('--vds-space-2'),
+    gap: getComputedStyle(element).getPropertyValue('--space-2'),
   }))
   assert.ok(parseFloat(referenceGeometry.indent) > 0, JSON.stringify(referenceGeometry))
   const geometry = await editor.evaluate((element) => ({

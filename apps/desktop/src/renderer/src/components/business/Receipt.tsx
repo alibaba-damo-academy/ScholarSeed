@@ -9,8 +9,10 @@ export function FeedbackReceipt({ ticket }: { ticket: string }): React.JSX.Eleme
   const receipt = t('feedback.ticketLine', { ticket })
 
   return (
-    <span className="flex items-center gap-[var(--vds-space-1)]">
-      <span className="min-w-0 cursor-text select-text break-all" data-testid="feedback-ticket">{receipt}</span>
+    <span className="flex items-center gap-[var(--space-1)]">
+      <span className="min-w-0 cursor-text select-text break-all" data-testid="feedback-ticket">
+        {receipt}
+      </span>
       <Tooltip content={t('feedback.copyTicket')} portalled>
         <CopyButton
           type="button"

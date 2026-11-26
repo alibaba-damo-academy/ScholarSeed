@@ -313,7 +313,7 @@ export function Tasks({
           onOrder?.(draggedSession, orderTarget, placement)
         }}
         data-session-child={child || undefined}
-        className={`relative min-w-0 shrink-0 data-[session-child=true]:pl-[calc(var(--vds-space-10)+var(--vds-space-2))] data-[session-child=true]:before:pointer-events-none data-[session-child=true]:before:absolute data-[session-child=true]:before:inset-y-[var(--vds-space-2)] [&[data-session-child]+[data-session-child]]:before:top-[calc(-1*var(--vds-space-half))] [&[data-session-child]:has(+[data-session-child])]:before:bottom-0 data-[session-child=true]:before:left-[var(--vds-space-10)] data-[session-child=true]:before:border-l data-[session-child=true]:before:border-[var(--vds-divider-default)] [&[data-session-child]+[data-session-child]]:mt-[calc(-1*var(--vds-space-half))] ${restoreActive ? 'bg-[var(--vds-surface-active)] ring-1 ring-inset ring-[var(--vds-border-brand)]' : ''}`}
+        className={`relative min-w-0 shrink-0 data-[session-child=true]:pl-[calc(var(--space-10)+var(--space-2))] data-[session-child=true]:before:pointer-events-none data-[session-child=true]:before:absolute data-[session-child=true]:before:inset-y-[var(--space-2)] [&[data-session-child]+[data-session-child]]:before:top-[calc(-1*var(--space-half))] [&[data-session-child]:has(+[data-session-child])]:before:bottom-0 data-[session-child=true]:before:left-[var(--space-10)] data-[session-child=true]:before:border-l data-[session-child=true]:before:border-[var(--divider-default)] [&[data-session-child]+[data-session-child]]:mt-[calc(-1*var(--space-half))] ${restoreActive ? 'bg-[var(--surface-active)] ring-1 ring-inset ring-[var(--border-brand)]' : ''}`}
       >
         {draggedSession && !detaching && orderDropTarget && markerRowId === row.session_id && (
           <SessionDropIndicator
@@ -321,21 +321,21 @@ export function Tasks({
             after={orderDropTarget.placement === SESSION_ORDER_PLACEMENTS.after}
           />
         )}
-        <div className="group/project-task relative flex h-[var(--vds-project-task-height)] min-w-0 items-center rounded-[var(--vds-radius-4)] hover:bg-[var(--vds-surface-hover)] [&:has([aria-current=true])]:bg-[var(--vds-surface-hover)]">
+        <div className="group/project-task relative flex h-[var(--project-task-height)] min-w-0 items-center rounded-[var(--radius-4)] hover:bg-[var(--surface-hover)] [&:has([aria-current=true])]:bg-[var(--surface-hover)]">
           {(hasChildren || child) && (
             <span
               data-session-disclosure-slot
               className={
                 child
                   ? 'absolute left-0'
-                  : 'ml-[var(--vds-space-1)] flex size-[var(--vds-control-height-xs)] shrink-0 items-center justify-center'
+                  : 'ml-[var(--space-1)] flex size-[var(--control-height-xs)] shrink-0 items-center justify-center'
               }
             >
               {hasChildren && (
                 <IconButton
                   size="xs"
                   variant="ghostIcon"
-                  className="[--vds-icon-button-glyph:var(--vds-icon-7)]"
+                  className="[--icon-button-glyph:var(--icon-7)]"
                   label={t(
                     state.collapsedSessionIds[row.session_id]
                       ? 'expandChildren'
@@ -358,7 +358,7 @@ export function Tasks({
           ) : (
             <Button
               unstyled
-              className={`flex h-full min-w-0 flex-1 items-center gap-[var(--vds-space-2)] pr-[var(--vds-space-2)] text-left text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-control-label-line-height)] font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)] focus-visible:shadow-[var(--vds-focus-brand)] ${hasChildren ? 'pl-[calc(var(--vds-space-2)/2+var(--vds-space-half))]' : child ? 'pl-[var(--vds-space-2)]' : 'pl-[var(--vds-space-3)]'}`}
+              className={`flex h-full min-w-0 flex-1 items-center gap-[var(--space-2)] pr-[var(--space-2)] text-left text-[length:var(--font-body-lv2)] leading-[var(--control-label-line-height)] font-[var(--fw-regular)] text-[var(--text-secondary)] focus-visible:shadow-[var(--focus-brand)] ${hasChildren ? 'pl-[calc(var(--space-2)/2+var(--space-half))]' : child ? 'pl-[var(--space-2)]' : 'pl-[var(--space-3)]'}`}
               aria-current={!state.archivedSession && state.activeSession === row.session_id}
               disabled={opening}
               onClick={() =>
@@ -370,8 +370,8 @@ export function Tasks({
                 (row.navigationIcon ?? (
                   <MessageCircle
                     aria-hidden="true"
-                    strokeWidth="var(--vds-icon-stroke-width)"
-                    className="size-[var(--vds-icon-7)] shrink-0 text-[var(--vds-text-tertiary)]"
+                    strokeWidth="var(--icon-stroke-width)"
+                    className="size-[var(--icon-7)] shrink-0 text-[var(--text-tertiary)]"
                   />
                 ))}
               <EllipsisText
@@ -387,10 +387,10 @@ export function Tasks({
           )}
           {(state.sessionRename?.mode === 'dialog' ||
             state.sessionRename?.sessionId !== row.session_id) && (
-            <div className="relative mr-[var(--vds-space-2)] flex shrink-0 items-center">
+            <div className="relative mr-[var(--space-2)] flex shrink-0 items-center">
               <div
                 data-session-status
-                className="flex items-center justify-center gap-[var(--vds-space-1)] group-hover/project-task:hidden group-focus-within/project-task:hidden group-has-[[data-session-actions][aria-expanded=true]]/project-task:hidden"
+                className="flex items-center justify-center gap-[var(--space-1)] group-hover/project-task:hidden group-focus-within/project-task:hidden group-has-[[data-session-actions][aria-expanded=true]]/project-task:hidden"
               >
                 <TaskStatus
                   node={
@@ -400,7 +400,7 @@ export function Tasks({
                   unread={sessionNeedsAttention(reminders.by_session[row.session_id] ?? 0)}
                 />
                 {hasChildren && (
-                  <span className="min-w-[var(--vds-control-height-xs)] text-center text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] tabular-nums text-[var(--vds-text-tertiary)]">
+                  <span className="min-w-[var(--control-height-xs)] text-center text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] tabular-nums text-[var(--text-tertiary)]">
                     {childCount}
                   </span>
                 )}
@@ -420,7 +420,7 @@ export function Tasks({
                       ref={(button) => registerAction(row.session_id, button)}
                       variant="ghostIcon"
                       size="xs"
-                      className="pointer-events-none absolute right-0 opacity-0 group-hover/project-task:static group-hover/project-task:pointer-events-auto group-hover/project-task:opacity-[var(--vds-opacity-full)] group-focus-within/project-task:static group-focus-within/project-task:pointer-events-auto group-focus-within/project-task:opacity-[var(--vds-opacity-full)] aria-expanded:static aria-expanded:pointer-events-auto aria-expanded:opacity-[var(--vds-opacity-full)]"
+                      className="pointer-events-none absolute right-0 opacity-0 group-hover/project-task:static group-hover/project-task:pointer-events-auto group-hover/project-task:opacity-[var(--opacity-full)] group-focus-within/project-task:static group-focus-within/project-task:pointer-events-auto group-focus-within/project-task:opacity-[var(--opacity-full)] aria-expanded:static aria-expanded:pointer-events-auto aria-expanded:opacity-[var(--opacity-full)]"
                       label={t('taskActions')}
                       icon={<EllipsisVertical />}
                     />

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 import test from 'node:test'
 import { chromium } from '@playwright/test'
-import { createServer, type Plugin } from 'vite'
+import { createServer, transformWithEsbuild, type Plugin } from 'vite'
 import { renderFixture } from '../../../../test-helpers/render.ts'
 
 const ROOT = path.resolve(import.meta.dirname, '../..')
@@ -10,9 +10,9 @@ const ENTRY = '\0showcase-layout'
 const plugin: Plugin = {
   name: 'showcase-layout',
   resolveId: (source) => (source === 'showcase-layout' ? ENTRY : undefined),
-  load(id) {
+  async load(id) {
     if (id !== ENTRY) return
-    return `
+    const source = `
       import React from 'react'
       import {createRoot} from 'react-dom/client'
       import {I18nextProvider} from 'react-i18next'
@@ -30,6 +30,13 @@ const plugin: Plugin = {
               sample:React.createElement(Input, {'aria-label':'Draft', defaultValue:'Keep this draft'})},
               React.createElement('div', null, 'Usage examples remain below')))))
     `
+    return (
+      await transformWithEsbuild(source, 'showcase-layout.tsx', {
+        loader: 'tsx',
+        jsx: 'automatic',
+        tsconfigRaw: {},
+      })
+    ).code
   },
   configureServer(server) {
     server.middlewares.use('/showcase-layout.html', async (_request, response) => {

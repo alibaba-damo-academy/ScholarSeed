@@ -39,7 +39,7 @@ export const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
           breadcrumbClassName({ className }),
           breadcrumbStyleClassName(),
           size === 'large' &&
-            '[&_ol]:!text-[length:var(--vds-font-subhead)] [&_ol]:!leading-[var(--vds-lh-subhead)]',
+            '[&_ol]:!text-[length:var(--font-subhead)] [&_ol]:!leading-[var(--lh-subhead)]',
           className
         )}
         ref={ref}

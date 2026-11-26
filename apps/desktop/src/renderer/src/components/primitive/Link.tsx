@@ -40,7 +40,7 @@ export function Link({
   return (
     <span
       data-testid="answer-link"
-      className="group/answer-link relative inline-block max-w-full pr-[calc(var(--vds-control-height-xs)+var(--vds-space-1))]"
+      className="group/answer-link relative inline-block max-w-full pr-[calc(var(--control-height-xs)+var(--space-1))]"
     >
       <Tooltip content={url} className="min-w-0 max-w-full [&>a]:block">
         {anchor}
@@ -52,7 +52,7 @@ export function Link({
         writeText={onCopy ?? writeClipboard}
         size="xs"
         variant="ghost"
-        className="pointer-events-none !absolute bottom-0 right-0 opacity-0 group-hover/answer-link:pointer-events-auto group-hover/answer-link:opacity-[var(--vds-opacity-full)] group-focus-within/answer-link:pointer-events-auto group-focus-within/answer-link:opacity-[var(--vds-opacity-full)]"
+        className="pointer-events-none !absolute bottom-0 right-0 opacity-0 group-hover/answer-link:pointer-events-auto group-hover/answer-link:opacity-[var(--opacity-full)] group-focus-within/answer-link:pointer-events-auto group-focus-within/answer-link:opacity-[var(--opacity-full)]"
       />
     </span>
   )

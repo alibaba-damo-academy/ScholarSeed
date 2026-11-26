@@ -320,7 +320,7 @@ test('authorization preview renders localized diagnostics and preserves the fort
       /data-testid="turn-activity-trigger"[\s\S]*icon-qingqiupizhun[\s\S]*用户未授权文献/
     )
     assert.match(rejectedNode, /重新授权/)
-    assert.match(rejectedNode, /h-\[var\(--vds-control-height-xs\)\]/)
+    assert.match(rejectedNode, /h-\[var\(--control-height-xs\)\]/)
     assert.doesNotMatch(renderNode('一键授权', { hilState: 'unknown' }), /用户已授权文献|重新授权/)
     assert.match(
       renderNode('一键授权', { hilState: 'unknown' }),

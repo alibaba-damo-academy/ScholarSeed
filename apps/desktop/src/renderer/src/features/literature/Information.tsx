@@ -46,21 +46,21 @@ const DETAIL_VALUE_TEXT_CLASS =
   'min-w-0 overflow-hidden whitespace-pre-wrap break-words [overflow-wrap:anywhere]'
 const DETAIL_VALUE_PRESENTATION_CLASS = {
   field:
-    'text-[length:var(--vds-reading-info-field-font-size)] font-[var(--vds-fw-regular)] leading-[var(--vds-reading-info-field-line-height)] text-[var(--vds-text-secondary)]',
+    'text-[length:var(--reading-info-field-font-size)] font-[var(--fw-regular)] leading-[var(--reading-info-field-line-height)] text-[var(--text-secondary)]',
   titleClassName:
-    'text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-reading-info-title-line-height)] text-[var(--vds-text-primary)]',
-  body: 'text-[length:var(--vds-reading-info-body-font-size)] font-[var(--vds-fw-regular)] leading-[var(--vds-reading-info-field-line-height)] text-[var(--vds-text-primary)]',
+    'text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--reading-info-title-line-height)] text-[var(--text-primary)]',
+  body: 'text-[length:var(--reading-info-body-font-size)] font-[var(--fw-regular)] leading-[var(--reading-info-field-line-height)] text-[var(--text-primary)]',
 }
 const DETAIL_VALUE_ROW_CLASS =
-  'col-span-2 grid min-w-0 grid-cols-subgrid items-center gap-x-[var(--vds-space-4)] py-[var(--vds-space-1)] text-left text-[length:var(--vds-reading-info-field-font-size)] leading-[var(--vds-reading-info-field-line-height)]'
-const DETAIL_VALUE_LABEL_CLASS = 'whitespace-nowrap text-left text-[var(--vds-text-tertiary)]'
-const DETAIL_SECTION_CLASS = 'col-span-2 min-w-0 py-[var(--vds-space-2)]'
+  'col-span-2 grid min-w-0 grid-cols-subgrid items-center gap-x-[var(--space-4)] py-[var(--space-1)] text-left text-[length:var(--reading-info-field-font-size)] leading-[var(--reading-info-field-line-height)]'
+const DETAIL_VALUE_LABEL_CLASS = 'whitespace-nowrap text-left text-[var(--text-tertiary)]'
+const DETAIL_SECTION_CLASS = 'col-span-2 min-w-0 py-[var(--space-2)]'
 const DETAIL_SECTION_HEADING_CLASS =
-  'mb-[var(--vds-space-2)] mt-0 text-[length:var(--vds-reading-info-field-font-size)] font-[var(--vds-fw-medium)]'
+  'mb-[var(--space-2)] mt-0 text-[length:var(--reading-info-field-font-size)] font-[var(--fw-medium)]'
 const DETAIL_SECTION_CONTENT_CLASS =
-  'flex flex-wrap gap-[var(--vds-library-detail-section-content-gap)]'
+  'flex flex-wrap gap-[var(--library-detail-section-content-gap)]'
 const DETAIL_MUTED_CLASS =
-  'text-[length:var(--vds-reading-info-field-font-size)] text-[var(--vds-text-tertiary)]'
+  'text-[length:var(--reading-info-field-font-size)] text-[var(--text-tertiary)]'
 type EditableField = keyof Pick<
   Detail,
   | 'citation_key'
@@ -152,7 +152,7 @@ function EditableValue({
       className={
         presentation === 'field'
           ? `${DETAIL_VALUE_ROW_CLASS}${editing ? ' !items-center' : ''}`
-          : `flex min-w-0 items-start${presentation === 'titleClassName' ? ' mb-[var(--vds-space-4)]' : ' col-span-2'}`
+          : `flex min-w-0 items-start${presentation === 'titleClassName' ? ' mb-[var(--space-4)]' : ' col-span-2'}`
       }
     >
       <span className={presentation === 'field' ? DETAIL_VALUE_LABEL_CLASS : 'sr-only'}>
@@ -209,7 +209,7 @@ function EditableValue({
           {failed ? (
             <div
               role="alert"
-              className="flex flex-wrap items-center gap-[var(--vds-space-2)] text-[var(--vds-error-text-primary)]"
+              className="flex flex-wrap items-center gap-[var(--space-2)] text-[var(--error-text-primary)]"
             >
               <span>{literature('detail.saveFailed')}</span>
               <Button variant="ghost" size="sm" onClick={() => void commit()}>
@@ -219,20 +219,20 @@ function EditableValue({
           ) : null}
         </div>
       ) : (
-        <div className="flex min-w-0 w-full flex-1 items-start gap-[var(--vds-space-2)]">
+        <div className="flex min-w-0 w-full flex-1 items-start gap-[var(--space-2)]">
           <Button
             aria-label={literature('detail.edit', { label })}
             variant="ghost"
             size="content"
-            className={`lit-detail-edit flex-1 w-auto min-w-0 !min-h-0 !py-[var(--vds-space-1)] !my-[calc(-1*var(--vds-space-1))] !justify-between !text-left [&_svg]:mt-[var(--vds-space-1)] [&_svg]:opacity-0 hover:[&_svg]:opacity-[var(--vds-opacity-full)] focus-visible:[&_svg]:opacity-[var(--vds-opacity-full)]${presentation === 'titleClassName' ? ' !px-0 !items-center [&_svg]:!mt-0 hover:!bg-transparent' : ' !items-start !px-[calc(var(--vds-space-1)+var(--vds-space-half))]'}`}
+            className={`lit-detail-edit flex-1 w-auto min-w-0 !min-h-0 !py-[var(--space-1)] !my-[calc(-1*var(--space-1))] !justify-between !text-left [&_svg]:mt-[var(--space-1)] [&_svg]:opacity-0 hover:[&_svg]:opacity-[var(--opacity-full)] focus-visible:[&_svg]:opacity-[var(--opacity-full)]${presentation === 'titleClassName' ? ' !px-0 !items-center [&_svg]:!mt-0 hover:!bg-transparent' : ' !items-start !px-[calc(var(--space-1)+var(--space-half))]'}`}
             onClick={() => setEditing(true)}
           >
             <strong
-              className={`${DETAIL_VALUE_TEXT_CLASS} ${DETAIL_VALUE_PRESENTATION_CLASS[presentation]}${String(original ?? '').trim() ? ' !text-[var(--vds-reading-info-value-color)]' : ''}`}
+              className={`${DETAIL_VALUE_TEXT_CLASS} ${DETAIL_VALUE_PRESENTATION_CLASS[presentation]}${String(original ?? '').trim() ? ' !text-[var(--reading-info-value-color)]' : ''}`}
             >
               {String(original ?? '') || '—'}
             </strong>
-            <SquarePen size={12} className="text-[var(--vds-text-7)]" />
+            <SquarePen size={12} className="text-[var(--text-7)]" />
           </Button>
           {trailing}
         </div>
@@ -261,7 +261,7 @@ function TagSection({
   }
   return (
     <section className={DETAIL_SECTION_CLASS}>
-      <div className="flex flex-wrap items-center justify-between gap-[var(--vds-library-detail-section-content-gap)]">
+      <div className="flex flex-wrap items-center justify-between gap-[var(--library-detail-section-content-gap)]">
         <h3 className={`${DETAIL_SECTION_HEADING_CLASS} !m-0`}>{literature('panel.tags')}</h3>
         <TagPicker tags={tags} linked={linked} onToggle={toggle} onCreate={onCreate} />
       </div>
@@ -306,22 +306,22 @@ function InformationGroup({
       defaultOpen={defaultOpen}
       open={open}
       onOpenChange={onOpenChange}
-      className="min-w-0 !gap-0 border-t border-[var(--vds-divider-default)] last:border-b"
+      className="min-w-0 !gap-0 border-t border-[var(--divider-default)] last:border-b"
     >
       <CollapsibleTrigger asChild>
         <Button
           variant="ghost"
           size="content"
-          className="flex w-full !min-h-[var(--vds-reading-info-heading-height)] items-center !justify-between !rounded-none !border-0 !bg-transparent !px-0 !py-[var(--vds-space-2)] !text-left !text-[var(--vds-text-secondary)] !text-[length:var(--vds-font-body-lv1)] !font-[var(--vds-fw-medium)] hover:!bg-[var(--vds-bg-white-hover-transparent)]"
+          className="flex w-full !min-h-[var(--reading-info-heading-height)] items-center !justify-between !rounded-none !border-0 !bg-transparent !px-0 !py-[var(--space-2)] !text-left !text-[var(--text-secondary)] !text-[length:var(--font-body-lv1)] !font-[var(--fw-medium)] hover:!bg-[var(--bg-white-hover-transparent)]"
         >
           <span>{title}</span>
           <ChevronRight
-            className="shrink-0 text-[var(--vds-text-tertiary)] [[data-state=open]>&]:rotate-90"
+            className="shrink-0 text-[var(--text-tertiary)] [[data-state=open]>&]:rotate-90"
             size={14}
           />
         </Button>
       </CollapsibleTrigger>
-      <CollapsibleContent className="grid min-w-0 grid-cols-[max-content_minmax(0,1fr)] gap-x-[var(--vds-space-4)] !rounded-none !border-0 !bg-transparent !px-0 !pt-0 !pb-[var(--vds-space-4)]">
+      <CollapsibleContent className="grid min-w-0 grid-cols-[max-content_minmax(0,1fr)] gap-x-[var(--space-4)] !rounded-none !border-0 !bg-transparent !px-0 !pt-0 !pb-[var(--space-4)]">
         {children}
       </CollapsibleContent>
     </Collapsible>
@@ -370,7 +370,7 @@ export function Information({
     <div className="min-w-0" data-testid="literature-information">
       {editable('title', literature('columns.title'), false, 'titleClassName')}
       <section
-        className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-[var(--vds-space-4)] pb-[var(--vds-space-4)]"
+        className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-[var(--space-4)] pb-[var(--space-4)]"
         aria-label={literature('information.basic')}
       >
         <h3 className="sr-only">{literature('information.basic')}</h3>
@@ -410,11 +410,11 @@ export function Information({
           <Select
             aria-label={literature('detail.type')}
             size="sm"
-            className="![padding-left:var(--vds-space-3)] min-w-0 flex-[1_1_auto]"
+            className="![padding-left:var(--space-3)] min-w-0 flex-[1_1_auto]"
             value={item.bib_type}
             onValueChange={(value) => void onSave({ bib_type: value })}
           >
-            <SelectTrigger className="w-full !pr-[var(--vds-space-3)]">
+            <SelectTrigger className="w-full !pr-[var(--space-3)]">
               <SelectValue placeholder={literature('detail.chooseType')}>
                 {item.bib_type
                   ? literature(`detail.bibTypes.${item.bib_type}` as 'detail.bibTypes.article')
@@ -445,8 +445,8 @@ export function Information({
             <h3 className={DETAIL_SECTION_HEADING_CLASS}>
               {literature('relations.linkedProjects')}
             </h3>
-            <div className="flex w-full items-center justify-between gap-[var(--vds-space-2)]">
-              <div className="min-w-0 flex-1 flex flex-wrap justify-start gap-[var(--vds-space-1)]">
+            <div className="flex w-full items-center justify-between gap-[var(--space-2)]">
+              <div className="min-w-0 flex-1 flex flex-wrap justify-start gap-[var(--space-1)]">
                 {item.projects.length ? (
                   item.projects.map((value) => (
                     <Tag key={value.id} size="small">
@@ -459,7 +459,7 @@ export function Information({
               </div>
               <IconButton
                 label={literature('relations.chooseProject')}
-                className="[&_svg]:!size-[var(--vds-icon-6)]"
+                className="[&_svg]:!size-[var(--icon-6)]"
                 size="sm"
                 variant="ghostIcon"
                 icon={<SquarePen />}
@@ -469,13 +469,13 @@ export function Information({
           </section>
         ) : null}
         <section className={DETAIL_SECTION_CLASS}>
-          <div className="flex items-center justify-between gap-[var(--vds-space-2)]">
+          <div className="flex items-center justify-between gap-[var(--space-2)]">
             <h3 className={`${DETAIL_SECTION_HEADING_CLASS} !m-0`}>
               {projectId ? literature('panel.collections') : literature('panel.custom')}
             </h3>
             <IconButton
               label={literature('detail.chooseCollection')}
-              className="[&_svg]:!size-[var(--vds-icon-6)]"
+              className="[&_svg]:!size-[var(--icon-6)]"
               size="sm"
               variant="ghostIcon"
               icon={<SquarePen />}
@@ -483,7 +483,7 @@ export function Information({
             />
           </div>
           <div className={DETAIL_SECTION_CONTENT_CLASS}>
-            <div className="min-w-0 flex-1 flex flex-wrap justify-start gap-[var(--vds-space-1)]">
+            <div className="min-w-0 flex-1 flex flex-wrap justify-start gap-[var(--space-1)]">
               {literatureCollections(item, projectId).length ? (
                 literatureCollections(item, projectId).map((value) => (
                   <Tag key={value.id} size="small">

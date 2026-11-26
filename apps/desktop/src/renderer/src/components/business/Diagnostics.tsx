@@ -111,9 +111,9 @@ export function Diagnostics({
   return (
     <section
       aria-label={t('diagnostics.title')}
-      className="flex flex-col gap-2 rounded-lg border border-[var(--vds-divider-default)] p-3 text-xs text-[var(--vds-text-secondary)]"
+      className="flex flex-col gap-2 rounded-lg border border-[var(--divider-default)] p-3 text-xs text-[var(--text-secondary)]"
     >
-      <strong className="text-[var(--vds-text-primary)]">{t('diagnostics.title')}</strong>
+      <strong className="text-[var(--text-primary)]">{t('diagnostics.title')}</strong>
       <p>{t('diagnostics.policy')}</p>
       <p>{t('diagnostics.privacy')}</p>
       <p data-testid="diagnostic-policy-status">
@@ -262,7 +262,7 @@ export function Diagnostics({
       )}
       {message && <p role="status">{t(message)}</p>}
       {error && (
-        <p role="alert" className="text-[var(--vds-error-default)]">
+        <p role="alert" className="text-[var(--error-default)]">
           {'messageKey' in error ? t(error.messageKey) : error.text}
         </p>
       )}

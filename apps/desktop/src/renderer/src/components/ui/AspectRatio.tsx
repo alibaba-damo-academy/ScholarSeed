@@ -16,14 +16,14 @@ export const AspectRatio = forwardRef<HTMLDivElement, AspectRatioProps>(
     const safeRatio = Number.isFinite(ratio) && ratio > 0 ? ratio : DEFAULT_ASPECT_RATIO
     const ratioStyle = {
       ...style,
-      '--vds-aspect-ratio': String(safeRatio)
+      '--aspect-ratio': String(safeRatio),
     } as CSSProperties
 
     return (
       <div
         className={cx(
           aspectRatioClassName({ className }),
-          'relative w-full overflow-hidden rounded-[inherit] [aspect-ratio:var(--vds-aspect-ratio)]'
+          'relative w-full overflow-hidden rounded-[inherit] [aspect-ratio:var(--aspect-ratio)]'
         )}
         ref={ref}
         style={ratioStyle}

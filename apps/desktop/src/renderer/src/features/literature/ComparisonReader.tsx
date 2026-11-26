@@ -22,12 +22,22 @@ export function VersionComparisonPanel({ context }: { context: DocumentPanelCont
   const { originalTab, revisedTab, selected, summary } = comparison
   const points = summary.sections ?? []
   return (
-    <section className="grid min-w-0 gap-[var(--vds-space-3)] p-[var(--vds-space-3)]" data-testid="literature-comparison-points">
+    <section
+      className="grid min-w-0 gap-[var(--space-3)] p-[var(--space-3)]"
+      data-testid="literature-comparison-points"
+    >
       {points.length === 0 && (
-        <p>{t(summary.state === 'changed' ? 'versions.summary.generationFailed' : summary.state === 'unchanged'
-          ? 'versions.summary.unchanged' : 'versions.summary.unavailable')}</p>
+        <p>
+          {t(
+            summary.state === 'changed'
+              ? 'versions.summary.generationFailed'
+              : summary.state === 'unchanged'
+                ? 'versions.summary.unchanged'
+                : 'versions.summary.unavailable'
+          )}
+        </p>
       )}
-      <ol className="grid min-w-0 list-decimal gap-[var(--vds-space-2)] pl-[var(--vds-space-5)]">
+      <ol className="grid min-w-0 list-decimal gap-[var(--space-2)] pl-[var(--space-5)]">
         {points.map(({ title, sentences, category, sources }, index) => {
           const active = selected === index
           return (
@@ -45,18 +55,24 @@ export function VersionComparisonPanel({ context }: { context: DocumentPanelCont
                     setLocationStatus('noPassages')
                     return
                   }
-                  const oldOk = !original || workspace.revealPdfPassage(originalTab, {
-                    ...original, sourceRevision: summary.revisions?.original,
-                  })
-                  const newOk = !updated || workspace.revealPdfPassage(revisedTab, {
-                    ...updated, sourceRevision: summary.revisions?.updated,
-                  })
+                  const oldOk =
+                    !original ||
+                    workspace.revealPdfPassage(originalTab, {
+                      ...original,
+                      sourceRevision: summary.revisions?.original,
+                    })
+                  const newOk =
+                    !updated ||
+                    workspace.revealPdfPassage(revisedTab, {
+                      ...updated,
+                      sourceRevision: summary.revisions?.updated,
+                    })
                   setLocationStatus(oldOk && newOk ? null : 'unavailable')
                 }}
               >
-                <span className="grid min-w-0 gap-[var(--vds-space-1)]">
+                <span className="grid min-w-0 gap-[var(--space-1)]">
                   <PreviewPointTitle title={title} category={category} />
-                  <span className="text-[var(--vds-text-secondary)]">{sentences[0]}</span>
+                  <span className="text-[var(--text-secondary)]">{sentences[0]}</span>
                 </span>
               </Button>
             </li>
@@ -64,9 +80,11 @@ export function VersionComparisonPanel({ context }: { context: DocumentPanelCont
         })}
       </ol>
       {locationStatus && (
-        <p role="status">{locationStatus === 'noPassages'
-          ? t('versions.comparison.noPassages')
-          : t('versions.comparison.unavailable')}</p>
+        <p role="status">
+          {locationStatus === 'noPassages'
+            ? t('versions.comparison.noPassages')
+            : t('versions.comparison.unavailable')}
+        </p>
       )}
     </section>
   )

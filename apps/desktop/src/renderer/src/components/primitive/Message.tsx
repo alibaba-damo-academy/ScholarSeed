@@ -53,13 +53,13 @@ export function Message({
   const time = parsedTime && Number.isFinite(parsedTime.getTime()) ? parsedTime : null
   return (
     <div
-      className="group/message ml-auto grid w-fit min-w-0 max-w-[var(--vds-conversation-message-max-width)] justify-items-end"
+      className="group/message ml-auto grid w-fit min-w-0 max-w-[var(--conversation-message-max-width)] justify-items-end"
       data-testid="conversation-message"
     >
       <div
         className={cx(
-          'relative box-border w-auto min-w-0 max-w-full rounded-[var(--vds-conversation-message-radius)] bg-[var(--vds-other-overlay-2)] px-[var(--vds-space-4)] py-[var(--vds-space-3)]',
-          steering && 'border border-dashed border-[var(--vds-brand-light-border)]'
+          'relative box-border w-auto min-w-0 max-w-full rounded-[var(--conversation-message-radius)] bg-[var(--other-overlay-2)] px-[var(--space-4)] py-[var(--space-3)]',
+          steering && 'border border-dashed border-[var(--brand-light-border)]'
         )}
         data-testid="user-bubble"
       >
@@ -69,9 +69,9 @@ export function Message({
           data-testid="message-text"
           onFocusCapture={() => setExpanded(true)}
           className={cx(
-            'whitespace-pre-wrap font-[family-name:var(--font-sans)] text-[length:var(--vds-conversation-message-font-size)] leading-[var(--vds-conversation-message-line-height)] text-[var(--vds-text-primary)] [overflow-wrap:anywhere]',
-            !expanded && 'max-h-[var(--vds-conversation-message-collapsed-height)] overflow-hidden',
-            !expanded && overflowing && '[mask-image:var(--vds-conversation-message-fade)]'
+            'whitespace-pre-wrap font-[family-name:var(--font-sans)] text-[length:var(--conversation-message-font-size)] leading-[var(--conversation-message-line-height)] text-[var(--text-primary)] [overflow-wrap:anywhere]',
+            !expanded && 'max-h-[var(--conversation-message-collapsed-height)] overflow-hidden',
+            !expanded && overflowing && '[mask-image:var(--conversation-message-fade)]'
           )}
         >
           {onOpenExternal
@@ -80,7 +80,7 @@ export function Message({
                   <a
                     key={index}
                     href={fragment.url}
-                    className="text-[var(--vds-brand-text-primary)] underline underline-offset-2"
+                    className="text-[var(--brand-text-primary)] underline underline-offset-2"
                     onClick={(event) => {
                       event.preventDefault()
                       void open(fragment.url!)
@@ -88,7 +88,7 @@ export function Message({
                   >
                     <LinkIcon
                       aria-hidden="true"
-                      className="mr-[var(--vds-space-1)] inline size-[var(--vds-icon-4)]"
+                      className="mr-[var(--space-1)] inline size-[var(--icon-4)]"
                     />
                     {fragment.value}
                   </a>
@@ -111,7 +111,7 @@ export function Message({
         {linkFailed ? (
           <p
             role="alert"
-            className="m-0 text-[length:var(--vds-font-body-lv3)] text-[var(--vds-text-secondary)]"
+            className="m-0 text-[length:var(--font-body-lv3)] text-[var(--text-secondary)]"
           >
             {t('message.openFailed')}
           </p>
@@ -119,11 +119,11 @@ export function Message({
         {children}
       </div>
       {time || (text && onCopy) ? (
-        <div className="mt-[var(--vds-space-1)] flex min-h-[var(--vds-control-height-sm)] items-center justify-end gap-[var(--vds-space-2)] opacity-0 group-hover/message:opacity-[var(--vds-opacity-full)] group-focus-within/message:opacity-[var(--vds-opacity-full)] [@media(hover:none)]:opacity-[var(--vds-opacity-full)]">
+        <div className="mt-[var(--space-1)] flex min-h-[var(--control-height-sm)] items-center justify-end gap-[var(--space-2)] opacity-0 group-hover/message:opacity-[var(--opacity-full)] group-focus-within/message:opacity-[var(--opacity-full)] [@media(hover:none)]:opacity-[var(--opacity-full)]">
           {time ? (
             <time
               dateTime={time.toISOString()}
-              className="text-[length:var(--vds-font-body-lv3)] text-[var(--vds-text-tertiary)]"
+              className="text-[length:var(--font-body-lv3)] text-[var(--text-tertiary)]"
             >
               {time.toLocaleString(i18n.language)}
             </time>
@@ -134,8 +134,8 @@ export function Message({
               value={text}
               writeText={onCopy}
               iconOnly
-              icon={<Copy className="size-[var(--vds-icon-6)]" />}
-              copiedIcon={<Check className="size-[var(--vds-icon-6)]" />}
+              icon={<Copy className="size-[var(--icon-6)]" />}
+              copiedIcon={<Check className="size-[var(--icon-6)]" />}
               tooltip
               size="sm"
               variant="ghost"

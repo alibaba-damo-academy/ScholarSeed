@@ -277,7 +277,7 @@ function Sheet({
       )}
       empty={
         !sheet.actualRowCount && !drawings.length ? (
-          <div className="p-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-secondary)]">
+          <div className="p-[var(--space-4)] text-[length:var(--font-body-lv2)] text-[var(--text-secondary)]">
             {t('officePreview.emptySheet')}
           </div>
         ) : undefined
@@ -337,21 +337,21 @@ export function Workbook(props: Props): React.JSX.Element {
   }, [reveal, sheets, workspace.focusedTabId, props.tabId])
   if (failed)
     return (
-      <div className="p-[var(--vds-space-4)]">
+      <div className="p-[var(--space-4)]">
         <Alert tone="warning" title={t('officePreview.failed')} />
         <Button onClick={() => setAttempt((value) => value + 1)}>{t('officePreview.retry')}</Button>
       </div>
     )
   if (!book || !styles)
     return (
-      <div className="p-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv2)]">
+      <div className="p-[var(--space-4)] text-[length:var(--font-body-lv2)]">
         {t('officePreview.loading')}
       </div>
     )
   return (
     <>
       {!sheets.length && (
-        <div className="p-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-secondary)]">
+        <div className="p-[var(--space-4)] text-[length:var(--font-body-lv2)] text-[var(--text-secondary)]">
           {t('officePreview.emptySheet')}
         </div>
       )}

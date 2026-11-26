@@ -1,55 +1,51 @@
 import { useEffect, useState, type CSSProperties, type JSX } from 'react'
-import { Palette } from 'lucide-react'
-import { Page, PageHeader, PageBody, PageSection, SearchBox, Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../src/renderer/src/components/ui'
+import { Check, Copy, Palette, Star } from 'lucide-react'
+import { Page, PageHeader, PageBody, PageSection, SearchBox, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, Tabs, TabsList, TabsTrigger, TabsContent, Button, CopyButton } from '../src/renderer/src/components/ui'
 import tokens from '../src/renderer/src/design/tokens.css?raw'
 import theme from '../src/renderer/src/design/theme.css?raw'
 import layout from '../src/renderer/src/design/layout.css?raw'
 import legacy from '../src/renderer/src/design/legacy.css?raw'
 import styles from '../src/renderer/src/styles.css?raw'
-import { COLOR_GROUPS, colorTokenNames, pairColors, type ColorPair, type ColorRow } from './colors'
-import { readThemeColors } from './colorThemes'
+import { useAppliedTheme } from '../src/renderer/src/theme'
+import { colorTokenNames } from './colors'
+import { readThemeTokens } from './colorThemes'
+import { TOKEN_GROUPS } from './tokenGroups'
 import type { PdfeTranslate } from './collaboration'
 
-const COLOR_NAMES = colorTokenNames([tokens, theme, layout, legacy, styles])
-const GROUP_LABELS = {
-  text: 'colorsText', fill: 'colorsFill', line: 'colorsLine', brand: 'colorsBrand',
-  success: 'colorsSuccess', notice: 'colorsNotice', warning: 'colorsWarning', error: 'colorsError', help: 'colorsHelp',
-  link: 'colorsLink', overlay: 'colorsOverlay', gradient: 'colorsGradient', legacy: 'colorsLegacy', other: 'colorsOther',
-} as const
-const ROLES = [
-  ['colorsDisabled', /disabl/], ['colorsPlaceholder', /placeholder/], ['colorsInverse', /inverse|on-brand|on-gradient/],
-  ['colorsHover', /hover/], ['colorsActive', /active|press|selected/], ['colorsPrimary', /primary/],
-  ['colorsSecondary', /secondary/], ['colorsTertiary', /tertiary|muted/], ['colorsBorder', /border|divider|line/],
-  ['colorsBackground', /bg|background|surface|fill/], ['colorsForeground', /text|ink|foreground|icon/],
+const TOKEN_NAMES = colorTokenNames([tokens, theme, layout, legacy, styles])
+const TABS = [
+  ['color', 'tokensColor'], ['space', 'tokensSpace'], ['type', 'tokensTypography'],
+  ['radius', 'tokensRadius'], ['icon', 'tokensIcon'],
 ] as const
+type Mode = 'light' | 'dark'
+const MODES = ['light', 'dark'] as const
+type ThemeTokens = Record<Mode, Record<string, string>>
 
-function usage(row: Pick<ColorRow, 'name' | 'group'>, translate: PdfeTranslate): string {
-  if (row.group === 'legacy') return translate('colorsLegacyUsage')
-  const role = ROLES.find(([, pattern]) => pattern.test(row.name))
-  return role ? translate(role[0]) : translate(GROUP_LABELS[row.group])
-}
-
-function ThemeValue({ row, mode, canvas, translate }: { row?: ColorRow; mode: 'light' | 'dark'; canvas: string; translate: PdfeTranslate }): JSX.Element {
-  if (!row) return <span className="text-[var(--vds-text-tertiary)]">{translate('colorsMissing')}</span>
-  return <div className="flex items-start gap-[var(--vds-space-3)]" data-color-theme={mode}>
-    {/* These local properties visualize inspected data, rather than define design tokens. */}
-    <span className="shrink-0 rounded-[var(--vds-radius-2)] p-[var(--vds-space-2)] [background:var(--pdfe-color-canvas)]" style={{ '--pdfe-color-canvas': canvas } as CSSProperties}>
-      <span aria-label={`${translate(mode)} ${row.name}: ${row.value}`} role="img" className="block size-[var(--vds-space-6)] rounded-[var(--vds-radius-2)] [background:var(--pdfe-color-swatch)]" style={{ '--pdfe-color-swatch': row.value } as CSSProperties} />
-    </span>
-    <div className="min-w-0">
-      <code data-color-value className="block break-all font-[family-name:var(--vds-font-code)] text-[length:var(--vds-font-caption)]">{row.value}</code>
-      <div className="mt-[var(--vds-space-1)] text-[var(--vds-text-tertiary)] text-[length:var(--vds-font-caption)]">
-        {row.bases.length ? row.bases.map(base => <code key={base} className="block break-all font-[family-name:var(--vds-font-code)]">{base}</code>) : translate('colorsIndependent')}
-      </div>
-    </div>
-  </div>
+function Preview({ group, values }: { group: string; values: string[] }): JSX.Element {
+  const [value, second] = values
+  const sample = 'block shrink-0 rounded-[var(--radius-2)]'
+  if (group === 'tokensIcon') return <Star aria-hidden style={{ width: value, height: value }} />
+  if (group === 'tokensSpace') return <span aria-hidden className={sample + ' h-[var(--space-2)] bg-[var(--brand-bg-default)]'} style={{ width: value }} />
+  if (group === 'tokensFont' || group === 'tokensWeight') return <span aria-hidden style={group === 'tokensFont' ? { fontSize: value, lineHeight: second } : { fontWeight: value }}>Aa</span>
+  if (group === 'tokensRadius') return <span aria-hidden className="relative block size-[var(--space-7)] shrink-0">
+    <span className="absolute left-0 top-0 size-[calc(var(--space-7)*2)] origin-top-left scale-50 border-2 border-[var(--text-tertiary)] bg-[var(--other-overlay-3)]" style={{ borderRadius: value }} />
+  </span>
+  if (group === 'tokensShadow') return <span aria-hidden className="grid shrink-0 place-items-center rounded-[var(--radius-3)] bg-[var(--static-white)] px-[var(--space-5)] py-[var(--space-4)]">
+    <span className={sample + ' size-[var(--space-6)] bg-[var(--static-white)]'} style={{ boxShadow: value }} />
+  </span>
+  return <span aria-hidden className={sample + ' size-[var(--space-5)] overflow-hidden border border-[var(--divider-default)]'} style={{ backgroundImage: 'conic-gradient(var(--bg-gray-active) 25%, var(--bg-white-default) 0 50%, var(--bg-gray-active) 0 75%, var(--bg-white-default) 0)', backgroundSize: 'var(--space-2) var(--space-2)' }}>
+    <span className="block size-full" style={{ background: value }} />
+  </span>
 }
 
 export function ColorManagement({ translate }: { translate: PdfeTranslate }): JSX.Element {
-  const [rows, setRows] = useState<ColorPair[]>([])
-  const [canvases, setCanvases] = useState({ light: '', dark: '' })
+  const hostTheme = useAppliedTheme()
+  const [previewTheme, setMode] = useState<Mode>()
+  const mode = previewTheme ?? hostTheme
+  const [values, setValues] = useState<ThemeTokens>()
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [query, setQuery] = useState('')
+  const [activeTab, setActiveTab] = useState('color')
   useEffect(() => {
     let version = 0
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -57,10 +53,9 @@ export function ColorManagement({ translate }: { translate: PdfeTranslate }): JS
       const current = ++version
       setState('loading')
       try {
-        const [light, dark] = await Promise.all([readThemeColors(COLOR_NAMES, 'light'), readThemeColors(COLOR_NAMES, 'dark')])
+        const [light, dark] = await Promise.all(MODES.map(item => readThemeTokens(TOKEN_NAMES, item)))
         if (current !== version) return
-        setRows(pairColors(light.rows, dark.rows))
-        setCanvases({ light: light.canvas, dark: dark.canvas })
+        setValues({ light, dark })
         setState('ready')
       } catch {
         if (current === version) setState('error')
@@ -71,39 +66,85 @@ export function ColorManagement({ translate }: { translate: PdfeTranslate }): JS
       clearTimeout(timer)
       timer = setTimeout(() => { void refresh() }, 100)
     })
-    // Refresh after CSS hot updates; changing the host theme never changes the pair.
     observer.observe(document.head, { childList: true, subtree: true, characterData: true })
     return () => { ++version; clearTimeout(timer); observer.disconnect() }
   }, [])
   const term = query.trim().toLocaleLowerCase()
-  const filtered = rows.filter(row => `${row.name} ${[row.light, row.dark].map(color => color ? `${color.bases.join(' ')} ${color.value}` : '').join(' ')} ${translate(GROUP_LABELS[row.group])} ${usage(row, translate)}`.toLocaleLowerCase().includes(term))
-  return <Page className="h-screen overflow-y-auto bg-[var(--vds-bg-page)]" data-testid="color-management">
-    <div className="mx-auto grid w-full gap-[var(--vds-space-6)]">
-      <div className="rounded-[var(--vds-radius-4)] bg-[var(--vds-other-overlay-1)] p-[var(--vds-space-6)]">
-        <PageHeader title={<span className="flex items-center gap-[var(--vds-space-3)]"><Palette aria-hidden className="size-[var(--vds-icon-10)]" />{translate('materialsColors')}</span>} description={translate('colorsDescription')} />
+  const currentValues = values?.[mode]
+  const baseNames = (base: string): string => base.split(' / ').map(name => {
+    const cssName = '--' + name.replace(/^iconsize-/, 'icon-')
+    return values?.light[cssName] ? cssName : name
+  }).join(' / ')
+  return <Page className="h-screen overflow-y-auto bg-[var(--bg-page)] text-[var(--text-primary)]" data-testid="color-management" data-token-theme={mode} style={currentValues && { ...currentValues, colorScheme: mode } as CSSProperties}>
+    <PageHeader title={<span className="flex items-center gap-[var(--space-3)]"><Palette aria-hidden className="size-[var(--icon-10)]" />{translate('materialsColors')}</span>} description={translate('colorsDescription')} />
+    <Tabs value={activeTab} onValueChange={setActiveTab} className="min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-[var(--space-3)]">
+        <TabsList aria-label={translate('materialsColors')}>
+          {TABS.map(([tab, label]) => <TabsTrigger key={tab} value={tab}>{translate(label)}</TabsTrigger>)}
+        </TabsList>
+        <div role="group" aria-label={translate('tokensTheme')} className="ml-auto flex gap-[var(--space-1)]">
+          {MODES.map(item => <Button key={item} variant={mode === item ? 'secondary' : 'ghost'} size="sm" aria-pressed={mode === item} onClick={() => setMode(item)}>{translate(item)}</Button>)}
+        </div>
       </div>
-      <SearchBox aria-label={translate('colorsSearch')} placeholder={translate('colorsSearch')} value={query} onChange={event => setQuery(event.target.value)} />
-      <p role="status" className="m-0 text-[var(--vds-text-secondary)]">{translate(state === 'loading' ? 'colorsLoading' : state === 'error' ? 'colorsLoadError' : 'colorsCount', { count: filtered.length })}</p>
-      <PageBody>
-        {COLOR_GROUPS.map(group => {
-          const items = filtered.filter(row => row.group === group)
-          return items.length > 0 && <PageSection key={group} title={translate(GROUP_LABELS[group])} description={translate(group === 'legacy' ? 'colorsLegacyUsage' : 'colorsGroupDescription')} data-testid={'colors-' + group}>
-            <Table density="compact" className="w-full table-fixed" aria-label={translate(GROUP_LABELS[group])}>
-              <TableHeader className="bg-[var(--vds-other-overlay-1)]"><TableRow>
-                <TableHead className="w-1/3">{translate('colorsVariable')}</TableHead>
-                <TableHead className="w-1/3">{translate('light')} · {translate('colorsValue')}</TableHead>
-                <TableHead className="w-1/3">{translate('dark')} · {translate('colorsValue')}</TableHead>
-              </TableRow></TableHeader>
-              <TableBody>{items.map(row => <TableRow key={row.name} data-testid={'color-' + row.name}>
-                <TableCell><code className="break-all font-[family-name:var(--vds-font-code)] text-[length:var(--vds-font-caption)]">{row.name}</code><p className="m-0 mt-[var(--vds-space-1)] text-[var(--vds-text-secondary)]">{usage(row, translate)}</p></TableCell>
-                <TableCell><ThemeValue row={row.light} mode="light" canvas={canvases.light} translate={translate} /></TableCell>
-                <TableCell><ThemeValue row={row.dark} mode="dark" canvas={canvases.dark} translate={translate} /></TableCell>
-              </TableRow>)}</TableBody>
-            </Table>
-          </PageSection>
-        })}
-        {state === 'ready' && filtered.length === 0 && <p role="status">{translate('colorsEmpty')}</p>}
-      </PageBody>
-    </div>
+      <div className="my-[var(--space-4)]">
+        <SearchBox aria-label={translate('colorsSearch')} placeholder={translate('colorsSearch')} value={query} onChange={event => setQuery(event.target.value)} />
+      </div>
+      {state !== 'ready' && <p role="status">{translate(state === 'loading' ? 'colorsLoading' : 'colorsLoadError')}</p>}
+      {TABS.map(([tab]) => {
+        if (tab !== activeTab || !currentValues) return <TabsContent key={tab} value={tab} />
+        const groups = TOKEN_GROUPS.filter(group => group.tab === tab).map(group => ({
+          ...group,
+          rows: group.rows.filter(row => [row.names.join(' '), row.base, baseNames(row.base), row.description, translate(group.label),
+            ...MODES.flatMap(item => row.names.map(name => values?.[item][name] ?? '')),
+          ].join(' ').toLocaleLowerCase().includes(term)),
+        })).filter(group => group.rows.length)
+        return <TabsContent key={tab} value={tab}>
+          <PageBody>
+            {groups.map(group => <PageSection key={group.label} title={translate(group.label)}>
+              <Table density="compact" className="w-full table-fixed [overflow-wrap:anywhere]" aria-label={translate(group.label)}>
+                <TableHeader className="bg-[var(--other-overlay-1)]"><TableRow>
+                  <TableHead className="w-1/4">{translate('colorsVariable')}</TableHead>
+                  <TableHead className="w-1/6">{translate('colorsBase')}</TableHead>
+                  <TableHead className="w-1/4">{tab === 'color' ? translate(mode === 'light' ? 'tokensLightValue' : 'tokensDarkValue') : translate('colorsValue')}</TableHead>
+                  <TableHead>{translate('colorsUsage')}</TableHead>
+                </TableRow></TableHeader>
+                <TableBody>{group.rows.map(row => {
+                  const resolved = row.names.map(name => currentValues[name])
+                  const defined = resolved.every(Boolean)
+                  return <TableRow key={row.names.join(' ')} data-testid={'color-' + row.names[0]}>
+                    <TableCell className="group/token-name"><div className="flex items-center gap-[var(--space-2)]">
+                      {defined && <Preview group={group.label} values={resolved} />}
+                      <div className="min-w-0">{row.names.map(name => {
+                        const confirmed = values?.light[name] || values?.dark[name]
+                        return <div className="flex items-center gap-[var(--space-1)]" key={name}>
+                          <code className="min-w-0">{confirmed ? name : name + ' · ' + translate('tokensUnverified')}</code>
+                          {confirmed && <CopyButton
+                            className="shrink-0 opacity-0 group-hover/token-name:opacity-[var(--opacity-full)] group-focus-within/token-name:opacity-[var(--opacity-full)] [@media(hover:none)]:opacity-[var(--opacity-full)]"
+                            iconOnly
+                            icon={<Copy />}
+                            copiedIcon={<Check />}
+                            size="mini"
+                            variant="ghost"
+                            idleLabel={translate('tokensCopy', { name })}
+                            copiedLabel={translate('tokensCopied')}
+                            errorLabel={translate('sceneCopyFailed')}
+                            value={`var(${name})`}
+                            writeText={window.pdfe?.copyComponent}
+                          />}
+                        </div>
+                      })}</div>
+                    </div></TableCell>
+                    <TableCell><code>{baseNames(row.base) || '—'}</code></TableCell>
+                    <TableCell data-color-value>{defined ? resolved.map((value, index) => <code className="block" key={row.names[index]}>{value}</code>) : translate('colorsMissing')}</TableCell>
+                    <TableCell lang={row.description ? 'zh' : undefined}>{row.description || '—'}</TableCell>
+                  </TableRow>
+                })}</TableBody>
+              </Table>
+            </PageSection>)}
+            {groups.length === 0 && <p role="status">{translate('colorsEmpty')}</p>}
+          </PageBody>
+        </TabsContent>
+      })}
+    </Tabs>
   </Page>
 }

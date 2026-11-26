@@ -3,14 +3,14 @@ export type ColorGroup = (typeof COLOR_GROUPS)[number] | 'palette'
 export type ColorRow = { name: string; value: string; group: Exclude<ColorGroup, 'palette'>; bases: string[] }
 
 const GROUP_PATTERNS: readonly (readonly [ColorGroup, RegExp])[] = [
-  ['legacy', /^(?!--vds-)/],
-  ['palette', /^--vds-(?:brand|text|line|fill|success|error|warning|notice|help)-\d+$/],
-  ['overlay', /^--vds-(?:other-|static-|bg-mask)/],
-  ['gradient', /^--vds-gradient-/],
-  ['text', /^--vds-text-/],
-  ['fill', /^--vds-(?:bg-|surface-)/],
-  ['line', /^--vds-(?:border-|divider-|icon-)/],
-  ...(['brand', 'success', 'notice', 'warning', 'error', 'help', 'link'] as const).map(group => [group, new RegExp(`^--vds-${group}(?:-|$)`)] as const),
+  ['legacy', /^--(?:legacy-|(?:bg(?:-[23])?|text|accent(?:-ink|-soft)?|hover-bg|active-(?:bg|border|text)|on-accent|sidebar-(?:divider|row-icon|surface)|border(?:-soft)?|auth-(?:muted|text)|c-(?:experience|fact|inference|opinion|tension)|desktop|icon|paper)$)/],
+  ['palette', /^--(?:brand|text|line|fill|success|error|warning|notice|help)-\d+$/],
+  ['overlay', /^--(?:other-|static-|bg-mask)/],
+  ['gradient', /^--gradient-/],
+  ['text', /^--text-/],
+  ['fill', /^--(?:bg-|surface-)/],
+  ['line', /^--(?:border-|divider-|icon-)/],
+  ...(['brand', 'success', 'notice', 'warning', 'error', 'help', 'link'] as const).map(group => [group, new RegExp(`^--${group}(?:-|$)`)] as const),
 ]
 
 /** Enumerate declarations only; CSS remains the sole owner of color values. */
@@ -32,7 +32,7 @@ export function readColors(names: readonly string[], read: (name: string) => str
   return entries.flatMap(row => {
     if (row.group === 'palette') return []
     const matches = palettes.filter(base => colorIdentity(base.value) === colorIdentity(row.value))
-    const family = matches.filter(base => base.name.startsWith(`--vds-${row.group}-`))
+    const family = matches.filter(base => base.name.startsWith(`--${row.group}-`))
     return [{ ...row, group: row.group, bases: (family.length ? family : matches).map(base => base.name) }]
   })
 }

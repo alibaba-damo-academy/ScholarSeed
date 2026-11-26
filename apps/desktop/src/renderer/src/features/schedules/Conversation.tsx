@@ -34,7 +34,7 @@ import {
 } from './model'
 
 const SECONDARY =
-  'text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)]'
+  'text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] text-[var(--text-secondary)]'
 
 type ConversationSnapshot = {
   result: {
@@ -299,13 +299,13 @@ export function ScheduleOverview(): React.JSX.Element | null {
       className={`group/schedule-overview ${OVERVIEW_CARD_CLASS}`}
     >
       <OverviewSection title={t('title')} headerPadding="schedule">
-        <div className="grid min-w-0 gap-[var(--vds-space-1)]">
+        <div className="grid min-w-0 gap-[var(--space-1)]">
           {task ? (
             <div
-              className={`group/schedule-card grid min-w-0 rounded-[var(--vds-radius-4)] px-[var(--vds-space-2)] py-[calc(var(--vds-space-1)+var(--vds-space-half))] hover:bg-[var(--vds-bg-white-hover-transparent)] focus-within:bg-[var(--vds-bg-white-hover-transparent)] ${menuOpen ? 'bg-[var(--vds-bg-white-hover-transparent)]' : ''}`}
+              className={`group/schedule-card grid min-w-0 rounded-[var(--radius-4)] px-[var(--space-2)] py-[calc(var(--space-1)+var(--space-half))] hover:bg-[var(--bg-white-hover-transparent)] focus-within:bg-[var(--bg-white-hover-transparent)] ${menuOpen ? 'bg-[var(--bg-white-hover-transparent)]' : ''}`}
               data-menu-open={menuOpen}
             >
-              <div className="flex min-h-[var(--vds-control-height-mini)] min-w-0 items-center gap-[var(--vds-space-2)]">
+              <div className="flex min-h-[var(--control-height-mini)] min-w-0 items-center gap-[var(--space-2)]">
                 <EllipsisText
                   tabIndex={0}
                   tooltipPortalled
@@ -313,12 +313,12 @@ export function ScheduleOverview(): React.JSX.Element | null {
                   tooltipContentClassName="[overflow-wrap:anywhere]"
                   wrapperClassName="flex-1"
                   data-testid="schedule-overview-title"
-                  className="text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]"
+                  className="text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] font-[var(--fw-medium)] text-[var(--text-primary)]"
                 >
                   {t('overviewTitle', { name: task.name })}
                 </EllipsisText>
                 <ScheduleMenu
-                  className="pointer-events-none absolute opacity-0 group-hover/schedule-overview:relative group-hover/schedule-overview:pointer-events-auto group-hover/schedule-overview:opacity-[var(--vds-opacity-full)] group-focus-within/schedule-overview:relative group-focus-within/schedule-overview:pointer-events-auto group-focus-within/schedule-overview:opacity-[var(--vds-opacity-full)] aria-expanded:relative aria-expanded:pointer-events-auto aria-expanded:opacity-[var(--vds-opacity-full)]"
+                  className="pointer-events-none absolute opacity-0 group-hover/schedule-overview:relative group-hover/schedule-overview:pointer-events-auto group-hover/schedule-overview:opacity-[var(--opacity-full)] group-focus-within/schedule-overview:relative group-focus-within/schedule-overview:pointer-events-auto group-focus-within/schedule-overview:opacity-[var(--opacity-full)] aria-expanded:relative aria-expanded:pointer-events-auto aria-expanded:opacity-[var(--opacity-full)]"
                   onOpenChange={setMenuOpen}
                   busy={busy}
                   running={running}
@@ -333,7 +333,7 @@ export function ScheduleOverview(): React.JSX.Element | null {
                   portalled
                 >
                   <Switch
-                    className="[--vds-switch-width:var(--vds-space-8)] [--vds-switch-height:var(--vds-icon-9)] [--vds-switch-thumb-size:var(--vds-icon-7)]"
+                    className="[--switch-width:var(--space-8)] [--switch-height:var(--icon-9)] [--switch-thumb-size:var(--icon-7)]"
                     checked={task.enabled}
                     disabled={busy || (task.frequency === 'once' && !task.next_at)}
                     aria-label={t(task.enabled ? 'pauseTask' : 'enableTask', { name: task.name })}

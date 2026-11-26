@@ -11,10 +11,10 @@ const ICON_GLYPHS = new Map(
   ])
 )
 const ICON_CLASS_NAME =
-  'iconfont ![font-family:var(--vds-font-icon)] text-[length:var(--vds-font-icon-size)] not-italic antialiased before:content-[attr(data-icon-glyph)]'
+  'iconfont ![font-family:var(--font-icon)] text-[length:var(--font-icon-size)] not-italic antialiased before:content-[attr(data-icon-glyph)]'
 
 const MISSING_ICON_CLASS_NAME =
-  'inline-flex items-center justify-center rounded-[2px] bg-[#ff00ff] text-black font-[var(--vds-fw-medium)] leading-none align-middle'
+  'inline-flex items-center justify-center rounded-[2px] bg-[#ff00ff] text-black font-[var(--fw-medium)] leading-none align-middle'
 
 export interface IconFontProps extends HTMLAttributes<HTMLSpanElement> {
   type: string

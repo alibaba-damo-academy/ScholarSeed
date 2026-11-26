@@ -118,7 +118,7 @@ export function CardSample({
   return (
     <UI.Card
       variant={variant}
-      className={UI.cx('w-full', shadow ? '!shadow-[var(--vds-shadow-2-center)]' : '!shadow-none')}
+      className={UI.cx('w-full', shadow ? '!shadow-[var(--shadow-2-center)]' : '!shadow-none')}
     >
       <UI.CardHeader>
         <UI.CardTitle>{title}</UI.CardTitle>
@@ -139,25 +139,25 @@ export function CardSample({
 export function DividerSample({ vertical = false }: { vertical?: boolean }): ReactNode {
   const { t } = useTranslation('examples')
   return vertical ? (
-    <div className="grid gap-[var(--vds-space-5)]">
+    <div className="grid gap-[var(--space-5)]">
       {[
-        'text-[length:var(--vds-font-body-lv1)]',
-        'text-[length:var(--vds-font-body-lv2)]',
-        'text-[length:var(--vds-font-subhead)]',
-        'text-[length:var(--vds-font-title)]',
+        'text-[length:var(--font-body-lv1)]',
+        'text-[length:var(--font-body-lv2)]',
+        'text-[length:var(--font-subhead)]',
+        'text-[length:var(--font-title)]',
       ].map((font) => (
-        <div key={font} className={UI.cx('flex items-center gap-[var(--vds-space-3)]', font)}>
+        <div key={font} className={UI.cx('flex items-center gap-[var(--space-3)]', font)}>
           <span>{t('displayRevision.research')}</span>
           <UI.Divider
             orientation="vertical"
-            className="!h-[calc(1em-var(--vds-space-1))] !min-h-0 !self-auto"
+            className="!h-[calc(1em-var(--space-1))] !min-h-0 !self-auto"
           />
           <span>{t('displayRevision.methods')}</span>
         </div>
       ))}
     </div>
   ) : (
-    <div className="grid gap-[var(--vds-space-4)]">
+    <div className="grid gap-[var(--space-4)]">
       <span>{t('displayRevision.methods')}</span>
       <UI.Divider />
       <span>{t('displayRevision.results')}</span>
@@ -187,26 +187,25 @@ export function LibraryTableSample({
     )
   const grid =
     variant === 'fixed'
-      ? 'var(--vds-space-10) minmax(0,var(--vds-library-output-search-width)) minmax(0,2fr) minmax(0,1fr) minmax(0,3fr)'
-      : 'var(--vds-space-10) minmax(0,4fr) minmax(0,2fr) minmax(0,1fr) minmax(0,3fr)'
-  const sticky =
-    variant === 'fixed' ? 'sticky left-0 z-[var(--vds-z-local-decoration)] bg-inherit' : ''
+      ? 'var(--space-10) minmax(0,var(--library-output-search-width)) minmax(0,2fr) minmax(0,1fr) minmax(0,3fr)'
+      : 'var(--space-10) minmax(0,4fr) minmax(0,2fr) minmax(0,1fr) minmax(0,3fr)'
+  const sticky = variant === 'fixed' ? 'sticky left-0 z-[var(--z-local-decoration)] bg-inherit' : ''
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-3)]" data-testid="library-table-sample">
+    <div className="grid min-w-0 gap-[var(--space-3)]" data-testid="library-table-sample">
       <div
         role="table"
         aria-label={t('menu.table-pagination')}
         className={UI.cx(
-          'min-w-0 overflow-x-auto rounded-[var(--vds-radius-6)] border border-[var(--vds-divider-default)]',
+          'min-w-0 overflow-x-auto rounded-[var(--radius-6)] border border-[var(--divider-default)]',
           variant === 'fixed' &&
-            '[&_[role=row]>:nth-child(2)]:sticky [&_[role=row]>:nth-child(2)]:left-[var(--vds-space-10)] [&_[role=row]>:nth-child(2)]:z-[var(--vds-z-local-decoration)] [&_[role=row]>:nth-child(2)]:bg-inherit'
+            '[&_[role=row]>:nth-child(2)]:sticky [&_[role=row]>:nth-child(2)]:left-[var(--space-10)] [&_[role=row]>:nth-child(2)]:z-[var(--z-local-decoration)] [&_[role=row]>:nth-child(2)]:bg-inherit'
         )}
         style={
           {
             '--literature-grid-width':
               variant === 'fixed'
-                ? 'calc(var(--vds-library-paper-width) + var(--vds-library-material-width))'
-                : 'var(--vds-library-table-narrow-min-width)',
+                ? 'calc(var(--library-paper-width) + var(--library-material-width))'
+                : 'var(--library-table-narrow-min-width)',
           } as CSSProperties
         }
       >
@@ -269,7 +268,7 @@ export function LibraryTableSample({
               </div>
               <span
                 role="cell"
-                className="flex items-center gap-[var(--vds-space-1)] text-[var(--vds-text-primary)]"
+                className="flex items-center gap-[var(--space-1)] text-[var(--text-primary)]"
               >
                 {variant === 'tree' && row.id === PAPERS[0].id && (
                   <UI.IconButton
@@ -289,8 +288,8 @@ export function LibraryTableSample({
             {variant === 'tree' && row.id === PAPERS[0].id && expanded && (
               <LibraryGridRow role="row" style={{ gridTemplateColumns: grid }}>
                 <span role="cell" />
-                <span role="cell" className="flex items-center gap-[var(--vds-space-2)]">
-                  <FileText className="size-[var(--vds-icon-7)]" />
+                <span role="cell" className="flex items-center gap-[var(--space-2)]">
+                  <FileText className="size-[var(--icon-7)]" />
                   {t(row.children[0].titleKey)}
                 </span>
                 <span role="cell" />
@@ -301,7 +300,7 @@ export function LibraryTableSample({
           </Fragment>
         ))}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-[var(--vds-space-3)]">
+      <div className="flex flex-wrap items-center justify-between gap-[var(--space-3)]">
         <span>{t('displayRevision.selected', { count: selected.length })}</span>
         {pagination && (
           <UI.Pagination
@@ -318,20 +317,20 @@ export function LibraryTableSample({
 export function CarouselSample({ variant = 'basic' }: { variant?: string }): ReactNode {
   const { t } = useTranslation('examples')
   return (
-    <div className="px-[var(--vds-space-10)] py-[var(--vds-space-10)]">
+    <div className="px-[var(--space-10)] py-[var(--space-10)]">
       <UI.Carousel
         className="!w-full"
-        itemHeight="calc(var(--vds-component-preview-height) + var(--vds-space-6) * 2)"
+        itemHeight="calc(var(--component-preview-height) + var(--space-6) * 2)"
         orientation={variant === 'vertical' ? 'vertical' : 'horizontal'}
         visibleItems={variant === 'multiple' ? 2 : 1}
         opts={{ loop: variant === 'loop' }}
       >
         <UI.CarouselContent>
           {PAPERS.slice(0, 5).map((paper, index) => (
-            <UI.CarouselItem key={paper.id} className="bg-transparent p-[var(--vds-space-5)]">
-              <div className="grid gap-[var(--vds-space-3)]">
-                <BookOpen aria-hidden className="size-[var(--vds-icon-10)]" />
-                <span className="text-[length:var(--vds-font-subhead)]">{t(paper.title)}</span>
+            <UI.CarouselItem key={paper.id} className="bg-transparent p-[var(--space-5)]">
+              <div className="grid gap-[var(--space-3)]">
+                <BookOpen aria-hidden className="size-[var(--icon-10)]" />
+                <span className="text-[length:var(--font-subhead)]">{t(paper.title)}</span>
                 <span>
                   {paper.journal} · {paper.year}
                 </span>
@@ -344,21 +343,21 @@ export function CarouselSample({ variant = 'basic' }: { variant?: string }): Rea
           aria-label={t('displayRevision.previousSlide')}
           className={
             variant === 'vertical'
-              ? '!top-[calc(var(--vds-space-10)*-1)]'
-              : '!left-[calc(var(--vds-space-10)*-1)]'
+              ? '!top-[calc(var(--space-10)*-1)]'
+              : '!left-[calc(var(--space-10)*-1)]'
           }
         >
-          <ArrowLeft className="size-[var(--vds-icon-8)]" />
+          <ArrowLeft className="size-[var(--icon-8)]" />
         </UI.CarouselPrevious>
         <UI.CarouselNext
           aria-label={t('displayRevision.nextSlide')}
           className={
             variant === 'vertical'
-              ? '!bottom-[calc(var(--vds-space-10)*-1)]'
-              : '!right-[calc(var(--vds-space-10)*-1)]'
+              ? '!bottom-[calc(var(--space-10)*-1)]'
+              : '!right-[calc(var(--space-10)*-1)]'
           }
         >
-          <ArrowRight className="size-[var(--vds-icon-8)]" />
+          <ArrowRight className="size-[var(--icon-8)]" />
         </UI.CarouselNext>
       </UI.Carousel>
     </div>
@@ -375,15 +374,15 @@ export function ScrollSample({
     <UI.ScrollArea
       orientation={orientation}
       viewportClassName="h-full !min-h-0"
-      className="h-[var(--vds-component-preview-height)] w-full rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)]"
+      className="h-[var(--component-preview-height)] w-full rounded-[var(--radius-4)] border border-[var(--divider-default)]"
     >
       <div
         className={
           orientation === 'horizontal'
-            ? 'flex w-max gap-[var(--vds-space-4)] p-[var(--vds-space-4)]'
+            ? 'flex w-max gap-[var(--space-4)] p-[var(--space-4)]'
             : UI.cx(
-                'grid gap-[var(--vds-space-3)] p-[var(--vds-space-4)]',
-                orientation === 'both' && 'min-w-[calc(100%+var(--vds-component-preview-height))]'
+                'grid gap-[var(--space-3)] p-[var(--space-4)]',
+                orientation === 'both' && 'min-w-[calc(100%+var(--component-preview-height))]'
               )
         }
       >
@@ -391,12 +390,12 @@ export function ScrollSample({
           <Fragment key={paper.id}>
             <div
               className={UI.cx(
-                'grid gap-[var(--vds-space-2)] py-[var(--vds-space-2)]',
-                orientation === 'horizontal' && 'w-[var(--vds-component-preview-height)]'
+                'grid gap-[var(--space-2)] py-[var(--space-2)]',
+                orientation === 'horizontal' && 'w-[var(--component-preview-height)]'
               )}
             >
               <span>{t(paper.title)}</span>
-              <span className="text-[var(--vds-text-tertiary)]">
+              <span className="text-[var(--text-tertiary)]">
                 {paper.authors} · {paper.journal} · {paper.year}
               </span>
             </div>
@@ -411,7 +410,7 @@ export function ScrollSample({
 function ResearchSkeleton({ reader = false }: { reader?: boolean }): ReactNode {
   const { t } = useTranslation('examples')
   return (
-    <div className="grid h-full min-w-0 content-start gap-[var(--vds-space-4)] overflow-hidden p-[var(--vds-space-4)]">
+    <div className="grid h-full min-w-0 content-start gap-[var(--space-4)] overflow-hidden p-[var(--space-4)]">
       <span>{t(reader ? 'displayRevision.workbench' : 'displayRevision.conversation')}</span>
       {reader && (
         <UI.Tabs defaultValue="paper">
@@ -435,7 +434,7 @@ export function ResizableSample({ variant = 'independent' }: { variant?: string 
   const host = useRef<HTMLDivElement>(null)
   if (variant !== 'independent')
     return (
-      <div className="h-[calc(var(--vds-component-preview-height)*1.5)] overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)]">
+      <div className="h-[calc(var(--component-preview-height)*1.5)] overflow-hidden rounded-[var(--radius-4)] border border-[var(--divider-default)]">
         <UI.ResizablePanel
           leftPanel={<ResearchSkeleton />}
           rightPanel={<ResearchSkeleton reader />}
@@ -444,15 +443,15 @@ export function ResizableSample({ variant = 'independent' }: { variant?: string 
       </div>
     )
   return (
-    <div className="grid gap-[var(--vds-space-3)]">
+    <div className="grid gap-[var(--space-3)]">
       <output>{t('displayRevision.offset', { count: offset })}</output>
       <div
         ref={host}
         data-testid="independent-resize"
-        className="relative flex h-[var(--vds-component-preview-height)] overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)]"
-        style={{ '--vds-example-resize-offset': `${offset}px` } as CSSProperties}
+        className="relative flex h-[var(--component-preview-height)] overflow-hidden rounded-[var(--radius-4)] border border-[var(--divider-default)]"
+        style={{ '--example-resize-offset': `${offset}px` } as CSSProperties}
       >
-        <div className="w-[calc(50%+var(--vds-example-resize-offset))] min-w-0 shrink-0">
+        <div className="w-[calc(50%+var(--example-resize-offset))] min-w-0 shrink-0">
           <ResearchSkeleton />
         </div>
         <div className="min-w-0 flex-1">
@@ -460,7 +459,7 @@ export function ResizableSample({ variant = 'independent' }: { variant?: string 
         </div>
         <UI.ResizableHandle
           aria-label={t('displayRevision.drag')}
-          className="!absolute inset-y-0 left-[calc(50%+var(--vds-example-resize-offset))] !h-full !w-[var(--vds-space-3)] -translate-x-1/2"
+          className="!absolute inset-y-0 left-[calc(50%+var(--example-resize-offset))] !h-full !w-[var(--space-3)] -translate-x-1/2"
           onResizeStart={() => {
             base.current = offset
           }}

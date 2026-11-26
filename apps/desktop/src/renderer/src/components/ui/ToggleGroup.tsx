@@ -208,9 +208,9 @@ export const ToggleGroup = forwardRef<HTMLDivElement, ToggleGroupProps>(
             toggleGroupClassName({ className, orientation }),
             toggleGroupStyleClassName({ orientation }),
             (variant === 'normal' || variant === 'tab' || variant === 'primary') &&
-              '!border-0 !bg-transparent !p-0 !gap-[var(--vds-space-3)]',
+              '!border-0 !bg-transparent !p-0 !gap-[var(--space-3)]',
             variant === 'primary' &&
-              '[&_.vds-toggle[aria-pressed=false]]:![border-color:var(--vds-control-border)]'
+              '[&_.vds-toggle[aria-pressed=false]]:![border-color:var(--control-border)]'
           )}
           ref={ref}
           role="group"

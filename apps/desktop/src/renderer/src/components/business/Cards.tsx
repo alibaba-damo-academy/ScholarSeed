@@ -43,7 +43,7 @@ export function DisplayCardView({
   const contribution = cards.get(card.type)
   if (card.type === PLUGIN_DISPLAY_TYPE && card.component)
     return (
-      <div className="mb-[var(--vds-conversation-block-gap)] min-w-0">
+      <div className="mb-[var(--conversation-block-gap)] min-w-0">
         <PluginInteraction
           reference={card.component}
           data={card.content}

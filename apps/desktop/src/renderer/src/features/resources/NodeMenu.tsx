@@ -165,7 +165,7 @@ export function NodeMenu(): React.JSX.Element | null {
       }}
     >
       <DropdownMenuContent
-        className="vds-node-menu fixed z-[var(--vds-z-context-menu)] w-[var(--vds-resource-node-menu-width)] max-h-[var(--vds-resource-node-menu-max-height)] overflow-y-auto [&_button:not(.vds-menu__item--destructive)_svg]:h-[var(--vds-icon-8)] [&_button:not(.vds-menu__item--destructive)_svg]:w-[var(--vds-icon-8)] [&_button:not(.vds-menu__item--destructive)_svg]:flex-[0_0_auto] [&_button.vds-menu__item--destructive_svg]:h-[var(--vds-icon-8)] [&_button.vds-menu__item--destructive_svg]:w-[var(--vds-icon-8)] [&_button.vds-menu__item--destructive_svg]:flex-[0_0_auto] [&_button.vds-menu__item--destructive_svg]:text-current [&_button_span]:min-w-0 [&_button_span]:overflow-hidden [&_button_span]:text-ellipsis [&_button_span]:whitespace-nowrap"
+        className="vds-node-menu fixed z-[var(--z-context-menu)] w-[var(--resource-node-menu-width)] max-h-[var(--resource-node-menu-max-height)] overflow-y-auto [&_button:not(.vds-menu__item--destructive)_svg]:h-[var(--icon-8)] [&_button:not(.vds-menu__item--destructive)_svg]:w-[var(--icon-8)] [&_button:not(.vds-menu__item--destructive)_svg]:flex-[0_0_auto] [&_button.vds-menu__item--destructive_svg]:h-[var(--icon-8)] [&_button.vds-menu__item--destructive_svg]:w-[var(--icon-8)] [&_button.vds-menu__item--destructive_svg]:flex-[0_0_auto] [&_button.vds-menu__item--destructive_svg]:text-current [&_button_span]:min-w-0 [&_button_span]:overflow-hidden [&_button_span]:text-ellipsis [&_button_span]:whitespace-nowrap"
         position={
           menu.anchor ? { kind: 'anchor', ...menu.anchor } : { kind: 'point', x: menu.x, y: menu.y }
         }

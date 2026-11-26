@@ -31,17 +31,17 @@ const RECENT_FILE_DISPLAY_LIMIT = 5
 /** Managed projects expose their library files below this canonical relative prefix. */
 const RESOURCE_PATH_PREFIX = 'resources/'
 const SEARCH_GROUP_CLASS =
-  'vds-search-group flex flex-col gap-[var(--vds-space-2)] [&+.vds-search-group]:mt-[var(--vds-space-3)]'
+  'vds-search-group flex flex-col gap-[var(--space-2)] [&+.vds-search-group]:mt-[var(--space-3)]'
 const SEARCH_ROW_CLASS =
-  'vds-search-row block w-full px-[var(--vds-space-2)] py-[var(--vds-global-search-row-padding-block)] border-0 rounded-[var(--vds-radius-4)] bg-transparent text-left cursor-pointer hover:bg-[var(--vds-bg-gray-hover-transparent)]'
+  'vds-search-row block w-full px-[var(--space-2)] py-[var(--global-search-row-padding-block)] border-0 rounded-[var(--radius-4)] bg-transparent text-left cursor-pointer hover:bg-[var(--bg-gray-hover-transparent)]'
 const SEARCH_ROW_TITLE_CLASS =
-  'vds-search-row-title block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]'
+  'vds-search-row-title block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-primary)]'
 const SEARCH_ROW_SUBTITLE_CLASS =
-  'vds-search-row-sub line-clamp-2 overflow-hidden text-ellipsis text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]'
+  'vds-search-row-sub line-clamp-2 overflow-hidden text-ellipsis text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-placeholder)]'
 const SEARCH_GROUP_HEADING_CLASS =
-  'vds-search-group-head flex items-center gap-[var(--vds-global-search-group-heading-gap)] px-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]'
+  'vds-search-group-head flex items-center gap-[var(--global-search-group-heading-gap)] px-[var(--space-2)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-placeholder)]'
 const SEARCH_HINT_CLASS =
-  'vds-search-hint px-[var(--vds-space-2)] py-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]'
+  'vds-search-hint px-[var(--space-2)] py-[var(--space-1)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-placeholder)]'
 
 /** 各域的展示信息（PRD「全局搜索」：资料库、文献库、对话）。图标与左侧活动栏一致。 */
 const DOMAIN_META: Record<string, { icon: LucideIcon }> = {
@@ -68,7 +68,7 @@ function Highlight({ text, keyword }: { text: string; keyword: string }): React.
     parts.push(
       <mark
         key={range.start}
-        className="vds-search-mark bg-transparent text-[var(--vds-text-highlight)]"
+        className="vds-search-mark bg-transparent text-[var(--text-highlight)]"
       >
         {text.slice(range.start, range.end)}
       </mark>
@@ -238,14 +238,14 @@ export function GlobalSearch(): React.JSX.Element {
     <div className="vds-modal-scrim" data-testid="global-search" ref={scrimRef}>
       <div className="vds-modal-backdrop" onClick={close} />
       <div
-        className={`vds-search-modal relative self-start mt-[var(--vds-global-search-panel-offset-top)] ${searchPanelClassName}`}
+        className={`vds-search-modal relative self-start mt-[var(--global-search-panel-offset-top)] ${searchPanelClassName}`}
       >
-        <label className="vds-search-field flex items-center gap-[var(--vds-space-2)] px-[var(--vds-space-4)] py-[var(--vds-space-3)] border-b border-[var(--vds-divider-menu)] text-[var(--vds-text-placeholder)] [&>.vds-field]:min-w-0 [&>.vds-field]:flex-1">
+        <label className="vds-search-field flex items-center gap-[var(--space-2)] px-[var(--space-4)] py-[var(--space-3)] border-b border-[var(--divider-menu)] text-[var(--text-placeholder)] [&>.vds-field]:min-w-0 [&>.vds-field]:flex-1">
           <Input
             ref={inputRef}
             autoFocus
             unstyled
-            className="!h-auto !min-h-0 !border-0 !p-0 bg-transparent text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)] placeholder:text-[var(--vds-text-placeholder)] focus:outline-none"
+            className="!h-auto !min-h-0 !border-0 !p-0 bg-transparent text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] font-[var(--fw-regular)] text-[var(--text-primary)] placeholder:text-[var(--text-placeholder)] focus:outline-none"
             placeholder={t(
               filesOnly ? 'search.project.filesPlaceholder' : 'search.project.placeholder'
             )}
@@ -259,7 +259,7 @@ export function GlobalSearch(): React.JSX.Element {
         </label>
 
         <div
-          className="vds-search-results min-h-0 flex-1 overflow-y-auto px-[var(--vds-space-3)]"
+          className="vds-search-results min-h-0 flex-1 overflow-y-auto px-[var(--space-3)]"
           data-testid="global-search-results"
           ref={resultsRef}
         >
@@ -285,11 +285,11 @@ export function GlobalSearch(): React.JSX.Element {
                     data-path={entry.path}
                     onClick={() => openRecentFile(entry)}
                   >
-                    <span className="flex min-w-0 items-center justify-between gap-[var(--vds-space-3)]">
+                    <span className="flex min-w-0 items-center justify-between gap-[var(--space-3)]">
                       <span className={`${SEARCH_ROW_TITLE_CLASS} min-w-0 flex-1`}>
                         {resourceFileName(entry.path)}
                       </span>
-                      <span className="shrink-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-6)]">
+                      <span className="shrink-0 text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-6)]">
                         {t('search.recent.openedAt', {
                           time: format.date(entry.openedAt, {
                             month: 'short',
@@ -374,7 +374,7 @@ export function GlobalSearch(): React.JSX.Element {
                   {hasMore && (
                     <Button
                       type="button"
-                      className="vds-search-more w-full justify-center border-0 bg-transparent text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-placeholder)] shadow-none"
+                      className="vds-search-more w-full justify-center border-0 bg-transparent text-[length:var(--font-body-lv1)] text-[var(--text-placeholder)] shadow-none"
                       data-testid={`search-more-${group.domain}`}
                       size="content"
                       variant="ghost"

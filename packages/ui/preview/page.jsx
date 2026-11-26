@@ -218,21 +218,21 @@ export function Preview({ sample, example, onOpenWebSource, collection } = {}) {
   ].filter((group) => visible.some((item) => (item.group ?? '缺少数据契约') === group))
   const renderEditor = (id) =>
     record && (
-      <div className="flex min-h-0 flex-1 flex-col gap-[var(--vds-space-3)] overflow-y-auto">
-        <label htmlFor={id} className="font-[var(--vds-fw-semibold)]">
+      <div className="flex min-h-0 flex-1 flex-col gap-[var(--space-3)] overflow-y-auto">
+        <label htmlFor={id} className="font-[var(--fw-semibold)]">
           {t('json')}
         </label>
         <p
           role="status"
           data-testid="preview-data-state"
-          className="m-0 text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]"
+          className="m-0 text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]"
         >
           {error ? t('invalid') : t('applied')}
         </p>
         {error && (
           <Alert tone="error" data-testid="preview-data-error">
             <AlertDescription>
-              <span className="m-0 block max-h-[var(--vds-preview-content-max-height)] overflow-auto whitespace-pre-wrap break-words">
+              <span className="m-0 block max-h-[var(--preview-content-max-height)] overflow-auto whitespace-pre-wrap break-words">
                 {error}
               </span>
             </AlertDescription>
@@ -249,7 +249,7 @@ export function Preview({ sample, example, onOpenWebSource, collection } = {}) {
           value={record.text}
           onChange={(event) => edit(event.target.value)}
           spellCheck={false}
-          className="min-h-[var(--vds-message-center-list-height)] flex-1 resize-none [font-family:var(--vds-font-code)]"
+          className="min-h-[var(--message-center-list-height)] flex-1 resize-none [font-family:var(--font-code)]"
         />
         <Collapsible>
           <CollapsibleTrigger asChild>
@@ -265,21 +265,21 @@ export function Preview({ sample, example, onOpenWebSource, collection } = {}) {
     )
   return (
     <div
-      className={`flex min-w-0 flex-col overflow-x-clip bg-[var(--vds-bg-page)] ${embedded ? 'h-full min-h-0' : 'h-dvh'}`}
+      className={`flex min-w-0 flex-col overflow-x-clip bg-[var(--bg-page)] ${embedded ? 'h-full min-h-0' : 'h-dvh'}`}
     >
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-[var(--vds-space-3)] border-b border-[var(--vds-border-default)] px-[var(--vds-space-6)] py-[var(--vds-space-4)]">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-[var(--space-3)] border-b border-[var(--border-default)] px-[var(--space-6)] py-[var(--space-4)]">
         {!embedded && (
           <div>
-            <h1 className="m-0 text-[length:var(--vds-font-title)] font-[var(--vds-fw-semibold)]">
+            <h1 className="m-0 text-[length:var(--font-title)] font-[var(--fw-semibold)]">
               官方 UI 实时预览
             </h1>
-            <p className="m-0 text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+            <p className="m-0 text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
               源码直连；自动发现 {exportCount} 个对话导出，{internal.length} 个仅内部使用，合并为{' '}
               {entries.length} 个入口；所有业务动作仅模拟
             </p>
           </div>
         )}
-        <div className="flex flex-wrap gap-[var(--vds-space-2)]">
+        <div className="flex flex-wrap gap-[var(--space-2)]">
           {!embedded && (
             <Button
               size="sm"
@@ -316,11 +316,11 @@ export function Preview({ sample, example, onOpenWebSource, collection } = {}) {
       )}
       {feedback && (
         <Alert role="status" data-testid="preview-feedback" className="shrink-0 !rounded-none">
-          <AlertDescription className="flex items-center justify-between gap-[var(--vds-space-2)]">
+          <AlertDescription className="flex items-center justify-between gap-[var(--space-2)]">
             <span
               tabIndex={0}
               aria-label={t('feedback')}
-              className="max-h-[var(--vds-space-12)] min-w-0 overflow-auto break-words"
+              className="max-h-[var(--space-12)] min-w-0 overflow-auto break-words"
             >
               {feedback}
             </span>
@@ -334,7 +334,7 @@ export function Preview({ sample, example, onOpenWebSource, collection } = {}) {
         {!embedded && (
           <nav
             aria-label="自动发现的对话卡片"
-            className="hidden w-[var(--vds-project-nav-width)] shrink-0 content-start gap-[var(--vds-space-3)] overflow-y-auto border-r border-[var(--vds-border-default)] p-[var(--vds-space-4)] md:grid"
+            className="hidden w-[var(--project-nav-width)] shrink-0 content-start gap-[var(--space-3)] overflow-y-auto border-r border-[var(--border-default)] p-[var(--space-4)] md:grid"
           >
             <Input
               aria-label="查找对话卡片"
@@ -346,9 +346,9 @@ export function Preview({ sample, example, onOpenWebSource, collection } = {}) {
               <section
                 key={group}
                 data-category={group}
-                className="grid min-w-0 gap-[var(--vds-space-1)]"
+                className="grid min-w-0 gap-[var(--space-1)]"
               >
-                <h2 className="my-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] text-[var(--vds-text-secondary)]">
+                <h2 className="my-[var(--space-2)] text-[length:var(--font-body-lv1)] font-[var(--fw-medium)] text-[var(--text-secondary)]">
                   {group}
                 </h2>
                 {visible
@@ -376,7 +376,7 @@ export function Preview({ sample, example, onOpenWebSource, collection } = {}) {
           </nav>
         )}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="flex shrink-0 flex-wrap items-center gap-[var(--vds-space-3)] border-b border-[var(--vds-border-default)] p-[var(--vds-space-4)]">
+          <div className="flex shrink-0 flex-wrap items-center gap-[var(--space-3)] border-b border-[var(--border-default)] p-[var(--space-4)]">
             {!embedded && (
               <div className="md:hidden">
                 <Select value={selected} onValueChange={choose}>
@@ -386,7 +386,7 @@ export function Preview({ sample, example, onOpenWebSource, collection } = {}) {
                   <SelectContent>
                     {groups.map((group) => (
                       <div role="group" aria-label={group} key={group}>
-                        <p className="m-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+                        <p className="m-[var(--space-2)] text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
                           {group}
                         </p>
                         {visible
@@ -402,7 +402,7 @@ export function Preview({ sample, example, onOpenWebSource, collection } = {}) {
                 </Select>
               </div>
             )}
-            <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-semibold)]">
+            <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-semibold)]">
               {label}
             </h2>
             {(entry?.sidebar || collection?.canvas) && (
@@ -433,7 +433,7 @@ export function Preview({ sample, example, onOpenWebSource, collection } = {}) {
                   <div
                     role="group"
                     aria-label={t('examples')}
-                    className="flex min-w-0 flex-1 flex-wrap gap-[var(--vds-space-2)]"
+                    className="flex min-w-0 flex-1 flex-wrap gap-[var(--space-2)]"
                   >
                     {grouped ? (
                       <Select
@@ -482,17 +482,17 @@ export function Preview({ sample, example, onOpenWebSource, collection } = {}) {
             <main
               ref={main}
               aria-label={t('effect')}
-              className="min-w-0 flex-1 overflow-y-auto p-[var(--vds-space-6)]"
+              className="min-w-0 flex-1 overflow-y-auto p-[var(--space-6)]"
             >
               <article
                 data-testid="preview-answer"
                 data-sample={selected}
                 className={
                   sidebarShown || canvasShown
-                    ? 'grid min-w-0 gap-[var(--vds-conversation-block-gap)]'
+                    ? 'grid min-w-0 gap-[var(--conversation-block-gap)]'
                     : compact
-                      ? 'mx-auto grid min-w-0 max-w-[var(--vds-floating-conversation-width)] gap-[var(--vds-conversation-block-gap)]'
-                      : 'mx-auto grid min-w-0 max-w-[var(--vds-conversation-content-width)] gap-[var(--vds-conversation-block-gap)]'
+                      ? 'mx-auto grid min-w-0 max-w-[var(--floating-conversation-width)] gap-[var(--conversation-block-gap)]'
+                      : 'mx-auto grid min-w-0 max-w-[var(--conversation-content-width)] gap-[var(--conversation-block-gap)]'
                 }
               >
                 {!entry || entry.missing ? (
@@ -516,17 +516,17 @@ export function Preview({ sample, example, onOpenWebSource, collection } = {}) {
                       data-testid={sidebarShown ? 'preview-host-detail' : undefined}
                       className={
                         sidebarShown
-                          ? 'grid min-w-0 gap-[var(--vds-space-3)] rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] bg-[var(--vds-surface-raised)] p-[var(--vds-space-4)]'
+                          ? 'grid min-w-0 gap-[var(--space-3)] rounded-[var(--radius-6)] border border-[var(--border-default)] bg-[var(--surface-raised)] p-[var(--space-4)]'
                           : 'min-w-0 max-w-full'
                       }
                     >
                       {sidebarShown && (
-                        <div className="flex min-w-0 items-start justify-between gap-[var(--vds-space-3)]">
+                        <div className="flex min-w-0 items-start justify-between gap-[var(--space-3)]">
                           <div className="min-w-0">
-                            <h3 className="m-0 text-[length:var(--vds-font-subhead)]">
+                            <h3 className="m-0 text-[length:var(--font-subhead)]">
                               {t('surface.workspace')}
                             </h3>
-                            <p className="m-0 text-[length:var(--vds-font-caption)] text-[var(--vds-text-secondary)]">
+                            <p className="m-0 text-[length:var(--font-caption)] text-[var(--text-secondary)]">
                               {t('surface.notice')}
                             </p>
                           </div>
@@ -551,7 +551,7 @@ export function Preview({ sample, example, onOpenWebSource, collection } = {}) {
                         </div>
                       </Boundary>
                     </div>
-                    <p className="m-0 text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+                    <p className="m-0 text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
                       {selected}
                       {entry.aliases.length > 0
                         ? t('aliases', { names: entry.aliases.join('、') })
@@ -564,7 +564,7 @@ export function Preview({ sample, example, onOpenWebSource, collection } = {}) {
             {record && !embedded && (
               <aside
                 aria-label="数据编辑器"
-                className="hidden w-[var(--vds-floating-conversation-width)] shrink-0 flex-col gap-[var(--vds-space-3)] overflow-y-auto border-l border-[var(--vds-border-default)] p-[var(--vds-space-4)] lg:flex"
+                className="hidden w-[var(--floating-conversation-width)] shrink-0 flex-col gap-[var(--space-3)] overflow-y-auto border-l border-[var(--border-default)] p-[var(--space-4)] lg:flex"
               >
                 {renderEditor('preview-json-sidebar')}
               </aside>
@@ -573,7 +573,7 @@ export function Preview({ sample, example, onOpenWebSource, collection } = {}) {
         </div>
       </div>
       <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
-        <DialogContent className="!flex h-[var(--vds-preview-editor-height)] !w-[var(--vds-preview-editor-width)] min-h-0 flex-col overflow-hidden">
+        <DialogContent className="!flex h-[var(--preview-editor-height)] !w-[var(--preview-editor-width)] min-h-0 flex-col overflow-hidden">
           <DialogTitle>{t('editorTitle')}</DialogTitle>
           <DialogDescription>{t('editorDescription')}</DialogDescription>
           {renderEditor('preview-json-dialog')}

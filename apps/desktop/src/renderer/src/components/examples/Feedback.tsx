@@ -204,10 +204,10 @@ function DialogSample({
   const [name, setName] = useState('')
   const [saved, setSaved] = useState(false)
   const width = {
-    sm: 'w-[min(var(--vds-dialog-width-sm),calc(100vw-var(--vds-dialog-viewport-inset)*2))]',
-    md: 'w-[min(var(--vds-dialog-width-md),calc(100vw-var(--vds-dialog-viewport-inset)*2))]',
-    lg: 'w-[min(var(--vds-dialog-width-lg),calc(100vw-var(--vds-dialog-viewport-inset)*2))]',
-    max: 'w-[min(var(--vds-dialog-width-max),calc(100vw-var(--vds-dialog-viewport-inset)*2))]',
+    sm: 'w-[min(var(--dialog-width-sm),calc(100vw-var(--dialog-viewport-inset)*2))]',
+    md: 'w-[min(var(--dialog-width-md),calc(100vw-var(--dialog-viewport-inset)*2))]',
+    lg: 'w-[min(var(--dialog-width-lg),calc(100vw-var(--dialog-viewport-inset)*2))]',
+    max: 'w-[min(var(--dialog-width-max),calc(100vw-var(--dialog-viewport-inset)*2))]',
   }[size]
   return (
     <Specimen centered title={t(MESSAGE_KEYS.scenes[scene])}>
@@ -239,7 +239,7 @@ function DialogSample({
             </UI.DialogDescription>
           </UI.DialogHeader>
           {scene === 'form' && (
-            <div className="grid gap-[var(--vds-space-4)]">
+            <div className="grid gap-[var(--space-4)]">
               <UI.Input
                 required
                 label={t('feedbackTemplate.projectName')}
@@ -250,7 +250,7 @@ function DialogSample({
             </div>
           )}
           {scene === 'detail' && (
-            <UI.ScrollArea className="max-h-[var(--vds-dialog-list-max-height)]">
+            <UI.ScrollArea className="max-h-[var(--dialog-list-max-height)]">
               <UI.Card>
                 <h3>{t('feedbackTemplate.skill')}</h3>
                 <p>{t('feedbackTemplate.skillDescription')}</p>
@@ -317,7 +317,7 @@ function OnboardingSample({
         )}
         visual={
           withImage ? (
-            <div className="grid min-h-[var(--vds-component-preview-height)] place-content-center justify-items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] border border-dashed border-[var(--vds-divider-default)] bg-[var(--vds-other-overlay-1)] p-[var(--vds-space-5)] text-[var(--vds-text-tertiary)]">
+            <div className="grid min-h-[var(--component-preview-height)] place-content-center justify-items-center gap-[var(--space-2)] rounded-[var(--radius-4)] border border-dashed border-[var(--divider-default)] bg-[var(--other-overlay-1)] p-[var(--space-5)] text-[var(--text-tertiary)]">
               <Image aria-hidden />
               <span>{t('feedbackTemplate.visual')}</span>
             </div>
@@ -369,15 +369,15 @@ function ToolbarSample({
   const divider = (
     <UI.Divider
       orientation="vertical"
-      className="!min-h-0 !self-center h-[var(--vds-icon-8)] !mx-[var(--vds-space-1)]"
+      className="!min-h-0 !self-center h-[var(--icon-8)] !mx-[var(--space-1)]"
     />
   )
   return (
-    <div className="grid min-w-0 justify-items-center gap-[var(--vds-space-4)]">
+    <div className="grid min-w-0 justify-items-center gap-[var(--space-4)]">
       {composition && (
         <p>
           {t('feedbackTemplate.selectionLead')}{' '}
-          <mark className="bg-[var(--vds-notice-light-bg-active)] text-[var(--vds-text-primary)]">
+          <mark className="bg-[var(--notice-light-bg-active)] text-[var(--text-primary)]">
             {t('feedbackTemplate.selection')}
           </mark>
         </p>
@@ -451,7 +451,7 @@ function PopoverSample({
       size={translation ? 'expanded' : 'compact'}
     >
       <div
-        className={`grid h-screen justify-items-center ${!open ? 'place-items-center' : PLACEMENTS[arrow].side === 'top' ? 'content-end pb-[var(--vds-space-2)]' : PLACEMENTS[arrow].side === 'left' || PLACEMENTS[arrow].side === 'right' ? 'content-center' : 'content-start pt-[var(--vds-space-2)]'}`}
+        className={`grid h-screen justify-items-center ${!open ? 'place-items-center' : PLACEMENTS[arrow].side === 'top' ? 'content-end pb-[var(--space-2)]' : PLACEMENTS[arrow].side === 'left' || PLACEMENTS[arrow].side === 'right' ? 'content-center' : 'content-start pt-[var(--space-2)]'}`}
       >
         <UI.Popover open={open} onOpenChange={setOpen}>
           <UI.PopoverTrigger asChild>
@@ -462,10 +462,10 @@ function PopoverSample({
           <UI.PopoverContent
             {...PLACEMENTS[arrow]}
             arrow={arrow !== 'none'}
-            className="w-[var(--vds-dialog-width-sm)] max-w-[calc(100vw-var(--vds-space-4))] !px-[var(--vds-space-4)] !py-[var(--vds-space-3)] font-[var(--vds-fw-regular)]"
+            className="w-[var(--dialog-width-sm)] max-w-[calc(100vw-var(--space-4))] !px-[var(--space-4)] !py-[var(--space-3)] font-[var(--fw-regular)]"
           >
-            <div className="grid gap-[var(--vds-space-3)]">
-              <div className="flex items-center justify-between gap-[var(--vds-space-3)]">
+            <div className="grid gap-[var(--space-3)]">
+              <div className="flex items-center justify-between gap-[var(--space-3)]">
                 <span>
                   {t(
                     translation ? 'feedbackTemplate.translation' : 'feedbackTemplate.scenes.popover'
@@ -484,7 +484,7 @@ function PopoverSample({
               {translation ? (
                 <>
                   <UI.Divider className="!m-0" />
-                  <div className="flex items-center gap-[var(--vds-space-4)]">
+                  <div className="flex items-center gap-[var(--space-4)]">
                     <UI.Label htmlFor="feedback-translation">
                       {t('feedbackTemplate.fullTranslation')}
                     </UI.Label>
@@ -494,7 +494,7 @@ function PopoverSample({
                       onCheckedChange={setEnabled}
                     />
                   </div>
-                  <div className="flex items-center gap-[var(--vds-space-4)]">
+                  <div className="flex items-center gap-[var(--space-4)]">
                     <UI.Label htmlFor="feedback-automatic">
                       {t('feedbackTemplate.automatic')}
                     </UI.Label>
@@ -505,7 +505,7 @@ function PopoverSample({
                       onCheckedChange={setAutomatic}
                     />
                   </div>
-                  <div className="flex items-center gap-[var(--vds-space-2)]">
+                  <div className="flex items-center gap-[var(--space-2)]">
                     <UI.Label>{t('feedbackTemplate.language')}</UI.Label>
                     <UI.Select disabled={!enabled} defaultValue="zh">
                       <UI.SelectTrigger aria-label={t('feedbackTemplate.language')}>
@@ -519,7 +519,7 @@ function PopoverSample({
                   </div>
                 </>
               ) : (
-                <p className="m-0 text-[var(--vds-text-secondary)]">{t('sheet.content')}</p>
+                <p className="m-0 text-[var(--text-secondary)]">{t('sheet.content')}</p>
               )}
             </div>
           </UI.PopoverContent>
@@ -606,7 +606,7 @@ export function FeedbackSample({
         value={64}
         shape={scene === 'ring' ? 'circle' : 'line'}
         indeterminate={scene === 'ring' || scene === 'indeterminate'}
-        className={scene === 'ring' ? 'size-[var(--vds-icon-10)]' : undefined}
+        className={scene === 'ring' ? 'size-[var(--icon-10)]' : undefined}
       />
     )
   if (kind === 'avatar')
@@ -647,19 +647,15 @@ export function FeedbackSample({
   if (kind === 'hover-card')
     return (
       <Specimen title={t('feedbackTemplate.scenes.hover')} size="compact">
-        <div className="grid min-h-[var(--vds-component-preview-height)] content-start justify-items-center pt-[var(--vds-space-2)]">
+        <div className="grid min-h-[var(--component-preview-height)] content-start justify-items-center pt-[var(--space-2)]">
           <UI.HoverCard defaultOpen>
             <UI.HoverCardTrigger asChild>
               <UI.Button variant="link">{t('feedbackTemplate.profileHandle')}</UI.Button>
             </UI.HoverCardTrigger>
-            <UI.HoverCardContent className="grid gap-[var(--vds-space-2)] !p-[var(--vds-space-4)] max-w-[calc(100vw-var(--vds-space-4))] font-[var(--vds-fw-regular)]">
-              <span className="font-[var(--vds-fw-medium)]">
-                {t('feedbackTemplate.profileHandle')}
-              </span>
+            <UI.HoverCardContent className="grid gap-[var(--space-2)] !p-[var(--space-4)] max-w-[calc(100vw-var(--space-4))] font-[var(--fw-regular)]">
+              <span className="font-[var(--fw-medium)]">{t('feedbackTemplate.profileHandle')}</span>
               <p className="m-0">{t('feedbackTemplate.welcomeDescription')}</p>
-              <span className="text-[var(--vds-text-tertiary)]">
-                {t('feedbackTemplate.metadata')}
-              </span>
+              <span className="text-[var(--text-tertiary)]">{t('feedbackTemplate.metadata')}</span>
             </UI.HoverCardContent>
           </UI.HoverCard>
         </div>
@@ -667,7 +663,7 @@ export function FeedbackSample({
     )
   if (kind === 'tooltip')
     return (
-      <div className="grid min-h-[var(--vds-component-preview-height)] content-end justify-items-center pb-[var(--vds-space-3)]">
+      <div className="grid min-h-[var(--component-preview-height)] content-end justify-items-center pb-[var(--space-3)]">
         <UI.TooltipProvider>
           <UI.Tooltip defaultOpen portalled={false}>
             <UI.TooltipTrigger asChild>
@@ -692,23 +688,21 @@ function LoadingSample({ scene, size }: { scene: FeedbackScene; size: 'sm' | 'md
   if (scene === 'skeleton')
     return (
       <div
-        className={`grid gap-[var(--vds-space-3)] ${size === 'sm' ? '[--vds-feedback-skeleton:var(--vds-loading-skeleton-sm)]' : '[--vds-feedback-skeleton:var(--vds-loading-skeleton-md)]'}`}
+        className={`grid gap-[var(--space-3)] ${size === 'sm' ? '[--feedback-skeleton:var(--loading-skeleton-sm)]' : '[--feedback-skeleton:var(--loading-skeleton-md)]'}`}
       >
-        <UI.Skeleton height="var(--vds-feedback-skeleton)" width="80%" />
-        <UI.Skeleton height="var(--vds-feedback-skeleton)" />
-        <UI.Skeleton height="var(--vds-feedback-skeleton)" width="60%" />
+        <UI.Skeleton height="var(--feedback-skeleton)" width="80%" />
+        <UI.Skeleton height="var(--feedback-skeleton)" />
+        <UI.Skeleton height="var(--feedback-skeleton)" width="60%" />
       </div>
     )
   return (
     <div
-      className={`flex items-center justify-center font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)] ${scene === 'vertical' ? 'flex-col gap-[var(--vds-loading-gap-vertical)]' : 'gap-[var(--vds-loading-gap-horizontal)]'} ${size === 'sm' ? 'text-[length:var(--vds-loading-font-sm)] leading-[var(--vds-loading-line-sm)]' : 'text-[length:var(--vds-loading-font-md)] leading-[var(--vds-loading-line-md)]'}`}
+      className={`flex items-center justify-center font-[var(--fw-regular)] text-[var(--text-secondary)] ${scene === 'vertical' ? 'flex-col gap-[var(--loading-gap-vertical)]' : 'gap-[var(--loading-gap-horizontal)]'} ${size === 'sm' ? 'text-[length:var(--loading-font-sm)] leading-[var(--loading-line-sm)]' : 'text-[length:var(--loading-font-md)] leading-[var(--loading-line-md)]'}`}
     >
       <UI.Spinner
         size={size}
         className={
-          size === 'sm'
-            ? '!size-[var(--vds-loading-icon-sm)]'
-            : '!size-[var(--vds-loading-icon-md)]'
+          size === 'sm' ? '!size-[var(--loading-icon-sm)]' : '!size-[var(--loading-icon-md)]'
         }
       />
       {scene !== 'icon' && <span>{t('feedbackTemplate.loading')}</span>}
@@ -793,7 +787,7 @@ export function FeedbackScenes({
         />
       )}
       {kind === 'popover' && (
-        <div className="flex min-w-0 items-center gap-[var(--vds-space-2)]">
+        <div className="flex min-w-0 items-center gap-[var(--space-2)]">
           <UI.Label>{t('feedbackTemplate.controls.arrow')}</UI.Label>
           <UI.Select
             size="sm"
@@ -856,7 +850,7 @@ export function FeedbackScenes({
     }
   })
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-5)]" data-testid="feedback-scenes">
+    <div className="grid min-w-0 gap-[var(--space-5)]" data-testid="feedback-scenes">
       {kind === 'loading' || kind === 'alert' || kind === 'alert-dialog' ? (
         <>
           {' '}
@@ -899,7 +893,7 @@ export function FeedbackScenes({
           </ExampleCategories>
         </>
       ) : (
-        <div className="grid min-w-0 gap-[var(--vds-space-4)]">
+        <div className="grid min-w-0 gap-[var(--space-4)]">
           {' '}
           <ExampleControls
             onReset={() => {
@@ -951,7 +945,7 @@ export function FeedbackComposition({
   const [loading, setLoading] = useState(true)
   if (scene === 'overlay')
     return (
-      <div className="grid gap-[var(--vds-space-3)]">
+      <div className="grid gap-[var(--space-3)]">
         <UI.Button
           className="justify-self-center"
           variant="outline"
@@ -959,7 +953,7 @@ export function FeedbackComposition({
         >
           {t(loading ? 'feedbackTemplate.hideOverlay' : 'feedbackTemplate.showOverlay')}
         </UI.Button>
-        <div className="relative min-h-[var(--vds-component-preview-height)]">
+        <div className="relative min-h-[var(--component-preview-height)]">
           <UI.Card>{t('theme.workspace')}</UI.Card>
           <UI.LoadingOverlay visible={loading} label={t('feedbackTemplate.loading')} />
         </div>

@@ -468,14 +468,14 @@ export function CsvDocument(props: Props): React.JSX.Element {
             cell: (row, column, scale) => ({
               text: data.cells[row - 1 - data.window.row]?.[column - 1 - data.window.column] ?? '',
               style: {
-                color: 'var(--vds-text-primary)',
-                backgroundColor: 'var(--vds-bg-component)',
-                borderRight: '1px solid var(--vds-divider-default)',
-                borderBottom: '1px solid var(--vds-divider-default)',
-                padding: '0 var(--vds-space-2)',
+                color: 'var(--text-primary)',
+                backgroundColor: 'var(--bg-component)',
+                borderRight: '1px solid var(--divider-default)',
+                borderBottom: '1px solid var(--divider-default)',
+                padding: '0 var(--space-2)',
                 whiteSpace: 'nowrap',
                 lineHeight: 'normal',
-                fontSize: `calc(var(--vds-font-body-lv1) * ${scale})`,
+                fontSize: `calc(var(--font-body-lv1) * ${scale})`,
               },
             }),
             window: (box) => {
@@ -572,7 +572,7 @@ export function CsvDocument(props: Props): React.JSX.Element {
   const editorElement = (positions: GridPositions): React.ReactNode =>
     editor && (
       <div
-        className="absolute z-[var(--vds-z-local-control)] bg-[var(--vds-bg-component)]"
+        className="absolute z-[var(--z-local-control)] bg-[var(--bg-component)]"
         style={{
           left: positions.columns[editor.point.column - 1] + ROW_HEADER_WIDTH,
           top: positions.rows[editor.point.row - 1] + DEFAULT_ROW_HEIGHT,
@@ -596,7 +596,7 @@ export function CsvDocument(props: Props): React.JSX.Element {
           })}
           value={editor.value}
           rows={Math.max(1, editor.value.split('\n').length)}
-          className="min-h-0 resize-none rounded-none px-[var(--vds-space-2)] py-0"
+          className="min-h-0 resize-none rounded-none px-[var(--space-2)] py-0"
           onFocus={(event) => {
             if (editor.value === editor.original) event.currentTarget.select()
           }}
@@ -665,7 +665,7 @@ export function CsvDocument(props: Props): React.JSX.Element {
         />
       )}
       {!model ? (
-        <div className="p-[var(--vds-space-4)]">
+        <div className="p-[var(--space-4)]">
           {failure ? (
             <Button
               onClick={() => {

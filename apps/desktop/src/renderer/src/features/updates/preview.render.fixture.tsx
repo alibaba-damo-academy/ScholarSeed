@@ -76,8 +76,8 @@ createRoot(document.getElementById('root')!).render(
         <DialogContent
           aria-label="Settings"
           hideCloseButton
-          className="!z-[var(--vds-z-modal)]"
-          overlayClassName="!z-[var(--vds-z-overlay)]"
+          className="!z-[var(--z-modal)]"
+          overlayClassName="!z-[var(--z-overlay)]"
         >
           <PreviewUpdates
             state={{

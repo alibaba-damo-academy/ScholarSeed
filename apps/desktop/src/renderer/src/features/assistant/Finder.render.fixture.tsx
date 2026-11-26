@@ -18,7 +18,7 @@ function Probe(): React.JSX.Element {
   const [open, setOpen] = React.useState(false)
   return (
     <div ref={boundary}>
-      <header className="flex h-[var(--vds-workbench-header-height)] items-center gap-[var(--vds-space-2)]">
+      <header className="flex h-[var(--workbench-header-height)] items-center gap-[var(--space-2)]">
         <span>Conversation</span>
         <div ref={setTarget} data-testid="header-slot" className="min-w-0 flex-1" />
         <Button onClick={() => setOpen(true)}>Find</Button>
