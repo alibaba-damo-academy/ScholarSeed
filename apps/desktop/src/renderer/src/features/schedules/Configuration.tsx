@@ -51,6 +51,7 @@ import {
   DropdownMenuTrigger,
   IconButton,
   Input,
+  ScrollArea,
 } from '../../components/ui'
 import type { ScheduleExecution } from './model'
 
@@ -355,101 +356,115 @@ export function Configuration({
           }}
         />
       </div>
-      {localAttachments.length > 0 && (
-        <div
-          data-testid="schedule-references"
-          className="flex min-w-0 flex-wrap gap-[var(--space-2)]"
+      {(localAttachments.length > 0 || attachmentContexts.length > 0) && (
+        <ScrollArea
+          className="min-w-0 [--scroll-area-horizontal-fade:var(--bg-white-default)]"
+          orientation="horizontal"
+          horizontalControls={{
+            previous: assistantText('attachments.scrollPrevious'),
+            next: assistantText('attachments.scrollNext'),
+          }}
+          viewportClassName="![scrollbar-width:none] [&::-webkit-scrollbar]:!hidden"
+          data-testid="schedule-attachment-tray"
         >
-          <DraftAttachments
-            refs={localAttachments.map((entry) =>
-              entry.type === 'file' && localPreviews.current.has(entry.id)
-                ? { ...entry, localSource: { imagePreview: localPreviews.current.get(entry.id) } }
-                : entry
-            )}
-            onRemove={
-              disabled
-                ? undefined
-                : (index) => {
-                    const entry = localAttachments[index]
-                    localPreviews.current.delete(entry.id)
-                    onChange({
-                      ...value,
-                      references: value.references.filter((item) => item !== entry),
-                    })
+          <div className="flex w-max min-w-full flex-nowrap items-center gap-[var(--composer-attachment-gap)] py-[var(--space-1)] pr-[var(--space-1)]">
+            {localAttachments.length > 0 && (
+              <div data-testid="schedule-references" className="contents">
+                <DraftAttachments
+                  refs={localAttachments.map((entry) =>
+                    entry.type === 'file' && localPreviews.current.has(entry.id)
+                      ? {
+                          ...entry,
+                          localSource: { imagePreview: localPreviews.current.get(entry.id) },
+                        }
+                      : entry
+                  )}
+                  onRemove={
+                    disabled
+                      ? undefined
+                      : (index) => {
+                          const entry = localAttachments[index]
+                          localPreviews.current.delete(entry.id)
+                          onChange({
+                            ...value,
+                            references: value.references.filter((item) => item !== entry),
+                          })
+                        }
                   }
-            }
-          />
-        </div>
-      )}
-      {attachmentContexts.length > 0 && (
-        <div
-          className="flex min-w-0 flex-wrap gap-[var(--space-2)]"
-          data-testid="schedule-context-files"
-        >
-          {attachmentContexts.map((entry) => {
-            const key = `${entry.kind}:${entry.source_id}`
-            const remove = disabled
-              ? undefined
-              : () =>
-                  onChange({
-                    ...value,
-                    contexts: value.contexts.filter((item) => item !== entry),
-                  })
-            if (entry.kind === 'literature')
-              return (
-                <LiteratureAttachment
-                  key={key}
-                  id={entry.source_id}
-                  referenceId={key}
-                  title={entry.label}
-                  initialFileName={entry.display_file_name}
-                  onRemove={remove}
                 />
-              )
-            if (entry.kind === 'resource')
-              return (
-                <AttachmentList
-                  key={key}
-                  layout="contents"
-                  sourceLabel={assistantText('queue.kinds.resource')}
-                  refs={[{ type: 'file', id: key, path: entry.source_id, title: entry.label }]}
-                  onRemove={remove}
-                />
-              )
-            if (entry.kind === 'dir')
-              return (
-                <ReferenceAttachment
-                  key={key}
-                  title={entry.label}
-                  icon={<Icon name="folder" size={12} />}
-                  label={entry.label}
-                  suffix={assistantText('panel.directoryOnDemand')}
-                  closeLabel={assistantText('panel.remove', { name: entry.label })}
-                  onClose={remove}
-                />
-              )
-            return (
-              <DraftAttachments
-                key={key}
-                sourceLabel={assistantText('queue.kinds.resource')}
-                refs={[
-                  {
-                    type: 'file',
-                    id: entry.source_id,
-                    path: entry.source_id,
-                    title: entry.label,
-                    previewSource: {
-                      kind: 'project',
-                      project: entry.project_id ?? project.id,
-                      path: entry.source_id,
-                    },
-                  },
-                ]}
-                onRemove={remove}
-              />
-            )
-          })}
-        </div>
+              </div>
+            )}
+            {attachmentContexts.length > 0 && (
+              <div className="contents" data-testid="schedule-context-files">
+                {attachmentContexts.map((entry) => {
+                  const key = `${entry.kind}:${entry.source_id}`
+                  const remove = disabled
+                    ? undefined
+                    : () =>
+                        onChange({
+                          ...value,
+                          contexts: value.contexts.filter((item) => item !== entry),
+                        })
+                  if (entry.kind === 'literature')
+                    return (
+                      <LiteratureAttachment
+                        key={key}
+                        id={entry.source_id}
+                        referenceId={key}
+                        title={entry.label}
+                        initialFileName={entry.display_file_name}
+                        onRemove={remove}
+                      />
+                    )
+                  if (entry.kind === 'resource')
+                    return (
+                      <AttachmentList
+                        key={key}
+                        layout="contents"
+                        sourceLabel={assistantText('queue.kinds.resource')}
+                        refs={[
+                          { type: 'file', id: key, path: entry.source_id, title: entry.label },
+                        ]}
+                        onRemove={remove}
+                      />
+                    )
+                  if (entry.kind === 'dir')
+                    return (
+                      <ReferenceAttachment
+                        key={key}
+                        title={entry.label}
+                        icon={<Icon name="folder" size={12} />}
+                        label={entry.label}
+                        suffix={assistantText('panel.directoryOnDemand')}
+                        closeLabel={assistantText('panel.remove', { name: entry.label })}
+                        onClose={remove}
+                      />
+                    )
+                  return (
+                    <DraftAttachments
+                      key={key}
+                      sourceLabel={assistantText('queue.kinds.resource')}
+                      refs={[
+                        {
+                          type: 'file',
+                          id: entry.source_id,
+                          path: entry.source_id,
+                          title: entry.label,
+                          previewSource: {
+                            kind: 'project',
+                            project: entry.project_id ?? project.id,
+                            path: entry.source_id,
+                          },
+                        },
+                      ]}
+                      onRemove={remove}
+                    />
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        </ScrollArea>
       )}
       <ComposerEditor
         inputRef={input}
