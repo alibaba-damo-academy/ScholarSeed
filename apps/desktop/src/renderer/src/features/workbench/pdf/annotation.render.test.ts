@@ -32,6 +32,7 @@ test('annotation list edits and comments locally; point comments never offer sou
       import {PdfAnnotations} from './src/renderer/src/features/workbench/pdf/Annotations'
       import {PdfAnnotation} from './src/renderer/src/features/workbench/pdf/Annotation'
       import {PdfCommentDraft} from './src/renderer/src/features/workbench/pdf/Annotation'
+      import {Button, ScrollArea} from './src/renderer/src/components/ui'
       window.changes = []; window.contexts = []; window.saves = []; window.cancelled = 0; window.focusedMarks = [];
       const initial = [
         {id:'text', style:'highlight', page:1, text:'Source line one\\nSource line two\\nSource line three\\nSource line four\\nSource line five\\nSource line six', quads:[[.1,.1,.2,.2]],color:'yellow',anchor_state:'anchored'},
@@ -41,6 +42,31 @@ test('annotation list edits and comments locally; point comments never offer sou
         const [marks,setMarks]=useState(initial); const [comments,setComments]=useState([{id:'p-comment',mark_id:'point',body:'user feedback'}]);
         const [saving,setSaving]=useState(false); window.setSaving=setSaving;
         const [results,setResults]=useState<Record<string,React.ComponentProps<typeof PdfAnnotation>['result']>>({});
+        window.showLongExplanation = () => setResults({text: {
+          kind: 'selection_explanation',
+          panel: (
+            <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+              <ScrollArea
+                className="min-h-0 max-h-[var(--vds-pdf-selection-result-max-height)]"
+                viewportProps={{'data-testid': 'long-explanation-scroll'}}
+              >
+                <div className="min-w-0 max-w-full [overflow-wrap:anywhere]" data-testid="long-explanation-text">
+                  {Array.from({length: 40}, (_, index) => (
+                    <p key={index}>
+                      {'Long PDF explanation with a complete final sentence. '.repeat(20)}
+                      {index === 39 ? 'FINAL SENTENCE' : ''}
+                    </p>
+                  ))}
+                </div>
+              </ScrollArea>
+              <div className="flex shrink-0 flex-wrap justify-end">
+                <Button data-testid="long-explanation-add" onClick={() => window.contexts.push('explanation')}>
+                  Add explanation
+                </Button>
+              </div>
+            </section>
+          )
+        }});
         window.replaceSource = text => setMarks(current => current.map(mark => mark.id === 'text' ? {...mark, text} : mark));
         window.currentComments = comments;
         window.addSecondComment = () => setComments(current => [...current,{id:'second',mark_id:'text',body:'second comment'}]);
@@ -649,6 +675,33 @@ test('annotation list edits and comments locally; point comments never offer sou
       .getByRole('button', { name: translate('pdfAnnotation.saveComment'), exact: true })
       .click()
     assert.equal(await page.evaluate(() => Reflect.get(window, 'cancelled')), 1)
+    await edit(cards.first())
+    await page.evaluate(() => Reflect.get(window, 'showLongExplanation')())
+    for (const width of [1280, 640, 360]) {
+      await page.setViewportSize({ width, height: 720 })
+      const inspector = page.getByTestId('pdf-annotation-inspector-text')
+      const body = page.getByTestId('long-explanation-text')
+      await expect(body).toBeVisible()
+      assert.equal(
+        await inspector.evaluate((element) => element.scrollWidth <= element.clientWidth + 1),
+        true
+      )
+      const bounds = await inspector.boundingBox()
+      const content = await body.boundingBox()
+      assert.ok(bounds && content && content.x + content.width <= bounds.x + bounds.width + 1)
+      const add = page.getByTestId('long-explanation-add')
+      await expect(add).toBeInViewport()
+      await page.getByTestId('long-explanation-scroll').evaluate((element) => {
+        element.scrollTop = element.scrollHeight
+      })
+      await expect(body.getByText(/FINAL SENTENCE/)).toBeInViewport()
+      await add.click()
+    }
+    assert.deepEqual((await page.evaluate(() => Reflect.get(window, 'contexts'))).slice(-3), [
+      'explanation',
+      'explanation',
+      'explanation',
+    ])
     assert.deepEqual(errors, [])
   } finally {
     await browser.close()

@@ -116,7 +116,7 @@ export function PdfAnnotation({
 
   return (
     <section
-      className="w-max max-w-full max-h-[var(--vds-pdf-annotation-max-height)] overflow-x-hidden overflow-y-auto overscroll-contain"
+      className="flex w-max min-w-0 max-w-[var(--vds-popover-available-width)] max-h-[var(--vds-pdf-annotation-max-height)] flex-col overflow-x-hidden overflow-y-auto overscroll-contain"
       data-testid={`pdf-annotation-inspector-${mark.id}`}
       onMouseUp={(event) => event.stopPropagation()}
       onFocusCapture={(event) => {
@@ -129,7 +129,7 @@ export function PdfAnnotation({
     >
       <div
         data-testid="pdf-annotation-actions"
-        className="flex flex-nowrap items-center gap-[var(--vds-space-half)] overflow-x-auto px-[var(--vds-space-3)] py-[var(--vds-space-2)]"
+        className="flex shrink-0 flex-nowrap items-center gap-[var(--vds-space-half)] overflow-x-auto px-[var(--vds-space-3)] py-[var(--vds-space-2)]"
       >
         <PdfSelectionActions>
           <PdfTools

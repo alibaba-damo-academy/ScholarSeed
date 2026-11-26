@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime
 
+from service.memory.persistence.artifacts import MemoryFileConflict
 from service.memory.service.documents import DIMENSION_FILES
 from service.platform.memory import MEMORY_GLOBAL_NAMESPACE, project_memory_namespace
 
@@ -29,7 +30,15 @@ def session_group(service, owner, session_id, project_id=None):
 
 def library_group(service, owner, project=None):
     namespace = project_memory_namespace(project.id) if project else MEMORY_GLOBAL_NAMESPACE
-    snapshot = service.documents.synchronize(owner, namespace)
+    group = {
+        "id": project.id if project else MEMORY_GLOBAL_NAMESPACE,
+        "scope": "project" if project else "global",
+        "name": project.name if project else "",
+    }
+    try:
+        snapshot = service.documents.synchronize(owner, namespace)
+    except (MemoryFileConflict, OSError):
+        return {**group, "path": "", "entries": [], "files": [], "unavailable": True}
     revision = snapshot["revision"]
     rows = service.documents.entries(snapshot)
     batches = [
@@ -90,10 +99,9 @@ def library_group(service, owner, project=None):
             }
         )
     return {
-        "id": project.id if project else MEMORY_GLOBAL_NAMESPACE,
-        "scope": "project" if project else "global",
-        "name": project.name if project else "",
+        **group,
         "path": str(directory) + "/",
         "entries": entries,
         "files": documents,
+        **({"unavailable": True} if any(f["status"] == "unreadable" for f in documents) else {}),
     }

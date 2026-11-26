@@ -4,9 +4,10 @@ import { MarkdownContent } from '../primitive/Markdown'
 import { Formula } from '../primitive/Formula'
 import { Plot } from '../primitive/Plot'
 import { Tabulation } from '../primitive/Tabulation'
-import { Button, Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../ui'
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../ui'
 import previewFirst from '../../assets/banner2.webp'
 import previewSecond from '../../assets/banner3.webp'
+import structureFigure from '../../assets/papers/alphafold.png'
 import {
   upstreamCollection,
   upstreamEntries,
@@ -14,7 +15,14 @@ import {
 import { chartExamples } from '../../../../../../../packages/ui/preview/samples/charts.mjs'
 import { CitationSample } from './Citations'
 import { ExampleNavigationContext } from './context'
-import { Scene, instanceCode, type SceneReference } from './Scene'
+import { instanceCode, type SceneReference } from './Scene'
+import {
+  bilingualTitle,
+  ExampleCategories,
+  ExampleCompositions,
+  ExampleControls,
+  ExampleGrid,
+} from './Example'
 import { markdownTypes, type MarkdownKind, type MarkdownVariant } from './prose'
 
 const SAMPLE_CITATION = 'https://example.org/research'
@@ -74,9 +82,11 @@ function TableCitations(): JSX.Element {
 export function MarkdownSample({
   kind,
   scene,
+  text,
 }: {
   kind: MarkdownKind
   scene?: string
+  text?: string
 }): JSX.Element {
   const { t } = useTranslation('examples')
   const navigation = useContext(ExampleNavigationContext)
@@ -116,12 +126,18 @@ export function MarkdownSample({
   return (
     <div className="min-w-0" data-testid="markdown-sample">
       <MarkdownContent
-        text={selected.textKey ? t(selected.textKey) : ''}
+        text={text ?? (selected.textKey ? t(selected.textKey) : '')}
         math
         onCopy={navigation?.writeCode}
         onOpenExternal={ignoreOpen}
         onOpenSessionFile={ignoreOpen}
-        resolveImage={(path) => (path.endsWith('banner3.webp') ? previewSecond : previewFirst)}
+        resolveImage={(path) =>
+          path.endsWith('structure-figure.png')
+            ? structureFigure
+            : path.endsWith('banner3.webp')
+              ? previewSecond
+              : previewFirst
+        }
         citationUrls={selected.citationScene ? [SAMPLE_CITATION] : undefined}
         renderCitation={
           selected.citationScene
@@ -141,46 +157,115 @@ export function MarkdownScenes({
   kind,
   reference,
 }: {
-  kind: MarkdownKind
+  kind?: MarkdownKind
   reference?: SceneReference
 }): JSX.Element {
   const { t } = useTranslation('examples')
-  const definition = markdownTypes.find((item) => item.id === kind) ?? markdownTypes[0]
-  const [scene, setScene] = useState<string>(definition.scenes[0].id)
   const [revision, setRevision] = useState(0)
-  const selected = definition.scenes.find((item) => item.id === scene) ?? definition.scenes[0]
-  const code = instanceCode('MarkdownSample', './Markdown', { kind, scene })
+  const [category, setCategory] = useState<MarkdownKind>(kind ?? 'text')
+  const scenes = (markdownTypes.find((item) => item.id === category) ?? markdownTypes[0]).scenes
   return (
-    <Scene
-      code={code}
-      label={t(selected.labelKey)}
-      description={t(selected.descriptionKey)}
-      reference={reference}
-      onReset={() => setRevision((value) => value + 1)}
-      testId="markdown-scene"
-      controls={
-        definition.scenes.length > 1 ? (
-          <div
-            role="group"
-            aria-label={t('markdownExamples.sceneLabel')}
-            className="flex flex-wrap items-center gap-[var(--vds-space-2)]"
-          >
-            {definition.scenes.map((item) => (
-              <Button
-                key={item.id}
-                size="sm"
-                variant={scene === item.id ? 'primary' : 'outline'}
-                aria-pressed={scene === item.id}
-                onClick={() => setScene(item.id)}
-              >
-                {t(item.labelKey)}
-              </Button>
-            ))}
-          </div>
-        ) : null
-      }
-    >
-      <MarkdownSample key={`${kind}-${scene}-${revision}`} kind={kind} scene={scene} />
-    </Scene>
+    <div className="grid min-w-0 gap-[var(--vds-space-8)]">
+      <ExampleCategories
+        label={t('contextExamples.categories')}
+        value={category}
+        wrap
+        options={markdownTypes.map((item) => ({ value: item.id, label: t(item.labelKey) }))}
+        onChange={(value) => setCategory(value as MarkdownKind)}
+      >
+        <ExampleControls
+          onReset={() => {
+            setCategory(kind ?? 'text')
+            setRevision((value) => value + 1)
+          }}
+        />
+        <ExampleGrid
+          examples={scenes.map((item) => {
+            const title = bilingualTitle(t(item.labelKey), t(item.labelKey, { lng: 'en' }))
+            const code = instanceCode('MarkdownSample', './Markdown', {
+              kind: category,
+              scene: item.id,
+            })
+            return {
+              id: item.id,
+              title,
+              description: t(item.descriptionKey),
+              code,
+              wide: true,
+              reference: reference?.(() => [title], code),
+              preview: (
+                <MarkdownSample
+                  key={`${category}-${item.id}-${revision}`}
+                  kind={category}
+                  scene={item.id}
+                />
+              ),
+            }
+          })}
+        />
+      </ExampleCategories>
+      <ExampleCompositions
+        examples={[
+          {
+            id: 'research-report',
+            title: t('markdownExamples.composition.title'),
+            description: t('markdownExamples.composition.description'),
+            code: instanceCode('MarkdownComposition', './Markdown', {}),
+            fullWidth: true,
+            preview: <MarkdownComposition key={revision} />,
+          },
+        ]}
+      />
+    </div>
+  )
+}
+
+export function MarkdownComposition(): JSX.Element {
+  const { t } = useTranslation('examples')
+  return (
+    <article data-testid="markdown-composition" className="grid min-w-0 gap-[var(--vds-space-6)]">
+      {markdownTypes.map((item) => (
+        <section
+          key={item.id}
+          data-markdown-type={item.id}
+          className="grid min-w-0 gap-[var(--vds-space-3)]"
+        >
+          <h3 className="m-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-secondary)]">
+            {t(item.labelKey)}
+          </h3>
+          {item.id === 'charts' ? (
+            <Plot
+              title={t('markdownExamples.composition.chartTitle')}
+              notes={t('markdownExamples.composition.description')}
+              model={{
+                kind: 'bar',
+                x: 0,
+                y: [1],
+                dataset: {
+                  columns: [
+                    {
+                      key: 'configuration',
+                      label: t('markdownExamples.composition.configuration'),
+                    },
+                    {
+                      key: 'deviation',
+                      label: t('markdownExamples.composition.deviation'),
+                      unit: 'Å',
+                    },
+                  ],
+                  rows: [
+                    { id: 'baseline', values: ['Baseline', 3.8] },
+                    { id: 'msa', values: ['MSA', 3.1] },
+                    { id: 'relaxed', values: ['MSA + Relax', 2.7] },
+                  ],
+                },
+              }}
+            />
+          ) : (
+            <MarkdownSample kind={item.id} text={t(item.compositionKey)} />
+          )}
+        </section>
+      ))}
+    </article>
   )
 }

@@ -152,6 +152,8 @@ export function mergeMemoryGroups(
       previous
         ? {
             ...previous,
+            path: previous.path || group.path,
+            unavailable: previous.unavailable || group.unavailable,
             entries: mergeEntries(previous.entries, group.entries),
             files: mergeFiles(memoryFiles(previous), files),
           }

@@ -6,11 +6,13 @@ const os = require('node:os')
 const path = require('node:path')
 const vm = require('node:vm')
 const { createRequire } = require('node:module')
+const { execFileSync } = require('node:child_process')
+const { developmentPython } = require('../../../../../scripts/shared/python.cjs')
 const cache = require('../../shared/component-cache.cjs')
 const { derivePythonContentId, sha256FileSync } = require('../../../runtime/components.cjs')
 const REPO = path.resolve(sourceDirectory, '../../../..')
 
-test('Python cache ignores bundle orchestration but binds every actual recipe source and tool', t => {
+test('Python cache binds recipe sources and tools independently of build orchestration', t => {
   const repo = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ss-recipe-')))
   t.after(() => fs.rmSync(repo, {recursive: true, force: true}))
   for (const [file] of cache.recipe(REPO, {}).files) {
@@ -20,11 +22,14 @@ test('Python cache ignores bundle orchestration but binds every actual recipe so
   }
   const identity = (overrides = {}, tools = {uv: 'locked'}) => derivePythonContentId({
     target: 'win32-x86_64', pythonArchiveSha256: '1'.repeat(64), requirementsSha256: '2'.repeat(64),
-    lockSha256: '3'.repeat(64), binaryPackages: ['cryptography'], bytecodeSha256: '4'.repeat(64),
+    sourceBuilds: [], binaryPackages: ['cryptography'], bytecodeSha256: '4'.repeat(64),
     skillWheels: [{name: 'skill', sha256: '5'.repeat(64)}], recipe: cache.recipe(repo, tools), ...overrides})
   const original = identity()
-  fs.writeFileSync(path.join(repo, 'apps/desktop/scripts/cd/bundle.cjs'), '// unrelated Office/installer orchestration\n')
-  assert.equal(identity(), original)
+  for (const file of ['apps/desktop/scripts/cd/bundle.cjs', 'apps/desktop/scripts/cd/go-cache.cjs', 'scripts/shared/permissions.cjs']) {
+    fs.copyFileSync(path.join(REPO, file), path.join(repo, file))
+    fs.appendFileSync(path.join(repo, file), '\n// changed build orchestration\n')
+    assert.equal(identity(), original, file)
+  }
   for (const [file] of cache.recipe(repo, {}).files) {
     const filename = path.join(repo, file), bytes = fs.readFileSync(filename)
     fs.appendFileSync(filename, '\n# changed recipe\n')
@@ -32,8 +37,9 @@ test('Python cache ignores bundle orchestration but binds every actual recipe so
     fs.writeFileSync(filename, bytes)
   }
   assert.notEqual(identity({}, {uv: 'new'}), original)
-  for (const field of ['target', 'pythonArchiveSha256', 'requirementsSha256', 'lockSha256'])
+  for (const field of ['target', 'pythonArchiveSha256', 'requirementsSha256'])
     assert.notEqual(identity({[field]: '6'.repeat(64)}), original, field)
+  assert.notEqual(identity({sourceBuilds: [{name: 'fastcdc', sha256: '3'.repeat(64), buildConstraints: 'locked'}]}), original)
   assert.notEqual(identity({skillWheels: [{name: 'skill', sha256: '7'.repeat(64)}]}), original)
 })
 
@@ -112,14 +118,21 @@ test('packaged verification imports only the read-only bytecode operation', () =
   assert.doesNotMatch(source, /freezeBytecode/)
 })
 
-test('macOS bytecode freezes after skill provisioning and before context and packaging', () => {
+test('macOS launchers relocate and bytecode freezes after provisioning and before packaging', () => {
   const source = fs.readFileSync(path.join(sourceDirectory, 'build.cjs'), 'utf8')
   const provision = source.indexOf("await timedAsync('skills.build-provision-verify'")
+  const relocate = source.indexOf("timed('python.relocate-launchers'")
   const freeze = source.indexOf("timed('python.bytecode-freeze'")
   const context = source.indexOf('verify.atomicJSON(context.file, context)', freeze)
   const builder = source.indexOf('if (args.stage !== \'backend\')', freeze)
-  assert.ok(provision >= 0 && freeze > provision && context > freeze && builder > context)
+  assert.ok(provision >= 0 && relocate > provision && freeze > relocate && context > freeze && builder > context)
 })
+
+test('macOS wheel launchers survive relocating the interpreter and refresh wheel records',
+  { skip: process.platform !== 'darwin' }, () => {
+    const python = process.env.TEST_PYTHON || developmentPython(REPO, process.env.VENV, { context: process.env.CI ? 'ci' : 'local' })
+    execFileSync(python, ['-I', '-B', path.join(__dirname, 'launchers_test.py')])
+  })
 
 
 test('cold Python sync stages privately, replaces only after success and always cleans up', async t => {

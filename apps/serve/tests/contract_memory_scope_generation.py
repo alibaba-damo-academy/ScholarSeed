@@ -746,6 +746,23 @@ class ScopeGenerationTest(unittest.IsolatedAsyncioTestCase):
         self.administration().clear(self.owner, "global")
         self.assertTrue(all(not Path(document["path"]).exists() for document in group["files"]))
 
+    async def test_invalid_project_projection_is_isolated_until_repaired(self):
+        projects = [SimpleNamespace(id=name, name=name) for name in self.projects]
+        for project, namespace in zip(projects, (self.a, self.b)):
+            await self.service.ingest(self.owner, namespace, self.snapshot(project.id))
+        path = self.projects["A"] / "memory" / "research-focus.md"
+        original = path.read_bytes()
+        damaged = original + b"\n<!-- MemoryProjection -->\nmanual note\n"
+        path.write_bytes(damaged)
+        broken, healthy = [library_group(self.service, self.owner, project) for project in projects]
+        self.assertTrue(broken["unavailable"])
+        self.assertEqual(broken["id"], "A")
+        self.assertTrue(healthy["entries"])
+        self.administration().clear(self.owner, self.b)
+        self.assertEqual(path.read_bytes(), damaged)
+        path.write_bytes(original)
+        self.assertTrue(library_group(self.service, self.owner, projects[0])["entries"])
+
     async def test_project_documents_and_clear_are_scoped_to_project_root(self):
         for name, namespace in (("A", self.a), ("B", self.b)):
             await self.service.ingest(self.owner, namespace, self.snapshot(name))

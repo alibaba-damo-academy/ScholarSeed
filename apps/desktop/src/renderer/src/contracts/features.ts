@@ -175,7 +175,7 @@ export interface PanelContribution {
     actions?: ReactNode
     sessionGroups?: SessionGroupSource[]
     children?: ReactNode
-    requestOverviewOpen?: (sessionId: string) => void
+    requestOverviewOpen?: (sessionId: string, sessionIds?: readonly string[]) => void
   }) => ReactNode
 }
 
@@ -259,6 +259,7 @@ export interface DocumentPanelContribution {
   activeTone?: 'neutral' | 'brand'
   headerActions?: 'content'
   resizable?: boolean
+  floating?: boolean
   headerSeparator?: boolean
   matches: (context: DocumentPanelContext) => boolean
   render: (context: DocumentPanelContext, presentation?: DocumentPanelPresentation) => ReactNode

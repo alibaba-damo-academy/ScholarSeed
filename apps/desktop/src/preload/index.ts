@@ -82,6 +82,9 @@ import {
   WINDOW_CLOSE_REQUEST_CHANNEL,
   WINDOW_CLOSE_REPLY_CHANNEL,
   WINDOW_FULLSCREEN_CHANNEL,
+  TASK_RECOVERY_CHANNEL,
+  type TaskRecoveryOutcome,
+  type TaskRecoverySnapshot,
   type WindowCloseRequest,
   type WindowCloseReply,
 } from '../window'
@@ -420,6 +423,18 @@ const bridge = {
       return () => ipcRenderer.removeListener(WORKBENCH_TOOL_CHANNEL.request, handler)
     },
   } satisfies WorkbenchToolBridge,
+  getTaskRecoveryStatus(sessionId: string | null): Promise<TaskRecoverySnapshot> {
+    return ipcRenderer.invoke(TASK_RECOVERY_CHANNEL.status, sessionId)
+  },
+  beginTaskRecovery(sessionId: string): Promise<string | null> {
+    return ipcRenderer.invoke(TASK_RECOVERY_CHANNEL.begin, sessionId)
+  },
+  finishTaskRecovery(token: string, outcome: TaskRecoveryOutcome): Promise<boolean> {
+    return ipcRenderer.invoke(TASK_RECOVERY_CHANNEL.finish, token, outcome)
+  },
+  clearTaskRecoveryOnManualOpen(sessionId: string): Promise<boolean> {
+    return ipcRenderer.invoke(TASK_RECOVERY_CHANNEL.manualOpen, sessionId)
+  },
   onTrayRequest(callback: (requestId: number) => void): () => void {
     const handler = (_event: unknown, requestId: number): void => callback(requestId)
     ipcRenderer.on(TRAY_CHANNEL.request, handler)
@@ -732,8 +747,8 @@ const bridge = {
   startUpdate(id: string): Promise<StartUpdateResult> {
     return ipcRenderer.invoke('scholarseed:update-start', id)
   },
-  installUpdate(expectedId: string): Promise<StartUpdateResult> {
-    return ipcRenderer.invoke('scholarseed:update-install', expectedId)
+  installUpdate(confirmedId: string, followNativePromotion?: boolean): Promise<StartUpdateResult> {
+    return ipcRenderer.invoke('scholarseed:update-install', confirmedId, followNativePromotion)
   },
   cancelUpdate(): Promise<StartUpdateResult> {
     return ipcRenderer.invoke('scholarseed:update-cancel')

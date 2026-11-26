@@ -6,7 +6,7 @@ from hashlib import sha256
 from typing import cast
 from uuid import NAMESPACE_URL, uuid5
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -111,6 +111,27 @@ def mount_schedules(
     def list_schedules(project_id: str, request: Request):
         _check_project(store, project_id)
         return store.list(project_id, request_owner_id(request))
+
+    @app.get(API_ROOT + "/history")
+    def run_history(
+        project_id: str,
+        request: Request,
+        task_id: str | None = None,
+        status: RunState | None = None,
+        before: str | None = None,
+        before_time: float | None = None,
+        limit: int = Query(50, ge=1, le=200),
+        include_tasks: bool = False,
+    ):
+        _check_project(store, project_id)
+        owner = request_owner_id(request)
+        if (before is None) != (before_time is None):
+            raise HTTPException(422, "schedule_history_cursor_invalid")
+        cursor = (before_time, before) if before_time is not None and before is not None else None
+        return {
+            "runs": store.history(project_id, owner, task_id, status, cursor, limit),
+            "tasks": store.history_tasks(project_id, owner) if include_tasks else [],
+        }
 
     @app.put(API_ROOT + "/{identity}")
     def save_schedule(project_id: str, identity: str, body: SaveSchedule, request: Request):

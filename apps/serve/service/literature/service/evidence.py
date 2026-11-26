@@ -9,6 +9,7 @@ import re
 import threading
 import time
 import unicodedata
+from collections.abc import Callable
 from dataclasses import asdict, replace
 from hashlib import sha256
 from urllib.parse import quote, urlencode
@@ -104,8 +105,11 @@ class LiteratureEvidenceService:
         cards: PaperCards | None = None,
         records: PdfRecordTargetPort | None = None,
         analysis: AnalysisStore | None = None,
+        *,
+        project_filter: Callable[[str], str],
     ) -> None:
         self._repository = repository or LiteratureRepository()
+        self._project_filter = project_filter
         self._cards = cards or PaperCards(self._repository.database)
         self._discovery = LiteratureDiscovery(self._repository.database)
         self._pdf = LiteraturePdf(self._repository)
@@ -219,7 +223,7 @@ class LiteratureEvidenceService:
     def document(
         self, project_id: str, source_id: str, attachment_id: str | None = None
     ) -> CitationDocument:
-        item = self._scoped_item(project_id, source_id)
+        item = self._scoped_item(self._project_filter(project_id), source_id)
         primary = None
         try:
             primary = (
@@ -240,7 +244,7 @@ class LiteratureEvidenceService:
         return replace(document, record_target=target)
 
     def is_primary_attachment(self, project_id: str, source_id: str, attachment_id: str) -> bool:
-        self._scoped_item(project_id, source_id)
+        self._scoped_item(self._project_filter(project_id), source_id)
         primary = self._repository.primary_attachment(source_id)
         return (
             primary is not None
@@ -283,6 +287,7 @@ class LiteratureEvidenceService:
     def catalog(
         self, project_id: str, offset: int, limit: int, query: str = "", view: str = "catalog"
     ) -> dict:
+        project_id = self._project_filter(project_id)
         items = self._repository.list(
             q=query.strip(), project_id=project_id, offset=offset, limit=limit + 1
         )
@@ -398,7 +403,7 @@ class LiteratureEvidenceService:
         }
 
     def metadata(self, project_id: str, source_id: str) -> dict:
-        item = self._scoped_item(project_id, source_id)
+        item = self._scoped_item(self._project_filter(project_id), source_id)
         return {
             "ref_id": LIBRARY_REF_PREFIX + item.id,
             "title": item.title,
@@ -420,6 +425,7 @@ class LiteratureEvidenceService:
     def read_attachment(
         self, project_id: str, source_id: str, attachment_id: str, offset: int, limit: int
     ) -> dict | None:
+        project_id = self._project_filter(project_id)
         item = self._scoped_item(project_id, source_id)
         content = LiteratureAttachmentContent(self._repository)
         attachment = content.attachment(item.id, attachment_id)
@@ -455,6 +461,7 @@ class LiteratureEvidenceService:
         }
 
     def annotations(self, project_id: str, source_id: str, offset: int, limit: int) -> dict:
+        project_id = self._project_filter(project_id)
         item = self._scoped_item(project_id, source_id)
         entries: list[dict[str, object]] = []
         revision_state: list[dict[str, object]] = []
@@ -528,7 +535,8 @@ class LiteratureEvidenceService:
         end_page: int,
         attachment_id: str | None = None,
     ) -> LiteraturePageRead:
-        item = self._scoped_item(project_id, source_id)
+        catalogue_project = self._project_filter(project_id)
+        item = self._scoped_item(catalogue_project, source_id)
         try:
             attachment = (
                 self._pdf.attachment(item.id, attachment_id)
@@ -590,6 +598,7 @@ class LiteratureEvidenceService:
             document,
             total_pages,
             pages,
+            PROJECT_LITERATURE_SCOPE if catalogue_project else GLOBAL_LITERATURE_SCOPE,
         )
 
     def _associated(self, document: CitationDocument) -> str:
