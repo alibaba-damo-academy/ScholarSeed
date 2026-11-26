@@ -97,7 +97,10 @@ const plugin: Plugin = {
       const ScheduleOverview = () => <ToastProvider><OverviewContent/><Toaster/></ToastProvider>
       const Shared = () => { const [open, setOpen] = React.useState(false); return <ToastProvider><ScheduleOverviewAnchor requestOverviewOpen={() => setOpen(true)}/>{open && <ScheduleOverview/>}</ToastProvider> }
       const runs = Array.from({length: 7}, (_, index) => ({id: 'run-' + index, task_id: 'a', session_id: 'session-' + index, name: 'Task A', title: index === 2 ? undefined : 'Result title ' + index, summary: index === 0 ? '**Found three papers** on A2UI.' : undefined, status: index === 1 ? 'interrupted' : 'completed', started_at: Date.now() / 1000 - index * 86400, finished_at: Date.now() / 1000, error: null}))
-      const render = () => root.render(location.search.includes('toolbar') ? <><ScheduleConversationTitle>Conversation title</ScheduleConversationTitle><ScheduleConversationEdit/></> : location.search.includes('records') ? <Records runs={[{...runs[0], status:'missed', error:'schedule_missed_offline', session_id:null}]} tasks={[task]} busy={false} isTaskRunning={()=>false} onOpen={()=>{window.probe.opened='unexpected'}} onRetry={()=>{}} onStop={()=>{}}/> : location.search.includes('batches') ? <Batches projectId='project' runs={runs} sessionId='session-0'/> : location.search.includes('receipt') ? <ToastProvider><Proposal cardId='new' content={{task_id: 'a'}}/></ToastProvider> : location.search.includes('draft') ? <ToastProvider><Proposal cardId='old' content={task}/></ToastProvider> : location.search.includes('shared') ? <Shared/> : location.search.includes('page') ? <ToastProvider><SchedulesPage/></ToastProvider> : <ScheduleOverview/>)
+      const record = location.search.includes('missing-reference')
+        ? {...runs[0], status: 'failed', error: 'schedule_reference_unavailable', error_detail: 'local_file_not_found (notes.txt)'}
+        : {...runs[0], status: 'missed', error: 'schedule_missed_offline', session_id: null}
+      const render = () => root.render(location.search.includes('toolbar') ? <><ScheduleConversationTitle>Conversation title</ScheduleConversationTitle><ScheduleConversationEdit/></> : location.search.includes('records') ? <Records runs={[record]} tasks={[task]} busy={false} isTaskRunning={()=>false} onOpen={()=>{window.probe.opened='unexpected'}} onRetry={()=>{}} onStop={()=>{}}/> : location.search.includes('batches') ? <Batches projectId='project' runs={runs} sessionId='session-0'/> : location.search.includes('receipt') ? <ToastProvider><Proposal cardId='new' content={{task_id: 'a'}}/></ToastProvider> : location.search.includes('draft') ? <ToastProvider><Proposal cardId='old' content={task}/></ToastProvider> : location.search.includes('shared') ? <Shared/> : location.search.includes('page') ? <ToastProvider><SchedulesPage/></ToastProvider> : <ScheduleOverview/>)
       window.probe = {session: 'a', runs, tasks: {a: {...task, id: 'a'}, b: {...task, id: 'b', name: 'Task B'}},
         reads: [], attempts: [], listReads: 0, groupReads: 0, conversationReads: 0, holdReads: false, save: null,
         control(action) {
@@ -168,7 +171,11 @@ async function withOverview(
   try {
     const page = await browser.newPage()
     await page.goto(`${server.resolvedUrls!.local[0]}__schedule?view=${view}`)
-    if (!['receipt', 'draft', 'batches', 'records', 'toolbar'].includes(view))
+    if (
+      !['receipt', 'draft', 'batches', 'records', 'records-missing-reference', 'toolbar'].includes(
+        view
+      )
+    )
       await expect(page.getByRole('switch')).toBeVisible()
     await check(page)
   } finally {
@@ -463,6 +470,16 @@ test('execution history uses list rows and exposes offline failure on keyboard f
     )
     await expect(row).not.toHaveAttribute('tabindex', '0')
   }, 'records')
+})
+
+test('execution history exposes the original missing reference detail on focus', async () => {
+  await withOverview(async (page) => {
+    const status = page.getByTestId('schedule-run-status')
+    await status.focus()
+    const reason = 'failureReasons.reference local_file_not_found (notes.txt)'
+    await expect(page.getByText(reason, { exact: true })).toBeVisible()
+    await expect(status).toHaveAccessibleName(new RegExp('local_file_not_found'))
+  }, 'records-missing-reference')
 })
 
 test('scheduled execution exposes a standalone edit action without a clickable title', async () => {

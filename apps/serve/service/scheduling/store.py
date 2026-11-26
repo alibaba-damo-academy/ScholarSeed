@@ -36,7 +36,7 @@ class ScheduleStore:
 
     def database(self, project_id: str):
         database = self.content.resolve(project_id, PROJECT_DB_RELATIVE)
-        with transaction(database) as connection:
+        with transaction(database, immediate=True) as connection:
             connection.execute(f"""CREATE TABLE IF NOT EXISTS {TASK_TABLE} (
                 id TEXT PRIMARY KEY, owner TEXT NOT NULL, actor TEXT NOT NULL,
                 body TEXT NOT NULL, enabled INTEGER NOT NULL, next_at REAL NOT NULL,
@@ -45,8 +45,11 @@ class ScheduleStore:
             connection.execute(f"""CREATE TABLE IF NOT EXISTS {RUN_TABLE} (
                 id TEXT PRIMARY KEY, task_id TEXT NOT NULL, owner TEXT NOT NULL,
                 name TEXT NOT NULL, started_at REAL NOT NULL, finished_at REAL,
-                status TEXT NOT NULL, session_id TEXT, error TEXT
+                status TEXT NOT NULL, session_id TEXT, error TEXT, error_detail TEXT
             )""")
+            columns = connection.execute(f"PRAGMA table_info({RUN_TABLE})")
+            if "error_detail" not in {row["name"] for row in columns}:
+                connection.execute(f"ALTER TABLE {RUN_TABLE} ADD COLUMN error_detail TEXT")
             connection.execute(f"DROP INDEX IF EXISTS {SINGLE_RUN_INDEX}")
             connection.execute(
                 f"CREATE INDEX IF NOT EXISTS scheduled_history_order "
@@ -356,7 +359,9 @@ class ScheduleStore:
         status = RunState.MISSED if missed else RunState.RUNNING
         run_id = run_id or str(uuid4())
         connection.execute(
-            f"INSERT INTO {RUN_TABLE} VALUES (?,?,?,?,?,?,?,?,?)",
+            f"INSERT INTO {RUN_TABLE} "
+            "(id, task_id, owner, name, started_at, finished_at, status, session_id, error) "
+            "VALUES (?,?,?,?,?,?,?,?,?)",
             (
                 run_id,
                 row["id"],
@@ -410,12 +415,17 @@ class ScheduleStore:
             )
 
     def finish(
-        self, project_id: str, run_id: str, status: RunState, error: str | None = None
+        self,
+        project_id: str,
+        run_id: str,
+        status: RunState,
+        error: str | None = None,
+        detail: str | None = None,
     ) -> None:
         with transaction(self.database(project_id)) as connection:
             connection.execute(
-                f"UPDATE {RUN_TABLE} SET status=?, error=?, finished_at=? WHERE id=?",
-                (status, error, time.time(), run_id),
+                f"UPDATE {RUN_TABLE} SET status=?, error=?, error_detail=?, finished_at=? WHERE id=?",
+                (status, error, detail, time.time(), run_id),
             )
 
     def recover(self, project_id: str, *, before: float | None = None) -> list[dict]:
