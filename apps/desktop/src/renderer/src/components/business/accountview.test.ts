@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as account from './accountview.ts'
-import { MENU_ACTION, parseAccountMenuView } from '../../../../menu.ts'
+import {
+  MENU_ACTION,
+  parseAccountMenuView,
+  isAccountMenuAppearanceValue,
+} from '../../../../menu.ts'
 import { DEFAULT_RENDERER_PREFERENCES, PREFERENCE_THEMES } from '../../../../preferences.ts'
 
 test('appearance precedes language, defaults to light and validates all theme choices', () => {
@@ -29,6 +33,9 @@ test('appearance precedes language, defaults to light and validates all theme ch
       ['浅色', '深色', '系统']
     )
     const selected = appearance.items.filter((item) => item.kind === 'action' && item.checked)
+    for (const item of appearance.items) {
+      assert.equal(item.kind === 'action' && isAccountMenuAppearanceValue(item.value), true)
+    }
     assert.equal(selected.length, 1)
     assert.equal(
       selected[0].kind === 'action' &&

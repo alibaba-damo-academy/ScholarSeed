@@ -53,7 +53,9 @@ export function CoreExample({ id, fallback }: { id: string; fallback?: ReactNode
       return (
         <ConfirmationCard
           title={t('authorization.title')}
-          description={t('authorization.command', { command: 'echo preview' })}
+          description={t('authorization.command', {
+            command: 'python summarize_papers.py --input ./literature',
+          })}
           allowLabel={t('authorization.allow')}
           denyLabel={t('authorization.deny')}
           onAllow={() => setValue(true)}
@@ -276,7 +278,7 @@ export function CoreExample({ id, fallback }: { id: string; fallback?: ReactNode
           <p>{t('theme.description')}</p>
         </UI.ScrollArea>
       )
-    case 'aspect-breadcrumb':
+    case 'breadcrumb':
       return (
         <UI.Breadcrumb>
           <UI.BreadcrumbList>

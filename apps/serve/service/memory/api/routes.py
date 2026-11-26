@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 from contextlib import asynccontextmanager, nullcontext
+from dataclasses import dataclass
 from typing import Any, Callable
 
 from fastapi import APIRouter, Depends, FastAPI, Request
@@ -34,12 +35,20 @@ from service.platform.memory import (
 )
 
 
+@dataclass
+class _SessionJob:
+    job_id: str
+    scopes: tuple[str, ...]
+    started: bool = False
+    for_update: bool = False
+
+
 class SessionMemoryJobs:
     def __init__(
         self, service, bindings: MemoryBindings, activities: Activities, model_scope=None
     ) -> None:
         self.service, self.bindings, self.activities = service, bindings, activities
-        self.tasks: dict[asyncio.Task, tuple[str, tuple[str, ...]]] = {}
+        self.tasks: dict[asyncio.Task, _SessionJob] = {}
         self.locks: dict[tuple[str, str], asyncio.Lock] = {}
         self.closed = False
         self.model_scope = model_scope or (lambda _session, _owner: nullcontext())
@@ -87,12 +96,15 @@ class SessionMemoryJobs:
             job = self.bindings.job(owner, namespace, job_id)
             return {"ok": True, "job_id": job_id, "state": job["state"], "replayed": True}
 
+        submitted = _SessionJob(job_id, scopes)
+
         async def run() -> None:
+            submitted.started = True
             try:
                 with self.service.tracking_generation(job_id), model_scope:
                     await execute()
             except asyncio.CancelledError:
-                self.bindings.update_job(job_id, "interrupted", error="operation_cancelled")
+                self._interrupted(submitted)
                 raise
             except Exception as error:
                 self.bindings.update_job(job_id, "failed", error=type(error).__name__)
@@ -142,23 +154,38 @@ class SessionMemoryJobs:
         except Exception as error:
             self.bindings.update_job(job_id, "failed", error=type(error).__name__)
             raise
-        self.tasks[task] = (job_id, scopes)
+        self.tasks[task] = submitted
         task.add_done_callback(lambda done: self.tasks.pop(done, None))
         return {"ok": True, "job_id": job_id, "state": "queued", "replayed": False}
 
-    async def cancel_scopes(self, scopes: set[str]) -> None:
-        pending = [
-            (task, job_id)
-            for task, (job_id, enabled) in self.tasks.items()
-            if scopes.intersection(enabled)
-        ]
-        for task, _ in pending:
+    def _interrupted(self, job: _SessionJob) -> None:
+        if job.for_update:
+            self.bindings.interrupt_for_update(job.job_id)
+        else:
+            self.bindings.update_job(job.job_id, "interrupted", error="operation_cancelled")
+
+    async def cancel_jobs(
+        self, scopes: set[str] | None = None, *, for_update: bool = False
+    ) -> None:
+        pending = {
+            task: job
+            for task, job in self.tasks.items()
+            if scopes is None or scopes.intersection(job.scopes)
+        }
+        if not pending:
+            return
+        for task, job in pending.items():
+            if task.done() or task.cancelling():
+                continue
+            job.for_update = for_update
             task.cancel()
-        if pending:
-            await asyncio.gather(*(task for task, _ in pending), return_exceptions=True)
-        # A task cancelled before its first step never enters run's cleanup.
-        for _, job_id in pending:
-            self.bindings.update_job(job_id, "interrupted", error="operation_cancelled")
+            if not job.started:
+                # Cancellation before the first step cannot enter run's handler.
+                self._interrupted(job)
+        await asyncio.wait(pending)
+        for task in pending:
+            if not task.cancelled():
+                task.result()
 
     def latest(self, owner: str, namespace: str, session_id: str) -> dict | None:
         rows = self.bindings.session_jobs(owner, namespace, session_id)
@@ -394,7 +421,7 @@ def register_memory_routes(
                 if value is not None
             }
         )
-        await jobs.cancel_scopes({scope for scope, value in enabled.items() if not value})
+        await jobs.cancel_jobs({scope for scope, value in enabled.items() if not value})
         return {"ok": True, "enabled": enabled}
 
     @router.get("/global/overview")
@@ -502,12 +529,11 @@ def register_memory_routes(
     @asynccontextmanager
     async def lifespan(application):
         async with prior_lifespan(application):
-            task = asyncio.create_task(reflection.run(), name="memory-reflection")
+            reflection.start()
             try:
                 yield
             finally:
-                task.cancel()
-                await asyncio.gather(task, return_exceptions=True)
+                await reflection.stop()
                 await jobs.aclose()
 
     app.router.lifespan_context = lifespan

@@ -10,7 +10,9 @@ test('context consumption refreshes only after durable queue completion', async 
   globalThis.window = Object.assign(new EventTarget(), {
     location: { origin: 'http://context.test' },
   }) as Window & typeof globalThis
-  context.after(() => { globalThis.window = originalWindow })
+  context.after(() => {
+    globalThis.window = originalWindow
+  })
   const desktop = fileURLToPath(new URL('../../../', import.meta.url))
   const directory = mkdtempSync(join(desktop, 'node_modules/.context-events-'))
   context.after(() => rmSync(directory, { recursive: true, force: true }))
@@ -41,11 +43,13 @@ test('context consumption refreshes only after durable queue completion', async 
   const { onEvent } = await import(pathToFileURL(output).href)
   const refreshed: string[] = []
   let thread = { queuedMessages: [{ queuedMessageId: 'message' }], conversation: [] }
+  let sequence = 0
   const project = (type: string, reason?: string) =>
     onEvent(
       'thread',
       {
         type,
+        seq: ++sequence,
         session_id: 'session',
         turn_id: 'turn',
         ts: 1,
@@ -61,7 +65,7 @@ test('context consumption refreshes only after durable queue completion', async 
       () => {},
       (sessionId: string) => refreshed.push(sessionId),
       () => {},
-      false
+      { acknowledgeOutbox: false, threadAtReceipt: thread }
     )
   project('turn_completed')
   assert.deepEqual(refreshed, [])

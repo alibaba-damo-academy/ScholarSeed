@@ -311,6 +311,8 @@ pnpm ops dev   # 启动 Electron
 
 使用 `pnpm ops pre doctor` 检查工具链，使用 `pnpm ops cd build local --stage app` 编译桌面端，使用 `pnpm ops ci test --scope desktop` 运行桌面测试。完整命令和常见问题见[开发指南](CONTRIBUTING_zh.md)。
 
+开发时保持终端运行。按 Ctrl+C 停止后，等待命令退出，再运行 `pnpm ops dev` 即可重新启动。运行中的实例会保护依赖，阻止并发安装或清理。启动包装进程异常退出时，开发宿主会关闭自己所属的进程；完成清理确认的租约，会在持有者和开发宿主都退出后自动回收。无法确认退出的情况和被中断的依赖写入仍会保留诊断记录，请勿删除仍在使用中的锁。
+
 - 生成 macOS DMG 或 Windows EXE：[打包说明](CONTRIBUTING_zh.md#打包)。
 - 重建技能包：`pnpm ops cd build local --target skills`；检查与源码的一致性：`pnpm ops ci check skills product --mode source`。
 - Windows 常见问题：[Electron 下载停滞](CONTRIBUTING_zh.md#windows-下载排查)、[stale ACL policy outputs](CONTRIBUTING_zh.md#windows-检出换行)、[私有构建目录被拒绝](CONTRIBUTING_zh.md#windows-私有构建目录)。

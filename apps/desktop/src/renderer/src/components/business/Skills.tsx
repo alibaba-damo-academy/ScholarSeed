@@ -56,7 +56,7 @@ import { LoginPrompt } from './LoginPrompt'
 import { useMarketplace, useSkillUpdates } from './marketplace'
 import { Classification } from './Classification'
 import { droppedSkillFiles, packageSkillDirectory } from './skillupload'
-import { Markdown, MarkdownContent } from '../primitive/Markdown'
+import { Markdown, MarkdownContent, MARKDOWN_DOCUMENT_CLASS_NAME } from '../primitive/Markdown'
 import { ConfirmationCard } from '../primitive/Confirmation'
 import { IconFont } from '../primitive/Iconfont'
 import { FileFormatIcon } from '../primitive/FileIcon'
@@ -140,12 +140,6 @@ const DETAIL_META_CLASS =
   'flex flex-wrap items-center gap-[var(--vds-space-2)] !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]'
 const DETAIL_DESCRIPTION_CLASS =
   'text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)] [overflow-wrap:anywhere]'
-const DOCUMENT_CLASS = [
-  'min-h-0 min-w-0 flex-1 overflow-auto rounded-[var(--vds-radius-6)] border border-[var(--vds-divider-default)] p-[var(--vds-space-4)] leading-[var(--vds-lh-body-lv1)] [overflow-wrap:anywhere]',
-  'text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)] [&_*]:!text-[length:var(--vds-font-body-lv1)] [&_*]:!text-[var(--vds-text-secondary)]',
-  '[&_.md-h]:!text-[length:var(--vds-font-body-lv2)] [&_.md-h1]:!text-[length:var(--vds-font-subhead)] [&_.md-h2]:!text-[length:var(--vds-font-subhead)]',
-  '[&_pre]:max-w-full [&_pre]:overflow-x-auto',
-].join(' ')
 
 function SkillVersion({ version }: { version: string | undefined }): React.JSX.Element {
   const { t } = useTranslation('skills')
@@ -1246,7 +1240,7 @@ export function Skills({
                         : ''}
                   </p>
                 </DialogHeader>
-                <div className={DOCUMENT_CLASS} data-testid="skill-document">
+                <div className={MARKDOWN_DOCUMENT_CLASS_NAME} data-testid="skill-document">
                   {market.selected ? (
                     <>
                       {market.detail?.moderation === 'blocked' && (
@@ -1960,7 +1954,7 @@ export function SkillAdd({
                 <p className={DETAIL_DESCRIPTION_CLASS}>{review.description}</p>
               </DialogHeader>
               <div
-                className={DOCUMENT_CLASS}
+                className={MARKDOWN_DOCUMENT_CLASS_NAME}
                 role="region"
                 aria-label={t('upload.document')}
                 tabIndex={0}

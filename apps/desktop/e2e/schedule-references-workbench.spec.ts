@@ -32,7 +32,7 @@ test('a long literature picker scrolls inside the schedule editor', async ({}, t
     const entries = Array.from(
       { length: 40 },
       (_, i) =>
-        `@article{paper${i}, title={Reference paper ${String(i).padStart(2, '0')}}, author={Jones, Sam}, year={2026}}`
+        `@article{paper${i}, title={Reference paper ${String(i).padStart(2, '0')} on research methods and experimental design}, author={Jones, Sam}, year={2026}}`
     )
     writeFileSync(bibliography, entries.join('\n'))
     expect(await importBibliography(page, project.id, [bibliography])).toHaveLength(entries.length)
@@ -50,6 +50,7 @@ test('a long literature picker scrolls inside the schedule editor', async ({}, t
       .filter({ has: page.getByTestId('reference-picker') })
       .last()
     const list = picker.getByTestId('reference-picker-list')
+    await expect(picker.getByRole('heading')).toHaveText('Select from literature')
     const papers = list.getByRole('checkbox', { name: /Reference paper/ })
     await expect(papers.first()).toBeAttached()
     const last = papers.last()
@@ -61,16 +62,29 @@ test('a long literature picker scrolls inside the schedule editor', async ({}, t
     await page.mouse.wheel(0, 5000)
     await expect(last).toBeInViewport({ ratio: 1 })
     const title = await list
-      .getByText(/^Reference paper \d+$/)
+      .getByText(/^Reference paper \d+ on research methods/)
       .last()
       .innerText()
     await last.click()
     await expect(last).toHaveAttribute('aria-checked', 'true')
+    await list.getByRole('checkbox', { name: /Select all/i }).click()
     await expect(confirm).toBeInViewport({ ratio: 1 })
     await page.screenshot({ path: join(runtime.artifacts, 'schedule-references.png') })
     await confirm.click()
     await expect(page.getByTestId('reference-picker')).toHaveCount(0)
-    await expect(page.getByTestId('schedule-editor')).toContainText(title)
+    const editor = page.getByTestId('schedule-editor')
+    await expect(editor).toContainText(title)
+    await expect(editor.getByRole('heading')).toBeInViewport({ ratio: 1 })
+    await expect(editor.getByRole('button', { name: 'Cancel', exact: true })).toBeInViewport({ ratio: 1 })
+    await expect(editor.getByRole('button', { name: 'Create task', exact: true })).toBeInViewport({ ratio: 1 })
+    const formBody = editor.getByTestId('schedule-editor-body')
+    await formBody.hover()
+    await page.mouse.wheel(0, 5000)
+    await expect(editor.getByText(title, { exact: true })).toBeInViewport()
+    await editor.screenshot({ path: join(runtime.artifacts, 'schedule-editor-references-bottom.png') })
+    await page.mouse.wheel(0, -5000)
+    await expect(editor.getByRole('textbox', { name: 'Task name' })).toBeInViewport({ ratio: 1 })
+    await editor.screenshot({ path: join(runtime.artifacts, 'schedule-editor-references-top.png') })
   } finally {
     await desktop.attachArtifacts()
   }
@@ -142,18 +156,15 @@ test('schedule edits retain confirmed tasks and remove only the chosen skill', a
       await editor.getByTestId('schedule-plus').click()
       await page.getByRole('menuitem', { name: /Reference Task/i }).click()
     }
-    await openTasks()
     const picker = page.getByTestId('reference-picker')
-    await picker.getByRole('checkbox', { name: 'Select ' + taskNames[0] }).click()
-    await picker.getByRole('button', { name: 'Cancel' }).click()
-    await expect(editor.getByText(taskNames[0], { exact: true })).toHaveCount(0)
-    await openTasks()
-    for (const title of taskNames)
-      await picker.getByRole('checkbox', { name: 'Select ' + title }).click()
-    const confirm = picker.getByTestId('reference-picker-confirm')
-    await expect(confirm).toBeEnabled()
-    await page.screenshot({ path: join(runtime.artifacts, 'schedule-task-confirm.png') })
-    await confirm.click()
+    for (const title of taskNames) {
+      await openTasks()
+      await picker.getByRole('searchbox').fill(title)
+      await expect(picker.getByTestId('reference-picker-confirm')).toHaveCount(0)
+      await picker.getByRole('menuitem', { name: new RegExp(title) }).click()
+      await expect(picker).toHaveCount(0)
+      await expect(editor.getByText(title, { exact: true })).toBeVisible()
+    }
 
     await editor.getByText(skills[0], { exact: true }).hover()
     await editor.getByRole('button', { name: 'Remove skill ' + skills[0] }).click()

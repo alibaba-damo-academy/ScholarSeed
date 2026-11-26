@@ -344,7 +344,7 @@ export function Artifact({
           data-testid={`turn-artifact-${primary.artifact_id}`}
         >
           <Receipt
-            className="!border-[var(--vds-divider-default)]"
+            className="!border-[var(--vds-card-border)]"
             title={primary.title || primary.name}
             description={primaryMeta}
             titleTooltip={primary.name}

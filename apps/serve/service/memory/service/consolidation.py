@@ -15,6 +15,8 @@ from service.memory.domain.consolidation import (
     validate_draft,
 )
 from service.memory.domain.model import (
+    CANCELLED,
+    COMMITTED,
     DIMENSIONS,
     OVERVIEW_SCHEMA,
     MemoryError,
@@ -57,7 +59,13 @@ class ConsolidatedMemoryService(MemoryService):
         super().__init__(store, model, config)
         self.maintenance_prompt = (PROMPTS / "consolidation.txt").read_text(encoding="utf-8")
         self.background_prompt = (PROMPTS / "background.txt").read_text(encoding="utf-8")
-        self.overview_prompt = (PROMPTS / "summary.txt").read_text(encoding="utf-8")
+        common_overview = (PROMPTS / "summary.txt").read_text(encoding="utf-8")
+        self.overview_prompts = {
+            scope: common_overview
+            + "\n"
+            + (PROMPTS / f"summary_{scope}.txt").read_text(encoding="utf-8")
+            for scope in ("global", "project")
+        }
         self.prompt_hash = fingerprint(
             (
                 attribution.FORMAT,
@@ -78,7 +86,7 @@ class ConsolidatedMemoryService(MemoryService):
         return fingerprint(
             {
                 "policy": OVERVIEW_GENERATION_POLICY,
-                "prompt": self.overview_prompt,
+                "prompts": self.overview_prompts,
                 "schema": overview.policy(),
                 "reference_schema": OVERVIEW_SCHEMA,
                 "contract": overview.CONTRACT,
@@ -131,10 +139,18 @@ class ConsolidatedMemoryService(MemoryService):
                     }
                 ],
             }
+            key = "reflection:" + day
+            previous = self.store.split_batch(owner, namespace, key)
+            if previous and previous["status"] == CANCELLED:
+                key += "." + previous["id"]
+            elif previous:
+                key = previous["idempotency_key"]
             batch, fresh = self.store.begin(
-                owner, namespace, snapshot, self.prompt_hash, "reflection:" + day, extracting=True
+                owner, namespace, snapshot, self.prompt_hash, key, extracting=True
             )
             if not fresh:
+                if batch["status"] == COMMITTED:
+                    await self.publish_overview(owner, namespace, batch_id=batch["id"])
                 return batch
             try:
                 self.store.stage(batch, [])
@@ -759,6 +775,9 @@ class ConsolidatedMemoryService(MemoryService):
                 )
                 return self.snapshot(owner, namespace, revision)
 
+        scope = "global" if namespace == MEMORY_GLOBAL_NAMESPACE else "project"
+        prompt = self.overview_prompts[scope]
+
         def request(partition, candidates=False, current_characters=None):
             refs = {x["id"]: x["dimension"] for x in entries}
             if candidates:
@@ -787,7 +806,7 @@ class ConsolidatedMemoryService(MemoryService):
             return (
                 character_count(
                     {
-                        "system": self.overview_prompt,
+                        "system": prompt,
                         "payload": identifiers.payload,
                         "schema": identifiers.schema,
                     }
@@ -821,7 +840,7 @@ class ConsolidatedMemoryService(MemoryService):
                 namespace,
                 batch_id,
                 "overview",
-                self.overview_prompt,
+                prompt,
                 payload,
                 schema,
                 overview_dimensions=refs,
