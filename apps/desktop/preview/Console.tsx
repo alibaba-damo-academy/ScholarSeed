@@ -224,7 +224,7 @@ function PreviewConsole(): React.JSX.Element {
   }
   const components = PREVIEW_CATALOG.find(page => page.launch?.kind === 'components')
   const restart = native.restart
-  const openFeedback = initialPage.host ? undefined : native.openFeedback
+  const openFeedback = native.openFeedback
   const captureScreenshot = async (): Promise<void> => {
     if (!native.captureScreenshot) return
     setScreenshotFailed(false)

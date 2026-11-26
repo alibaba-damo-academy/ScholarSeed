@@ -3067,15 +3067,21 @@ async function expectHomeTasksHidden() {
   for (const identifier of ['home-tasks-list', 'home-tasks-previous', 'home-tasks-next']) await expect(product.getByTestId(identifier)).toHaveCount(0)
 }
 
-async function workspaceShortcut(keyCode, modifiers = []) {
+async function workspaceShortcut(keyCode, modifiers = [], role = 'product') {
   const window = await app.browserWindow(product)
+  await app.evaluate(({ app }) => app.focus({ steal: true }))
+  await expect.poll(() => window.evaluate((window, role) => {
+    const contents = window.contentView.children.find(view => new URL(view.webContents.getURL()).searchParams.get('pdfe') === role)?.webContents
+    if (!contents) return false
+    if (!window.isFocused()) window.focus()
+    if (!contents.isFocused()) contents.focus()
+    return window.isFocused() && contents.isFocused()
+  }, role), { message: 'Focus the PDFE ' + role + ' view before sending the shortcut' }).toBe(true)
   await window.evaluate((window, input) => {
-    window.focus()
-    const contents = window.contentView.children.find(view => new URL(view.webContents.getURL()).searchParams.get('pdfe') === 'product').webContents
-    contents.focus()
-    contents.sendInputEvent({ type: 'keyDown', ...input })
-    contents.sendInputEvent({ type: 'keyUp', ...input })
-  }, { keyCode, modifiers })
+    const contents = window.contentView.children.find(view => new URL(view.webContents.getURL()).searchParams.get('pdfe') === input.role).webContents
+    contents.sendInputEvent({ type: 'keyDown', keyCode: input.keyCode, modifiers: input.modifiers })
+    contents.sendInputEvent({ type: 'keyUp', keyCode: input.keyCode, modifiers: input.modifiers })
+  }, { keyCode, modifiers, role })
 }
 
 test('native task starter templates allow empty topics and preserve the framework', async ({}, testInfo) => {
@@ -6194,6 +6200,38 @@ for (const feedback of [
     }, feedback.status === 200 ? [] : [{ path: FEEDBACK_SUBMISSION_PATH, method: 'POST', status: feedback.status }])
   })
 }
+
+test('native PDFE feedback works across workbench tabs and focused views', async ({}, testInfo) => {
+  const dialog = product.getByTestId('feedback-dialog')
+  const recording = product.getByTestId('feedback-recorder-controls')
+  const modifiers = process.platform === 'darwin' ? ['meta', 'alt'] : ['control', 'alt']
+  const tabs = [
+    ['features', zh.featureSection, 'page-home'],
+    ['requests-from-features', zh.diagnosticTab, 'page-home'],
+    ['iterations-from-features', zh.iterationMaintenance, 'page-home'],
+    ['materials', zh.componentsEntry, 'development-components'],
+    ['requests-from-materials', zh.diagnosticTab, 'development-components'],
+    ['iterations-from-materials', zh.iterationMaintenance, 'development-components'],
+  ]
+  for (const [name, label, pageId] of tabs) {
+    const tab = controls.getByRole('tab', { name: label, exact: true })
+    await tab.click()
+    await expect(tab).toHaveAttribute('aria-selected', 'true')
+    await expect(product).toHaveURL(url => url.searchParams.get('page') === pageId)
+    await controls.getByTestId('preview-feedback-entry').click()
+    await expect(dialog).toHaveCount(1)
+    await expect(dialog.getByTestId('feedback-auto-screenshot-thumb')).toBeVisible()
+    await product.screenshot({ path: testInfo.outputPath('feedback-' + name + '.png'), animations: 'disabled' })
+    await product.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    for (const role of ['product', 'controls']) {
+      await workspaceShortcut('F', modifiers, role)
+      await expect(recording, name + ' shortcut from ' + role).toBeVisible()
+      await recording.getByTestId('feedback-recorder-exit').click()
+      await expect(recording).toBeHidden()
+    }
+  }
+})
 
 test('native feedback shortcut starts recording and then opens screenshot annotation', async ({}, testInfo) => {
   await expect(controls.getByTestId('preview-feedback-entry')).toBeVisible()
