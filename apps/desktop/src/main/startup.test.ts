@@ -12,6 +12,7 @@ function fixture(platform = 'darwin', loadError?: Error, minimized = false, allo
   const operations: string[] = []
   const scripts: string[] = []
   const timers = new Set<() => void>()
+  let document = ''
   let dismissed = 0
   let destroyed = false
   class FakeWindow extends EventEmitter {
@@ -38,7 +39,8 @@ function fixture(platform = 'darwin', loadError?: Error, minimized = false, allo
       operations.push('restore')
     }
     setMenu() {}
-    loadURL() {
+    loadURL(url: string) {
+      document = decodeURIComponent(new URL(url).pathname)
       return loadError ? Promise.reject(loadError) : Promise.resolve()
     }
     show() {
@@ -107,8 +109,24 @@ function fixture(platform = 'darwin', loadError?: Error, minimized = false, allo
     undefined,
     allowed
   )
-  return { screen, window: window!, operations, scripts, timers, dismissed: () => dismissed }
+  return {
+    screen,
+    window: window!,
+    operations,
+    scripts,
+    timers,
+    document,
+    dismissed: () => dismissed,
+  }
 }
+
+test('only the hidden-title-bar startup document defines a drag strip outside the window controls', () => {
+  assert.match(
+    fixture().document,
+    /body:not\(\[data-failed\]\)::before\s*\{[^}]*inset: 0 0 auto 84px;[^}]*-webkit-app-region: drag;/
+  )
+  assert.doesNotMatch(fixture('win32').document, /-webkit-app-region: drag/)
+})
 
 test('close before load is terminal and resolves only after native closed', async () => {
   const current = fixture('win32')

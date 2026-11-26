@@ -2628,6 +2628,21 @@ export function StoreProvider({
     },
     [draftKey]
   )
+  const seedScopeDraft = useCallback(
+    (seed: DraftSeed, next: AppState) => {
+      if (!seed.composerText) return
+      const key = draftKey(next)
+      if (!key) return
+      sessionDrafts.current!.set(key, {
+        text: seed.composerText,
+        refs: seed.composerRefs ?? [],
+      })
+      void preferenceWriter.current!.submit({
+        composerDrafts: serializeComposerDrafts(sessionDrafts.current!),
+      })
+    },
+    [draftKey]
+  )
   useLayoutEffect(() => {
     draftChangingScope.current = false
   })
@@ -6684,6 +6699,12 @@ export function StoreProvider({
         cancelStartupTask(false)
         rememberSessionDraft(true)
         composerDraft.current!.reset(seed.composerText ?? '')
+        seedScopeDraft(seed, {
+          ...stateRef.current,
+          activeSession: null,
+          homeSelectedProjectId: seed.projectId ?? stateRef.current.homeSelectedProjectId,
+          mainView: assistantSessionView(stateRef.current),
+        })
         setState((current) => {
           rememberScopeConversation(current)
           const scopeKey = seed.projectId ?? currentScopeKey(current)
@@ -7557,6 +7578,12 @@ export function StoreProvider({
         cancelStartupTask(false)
         rememberSessionDraft(true)
         composerDraft.current!.reset(seed.composerText ?? '')
+        seedScopeDraft(seed, {
+          ...stateRef.current,
+          activeSession: null,
+          homeSelectedProjectId: seed.projectId ?? null,
+          mainView: assistantSessionView(stateRef.current, seed.projectId),
+        })
         setState((current) => {
           rememberScopeConversation(current)
           // 点「新对话」= 该作用域最后打开的是新对话：目标作用域（seed.projectId）
@@ -7691,6 +7718,7 @@ export function StoreProvider({
       rememberEffort,
       draftKey,
       rememberSessionDraft,
+      seedScopeDraft,
       resourceI18n,
       rejectNavigation,
       revealResourceTreePath,
