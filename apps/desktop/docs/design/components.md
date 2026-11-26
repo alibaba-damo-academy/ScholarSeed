@@ -66,7 +66,9 @@ shared capability instead of separate count overlays.
 
 The data-display examples use seven Badge states (including `info`) and five Tag
 tones, with independent size/content or close controls. The Badge composition
-shows all seven states together. Badge `appearance="filled"` provides the stronger
+shows all seven states in compact cards for text, dot with text, leading icon and
+trailing icon. Badge sizes reuse the Tag small/default height, typography and padding.
+Badge `appearance="filled"` provides the stronger
 filled surfaces from the reference image; the default subtle appearance preserves
 existing consumers. `Card` adds `emphasis` and `plain` surfaces while
 preserving existing consumers of `bordered`, `elevated`, `flat` and `tinted`.
