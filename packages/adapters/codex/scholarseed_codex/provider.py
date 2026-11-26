@@ -100,7 +100,11 @@ from scholarseed_runtime.contract.resource import (
     ResourceState,
 )
 from scholarseed_runtime.contract.runtime import ProviderConfiguration
-from scholarseed_runtime.contract.sandbox import SandboxRecovery, SandboxResources
+from scholarseed_runtime.contract.sandbox import (
+    SANDBOX_POLICY_ERROR,
+    SandboxRecovery,
+    SandboxResources,
+)
 from scholarseed_runtime.contract.session import RuntimeExecutionThread
 from scholarseed_runtime.contract.storage import (
     RuntimeConfigurationStorage,
@@ -431,6 +435,10 @@ class CodexRuntimeProvider:
                 if reconfigure and error.safe_error == RESOURCE_HOST_BUSY:
                     return CommandReceipt(
                         command, CommandState.REJECTED, safe_error=error.safe_error
+                    )
+                if not reconfigure and error.safe_error == SANDBOX_POLICY_ERROR:
+                    return CommandReceipt(
+                        command, CommandState.RESTART_REQUIRED, safe_error=SANDBOX_POLICY_ERROR
                     )
                 if error.safe_error not in {
                     RESOURCE_HOST_CONFIGURATION_CONFLICT,
