@@ -1,5 +1,3 @@
-import { markdownTypes } from './prose.ts'
-
 /** Order and numbering follow AI 对话区.html, GROUPS and SCENES_RAW. Available means a preview, not product acceptance. */
 export const conversationOverview = {
   id: 'prototype-overview',
@@ -67,12 +65,9 @@ export const conversationSections = [
   {
     id: 'markdown',
     labelKey: 'markdownExamples.title',
-    items: markdownTypes.map((item, index) => ({
-      id: `markdown-${item.id}` as const,
-      labelKey: item.labelKey,
-      number: String(index + 9).padStart(2, '0'),
-      status: 'available' as const,
-    })),
+    items: [
+      { id: 'markdown', labelKey: 'markdownExamples.title', number: '09', status: 'available' },
+    ],
   },
   {
     id: 'processing',
