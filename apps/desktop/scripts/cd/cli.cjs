@@ -1,5 +1,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
+const { performance } = require('node:perf_hooks')
+const { setTimeout: delay } = require('node:timers/promises')
 const { withCompiler, run } = require('./compiler.cjs')
 const { cliExecutablePath, developmentBin } = require('../../runtime/cli.cjs')
 const { goModules } = require('./go-cache.cjs')
@@ -12,7 +14,26 @@ const MODULE_FLAGS = '-mod=readonly -modcacherw'
 const MODULE_FILES = Object.freeze(['go.mod', 'go.sum'])
 const CHECK_DIRECTORY = 'cli-check'
 const CHECK_DIRECTORY_MODE = 0o700
+const CHECK_WAIT_MS = 30_000
+const CHECK_RETRY_MS = 100
 const CLEANUP_OPTIONS = {recursive: true, force: true, maxRetries: 6, retryDelay: 200}
+
+async function reserveCheckDirectory(directory) {
+  const deadline = performance.now() + CHECK_WAIT_MS
+  for (;;) {
+    try {
+      // Exclusive creation keeps a concurrent build from replacing the CLI under verification.
+      fs.mkdirSync(directory, {mode: CHECK_DIRECTORY_MODE})
+      return
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error
+      if (performance.now() >= deadline) {
+        throw new Error(`CLI verification directory is still in use: ${directory}`, {cause: error})
+      }
+      await delay(CHECK_RETRY_MS)
+    }
+  }
+}
 
 async function prepareCLI({repo, bin, runDirectory, checkDirectory, goArchive, environment = process.env, check = false}) {
   const moduleDirectory = path.join(repo, 'apps', 'cli')
@@ -41,8 +62,7 @@ async function prepareCLI({repo, bin, runDirectory, checkDirectory, goArchive, e
     if (MODULE_FILES.some(name => state.hashFile(path.join(moduleDirectory, name)) !== locks[name]))
       throw new Error('Go dependency declarations changed during CLI preparation')
     const candidate = checkDirectory ? cliExecutablePath(checkDirectory) : staged
-    // Exclusive creation keeps a concurrent build from replacing the CLI under verification.
-    if (checkDirectory) fs.mkdirSync(checkDirectory, {mode: CHECK_DIRECTORY_MODE})
+    if (checkDirectory) await reserveCheckDirectory(checkDirectory)
     try {
       if (checkDirectory) fs.renameSync(staged, candidate)
       console.log(`[cli] Verifying native CLI at ${candidate}`)
