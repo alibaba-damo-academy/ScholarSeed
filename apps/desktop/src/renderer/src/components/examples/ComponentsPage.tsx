@@ -33,18 +33,38 @@ import processingExampleSource from './Processing.tsx?raw'
 import { MarkdownSample, MarkdownScenes } from './Markdown'
 import { markdownTypes } from './prose'
 import markdownExampleSource from './Markdown.tsx?raw'
+import navigationExampleSource from './NavigationExamples.tsx?raw'
+import inputExampleSource from './InputExamples.tsx?raw'
+import fieldExampleSource from './Fields.tsx?raw'
 import { ResearchSample, ResearchScenes } from './Research'
 import { OverviewSample, OverviewScenes } from './Overview'
 import researchExampleSource from './Research.tsx?raw'
 import { ConfirmationExample } from './Confirmation'
 import { ButtonScenes } from './Buttons'
-import { FieldScenes } from './Fields'
+import {
+  BreadcrumbScenes,
+  ContentTabsScenes,
+  NavigationTabsScenes,
+  MenuScenes,
+  BreadcrumbSample,
+  ContentTabsSample,
+  NavigationTabsSample,
+  MenuSample,
+} from './NavigationExamples'
+import {
+  ResearchToggleScenes,
+  ResearchCommandScenes,
+  ResearchToggleSample,
+  ResearchCommandSample,
+} from './InputExamples'
+import { LabelFormScenes, LabelFormSample, FieldScenes } from './Fields'
 import { GeneralSample, GeneralScenes, GENERAL_SCENES, type GeneralKind } from './General'
 import { AnnotationDetails, type AnnotationDisplay } from '../../features/assistant/Notes'
 import { ConversationDirectory } from './Directory'
 import { conversationEntries } from './navigation'
 import {
   businessMenuItems,
+  LAYOUT_KINDS,
   componentMenuGroups,
   exampleMenuItems,
   primitiveMenuItems,
@@ -55,7 +75,10 @@ import { CoreExample } from './Core'
 import { AtomicScenes } from './Atomic'
 import { BusinessScenes } from './Business'
 import { Specimen } from './Specimen'
-import { MarkScenes } from './Marks'
+import { MarkScenes, MarkSample } from './Marks'
+import { LayoutScenes, LayoutSample, type LayoutKind } from './Layout'
+import layoutExampleSource from './Layout.tsx?raw'
+import markExampleSource from './Marks.tsx?raw'
 import { selectedContent, Showcase } from './Showcase'
 import {
   bilingualTitle,
@@ -114,7 +137,6 @@ import {
   IconFont,
   ImageAttachments,
   ImagePreview,
-  Markdown,
   Progress as TransitionProgress,
 } from '../primitive'
 import previewFirst from '../../assets/banner2.webp'
@@ -141,13 +163,6 @@ import {
   AvatarFallback,
   AvatarImage,
   Badge,
-  Breadcrumb,
-  BreadcrumbEllipsis,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
   Button,
   Calendar,
   Page,
@@ -155,40 +170,9 @@ import {
   PageBody,
   PageSection,
   Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-  Carousel,
-  CarouselContent,
-  CarouselIndicators,
-  CarouselItem,
-  CarouselNext,
-  CarouselPrevious,
-  ChartContainer,
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-  Command,
-  CommandDialog,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  CommandSeparator,
-  CommandShortcut,
-  ContextMenu,
-  ContextMenuCheckboxItem,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuShortcut,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
-  ContextMenuTrigger,
   CopyButton,
   Dialog,
   DialogClose,
@@ -197,15 +181,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Divider,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuShortcut,
-  DropdownMenuTrigger,
   Drawer,
   DrawerClose,
   DrawerContent,
@@ -217,11 +192,6 @@ import {
   DrawerTrigger,
   EllipsisText,
   EmptyState,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormLabel,
-  FormMessage,
   FloatingToolbar,
   HoverCard,
   HoverCardContent,
@@ -247,17 +217,12 @@ import {
   NavigationMenuLink,
   NavigationMenuList,
   NavigationMenuTrigger,
-  NavigationTabs,
-  NavigationTabsMenu,
   navigationMenuTriggerStyle,
-  Pagination,
   Popover,
   PopoverContent,
   PopoverTrigger,
   Progress,
   ProgressBar,
-  ResizableHandle,
-  ResizablePanel,
   Select,
   SelectContent,
   SelectItem,
@@ -273,33 +238,17 @@ import {
   SheetTitle,
   SheetTrigger,
   ScrollArea,
-  Tag,
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
   Toast,
-  Toggle,
   ToggleGroup,
   ToggleGroupItem,
 } from '../ui'
 
 const examplesPageClassName =
   'box-border grid h-screen min-h-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-[var(--bg-white-default)] [--example-page-padding:var(--space-6)] p-[var(--example-page-padding)] !pr-0 font-[var(--font-main)] text-[var(--text-primary)] max-[860px]:[--example-page-padding:var(--space-4)] [&_*]:scroll-mt-[var(--space-6)]'
-
-const chartSampleClassName =
-  'grid w-[min(520px,100%)] gap-[var(--space-8)] [--chart-blue:#3478b9] [--chart-green:#2f7d3d] [--chart-purple:#6f3df4]'
 
 const commandIconPaths = {
   bell: (
@@ -401,56 +350,6 @@ function NavigationListItem({
     </NavigationMenuLink>
   )
 }
-
-const navigationTabSeedItems = [
-  { id: 'plan', labelKey: 'business.seed.tabs.plan', sizing: 'content' as const },
-  { id: 'library', labelKey: 'business.seed.tabs.library' },
-  { id: 'experiment', labelKey: 'business.seed.tabs.experiment' },
-  { id: 'review', labelKey: 'business.seed.tabs.review' },
-  { id: 'notes', labelKey: 'business.seed.tabs.notes' },
-]
-
-const carouselContentItems = [
-  {
-    contentKey: 'carousel.slide1.content',
-    tone: 'info',
-    titleKey: 'carousel.slide1.title',
-  },
-  {
-    contentKey: 'carousel.slide2.content',
-    tone: 'success',
-    titleKey: 'carousel.slide2.title',
-  },
-  {
-    contentKey: 'carousel.slide3.content',
-    tone: 'help',
-    titleKey: 'carousel.slide3.title',
-  },
-  {
-    contentKey: 'carousel.slide4.content',
-    tone: 'warning',
-    titleKey: 'carousel.slide4.title',
-  },
-] as const
-
-const monthlyChartData = [
-  { expenses: 2400, month: 'Jan', profit: 1800, revenue: 4200 },
-  { expenses: 2800, month: 'Feb', profit: 3000, revenue: 5800 },
-  { expenses: 3200, month: 'Mar', profit: 2000, revenue: 5200 },
-  { expenses: 3500, month: 'Apr', profit: 3600, revenue: 7100 },
-  { expenses: 3100, month: 'May', profit: 3300, revenue: 6400 },
-  { expenses: 3800, month: 'Jun', profit: 4400, revenue: 8200 },
-] as const
-
-const chartTicks = [0, 2500, 5000, 7500, 10000] as const
-const areaChartTicks = [0, 3000, 6000, 9000, 12000] as const
-const chartViewBoxWidth = 430
-const chartBaselineY = 212
-const chartTopY = 24
-const chartPlotLeftX = 92
-const chartPlotRightX = 404
-const chartAxisLabelX = 76
-const chartPointStep = (chartPlotRightX - chartPlotLeftX) / (monthlyChartData.length - 1)
 
 const collapsibleSettingsItems = [
   { contentKey: 'disclosure.accountBody', titleKey: 'disclosure.account' },
@@ -569,17 +468,6 @@ function ComponentMenuGroup({
       </CollapsibleContent>
     </Collapsible>
   )
-}
-
-const carouselContentCardClassNames = {
-  help: 'bg-[var(--help-light-bg-default)]',
-  info: 'bg-[var(--notice-light-bg-default)]',
-  success: 'bg-[var(--success-light-bg-default)]',
-  warning: 'bg-[var(--warning-light-bg-default)]',
-} as const
-
-function carouselContentCardClass(tone: keyof typeof carouselContentCardClassNames): string {
-  return `h-full min-h-[180px] w-full ${carouselContentCardClassNames[tone]}`
 }
 
 function extractSectionCode(source: string, id: string): string {
@@ -1628,17 +1516,6 @@ function localizedBusinessPreviewContentProject(
     layout: 'managed',
     available: project.available,
   }
-}
-
-function navigationTabLabel(
-  id: (typeof navigationTabSeedItems)[number]['id'],
-  t: ReturnType<typeof useTranslation<'examples'>>['t']
-): string {
-  if (id === 'plan') return t('business.seed.tabs.plan')
-  if (id === 'library') return t('business.seed.tabs.library')
-  if (id === 'experiment') return t('business.seed.tabs.experiment')
-  if (id === 'review') return t('business.seed.tabs.review')
-  return t('business.seed.tabs.notes')
 }
 
 const businessPreviewAssistantContext = {
@@ -3409,178 +3286,6 @@ function BusinessMaterialScenes({
   return <BusinessScenes variants={[...variants[kind]]} reference={reference} />
 }
 
-function chartY(value: number, max: number): number {
-  return chartBaselineY - (value / max) * (chartBaselineY - chartTopY)
-}
-
-function chartPoints(key: 'expenses' | 'profit' | 'revenue', max: number): string {
-  return monthlyChartData
-    .map((item, index) => `${chartPlotLeftX + index * chartPointStep},${chartY(item[key], max)}`)
-    .join(' ')
-}
-
-function ChartGrid({ ticks, max }: { max: number; ticks: readonly number[] }): React.JSX.Element {
-  return (
-    <g>
-      {ticks.map((tick) => {
-        const y = chartY(tick, max)
-        return (
-          <g key={tick}>
-            <line
-              className="stroke-[#e5e7eb] [stroke-width:1]"
-              x1={chartPlotLeftX}
-              x2={chartPlotRightX}
-              y1={y}
-              y2={y}
-            />
-            <text className="fill-[#737373] text-xs" textAnchor="end" x={chartAxisLabelX} y={y + 4}>
-              {tick}
-            </text>
-          </g>
-        )
-      })}
-      {monthlyChartData.map((item, index) => (
-        <text
-          className="fill-[#737373] text-xs"
-          key={item.month}
-          textAnchor="middle"
-          x={chartPlotLeftX + index * chartPointStep}
-          y="232"
-        >
-          {item.month}
-        </text>
-      ))}
-    </g>
-  )
-}
-
-function ExampleChartLegend({
-  items,
-}: {
-  items: ReadonlyArray<{ color: string; label: string }>
-}): React.JSX.Element {
-  return (
-    <div className="mt-[var(--space-3)] flex justify-center gap-[var(--space-4)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)]">
-      {items.map((item) => (
-        <span className="inline-flex items-center gap-[var(--space-2)]" key={item.label}>
-          <span className="h-2 w-2 rounded-sm" style={{ background: item.color }} />
-          {item.label}
-        </span>
-      ))}
-    </div>
-  )
-}
-
-function ExampleBarChart(): React.JSX.Element {
-  const { t } = useTranslation('examples')
-  return (
-    <svg
-      aria-label={t('chart.barLabel')}
-      className="block h-full w-full"
-      role="img"
-      viewBox={`0 0 ${chartViewBoxWidth} 260`}
-    >
-      <ChartGrid max={10000} ticks={chartTicks} />
-      {monthlyChartData.map((item, index) => {
-        const groupX = chartPlotLeftX + index * chartPointStep
-        const revenueHeight = chartBaselineY - chartY(item.revenue, 10000)
-        const expensesHeight = chartBaselineY - chartY(item.expenses, 10000)
-        return (
-          <g key={item.month}>
-            <rect
-              className="fill-[var(--chart-purple)]"
-              height={revenueHeight}
-              rx="4"
-              width="22"
-              x={groupX - 18}
-              y={chartBaselineY - revenueHeight}
-            />
-            <rect
-              className="fill-[var(--chart-blue)]"
-              height={expensesHeight}
-              rx="4"
-              width="22"
-              x={groupX + 8}
-              y={chartBaselineY - expensesHeight}
-            />
-          </g>
-        )
-      })}
-    </svg>
-  )
-}
-
-function ExampleLineChart(): React.JSX.Element {
-  const { t } = useTranslation('examples')
-  return (
-    <svg
-      aria-label={t('chart.lineLabel')}
-      className="block h-full w-full"
-      role="img"
-      viewBox={`0 0 ${chartViewBoxWidth} 260`}
-    >
-      <ChartGrid max={10000} ticks={chartTicks} />
-      <polyline
-        className="fill-none stroke-2 [stroke-linecap:round] [stroke-linejoin:round] stroke-[var(--chart-purple)]"
-        points={chartPoints('revenue', 10000)}
-      />
-      <polyline
-        className="fill-none stroke-2 [stroke-linecap:round] [stroke-linejoin:round] stroke-[var(--chart-green)]"
-        points={chartPoints('profit', 10000)}
-      />
-    </svg>
-  )
-}
-
-function ExampleAreaChart(): React.JSX.Element {
-  const { t } = useTranslation('examples')
-  const expensesPoints = chartPoints('expenses', 12000)
-  const revenuePoints = monthlyChartData
-    .map(
-      (item, index) =>
-        `${chartPlotLeftX + index * chartPointStep},${chartY(item.revenue + item.expenses, 12000)}`
-    )
-    .join(' ')
-  return (
-    <svg
-      aria-label={t('chart.areaLabel')}
-      className="block h-full w-full"
-      role="img"
-      viewBox={`0 0 ${chartViewBoxWidth} 260`}
-    >
-      <defs>
-        <linearGradient id="vds-example-chart-expenses" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0%" stopColor="var(--chart-blue)" stopOpacity="0.42" />
-          <stop offset="100%" stopColor="var(--chart-blue)" stopOpacity="0.18" />
-        </linearGradient>
-        <linearGradient id="vds-example-chart-revenue" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0%" stopColor="var(--chart-purple)" stopOpacity="0.46" />
-          <stop offset="100%" stopColor="var(--chart-purple)" stopOpacity="0.16" />
-        </linearGradient>
-      </defs>
-      <ChartGrid max={12000} ticks={areaChartTicks} />
-      <polygon
-        className="stroke-0"
-        points={`${chartPlotLeftX},${chartBaselineY} ${expensesPoints} ${chartPlotRightX},${chartBaselineY}`}
-        style={{ fill: 'url(#vds-example-chart-expenses)' }}
-      />
-      <polygon
-        className="stroke-0"
-        points={`${chartPlotLeftX},${chartBaselineY} ${revenuePoints} ${chartPlotRightX},${chartBaselineY}`}
-        style={{ fill: 'url(#vds-example-chart-revenue)' }}
-      />
-      <polyline
-        className="fill-none stroke-2 [stroke-linecap:round] [stroke-linejoin:round] stroke-[var(--chart-blue)]"
-        points={expensesPoints}
-      />
-      <polyline
-        className="fill-none stroke-2 [stroke-linecap:round] [stroke-linejoin:round] stroke-[var(--chart-purple)]"
-        points={revenuePoints}
-      />
-    </svg>
-  )
-}
-
 function ToastExampleMessage({
   kind,
 }: {
@@ -3748,12 +3453,8 @@ function SheetDrawerExample(): React.JSX.Element {
 
 export function ComponentSample({ id }: { id: string }): ReactNode {
   const { t } = useTranslation('examples')
-  if (id === 'badge' || id === 'tag')
-    return (
-      <div className="flex min-w-0 items-center">
-        <CoreExample id={id} />
-      </div>
-    )
+  if (id === 'badge' || id === 'tag') return <MarkSample kind={id} />
+  if (LAYOUT_KINDS.includes(id)) return <LayoutSample kind={id as LayoutKind} />
   if (id === 'alert-dialog') return <AlertDialogExample tone="info" />
   if (id === 'dialog') return <FeedbackDialogExample tone="info" />
   if (Object.hasOwn(GENERAL_SCENES, id)) {
@@ -3769,6 +3470,14 @@ export function ComponentSample({ id }: { id: string }): ReactNode {
   if (id === 'conversation-results' || id === 'conversation-review')
     return <ResearchSample kind={id === 'conversation-results' ? 'results' : 'review'} />
   if (id === 'markdown') return <MarkdownSample kind="text" scene="paragraphs" />
+  if (id === 'breadcrumb') return <BreadcrumbSample />
+  if (id === 'label-form') return <LabelFormSample />
+  if (id === 'command') return <ResearchCommandSample />
+  if (id === 'toggle-group') return <ResearchToggleSample />
+  if (id === 'tabs') return <ContentTabsSample />
+  if (id === 'navigation-tabs') return <NavigationTabsSample />
+  if (id === 'dropdown-menu' || id === 'context-menu')
+    return <MenuSample kind={id} initiallyOpen={false} />
   const markdown = markdownTypes.find((item) => `markdown-${item.id}` === id)
   if (markdown) return <MarkdownSample kind={markdown.id} />
   const upstream = openUIEntries.find((item) => item.id === id)
@@ -3824,11 +3533,6 @@ export function ComponentSample({ id }: { id: string }): ReactNode {
     'conversation-context': <AttachmentsExample referencesOnly scene="before" />,
     'conversation-clarify': <ConversationMaterialExample material="clarification" compact />,
     'conversation-openui': <OpenUIPreview name={openUIEntries[0].name} />,
-    chart: (
-      <div className={chartSampleClassName}>
-        <ExampleBarChart />
-      </div>
-    ),
     toast: <ToastExampleControls />,
     'sheet-drawer': <SheetDrawerExample />,
   }
@@ -3838,204 +3542,6 @@ export function ComponentSample({ id }: { id: string }): ReactNode {
       id={id}
       fallback={examples[id] ?? <EmptyState title={t('prototype.unbuilt')} />}
     />
-  )
-}
-
-const TOGGLE_EXAMPLES = [
-  {
-    id: 'v0',
-    labelKey: 'atomicPreview.toggle-group.v0.label',
-    descriptionKey: 'atomicPreview.toggle-group.v0.description',
-  },
-  {
-    id: 'v1',
-    labelKey: 'atomicPreview.toggle-group.v1.label',
-    descriptionKey: 'atomicPreview.toggle-group.v1.description',
-  },
-  {
-    id: 'v2',
-    labelKey: 'atomicPreview.toggle-group.v2.label',
-    descriptionKey: 'atomicPreview.toggle-group.v2.description',
-  },
-  {
-    id: 'v3',
-    labelKey: 'atomicPreview.toggle-group.v3.label',
-    descriptionKey: 'atomicPreview.toggle-group.v3.description',
-  },
-] as const
-const TOGGLE_SIZES = [
-  { value: 'sm', labelKey: 'atomicPreview.dimensions.small' },
-  { value: 'md', labelKey: 'atomicPreview.dimensions.standard' },
-  { value: 'lg', labelKey: 'atomicPreview.dimensions.large' },
-] as const
-const TOGGLE_STATES = [
-  { value: 'normal', labelKey: 'buttonPreview.stateLabels.normal' },
-  { value: 'checked', labelKey: 'atomicPreview.checkbox.v1.label' },
-  { value: 'disabled', labelKey: 'buttonPreview.stateLabels.disabled' },
-  { value: 'disabledChecked', labelKey: 'atomicPreview.switch.v5.label' },
-] as const
-type ToggleExampleState = (typeof TOGGLE_STATES)[number]['value']
-type ToggleExampleSize = (typeof TOGGLE_SIZES)[number]['value']
-
-export function ToggleSample({
-  variant,
-  size = 'md',
-  state = 'normal',
-}: {
-  variant: (typeof TOGGLE_EXAMPLES)[number]['id']
-  size?: ToggleExampleSize
-  state?: ToggleExampleState
-}): ReactNode {
-  const { t } = useTranslation('examples')
-  const selected = state === 'checked' || state === 'disabledChecked'
-  const disabled = state === 'disabled' || state === 'disabledChecked'
-  const [pressed, setPressed] = useState(selected)
-  const [formatting, setFormatting] = useState<string[]>(selected ? ['bold'] : [])
-  const [alignment, setAlignment] = useState(selected ? 'center' : 'left')
-  if (variant === 'v0' || variant === 'v1')
-    return (
-      <div className="flex flex-wrap items-center gap-[var(--space-2)]">
-        <Toggle
-          size={size}
-          disabled={disabled}
-          pressed={pressed}
-          onPressedChange={setPressed}
-          variant={variant === 'v1' ? 'secondary' : undefined}
-          aria-label={t('interaction.italic')}
-        >
-          <CommandDemoIcon name="italic" />
-        </Toggle>
-        {variant === 'v1' ? (
-          <Toggle
-            size={size}
-            disabled={disabled}
-            variant="outline"
-            defaultPressed={selected}
-            aria-label={t('interaction.outlineToggle')}
-          >
-            <CommandDemoIcon name="bold" />
-          </Toggle>
-        ) : (
-          <span className="text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
-            {t(pressed ? 'interaction.active' : 'interaction.inactive')}
-          </span>
-        )}
-      </div>
-    )
-  if (variant === 'v2')
-    return (
-      <div>
-        <ToggleGroup
-          size={size}
-          disabled={disabled}
-          type="multiple"
-          value={formatting}
-          onValueChange={(value) => setFormatting(Array.isArray(value) ? value : [value])}
-        >
-          <ToggleGroupItem value="bold" aria-label={t('interaction.bold')}>
-            <CommandDemoIcon name="bold" />
-          </ToggleGroupItem>
-          <ToggleGroupItem value="italic" aria-label={t('interaction.italic')}>
-            <CommandDemoIcon name="italic" />
-          </ToggleGroupItem>
-          <ToggleGroupItem value="underline" aria-label={t('interaction.underline')}>
-            <CommandDemoIcon name="underline" />
-          </ToggleGroupItem>
-        </ToggleGroup>
-        <p className="m-0 mt-[var(--space-2)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)]">
-          {t('interaction.selected', { value: formatting.join(', ') || t('interaction.none') })}
-        </p>
-      </div>
-    )
-  return (
-    <div>
-      <ToggleGroup
-        size={size}
-        disabled={disabled}
-        type="single"
-        value={alignment}
-        onValueChange={(value) => setAlignment(Array.isArray(value) ? (value[0] ?? '') : value)}
-      >
-        <ToggleGroupItem value="left" aria-label={t('interaction.left')}>
-          <CommandDemoIcon name="alignLeft" />
-        </ToggleGroupItem>
-        <ToggleGroupItem value="center" aria-label={t('interaction.center')}>
-          <CommandDemoIcon name="alignCenter" />
-        </ToggleGroupItem>
-        <ToggleGroupItem value="right" aria-label={t('interaction.right')}>
-          <CommandDemoIcon name="alignRight" />
-        </ToggleGroupItem>
-        <ToggleGroupItem value="justify" aria-label={t('interaction.justify')}>
-          <CommandDemoIcon name="alignJustify" />
-        </ToggleGroupItem>
-      </ToggleGroup>
-      <p className="m-0 mt-[var(--space-2)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)]">
-        {t('interaction.currentAlignment', { value: alignment || t('interaction.none') })}
-      </p>
-    </div>
-  )
-}
-
-export function ToggleExamples({ reference }: { reference?: SceneReference }): ReactNode {
-  const { t } = useTranslation('examples')
-  const [size, setSize] = useState<ToggleExampleSize>('md')
-  const [state, setState] = useState<ToggleExampleState>('normal')
-  const [revision, setRevision] = useState(0)
-  return (
-    <div className="grid min-w-0 gap-[var(--space-4)]">
-      <ExampleControls
-        onReset={() => {
-          setSize('md')
-          setState('normal')
-          setRevision((value) => value + 1)
-        }}
-      >
-        <ExampleChoice
-          label={t('buttonPreview.controls.size')}
-          value={size}
-          options={TOGGLE_SIZES.map((item) => ({ value: item.value, label: t(item.labelKey) }))}
-          onChange={(value) =>
-            setSize(TOGGLE_SIZES.find((item) => item.value === value)?.value ?? 'md')
-          }
-        />
-        <div className="flex items-center gap-[var(--space-2)]">
-          <span>{t('buttonPreview.controls.state')}</span>
-          <Select
-            size="sm"
-            value={state}
-            onValueChange={(value) =>
-              setState(TOGGLE_STATES.find((item) => item.value === value)?.value ?? 'normal')
-            }
-          >
-            <SelectTrigger aria-label={t('buttonPreview.controls.state')}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {TOGGLE_STATES.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {t(item.labelKey)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </ExampleControls>
-      <ExampleGrid
-        examples={TOGGLE_EXAMPLES.map((item) => {
-          const title = bilingualTitle(t(item.labelKey), t(item.labelKey, { lng: 'en' }))
-          const props = { variant: item.id, size, state }
-          const code = instanceCode('ToggleSample', './ComponentsPage', props)
-          return {
-            id: 'toggle-group:' + item.id,
-            title,
-            description: t(item.descriptionKey),
-            code,
-            reference: reference?.(() => [title], code),
-            preview: <ToggleSample key={revision + '-' + size + '-' + state} {...props} />,
-          }
-        })}
-      />
-    </div>
   )
 }
 
@@ -4053,30 +3559,11 @@ export function ComponentsPage({
   onExitPreview,
   instance,
 }: { onExitPreview?: () => void; instance?: string } = {}): React.JSX.Element {
-  const [resizeOffset, setResizeOffset] = useState(0)
   const portalDocument = usePortalDocument()
   const { state, act } = useApp()
   const { t } = useTranslation('examples')
   const externalNavigation = useContext(ExampleNavigationContext)
   const { t: officialText } = useTranslation('official')
-  const chartExampleConfig = {
-    expenses: {
-      color: 'var(--chart-blue)',
-      label: t('chart.expenses'),
-    },
-    profit: {
-      color: 'var(--chart-green)',
-      label: t('chart.profit'),
-    },
-    desktop: {
-      color: 'var(--brand-6)',
-      label: t('chart.desktop'),
-    },
-    revenue: {
-      color: 'var(--chart-purple)',
-      label: t('chart.revenue'),
-    },
-  }
   const [activeExample, setActiveExample] = useState<string>(
     instance?.split(':')[0] ?? externalNavigation?.initialExample ?? 'conversation-messages'
   )
@@ -4112,39 +3599,55 @@ export function ComponentsPage({
   const [floatingToolbarOffset, setFloatingToolbarOffset] = useState({ x: 0, y: 0 })
   const [openMenuGroup, setOpenMenuGroup] = useState<ComponentMenuGroupId | null>('conversation')
   const [avatarSize, setAvatarSize] = useState<'sm' | 'md' | 'lg'>('md')
-  const [navigationTabsValue, setNavigationTabsValue] = useState('library')
-  const [navigationTabsItems, setNavigationTabsItems] = useState(navigationTabSeedItems)
-  const reorderNavigationTabs = (ids: string[]): void => {
-    setNavigationTabsItems((items) => ids.flatMap((id) => items.filter((item) => item.id === id)))
-  }
+
   const [basicCollapsibleOpen, setBasicCollapsibleOpen] = useState(false)
-  const [contextBookmarked, setContextBookmarked] = useState(false)
-  const [contextStarred, setContextStarred] = useState(true)
-  const [commandDialogOpen, setCommandDialogOpen] = useState(false)
   const [showBookmarks, setShowBookmarks] = useState(true)
   const [showUrls, setShowUrls] = useState(false)
   const [menubarTheme, setMenubarTheme] = useState('auto')
   const [popoverOpen, setPopoverOpen] = useState(false)
   const [themePreview, setThemePreview] = useState<Exclude<Theme, 'system'>>('light')
-  const activeExampleCode = researchKind
-    ? researchExampleSource
-    : activeExample === 'markdown' || activeExample.startsWith('markdown-')
-      ? markdownExampleSource
-      : ['conversation-tools', 'conversation-plan', 'conversation-exceptions'].includes(
+  const activeExampleCode = LAYOUT_KINDS.includes(activeExample)
+    ? layoutExampleSource
+    : ['badge', 'tag'].includes(activeExample)
+      ? markExampleSource
+      : ['breadcrumb', 'tabs', 'navigation-tabs', 'dropdown-menu', 'context-menu'].includes(
             activeExample
           )
-        ? processingExampleSource
-        : activeExample === 'conversation-approval' || activeExample === 'conversation-confirmation'
-          ? confirmationExampleSource
-          : activeExample === 'conversation-artifact-files' ||
-              activeExample === 'conversation-artifact-images'
-            ? artifactExampleSource
-            : activeExample === 'conversation-citation-sources' ||
-                activeExample === 'conversation-citation-markers'
-              ? citationExampleSource
-              : activeExample === 'alert'
-                ? `${inlineAlertExampleSource}\n\n${extractSectionCode(componentsPageSource, activeExample)}`
-                : extractSectionCode(componentsPageSource, activeExample)
+        ? navigationExampleSource
+        : ['command', 'toggle-group'].includes(activeExample)
+          ? inputExampleSource
+          : [
+                'label-form',
+                'input',
+                'textarea',
+                'select',
+                'checkbox',
+                'radio',
+                'switch',
+                'slider',
+                'input-otp',
+              ].includes(activeExample)
+            ? fieldExampleSource
+            : researchKind
+              ? researchExampleSource
+              : activeExample === 'markdown' || activeExample.startsWith('markdown-')
+                ? markdownExampleSource
+                : ['conversation-tools', 'conversation-plan', 'conversation-exceptions'].includes(
+                      activeExample
+                    )
+                  ? processingExampleSource
+                  : activeExample === 'conversation-approval' ||
+                      activeExample === 'conversation-confirmation'
+                    ? confirmationExampleSource
+                    : activeExample === 'conversation-artifact-files' ||
+                        activeExample === 'conversation-artifact-images'
+                      ? artifactExampleSource
+                      : activeExample === 'conversation-citation-sources' ||
+                          activeExample === 'conversation-citation-markers'
+                        ? citationExampleSource
+                        : activeExample === 'alert'
+                          ? `${inlineAlertExampleSource}\n\n${extractSectionCode(componentsPageSource, activeExample)}`
+                          : extractSectionCode(componentsPageSource, activeExample)
   const sceneExample =
     Boolean(selectedOfficialEntry) ||
     Boolean(selectedOpenUIEntry) ||
@@ -4221,17 +3724,6 @@ export function ComponentsPage({
   const sceneReference: SceneReference | undefined = externalNavigation?.renderReference
     ? (selected, code) => externalNavigation.renderReference!(activeExample, selected, code)
     : undefined
-  const closeNavigationTab = (id: string): void => {
-    setNavigationTabsItems((items) => items.filter((item) => item.id !== id))
-    if (navigationTabsValue === id) {
-      setNavigationTabsValue('overview')
-    }
-  }
-  const localizedNavigationTabsItems = navigationTabsItems.map((item) => ({
-    id: item.id,
-    sizing: item.sizing,
-    label: navigationTabLabel(item.id, t),
-  }))
 
   useThemeEffect(externalNavigation || instance ? state.theme : themePreview)
 
@@ -4743,110 +4235,7 @@ export function ComponentsPage({
           <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('menu.label-form')}
           </h2>
-          {activeExample === 'label-form' && (
-            <AtomicScenes
-              sampleClassName="grid gap-[var(--space-3)]"
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'label-form:0',
-                  labelKey: 'atomicPreview.label-form.v0.label',
-                  descriptionKey: 'atomicPreview.label-form.v0.description',
-                  sample: (
-                    <>
-                      {/* atomic:label-form:0:start */}
-                      <Label htmlFor="components-label-required" required>
-                        {t('form.required')}
-                      </Label>
-                      {/* atomic:label-form:0:end */}
-                    </>
-                  ),
-                },
-                {
-                  id: 'label-form:1',
-                  labelKey: 'atomicPreview.label-form.v1.label',
-                  descriptionKey: 'atomicPreview.label-form.v1.description',
-                  sample: (
-                    <>
-                      {/* atomic:label-form:1:start */}
-                      <Label disabled htmlFor="components-label-optional" optional>
-                        {t('form.optionalDisabled')}
-                      </Label>
-                      {/* atomic:label-form:1:end */}
-                    </>
-                  ),
-                },
-                {
-                  id: 'label-form:2',
-                  labelKey: 'atomicPreview.label-form.v2.label',
-                  descriptionKey: 'atomicPreview.label-form.v2.description',
-                  sample: (
-                    <>
-                      {/* atomic:label-form:2:start */}
-                      <FormField>
-                        <FormLabel variant="display">{t('form.displayLabel')}</FormLabel>
-                        <FormControl>
-                          <Input defaultValue={t('form.displayValue')} readOnly />
-                        </FormControl>
-                      </FormField>
-                      {/* atomic:label-form:2:end */}
-                    </>
-                  ),
-                },
-                {
-                  id: 'label-form:3',
-                  labelKey: 'atomicPreview.label-form.v3.label',
-                  descriptionKey: 'atomicPreview.label-form.v3.description',
-                  sample: (
-                    <>
-                      {/* atomic:label-form:3:start */}
-                      <Input
-                        label={t('form.simpleLabel')}
-                        labelVariant="display"
-                        placeholder={t('form.placeholder')}
-                      />
-                      {/* atomic:label-form:3:end */}
-                    </>
-                  ),
-                },
-                {
-                  id: 'label-form:4',
-                  labelKey: 'atomicPreview.label-form.v4.label',
-                  descriptionKey: 'atomicPreview.label-form.v4.description',
-                  sample: (
-                    <>
-                      {/* atomic:label-form:4:start */}
-                      <Input
-                        label={t('form.simpleLabel')}
-                        placeholder={t('form.placeholder')}
-                        startContent={<Tag>{t('form.displayValue')}</Tag>}
-                      />
-                      {/* atomic:label-form:4:end */}
-                    </>
-                  ),
-                },
-                {
-                  id: 'label-form:5',
-                  labelKey: 'atomicPreview.label-form.v5.label',
-                  descriptionKey: 'atomicPreview.label-form.v5.description',
-                  sample: (
-                    <>
-                      {/* atomic:label-form:5:start */}
-                      <FormField>
-                        <FormLabel required>{t('form.name')}</FormLabel>
-                        <FormControl invalid>
-                          <Input placeholder={t('form.placeholder')} />
-                        </FormControl>
-                        <FormDescription>{t('form.description')}</FormDescription>
-                        <FormMessage>{t('form.error')}</FormMessage>
-                      </FormField>
-                      {/* atomic:label-form:5:end */}
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
+          {activeExample === 'label-form' && <LabelFormScenes reference={sceneReference} />}
         </section>
 
         <section className={exampleSectionClass('alert', activeExample)} id="alert">
@@ -5138,252 +4527,13 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('carousel', activeExample)} id="carousel">
-          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
-            {t('menu.carousel')}
-          </h2>
           {activeExample === 'carousel' && (
-            <AtomicScenes
-              sampleClassName="grid gap-[var(--space-8)] bg-[repeating-linear-gradient(45deg,transparent,transparent_7px,var(--other-overlay-1)_7px,var(--other-overlay-1)_14px)] py-[var(--space-2)] pb-[var(--space-4)]"
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'carousel:0',
-                  labelKey: 'atomicPreview.carousel.v0.label',
-                  descriptionKey: 'atomicPreview.carousel.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:carousel:0:start */}
-                      <div className="mx-auto grid min-w-0 justify-items-center w-[min(320px,100%)]">
-                        <Carousel autoPlay className="w-full">
-                          <CarouselContent>
-                            {Array.from({ length: 5 }).map((_, index) => (
-                              <CarouselItem key={index}>
-                                <Card className="h-full w-full">
-                                  <CardContent className="grid min-h-[240px] place-items-center">
-                                    <span className="text-[length:var(--font-display-lv4)] font-[var(--fw-medium)] leading-[var(--lh-display-lv4)] text-[var(--text-primary)]">
-                                      {index + 1}
-                                    </span>
-                                  </CardContent>
-                                </Card>
-                              </CarouselItem>
-                            ))}
-                          </CarouselContent>
-                          <CarouselIndicators />
-                        </Carousel>
-                      </div>
-                      {/* atomic:carousel:0:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'carousel:1',
-                  labelKey: 'atomicPreview.carousel.v1.label',
-                  descriptionKey: 'atomicPreview.carousel.v1.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:carousel:1:start */}
-                      <div className="mx-auto grid min-w-0 justify-items-center w-[min(720px,100%)]">
-                        <Carousel className="w-full" opts={{ align: 'start' }} visibleItems={3}>
-                          <CarouselContent>
-                            {Array.from({ length: 10 }).map((_, index) => (
-                              <CarouselItem key={index}>
-                                <Card className="h-full w-full">
-                                  <CardContent className="grid min-h-[180px] place-items-center text-center">
-                                    <div className="mb-[var(--space-2)] text-[length:var(--font-display-lv1)] font-[var(--fw-medium)] leading-[var(--lh-display-lv1)]">
-                                      {t('carousel.item', { position: index + 1 })}
-                                    </div>
-                                    <div className="text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)]">
-                                      {t('carousel.description')}
-                                    </div>
-                                  </CardContent>
-                                </Card>
-                              </CarouselItem>
-                            ))}
-                          </CarouselContent>
-                          <CarouselPrevious />
-                          <CarouselNext />
-                        </Carousel>
-                      </div>
-                      {/* atomic:carousel:1:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'carousel:2',
-                  labelKey: 'atomicPreview.carousel.v2.label',
-                  descriptionKey: 'atomicPreview.carousel.v2.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:carousel:2:start */}
-                      <div className="mx-auto grid min-w-0 justify-items-center w-[min(420px,100%)]">
-                        <Carousel className="w-full">
-                          <CarouselContent>
-                            {carouselContentItems.map((item, index) => (
-                              <CarouselItem key={index}>
-                                <Card className={carouselContentCardClass(item.tone)}>
-                                  <CardContent>
-                                    <h4 className="m-0 mb-[var(--space-3)] text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)]">
-                                      {t(item.titleKey)}
-                                    </h4>
-                                    <p className="m-0 text-[var(--text-secondary)]">
-                                      {t(item.contentKey)}
-                                    </p>
-                                  </CardContent>
-                                </Card>
-                              </CarouselItem>
-                            ))}
-                          </CarouselContent>
-                          <CarouselPrevious />
-                          <CarouselNext />
-                        </Carousel>
-                      </div>
-                      {/* atomic:carousel:2:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'carousel:3',
-                  labelKey: 'atomicPreview.carousel.v3.label',
-                  descriptionKey: 'atomicPreview.carousel.v3.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:carousel:3:start */}
-                      <div className="mx-auto grid min-w-0 justify-items-center w-[min(320px,100%)]">
-                        <Carousel
-                          className="w-full"
-                          opts={{ align: 'start' }}
-                          orientation="vertical"
-                          visibleItems={3}
-                        >
-                          <CarouselContent>
-                            {Array.from({ length: 5 }).map((_, index) => (
-                              <CarouselItem key={index}>
-                                <Card className="h-full w-full">
-                                  <CardContent className="grid min-h-[72px] place-items-center">
-                                    <span className="text-[length:var(--font-body-lv2)] font-[var(--fw-medium)] leading-[var(--lh-body-lv2)]">
-                                      {t('carousel.verticalItem', { position: index + 1 })}
-                                    </span>
-                                  </CardContent>
-                                </Card>
-                              </CarouselItem>
-                            ))}
-                          </CarouselContent>
-                          <CarouselPrevious />
-                          <CarouselNext />
-                        </Carousel>
-                      </div>
-                      {/* atomic:carousel:3:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
+            <LayoutScenes kind="carousel" reference={sceneReference} />
           )}
         </section>
 
         <section className={exampleSectionClass('chart', activeExample)} id="chart">
-          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
-            {t('menu.chart')}
-          </h2>
-          {activeExample === 'chart' && (
-            <AtomicScenes
-              sampleClassName={chartSampleClassName}
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'chart:0',
-                  labelKey: 'atomicPreview.chart.v0.label',
-                  descriptionKey: 'atomicPreview.chart.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:chart:0:start */}
-                      <div className="grid min-w-0">
-                        <p className="m-0 mb-[var(--space-4)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[#64748b]">
-                          {t('chart.compare')}
-                        </p>
-                        <ChartContainer
-                          className="h-[260px] w-full [aspect-ratio:auto]"
-                          config={chartExampleConfig}
-                        >
-                          <ExampleBarChart />
-                        </ChartContainer>
-                        <ExampleChartLegend
-                          items={[
-                            { color: 'var(--chart-blue)', label: t('chart.expenses') },
-                            { color: 'var(--chart-purple)', label: t('chart.revenue') },
-                          ]}
-                        />
-                      </div>
-                      {/* atomic:chart:0:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'chart:1',
-                  labelKey: 'atomicPreview.chart.v1.label',
-                  descriptionKey: 'atomicPreview.chart.v1.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:chart:1:start */}
-                      <div className="grid min-w-0">
-                        <p className="m-0 mb-[var(--space-4)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[#64748b]">
-                          {t('chart.trend')}
-                        </p>
-                        <ChartContainer
-                          className="h-[260px] w-full [aspect-ratio:auto]"
-                          config={chartExampleConfig}
-                        >
-                          <ExampleLineChart />
-                        </ChartContainer>
-                        <ExampleChartLegend
-                          items={[
-                            { color: 'var(--chart-green)', label: t('chart.profit') },
-                            { color: 'var(--chart-purple)', label: t('chart.revenue') },
-                          ]}
-                        />
-                      </div>
-                      {/* atomic:chart:1:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'chart:2',
-                  labelKey: 'atomicPreview.chart.v2.label',
-                  descriptionKey: 'atomicPreview.chart.v2.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:chart:2:start */}
-                      <div className="grid min-w-0">
-                        <p className="m-0 mb-[var(--space-4)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[#64748b]">
-                          {t('chart.stacked')}
-                        </p>
-                        <ChartContainer
-                          className="h-[260px] w-full [aspect-ratio:auto]"
-                          config={chartExampleConfig}
-                        >
-                          <ExampleAreaChart />
-                        </ChartContainer>
-                        <ExampleChartLegend
-                          items={[
-                            { color: 'var(--chart-blue)', label: t('chart.expenses') },
-                            { color: 'var(--chart-purple)', label: t('chart.revenue') },
-                          ]}
-                        />
-                      </div>
-                      {/* atomic:chart:2:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
+          {activeExample === 'chart' && <LayoutScenes kind="chart" reference={sceneReference} />}
         </section>
 
         <section className={exampleSectionClass('link', activeExample)} id="link">
@@ -5596,59 +4746,8 @@ export function ComponentsPage({
           className={exampleSectionClass('table-pagination', activeExample)}
           id="table-pagination"
         >
-          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
-            {t('menu.table-pagination')}
-          </h2>
           {activeExample === 'table-pagination' && (
-            <AtomicScenes
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'table-pagination:0',
-                  labelKey: 'atomicPreview.table-pagination.v0.label',
-                  descriptionKey: 'atomicPreview.table-pagination.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:table-pagination:0:start */}
-                      <Table>
-                        <TableCaption>{t('table.recent')}</TableCaption>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead>{t('table.name')}</TableHead>
-                            <TableHead>{t('table.status')}</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          <TableRow>
-                            <TableCell>{t('atomicPreview.samples.brandDeepRD')}</TableCell>
-                            <TableCell>{t('table.progress')}</TableCell>
-                          </TableRow>
-                          <TableRow>
-                            <TableCell>{t('atomicPreview.samples.brandVeda')}</TableCell>
-                            <TableCell>{t('table.synced')}</TableCell>
-                          </TableRow>
-                        </TableBody>
-                      </Table>
-                      {/* atomic:table-pagination:0:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'table-pagination:1',
-                  labelKey: 'atomicPreview.table-pagination.v1.label',
-                  descriptionKey: 'atomicPreview.table-pagination.v1.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:table-pagination:1:start */}
-                      <Pagination page={4} pageCount={12} onPageChange={() => undefined} />
-                      {/* atomic:table-pagination:1:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
+            <LayoutScenes kind="table-pagination" reference={sceneReference} />
           )}
         </section>
 
@@ -5656,50 +4755,7 @@ export function ComponentsPage({
           <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('menu.breadcrumb')}
           </h2>
-          {activeExample === 'breadcrumb' && (
-            <AtomicScenes
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'breadcrumb:0',
-                  labelKey: 'atomicPreview.breadcrumb.v0.label',
-                  descriptionKey: 'atomicPreview.breadcrumb.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:breadcrumb:0:start */}
-                      <Breadcrumb label={t('breadcrumb.path')}>
-                        <BreadcrumbList>
-                          <BreadcrumbItem>
-                            <BreadcrumbLink href="#workspace">
-                              {t('breadcrumb.workspace')}
-                            </BreadcrumbLink>
-                          </BreadcrumbItem>
-                          <BreadcrumbItem>
-                            <BreadcrumbSeparator />
-                            <BreadcrumbEllipsis />
-                          </BreadcrumbItem>
-                          <BreadcrumbItem>
-                            <BreadcrumbSeparator />
-                            <BreadcrumbLink href="#projects">
-                              {t('breadcrumb.projects')}
-                            </BreadcrumbLink>
-                          </BreadcrumbItem>
-                          <BreadcrumbItem>
-                            <BreadcrumbSeparator />
-                            <BreadcrumbPage>
-                              {t('atomicPreview.samples.brandDeepRD')}
-                            </BreadcrumbPage>
-                          </BreadcrumbItem>
-                        </BreadcrumbList>
-                      </Breadcrumb>
-                      {/* atomic:breadcrumb:0:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
+          {activeExample === 'breadcrumb' && <BreadcrumbScenes reference={sceneReference} />}
         </section>
 
         <section className={exampleSectionClass('collapsible', activeExample)} id="collapsible">
@@ -5824,55 +4880,7 @@ export function ComponentsPage({
           <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('menu.tabs')}
           </h2>
-          {activeExample === 'tabs' && (
-            <AtomicScenes
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'tabs:0',
-                  labelKey: 'atomicPreview.tabs.v0.label',
-                  descriptionKey: 'atomicPreview.tabs.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:tabs:0:start */}
-                      <Tabs className="w-[min(448px,100%)]" defaultValue="account">
-                        <TabsList
-                          aria-label={t('disclosure.tabLabel')}
-                          className="w-full [&_.vds-tabs__trigger]:flex-1"
-                        >
-                          <TabsTrigger value="account">{t('disclosure.accountTab')}</TabsTrigger>
-                          <TabsTrigger value="password">{t('disclosure.passwordTab')}</TabsTrigger>
-                          <TabsTrigger disabled value="disabled">
-                            {t('disclosure.disabled')}
-                          </TabsTrigger>
-                        </TabsList>
-                        <TabsContent className="mt-[var(--space-4)]" value="account">
-                          <div className="grid gap-[var(--space-2)] [&_h4]:m-0 [&_h4]:text-[length:var(--font-body-lv1)] [&_h4]:font-[var(--fw-medium)] [&_h4]:leading-[var(--lh-body-lv1)] [&_h4]:text-[var(--text-primary)] [&_p]:m-0 [&_p]:text-[length:var(--font-body-lv1)] [&_p]:leading-[var(--lh-body-lv1)] [&_p]:text-[var(--text-secondary)]">
-                            <h4>{t('disclosure.account')}</h4>
-                            <p>{t('disclosure.manage')}</p>
-                          </div>
-                        </TabsContent>
-                        <TabsContent className="mt-[var(--space-4)]" value="password">
-                          <div className="grid gap-[var(--space-2)] [&_h4]:m-0 [&_h4]:text-[length:var(--font-body-lv1)] [&_h4]:font-[var(--fw-medium)] [&_h4]:leading-[var(--lh-body-lv1)] [&_h4]:text-[var(--text-primary)] [&_p]:m-0 [&_p]:text-[length:var(--font-body-lv1)] [&_p]:leading-[var(--lh-body-lv1)] [&_p]:text-[var(--text-secondary)]">
-                            <h4>{t('disclosure.password')}</h4>
-                            <p>{t('disclosure.security')}</p>
-                          </div>
-                        </TabsContent>
-                        <TabsContent className="mt-[var(--space-4)]" value="disabled">
-                          <div className="grid gap-[var(--space-2)] [&_h4]:m-0 [&_h4]:text-[length:var(--font-body-lv1)] [&_h4]:font-[var(--fw-medium)] [&_h4]:leading-[var(--lh-body-lv1)] [&_h4]:text-[var(--text-primary)] [&_p]:m-0 [&_p]:text-[length:var(--font-body-lv1)] [&_p]:leading-[var(--lh-body-lv1)] [&_p]:text-[var(--text-secondary)]">
-                            <h4>{t('disclosure.disabledTab')}</h4>
-                            <p>{t('disclosure.disabledBody')}</p>
-                          </div>
-                        </TabsContent>
-                      </Tabs>
-                      {/* atomic:tabs:0:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
+          {activeExample === 'tabs' && <ContentTabsScenes reference={sceneReference} />}
         </section>
 
         <section className={exampleSectionClass('accordion', activeExample)} id="accordion">
@@ -5937,48 +4945,8 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('scroll-area', activeExample)} id="scroll-area">
-          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
-            {t('menu.scroll-area')}
-          </h2>
           {activeExample === 'scroll-area' && (
-            <AtomicScenes
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'scroll-area:0',
-                  labelKey: 'atomicPreview.scroll-area.v0.label',
-                  descriptionKey: 'atomicPreview.scroll-area.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:scroll-area:0:start */}
-                      <ScrollArea
-                        className="max-h-[var(--example-scroll-height)] max-w-[var(--example-scroll-width)] border border-[var(--border-default)] bg-[var(--surface-raised)]"
-                        orientation="both"
-                        overlay
-                        shadow="auto"
-                        verticalControls={{
-                          previous: t('overview.scrollUp', { ns: 'components' }),
-                          next: t('overview.scrollDown', { ns: 'components' }),
-                          variant: 'image',
-                        }}
-                        horizontalControls={{
-                          previous: t('controls.scrollPrevious'),
-                          next: t('controls.scrollNext'),
-                          variant: 'image',
-                          hoverOnly: true,
-                        }}
-                      >
-                        <div className="w-[var(--example-scroll-content-width)] p-[var(--space-4)] text-[var(--text-secondary)]">
-                          {t('controls.scroll')}
-                        </div>
-                      </ScrollArea>
-                      {/* atomic:scroll-area:0:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
+            <LayoutScenes kind="scroll-area" reference={sceneReference} />
           )}
         </section>
 
@@ -5996,172 +4964,7 @@ export function ComponentsPage({
           <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
             {t('menu.command')}
           </h2>
-          {activeExample === 'command' && (
-            <AtomicScenes
-              onReset={() => {
-                setCommandDialogOpen(false)
-              }}
-              sampleClassName="grid gap-[var(--space-8)]"
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'command:0',
-                  labelKey: 'atomicPreview.command.v0.label',
-                  descriptionKey: 'atomicPreview.command.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:command:0:start */}
-                      <div className="grid gap-[var(--space-4)] [&_.vds-examples__demo-title]:m-0 [&_.vds-examples__demo-title]:text-left">
-                        <Command
-                          className="w-[min(448px,100%)] border border-[var(--border-default)] shadow-[var(--shadow-1-center)]"
-                          defaultValue="calendar"
-                        >
-                          <CommandInput placeholder={t('controls.search')} />
-                          <CommandList>
-                            <CommandEmpty>{t('controls.noResults')}</CommandEmpty>
-                            <CommandGroup heading={t('controls.suggestions')}>
-                              <CommandItem keywords={['calendar']} value="calendar">
-                                {CommandDemoIcon({ name: 'calendar' })}
-                                <span>{t('controls.calendar')}</span>
-                              </CommandItem>
-                              <CommandItem keywords={['search emoji']} value="emoji">
-                                {CommandDemoIcon({ name: 'search' })}
-                                <span>{t('controls.emoji')}</span>
-                              </CommandItem>
-                              <CommandItem keywords={['calculator']} value="calculator">
-                                {CommandDemoIcon({ name: 'calculator' })}
-                                <span>{t('controls.calculator')}</span>
-                              </CommandItem>
-                            </CommandGroup>
-                            <CommandSeparator />
-                            <CommandGroup heading={t('controls.settings')}>
-                              <CommandItem keywords={['profile']} value="profile">
-                                {CommandDemoIcon({ name: 'user' })}
-                                <span>{t('controls.profile')}</span>
-                                <CommandShortcut>
-                                  {t('atomicPreview.samples.shortcutCommandP')}
-                                </CommandShortcut>
-                              </CommandItem>
-                              <CommandItem keywords={['billing']} value="billing">
-                                {CommandDemoIcon({ name: 'card' })}
-                                <span>{t('controls.billing')}</span>
-                                <CommandShortcut>
-                                  {t('atomicPreview.samples.shortcutCommandB')}
-                                </CommandShortcut>
-                              </CommandItem>
-                              <CommandItem keywords={['settings']} value="settings">
-                                {CommandDemoIcon({ name: 'settings' })}
-                                <span>{t('controls.settings')}</span>
-                                <CommandShortcut>
-                                  {t('atomicPreview.samples.shortcutCommandS')}
-                                </CommandShortcut>
-                              </CommandItem>
-                            </CommandGroup>
-                          </CommandList>
-                        </Command>
-                      </div>
-                      {/* atomic:command:0:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'command:1',
-                  labelKey: 'atomicPreview.command.v1.label',
-                  descriptionKey: 'atomicPreview.command.v1.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:command:1:start */}
-                      <div className="grid gap-[var(--space-4)] [&_.vds-examples__demo-title]:m-0 [&_.vds-examples__demo-title]:text-left">
-                        <Button
-                          className="w-[min(256px,100%)] justify-start text-[var(--text-tertiary)] [&_.vds-command__shortcut]:ml-auto"
-                          variant="outline"
-                          onClick={() => setCommandDialogOpen(true)}
-                        >
-                          {CommandDemoIcon({ name: 'search' })}
-                          <span>{t('controls.searchCommands')}</span>
-                          <CommandShortcut>
-                            {t('atomicPreview.samples.shortcutCommandK')}
-                          </CommandShortcut>
-                        </Button>
-                        <CommandDialog open={commandDialogOpen} onOpenChange={setCommandDialogOpen}>
-                          <CommandInput placeholder={t('controls.search')} />
-                          <CommandList>
-                            <CommandEmpty>{t('controls.noResults')}</CommandEmpty>
-                            <CommandGroup heading={t('controls.quick')}>
-                              <CommandItem keywords={['new document']} value="new-document">
-                                {CommandDemoIcon({ name: 'plus' })}
-                                <span>{t('controls.newDocument')}</span>
-                                <CommandShortcut>
-                                  {t('atomicPreview.samples.shortcutCommandN')}
-                                </CommandShortcut>
-                              </CommandItem>
-                              <CommandItem keywords={['open file']} value="open-file">
-                                {CommandDemoIcon({ name: 'file' })}
-                                <span>{t('controls.openFile')}</span>
-                                <CommandShortcut>
-                                  {t('atomicPreview.samples.shortcutCommandO')}
-                                </CommandShortcut>
-                              </CommandItem>
-                              <CommandItem keywords={['new folder']} value="new-folder">
-                                {CommandDemoIcon({ name: 'folder' })}
-                                <span>{t('controls.newFolder')}</span>
-                                <CommandShortcut>
-                                  {t('atomicPreview.samples.shortcutShiftCommandN')}
-                                </CommandShortcut>
-                              </CommandItem>
-                            </CommandGroup>
-                            <CommandSeparator />
-                            <CommandGroup heading={t('controls.navigation')}>
-                              <CommandItem keywords={['home']} value="home">
-                                {CommandDemoIcon({ name: 'home' })}
-                                <span>{t('controls.home')}</span>
-                                <CommandShortcut>
-                                  {t('atomicPreview.samples.shortcutCommandH')}
-                                </CommandShortcut>
-                              </CommandItem>
-                              <CommandItem keywords={['profile']} value="profile-dialog">
-                                {CommandDemoIcon({ name: 'user' })}
-                                <span>{t('controls.profile')}</span>
-                                <CommandShortcut>
-                                  {t('atomicPreview.samples.shortcutCommandP')}
-                                </CommandShortcut>
-                              </CommandItem>
-                              <CommandItem keywords={['messages']} value="messages">
-                                {CommandDemoIcon({ name: 'mail' })}
-                                <span>{t('controls.messages')}</span>
-                                <CommandShortcut>
-                                  {t('atomicPreview.samples.shortcutCommandM')}
-                                </CommandShortcut>
-                              </CommandItem>
-                              <CommandItem keywords={['notifications']} value="notifications">
-                                {CommandDemoIcon({ name: 'bell' })}
-                                <span>{t('controls.notifications')}</span>
-                              </CommandItem>
-                            </CommandGroup>
-                            <CommandSeparator />
-                            <CommandGroup heading={t('controls.settings')}>
-                              <CommandItem keywords={['preferences']} value="preferences">
-                                {CommandDemoIcon({ name: 'settings' })}
-                                <span>{t('controls.preferences')}</span>
-                                <CommandShortcut>⌘,</CommandShortcut>
-                              </CommandItem>
-                              <CommandItem keywords={['billing payments']} value="billing-payments">
-                                {CommandDemoIcon({ name: 'card' })}
-                                <span>{t('controls.payments')}</span>
-                              </CommandItem>
-                            </CommandGroup>
-                          </CommandList>
-                        </CommandDialog>
-                      </div>
-                      {/* atomic:command:1:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
+          {activeExample === 'command' && <ResearchCommandScenes reference={sceneReference} />}
         </section>
 
         <section className={exampleSectionClass('context-menu', activeExample)} id="context-menu">
@@ -6169,198 +4972,7 @@ export function ComponentsPage({
             {t('menu.context-menu')}
           </h2>
           {activeExample === 'context-menu' && (
-            <AtomicScenes
-              onReset={() => {
-                setContextBookmarked(false)
-                setContextStarred(true)
-              }}
-              sampleClassName="grid gap-[var(--space-8)]"
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'context-menu:0',
-                  labelKey: 'atomicPreview.context-menu.v0.label',
-                  descriptionKey: 'atomicPreview.context-menu.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:context-menu:0:start */}
-                      <div className="grid gap-[var(--space-4)] [&_.vds-examples__demo-title]:m-0 [&_.vds-examples__demo-title]:text-left">
-                        <ContextMenu>
-                          <ContextMenuTrigger className="flex h-32 w-full cursor-context-menu flex-col items-center justify-center border-dashed bg-[var(--bg-white-default)]">
-                            <span className="text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-secondary)]">
-                              {t('menus.rightClick')}
-                            </span>
-                            <span className="mt-[var(--space-1)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]">
-                              {t('menus.viewBasic')}
-                            </span>
-                          </ContextMenuTrigger>
-                          <ContextMenuContent className="![width:16rem]">
-                            <ContextMenuItem>
-                              {CommandDemoIcon({ name: 'copy' })}
-                              <span>{t('menus.copy')}</span>
-                              <ContextMenuShortcut>
-                                {t('atomicPreview.samples.shortcutCommandC')}
-                              </ContextMenuShortcut>
-                            </ContextMenuItem>
-                            <ContextMenuItem>
-                              {CommandDemoIcon({ name: 'scissors' })}
-                              <span>{t('menus.cut')}</span>
-                              <ContextMenuShortcut>
-                                {t('atomicPreview.samples.shortcutCommandX')}
-                              </ContextMenuShortcut>
-                            </ContextMenuItem>
-                            <ContextMenuItem>
-                              {CommandDemoIcon({ name: 'clipboard' })}
-                              <span>{t('menus.paste')}</span>
-                              <ContextMenuShortcut>
-                                {t('atomicPreview.samples.shortcutCommandV')}
-                              </ContextMenuShortcut>
-                            </ContextMenuItem>
-                            <ContextMenuSeparator />
-                            <ContextMenuItem>
-                              {CommandDemoIcon({ name: 'settings' })}
-                              <span>{t('menus.settings')}</span>
-                            </ContextMenuItem>
-                          </ContextMenuContent>
-                        </ContextMenu>
-                      </div>
-                      {/* atomic:context-menu:0:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'context-menu:1',
-                  labelKey: 'atomicPreview.context-menu.v1.label',
-                  descriptionKey: 'atomicPreview.context-menu.v1.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:context-menu:1:start */}
-                      <div className="grid gap-[var(--space-4)] [&_.vds-examples__demo-title]:m-0 [&_.vds-examples__demo-title]:text-left">
-                        <div className="grid grid-cols-2 gap-[var(--space-4)]">
-                          <ContextMenu>
-                            <ContextMenuTrigger className="grid min-h-[136px] cursor-context-menu justify-items-center gap-[var(--space-1)] rounded-[var(--radius-4)] border border-[var(--border-default)] bg-[var(--bg-white-default)] p-[var(--space-4)] hover:bg-[var(--bg-white-hover)]">
-                              <span className="mb-[var(--space-1)] inline-flex h-[42px] w-[42px] items-center justify-center rounded-[var(--radius-3)] bg-[var(--brand-light-bg-default)] text-[length:var(--font-body-lv1)] font-[var(--fw-medium)] text-[var(--brand-text-primary)]">
-                                {t('atomicPreview.samples.pdfType')}
-                              </span>
-                              <span className="text-[length:var(--font-body-lv2)] font-[var(--fw-medium)] leading-[var(--lh-body-lv2)] text-[var(--text-primary)]">
-                                {t('atomicPreview.samples.pdfFilename')}
-                              </span>
-                              <span className="text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]">
-                                {t('atomicPreview.samples.pdfSize')}
-                              </span>
-                            </ContextMenuTrigger>
-                            <ContextMenuContent className="![width:16rem]">
-                              <ContextMenuItem>
-                                {CommandDemoIcon({ name: 'eye' })}
-                                <span>{t('menus.open')}</span>
-                              </ContextMenuItem>
-                              <ContextMenuItem>
-                                {CommandDemoIcon({ name: 'edit' })}
-                                <span>{t('menus.edit')}</span>
-                              </ContextMenuItem>
-                              <ContextMenuSeparator />
-                              <ContextMenuItem>
-                                {CommandDemoIcon({ name: 'copy' })}
-                                <span>{t('menus.copy')}</span>
-                                <ContextMenuShortcut>
-                                  {t('atomicPreview.samples.shortcutCommandC')}
-                                </ContextMenuShortcut>
-                              </ContextMenuItem>
-                              <ContextMenuItem>
-                                {CommandDemoIcon({ name: 'download' })}
-                                <span>{t('menus.download')}</span>
-                              </ContextMenuItem>
-                              <ContextMenuItem>
-                                {CommandDemoIcon({ name: 'share' })}
-                                <span>{t('menus.share')}</span>
-                              </ContextMenuItem>
-                              <ContextMenuSeparator />
-                              <ContextMenuCheckboxItem
-                                indicatorAlign="end"
-                                checked={contextBookmarked}
-                                onCheckedChange={setContextBookmarked}
-                              >
-                                {CommandDemoIcon({ name: 'bookmark' })}
-                                <span>{t('menus.bookmark')}</span>
-                              </ContextMenuCheckboxItem>
-                              <ContextMenuCheckboxItem
-                                checked={contextStarred}
-                                onCheckedChange={setContextStarred}
-                              >
-                                {CommandDemoIcon({ name: 'star' })}
-                                <span>{t('menus.star')}</span>
-                              </ContextMenuCheckboxItem>
-                              <ContextMenuSeparator />
-                              <ContextMenuItem
-                                destructive
-                                className="[&_.vds-examples__command-icon]:text-current [&_.vds-menu__shortcut]:text-current"
-                              >
-                                {CommandDemoIcon({ name: 'trash' })}
-                                <span>{t('delete.confirm')}</span>
-                                <ContextMenuShortcut>⌦</ContextMenuShortcut>
-                              </ContextMenuItem>
-                            </ContextMenuContent>
-                          </ContextMenu>
-
-                          <ContextMenu>
-                            <ContextMenuTrigger className="grid min-h-[136px] cursor-context-menu justify-items-center gap-[var(--space-1)] rounded-[var(--radius-4)] border border-[var(--border-default)] bg-[var(--bg-white-default)] p-[var(--space-4)] hover:bg-[var(--bg-white-hover)]">
-                              <span className="mb-[var(--space-1)] inline-flex h-[42px] w-[42px] items-center justify-center rounded-[var(--radius-3)] bg-[var(--brand-light-bg-default)] text-[length:var(--font-body-lv1)] font-[var(--fw-medium)] text-[var(--brand-text-primary)]">
-                                {t('atomicPreview.samples.imageType')}
-                              </span>
-                              <span className="text-[length:var(--font-body-lv2)] font-[var(--fw-medium)] leading-[var(--lh-body-lv2)] text-[var(--text-primary)]">
-                                {t('atomicPreview.samples.imageFilename')}
-                              </span>
-                              <span className="text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]">
-                                {t('atomicPreview.samples.imageSize')}
-                              </span>
-                            </ContextMenuTrigger>
-                            <ContextMenuContent className="![width:16rem]">
-                              <ContextMenuItem>
-                                {CommandDemoIcon({ name: 'eye' })}
-                                <span>{t('menus.preview')}</span>
-                              </ContextMenuItem>
-                              <ContextMenuItem>
-                                {CommandDemoIcon({ name: 'edit' })}
-                                <span>{t('menus.edit')}</span>
-                              </ContextMenuItem>
-                              <ContextMenuSeparator />
-                              <ContextMenuItem>
-                                {CommandDemoIcon({ name: 'copy' })}
-                                <span>{t('menus.copyImage')}</span>
-                              </ContextMenuItem>
-                              <ContextMenuItem>
-                                {CommandDemoIcon({ name: 'download' })}
-                                <span>{t('menus.saveLocal')}</span>
-                              </ContextMenuItem>
-                              <ContextMenuSub>
-                                <ContextMenuSubTrigger>
-                                  {CommandDemoIcon({ name: 'share' })}
-                                  <span>{t('menus.shareTo')}</span>
-                                </ContextMenuSubTrigger>
-                                <ContextMenuSubContent className="![width:12rem]">
-                                  <ContextMenuItem>{t('menus.email')}</ContextMenuItem>
-                                  <ContextMenuItem>{t('menus.wechat')}</ContextMenuItem>
-                                  <ContextMenuItem>{t('atomicPreview.samples.qq')}</ContextMenuItem>
-                                  <ContextMenuItem>{t('menus.weibo')}</ContextMenuItem>
-                                </ContextMenuSubContent>
-                              </ContextMenuSub>
-                              <ContextMenuSeparator />
-                              <ContextMenuItem>
-                                {CommandDemoIcon({ name: 'archive' })}
-                                <span>{t('menus.trash')}</span>
-                              </ContextMenuItem>
-                            </ContextMenuContent>
-                          </ContextMenu>
-                        </div>
-                      </div>
-                      {/* atomic:context-menu:1:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
+            <MenuScenes kind="context-menu" reference={sceneReference} />
           )}
         </section>
 
@@ -6482,109 +5094,7 @@ export function ComponentsPage({
             {t('menu.dropdown-menu')}
           </h2>
           {activeExample === 'dropdown-menu' && (
-            <AtomicScenes
-              sampleClassName="flex flex-wrap items-center gap-[var(--space-4)]"
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'dropdown-menu:0',
-                  labelKey: 'atomicPreview.dropdown-menu.v0.label',
-                  descriptionKey: 'atomicPreview.dropdown-menu.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:dropdown-menu:0:start */}
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="outline">{t('menus.openMenu')}</Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="center" className="![width:14rem]">
-                          <DropdownMenuLabel>{t('menus.myAccount')}</DropdownMenuLabel>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuGroup>
-                            <DropdownMenuItem icon={<File />} description={t('menus.myAccount')}>
-                              {t('menus.profile')}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem>
-                              <span>{t('disclosure.account')}</span>
-                              <DropdownMenuShortcut>
-                                {t('atomicPreview.samples.shortcutCommandS')}
-                              </DropdownMenuShortcut>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem>
-                              <span>{t('menus.shortcuts')}</span>
-                              <DropdownMenuShortcut>
-                                {t('atomicPreview.samples.shortcutCommandK')}
-                              </DropdownMenuShortcut>
-                            </DropdownMenuItem>
-                          </DropdownMenuGroup>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem>{t('menus.team')}</DropdownMenuItem>
-                          <DropdownMenuItem>{t('menus.invite')}</DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem>
-                            <span>{t('menus.signOut')}</span>
-                            <DropdownMenuShortcut>
-                              {t('atomicPreview.samples.shortcutShiftCommandQ')}
-                            </DropdownMenuShortcut>
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                      {/* atomic:dropdown-menu:0:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'dropdown-menu:1',
-                  labelKey: 'atomicPreview.dropdown-menu.v1.label',
-                  descriptionKey: 'atomicPreview.dropdown-menu.v1.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:dropdown-menu:1:start */}
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button>{t('menus.actions')}</Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="center" className="![width:12rem]">
-                          <DropdownMenuItem>{t('menus.details')}</DropdownMenuItem>
-                          <DropdownMenuItem>{t('menus.edit')}</DropdownMenuItem>
-                          <DropdownMenuItem>{t('menus.copy')}</DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem destructive>{t('delete.confirm')}</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                      {/* atomic:dropdown-menu:1:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'dropdown-menu:2',
-                  labelKey: 'atomicPreview.dropdown-menu.v2.label',
-                  descriptionKey: 'atomicPreview.dropdown-menu.v2.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:dropdown-menu:2:start */}
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button size="sm" variant="ghost">
-                            ⋮
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="center" className="![width:10rem]">
-                          <DropdownMenuItem>{t('menus.share')}</DropdownMenuItem>
-                          <DropdownMenuItem>{t('menus.bookmark')}</DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem>{t('menus.report')}</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                      {/* atomic:dropdown-menu:2:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
+            <MenuScenes kind="dropdown-menu" reference={sceneReference} />
           )}
         </section>
 
@@ -6969,86 +5479,7 @@ export function ComponentsPage({
             {t('menu.navigation-tabs')}
           </h2>
           {activeExample === 'navigation-tabs' && (
-            <AtomicScenes
-              onReset={() => {
-                setNavigationTabsValue('library')
-                setNavigationTabsItems(navigationTabSeedItems)
-              }}
-              sampleClassName="grid gap-[var(--space-6)]"
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'navigation-tabs:0',
-                  labelKey: 'atomicPreview.navigation-tabs.v0.label',
-                  descriptionKey: 'atomicPreview.navigation-tabs.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:navigation-tabs:0:start */}
-                      <NavigationTabs
-                        className="w-full"
-                        trailing={
-                          <IconButton
-                            icon={<IconFont type="line-operation-add" />}
-                            label={t('elements.iconAction')}
-                            variant="ghost"
-                          />
-                        }
-                        defaultIcon={<IconFont type="line-operation-addfile" />}
-                        onClose={closeNavigationTab}
-                        onValueChange={setNavigationTabsValue}
-                        onReorder={reorderNavigationTabs}
-                        overviewIcon={<IconFont type="line-tool-QRcode" />}
-                        tabs={localizedNavigationTabsItems}
-                        value={navigationTabsValue}
-                      />
-                      {/* atomic:navigation-tabs:0:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'navigation-tabs:1',
-                  labelKey: 'atomicPreview.navigation-tabs.v1.label',
-                  descriptionKey: 'atomicPreview.navigation-tabs.v1.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:navigation-tabs:1:start */}
-                      <NavigationTabsMenu
-                        tabs={localizedNavigationTabsItems}
-                        value={navigationTabsValue}
-                        onValueChange={setNavigationTabsValue}
-                      />
-                      {/* atomic:navigation-tabs:1:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'navigation-tabs:2',
-                  labelKey: 'atomicPreview.navigation-tabs.v2.label',
-                  descriptionKey: 'atomicPreview.navigation-tabs.v2.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:navigation-tabs:2:start */}
-                      <div className="w-[420px] max-w-full">
-                        <NavigationTabs
-                          appearance="underline"
-                          defaultIcon={<IconFont type="line-operation-addfile" />}
-                          onClose={closeNavigationTab}
-                          onValueChange={setNavigationTabsValue}
-                          onReorder={reorderNavigationTabs}
-                          overviewIcon={<IconFont type="line-tool-QRcode" />}
-                          tabs={localizedNavigationTabsItems}
-                          value={navigationTabsValue}
-                        />
-                      </div>
-                      {/* atomic:navigation-tabs:2:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
+            <NavigationTabsScenes reference={sceneReference} />
           )}
         </section>
 
@@ -7237,105 +5668,13 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('resizable', activeExample)} id="resizable">
-          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
-            {t('menu.resizable')}
-          </h2>
           {activeExample === 'resizable' && (
-            <AtomicScenes
-              sampleClassName="grid gap-[var(--space-8)]"
-              onReset={() => {
-                setResizeOffset(0)
-              }}
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'resizable:0',
-                  labelKey: 'atomicPreview.resizable.v0.label',
-                  descriptionKey: 'atomicPreview.resizable.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:resizable:0:start */}
-                      <div className="relative h-[var(--space-10)]">
-                        <output>{resizeOffset}</output>
-                        <ResizableHandle
-                          aria-label={t('interaction.columns')}
-                          appearance="invisible"
-                          className="!absolute inset-y-0 left-1/2 !h-auto !w-[var(--space-3)]"
-                          onOffsetChange={setResizeOffset}
-                        />
-                      </div>
-                      {/* atomic:resizable:0:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'resizable:1',
-                  labelKey: 'atomicPreview.resizable.v1.label',
-                  descriptionKey: 'atomicPreview.resizable.v1.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:resizable:1:start */}
-                      <div>
-                        <div className="h-[300px] overflow-hidden rounded-[var(--radius-4)] border border-[var(--border-default)]">
-                          <ResizablePanel
-                            animated
-                            leftPanel={
-                              <div className="flex h-full w-full items-center justify-center p-[var(--space-6)] [&_span]:font-[var(--fw-medium)] [&_span]:text-[var(--text-primary)] [&_div]:text-[length:var(--font-body-lv1)] [&_div]:leading-[var(--lh-body-lv1)] [&_div]:text-[var(--text-secondary)] bg-[var(--bg-white-hover)]">
-                                <span>{t('interaction.leftPanel')}</span>
-                              </div>
-                            }
-                            leftWidth="50%"
-                            rightPanel={
-                              <div className="flex h-full w-full items-center justify-center p-[var(--space-6)] [&_span]:font-[var(--fw-medium)] [&_span]:text-[var(--text-primary)] [&_div]:text-[length:var(--font-body-lv1)] [&_div]:leading-[var(--lh-body-lv1)] [&_div]:text-[var(--text-secondary)]">
-                                <span>{t('interaction.rightPanel')}</span>
-                              </div>
-                            }
-                          />
-                        </div>
-                      </div>
-                      {/* atomic:resizable:1:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'resizable:2',
-                  labelKey: 'atomicPreview.resizable.v2.label',
-                  descriptionKey: 'atomicPreview.resizable.v2.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:resizable:2:start */}
-                      <div>
-                        <div className="h-[300px] overflow-hidden rounded-[var(--radius-4)] border border-[var(--border-default)]">
-                          <ResizablePanel
-                            leftPanel={
-                              <div className="flex h-full w-full items-center justify-center p-[var(--space-6)] [&_span]:font-[var(--fw-medium)] [&_span]:text-[var(--text-primary)] [&_div]:text-[length:var(--font-body-lv1)] [&_div]:leading-[var(--lh-body-lv1)] [&_div]:text-[var(--text-secondary)] bg-[var(--bg-white-hover)] flex-col gap-[var(--space-2)] p-[var(--space-4)] text-center">
-                                <span>{t('interaction.sidebar')}</span>
-                                <div>{t('interaction.initialWidth')}</div>
-                              </div>
-                            }
-                            leftWidth="250px"
-                            rightPanel={
-                              <div className="flex h-full w-full items-center justify-center p-[var(--space-6)] [&_span]:font-[var(--fw-medium)] [&_span]:text-[var(--text-primary)] [&_div]:text-[length:var(--font-body-lv1)] [&_div]:leading-[var(--lh-body-lv1)] [&_div]:text-[var(--text-secondary)]">
-                                <span>{t('interaction.mainContent')}</span>
-                              </div>
-                            }
-                          />
-                        </div>
-                      </div>
-                      {/* atomic:resizable:2:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
+            <LayoutScenes kind="resizable" reference={sceneReference} />
           )}
         </section>
 
         <section className={exampleSectionClass('toggle-group', activeExample)} id="toggle-group">
-          {activeExample === 'toggle-group' && <ToggleExamples reference={sceneReference} />}
+          {activeExample === 'toggle-group' && <ResearchToggleScenes reference={sceneReference} />}
         </section>
 
         <section className={exampleSectionClass('tooltip', activeExample)} id="tooltip">
@@ -7591,97 +5930,7 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('card', activeExample)} id="card">
-          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
-            {t('menu.card')}
-          </h2>
-          {activeExample === 'card' && (
-            <AtomicScenes
-              sampleClassName="grid gap-[var(--space-3)]"
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'card:0',
-                  labelKey: 'atomicPreview.card.v0.label',
-                  descriptionKey: 'atomicPreview.card.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:card:0:start */}
-                      <Card padding="sm">
-                        <div>
-                          <strong>{t('atomicPreview.samples.cardBordered')}</strong>
-                        </div>
-                        <div>{t('elements.container')}</div>
-                      </Card>
-                      {/* atomic:card:0:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'card:1',
-                  labelKey: 'atomicPreview.card.v1.label',
-                  descriptionKey: 'atomicPreview.card.v1.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:card:1:start */}
-                      <Card padding="md" variant="flat">
-                        <div>
-                          <strong>{t('atomicPreview.samples.cardFlat')}</strong>
-                        </div>
-                        <div>{t('elements.muted')}</div>
-                      </Card>
-                      {/* atomic:card:1:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'card:2',
-                  labelKey: 'atomicPreview.card.v2.label',
-                  descriptionKey: 'atomicPreview.card.v2.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:card:2:start */}
-                      <Card padding="lg" variant="elevated">
-                        <CardHeader>
-                          <CardTitle>{t('atomicPreview.samples.cardElevated')}</CardTitle>
-                          <CardDescription>{t('atomicPreview.samples.cardParts')}</CardDescription>
-                        </CardHeader>
-                        <CardContent>{t('elements.elevatedBody')}</CardContent>
-                        <CardFooter>
-                          <Button size="sm" variant="secondary">
-                            {t('elements.details')}
-                          </Button>
-                        </CardFooter>
-                      </Card>
-                      {/* atomic:card:2:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'card:3',
-                  labelKey: 'atomicPreview.card.v3.label',
-                  descriptionKey: 'atomicPreview.card.v3.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:card:3:start */}
-                      <Card
-                        aria-label={t('elements.designContainer')}
-                        className="grid gap-[var(--space-3)] [--card-radius:var(--radius-6)]"
-                        padding="md"
-                      >
-                        <CardTitle>{t('elements.designContainerTitle')}</CardTitle>
-                        <CardContent>{t('elements.designContainerBody')}</CardContent>
-                      </Card>
-                      {/* atomic:card:3:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
+          {activeExample === 'card' && <LayoutScenes kind="card" reference={sceneReference} />}
         </section>
 
         <section
@@ -7745,49 +5994,8 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('divider', activeExample)} id="divider">
-          <h2 className="m-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
-            {t('menu.divider')}
-          </h2>
           {activeExample === 'divider' && (
-            <AtomicScenes
-              sampleClassName="grid gap-[var(--space-3)]"
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'divider:0',
-                  labelKey: 'atomicPreview.divider.v0.label',
-                  descriptionKey: 'atomicPreview.divider.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:divider:0:start */}
-                      <div className="grid gap-[var(--space-3)]">
-                        <span>{t('elements.above')}</span>
-                        <Divider />
-                        <span>{t('elements.below')}</span>
-                      </div>
-                      {/* atomic:divider:0:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'divider:1',
-                  labelKey: 'atomicPreview.divider.v1.label',
-                  descriptionKey: 'atomicPreview.divider.v1.description',
-                  sample: (
-                    <>
-                      {/* atomic:divider:1:start */}
-                      <div className="flex min-w-0 flex-wrap items-center gap-[var(--space-2)]">
-                        <span>{t('elements.left')}</span>
-                        <Divider orientation="vertical" />
-                        <span>{t('elements.right')}</span>
-                      </div>
-                      {/* atomic:divider:1:end */}
-                    </>
-                  ),
-                },
-              ]}
-            />
+            <LayoutScenes kind="divider" reference={sceneReference} />
           )}
         </section>
 

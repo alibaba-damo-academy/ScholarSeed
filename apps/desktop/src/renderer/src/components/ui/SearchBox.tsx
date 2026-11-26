@@ -11,6 +11,7 @@ export interface SearchBoxProps extends Omit<
   containerClassName?: string
   size?: InputSize
   trailing?: ReactNode
+  showCount?: boolean
 }
 
 const SEARCH_BOX_CLASS_NAME =
@@ -18,7 +19,15 @@ const SEARCH_BOX_CLASS_NAME =
 
 export const SearchBox = forwardRef<HTMLInputElement, SearchBoxProps>(
   ({ className, containerClassName, size = 'md', trailing, ...props }, ref) => (
-    <div className={cx(SEARCH_BOX_CLASS_NAME, containerClassName)}>
+    <div
+      className={cx(
+        SEARCH_BOX_CLASS_NAME,
+        Boolean(trailing) &&
+          props.showCount &&
+          '[&_[data-slot=character-count]]:right-[var(--space-10)] [&_input]:!pr-[calc(var(--space-10)*2+var(--space-8))]',
+        containerClassName
+      )}
+    >
       <Search
         aria-hidden
         className="pointer-events-none absolute left-[var(--space-3)] top-1/2 z-[var(--z-local-raised)] size-4 -translate-y-1/2 text-[var(--text-tertiary)]"

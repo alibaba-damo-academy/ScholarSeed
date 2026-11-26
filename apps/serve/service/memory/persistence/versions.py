@@ -15,6 +15,7 @@ VERSION_DDL = (
     "CREATE TABLE IF NOT EXISTS memory_file_pins(session_id TEXT NOT NULL,scope TEXT NOT NULL,version INTEGER NOT NULL REFERENCES memory_file_versions(id),PRIMARY KEY(session_id,scope))",
     "CREATE TABLE IF NOT EXISTS memory_session_lifecycle(session_id TEXT PRIMARY KEY,owner TEXT NOT NULL,pending_release INTEGER NOT NULL DEFAULT 0,pending_reflection TEXT NOT NULL DEFAULT '')",
     "CREATE TABLE IF NOT EXISTS memory_idle_schedule(session_id TEXT PRIMARY KEY REFERENCES memory_session_lifecycle(session_id) ON DELETE CASCADE,due_at REAL,generation INTEGER NOT NULL DEFAULT 0)",
+    "CREATE TABLE IF NOT EXISTS memory_update_resumptions(session_id TEXT PRIMARY KEY REFERENCES memory_session_lifecycle(session_id) ON DELETE CASCADE)",
     "CREATE INDEX IF NOT EXISTS memory_idle_due ON memory_idle_schedule(due_at,session_id) WHERE due_at IS NOT NULL",
     "CREATE INDEX IF NOT EXISTS memory_deferred_sessions ON memory_session_lifecycle(session_id) WHERE pending_release=1 OR pending_reflection != ''",
     "CREATE TABLE IF NOT EXISTS memory_reflection_state(key TEXT PRIMARY KEY,value TEXT NOT NULL)",
@@ -91,20 +92,23 @@ class MemoryVersions:
 
     def register(self, session_id, owner):
         with transaction(self.path, immediate=True, private=True) as db:
-            prior = db.execute(
-                "SELECT owner FROM memory_session_lifecycle WHERE session_id=?", (session_id,)
-            ).fetchone()
-            if prior and prior[0] != owner:
-                raise ValueError("memory_owner_mismatch")
-            db.execute(
-                "INSERT OR IGNORE INTO memory_session_lifecycle(session_id,owner) VALUES (?,?)",
-                (session_id, owner),
-            )
+            self.register_in(db, session_id, owner)
 
-            db.execute(
-                "INSERT INTO memory_idle_schedule(session_id,due_at) VALUES (?,0) ON CONFLICT(session_id) DO UPDATE SET generation=generation+1",
-                (session_id,),
-            )
+    @staticmethod
+    def register_in(db, session_id, owner):
+        prior = db.execute(
+            "SELECT owner FROM memory_session_lifecycle WHERE session_id=?", (session_id,)
+        ).fetchone()
+        if prior and prior[0] != owner:
+            raise ValueError("memory_owner_mismatch")
+        db.execute(
+            "INSERT OR IGNORE INTO memory_session_lifecycle(session_id,owner) VALUES (?,?)",
+            (session_id, owner),
+        )
+        db.execute(
+            "INSERT INTO memory_idle_schedule(session_id,due_at) VALUES (?,0) ON CONFLICT(session_id) DO UPDATE SET generation=generation+1",
+            (session_id,),
+        )
 
     def scan_page(self, after, now, daily, limit):
         with reader(self.path) as db:
@@ -114,6 +118,7 @@ class MemoryVersions:
                 else """
                 AND l.session_id IN (
                     SELECT session_id FROM memory_idle_schedule WHERE due_at <= ?
+                    UNION ALL SELECT session_id FROM memory_update_resumptions
                     UNION ALL SELECT session_id FROM memory_session_lifecycle
                     WHERE pending_release=1 OR pending_reflection != ''
                 )"""
@@ -121,20 +126,27 @@ class MemoryVersions:
             return [
                 dict(row)
                 for row in db.execute(
-                    f"""SELECT l.*, s.generation, s.due_at FROM memory_session_lifecycle l
+                    f"""SELECT l.*, s.generation, s.due_at, u.session_id IS NOT NULL AS resume_update
+                    FROM memory_session_lifecycle l
                     JOIN memory_idle_schedule s USING(session_id)
+                    LEFT JOIN memory_update_resumptions u USING(session_id)
                     WHERE l.session_id > ? {candidates}
                     ORDER BY l.session_id LIMIT ?""",
                     (after, limit) if daily else (after, now, limit),
                 )
             ]
 
-    def finish_checks(self, results):
+    def finish_checks(self, results, resumed=()):
         if results:
             with transaction(self.path, immediate=True, private=True) as db:
                 db.executemany(
                     "UPDATE memory_idle_schedule SET due_at=? WHERE session_id=? AND generation=?",
                     results,
+                )
+                db.executemany(
+                    "DELETE FROM memory_update_resumptions WHERE session_id=? AND EXISTS "
+                    "(SELECT 1 FROM memory_idle_schedule s WHERE s.session_id=memory_update_resumptions.session_id AND s.generation=?)",
+                    resumed,
                 )
 
     @staticmethod

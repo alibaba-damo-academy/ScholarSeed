@@ -309,7 +309,7 @@ Python environment for a mode.
 The Skill source is this directory. Keep the version, generated package manifest,
 and product dependencies consistent. Build-time file inventories are generated,
 not committed or edited by hand. Repository maintainers follow the prebundle
-procedure in [ADAPTATION.md](../../ADAPTATION.md).
+procedure in `skills/ADAPTATION.md` in the source checkout.
 
 On macOS use the bound `slr`; on Windows use the bound `slr.cmd` or product
 Python argument arrays. Resolve relative paths against their explicit workspace;
@@ -321,6 +321,35 @@ format, package consistency, and the real Desktop path. Real product acceptance
 needs the final revision, a real model, the authorization interaction, and
 inspected screenshots. Deterministic fixtures do not substitute for this.
 Record each platform separately.
+
+Standard figures use their confirmed plans and permitted evidence independently of generated prose.
+A validated, running renderer acknowledges the current preparation before unfinished chapters start
+alongside rendering. If all chapters are complete, generation joins completed figures directly
+without a dispatch wait or a claim of concurrent writing. Assembly and refinement wait for completed assets.
+Both waits are bounded and preserve completed work on failure,
+timeout or cancellation. Resume reuses completed chapters and verified figure outputs, including
+historical successful figure receipts without preparation IDs; stale active receipts cannot start writing.
+Main chooses a unique nonsecret execution_ref before spawning the figure actor and supplies it in the
+subtask annotation, initial assignment and both `manuscript generate --execution-ref` and
+`figures plan-generate --execution-ref`. The same actor retains it across command retries; a fresh actor
+gets a new reference. Activation's public observation_context is saved in the binding and frozen at
+each manuscript invocation, outside scientific packets and cache identity. A dedicated read-only Host
+observation freshly confirms this exact actor; a failed command is retained diagnostically while an
+active owner can retry through the normal permission flow. Valid same-preparation/reference completion
+and all assets win a terminal/unknown observation race; without that success evidence, terminal/unknown
+ownership exits. Stale/superseded or missing observation exits explicitly. After an exit, resume the foreground coordinator promptly once the supported
+retry is arranged; final assembly still joins completed assets.
+In a new turn, activate the original task and consume this activation's fresh receipt with
+`writing plan-packet --receipt` before resuming. Unchanged frozen sources retain their approved plan,
+outline and completed work; an approved plan does not require another confirmation. Old activation
+receipts do not refresh a new turn's context, and changed frozen sources remain explicit conflicts.
+The actual renderer holds a preparation/reference/nonce FileLock lease through execution and cleanup.
+An existing file, parent CLI lock or foreign PID does not prove current rendering. Lease probes require
+the declared audited filelock version and reject inaccessible/unknown state. macOS and Windows use the
+same protocol and existing process Owner for launch and cancellation; Windows runtime acceptance remains
+separate. Request receipts retain elapsed_sec and UTC epoch started_at/completed_at for each text/image
+attempt. Only overlapping successful call intervals establish actual model concurrency; delegation or
+lease lifetime alone does not establish overlap or a speed improvement.
 
 ## Publication Preferences
 

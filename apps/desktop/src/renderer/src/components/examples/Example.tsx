@@ -204,13 +204,18 @@ export function ExampleCategories({
     <Tabs value={value} onValueChange={onChange} className="!gap-[var(--space-4)]">
       <TabsList
         aria-label={label}
-        className={`!h-auto !justify-start !gap-[var(--space-5)] !rounded-none !border-b !border-solid !border-[var(--divider-menu)] !bg-transparent !p-0 [&>span]:hidden ${wrap ? '!flex-wrap !gap-y-[var(--space-2)]' : ''}`}
+        appearance="navigation"
+        className={
+          wrap
+            ? '!max-w-full !flex-wrap !gap-y-[var(--space-2)]'
+            : '!max-w-full !flex-nowrap !overflow-x-auto !whitespace-nowrap'
+        }
       >
         {options.map((option) => (
           <TabsTrigger
             key={option.value}
             value={option.value}
-            className="!h-auto !rounded-none !border-b !border-solid !border-transparent !px-[var(--space-1)] !pt-[var(--space-2)] !pb-[var(--space-4)] !shadow-none data-[state=active]:!border-[var(--brand-text-primary)] data-[state=active]:!text-[var(--brand-text-primary)]"
+            className="shrink-0 !h-auto !px-[var(--space-1)] !pt-[var(--space-2)] !pb-[var(--space-4)]"
           >
             {option.label}
           </TabsTrigger>

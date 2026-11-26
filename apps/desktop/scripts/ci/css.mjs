@@ -4,7 +4,7 @@ import postcss from 'postcss'
 
 const HASH_ALGORITHM = 'sha256'
 const FORBIDDEN_AT_RULES = new Set(['apply'])
-const CONTAINER_PATTERN = /^\.[a-zA-Z_][\w-]*$/
+const CONTAINER_PATTERN = /^(?:\.[a-zA-Z_][\w-]*|\[data-[a-z][a-z0-9-]*\])$/
 const TAILWIND_IMPORT = /^(['"])tailwindcss\1(?:\s+source\(none\))?$/
 const TAILWIND_SOURCE = /^(?:not\s+)?(['"])[^'"\r\n]+\1$/
 
@@ -44,7 +44,7 @@ export function validateCssExceptions(exceptions) {
     for (const field of ['path', 'scope', 'selector', 'library', 'reason', 'verification']) {
       if (typeof entry[field] !== 'string' || !entry[field].trim()) errors.push(`${label}: missing ${field}`)
     }
-    if (!CONTAINER_PATTERN.test(entry.scope ?? '')) errors.push(`${label}: scope must be one integration class`)
+    if (!CONTAINER_PATTERN.test(entry.scope ?? '')) errors.push(`${label}: scope must be one integration class or data attribute`)
     try {
       const parsed = postcss.parse(`${entry.selector} {}`)
       const rule = parsed.nodes[0]

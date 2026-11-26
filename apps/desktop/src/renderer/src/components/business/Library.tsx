@@ -420,3 +420,38 @@ export function LibraryFilter({
     </DropdownMenu>
   )
 }
+
+/** Presentational rows shared by the library and component examples. */
+export function LibraryGridRow({
+  className,
+  ...props
+}: React.ComponentPropsWithRef<'div'>): React.JSX.Element {
+  return (
+    <div
+      className={[
+        'lit-row relative grid min-w-[var(--literature-grid-width)] library-narrow:min-w-[max(var(--library-table-narrow-min-width),var(--literature-grid-width))] items-center min-h-[var(--library-row-height)] text-[length:var(--font-body-lv2)] border-b border-[var(--divider-default)] cursor-default bg-[var(--bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--bg-page)] hover:bg-[var(--bg-gray-hover)] [[data-theme=dark]_&]:hover:bg-[var(--bg-gray-hover)] [&.is-focused]:bg-[var(--bg-gray-hover)] [[data-theme=dark]_&]:[&.is-focused]:bg-[var(--bg-gray-hover)] [&.is-selected]:bg-[var(--brand-light-bg-default)] [[data-theme=dark]_&]:[&.is-selected]:bg-[var(--brand-light-bg-default)] [&>span]:px-[calc(var(--library-table-cell-padding-inline)+var(--space-2)*2+var(--border-width-1))] [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      {...props}
+    />
+  )
+}
+
+export function LibraryGridHeader({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>): React.JSX.Element {
+  return (
+    <div
+      className={[
+        'lit-table-head sticky top-0 z-[var(--z-local-top)] h-[var(--library-header-height)] relative grid min-w-[var(--literature-grid-width)] library-narrow:min-w-[max(var(--library-table-narrow-min-width),var(--literature-grid-width))] items-center border-b border-[var(--divider-default)] bg-[var(--bg-gray-hover)] text-[var(--text-tertiary)] text-[length:var(--font-body-lv2)] [&>span]:px-[var(--library-table-cell-padding-inline)] [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      {...props}
+    />
+  )
+}

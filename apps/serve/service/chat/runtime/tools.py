@@ -293,6 +293,9 @@ async def invoke_bridge_operation(
     entry = BRIDGE_REQUESTS.get((capability, operation))
     if entry is None:
         return operation_choices(capability, product_plan=product_plan)
+    if entry.cli_only:
+        return {"ok": False, "error": "bridge_operation_cli_only", "next_action": entry.guidance}
+
     request_type, route = entry.request_type, entry.route
     if ("request" in arguments) == ("request_file" in arguments):
         return {

@@ -53,6 +53,8 @@ export type CarouselDirection = 'next' | 'prev'
 export type CarouselOrientation = 'horizontal' | 'vertical'
 
 export interface CarouselProps extends HTMLAttributes<HTMLDivElement> {
+  /** Vertical slide geometry; the viewport and translation share this height. */
+  itemHeight?: string
   autoPlay?: boolean
   autoPlayIntervalMs?: number
   defaultIndex?: number
@@ -79,10 +81,11 @@ const CAROUSEL_VIEWPORT_CLASS_NAME =
 const CAROUSEL_CONTENT_CLASS_NAME =
   'vds-carousel__content flex gap-[var(--space-4)] transition-transform duration-[var(--carousel-transition-duration)] ease-[var(--carousel-transition-ease)] will-change-transform motion-reduce:transition-none'
 const CAROUSEL_CONTENT_VERTICAL_CLASS_NAME =
-  'vds-carousel__content--vertical flex-col h-[calc(96px*var(--carousel-visible-items,1)+var(--space-4)*(var(--carousel-visible-items,1)-1))]'
+  'vds-carousel__content--vertical flex-col h-[calc(var(--carousel-item-height,calc(var(--component-preview-height)/2))*var(--carousel-visible-items,1)+var(--space-4)*(var(--carousel-visible-items,1)-1))]'
 const CAROUSEL_ITEM_CLASS_NAME =
   'vds-carousel__item grid min-h-60 min-w-0 flex-[0_0_calc((100%-var(--space-4)*(var(--carousel-visible-items,1)-1))/var(--carousel-visible-items,1))] place-items-center rounded-[var(--radius-4)] border border-solid border-[var(--divider-default)] bg-[var(--surface-muted)]'
-const CAROUSEL_ITEM_VERTICAL_CLASS_NAME = 'vds-carousel__item--vertical h-24 min-h-0 basis-[96px]'
+const CAROUSEL_ITEM_VERTICAL_CLASS_NAME =
+  'vds-carousel__item--vertical !h-[var(--carousel-item-height,calc(var(--component-preview-height)/2))] !min-h-0 !flex-[0_0_var(--carousel-item-height,calc(var(--component-preview-height)/2))]'
 const CAROUSEL_CONTROL_CLASS_NAME =
   'vds-carousel__control absolute z-[var(--z-local-raised)] rounded-full'
 const CAROUSEL_PREVIOUS_CLASS_NAME =
@@ -90,9 +93,9 @@ const CAROUSEL_PREVIOUS_CLASS_NAME =
 const CAROUSEL_NEXT_CLASS_NAME =
   'vds-carousel__control--next top-1/2 right-[var(--space-2)] -translate-y-1/2'
 const CAROUSEL_PREVIOUS_VERTICAL_CLASS_NAME =
-  'vds-carousel__control--vertical top-[var(--space-2)] left-1/2 -translate-x-1/2 translate-y-0 rotate-90'
+  'vds-carousel__control--previous vds-carousel__control--vertical top-[var(--space-2)] left-1/2 -translate-x-1/2 rotate-90'
 const CAROUSEL_NEXT_VERTICAL_CLASS_NAME =
-  'vds-carousel__control--vertical top-auto right-auto bottom-[var(--space-2)] left-1/2 -translate-x-1/2 translate-y-0 rotate-90'
+  'vds-carousel__control--next vds-carousel__control--vertical bottom-[var(--space-2)] left-1/2 -translate-x-1/2 rotate-90'
 const CAROUSEL_CONTROL_ICON_CLASS_NAME =
   'vds-carousel__control-icon inline-grid place-items-center text-[length:var(--font-subhead)] leading-none'
 const CAROUSEL_INDICATORS_CLASS_NAME =
@@ -112,7 +115,7 @@ function carouselTransform(
 ): string {
   const offset =
     orientation === 'vertical'
-      ? `calc(-${index} * (96px + var(--space-4)))`
+      ? `calc(-${index} * (var(--carousel-item-height, calc(var(--component-preview-height) / 2)) + var(--space-4)))`
       : `calc(-${index} * ((100% + var(--space-4)) / ${visibleItems}))`
   return orientation === 'vertical' ? `translateY(${offset})` : `translateX(${offset})`
 }
@@ -129,6 +132,8 @@ export const Carousel = forwardRef<HTMLDivElement, CarouselProps>(
       autoPlay = false,
       autoPlayIntervalMs,
       className,
+      itemHeight,
+      style,
       defaultIndex = 0,
       opts,
       orientation: orientationProp,
@@ -246,6 +251,7 @@ export const Carousel = forwardRef<HTMLDivElement, CarouselProps>(
             className
           )}
           onKeyDownCapture={handleKeyDownCapture}
+          style={{ '--carousel-item-height': itemHeight, ...style } as CSSProperties}
           ref={ref}
           role="region"
           {...props}
@@ -394,8 +400,9 @@ export const CarouselPrevious = forwardRef<HTMLButtonElement, ButtonProps>(
       <Button
         className={cx(
           CAROUSEL_CONTROL_CLASS_NAME,
-          CAROUSEL_PREVIOUS_CLASS_NAME,
-          orientation === 'vertical' && CAROUSEL_PREVIOUS_VERTICAL_CLASS_NAME,
+          orientation === 'vertical'
+            ? CAROUSEL_PREVIOUS_VERTICAL_CLASS_NAME
+            : CAROUSEL_PREVIOUS_CLASS_NAME,
           className
         )}
         disabled={disabled ?? !canScrollPrev}
@@ -427,8 +434,7 @@ export const CarouselNext = forwardRef<HTMLButtonElement, ButtonProps>(
       <Button
         className={cx(
           CAROUSEL_CONTROL_CLASS_NAME,
-          CAROUSEL_NEXT_CLASS_NAME,
-          orientation === 'vertical' && CAROUSEL_NEXT_VERTICAL_CLASS_NAME,
+          orientation === 'vertical' ? CAROUSEL_NEXT_VERTICAL_CLASS_NAME : CAROUSEL_NEXT_CLASS_NAME,
           className
         )}
         disabled={disabled ?? !canScrollNext}

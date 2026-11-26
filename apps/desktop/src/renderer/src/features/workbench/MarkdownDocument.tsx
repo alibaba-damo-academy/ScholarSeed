@@ -1165,7 +1165,10 @@ function MarkdownVisualEditor({
 
     const initialText = session.text
     const t = i18n.getFixedT(editorLanguage, 'workbench')
-    const imageResolver = createMarkdownImageResolver(session.source)
+    const imageResolver = createMarkdownImageResolver(
+      session.source,
+      () => workspace.getSnapshot().sessions[sessionId]?.revision ?? ''
+    )
     const crepe = new Crepe({
       root: hostRef.current,
       defaultValue: session.text,

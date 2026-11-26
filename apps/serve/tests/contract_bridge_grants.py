@@ -142,6 +142,10 @@ class BridgeGrantContracts(unittest.TestCase):
             self.assertFalse(second.path.is_relative_to(first.path.parent))
             inherited = second.restrict(permission)
             self.assertEqual(inherited.read_only_roots, (second.path.parent,))
+            paired = first.restrict(permission, companions=(second,))
+            self.assertEqual(paired.read_only_roots, (first.path.parent, second.path.parent))
+            self.assertEqual(paired.deny_read_roots, permission.deny_read_roots)
+            self.assertEqual(paired.writable_roots, permission.writable_roots)
             self.assertNotIn(first.token, first.environment.values())
             first.close()
             first.close()
@@ -163,6 +167,7 @@ class BridgeGrantContracts(unittest.TestCase):
                 bridge_activity=object(),
                 publication_turn_id="native",
                 cli_context=grant,
+                observation_context=None,
                 runtime_session=SimpleNamespace(
                     steer=AsyncMock(
                         return_value=CommandReceipt("steer", CommandState.ACCEPTED, "native")
@@ -204,6 +209,7 @@ class BridgeGrantContracts(unittest.TestCase):
                 bridge_activity=object(),
                 publication_turn_id="native",
                 cli_context=grant,
+                observation_context=None,
                 user_interrupted=False,
                 runtime_session=SimpleNamespace(
                     steer=AsyncMock(side_effect=OSError("lost receipt"))
@@ -255,6 +261,7 @@ class BridgeGrantContracts(unittest.TestCase):
                 id="session",
                 bridge_token="host-only",
                 cli_context=grant,
+                observation_context=None,
                 bridge_activity=object(),
                 publication_turn_id="actual-native-turn",
                 product_turn_generation=1,

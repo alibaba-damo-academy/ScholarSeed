@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Clock3, FolderOpen, LibraryBig, MessageCircle } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
-import { Button, EmptyState, Input } from '../../components/ui'
+import { Button, EmptyState, Input, searchPanelClassName } from '../../components/ui'
 import { findSessionNode } from '../../tree'
 import type { SessionNode } from '../../model'
 import type { RecentFileEntry } from '../../../../preferences'
@@ -237,7 +237,9 @@ export function GlobalSearch(): React.JSX.Element {
   return (
     <div className="vds-modal-scrim" data-testid="global-search" ref={scrimRef}>
       <div className="vds-modal-backdrop" onClick={close} />
-      <div className="vds-search-modal relative flex flex-col gap-[var(--space-4)] self-start mt-[var(--global-search-panel-offset-top)] w-[var(--global-search-panel-width)] max-h-[var(--global-search-panel-max-height)] pb-[var(--space-3)] border border-[var(--border-default)] rounded-[var(--radius-8)] bg-[var(--bg-white-default)] shadow-[var(--global-search-panel-shadow)]">
+      <div
+        className={`vds-search-modal relative self-start mt-[var(--global-search-panel-offset-top)] ${searchPanelClassName}`}
+      >
         <label className="vds-search-field flex items-center gap-[var(--space-2)] px-[var(--space-4)] py-[var(--space-3)] border-b border-[var(--divider-menu)] text-[var(--text-placeholder)] [&>.vds-field]:min-w-0 [&>.vds-field]:flex-1">
           <Input
             ref={inputRef}

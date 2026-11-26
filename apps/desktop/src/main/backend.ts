@@ -1,6 +1,5 @@
 import { captureSourceBaseline, SOURCE_BASELINE_ENV } from './source.ts'
 import { applicationResources } from './resources.ts'
-import { COMPONENT_CHECK_LAUNCH_ENV } from './componentcheck'
 import {
   drainProcessFamily,
   WINDOWS_BACKEND_BOOTSTRAP,
@@ -391,6 +390,7 @@ export interface BackendStartOptions {
   browserHistoryActions?: NonNullable<Parameters<typeof createAgentTransport>[6]>
   browserSearchAction?: NonNullable<Parameters<typeof createAgentTransport>[7]>
   workbenchToolAction?: NonNullable<Parameters<typeof createAgentTransport>[8]>['workbench']
+  componentCheck?: NonNullable<Parameters<typeof createAgentTransport>[8]>['componentCheck']
 }
 
 function pickPort(): Promise<number> {
@@ -1154,7 +1154,7 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
     persist(`[shell] spawning backend: ${python} ${args.join(' ')}\n[shell] cwd=${cwd}\n`)
     enterPhase(BACKEND_STARTUP_PHASE.agent)
     const agentTransport =
-      productConfig.features.browser || options.workbenchToolAction
+      productConfig.features.browser || options.workbenchToolAction || options.componentCheck
         ? await createAgentTransport(
             options.browserList ?? (() => []),
             options.browserPrepareRead,
@@ -1168,6 +1168,7 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
               advancedEnabled: productConfig.features.browserAdvancedSettings,
               navigationEnabled: productConfig.features.browserAgentNavigation,
               workbench: options.workbenchToolAction,
+              componentCheck: options.componentCheck,
             }
           )
         : null
@@ -1285,16 +1286,13 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
       env[SCHOLARSEED_AGENT_BROWSER_PORT_ENV] = String(agentTransport.port)
       env[SCHOLARSEED_AGENT_BROWSER_KEY_ENV] = agentTransport.key
     }
-    if (agentTransport && options.workbenchToolAction) {
+    if (agentTransport && (options.workbenchToolAction || options.componentCheck)) {
       env[SCHOLARSEED_AGENT_WORKBENCH_PORT_ENV] = String(agentTransport.port)
       env[SCHOLARSEED_AGENT_WORKBENCH_KEY_ENV] = agentTransport.key
     }
     if (hookBin) {
       env[ELECTRON_EXECUTABLE_ENV] = process.execPath
     }
-    env[COMPONENT_CHECK_LAUNCH_ENV] = JSON.stringify(
-      app.isPackaged ? [process.execPath] : [process.execPath, app.getAppPath()]
-    )
     const seed = captureSeedSource(env, seedConfig)
     if (seedConfig) env[SCHOLARSEED_CONFIG_SEED_ENV] = seedConfig
     if (resolvedProductConfig.source) {

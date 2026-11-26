@@ -55,6 +55,14 @@ annotation permissions are not granted to artifacts.
 
 **current (source)**: Artifact selection eligibility uses the format projection's `can_select` and is independent of editing or annotation permissions. PDF explanation and translation carry session/artifact/member identity; the backend's Artifact Owner validates session access, published membership, and source revision. Adding a selection to a session uses stable artifact-document identity and the complete frozen text, without pretending it is a project path.
 
+**current (source; runtime acceptance separate)**: Workbench Markdown resolves relative images for published file artifacts through the Artifact Owner's revision-bound `/image` route. It supplies the current document-session revision, fetches with credentials, deduplicates requests per resource/revision, and aborts requests and revokes blob URLs when the editor is disposed. The original Markdown image source is retained. It does not call the session file-browser helper or register native authorized roots. The server reads only a unique same-turn published image snapshot, with format/MIME, size and integrity checks. Directory-member Markdown images remain unsupported; they must not resolve against the parent artifact as a file.
+
+**当前（源码；真实运行验收单独进行）**：工作台 Markdown 通过 Artifact Owner 的 revision 约束 `/image` 接口解析已发布文件产物的相对图片。调用使用当前文档会话 revision、携带凭证，按资源与 revision 合并重复请求，并在编辑器释放时取消请求、回收 blob URL；持久化 Markdown 的图片源保持不变。该链路不调用会话文件浏览 helper，也不注册原生授权根。服务端仅读取同一 turn 中路径唯一的已发布图片快照，并检查格式/MIME、大小及完整性。目录成员 Markdown 的相对图片仍不支持，不能误按父产物文件解析。
+
+**current (source; runtime acceptance separate)**: Normal `session-file` previews also resolve images when their source path and current revision uniquely identify a published artifact. The `/files/image` route resolves paths under the session's saved execution cwd through the existing Artifact Owner resolver, then reuses the published-image checks. Missing, unpublished, ambiguous or changed sources fail without filesystem fallback. The renderer passes the existing relative path, never derives an absolute path, and preserves the original document source and editing authority. Citation-bound session files are excluded from this route.
+
+**当前（源码；真实运行验收单独进行）**：普通 `session-file` 预览在源路径与当前 revision 能唯一定位已发布产物时，也支持相对图片。`/files/image` 接口通过 Artifact Owner 现有解析器，按会话已保存的执行 cwd 定位源产物，再复用已发布图片检查；缺失、未发布、歧义或源版本变化都显式失败，不回退文件系统。Renderer 仅传递既有相对路径，不推导绝对路径，并保留原文档 source 与编辑权限。带 citation 约束的会话文件不使用此接口。
+
 **Current (source)**: Artifact selection follows the format projection's `can_select`,
 independently of editing and annotation permissions. PDF explanation and translation
 carry session/artifact/member identity; the artifact owner checks session access and
