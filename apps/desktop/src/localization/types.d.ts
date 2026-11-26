@@ -6903,6 +6903,8 @@ declare module 'i18next' {
             "nextSlide": "下一项"
         },
         "feedbackTemplate": {
+            "hideOverlay": "关闭遮罩层",
+            "showOverlay": "显示遮罩层",
             "profileHandle": "@scholarseed",
             "openDialog": "打开对话框",
             "openDetails": "查看技能详情",
