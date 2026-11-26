@@ -83,7 +83,7 @@
   --font-serif: var(--font);
   --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
   --conversation-inline-gutter: clamp(10px, 1.6vw, 18px);
-  --conversation-split-min-width: 430px;
+  --conversation-split-min-width: var(--vds-conversation-split-min-width);
   --conversation-user-message-max: 85%;
   --paper: #faf7f3;
   --card-radius: 10px;

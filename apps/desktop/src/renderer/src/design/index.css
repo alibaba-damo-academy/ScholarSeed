@@ -8,6 +8,7 @@
 
 @custom-variant library-narrow (@media (max-width: 1050px));
 @custom-variant discovery-wide (@container discovery (width > 1600px));
+@custom-variant preview-wide (@container component-preview (width >= 800px));
 
 @utility catalog-content {
   margin-inline: auto;
