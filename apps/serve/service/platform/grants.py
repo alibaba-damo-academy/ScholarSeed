@@ -74,6 +74,7 @@ class BridgeGrant:
     session_id: str
     path: Path
     token: str = field(repr=False)
+    context_env: str = BRIDGE_CONTEXT_ENV
     shared: bool = False
     owner: Any = field(default=None, repr=False)
     snapshot: tuple[Any, ...] = field(default=(), repr=False)
@@ -90,6 +91,7 @@ class BridgeGrant:
         *,
         root: Path = SCHOLARSEED_HOME,
         workdir: Path | None = None,
+        context_env: str = BRIDGE_CONTEXT_ENV,
     ) -> BridgeGrant:
         token = secrets.token_urlsafe(BRIDGE_CONTEXT_TOKEN_BYTES)
         scope = uuid.uuid4().hex
@@ -109,6 +111,7 @@ class BridgeGrant:
                 "base_url": base_url,
                 "socket": str(socket or ""),
                 "workdir": str(workdir or root),
+                "context_env": context_env,
             }
             raw = json.dumps(document).encode()
             with os.fdopen(
@@ -120,13 +123,15 @@ class BridgeGrant:
                 stream.write(raw)
                 stream.flush()
             path = directory.path / BRIDGE_CONTEXT_FILENAME
-        return cls(key, session_id, path, token, shared=WINDOWS_CONTEXT)
+        return cls(key, session_id, path, token, context_env=context_env, shared=WINDOWS_CONTEXT)
 
     @property
     def environment(self) -> dict[str, str]:
-        return {BRIDGE_CONTEXT_ENV: str(self.path)}
+        return {self.context_env: str(self.path)}
 
-    def restrict(self, permission: PermissionIntent) -> PermissionIntent:
+    def restrict(
+        self, permission: PermissionIntent, *, companions: tuple[BridgeGrant, ...] = ()
+    ) -> PermissionIntent:
         """POSIX isolates peer grants; Windows explicitly permits shared task reads."""
         if self.shared:
             return permission
@@ -137,6 +142,7 @@ class BridgeGrant:
             read_only_roots=(
                 *(path for path in permission.read_only_roots if not path.is_relative_to(root)),
                 self.path.parent,
+                *(grant.path.parent for grant in companions if not grant.revoked),
             ),
         )
 

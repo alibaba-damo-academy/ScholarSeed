@@ -637,11 +637,15 @@ export function onEvent(
         event.type
       )
       const projected = projectSubagentActivity(event)
-      patchThread(threadId, (thread) => ({
-        running: completed ? thread.running : true,
-        status: completed ? thread.status : 'running',
-        conversation: projectNativeActivityEvent(thread.conversation, projected, 'live'),
-      }))
+      patchThread(threadId, (thread) => {
+        const outcome = event.turn_id ? thread.turnOutcomes?.[event.turn_id] : undefined
+        if (!completed && outcome && outcome !== 'running') return {}
+        return {
+          running: completed ? thread.running : true,
+          status: completed ? thread.status : 'running',
+          conversation: projectNativeActivityEvent(thread.conversation, projected, 'live'),
+        }
+      })
       return
     }
     case 'file_changed':

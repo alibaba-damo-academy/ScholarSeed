@@ -172,3 +172,49 @@ func TestContextFileSelection(t *testing.T) {
 		})
 	}
 }
+
+func TestObservationContextSelectionDoesNotFallBackToGeneric(t *testing.T) {
+	registry := catalog.Load()
+	var op catalog.Operation
+	for _, candidate := range registry.Operations {
+		if candidate.Capability == "task" && candidate.Name == "observe" {
+			op = candidate
+		}
+	}
+	workspace, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(workspace, 0700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(workspace, "observe.json")
+	raw, err := json.Marshal(client.Grant{Version: registry.Wire.ContextVersion,
+		SessionID: "turn", Token: "read-only", Workdir: workspace, ContextEnv: op.ContextEnv})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name, observation, generic, code string
+		args                             []string
+	}{
+		{"dedicated default", path, "", "bridge_address_invalid", nil},
+		{"no generic fallback", "", path, "bridge_context_unavailable", nil},
+		{"explicit dedicated", "", "", "bridge_address_invalid", []string{"--context-file", path}},
+		{"invalid explicit wins", path, "", "bridge_context_unavailable", []string{"--context-file", path + ".missing"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv(op.ContextEnv, tt.observation)
+			t.Setenv(registry.Wire.ContextEnv, tt.generic)
+			args := append([]string{"task", "observe"}, tt.args...)
+			exit, stdout, stderr := invoke(args...)
+			var result struct{ Error string }
+			if exit != 1 || stderr != "" || json.Unmarshal([]byte(stdout), &result) != nil || result.Error != tt.code {
+				t.Fatalf("want %q, got exit %d stdout %q stderr %q", tt.code, exit, stdout, stderr)
+			}
+		})
+	}
+}

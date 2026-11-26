@@ -386,6 +386,34 @@ persistent mount or unscoped source URL is created. File replacement fails close
 
 `resource/read-external` accepts one absolute local path and reads bounded text/base64 chunks. It reuses the product HIL ledger: `ask` waits for a user decision; `safe_auto` automatically approves ordinary document paths explicitly named in the current user message and asks otherwise. Hidden or sensitive paths are not eligible for automatic document approval. Full-access mode skips manual confirmation but not protected-path or file-identity checks; product-private files remain forbidden. Grants and denials are bound to the current execution and exact file version. Chunks reuse the decision, but it is not inherited by another file, turn, or restarted session. Cancellation invalidates access. The operation grants no parent-directory or write permission, creates no persistent mount, and generates no unscoped source link. File replacement fails closed. `resource/read` retains project-relative path semantics; absolute paths should use this new operation.
 
+<a id="subtask-observation--子任务观察"></a>
+## Subtask Observation / 子任务观察
+
+Task status observation is owned by `chat/service/subtasks.py` and `chat/api/tasks.py`.
+Activation exposes a public context pinned to the current turn, generation and lease
+revision; a unique annotation `execution_ref` binds to the actual native spawn. The
+purpose-only `task observe` CLI uses separate TOOL credentials and the existing local
+transport. It reads status only, validates scope/actor/attachment before and after the
+Runtime actor observation, and never treats unknown or inactive native state as a
+completed logical task. Reused references and superseded attempts are rejected.
+The current Runtime driver is pinned with the attachment. After observing the actor,
+Serve waits for that driver's durable projection through the returned watermark,
+rechecks all task/owner/attachment fences, then reads the exact execution again.
+An initially missing spawn permits one full-session drain and exact lookup; ambiguous
+or superseded executions are never retried or followed to a successor. Projection
+failure returns an unavailable observation, and cancellation propagates.
+
+
+任务状态观察由 `chat/service/subtasks.py` 与 `chat/api/tasks.py` 负责。激活只公开固定当前 turn、
+generation 与 lease revision 的 context；首行唯一 `execution_ref` 绑定真实原生派发。
+专用 `task observe` CLI 使用独立 TOOL 凭据及既有本机传输，仅查询状态，读取 Runtime actor 前后
+校验 scope、actor 和 attachment。未知或 inactive 原生状态不等于任务完成；复用引用与已替换执行被拒绝。
+当前 Runtime driver 与 attachment 一起固定；读取 actor 后，Serve 等待该 driver 的持久投影
+达到返回水位，再次检查全部任务、归属和附件屏障，并重读精确执行。首次派发记录缺失时仅允许
+一次整个会话的 drain 后精确查找；歧义或已替换执行不重试，也不追随继任执行。投影失败返回
+观测不可用，取消则继续传播。
+
+
 <a id="全文授权桥"></a>
 ## Full-Text Authorization Bridge
 

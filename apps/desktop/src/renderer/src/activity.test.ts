@@ -10,6 +10,7 @@ import {
   externalResultUrl,
   answerInteractionCapabilities,
   subagentActivityItem,
+  subtaskAttemptTiming,
   subagentIdentities,
   collaborationStatusKey,
   visibleThinkingItem,
@@ -28,6 +29,154 @@ import {
   executionFailures,
   fallbackDurationRows,
 } from './activity.ts'
+
+test('named subtasks remain in one execution batch after completion and replay', () => {
+  const task: Extract<ConvItem, { kind: 'native_activity' }> = {
+    kind: 'native_activity',
+    activityId: 'child-search',
+    activityType: 'subagent_activity',
+    category: 'collaboration',
+    status: 'done',
+    nativeStatus: 'completed',
+    details: {},
+    turnId: 'search-turn',
+  }
+  const items: ConvItem[] = [
+    { kind: 'tool', toolId: 'before', name: 'shell', status: 'done', turnId: task.turnId },
+    {
+      ...task,
+      activityId: 'spawn-search',
+      activityType: 'agent_collaboration',
+      subtask: { id: 'review-search', title: 'Search papers', attempt_id: task.activityId },
+    },
+    task,
+    { kind: 'tool', toolId: 'after', name: 'shell', status: 'done', turnId: task.turnId },
+  ]
+  for (const replay of [items, structuredClone(items)]) {
+    const rows = activityRows(replay, { 'search-turn': 'completed' })
+    assert.deepEqual(
+      rows.map((row) => row.kind),
+      ['activity']
+    )
+    const batch = rows[0]
+    assert.ok(batch.kind === 'activity')
+    const taskItem = batch.items[1]
+    assert.ok(taskItem.kind === 'native_activity')
+    assert.equal(taskItem.subtask?.title, 'Search papers')
+    assert.equal(taskItem.status, 'done')
+    const sections = processRows(rows)
+    assert.equal(sections[0].kind, 'process')
+    assert.equal(
+      executionProcesses(rows)
+        .flatMap((process) => process.rows)
+        .includes(batch),
+      true
+    )
+  }
+})
+
+test('attempt clocks use child event times and freeze stopped or unconfirmed attempts', () => {
+  const child: Extract<ConvItem, { kind: 'native_activity' }> = {
+    kind: 'native_activity',
+    activityId: 'child',
+    activityType: 'subagent_activity',
+    category: 'collaboration',
+    status: 'running',
+    nativeStatus: 'running',
+    details: {},
+    startedAt: 1000,
+  }
+  assert.deepEqual(subtaskAttemptTiming(child, 9000), { startedAt: 1000, endedAt: 9000 })
+  for (const nativeStatus of ['completed', 'interrupted', 'unconfirmed']) {
+    const terminal = { ...child, status: 'done' as const, nativeStatus, completedAt: 6000 }
+    assert.deepEqual(subtaskAttemptTiming(terminal, 9000), { startedAt: 1000, endedAt: 6000 })
+    assert.deepEqual(subtaskAttemptTiming(terminal, 99000), { startedAt: 1000, endedAt: 6000 })
+  }
+  assert.deepEqual(
+    subtaskAttemptTiming(
+      {
+        ...child,
+        status: 'error',
+        nativeStatus: 'unconfirmed',
+        details: { last_observed_at: 4000 },
+      },
+      99000
+    ),
+    { startedAt: 1000, endedAt: 4000 }
+  )
+  assert.equal(subtaskAttemptTiming({ ...child, status: 'error' }, 99000), undefined)
+  assert.equal(subtaskAttemptTiming({ ...child, startedAt: undefined }, 99000), undefined)
+  assert.equal(
+    subtaskAttemptTiming({ ...child, activityType: 'agent_collaboration' }, 99000),
+    undefined
+  )
+})
+
+test('a running named subtask supplies progress without a duplicate working indicator', () => {
+  const item: Extract<ConvItem, { kind: 'native_activity' }> = {
+    kind: 'native_activity',
+    activityId: 'child-figures',
+    activityType: 'subagent_activity',
+    category: 'collaboration',
+    status: 'running',
+    nativeStatus: 'running',
+    details: {},
+    turnId: 'figure-turn',
+    subtask: { id: 'figures', title: 'Prepare figures', attempt_id: 'child-figures' },
+  }
+  const progress = hasVisibleTurnProgress(activityRows([item]), item.turnId)
+  assert.equal(progress, true)
+  assert.equal(workingIndicatorVisible(true, false, 0, progress), false)
+  assert.equal(
+    hasVisibleTurnProgress(activityRows([{ ...item, status: 'done' }]), item.turnId),
+    true
+  )
+  assert.equal(hasVisibleTurnProgress(activityRows([item]), 'other-turn'), false)
+})
+
+test('one named subtask shows its latest state and earlier attempts across turns', () => {
+  const attempt = (
+    turnId: string,
+    id: string,
+    nativeStatus: string,
+    status: 'running' | 'error' | 'done'
+  ): Extract<ConvItem, { kind: 'native_activity' }> => ({
+    kind: 'native_activity',
+    activityId: id,
+    activityType: 'subagent_activity',
+    category: 'collaboration',
+    status,
+    nativeStatus,
+    details: {},
+    turnId,
+  })
+  const first = attempt('first', 'child-a', 'interrupted', 'error')
+  const second = attempt('second', 'child-b', 'completed', 'done')
+  const spawn = (child: typeof first): typeof first => ({
+    ...child,
+    activityId: `spawn:${child.activityId}`,
+    activityType: 'agent_collaboration',
+    subtask: { id: 'review-search', title: 'Search papers', attempt_id: child.activityId },
+  })
+  const unrelated = attempt('second', 'standalone', 'running', 'running')
+  const rows = activityRows([first, spawn(first), spawn(second), second, unrelated])
+  const items = rows.flatMap((row) =>
+    row.kind === 'activity' ? row.items : row.kind === 'item' ? [row.item] : []
+  )
+  assert.deepEqual(
+    items.map((item) => item.kind === 'native_activity' && item.activityId),
+    ['child-b', 'standalone']
+  )
+  assert.deepEqual(items[0], {
+    ...second,
+    subtask: { id: 'review-search', title: 'Search papers', attempt_id: 'child-b' },
+    priorAttempts: [first],
+  })
+  const incomplete = activityRows([first, spawn(first), spawn(second)]).flatMap((row) =>
+    row.kind === 'activity' ? row.items : row.kind === 'item' ? [row.item] : []
+  )
+  assert.deepEqual(incomplete, [{ ...spawn(second), priorAttempts: [first] }])
+})
 
 test('web search preserves submitted queries and previews without changing recorded results', () => {
   const item = {

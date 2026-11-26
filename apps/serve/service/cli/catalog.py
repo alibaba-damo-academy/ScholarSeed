@@ -84,6 +84,8 @@ def _operation(
         "result": result,
         "example": example,
         "route": entry.route,
+        "context_env": entry.context_env,
+        "token_header": entry.token_header,
         "timeout": (
             BROWSER_BRIDGE_TIMEOUT_SECONDS
             if capability in BROWSER_CAPABILITIES
