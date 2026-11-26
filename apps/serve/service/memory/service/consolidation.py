@@ -15,6 +15,8 @@ from service.memory.domain.consolidation import (
     validate_draft,
 )
 from service.memory.domain.model import (
+    CANCELLED,
+    COMMITTED,
     DIMENSIONS,
     OVERVIEW_SCHEMA,
     MemoryError,
@@ -137,10 +139,18 @@ class ConsolidatedMemoryService(MemoryService):
                     }
                 ],
             }
+            key = "reflection:" + day
+            previous = self.store.split_batch(owner, namespace, key)
+            if previous and previous["status"] == CANCELLED:
+                key += "." + previous["id"]
+            elif previous:
+                key = previous["idempotency_key"]
             batch, fresh = self.store.begin(
-                owner, namespace, snapshot, self.prompt_hash, "reflection:" + day, extracting=True
+                owner, namespace, snapshot, self.prompt_hash, key, extracting=True
             )
             if not fresh:
+                if batch["status"] == COMMITTED:
+                    await self.publish_overview(owner, namespace, batch_id=batch["id"])
                 return batch
             try:
                 self.store.stage(batch, [])
