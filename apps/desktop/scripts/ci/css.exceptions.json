@@ -2,6 +2,14 @@
   "$comment": "仅登记经审查的第三方内部覆盖；每项必须含path/scope/selector/library/reason/verification。现有CSS不是整文件例外。",
   "overrides": [
     {
+      "path": "src/renderer/src/components/ui/Chart.tsx",
+      "scope": "[data-openui-chart]",
+      "selector": "[data-openui-chart] .openui-chart-legend--bottom, [data-openui-chart] .openui-chart-legend--bottom > .openui-chart-legend",
+      "library": "@openuidev/react-ui Charts",
+      "reason": "The chart measures legend contentRect, excluding the legend container's top padding. Move the same spacing to its inner legend so the measured height includes it; public chart props do not expose legend padding or measurement.",
+      "verification": "Render Chinese single, grouped and stacked bars; assert x-axis glyphs and legend bounds remain inside chart containers, and inspect the native PDFE screenshot."
+    },
+    {
       "path": "src/renderer/src/shell/workbench.css",
       "scope": ".vds-markdown-crepe",
       "selector": ".vds-markdown-crepe .katex .cjk_fallback",
