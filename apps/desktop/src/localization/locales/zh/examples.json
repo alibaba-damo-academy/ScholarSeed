@@ -2621,6 +2621,27 @@
     "open": "打开图片预览"
   },
   "markdownExamples": {
+    "composition": {
+      "title": "蛋白质结构预测复现实验记录",
+      "description": "以下数值、配置与结论均为科研场景 Mock，用于演示 Markdown 排版，不代表真实实验结果。",
+      "chartTitle": "三种配置的结构偏差对比（Mock）",
+      "configuration": "实验配置",
+      "deviation": "结构偏差",
+      "samples": {
+        "text": "# 蛋白质结构预测：复现实验记录\n\n## 研究问题\n比较三种推理配置的结构偏差，并记录可复现所需的输入、环境和评价方法。\n\n### 材料与边界\n本次演示包含 **3 个配置**、同一条示例序列和统一评价流程。*所有测量值均为 Mock*，尚未进行独立数据验证。\n\n**关键发现：** 在此合成样本中，加入序列信息和结构松弛后，结构偏差从 3.8 Å 降至 2.7 Å。",
+        "lists": "- 输入材料：示例蛋白序列 `target.fasta`\n- 控制变量：固定随机种子、依赖版本与评价参考\n- 比较配置：Baseline、MSA、MSA + Relax\n\n1. 校验序列与参考结构的残基对应关系。\n2. 分别运行三种配置并保存中间产物。\n3. 汇总结构偏差，再开展独立序列验证。\n\n- [x] 整理演示数据与配置清单\n- [x] 记录评价公式与输出格式\n- [ ] 在真实独立样本上检验稳定性",
+        "quotes": "> 实验记录约定：先记录输入和环境，再解释评价值。\n>\n> > 复核提醒：本页合成结果仅用于排版展示，不能作为方法优劣的研究证据。",
+        "links": "材料入口：[复现实验方案（示例）](https://example.org/protocols/protein-reproduction)。\n\n本地资料：[数据集清单](./datasets.tsv)、[运行配置](./configs/inference.yml)。这些路径仅用于展示科研记录中的链接形式。",
+        "images": "![蛋白质结构预测示意图](./structure-figure.png)\n\n图 1：用于实验记录布局的结构预测示意图；图片与本页合成评价值不构成真实实验对应关系。",
+        "formulas": "以结构偏差 $d$ 表示预测坐标与参考坐标的均方根差：\n\n$$\nd = \\sqrt{\\frac{1}{N}\\sum_{i=1}^{N}\\left\\|\\mathbf{x}_i-\\mathbf{y}_i\\right\\|^2}\n$$\n\n其中 $N$ 为已对齐的残基数，$\\mathbf{x}_i$ 与 $\\mathbf{y}_i$ 分别表示预测和参考坐标。",
+        "tables": "| 配置 | 结构偏差（Å） | 运行时间（分钟） | 复核状态 |\n| --- | ---: | ---: | --- |\n| Baseline | 3.8 | 4.2 | 演示数据 |\n| MSA | 3.1 | 7.6 | 演示数据 |\n| MSA + Relax | 2.7 | 9.3 | 演示数据 |\n\n注：三行均为不同配置的 Mock 测量值，未经过真实运行。",
+        "charts": "三种配置的结构偏差见图表，数值与上方表格一致。",
+        "citations": "实验记录应保留评价条件与材料来源，便于追溯每一步的假设与限制。[1](https://example.org/research)\n\n这里的引用标记演示原有来源组件，不表示已阅读或核验真实论文。",
+        "code": "读取合成评价值时，使用变量 `deviations` 保留三个配置的顺序：\n\n```python\nfrom statistics import mean\n\n# Synthetic values for the layout example only.\ndeviations = [3.8, 3.1, 2.7]\nprint(f\"Mean deviation: {mean(deviations):.1f} Å\")\n```\n\n```text\nMean deviation: 3.2 Å\n```\n\n实际复现时，应由真实评价程序输出结果，避免手工填写实验结论。",
+        "mermaid": "```mermaid\nflowchart LR\n  A[校验示例序列] --> B[固定环境与随机种子]\n  B --> C[运行三种配置]\n  C --> D[统一坐标对齐与评价]\n  D --> E[保存记录与复核差异]\n```",
+        "divider": "---\n\n**下一步：** 使用独立序列重复流程，报告误差分布与失败案例，并将真实测量值替换到记录中。"
+      }
+    },
     "title": "Markdown",
     "sceneLabel": "Markdown 场景",
     "types": {

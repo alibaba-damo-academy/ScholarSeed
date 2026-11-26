@@ -3769,6 +3769,7 @@ export function ComponentSample({ id }: { id: string }): ReactNode {
     )
   if (id === 'conversation-results' || id === 'conversation-review')
     return <ResearchSample kind={id === 'conversation-results' ? 'results' : 'review'} />
+  if (id === 'markdown') return <MarkdownSample kind="text" scene="paragraphs" />
   const markdown = markdownTypes.find((item) => `markdown-${item.id}` === id)
   if (markdown) return <MarkdownSample kind={markdown.id} />
   const upstream = openUIEntries.find((item) => item.id === id)
@@ -4128,7 +4129,7 @@ export function ComponentsPage({
   const [themePreview, setThemePreview] = useState<Exclude<Theme, 'system'>>('light')
   const activeExampleCode = researchKind
     ? researchExampleSource
-    : activeExample.startsWith('markdown-')
+    : activeExample === 'markdown' || activeExample.startsWith('markdown-')
       ? markdownExampleSource
       : ['conversation-tools', 'conversation-plan', 'conversation-exceptions'].includes(
             activeExample
@@ -4645,33 +4646,7 @@ export function ComponentsPage({
           <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
             {t('menu.markdown')}
           </h2>
-          {activeExample === 'markdown' && (
-            <AtomicScenes
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'markdown:0',
-                  labelKey: 'atomicPreview.markdown.v0.label',
-                  descriptionKey: 'atomicPreview.markdown.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:markdown:0:start */}
-                      <div className="grid gap-[var(--vds-space-3)]">
-                        <Markdown
-                          className="rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)] p-[var(--vds-space-4)]"
-                          orderedLists
-                          texMath
-                          text={t('business.seed.markdown')}
-                        />
-                      </div>
-                      {/* atomic:markdown:0:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
+          {activeExample === 'markdown' && <MarkdownScenes reference={sceneReference} />}
         </section>
 
         <section
