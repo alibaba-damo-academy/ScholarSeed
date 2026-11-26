@@ -56,14 +56,15 @@ static inline BOOL SSSuccessionSigned(NSURL *application, SecRequirementRef requ
   if (error) *error = [NSError errorWithDomain:NSOSStatusErrorDomain code:status userInfo:nil];
   return NO;
 }
-static inline BOOL SSVerifySuccessionTrust(NSDictionary *request, NSString *label, NSString *rollbackKey, NSError **error) {
+static inline BOOL SSVerifyBoundApplicationTrust(NSDictionary *request, NSString *label, NSString *rollbackKey,
+    BOOL authorized, NSError **error) {
   NSString *bundle = request[@"bundleIdentifier"];
   NSDictionary *serialized = SSSuccessionRequest(request);
   if (request.count != SSSuccessionRequestFields || !SSBindingValid(request[@"binding"]) ||
       ![bundle isKindOfClass:NSString.class] || [bundle rangeOfString:SSSuccessionBundlePattern options:NSRegularExpressionSearch].location != 0 ||
       !SSSuccessionLabelMatches(bundle, label) ||
-      !SSObservationBoolean(request[@"installationAuthorized"]) || [request[@"installationAuthorized"] boolValue] ||
-      !SSObservationBoolean(request[@"launchAfterInstallation"]) || [request[@"launchAfterInstallation"] boolValue] ||
+      !SSObservationBoolean(request[@"installationAuthorized"]) || [request[@"installationAuthorized"] boolValue] != authorized ||
+      !SSObservationBoolean(request[@"launchAfterInstallation"]) || [request[@"launchAfterInstallation"] boolValue] != authorized ||
       !SSObservationBoolean(request[@"useUpdateBundleName"]) || !serialized)
     return SSObservationFail(error, EINVAL);
   if (!SSSuccessionRollbackAbsent(label, rollbackKey, error)) return NO;
@@ -87,6 +88,9 @@ static inline BOOL SSVerifySuccessionTrust(NSDictionary *request, NSString *labe
   }
   if (requirement) CFRelease(requirement);
   return verified ? YES : SSObservationFail(error, EPERM);
+}
+static inline BOOL SSVerifySuccessionTrust(NSDictionary *request, NSString *label, NSString *rollbackKey, NSError **error) {
+  return SSVerifyBoundApplicationTrust(request, label, rollbackKey, NO, error);
 }
 static inline BOOL SSVerifySuccession(NSDictionary *request, NSURL *state, NSString *label, NSString *rollbackKey, NSError **error) {
   if (!state.isFileURL || state.host.length || ![label isEqual:SSSuccessionStateLabel(request[@"bundleIdentifier"], state.path)])

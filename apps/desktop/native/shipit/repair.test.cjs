@@ -53,7 +53,7 @@ function observeInactiveOrphan(config, inspect = (proof) => proof) {
   }
 }
 
-function fixture(context) {
+function fixture(context, bundleId = 'com.scholarseed.desktop') {
   repair.processScope([], 0)
   const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'native-repair-'))
   context.after(() => fs.rmSync(root, { recursive: true, force: true }))
@@ -75,7 +75,7 @@ function fixture(context) {
     item: identity(value),
     ...(contents ? { contents: identity(path.join(value, 'Contents')) } : {}),
   })
-  const cache = path.join(root, 'cache', 'com.scholarseed.desktop.ShipIt')
+  const cache = path.join(root, 'cache', `${bundleId}.ShipIt`)
   const source = bundle(path.join(cache, 'update.new', 'ScholarSeed.app'))
   const oldSource = bundle(path.join(cache, 'update.old', 'ScholarSeed.app'))
   const target = bundle(path.join(root, 'installed', 'ScholarSeed.app'))
@@ -126,7 +126,7 @@ function fixture(context) {
     state,
     JSON.stringify({
       binding: binding('c'),
-      bundleIdentifier: 'com.scholarseed.desktop',
+      bundleIdentifier: bundleId,
       updateBundleURL: pathToFileURL(source).href,
       targetBundleURL: pathToFileURL(target).href,
       installationAuthorized: false,
@@ -157,7 +157,7 @@ function fixture(context) {
 }
 
 contract('retry needs terminal publication and an idle ShipIt while the restored app can run', async (context) => {
-  const { config, journalPath, journal, capture } = fixture(context)
+  const { config, journalPath, journal, capture } = fixture(context, 'com.scholarseed.contract.restored')
   const { selection: _selection, ...retry } = { ...config, mode: 'retry' }
   const record = journal.record
   fs.mkdirSync(path.join(record.candidate.path, 'Contents'), { recursive: true, mode: 0o700 })
@@ -202,8 +202,30 @@ contract('retry needs terminal publication and an idle ShipIt while the restored
     directory: record.directory,
   }
   plist(journalPath, journal)
+  const restored = { ...config, mode: 'restored' }
+  const original = [retry.state, journalPath, acknowledgement].map(filename => fs.readFileSync(filename))
+  const repairHolder = qualify(restored)
+  try {
+    assert.equal(JSON.parse(repairHolder.observe()).proof.kind, 'terminal-failure-observation')
+    assert.equal(Object.hasOwn(repairHolder, 'repair'), false)
+    request.installationAuthorized = false
+    request.launchAfterInstallation = false
+    fs.writeFileSync(retry.state, JSON.stringify(request))
+    assert.throws(() => repairHolder.observe(), { code: 'ERR_TERMINAL_OBSERVATION' })
+  } finally {
+    repairHolder.close()
+  }
+  assert.throws(() => qualify(restored), { code: 'ERR_TERMINAL_OBSERVATION' })
+  fs.writeFileSync(retry.state, original[0])
+  const automaticHolder = qualify({ ...restored, automatic: true })
+  automaticHolder.close()
+  assert.deepEqual([retry.state, journalPath, acknowledgement].map(filename => fs.readFileSync(filename)), original)
+  fs.renameSync(acknowledgement, acknowledgement + '.retained')
+  assert.throws(() => qualify(restored), { code: 'ERR_TERMINAL_OBSERVATION' })
+  fs.renameSync(acknowledgement + '.retained', acknowledgement)
   await withProbeImage(path.join(retry.target, 'Contents', 'MacOS'), async (application) => {
     repair.processScope([application.pid], 0)
+    assert.throws(() => qualify(restored), { code: 'ERR_TERMINAL_OBSERVATION' })
     const holder = qualify(retry)
     try {
       const { proof } = JSON.parse(holder.observe())
@@ -219,6 +241,7 @@ contract('retry needs terminal publication and an idle ShipIt while the restored
       assert.throws(() => qualify(retry), { code: 'ERR_TERMINAL_OBSERVATION' })
     }, { name: 'ShipIt', remove: false })
   }, { name: 'ScholarSeed', remove: false })
+  assert.throws(() => qualify(restored, production), { code: 'ERR_TERMINAL_OBSERVATION' })
 })
 
 contract('shipped repair library exposes no process-scope or fault-injection controls', (context) => {
@@ -365,6 +388,28 @@ contract('native orphan qualification observes the machine failure shape under r
     assert.deepEqual(fs.readFileSync(current.journalPath), before)
     assert.deepEqual(fs.readFileSync(current.state), nativeState)
   })
+})
+
+contract('automatic orphan recovery rechecks the other slot and never retires ambiguous state', (context) => {
+  const current = fixture(context, 'com.scholarseed.contract.automatic')
+  const automatic = { ...current.config, park: true, automatic: true }
+  for (const invalid of [
+    { ...automatic, automatic: false }, { ...automatic, automatic: 1 },
+    { ...current.config, automatic: true }, { ...automatic, mode: 'retire' },
+    { ...automatic, mode: 'orphan-plan' },
+  ]) assert.throws(() => qualify(invalid), { code: 'ERR_TERMINAL_ARGUMENT' })
+  const sibling = path.join(path.dirname(current.state) + '.next', 'ShipItState.plist')
+  const holder = qualify(automatic)
+  try {
+    assert.equal(JSON.parse(holder.observe()).proof.kind, 'orphan-preparation-observation')
+    fs.mkdirSync(path.dirname(sibling), { mode: 0o700 })
+    fs.writeFileSync(sibling, 'occupied')
+    assert.throws(() => holder.repair(), { code: 'ERR_TERMINAL_OBSERVATION' })
+    assert.equal(fs.readFileSync(sibling, 'utf8'), 'occupied')
+  } finally {
+    holder.close()
+  }
+  assert.throws(() => qualify(automatic), { code: 'ERR_TERMINAL_PARK' })
 })
 
 contract('native orphan qualification resumes only its exact archived proof after both native records are retired', (context) => {
