@@ -70,7 +70,6 @@ test('conversation directory merges permission and literature confirmation into 
       'conversation-plan',
       'conversation-exceptions',
       'conversation-results',
-      'conversation-review',
       'conversation-canvas',
       'conversation-openui',
     ]
@@ -98,7 +97,6 @@ test('conversation directory merges permission and literature confirmation into 
       '18',
       '19',
       '20',
-      '21',
       '22',
       '23',
       '24',
@@ -130,14 +128,11 @@ test('A2UI follows workbench with the existing Canvas and OpenUI directory', () 
   ])
 })
 
-test('workbench follows charts and reuses the Results and Review previews', () => {
+test('workbench exposes the unified research results and review entry', () => {
   const workbench = conversationSections.find((section) => section.id === 'workbench')
   assert.deepEqual(
     workbench?.items.map((item) => ({ id: item.id, preview: item.preview })),
-    [
-      { id: 'conversation-results', preview: 'Results' },
-      { id: 'conversation-review', preview: 'Review' },
-    ]
+    [{ id: 'conversation-results', preview: 'Results' }]
   )
 })
 

@@ -166,32 +166,37 @@ test(
       await expect(page.getByRole('group', { name: '确认与澄清', exact: true })).toHaveCount(0)
       const processing = page.getByRole('group', { name: '过程与产物', exact: true })
       await expect(processing.getByRole('button')).toHaveText([
-        '24任务概览 SessionArtifacts',
-        '25工具执行',
-        '26执行计划',
-        '27异常与中断',
+        '22任务概览 SessionArtifacts',
+        '23执行记录',
+        '24执行计划',
+        '25异常与中断',
       ])
       await processing.getByRole('button', { name: '执行计划', exact: true }).click()
-      await expect(page.locator('#conversation-plan').getByTestId('todo-panel')).toBeVisible()
+      await expect(page.locator('#conversation-plan').getByTestId('todo-panel')).toHaveCount(4)
       await processing.getByRole('button', { name: '异常与中断', exact: true }).click()
       const exceptions = page.locator('#conversation-exceptions')
-      await expect(exceptions.getByRole('tab')).toHaveCount(2)
-      await exceptions.getByRole('button', { name: '错误类', exact: true }).click()
-      await expect(exceptions.getByTestId('processing-alert')).toHaveClass(/vds-alert--error/)
+      await expect(exceptions.getByRole('tab', { name: '反馈状态', exact: true })).toBeVisible()
+      await expect(exceptions.getByTestId('processing-alert')).toHaveCount(3)
+      await expect(exceptions.getByTestId('processing-alert').last()).toHaveClass(
+        /vds-alert--error/
+      )
       await expect(page.getByRole('group', { name: '图表', exact: true })).toHaveCount(0)
       await expect(page.getByTestId('preview-render-error')).toHaveCount(0)
       await expect(page.getByTestId('official-directory')).toHaveCount(0)
       const workbench = page.getByRole('group', { name: '工作台', exact: true })
-      await expect(workbench.getByRole('button')).toHaveCount(2)
-      await workbench.getByRole('button', { name: '科研结果', exact: true }).click()
+      await expect(workbench.getByRole('button')).toHaveCount(1)
+      await workbench.getByRole('button', { name: '科研结果与综述', exact: true }).click()
+      await expect(
+        page.locator('#conversation-results').getByTestId('research-sample').first()
+      ).toContainText('20')
+      await expect(page.getByTestId('preview-render-error')).toHaveCount(0)
+      await page
+        .locator('#conversation-results')
+        .getByRole('tab', { name: '科研综述', exact: true })
+        .click()
       await expect(
         page.locator('#conversation-results').getByTestId('research-sample')
-      ).toContainText('40')
-      await expect(page.getByTestId('preview-render-error')).toHaveCount(0)
-      await workbench.getByRole('button', { name: '科研综述', exact: true }).click()
-      await expect(
-        page.locator('#conversation-review').getByTestId('research-sample')
-      ).toBeVisible()
+      ).toHaveCount(2)
       await expect(page.getByTestId('preview-render-error')).toHaveCount(0)
       const a2ui = page.getByRole('group', { name: 'A2UI', exact: true })
       await a2ui.getByRole('button', { name: '画布', exact: true }).click()

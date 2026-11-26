@@ -3700,6 +3700,183 @@ declare module 'i18next' {
         }
     },
     "examples": {
+        "processTemplate": {
+            "reviewEmptyTitle": "尚未生成科研综述",
+            "reviewEmptyDescription": "暂无可供综述的文献，请调整检索条件或补充研究材料。",
+            "researchErrorTitle": "科研资料获取失败",
+            "paperTitles": {
+                "item0": "单细胞 RNA 测序解析肺癌免疫细胞异质性",
+                "item1": "空间转录组揭示肿瘤边缘的免疫排斥",
+                "item2": "多组学整合识别治疗响应相关细胞状态",
+                "item3": "批次校正对稀有免疫细胞识别的影响",
+                "item4": "组织切片分辨率与空间邻域推断",
+                "item5": "T 细胞受体谱系与克隆扩增关联分析",
+                "item6": "肿瘤相关巨噬细胞的代谢状态转换",
+                "item7": "细胞通讯模型的配体受体验证",
+                "item8": "病理图像与转录组联合表征",
+                "item9": "独立队列中的细胞注释迁移评估",
+                "item10": "差异表达分析中的样本层级伪重复",
+                "item11": "空间解卷积的参考图谱选择",
+                "item12": "免疫检查点治疗前后的细胞状态轨迹",
+                "item13": "低质量样本过滤对通路富集的影响",
+                "item14": "多中心数据中的生存分析校准",
+                "item15": "蛋白表达与 RNA 信号的一致性核验",
+                "item16": "肿瘤微环境图神经网络的外部验证",
+                "item17": "预印本文献筛选与版本追踪策略",
+                "item18": "公开数据集的患者重叠与泄漏审计",
+                "item19": "可复现单细胞分析环境与计算成本"
+            },
+            "paperNotes": {
+                "item0": "核对免疫细胞分群与患者间差异",
+                "item1": "比较肿瘤中心和边缘的浸润特征",
+                "item2": "保留治疗响应标签与时间点",
+                "item3": "检查稀有群体是否被过度校正",
+                "item4": "报告切片厚度及空间分辨率",
+                "item5": "区分克隆扩增与细胞数量变化",
+                "item6": "与代谢通路和蛋白标记交叉验证",
+                "item7": "优先保留具有实验验证的相互作用",
+                "item8": "按患者划分训练和验证数据",
+                "item9": "报告迁移后的未知细胞比例",
+                "item10": "统计检验以患者为独立单位",
+                "item11": "比较参考谱与组织来源的匹配度",
+                "item12": "保留治疗时间点和配对关系",
+                "item13": "记录过滤阈值与敏感性分析",
+                "item14": "报告校准曲线与外部验证指标",
+                "item15": "单独标记 RNA 与蛋白不一致的结果",
+                "item16": "评估跨中心泛化而非仅内部准确率",
+                "item17": "关联修订版本与纳入排除原因",
+                "item18": "检查数据集间患者身份重复",
+                "item19": "记录依赖锁定、随机种子与运行时间"
+            },
+            "researchError": "文献来源暂不可用，已保留筛选条件，请稍后重试。",
+            "reviewHeadings": {
+                "item0": "研究范围与纳入标准",
+                "item1": "数据质控与整合",
+                "item2": "细胞状态与空间邻域",
+                "item3": "统计验证与复现",
+                "item4": "局限与后续研究"
+            },
+            "reviewSummaries": {
+                "item0": "聚焦肺癌免疫微环境，按患者、治疗阶段与材料来源记录纳入边界。",
+                "item1": "比较质控阈值和批次校正，保留稀有细胞并检查患者重叠。",
+                "item2": "结合细胞注释、克隆谱系与空间邻域，区分相关线索和因果证据。",
+                "item3": "采用患者层级统计和独立队列验证，记录代码环境与计算预算。",
+                "item4": "示例材料尚未核验全文，需补充实验验证并追踪预印本更新。"
+            },
+            "records": "执行记录",
+            "research": "科研结果与综述",
+            "content": "执行内容",
+            "execution": "执行状态",
+            "feedback": "反馈状态",
+            "status": "状态",
+            "success": "成功",
+            "error": "异常",
+            "expired": "过期",
+            "completed": "已完成",
+            "interrupted": "已中断",
+            "failed": "已失败",
+            "running": "进行中",
+            "paused": "待继续",
+            "tool": "工具执行",
+            "authorization": "授权",
+            "clarification": "澄清",
+            "compression": "上下文压缩",
+            "search": "网页检索",
+            "info": "提示类",
+            "warning": "警示类",
+            "withAction": "含操作按钮",
+            "overviewType": "概览类型",
+            "schedule": "定时任务",
+            "sources": "任务引用来源",
+            "artifacts": "产物",
+            "memory": "记忆",
+            "display": "显示内容",
+            "normal": "默认",
+            "overflow": "超出",
+            "empty": "空态",
+            "fullOverview": "对话内任务概览面板",
+            "count": "数据量",
+            "twenty": "20 条",
+            "five": "5 条",
+            "cohort": "研究队列",
+            "cohortQuestion": "差异表达分析应使用哪个队列？",
+            "cohortAnswer": "使用治疗前基线队列，排除低质量样本。",
+            "sampleNotice": "科研场景示例数据，仅用于布局与交互演示。",
+            "researchTitle": "单细胞多组学与肿瘤微环境：方法与验证",
+            "researchIntent": "比较细胞注释、批次校正与空间验证方法，整理可复现实验边界。",
+            "requests": {
+                "tool": "对 RNA-seq 计数矩阵执行质控，并生成差异表达分析报告。",
+                "authorization": "授权分析脚本读取计数矩阵并写入研究结果目录。",
+                "clarification": "开始生存分析前，请确认患者队列的纳入标准。",
+                "compression": "整理单细胞分析长对话，保留样本筛选条件与实验决策。",
+                "search": "检索空间转录组在肿瘤免疫微环境中的应用与验证方法。"
+            },
+            "outcomes": {
+                "completed": "本轮处理已完成，研究记录与中间结果已保留。",
+                "interrupted": "已停止当前轮次，可核对现有结果后继续。",
+                "failed": "本轮执行失败，请核对输入数据和运行环境。"
+            },
+            "compressionStates": {
+                "success": "上下文已压缩，保留队列定义、统计方法与待办事项。",
+                "error": "压缩失败，原始上下文仍保留。",
+                "expired": "压缩请求已过期，等待下一次上下文整理。"
+            },
+            "alert": {
+                "info": {
+                    "title": "发现可恢复的研究记录",
+                    "description": "检测到上次未完成的文献筛选草稿，可恢复筛选条件后继续。",
+                    "action": "恢复草稿"
+                },
+                "warning": {
+                    "title": "外部文献服务暂时限流",
+                    "description": "已保存当前检索进度，稍后可继续获取其余文献。",
+                    "action": "继续检索"
+                },
+                "error": {
+                    "title": "差异表达分析失败",
+                    "description": "计数矩阵缺少样本分组列，请补充元数据后重试。",
+                    "action": "重试分析"
+                }
+            },
+            "overviewRows": {
+                "schedule": {
+                    "item0": "每周一 09:00 · 肿瘤免疫研究进展",
+                    "item1": "每月 1 日 · 更新空间组学综述",
+                    "item2": "周五 16:00 · 复核预印本",
+                    "item3": "每日 08:30 · 单细胞方法追踪",
+                    "item4": "每周三 · 整理实验组会",
+                    "item5": "每月 15 日 · 更新数据集",
+                    "item6": "周日 · 汇总待阅读全文"
+                },
+                "sources": {
+                    "item0": "实验方案 v3.pdf",
+                    "item1": "TCGA-LUAD 临床队列",
+                    "item2": "空间转录组技术路线.md",
+                    "item3": "PubMed 检索式与纳入标准",
+                    "item4": "10x Visium 质控记录",
+                    "item5": "免疫细胞标注参考表",
+                    "item6": "统计分析计划.R"
+                },
+                "artifacts": {
+                    "item0": "差异表达分析报告.md",
+                    "item1": "通路富集结果.csv",
+                    "item2": "细胞类型注释.tsv",
+                    "item3": "样本质控图.png",
+                    "item4": "研究组会汇报.pptx",
+                    "item5": "生存分析.R",
+                    "item6": "可复现环境.yml"
+                },
+                "memory": {
+                    "item0": "研究背景 · 肿瘤免疫微环境",
+                    "item1": "协作约定 · 报告附复现命令",
+                    "item2": "表达偏好 · 优先中文摘要",
+                    "item3": "研究重点 · 空间邻域与免疫浸润",
+                    "item4": "当前进度 · 等待独立队列验证",
+                    "item5": "方法偏好 · 报告效应量与置信区间",
+                    "item6": "数据约束 · 排除低质量样本"
+                }
+            }
+        },
         "conversationTemplate": {
             "imageGeneration": "量子态制备与纠错电路图",
             "paperReference": "文献引用",
@@ -3901,7 +4078,7 @@ declare module 'i18next' {
                 "conversation-tools": "工具执行/ToolExecution",
                 "conversation-plan": "执行计划/Plan",
                 "conversation-exceptions": "异常与中断/Exceptions",
-                "conversation-results": "研究结果/ResearchResults",
+                "conversation-results": "科研结果与综述",
                 "conversation-review": "文献综述/LiteratureReview",
                 "conversation-canvas": "画布/Canvas",
                 "conversation-openui": "生成界面/OpenUI",
