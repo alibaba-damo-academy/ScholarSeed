@@ -61,7 +61,8 @@ export const conversationSections = [
         number: '09',
         status: 'available',
       },
-      { id: 'markdown', labelKey: 'directory.markdown', number: '10', status: 'available' },
+      { id: 'model-menu', labelKey: 'menu.model-menu', number: '10', status: 'available' },
+      { id: 'markdown', labelKey: 'directory.markdown', number: '11', status: 'available' },
     ],
   },
   {
