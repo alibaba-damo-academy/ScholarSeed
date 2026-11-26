@@ -53,6 +53,11 @@ See the [CI guide](../../scripts/ci/README.md#冒烟检查) for its scope and re
 archive and `.venv` build-time dependencies through `prepare:python`; users do not need
 to run `pnpm ops pre install python` first.
 
+Development and CI application builds run the native CLI help check at
+`output/desktop-backend/cli-check/scholarseed-cli` (`.exe` on Windows), relative to
+the checkout. The verified CLI is published to `output/desktop-backend/bin/` after
+the check passes.
+
 For a first checkout, run `pnpm install --frozen-lockfile` at the repository root to
 install dependencies from the root and Desktop pnpm lockfiles; use `npm ci` or
 `yarn install` for compatible npm/Yarn installs, respectively. Worktree initialization
