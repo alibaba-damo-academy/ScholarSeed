@@ -65,6 +65,9 @@ static void failure(struct directory_error *error, const char *code, uint32_t sy
 }
 
 #ifndef _WIN32
+_Static_assert(DIRECTORY_IDENTITY_BYTES >= SSPersistentIdentityBytes,
+               "Directory identity buffer must fit a Darwin persistent identity");
+
 static bool persistent_file_identity(file_handle volume_handle, const struct stat *info,
                                      char identity[DIRECTORY_IDENTITY_BYTES],
                                      struct directory_error *error) {
