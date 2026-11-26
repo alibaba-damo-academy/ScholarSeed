@@ -1,0 +1,189 @@
+import assert from 'node:assert/strict'
+import { after, test } from 'node:test'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { mkdir } from 'node:fs/promises'
+import { chromium, expect } from '@playwright/test'
+import { renderServers } from '../../../../test-helpers/render.ts'
+
+const servers = renderServers({ after })
+const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../..')
+
+test(
+  'data display examples share actual library rows, interactive controls and complete layout',
+  { timeout: 300000 },
+  async () => {
+    const server = await servers.create({
+      cacheKey: 'display-layout',
+      configFile: resolve(desktop, 'vite.web.config.ts'),
+      root: resolve(desktop, 'src/renderer'),
+      server: { host: '127.0.0.1', port: 0, strictPort: false, hmr: false },
+    })
+    await server.listen()
+    const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL })
+    try {
+      const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } })
+      const errors: string[] = []
+      page.on('pageerror', (error) => errors.push(error.message))
+      await page.route(
+        (url) => url.pathname.startsWith('/api/'),
+        (route) => route.fulfill({ status: 404, json: {} })
+      )
+      await page.goto(
+        new URL('/src/components/examples/official.fixture.html', server.resolvedUrls!.local[0])
+          .href
+      )
+      await page.waitForLoadState('networkidle')
+      await page.getByRole('button', { name: /components\/ui/ }).click()
+      const menu = page.getByTestId('component-menu-viewport')
+      const open = async (name: string) => menu.getByRole('button', { name, exact: true }).click()
+      const evidence = resolve(desktop, 'test-results/display-layout')
+      await mkdir(evidence, { recursive: true })
+      for (const removed of ['Page', 'Attachments', 'Markdown'])
+        await expect(menu.getByRole('button', { name: removed, exact: true })).toHaveCount(0)
+      await open('Badge')
+      const badges = page.locator('#badge')
+      const badgeSample = badges.getByTestId('component-example-grid').first()
+      await expect(
+        badges.getByRole('tablist', { name: 'Badge status', exact: true }).first().getByRole('tab')
+      ).toHaveCount(7)
+      await badges.getByRole('tab', { name: 'Information', exact: true }).click()
+      await expect(badgeSample.locator('.vds-badge')).toContainText('Pending')
+      await badges.getByRole('tab', { name: 'Leading icon', exact: true }).click()
+      await expect(badgeSample.locator('.vds-badge svg')).toHaveCount(1)
+      await badges.getByRole('tab', { name: 'Loading', exact: true }).click()
+      await expect(badgeSample.locator('.vds-badge svg')).toHaveCSS('animation-name', 'spin')
+      await expect(badges.getByTestId('badge-composition').locator('.vds-badge')).toHaveCount(7)
+      await expect(badgeSample.locator('.vds-badge')).toHaveCSS('border-radius', '6px')
+      await expect(badgeSample.locator('.vds-badge')).toHaveCSS('font-size', '14px')
+      await badges
+        .getByTestId('badge-composition')
+        .screenshot({ animations: 'disabled', path: resolve(evidence, 'badge-composition.png') })
+      await page.screenshot({ animations: 'disabled', path: resolve(evidence, 'badge.png') })
+      await open('Tag')
+      const tags = page.locator('#tag')
+      await expect(
+        tags.getByRole('tablist', { name: 'Style', exact: true }).getByRole('tab')
+      ).toHaveCount(5)
+      await tags
+        .getByRole('tablist', { name: 'Closable', exact: true })
+        .getByRole('tab', { name: 'Yes', exact: true })
+        .click()
+      await tags.locator('.vds-tag button').click()
+      await expect(tags.locator('.vds-tag')).toHaveCount(0)
+      await tags.getByRole('button', { name: 'Reset', exact: true }).click()
+      await expect(tags.locator('.vds-tag')).toBeVisible()
+      await open('Card')
+      const cards = page.locator('#card')
+      await expect(
+        cards.getByRole('tablist', { name: 'Example categories' }).getByRole('tab')
+      ).toHaveText(['Emphasis card', 'Plain card', 'Elevated card'])
+      const initialShadow = await cards
+        .getByTestId('example-preview')
+        .locator('.vds-card')
+        .evaluate((node) => getComputedStyle(node).boxShadow)
+      assert.ok(
+        initialShadow === 'none' ||
+          !initialShadow.replaceAll('rgba(0, 0, 0, 0)', '').includes('rgb'),
+        'default card has no visible shadow'
+      )
+      await cards
+        .getByRole('tablist', { name: 'Show shadow' })
+        .getByRole('tab', { name: 'Yes', exact: true })
+        .click()
+      assert.notEqual(
+        await cards
+          .getByTestId('example-preview')
+          .locator('.vds-card')
+          .evaluate((node) => getComputedStyle(node).boxShadow),
+        initialShadow
+      )
+      await open('Divider')
+      await page
+        .locator('#divider')
+        .getByRole('tab', { name: 'Vertical divider', exact: true })
+        .click()
+      const dividers = page.locator('#divider hr')
+      await expect(dividers).toHaveCount(4)
+      for (const divider of await dividers.all())
+        assert.ok(
+          await divider.evaluate(
+            (node) =>
+              Math.abs(
+                node.getBoundingClientRect().height -
+                  (parseFloat(getComputedStyle(node.parentElement!).fontSize) - 4)
+              ) < 1
+          )
+        )
+      await open('Table/Pagination')
+      const tables = page.locator('#table-pagination')
+      await expect(tables.locator('.lit-row')).toHaveCount(5)
+      await tables.getByRole('checkbox').nth(1).click()
+      await expect(tables.getByText('1 papers selected', { exact: true })).toBeVisible()
+      await tables.getByRole('tab', { name: 'Radio', exact: true }).click()
+      await tables.getByRole('radio').nth(0).click()
+      await tables.getByRole('radio').nth(1).click()
+      await expect(tables.getByRole('radio', { checked: true })).toHaveCount(1)
+      await tables.getByRole('tab', { name: 'Tree data', exact: true }).click()
+      await tables.getByRole('button', { name: 'Expand attachments', exact: true }).click()
+      await expect(
+        tables.getByText('Supplementary data and analysis code', { exact: true })
+      ).toBeVisible()
+      await tables.getByRole('tab', { name: 'Fixed columns', exact: true }).click()
+      const table = tables.getByRole('table')
+      const firstCell = table.getByRole('row').nth(1).getByRole('cell').nth(1)
+      const beforeX = (await firstCell.boundingBox())!.x
+      await table.evaluate((node) => {
+        node.scrollLeft = 220
+      })
+      assert.ok(Math.abs((await firstCell.boundingBox())!.x - beforeX) < 1)
+      await tables
+        .getByRole('tablist', { name: 'Show pagination', exact: true })
+        .getByRole('tab', { name: 'No', exact: true })
+        .click()
+      await expect(tables.locator('.lit-row')).toHaveCount(8)
+      await expect(tables.locator('.vds-pagination')).toHaveCount(0)
+      await page.screenshot({
+        animations: 'disabled',
+        path: resolve(evidence, 'library-table.png'),
+      })
+      await open('Carousel')
+      const carousel = page.locator('#carousel .vds-carousel')
+      const beforeTransform = await carousel.locator('.vds-carousel__content').getAttribute('style')
+      await carousel.getByRole('button', { name: /next/i }).click()
+      await expect
+        .poll(() => carousel.locator('.vds-carousel__content').getAttribute('style'))
+        .not.toBe(beforeTransform)
+      await open('ScrollArea')
+      await page
+        .locator('#scroll-area')
+        .getByRole('tab', { name: 'Horizontal scrolling', exact: true })
+        .click()
+      assert.ok(
+        await page
+          .locator('#scroll-area .vds-scroll-area__viewport')
+          .evaluate((node) => node.scrollWidth > node.clientWidth)
+      )
+      await open('Resizable')
+      const handle = page.locator('#resizable').getByRole('separator')
+      const rect = (await handle.boundingBox())!
+      await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(rect.x + rect.width / 2 + 60, rect.y + rect.height / 2)
+      await page.mouse.up()
+      await expect(page.locator('#resizable output')).not.toHaveText('Drag offset: 0 px')
+      await handle.focus()
+      await page.keyboard.press('ArrowRight')
+      await page.screenshot({ animations: 'disabled', path: resolve(evidence, 'resizable.png') })
+      await open('Chart')
+      await expect(
+        page.locator('#chart').getByRole('tablist', { name: 'Example categories' }).getByRole('tab')
+      ).toHaveCount(11)
+      await expect(page.locator('#chart [data-testid=markdown-chart]')).toBeVisible()
+      await page.screenshot({ animations: 'disabled', path: resolve(evidence, 'chart.png') })
+      assert.deepEqual(errors, [])
+    } finally {
+      await browser.close()
+    }
+  }
+)

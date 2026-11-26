@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
   LibraryAction,
+  LibraryGridRow,
+  LibraryGridHeader,
   LIBRARY_HEADER_ACTION_CLASS,
   LibraryLoading,
   LibrarySelectionChange,
@@ -152,8 +154,6 @@ const CHIP_CLASS = 'shrink-0 max-w-none'
 const MORE_CHIP_CLASS = 'shrink-0 max-w-none tabular-nums'
 // 行元素类名: 既是样式钩子, 也是「这次按下是否落在行上」的判定依据, 只此一处定义。
 const ROW_SELECTOR_CLASS = 'lit-row'
-const ROW_CLASS =
-  'lit-row relative grid min-w-[var(--literature-grid-width)] library-narrow:min-w-[max(var(--vds-library-table-narrow-min-width),var(--literature-grid-width))] items-center min-h-[var(--vds-library-row-height)] text-[length:var(--vds-font-body-lv2)] border-b border-[var(--vds-divider-default)] cursor-default bg-[var(--vds-bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] hover:bg-[var(--vds-bg-gray-hover)] [[data-theme=dark]_&]:hover:bg-[var(--vds-bg-gray-hover)] [&.is-focused]:bg-[var(--vds-bg-gray-hover)] [[data-theme=dark]_&]:[&.is-focused]:bg-[var(--vds-bg-gray-hover)] [&.is-selected]:bg-[var(--vds-brand-light-bg-default)] [[data-theme=dark]_&]:[&.is-selected]:bg-[var(--vds-brand-light-bg-default)] [&>span]:px-[calc(var(--vds-library-table-cell-padding-inline)+var(--vds-space-2)*2+var(--vds-border-width-1))] [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap'
 const ATTACHMENT_ROW_CLASS =
   'lit-attachment-row flex min-w-[var(--literature-grid-width)] library-narrow:min-w-[max(var(--vds-library-table-narrow-min-width),var(--literature-grid-width))] min-h-[var(--vds-library-attachment-row-min-height)] cursor-pointer items-center gap-[var(--vds-space-2)] bg-[var(--vds-bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] py-0 pr-[var(--vds-library-attachment-row-padding-inline-end)] pl-[var(--vds-library-attachment-row-padding-inline-start)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-primary)] font-[var(--vds-fw-regular)] [&+.lit-row]:border-t [&+.lit-row]:border-[var(--vds-divider-default)] [&_span]:overflow-hidden [&_span]:text-ellipsis [&_span]:whitespace-nowrap'
 const STICKY_CELLS_CLASS = String.raw`lit-sticky-cells sticky left-0 z-[var(--vds-z-local-decoration)] grid h-full grid-cols-[var(--vds-library-sticky-cells-columns)] items-center gap-[var(--vds-library-sticky-cells-gap)] bg-inherit px-[var(--vds-library-sticky-cells-padding-inline)] [&_.vds-checkbox\_\_label]:hidden [&_.vds-checkbox]:min-h-[var(--vds-control-height-xs)]`
@@ -398,7 +398,9 @@ function Row({
           {primaryAttachment ? <FileFormatIcon name={primaryAttachment.name} /> : null}
           <span className="truncate font-[var(--vds-fw-regular)]">{item.title}</span>
           {hasNewLiteratureVersion(item) ? (
-            <Badge tone="brand" className="shrink-0">{literature('versions.newVersion')}</Badge>
+            <Badge tone="brand" className="shrink-0">
+              {literature('versions.newVersion')}
+            </Badge>
           ) : null}
         </span>
       </EllipsisText>
@@ -485,8 +487,8 @@ function Row({
     )
   return (
     <LiteratureRowMenu actions={menu} item={item} projectId={projectId}>
-      <div
-        className={`${ROW_CLASS} group/literature font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)] [&_.vds-tag]:!font-[var(--vds-fw-regular)] [&_.vds-tag>span]:!text-[var(--vds-text-tertiary)]${checked ? ' is-selected' : ''}${focused ? ' is-focused' : ''}`}
+      <LibraryGridRow
+        className={`group/literature font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)] [&_.vds-tag]:!font-[var(--vds-fw-regular)] [&_.vds-tag>span]:!text-[var(--vds-text-tertiary)]${checked ? ' is-selected' : ''}${focused ? ' is-focused' : ''}`}
         style={{ gridTemplateColumns: grid }}
         data-index={entryIndex}
         ref={rowRef}
@@ -533,7 +535,7 @@ function Row({
           </span>
         </div>
         {columns.filter((column) => column.visible).map((column) => cell(column.key))}
-      </div>
+      </LibraryGridRow>
     </LiteratureRowMenu>
   )
 }
@@ -2170,10 +2172,7 @@ export function LiteratureList({
             style={{ '--literature-grid-width': `${gridWidth}px` } as React.CSSProperties}
             ref={tableScroll}
           >
-            <div
-              className="lit-table-head sticky top-0 z-[var(--vds-z-local-top)] h-[var(--vds-library-header-height)] relative grid min-w-[var(--literature-grid-width)] library-narrow:min-w-[max(var(--vds-library-table-narrow-min-width),var(--literature-grid-width))] items-center border-b border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-hover)] text-[var(--vds-text-tertiary)] text-[length:var(--vds-font-body-lv2)] [&>span]:px-[var(--vds-library-table-cell-padding-inline)] [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap"
-              style={{ gridTemplateColumns: grid }}
-            >
+            <LibraryGridHeader style={{ gridTemplateColumns: grid }}>
               <div className={STICKY_HEADER_CELLS_CLASS}>
                 <span />
                 <Checkbox
@@ -2255,7 +2254,7 @@ export function LiteratureList({
                   />
                 </span>
               ))}
-            </div>
+            </LibraryGridHeader>
             {loading ? (
               projectPresentation ? (
                 <LibraryLoading />
