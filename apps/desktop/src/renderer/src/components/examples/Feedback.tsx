@@ -42,7 +42,7 @@ const MESSAGE_KEYS = {
     full: 'feedbackTemplate.scenes.full',
     simple: 'feedbackTemplate.scenes.simple',
     minimal: 'feedbackTemplate.scenes.minimal',
-    text: 'feedbackTemplate.scenes.text',
+    textActions: 'feedbackTemplate.scenes.text',
     icons: 'feedbackTemplate.scenes.icons',
     mixed: 'feedbackTemplate.scenes.mixed',
     basic: 'feedbackTemplate.scenes.basic',
@@ -140,7 +140,7 @@ const SCENES = {
   'progress-avatar': ['linear', 'ring', 'indeterminate', 'success'],
   avatar: ['portrait', 'fallback'],
   'empty-copy': ['full', 'simple', 'minimal'],
-  'floating-toolbar': ['text', 'icons', 'mixed'],
+  'floating-toolbar': ['textActions', 'icons', 'mixed'],
   dialog: ['basic', 'form', 'detail'],
   'onboarding-dialog': ['welcome', 'feature'],
   'hover-card': ['hover'],
@@ -650,10 +650,12 @@ export function FeedbackSample({
         <div className="grid min-h-[var(--vds-component-preview-height)] content-start justify-items-center pt-[var(--vds-space-2)]">
           <UI.HoverCard defaultOpen>
             <UI.HoverCardTrigger asChild>
-              <UI.Button variant="link">@scholarseed</UI.Button>
+              <UI.Button variant="link">{t('feedbackTemplate.profileHandle')}</UI.Button>
             </UI.HoverCardTrigger>
             <UI.HoverCardContent className="grid gap-[var(--vds-space-2)] !p-[var(--vds-space-4)] max-w-[calc(100vw-var(--vds-space-4))] font-[var(--vds-fw-regular)]">
-              <span className="font-[var(--vds-fw-medium)]">@scholarseed</span>
+              <span className="font-[var(--vds-fw-medium)]">
+                {t('feedbackTemplate.profileHandle')}
+              </span>
               <p className="m-0">{t('feedbackTemplate.welcomeDescription')}</p>
               <span className="text-[var(--vds-text-tertiary)]">
                 {t('feedbackTemplate.metadata')}
@@ -950,8 +952,12 @@ export function FeedbackComposition({
   if (scene === 'overlay')
     return (
       <div className="grid gap-[var(--vds-space-3)]">
-        <UI.Button variant="outline" onClick={() => setLoading((value) => !value)}>
-          {t('feedbackTemplate.compositions.overlay')}
+        <UI.Button
+          className="justify-self-center"
+          variant="outline"
+          onClick={() => setLoading((value) => !value)}
+        >
+          {t(loading ? 'feedbackTemplate.hideOverlay' : 'feedbackTemplate.showOverlay')}
         </UI.Button>
         <div className="relative min-h-[var(--vds-component-preview-height)]">
           <UI.Card>{t('theme.workspace')}</UI.Card>
