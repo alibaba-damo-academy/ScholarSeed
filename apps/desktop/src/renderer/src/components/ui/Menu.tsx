@@ -139,10 +139,11 @@ export function MenuRoot({
       setMenuOpen(false)
       triggerRef.current?.focus()
     }
-    document.addEventListener('pointerdown', closeOnOutsidePointer)
+    // Dialog content stops pointer events during bubbling.
+    document.addEventListener('pointerdown', closeOnOutsidePointer, true)
     document.addEventListener('keydown', closeOnEscape)
     return () => {
-      document.removeEventListener('pointerdown', closeOnOutsidePointer)
+      document.removeEventListener('pointerdown', closeOnOutsidePointer, true)
       document.removeEventListener('keydown', closeOnEscape)
     }
   }, [open, document])

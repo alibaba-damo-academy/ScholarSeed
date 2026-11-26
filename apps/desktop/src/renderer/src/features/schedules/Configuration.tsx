@@ -535,7 +535,6 @@ export function Configuration({
               closeReferenceSubmenu()
               setSkillOpen(false)
               setMenuEntry('plus')
-              restoreInput()
             }
           }}
         >

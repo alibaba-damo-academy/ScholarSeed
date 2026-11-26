@@ -141,9 +141,16 @@ test('schedule edits remove only the chosen skill and task references', async ({
     await page.getByRole('menuitem', { name: /Create manually/ }).click()
     const editor = page.getByTestId('schedule-editor')
     const prompt = editor.getByTestId('schedule-composer-input')
+    const addMenu = editor.getByTestId('schedule-plus')
+    const taskName = editor.getByRole('textbox', { name: 'Task name' })
+    await addMenu.click()
+    await expect(addMenu).toHaveAttribute('aria-expanded', 'true')
+    await taskName.click()
+    await expect(addMenu).toHaveAttribute('aria-expanded', 'false')
+    await expect(taskName).toBeFocused()
     const instructions = 'Summarize the selected tasks.'
     const name = 'Schedule input regression'
-    await editor.getByRole('textbox', { name: 'Task name' }).fill(name)
+    await taskName.fill(name)
     await prompt.fill(instructions)
     const addSkill = async (skill: string) => {
       await editor.getByTestId('schedule-plus').click()
