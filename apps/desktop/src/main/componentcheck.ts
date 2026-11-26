@@ -1,18 +1,18 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { app, BrowserWindow, type NativeImage, type WebContents } from 'electron'
+import { app, BrowserWindow, session, type NativeImage, type WebContents } from 'electron'
 import { PLUGIN_FRAME_PHASES, PLUGIN_MESSAGE_CHANNEL, type PluginSnapshot } from '../plugins'
 import { createPluginHost } from './plugins'
 
 export const COMPONENT_CHECK_ARGUMENT = '--component-check'
-export const COMPONENT_CHECK_LAUNCH_ENV = 'SCHOLARSEED_COMPONENT_CHECK_LAUNCH'
 const DEFAULT_WIDTH = 900
 const DEFAULT_HEIGHT = 720
 const MAX_WIDTH = 4096
 const TIMEOUT_MS = 10_000
 const MAX_CHECKS = 16
 const PAINT_SAMPLE_STEP = 128
+const CHECK_PARTITION = 'component-check'
 const HOST_PAGE =
   'data:text/html,<meta charset=utf-8><style>body{margin:0}iframe{display:block;border:0;width:100vw;height:100vh}</style>'
 
@@ -155,9 +155,18 @@ function checkAlignment(checks: Alignment[]) {
 function captureComponent(owner: WebContents): Promise<NativeImage> {
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => {
-      owner.removeListener('paint', onPaint)
+      dispose()
       reject(new Error('component did not produce a painted screenshot'))
     }, TIMEOUT_MS)
+    function dispose(): void {
+      clearTimeout(timeout)
+      owner.removeListener('paint', onPaint)
+      owner.removeListener('destroyed', onDestroyed)
+    }
+    function onDestroyed(): void {
+      dispose()
+      reject(new Error('component renderer closed before painting'))
+    }
     function onPaint(_event: unknown, _dirty: unknown, image: NativeImage): void {
       const bitmap = image.toBitmap()
       const first = bitmap.length >= 4 ? bitmap.readUInt32LE() : 0
@@ -167,14 +176,14 @@ function captureComponent(owner: WebContents): Promise<NativeImage> {
         offset += PAINT_SAMPLE_STEP
       ) {
         if (bitmap.readUInt32LE(offset) === first) continue
-        clearTimeout(timeout)
-        owner.removeListener('paint', onPaint)
+        dispose()
         resolve(image)
         return
       }
       owner.invalidate()
     }
     owner.on('paint', onPaint)
+    owner.once('destroyed', onDestroyed)
     owner.invalidate()
   })
 }
@@ -184,13 +193,25 @@ export async function runComponentCheck(directory: string): Promise<boolean> {
   app.setPath('sessionData', join(directory, 'session'))
   if (process.platform === 'darwin') app.setActivationPolicy('accessory')
   await app.whenReady()
-  const { snapshot, component, data, readySelector, checks, viewport } = JSON.parse(
-    await readFile(join(directory, 'input.json'), 'utf8')
-  ) as Job
+  const job: unknown = JSON.parse(await readFile(join(directory, 'input.json'), 'utf8'))
+  const { receipt, screenshot } = await renderComponent(job)
+  await writeFile(join(directory, 'component.png'), screenshot, { flag: 'wx' })
+  await writeFile(join(directory, 'result.json'), JSON.stringify(receipt), { flag: 'wx' })
+  return receipt.ok
+}
+
+let checkHost: ReturnType<typeof createPluginHost> | undefined
+
+export async function renderComponent(job: unknown, signal?: AbortSignal) {
+  signal?.throwIfAborted()
+  if (!job || typeof job !== 'object') throw new Error('invalid component checks')
+  const { snapshot, component, data, readySelector, checks, viewport } = job as Job
   const width = viewport === undefined ? DEFAULT_WIDTH : viewport?.width
   if (!Number.isInteger(width) || width < 1 || width > MAX_WIDTH)
     throw new Error(`viewport.width must be an integer between 1 and ${MAX_WIDTH}`)
   if (
+    !snapshot?.descriptor ||
+    typeof component !== 'string' ||
     typeof readySelector !== 'string' ||
     !readySelector ||
     readySelector.length > 512 ||
@@ -198,6 +219,7 @@ export async function runComponentCheck(directory: string): Promise<boolean> {
     checks.length > MAX_CHECKS ||
     checks.some(
       (check) =>
+        !check ||
         !Array.isArray(check.selectors) ||
         check.selectors.length < 2 ||
         check.selectors.length > MAX_CHECKS ||
@@ -211,6 +233,8 @@ export async function runComponentCheck(directory: string): Promise<boolean> {
   )
     throw new Error('invalid component checks')
 
+  const rendererSession = session.fromPartition(CHECK_PARTITION, { cache: false })
+  const host = (checkHost ??= createPluginHost(rendererSession))
   const window = new BrowserWindow({
     show: false,
     focusable: false,
@@ -223,6 +247,7 @@ export async function runComponentCheck(directory: string): Promise<boolean> {
       contextIsolation: true,
       nodeIntegration: false,
       offscreen: true,
+      session: rendererSession,
     },
   })
   const owner = window.webContents
@@ -231,7 +256,10 @@ export async function runComponentCheck(directory: string): Promise<boolean> {
   owner.on('will-frame-navigate', (event) => {
     if (!event.url.startsWith('scholarseed-plugin:')) event.preventDefault()
   })
-  const host = createPluginHost()
+  const abort = () => {
+    if (!window.isDestroyed()) window.destroy()
+  }
+  signal?.addEventListener('abort', abort, { once: true })
   try {
     await window.loadURL(HOST_PAGE)
     const mount = await host.open(owner, snapshot, false)
@@ -289,22 +317,20 @@ export async function runComponentCheck(directory: string): Promise<boolean> {
     const focused = window.isFocused()
     const ok =
       !visible && !focused && !renderErrors.length && assertions.every((assertion) => assertion.ok)
-    await writeFile(join(directory, 'component.png'), image.toPNG(), { flag: 'wx' })
-    await writeFile(
-      join(directory, 'result.json'),
-      JSON.stringify({
+    return {
+      receipt: {
         ok,
         visible,
         focused,
         assertions,
         renderErrors,
         viewport: renderedViewport,
-      }),
-      { flag: 'wx' }
-    )
-    return ok
+      },
+      screenshot: image.toPNG(),
+    }
   } finally {
-    host.close()
-    window.destroy()
+    signal?.removeEventListener('abort', abort)
+    // Destroying this owner revokes only its frame leases.
+    abort()
   }
 }

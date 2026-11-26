@@ -106,19 +106,17 @@ class SessionPermissionContract(unittest.TestCase):
                     revision=f"permission:{mode.value}",
                     writable_roots=(writable_root,),
                     local_socket=socket_path,
-                    network_domains=("example.com",),
                 )
                 self.assertEqual(permission.local_sockets, (socket_path,))
                 self.assertEqual(permission.writable_roots, (writable_root,))
-                self.assertFalse(permission.network_access)
+                self.assertEqual(
+                    permission.network_access, mode is not RuntimePermissionMode.READ_ONLY
+                )
                 expected_denials = (
                     service_deny_read_roots() if mode is RuntimePermissionMode.READ_ONLY else ()
                 )
                 self.assertEqual(permission.deny_read_roots, expected_denials)
-                self.assertEqual(
-                    permission.network_domains,
-                    () if mode is RuntimePermissionMode.READ_ONLY else ("example.com",),
-                )
+                self.assertEqual(permission.network_domains, ())
 
 
 class MaterializeGuardContract(unittest.TestCase):

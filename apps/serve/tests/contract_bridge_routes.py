@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import os
 import tempfile
 import unittest
@@ -50,10 +51,13 @@ from service.platform.bridge import (  # noqa: E402
     PLAN_ROUTE_PREFIX,
     WORKBENCH_TOOL_ROUTE_PREFIX,
 )
+from service.platform.grants import BridgeGrant  # noqa: E402
 from service.platform.local import UNIX_SOCKET_FAMILY, WINDOWS_PLATFORM  # noqa: E402
 from service.platform.vocabulary import (  # noqa: E402 - requires SCHOLARSEED_HOME isolation
+    BRIDGE_INVOCATION_HEADER,
     BRIDGE_SESSION_HEADER,
     BRIDGE_TOKEN_HEADER,
+    PLUGIN_VERIFY_RENDER_ROUTE,
 )
 
 
@@ -137,6 +141,84 @@ class BridgeRoutesContract(unittest.TestCase):
                 "error": "preference_save_failed",
                 "visible": True,
                 "request_id": "call-one",
+            },
+        )
+
+    def test_render_rejects_legacy_and_stale_grants_and_relays_only_validated_snapshot(self):
+        live = SimpleNamespace(
+            id="session",
+            bridge_token="legacy-token",
+            active_product_turn_id="product-turn",
+            publication_turn_id="native-turn",
+            bridge_activity=self.lease,
+            turn_activity=self.lease,
+        )
+        grant = BridgeGrant("scope", live.id, _HOME / "render-grant.json", "cli-token")
+        grant.activate(live)
+        live.cli_context = grant
+        sessions = SimpleNamespace(bridge_caller=lambda scope: live if scope == live.id else None)
+        app = FastAPI()
+        with patch.dict(
+            os.environ,
+            {
+                "SCHOLARSEED_AGENT_WORKBENCH_PORT": "12345",
+                "SCHOLARSEED_AGENT_WORKBENCH_KEY": "a" * 64,
+            },
+        ):
+            app.include_router(workbench_tool_router(sessions, self.activities))
+        body = {
+            "archive": base64.b64encode(b"package").decode("ascii"),
+            "component": "sample",
+            "data": {"count": 0},
+            "readySelector": "#ready",
+            "checks": [],
+        }
+        headers = {
+            BRIDGE_SESSION_HEADER: live.id,
+            BRIDGE_TOKEN_HEADER: grant.token,
+            BRIDGE_INVOCATION_HEADER: "probe",
+        }
+        snapshot = {"descriptor": {"id": "prepared"}}
+        backend = AsyncMock()
+        backend.post.return_value = httpx.Response(
+            200, json={"receipt": {"ok": False}, "screenshot": "cG5n"}
+        )
+        host = Mock()
+        host.__aenter__ = AsyncMock(return_value=backend)
+        host.__aexit__ = AsyncMock(return_value=False)
+        with (
+            TestClient(app) as client,
+            patch("service.chat.api.workbench_tools.httpx.AsyncClient", return_value=host),
+            patch(
+                "service.chat.api.workbench_tools.prepare_render",
+                return_value={"valid": True, "snapshot": snapshot, "sha256": "digest"},
+            ) as prepare,
+        ):
+            legacy = client.post(
+                PLUGIN_VERIFY_RENDER_ROUTE,
+                headers={BRIDGE_SESSION_HEADER: live.id, BRIDGE_TOKEN_HEADER: live.bridge_token},
+                json=body,
+            )
+            self.assertEqual(legacy.status_code, 403)
+            invalid = client.post(
+                PLUGIN_VERIFY_RENDER_ROUTE, headers=headers, json={**body, "path": "/outside.zip"}
+            )
+            self.assertEqual(invalid.status_code, 400)
+            result = client.post(PLUGIN_VERIFY_RENDER_ROUTE, headers=headers, json=body)
+            self.assertEqual(
+                result.json(),
+                {"ok": True, "receipt": {"ok": False, "sha256": "digest"}, "screenshot": "cG5n"},
+            )
+            live.publication_turn_id = "next-turn"
+            stale = client.post(PLUGIN_VERIFY_RENDER_ROUTE, headers=headers, json=body)
+            self.assertEqual(stale.status_code, 403)
+        self.assertEqual(prepare.call_args.args, (b"package", "sample", body["data"]))
+        backend.post.assert_awaited_once_with(
+            "http://127.0.0.1:12345/agent/component-check",
+            headers={"x-scholarseed-agent-key": "a" * 64},
+            json={
+                **{key: value for key, value in body.items() if key != "archive"},
+                "snapshot": snapshot,
             },
         )
 

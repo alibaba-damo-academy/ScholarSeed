@@ -285,7 +285,7 @@ import { runPackageCheck } from './packagecheck'
 import { installContentSecurityPolicy, mainWindowContentSecurityPolicy } from './csp'
 import { installNetworkDiagnostics } from './latency'
 import { finishHeadlessCheck } from './headless'
-import { COMPONENT_CHECK_ARGUMENT, runComponentCheck } from './componentcheck'
+import { COMPONENT_CHECK_ARGUMENT, renderComponent, runComponentCheck } from './componentcheck'
 import {
   loadRendererPreferences,
   commitRendererPreferences,
@@ -2262,6 +2262,7 @@ async function startManagedBackend(
       }))
     },
     browserListAuthority: () => browserPolicy?.agentUseRevision() ?? null,
+    componentCheck: renderComponent,
     workbenchToolAction: async (turn, operation, requestId) => {
       const result = await workbenchToolHost.invoke(turn, operation, requestId)
       logWindowLifecycle(
