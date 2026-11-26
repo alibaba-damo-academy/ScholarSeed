@@ -211,7 +211,7 @@ export function ProjectNavigation({
     if (!projectPath || !projectId) return
     const active = (): boolean => alive && epoch === catalogEpoch.current
     const pages = sessionCatalogPages(
-      { scope: 'project', projectPath, limit: PROJECT_PAGE_SIZE },
+      { scope: 'project', projectPath, limit: PROJECT_PAGE_SIZE, orderByReply: true },
       active
     )
     const groupLoad = Promise.all((sessionGroups ?? []).map((source) => source.load(projectId)))
