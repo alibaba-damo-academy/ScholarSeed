@@ -234,7 +234,9 @@ export function ActivityRail({
         <div className={ACTIVITY_RAIL_FOOTER_CLASS_NAME}>
           {/* PRD 第 1 条：更新入口在通知与头像之上；未发现新版本时它自己返回 null。 */}
           <UpdateEntry />
-          <div data-feedback-entry-host className="no-drag flex items-center justify-center" />
+          {!window.pdfe?.onFeedbackRequested && (
+            <div data-feedback-entry-host className="no-drag flex items-center justify-center" />
+          )}
           <Popover open={taskCenterOpen} onOpenChange={setTaskCenterOpen}>
             <PopoverTrigger asChild>
               <Tooltip content={t('chrome.taskCenter')} side="right">

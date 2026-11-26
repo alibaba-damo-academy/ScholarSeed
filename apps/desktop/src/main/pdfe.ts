@@ -381,6 +381,22 @@ function requireScreenshotControls(event: IpcMainInvokeEvent): void {
     throw new Error('PDFE screenshot controls are unavailable')
 }
 
+ipcMain.handle(PDFE_CHANNEL.openFeedback, (event) => {
+  sender(event, 'controls')
+  if (navigating || event.senderFrame?.url !== pdfeTargetUrl(manifest, target, 'controls').href)
+    throw new Error('PDFE feedback controls are unavailable')
+  const product = views.get('product')?.webContents
+  if (
+    !product ||
+    product.isDestroyed() ||
+    product.getURL() !== pdfeTargetUrl(manifest, target, 'product').href
+  )
+    throw new Error('PDFE feedback target is unavailable')
+  windows.get('product')?.focus()
+  product.focus()
+  product.send(PDFE_CHANNEL.feedbackRequested)
+})
+
 ipcMain.handle(PDFE_CHANNEL.captureScreenshot, async (event) => {
   requireScreenshotControls(event)
   if (screenshot) {
