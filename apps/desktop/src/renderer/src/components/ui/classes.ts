@@ -467,7 +467,7 @@ const ACCORDION_CONTENT_INNER_CLASS_NAME =
 const TOGGLE_BASE_CLASS_NAME =
   'inline-flex items-center justify-center [gap:var(--vds-space-2)] [min-width:var(--vds-toggle-min-width)] [border:var(--vds-border-width-1)_solid_transparent] [border-radius:var(--vds-control-radius)] [font:inherit] [font-weight:500] [line-height:1] whitespace-nowrap cursor-pointer transition-[background-color,border-color,color,box-shadow] duration-[var(--vds-duration-fast)] ease-[var(--vds-ease-standard)] hover:not-disabled:[border-color:var(--vds-control-border-hover)] hover:not-disabled:[background:var(--vds-surface-hover)] hover:not-disabled:[color:var(--vds-text-primary)] focus-visible:outline-none focus-visible:[box-shadow:var(--vds-focus-ring)] disabled:cursor-not-allowed disabled:opacity-[var(--vds-opacity-disabled)] [&_.vds-icon]:!text-current'
 const TOGGLE_SIZE_CLASS_NAMES: Record<ToggleSize, string> = {
-  sm: '[min-height:var(--vds-control-height-sm)] [padding:var(--vds-control-padding-sm)]',
+  sm: '[min-height:var(--vds-control-height-sm)] [padding:var(--vds-control-padding-sm)] [&_svg]:size-[var(--vds-icon-7)] [&_.vds-icon]:size-[var(--vds-icon-7)] [&_.iconfont]:!text-[length:var(--vds-icon-7)]',
   md: '[min-height:var(--vds-control-height-md)] [padding:var(--vds-control-padding-md)]',
   lg: '[min-height:var(--vds-control-height-lg)] [padding:var(--vds-control-padding-lg)]',
 }
