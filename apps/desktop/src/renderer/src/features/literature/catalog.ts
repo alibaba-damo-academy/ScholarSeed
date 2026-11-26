@@ -11,12 +11,14 @@ import type {
 } from '../../contracts/literature'
 import type { NoteEditingSession, NoteEditorSnapshot } from './editor'
 import type { DiscoveryPeriod } from './recommendations'
+import type { HotPaper } from './hotpapers'
 
 interface DiscoverySnapshot {
   paperId: string | null
   topic: string
   period: DiscoveryPeriod
   scroll: number
+  hotPaper: HotPaper | null
 }
 
 const DEFAULT_DISCOVERY: DiscoverySnapshot = {
@@ -24,6 +26,7 @@ const DEFAULT_DISCOVERY: DiscoverySnapshot = {
   topic: 'all',
   period: 'week',
   scroll: 0,
+  hotPaper: null,
 }
 
 interface LiteraturePanelSnapshot {
