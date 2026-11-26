@@ -24,6 +24,7 @@ export function turnAdmissionMessageKey(code: unknown) {
 }
 
 export function runtimePreparationMessageKey(code: unknown) {
+  if (code === RECONFIGURATION_ERRORS.sandboxSetupFailed) return 'composer.sandboxSetupFailed'
   return code === RECONFIGURATION_ERRORS.hostBusy
     ? RUNTIME_PREPARATION_BUSY_KEY
     : 'runtimePreparation.failed'
@@ -60,6 +61,7 @@ const FEEDBACK_KEYS = {
     [RUNTIME_PREPARATION_BUSY_KEY]: 'none',
     'runtimePreparation.failed': 'none',
     'runtimePreparation.unknown': 'none',
+    'composer.sandboxSetupFailed': 'none',
     'runtimeSwitch.restartRequired': 'none',
     'runtimeSwitch.unsupported': 'none',
     'stream.stopped': 'none',

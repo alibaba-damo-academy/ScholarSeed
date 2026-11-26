@@ -16,6 +16,8 @@ from typing import Any, Awaitable, Callable, Literal, Mapping
 from scholarseed_codex.diagnostic import (
     NATIVE_SETUP_CANCELLED,
     NATIVE_SETUP_CODES,
+    SANDBOX_FAILURE_REASON,
+    SANDBOX_SETUP_STAGE,
     SETUP_ACCOUNT_STAGE,
     WIN32_CODE_TYPE,
     WINDOWS_PASSWORD_POLICY_REJECTED,
@@ -25,6 +27,7 @@ from scholarseed_codex.diagnostic import (
 )
 from scholarseed_codex.protocol.session import CodexRuntimeLaunchArgument
 from scholarseed_codex.protocol.state import SANDBOX_EXECUTION_METHOD, AppServerError
+from scholarseed_codex.rpc import RPC_INTERNAL_ERROR
 from scholarseed_runtime.contract.incident import RuntimeRetryability
 from scholarseed_runtime.contract.resource import RESOURCE_LIFECYCLE_LOGGER
 from scholarseed_runtime.contract.sandbox import (
@@ -92,6 +95,21 @@ def _system_directory() -> Path:
     if not length or length >= len(buffer):
         raise _failure("Windows system command directory could not be resolved")
     return Path(buffer.value)
+
+
+def is_confirmed_sandbox_setup_failure(error: AppServerError) -> bool:
+    """Match a native refusal during host startup, before admitting any turn."""
+    if (
+        error.safe_error != SANDBOX_SETUP_ERROR
+        or error.retryability is not RuntimeRetryability.USER_RETRYABLE
+    ):
+        return False
+    return error.method == SANDBOX_COMPLETED_METHOD or (
+        error.method == SANDBOX_EXECUTION_METHOD
+        and error.rpc_code == RPC_INTERNAL_ERROR
+        and error.native_reason == SANDBOX_FAILURE_REASON
+        and error.native_stage == SANDBOX_SETUP_STAGE
+    )
 
 
 def windows_sandbox_arguments(sandbox: str) -> tuple[CodexRuntimeLaunchArgument, ...]:
@@ -635,6 +653,7 @@ class WindowsSandboxBootstrap:
                             else SANDBOX_SETUP_ERROR
                         )
                     ),
+                    method=SANDBOX_COMPLETED_METHOD,
                 )
             stage = "readback"
             status = (await request(SANDBOX_READINESS_METHOD, None)).get("status")
