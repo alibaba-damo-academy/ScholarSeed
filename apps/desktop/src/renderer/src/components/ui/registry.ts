@@ -54,6 +54,7 @@ export interface UiComponentEntry {
  * 门禁把它们从覆盖率要求中排除。
  */
 export const NON_COMPONENT_EXPORTS = [
+  'searchPanelClassName',
   'cx',
   'FOCUS_SCOPE_EXTENSION_ATTRIBUTE',
   'getPaginationItems',
@@ -163,7 +164,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
       'BreadcrumbSeparator',
     ],
     intents: ['面包屑', '路径导航', '层级位置', 'breadcrumb', '当前路径'],
-    use: '显示当前位置的层级路径, 支持中间省略(BreadcrumbEllipsis)',
+    use: '显示当前位置的层级路径, 支持中间省略(BreadcrumbEllipsis)，size=small 为默认正文尺寸，large 对应设置标题尺寸',
     replaces: ['a', 'ol', 'span'],
     avoid: '平级切换用 Tabs, 不要用面包屑',
   },
@@ -682,7 +683,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
   Tabs: {
     exports: ['Tabs', 'TabsContent', 'TabsList', 'TabsTrigger'],
     intents: ['标签页', '页签切换', '分页视图', 'tabs', 'tab bar', '视图切换'],
-    use: '同一区域内多视图切换',
+    use: '同一区域内多视图切换；TabsList appearance 提供 standard 分段、lightweight 轻量和 navigation 下划线导航样式',
     replaces: ['button', 'div'],
     avoid: '少量互斥筛选用 SegmentedControl/ToggleGroup; 跨页面导航用 NavigationMenu',
   },
@@ -704,7 +705,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
   Toggle: {
     exports: ['Toggle', 'toggleVariants'],
     intents: ['按压态按钮', '开关按钮', '工具栏按钮', 'toggle', 'pressed button'],
-    use: '带按压/激活态的单个按钮(加粗、显示侧栏等)',
+    use: '带按压/激活态的单个按钮(加粗、显示侧栏等)；normal 使用阅读工具栏的中性激活表面，primary 使用主题色，tab 使用科研分类选项卡表面',
     replaces: ['button'],
     avoid: '设置项用 Switch; 一组互斥项用 ToggleGroup',
   },

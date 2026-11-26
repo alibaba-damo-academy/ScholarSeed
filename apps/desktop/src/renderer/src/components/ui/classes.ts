@@ -66,6 +66,9 @@ export type CardVariant = 'bordered' | 'elevated' | 'flat' | 'tinted'
 export type DividerOrientation = 'horizontal' | 'vertical'
 export type AlertTone = 'error' | 'info' | 'neutral' | 'success' | 'warning'
 export type LabelVariant = 'form' | 'display'
+/** Shared search surface used by project search and command examples. */
+export const searchPanelClassName =
+  'flex flex-col gap-[var(--vds-space-4)] w-[var(--vds-global-search-panel-width)] max-h-[var(--vds-global-search-panel-max-height)] pb-[var(--vds-space-3)] border border-[var(--vds-border-default)] rounded-[var(--vds-radius-8)] bg-[var(--vds-bg-white-default)] shadow-[var(--vds-global-search-panel-shadow)]'
 export type AvatarSize = ComponentSize
 export type LoadingOverlayTone = 'default' | 'muted'
 export type PaginationItem = number | 'ellipsis-left' | 'ellipsis-right'
@@ -75,7 +78,7 @@ export type TabsOrientation = 'horizontal' | 'vertical'
 export type AccordionMode = 'multiple' | 'single'
 export type ScrollAreaOrientation = 'both' | 'horizontal' | 'vertical'
 export type ToggleSize = ComponentSize
-export type ToggleVariant = 'ghost' | 'outline' | 'primary' | 'secondary'
+export type ToggleVariant = 'normal' | 'tab' | 'ghost' | 'outline' | 'primary' | 'secondary'
 export type ToggleGroupMode = 'multiple' | 'single'
 export type ToggleGroupOrientation = 'horizontal' | 'vertical'
 export type SliderOrientation = 'horizontal' | 'vertical'
@@ -469,8 +472,10 @@ const TOGGLE_SIZE_CLASS_NAMES: Record<ToggleSize, string> = {
   lg: '[min-height:var(--vds-control-height-lg)] [padding:var(--vds-control-padding-lg)]',
 }
 const TOGGLE_VARIANT_CLASS_NAMES: Record<ToggleVariant, string> = {
+  tab: '![border-color:transparent] [background:var(--vds-other-overlay-1)] [color:var(--vds-text-secondary)] hover:not-disabled:[background:var(--vds-other-overlay-2)]',
+  normal: '[background:transparent] [color:var(--vds-text-tertiary)]',
   primary:
-    '[background:var(--vds-brand-bg-default)] [color:var(--vds-text-on-brand)] hover:not-disabled:[background:var(--vds-brand-bg-hover)] hover:not-disabled:[color:var(--vds-text-on-brand-hover)]',
+    '![border-color:var(--vds-control-border)] [background:var(--vds-bg-white-default)] [color:var(--vds-text-secondary)]',
   secondary:
     '![border-color:var(--vds-control-border)] [background:var(--vds-surface-raised)] [color:var(--vds-text-primary)]',
   outline:
@@ -480,7 +485,7 @@ const TOGGLE_VARIANT_CLASS_NAMES: Record<ToggleVariant, string> = {
 const TOGGLE_PRESSED_CLASS_NAME =
   '![border-color:var(--vds-brand-light-border)] ![background:var(--vds-brand-light-bg-default)] ![color:var(--vds-brand-text-primary)]'
 const TOGGLE_PRIMARY_PRESSED_CLASS_NAME =
-  '![border-color:transparent] ![background:var(--vds-brand-bg-active)] ![color:var(--vds-text-on-brand-active)] hover:not-disabled:![background:var(--vds-brand-bg-hover)] hover:not-disabled:![color:var(--vds-text-on-brand-hover)]'
+  '![border-color:transparent] ![background:var(--vds-brand-bg-default)] ![color:var(--vds-text-on-brand)] hover:not-disabled:![background:var(--vds-brand-bg-hover)] hover:not-disabled:![color:var(--vds-text-on-brand-hover)]'
 const TOGGLE_GROUP_BASE_CLASS_NAME =
   'inline-flex items-center [gap:var(--vds-toggle-group-gap)] [border:var(--vds-border-width-1)_solid_var(--vds-divider-default)] [border-radius:var(--vds-control-radius)] [background:var(--vds-surface-muted)] [padding:var(--vds-toggle-group-padding)] [&_.vds-toggle]:![border-color:transparent]'
 const TOGGLE_GROUP_ORIENTATION_CLASS_NAMES: Record<ToggleGroupOrientation, string> = {
@@ -1201,7 +1206,13 @@ export function toggleStyleClassName({
     TOGGLE_SIZE_CLASS_NAMES[size],
     TOGGLE_VARIANT_CLASS_NAMES[variant],
     pressed &&
-      (variant === 'primary' ? TOGGLE_PRIMARY_PRESSED_CLASS_NAME : TOGGLE_PRESSED_CLASS_NAME)
+      (variant === 'primary'
+        ? TOGGLE_PRIMARY_PRESSED_CLASS_NAME
+        : variant === 'tab'
+          ? '![border-color:transparent] ![background:var(--vds-other-overlay-3)] ![color:var(--vds-text-primary)]'
+          : variant === 'normal'
+            ? '![border-color:transparent] ![background:var(--vds-other-overlay-2)] ![color:var(--vds-text-primary)]'
+            : TOGGLE_PRESSED_CLASS_NAME)
   )
 }
 

@@ -33,12 +33,31 @@ import processingExampleSource from './Processing.tsx?raw'
 import { MarkdownSample, MarkdownScenes } from './Markdown'
 import { markdownTypes } from './prose'
 import markdownExampleSource from './Markdown.tsx?raw'
+import navigationExampleSource from './NavigationExamples.tsx?raw'
+import inputExampleSource from './InputExamples.tsx?raw'
+import fieldExampleSource from './Fields.tsx?raw'
 import { ResearchSample, ResearchScenes } from './Research'
 import { OverviewSample, OverviewScenes } from './Overview'
 import researchExampleSource from './Research.tsx?raw'
 import { ConfirmationExample } from './Confirmation'
 import { ButtonScenes } from './Buttons'
-import { FieldScenes } from './Fields'
+import {
+  BreadcrumbScenes,
+  ContentTabsScenes,
+  NavigationTabsScenes,
+  MenuScenes,
+  BreadcrumbSample,
+  ContentTabsSample,
+  NavigationTabsSample,
+  MenuSample,
+} from './NavigationExamples'
+import {
+  ResearchToggleScenes,
+  ResearchCommandScenes,
+  ResearchToggleSample,
+  ResearchCommandSample,
+} from './InputExamples'
+import { LabelFormScenes, LabelFormSample, FieldScenes } from './Fields'
 import { GeneralSample, GeneralScenes, GENERAL_SCENES, type GeneralKind } from './General'
 import { AnnotationDetails, type AnnotationDisplay } from '../../features/assistant/Notes'
 import { ConversationDirectory } from './Directory'
@@ -114,7 +133,6 @@ import {
   IconFont,
   ImageAttachments,
   ImagePreview,
-  Markdown,
   Progress as TransitionProgress,
 } from '../primitive'
 import previewFirst from '../../assets/banner2.webp'
@@ -141,13 +159,6 @@ import {
   AvatarFallback,
   AvatarImage,
   Badge,
-  Breadcrumb,
-  BreadcrumbEllipsis,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
   Button,
   Calendar,
   Page,
@@ -170,25 +181,6 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-  Command,
-  CommandDialog,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  CommandSeparator,
-  CommandShortcut,
-  ContextMenu,
-  ContextMenuCheckboxItem,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuShortcut,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
-  ContextMenuTrigger,
   CopyButton,
   Dialog,
   DialogClose,
@@ -198,14 +190,6 @@ import {
   DialogHeader,
   DialogTitle,
   Divider,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuShortcut,
-  DropdownMenuTrigger,
   Drawer,
   DrawerClose,
   DrawerContent,
@@ -217,11 +201,6 @@ import {
   DrawerTrigger,
   EllipsisText,
   EmptyState,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormLabel,
-  FormMessage,
   FloatingToolbar,
   HoverCard,
   HoverCardContent,
@@ -247,8 +226,6 @@ import {
   NavigationMenuLink,
   NavigationMenuList,
   NavigationMenuTrigger,
-  NavigationTabs,
-  NavigationTabsMenu,
   navigationMenuTriggerStyle,
   Pagination,
   Popover,
@@ -273,7 +250,6 @@ import {
   SheetTitle,
   SheetTrigger,
   ScrollArea,
-  Tag,
   Table,
   TableBody,
   TableCaption,
@@ -281,16 +257,11 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
   Toast,
-  Toggle,
   ToggleGroup,
   ToggleGroupItem,
 } from '../ui'
@@ -401,14 +372,6 @@ function NavigationListItem({
     </NavigationMenuLink>
   )
 }
-
-const navigationTabSeedItems = [
-  { id: 'plan', labelKey: 'business.seed.tabs.plan', sizing: 'content' as const },
-  { id: 'library', labelKey: 'business.seed.tabs.library' },
-  { id: 'experiment', labelKey: 'business.seed.tabs.experiment' },
-  { id: 'review', labelKey: 'business.seed.tabs.review' },
-  { id: 'notes', labelKey: 'business.seed.tabs.notes' },
-]
 
 const carouselContentItems = [
   {
@@ -1628,17 +1591,6 @@ function localizedBusinessPreviewContentProject(
     layout: 'managed',
     available: project.available,
   }
-}
-
-function navigationTabLabel(
-  id: (typeof navigationTabSeedItems)[number]['id'],
-  t: ReturnType<typeof useTranslation<'examples'>>['t']
-): string {
-  if (id === 'plan') return t('business.seed.tabs.plan')
-  if (id === 'library') return t('business.seed.tabs.library')
-  if (id === 'experiment') return t('business.seed.tabs.experiment')
-  if (id === 'review') return t('business.seed.tabs.review')
-  return t('business.seed.tabs.notes')
 }
 
 const businessPreviewAssistantContext = {
@@ -3769,6 +3721,14 @@ export function ComponentSample({ id }: { id: string }): ReactNode {
   if (id === 'conversation-results' || id === 'conversation-review')
     return <ResearchSample kind={id === 'conversation-results' ? 'results' : 'review'} />
   if (id === 'markdown') return <MarkdownSample kind="text" scene="paragraphs" />
+  if (id === 'breadcrumb') return <BreadcrumbSample />
+  if (id === 'label-form') return <LabelFormSample />
+  if (id === 'command') return <ResearchCommandSample />
+  if (id === 'toggle-group') return <ResearchToggleSample />
+  if (id === 'tabs') return <ContentTabsSample />
+  if (id === 'navigation-tabs') return <NavigationTabsSample />
+  if (id === 'dropdown-menu' || id === 'context-menu')
+    return <MenuSample kind={id} initiallyOpen={false} />
   const markdown = markdownTypes.find((item) => `markdown-${item.id}` === id)
   if (markdown) return <MarkdownSample kind={markdown.id} />
   const upstream = openUIEntries.find((item) => item.id === id)
@@ -3838,204 +3798,6 @@ export function ComponentSample({ id }: { id: string }): ReactNode {
       id={id}
       fallback={examples[id] ?? <EmptyState title={t('prototype.unbuilt')} />}
     />
-  )
-}
-
-const TOGGLE_EXAMPLES = [
-  {
-    id: 'v0',
-    labelKey: 'atomicPreview.toggle-group.v0.label',
-    descriptionKey: 'atomicPreview.toggle-group.v0.description',
-  },
-  {
-    id: 'v1',
-    labelKey: 'atomicPreview.toggle-group.v1.label',
-    descriptionKey: 'atomicPreview.toggle-group.v1.description',
-  },
-  {
-    id: 'v2',
-    labelKey: 'atomicPreview.toggle-group.v2.label',
-    descriptionKey: 'atomicPreview.toggle-group.v2.description',
-  },
-  {
-    id: 'v3',
-    labelKey: 'atomicPreview.toggle-group.v3.label',
-    descriptionKey: 'atomicPreview.toggle-group.v3.description',
-  },
-] as const
-const TOGGLE_SIZES = [
-  { value: 'sm', labelKey: 'atomicPreview.dimensions.small' },
-  { value: 'md', labelKey: 'atomicPreview.dimensions.standard' },
-  { value: 'lg', labelKey: 'atomicPreview.dimensions.large' },
-] as const
-const TOGGLE_STATES = [
-  { value: 'normal', labelKey: 'buttonPreview.stateLabels.normal' },
-  { value: 'checked', labelKey: 'atomicPreview.checkbox.v1.label' },
-  { value: 'disabled', labelKey: 'buttonPreview.stateLabels.disabled' },
-  { value: 'disabledChecked', labelKey: 'atomicPreview.switch.v5.label' },
-] as const
-type ToggleExampleState = (typeof TOGGLE_STATES)[number]['value']
-type ToggleExampleSize = (typeof TOGGLE_SIZES)[number]['value']
-
-export function ToggleSample({
-  variant,
-  size = 'md',
-  state = 'normal',
-}: {
-  variant: (typeof TOGGLE_EXAMPLES)[number]['id']
-  size?: ToggleExampleSize
-  state?: ToggleExampleState
-}): ReactNode {
-  const { t } = useTranslation('examples')
-  const selected = state === 'checked' || state === 'disabledChecked'
-  const disabled = state === 'disabled' || state === 'disabledChecked'
-  const [pressed, setPressed] = useState(selected)
-  const [formatting, setFormatting] = useState<string[]>(selected ? ['bold'] : [])
-  const [alignment, setAlignment] = useState(selected ? 'center' : 'left')
-  if (variant === 'v0' || variant === 'v1')
-    return (
-      <div className="flex flex-wrap items-center gap-[var(--vds-space-2)]">
-        <Toggle
-          size={size}
-          disabled={disabled}
-          pressed={pressed}
-          onPressedChange={setPressed}
-          variant={variant === 'v1' ? 'secondary' : undefined}
-          aria-label={t('interaction.italic')}
-        >
-          <CommandDemoIcon name="italic" />
-        </Toggle>
-        {variant === 'v1' ? (
-          <Toggle
-            size={size}
-            disabled={disabled}
-            variant="outline"
-            defaultPressed={selected}
-            aria-label={t('interaction.outlineToggle')}
-          >
-            <CommandDemoIcon name="bold" />
-          </Toggle>
-        ) : (
-          <span className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
-            {t(pressed ? 'interaction.active' : 'interaction.inactive')}
-          </span>
-        )}
-      </div>
-    )
-  if (variant === 'v2')
-    return (
-      <div>
-        <ToggleGroup
-          size={size}
-          disabled={disabled}
-          type="multiple"
-          value={formatting}
-          onValueChange={(value) => setFormatting(Array.isArray(value) ? value : [value])}
-        >
-          <ToggleGroupItem value="bold" aria-label={t('interaction.bold')}>
-            <CommandDemoIcon name="bold" />
-          </ToggleGroupItem>
-          <ToggleGroupItem value="italic" aria-label={t('interaction.italic')}>
-            <CommandDemoIcon name="italic" />
-          </ToggleGroupItem>
-          <ToggleGroupItem value="underline" aria-label={t('interaction.underline')}>
-            <CommandDemoIcon name="underline" />
-          </ToggleGroupItem>
-        </ToggleGroup>
-        <p className="m-0 mt-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
-          {t('interaction.selected', { value: formatting.join(', ') || t('interaction.none') })}
-        </p>
-      </div>
-    )
-  return (
-    <div>
-      <ToggleGroup
-        size={size}
-        disabled={disabled}
-        type="single"
-        value={alignment}
-        onValueChange={(value) => setAlignment(Array.isArray(value) ? (value[0] ?? '') : value)}
-      >
-        <ToggleGroupItem value="left" aria-label={t('interaction.left')}>
-          <CommandDemoIcon name="alignLeft" />
-        </ToggleGroupItem>
-        <ToggleGroupItem value="center" aria-label={t('interaction.center')}>
-          <CommandDemoIcon name="alignCenter" />
-        </ToggleGroupItem>
-        <ToggleGroupItem value="right" aria-label={t('interaction.right')}>
-          <CommandDemoIcon name="alignRight" />
-        </ToggleGroupItem>
-        <ToggleGroupItem value="justify" aria-label={t('interaction.justify')}>
-          <CommandDemoIcon name="alignJustify" />
-        </ToggleGroupItem>
-      </ToggleGroup>
-      <p className="m-0 mt-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
-        {t('interaction.currentAlignment', { value: alignment || t('interaction.none') })}
-      </p>
-    </div>
-  )
-}
-
-export function ToggleExamples({ reference }: { reference?: SceneReference }): ReactNode {
-  const { t } = useTranslation('examples')
-  const [size, setSize] = useState<ToggleExampleSize>('md')
-  const [state, setState] = useState<ToggleExampleState>('normal')
-  const [revision, setRevision] = useState(0)
-  return (
-    <div className="grid min-w-0 gap-[var(--vds-space-4)]">
-      <ExampleControls
-        onReset={() => {
-          setSize('md')
-          setState('normal')
-          setRevision((value) => value + 1)
-        }}
-      >
-        <ExampleChoice
-          label={t('buttonPreview.controls.size')}
-          value={size}
-          options={TOGGLE_SIZES.map((item) => ({ value: item.value, label: t(item.labelKey) }))}
-          onChange={(value) =>
-            setSize(TOGGLE_SIZES.find((item) => item.value === value)?.value ?? 'md')
-          }
-        />
-        <div className="flex items-center gap-[var(--vds-space-2)]">
-          <span>{t('buttonPreview.controls.state')}</span>
-          <Select
-            size="sm"
-            value={state}
-            onValueChange={(value) =>
-              setState(TOGGLE_STATES.find((item) => item.value === value)?.value ?? 'normal')
-            }
-          >
-            <SelectTrigger aria-label={t('buttonPreview.controls.state')}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {TOGGLE_STATES.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {t(item.labelKey)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </ExampleControls>
-      <ExampleGrid
-        examples={TOGGLE_EXAMPLES.map((item) => {
-          const title = bilingualTitle(t(item.labelKey), t(item.labelKey, { lng: 'en' }))
-          const props = { variant: item.id, size, state }
-          const code = instanceCode('ToggleSample', './ComponentsPage', props)
-          return {
-            id: 'toggle-group:' + item.id,
-            title,
-            description: t(item.descriptionKey),
-            code,
-            reference: reference?.(() => [title], code),
-            preview: <ToggleSample key={revision + '-' + size + '-' + state} {...props} />,
-          }
-        })}
-      />
-    </div>
   )
 }
 
@@ -4112,39 +3874,55 @@ export function ComponentsPage({
   const [floatingToolbarOffset, setFloatingToolbarOffset] = useState({ x: 0, y: 0 })
   const [openMenuGroup, setOpenMenuGroup] = useState<ComponentMenuGroupId | null>('conversation')
   const [avatarSize, setAvatarSize] = useState<'sm' | 'md' | 'lg'>('md')
-  const [navigationTabsValue, setNavigationTabsValue] = useState('library')
-  const [navigationTabsItems, setNavigationTabsItems] = useState(navigationTabSeedItems)
-  const reorderNavigationTabs = (ids: string[]): void => {
-    setNavigationTabsItems((items) => ids.flatMap((id) => items.filter((item) => item.id === id)))
-  }
+
   const [basicCollapsibleOpen, setBasicCollapsibleOpen] = useState(false)
-  const [contextBookmarked, setContextBookmarked] = useState(false)
-  const [contextStarred, setContextStarred] = useState(true)
-  const [commandDialogOpen, setCommandDialogOpen] = useState(false)
   const [showBookmarks, setShowBookmarks] = useState(true)
   const [showUrls, setShowUrls] = useState(false)
   const [menubarTheme, setMenubarTheme] = useState('auto')
   const [popoverOpen, setPopoverOpen] = useState(false)
   const [themePreview, setThemePreview] = useState<Exclude<Theme, 'system'>>('light')
-  const activeExampleCode = researchKind
-    ? researchExampleSource
-    : activeExample === 'markdown' || activeExample.startsWith('markdown-')
-      ? markdownExampleSource
-      : ['conversation-tools', 'conversation-plan', 'conversation-exceptions'].includes(
-            activeExample
-          )
-        ? processingExampleSource
-        : activeExample === 'conversation-approval' || activeExample === 'conversation-confirmation'
-          ? confirmationExampleSource
-          : activeExample === 'conversation-artifact-files' ||
-              activeExample === 'conversation-artifact-images'
-            ? artifactExampleSource
-            : activeExample === 'conversation-citation-sources' ||
-                activeExample === 'conversation-citation-markers'
-              ? citationExampleSource
-              : activeExample === 'alert'
-                ? `${inlineAlertExampleSource}\n\n${extractSectionCode(componentsPageSource, activeExample)}`
-                : extractSectionCode(componentsPageSource, activeExample)
+  const activeExampleCode = [
+    'breadcrumb',
+    'tabs',
+    'navigation-tabs',
+    'dropdown-menu',
+    'context-menu',
+  ].includes(activeExample)
+    ? navigationExampleSource
+    : ['command', 'toggle-group'].includes(activeExample)
+      ? inputExampleSource
+      : [
+            'label-form',
+            'input',
+            'textarea',
+            'select',
+            'checkbox',
+            'radio',
+            'switch',
+            'slider',
+            'input-otp',
+          ].includes(activeExample)
+        ? fieldExampleSource
+        : researchKind
+          ? researchExampleSource
+          : activeExample === 'markdown' || activeExample.startsWith('markdown-')
+            ? markdownExampleSource
+            : ['conversation-tools', 'conversation-plan', 'conversation-exceptions'].includes(
+                  activeExample
+                )
+              ? processingExampleSource
+              : activeExample === 'conversation-approval' ||
+                  activeExample === 'conversation-confirmation'
+                ? confirmationExampleSource
+                : activeExample === 'conversation-artifact-files' ||
+                    activeExample === 'conversation-artifact-images'
+                  ? artifactExampleSource
+                  : activeExample === 'conversation-citation-sources' ||
+                      activeExample === 'conversation-citation-markers'
+                    ? citationExampleSource
+                    : activeExample === 'alert'
+                      ? `${inlineAlertExampleSource}\n\n${extractSectionCode(componentsPageSource, activeExample)}`
+                      : extractSectionCode(componentsPageSource, activeExample)
   const sceneExample =
     Boolean(selectedOfficialEntry) ||
     Boolean(selectedOpenUIEntry) ||
@@ -4221,17 +3999,6 @@ export function ComponentsPage({
   const sceneReference: SceneReference | undefined = externalNavigation?.renderReference
     ? (selected, code) => externalNavigation.renderReference!(activeExample, selected, code)
     : undefined
-  const closeNavigationTab = (id: string): void => {
-    setNavigationTabsItems((items) => items.filter((item) => item.id !== id))
-    if (navigationTabsValue === id) {
-      setNavigationTabsValue('overview')
-    }
-  }
-  const localizedNavigationTabsItems = navigationTabsItems.map((item) => ({
-    id: item.id,
-    sizing: item.sizing,
-    label: navigationTabLabel(item.id, t),
-  }))
 
   useThemeEffect(externalNavigation || instance ? state.theme : themePreview)
 
@@ -4743,110 +4510,7 @@ export function ComponentsPage({
           <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
             {t('menu.label-form')}
           </h2>
-          {activeExample === 'label-form' && (
-            <AtomicScenes
-              sampleClassName="grid gap-[var(--vds-space-3)]"
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'label-form:0',
-                  labelKey: 'atomicPreview.label-form.v0.label',
-                  descriptionKey: 'atomicPreview.label-form.v0.description',
-                  sample: (
-                    <>
-                      {/* atomic:label-form:0:start */}
-                      <Label htmlFor="components-label-required" required>
-                        {t('form.required')}
-                      </Label>
-                      {/* atomic:label-form:0:end */}
-                    </>
-                  ),
-                },
-                {
-                  id: 'label-form:1',
-                  labelKey: 'atomicPreview.label-form.v1.label',
-                  descriptionKey: 'atomicPreview.label-form.v1.description',
-                  sample: (
-                    <>
-                      {/* atomic:label-form:1:start */}
-                      <Label disabled htmlFor="components-label-optional" optional>
-                        {t('form.optionalDisabled')}
-                      </Label>
-                      {/* atomic:label-form:1:end */}
-                    </>
-                  ),
-                },
-                {
-                  id: 'label-form:2',
-                  labelKey: 'atomicPreview.label-form.v2.label',
-                  descriptionKey: 'atomicPreview.label-form.v2.description',
-                  sample: (
-                    <>
-                      {/* atomic:label-form:2:start */}
-                      <FormField>
-                        <FormLabel variant="display">{t('form.displayLabel')}</FormLabel>
-                        <FormControl>
-                          <Input defaultValue={t('form.displayValue')} readOnly />
-                        </FormControl>
-                      </FormField>
-                      {/* atomic:label-form:2:end */}
-                    </>
-                  ),
-                },
-                {
-                  id: 'label-form:3',
-                  labelKey: 'atomicPreview.label-form.v3.label',
-                  descriptionKey: 'atomicPreview.label-form.v3.description',
-                  sample: (
-                    <>
-                      {/* atomic:label-form:3:start */}
-                      <Input
-                        label={t('form.simpleLabel')}
-                        labelVariant="display"
-                        placeholder={t('form.placeholder')}
-                      />
-                      {/* atomic:label-form:3:end */}
-                    </>
-                  ),
-                },
-                {
-                  id: 'label-form:4',
-                  labelKey: 'atomicPreview.label-form.v4.label',
-                  descriptionKey: 'atomicPreview.label-form.v4.description',
-                  sample: (
-                    <>
-                      {/* atomic:label-form:4:start */}
-                      <Input
-                        label={t('form.simpleLabel')}
-                        placeholder={t('form.placeholder')}
-                        startContent={<Tag>{t('form.displayValue')}</Tag>}
-                      />
-                      {/* atomic:label-form:4:end */}
-                    </>
-                  ),
-                },
-                {
-                  id: 'label-form:5',
-                  labelKey: 'atomicPreview.label-form.v5.label',
-                  descriptionKey: 'atomicPreview.label-form.v5.description',
-                  sample: (
-                    <>
-                      {/* atomic:label-form:5:start */}
-                      <FormField>
-                        <FormLabel required>{t('form.name')}</FormLabel>
-                        <FormControl invalid>
-                          <Input placeholder={t('form.placeholder')} />
-                        </FormControl>
-                        <FormDescription>{t('form.description')}</FormDescription>
-                        <FormMessage>{t('form.error')}</FormMessage>
-                      </FormField>
-                      {/* atomic:label-form:5:end */}
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
+          {activeExample === 'label-form' && <LabelFormScenes reference={sceneReference} />}
         </section>
 
         <section className={exampleSectionClass('alert', activeExample)} id="alert">
@@ -5656,50 +5320,7 @@ export function ComponentsPage({
           <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
             {t('menu.breadcrumb')}
           </h2>
-          {activeExample === 'breadcrumb' && (
-            <AtomicScenes
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'breadcrumb:0',
-                  labelKey: 'atomicPreview.breadcrumb.v0.label',
-                  descriptionKey: 'atomicPreview.breadcrumb.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:breadcrumb:0:start */}
-                      <Breadcrumb label={t('breadcrumb.path')}>
-                        <BreadcrumbList>
-                          <BreadcrumbItem>
-                            <BreadcrumbLink href="#workspace">
-                              {t('breadcrumb.workspace')}
-                            </BreadcrumbLink>
-                          </BreadcrumbItem>
-                          <BreadcrumbItem>
-                            <BreadcrumbSeparator />
-                            <BreadcrumbEllipsis />
-                          </BreadcrumbItem>
-                          <BreadcrumbItem>
-                            <BreadcrumbSeparator />
-                            <BreadcrumbLink href="#projects">
-                              {t('breadcrumb.projects')}
-                            </BreadcrumbLink>
-                          </BreadcrumbItem>
-                          <BreadcrumbItem>
-                            <BreadcrumbSeparator />
-                            <BreadcrumbPage>
-                              {t('atomicPreview.samples.brandDeepRD')}
-                            </BreadcrumbPage>
-                          </BreadcrumbItem>
-                        </BreadcrumbList>
-                      </Breadcrumb>
-                      {/* atomic:breadcrumb:0:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
+          {activeExample === 'breadcrumb' && <BreadcrumbScenes reference={sceneReference} />}
         </section>
 
         <section className={exampleSectionClass('collapsible', activeExample)} id="collapsible">
@@ -5826,55 +5447,7 @@ export function ComponentsPage({
           <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
             {t('menu.tabs')}
           </h2>
-          {activeExample === 'tabs' && (
-            <AtomicScenes
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'tabs:0',
-                  labelKey: 'atomicPreview.tabs.v0.label',
-                  descriptionKey: 'atomicPreview.tabs.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:tabs:0:start */}
-                      <Tabs className="w-[min(448px,100%)]" defaultValue="account">
-                        <TabsList
-                          aria-label={t('disclosure.tabLabel')}
-                          className="w-full [&_.vds-tabs__trigger]:flex-1"
-                        >
-                          <TabsTrigger value="account">{t('disclosure.accountTab')}</TabsTrigger>
-                          <TabsTrigger value="password">{t('disclosure.passwordTab')}</TabsTrigger>
-                          <TabsTrigger disabled value="disabled">
-                            {t('disclosure.disabled')}
-                          </TabsTrigger>
-                        </TabsList>
-                        <TabsContent className="mt-[var(--vds-space-4)]" value="account">
-                          <div className="grid gap-[var(--vds-space-2)] [&_h4]:m-0 [&_h4]:text-[length:var(--vds-font-body-lv1)] [&_h4]:font-[var(--vds-fw-medium)] [&_h4]:leading-[var(--vds-lh-body-lv1)] [&_h4]:text-[var(--vds-text-primary)] [&_p]:m-0 [&_p]:text-[length:var(--vds-font-body-lv1)] [&_p]:leading-[var(--vds-lh-body-lv1)] [&_p]:text-[var(--vds-text-secondary)]">
-                            <h4>{t('disclosure.account')}</h4>
-                            <p>{t('disclosure.manage')}</p>
-                          </div>
-                        </TabsContent>
-                        <TabsContent className="mt-[var(--vds-space-4)]" value="password">
-                          <div className="grid gap-[var(--vds-space-2)] [&_h4]:m-0 [&_h4]:text-[length:var(--vds-font-body-lv1)] [&_h4]:font-[var(--vds-fw-medium)] [&_h4]:leading-[var(--vds-lh-body-lv1)] [&_h4]:text-[var(--vds-text-primary)] [&_p]:m-0 [&_p]:text-[length:var(--vds-font-body-lv1)] [&_p]:leading-[var(--vds-lh-body-lv1)] [&_p]:text-[var(--vds-text-secondary)]">
-                            <h4>{t('disclosure.password')}</h4>
-                            <p>{t('disclosure.security')}</p>
-                          </div>
-                        </TabsContent>
-                        <TabsContent className="mt-[var(--vds-space-4)]" value="disabled">
-                          <div className="grid gap-[var(--vds-space-2)] [&_h4]:m-0 [&_h4]:text-[length:var(--vds-font-body-lv1)] [&_h4]:font-[var(--vds-fw-medium)] [&_h4]:leading-[var(--vds-lh-body-lv1)] [&_h4]:text-[var(--vds-text-primary)] [&_p]:m-0 [&_p]:text-[length:var(--vds-font-body-lv1)] [&_p]:leading-[var(--vds-lh-body-lv1)] [&_p]:text-[var(--vds-text-secondary)]">
-                            <h4>{t('disclosure.disabledTab')}</h4>
-                            <p>{t('disclosure.disabledBody')}</p>
-                          </div>
-                        </TabsContent>
-                      </Tabs>
-                      {/* atomic:tabs:0:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
+          {activeExample === 'tabs' && <ContentTabsScenes reference={sceneReference} />}
         </section>
 
         <section className={exampleSectionClass('accordion', activeExample)} id="accordion">
@@ -5998,172 +5571,7 @@ export function ComponentsPage({
           <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
             {t('menu.command')}
           </h2>
-          {activeExample === 'command' && (
-            <AtomicScenes
-              onReset={() => {
-                setCommandDialogOpen(false)
-              }}
-              sampleClassName="grid gap-[var(--vds-space-8)]"
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'command:0',
-                  labelKey: 'atomicPreview.command.v0.label',
-                  descriptionKey: 'atomicPreview.command.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:command:0:start */}
-                      <div className="grid gap-[var(--vds-space-4)] [&_.vds-examples__demo-title]:m-0 [&_.vds-examples__demo-title]:text-left">
-                        <Command
-                          className="w-[min(448px,100%)] border border-[var(--vds-border-default)] shadow-[var(--vds-shadow-1-center)]"
-                          defaultValue="calendar"
-                        >
-                          <CommandInput placeholder={t('controls.search')} />
-                          <CommandList>
-                            <CommandEmpty>{t('controls.noResults')}</CommandEmpty>
-                            <CommandGroup heading={t('controls.suggestions')}>
-                              <CommandItem keywords={['calendar']} value="calendar">
-                                {CommandDemoIcon({ name: 'calendar' })}
-                                <span>{t('controls.calendar')}</span>
-                              </CommandItem>
-                              <CommandItem keywords={['search emoji']} value="emoji">
-                                {CommandDemoIcon({ name: 'search' })}
-                                <span>{t('controls.emoji')}</span>
-                              </CommandItem>
-                              <CommandItem keywords={['calculator']} value="calculator">
-                                {CommandDemoIcon({ name: 'calculator' })}
-                                <span>{t('controls.calculator')}</span>
-                              </CommandItem>
-                            </CommandGroup>
-                            <CommandSeparator />
-                            <CommandGroup heading={t('controls.settings')}>
-                              <CommandItem keywords={['profile']} value="profile">
-                                {CommandDemoIcon({ name: 'user' })}
-                                <span>{t('controls.profile')}</span>
-                                <CommandShortcut>
-                                  {t('atomicPreview.samples.shortcutCommandP')}
-                                </CommandShortcut>
-                              </CommandItem>
-                              <CommandItem keywords={['billing']} value="billing">
-                                {CommandDemoIcon({ name: 'card' })}
-                                <span>{t('controls.billing')}</span>
-                                <CommandShortcut>
-                                  {t('atomicPreview.samples.shortcutCommandB')}
-                                </CommandShortcut>
-                              </CommandItem>
-                              <CommandItem keywords={['settings']} value="settings">
-                                {CommandDemoIcon({ name: 'settings' })}
-                                <span>{t('controls.settings')}</span>
-                                <CommandShortcut>
-                                  {t('atomicPreview.samples.shortcutCommandS')}
-                                </CommandShortcut>
-                              </CommandItem>
-                            </CommandGroup>
-                          </CommandList>
-                        </Command>
-                      </div>
-                      {/* atomic:command:0:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'command:1',
-                  labelKey: 'atomicPreview.command.v1.label',
-                  descriptionKey: 'atomicPreview.command.v1.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:command:1:start */}
-                      <div className="grid gap-[var(--vds-space-4)] [&_.vds-examples__demo-title]:m-0 [&_.vds-examples__demo-title]:text-left">
-                        <Button
-                          className="w-[min(256px,100%)] justify-start text-[var(--vds-text-tertiary)] [&_.vds-command__shortcut]:ml-auto"
-                          variant="outline"
-                          onClick={() => setCommandDialogOpen(true)}
-                        >
-                          {CommandDemoIcon({ name: 'search' })}
-                          <span>{t('controls.searchCommands')}</span>
-                          <CommandShortcut>
-                            {t('atomicPreview.samples.shortcutCommandK')}
-                          </CommandShortcut>
-                        </Button>
-                        <CommandDialog open={commandDialogOpen} onOpenChange={setCommandDialogOpen}>
-                          <CommandInput placeholder={t('controls.search')} />
-                          <CommandList>
-                            <CommandEmpty>{t('controls.noResults')}</CommandEmpty>
-                            <CommandGroup heading={t('controls.quick')}>
-                              <CommandItem keywords={['new document']} value="new-document">
-                                {CommandDemoIcon({ name: 'plus' })}
-                                <span>{t('controls.newDocument')}</span>
-                                <CommandShortcut>
-                                  {t('atomicPreview.samples.shortcutCommandN')}
-                                </CommandShortcut>
-                              </CommandItem>
-                              <CommandItem keywords={['open file']} value="open-file">
-                                {CommandDemoIcon({ name: 'file' })}
-                                <span>{t('controls.openFile')}</span>
-                                <CommandShortcut>
-                                  {t('atomicPreview.samples.shortcutCommandO')}
-                                </CommandShortcut>
-                              </CommandItem>
-                              <CommandItem keywords={['new folder']} value="new-folder">
-                                {CommandDemoIcon({ name: 'folder' })}
-                                <span>{t('controls.newFolder')}</span>
-                                <CommandShortcut>
-                                  {t('atomicPreview.samples.shortcutShiftCommandN')}
-                                </CommandShortcut>
-                              </CommandItem>
-                            </CommandGroup>
-                            <CommandSeparator />
-                            <CommandGroup heading={t('controls.navigation')}>
-                              <CommandItem keywords={['home']} value="home">
-                                {CommandDemoIcon({ name: 'home' })}
-                                <span>{t('controls.home')}</span>
-                                <CommandShortcut>
-                                  {t('atomicPreview.samples.shortcutCommandH')}
-                                </CommandShortcut>
-                              </CommandItem>
-                              <CommandItem keywords={['profile']} value="profile-dialog">
-                                {CommandDemoIcon({ name: 'user' })}
-                                <span>{t('controls.profile')}</span>
-                                <CommandShortcut>
-                                  {t('atomicPreview.samples.shortcutCommandP')}
-                                </CommandShortcut>
-                              </CommandItem>
-                              <CommandItem keywords={['messages']} value="messages">
-                                {CommandDemoIcon({ name: 'mail' })}
-                                <span>{t('controls.messages')}</span>
-                                <CommandShortcut>
-                                  {t('atomicPreview.samples.shortcutCommandM')}
-                                </CommandShortcut>
-                              </CommandItem>
-                              <CommandItem keywords={['notifications']} value="notifications">
-                                {CommandDemoIcon({ name: 'bell' })}
-                                <span>{t('controls.notifications')}</span>
-                              </CommandItem>
-                            </CommandGroup>
-                            <CommandSeparator />
-                            <CommandGroup heading={t('controls.settings')}>
-                              <CommandItem keywords={['preferences']} value="preferences">
-                                {CommandDemoIcon({ name: 'settings' })}
-                                <span>{t('controls.preferences')}</span>
-                                <CommandShortcut>⌘,</CommandShortcut>
-                              </CommandItem>
-                              <CommandItem keywords={['billing payments']} value="billing-payments">
-                                {CommandDemoIcon({ name: 'card' })}
-                                <span>{t('controls.payments')}</span>
-                              </CommandItem>
-                            </CommandGroup>
-                          </CommandList>
-                        </CommandDialog>
-                      </div>
-                      {/* atomic:command:1:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
+          {activeExample === 'command' && <ResearchCommandScenes reference={sceneReference} />}
         </section>
 
         <section className={exampleSectionClass('context-menu', activeExample)} id="context-menu">
@@ -6171,198 +5579,7 @@ export function ComponentsPage({
             {t('menu.context-menu')}
           </h2>
           {activeExample === 'context-menu' && (
-            <AtomicScenes
-              onReset={() => {
-                setContextBookmarked(false)
-                setContextStarred(true)
-              }}
-              sampleClassName="grid gap-[var(--vds-space-8)]"
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'context-menu:0',
-                  labelKey: 'atomicPreview.context-menu.v0.label',
-                  descriptionKey: 'atomicPreview.context-menu.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:context-menu:0:start */}
-                      <div className="grid gap-[var(--vds-space-4)] [&_.vds-examples__demo-title]:m-0 [&_.vds-examples__demo-title]:text-left">
-                        <ContextMenu>
-                          <ContextMenuTrigger className="flex h-32 w-full cursor-context-menu flex-col items-center justify-center border-dashed bg-[var(--vds-bg-white-default)]">
-                            <span className="text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-secondary)]">
-                              {t('menus.rightClick')}
-                            </span>
-                            <span className="mt-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
-                              {t('menus.viewBasic')}
-                            </span>
-                          </ContextMenuTrigger>
-                          <ContextMenuContent className="![width:16rem]">
-                            <ContextMenuItem>
-                              {CommandDemoIcon({ name: 'copy' })}
-                              <span>{t('menus.copy')}</span>
-                              <ContextMenuShortcut>
-                                {t('atomicPreview.samples.shortcutCommandC')}
-                              </ContextMenuShortcut>
-                            </ContextMenuItem>
-                            <ContextMenuItem>
-                              {CommandDemoIcon({ name: 'scissors' })}
-                              <span>{t('menus.cut')}</span>
-                              <ContextMenuShortcut>
-                                {t('atomicPreview.samples.shortcutCommandX')}
-                              </ContextMenuShortcut>
-                            </ContextMenuItem>
-                            <ContextMenuItem>
-                              {CommandDemoIcon({ name: 'clipboard' })}
-                              <span>{t('menus.paste')}</span>
-                              <ContextMenuShortcut>
-                                {t('atomicPreview.samples.shortcutCommandV')}
-                              </ContextMenuShortcut>
-                            </ContextMenuItem>
-                            <ContextMenuSeparator />
-                            <ContextMenuItem>
-                              {CommandDemoIcon({ name: 'settings' })}
-                              <span>{t('menus.settings')}</span>
-                            </ContextMenuItem>
-                          </ContextMenuContent>
-                        </ContextMenu>
-                      </div>
-                      {/* atomic:context-menu:0:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'context-menu:1',
-                  labelKey: 'atomicPreview.context-menu.v1.label',
-                  descriptionKey: 'atomicPreview.context-menu.v1.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:context-menu:1:start */}
-                      <div className="grid gap-[var(--vds-space-4)] [&_.vds-examples__demo-title]:m-0 [&_.vds-examples__demo-title]:text-left">
-                        <div className="grid grid-cols-2 gap-[var(--vds-space-4)]">
-                          <ContextMenu>
-                            <ContextMenuTrigger className="grid min-h-[136px] cursor-context-menu justify-items-center gap-[var(--vds-space-1)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)] hover:bg-[var(--vds-bg-white-hover)]">
-                              <span className="mb-[var(--vds-space-1)] inline-flex h-[42px] w-[42px] items-center justify-center rounded-[var(--vds-radius-3)] bg-[var(--vds-brand-light-bg-default)] text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] text-[var(--vds-brand-text-primary)]">
-                                {t('atomicPreview.samples.pdfType')}
-                              </span>
-                              <span className="text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
-                                {t('atomicPreview.samples.pdfFilename')}
-                              </span>
-                              <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
-                                {t('atomicPreview.samples.pdfSize')}
-                              </span>
-                            </ContextMenuTrigger>
-                            <ContextMenuContent className="![width:16rem]">
-                              <ContextMenuItem>
-                                {CommandDemoIcon({ name: 'eye' })}
-                                <span>{t('menus.open')}</span>
-                              </ContextMenuItem>
-                              <ContextMenuItem>
-                                {CommandDemoIcon({ name: 'edit' })}
-                                <span>{t('menus.edit')}</span>
-                              </ContextMenuItem>
-                              <ContextMenuSeparator />
-                              <ContextMenuItem>
-                                {CommandDemoIcon({ name: 'copy' })}
-                                <span>{t('menus.copy')}</span>
-                                <ContextMenuShortcut>
-                                  {t('atomicPreview.samples.shortcutCommandC')}
-                                </ContextMenuShortcut>
-                              </ContextMenuItem>
-                              <ContextMenuItem>
-                                {CommandDemoIcon({ name: 'download' })}
-                                <span>{t('menus.download')}</span>
-                              </ContextMenuItem>
-                              <ContextMenuItem>
-                                {CommandDemoIcon({ name: 'share' })}
-                                <span>{t('menus.share')}</span>
-                              </ContextMenuItem>
-                              <ContextMenuSeparator />
-                              <ContextMenuCheckboxItem
-                                indicatorAlign="end"
-                                checked={contextBookmarked}
-                                onCheckedChange={setContextBookmarked}
-                              >
-                                {CommandDemoIcon({ name: 'bookmark' })}
-                                <span>{t('menus.bookmark')}</span>
-                              </ContextMenuCheckboxItem>
-                              <ContextMenuCheckboxItem
-                                checked={contextStarred}
-                                onCheckedChange={setContextStarred}
-                              >
-                                {CommandDemoIcon({ name: 'star' })}
-                                <span>{t('menus.star')}</span>
-                              </ContextMenuCheckboxItem>
-                              <ContextMenuSeparator />
-                              <ContextMenuItem
-                                destructive
-                                className="[&_.vds-examples__command-icon]:text-current [&_.vds-menu__shortcut]:text-current"
-                              >
-                                {CommandDemoIcon({ name: 'trash' })}
-                                <span>{t('delete.confirm')}</span>
-                                <ContextMenuShortcut>⌦</ContextMenuShortcut>
-                              </ContextMenuItem>
-                            </ContextMenuContent>
-                          </ContextMenu>
-
-                          <ContextMenu>
-                            <ContextMenuTrigger className="grid min-h-[136px] cursor-context-menu justify-items-center gap-[var(--vds-space-1)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)] hover:bg-[var(--vds-bg-white-hover)]">
-                              <span className="mb-[var(--vds-space-1)] inline-flex h-[42px] w-[42px] items-center justify-center rounded-[var(--vds-radius-3)] bg-[var(--vds-brand-light-bg-default)] text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] text-[var(--vds-brand-text-primary)]">
-                                {t('atomicPreview.samples.imageType')}
-                              </span>
-                              <span className="text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
-                                {t('atomicPreview.samples.imageFilename')}
-                              </span>
-                              <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
-                                {t('atomicPreview.samples.imageSize')}
-                              </span>
-                            </ContextMenuTrigger>
-                            <ContextMenuContent className="![width:16rem]">
-                              <ContextMenuItem>
-                                {CommandDemoIcon({ name: 'eye' })}
-                                <span>{t('menus.preview')}</span>
-                              </ContextMenuItem>
-                              <ContextMenuItem>
-                                {CommandDemoIcon({ name: 'edit' })}
-                                <span>{t('menus.edit')}</span>
-                              </ContextMenuItem>
-                              <ContextMenuSeparator />
-                              <ContextMenuItem>
-                                {CommandDemoIcon({ name: 'copy' })}
-                                <span>{t('menus.copyImage')}</span>
-                              </ContextMenuItem>
-                              <ContextMenuItem>
-                                {CommandDemoIcon({ name: 'download' })}
-                                <span>{t('menus.saveLocal')}</span>
-                              </ContextMenuItem>
-                              <ContextMenuSub>
-                                <ContextMenuSubTrigger>
-                                  {CommandDemoIcon({ name: 'share' })}
-                                  <span>{t('menus.shareTo')}</span>
-                                </ContextMenuSubTrigger>
-                                <ContextMenuSubContent className="![width:12rem]">
-                                  <ContextMenuItem>{t('menus.email')}</ContextMenuItem>
-                                  <ContextMenuItem>{t('menus.wechat')}</ContextMenuItem>
-                                  <ContextMenuItem>{t('atomicPreview.samples.qq')}</ContextMenuItem>
-                                  <ContextMenuItem>{t('menus.weibo')}</ContextMenuItem>
-                                </ContextMenuSubContent>
-                              </ContextMenuSub>
-                              <ContextMenuSeparator />
-                              <ContextMenuItem>
-                                {CommandDemoIcon({ name: 'archive' })}
-                                <span>{t('menus.trash')}</span>
-                              </ContextMenuItem>
-                            </ContextMenuContent>
-                          </ContextMenu>
-                        </div>
-                      </div>
-                      {/* atomic:context-menu:1:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
+            <MenuScenes kind="context-menu" reference={sceneReference} />
           )}
         </section>
 
@@ -6484,109 +5701,7 @@ export function ComponentsPage({
             {t('menu.dropdown-menu')}
           </h2>
           {activeExample === 'dropdown-menu' && (
-            <AtomicScenes
-              sampleClassName="flex flex-wrap items-center gap-[var(--vds-space-4)]"
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'dropdown-menu:0',
-                  labelKey: 'atomicPreview.dropdown-menu.v0.label',
-                  descriptionKey: 'atomicPreview.dropdown-menu.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:dropdown-menu:0:start */}
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="outline">{t('menus.openMenu')}</Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="center" className="![width:14rem]">
-                          <DropdownMenuLabel>{t('menus.myAccount')}</DropdownMenuLabel>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuGroup>
-                            <DropdownMenuItem icon={<File />} description={t('menus.myAccount')}>
-                              {t('menus.profile')}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem>
-                              <span>{t('disclosure.account')}</span>
-                              <DropdownMenuShortcut>
-                                {t('atomicPreview.samples.shortcutCommandS')}
-                              </DropdownMenuShortcut>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem>
-                              <span>{t('menus.shortcuts')}</span>
-                              <DropdownMenuShortcut>
-                                {t('atomicPreview.samples.shortcutCommandK')}
-                              </DropdownMenuShortcut>
-                            </DropdownMenuItem>
-                          </DropdownMenuGroup>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem>{t('menus.team')}</DropdownMenuItem>
-                          <DropdownMenuItem>{t('menus.invite')}</DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem>
-                            <span>{t('menus.signOut')}</span>
-                            <DropdownMenuShortcut>
-                              {t('atomicPreview.samples.shortcutShiftCommandQ')}
-                            </DropdownMenuShortcut>
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                      {/* atomic:dropdown-menu:0:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'dropdown-menu:1',
-                  labelKey: 'atomicPreview.dropdown-menu.v1.label',
-                  descriptionKey: 'atomicPreview.dropdown-menu.v1.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:dropdown-menu:1:start */}
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button>{t('menus.actions')}</Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="center" className="![width:12rem]">
-                          <DropdownMenuItem>{t('menus.details')}</DropdownMenuItem>
-                          <DropdownMenuItem>{t('menus.edit')}</DropdownMenuItem>
-                          <DropdownMenuItem>{t('menus.copy')}</DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem destructive>{t('delete.confirm')}</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                      {/* atomic:dropdown-menu:1:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'dropdown-menu:2',
-                  labelKey: 'atomicPreview.dropdown-menu.v2.label',
-                  descriptionKey: 'atomicPreview.dropdown-menu.v2.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:dropdown-menu:2:start */}
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button size="sm" variant="ghost">
-                            ⋮
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="center" className="![width:10rem]">
-                          <DropdownMenuItem>{t('menus.share')}</DropdownMenuItem>
-                          <DropdownMenuItem>{t('menus.bookmark')}</DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem>{t('menus.report')}</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                      {/* atomic:dropdown-menu:2:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
+            <MenuScenes kind="dropdown-menu" reference={sceneReference} />
           )}
         </section>
 
@@ -6971,86 +6086,7 @@ export function ComponentsPage({
             {t('menu.navigation-tabs')}
           </h2>
           {activeExample === 'navigation-tabs' && (
-            <AtomicScenes
-              onReset={() => {
-                setNavigationTabsValue('library')
-                setNavigationTabsItems(navigationTabSeedItems)
-              }}
-              sampleClassName="grid gap-[var(--vds-space-6)]"
-              reference={sceneReference}
-              variants={[
-                {
-                  id: 'navigation-tabs:0',
-                  labelKey: 'atomicPreview.navigation-tabs.v0.label',
-                  descriptionKey: 'atomicPreview.navigation-tabs.v0.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:navigation-tabs:0:start */}
-                      <NavigationTabs
-                        className="w-full"
-                        trailing={
-                          <IconButton
-                            icon={<IconFont type="line-operation-add" />}
-                            label={t('elements.iconAction')}
-                            variant="ghost"
-                          />
-                        }
-                        defaultIcon={<IconFont type="line-operation-addfile" />}
-                        onClose={closeNavigationTab}
-                        onValueChange={setNavigationTabsValue}
-                        onReorder={reorderNavigationTabs}
-                        overviewIcon={<IconFont type="line-tool-QRcode" />}
-                        tabs={localizedNavigationTabsItems}
-                        value={navigationTabsValue}
-                      />
-                      {/* atomic:navigation-tabs:0:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'navigation-tabs:1',
-                  labelKey: 'atomicPreview.navigation-tabs.v1.label',
-                  descriptionKey: 'atomicPreview.navigation-tabs.v1.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:navigation-tabs:1:start */}
-                      <NavigationTabsMenu
-                        tabs={localizedNavigationTabsItems}
-                        value={navigationTabsValue}
-                        onValueChange={setNavigationTabsValue}
-                      />
-                      {/* atomic:navigation-tabs:1:end */}{' '}
-                    </>
-                  ),
-                },
-                {
-                  id: 'navigation-tabs:2',
-                  labelKey: 'atomicPreview.navigation-tabs.v2.label',
-                  descriptionKey: 'atomicPreview.navigation-tabs.v2.description',
-                  sample: (
-                    <>
-                      {' '}
-                      {/* atomic:navigation-tabs:2:start */}
-                      <div className="w-[420px] max-w-full">
-                        <NavigationTabs
-                          appearance="underline"
-                          defaultIcon={<IconFont type="line-operation-addfile" />}
-                          onClose={closeNavigationTab}
-                          onValueChange={setNavigationTabsValue}
-                          onReorder={reorderNavigationTabs}
-                          overviewIcon={<IconFont type="line-tool-QRcode" />}
-                          tabs={localizedNavigationTabsItems}
-                          value={navigationTabsValue}
-                        />
-                      </div>
-                      {/* atomic:navigation-tabs:2:end */}{' '}
-                    </>
-                  ),
-                },
-              ]}
-            />
+            <NavigationTabsScenes reference={sceneReference} />
           )}
         </section>
 
@@ -7337,7 +6373,7 @@ export function ComponentsPage({
         </section>
 
         <section className={exampleSectionClass('toggle-group', activeExample)} id="toggle-group">
-          {activeExample === 'toggle-group' && <ToggleExamples reference={sceneReference} />}
+          {activeExample === 'toggle-group' && <ResearchToggleScenes reference={sceneReference} />}
         </section>
 
         <section className={exampleSectionClass('tooltip', activeExample)} id="tooltip">
