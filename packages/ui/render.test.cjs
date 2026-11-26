@@ -295,7 +295,7 @@ test('shared runtime blends into its host and follows both theme representations
     await expect.poll(() => page.locator('body').evaluate(element => getComputedStyle(element).fontSize)).toBe('14px')
     const styles = await page.evaluate(() => {
       const body = getComputedStyle(document.body)
-      return { background: body.backgroundColor, family: body.fontFamily, expectedFamily: body.getPropertyValue('--vds-font-main'), size: body.fontSize, line: body.lineHeight }
+      return { background: body.backgroundColor, family: body.fontFamily, expectedFamily: body.getPropertyValue('--font-main'), size: body.fontSize, line: body.lineHeight }
     })
     assert.equal(styles.background, 'rgba(0, 0, 0, 0)')
     assert.ok(styles.family.startsWith('"PingFang SC"'), styles.family)
@@ -1239,10 +1239,10 @@ test('formula optional metadata, mathematical notes and parse failure match the 
     assert.equal(await status.evaluate(element => Boolean(element.compareDocumentPosition(element.parentElement.querySelector('pre')) & Node.DOCUMENT_POSITION_FOLLOWING)), true)
     const border = await formula.evaluate(element => {
       const style = getComputedStyle(element)
-      return { actual: style.borderTopColor, token: style.getPropertyValue('--vds-warning-light-border').trim() }
+      return { actual: style.borderTopColor, token: style.getPropertyValue('--warning-light-border').trim() }
     })
     assert.ok(border.token)
-    assert.match(await formula.getAttribute('class'), /border-\[var\(--vds-warning-light-border\)\]/)
+    assert.match(await formula.getAttribute('class'), /border-\[var\(--warning-light-border\)\]/)
     await expect(formula.getByRole('tab', { name: '公式', exact: true })).toBeDisabled()
     await formula.hover()
     await formula.getByRole('button', { name: '复制', exact: true }).click()

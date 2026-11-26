@@ -26,7 +26,7 @@ export function ConversationAlertExamples({
       {tone !== 'warning' && (
         <Alert
           action={
-            <div className="flex gap-[var(--vds-space-2)]">
+            <div className="flex gap-[var(--space-2)]">
               <Button size="sm" variant="ghost">
                 {t('alerts.restore')}
               </Button>

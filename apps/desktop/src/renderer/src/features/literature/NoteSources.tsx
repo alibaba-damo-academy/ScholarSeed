@@ -225,7 +225,7 @@ export function NoteSources({
         ) : null}
         {preview.unreferenced.length ? (
           <section
-            className="mt-[var(--vds-space-4)] flex flex-col gap-[var(--vds-space-2)]"
+            className="mt-[var(--space-4)] flex flex-col gap-[var(--space-2)]"
             data-testid="note-unreferenced-sources"
             aria-label={t('noteSources.unreferencedTitle')}
           >
@@ -259,7 +259,7 @@ export function NoteSources({
     previewText: preview.text,
     stale: preview.stale,
     editView: links.length ? (
-      <ScrollArea className="min-h-0" viewportClassName="flex flex-col gap-[var(--vds-space-2)]">
+      <ScrollArea className="min-h-0" viewportClassName="flex flex-col gap-[var(--space-2)]">
         {links
           .filter((href) => !preview.unreferenced.includes(href))
           .map((href) => (
@@ -281,7 +281,7 @@ export function NoteSources({
         <DialogPortal>
           <DialogContent
             headerLayout="aligned"
-            className="!flex min-h-0 max-h-[calc(100dvh-var(--vds-space-8))] flex-col overflow-hidden !gap-[var(--vds-space-3)] !px-[var(--vds-space-5)] !py-[var(--vds-space-3)] !bg-[var(--vds-bg-gray-light-default)]"
+            className="!flex min-h-0 max-h-[calc(100dvh-var(--space-8))] flex-col overflow-hidden !gap-[var(--space-3)] !px-[var(--space-5)] !py-[var(--space-3)] !bg-[var(--bg-gray-light-default)]"
           >
             <DialogHeader>
               <DialogTitle>{t('noteSources.attach')}</DialogTitle>
@@ -294,7 +294,7 @@ export function NoteSources({
               <span role="status">{t('noteSources.partial')}</span>
             ) : null}
             {candidateCount > 0 ? (
-              <div className="flex shrink-0 flex-wrap items-center gap-[var(--vds-space-2)]">
+              <div className="flex shrink-0 flex-wrap items-center gap-[var(--space-2)]">
                 <Checkbox
                   label={t('generation.all')}
                   checked={chosen.size === candidateCount ? true : chosen.size ? 'mixed' : false}
@@ -303,11 +303,11 @@ export function NoteSources({
                     setChosen(new Set(checked ? candidates?.items.map(noteSourceKey) : []))
                   }
                 />
-                <span role="status" className="text-[var(--vds-text-tertiary)]">
+                <span role="status" className="text-[var(--text-tertiary)]">
                   {t('generation.selected', { count: chosen.size })}
                 </span>
                 {exceedsSelectionLimit ? (
-                  <span className="text-[var(--vds-text-tertiary)]">
+                  <span className="text-[var(--text-tertiary)]">
                     {t('generation.limit', { count: NOTE_SOURCE_LIMIT })}
                   </span>
                 ) : null}
@@ -316,17 +316,17 @@ export function NoteSources({
             <ScrollArea
               overlay
               shadow={false}
-              className="flex min-h-0 max-h-[var(--vds-dialog-list-max-height)] flex-1 flex-col -mr-[var(--vds-space-5)]"
-              viewportClassName="min-h-0 flex-1 pr-[var(--vds-space-5)]"
+              className="flex min-h-0 max-h-[var(--dialog-list-max-height)] flex-1 flex-col -mr-[var(--space-5)]"
+              viewportClassName="min-h-0 flex-1 pr-[var(--space-5)]"
             >
-              <div className="flex flex-col gap-[var(--vds-space-3)]">
+              <div className="flex flex-col gap-[var(--space-3)]">
                 {candidates?.items.map((source) => {
                   const key = noteSourceKey(source)
                   return (
                     <Checkbox
                       key={key}
                       align="first-line"
-                      className="w-full shrink-0 !items-start rounded-[var(--vds-radius-4)] !border !border-[var(--vds-divider-default)] !bg-[var(--vds-bg-component)] !px-[var(--vds-space-3)] !pb-[var(--vds-space-3)] !pt-[var(--vds-space-2)]"
+                      className="w-full shrink-0 !items-start rounded-[var(--radius-4)] !border !border-[var(--divider-default)] !bg-[var(--bg-component)] !px-[var(--space-3)] !pb-[var(--space-3)] !pt-[var(--space-2)]"
                       checked={chosen.has(key)}
                       disabled={!chosen.has(key) && chosen.size >= NOTE_SOURCE_LIMIT}
                       aria-label={`${label(source)} · ${source.attachment_name} · ${source.text}`}
@@ -339,23 +339,23 @@ export function NoteSources({
                         })
                       }
                     >
-                      <span className="min-w-0 flex-1 text-[var(--vds-text-tertiary)]">
-                        <span className="flex items-center gap-[var(--vds-space-2)]">
+                      <span className="min-w-0 flex-1 text-[var(--text-tertiary)]">
+                        <span className="flex items-center gap-[var(--space-2)]">
                           <span className="shrink-0">{label(source)}</span>
                           <span className="min-w-0 flex-1 truncate">{source.attachment_name}</span>
                           {source.kind === 'user_comment' ? (
                             <MessageSquare
                               aria-hidden="true"
-                              className="size-[var(--vds-icon-8)] shrink-0"
+                              className="size-[var(--icon-8)] shrink-0"
                             />
                           ) : (
                             <Highlighter
                               aria-hidden="true"
-                              className="size-[var(--vds-icon-8)] shrink-0"
+                              className="size-[var(--icon-8)] shrink-0"
                             />
                           )}
                         </span>
-                        <span className="mt-[var(--vds-space-2)] line-clamp-2 border-l-[length:var(--vds-border-width-2)] border-[var(--vds-accent-bg-default)] pl-[var(--vds-space-2)] [overflow-wrap:anywhere]">
+                        <span className="mt-[var(--space-2)] line-clamp-2 border-l-[length:var(--border-width-2)] border-[var(--accent-bg-default)] pl-[var(--space-2)] [overflow-wrap:anywhere]">
                           {source.text}
                         </span>
                       </span>
@@ -364,7 +364,7 @@ export function NoteSources({
                 })}
               </div>
             </ScrollArea>
-            <DialogFooter className="pb-[var(--vds-space-2)]">
+            <DialogFooter className="pb-[var(--space-2)]">
               <Button variant="ghost" onClick={() => setInsert(null)}>
                 {t('noteSources.cancel')}
               </Button>

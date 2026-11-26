@@ -3,8 +3,8 @@ import { Badge, Button, CopyButton, SearchBox, Tabs, TabsContent, TabsList, Tabs
 import { PDFE_UNMATCHED_ROUTE, type PdfeDiagnosticDetail, type PdfeDiagnosticStatus, type PdfeHttpDiagnostic, type PdfeStreamDiagnostic } from '../src/pdfe.ts'
 import type { PdfeTranslate } from './collaboration.ts'
 
-const STACK = 'grid min-w-0 content-start gap-[var(--vds-space-2)]'
-const MUTE = 'text-[var(--vds-text-secondary)]'
+const STACK = 'grid min-w-0 content-start gap-[var(--space-2)]'
+const MUTE = 'text-[var(--text-secondary)]'
 const STREAM = { session: 'diagnosticSession', notification: 'diagnosticNotification', file: 'diagnosticFile' } as const
 const PHASE = { open: 'diagnosticOpen', write: 'diagnosticWrite', closed: 'diagnosticClosed', interrupted: 'diagnosticInterrupted' } as const
 const DETAIL = { available: 'diagnosticAvailable', empty: 'diagnosticEmptyData', omitted: 'diagnosticOmitted', redacted: 'diagnosticRedacted', truncated: 'diagnosticTruncated' } as const
@@ -17,12 +17,12 @@ const FIELD = {
 
 function Projection({ title, value, translate }: { title: string; value: PdfeDiagnosticDetail; translate: PdfeTranslate }) {
   return <section className={STACK}>
-    <h3 className="font-[var(--vds-fw-semibold)]">{title}</h3>
+    <h3 className="font-[var(--fw-semibold)]">{title}</h3>
     <p className={MUTE}>{translate(DETAIL[value.state])}</p>
     {value.json !== undefined && <pre className="min-w-0 whitespace-pre-wrap break-all"><code>{JSON.stringify(value.json, null, 2)}</code></pre>}
     {value.fields && <dl>{Object.entries(value.fields).map(([field, entry]) => {
       const label = FIELD[field as keyof typeof FIELD]
-      return <div key={field} className="flex flex-wrap gap-[var(--vds-space-2)]">
+      return <div key={field} className="flex flex-wrap gap-[var(--space-2)]">
         <dt>{label ? translate(label) : field}</dt><dd className="break-all"><code>{entry}</code></dd>
       </div>
     })}</dl>}
@@ -127,18 +127,18 @@ export function PdfeRequests({ snapshot, pending, failed, onCopy, translate }: {
         : <TabsContent value={view} className={STACK}>
             {!snapshot ? null : http || stream
               ? <div className={STACK} data-testid="preview-diagnostic-detail">
-                  <div className="flex flex-wrap gap-[var(--vds-space-2)]">
+                  <div className="flex flex-wrap gap-[var(--space-2)]">
                     <Button ref={backRef} variant="ghost" onClick={() => setSelected(undefined)}>{translate('diagnosticBack')}</Button>
                     <CopyButton variant="secondary" idleLabel={translate('diagnosticCopyDetail')} disabled={!onCopy} value="" writeText={() => copyRecords(http ? [http] : stream ? [stream] : [])} />
                   </div>
                   {http && <>
-                    <h3 className="flex flex-wrap items-center gap-[var(--vds-space-2)]"><HttpTitle record={http} translate={translate} /></h3>
+                    <h3 className="flex flex-wrap items-center gap-[var(--space-2)]"><HttpTitle record={http} translate={translate} /></h3>
                     {http.parameters.state !== 'empty' && <Projection title={translate('diagnosticParameters')} value={http.parameters} translate={translate} />}
                     {http.body.state !== 'empty' && <Projection title={translate('diagnosticBody')} value={http.body} translate={translate} />}
                     <Projection title={translate('diagnosticResponse')} value={http.response} translate={translate} />
                   </>}
                   {stream && <>
-                    <h3 className="flex flex-wrap items-center gap-[var(--vds-space-2)]"><StreamTitle record={stream} translate={translate} /></h3>
+                    <h3 className="flex flex-wrap items-center gap-[var(--space-2)]"><StreamTitle record={stream} translate={translate} /></h3>
                     <code className="break-all">{stream.path}</code>
                     <time dateTime={new Date(stream.at).toISOString()}>{new Date(stream.at).toISOString()}</time>
                     {stream.subject && <code className="break-all">{stream.subject}</code>}
@@ -149,7 +149,7 @@ export function PdfeRequests({ snapshot, pending, failed, onCopy, translate }: {
                   </>}
                 </div>
               : <>
-                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-[var(--vds-space-2)]">
+                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-[var(--space-2)]">
                     <SearchBox containerClassName="min-w-0" aria-label={translate('diagnosticSearch')} placeholder={translate('diagnosticSearch')} value={query} onChange={event => setQuery(event.target.value)} />
                     <CopyButton variant="secondary" idleLabel={translate('diagnosticCopyList')} disabled={!onCopy || !matching.length} value="" writeText={() => copyRecords(matching)} />
                   </div>
@@ -157,7 +157,7 @@ export function PdfeRequests({ snapshot, pending, failed, onCopy, translate }: {
                   <div className={STACK} data-testid="preview-diagnostic-history">
                     {view === 'http' ? <ul className={STACK}>{matching.map(row)}</ul>
                       : [...streamGroups].map(([connection, records]) => <section className={STACK} key={connection}>
-                          <h3 className="font-[var(--vds-fw-semibold)]">{translate(STREAM[records[0].kind])} · {translate('diagnosticConnection', { id: connection })}</h3>
+                          <h3 className="font-[var(--fw-semibold)]">{translate(STREAM[records[0].kind])} · {translate('diagnosticConnection', { id: connection })}</h3>
                           <ul className={STACK}>{records.map(row)}</ul>
                         </section>)}
                   </div>

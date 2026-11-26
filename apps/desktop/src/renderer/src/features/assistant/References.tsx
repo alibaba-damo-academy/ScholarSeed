@@ -131,9 +131,9 @@ export function OverviewReferences({
       title={text('overview.references')}
       defaultOpen={sources.length > 0}
     >
-      <div className="grid gap-[var(--vds-space-1)]">
+      <div className="grid gap-[var(--space-1)]">
         {sources.length === 0 && (
-          <p className="m-0 px-[var(--vds-space-2)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
+          <p className="m-0 px-[var(--space-2)] py-[var(--space-2)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-placeholder)]">
             {text('overview.empty')}
           </p>
         )}
@@ -196,7 +196,7 @@ export function OverviewReferences({
             <DialogHeader>
               <DialogTitle>{detail?.title}</DialogTitle>
             </DialogHeader>
-            <pre className="max-h-[var(--vds-dialog-list-max-height)] overflow-auto whitespace-pre-wrap break-words text-[length:var(--vds-font-body-lv1)]">
+            <pre className="max-h-[var(--dialog-list-max-height)] overflow-auto whitespace-pre-wrap break-words text-[length:var(--font-body-lv1)]">
               {detail?.tools
                 ?.map((tool) =>
                   JSON.stringify(

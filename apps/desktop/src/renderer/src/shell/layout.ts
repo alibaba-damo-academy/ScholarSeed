@@ -31,7 +31,7 @@ export const TAB_BAR_HEIGHT = 40
  * 深色底控件上的图标颜色（活动栏图标、深绿圆形发送按钮等）。
  *
  * 必须作为 `color` prop 传给 `Icon`：Icon 自带内联
- * `style={{ color: 'var(--text-3)' }}`，内联样式优先级高于任何外部
+ * `style={{ color: 'var(--legacy-text-3)' }}`，内联样式优先级高于任何外部
  * CSS，因此在父元素上写 `color` 不会生效。
  */
 export const ON_DARK_ICON_COLOR = '#ffffff'

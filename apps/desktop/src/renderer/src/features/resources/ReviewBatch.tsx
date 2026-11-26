@@ -537,14 +537,14 @@ export function ReviewBatch({ tabId }: { tabId: string }): React.JSX.Element {
 
   return (
     <ResizablePanelGroup
-      className="h-full min-h-0 bg-[var(--vds-bg-page)]"
+      className="h-full min-h-0 bg-[var(--bg-page)]"
       data-testid="review-batch"
       defaultSizes={REVIEW_PANEL_SIZES}
     >
       <ResizablePanel aria-label={t('reviewBatch.files')} minSize={18} maxSize={38}>
-        <aside className="flex h-full min-h-0 flex-col bg-[var(--vds-bg-white-default)]">
-          <header className="flex shrink-0 items-center justify-between gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] px-[var(--vds-space-3)] py-[var(--vds-space-3)]">
-            <h2 className="m-0 min-w-0 flex-1 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
+        <aside className="flex h-full min-h-0 flex-col bg-[var(--bg-white-default)]">
+          <header className="flex shrink-0 items-center justify-between gap-[var(--space-2)] border-b border-[var(--divider-default)] px-[var(--space-3)] py-[var(--space-3)]">
+            <h2 className="m-0 min-w-0 flex-1 text-[length:var(--font-body-lv2)] font-[var(--fw-medium)] text-[var(--text-primary)]">
               <EllipsisText wrapperClassName="w-full" tooltipPortalled>
                 {t('reviewBatch.heading')}
               </EllipsisText>
@@ -554,7 +554,7 @@ export function ReviewBatch({ tabId }: { tabId: string }): React.JSX.Element {
             </Badge>
           </header>
           <ScrollArea className="min-h-0 flex-1">
-            <div className="grid gap-[var(--vds-space-1)] p-[var(--vds-space-2)]">
+            <div className="grid gap-[var(--space-1)] p-[var(--space-2)]">
               {batch.members.map((member) => {
                 const action =
                   reviewDraftStore.choice(identity.projectId, batch.id, member.file_id)?.action ??
@@ -564,31 +564,31 @@ export function ReviewBatch({ tabId }: { tabId: string }): React.JSX.Element {
                     key={member.file_id}
                     aria-label={member.path}
                     aria-current={selected?.file_id === member.file_id ? 'true' : undefined}
-                    className="w-full min-w-0 justify-start ![padding:var(--vds-space-2)] text-left aria-[current=true]:bg-[var(--vds-surface-active)] aria-[current=true]:[border-color:var(--vds-brand-light-border)]"
+                    className="w-full min-w-0 justify-start ![padding:var(--space-2)] text-left aria-[current=true]:bg-[var(--surface-active)] aria-[current=true]:[border-color:var(--brand-light-border)]"
                     data-decided={action ? 'true' : 'false'}
                     data-testid={`review-member-${member.file_id}`}
                     size="content"
                     variant="ghost"
                     onClick={() => setSelectedFileId(member.file_id)}
                   >
-                    <span className="grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-[var(--vds-space-2)] text-[var(--vds-text-primary)]">
+                    <span className="grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-[var(--space-2)] text-[var(--text-primary)]">
                       <Icon name="doc" size={16} />
-                      <span className="grid min-w-0 grid-cols-1 gap-[var(--vds-space-1)]">
+                      <span className="grid min-w-0 grid-cols-1 gap-[var(--space-1)]">
                         <EllipsisText
-                          className="text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)]"
+                          className="text-[length:var(--font-body-lv2)] font-[var(--fw-medium)]"
                           tooltip={member.path}
                           tooltipPortalled
                         >
                           {member.path.split('/').at(-1)}
                         </EllipsisText>
                         <EllipsisText
-                          className="font-[family-name:var(--vds-font-code)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]"
+                          className="font-[family-name:var(--font-code)] text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]"
                           tooltipPortalled
                         >
                           {member.path}
                         </EllipsisText>
                       </span>
-                      <span className="col-span-2 flex flex-wrap gap-[var(--vds-space-1)]">
+                      <span className="col-span-2 flex flex-wrap gap-[var(--space-1)]">
                         <Tooltip
                           className="min-w-0"
                           content={t(originLabel(member.origin))}
@@ -670,7 +670,7 @@ export function ReviewBatch({ tabId }: { tabId: string }): React.JSX.Element {
             onSubmit={requestSubmit}
           />
           {error ? (
-            <Alert className="m-[var(--vds-space-3)]" tone="error">
+            <Alert className="m-[var(--space-3)]" tone="error">
               <AlertTitle>{t('reviewBatch.failed')}</AlertTitle>
               <AlertDescription>{errorText}</AlertDescription>
             </Alert>
@@ -689,7 +689,7 @@ export function ReviewBatch({ tabId }: { tabId: string }): React.JSX.Element {
                   {t('reviewBatch.retryFailed')}
                 </Button>
               }
-              className="m-[var(--vds-space-3)]"
+              className="m-[var(--space-3)]"
               description={submissionResults
                 .map(
                   (result) =>
@@ -703,7 +703,7 @@ export function ReviewBatch({ tabId }: { tabId: string }): React.JSX.Element {
           ) : null}
           {undoResults.length > 0 ? (
             <Alert
-              className="m-[var(--vds-space-3)]"
+              className="m-[var(--space-3)]"
               tone={undoResults.every((result) => result.ok) ? 'success' : 'warning'}
             >
               <AlertTitle>{t('reviewBatch.undoResult')}</AlertTitle>
@@ -718,7 +718,7 @@ export function ReviewBatch({ tabId }: { tabId: string }): React.JSX.Element {
             </Alert>
           ) : null}
           {externalModified ? (
-            <Alert className="mx-[var(--vds-space-3)] mt-[var(--vds-space-3)]" tone="info">
+            <Alert className="mx-[var(--space-3)] mt-[var(--space-3)]" tone="info">
               <AlertTitle>{t('reviewBatch.changed')}</AlertTitle>
               <AlertDescription>{t('reviewBatch.changedDetail')}</AlertDescription>
             </Alert>

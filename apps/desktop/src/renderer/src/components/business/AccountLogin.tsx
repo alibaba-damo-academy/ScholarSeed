@@ -23,14 +23,14 @@ import { Landing } from './Landing'
 const LAYER_CLASS_NAME = 'fixed inset-0 z-[400] flex flex-col bg-[var(--bg)]'
 const CLOSE_CLASS_NAME = 'no-drag absolute right-[10px] top-[8px] z-[1]'
 const NOTICE_SCREEN_CLASS_NAME =
-  'grid h-full place-items-center overflow-y-auto px-[var(--vds-space-5)]'
+  'grid h-full place-items-center overflow-y-auto px-[var(--space-5)]'
 const NOTICE_CARD_CLASS_NAME =
   'w-[min(420px,100%)] rounded-[14px] border border-[var(--border)] bg-[var(--bg-2)] p-[24px] shadow-[var(--shadow)]'
 const NOTICE_TITLE_CLASS_NAME =
-  'm-[var(--vds-space-0)] mb-[6px] text-[15px] font-[var(--vds-fw-medium)] text-[var(--text)]'
+  'm-[var(--space-0)] mb-[6px] text-[15px] font-[var(--fw-medium)] text-[var(--text)]'
 const NOTICE_BODY_CLASS_NAME =
-  'm-[var(--vds-space-0)] text-[12.5px] leading-[1.6] text-[var(--text-2)]'
-const NOTICE_ACTION_CLASS_NAME = 'mt-[var(--vds-space-4)] w-full'
+  'm-[var(--space-0)] text-[12.5px] leading-[1.6] text-[var(--legacy-text-2)]'
+const NOTICE_ACTION_CLASS_NAME = 'mt-[var(--space-4)] w-full'
 
 function Notice({
   title,

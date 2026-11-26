@@ -8,9 +8,11 @@ test('tooltip keeps its trigger in normal stacking order', () => {
 
   assert.ok(rootClasses.includes('relative'))
   assert.ok(rootClasses.includes('inline-flex'))
-  assert.ok(!rootClasses.some(className => className.startsWith('z-') || className.includes('z-index')))
+  assert.ok(
+    !rootClasses.some((className) => className.startsWith('z-') || className.includes('z-index'))
+  )
 })
 
 test('tooltip content retains its elevated layer', () => {
-  assert.ok(tooltipContentClassName.split(/\s+/).includes('z-[var(--vds-tooltip-z-index)]'))
+  assert.ok(tooltipContentClassName.split(/\s+/).includes('z-[var(--tooltip-z-index)]'))
 })

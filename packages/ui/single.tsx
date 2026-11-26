@@ -42,10 +42,10 @@ function Single({ state }: { state: CardState }): React.JSX.Element {
     finally { submitting.current = false; setBusy(false) }
   }
   if (!View) throw new Error('component_slot_unknown')
-  return <section className="grid min-w-0 gap-[var(--vds-space-3)]">
+  return <section className="grid min-w-0 gap-[var(--space-3)]">
     <View {...state.data} {...(selectable ? { selected, onSelectionChange: pending ? select : undefined } : {})} />
     {failed && <Alert tone="error"><AlertDescription>{t('composition.failed')}</AlertDescription></Alert>}
-    {pending && <div className="flex justify-end gap-[var(--vds-space-2)]">
+    {pending && <div className="flex justify-end gap-[var(--space-2)]">
       <Button disabled={busy} variant="ghost" onClick={() => void submit('cancel')}>{t('composition.cancel')}</Button>
       <Button disabled={busy} onClick={() => void submit('continue')}>{t('composition.continue')}</Button>
     </div>}

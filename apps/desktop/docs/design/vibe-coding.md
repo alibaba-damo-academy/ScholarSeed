@@ -17,7 +17,7 @@ Detailed visual values remain with the design owner and are not copied into AGEN
 ## Current / Required / Gap / Advisory
 
 - **current**: The `Page`, `PageHeader`, `PageBody`, and `PageSection` composition family provides shared layouts; Settings notifications, prompts, and About pages use it.
-- **required**: With or without a business-specific design, select a page composition, scroll owner, semantic `--vds-*` tokens, and state policy. Use the composition table below by default. Record design evidence separately from inferred defaults; do not present inference as evidence from an individual design.
+- **required**: With or without a business-specific design, select a page composition, scroll owner, semantic `--*` tokens, and state policy. Use the composition table below by default. Record design evidence separately from inferred defaults; do not present inference as evidence from an individual design.
 - **gap**: On 2026-09-15, the MasterGo CLI lacked `MASTERGO_TOKEN`, and MCP node reads returned `Network Error`. The repository's per-design evidence dates from 2026-09-09; new page types, reading width, and responsive behavior are inferred and must not be described as reproductions of the latest design.
 - **advisory**: Prefer the same composition for similar pages. When a real new need arises, extend its owning component instead of adding template branches named after business areas.
 
@@ -44,11 +44,11 @@ For an unfamiliar business area, choose the closest composition by asking whethe
 
 ## Default Visual Decisions
 
-- Use `--vds-layout-page-padding` around pages, `--vds-layout-section-gap` between sections, and `--vds-layout-control-gap` between related controls. Page has defaults; when the host already supplies padding, explicitly set `padding="none"`.
-- Use `width="reading"` for reading-oriented forms. Its maximum, defined by `--vds-layout-reading-width`, is inferred; do not force that limit on tables or editors. Avoid copying artboard dimensions as fixed page sizes.
-- Optional metadata in compact status rows (such as elapsed time or estimates) uses `--vds-layout-inline-metadata-max-width` for a width limit and `EllipsisText` for the full text, preserving space for the title, current status, and collapse control. This value is an inferred responsive rule where MasterGo has no corresponding state; do not replace it in business pages with fixed pixels or viewport expressions. Real sessions and narrow windows still need separate acceptance.
+- Use `--layout-page-padding` around pages, `--layout-section-gap` between sections, and `--layout-control-gap` between related controls. Page has defaults; when the host already supplies padding, explicitly set `padding="none"`.
+- Use `width="reading"` for reading-oriented forms. Its maximum, defined by `--layout-reading-width`, is inferred; do not force that limit on tables or editors. Avoid copying artboard dimensions as fixed page sizes.
+- Optional metadata in compact status rows (such as elapsed time or estimates) uses `--layout-inline-metadata-max-width` for a width limit and `EllipsisText` for the full text, preserving space for the title, current status, and collapse control. This value is an inferred responsive rule where MasterGo has no corresponding state; do not replace it in business pages with fixed pixels or viewport expressions. Real sessions and narrow windows still need separate acceptance.
 - Use PageHeader for titles and PageSection for sections. Pair body and supporting text according to font/lh/text semantics. Let titles and descriptions wrap naturally; do not truncate supporting copy by default. Use a code font for code/paths and do not shrink the font just because the text is long.
-- **required**: In Settings subpages, use the `SettingsPage` title slot for breadcrumbs. Breadcrumbs inherit the top-level Settings title's font size and line height (`--vds-font-subhead` / `--vds-lh-subhead`).
+- **required**: In Settings subpages, use the `SettingsPage` title slot for breadcrumbs. Breadcrumbs inherit the top-level Settings title's font size and line height (`--font-subhead` / `--lh-subhead`).
   In settings, render breadcrumbs in the `SettingsPage` title slot so they inherit the top-level title’s font size and line height.
 - Select bg/surface/text/border semantics separately for page backgrounds, card surfaces, primary/secondary text, and borders. Prefer hierarchy through sections and whitespace; use shadows only for genuinely raised surfaces. Have at most one primary action per action group.
 - Keep using Card's padding/variant and existing radius tokens; PageSection does not duplicate card styling. Prefer the control's size/variant props; use `size=standard` for Button/Input/Select when standard form-control height is needed.
@@ -93,11 +93,11 @@ Full-screen replacement workspaces (for example, opening a file browser over a c
 Use Select for value selection and DropdownMenu for actions; Tooltip for brief hints and Popover for interactive explanations; Dialog for modal flows, Sheet for side details, and AlertDialog for dangerous actions. Follow the [interaction rules](interaction.md) to verify Escape, initial focus, Tab navigation, and focus restoration after dismissal. Pages must not duplicate overlay mechanisms.
 
 **required**: Choose layers by semantic role in `design/zindex.css`; do not guess the overlay order with bare numbers or by adding one to a token. Local decorative layers and global portals use different coordinate systems; before adding an isolation context, inspect ancestor transform/isolation/overflow.
-Within a relatively positioned clickable card, local hit targets such as a More action that overlays the card-wide trigger use `--vds-z-local-control`. Menu content is still managed by the `DropdownMenu` portal; do not raise the trigger into a global overlay layer.
-For an irreversible confirmation opened from a form Dialog, the confirmation content must use `AlertDialog`. Its overlay and content consume `--vds-z-dialog-nested-overlay` and `--vds-z-dialog-nested`, respectively, and cover only the parent Dialog; do not use Dropdown, Popover, or the global modal band. Ordinary forms and multistep flows continue to use `Dialog`.
-Navigation-switching `PopoverContent` for projects and views is a portal overlay but remains a non-modal navigation flyout. Use `--vds-z-inline-flyout` so it covers workbench chrome while staying below Dialog, global search, and Settings surfaces.
-Use `--vds-z-sticky-header` for sticky headers in a workspace and `--vds-z-surface-gate` for local runtime-state gates. A gate blocks only its own surface; it must not cover global search, Settings, or Dialog.
-Use `--vds-z-surface-panel` for persistent sibling panels in a workspace, `--vds-z-scroll-control` for in-session scroll controls, and `--vds-z-session-confirm` for session rewind confirmation. These tokens express relative ordering within the current surface; they do not replace cross-portal Dialog, Popover, or global modal families.
+Within a relatively positioned clickable card, local hit targets such as a More action that overlays the card-wide trigger use `--z-local-control`. Menu content is still managed by the `DropdownMenu` portal; do not raise the trigger into a global overlay layer.
+For an irreversible confirmation opened from a form Dialog, the confirmation content must use `AlertDialog`. Its overlay and content consume `--z-dialog-nested-overlay` and `--z-dialog-nested`, respectively, and cover only the parent Dialog; do not use Dropdown, Popover, or the global modal band. Ordinary forms and multistep flows continue to use `Dialog`.
+Navigation-switching `PopoverContent` for projects and views is a portal overlay but remains a non-modal navigation flyout. Use `--z-inline-flyout` so it covers workbench chrome while staying below Dialog, global search, and Settings surfaces.
+Use `--z-sticky-header` for sticky headers in a workspace and `--z-surface-gate` for local runtime-state gates. A gate blocks only its own surface; it must not cover global search, Settings, or Dialog.
+Use `--z-surface-panel` for persistent sibling panels in a workspace, `--z-scroll-control` for in-session scroll controls, and `--z-session-confirm` for session rewind confirmation. These tokens express relative ordering within the current surface; they do not replace cross-portal Dialog, Popover, or global modal families.
 **gap**: Some existing families (such as Dialog, Sheet, and Toast) still have local numeric values or separate layer aliases. The global z-token table does not prove that all consumers have migrated. Gather evidence for complex nesting by scenario before consolidating it.
 
 ## Ownership / Dependency
@@ -118,7 +118,7 @@ import { Page, PageHeader, PageBody, PageSection, Input, Button } from '../../co
     <PageSection title={labels.section}>
       <Input label={labels.name} value={name} onChange={onNameChange} size="standard" />
     </PageSection>
-    <div className="flex flex-wrap justify-end gap-[var(--vds-layout-control-gap)]">
+    <div className="flex flex-wrap justify-end gap-[var(--layout-control-gap)]">
       <Button size="standard" loading={saving} onClick={onSave}>{labels.save}</Button>
     </div>
   </PageBody>

@@ -65,10 +65,10 @@ export function ProjectSourceLink({
   )
 }
 
-const MENU_CLASS_NAME = `${PRODUCT_MENU_CONTENT_CLASS} text-[length:var(--vds-font-body-lv2)]`
-const SUBMENU_CLASS_NAME = `${PRODUCT_MENU_CONTENT_CLASS} max-w-[var(--vds-model-menu-max-width)] overflow-y-auto text-[length:var(--vds-font-body-lv2)]`
+const MENU_CLASS_NAME = `${PRODUCT_MENU_CONTENT_CLASS} text-[length:var(--font-body-lv2)]`
+const SUBMENU_CLASS_NAME = `${PRODUCT_MENU_CONTENT_CLASS} max-w-[var(--model-menu-max-width)] overflow-y-auto text-[length:var(--font-body-lv2)]`
 const MENU_HINT_CLASS_NAME =
-  'px-[var(--vds-space-2)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]'
+  'px-[var(--space-2)] py-[var(--space-2)] text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]'
 
 export function SessionFileLink({
   className,
@@ -169,7 +169,7 @@ export function SessionFileLink({
         <ContextMenuTrigger asChild>
           <Button
             unstyled
-            className={`inline cursor-pointer border-0 bg-transparent p-0 [font:inherit] text-[var(--vds-link)] underline hover:text-[var(--vds-link-hover)] focus-visible:[box-shadow:var(--vds-focus-brand)] ${className ?? ''}`}
+            className={`inline cursor-pointer border-0 bg-transparent p-0 [font:inherit] text-[var(--link)] underline hover:text-[var(--link-hover)] focus-visible:[box-shadow:var(--focus-brand)] ${className ?? ''}`}
             data-testid="session-file-link"
             onClick={onOpen}
           >
@@ -216,7 +216,7 @@ export function SessionFileLink({
               >
                 <span className="min-w-0 flex-1 truncate">{app.name}</span>
                 {app.isDefault && (
-                  <span className="ml-auto text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
+                  <span className="ml-auto text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]">
                     {t('artifactEntry.defaultApp')}
                   </span>
                 )}

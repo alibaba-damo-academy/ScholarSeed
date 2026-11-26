@@ -47,7 +47,7 @@ test('annotation list edits and comments locally; point comments never offer sou
           panel: (
             <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
               <ScrollArea
-                className="min-h-0 max-h-[var(--vds-pdf-selection-result-max-height)]"
+                className="min-h-0 max-h-[var(--pdf-selection-result-max-height)]"
                 viewportProps={{'data-testid': 'long-explanation-scroll'}}
               >
                 <div className="min-w-0 max-w-full [overflow-wrap:anywhere]" data-testid="long-explanation-text">
@@ -186,11 +186,8 @@ test('annotation list edits and comments locally; point comments never offer sou
         probe.remove()
         return value
       }, token)
-    await expect(selectedFilter).toHaveCSS('color', await color('--vds-text-primary'))
-    await expect(selectedFilter).toHaveCSS(
-      'background-color',
-      await color('--vds-bg-white-default')
-    )
+    await expect(selectedFilter).toHaveCSS('color', await color('--text-primary'))
+    await expect(selectedFilter).toHaveCSS('background-color', await color('--bg-white-default'))
     await selectedFilter.focus()
     const highlightIcon = filters
       .getByRole('tab', { name: `${translate('pdfAnnotation.filter.highlight')} 1` })
@@ -213,11 +210,8 @@ test('annotation list edits and comments locally; point comments never offer sou
       filters.getByRole('tab', { name: `${translate('pdfAnnotation.filter.all')} 2` })
     ).toBeFocused()
     await page.locator('html').evaluate((root) => root.setAttribute('data-theme', 'dark'))
-    await expect(selectedFilter).toHaveCSS('color', await color('--vds-text-primary'))
-    await expect(selectedFilter).toHaveCSS(
-      'background-color',
-      await color('--vds-bg-white-default')
-    )
+    await expect(selectedFilter).toHaveCSS('color', await color('--text-primary'))
+    await expect(selectedFilter).toHaveCSS('background-color', await color('--bg-white-default'))
     await page.locator('html').evaluate((root) => root.removeAttribute('data-theme'))
     const cards = page.getByTestId('pdf-annotation-list').locator('article')
     const commentAction = cards.first().getByRole('button', {
@@ -271,7 +265,7 @@ test('annotation list edits and comments locally; point comments never offer sou
     ).toBeVisible()
     await expect(
       cards.nth(1).getByTestId('pdf-annotation-comment-caption').getByRole('button').locator('svg')
-    ).toHaveCSS('color', await color('--vds-icon-outline-default'))
+    ).toHaveCSS('color', await color('--icon-outline-default'))
     assert.equal(
       await cards
         .nth(1)
@@ -385,7 +379,7 @@ test('annotation list edits and comments locally; point comments never offer sou
     assert.equal(colorPadding.right, 4)
     await expect(colorTrigger.locator('svg')).toHaveCSS(
       'color',
-      await color('--vds-icon-outline-default')
+      await color('--icon-outline-default')
     )
     await colorTrigger.click()
     await page
@@ -515,21 +509,21 @@ test('annotation list edits and comments locally; point comments never offer sou
       name: translate('pdfAnnotation.comment'),
       exact: true,
     })
-    await expect(translateAction).toHaveCSS('color', await color('--vds-text-primary'))
+    await expect(translateAction).toHaveCSS('color', await color('--text-primary'))
     await expect(translateAction.locator('svg')).toHaveCSS(
       'color',
-      await color('--vds-icon-outline-default')
+      await color('--icon-outline-default')
     )
     await expect(toolbarCommentAction.locator('svg')).toHaveCSS(
       'color',
-      await color('--vds-icon-outline-default')
+      await color('--icon-outline-default')
     )
     await translateAction.click()
     await expect(text.getByTestId('fixture-translation')).toBeVisible()
     await expect(translateAction).toHaveAttribute('aria-pressed', 'true')
     await expect(translateAction.locator('svg')).toHaveCSS(
       'color',
-      await color('--vds-icon-outline-default')
+      await color('--icon-outline-default')
     )
     await explainAction.click()
     await expect(text.getByTestId('fixture-translation')).toHaveCount(0)
@@ -555,17 +549,17 @@ test('annotation list edits and comments locally; point comments never offer sou
     ).toHaveAttribute('aria-pressed', 'true')
     await expect(toolbarCommentAction.locator('svg')).toHaveCSS(
       'color',
-      await color('--vds-text-primary')
+      await color('--text-primary')
     )
     await page.locator('html').evaluate((root) => root.setAttribute('data-theme', 'dark'))
-    await expect(translateAction).toHaveCSS('color', await color('--vds-text-primary'))
+    await expect(translateAction).toHaveCSS('color', await color('--text-primary'))
     await expect(translateAction.locator('svg')).toHaveCSS(
       'color',
-      await color('--vds-icon-outline-default')
+      await color('--icon-outline-default')
     )
     await expect(toolbarCommentAction.locator('svg')).toHaveCSS(
       'color',
-      await color('--vds-text-primary')
+      await color('--text-primary')
     )
     await page.locator('html').evaluate((root) => root.removeAttribute('data-theme'))
     await expect(text.getByRole('textbox').nth(0)).toHaveValue(longComment.trim())

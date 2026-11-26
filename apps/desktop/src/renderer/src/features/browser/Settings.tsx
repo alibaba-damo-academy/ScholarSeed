@@ -126,24 +126,24 @@ function VaultSettings(): React.JSX.Element {
   const unavailable =
     status.state === 'unavailable' || status.state === 'unlocking' || status.state === 'locking'
   return (
-    <Card className="grid gap-[var(--vds-space-4)]" data-testid="browser-settings-vault">
-      <div className="flex items-start justify-between gap-[var(--vds-space-4)]">
+    <Card className="grid gap-[var(--space-4)]" data-testid="browser-settings-vault">
+      <div className="flex items-start justify-between gap-[var(--space-4)]">
         <div className="min-w-0">
-          <CardTitle className="!text-[length:var(--vds-font-body-lv2)] !font-[var(--vds-fw-regular)]">
+          <CardTitle className="!text-[length:var(--font-body-lv2)] !font-[var(--fw-regular)]">
             {t('vault.title')}
           </CardTitle>
-          <CardDescription className="!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)]">
+          <CardDescription className="!text-[length:var(--font-body-lv2)] !leading-[var(--lh-body-lv2)]">
             {t('vault.description')}
           </CardDescription>
         </div>
-        <p role="status" className="shrink-0 text-[var(--vds-text-secondary)]">
+        <p role="status" className="shrink-0 text-[var(--text-secondary)]">
           {t(VAULT_STATE_KEYS[status.state])}
         </p>
       </div>
       {count !== null && (
-        <p className="text-[var(--vds-text-secondary)]">{t('vault.summary', { count })}</p>
+        <p className="text-[var(--text-secondary)]">{t('vault.summary', { count })}</p>
       )}
-      <div className="flex flex-wrap gap-[var(--vds-space-2)]">
+      <div className="flex flex-wrap gap-[var(--space-2)]">
         {status.state === 'uninitialized' ? (
           <Button
             disabled={busy || unavailable}
@@ -186,7 +186,7 @@ function VaultSettings(): React.JSX.Element {
         )}
       </div>
       {error && error !== VAULT_ERROR.revoked && (
-        <p role="alert" className="text-[var(--vds-error-text-primary)]">
+        <p role="alert" className="text-[var(--error-text-primary)]">
           {t(VAULT_ERROR_KEYS[error])}
         </p>
       )}
@@ -474,16 +474,16 @@ export function BrowserSettings({
         <AlertDialogContent
           showCloseButton
           aria-label={t('settings.dataTitle')}
-          className="!z-[var(--vds-z-modal-nested)]"
-          overlayClassName="!z-[var(--vds-z-modal-nested-overlay)]"
+          className="!z-[var(--z-modal-nested)]"
+          overlayClassName="!z-[var(--z-modal-nested-overlay)]"
         >
           <AlertDialogHeader>
             <AlertDialogTitle>{t('settings.dataTitle')}</AlertDialogTitle>
-            <AlertDialogDescription className="[font-weight:var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]">
+            <AlertDialogDescription className="[font-weight:var(--fw-regular)] !text-[var(--text-tertiary)]">
               {t('settings.clearDialogDescription')}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <div className="grid gap-[var(--vds-space-2)]">
+          <div className="grid gap-[var(--space-2)]">
             <p>{t('settings.historyTimeRange')}</p>
             <Select
               disabled={historyBusy}
@@ -493,7 +493,7 @@ export function BrowserSettings({
               <SelectTrigger aria-label={t('settings.historyTimeRange')}>
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="!z-[var(--vds-z-modal-nested-flyout)]">
+              <SelectContent className="!z-[var(--z-modal-nested-flyout)]">
                 <SelectItem value="hour">{t('settings.clearHour')}</SelectItem>
                 <SelectItem value="day">{t('settings.clearDay')}</SelectItem>
                 <SelectItem value="all-history">{t('settings.clearHistory')}</SelectItem>
@@ -501,7 +501,7 @@ export function BrowserSettings({
             </Select>
           </div>
           <div
-            className="grid gap-[var(--vds-space-4)]"
+            className="grid gap-[var(--space-4)]"
             role="group"
             aria-label={t('settings.clearCategories')}
           >
@@ -554,7 +554,7 @@ export function BrowserSettings({
         <p
           role="alert"
           data-testid="browser-clear-error"
-          className="text-[var(--vds-error-text-primary)]"
+          className="text-[var(--error-text-primary)]"
         >
           {t(BROWSER_ERROR_KEYS[dataError])}
         </p>
@@ -568,11 +568,11 @@ export function BrowserSettings({
         data-testid="account-settings-browser-history"
         scroll="none"
         title={
-          <Breadcrumb className="!text-[length:var(--vds-font-subhead)] !leading-[var(--vds-lh-subhead)]">
+          <Breadcrumb className="!text-[length:var(--font-subhead)] !leading-[var(--lh-subhead)]">
             <BreadcrumbList>
               <BreadcrumbItem>
                 <BreadcrumbLink
-                  className="!text-[var(--vds-text-tertiary)] hover:!text-[var(--vds-text-primary)]"
+                  className="!text-[var(--text-tertiary)] hover:!text-[var(--text-primary)]"
                   href="#"
                   onClick={(event) => {
                     event.preventDefault()
@@ -600,15 +600,15 @@ export function BrowserSettings({
       data-testid="account-settings-browser"
       title={t('settings.title')}
       description={null}
-      className="!gap-[var(--vds-space-5)] [&_p]:!text-[length:var(--vds-font-body-lv1)] [&_p]:!leading-[var(--vds-lh-body-lv1)] [&>[data-slot=page-body]]:gap-[var(--vds-space-5)] [&_[data-slot=page-section]>h2]:!leading-[var(--vds-control-label-line-height)]"
+      className="!gap-[var(--space-5)] [&_p]:!text-[length:var(--font-body-lv1)] [&_p]:!leading-[var(--lh-body-lv1)] [&>[data-slot=page-body]]:gap-[var(--space-5)] [&_[data-slot=page-section]>h2]:!leading-[var(--control-label-line-height)]"
     >
-      <PageSection title={t('settings.generalTitle')} className="!gap-[var(--vds-space-3)]">
+      <PageSection title={t('settings.generalTitle')} className="!gap-[var(--space-3)]">
         <SettingsGroup data-testid="browser-history-management">
           <SettingsField
             title={t('settings.historyTitle')}
             variant="panel"
             description={
-              <span className="text-[var(--vds-text-placeholder)]">
+              <span className="text-[var(--text-placeholder)]">
                 {t('settings.historyOverviewDescription')}
               </span>
             }
@@ -616,7 +616,7 @@ export function BrowserSettings({
             <Button
               size="sm"
               variant="outline"
-              className="!text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)]"
+              className="!text-[length:var(--font-body-lv1)] !leading-[var(--lh-body-lv1)]"
               onClick={() => onSection?.('history')}
             >
               {t('settings.manageHistory')}
@@ -624,14 +624,14 @@ export function BrowserSettings({
           </SettingsField>
         </SettingsGroup>
       </PageSection>
-      <PageSection title={t('settings.downloadTitle')} className="!gap-[var(--vds-space-3)]">
+      <PageSection title={t('settings.downloadTitle')} className="!gap-[var(--space-3)]">
         <SettingsGroup data-testid="browser-settings-downloads">
           <SettingsField
             title={t('settings.downloadLocation')}
             variant="panel"
             description={
               <span
-                className="break-all text-[var(--vds-text-placeholder)]"
+                className="break-all text-[var(--text-placeholder)]"
                 data-testid="browser-download-directory"
               >
                 {downloadSettings?.directory ?? t('settings.downloadLoading')}
@@ -642,7 +642,7 @@ export function BrowserSettings({
               type="button"
               size="sm"
               variant="outline"
-              className="!text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)]"
+              className="!text-[length:var(--font-body-lv1)] !leading-[var(--lh-body-lv1)]"
               disabled={downloadBusy || !downloadSettings}
               onClick={() => {
                 void updateDownloads({ kind: 'choose-directory' })
@@ -655,7 +655,7 @@ export function BrowserSettings({
                 type="button"
                 size="sm"
                 variant="outline"
-                className="!text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)]"
+                className="!text-[length:var(--font-body-lv1)] !leading-[var(--lh-body-lv1)]"
                 disabled={downloadBusy}
                 onClick={() => {
                   void updateDownloads({ kind: 'reset-directory' })
@@ -681,17 +681,17 @@ export function BrowserSettings({
           </SettingsField>
         </SettingsGroup>
         {downloadSettings && !downloadSettings.directoryAvailable && (
-          <p role="alert" className="text-[var(--vds-error-text-primary)]">
+          <p role="alert" className="text-[var(--error-text-primary)]">
             {t('settings.downloadMissing')}
           </p>
         )}
         {downloadSettings && !downloadSettings.automaticAvailable && (
-          <p className="text-[var(--vds-text-secondary)]">
+          <p className="text-[var(--text-secondary)]">
             {t('settings.downloadAutomaticUnavailable')}
           </p>
         )}
         {downloadError && (
-          <p role="alert" className="text-[var(--vds-error-text-primary)]">
+          <p role="alert" className="text-[var(--error-text-primary)]">
             {t(BROWSER_ERROR_KEYS[downloadError])}
           </p>
         )}
@@ -706,16 +706,16 @@ export function BrowserSettings({
           </CollapsibleTrigger>
           <CollapsibleContent
             data-testid="browser-settings-advanced"
-            className="grid w-full gap-[var(--vds-space-4)] border-0 bg-transparent p-0 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv2)] [&_.vds-card__title]:!text-[length:var(--vds-font-body-lv2)] [&_.vds-card__title]:!font-[var(--vds-fw-regular)] [&_.vds-card__description]:!text-[length:var(--vds-font-body-lv2)] [&_.vds-card__description]:!leading-[var(--vds-lh-body-lv2)] [&_.vds-button]:!h-[var(--vds-control-height-sm)] [&_.vds-button]:!text-[length:var(--vds-font-body-lv2)] [&_.vds-input]:!h-[var(--vds-control-height-sm)] [&_.vds-input]:!text-[length:var(--vds-font-body-lv2)] [&_.vds-select]:!h-[var(--vds-control-height-sm)] [&_.vds-select]:!text-[length:var(--vds-font-body-lv2)]"
+            className="grid w-full gap-[var(--space-4)] border-0 bg-transparent p-0 text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] leading-[var(--lh-body-lv2)] [&_.vds-card__title]:!text-[length:var(--font-body-lv2)] [&_.vds-card__title]:!font-[var(--fw-regular)] [&_.vds-card__description]:!text-[length:var(--font-body-lv2)] [&_.vds-card__description]:!leading-[var(--lh-body-lv2)] [&_.vds-button]:!h-[var(--control-height-sm)] [&_.vds-button]:!text-[length:var(--font-body-lv2)] [&_.vds-input]:!h-[var(--control-height-sm)] [&_.vds-input]:!text-[length:var(--font-body-lv2)] [&_.vds-select]:!h-[var(--control-height-sm)] [&_.vds-select]:!text-[length:var(--font-body-lv2)]"
           >
             <VaultSettings />
-            <Card className="grid gap-[var(--vds-space-4)]" data-testid="browser-settings-cdp">
-              <div className="flex items-start justify-between gap-[var(--vds-space-4)]">
+            <Card className="grid gap-[var(--space-4)]" data-testid="browser-settings-cdp">
+              <div className="flex items-start justify-between gap-[var(--space-4)]">
                 <div className="min-w-0">
-                  <CardTitle className="!text-[length:var(--vds-font-body-lv2)] !font-[var(--vds-fw-regular)]">
+                  <CardTitle className="!text-[length:var(--font-body-lv2)] !font-[var(--fw-regular)]">
                     {t('settings.cdpTitle')}
                   </CardTitle>
-                  <CardDescription className="!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)]">
+                  <CardDescription className="!text-[length:var(--font-body-lv2)] !leading-[var(--lh-body-lv2)]">
                     {t('settings.cdpDescription')}
                   </CardDescription>
                 </div>
@@ -728,7 +728,7 @@ export function BrowserSettings({
                   }}
                 />
               </div>
-              <p className="text-[var(--vds-text-secondary)]" role="status">
+              <p className="text-[var(--text-secondary)]" role="status">
                 {address ? t('settings.address', { address }) : t('settings.disabled')}
               </p>
               {address && (
@@ -744,24 +744,21 @@ export function BrowserSettings({
                 </Button>
               )}
               {copied && (
-                <p role="status" className="text-[var(--vds-text-secondary)]">
+                <p role="status" className="text-[var(--text-secondary)]">
                   {t('copied')}
                 </p>
               )}
-              <p className="text-[var(--vds-text-secondary)]">{t('settings.warning')}</p>
+              <p className="text-[var(--text-secondary)]">{t('settings.warning')}</p>
               {error && (
-                <p role="alert" className="text-[var(--vds-error-text-primary)]">
+                <p role="alert" className="text-[var(--error-text-primary)]">
                   {t(BROWSER_ERROR_KEYS[error])}
                 </p>
               )}
             </Card>
-            <Card
-              className="grid gap-[var(--vds-space-4)]"
-              data-testid="browser-settings-agent-sites"
-            >
-              <div className="flex items-start justify-between gap-[var(--vds-space-4)]">
+            <Card className="grid gap-[var(--space-4)]" data-testid="browser-settings-agent-sites">
+              <div className="flex items-start justify-between gap-[var(--space-4)]">
                 <div className="min-w-0">
-                  <CardDescription className="!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)]">
+                  <CardDescription className="!text-[length:var(--font-body-lv2)] !leading-[var(--lh-body-lv2)]">
                     {t('settings.agentUseDescription')}
                   </CardDescription>
                 </div>
@@ -775,26 +772,26 @@ export function BrowserSettings({
                 />
               </div>
               {policy && !policy.agentBrowserUseEnabled && (
-                <p role="status" className="text-[var(--vds-text-secondary)]">
+                <p role="status" className="text-[var(--text-secondary)]">
                   {t('settings.agentUseOff')}
                 </p>
               )}
               <div>
-                <CardTitle className="!text-[length:var(--vds-font-body-lv2)] !font-[var(--vds-fw-regular)]">
+                <CardTitle className="!text-[length:var(--font-body-lv2)] !font-[var(--fw-regular)]">
                   {t('settings.agentSitesTitle')}
                 </CardTitle>
-                <CardDescription className="!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)]">
+                <CardDescription className="!text-[length:var(--font-body-lv2)] !leading-[var(--lh-body-lv2)]">
                   {t('settings.agentSitesDescription')}
                 </CardDescription>
               </div>
-              <p className="text-[var(--vds-text-secondary)]">{t('settings.agentSubmit')}</p>
+              <p className="text-[var(--text-secondary)]">{t('settings.agentSubmit')}</p>
               {policyLoading ? (
-                <p role="status" className="text-[var(--vds-text-secondary)]">
+                <p role="status" className="text-[var(--text-secondary)]">
                   {t('settings.agentSitesLoading')}
                 </p>
               ) : !policy ? (
-                <div className="grid gap-[var(--vds-space-2)]">
-                  <p role="alert" className="text-[var(--vds-error-text-primary)]">
+                <div className="grid gap-[var(--space-2)]">
+                  <p role="alert" className="text-[var(--error-text-primary)]">
                     {t('settings.agentSitesUnavailable')}
                   </p>
                   <Button
@@ -809,7 +806,7 @@ export function BrowserSettings({
                 </div>
               ) : (
                 <>
-                  <div className="grid min-w-0 grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,3fr)] items-end gap-[var(--vds-space-3)] [&>*]:min-w-0">
+                  <div className="grid min-w-0 grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,3fr)] items-end gap-[var(--space-3)] [&>*]:min-w-0">
                     <Input
                       size="standard"
                       label={t('settings.agentOrigin')}
@@ -864,18 +861,13 @@ export function BrowserSettings({
                     </Button>
                   </div>
                   {policy.sites.length === 0 ? (
-                    <p className="text-[var(--vds-text-secondary)]">
-                      {t('settings.agentSitesEmpty')}
-                    </p>
+                    <p className="text-[var(--text-secondary)]">{t('settings.agentSitesEmpty')}</p>
                   ) : (
-                    <ul
-                      className="grid gap-[var(--vds-space-3)]"
-                      data-testid="browser-agent-site-list"
-                    >
+                    <ul className="grid gap-[var(--space-3)]" data-testid="browser-agent-site-list">
                       {policy.sites.map((site) => (
                         <li
                           key={site.origin}
-                          className="grid min-w-0 grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,3fr)] items-center gap-[var(--vds-space-3)] [&>*]:min-w-0"
+                          className="grid min-w-0 grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,3fr)] items-center gap-[var(--space-3)] [&>*]:min-w-0"
                         >
                           <span className="min-w-0 break-all">{site.origin}</span>
                           <Select
@@ -945,7 +937,7 @@ export function BrowserSettings({
                 </>
               )}
               {policyError && policy && (
-                <p role="alert" className="text-[var(--vds-error-text-primary)]">
+                <p role="alert" className="text-[var(--error-text-primary)]">
                   {t(BROWSER_ERROR_KEYS[policyError])}
                 </p>
               )}

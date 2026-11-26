@@ -15,10 +15,10 @@ export function Specimen({
 }): ReactNode {
   const height =
     size === 'compact'
-      ? 'h-[var(--vds-component-preview-height)]'
+      ? 'h-[var(--component-preview-height)]'
       : size === 'expanded'
-        ? 'h-[calc(var(--vds-component-preview-height)+var(--vds-space-10)*2)]'
-        : 'h-[calc(var(--vds-component-preview-height)*2)]'
+        ? 'h-[calc(var(--component-preview-height)+var(--space-10)*2)]'
+        : 'h-[calc(var(--component-preview-height)*2)]'
   const parent = usePortalDocument()
   const [frame, setFrame] = useState<HTMLIFrameElement | null>(null)
   const [document, setDocument] = useState<Document | null>(null)
@@ -40,7 +40,7 @@ export function Specimen({
       }
       sync()
       target.documentElement.classList.add('!bg-transparent')
-      target.body.className = 'm-0 !bg-transparent !font-[var(--vds-fw-regular)]'
+      target.body.className = 'm-0 !bg-transparent !font-[var(--fw-regular)]'
       setDocument(target)
     }
     prepare()
@@ -69,7 +69,7 @@ export function Specimen({
         createPortal(
           <PortalProvider document={document}>
             {centered ? (
-              <div className="grid min-h-[calc(var(--vds-component-preview-height)*2)] place-items-center">
+              <div className="grid min-h-[calc(var(--component-preview-height)*2)] place-items-center">
                 {children}
               </div>
             ) : (

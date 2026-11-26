@@ -214,8 +214,8 @@ export function Drawing({ items, onNavigate, ...grid }: Props): React.JSX.Elemen
                                 '--office-drawing-font-size': `${run.sizePt * POINTS_TO_PIXELS * scale}px`,
                                 '--office-drawing-font-family': fontFamily(run.font),
                                 '--office-drawing-font-weight': run.bold
-                                  ? 'var(--vds-fw-medium)'
-                                  : 'var(--vds-fw-regular)',
+                                  ? 'var(--fw-medium)'
+                                  : 'var(--fw-regular)',
                                 '--office-drawing-font-style': run.italic ? 'italic' : 'normal',
                                 '--office-drawing-font-color': run.color,
                               } as React.CSSProperties

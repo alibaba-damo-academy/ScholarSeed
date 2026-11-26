@@ -24,7 +24,7 @@ export function modulePanelWidthCss(width: number): string {
 export function topBarLeftWidth(modulePanelWidth: number, modulePanelVisible: boolean): string {
   const occupiedWidth = modulePanelWidth + ACTIVITY_RAIL_WIDTH
   return modulePanelVisible
-    ? `calc(${occupiedWidth}${MODULE_PANEL_WIDTH_UNIT} + var(--vds-resizable-handle-size) / 2 + var(--vds-border-width-1))`
+    ? `calc(${occupiedWidth}${MODULE_PANEL_WIDTH_UNIT} + var(--resizable-handle-size) / 2 + var(--border-width-1))`
     : modulePanelWidthCss(occupiedWidth)
 }
 

@@ -15,10 +15,10 @@ const IMPORT_SOURCE_ICONS: Record<ImportSourceIcon, ReactElement> = {
 }
 
 const HINT_ICON_SIZE = 14
-const HINT_TRIGGER_CLASS_NAME = 'shrink-0 text-[var(--vds-text-tertiary)]'
+const HINT_TRIGGER_CLASS_NAME = 'shrink-0 text-[var(--text-tertiary)]'
 const HINT_ICON_CLASS_NAME = 'inline-flex shrink-0 items-center'
 /**
- * 菜单宽度由 --vds-library-import-menu-width 固定，长西文文案不得挤占提示图标空间；
+ * 菜单宽度由 --library-import-menu-width 固定，长西文文案不得挤占提示图标空间；
  * 让文案自己收缩截断，图标才不会被挤到菜单气泡外面。
  */
 const LABEL_CLASS_NAME = 'min-w-0 flex-1 truncate'

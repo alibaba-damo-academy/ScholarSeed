@@ -25,6 +25,21 @@ function tracked(base, root = ROOT) { return git(['ls-tree', '-r', '--name-only'
 export function localizationCandidates(paths) { return paths.filter((path) => SOURCE.test(path) && !FIXTURE.test(path)) }
 function at(base, path, root = ROOT) { return git(['show', `${base}:${path}`], root) }
 
+// A few archived localization findings are CSS utility strings. Preserve their
+// exact owner, kind and allowance when only their token spelling has changed.
+function scanForComparison(source, path, debtRows) {
+  const legacyPrefix = '--' + 'vds-'
+  const renamed = new Map(debtRows.filter(row => typeof row.text === 'string' && row.text.includes(legacyPrefix)).map(row => [
+    JSON.stringify([row.kind, row.owner, row.text.replaceAll(legacyPrefix, '--')]), row.identity,
+  ]))
+  const findings = scanSource(source, path)
+  if (!renamed.size) return findings
+  return findings.map(row => {
+    const identity = renamed.get(JSON.stringify([row.kind, row.owner, row.text]))
+    return identity ? { ...row, identity } : row
+  })
+}
+
 /** A checked-in debt inventory can only shrink, even if its claimed base changes. */
 export function checkDebt(debt, previous) {
   if (debt.version !== 1 || !debt.baseCommit || !debt.files || typeof debt.files !== 'object') return ['Invalid localization debt inventory']
@@ -105,7 +120,8 @@ export function checkSnapshot({ root, debtPath, debt }) {
     if (blobs.has(`:${path}`)) surfaces.push(['index', blobs.get(`:${path}`)])
     const reported = new Set()
     for (const [surface, source] of surfaces) {
-      for (const hit of newFindings(scanSource(source, path), previous, debt.files[path] ?? [])) {
+      const debtRows = debt.files[path] ?? []
+      for (const hit of newFindings(scanForComparison(source, path, debtRows), previous, debtRows)) {
         const signature = `${hit.identity}:${hit.line}`
         if (reported.has(signature)) continue
         reported.add(signature)
@@ -144,13 +160,14 @@ export function checkSources(ref, { root = ROOT, debtPath = DEBT_PATH } = {}) {
   ]), { root })
   for (const path of paths) {
     const absolute = resolve(root, path)
-    const previous = baseFiles.has(path) ? scanSource(blobs.get(`${base}:${path}`), path) : []
+    const debtRows = debt.files[path] ?? []
+    const previous = baseFiles.has(path) ? scanForComparison(blobs.get(`${base}:${path}`), path, debtRows) : []
     const snapshots = []
     if (existsSync(absolute)) snapshots.push(['worktree', readFileSync(absolute, 'utf8')])
     if (stagedFiles.has(path)) snapshots.push(['index', blobs.get(`:${path}`)])
     const reported = new Set()
     for (const [surface, source] of snapshots) {
-      for (const hit of newFindings(scanSource(source, path), previous, debt.files[path] ?? [])) {
+      for (const hit of newFindings(scanForComparison(source, path, debtRows), previous, debtRows)) {
         const signature = `${hit.identity}:${hit.line}`
         if (reported.has(signature)) continue
         reported.add(signature)

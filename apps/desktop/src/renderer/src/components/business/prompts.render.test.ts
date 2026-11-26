@@ -48,7 +48,7 @@ test('disabled prompt restore buttons show their tooltip on hover', async () => 
     await expect(page.getByRole('tooltip')).toHaveText('恢复初始配置')
     const tooltip = page.getByRole('tooltip')
     await expect(tooltip).toHaveAttribute('data-side', 'top')
-    await expect(tooltip).toHaveClass(/!z-\[var\(--vds-z-modal-nested-flyout\)\]/)
+    await expect(tooltip).toHaveClass(/!z-\[var\(--z-modal-nested-flyout\)\]/)
     assert.equal(await tooltip.evaluate((element) => element.parentElement?.tagName), 'BODY')
   })
 })

@@ -23,12 +23,12 @@ import {
 } from '../ui'
 
 export const LIBRARY_TABLE_HEADER_CLASS =
-  '[&_th]:h-[var(--vds-library-header-height)] [&_th]:!py-0 [&_th]:bg-[var(--vds-library-header-background)] [&_th]:text-[var(--vds-text-tertiary)] [&_th]:font-[var(--vds-fw-regular)] [&_th_button]:!font-[var(--vds-fw-regular)] [&_td]:h-[var(--vds-library-row-height)] [&_td]:!py-0 [&_td]:text-[var(--vds-text-tertiary)] [&_td:first-child]:text-[var(--vds-text-primary)] [&_td]:font-[var(--vds-fw-regular)] [&_td_button]:!font-[var(--vds-fw-regular)] [&_td:first-child_button]:!text-[var(--vds-text-primary)] [&_thead_tr]:border-[var(--vds-divider-default)]'
-export const LIBRARY_TABLE_CLASS = `${LIBRARY_TABLE_HEADER_CLASS} w-full table-fixed [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap [&_tbody_td:nth-child(n+2):nth-child(-n+4)]:!pl-[calc(var(--vds-table-cell-padding-x)+var(--vds-space-2)+var(--vds-border-width-1))] [&_th]:sticky [&_th]:top-0 [&_th]:z-[var(--vds-z-sticky-header)] [&_th:first-child]:w-[var(--vds-library-name-column)] [&_th:nth-child(2)]:w-[var(--vds-library-type-column)] [&_th:nth-child(3)]:w-[var(--vds-library-detail-column)] [&_th:nth-child(4)]:w-[var(--vds-library-detail-column)]`
+  '[&_th]:h-[var(--library-header-height)] [&_th]:!py-0 [&_th]:bg-[var(--library-header-background)] [&_th]:text-[var(--text-tertiary)] [&_th]:font-[var(--fw-regular)] [&_th_button]:!font-[var(--fw-regular)] [&_td]:h-[var(--library-row-height)] [&_td]:!py-0 [&_td]:text-[var(--text-tertiary)] [&_td:first-child]:text-[var(--text-primary)] [&_td]:font-[var(--fw-regular)] [&_td_button]:!font-[var(--fw-regular)] [&_td:first-child_button]:!text-[var(--text-primary)] [&_thead_tr]:border-[var(--divider-default)]'
+export const LIBRARY_TABLE_CLASS = `${LIBRARY_TABLE_HEADER_CLASS} w-full table-fixed [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap [&_tbody_td:nth-child(n+2):nth-child(-n+4)]:!pl-[calc(var(--table-cell-padding-x)+var(--space-2)+var(--border-width-1))] [&_th]:sticky [&_th]:top-0 [&_th]:z-[var(--z-sticky-header)] [&_th:first-child]:w-[var(--library-name-column)] [&_th:nth-child(2)]:w-[var(--library-type-column)] [&_th:nth-child(3)]:w-[var(--library-detail-column)] [&_th:nth-child(4)]:w-[var(--library-detail-column)]`
 export const LIBRARY_PAGE_CLASS =
-  'flex h-full min-h-0 min-w-0 flex-col gap-[var(--vds-space-4)] p-[var(--vds-space-4)]'
+  'flex h-full min-h-0 min-w-0 flex-col gap-[var(--space-4)] p-[var(--space-4)]'
 export const LIBRARY_HEADER_ACTION_CLASS =
-  '!h-[var(--vds-control-height-md)] !justify-start !gap-[var(--vds-space-2)] !rounded-[var(--vds-radius-4)] !px-[var(--vds-space-2)] text-inherit [&_svg]:!size-[var(--vds-icon-7)]'
+  '!h-[var(--control-height-md)] !justify-start !gap-[var(--space-2)] !rounded-[var(--radius-4)] !px-[var(--space-2)] text-inherit [&_svg]:!size-[var(--icon-7)]'
 
 export const LibraryToolbarTarget = createContext<HTMLElement | null | undefined>(undefined)
 export const LibraryToolbarTrailing = createContext<React.ReactNode>(null)
@@ -37,7 +37,7 @@ const LibraryActionsCollapsed = createContext(false)
 
 export function LibraryLoading(): React.JSX.Element {
   return (
-    <LoadingFallback className="sticky left-0 min-h-[calc(100%-var(--vds-library-header-height))]" />
+    <LoadingFallback className="sticky left-0 min-h-[calc(100%-var(--library-header-height))]" />
   )
 }
 
@@ -143,7 +143,7 @@ export function LibraryToolbar({
     const group = toolbar.querySelector<HTMLElement>('[data-library-group]')
     const groupContent = group?.querySelector<HTMLElement>('[data-library-group-content]')
     const measure = (): void => {
-      const gap = parseFloat(getComputedStyle(toolbar).getPropertyValue('--vds-space-2')) || 0
+      const gap = parseFloat(getComputedStyle(toolbar).getPropertyValue('--space-2')) || 0
       const hiddenLabels = labels.reduce((width, label) => {
         const buttonWidth = label.parentElement!.getBoundingClientRect().width
         const labelWidth = label.getBoundingClientRect().width
@@ -243,8 +243,8 @@ export function LibraryToolbar({
       data-search-open={disclosureSearch && expanded}
       className={
         projectToolbar
-          ? 'group/library-toolbar relative flex min-w-max flex-1 items-center justify-end gap-[var(--vds-space-2)] data-[compact=true]:gap-[var(--vds-space-1)] [&>*]:shrink-0'
-          : 'group/library-toolbar flex min-w-0 flex-wrap items-center justify-end gap-[var(--vds-space-2)]'
+          ? 'group/library-toolbar relative flex min-w-max flex-1 items-center justify-end gap-[var(--space-2)] data-[compact=true]:gap-[var(--space-1)] [&>*]:shrink-0'
+          : 'group/library-toolbar flex min-w-0 flex-wrap items-center justify-end gap-[var(--space-2)]'
       }
     >
       {leading && <div className="mr-auto min-w-0">{leading}</div>}
@@ -252,7 +252,7 @@ export function LibraryToolbar({
         <span
           ref={searchWidthRef}
           aria-hidden="true"
-          className="pointer-events-none invisible absolute left-0 top-0 h-0 w-[var(--vds-library-toolbar-search-width)]"
+          className="pointer-events-none invisible absolute left-0 top-0 h-0 w-[var(--library-toolbar-search-width)]"
         />
       )}
       {disclosureSearch ? (
@@ -264,14 +264,14 @@ export function LibraryToolbar({
                   ref={searchButtonRef}
                   variant="ghost"
                   size="sm"
-                  className="!text-[var(--vds-icon-outline-default)] aria-expanded:invisible"
+                  className="!text-[var(--icon-outline-default)] aria-expanded:invisible"
                   label={placeholder}
                   icon={<Search />}
                 />
               </PopoverTrigger>
               <PopoverContent align="end" aria-label={placeholder}>
                 <SearchBox
-                  containerClassName="w-[var(--vds-library-toolbar-search-width)]"
+                  containerClassName="w-[var(--library-toolbar-search-width)]"
                   aria-label={placeholder}
                   placeholder={placeholder}
                   value={query}
@@ -287,7 +287,7 @@ export function LibraryToolbar({
                 ref={searchButtonRef}
                 variant="ghost"
                 size="sm"
-                className="col-start-1 row-start-1 !text-[var(--vds-icon-outline-default)] aria-expanded:invisible"
+                className="col-start-1 row-start-1 !text-[var(--icon-outline-default)] aria-expanded:invisible"
                 aria-expanded={expanded}
                 aria-controls={searchId}
                 label={placeholder}
@@ -299,11 +299,11 @@ export function LibraryToolbar({
                 inert={!expanded}
                 aria-hidden={!expanded}
                 data-open={expanded}
-                className="col-start-1 row-start-1 w-0 overflow-hidden transition-[width] duration-[var(--vds-duration-normal)] ease-[var(--vds-ease-standard)] data-[open=true]:w-[var(--vds-library-toolbar-search-width)] motion-reduce:transition-none"
+                className="col-start-1 row-start-1 w-0 overflow-hidden transition-[width] duration-[var(--duration-normal)] ease-[var(--ease-standard)] data-[open=true]:w-[var(--library-toolbar-search-width)] motion-reduce:transition-none"
               >
                 <SearchBox
                   ref={searchInputRef}
-                  containerClassName="w-[var(--vds-library-toolbar-search-width)]"
+                  containerClassName="w-[var(--library-toolbar-search-width)]"
                   aria-label={placeholder}
                   placeholder={placeholder}
                   value={query}
@@ -320,7 +320,7 @@ export function LibraryToolbar({
           autoFocus={!searchVisible}
           containerClassName={
             searchVisible
-              ? 'min-w-0 flex-1 max-w-[var(--vds-library-output-search-width)]'
+              ? 'min-w-0 flex-1 max-w-[var(--library-output-search-width)]'
               : 'min-w-0 flex-1'
           }
           aria-label={placeholder}
@@ -334,7 +334,7 @@ export function LibraryToolbar({
       ) : (
         <IconButton
           variant="outline"
-          className="!text-[var(--vds-icon-outline-default)]"
+          className="!text-[var(--icon-outline-default)]"
           label={placeholder}
           icon={<Search />}
           onClick={() => setExpanded(true)}
@@ -385,9 +385,7 @@ export function LibraryFilter({
           <span className="min-w-0 truncate">{label}</span>
           <Funnel
             className={
-              value
-                ? '!text-[var(--vds-brand-text-primary)]'
-                : '!text-[var(--vds-icon-fill-default)]'
+              value ? '!text-[var(--brand-text-primary)]' : '!text-[var(--icon-fill-default)]'
             }
           />
         </Button>
@@ -431,7 +429,7 @@ export function LibraryGridRow({
   return (
     <div
       className={[
-        'lit-row relative grid min-w-[var(--literature-grid-width)] library-narrow:min-w-[max(var(--vds-library-table-narrow-min-width),var(--literature-grid-width))] items-center min-h-[var(--vds-library-row-height)] text-[length:var(--vds-font-body-lv2)] border-b border-[var(--vds-divider-default)] cursor-default bg-[var(--vds-bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)] hover:bg-[var(--vds-bg-gray-hover)] [[data-theme=dark]_&]:hover:bg-[var(--vds-bg-gray-hover)] [&.is-focused]:bg-[var(--vds-bg-gray-hover)] [[data-theme=dark]_&]:[&.is-focused]:bg-[var(--vds-bg-gray-hover)] [&.is-selected]:bg-[var(--vds-brand-light-bg-default)] [[data-theme=dark]_&]:[&.is-selected]:bg-[var(--vds-brand-light-bg-default)] [&>span]:px-[calc(var(--vds-library-table-cell-padding-inline)+var(--vds-space-2)*2+var(--vds-border-width-1))] [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap',
+        'lit-row relative grid min-w-[var(--literature-grid-width)] library-narrow:min-w-[max(var(--library-table-narrow-min-width),var(--literature-grid-width))] items-center min-h-[var(--library-row-height)] text-[length:var(--font-body-lv2)] border-b border-[var(--divider-default)] cursor-default bg-[var(--bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--bg-page)] hover:bg-[var(--bg-gray-hover)] [[data-theme=dark]_&]:hover:bg-[var(--bg-gray-hover)] [&.is-focused]:bg-[var(--bg-gray-hover)] [[data-theme=dark]_&]:[&.is-focused]:bg-[var(--bg-gray-hover)] [&.is-selected]:bg-[var(--brand-light-bg-default)] [[data-theme=dark]_&]:[&.is-selected]:bg-[var(--brand-light-bg-default)] [&>span]:px-[calc(var(--library-table-cell-padding-inline)+var(--space-2)*2+var(--border-width-1))] [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap',
         className,
       ]
         .filter(Boolean)
@@ -448,7 +446,7 @@ export function LibraryGridHeader({
   return (
     <div
       className={[
-        'lit-table-head sticky top-0 z-[var(--vds-z-local-top)] h-[var(--vds-library-header-height)] relative grid min-w-[var(--literature-grid-width)] library-narrow:min-w-[max(var(--vds-library-table-narrow-min-width),var(--literature-grid-width))] items-center border-b border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-hover)] text-[var(--vds-text-tertiary)] text-[length:var(--vds-font-body-lv2)] [&>span]:px-[var(--vds-library-table-cell-padding-inline)] [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap',
+        'lit-table-head sticky top-0 z-[var(--z-local-top)] h-[var(--library-header-height)] relative grid min-w-[var(--literature-grid-width)] library-narrow:min-w-[max(var(--library-table-narrow-min-width),var(--literature-grid-width))] items-center border-b border-[var(--divider-default)] bg-[var(--bg-gray-hover)] text-[var(--text-tertiary)] text-[length:var(--font-body-lv2)] [&>span]:px-[var(--library-table-cell-padding-inline)] [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap',
         className,
       ]
         .filter(Boolean)

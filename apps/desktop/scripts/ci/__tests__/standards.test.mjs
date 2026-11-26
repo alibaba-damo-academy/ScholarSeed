@@ -17,7 +17,7 @@ const ROOT_PACKAGE = JSON.parse(readFileSync(new URL('package.json', REPOSITORY_
 const ROOT_LOCK = JSON.parse(readFileSync(new URL('package-lock.json', REPOSITORY_ROOT), 'utf8'))
 
 test('Tailwind entry directives are not handwritten style rules', () => {
-  assert.deepEqual(cssDebtErrors([['frame.css', "@import 'tailwindcss' source(none); @source './frame.ts';"]], {}), [])
+  assert.deepEqual(cssDebtErrors([['frame.css', "@import 'tailwindcss' source(none); @source './frame.ts'; @source not './archive';"]], {}), [])
 })
 
 test('Tailwind directives do not exempt owned rules, arbitrary imports or apply', () => {
@@ -51,12 +51,12 @@ test('resource tree depth uses custom properties without relaxing visual inline 
   const source = readFileSync(new URL('src/renderer/src/features/resources/Listing.tsx', DESKTOP_ROOT), 'utf8')
   assert.equal(classifyStyleSource(source, 'Listing.tsx').visualInlineStyle, 0)
   assert.equal(classifyStyleSource(`
-    const row = <div style={{ '--vds-library-tree-depth': depth }} />
+    const row = <div style={{ '--library-tree-depth': depth }} />
   `, 'fixture.tsx').visualInlineStyle, 0)
   for (const source of [
     `const row = <div style={{ paddingLeft: '12px' }} />`,
     `const row = <div style={{ paddingLeft: offset }} />`,
-    `const row = <div style={{ color: 'var(--vds-text-primary)' }} />`,
+    `const row = <div style={{ color: 'var(--text-primary)' }} />`,
   ]) {
     assert.equal(classifyStyleSource(source, 'fixture.tsx').visualInlineStyle, 1)
   }
@@ -143,7 +143,7 @@ test('style classifier ignores comments, permits geometry and detects visual lit
     const geometry = <div style={{ width, left }} />
     const visual = <div className="text-red-500" style={{ color: '#fff' }} />
   `, 'fixture.tsx'), { rawColor: 1, fixedTailwindColor: 1, visualInlineStyle: 1 })
-  assert.deepEqual(classifyStyleSource('/* #fff */ .x { color: #000; background: var(--vds-bg); }', 'fixture.css'), { rawColor: 1, fixedTailwindColor: 0, visualInlineStyle: 0 })
+  assert.deepEqual(classifyStyleSource('/* #fff */ .x { color: #000; background: var(--bg); }', 'fixture.css'), { rawColor: 1, fixedTailwindColor: 0, visualInlineStyle: 0 })
 })
 
 // WCAG relative luminance. Token evidence supplements real browser acceptance.
@@ -162,7 +162,7 @@ test('brand text contrast covers light, explicit dark and system dark states', (
   css.walkRules((rule) => {
     const values = new Map()
     rule.each((node) => { if (node.type === 'decl') values.set(node.prop, node.value) })
-    if (values.has('--vds-brand-bg-default')) contexts.push(values)
+    if (values.has('--brand-bg-default')) contexts.push(values)
   })
   assert.equal(contexts.length, 3, 'light plus both dark branches')
   function resolve(values, name, seen = new Set()) {
@@ -176,9 +176,9 @@ test('brand text contrast covers light, explicit dark and system dark states', (
   for (const [index, overrides] of contexts.entries()) {
     const values = new Map([...contexts[0], ...overrides])
     for (const [background, foreground] of [
-      ['--vds-brand-bg-default', '--vds-text-on-brand'],
-      ['--vds-brand-bg-hover', '--vds-text-on-brand-hover'],
-      ['--vds-brand-bg-active', '--vds-text-on-brand-active']
+      ['--brand-bg-default', '--text-on-brand'],
+      ['--brand-bg-hover', '--text-on-brand-hover'],
+      ['--brand-bg-active', '--text-on-brand-active']
     ]) {
       const a = luminance(resolve(values, background))
       const b = luminance(resolve(values, foreground))
@@ -193,8 +193,8 @@ test('carousel indicator colors belong to the design owner without changing thei
   const theme = postcss.parse(readFileSync(new URL('../../../src/renderer/src/design/theme.css', import.meta.url), 'utf8'))
   const styles = postcss.parse(readFileSync(new URL('../../../src/renderer/src/styles.css', import.meta.url), 'utf8'))
   for (const [name, value] of [
-    ['--vds-carousel-indicator-track', 'var(--vds-fill-5)'],
-    ['--vds-carousel-indicator-value', 'var(--vds-brand-bg-default)']
+    ['--carousel-indicator-track', 'var(--fill-5)'],
+    ['--carousel-indicator-value', 'var(--brand-bg-default)']
   ]) {
     const definitions = []
     theme.walkDecls(name, declaration => definitions.push(declaration))
@@ -207,23 +207,23 @@ test('carousel indicator colors belong to the design owner without changing thei
 
 test('token closure rejects missing names while permitting local properties and explicit fallbacks', () => {
   assert.deepEqual(unresolvedTokens([
-    ['tokens.css', ':root { --vds-surface: var(--vds-missing); }'],
-    ['Control.tsx', "'[--vds-local:var(--vds-surface)] bg-[var(--vds-local)] text-[var(--vds-optional,inherit)]'"]
-  ]), [{ path: 'tokens.css', token: '--vds-missing' }])
+    ['tokens.css', ':root { --surface: var(--missing); }'],
+    ['Control.tsx', "'[--local:var(--surface)] bg-[var(--local)] text-[var(--optional,inherit)]'"]
+  ]), [{ path: 'tokens.css', token: '--missing' }])
 })
 
 
 test('foundation CSS permits tokens and keyframes but rejects owned selectors and apply', () => {
-  assert.deepEqual(foundationCssErrors(":root { --vds-size: 4px; color-scheme: light; } @keyframes spin { to { transform: rotate(360deg); } }", 'design.css'), [])
-  assert.deepEqual(foundationCssErrors('@media (prefers-color-scheme: dark) { :root:not([data-theme]):not(.light) { --vds-color: black; } }', 'design.css'), [])
-  assert.ok(foundationCssErrors(':root .panel { --vds-color: black; }', 'design.css').some((error) => error.includes('owned selector')))
+  assert.deepEqual(foundationCssErrors(":root { --size: 4px; color-scheme: light; } @keyframes spin { to { transform: rotate(360deg); } }", 'design.css'), [])
+  assert.deepEqual(foundationCssErrors('@media (prefers-color-scheme: dark) { :root:not([data-theme]):not(.light) { --color: black; } }', 'design.css'), [])
+  assert.ok(foundationCssErrors(':root .panel { --color: black; }', 'design.css').some((error) => error.includes('owned selector')))
   assert.ok(foundationCssErrors('.panel { display: flex; }', 'design.css').some((error) => error.includes('owned selector')))
   assert.ok(foundationCssErrors(':root { padding: 4px; }', 'design.css').some((error) => error.includes('non-foundation')))
   assert.ok(foundationCssErrors('.panel { @apply flex; }', 'design.css').some((error) => error.includes('@apply')))
 })
 
 test('CSS identities allow old rules and deletions, reject replacement and new files', () => {
-  const source = '.legacy { display: flex; color: var(--vds-text-primary); }'
+  const source = '.legacy { display: flex; color: var(--text-primary); }'
   const baseline = { 'old.css': cssInventory(source) }
   assert.deepEqual(cssDebtErrors([['old.css', `/* comment */ ${source}`]], baseline), [])
   const multiline = '.legacy,\n.other { display: flex; }'
@@ -238,9 +238,12 @@ test('CSS identities allow old rules and deletions, reject replacement and new f
 
 test('CSS vendor exception requires metadata and exact container-scoped selector', () => {
   const exception = {path:'editor.css',scope:'.integration',selector:'.integration .vendor-text',library:'vendor',reason:'generated DOM has no className API',verification:'open editor and check text selection'}
-  assert.deepEqual(cssDebtErrors([['editor.css', '.integration .vendor-text { color: var(--vds-text-primary); }']], {}, [exception]), [])
+  assert.deepEqual(cssDebtErrors([['editor.css', '.integration .vendor-text { color: var(--text-primary); }']], {}, [exception]), [])
   assert.match(cssDebtErrors([['editor.css', '.integration .toolbar { display: flex; }']], {}, [exception]).join('\n'), /Tailwind/)
   assert.match(validateCssExceptions([{...exception, selector:'.integration .vendor-text, body'}]).join('\n'), /scope/)
+  const dataScope = { ...exception, scope: '[data-chart]', selector: '[data-chart] .vendor-legend' }
+  assert.deepEqual(validateCssExceptions([dataScope]), [])
+  assert.match(validateCssExceptions([{ ...dataScope, selector: '[data-chart-other] .vendor-legend' }]).join('\n'), /scope/)
   assert.match(validateCssExceptions([{...exception, reason:''}]).join('\n'), /reason/)
   assert.match(cssDebtErrors([['editor.css', '.integration .vendor-text { @apply flex; }']], {}, [exception]).join('\n'), /@apply/)
   assert.match(cssDebtErrors([['editor.css', '.integration .vendor-text { .toolbar { display: flex; } }']], {}, [exception]).join('\n'), /Tailwind/)

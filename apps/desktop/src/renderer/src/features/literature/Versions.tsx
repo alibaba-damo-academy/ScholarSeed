@@ -36,9 +36,9 @@ import {
 } from './api'
 import { PreviewPointTitle } from './Preview'
 
-const VERSION_STACK = 'grid gap-[var(--vds-space-2)]'
-const VERSION_ACTIONS = 'flex flex-wrap items-center gap-[var(--vds-space-2)]'
-const VERSION_MUTED = 'text-[var(--vds-text-secondary)]'
+const VERSION_STACK = 'grid gap-[var(--space-2)]'
+const VERSION_ACTIONS = 'flex flex-wrap items-center gap-[var(--space-2)]'
+const VERSION_MUTED = 'text-[var(--text-secondary)]'
 const CHECK_MESSAGES = {
   found: 'versions.checkState.found',
   unavailable: 'versions.checkState.unavailable',
@@ -142,13 +142,18 @@ export function LiteratureVersions({
       .then((saved) => {
         if (!live) return
         if (saved) setPreview({ key: previewKey, summary: saved })
-        else setPreview((current) => current?.key === previewKey && current.summary.saved ? undefined : current)
+        else
+          setPreview((current) =>
+            current?.key === previewKey && current.summary.saved ? undefined : current
+          )
       })
       .catch(() => undefined)
       .finally(() => {
         if (live) setLookupKey(previewKey)
       })
-    return () => { live = false }
+    return () => {
+      live = false
+    }
   }, [canPreview, item.id, language, open, previewKey, source, target])
 
   function resetComparison(): void {
@@ -198,7 +203,9 @@ export function LiteratureVersions({
       const refreshed = await getLiterature(item.id, projectId ?? undefined)
       remote = availableVersions(refreshed).find(
         (version) =>
-          version.role === 'version' && version.version_identifier && !isAttachmentAvailable(version)
+          version.role === 'version' &&
+          version.version_identifier &&
+          !isAttachmentAvailable(version)
       )
       if (!remote) {
         await onChange()
@@ -222,11 +229,11 @@ export function LiteratureVersions({
       ]) ?? []),
     ].some((reference) => reference.record_target.subject_id === source)
   )
-  const summaryText = summary && (
-    summary.state === 'changed'
+  const summaryText =
+    summary &&
+    (summary.state === 'changed'
       ? t('versions.summary.generationFailed')
-      : t(SUMMARY_MESSAGES[summary.state])
-  )
+      : t(SUMMARY_MESSAGES[summary.state]))
   const versionLabel = (version: LiteratureAttachmentSummary): string =>
     version.role === 'primary' ? t('versions.currentVersion', { name: version.name }) : version.name
 
@@ -249,14 +256,20 @@ export function LiteratureVersions({
         <DialogPortal>
           <DialogContent
             data-testid="literature-version-dialog"
-            className="max-h-[var(--vds-library-relation-dialog-max-height)] overflow-y-auto sm:max-w-[var(--vds-sheet-side-width)]"
+            className="max-h-[var(--library-relation-dialog-max-height)] overflow-y-auto sm:max-w-[var(--sheet-side-width)]"
           >
             <DialogHeader>
               <div className={VERSION_ACTIONS}>
                 <DialogTitle>{t('versions.title')}</DialogTitle>
-                {pending && <Badge size="sm" tone="success">{t('versions.newVersion')}</Badge>}
+                {pending && (
+                  <Badge size="sm" tone="success">
+                    {t('versions.newVersion')}
+                  </Badge>
+                )}
               </div>
-              <DialogDescription className="wrap-anywhere">{t('versions.description')}</DialogDescription>
+              <DialogDescription className="wrap-anywhere">
+                {t('versions.description')}
+              </DialogDescription>
             </DialogHeader>
             <div className={VERSION_STACK}>
               <div className={VERSION_ACTIONS}>
@@ -343,7 +356,9 @@ export function LiteratureVersions({
                       ))}
                     </SelectContent>
                   </Select>
-                  {downloadableTarget && <p className={VERSION_MUTED}>{t('versions.metadataOnly')}</p>}
+                  {downloadableTarget && (
+                    <p className={VERSION_MUTED}>{t('versions.metadataOnly')}</p>
+                  )}
                   {versions.length > 1 ? (
                     <label className={VERSION_STACK}>
                       {t('versions.source')}
@@ -377,7 +392,13 @@ export function LiteratureVersions({
                       disabled={busy || checkingSaved || !canPreview}
                       onClick={() =>
                         void run(async () => {
-                          const result = await compareLiteratureVersion(item.id, source, target, language, summary?.saved)
+                          const result = await compareLiteratureVersion(
+                            item.id,
+                            source,
+                            target,
+                            language,
+                            summary?.saved
+                          )
                           setPreview({ key: previewKey, summary: result })
                         })
                       }
@@ -388,15 +409,19 @@ export function LiteratureVersions({
                       size="sm"
                       variant="secondary"
                       disabled={busy || checkingSaved || !canPreview}
-                      onClick={() => void run(async () => {
-                        if (!origin || !destination) return
-                        const comparison = summary?.sections || summary?.state === 'unchanged'
-                          ? summary
-                          : await compareLiteratureVersion(item.id, source, target, language)
-                        setPreview({ key: previewKey, summary: comparison })
-                        if (await onOpenComparison(origin, destination, comparison)) setOpen(false)
-                        else setError(true)
-                      })}
+                      onClick={() =>
+                        void run(async () => {
+                          if (!origin || !destination) return
+                          const comparison =
+                            summary?.sections || summary?.state === 'unchanged'
+                              ? summary
+                              : await compareLiteratureVersion(item.id, source, target, language)
+                          setPreview({ key: previewKey, summary: comparison })
+                          if (await onOpenComparison(origin, destination, comparison))
+                            setOpen(false)
+                          else setError(true)
+                        })
+                      }
                     >
                       {t('versions.compareSideBySide')}
                     </Button>
@@ -408,13 +433,12 @@ export function LiteratureVersions({
               {summary ? (
                 <section
                   className={
-                    VERSION_STACK +
-                    ' border-t border-[var(--vds-divider-default)] pt-[var(--vds-space-3)]'
+                    VERSION_STACK + ' border-t border-[var(--divider-default)] pt-[var(--space-3)]'
                   }
                   data-testid="literature-version-preview"
                 >
                   <div className={VERSION_ACTIONS}>
-                    <h3 className="font-[var(--vds-fw-medium)]">{t('versions.summary.title')}</h3>
+                    <h3 className="font-[var(--fw-medium)]">{t('versions.summary.title')}</h3>
                     {summary.state === 'changed' && Boolean(summary.sections?.length) && (
                       <Badge tone={summary.impact === 'extension' ? 'brand' : 'neutral'}>
                         {t(IMPACT_LABELS[summary.impact])}
@@ -423,7 +447,7 @@ export function LiteratureVersions({
                   </div>
                   {summary.sections?.length ? (
                     <ol
-                      className="grid list-decimal gap-[var(--vds-space-3)] pl-[var(--vds-space-5)]"
+                      className="grid list-decimal gap-[var(--space-3)] pl-[var(--space-5)]"
                       data-testid="literature-version-preview-text"
                     >
                       {summary.sections.map(({ title, sentences, category }) => (

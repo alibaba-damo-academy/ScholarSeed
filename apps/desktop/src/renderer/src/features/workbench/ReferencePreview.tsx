@@ -115,33 +115,31 @@ export function BibliographyCard({
         ) : failed ? (
           <p role="status">{t('bibliography.failed')}</p>
         ) : (
-          <div className="grid min-w-0 gap-[var(--vds-space-2)] [overflow-wrap:anywhere]">
+          <div className="grid min-w-0 gap-[var(--space-2)] [overflow-wrap:anywhere]">
             {url ? (
               <Button
                 unstyled
-                className={`${CITATION_PREVIEW_TITLE_CLASS} w-full whitespace-normal leading-[var(--vds-lh-body-lv2)] hover:text-[var(--vds-brand-text-primary)] hover:underline focus-visible:ring-2 focus-visible:ring-[var(--vds-brand-text-primary)]`}
+                className={`${CITATION_PREVIEW_TITLE_CLASS} w-full whitespace-normal leading-[var(--lh-body-lv2)] hover:text-[var(--brand-text-primary)] hover:underline focus-visible:ring-2 focus-visible:ring-[var(--brand-text-primary)]`}
                 onClick={() => onOpen(url)}
               >
                 {title}
               </Button>
             ) : (
-              <p className={`${CITATION_PREVIEW_TITLE_CLASS} m-0 leading-[var(--vds-lh-body-lv2)]`}>
+              <p className={`${CITATION_PREVIEW_TITLE_CLASS} m-0 leading-[var(--lh-body-lv2)]`}>
                 {title}
               </p>
             )}
             {metadata ? (
-              <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-[var(--vds-space-3)] gap-y-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)]">
-                <dt className="text-[var(--vds-text-secondary)]">{t('bibliography.authors')}</dt>
+              <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-[var(--space-3)] gap-y-[var(--space-1)] text-[length:var(--font-body-lv1)]">
+                <dt className="text-[var(--text-secondary)]">{t('bibliography.authors')}</dt>
                 <dd className="m-0">{metadata.authors || t('bibliography.missing')}</dd>
-                <dt className="text-[var(--vds-text-secondary)]">{t('bibliography.year')}</dt>
+                <dt className="text-[var(--text-secondary)]">{t('bibliography.year')}</dt>
                 <dd className="m-0">{metadata.year || t('bibliography.missing')}</dd>
-                <dt className="text-[var(--vds-text-secondary)]">
-                  {t('bibliography.publication')}
-                </dt>
+                <dt className="text-[var(--text-secondary)]">{t('bibliography.publication')}</dt>
                 <dd className="m-0">{metadata.publication || t('bibliography.missing')}</dd>
               </dl>
             ) : (
-              <p className="m-0 text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+              <p className="m-0 text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
                 {t('bibliography.unstructured')}
               </p>
             )}

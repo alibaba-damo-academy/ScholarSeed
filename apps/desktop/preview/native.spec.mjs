@@ -1799,7 +1799,7 @@ test('native scene selection uses overlay and reveals copy on hover or focus', a
   await expect(row).toHaveAttribute('aria-current', 'page')
   await controls.getByRole('heading', { name: zh.title, exact: true }).hover()
   await expect(tools).toHaveCSS('opacity', '0')
-  await expect(row).toHaveCSS('background-color', await row.evaluate(element => getComputedStyle(element).getPropertyValue('--vds-other-overlay-2').trim()))
+  await expect(row).toHaveCSS('background-color', await row.evaluate(element => getComputedStyle(element).getPropertyValue('--other-overlay-2').trim()))
   await controls.screenshot({ path: testInfo.outputPath('scene-selected-overlay.png') })
   await row.hover()
   await expect(tools).toHaveCSS('opacity', '1')
@@ -2244,7 +2244,7 @@ test('native failure evidence captures rendered surfaces without showing hidden 
   expect((await nativeEvidenceSurfaces()).find(surface => surface.role === 'controls').viewVisible).toBe(false)
 })
 
-test('native color management compares both themes independently and gives principles cards an overlay surface', {
+test('native variable management switches five tabs and isolates its theme, and principles cards have an overlay surface', {
   annotation: [MATERIALS_INITIAL_TARGET],
 }, async ({}, testInfo) => {
   const entry = controls.getByTestId('preview-materials-colors')
@@ -2254,27 +2254,52 @@ test('native color management compares both themes independently and gives princ
   await controls.keyboard.press('Enter')
   await expect(product.getByTestId('color-management')).toBeVisible()
   await expect(controls.getByTestId('preview-materials-colors')).toHaveAttribute('aria-current', 'page')
-  const row = product.getByTestId('color---vds-text-primary')
-  const value = row.locator('[data-color-theme=light] [data-color-value]')
-  const darkValue = row.locator('[data-color-theme=dark] [data-color-value]')
-  await expect(product.getByTestId('colors-text').getByRole('columnheader')).toHaveText([zh.colorsVariable, `${zh.light} · ${zh.colorsValue}`, `${zh.dark} · ${zh.colorsValue}`])
-  await expect(row.getByRole('cell').nth(1)).toContainText('--vds-text-9')
+  const row = product.getByTestId('color---text-primary')
+  const value = row.locator('[data-color-value]')
+  const shadow = product.getByTestId('color---shadow-1-center').locator('[data-color-value]')
+  await expect(product.getByRole('table', { name: zh.colorsText, exact: true }).getByRole('columnheader')).toHaveText([zh.colorsVariable, zh.colorsBase, zh.tokensLightValue, zh.colorsUsage])
+  await expect(row.getByRole('cell').nth(1)).toContainText('--text-9')
   await expect(product.getByTestId('colors-palette')).toHaveCount(0)
   const light = await value.innerText()
-  const dark = await darkValue.innerText()
-  expect(dark).not.toBe(light)
-  expect(light).toBe(await product.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--vds-text-primary').trim()))
+  const lightShadow = await shadow.innerText()
+  expect(light).toBe(await product.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--text-primary').trim()))
   await product.screenshot({ path: testInfo.outputPath('colors-light.png') })
   await controls.screenshot({ path: testInfo.outputPath('colors-navigation-light.png') })
+  await expect(product.getByRole('tab')).toHaveCount(5)
+  await expect(product.getByRole('tablist', { name: zh.materialsColors })).toHaveCSS('overflow-x', 'visible')
+  for (const [label, token] of [[zh.tokensSpace, 'space-1'], [zh.tokensTypography, 'font-title'], [zh.tokensRadius, 'radius-4'], [zh.tokensIcon, 'icon-6']]) {
+    await product.getByRole('tab', { name: label, exact: true }).click()
+    await expect(product.getByTestId('color---' + token)).toBeVisible()
+  }
+  const hostTheme = await product.locator('html').getAttribute('data-theme')
+  await product.getByRole('button', { name: zh.dark, exact: true }).click()
+  await expect(product.getByRole('tab', { name: zh.tokensIcon })).toHaveAttribute('aria-selected', 'true')
+  expect(await product.locator('html').getAttribute('data-theme')).toBe(hostTheme)
+  await product.getByRole('tab', { name: zh.tokensColor, exact: true }).click()
+  const dark = await value.innerText()
+  expect(dark).not.toBe(light)
+  expect(await shadow.innerText()).not.toBe(lightShadow)
   const search = product.getByRole('searchbox', { name: zh.colorsSearch })
-  await search.fill('--vds-text-primary')
+  await search.fill('--shadow-3')
+  const shadowSwatch = product.getByTestId('color---shadow-3-down').getByRole('cell').first().locator('span[style]')
+  await expect(shadowSwatch.locator('..')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  await expect(shadowSwatch).toHaveCSS('box-shadow', 'rgba(0, 0, 0, 0.5) 0px 10px 18px 0px')
+  await product.screenshot({ path: testInfo.outputPath('shadow-samples-dark.png') })
+  await search.clear()
+  await product.getByRole('tab', { name: zh.tokensRadius, exact: true }).click()
+  const radiusSwatch = product.getByTestId('color---radius-12').getByRole('cell').first().locator('span[style]')
+  expect((await radiusSwatch.boundingBox()).width).toBe(28)
+  await expect(radiusSwatch).toHaveCSS('border-radius', '24px')
+  await product.screenshot({ path: testInfo.outputPath('radius-samples-dark.png') })
+  await product.getByRole('tab', { name: zh.tokensColor, exact: true }).click()
+  await search.fill('--text-primary')
   await expect(product.getByRole('table')).toHaveCount(1)
   await expect(product.getByRole('row')).toHaveCount(2)
   await search.fill(dark)
   await expect(row).toBeVisible()
-  await search.fill('--vds-text-9')
+  await search.fill('--text-9')
   await expect(row).toBeVisible()
-  await expect(product.getByTestId('color---vds-text-9')).toHaveCount(0)
+  await expect(product.getByTestId('color---text-9')).toHaveCount(0)
   await search.fill('no-such-color-variable')
   await expect(product.getByText(zh.colorsEmpty, { exact: true })).toBeVisible()
   await search.fill('')
@@ -2286,9 +2311,8 @@ test('native color management compares both themes independently and gives princ
     controls.getByRole('option', { name: zh.dark, exact: true }).click(),
   ])
   await expect(product.locator('html')).toHaveAttribute('data-theme', 'dark')
-  await expect(value).toHaveText(light)
-  await expect(darkValue).toHaveText(dark)
-  expect(await darkValue.innerText()).toBe(await product.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--vds-text-primary').trim()))
+  await expect(value).toHaveText(dark)
+  expect(await value.innerText()).toBe(await product.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--text-primary').trim()))
   await product.screenshot({ path: testInfo.outputPath('colors-dark.png') })
   await controls.screenshot({ path: testInfo.outputPath('colors-navigation-dark.png') })
   await controls.getByTestId('preview-materials-principles').click()
@@ -2310,6 +2334,7 @@ test('native color management compares both themes independently and gives princ
   await native.evaluate((window, minimum) => window.setSize(minimum.width, minimum.height), WORKSPACE_WINDOW_MINIMUM)
   await expect(product.getByTestId('color-management')).toBeVisible()
   expect(await product.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  expect(await product.getByRole('tablist', { name: en.materialsColors }).evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true)
   await product.screenshot({ path: testInfo.outputPath('colors-dark-english-minimum.png') })
 })
 
@@ -4980,10 +5005,10 @@ test('native scrollbar thumbs keep token colors and geometry in both themes', as
         global: describe(root), editor: describe(viewport),
         scrollbar: getComputedStyle(viewport, '::-webkit-scrollbar').width,
         expected: {
-          color: token('--vds-scrollbar-thumb').replaceAll(' ', ''),
-          globalBorder: token('--vds-border-width-2'), globalRadius: token('--vds-radius-3'),
-          editorBorder: token('--vds-border-width-3'), editorRadius: token('--vds-radius-4'),
-          scrollbar: token('--vds-space-3'),
+          color: token('--scrollbar-thumb').replaceAll(' ', ''),
+          globalBorder: token('--border-width-2'), globalRadius: token('--radius-3'),
+          editorBorder: token('--border-width-3'), editorRadius: token('--radius-4'),
+          scrollbar: token('--space-3'),
         },
         scrollHeight: viewport.scrollHeight, clientHeight: viewport.clientHeight,
       }

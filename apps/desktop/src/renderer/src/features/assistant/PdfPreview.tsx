@@ -94,8 +94,8 @@ export function GeneratedPdf({
       aria-label={t('artifactEntry.openName', { name: artifact.name })}
       className={
         large
-          ? 'flex max-h-[var(--vds-preview-content-max-height)] w-full items-center justify-center overflow-hidden rounded-[var(--vds-radius-4)] bg-[var(--vds-surface-muted)]'
-          : 'flex aspect-square w-full items-center justify-center overflow-hidden rounded-[var(--vds-radius-4)] bg-[var(--vds-surface-muted)]'
+          ? 'flex max-h-[var(--preview-content-max-height)] w-full items-center justify-center overflow-hidden rounded-[var(--radius-4)] bg-[var(--surface-muted)]'
+          : 'flex aspect-square w-full items-center justify-center overflow-hidden rounded-[var(--radius-4)] bg-[var(--surface-muted)]'
       }
     >
       {state === 'loading' && <Spinner />}
@@ -105,7 +105,7 @@ export function GeneratedPdf({
         hidden={state !== 'ready'}
         className={
           large
-            ? 'max-h-[var(--vds-preview-content-max-height)] max-w-full object-contain'
+            ? 'max-h-[var(--preview-content-max-height)] max-w-full object-contain'
             : 'h-full w-full object-contain'
         }
       />

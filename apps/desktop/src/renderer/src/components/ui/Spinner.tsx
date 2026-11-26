@@ -44,14 +44,14 @@ export function LoadingFallback({ className }: { className?: string }): React.JS
   return (
     <div
       className={cx(
-        'flex flex-col items-center justify-center gap-[var(--vds-space-2)] text-center [font-family:var(--vds-font-main)] text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]',
+        'flex flex-col items-center justify-center gap-[var(--space-2)] text-center [font-family:var(--font-main)] text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]',
         className
       )}
       role="status"
     >
       <Spinner
         aria-hidden="true"
-        className="text-[var(--vds-text-secondary)] motion-reduce:animate-none"
+        className="text-[var(--text-secondary)] motion-reduce:animate-none"
       />
       <span>{t('loadingFallback')}</span>
     </div>
@@ -73,7 +73,7 @@ export function Skeleton({
   return (
     <span
       className={cx(
-        'vds-skeleton relative block overflow-hidden [border-radius:var(--vds-radius-3)] [background:var(--vds-other-overlay-2)] after:absolute after:[inset:0] after:[background:linear-gradient(90deg,transparent,var(--vds-other-white-overlay-1),transparent)] after:content-[""] after:animate-[vds-skeleton-shimmer_1.4s_var(--vds-ease-standard)_infinite]',
+        'vds-skeleton relative block overflow-hidden [border-radius:var(--radius-3)] [background:var(--other-overlay-2)] after:absolute after:[inset:0] after:[background:linear-gradient(90deg,transparent,var(--other-white-overlay-1),transparent)] after:content-[""] after:animate-[vds-skeleton-shimmer_1.4s_var(--ease-standard)_infinite]',
         className
       )}
       style={{ height, width, ...style }}

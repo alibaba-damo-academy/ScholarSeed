@@ -99,7 +99,7 @@ export function Vault({ bridge }: { bridge: VaultViewBridge }): React.JSX.Elemen
   return (
     <I18nextProvider i18n={localization}>
       <main
-        className="grid h-screen place-items-center overflow-auto bg-[var(--vds-bg-primary)] p-[var(--vds-space-6)] text-[var(--vds-text-primary)]"
+        className="grid h-screen place-items-center overflow-auto bg-[var(--bg-primary)] p-[var(--space-6)] text-[var(--text-primary)]"
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
             event.preventDefault()
@@ -108,7 +108,7 @@ export function Vault({ bridge }: { bridge: VaultViewBridge }): React.JSX.Elemen
         }}
       >
         <Card
-          className="grid w-full max-w-lg gap-[var(--vds-space-4)]"
+          className="grid w-full max-w-lg gap-[var(--space-4)]"
           data-testid="vault-protected-prompt"
         >
           <div>
@@ -126,7 +126,7 @@ export function Vault({ bridge }: { bridge: VaultViewBridge }): React.JSX.Elemen
               event.preventDefault()
               void submit()
             }}
-            className="grid gap-[var(--vds-space-4)]"
+            className="grid gap-[var(--space-4)]"
           >
             {seed.intent !== 'reset' && (
               <>
@@ -157,7 +157,7 @@ export function Vault({ bridge }: { bridge: VaultViewBridge }): React.JSX.Elemen
                     onChange={(event) => setConfirmation(event.target.value)}
                   />
                 )}
-                <p className="text-[var(--vds-text-secondary)]">
+                <p className="text-[var(--text-secondary)]">
                   {t('vault.budget', {
                     minimum: seed.minimumCodepoints,
                     maximum: seed.passwordBytes,
@@ -166,11 +166,11 @@ export function Vault({ bridge }: { bridge: VaultViewBridge }): React.JSX.Elemen
               </>
             )}
             {error && (
-              <p role="alert" className="text-[var(--vds-error-text-primary)]">
+              <p role="alert" className="text-[var(--error-text-primary)]">
                 {t(VAULT_ERROR_KEYS[error])}
               </p>
             )}
-            <div className="flex flex-wrap gap-[var(--vds-space-2)]">
+            <div className="flex flex-wrap gap-[var(--space-2)]">
               <Button type="button" variant="ghost" onClick={cancel}>
                 {t('vault.cancel')}
               </Button>

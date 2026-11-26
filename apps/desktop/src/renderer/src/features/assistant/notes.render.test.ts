@@ -35,7 +35,7 @@ test('annotation recall keeps hover/edit isolation, exact geometry, five lines a
     .toEqual([388, 104])
   const shadow = await surface.evaluate((element) => {
     const probe = document.createElement('span')
-    probe.style.boxShadow = 'var(--vds-shadow-aidialog-2)'
+    probe.style.boxShadow = 'var(--shadow-aidialog-2)'
     element.append(probe)
     const value = getComputedStyle(probe).boxShadow
     probe.remove()

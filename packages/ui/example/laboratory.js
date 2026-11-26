@@ -145,7 +145,7 @@ class Boundary extends React.Component {
           "pre",
           {
             className:
-              "whitespace-pre-wrap break-words text-[var(--vds-text-error)]",
+              "whitespace-pre-wrap break-words text-[var(--text-error)]",
             "data-demo-error": this.props.name,
           },
           this.state.error,
@@ -176,7 +176,7 @@ function Laboratory({ state, onAction }) {
     "section",
     {
       "data-demo-sample": name,
-      className: "grid min-w-0 gap-[var(--vds-conversation-block-gap)]",
+      className: "grid min-w-0 gap-[var(--conversation-block-gap)]",
     },
     el(C.Markdown, { text: narrative, math: true }),
     el(
@@ -200,7 +200,7 @@ function Laboratory({ state, onAction }) {
           {
             size: "xs",
             variant: "ghost",
-            className: "justify-self-start text-[var(--vds-text-secondary)]",
+            className: "justify-self-start text-[var(--text-secondary)]",
             "aria-label": "设计调试：" + (LABELS[name] || name),
           },
           "设计调试",
@@ -211,12 +211,12 @@ function Laboratory({ state, onAction }) {
         { className: "!border-0 !p-0" },
         el(
           UI.Card,
-          { className: "grid min-w-0 gap-[var(--vds-space-3)]" },
+          { className: "grid min-w-0 gap-[var(--space-3)]" },
           el(
             "p",
             {
               className:
-                "m-0 break-words text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]",
+                "m-0 break-words text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]",
             },
             "Conversation." +
               name +
@@ -227,7 +227,7 @@ function Laboratory({ state, onAction }) {
           el(
             "div",
             {
-              className: "flex flex-wrap items-center gap-[var(--vds-space-2)]",
+              className: "flex flex-wrap items-center gap-[var(--space-2)]",
             },
             ...["normal", "loading", "failure"].map((value) =>
               el(
@@ -584,7 +584,7 @@ function Sample({ name, mode, log }) {
     case "FileFormatIcon":
       return el(
         "div",
-        { className: "flex flex-wrap items-center gap-[var(--vds-space-2)]" },
+        { className: "flex flex-wrap items-center gap-[var(--space-2)]" },
         ...[
           "pdf",
           "md",
@@ -603,7 +603,7 @@ function Sample({ name, mode, log }) {
             "span",
             {
               key: ext,
-              className: "flex flex-wrap items-center gap-[var(--vds-space-2)]",
+              className: "flex flex-wrap items-center gap-[var(--space-2)]",
             },
             el(C.FileFormatIcon, { name: `mock.${ext}` }),
             ext,

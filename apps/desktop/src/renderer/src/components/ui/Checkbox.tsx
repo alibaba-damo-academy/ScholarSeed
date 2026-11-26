@@ -51,7 +51,7 @@ export const Checkbox = forwardRef<HTMLButtonElement, CheckboxProps>(
           checkboxStyleClassName(),
           align === 'first-line' && 'items-start',
           size === 'small' &&
-            '[--vds-checkbox-size:var(--vds-space-3)] [&_.vds-checkbox__mark]:scale-[calc(var(--vds-space-3)/var(--vds-space-4))]'
+            '[--checkbox-size:var(--space-3)] [&_.vds-checkbox__mark]:scale-[calc(var(--space-3)/var(--space-4))]'
         )}
         disabled={disabled}
         ref={ref}
@@ -69,8 +69,7 @@ export const Checkbox = forwardRef<HTMLButtonElement, CheckboxProps>(
           aria-hidden="true"
           className={cx(
             checkboxBoxClassName,
-            align === 'first-line' &&
-              'mt-[calc((var(--vds-lh-body-lv2)_-_var(--vds-checkbox-size))_/_2)]'
+            align === 'first-line' && 'mt-[calc((var(--lh-body-lv2)_-_var(--checkbox-size))_/_2)]'
           )}
         >
           <span aria-hidden="true" className={checkboxMarkClassName} />

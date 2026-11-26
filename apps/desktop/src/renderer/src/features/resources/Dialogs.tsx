@@ -71,17 +71,17 @@ export function CreateDialog(): React.JSX.Element | null {
         <DialogHeader>
           <DialogTitle>{folder ? t('panel.newFolder') : t('panel.newDocument')}</DialogTitle>
         </DialogHeader>
-        <div className="grid gap-[var(--vds-space-2)]">
+        <div className="grid gap-[var(--space-2)]">
           <Label htmlFor={inputId}>
             {label}
             <span
               aria-hidden="true"
-              className="ml-[var(--vds-space-1)] text-[var(--vds-error-text-primary)]"
+              className="ml-[var(--space-1)] text-[var(--error-text-primary)]"
             >
               *
             </span>
           </Label>
-          <div className="flex items-start gap-[var(--vds-space-2)]">
+          <div className="flex items-start gap-[var(--space-2)]">
             <div className="relative min-w-0 flex-1">
               <Input
                 id={inputId}
@@ -89,7 +89,7 @@ export function CreateDialog(): React.JSX.Element | null {
                 required
                 size="standard"
                 maxLength={RESOURCE_CREATE_NAME_LIMIT}
-                className="pr-[var(--vds-space-12)]"
+                className="pr-[var(--space-12)]"
                 data-testid="resource-name-input"
                 value={draft.value}
                 placeholder={
@@ -108,7 +108,7 @@ export function CreateDialog(): React.JSX.Element | null {
               <span
                 aria-hidden="true"
                 data-testid="resource-name-count"
-                className="pointer-events-none absolute right-[var(--vds-space-3)] top-0 flex h-[var(--vds-control-height-standard)] items-center text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-tertiary)]"
+                className="pointer-events-none absolute right-[var(--space-3)] top-0 flex h-[var(--control-height-standard)] items-center text-[length:var(--font-body-lv2)] text-[var(--text-tertiary)]"
               >
                 {draft.value.length}/{RESOURCE_CREATE_NAME_LIMIT}
               </span>
@@ -116,7 +116,7 @@ export function CreateDialog(): React.JSX.Element | null {
             {draft.suffix && (
               <span
                 data-testid="resource-name-suffix"
-                className="flex h-[var(--vds-control-height-standard)] items-center text-[var(--vds-text-secondary)]"
+                className="flex h-[var(--control-height-standard)] items-center text-[var(--text-secondary)]"
               >
                 {draft.suffix}
               </span>
@@ -357,14 +357,14 @@ export function LinkSupersedeConfirm(): React.JSX.Element | null {
           <AlertDialogDescription>{t('linkSupersede.description')}</AlertDialogDescription>
         </AlertDialogHeader>
         <div
-          className="mt-[var(--vds-resource-dialog-content-margin-top)] rounded-[var(--vds-resource-dialog-content-radius)] border border-[var(--vds-divider-default)] p-[var(--vds-resource-dialog-content-padding)]"
+          className="mt-[var(--resource-dialog-content-margin-top)] rounded-[var(--resource-dialog-content-radius)] border border-[var(--divider-default)] p-[var(--resource-dialog-content-padding)]"
           data-testid="resource-link-supersede-covered-box"
         >
-          <div className="text-[length:var(--vds-resource-dialog-title-font-size)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
+          <div className="text-[length:var(--resource-dialog-title-font-size)] font-[var(--fw-medium)] text-[var(--text-primary)]">
             {t('linkSupersede.coveredLabel', { count: pending.covered.length })}
           </div>
           <ul
-            className="mt-[var(--vds-resource-dialog-list-margin-top)] list-disc pl-[var(--vds-resource-dialog-list-padding-inline-start)] text-[length:var(--vds-resource-dialog-list-font-size)] text-[var(--vds-text-secondary)]"
+            className="mt-[var(--resource-dialog-list-margin-top)] list-disc pl-[var(--resource-dialog-list-padding-inline-start)] text-[length:var(--resource-dialog-list-font-size)] text-[var(--text-secondary)]"
             data-testid="resource-link-supersede-covered"
           >
             {pending.covered.map((child) => (

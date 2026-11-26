@@ -25,7 +25,7 @@ export function SelectionReferences({
           label={t('contextGroups.selections', { count: group.references.length })}
           description={label(group.references[0])}
           details={
-            <div className="grid gap-[var(--vds-space-1)]">
+            <div className="grid gap-[var(--space-1)]">
               {group.references.map((reference) => (
                 <SelectionQuote
                   key={reference.id}

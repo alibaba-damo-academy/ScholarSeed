@@ -72,7 +72,7 @@ function SessionMemory({ sessionId, onOpenFile }: MemoryUpdatesProps): React.JSX
               }
             />
           )}
-          <div className="grid gap-[var(--vds-space-2)]">
+          <div className="grid gap-[var(--space-2)]">
             {MEMORY_DIMENSIONS.map((dimension) => {
               const updatedFiles = files.filter((file) => file.dimension === dimension)
               if (!updatedFiles.length) return null

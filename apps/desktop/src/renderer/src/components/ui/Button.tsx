@@ -6,7 +6,7 @@ import {
   buttonStyleClassName,
   controlDisabled,
   type ButtonSize,
-  type ButtonVariant
+  type ButtonVariant,
 } from './classes'
 import { Spinner } from './Spinner'
 import { cx } from './utils'
@@ -23,7 +23,7 @@ export interface ButtonVariantsOptions {
 const BUTTON_UNSTYLED_RESET_CLASS_NAME = [
   '[font-family:inherit] shadow-none appearance-none',
   'select-none focus-visible:outline-none disabled:!cursor-not-allowed data-[loading=true]:!cursor-not-allowed data-[loading=true]:pointer-events-none',
-  '[&_svg]:shrink-0 [&_svg]:pointer-events-none [&_.iconfont]:shrink-0 [&_.iconfont]:pointer-events-none'
+  '[&_svg]:shrink-0 [&_svg]:pointer-events-none [&_.iconfont]:shrink-0 [&_.iconfont]:pointer-events-none',
 ].join(' ')
 
 export function buttonVariants(options: ButtonVariantsOptions = {}): string {
@@ -31,11 +31,7 @@ export function buttonVariants(options: ButtonVariantsOptions = {}): string {
   if (unstyled) {
     return cx(BUTTON_UNSTYLED_RESET_CLASS_NAME, className)
   }
-  return cx(
-    buttonClassName({ size, variant }),
-    buttonStyleClassName({ size, variant }),
-    className
-  )
+  return cx(buttonClassName({ size, variant }), buttonStyleClassName({ size, variant }), className)
 }
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -72,7 +68,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       type={type}
       {...props}
     >
-      {loading ? loadingIcon ?? <Spinner className="-ms-[var(--vds-space-1)]" size="sm" /> : icon}
+      {loading ? (loadingIcon ?? <Spinner className="-ms-[var(--space-1)]" size="sm" />) : icon}
       {children}
     </button>
   )

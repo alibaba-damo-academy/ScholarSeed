@@ -51,17 +51,17 @@ export function OnboardingDialog({
       <DialogContent
         aria-label={title}
         hideCloseButton={!closable}
-        className="w-[var(--vds-dialog-responsive-lg)]"
+        className="w-[var(--dialog-responsive-lg)]"
       >
         <div
           className={
             kind === 'feature' && visual
-              ? 'grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-stretch gap-[var(--vds-space-5)] max-[640px]:grid-cols-1'
-              : 'grid gap-[var(--vds-space-5)]'
+              ? 'grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-stretch gap-[var(--space-5)] max-[640px]:grid-cols-1'
+              : 'grid gap-[var(--space-5)]'
           }
         >
           {visual}
-          <div className="flex min-w-0 flex-col gap-[var(--vds-space-5)]">
+          <div className="flex min-w-0 flex-col gap-[var(--space-5)]">
             <DialogHeader className={kind === 'welcome' ? 'text-center' : undefined}>
               <DialogTitle>{title}</DialogTitle>
               <DialogDescription>{description}</DialogDescription>
@@ -76,14 +76,14 @@ export function OnboardingDialog({
                     current: step.current,
                     total: step.total,
                   })}
-                  className="mr-auto text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]"
+                  className="mr-auto text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]"
                 >
                   {kind === 'welcome' ? (
-                    <span aria-hidden className="flex gap-[var(--vds-space-1)]">
+                    <span aria-hidden className="flex gap-[var(--space-1)]">
                       {Array.from({ length: step.total }, (_, index) => (
                         <span
                           key={index}
-                          className={`h-[var(--vds-space-1)] rounded-[var(--vds-radius-circle)] ${index + 1 === step.current ? 'w-[var(--vds-space-4)] bg-[var(--vds-brand-bg-default)]' : 'w-[var(--vds-space-1)] bg-[var(--vds-divider-default)]'}`}
+                          className={`h-[var(--space-1)] rounded-[var(--radius-circle)] ${index + 1 === step.current ? 'w-[var(--space-4)] bg-[var(--brand-bg-default)]' : 'w-[var(--space-1)] bg-[var(--divider-default)]'}`}
                         />
                       ))}
                     </span>

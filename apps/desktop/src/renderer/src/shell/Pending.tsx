@@ -38,14 +38,12 @@ export function Pending({
           gap: 8,
           padding: '8px 12px',
           fontSize: 11.5,
-          color: 'var(--text-4)',
+          color: 'var(--legacy-text-4)',
           borderTop: '1px dashed var(--border)',
           background: 'var(--bg-2)',
         }}
       >
-        <span style={{ fontWeight: 'var(--vds-fw-medium)' }}>
-          {t('pending.title', { feature })}
-        </span>
+        <span style={{ fontWeight: 'var(--fw-medium)' }}>{t('pending.title', { feature })}</span>
         {owner && <span>{t('pending.owner', { owner })}</span>}
         {detail && <span>{detail}</span>}
       </div>
@@ -73,15 +71,17 @@ export function Pending({
           background: 'var(--bg-2)',
         }}
       >
-        <div style={{ fontSize: 13.5, fontWeight: 'var(--vds-fw-medium)', color: 'var(--text)' }}>
+        <div style={{ fontSize: 13.5, fontWeight: 'var(--fw-medium)', color: 'var(--text)' }}>
           {t('pending.title', { feature })}
         </div>
         {owner && (
-          <div style={{ marginTop: 8, fontSize: 11.5, color: 'var(--text-4)' }}>
+          <div style={{ marginTop: 8, fontSize: 11.5, color: 'var(--legacy-text-4)' }}>
             {t('pending.owner', { owner })}
           </div>
         )}
-        <div style={{ marginTop: 10, fontSize: 12, lineHeight: 1.7, color: 'var(--text-2)' }}>
+        <div
+          style={{ marginTop: 10, fontSize: 12, lineHeight: 1.7, color: 'var(--legacy-text-2)' }}
+        >
           {detail ?? t('pending.detail')}
         </div>
       </div>
