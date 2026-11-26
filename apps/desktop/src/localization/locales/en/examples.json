@@ -3193,6 +3193,9 @@
     "nextSlide": "Next slide"
   },
   "feedbackTemplate": {
+    "hideOverlay": "Hide overlay",
+    "showOverlay": "Show overlay",
+    "profileHandle": "@scholarseed",
     "openDialog": "Open dialog",
     "openDetails": "View skill details",
     "restartGuidance": "View guidance again",
