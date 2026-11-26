@@ -40,9 +40,13 @@ export function ExampleCode({ code }: { code: string }): ReactNode {
 export function ExampleCard({
   example,
   basic = false,
+  branded = false,
+  brandBackground = branded,
 }: {
   example: ExampleDefinition
   basic?: boolean
+  branded?: boolean
+  brandBackground?: boolean
 }): ReactNode {
   const { t } = useTranslation('examples')
   const navigation = useContext(ExampleNavigationContext)
@@ -50,7 +54,7 @@ export function ExampleCard({
   return (
     <Card
       padding="none"
-      className="group/example relative h-full min-w-0 overflow-hidden !gap-0 !shadow-none"
+      className={`group/example relative h-full min-w-0 overflow-hidden !gap-0 !shadow-none ${branded ? '!rounded-[var(--vds-radius-6)] !border-0' : ''}`}
       data-testid={basic ? 'component-basic-preview' : 'component-example-card'}
       data-example-id={example.id}
     >
@@ -94,7 +98,11 @@ export function ExampleCard({
           )}
         </div>
         <div
-          className="relative grid min-h-[var(--vds-component-preview-height)] min-w-0 content-center bg-[light-dark(var(--vds-fill-2),var(--vds-bg-page))] p-[var(--vds-space-5)] pb-[calc(var(--vds-control-height-sm)+var(--vds-space-5))]"
+          className={`relative grid min-w-0 content-center ${
+            branded
+              ? `min-h-[var(--vds-component-stage-min-height)] p-[var(--vds-space-8)] ${mode === 'code' ? 'bg-[var(--vds-bg-gray-default)]' : brandBackground ? 'bg-[image:var(--vds-component-stage-background)] bg-cover bg-center' : 'bg-[light-dark(var(--vds-fill-2),var(--vds-bg-page))]'}`
+              : 'min-h-[var(--vds-component-preview-height)] bg-[light-dark(var(--vds-fill-2),var(--vds-bg-page))] p-[var(--vds-space-5)] pb-[calc(var(--vds-control-height-sm)+var(--vds-space-5))]'
+          }`}
           data-testid="example-stage"
         >
           <TabsContent
@@ -109,7 +117,7 @@ export function ExampleCard({
           </TabsContent>
           <TabsContent
             value="code"
-            className="absolute inset-[var(--vds-space-5)] bottom-[calc(var(--vds-control-height-sm)+var(--vds-space-5))] min-w-0 !m-0 overflow-auto"
+            className={`absolute inset-[var(--vds-space-5)] bottom-[calc(var(--vds-control-height-sm)+var(--vds-space-5))] min-w-0 !m-0 overflow-auto ${branded ? 'rounded-[var(--vds-radius-4)] bg-[var(--vds-bg-gray-default)] p-[var(--vds-space-4)]' : ''}`}
             data-testid="scene-code"
           >
             <ExampleCode code={example.code} />
