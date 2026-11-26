@@ -385,7 +385,7 @@
       "conversation-citations": "conversation-citations",
       "conversation-processing": "conversation-processing",
       "prototype-overview": "总览与通用约定/Overviewandconventions",
-      "markdown-text": "文本（标题 / 正文）/Text(headings/body)",
+      "markdown-text": "文本/Text",
       "markdown-lists": "列表/Lists",
       "markdown-quotes": "引用段落/Blockquotes",
       "markdown-links": "链接/Links",
@@ -2676,7 +2676,7 @@
     "title": "Markdown",
     "sceneLabel": "Markdown scenarios",
     "types": {
-      "text": "Text (headings / body)",
+      "text": "Text",
       "lists": "Lists",
       "quotes": "Blockquotes",
       "links": "Links",
@@ -2705,7 +2705,7 @@
     },
     "scenes": {
       "text": {
-        "headings": "Heading levels",
+        "headings": "Heading",
         "paragraphs": "Body paragraphs",
         "emphasis": "Emphasis"
       },
@@ -3193,6 +3193,9 @@
     "nextSlide": "Next slide"
   },
   "feedbackTemplate": {
+    "hideOverlay": "Hide overlay",
+    "showOverlay": "Show overlay",
+    "profileHandle": "@scholarseed",
     "openDialog": "Open dialog",
     "openDetails": "View skill details",
     "restartGuidance": "View guidance again",
