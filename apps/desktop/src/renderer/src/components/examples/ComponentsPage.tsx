@@ -57,6 +57,7 @@ import { ConversationDirectory } from './Directory'
 import { conversationEntries } from './navigation'
 import {
   businessMenuItems,
+  businessExamplesUnderConstruction,
   LAYOUT_KINDS,
   componentMenuGroups,
   exampleMenuItems,
@@ -119,7 +120,6 @@ import { SessionContextMenu } from '../business/SessionContextMenu'
 import { SessionTitleEditor } from '../business/SessionTitle'
 import { Sidebar } from '../business/Sidebar'
 import { PluginInstallationCard } from '../business/Skills'
-import { ComposerSkillRefs } from '../business/SkillRefs'
 import { StatusStrip } from '../business/StatusStrip'
 import { ConversationControls, PendingHilDock, Stream, UserBubble } from '../business/Stream'
 import { TOOL_MATERIAL_STATES, toolMaterial, recordMaterial } from './tools'
@@ -145,6 +145,7 @@ import {
   AccordionItem,
   AccordionTrigger,
   Badge,
+  Tag,
   Button,
   Calendar,
   Page,
@@ -397,6 +398,11 @@ function ComponentMenuGroup({
       type="button"
     >
       {t(item.labelKey)}
+      {businessExamplesUnderConstruction.has(item.id) && (
+        <Tag tone="neutral" size="small">
+          {t('atomicRevision.construction')}
+        </Tag>
+      )}
     </Button>
   )
   return (
@@ -1265,14 +1271,17 @@ export function AccountPanelExample({
   }, [i18n.language, t])
 
   return (
-    <div className="h-[620px] min-w-0 overflow-hidden">
-      <AccountPanel
-        page={page}
-        onClose={() => undefined}
-        onLogin={() => undefined}
-        onLogout={async () => ({ ok: true, data: { local_cleared: true } })}
-        onPage={(nextPage) => setPage(nextPage)}
-      />
+    <div className="min-w-0 rounded-[var(--radius-6)] bg-[image:var(--component-stage-background)] bg-cover bg-center p-[var(--space-5)]">
+      <div className="h-[620px] min-w-0 overflow-hidden rounded-[var(--radius-8)] shadow-[var(--shadow-2-center)]">
+        <AccountPanel
+          embedded
+          page={page}
+          onClose={() => undefined}
+          onLogin={() => undefined}
+          onLogout={async () => ({ ok: true, data: { local_cleared: true } })}
+          onPage={(nextPage) => setPage(nextPage)}
+        />
+      </div>
     </div>
   )
 }
@@ -2142,41 +2151,6 @@ export function SidebarExample(): React.JSX.Element {
   )
 }
 
-export function SkillRefsExample({
-  variant = 'text',
-}: {
-  variant?: 'text' | 'default'
-}): React.JSX.Element {
-  const { t } = useTranslation('examples')
-  const [removed, setRemoved] = useState(false)
-  return (
-    <BusinessPreviewFrame className="!min-h-0 !overflow-visible !border-0 !bg-transparent">
-      <div className="min-w-0">
-        {removed ? (
-          <Button variant="outline" onClick={() => setRemoved(false)}>
-            {t('businessPreview.skill-refs.restore')}
-          </Button>
-        ) : (
-          <ComposerSkillRefs
-            variant={variant}
-            refs={[
-              {
-                type: 'skill',
-                id: 'literature-review',
-                title: 'literature-review',
-                path: '/tmp/scholarseed-preview/skills/literature-review',
-                status: 'ready',
-                version: '1.2.0',
-              },
-            ]}
-            onRemove={() => setRemoved(true)}
-          />
-        )}
-      </div>
-    </BusinessPreviewFrame>
-  )
-}
-
 export function StatusStripExample({
   completed = false,
 }: {
@@ -2970,6 +2944,7 @@ function BusinessMaterialScenes({
     | 'composer'
     | 'session-artifacts'
     | 'stream'
+    | 'model-menu'
   reference?: SceneReference
 }): React.JSX.Element {
   const { t } = useTranslation('examples')
@@ -2986,6 +2961,7 @@ function BusinessMaterialScenes({
     'account-panel': [
       {
         id: 'account-panel:account',
+        fullWidth: true,
         labelKey: 'businessPreview.account-panel.account.label',
         descriptionKey: 'businessPreview.account-panel.account.description',
         sample: <AccountPanelExample />,
@@ -2993,6 +2969,7 @@ function BusinessMaterialScenes({
       },
       {
         id: 'account-panel:developer',
+        fullWidth: true,
         labelKey: 'businessPreview.account-panel.developer.label',
         descriptionKey: 'businessPreview.account-panel.developer.description',
         sample: <AccountPanelExample initialPage="developer" />,
@@ -3115,22 +3092,6 @@ function BusinessMaterialScenes({
         descriptionKey: 'businessPreview.sidebar.navigation.description',
         sample: <SidebarExample />,
         code: businessExampleCode('SidebarExample', ''),
-      },
-    ],
-    'skill-refs': [
-      {
-        id: 'skill-refs:text',
-        labelKey: 'businessPreview.skill-refs.text.label',
-        descriptionKey: 'businessPreview.skill-refs.text.description',
-        sample: <SkillRefsExample />,
-        code: businessExampleCode('SkillRefsExample', ''),
-      },
-      {
-        id: 'skill-refs:card',
-        labelKey: 'businessPreview.skill-refs.card.label',
-        descriptionKey: 'businessPreview.skill-refs.card.description',
-        sample: <SkillRefsExample variant="default" />,
-        code: businessExampleCode('SkillRefsExample', 'variant="default"'),
       },
     ],
     'status-strip': [
@@ -3336,7 +3297,6 @@ export function ComponentSample({ id }: { id: string }): ReactNode {
       />
     ),
     sidebar: <SidebarExample />,
-    'skill-refs': <SkillRefsExample />,
     'status-strip': <StatusStripExample />,
     stream: <StreamExample />,
     'task-monitor': <TaskMonitorExample />,
@@ -3517,7 +3477,7 @@ export function ComponentsPage({
       activeExample
     ) ||
     businessMenuItems.some((item) => item.id === activeExample) ||
-    ['composer', 'session-artifacts', 'stream'].includes(activeExample) ||
+    ['composer', 'session-artifacts', 'stream', 'model-menu'].includes(activeExample) ||
     Boolean(researchKind) ||
     activeExample.startsWith('markdown-') ||
     [
@@ -3828,13 +3788,6 @@ export function ComponentsPage({
           <h2>{t('menu.sidebar')}</h2>
           {activeExample === 'sidebar' && (
             <BusinessMaterialScenes kind="sidebar" reference={sceneReference} />
-          )}
-        </section>
-
-        <section className={exampleSectionClass('skill-refs', activeExample)} id="skill-refs">
-          <h2>{t('menu.skill-refs')}</h2>
-          {activeExample === 'skill-refs' && (
-            <BusinessMaterialScenes kind="skill-refs" reference={sceneReference} />
           )}
         </section>
 

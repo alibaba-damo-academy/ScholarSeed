@@ -58,6 +58,7 @@ test('conversation directory merges permission and literature confirmation into 
       'conversation-citation-markers',
       'conversation-confirmation',
       'conversation-clarify',
+      'model-menu',
       'markdown',
       'session-artifacts',
       'conversation-tools',
@@ -81,6 +82,7 @@ test('conversation directory merges permission and literature confirmation into 
       '08',
       '09',
       '10',
+      '11',
       '22',
       '23',
       '24',
@@ -130,6 +132,7 @@ test('dialogue components keep artifacts, citations, confirmation and clarificat
       { id: 'conversation-citation-markers', number: '07' },
       { id: 'conversation-confirmation', number: '08' },
       { id: 'conversation-clarify', number: '09' },
+      { id: 'model-menu', number: '10' },
     ]
   )
 })
@@ -140,4 +143,5 @@ test('user input owns Composer alongside messages and context', () => {
     ['composer', 'conversation-messages', 'conversation-context']
   )
   assert.ok(!businessMenuItems.some((entry) => String(entry.id) === 'composer'))
+  assert.ok(!businessMenuItems.some((entry) => String(entry.id) === 'model-menu'))
 })
