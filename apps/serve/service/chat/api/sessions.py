@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
+from collections.abc import Callable
 from contextlib import nullcontext
 from typing import Any, BinaryIO, Iterator, Mapping
 
@@ -23,6 +24,7 @@ from service.chat.constants import (
     SESSION_ARCHIVED_ERROR,
     SESSION_LIST_PROJECT_REQUIRED_ERROR,
     SESSION_LIST_PROJECT_UNEXPECTED_ERROR,
+    SESSION_LIST_REPLY_ORDER_UNEXPECTED_ERROR,
     SESSION_NOT_FOUND_CODE,
     SESSION_NOT_FOUND_ERROR,
 )
@@ -166,6 +168,7 @@ def mount_session_routes(
     events: EventService,
     artifacts: ArtifactService,
     credentials: SkillCredentialService,
+    output_run_starts: Callable[[str, str, tuple[str, ...]], dict[str, float]] | None = None,
 ) -> None:
     """Mount stable product routes without exposing native-harness controls."""
 
@@ -353,11 +356,14 @@ def mount_session_routes(
         cursor: str = "",
         archived: bool = False,
         include_last_agent_reply: bool = False,
+        order_by_reply: bool = False,
     ) -> dict[str, Any]:
         if scope is SessionListScope.PROJECT and not str(project_path or "").strip():
             raise HTTPException(422, SESSION_LIST_PROJECT_REQUIRED_ERROR)
         if scope is not SessionListScope.PROJECT and project_path is not None:
             raise HTTPException(422, SESSION_LIST_PROJECT_UNEXPECTED_ERROR)
+        if order_by_reply and scope is not SessionListScope.PROJECT:
+            raise HTTPException(422, SESSION_LIST_REPLY_ORDER_UNEXPECTED_ERROR)
         try:
             parse_session_list_cursor(cursor)
         except ValueError as error:
@@ -376,6 +382,7 @@ def mount_session_routes(
                 cursor=cursor,
                 archived=archived,
                 include_last_agent_reply=include_last_agent_reply,
+                order_by_reply=order_by_reply,
                 timing=SessionListTiming.create(
                     observation.requestId if observation else None,
                     observation.clientRequestId if observation else None,
@@ -1071,9 +1078,10 @@ def mount_session_routes(
             raise HTTPException(
                 HTTP_422_UNPROCESSABLE_CONTENT, SESSION_LIST_CURSOR_INVALID
             ) from error
+        principal = request_principal(request)
         payload = await sessions.list(
             limit,
-            request_principal(request),
+            principal,
             scope=SessionListScope.PROJECT,
             project_path=project_path,
             cursor=cursor,
@@ -1091,6 +1099,17 @@ def mount_session_routes(
                 continue
             if listing["has_files"]:
                 entries.append({"session": session, "files": listing})
+        if entries and output_run_starts is not None:
+            started_at = await request.app.state.activities.observe_thread(
+                output_run_starts,
+                project_path,
+                principal.user_id,
+                tuple(entry["session"]["session_id"] for entry in entries),
+            )
+            for entry in entries:
+                session = entry["session"]
+                if session["session_id"] in started_at:
+                    session["scheduled_started_at"] = started_at[session["session_id"]]
         return {"entries": entries, "next_cursor": payload.get("next_cursor")}
 
     @app.get("/api/serve/history/{session_id}", dependencies=session_guard)

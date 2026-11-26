@@ -1240,6 +1240,7 @@
       "scopeDescription": "Allow downloading, reading and using these papers, only within this task and the displayed full-text scope.",
       "adjustScope": "Adjust access scope",
       "scopeCount": "{{count}} papers total",
+      "scopeSelectedCount": "{{count}} / {{total}} selected",
       "rejectDescription": "Do not read full text, and stop full-text processing for this task.",
       "preciseHeader": "Paper search authorization",
       "preciseQuestion": "Allow downloading, reading, and using the full text of the displayed papers as evidence?",

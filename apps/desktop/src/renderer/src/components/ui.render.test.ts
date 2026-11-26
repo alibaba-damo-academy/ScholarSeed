@@ -1222,6 +1222,27 @@ test('update consecutive builds keep the workspace focused without acknowledging
   }, '/components/update.render.fixture.html')
 })
 
+test('an unresolved update opens editable feedback without retrying the installation', async () => {
+  await withFixture(async (page) => {
+    await page.evaluate(() =>
+      Reflect.get(window, 'updateFixture').publish({
+        phase: 'ready',
+        errorOrigin: 'install',
+        errorFallback: 'activation_recovery_required',
+      })
+    )
+    await page.getByTestId('activity-update').click()
+    await expect(page.getByTestId('update-panel-retry-hint')).toHaveCount(0)
+    await expect(page.getByTestId('update-panel-action')).toHaveCount(0)
+    await page.getByTestId('update-recovery-feedback').click()
+    const description = page.getByTestId('feedback-description')
+    await expect(description).toHaveValue(/activation_recovery_required/)
+    await description.fill('additional details')
+    await expect(description).toHaveValue('additional details')
+    await expect(page.getByTestId('update-actions')).toBeEmpty()
+  }, '/components/update.render.fixture.html')
+})
+
 test('update manual entry preserves release notes, download, failure and confirmed restart actions', async () => {
   await withFixture(async (page) => {
     const dialog = page.getByRole('dialog', { name: '更新内容' })

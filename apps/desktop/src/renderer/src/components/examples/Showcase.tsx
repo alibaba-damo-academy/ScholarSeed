@@ -111,7 +111,7 @@ export function Showcase({
                     {withSurface ? (
                       <Card
                         padding="none"
-                        className="mx-auto w-fit min-w-0 max-w-full !gap-0 !rounded-[var(--radius-6)] !border-[length:var(--border-width-1)] !border-[var(--border-default)] !bg-[var(--bg-gray-default)] !px-[var(--space-4)] !py-[var(--space-3)] !shadow-none [&>div]:min-w-0 [&>div]:max-w-full"
+                        className="mx-auto w-fit min-w-0 max-w-full !gap-0 !rounded-[var(--radius-6)] !border-[length:var(--border-width-1)] !border-[var(--divider-default)] !bg-[var(--bg-gray-default)] !px-[var(--space-4)] !py-[var(--space-3)] !shadow-none [&>div]:min-w-0 [&>div]:max-w-full"
                         data-testid="component-preview-surface"
                       >
                         {sample}

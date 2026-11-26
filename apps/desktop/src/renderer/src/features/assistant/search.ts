@@ -111,12 +111,12 @@ export async function loadOutputPages(
   return cancelled() ? null : { pages, failed, complete: true }
 }
 
-export function searchOutputPages(
-  sessions: ServeSession[],
+export function searchOutputPages<Session extends ServeSession>(
+  sessions: Session[],
   pages: OutputPages,
   query: string,
   accepts: (item: FileItem) => boolean = () => true
-): { sessions: ServeSession[]; pages: OutputPages } {
+): { sessions: Session[]; pages: OutputPages } {
   const needle = query.trim().toLocaleLowerCase()
   const matches = new Map<string, FilesResp>()
   const visible = sessions.filter((session) => {

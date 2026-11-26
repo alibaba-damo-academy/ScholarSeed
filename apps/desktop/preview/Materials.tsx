@@ -32,7 +32,10 @@ import {
   primitiveMenuItems,
   atomicExamplesUnderConstruction,
 } from '../src/renderer/src/components/examples/catalog'
-import { conversationEntries } from '../src/renderer/src/components/examples/navigation'
+import {
+  componentDirectoryLabel,
+  conversationEntries,
+} from '../src/renderer/src/components/examples/navigation'
 import { openUIEntries, openUITitle } from '../src/renderer/src/components/examples/OpenUI'
 import { PREVIEW_INSTANCE_PARAMETER } from '../src/pdfe.ts'
 import type { PdfeTranslate } from './collaboration'
@@ -244,7 +247,7 @@ function MaterialDirectory({
           (section) =>
             section.items.length > 0 && (
               <section key={section.title} className="grid min-w-0 gap-[var(--space-1)]">
-                <h3 className="px-[var(--space-2)] text-[length:var(--font-caption)] text-[var(--text-tertiary)]">
+                <h3 className="px-[var(--space-2)] text-[length:var(--font-caption)] font-[var(--fw-regular)] text-[var(--text-tertiary)]">
                   {section.title}
                 </h3>
                 {section.items.map((item) => (
@@ -254,9 +257,11 @@ function MaterialDirectory({
                     size="content"
                     aria-current={item.id === activeId ? 'page' : undefined}
                     onClick={() => onSelect(item.id)}
-                    className="w-full min-w-0 justify-start !whitespace-normal text-left [overflow-wrap:anywhere] aria-[current=page]:!bg-[var(--other-overlay-2)] aria-[current=page]:!text-[var(--text-primary)]"
+                    className="w-full min-w-0 justify-start !whitespace-normal text-left !text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] text-[var(--text-secondary)] [overflow-wrap:anywhere] aria-[current=page]:!bg-[var(--other-overlay-2)] aria-[current=page]:!text-[var(--text-primary)]"
                   >
-                    <span className="min-w-0 break-words">{t(item.labelKey)}</span>
+                    <span className="min-w-0 break-words">
+                      {componentDirectoryLabel(t(item.labelKey))}
+                    </span>
                     {((category === 'atomic' && atomicExamplesUnderConstruction.has(item.id)) ||
                       (category === 'business' &&
                         businessExamplesUnderConstruction.has(item.id))) && (

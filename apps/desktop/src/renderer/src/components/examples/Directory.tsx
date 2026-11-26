@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Button, cx } from '../ui'
 import { OpenUIDirectory } from './OpenUI'
 import {
+  componentDirectoryLabel,
   conversationOverview,
   conversationSections,
   type ConversationDirectoryEntry,
@@ -28,8 +29,7 @@ export function ConversationDirectory({
         key={item.id}
         activeId={activeId}
         onSelect={onSelect}
-        label={t(item.labelKey)}
-        number={item.number}
+        label={componentDirectoryLabel(t(item.labelKey))}
         testId="a2ui-openui-directory"
       />
     ) : (
@@ -37,25 +37,21 @@ export function ConversationDirectory({
         key={item.id}
         variant="ghost"
         size="content"
-        aria-label={t(item.labelKey)}
+        aria-label={componentDirectoryLabel(t(item.labelKey))}
         aria-current={item.id === activeId ? 'page' : undefined}
         title={item.status === 'unbuilt' ? t('prototype.unbuilt') : undefined}
         onClick={() => onSelect(item.id)}
         data-scene-number={item.number}
         data-construction={item.status}
         className={cx(
-          '!flex w-full min-w-0 items-start justify-start gap-[var(--space-2)] !whitespace-normal rounded-[var(--radius-3)] px-[var(--space-2)] py-[var(--space-2)] text-left text-[length:var(--font-body-lv1)]',
+          '!flex w-full min-w-0 items-start justify-start gap-[var(--space-2)] !whitespace-normal rounded-[var(--radius-3)] px-[var(--space-2)] py-[var(--space-2)] text-left text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] text-[var(--text-secondary)]',
           item.id === activeId &&
-            '![background:var(--brand-light-bg-default)] !text-[var(--brand-text-primary)] font-[var(--fw-medium)]'
+            '![background:var(--brand-light-bg-default)] !text-[var(--brand-text-primary)]'
         )}
       >
-        <span
-          aria-hidden
-          className="shrink-0 font-[var(--font-code)] text-[length:var(--font-caption)] text-[var(--text-tertiary)]"
-        >
-          {item.number}
+        <span className="min-w-0 flex-1 break-words">
+          {componentDirectoryLabel(t(item.labelKey))}
         </span>
-        <span className="min-w-0 flex-1 break-words">{t(item.labelKey)}</span>
         {item.status === 'unbuilt' && (
           <span
             aria-hidden
@@ -78,7 +74,7 @@ export function ConversationDirectory({
             aria-label={t(section.labelKey)}
             className="grid min-w-0 gap-[var(--space-1)]"
           >
-            <h3 className="mb-[var(--space-1)] mt-[var(--space-2)] px-[var(--space-2)] text-[length:var(--font-caption)] font-[var(--fw-medium)] text-[var(--text-tertiary)]">
+            <h3 className="mb-[var(--space-1)] mt-[var(--space-2)] px-[var(--space-2)] text-[length:var(--font-caption)] font-[var(--fw-regular)] text-[var(--text-tertiary)]">
               {t(section.labelKey)}
             </h3>
             {section.items.filter(matches).map(entry)}

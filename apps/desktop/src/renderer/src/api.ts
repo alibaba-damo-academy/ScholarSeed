@@ -1026,6 +1026,7 @@ export interface SessionListOptions {
   projectPath?: string
   query?: string
   includeAgentReplyAt?: boolean
+  orderByReply?: boolean
 }
 
 const SESSION_CATALOG_REQUEST_TIMEOUT_STATUS = 408
@@ -1083,6 +1084,7 @@ async function requestSessionCatalog(
     if (options.cursor) query.set('cursor', options.cursor)
     if (options.archived !== undefined) query.set('archived', String(options.archived))
     if (options.includeAgentReplyAt) query.set('include_last_agent_reply', 'true')
+    if (options.orderByReply) query.set('order_by_reply', 'true')
     response = await apiFetch(`${SESSION_CATALOG_PATH}?${query.toString()}`, LIVE_CATALOG_REQUEST)
     if (!response.ok) {
       // 与本文件其余请求口同一条约定: 401 要广播出去。工作台失败屏靠它区分
@@ -4606,11 +4608,13 @@ export interface TaskDocument {
   literature_id: string
   attachment_id: string | null
 }
+export type TaskOutputSession = ServeSession & { scheduled_started_at?: number }
+
 export const getTaskFiles = (
   projectPath: string,
   cursor = ''
 ): Promise<{
-  entries: { session: ServeSession; files: FilesResp | null }[]
+  entries: { session: TaskOutputSession; files: FilesResp | null }[]
   next_cursor?: string | null
 } | null> =>
   getJson('/api/serve/task-files?' + new URLSearchParams({ project_path: projectPath, cursor }))
