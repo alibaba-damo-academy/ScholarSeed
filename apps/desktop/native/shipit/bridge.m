@@ -92,15 +92,19 @@ static NSDictionary *BridgeConfig(napi_env environment, napi_value argument) {
     NSDictionary *config = BridgeArguments(environment, argument);
     if (!config) return nil;
     BOOL retry = [config[@"mode"] isEqual:@"retry"];
+    BOOL restored = [config[@"mode"] isEqual:@"restored"];
     BOOL abandon = [config[@"mode"] isEqual:@"abandon"];
     BOOL allowMissingCandidate = SSObservationBoolean(config[@"allowMissingCandidate"]) && [config[@"allowMissingCandidate"] boolValue];
     BOOL planning = [config[@"mode"] isEqual:@"orphan-plan"];
     BOOL orphan = [config[@"mode"] isEqual:@"orphan"] || [config[@"mode"] isEqual:@"retire"] || planning;
     BOOL parking = [config[@"park"] isEqual:@YES] && SSObservationBoolean(config[@"park"]);
-    if ((orphan ? config.count != 9 + (config[@"expected"] ? 1u : 0u) + (parking ? 1u : 0u) : config.count != (abandon ? 9u + (allowMissingCandidate ? 1u : 0u) : 8u)) ||
+    BOOL automatic = [config[@"automatic"] isEqual:@YES] && SSObservationBoolean(config[@"automatic"]);
+    NSUInteger fields = orphan ? 9 + (config[@"expected"] ? 1u : 0u) + (parking ? 1u : 0u) : (abandon || restored ? 9u : 8u);
+    if (config.count != fields + (automatic ? 1u : 0u) + (allowMissingCandidate ? 1u : 0u) ||
         (config[@"allowMissingCandidate"] && (!abandon || !allowMissingCandidate)) ||
+        (config[@"automatic"] && (!automatic || !(restored || ([config[@"mode"] isEqual:@"orphan"] && parking)))) ||
         (planning && (parking || config[@"expected"])) || (config[@"park"] && (!parking || !orphan)) ||
-        (config[@"mode"] && !orphan && !retry && !abandon) || (config[@"expected"] && (![config[@"expected"] isKindOfClass:NSDictionary.class] || !orphan)) || !SSObservationInteger(config[@"schema"]) || ![config[@"schema"] isEqual:@1] ||
+        (config[@"mode"] && !orphan && !retry && !abandon && !restored) || (config[@"expected"] && (![config[@"expected"] isKindOfClass:NSDictionary.class] || !orphan)) || !SSObservationInteger(config[@"schema"]) || ![config[@"schema"] isEqual:@1] ||
         !SSBindingValid(config[@"binding"])) return nil;
     for (NSString *key in @[@"cleanup", @"preparation", @"source", @"target", @"state"]) if (!BridgePath(config[key])) return nil;
     if (abandon) return !config[@"selection"] && SSParkingPublisherExited(config) ? config : nil;
@@ -141,6 +145,41 @@ static BOOL BridgeClose(SSBridgeHolder *holder, NSError **error) {
     return YES;
 }
 
+// A retained grant can be left intact only with a bound failure already
+// published for the original installation. Older helpers consume that same
+// failure acknowledgement and journal, so neither is archived or removed.
+static BOOL BridgeRestoredJob(SSBridgeHolder *holder, NSDictionary *proof, NSError **error) {
+    NSDictionary *config = holder.config;
+    NSString *statePath = config[@"state"], *bundle = proof[@"bundleIdentifier"];
+    NSURL *source = [NSURL fileURLWithPath:config[@"source"]], *target = [NSURL fileURLWithPath:config[@"target"]];
+    NSURL *state = [NSURL fileURLWithPath:statePath];
+    NSString *label = SSSuccessionStateLabel(bundle, statePath);
+    if (!label || ![source.path.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent isEqual:statePath.stringByDeletingLastPathComponent] ||
+        ![proof[@"cleanup"][@"recordCount"] isEqual:@0] || [proof[@"code"] longLongValue] <= 0)
+        return SSObservationFail(error, ESTALE);
+    int parent = SSObservationOpenDirectory(statePath.stringByDeletingLastPathComponent);
+    if (parent < 0) return SSObservationFail(error, errno);
+    NSDictionary *captured = SSObservationReadAt(parent, statePath.lastPathComponent, SSSuccessionStateBytes, NO, NO, error);
+    if (close(parent) != 0) return SSObservationFail(error, errno);
+    if (![captured[@"snapshot"] isEqual:proof[@"state"]]) return SSObservationFail(error, ESTALE);
+    NSMutableDictionary *request = [[NSJSONSerialization JSONObjectWithData:captured[@"data"] options:0 error:error] mutableCopy];
+    if (![request isKindOfClass:NSMutableDictionary.class] || ![request[@"binding"] isEqual:config[@"binding"]])
+        return SSObservationFail(error, ESTALE);
+    for (NSString *key in @[@"updateBundleURL", @"targetBundleURL"]) {
+        NSURL *url = [request[key] isKindOfClass:NSString.class] ? [NSURL URLWithString:request[key]] : nil;
+        NSString *path = [key isEqual:@"updateBundleURL"] ? source.path : target.path;
+        if (!url.isFileURL || url.host.length || url.query || url.fragment || ![url.path isEqual:path])
+            return SSObservationFail(error, ESTALE);
+        request[key] = url;
+    }
+    if (!SSVerifyBoundApplicationTrust(request, label, SSSuccessionRollbackKey, YES, error)) return NO;
+    return SSParkRestoredJob(bundle, config, holder.baseline == nil, ^BOOL(NSError **failure) {
+        NSDictionary *fresh = SSPreparationFailureSnapshot(source, target, config[@"binding"], state,
+            ^SSPreparationActivity { return SSParkingActivity(config, nil, nil); }, failure);
+        return [fresh isEqual:proof] && SSSuccessionRollbackAbsent(label, SSSuccessionRollbackKey, failure);
+    }, error);
+}
+
 static NSDictionary *BridgeObserve(SSBridgeHolder *holder, NSError **error) {
     NSMutableArray *pins = [NSMutableArray array];
     BOOL retry = [holder.config[@"mode"] isEqual:@"retry"];
@@ -178,12 +217,21 @@ static NSDictionary *BridgeObserve(SSBridgeHolder *holder, NSError **error) {
             SSObservationFail(error, uncertainty);
             return nil;
         }
+        if (observed && [holder.config[@"mode"] isEqual:@"restored"] &&
+            (![InspectSelection(holder.config[@"selection"], pins, error) isEqual:holder.selection] ||
+             !BridgeRestoredJob(holder, observed, error))) observed = nil;
         NSDictionary *after = !observed ? nil : retry ? before : InspectSelection(holder.config[@"selection"], pins, error);
         if (observed && [after isEqual:holder.selection]) {
             if (holder.orphan && [holder.config[@"park"] isEqual:@YES]) {
                 NSString *label = SSSuccessionStateLabel(observed[@"bundleIdentifier"], holder.config[@"state"]);
-                NSDictionary *job = label ? SSParkingJob(label, error) : nil;
-                if (!job || job.count || !SSParkingSystemAbsent(label, error)) {
+                BOOL idle;
+                if ([holder.config[@"automatic"] boolValue])
+                    idle = SSParkingAutomaticSlotsIdle(observed[@"bundleIdentifier"], holder.config, error);
+                else {
+                    NSDictionary *job = label ? SSParkingJob(label, error) : nil;
+                    idle = job && !job.count && SSParkingSystemAbsent(label, error);
+                }
+                if (!idle) {
                     if (!BridgeReleasePins(holder, pins, error)) return nil;
                     holder.state = SSBridgeRejected;
                     SSObservationFail(error, EBUSY);
@@ -287,7 +335,10 @@ static napi_value BridgeRepairCall(napi_env environment, napi_callback_info info
         ^BOOL(NSError **error) { return SSVerifyRetirementTrust(request, label, error); }, &failure)
         : SSPreparationRepair(source, target, holder.config[@"binding"], [NSURL fileURLWithPath:holder.config[@"state"]], holder.baseline,
         ^SSPreparationActivity { return SSParkingActivity(holder.config, holder.baseline, nil); },
-        ^BOOL(NSError **error) { return SSVerifySuccessionTrust(request, label, SSSuccessionRollbackKey, error); }, &failure);
+        ^BOOL(NSError **error) {
+          return SSVerifySuccessionTrust(request, label, SSSuccessionRollbackKey, error) &&
+            (![holder.config[@"automatic"] boolValue] || SSParkingAutomaticSlotsIdle(request[@"bundleIdentifier"], holder.config, error));
+        }, &failure);
       int uncertainty = SSPreparationUncertaintyCode();
       if (uncertainty) return BridgeFail(environment, "ERR_TERMINAL_RELEASE", BridgeUncertain(holder, uncertainty));
       if (!repaired || !BridgeObserve(holder, &failure)) return BridgeFail(environment, "ERR_TERMINAL_OBSERVATION", (int)failure.code ?: EIO);

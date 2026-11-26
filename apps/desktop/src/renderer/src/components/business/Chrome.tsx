@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { accountDisplayText } from '../../account'
 import {
   isUpdateEntryVisible,
+  updateDisplayPhase,
   updateFailureOf,
   useUpdateAnnouncement,
   useUpdateEntryPopup,
@@ -103,7 +104,7 @@ export function Chrome(): React.JSX.Element {
     state.newChooser,
   ])
 
-  const phase = update?.phase ?? 'idle'
+  const phase = updateDisplayPhase(update)
   const percent = update?.percent ?? 0
   const upVisible = isUpdateEntryVisible(update)
   const upBusy =

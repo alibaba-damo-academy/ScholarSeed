@@ -215,6 +215,33 @@ async function localBundle(
   return zipSync(entries, { level: ZIP_STORE_LEVEL })
 }
 
+/** Submit feedback without requiring the workbench or an admitted storage profile. */
+export async function sendFeedbackForm(
+  baseUrl: string,
+  body: FormData,
+  send: typeof fetch,
+  key?: string
+): Promise<FeedbackSubmissionResult> {
+  if (!baseUrl) return { ok: false, code: 'unavailable' }
+  const response = await send(baseUrl + FEEDBACK_SUBMIT_PATH, {
+    method: 'POST',
+    body,
+    redirect: 'error',
+    signal: AbortSignal.timeout(FEEDBACK_LIMITS.submitTimeoutMs),
+    headers: key ? { authorization: `Bearer ${key}` } : {},
+  })
+  if (!response.ok)
+    return {
+      ok: false,
+      code: 'failed',
+      rateLimited: response.status === FEEDBACK_HTTP_RATE_LIMITED,
+    }
+  const payload = await responseObject(response)
+  if (payload.ok === false || typeof payload.id !== 'string' || !payload.id)
+    return { ok: false, code: 'failed' }
+  return { ok: true, id: payload.id }
+}
+
 export class FeedbackSubmissionService {
   private busy = false
   constructor(private readonly ports: FeedbackSubmissionPorts) {}
@@ -302,24 +329,10 @@ export class FeedbackSubmissionService {
       body.set('attach_logs', 'true')
       body.set('logs_bundle', blob(bundle, 'application/zip'), `scholarseed-logs-${Date.now()}.zip`)
     }
-    const response = await ports.fetch(ports.baseUrl + FEEDBACK_SUBMIT_PATH, {
-      method: 'POST',
-      body,
-      redirect: 'error',
-      signal: AbortSignal.timeout(FEEDBACK_LIMITS.submitTimeoutMs),
-      headers: key ? { authorization: `Bearer ${key}` } : {},
-    })
-    if (!response.ok)
-      return {
-        ok: false,
-        code: 'failed',
-        rateLimited: response.status === FEEDBACK_HTTP_RATE_LIMITED,
-      }
-    const payload = await responseObject(response)
-    if (payload.ok === false || typeof payload.id !== 'string' || !payload.id)
-      return { ok: false, code: 'failed' }
+    const submitted = await sendFeedbackForm(ports.baseUrl, body, ports.fetch, key)
+    if (!submitted.ok) return submitted
     if (!isCurrent() || (await ports.readToken()) !== token)
       return { ok: false, code: 'identity_changed' }
-    return { ok: true, id: payload.id, diagnostics }
+    return { ...submitted, diagnostics }
   }
 }

@@ -169,7 +169,10 @@ declare module 'i18next' {
             "preflightImportStoreUnavailable": "书深无法检查本地导入任务数据库。请检查磁盘剩余空间和数据目录写入权限，再重试更新。若仍失败，请重启书深。",
             "installationInProgress": "更新正在安装。书深将自动退出以完成安装，请稍候再打开。",
             "installationFailed": "更新安装失败。请退出并重新打开书深；若仍无法启动，请重新安装最新版本，并在反馈中附上更新诊断日志。",
-            "activationRecoveryRequired": "更新交接结果尚未确认。请退出并重新打开书深；若仍出现此提示，请从官网下载最新版本重新安装，并在反馈中附上更新诊断日志。",
+            "activationPending": "正在等待上一次更新完成，书深会自动检查安装状态。",
+            "activationRecoveryRequired": "书深尚未确认上一次安装的结果，已暂停本次更新。你可以在这里反馈问题。",
+            "reportIssue": "反馈更新问题",
+            "handoffReport": "书深因无法确认上一次安装结果，已暂停我的更新（activation_recovery_required）。",
             "activationCandidateChanged": "此更新已发生变化，已停止重试旧更新包。请重新检查更新。",
             "activationUnavailable": "当前版本尚不支持应用此更新。",
             "preparationUnverified": "更新准备状态已失效，请重新准备更新。",
@@ -3263,7 +3266,7 @@ declare module 'i18next' {
         },
         "sandbox": {
             "toolProbeFailed": "Windows 安全运行环境的内置工具检查失败，消息尚未发送。请提交问题反馈，并附上工具检查日志以便定位原因。",
-            "policyRejected": "Windows 安全运行环境未通过安全检查。请提交问题反馈以检查安装和权限；重复授权无法解决此问题。",
+            "policyRejected": "Windows 安全运行环境未通过安全检查。请联系管理员检查安装和目录权限，或提交问题反馈并附上诊断日志。",
             "setupCancelled": "Windows 安全运行环境的系统授权已取消。请重新发送，并在系统请求时完成授权。",
             "passwordPolicyRejected": "Windows 拒绝了沙箱账户密码（错误 2245）：密码不符合系统策略。消息尚未发送，已停止自动重试。可主动重新发送以再次初始化；若仍失败，请联系管理员核查密码策略或提交反馈，不要降低安全策略。"
         },
@@ -3817,7 +3820,7 @@ declare module 'i18next' {
             "requests": {
                 "tool": "对 RNA-seq 计数矩阵执行质控，并生成差异表达分析报告。",
                 "authorization": "授权分析脚本读取计数矩阵并写入研究结果目录。",
-                "clarification": "开始生存分析前，请确认患者队列的纳入标准。",
+                "clarification": "开始差异表达分析前，请确认研究队列。",
                 "compression": "整理单细胞分析长对话，保留样本筛选条件与实验决策。",
                 "search": "检索空间转录组在肿瘤免疫微环境中的应用与验证方法。"
             },
@@ -3825,6 +3828,22 @@ declare module 'i18next' {
                 "completed": "本轮处理已完成，研究记录与中间结果已保留。",
                 "interrupted": "已停止当前轮次，可核对现有结果后继续。",
                 "failed": "本轮执行失败，请核对输入数据和运行环境。"
+            },
+            "searchQuery": "空间转录组 肿瘤免疫微环境",
+            "toolStates": {
+                "success": "RNA-seq 质控和差异表达分析已完成，报告已保存至 results/differential-expression。",
+                "error": "分析失败：样本元数据缺少 group 分组列，请补充后重试。",
+                "expired": "分析请求在执行前已过期，未生成报告。"
+            },
+            "searchStates": {
+                "success": "网页检索已完成。",
+                "error": "网页检索失败，未获取来源结果，请重新检索。",
+                "expired": "检索请求已过期，未获取来源结果。"
+            },
+            "authorizationStates": {
+                "success": "授权后命令已执行完成，分析结果已写入 results/differential-expression。",
+                "error": "授权已拒绝，分析命令未执行。",
+                "expired": "授权请求在确认前已过期，分析命令未执行。"
             },
             "compressionStates": {
                 "success": "上下文已压缩，保留队列定义、统计方法与待办事项。",
@@ -5118,9 +5137,9 @@ declare module 'i18next' {
                 "secondary": "用于辅助图标操作，保持适度的视觉强调。",
                 "neutral": "以中性底色提供紧凑的图标入口。",
                 "ghost": "用于工具栏等轻量操作，支持正常、禁用、加载和选中状态。",
-                "text": "用于内容中的普通跳转，可切换禁用状态。",
-                "icon": "在文字旁增加图标，辅助表达链接用途。",
-                "external": "新标签页打开外部链接，点击会离开当前展示上下文。",
+                "text": "打开 arXiv 论文摘要页，查看《Attention Is All You Need》。",
+                "icon": "使用真实的简短网址打开 arXiv，图标与网址并排显示。",
+                "external": "在新标签页打开 ScholarSeed 开源项目，保留当前组件预览。",
                 "long": "保留完整地址与查询参数，检查长文本的换行表现。",
                 "semantic": "保留设置、提示、成功和警示四种图标及其语义颜色。",
                 "buttons": "展示附件、筛选和设置图标与按钮文字的组合。",
@@ -5500,9 +5519,9 @@ declare module 'i18next' {
         "link": {
             "title": "链接 Link",
             "description": "使用主题链接色，不显示下划线，保留键盘焦点样式；打开方式由调用方决定。",
-            "default": "普通链接",
+            "default": "阅读《Attention Is All You Need》",
             "icon": "带图标的链接",
-            "newTab": "在新标签页打开",
+            "newTab": "在新标签页访问 ScholarSeed",
             "disabled": "暂不可用的链接"
         },
         "title": "Veda Design System",
@@ -6970,6 +6989,24 @@ declare module 'i18next' {
             "previousSlide": "上一项",
             "nextSlide": "下一项"
         },
+        "researchSources": {
+            "item0": "Integrating microarray-based spatial transcriptomics and single-cell RNA-seq reveals tissue architecture in pancreatic ductal adenocarcinomas",
+            "item1": "Spatial charting of single-cell transcriptomes in tissues",
+            "item2": "Single-cell spatial landscapes of the lung tumour immune microenvironment",
+            "item3": "High resolution mapping of the tumor microenvironment using integrated single-cell, spatial and in situ analysis",
+            "item4": "Spatially resolved transcriptomics reveals the architecture of the tumor-microenvironment interface",
+            "item5": "Spatially Informed Cell Type Deconvolution for Spatial Transcriptomics"
+        },
+        "sizeStandard": {
+            "xs": "XS",
+            "s": "S",
+            "m": "M",
+            "l": "L",
+            "xl": "XL",
+            "xxl": "XXL",
+            "xxxl": "XXXL",
+            "xxxxl": "XXXXL"
+        },
         "feedbackTemplate": {
             "hideOverlay": "关闭遮罩层",
             "showOverlay": "显示遮罩层",
@@ -7095,7 +7132,7 @@ declare module 'i18next' {
                 "alert": "页面内的状态说明，可配置行动点与标题。",
                 "alert-dialog": "信息和警告使用确认，危险操作使用危险按钮；描述使用常规字重。",
                 "progress-avatar": "展示确定、不确定、环形和完成进度。",
-                "avatar": "五档带描边头像，图片不可用时显示文字回退。",
+                "avatar": "六档带描边头像，图片不可用时显示文字回退。",
                 "empty-copy": "完整、简洁与极简布局，适应不同层级的空内容区域。",
                 "floating-toolbar": "复用真实页面的浮动工具栏，操作反馈保留在当前示例。",
                 "dialog": "复用对话框与表单组件，支持关闭按钮和四档宽度。",
@@ -8575,6 +8612,7 @@ declare module 'i18next' {
                 "scopeDescription": "是否允许下载、读取并使用以下文献，仅允许在本任务和已展示范围内读取全文。",
                 "adjustScope": "调整授权范围",
                 "scopeCount": "共 {{count}} 篇",
+                "scopeSelectedCount": "选中 {{count}} 篇 / {{total}} 篇",
                 "rejectDescription": "不读取全文，并停止本次全文处理。",
                 "preciseHeader": "精准检索授权",
                 "preciseQuestion": "是否允许下载、读取并使用已展示文献的全文作为证据？",
@@ -9073,15 +9111,22 @@ declare module 'i18next' {
             "unconfirmed": "无法确认更新结果及更新进程是否已停止，书深没有自动重启。在更新进程可能仍然运行时，请勿再次更新或修复安装。请携带下方诊断信息联系支持人员。现有研究数据未被删除。"
         },
         "admissionRecovery": {
+            "resumeRetirement": "上次手动清理旧更新记录时操作中断。要继续完成上次清理并打开原工作区吗？",
+            "resumeRepair": "继续上次清理",
+            "repairStopped": "这次修复未能重新打开书深",
+            "repairReportDetail": "报告会向书深支持团队提供应用版本、系统平台与架构、修复停在哪一步、是否已修改或提交更新记录，以及错误代码。",
+            "repairSend": "发送修复报告",
+            "repairSent": "支持团队已收到报告。反馈编号如下。",
+            "repairUnsent": "报告未能送达。可以稍后重新打开官方安装映像。",
             "title": "书深启动恢复",
             "message": "暂时无法安全启动书深",
             "detail": "更新可能尚未完成，或启动安全校验未通过。工作台尚未启动，更新记录已保留，数据目录未切换。请确认更新安装已结束后重试；若仍失败，请复制诊断信息并联系支持人员。",
             "retry": "重试启动",
             "copy": "复制诊断信息",
             "quit": "退出",
-            "installing": "书深正在安装更新，本次打开已退出，避免阻塞安装。请等待更新后自动打开。诊断可在 macOS“控制台”搜索 ScholarSeedStartup；请勿删除更新记录。",
-            "restoring": "更新失败后的恢复交接尚未结束，本次打开已退出。请等待更新进程结束后重新打开；若仍无法启动，请在 macOS“控制台”搜索 ScholarSeedStartup 并联系支持人员。",
-            "unconfirmed": "无法确认更新是否已结束，本次打开已安全退出，更新记录和研究数据已保留。请在 macOS“控制台”搜索 ScholarSeedStartup 并联系支持人员；在确认更新进程停止前，请勿再次更新、覆盖安装或删除更新记录。"
+            "installing": "书深正在安装更新，完成后会自动打开。",
+            "restoring": "书深正在恢复之前的版本。如果应用一直没有重新打开，请打开最新的官方 macOS 安装映像，双击里面的书深，检查已有安装。",
+            "unconfirmed": "书深暂时无法确认上一次更新结果，已退出并保留研究数据和更新记录。请打开最新的官方 macOS 安装映像，双击里面的书深，检查已有安装。"
         },
         "browserDownload": {
             "recoveryTitle": "浏览器下载需要处理",

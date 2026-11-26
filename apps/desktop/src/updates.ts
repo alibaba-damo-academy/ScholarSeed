@@ -169,9 +169,15 @@ export type UpdateInstallFallback =
   | 'preparation_failed'
   | 'activation_unavailable'
   | 'activation_candidate_changed'
+  | 'activation_pending'
   | 'activation_recovery_required'
   | 'preparation_unverified'
   | 'activation_authorization_required'
+
+/** A previous native request still owns activation until its outcome has been established. */
+export function updateHandoffBlocked(fallback: UpdateSnapshot['errorFallback']): boolean {
+  return fallback === 'activation_pending' || fallback === 'activation_recovery_required'
+}
 
 /**
  * 主进程内部 updater → shell 的进度回调形状，不过 IPC 桥。

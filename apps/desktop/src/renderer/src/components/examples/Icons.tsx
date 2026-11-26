@@ -13,12 +13,13 @@ import {
 } from './Example'
 import { ExampleNavigationContext } from './context'
 import { instanceCode, type SceneReference } from './Scene'
+import { sizeOptions } from './Sizes'
 
 type CopyMode = 'code' | 'type'
 type Library = 'iconfont' | 'lucide'
 const LUCIDE_ENTRIES = Object.entries(lucideIcons)
 const PAGE_SIZE = 80
-const ICON_SIZE = { default: 24, min: 12, max: 48, step: 2 } as const
+const ICON_SIZE = { default: 24 } as const
 const STROKE_WIDTH = { default: 2, min: 0.5, max: 3, step: 0.25 } as const
 const PAIRINGS = [
   {
@@ -169,17 +170,12 @@ export function IconLibraryExamples({ reference }: { reference?: SceneReference 
                       data-testid="lucide-controls"
                     >
                       <div className="grid gap-[var(--space-3)]">
-                        <Slider
+                        <ExampleChoice
                           label={t('iconCatalog.size')}
-                          value={size}
-                          min={ICON_SIZE.min}
-                          max={ICON_SIZE.max}
-                          step={ICON_SIZE.step}
-                          onValueChange={setSize}
+                          value={String(size)}
+                          options={sizeOptions(t, 'glyph')}
+                          onChange={(value) => setSize(Number(value))}
                         />
-                        <output className="text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
-                          {t('iconCatalog.sizeValue', { value: size })}
-                        </output>
                       </div>
                       <div className="grid gap-[var(--space-3)]">
                         <Slider
