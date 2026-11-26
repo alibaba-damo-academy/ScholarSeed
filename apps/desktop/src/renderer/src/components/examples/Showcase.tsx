@@ -1,17 +1,10 @@
 import { Children, Fragment, cloneElement, isValidElement, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ExampleCard, ExampleCategories } from './Example'
-import {
-  categorizedComponentExamples,
-  componentExampleCategoryKeys,
-  componentNameKeys,
-  wideComponentExamples,
-} from './catalog'
+import { ExampleCard } from './Example'
+import { componentNameKeys, wideComponentExamples } from './catalog'
 import { ExampleResetTargetContext } from './context'
 
 export { ExampleCode } from './Example'
-
-const DEFAULT_EXAMPLE_CATEGORY = 'types'
 
 export function selectedContent(children: ReactNode, id: string): ReactNode {
   for (const child of Children.toArray(children)) {
@@ -63,9 +56,6 @@ export function Showcase({
     componentId.startsWith('markdown-') ||
     componentId.startsWith('openui-')
   const content = selectedContent(children, componentId) ?? children
-  const categoryLabel = Object.hasOwn(componentExampleCategoryKeys, componentId)
-    ? t(componentExampleCategoryKeys[componentId as keyof typeof componentExampleCategoryKeys])
-    : t('detail.appearance')
   return (
     <div
       className="grid min-w-0 content-start gap-[var(--vds-space-8)]"
@@ -111,22 +101,7 @@ export function Showcase({
           <div ref={setResetTarget} />
         </div>
         <ExampleResetTargetContext.Provider value={resetTarget}>
-          <div className="grid min-w-0 gap-[var(--vds-space-4)]">
-            {categorizedComponentExamples.has(componentId) ? (
-              content
-            ) : (
-              <ExampleCategories
-                label={t('detail.classification')}
-                value={DEFAULT_EXAMPLE_CATEGORY}
-                options={[{ value: DEFAULT_EXAMPLE_CATEGORY, label: categoryLabel }]}
-                onChange={() => undefined}
-              >
-                <ExampleResetTargetContext.Provider value={resetTarget}>
-                  {content}
-                </ExampleResetTargetContext.Provider>
-              </ExampleCategories>
-            )}
-          </div>
+          <div className="grid min-w-0 gap-[var(--vds-space-4)]">{content}</div>
         </ExampleResetTargetContext.Provider>
       </section>
     </div>
