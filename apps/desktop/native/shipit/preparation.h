@@ -55,9 +55,9 @@ BOOL SSPreparationRepair(NSURL *source, NSURL *target, NSDictionary *binding, NS
 BOOL SSPreparationFinishFailure(NSURL *source, NSURL *target, NSDictionary *binding, BOOL authorized,
     BOOL (^running)(void), BOOL (^launch)(void), NSError **error);
 BOOL SSPreparationAbandon(NSURL *source, NSURL *target, NSDictionary *binding,
-    SSPreparationActivity (^activity)(void), BOOL (^verify)(NSError **), NSError **error);
+    NSDictionary *snapshot, SSPreparationActivity (^activity)(void), BOOL (^verify)(NSError **), NSError **error);
 NSDictionary *SSPreparationAbandonSnapshot(NSString *directory, NSURL *source, NSURL *target,
-    NSDictionary *binding, NSError **error);
+    NSDictionary *binding, BOOL allowMissingCandidate, NSError **error);
 BOOL SSPreparationRetire(NSURL *source, NSURL *target, NSError **error);
 void SSPreparationClose(void);
 BOOL SSPreparationCloseChecked(NSError **error);

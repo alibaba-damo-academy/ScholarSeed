@@ -485,6 +485,7 @@ for (const next of [
   'before-native-grant',
   'abandoned-before-native-grant',
   'abandoned-downloaded',
+  'abandoned-after-device-change',
   'late-native-failure',
 ] as const) {
   test(
@@ -495,12 +496,13 @@ for (const next of [
     async (context) => {
       const { fixture, startup } = await sourceRecovery(context)
       const restored = await restoredRecord(fixture.home, fixture.states.downloaded)
-      const abandonment =
-        next === 'abandoned-before-native-grant' || next === 'abandoned-downloaded'
+      const deviceChanged = next === 'abandoned-after-device-change'
+      const abandonedDownload = next === 'abandoned-downloaded' || deviceChanged
+      const abandonment = next === 'abandoned-before-native-grant' || abandonedDownload
       const failedPreparation =
         next === 'after-preparation-failure' ||
         next === 'without-cached-acknowledgement' ||
-        next === 'abandoned-downloaded' ||
+        abandonedDownload ||
         next === 'late-native-failure'
       if (
         failedPreparation ||
@@ -530,6 +532,35 @@ for (const next of [
             sourcePid: publisher.pid,
           })
         )
+        if (deviceChanged) {
+          const { nativeRequest } = restored.handoff
+          const oldCapture = (capture: typeof nativeRequest.source) => ({
+            ...capture,
+            parent: { ...capture.parent, dev: capture.parent.dev + 2 },
+            item: { ...capture.item, dev: capture.item.dev + 2 },
+          })
+          writeFileSync(
+            fixture.path,
+            JSON.stringify({
+              ...readSquirrelHandoff(fixture.path),
+              nativeRequest: {
+                ...nativeRequest,
+                source: oldCapture(nativeRequest.source),
+                target: oldCapture(nativeRequest.target),
+              },
+            })
+          )
+          const contents = join(nativeRequest.source.path, 'Contents')
+          mkdirSync(join(contents, 'Resources'), { recursive: true })
+          writeFileSync(
+            join(contents, 'Resources', 'product.json'),
+            JSON.stringify({ build_number: restored.handoff.buildNumber })
+          )
+          writeFileSync(
+            join(contents, 'Info.plist'),
+            JSON.stringify({ CFBundleShortVersionString: restored.handoff.version })
+          )
+        }
       } else {
         writeFileSync(fixture.path, JSON.stringify(restored.handoff))
       }
@@ -566,7 +597,9 @@ for (const next of [
       let beforeWrite: (() => void) | undefined
       let published = false
       let abandoned = 0
+      let rebound = 0
       let allowAbandonment = false
+      let allowQualification = true
       let qualified = false
       let interrupted: SquirrelHandoff | undefined
       let interrupt = false
@@ -607,6 +640,7 @@ for (const next of [
             assert.equal(request.mode, 'abandon')
             assert.equal(request.publisher, readSquirrelHandoff(fixture.path)?.sourcePid)
             assert.deepEqual(request.binding, restored.handoff.binding)
+            assert.equal(request.allowMissingCandidate, abandonedDownload ? true : undefined)
             abandoned++
             published = true
             writeFileSync(restored.acknowledgement, cancelledAck, { mode: 0o600 })
@@ -616,7 +650,8 @@ for (const next of [
             const config = JSON.parse(configuration)
             assert.equal(config.mode, 'retry')
             assert.deepEqual(config.binding, restored.handoff.binding)
-            if (!published) throw new Error('Native terminal publication missing')
+            if (!published || !allowQualification)
+              throw new Error('Native terminal publication missing')
             assert.equal(qualified, false)
             qualified = true
             return {
@@ -645,11 +680,17 @@ for (const next of [
         macPreparationReady: squirrelReady,
         macHandoffReady: squirrelReady,
         bindSquirrelRequest: async (
-          _cache: string,
-          _bundle: string,
-          _app: string,
+          cache: string,
+          bundle: string,
+          application: string,
           entry: SquirrelHandoff
-        ) => ({ ...restored.handoff.nativeRequest, binding: entry.binding }),
+        ) => {
+          if (deviceChanged && entry.state === 'downloaded') {
+            rebound++
+            return bindSquirrelRequest(cache, bundle, application, entry)
+          }
+          return { ...restored.handoff.nativeRequest, binding: entry.binding }
+        },
         desktopDirectoryWriter: () => ({
           withRecordLock: (_name: string, operation: () => void) => {
             beforeWrite?.()
@@ -731,9 +772,19 @@ for (const next of [
         decision = await startup.admit()
         assert.equal(decision.admission, 'failed', String(decision.cause ?? ''))
         assert.equal(abandoned, 1)
-        assert.equal(decision.preparationFinished, next === 'abandoned-downloaded')
+        assert.equal(decision.preparationFinished, abandonedDownload)
+        assert.equal(rebound, deviceChanged ? 1 : 0)
+        assert.deepEqual(readFileSync(fixture.path), original)
       }
-      if (next === 'newer' || next === 'abandoned-downloaded') {
+      if (deviceChanged) {
+        allowQualification = false
+        assert.match((await prepare()).error ?? '', /Squirrel handoff already exists/)
+        assert.equal(checks, 0)
+        assert.equal(rebound, 1)
+        assert.deepEqual(readFileSync(fixture.path), original)
+        allowQualification = true
+      }
+      if (next === 'newer' || abandonedDownload) {
         interrupt = true
         assert.equal((await prepare()).ok, false)
         assert.ok(interrupted)
@@ -800,7 +851,7 @@ for (const next of [
       }
       const result = await prepare()
       assert.equal(result.ok, true, diagnostics.join(''))
-      assert.equal(checks, next === 'newer' || next === 'abandoned-downloaded' ? 2 : 1)
+      assert.equal(checks, next === 'newer' || abandonedDownload ? 2 : 1)
       const prepared = readSquirrelHandoff(fixture.path)
       assert.equal(prepared?.state, 'downloaded')
       assert.equal(prepared?.candidate, meta.id)

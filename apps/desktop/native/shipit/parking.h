@@ -104,13 +104,16 @@ static inline BOOL SSParkRequestJob(NSDictionary *config, NSString *expectedBund
   if (abandon && ![request[@"bundleIdentifier"] isEqual:expectedBundle])
     return SSObservationFail(error, EPERM);
   if (!SSParkingSystemAbsent(label, error)) return NO;
+  NSDictionary *job = SSParkingJob(label, error);
+  if (!job) return NO;
+  BOOL allowMissingCandidate = !job.count && [config[@"allowMissingCandidate"] isEqual:@YES];
   __block NSDictionary *prepared = nil;
   NSURL *source = request[@"updateBundleURL"], *target = request[@"targetBundleURL"];
   BOOL (^verify)(NSError **) = ^BOOL(NSError **failure) {
     if (abandon) {
       if (!SSParkingPublisherExited(config)) return SSObservationFail(failure, EBUSY);
       if (!SSVerifySuccession(request, state, label, SSSuccessionRollbackKey, failure)) return NO;
-      NSDictionary *snapshot = SSPreparationAbandonSnapshot(config[@"preparation"], source, target, config[@"binding"], failure);
+      NSDictionary *snapshot = SSPreparationAbandonSnapshot(config[@"preparation"], source, target, config[@"binding"], allowMissingCandidate, failure);
       if (!snapshot || (prepared && ![prepared isEqual:snapshot])) return SSObservationFail(failure, ESTALE);
       prepared = snapshot;
       return YES;
@@ -123,8 +126,6 @@ static inline BOOL SSParkRequestJob(NSDictionary *config, NSString *expectedBund
     if (close(directory) != 0) return SSObservationFail(failure, errno);
     return valid;
   };
-  NSDictionary *job = SSParkingJob(label, error);
-  if (!job) return NO;
   if (!job.count) {
     if (abandon && !verify(error)) return NO;
     if (abandon) { *parkedRequest = request; *preparationSnapshot = prepared; }

@@ -12,6 +12,8 @@ BOOL SSReadinessPublish(NSURL *source, NSURL *target, BOOL success, NSInteger co
 NSInteger SSReadinessRead(NSURL *source, NSURL *target, NSError **error);
 BOOL SSReadinessFailedRequest(NSURL *source, NSURL *target);
 BOOL SSReadinessPublishBound(NSURL *source, NSURL *target, NSDictionary *binding, BOOL success, NSInteger code, NSError **error);
+BOOL SSReadinessPublishCancellation(NSURL *source, NSURL *target, NSDictionary *binding,
+    NSDictionary *expectedSource, NSDictionary *expectedTarget, NSError **error);
 NSInteger SSReadinessReadBound(NSURL *source, NSURL *target, NSDictionary *binding, NSError **error);
 BOOL SSReadinessFailedRequestBound(NSURL *source, NSURL *target, NSDictionary *binding);
 NSDictionary *SSReadinessFailureSnapshot(NSURL *source, NSURL *target, NSDictionary *binding, NSInteger code, BOOL *missing, NSError **error);

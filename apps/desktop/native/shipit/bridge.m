@@ -93,10 +93,12 @@ static NSDictionary *BridgeConfig(napi_env environment, napi_value argument) {
     if (!config) return nil;
     BOOL retry = [config[@"mode"] isEqual:@"retry"];
     BOOL abandon = [config[@"mode"] isEqual:@"abandon"];
+    BOOL allowMissingCandidate = SSObservationBoolean(config[@"allowMissingCandidate"]) && [config[@"allowMissingCandidate"] boolValue];
     BOOL planning = [config[@"mode"] isEqual:@"orphan-plan"];
     BOOL orphan = [config[@"mode"] isEqual:@"orphan"] || [config[@"mode"] isEqual:@"retire"] || planning;
     BOOL parking = [config[@"park"] isEqual:@YES] && SSObservationBoolean(config[@"park"]);
-    if ((orphan ? config.count != 9 + (config[@"expected"] ? 1u : 0u) + (parking ? 1u : 0u) : config.count != (abandon ? 9u : 8u)) ||
+    if ((orphan ? config.count != 9 + (config[@"expected"] ? 1u : 0u) + (parking ? 1u : 0u) : config.count != (abandon ? 9u + (allowMissingCandidate ? 1u : 0u) : 8u)) ||
+        (config[@"allowMissingCandidate"] && (!abandon || !allowMissingCandidate)) ||
         (planning && (parking || config[@"expected"])) || (config[@"park"] && (!parking || !orphan)) ||
         (config[@"mode"] && !orphan && !retry && !abandon) || (config[@"expected"] && (![config[@"expected"] isKindOfClass:NSDictionary.class] || !orphan)) || !SSObservationInteger(config[@"schema"]) || ![config[@"schema"] isEqual:@1] ||
         !SSBindingValid(config[@"binding"])) return nil;
@@ -431,13 +433,15 @@ static napi_value BridgeAbandonPreparation(napi_env environment, napi_callback_i
                 NSURL *state = [NSURL fileURLWithPath:config[@"state"]];
                 NSString *label = SSSuccessionStateLabel(request[@"bundleIdentifier"], state.path);
                 NSURL *source = request[@"updateBundleURL"], *target = request[@"targetBundleURL"];
+                BOOL missingCandidate = prepared[@"missingCandidate"] != nil;
                 abandoned = label && SSPreparationAbandon(source, target, config[@"binding"],
+                    prepared,
                     ^SSPreparationActivity { return SSParkingActivity(config, nil, nil); },
                     ^BOOL(NSError **error) {
                         NSDictionary *job = SSParkingJob(label, error);
                         return job && !job.count && SSParkingSystemAbsent(label, error) &&
                             SSParkingPublisherExited(config) && SSVerifySuccession(request, state, label, SSSuccessionRollbackKey, error) &&
-                            [prepared isEqual:SSPreparationAbandonSnapshot(config[@"preparation"], source, target, config[@"binding"], error)];
+                            [prepared isEqual:SSPreparationAbandonSnapshot(config[@"preparation"], source, target, config[@"binding"], missingCandidate, error)];
                     }, &failure);
             }
             if (!SSPreparationCloseChecked(NULL) || !SSCleanupCloseChecked(NULL))

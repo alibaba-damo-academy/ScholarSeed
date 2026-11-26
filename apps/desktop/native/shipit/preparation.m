@@ -3,9 +3,12 @@
 #import "binding.h"
 #import "cleanup.h"
 #import "observation.h"
+#import "persistent.h"
 #import "retirement.h"
+#import "succession.h"
 #include <sys/stat.h>
 #include <sys/file.h>
+#include <sys/mount.h>
 #include <fcntl.h>
 #include <unistd.h>
 #include <dirent.h>
@@ -124,6 +127,34 @@ static BOOL StrictCapture(NSDictionary *capture, BOOL contents) {
             if (!SSObservationInteger(identity[field]) || [identity[field] longLongValue] < 0) return NO;
     }
     return YES;
+}
+static NSString *PersistentDirectory(NSString *path, NSDictionary *expected) {
+    int fd = OpenDirectory(path);
+    if (fd < 0) return nil;
+    struct stat info;
+    struct statfs volume;
+    char identity[SSPersistentIdentityBytes];
+    BOOL matched = fstat(fd, &info) == 0 && [Identity(info) isEqual:expected] &&
+        fstatfs(fd, &volume) == 0 && (volume.f_flags & MNT_LOCAL) &&
+        SSPersistentIdentity(fd, &info, identity, sizeof(identity)) == 0;
+    if (close(fd) != 0) { UncertainIO(NULL, errno); return nil; }
+    return matched ? @(identity) : nil;
+}
+static NSDictionary *PersistentPreparation(NSDictionary *record) {
+    NSDictionary *directory = record[@"directory"];
+    NSString *parent = PersistentDirectory([directory[@"path"] stringByDeletingLastPathComponent], directory[@"parent"]);
+    if (!parent) return nil;
+    NSMutableDictionary *result = [@{@"parent":parent} mutableCopy];
+    for (NSString *key in @[@"source", @"target"]) {
+        NSDictionary *capture = record[key];
+        NSString *path = capture[@"path"];
+        NSString *pinnedParent = PersistentDirectory(path.stringByDeletingLastPathComponent, capture[@"parent"]);
+        NSString *item = PersistentDirectory(path, capture[@"item"]);
+        NSString *contents = PersistentDirectory([path stringByAppendingPathComponent:@"Contents"], capture[@"contents"]);
+        if (!pinnedParent || !item || !contents) return nil;
+        result[key] = @{@"parent":pinnedParent, @"item":item, @"contents":contents};
+    }
+    return result;
 }
 // A rebuild keeps its other private directory reachable across a crash. An
 // empty dictionary means the single rebuild was charged and cleanup finished.
@@ -416,32 +447,45 @@ static BOOL FailureTargetRestored(void) {
     struct stat remaining;
     return lstat([failure[@"target"][@"path"] fileSystemRepresentation], &remaining) != 0 && errno == ENOENT;
 }
-static BOOL PublishedCandidateMatches(NSDictionary *record) {
-    if (SSPreparationCloseUncertain) return NO;
+typedef NS_ENUM(NSUInteger, SSPreparedCandidateState) {
+    SSPreparedCandidateInvalid,
+    SSPreparedCandidatePresent,
+    SSPreparedCandidateMissingBundle,
+    SSPreparedCandidateMissingDirectory,
+    SSPreparedCandidateMissingParent,
+};
+static SSPreparedCandidateState PreparedCandidateState(NSDictionary *record) {
+    if (SSPreparationCloseUncertain) return SSPreparedCandidateInvalid;
     NSDictionary *directory = record[@"directory"], *candidate = record[@"candidate"];
     NSString *path = directory[@"path"];
     int parent = OpenDirectory(path.stringByDeletingLastPathComponent);
-    if (parent < 0) return errno == ENOENT;
+    if (parent < 0) return errno == ENOENT ? SSPreparedCandidateMissingParent : SSPreparedCandidateInvalid;
     struct stat info;
     BOOL safe = fstat(parent, &info) == 0 && [Identity(info) isEqual:directory[@"parent"]];
-    BOOL missing = NO;
+    SSPreparedCandidateState state = SSPreparedCandidatePresent;
     if (safe && fstatat(parent, path.lastPathComponent.fileSystemRepresentation, &info, AT_SYMLINK_NOFOLLOW) != 0) {
-        missing = errno == ENOENT;
-        safe = missing;
+        safe = errno == ENOENT;
+        state = SSPreparedCandidateMissingDirectory;
     }
-    if (safe && !missing) {
+    if (safe && state == SSPreparedCandidatePresent) {
         safe = S_ISDIR(info.st_mode) && info.st_uid == geteuid() && !(info.st_mode & (S_IRWXG | S_IRWXO)) && [Identity(info) isEqual:directory[@"item"]];
         int child = safe ? openat(parent, path.lastPathComponent.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC) : -1;
         safe = safe && child >= 0 && fstat(child, &info) == 0 && [Identity(info) isEqual:directory[@"item"]];
         if (safe && fstatat(child, [candidate[@"path"] lastPathComponent].fileSystemRepresentation, &info, AT_SYMLINK_NOFOLLOW) != 0) {
-            missing = errno == ENOENT;
-            safe = missing;
+            safe = errno == ENOENT;
+            state = SSPreparedCandidateMissingBundle;
         }
-        if (safe && !missing) safe = S_ISDIR(info.st_mode) && [Identity(info) isEqual:candidate[@"item"]] && [Capture(candidate[@"path"], YES) isEqual:candidate];
+        if (safe && state == SSPreparedCandidatePresent) safe = S_ISDIR(info.st_mode) && [Identity(info) isEqual:candidate[@"item"]] && [Capture(candidate[@"path"], YES) isEqual:candidate];
         if (child >= 0 && close(child) != 0) { UncertainIO(NULL, errno); safe = NO; }
     }
     if (close(parent) != 0) { UncertainIO(NULL, errno); safe = NO; }
-    return safe;
+    return safe ? state : SSPreparedCandidateInvalid;
+}
+static BOOL PublishedCandidateMatches(NSDictionary *record) {
+    return PreparedCandidateState(record) != SSPreparedCandidateInvalid;
+}
+static BOOL MissingCandidate(SSPreparedCandidateState state) {
+    return state == SSPreparedCandidateMissingBundle || state == SSPreparedCandidateMissingDirectory;
 }
 static BOOL PublishedFailure(NSDictionary *record) {
     if (SSPreparationCloseUncertain || !record[@"terminalVersion"] ||
@@ -787,7 +831,12 @@ NSURL *SSPreparationCopy(NSURL *sourceURL, NSURL *targetURL, NSDictionary *bindi
     // The normal installer still validates the candidate signature after termination.
     SSPreparationRecord[@"candidate"] = candidate;
     SSPreparationRecord[@"state"] = SSPreparationReady;
-    if (!Save(error)) { SSPreparationRecord[@"state"] = SSPreparationCopying; [SSPreparationRecord removeObjectForKey:@"candidate"]; return nil; }
+    if (binding) SSPreparationRecord[@"persistent"] = PersistentPreparation(SSPreparationRecord);
+    if (!Save(error)) {
+        SSPreparationRecord[@"state"] = SSPreparationCopying;
+        [SSPreparationRecord removeObjectsForKeys:@[@"candidate", @"persistent"]];
+        return nil;
+    }
     NSLog(@"[shipit-preparation] event=ready attempt=%lu", (unsigned long)attempt);
     return [NSURL fileURLWithPath:candidate[@"path"] isDirectory:YES];
 }
@@ -924,6 +973,63 @@ static BOOL FailureTrusted(NSURL *source, NSError **error) {
     if (SSPreparationCloseUncertain) return Fail(error, SSPreparationUncertaintyCode());
     if (SSPreparationFD < 0) return Fail(error, EBADF);
     return PreparedFilesMatch(SSPreparationRecord, source, error);
+}
+static NSDictionary *MissingPreparation(NSDictionary *record, NSURL *source, NSURL *target, BOOL allowRemount) {
+    NSDictionary *directory = record[@"directory"], *candidate = record[@"candidate"];
+    if (!source.isFileURL || !target.isFileURL || ![record[@"state"] isEqual:SSPreparationReady] ||
+        ![record[@"terminalVersion"] isEqual:SSPreparationTerminalVersion] || record[@"ownership"] || record[@"rebuild"] ||
+        ![candidate[@"parent"] isEqual:directory[@"item"]] ||
+        Overlaps(directory[@"path"], source.path) || Overlaps(directory[@"path"], target.path)) return nil;
+    NSDictionary *currentSource = Capture(source.path, YES), *currentTarget = Capture(target.path, YES);
+    if (!currentSource || !currentTarget) return nil;
+    BOOL exact = [currentSource isEqual:record[@"source"]] && [currentTarget isEqual:record[@"target"]];
+    SSPreparedCandidateState state = PreparedCandidateState(record);
+    if (exact && MissingCandidate(state)) {
+        if (record[@"persistent"] && ![PersistentPreparation(record) isEqual:record[@"persistent"]]) return nil;
+        return @{@"state":@(state), @"source":currentSource, @"target":currentTarget, @"directory":directory};
+    }
+    if (!allowRemount || ![record[@"persistent"] isKindOfClass:NSDictionary.class] ||
+        ![currentSource[@"path"] isEqual:record[@"source"][@"path"]] ||
+        ![currentTarget[@"path"] isEqual:record[@"target"][@"path"]]) return nil;
+    // After a mount change only a wholly absent private directory qualifies.
+    // Never rebind the stored identity of an existing preparation copy.
+    int fd = OpenDirectory([directory[@"path"] stringByDeletingLastPathComponent]);
+    if (fd < 0) return nil;
+    struct stat parent;
+    BOOL observed = fstat(fd, &parent) == 0;
+    if (close(fd) != 0) { UncertainIO(NULL, errno); return nil; }
+    if (!observed) return nil;
+    NSMutableDictionary *currentDirectory = [directory mutableCopy];
+    currentDirectory[@"parent"] = Identity(parent);
+    NSMutableDictionary *remounted = [record mutableCopy];
+    remounted[@"source"] = currentSource;
+    remounted[@"target"] = currentTarget;
+    remounted[@"directory"] = currentDirectory;
+    for (NSString *key in @[@"source", @"target", @"directory"]) {
+        for (NSString *part in [key isEqual:@"directory"] ? @[@"parent"] : @[@"parent", @"item", @"contents"]) {
+            NSDictionary *expected = record[key][part], *current = remounted[key][part];
+            if (![current[@"ino"] isEqual:expected[@"ino"]] || ![current[@"uid"] isEqual:expected[@"uid"]]) return nil;
+        }
+    }
+    if (PreparedCandidateState(remounted) != SSPreparedCandidateMissingDirectory ||
+        ![PersistentPreparation(remounted) isEqual:record[@"persistent"]]) return nil;
+    return @{@"state":@(SSPreparedCandidateMissingDirectory), @"source":currentSource, @"target":currentTarget, @"directory":currentDirectory};
+}
+static BOOL BoundMissingCancellation(NSDictionary *record) {
+    NSDictionary *failure = record[@"failure"];
+    return SSObservationInteger(failure[@"code"]) && [failure[@"code"] integerValue] == ECANCELED &&
+        [failure[@"target"] isEqual:record[@"target"]] && !failure[@"launched"] &&
+        failure[@"publication"] && ValidTerminalRecord(record);
+}
+static BOOL FailureFilesMatch(NSURL *source, NSURL *target, NSURL *state, NSDictionary *request, NSError **error) {
+    if (SSObservationBoolean(request[@"installationAuthorized"]) && ![request[@"installationAuthorized"] boolValue] &&
+        SSObservationBoolean(request[@"launchAfterInstallation"]) && ![request[@"launchAfterInstallation"] boolValue] &&
+        BoundMissingCancellation(SSPreparationRecord) &&
+        MissingPreparation(SSPreparationRecord, source, target, NO)) {
+        NSString *label = SSSuccessionStateLabel(request[@"bundleIdentifier"], state.path);
+        return label && !SSCleanupKnownRequest(source) && SSSuccessionRollbackAbsent(label, SSSuccessionRollbackKey, error);
+    }
+    return FailureTrusted(source, error);
 }
 static NSDictionary *ObserveState(NSURL *state, NSError **error) {
     if (!state.isFileURL || state.host.length) { Fail(error, EINVAL); return nil; }
@@ -1182,20 +1288,21 @@ static NSDictionary *FailureSnapshot(NSURL *source, NSURL *target, NSDictionary 
     NSDictionary *qualification = SSObservationDirectorySnapshot(SSPreparationFD, SSPreparationLockFD, SSPreparationLock, SSPreparationObservedDirectory, error);
     NSDictionary *journal = SSObservationReadAt(SSPreparationFD, SSPreparationJournal, (NSUInteger)SSPreparationMaximumBytes, YES, NO, error);
     NSDictionary *failure = SSPreparationRecord[@"failure"];
+    NSDictionary *observedState = ObserveState(state, error);
+    id request = observedState ? [NSJSONSerialization JSONObjectWithData:observedState[@"data"] options:0 error:NULL] : nil;
     if (!qualification || ![journal[@"snapshot"] isEqual:SSPreparationObservation]) { Fail(error, ESTALE); return nil; }
     if (!SSBindingValid(binding) || ![binding isEqual:SSPreparationRecord[@"binding"]] ||
         !SSObservationInteger(failure[@"code"]) || SSPreparationRecord[@"ownership"] || Overlaps(source.path, target.path) ||
         !StrictCapture(SSPreparationRecord[@"source"], YES) || !StrictCapture(SSPreparationRecord[@"target"], YES) ||
-        !SSObservationInteger(SSPreparationRecord[@"attempts"]) || !FailureTrusted(source, error) || !FailurePublished() ||
+        !SSObservationInteger(SSPreparationRecord[@"attempts"]) || ![request isKindOfClass:NSDictionary.class] ||
+        !FailureFilesMatch(source, target, state, request, error) || !FailurePublished() ||
         ![Capture(target.path, YES) isEqual:SSPreparationRecord[@"target"]] || SSCleanupCommittedRequest(source, target)) {
         Fail(error, ESTALE); return nil;
     }
     NSInteger code = [failure[@"code"] integerValue];
     BOOL allowMissing = retry && PublishedFailure(SSPreparationRecord);
     id ack = FailureAcknowledgement(source, target, binding, code, allowMissing, error);
-    NSDictionary *observedState = ObserveState(state, error);
-    NSDictionary *request = observedState ? [NSJSONSerialization JSONObjectWithData:observedState[@"data"] options:0 error:NULL] : nil;
-    if (!ack || ![request isKindOfClass:NSDictionary.class] || request.count != 7 ||
+    if (!ack || [request count] != 7 ||
         ![request[@"binding"] isEqual:binding] || ![request[@"bundleIdentifier"] isKindOfClass:NSString.class] || ![request[@"bundleIdentifier"] length]) { Fail(error, EINVAL); return nil; }
     for (NSString *key in @[@"useUpdateBundleName", @"installationAuthorized", @"launchAfterInstallation"])
         if (!SSObservationBoolean(request[key])) { Fail(error, EINVAL); return nil; }
@@ -1211,7 +1318,7 @@ static NSDictionary *FailureSnapshot(NSURL *source, NSURL *target, NSDictionary 
         ![FailureAcknowledgement(source, target, binding, code, allowMissing, error) isEqual:ack] ||
         ![ObserveState(state, error)[@"snapshot"] isEqual:observedState[@"snapshot"]] ||
         ![SSObservationDirectorySnapshot(SSPreparationFD, SSPreparationLockFD, SSPreparationLock, SSPreparationObservedDirectory, error) isEqual:qualification] ||
-        !FailureTrusted(source, error) || !FailureTargetRestored()) { Fail(error, ESTALE); return nil; }
+        !FailureFilesMatch(source, target, state, request, error) || !FailureTargetRestored()) { Fail(error, ESTALE); return nil; }
     return @{@"kind":@"terminal-failure-observation", @"binding":binding, @"code":@(code), @"bundleIdentifier":request[@"bundleIdentifier"], @"source":SSPreparationRecord[@"source"],
         @"target":SSPreparationRecord[@"target"], @"journal":journal[@"snapshot"], @"ack":ack, @"state":observedState[@"snapshot"],
         @"cleanup":cleanup, @"qualification":qualification};
@@ -1333,7 +1440,7 @@ BOOL SSPreparationFinishFailure(NSURL *source, NSURL *target, NSDictionary *bind
     return NO;
 }
 NSDictionary *SSPreparationAbandonSnapshot(NSString *directory, NSURL *source, NSURL *target,
-    NSDictionary *binding, NSError **error) {
+    NSDictionary *binding, BOOL allowMissingCandidate, NSError **error) {
     int fd = OpenDirectory(directory);
     if (fd < 0) { Fail(error, errno); return nil; }
     int lock = openat(fd, SSPreparationLock.UTF8String, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
@@ -1354,12 +1461,42 @@ NSDictionary *SSPreparationAbandonSnapshot(NSString *directory, NSURL *source, N
         !StrictCapture(record[@"candidate"], YES) || !StrictCapture(record[@"directory"], NO) ||
         ![[record[@"directory"][@"path"] lastPathComponent] hasPrefix:SSPreparationPrefix] ||
         ![record[@"candidate"][@"path"] isEqual:[record[@"directory"][@"path"] stringByAppendingPathComponent:[source.path lastPathComponent]]] ||
-        !target.isFileURL || ![Capture(target.path, YES) isEqual:record[@"target"]] ||
-        !PreparedFilesMatch(record, source, error)) { Fail(error, ESTALE); return nil; }
+        !target.isFileURL) { Fail(error, ESTALE); return nil; }
+    NSDictionary *missing = allowMissingCandidate ? MissingPreparation(record, source, target, YES) : nil;
+    if (missing) return @{@"qualification":qualification, @"journal":observed[@"snapshot"], @"missingCandidate":missing};
+    if (![Capture(target.path, YES) isEqual:record[@"target"]] || !PreparedFilesMatch(record, source, error)) {
+        Fail(error, ESTALE); return nil;
+    }
     return @{@"qualification":qualification, @"journal":observed[@"snapshot"]};
 }
+static BOOL CancelMissingPreparation(NSURL *source, NSURL *target, NSDictionary *binding, NSDictionary *snapshot, NSError **error) {
+    NSDictionary *journal = SSObservationReadAt(SSPreparationFD, SSPreparationJournal, SSPreparationMaximumBytes, YES, NO, error);
+    NSDictionary *scope = MissingPreparation(SSPreparationRecord, source, target, YES);
+    if (![journal[@"snapshot"] isEqual:snapshot[@"journal"]] ||
+        ![scope isEqual:snapshot[@"missingCandidate"]] || SSCleanupKnownRequest(source)) return Fail(error, ESTALE);
+    NSDictionary *prior = SSPreparationRecord[@"failure"];
+    if (prior && !BoundMissingCancellation(SSPreparationRecord)) return Fail(error, ESTALE);
+    if (!prior || ![scope[@"directory"] isEqual:SSPreparationRecord[@"directory"]] ||
+        ![scope[@"source"] isEqual:SSPreparationRecord[@"source"]] || ![scope[@"target"] isEqual:SSPreparationRecord[@"target"]]) {
+        // Fence the old request and publish its terminal evidence in one journal write.
+        // There is no candidate to move, restore or delete.
+        NSMutableDictionary *before = SSPreparationRecord;
+        SSPreparationRecord = [before mutableCopy];
+        for (NSString *key in @[@"source", @"target", @"directory"]) SSPreparationRecord[key] = scope[key];
+        NSMutableDictionary *failure = [@{@"target":scope[@"target"], @"code":@(ECANCELED)} mutableCopy];
+        SSPreparationRecord[@"failure"] = failure;
+        NSDictionary *publication = TerminalPublication(SSPreparationRecord);
+        if (publication) failure[@"publication"] = publication;
+        if (!publication || !Save(error)) {
+            SSPreparationRecord = before;
+            return publication ? NO : Fail(error, ESTALE);
+        }
+    }
+    if (![scope isEqual:MissingPreparation(SSPreparationRecord, source, target, NO)]) return Fail(error, ESTALE);
+    return SSReadinessPublishCancellation(source, target, binding, scope[@"source"], scope[@"target"], error);
+}
 BOOL SSPreparationAbandon(NSURL *source, NSURL *target, NSDictionary *binding,
-    SSPreparationActivity (^activity)(void), BOOL (^verify)(NSError **), NSError **error) {
+    NSDictionary *snapshot, SSPreparationActivity (^activity)(void), BOOL (^verify)(NSError **), NSError **error) {
     if (SSPreparationCloseUncertain) return Fail(error, SSPreparationUncertaintyCode());
     if (SSPreparationReadOnly || SSPreparationFD < 0 || !activity || !verify) return Fail(error, EBADF);
     NSDictionary *cleanup = SSCleanupIdleMaintenanceSnapshot(error);
@@ -1367,15 +1504,17 @@ BOOL SSPreparationAbandon(NSURL *source, NSURL *target, NSDictionary *binding,
     NSDictionary *qualification = SSObservationDirectorySnapshot(SSPreparationFD, SSPreparationLockFD, SSPreparationLock, SSPreparationObservedDirectory, error);
     if (!qualification) return NO;
     if (activity() != SSPreparationActivityAbsent) return Fail(error, EBUSY);
+    BOOL missing = snapshot[@"missingCandidate"] != nil;
     if (!SSBindingValid(binding) || ![binding isEqual:SSPreparationRecord[@"binding"]] ||
         ![SSPreparationRecord[@"state"] isEqual:SSPreparationReady] ||
-        ![Capture(source.path, YES) isEqual:SSPreparationRecord[@"source"]] ||
-        ![Capture(target.path, YES) isEqual:SSPreparationRecord[@"target"]]) return Fail(error, ESTALE);
+        (!missing && (![Capture(source.path, YES) isEqual:SSPreparationRecord[@"source"]] ||
+        ![Capture(target.path, YES) isEqual:SSPreparationRecord[@"target"]]))) return Fail(error, ESTALE);
     if (!verify(error) || activity() != SSPreparationActivityAbsent ||
         ![qualification isEqual:SSObservationDirectorySnapshot(SSPreparationFD, SSPreparationLockFD, SSPreparationLock, SSPreparationObservedDirectory, error)] ||
         ![cleanup isEqual:SSCleanupIdleMaintenanceSnapshot(error)]) return Fail(error, ESTALE);
     // A durable cancellation is consumed by the same successor protocol as
     // normal termination. Preserve the native request and never relaunch it.
+    if (missing) return CancelMissingPreparation(source, target, binding, snapshot, error);
     if (!SSPreparationRecord[@"failure"] &&
         !SSPreparationRecordFailure(source, target, binding, ECANCELED, error)) return NO;
     return SSPreparationFinishFailure(source, target, binding, NO, nil, nil, error);

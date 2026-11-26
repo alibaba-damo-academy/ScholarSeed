@@ -637,8 +637,22 @@ Cleanup and Preparation locks. It then rechecks process absence, signed scope
 and the same preparation journal, and records a terminal cancellation through
 the normal journal protocol. The next request retains the cancelled binding
 until its own native request is published, so interruption can resume normally.
-An existing native grant, system job, missing prepared evidence
-or another live publisher does not qualify for this path.
+An existing native grant, system job, invalid journal or another live publisher
+does not qualify for this path.
+
+If the old handoff was downloaded and both launchd domains have no matching job,
+the cancellation path can also use a ready journal whose private app copy is
+absent. It confirms the original source, installed app and private directory's
+parent, and records cancellation without moving either app. New journals
+persist the volume UUID, inode and creation time for these directories. A changed
+mount device number can be reconciled only with those identities and when the
+entire private directory is absent. Older journals with a changed device number
+require the separate signed retirement flow. Windows continues to use Velopack.
+
+若旧交接已下载，且用户和系统 launchd 域都没有对应任务，就绪日志中的私有应用副本缺失时也可取消。
+取消会核对原缓存应用、已安装应用和私有目录的父目录，并保留这两个应用。新日志记录这些目录所在卷的
+UUID、inode 和创建时间。仅在整个私有目录都已消失且这些持久身份仍匹配时，才能接管设备号变化后的记录。
+缺少持久身份且设备号已变化的旧日志需要使用独立签名修复流程。Windows 继续使用 Velopack。
 
 After a pre-grant timeout or error, ordinary update checks and preparation
 retries may observe terminal state again in the current Desktop process. Once

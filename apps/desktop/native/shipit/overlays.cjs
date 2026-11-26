@@ -1,7 +1,7 @@
 // Exact native inputs frozen into each signed product's build receipt.
 const SHIPIT_OVERLAYS = [
   'cleanup.h', 'cleanup.m', 'cleanup.patch',
-  'preparation.h', 'preparation.m', 'preparation.patch',
+  'preparation.h', 'preparation.m', 'preparation.patch', 'persistent.h',
   'readiness.h', 'readiness.m',
   'observation.h',
   'retirement.h',

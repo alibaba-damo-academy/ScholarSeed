@@ -70,17 +70,17 @@ static void Abandon(NSString *root, NSDictionary *binding) {
     SSPreparationActivity (^idle)(void) = ^SSPreparationActivity { return SSPreparationActivityAbsent; };
     BOOL (^verified)(NSError **) = ^BOOL(NSError **error) { (void)error; return YES; };
     NSError *error = nil;
-    Check(!SSPreparationAbandon(source, target, binding,
+    Check(!SSPreparationAbandon(source, target, binding, nil,
         ^SSPreparationActivity { return SSPreparationActivityActive; }, verified, &error) && error.code == EBUSY,
         @"still-active helper cannot publish abandonment");
-    Check(!SSPreparationAbandon(source, target, binding, idle,
+    Check(!SSPreparationAbandon(source, target, binding, nil, idle,
         ^BOOL(NSError **failure) { (void)failure; return NO; }, NULL),
         @"unverified grant or rollback state cannot publish abandonment");
     Check(SSReadinessReadBound(source, target, binding, NULL) == SSReadinessReady,
         @"refused abandonment preserves readiness");
-    Check(SSPreparationAbandon(source, target, binding, idle, verified, NULL),
+    Check(SSPreparationAbandon(source, target, binding, nil, idle, verified, NULL),
         @"idle prepared transaction becomes cancelled without an existing failure");
-    Check(SSPreparationAbandon(source, target, binding, idle, verified, NULL),
+    Check(SSPreparationAbandon(source, target, binding, nil, idle, verified, NULL),
         @"interrupted abandonment can be retried with the same scope");
     SSPreparationClose(); SSCleanupClose();
     error = nil;
@@ -89,6 +89,96 @@ static void Abandon(NSString *root, NSDictionary *binding) {
     NSDictionary *journal = Read([preparation stringByAppendingPathComponent:@"journal.plist"]);
     Check(journal[@"record"][@"failure"][@"publication"] != nil && journal[@"record"][@"failure"][@"launched"] == nil,
         @"abandonment commits terminal evidence without relaunching");
+}
+
+static void AbandonMissing(NSString *root, NSDictionary *binding, BOOL remounted) {
+    NSString *cleanup = Directory([root stringByAppendingPathComponent:@"cleanup"]);
+    NSString *preparation = Directory([root stringByAppendingPathComponent:@"preparation"]);
+    NSURL *source = Bundle([root stringByAppendingPathComponent:@"update/source.app"]);
+    NSURL *target = Bundle([root stringByAppendingPathComponent:@"target.app"]);
+    NSURL *state = [NSURL fileURLWithPath:[Directory([root stringByAppendingPathComponent:@"com.scholarseed.fixture.ShipIt"]) stringByAppendingPathComponent:@"ShipItState.plist"]];
+    NSMutableDictionary *request = [@{@"bundleIdentifier":@"com.scholarseed.fixture", @"binding":binding,
+        @"updateBundleURL":source.absoluteString, @"targetBundleURL":target.absoluteString,
+        @"installationAuthorized":@NO, @"launchAfterInstallation":@NO, @"useUpdateBundleName":@YES} mutableCopy];
+    assert([[NSJSONSerialization dataWithJSONObject:request options:0 error:NULL] writeToURL:state atomically:NO]);
+    assert(chmod(state.fileSystemRepresentation, 0600) == 0);
+    assert(SSCleanupOpenDirectory(cleanup, NULL));
+    SSCleanupClose();
+    assert(SSPreparationOpenDirectory(preparation, NULL));
+    NSURL *candidate = SSPreparationCopy(source, target, binding, NULL);
+    assert(candidate);
+    SSPreparationClose();
+    assert(SSReadinessPublishBound(source, target, binding, YES, 0, NULL));
+    assert([Manager removeItemAtURL:candidate.URLByDeletingLastPathComponent error:NULL]);
+    NSString *journal = [preparation stringByAppendingPathComponent:@"journal.plist"];
+    NSMutableDictionary *initial = [Read(journal) mutableCopy];
+    NSDictionary *original = Read(journal)[@"record"];
+    NSDictionary *sourceIdentity = original[@"source"];
+    NSDictionary *targetIdentity = original[@"target"];
+    if (remounted) {
+        NSMutableDictionary *record = initial[@"record"];
+        id persistent = record[@"persistent"];
+        assert(persistent);
+        // Simulate the old mount device number without changing the probed objects.
+        for (NSString *key in @[@"source", @"target", @"directory", @"candidate"]) {
+            for (NSString *part in @[@"parent", @"item", @"contents"]) {
+                NSMutableDictionary *identity = record[key][part];
+                if (identity) identity[@"dev"] = @([identity[@"dev"] intValue] + 1);
+            }
+        }
+        [record removeObjectForKey:@"persistent"];
+        Write(journal, initial);
+        Check(!SSPreparationAbandonSnapshot(preparation, source, target, binding, YES, NULL),
+            @"legacy mount-device change has no persistent identity proof");
+        record[@"persistent"] = @{@"parent":@"unrelated volume"};
+        Write(journal, initial);
+        Check(!SSPreparationAbandonSnapshot(preparation, source, target, binding, YES, NULL),
+            @"changed volume evidence refuses the cancellation");
+        record[@"persistent"] = persistent;
+        Write(journal, initial);
+    }
+    Check(!SSPreparationAbandonSnapshot(preparation, source, target, binding, NO, NULL),
+        @"missing copy requires explicit qualification");
+    assert(SSCleanupOpenMaintenanceDirectory(cleanup, NULL));
+    assert(SSPreparationOpenMaintenanceDirectory(preparation, NULL));
+    SSPreparationActivity (^idle)(void) = ^SSPreparationActivity { return SSPreparationActivityAbsent; };
+    NSString *nextAck = [[source.path stringByDeletingLastPathComponent] stringByAppendingPathComponent:@".scholarseed-prepare.next"];
+    assert(symlink("fixture-missing", nextAck.fileSystemRepresentation) == 0);
+    for (NSUInteger attempt = 0; attempt < 2; attempt++) {
+        NSDictionary *snapshot = SSPreparationAbandonSnapshot(preparation, source, target, binding, YES, NULL);
+        Check(snapshot[@"missingCandidate"] != nil, @"absent private copy is bound to the held source and target");
+        BOOL abandoned = SSPreparationAbandon(source, target, binding, snapshot, idle, ^BOOL(NSError **error) {
+            return [snapshot isEqual:SSPreparationAbandonSnapshot(preparation, source, target, binding, YES, error)];
+        }, NULL);
+        Check(abandoned == (attempt == 1), @"interrupted acknowledgement can be republished from the same cancellation");
+        if (attempt == 0) assert(unlink(nextAck.fileSystemRepresentation) == 0);
+    }
+    SSPreparationClose(); SSCleanupClose();
+    NSDictionary *record = Read(journal)[@"record"];
+    Check([record[@"source"] isEqual:sourceIdentity] && [record[@"target"] isEqual:targetIdentity] &&
+        [record[@"failure"][@"code"] isEqual:@(ECANCELED)] && record[@"failure"][@"publication"] != nil &&
+        record[@"failure"][@"launched"] == nil, @"terminal evidence retains the exact current installation and cached source");
+    NSError *error = nil;
+    Check(SSReadinessReadBound(source, target, binding, &error) == SSReadinessFailed && error.code == ECANCELED,
+        @"bound cancellation acknowledgement fences the abandoned source");
+    assert(SSCleanupOpenExistingDirectory(cleanup, NULL));
+    assert(SSPreparationOpenExistingDirectory(preparation, NULL));
+    Check(SSPreparationRetrySnapshot(source, target, binding, state, idle, NULL) != nil,
+        @"fresh preparation can qualify the native cancellation under its locks");
+    request[@"installationAuthorized"] = @YES;
+    request[@"launchAfterInstallation"] = @YES;
+    assert([[NSJSONSerialization dataWithJSONObject:request options:0 error:NULL] writeToURL:state atomically:NO]);
+    Check(!SSPreparationRetrySnapshot(source, target, binding, state, idle, NULL),
+        @"a lost copy cannot qualify an authorized request as cancelled");
+    SSPreparationClose(); SSCleanupClose();
+    assert(SSPreparationOpenDirectory(preparation, NULL));
+    Check(SSPreparationCopy(source, target, binding, NULL) == nil, @"cancelled source cannot be prepared again");
+    NSURL *successor = Bundle([root stringByAppendingPathComponent:@"next/source.app"]);
+    NSMutableDictionary *nextBinding = [binding mutableCopy];
+    nextBinding[@"requestId"] = [@"c" stringByPaddingToLength:64 withString:@"c" startingAtIndex:0];
+    Check(SSPreparationCopy(successor, target, nextBinding, NULL) != nil,
+        @"a fresh source and binding can be prepared normally");
+    SSPreparationClose();
 }
 
 static void Maintenance(NSString *root, NSURL *source, NSURL *target) {
@@ -162,6 +252,8 @@ int main(int argc, const char **argv) {
         Maintenance(root, source, target);
         NSDictionary *binding = @{@"schema":@1, @"requestId":[@"a" stringByPaddingToLength:64 withString:@"a" startingAtIndex:0], @"candidate":@"candidate", @"sha512":[@"b" stringByPaddingToLength:128 withString:@"b" startingAtIndex:0], @"size":@100};
         Abandon(root, binding);
+        AbandonMissing([root stringByAppendingPathComponent:@"missing-copy"], binding, NO);
+        AbandonMissing([root stringByAppendingPathComponent:@"remounted-copy"], binding, YES);
         Check(!SSCleanupOpenExistingDirectory(cleanup, NULL), @"missing cleanup lock refuses");
         Check(![Manager fileExistsAtPath:[cleanup stringByAppendingPathComponent:@"lock"]], @"inspection never creates cleanup lock");
         Check(!SSPreparationOpenExistingDirectory(preparation, NULL), @"missing preparation lock refuses");
