@@ -49,6 +49,13 @@ export const exampleMenuItems = [
   { id: 'loading', labelKey: 'menu.loading' },
 ] as const
 
+/** Audited product consumers (renderer excludes ui/examples and test fixtures), 2026-11-26. */
+export const atomicExamplesUnderConstruction: ReadonlySet<string> = new Set([
+  'navigation-menu',
+  'menubar',
+  'input-otp',
+])
+
 export const primitiveMenuItems = [
   { id: 'image-preview', labelKey: 'menu.image-preview' },
   { id: 'attachments', labelKey: 'menu.attachments' },
@@ -144,18 +151,6 @@ export const wideComponentExamples = new Set([
   'conversation-canvas',
   'conversation-openui',
 ])
-
-export const categorizedComponentExamples = new Set([
-  'button',
-  'icon-font',
-  'conversation-messages',
-  'conversation-context',
-  'conversation-references',
-])
-
-export const componentExampleCategoryKeys = {
-  link: 'detail.linkTypes',
-} as const
 
 export const componentNameKeys = {
   link: 'detail.names.link',
