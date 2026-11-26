@@ -1,4 +1,8 @@
-export { navigationRailButtonClassName, resizableHandleClassName } from './classes'
+export {
+  navigationRailButtonClassName,
+  resizableHandleClassName,
+  searchPanelClassName,
+} from './classes'
 export { Link, type LinkProps } from './Link'
 export { ImageStrip, type ImageStripItem, type ImageStripProps } from './ImageStrip'
 export {

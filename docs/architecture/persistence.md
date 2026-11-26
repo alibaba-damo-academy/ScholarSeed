@@ -100,6 +100,7 @@ Use [`service/paths.py`](../../apps/serve/service/paths.py) as the complete path
 | Connection configuration and product preferences | `CONFIG_PATH` versus `SERVE_SETTINGS_FILE` | `config.json` contains model/provider connection configuration; `service/settings.json` contains product preferences. Do not mix in preferences such as default permissions. |
 | Authentication, memory, skills, and project list | `AUTH_FILE`, `CREDENTIALS_FILE`, `USER_MEMORY_CONFIG_FILE`, `USER_MEMORY_DIR`, `SERVICE_SKILL_STATE_FILE`, `SERVICE_PROJECTS_FILE` | Basic HTTP authentication, CLI credentials, user memory, skill toggles, and the cross-project list each have an Owner. Local HTTP authentication is not model authorization. |
 | Skill content and test sessions | `SERVICE_SKILLS_DIR`, `SERVICE_BUNDLED_SKILLS_DIR`, `SERVICE_CASES_DIR` | User `skills/` is mutable. Bundled skills come from code under `capabilities/skills/`; they are not home state, and user skills must not be copied into the package. `test_sessions/` is test state, not a basis for production session recovery. |
+| Component revisions, UI packages, and interactions | `SERVICE_COMPONENTS_DATABASE`; [component registry](../../apps/serve/service/capabilities/service/components.py) | SQLite indexes card bindings and component revisions. Each session owns a private `cards.json`; revisions and UI payloads are shared by fingerprint under the component data directory. |
 | Literature data | `SERVICE_LITERATURE_DATABASE`, `SERVICE_LITERATURE_FILES_DIR`; [`literature/persistence/store.py`](../../apps/serve/service/literature/persistence/store.py) | The current literature store defaults to user-level SQLite. Do not continue documenting the old `.scholarseed/literature.json` as the store's current on-disk representation. |
 
 **Literature sharing and project projection:** The same `literature_id` can be associated with multiple projects. The literature Repository manages project associations in `literature_projects`; switching projects does not create a second authoritative bibliographic record. Folder classification separately uses global/project scopes; a shared object is not thereby unrestricted. The [counts route](../../apps/serve/service/literature/api/catalogue.py) checks project scope before reading that project's view. Project lists, counts, details, and navigation context must each preserve scope. The [repository contract](../../apps/serve/tests/contract_literature_store.py) verifies cross-project projection for the same ID; it does not prove immediate synchronization across every UI entry point, attachment/reading record, or open title. Real regression must compare object and attachment identities, notes/annotations, and results after refresh across projects A and B and the global view. A healthy model turn proves only connectivity and cannot replace synchronization acceptance; a historical report of conflict-free copies does not mean that arbitrary new imports are automatically deduplicated.
@@ -109,6 +110,14 @@ Bridge execution grants are ephemeral rather than user assets. `paths.bridge_con
 `paths.service_deny_read_roots()` collects business databases and their WAL/SHM sidecars file by file, and includes dedicated private directories; protecting only the main database would miss the latest writes. Do not deny the entire `SERVICE_DIR`, which also contains the controlled bridge and session working directories. When adding state, check this consumer and the actual authorization boundary; path naming is not access control.
 
 The Literature L1 storage interface reuses existing AI results and segmentation tables in `literature/persistence/analysis.py`. Extraction checkpoints are bound to the literature item, file revision, and attachment ID; `summary` stores the complete result, while metadata queries project only eligibility fields. A known reading-depth mislabel from an old producer is corrected only in the read projection; the original JSON is not rewritten. Writes use explicit column names to preserve existing extra columns. No separate database is added and no re-extraction occurs at startup. The literature domain's `reading_state()` determines only structure and source version; it does not establish evidence quality, review eligibility, or acceptance of a new consumer flow.
+
+### Component UI Storage Maintenance
+
+Card data, drafts, copy content, and revisions are written atomically to each session's `cards.json`. SQLite retains lookup keys, session scope, resource digests, and references. The [component registry](../../apps/serve/service/capabilities/service/components.py) reads legacy rows until their replacement has been durably published. It verifies legacy snapshot digests during export and verifies the external resource digests on reads.
+
+The [maintenance runner](../../apps/serve/service/capabilities/service/maintenance.py) starts after workbench admission. It exports one legacy record at a time when session activity is idle and checks for foreground work during the batch. An interrupted batch preserves the legacy index for retry. Once export finishes, qualified SQLite maintenance reclaims free pages. The offline `scholarseed-serve maintain-component-storage` entry uses the same export with exclusive service-directory admission and supports custom `SCHOLARSEED_HOME` values.
+
+UI retention counts distinct sessions plus active system and enabled-revision references. Permanent deletion releases the session's card file and indexes after session removal commits; archiving preserves them for restoration. A retired package is collected when its last reference disappears. A failed unlink retains the package row for retry. An equivalent official UI update can switch historical resource references when its exported contract and runtime files are identical. The card's original binding and payload are preserved. Other historical revisions keep their pinned packages.
 
 ### Windows Private Configuration and Runtime Directory Permissions
 
@@ -179,6 +188,10 @@ Artifact location and ownership still come from tool events and explicit publica
 Plain `session-file` Markdown previews use `/files/image` without changing their document identity or editing behavior. The Artifact Owner resolves the source path using the session catalog's saved execution cwd and the existing published-artifact resolver; source path and content digest must select exactly one published occurrence. It then uses the same revision-bound image read. Unpublished, missing, ambiguous or changed sources fail explicitly; neither the source nor the image falls back to current filesystem bytes. Citation-bound previews retain their existing resource boundary.
 
 普通 `session-file` Markdown 预览使用 `/files/image`，文档身份和编辑行为不变。Artifact Owner 使用会话目录中已保存的执行 cwd 及现有已发布产物解析器处理源路径；源路径与内容摘要必须唯一匹配一条已发布记录，再复用上述 revision 约束图片读取。未发布、缺失、歧义或版本变化均显式失败，源文档与图片都不回退读取当前文件系统字节。带 citation 约束的预览保持原有资源边界。
+
+For chat file previews, the project-relative path takes precedence. When that path is missing and omits the output prefix, Serve can resolve the same relative path to a regular, readable file inside the recorded managed output directory. The preview uses the resolved project-relative path. The resolver checks only that exact candidate and rejects symlinks and reparse points along the fallback path.
+
+打开聊天中的文件预览时，优先使用项目相对路径。若该路径不存在且省略了输出前缀，Serve 可在会话已绑定的托管输出目录中查找同一相对位置的普通可读文件，并将解析后的项目相对路径交给预览。解析仅检查该精确候选，且拒绝候选路径中的符号链接和重解析点。
 
 For a project-cwd session, `output_root` remains an execution-root contract value; it does not denote a dedicated artifact subdirectory. Do not use it to enumerate the whole project as this session's artifacts or recursively clean the project. Deleting a session preserves project work files whose exclusive ownership cannot be proven; published snapshots are still cleaned up by their existing Owner. Attachments retain their session-level location through `paths.session_attachment_root()`. Existing sessions continue to use their saved cwd; this change does not migrate historical assets.
 
@@ -340,6 +353,12 @@ project and literature/artifact identity can form a file memory. Project observa
 source archives and stable file-memory rows live in `<project>/memory/memory.sqlite3`.
 Raw observations retain at most 2000 rows by deterministic time/category ranking.
 File-memory rows remain stored when their decayed strength excludes automatic recall.
+
+Desktop refreshes literature memories at local 17:30 and on startup when the last
+successful refresh is more than 24 hours old. Startup waits for restored account
+access. Each refresh groups outstanding observations by project and literature.
+New annotation evidence takes precedence over the previous summary, using the latest
+state of each changed annotation. The original annotations remain attached to their PDF.
 
 New or revised file memories receive cached multilabel classification. Unchanged
 memories are not re-extracted or reclassified. Each project dimension independently

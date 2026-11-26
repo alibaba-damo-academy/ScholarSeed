@@ -1,5 +1,3 @@
-import { markdownTypes } from './prose.ts'
-
 /** Order and numbering follow AI 对话区.html, GROUPS and SCENES_RAW. Available means a preview, not product acceptance. */
 export const conversationOverview = {
   id: 'prototype-overview',
@@ -20,21 +18,9 @@ export const conversationSections = [
         status: 'available',
       },
       {
-        id: 'conversation-images',
-        labelKey: 'prototype.images',
-        number: '02',
-        status: 'available',
-      },
-      {
-        id: 'conversation-files',
-        labelKey: 'prototype.files',
-        number: '03',
-        status: 'available',
-      },
-      {
         id: 'conversation-context',
         labelKey: 'conversation.context',
-        number: '04',
+        number: '02',
         status: 'available',
       },
     ],
@@ -43,40 +29,35 @@ export const conversationSections = [
     id: 'dialogue',
     labelKey: 'prototype.groups.dialogue',
     items: [
+      { id: 'stream', labelKey: 'menu.stream', number: '03', status: 'available' },
       {
         id: 'conversation-artifact-files',
         labelKey: 'artifactPreview.file',
-        number: '05',
-        status: 'available',
-      },
-      {
-        id: 'conversation-artifact-images',
-        labelKey: 'artifactPreview.images',
-        number: '06',
+        number: '04',
         status: 'available',
       },
       {
         id: 'conversation-citation-sources',
         labelKey: 'citationPreview.sources',
-        number: '07',
+        number: '05',
         status: 'available',
       },
       {
         id: 'conversation-citation-markers',
         labelKey: 'citationPreview.markers',
-        number: '08',
+        number: '06',
         status: 'available',
       },
       {
         id: 'conversation-confirmation',
         labelKey: 'conversation.approval',
-        number: '09',
+        number: '07',
         status: 'available',
       },
       {
         id: 'conversation-clarify',
         labelKey: 'prototype.clarify',
-        number: '10',
+        number: '08',
         status: 'available',
       },
     ],
@@ -84,20 +65,23 @@ export const conversationSections = [
   {
     id: 'markdown',
     labelKey: 'markdownExamples.title',
-    items: markdownTypes.map((item, index) => ({
-      id: `markdown-${item.id}` as const,
-      labelKey: item.labelKey,
-      number: String(index + 11).padStart(2, '0'),
-      status: 'available' as const,
-    })),
+    items: [
+      { id: 'markdown', labelKey: 'markdownExamples.title', number: '09', status: 'available' },
+    ],
   },
   {
     id: 'processing',
     labelKey: 'processingPreview.title',
     items: [
       {
+        id: 'session-artifacts',
+        labelKey: 'menu.session-artifacts',
+        number: '22',
+        status: 'available',
+      },
+      {
         id: 'conversation-tools',
-        labelKey: 'conversation.tools',
+        labelKey: 'processTemplate.records',
         number: '23',
         status: 'available',
       },
@@ -116,17 +100,10 @@ export const conversationSections = [
     items: [
       {
         id: 'conversation-results',
-        labelKey: 'workbenchPreview.results',
+        labelKey: 'processTemplate.research',
         number: '26',
         status: 'available',
         preview: 'Results',
-      },
-      {
-        id: 'conversation-review',
-        labelKey: 'workbenchPreview.review',
-        number: '27',
-        status: 'available',
-        preview: 'Review',
       },
     ],
   },
@@ -137,14 +114,14 @@ export const conversationSections = [
       {
         id: 'conversation-canvas',
         labelKey: 'a2uiPreview.canvas',
-        number: '28',
+        number: '27',
         status: 'available',
         preview: 'Canvas',
       },
       {
         id: 'conversation-openui',
         labelKey: 'a2uiPreview.components',
-        number: '29',
+        number: '28',
         status: 'available',
         directory: 'openui',
       },

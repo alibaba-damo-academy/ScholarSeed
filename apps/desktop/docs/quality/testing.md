@@ -35,7 +35,8 @@ node node_modules/@playwright/test/cli.js test e2e/webmcp.spec.ts --project=webm
 
 On macOS and Windows, `pnpm ops dev` enables WebMCP by default, including
 source-debug instances launched by Device Hub. Restart Electron to pick up a
-launcher change. Set `SCHOLARSEED_DEVTOOLS=0` to keep DevTools closed.
+launcher change. Source startup opens enabled DevTools in a separate window.
+Set `SCHOLARSEED_DEVTOOLS=0` to keep DevTools closed.
 Once the workbench is ready, verify that
 the secure product page exposes `document.modelContext` and that `getTools()`
 includes `open_global_literature` before starting the Driver.

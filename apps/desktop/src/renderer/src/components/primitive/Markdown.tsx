@@ -68,6 +68,13 @@ import { createMarkdownParseCache } from '../markdown/parser'
 export { visibleMarkdownText }
 export type { MarkdownAnswerAnnotation }
 
+export const MARKDOWN_DOCUMENT_CLASS_NAME = [
+  'min-h-0 min-w-0 flex-1 overflow-auto rounded-[var(--vds-radius-6)] border border-[var(--vds-divider-default)] p-[var(--vds-space-4)] leading-[var(--vds-lh-body-lv1)] [overflow-wrap:anywhere]',
+  'text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)] [&_*]:!text-[length:var(--vds-font-body-lv1)] [&_*]:!text-[var(--vds-text-secondary)]',
+  '[&_.md-h]:!text-[length:var(--vds-font-body-lv2)] [&_.md-h1]:!text-[length:var(--vds-font-subhead)] [&_.md-h2]:!text-[length:var(--vds-font-subhead)]',
+  '[&_pre]:max-w-full [&_pre]:overflow-x-auto',
+].join(' ')
+
 const MARKDOWN_CLASS_NAME = [
   'md min-w-0 max-w-full cursor-text select-text font-[var(--font)] text-[15.5px] font-normal leading-[1.62] text-[var(--text)]',
   '[overflow-wrap:anywhere] break-words [&>*:first-child]:mt-0 [&>*:last-child]:mb-0',
@@ -789,6 +796,7 @@ export function MarkdownContent({
   citationReferences = EMPTY_CITATION_REFERENCES,
   citationOccurrences = EMPTY_CITATION_OCCURRENCES,
   citationPending = false,
+  sentenceEndCitations = false,
 }: {
   text: string
   pending?: boolean
@@ -819,6 +827,7 @@ export function MarkdownContent({
   citationReferences?: MarkdownCitationReference[]
   citationOccurrences?: MarkdownCitationOccurrence[]
   citationPending?: boolean
+  sentenceEndCitations?: boolean
 }): React.JSX.Element {
   const { t } = useTranslation('ui')
   const renderMath = math ?? texMath
@@ -883,6 +892,7 @@ export function MarkdownContent({
         citationReferences,
         citationOccurrences,
         citationPending,
+        citationPlacement: sentenceEndCitations ? (pending ? 'streaming' : 'complete') : undefined,
         citationGroupKeys: renderCitationGroup ? citationGroupKeys : undefined,
         isSourceLink: renderSourceLink ? (href) => renderSourceLink(href, null) != null : undefined,
       }),
@@ -893,6 +903,8 @@ export function MarkdownContent({
       citationOccurrences,
       citationPending,
       citationGroupKeys,
+      pending,
+      sentenceEndCitations,
       renderCitationGroup,
       evidence,
       source,

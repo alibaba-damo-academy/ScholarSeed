@@ -57,7 +57,13 @@ class ConsolidatedMemoryService(MemoryService):
         super().__init__(store, model, config)
         self.maintenance_prompt = (PROMPTS / "consolidation.txt").read_text(encoding="utf-8")
         self.background_prompt = (PROMPTS / "background.txt").read_text(encoding="utf-8")
-        self.overview_prompt = (PROMPTS / "summary.txt").read_text(encoding="utf-8")
+        common_overview = (PROMPTS / "summary.txt").read_text(encoding="utf-8")
+        self.overview_prompts = {
+            scope: common_overview
+            + "\n"
+            + (PROMPTS / f"summary_{scope}.txt").read_text(encoding="utf-8")
+            for scope in ("global", "project")
+        }
         self.prompt_hash = fingerprint(
             (
                 attribution.FORMAT,
@@ -78,7 +84,7 @@ class ConsolidatedMemoryService(MemoryService):
         return fingerprint(
             {
                 "policy": OVERVIEW_GENERATION_POLICY,
-                "prompt": self.overview_prompt,
+                "prompts": self.overview_prompts,
                 "schema": overview.policy(),
                 "reference_schema": OVERVIEW_SCHEMA,
                 "contract": overview.CONTRACT,
@@ -759,6 +765,9 @@ class ConsolidatedMemoryService(MemoryService):
                 )
                 return self.snapshot(owner, namespace, revision)
 
+        scope = "global" if namespace == MEMORY_GLOBAL_NAMESPACE else "project"
+        prompt = self.overview_prompts[scope]
+
         def request(partition, candidates=False, current_characters=None):
             refs = {x["id"]: x["dimension"] for x in entries}
             if candidates:
@@ -787,7 +796,7 @@ class ConsolidatedMemoryService(MemoryService):
             return (
                 character_count(
                     {
-                        "system": self.overview_prompt,
+                        "system": prompt,
                         "payload": identifiers.payload,
                         "schema": identifiers.schema,
                     }
@@ -821,7 +830,7 @@ class ConsolidatedMemoryService(MemoryService):
                 namespace,
                 batch_id,
                 "overview",
-                self.overview_prompt,
+                prompt,
                 payload,
                 schema,
                 overview_dimensions=refs,

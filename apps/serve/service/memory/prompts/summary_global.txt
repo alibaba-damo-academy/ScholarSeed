@@ -1,0 +1,7 @@
+Summarize only the personal background records supplied for the global overview.
+
+- personal_background: The user's identity, experience, knowledge, understanding or skills.
+
+Complete example (fictional, not actual evidence):
+Input: {"store_revision":"example","entries":[{"id":"b","dimension":"personal_background","memory":"The user is a retired teacher who has long worked on organizing local-history documents."}]}
+Output: {"store_revision":"example","works":[{"title":null,"title_support_ids":[],"personal_background":[{"primary_record_id":"b","support_record_ids":[],"summary":"The user is a retired teacher with experience organizing local-history documents."}],"collaboration_arrangements":[],"research_focus":[],"research_arrangements_and_progress":[],"output_requirements":[]}]}

@@ -21,6 +21,7 @@ import type { Store } from '../../store'
 import { AccountMenu } from './AccountMenu'
 import { Button, ToastProvider, Toaster } from '../ui'
 import { setAccountBase } from '../../account'
+import type { PreferenceTheme } from '../../../../preferences'
 
 const query = new URLSearchParams(window.location.search)
 const native = query.has('native')
@@ -139,6 +140,7 @@ function Fixture(): React.JSX.Element {
   const [open, setOpen] = useState(true)
   const [identityRevision, setIdentityRevision] = useState(1)
   const [lang, setLang] = useState<'en' | 'zh'>('zh')
+  const [theme, setTheme] = useState<PreferenceTheme>('light')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const trigger = useRef<HTMLButtonElement | null>(null)
@@ -157,8 +159,9 @@ function Fixture(): React.JSX.Element {
     },
   })
   const store = {
-    state: { lang },
+    state: { lang, theme },
     act: {
+      setTheme,
       setLang: async (value: 'en' | 'zh', beforeConfirmation?: () => Promise<void>) => {
         if (dirty) {
           await beforeConfirmation?.()

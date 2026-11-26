@@ -25,6 +25,7 @@ import {
   Page,
   PageHeader,
   PageBody,
+  Pagination,
   Select,
   SelectContent,
   SelectItem,
@@ -46,6 +47,8 @@ import { interruptSession, type Project } from '../../api'
 import {
   deleteSchedule,
   loadSchedules,
+  loadRunPage,
+  type RunCursor,
   openScheduleConversation,
   runSchedule,
   saveSchedule,
@@ -56,7 +59,6 @@ import { Suggestions } from './Suggestions'
 import {
   ALL_FILTER,
   RUN_STATUSES,
-  filterRuns,
   historyTasks,
   newestTasks,
   taskFilterLabel,
@@ -111,6 +113,61 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
   const [query, setQuery] = useState('')
   const [taskFilter, setTaskFilter] = useState(ALL_FILTER)
   const [statusFilter, setStatusFilter] = useState<StatusFilter>(ALL_FILTER)
+  const [cursors, setCursors] = useState<RunCursor[]>([])
+  const [pageNumber, setPageNumber] = useState(1)
+  const before = cursors[pageNumber - 2] ?? null
+  const resetHistoryPage = () => {
+    setCursors([])
+    setPageNumber(1)
+  }
+  const historyKey = JSON.stringify([taskFilter, statusFilter, before])
+  const [history, setHistory] = useState<{
+    key: string
+    page: Awaited<ReturnType<typeof loadRunPage>>
+  } | null>(null)
+  const [historyFailure, setHistoryFailure] = useState<string | null>(null)
+  const [historyRevision, setHistoryRevision] = useState(0)
+  useEffect(() => {
+    if (tab !== 'runs') return
+    const controller = new AbortController()
+    let loading = false
+    const update = async () => {
+      if (loading) return
+      loading = true
+      try {
+        const page = await loadRunPage(
+          projectId,
+          taskFilter,
+          statusFilter,
+          before,
+          controller.signal
+        )
+        if (!controller.signal.aborted) {
+          setCursors((known) => {
+            const next = known[pageNumber - 1]
+            if (next?.id === page.next?.id && next?.started_at === page.next?.started_at)
+              return known
+            const previous = known.slice(0, pageNumber - 1)
+            return page.next ? [...previous, page.next] : previous
+          })
+          setHistory({ key: historyKey, page })
+          setHistoryFailure(null)
+        }
+      } catch {
+        if (!controller.signal.aborted) setHistoryFailure(historyKey)
+      } finally {
+        loading = false
+      }
+    }
+    void update()
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void update()
+    }, REFRESH_INTERVAL)
+    return () => {
+      controller.abort()
+      window.clearInterval(timer)
+    }
+  }, [projectId, tab, taskFilter, statusFilter, before, pageNumber, historyKey, historyRevision])
   const [editor, setEditor] = useState<{
     id: string
     schedule: Schedule
@@ -123,6 +180,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
   useEffect(() => {
     if (creation.pending?.projectId !== projectId) return
     if (creation.pending.history && creation.pending.task) {
+      resetHistoryPage()
       setTaskFilter(creation.pending.task.id)
       setStatusFilter(ALL_FILTER)
       setTab('runs')
@@ -183,6 +241,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
     generation.current++
     try {
       await operation()
+      setHistoryRevision((value) => value + 1)
       if (refreshAfter) await refresh()
       return true
     } catch {
@@ -216,8 +275,9 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
       `${task.name} ${task.prompt}`.toLocaleLowerCase().includes(query.toLocaleLowerCase())
     ) ?? []
   )
-  const taskOptions = historyTasks(snapshot?.tasks ?? [], snapshot?.runs ?? [])
-  const runs = filterRuns(snapshot?.runs ?? [], taskFilter, statusFilter)
+  const page = history?.key === historyKey ? history.page : null
+  const taskOptions = historyTasks(snapshot?.tasks ?? [], history?.page.tasks ?? [])
+  const runs = page?.runs ?? []
   const filteringRuns = taskFilter !== ALL_FILTER || statusFilter !== ALL_FILTER
   const showEmptyState =
     (tab === 'tasks' ? filtered.length === 0 : runs.length === 0) && Boolean(snapshot || failed)
@@ -226,6 +286,7 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
     act.openSession(sessionId, undefined, 'task')
   }
   const showHistory = (task: ScheduledTask): void => {
+    resetHistoryPage()
     setTaskFilter(task.id)
     setStatusFilter(ALL_FILTER)
     setTab('runs')
@@ -306,7 +367,13 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
               </div>
             ) : (
               <div className="flex min-w-0 max-w-full flex-wrap items-center gap-[var(--vds-space-2)]">
-                <Select value={taskFilter} onValueChange={setTaskFilter}>
+                <Select
+                  value={taskFilter}
+                  onValueChange={(value) => {
+                    setTaskFilter(value)
+                    resetHistoryPage()
+                  }}
+                >
                   <SelectTrigger
                     aria-label={t('filterTask')}
                     hideIndicator
@@ -344,7 +411,10 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                 </Select>
                 <Select
                   value={statusFilter}
-                  onValueChange={(value) => setStatusFilter(value as StatusFilter)}
+                  onValueChange={(value) => {
+                    setStatusFilter(value as StatusFilter)
+                    resetHistoryPage()
+                  }}
                 >
                   <SelectTrigger
                     aria-label={t('filterStatus')}
@@ -373,13 +443,20 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
               </div>
             )}
           </div>
-          {failed && (
+          {(failed || (tab === 'runs' && historyFailure === historyKey)) && (
             <Alert
               tone="error"
               layout="stacked"
               description={t('loadFailed')}
               action={
-                <Button size="sm" variant="outline" onClick={() => void refresh()}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    void refresh()
+                    setHistoryRevision((value) => value + 1)
+                  }}
+                >
                   {t('retry')}
                 </Button>
               }
@@ -530,6 +607,10 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                 />
               )}
             </>
+          ) : !page ? (
+            historyFailure === historyKey ? null : (
+              <Spinner />
+            )
           ) : runs.length ? (
             <Card
               padding="none"
@@ -564,6 +645,17 @@ function ProjectSchedules({ project }: { project: Project }): React.JSX.Element 
                 </span>
               }
             />
+          )}
+          {tab === 'runs' && cursors.length > 0 && (
+            <div className="flex items-center justify-end gap-[var(--vds-space-2)]">
+              {page && !page.next && <span>{t('historyEnd')}</span>}
+              <Pagination
+                ariaLabel={t('history')}
+                page={pageNumber}
+                pageCount={cursors.length + 1}
+                onPageChange={setPageNumber}
+              />
+            </div>
           )}
         </PageBody>
       </Page>

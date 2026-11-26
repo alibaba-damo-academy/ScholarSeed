@@ -418,6 +418,31 @@ def test_recording_report_route() -> None:
                 "bundle preparation retains the recording report",
                 archive.read(fb.RECORDING_REPORT_ARCNAME) == report,
             )
+        images = [("images", (f"{i}.png", b"image", "image/png")) for i in range(11)]
+        overflow = client.post(
+            "/api/serve/feedback",
+            data={"description": "image limit contract"},
+            files=images,
+        )
+        check(
+            "the feedback endpoint rejects eleven images before forwarding",
+            overflow.status_code == 422
+            and overflow.json().get("detail") == "at most 10 images"
+            and not feedback.submitted,
+            overflow.text,
+        )
+        accepted = client.post(
+            "/api/serve/feedback",
+            data={"description": "image limit contract"},
+            files=images[:10],
+        )
+        check(
+            "the feedback endpoint passes all ten images to the service",
+            accepted.status_code == 200
+            and feedback.submission is not None
+            and len(feedback.submission.images) == 10,
+            accepted.text,
+        )
         response = client.post(
             "/api/serve/feedback",
             data={"description": "route report"},

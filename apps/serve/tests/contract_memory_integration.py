@@ -36,6 +36,7 @@ from service.memory.service.reading import MemoryLibrary
 from service.platform.activity import Activities, ActivityDomain
 from service.platform.memory import (
     MEMORY_CREDENTIAL_ENV,
+    MEMORY_MANAGEMENT_ROUTE_PREFIX,
     MEMORY_ROUTE_PREFIX,
 )
 from service.platform.queries import ContractList
@@ -216,11 +217,13 @@ class MemoryToolExposureContract(unittest.IsolatedAsyncioTestCase):
 
         arguments = {
             "remember": {},
-            "search": {"query": "currents"},
+            "search": {"query": "currents", "dimensions": ["collaboration_arrangements"]},
             "read": {"refs": ["p2"]},
             "source": {"source_ids": ["src1"]},
         }
-        entries = list_contracts(ContractList(capability="memory"), project_id="")["entries"]
+        management = {"status": {}, "overview": {}, "changes": {}}
+        arguments.update(management)
+        entries = list_contracts(ContractList(capability="memory"), project_id="fixture")["entries"]
         self.assertEqual({entry["operation"] for entry in entries}, set(arguments))
         self.assertTrue(all(entry["availability"]["status"] != "unavailable" for entry in entries))
         self.assertIn("memory.jsonl", bundled_contracts())
@@ -246,7 +249,13 @@ class MemoryToolExposureContract(unittest.IsolatedAsyncioTestCase):
                     )
                 result = json.loads(output.getvalue())
                 self.assertTrue(result["ok"])
-        self.assertEqual(calls, [MEMORY_ROUTE_PREFIX + op for op in arguments])
+        self.assertEqual(
+            calls,
+            [
+                (MEMORY_MANAGEMENT_ROUTE_PREFIX if op in management else MEMORY_ROUTE_PREFIX) + op
+                for op in arguments
+            ],
+        )
 
     async def test_old_memory_tool_names_are_not_exposed_or_executable(self):
         names = {tool.name for tool in SESSION_SERVICE_TOOLS}

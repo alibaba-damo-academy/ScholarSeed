@@ -56,7 +56,7 @@ import { LoginPrompt } from './LoginPrompt'
 import { useMarketplace, useSkillUpdates } from './marketplace'
 import { Classification } from './Classification'
 import { droppedSkillFiles, packageSkillDirectory } from './skillupload'
-import { Markdown, MarkdownContent } from '../primitive/Markdown'
+import { Markdown, MarkdownContent, MARKDOWN_DOCUMENT_CLASS_NAME } from '../primitive/Markdown'
 import { ConfirmationCard } from '../primitive/Confirmation'
 import { IconFont } from '../primitive/Iconfont'
 import { FileFormatIcon } from '../primitive/FileIcon'
@@ -88,6 +88,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   EmptyState,
+  EllipsisText,
   IconButton,
   Input,
   SearchBox,
@@ -139,12 +140,6 @@ const DETAIL_META_CLASS =
   'flex flex-wrap items-center gap-[var(--vds-space-2)] !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]'
 const DETAIL_DESCRIPTION_CLASS =
   'text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)] [overflow-wrap:anywhere]'
-const DOCUMENT_CLASS = [
-  'min-h-0 min-w-0 flex-1 overflow-auto rounded-[var(--vds-radius-6)] border border-[var(--vds-divider-default)] p-[var(--vds-space-4)] leading-[var(--vds-lh-body-lv1)] [overflow-wrap:anywhere]',
-  'text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)] [&_*]:!text-[length:var(--vds-font-body-lv1)] [&_*]:!text-[var(--vds-text-secondary)]',
-  '[&_.md-h]:!text-[length:var(--vds-font-body-lv2)] [&_.md-h1]:!text-[length:var(--vds-font-subhead)] [&_.md-h2]:!text-[length:var(--vds-font-subhead)]',
-  '[&_pre]:max-w-full [&_pre]:overflow-x-auto',
-].join(' ')
 
 function SkillVersion({ version }: { version: string | undefined }): React.JSX.Element {
   const { t } = useTranslation('skills')
@@ -623,16 +618,25 @@ export function Skills({
     }
     if (compact) {
       return (
-        <IconButton
-          variant="tertiary"
-          size="mini"
-          icon={<IconFont type="line-operation-add" />}
-          label={t(market.installing === skill.slug ? 'upload.installing' : 'upload.install')}
-          loading={market.installing === skill.slug}
-          disabled={Boolean(market.installing || !skill.version || skill.moderation === 'blocked')}
-          onClick={() => void market.install(skill)}
-          data-testid={`marketplace-install-${skill.slug}`}
-        />
+        <Tooltip
+          portalled
+          content={t(
+            market.installing === skill.slug ? 'upload.installing' : 'installation.install'
+          )}
+        >
+          <IconButton
+            variant="tertiary"
+            size="mini"
+            icon={<IconFont type="line-operation-add" />}
+            label={t(market.installing === skill.slug ? 'upload.installing' : 'upload.install')}
+            loading={market.installing === skill.slug}
+            disabled={Boolean(
+              market.installing || !skill.version || skill.moderation === 'blocked'
+            )}
+            onClick={() => void market.install(skill)}
+            data-testid={`marketplace-install-${skill.slug}`}
+          />
+        </Tooltip>
       )
     }
     return (
@@ -833,22 +837,27 @@ export function Skills({
                         skill.attributionDeferred ? skill.slug : undefined
                       }
                     >
-                      <Tooltip
-                        content={skill.description || t('description')}
-                        className="!absolute inset-0 !w-full"
-                      >
-                        <Button
-                          unstyled
-                          className="absolute inset-0 cursor-pointer rounded-[var(--vds-radius-6)] border-0 bg-transparent p-0 focus-visible:shadow-[var(--vds-focus-brand)]"
-                          disabled={Boolean(market.installing)}
-                          onClick={() => market.select(skill)}
-                          aria-label={t('open', { name: skill.name })}
-                        />
-                      </Tooltip>
+                      <Button
+                        unstyled
+                        className="absolute inset-0 cursor-pointer rounded-[var(--vds-radius-6)] border-0 bg-transparent p-0 focus-visible:shadow-[var(--vds-focus-brand)]"
+                        disabled={Boolean(market.installing)}
+                        data-testid={`marketplace-open-${skill.slug}`}
+                        onClick={() => market.select(skill)}
+                        aria-label={t('open', { name: skill.name })}
+                      />
                       <CardHeader className="pointer-events-none !mb-0 px-[var(--vds-space-4)]">
                         <div className="flex min-h-[var(--vds-control-height-sm)] min-w-0 items-center gap-[var(--vds-space-2)]">
-                          <CardTitle className="flex-1 truncate !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)]">
-                            {skill.name}
+                          <CardTitle className="min-w-0 flex-1 !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)]">
+                            <EllipsisText
+                              tooltipPortalled
+                              wrapperClassName="block"
+                              className="pointer-events-auto relative z-[var(--vds-z-local-raised)] cursor-pointer"
+                              onClick={() => {
+                                if (!market.installing) market.select(skill)
+                              }}
+                            >
+                              {skill.name}
+                            </EllipsisText>
                           </CardTitle>
                           <div className="pointer-events-auto relative z-[var(--vds-z-local-raised)] shrink-0">
                             {marketInstall(skill, true)}
@@ -856,8 +865,18 @@ export function Skills({
                         </div>
                       </CardHeader>
                       <CardContent className="pointer-events-none min-h-0 flex-1 px-[var(--vds-space-4)]">
-                        <CardDescription className="line-clamp-2 min-h-[calc(2*var(--vds-lh-body-lv1))] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]">
-                          {skill.description || t('description')}
+                        <CardDescription className="min-h-[calc(2*var(--vds-lh-body-lv1))] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]">
+                          <EllipsisText
+                            multiline
+                            tooltipPortalled
+                            wrapperClassName="block"
+                            className="pointer-events-auto relative z-[var(--vds-z-local-raised)] line-clamp-2 cursor-pointer"
+                            onClick={() => {
+                              if (!market.installing) market.select(skill)
+                            }}
+                          >
+                            {skill.description || t('description')}
+                          </EllipsisText>
                         </CardDescription>
                       </CardContent>
                       {skill.attribution?.repository_url && (
@@ -968,21 +987,28 @@ export function Skills({
                             data-skill-enabled={skill.enabled}
                             data-toggleable={skill.toggleable}
                           >
-                            <Tooltip content={description} className="!absolute inset-0 !w-full">
-                              <Button
-                                unstyled
-                                className="absolute inset-0 cursor-pointer rounded-[var(--vds-radius-6)] border-0 bg-transparent p-0 focus-visible:shadow-[var(--vds-focus-brand)]"
-                                disabled={busy}
-                                onClick={() => void view(skill)}
-                                aria-label={t('open', { name: skillName(skill, language) })}
-                                data-testid={`skill-view-${skill.name}`}
-                              />
-                            </Tooltip>
+                            <Button
+                              unstyled
+                              className="absolute inset-0 cursor-pointer rounded-[var(--vds-radius-6)] border-0 bg-transparent p-0 focus-visible:shadow-[var(--vds-focus-brand)]"
+                              disabled={busy}
+                              onClick={() => void view(skill)}
+                              aria-label={t('open', { name: skillName(skill, language) })}
+                              data-testid={`skill-view-${skill.name}`}
+                            />
                             <CardHeader className="pointer-events-none !mb-0 px-[var(--vds-space-4)]">
                               <div className="flex min-h-[var(--vds-control-height-sm)] min-w-0 items-center gap-[var(--vds-space-2)]">
                                 <div className="flex min-w-0 flex-1 items-center gap-[var(--vds-space-2)]">
-                                  <CardTitle className="min-w-0 truncate !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)]">
-                                    {skillName(skill, language)}
+                                  <CardTitle className="min-w-0 !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)]">
+                                    <EllipsisText
+                                      tooltipPortalled
+                                      wrapperClassName="block"
+                                      className="pointer-events-auto relative z-[var(--vds-z-local-raised)] cursor-pointer"
+                                      onClick={() => {
+                                        if (!busy) void view(skill)
+                                      }}
+                                    >
+                                      {skillName(skill, language)}
+                                    </EllipsisText>
                                   </CardTitle>
                                   {skill.updateStatus === 'available' &&
                                     skill.group === TAB_USER && (
@@ -1089,8 +1115,18 @@ export function Skills({
                               </div>
                             </CardHeader>
                             <CardContent className="pointer-events-none min-h-0 flex-1 px-[var(--vds-space-4)]">
-                              <CardDescription className="line-clamp-2 min-h-[calc(2*var(--vds-lh-body-lv1))] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]">
-                                {description}
+                              <CardDescription className="min-h-[calc(2*var(--vds-lh-body-lv1))] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]">
+                                <EllipsisText
+                                  multiline
+                                  tooltipPortalled
+                                  wrapperClassName="block"
+                                  className="pointer-events-auto relative z-[var(--vds-z-local-raised)] line-clamp-2 cursor-pointer"
+                                  onClick={() => {
+                                    if (!busy) void view(skill)
+                                  }}
+                                >
+                                  {description}
+                                </EllipsisText>
                               </CardDescription>
                             </CardContent>
                           </Card>
@@ -1204,7 +1240,7 @@ export function Skills({
                         : ''}
                   </p>
                 </DialogHeader>
-                <div className={DOCUMENT_CLASS} data-testid="skill-document">
+                <div className={MARKDOWN_DOCUMENT_CLASS_NAME} data-testid="skill-document">
                   {market.selected ? (
                     <>
                       {market.detail?.moderation === 'blocked' && (
@@ -1918,7 +1954,7 @@ export function SkillAdd({
                 <p className={DETAIL_DESCRIPTION_CLASS}>{review.description}</p>
               </DialogHeader>
               <div
-                className={DOCUMENT_CLASS}
+                className={MARKDOWN_DOCUMENT_CLASS_NAME}
                 role="region"
                 aria-label={t('upload.document')}
                 tabIndex={0}

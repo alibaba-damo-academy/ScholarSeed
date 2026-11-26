@@ -56,6 +56,7 @@ import {
   getLiterature,
   getLiteratureFacets,
   getLiteratureProjects,
+  literatureDocumentSource,
   updateLiterature,
   uploadLiteratureAttachment,
 } from './api'
@@ -86,6 +87,8 @@ import { beginDetailRead } from './detail'
 import { AttachmentImportDialog } from './Import'
 import { latestLiteratureSummary } from './projection'
 import { literatureTasks } from './tasks'
+import { LiteratureVersions } from './Versions'
+import { setVersionComparison, VERSION_COMPARISON_PANEL } from './placement'
 import { subscribePdfRecords, type PdfRecordSnapshot } from '../workbench/api'
 import type { LiteratureDocumentSource } from '../../contracts/workbench'
 
@@ -353,20 +356,6 @@ function DeleteAttachmentDialog({
       </DialogPortal>
     </Dialog>
   )
-}
-
-function literatureDocumentSource(
-  literatureId: string,
-  attachment: LiteratureAttachmentSummary
-): LiteratureDocumentSource {
-  return {
-    kind: 'literature',
-    literatureId,
-    attachmentId: attachment.id,
-    recordTarget: attachment.record_target,
-    path: attachment.name,
-    mediaType: attachment.media_type,
-  }
 }
 
 function AttachmentMarks({
@@ -1535,7 +1524,12 @@ export function LiteratureDetail({
       </SheetContent>
     )
   return (
-    <SheetContent aria-labelledby={titleId} className={DETAIL_SHEET_CLASS} side="right">
+    <SheetContent
+      aria-labelledby={titleId}
+      className={DETAIL_SHEET_CLASS}
+      data-literature-detail-id={item?.id === id ? id : undefined}
+      side="right"
+    >
       <header className={DETAIL_HEADER_CLASS}>
         <div className="min-w-0 flex-1">
           <Tooltip content={item?.title ?? literature('detail.title')} side="bottom">
@@ -1547,6 +1541,27 @@ export function LiteratureDetail({
             </strong>
           </Tooltip>
         </div>
+        {item ? (
+          <LiteratureVersions
+            key={item.id}
+            item={item}
+            projectId={state.homeSelectedProjectId}
+            onChange={async () => acceptFulltext(await getLiterature(item.id, projectId))}
+            onOpenComparison={async (origin, destination, summary) => {
+              const opened = await act.openLiteratureComparison(item.id, origin.id, destination.id, {
+                documentPanel: VERSION_COMPARISON_PANEL,
+                onOpenedTabs: (originalTab, revisedTab) =>
+                  setVersionComparison({
+                    originalTab,
+                    revisedTab,
+                    summary,
+                  }),
+              })
+              if (opened) onClose()
+              return opened
+            }}
+          />
+        ) : null}
         <IconButton
           label={literature('detail.close')}
           variant="ghostIcon"

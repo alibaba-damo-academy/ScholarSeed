@@ -65,6 +65,33 @@ class CoexistenceContracts(unittest.TestCase):
         self.assertNotIn(b"First conversation projection", result)
         self.assertIn(self.foreign.replace("\n", "\r\n").encode(), result)
 
+    def test_only_standalone_markers_delimit_the_owned_block(self):
+        for newline in (b"\n", b"\r\n"):
+            with self.subTest(newline=newline):
+                manual = b'Manual note quotes "<!-- MemoryProjection -->".' + newline
+                body = newline.join(
+                    (b"First line: <!-- MemoryProjection -->", b"<!-- /MemoryProjection --> quoted")
+                )
+                original = manual + newline.join(
+                    (b"<!-- MemoryProjection -->", body, b"<!-- /MemoryProjection -->")
+                )
+                self.path.write_bytes(original)
+                self.publish("Updated\n")
+                self.publish("Updated\n")
+                self.assertEqual(
+                    self.path.read_bytes(),
+                    manual + b"<!-- MemoryProjection -->\nUpdated\n<!-- /MemoryProjection -->\n",
+                )
+
+    def test_publish_places_markers_on_new_lines_after_unterminated_text(self):
+        self.path.write_bytes(b"Manual tail.")
+        self.publish("First")
+        self.publish("Updated")
+        self.assertEqual(
+            self.path.read_bytes(),
+            b"Manual tail.\n<!-- MemoryProjection -->\nUpdated\n<!-- /MemoryProjection -->\n",
+        )
+
     def test_clear_retains_foreign_blocks_and_manual_text(self):
         self.publish("Conversation projection\n")
         remove_documents(self.database, "user", "global", [], directory=self.directory)

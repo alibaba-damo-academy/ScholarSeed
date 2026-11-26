@@ -20,9 +20,14 @@ import {
   FEEDBACK_DEFAULT_BASE_URL,
   FEEDBACK_SCREENSHOT_MAX_BYTES,
   FEEDBACK_SCREENSHOT_MIME_TYPE,
+  FEEDBACK_SHORTCUT_CHANNEL,
   type FeedbackSubmissionResult,
 } from '../feedback'
-import { captureFeedbackScreenshot, writeFeedbackClipboardImage } from './feedback'
+import {
+  captureFeedbackScreenshot,
+  matchesFeedbackShortcut,
+  writeFeedbackClipboardImage,
+} from './feedback'
 import { FeedbackSubmissionService, feedbackSubmissionRequest } from './submission'
 import {
   PDFE_CHANNEL,
@@ -376,6 +381,22 @@ function requireScreenshotControls(event: IpcMainInvokeEvent): void {
     throw new Error('PDFE screenshot controls are unavailable')
 }
 
+ipcMain.handle(PDFE_CHANNEL.openFeedback, (event) => {
+  sender(event, 'controls')
+  if (navigating || event.senderFrame?.url !== pdfeTargetUrl(manifest, target, 'controls').href)
+    throw new Error('PDFE feedback controls are unavailable')
+  const product = views.get('product')?.webContents
+  if (
+    !product ||
+    product.isDestroyed() ||
+    product.getURL() !== pdfeTargetUrl(manifest, target, 'product').href
+  )
+    throw new Error('PDFE feedback target is unavailable')
+  windows.get('product')?.focus()
+  product.focus()
+  product.send(PDFE_CHANNEL.feedbackRequested)
+})
+
 ipcMain.handle(PDFE_CHANNEL.captureScreenshot, async (event) => {
   requireScreenshotControls(event)
   if (screenshot) {
@@ -710,6 +731,26 @@ async function start(): Promise<void> {
       if (!allowedUrl(url, role)) event.preventDefault()
     })
     view.webContents.on('before-input-event', (event, input) => {
+      if (
+        (role === 'controls' && dock === 'docked' ? windows.get('product') : window)?.isFocused() &&
+        matchesFeedbackShortcut(input, process.platform)
+      ) {
+        const product = views.get('product')?.webContents
+        if (
+          navigating ||
+          !product ||
+          product.isDestroyed() ||
+          product.getURL() !== pdfeTargetUrl(manifest, target, 'product').href
+        )
+          return
+        event.preventDefault()
+        if (role === 'controls') {
+          windows.get('product')?.focus()
+          product.focus()
+        }
+        product.send(FEEDBACK_SHORTCUT_CHANNEL)
+        return
+      }
       if (
         input.type !== 'keyDown' ||
         input.key !== PDFE_SHORTCUT ||

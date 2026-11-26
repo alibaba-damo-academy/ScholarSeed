@@ -44,6 +44,7 @@ import { createPreviewBridge, readPreviewAccountState } from './bridge.ts'
 import {
   submitFeedback,
   listQueuedMessages,
+  DEFAULT_FOLLOW_UP_MODE,
   getBackendHealth,
   deleteSession,
   setSessionArchived,
@@ -2888,7 +2889,7 @@ test('archive real task consumers expose completed history, restore and delete o
           project.root === rows[0].project_path && project.archived_at == null
       )
     )
-    const history = await getHistoryWithTodos(rows[0].session_id)
+    const history = await getHistoryWithTodos(rows[0].session_id, 'archive')
     assert.equal(history?.turns.length, 3)
     assert.deepEqual(
       history?.turns.map((turn) => turn.kind),
@@ -2898,7 +2899,7 @@ test('archive real task consumers expose completed history, restore and delete o
     assert.equal((await listAllSessions({ archived: true }))?.length, 1)
     assert.deepEqual(await deleteSession(rows[1].session_id), { ok: true, status: 200 })
     assert.equal((await listAllSessions({ archived: true }))?.length, 0)
-    assert.equal(await getHistoryWithTodos(rows[1].session_id), null)
+    assert.equal(await getHistoryWithTodos(rows[1].session_id, 'archive'), null)
     assert.equal(
       (await runtime.request('/api/content/projects?includeArchived=true', 'default')).body.projects
         .length,
@@ -4574,7 +4575,7 @@ test('real review consumers share VFS identity, immutable candidate, and fenced 
       })
       const batch = await fetchResourceReviewBatchForPath('preview-project', 'readme.md')
       assert.ok(batch)
-      const history = await getHistoryWithTodos(batch.session_id)
+      const history = await getHistoryWithTodos(batch.session_id, 'transcript')
       assert.ok(history)
       const ready = history.activity_events.filter((event) => event.type === 'review_ready')
       assert.equal(ready.length, 1)
@@ -4586,7 +4587,7 @@ test('real review consumers share VFS identity, immutable candidate, and fenced 
         review_ids: batch.members.map((member) => member.review_id),
         paths: batch.members.map((member) => member.path),
       })
-      assert.deepEqual(await getHistoryWithTodos(batch.session_id), history)
+      assert.deepEqual(await getHistoryWithTodos(batch.session_id, 'transcript'), history)
       const otherHistory = await originalFetch(
         `${runtime.base}/api/serve/history/${batch.session_id}`,
         { headers: { 'x-preview-instance': 'review-other' } }
@@ -5118,7 +5119,9 @@ test('real feedback multipart consumer produces isolated receipts without retain
       includeLogs: true,
       includeTrace: true,
       sessionId: 'preview-session',
-      images: [new File(['image payload'], 'private-image.png', { type: 'image/png' })],
+      images: Array.from({ length: 10 }, () =>
+        new File(['image payload'], 'private-image.png', { type: 'image/png' })
+      ),
       recordingReport: new File(['{"schemaVersion":1}'], 'recording.json', {
         type: 'application/json',
       }),
@@ -5132,8 +5135,8 @@ test('real feedback multipart consumer produces isolated receipts without retain
     const state = await runtime.request('/__preview/state', instance)
     assert.equal(state.body.feedback.receipts.length, 1)
     assert.equal(state.body.feedback.receipts[0].id, submitted.id)
-    assert.equal(state.body.feedback.receipts[0].imageCount, 1)
-    assert.equal(state.body.feedback.receipts[0].imageBytes, 13)
+    assert.equal(state.body.feedback.receipts[0].imageCount, 10)
+    assert.equal(state.body.feedback.receipts[0].imageBytes, 130)
     assert.equal(state.body.feedback.receipts[0].collectedLogs, false)
     assert.equal(state.body.feedback.receipts[0].collectedTrace, false)
     for (const secret of [unique, 'private@example.invalid', 'image payload', 'private-image.png'])
@@ -5183,10 +5186,10 @@ test('feedback validates multipart description, image bounds and report schema b
     assert.equal(
       (
         await send('Image count', (form) => {
-          for (let index = 0; index < 6; index++) form.append('images', new File([], 'empty.png'))
+          for (let index = 0; index < 11; index++) form.append('images', new File([], 'empty.png'))
         })
       ).body.detail,
-      'at most 5 images'
+      'at most 10 images'
     )
     assert.equal(
       (
@@ -5952,6 +5955,17 @@ test('follow-up settings honor revisions and remain isolated by preview instance
     const reset = await runtime.request('/__preview/reset', 'first', { pageId: 'page-home', scene: 'home-states' })
     assert.equal(reset.status, 200)
     assert.deepEqual(await runtime.request(path, 'first'), { status: 200, body: initial })
+  } finally {
+    runtime.close()
+  }
+})
+
+test('the preview supplies the default follow-up preference when the workspace opens', async () => {
+  const runtime = await fixture()
+  try {
+    const preference = await runtime.request('/api/serve/settings/follow-up')
+    assert.equal(preference.status, 200)
+    assert.deepEqual(preference.body, { mode: DEFAULT_FOLLOW_UP_MODE, revision: 0 })
   } finally {
     runtime.close()
   }

@@ -1,4 +1,3 @@
-const sourceDirectory = require('node:path').dirname(__dirname)
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -8,7 +7,8 @@ const { execFileSync } = require('node:child_process')
 const cache = require('../cache.cjs')
 const wheels = require('../wheels.cjs')
 const state = require('../../shared/build-state.cjs')
-const { protectWindowsVerificationDirectory } = require('../verification-directory.cjs')
+const vm = require('node:vm')
+const crypto = require('node:crypto')
 function fixture(t) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'build-cache-')))
   t.after(() => fs.rmSync(root, {recursive: true, force: true}))
@@ -76,82 +76,44 @@ test('concurrent publishers converge without overwriting a completed entry', asy
   const data = cache.materialize(root, 'tools', {sdk: 1}, () => assert.fail())
   assert.equal(fs.readFileSync(path.join(data, 'binary'), 'utf8'), 'same bytes')
 })
-test('Windows private state checks work under the host policy and reject foreign writers', {
+test('Windows build state needs no ACL tools and retains link and object checks', t => {
+  const root = fixture(t)
+  const dependencies = { 'node:fs': fs, 'node:path': path, 'node:crypto': crypto }
+  const module = { exports: {} }
+  vm.runInNewContext(fs.readFileSync(require.resolve('../../shared/build-state.cjs'), 'utf8'), {
+    require: name => { assert.ok(name in dependencies, `unexpected dependency: ${name}`); return dependencies[name] },
+    module, process: { platform: 'win32' }
+  })
+  const windows = module.exports
+  const directory = windows.ensurePrivateDirectory(path.join(root, 'python-sdists', 'policy'))
+  const filename = path.join(directory, 'source-policy.json')
+  fs.writeFileSync(filename, '{}')
+  windows.assertPrivateDirectory(directory)
+  windows.assertPrivateFile(filename)
+  assert.throws(() => windows.assertPrivateFile(directory), /invalid build state/)
+  fs.linkSync(filename, path.join(root, 'alias'))
+  assert.throws(() => windows.assertPrivateFile(filename), /invalid build state/)
+  const denied = Object.assign(new Error('filesystem access denied'), { code: 'EACCES' })
+  t.mock.method(fs, 'mkdirSync', () => { throw denied })
+  assert.throws(() => windows.ensurePrivateDirectory(path.join(root, 'denied')), error => error === denied)
+})
+
+test('Windows build caches accept inherited shared writes without rewriting ACLs', {
   skip: process.platform !== 'win32' ? 'Requires Windows ACL commands' : false,
-}, async testContext => {
-  const parent = path.resolve(sourceDirectory, '../../../../tmp')
-  fs.mkdirSync(parent, { recursive: true })
-  const root = fs.mkdtempSync(path.join(parent, 'acl-'))
-  testContext.after(() => fs.rmSync(root, { recursive: true, force: true }))
-  protectWindowsVerificationDirectory(root)
-  const icacls = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'icacls.exe')
-  const grant = (filename, rights) => execFileSync(icacls, [filename, '/grant:r', `*S-1-1-0:${rights}`])
-  await testContext.test('private directories and files with literal Unicode paths pass', () => {
-    const directory = path.join(root, "书深'[state]")
-    state.ensurePrivateDirectory(directory)
-    const filename = path.join(directory, 'receipt.json')
-    fs.writeFileSync(filename, '{}')
-    state.assertPrivateFile(filename)
-  })
-  await testContext.test('missing SystemRoot is rejected without PATH fallback', () => {
-    const directory = state.ensurePrivateDirectory(path.join(root, 'system-root-fallback'))
-    assert.throws(() => execFileSync(process.execPath, [
-      '-e', 'delete process.env.SystemRoot; require(process.argv[1]).assertPrivateDirectory(process.argv[2])',
-      require.resolve('../../shared/build-state.cjs'), directory,
-    ], { stdio: 'pipe', windowsHide: true }), /canonical OS-provided SystemRoot/)
-  })
-  await testContext.test('foreign read access does not confer write authority', () => {
-    const directory = state.ensurePrivateDirectory(path.join(root, 'readable'))
-    grant(directory, '(R)')
-    state.assertPrivateDirectory(directory)
-  })
-  for (const rights of ['(W)', '(D)', '(WDAC)', '(WO)']) {
-    await testContext.test(`foreign leaf ${rights} is rejected`, () => {
-      const directory = state.ensurePrivateDirectory(path.join(root, rights.slice(1, -1)))
-      grant(directory, rights)
-      assert.throws(() => state.assertPrivateDirectory(directory), /writable or replaceable private state ACL/)
-    })
-  }
-  await testContext.test('foreign file writers are rejected', () => {
-    const filename = path.join(root, 'receipt.json')
-    fs.writeFileSync(filename, '{}')
-    grant(filename, '(W)')
-    assert.throws(() => state.assertPrivateFile(filename), /writable or replaceable private state ACL/)
-  })
-  await testContext.test('private leaves do not mask a replaceable ancestor', () => {
-    const directory = state.ensurePrivateDirectory(path.join(root, 'ancestor'))
-    const leaf = state.ensurePrivateDirectory(path.join(directory, 'leaf'))
-    grant(directory, '(DC)')
-    assert.throws(() => state.assertPrivateDirectory(leaf), /writable or replaceable private state ACL/)
-  })
-  await testContext.test('inherited foreign writers are rejected', () => {
-    const directory = state.ensurePrivateDirectory(path.join(root, 'inherited'))
-    grant(directory, '(OI)(CI)(W)')
-    const leaf = path.join(directory, 'leaf')
-    fs.mkdirSync(leaf)
-    assert.throws(() => state.assertPrivateDirectory(leaf), /writable or replaceable private state ACL/)
-  })
-  await testContext.test('ancestor create rights alone do not replace private children', () => {
-    const directory = state.ensurePrivateDirectory(path.join(root, 'create-only'))
-    const leaf = state.ensurePrivateDirectory(path.join(directory, 'leaf'))
-    grant(directory, '(W)')
-    state.assertPrivateDirectory(leaf)
-  })
-  await testContext.test('ancestor generic write alone does not replace private children', () => {
-    const directory = state.ensurePrivateDirectory(path.join(root, 'generic-write'))
-    const leaf = state.ensurePrivateDirectory(path.join(directory, 'leaf'))
-    grant(directory, '(GW)')
-    state.assertPrivateDirectory(leaf)
-  })
-  await testContext.test('ancestor generic all can replace private children and is rejected', () => {
-    const directory = state.ensurePrivateDirectory(path.join(root, 'generic-all'))
-    const leaf = state.ensurePrivateDirectory(path.join(directory, 'leaf'))
-    grant(directory, '(GA)')
-    assert.throws(() => state.assertPrivateDirectory(leaf), /writable or replaceable private state ACL/)
-  })
-  await testContext.test('inherit-only grants do not apply to the checked leaf', () => {
-    const directory = state.ensurePrivateDirectory(path.join(root, 'inherit-only'))
-    grant(directory, '(OI)(CI)(IO)(W)')
-    state.assertPrivateDirectory(directory)
-  })
+}, t => {
+  const root = fixture(t)
+  const icacls = path.join(process.env.SystemRoot, 'System32', 'icacls.exe')
+  execFileSync(icacls, [root, '/grant', '*S-1-1-0:(OI)(CI)(M)'], { stdio: 'pipe', windowsHide: true })
+  const directory = state.ensurePrivateDirectory(path.join(root, 'python-sdists', "中文'[policy]"))
+  const readAcl = filename => execFileSync(icacls, [filename], { encoding: 'utf8', windowsHide: true })
+  const before = readAcl(directory)
+  const populate = output => fs.writeFileSync(path.join(output, 'wheel'), 'valid')
+  const entry = cache.materialize(directory, 'wheels', { source: 'locked' }, populate)
+  assert.equal(cache.materialize(directory, 'wheels', { source: 'locked' }, () => assert.fail()), entry)
+  assert.equal(readAcl(directory), before)
+  const alias = path.join(root, 'cache-junction')
+  fs.symlinkSync(directory, alias, 'junction')
+  assert.throws(() => state.assertPrivateDirectory(alias), /invalid build state/)
+  fs.writeFileSync(path.join(entry, 'wheel'), 'changed')
+  assert.throws(() => cache.materialize(directory, 'wheels', { source: 'locked' }, () => assert.fail()), /inventory mismatch/)
 })

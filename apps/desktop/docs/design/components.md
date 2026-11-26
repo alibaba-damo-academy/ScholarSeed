@@ -47,6 +47,36 @@ keyboard, disabled, controlled-state, and first-line alignment behavior.
 Use `form` (the default) for required fields or complex forms, and `display` for simple forms or field-value display.
 Prefer `FormField` / `FormLabel` or built-in control labels to reuse default styles and spacing.
 
+`form` labels use the shared 14px regular primary-text tokens; `display` labels use
+12px regular tertiary-text tokens. The component examples expose these as Medium
+and Small, with an independent required-field control.
+
+## Navigation and Input Examples
+
+`Breadcrumb size="small"` preserves its existing default. `large` uses the settings
+header's subhead typography. `TabsList appearance` supports `standard` (default),
+`lightweight` (neutral reading controls), and `navigation` (underlined categories).
+The examples independently switch between text, icons, and icons with text.
+`Toggle variant="normal"` uses a neutral selected surface; `tab` uses the research
+category chip surface with spaced items. Primary items use a white outlined surface
+when unselected and the brand fill when selected, matching scheduled-task weekdays.
+The Toggle examples classify Primary, Normal and Tab, with shared single/multiple
+selection and Small/Large controls. Document navigation examples use the workbench's Plus action,
+closable tabs and an overflow menu, with default and multiple-tab configurations.
+
+Dropdown and context-menu examples follow shadcn's documented example categories
+while retaining the local components and themes. Dropdown panels start open inside
+an isolated preview document. Actions operate on Mock materials. The Command
+example uses the shared project-search panel surface and explicitly enables
+outside-pointer dismissal without changing Dialog's default. Both Command cards
+occupy a full row, the trigger sizes to its content, and the modal portals outside
+the preview card so opening it cannot change the card or trigger height.
+
+The PDFE atomic directory marks NavigationMenu, Menubar and InputOTP as under
+construction because the audited renderer has no product consumer for those
+families outside UI implementations, examples and test fixtures. A runnable
+example alone does not count as a product integration.
+
 <a id="alert-图标关闭与会话提示"></a>
 ## Alert Icons, Dismissal, and Persistent Session Notices
 
@@ -178,6 +208,8 @@ remains in that direction. Buttons scroll one viewport height and respect reduce
 labels are supplied by the consumer. Task overview uses these controls for overflowing content.
 Set `verticalControls.variant="image"` to reuse the 24px image-attachment arrow
 surface, border, and shadow. The default retains the compact controls.
+Task overview uses the `disclosure` variant for execution-disclosure sizing and a
+visible surface over the cards. Its overlay scrollbar is inset from both ends.
 
 **current**: The optional `overlay` mode hides the native scrollbar and draws an absolutely positioned scrollbar at the viewport edge without taking content width. It retains native wheel and trackpad scrolling and supports dragging, track clicks, arrow keys, PageUp/PageDown, and Home/End.
 ResizeObserver synchronizes size and content changes; the default mode retains the native scrollbar. Callers provide an accessible name for the viewport.

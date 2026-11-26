@@ -2,10 +2,15 @@
 
 import tempfile
 import unittest
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from unittest.mock import AsyncMock
 
+from service.perception.refresh import LiteratureRefresh
+from service.perception.service import extraction_input
 from service.perception.store import MemoryStore
 from service.perception.workspace import WorkspaceMemory
+from service.platform.activity import Activities
 
 
 class AccessContract(unittest.TestCase):
@@ -49,3 +54,59 @@ class AccessContract(unittest.TestCase):
             self.assertFalse(service.mode_enabled("u", "project"))
             self.assertTrue(service.mode_enabled("u", "global"))
             self.assertTrue(service.store.enabled("u"))
+
+
+class LiteratureRefreshContract(unittest.IsolatedAsyncioTestCase):
+    async def test_runs_at_local_slot_once_and_only_catches_up_after_24_hours(self):
+        slot = datetime(2026, 11, 25, 17, 30, tzinfo=UTC)
+        last_update = slot - timedelta(hours=24)
+        refresh = AsyncMock()
+
+        def clock_at(value):
+            return LiteratureRefresh(
+                Activities(), lambda: "actor", last_update.timestamp, refresh, value
+            )
+
+        running = clock_at(slot - timedelta(minutes=1))
+        await running.tick(slot - timedelta(seconds=1))
+        refresh.assert_not_awaited()
+        await running.tick(slot)
+        await running.tick(slot + timedelta(minutes=1))
+        self.assertEqual(refresh.await_count, 1)
+
+        refresh.reset_mock()
+        starting = clock_at(slot + timedelta(minutes=1))
+        await starting.tick(slot + timedelta(minutes=1))
+        await starting.tick(slot + timedelta(minutes=2))
+        refresh.assert_awaited_once_with("actor")
+
+        refresh.reset_mock()
+        last_update = slot - timedelta(hours=23)
+        starting = clock_at(slot + timedelta(minutes=1))
+        await starting.tick(slot + timedelta(minutes=1))
+        refresh.assert_not_awaited()
+
+    def test_new_literature_annotations_take_precedence_in_extraction_input(self):
+        def event(identifier, source, text):
+            return {
+                "id": identifier,
+                "source": source,
+                "payload": {"after": {"text": text}},
+                "action": "comment",
+                "actor": "user",
+                "occurred": identifier,
+                "operation_weight": 2,
+                "effective_weight": 0,
+                "weight_policy_version": "",
+            }
+
+        batch = {
+            "kind": "literature",
+            "object_id": "paper",
+            "context": {},
+            "events": [event(1, "mark", "Old draft"), event(2, "mark", "Revised method")],
+            "memories": [{"text": "Earlier conclusion", "evidence": [3]}],
+        }
+        payload = extraction_input(batch, 4)
+        self.assertEqual(payload["existing_memory"], [])
+        self.assertEqual([item["evidence_id"] for item in payload["file"]["operations"]], [2])

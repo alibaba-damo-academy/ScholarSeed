@@ -96,6 +96,13 @@ DDL = (
     "CREATE TABLE IF NOT EXISTS literature_projects(project_id TEXT,literature_id TEXT REFERENCES literature_items(id) ON DELETE CASCADE,created_at REAL NOT NULL,PRIMARY KEY(project_id,literature_id))",
     "CREATE TABLE IF NOT EXISTS literature_notes(id TEXT,literature_id TEXT REFERENCES literature_items(id) ON DELETE CASCADE,text TEXT NOT NULL,created_at REAL NOT NULL,title TEXT NOT NULL DEFAULT '',updated_at REAL NOT NULL DEFAULT 0,version INTEGER NOT NULL DEFAULT 1,position INTEGER NOT NULL DEFAULT 0,provenance TEXT,PRIMARY KEY(literature_id,id))",
     ATTACHMENT_DDL,
+    "CREATE TABLE IF NOT EXISTS literature_version_previews("
+    "owner_id TEXT NOT NULL,"
+    "source_id TEXT NOT NULL REFERENCES literature_attachments(id) ON DELETE CASCADE,"
+    "target_id TEXT NOT NULL REFERENCES literature_attachments(id) ON DELETE CASCADE,"
+    "language TEXT NOT NULL,source_revision TEXT NOT NULL,target_revision TEXT NOT NULL,"
+    "payload TEXT NOT NULL,"
+    "PRIMARY KEY(owner_id,source_id,target_id,language,source_revision,target_revision))",
 )
 
 ITEMS_KEY = "items"
@@ -685,10 +692,60 @@ def _require_final_schema(conn: sqlite3.Connection) -> None:
         raise LiteratureError(LIBRARY_INVALID)
 
 
+@dataclass(frozen=True)
+class VersionPreviewKey:
+    owner_id: str
+    source_id: str
+    target_id: str
+    language: str
+    source_revision: str
+    target_revision: str
+
+
 class LiteratureRepository:
     def __init__(self, database: Path | str = LITERATURE_DB, *, changes: ChangeHub | None = None):
         self.database = Path(database)
         self.changes = changes
+
+    def version_preview(self, key: VersionPreviewKey) -> dict[str, Any] | None:
+        with read(self.database) as connection:
+            return self._read_version_preview(connection, key)
+
+    @staticmethod
+    def _read_version_preview(
+        connection: sqlite3.Connection, key: VersionPreviewKey
+    ) -> dict[str, Any] | None:
+        row = connection.execute(
+            "SELECT payload FROM literature_version_previews "
+            "WHERE owner_id=:owner_id AND source_id=:source_id AND target_id=:target_id "
+            "AND language=:language AND source_revision=:source_revision "
+            "AND target_revision=:target_revision",
+            asdict(key),
+        ).fetchone()
+        return json.loads(row["payload"]) if row is not None else None
+
+    def save_version_preview(
+        self, key: VersionPreviewKey, preview: dict[str, Any], *, regenerate: bool = False
+    ) -> dict[str, Any]:
+        with closing(connect(self.database, self.changes)) as connection, connection:
+            cursor = connection.execute(
+                "INSERT INTO literature_version_previews "
+                "(owner_id,source_id,target_id,language,source_revision,target_revision,payload) "
+                "VALUES (:owner_id,:source_id,:target_id,:language,:source_revision,:target_revision,:payload) "
+                "ON CONFLICT (owner_id,source_id,target_id,language,source_revision,target_revision) "
+                "DO UPDATE SET payload=excluded.payload WHERE :regenerate",
+                {
+                    **asdict(key),
+                    "payload": json.dumps(preview, ensure_ascii=False),
+                    "regenerate": regenerate,
+                },
+            )
+            if cursor.rowcount:
+                return preview
+            saved = self._read_version_preview(connection, key)
+            if saved is None:
+                raise LiteratureError(LITERATURE_VERSION_CONFLICT)
+            return saved
 
     def taxonomy_list(
         self, kind: str, project_id: str, limit: int, offset: int
@@ -962,6 +1019,8 @@ class LiteratureRepository:
         offset: int = 0,
         recent_only: bool = False,
         ids: tuple[str, ...] | None = None,
+        *,
+        has_pdf: bool | None = None,
     ) -> tuple[LiteratureItem, ...]:
         sql, args = self._selection(
             q=q,
@@ -971,6 +1030,7 @@ class LiteratureRepository:
             without_collection=without_collection,
             without_project=without_project,
             ids=ids,
+            has_pdf=has_pdf,
         )
         if recent_only:
             sql = _recent_window(sql, args)
@@ -989,6 +1049,8 @@ class LiteratureRepository:
         without_project: bool = False,
         recent_only: bool = False,
         ids: tuple[str, ...] | None = None,
+        *,
+        has_pdf: bool | None = None,
     ) -> int:
         sql, args = self._selection(
             q=q,
@@ -998,6 +1060,7 @@ class LiteratureRepository:
             without_collection=without_collection,
             without_project=without_project,
             ids=ids,
+            has_pdf=has_pdf,
         )
         if recent_only:
             sql = _recent_window(sql, args)
@@ -1013,10 +1076,19 @@ class LiteratureRepository:
         without_collection: bool,
         without_project: bool = False,
         ids: tuple[str, ...] | None = None,
+        *,
+        has_pdf: bool | None = None,
     ) -> tuple[str, builtins.list[Any]]:
         sql = "FROM literature_items i"
         args: builtins.list[Any] = []
         where: builtins.list[str] = []
+        if has_pdf is not None:
+            predicate = "EXISTS" if has_pdf else "NOT EXISTS"
+            where.append(
+                f"{predicate} (SELECT 1 FROM literature_attachments attachment "
+                "WHERE attachment.literature_id=i.id AND attachment.media_type=?)"
+            )
+            args.append(PDF_MEDIA_TYPE)
         if ids is not None:
             where.append(f"i.id IN ({','.join('?' for _ in ids)})" if ids else "1=0")
             args.extend(ids)
@@ -1638,6 +1710,38 @@ class LiteratureRepository:
                 revision=str(row["revision"]),
                 role=role,
             )
+
+    def select_attachment_version(self, literature_id: str, attachment_id: str) -> bool:
+        with closing(connect(self.database, self.changes)) as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            selected = connection.execute(
+                "SELECT role FROM literature_attachments WHERE literature_id=? AND id=? "
+                "AND media_type=? AND role IN (?,?)",
+                (
+                    literature_id,
+                    attachment_id,
+                    PDF_MEDIA_TYPE,
+                    AttachmentRole.PRIMARY.value,
+                    AttachmentRole.VERSION.value,
+                ),
+            ).fetchone()
+            if selected is None:
+                return False
+            if selected["role"] == AttachmentRole.PRIMARY.value:
+                return True
+            connection.execute(
+                "UPDATE literature_attachments SET role=? WHERE literature_id=? AND role=?",
+                (AttachmentRole.VERSION.value, literature_id, AttachmentRole.PRIMARY.value),
+            )
+            connection.execute(
+                "UPDATE literature_attachments SET role=? WHERE literature_id=? AND id=?",
+                (AttachmentRole.PRIMARY.value, literature_id, attachment_id),
+            )
+            connection.execute(
+                "UPDATE literature_items SET fulltext=? WHERE id=?",
+                (FulltextStatus.READY.value, literature_id),
+            )
+        return True
 
     def add_attachment(
         self,

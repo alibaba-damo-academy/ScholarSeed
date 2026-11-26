@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from enum import StrEnum
+from pathlib import Path
 
 KINDS = frozenset({"literature", "artifact", "behavior"})
 WEIGHTS = {
@@ -98,7 +99,19 @@ OBSERVATION_HALF_LIFE_DAYS = 7
 OBSERVATION_HALF_LIFE = OBSERVATION_HALF_LIFE_DAYS * DAY
 OBSERVATION_RANKING_POLICY = "time-category-v1"
 
+MEMORY_DIRECTORY_NAME = "memory"
 MEMORY_DATABASE_NAME = "memory.sqlite3"
+MEMORY_DATABASE_FILES = frozenset(
+    f"{MEMORY_DATABASE_NAME}{suffix}" for suffix in ("", "-wal", "-shm", "-journal")
+)
+
+
+def is_project_memory_database(project_root: Path, path: Path) -> bool:
+    return any(
+        path == project_root / MEMORY_DIRECTORY_NAME / name for name in MEMORY_DATABASE_FILES
+    )
+
+
 GLOBAL_SCOPE = "global"
 PROJECT_SCOPE = "project"
 MEMORY_SCOPES = frozenset({GLOBAL_SCOPE, PROJECT_SCOPE})

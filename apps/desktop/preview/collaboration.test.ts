@@ -64,7 +64,7 @@ test('browser snapshot guidance is bilingual without claiming removed inner-tab 
   }
 })
 
-test('feedback guidance reuses the current activity entry and localizes normal submission', () => {
+test('feedback guidance points to the workbench toolbar and localizes normal submission', () => {
   const page = PREVIEW_CATALOG.find(page => page.id === 'surface-feedback')!
   const scene = page.scenarios.find(scene => scene.id === 'feedback-normal')!
   for (const dictionary of [zh, en]) {

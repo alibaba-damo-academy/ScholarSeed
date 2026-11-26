@@ -8,6 +8,7 @@ import { useApp } from '../../store'
 import { subscribeBrowserReveal } from './reveal'
 import { browserPageTitle, subscribeBrowserPages } from './title'
 import { BrowserPages } from './pages'
+import { browserWorkbenchTools } from './tools'
 
 const owners = new WeakMap<BrowserBridge, BrowserPages>()
 function browserPages(): BrowserPages {
@@ -150,6 +151,7 @@ function BrowserViewer({ tabId, active }: { tabId?: string; active: boolean }): 
 export function browserFeature(): FeatureModule {
   return {
     id: 'browser',
+    workbenchTools: browserWorkbenchTools,
     viewerPlugins: [
       {
         kind: 'browser',

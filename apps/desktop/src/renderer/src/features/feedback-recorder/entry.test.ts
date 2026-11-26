@@ -4,7 +4,7 @@ import test from 'node:test'
 
 const recorderSource = readFileSync(new URL('./Recorder.tsx', import.meta.url), 'utf8')
 
-test('feedback entry docks between updates and notifications in the activity rail', () => {
+test('the shared feedback entry remains in the activity rail outside native PDFE', () => {
   const railSource = readFileSync(new URL('../../shell/ActivityRail.tsx', import.meta.url), 'utf8')
   const homeSource = readFileSync(new URL('../home/HomeOverview.tsx', import.meta.url), 'utf8')
   assert.ok(railSource.indexOf('<UpdateEntry />') < railSource.indexOf('data-feedback-entry-host'))
@@ -23,7 +23,12 @@ test('feedback entry docks between updates and notifications in the activity rai
     'utf8'
   )
   assert.doesNotMatch(accountSource, /MENU_ACTION\.feedback|onFeedback/)
-  assert.match(railSource, /ACTIVITY_BUTTON_CLASS_NAME = navigationRailButtonClassName/)
+  assert.match(railSource, /ACTIVITY_BUTTON_CLASS_NAME = cx\(\s*navigationRailButtonClassName/)
+  assert.match(
+    railSource,
+    /!window\.pdfe\?\.onFeedbackRequested && \(\s*<div data-feedback-entry-host/
+  )
+  assert.match(recorderSource, /!onFeedbackRequested && \(entryHost/)
   assert.match(recorderSource, /entryHost \? 'right' : 'left'/)
   assert.match(recorderSource, /style=\{floating\.style\}/)
   assert.match(recorderSource, /\{\.\.\.floating\.handleProps\}/)

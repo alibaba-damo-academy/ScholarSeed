@@ -14,6 +14,8 @@ import asyncio
 import logging
 import re
 import time
+from uuid import NAMESPACE_URL, uuid5
+from xml.etree import ElementTree
 
 import httpx
 
@@ -28,12 +30,14 @@ from service.literature.service.outcome import (
 )
 from service.literature.service.transport import (
     DEADLINE_EXTENSION,
+    PLAIN_TOTAL_TIMEOUT_SECONDS,
     STREAM_TOTAL_TIMEOUT_SECONDS,
     apply_request_budget,
     binary_stream_timeout,
     check_deadline,
     deadline,
     expired,
+    plain_data_timeout,
     within_budget,
 )
 
@@ -234,3 +238,49 @@ __all__ = [
     "fetch_arxiv_pdf",
     "normalize_arxiv_id",
 ]
+
+
+def versioned_arxiv_id(value: str) -> tuple[str, int] | None:
+    try:
+        identifier = normalize_arxiv_id(value).lower()
+    except ArxivDownloadError:
+        return None
+    base, delimiter, version = identifier.rpartition("v")
+    if delimiter and version.isdecimal() and 0 < len(version) <= 6 and int(version):
+        return base, int(version)
+    return None
+
+
+async def latest_arxiv_version(base: str) -> tuple[str, int] | None:
+    """Fetch the latest revision for an already normalized article identifier."""
+    try:
+        async with (
+            asyncio.timeout(PLAIN_TOTAL_TIMEOUT_SECONDS),
+            httpx.AsyncClient(
+                timeout=plain_data_timeout(), headers={"User-Agent": ARXIV_USER_AGENT}
+            ) as client,
+        ):
+            response = await client.get(
+                "https://export.arxiv.org/api/query", params={"id_list": base, "max_results": 1}
+            )
+            response.raise_for_status()
+        namespace = {"atom": "http://www.w3.org/2005/Atom"}
+        entries = ElementTree.fromstring(response.content).findall("atom:entry", namespace)
+        for entry in entries:
+            version = versioned_arxiv_id(entry.findtext("atom:id", "", namespace))
+            if version is not None and version[0] == base:
+                return version
+    except (TimeoutError, httpx.HTTPError, ElementTree.ParseError):
+        return None
+    return None
+
+
+def arxiv_version_attachment_id(item_id: str, identifier: str) -> str:
+    return str(uuid5(NAMESPACE_URL, f"scholarseed:literature-arxiv:{item_id}:{identifier}"))
+
+
+def arxiv_attachment_identifier(item_id: str, attachment_id: str, name: str) -> str | None:
+    identifier = name.removesuffix(".pdf").replace("_", "/")
+    if arxiv_version_attachment_id(item_id, identifier) == attachment_id:
+        return identifier
+    return None

@@ -14,7 +14,7 @@
   "features": {
     "browser": true,
     "browser_agent_navigation": true,
-    "browser_advanced_settings": false,
+    "browser_advanced_settings": true,
     "feedback_recorder": true
   },
   "credential_profiles": {

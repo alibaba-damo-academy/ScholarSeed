@@ -209,7 +209,7 @@ export function Feedback({
 
   const addImages = (picked: ArrayLike<File> | null): void => {
     if (!picked?.length) return
-    // 自动截图占用 5 张名额之一: 手动余量与总量预检都要把它算进去。
+    // The automatic screenshot counts toward both the image count and the byte budget.
     const room = feedbackImageRoom(images.length, autoShot !== null, FEEDBACK_MAX_IMAGES)
     if (room <= 0) {
       setError({ kind: 'limit' })

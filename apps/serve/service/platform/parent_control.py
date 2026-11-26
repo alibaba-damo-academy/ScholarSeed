@@ -33,6 +33,7 @@ TOOLCHAIN_OPERATION = "toolchain"
 SKILL_PYTHON_OPERATION = "skill-python"
 PREPARATION_OPERATIONS = frozenset((TOOLCHAIN_OPERATION, SKILL_PYTHON_OPERATION))
 
+SYSTEM_RESUMED_OPERATION = "system_resumed"
 IDLE_QUIESCE_OPERATION = "quiesce_if_idle"
 UPDATE_PREPARATION_OPERATION = "prepare_update"
 
@@ -54,6 +55,11 @@ class MaintenanceStage(str, Enum):
 
 class ParentControlError(RuntimeError):
     pass
+
+
+class UpdateStorageRefusal(Enum):
+    DISK_FULL = b"\x00\x01"
+    IMPORT_UNAVAILABLE = b"\x00\x02"
 
 
 def _object(pairs):
@@ -85,13 +91,17 @@ class ParentControl:
         skill_python_complete: Callable[[bool], None] | None = None,
         prepare_update: Callable[[str], Awaitable[None]] | None = None,
         resume_update: Callable[[str], None] | None = None,
+        system_resumed: Callable[[], None] | None = None,
+        check_update_storage: Callable[[str], Awaitable[UpdateStorageRefusal | None]] | None = None,
     ) -> None:
+        self._system_resumed = system_resumed
         self._activities = activities
         self._interrupt_running = interrupt_running
         self._drain_attachments = drain_attachments
         self._prepare_update = prepare_update
         self._resume_update = resume_update
-        self._update_preparation: asyncio.Task[None] | None = None
+        self._check_update_storage = check_update_storage
+        self._update_preparation: asyncio.Task[UpdateStorageRefusal | None] | None = None
         self._toolchain_complete = toolchain_complete
         self._skill_python_complete = skill_python_complete
         self._preparations = {
@@ -166,6 +176,8 @@ class ParentControl:
                         else {"operation", "generation"}
                     )
                 )
+                if command.get("operation") == SYSTEM_RESUMED_OPERATION:
+                    keys = {"operation"}
                 command = _decode(raw, keys)
                 stage = ControlStage.COMMAND_APPLY
                 try:
@@ -228,6 +240,11 @@ class ParentControl:
         if self._closed:
             raise ParentControlError("parent control unavailable")
         operation = command.get("operation")
+        if operation == SYSTEM_RESUMED_OPERATION:
+            if set(command) != {"operation"} or self._system_resumed is None:
+                raise ParentControlError("invalid system resume notification")
+            self._system_resumed()
+            return b"\x01"
         if operation in PREPARATION_OPERATIONS:
             complete = self._preparations[operation]
             if (
@@ -281,14 +298,19 @@ class ParentControl:
             generation = self._activities.begin_restart()
             self._generation = generation
 
-            async def prepare() -> None:
+            async def prepare() -> UpdateStorageRefusal | None:
+                if self._check_update_storage is not None:
+                    refusal = await self._check_update_storage(generation)
+                    if refusal is not None:
+                        return refusal
                 await prepare_update(generation)
+                return None
 
             preparation = asyncio.create_task(prepare(), name="update-shutdown-preparation")
             self._update_preparation = preparation
             started = monotonic()
 
-            def report_preparation(finished: asyncio.Task[None]) -> None:
+            def report_preparation(finished: asyncio.Task[UpdateStorageRefusal | None]) -> None:
                 if finished.cancelled():
                     return
                 error = finished.exception()
@@ -313,7 +335,7 @@ class ParentControl:
                 if not completed:
                     raise ParentControlError("update shutdown preparation timed out")
                 try:
-                    preparation.result()
+                    refusal = preparation.result()
                 except BaseExceptionGroup as error:
                     cancelled, failures = error.split(asyncio.CancelledError)
                     current = asyncio.current_task()
@@ -324,6 +346,16 @@ class ParentControl:
                     ):
                         raise
                     raise ParentControlError("update shutdown preparation failed") from error
+                if refusal is not None:
+                    # The probe has settled and no session has begun preparing.
+                    # Resuming a restart takeover may restore an older owner's fence.
+                    self._activities.resume(generation, expected_phase=ActivityPhase.DRAINING)
+                    self._update_preparation = None
+                    self._generation = None
+                    if self._activities.snapshot().phase is not ActivityPhase.OPEN:
+                        raise ParentControlError("update storage refused with maintenance retained")
+                    _LOGGER.warning("update_storage_refused reason=%s", refusal.name)
+                    return refusal.value
             except BaseException:
                 if not preparation.done() and not preparation.cancelling():
                     preparation.cancel()
