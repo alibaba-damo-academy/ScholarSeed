@@ -1,79 +1,126 @@
 import { useState, type ReactNode } from 'react'
+import { Check, CircleAlert, Clock3, Info, LoaderCircle, Sparkles } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import type { ParseKeys } from 'i18next'
+import { Badge, Card, Tag, type TagTone } from '../ui'
 import {
-  Badge,
-  BadgeDot,
-  Tag,
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-  type TagTone,
-} from '../ui'
-import { ExampleChoice, ExampleControls, ExampleGrid } from './Example'
+  ExampleCategories,
+  ExampleChoice,
+  ExampleCompositions,
+  ExampleControls,
+  ExampleGrid,
+} from './Example'
 import { instanceCode, type SceneReference } from './Scene'
 
-const APPEARANCES = ['default', 'secondary', 'outline', 'destructive'] as const
-type Appearance = (typeof APPEARANCES)[number]
-const TONES = ['brand', 'success', 'warning', 'danger', 'neutral'] as const
-const LABELS = {
-  default: 'elements.badgeDefault',
-  secondary: 'elements.badgeSecondary',
-  outline: 'elements.badgeOutline',
-  destructive: 'elements.important',
-  brand: 'elements.brand',
-  success: 'elements.success',
-  warning: 'elements.caution',
-  danger: 'elements.error',
-  neutral: 'elements.badgeDefault',
-} as const
+const STATUSES = [
+  {
+    id: 'neutral',
+    tone: 'neutral',
+    labelKey: 'displayRevision.neutral',
+    content: 'displayRevision.notStarted',
+    tag: 'displayRevision.tagNeutral',
+    icon: Clock3,
+  },
+  {
+    id: 'info',
+    tone: 'info',
+    labelKey: 'displayRevision.info',
+    content: 'displayRevision.pending',
+    tag: 'displayRevision.tagNeutral',
+    icon: Info,
+  },
+  {
+    id: 'success',
+    tone: 'success',
+    labelKey: 'displayRevision.success',
+    content: 'displayRevision.completed',
+    tag: 'displayRevision.tagSuccess',
+    icon: Check,
+  },
+  {
+    id: 'warning',
+    tone: 'warning',
+    labelKey: 'displayRevision.warning',
+    content: 'displayRevision.confirm',
+    tag: 'displayRevision.tagWarning',
+    icon: CircleAlert,
+  },
+  {
+    id: 'danger',
+    tone: 'danger',
+    labelKey: 'displayRevision.danger',
+    content: 'displayRevision.failed',
+    tag: 'displayRevision.tagDanger',
+    icon: CircleAlert,
+  },
+  {
+    id: 'loading',
+    tone: 'neutral',
+    labelKey: 'displayRevision.loading',
+    content: 'displayRevision.processing',
+    tag: 'displayRevision.tagNeutral',
+    icon: LoaderCircle,
+  },
+  {
+    id: 'brand',
+    tone: 'brand',
+    labelKey: 'displayRevision.brand',
+    content: 'displayRevision.enhanced',
+    tag: 'displayRevision.tagBrand',
+    icon: Sparkles,
+  },
+] as const
+const DISPLAYS = [
+  { value: 'text', labelKey: 'displayRevision.textOnly' },
+  { value: 'dot', labelKey: 'displayRevision.dotText' },
+  { value: 'leading', labelKey: 'displayRevision.leading' },
+  { value: 'trailing', labelKey: 'displayRevision.trailing' },
+] as const
+type Display = (typeof DISPLAYS)[number]['value']
 
 export function MarkSample({
   kind,
-  variant,
-  appearance = 'default',
-  tone = 'brand',
-  size = 'default',
-  dot = 'danger',
+  status = 'neutral',
+  size = 'md',
+  display = 'text',
+  closable = false,
 }: {
   kind: 'tag' | 'badge'
-  variant: number
-  appearance?: Appearance
-  tone?: TagTone
-  size?: 'small' | 'default'
-  dot?: 'danger' | 'neutral'
+  status?: string
+  size?: 'sm' | 'md'
+  display?: Display
+  closable?: boolean
 }): ReactNode {
   const { t } = useTranslation('examples')
   const [visible, setVisible] = useState(true)
-  const label = t(
-    variant === 4 ? (kind === 'tag' ? 'elements.truncated' : 'elements.longTag') : 'elements.tagOne'
-  )
-  if (kind === 'badge' && variant === 2)
-    return <BadgeDot tone={dot} role="img" aria-label={t(LABELS[dot])} />
+  const item = STATUSES.find((item) => item.id === status) ?? STATUSES[0]
   if (!visible) return null
   if (kind === 'tag')
     return (
       <Tag
-        variant={variant === 0 ? appearance : undefined}
-        tone={variant === 1 ? tone : variant === 3 ? 'neutral' : undefined}
-        size={variant === 3 ? 'tab' : size}
-        onClose={variant === 2 || variant === 3 ? () => setVisible(false) : undefined}
-        className={variant === 4 ? 'max-w-full' : undefined}
+        tone={(item.tone === 'info' ? 'neutral' : item.tone) as TagTone}
+        size={size === 'sm' ? 'small' : 'default'}
+        onClose={closable ? () => setVisible(false) : undefined}
       >
-        {variant === 0 ? t('elements.badgeDefault') : label}
+        {t(item.tag)}
       </Tag>
     )
+  const Icon = item.icon
+  const icon = (
+    <Icon aria-hidden className={item.id === 'loading' ? 'motion-safe:animate-spin' : undefined} />
+  )
   return (
     <Badge
-      variant={variant === 0 ? appearance : variant === 3 ? 'outline' : undefined}
-      tone={variant === 1 ? tone : variant === 4 ? 'brand' : undefined}
-      size={size === 'small' ? 'sm' : 'md'}
-      onRemove={variant === 3 ? () => setVisible(false) : undefined}
-      className={variant === 4 ? 'max-w-full' : undefined}
+      appearance="filled"
+      tone={item.tone}
+      size={size}
+      className="gap-[var(--vds-space-1)] [&_svg]:size-[var(--vds-icon-7)]"
     >
-      {variant === 0 ? t('elements.badgeDefault') : label}
+      {(display === 'leading' || item.id === 'loading') && icon}
+      {display === 'dot' && item.id !== 'loading' && (
+        <span aria-hidden className="size-[var(--vds-space-1)] rounded-full bg-current" />
+      )}
+      {t(item.content)}
+      {display === 'trailing' && item.id !== 'loading' && icon}
     </Badge>
   )
 }
@@ -86,103 +133,122 @@ export function MarkScenes({
   reference?: SceneReference
 }): ReactNode {
   const { t } = useTranslation('examples')
-  const [appearance, setAppearance] = useState<Appearance>('default')
-  const [tone, setTone] = useState<TagTone>('brand')
-  const [size, setSize] = useState<'small' | 'default'>('default')
-  const [dot, setDot] = useState<'danger' | 'neutral'>('danger')
+  const [size, setSize] = useState<'sm' | 'md'>('md')
+  const [display, setDisplay] = useState<Display>('text')
+  const [closable, setClosable] = useState(false)
   const [revision, setRevision] = useState(0)
-  const choice = (
-    label: string,
-    value: string,
-    values: readonly string[],
-    onChange: (value: string) => void
-  ) => (
-    <div className="flex items-center gap-[var(--vds-space-2)]">
-      <span>{label}</span>
-      <Select size="sm" value={value} onValueChange={onChange}>
-        <SelectTrigger aria-label={label}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {values.map((value) => (
-            <SelectItem key={value} value={value}>
-              {t(LABELS[value as keyof typeof LABELS])}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  )
-  return (
-    <div className="grid min-w-0 gap-[var(--vds-space-4)]">
-      <ExampleControls
-        onReset={() => {
-          setAppearance('default')
-          setTone('brand')
-          setSize('default')
-          setDot('danger')
-          setRevision((value) => value + 1)
-        }}
-      >
-        <ExampleChoice
-          label={t('buttonPreview.controls.size')}
-          value={size}
-          options={[
-            { value: 'small', label: t('atomicPreview.dimensions.small') },
-            { value: 'default', label: t('atomicPreview.dimensions.standard') },
-          ]}
-          onChange={(value) => setSize(value === 'small' ? 'small' : 'default')}
-        />
-        {choice(t('atomicPreview.marks.appearance'), appearance, APPEARANCES, (value) =>
-          setAppearance(APPEARANCES.find((item) => item === value) ?? 'default')
-        )}
-        {choice(t('atomicPreview.marks.tone'), tone, TONES, (value) =>
-          setTone(TONES.find((item) => item === value) ?? 'brand')
-        )}
-        {kind === 'badge' &&
-          choice(t('atomicPreview.badge.v2.label'), dot, ['danger', 'neutral'], (value) =>
-            setDot(value === 'neutral' ? 'neutral' : 'danger')
-          )}
-      </ExampleControls>
-      <ExampleGrid
-        examples={[0, 1, 2, 3, 4].map((variant) => {
-          const labelKey = `atomicPreview.${kind}.v${variant}.label` as Extract<
-            ParseKeys<'examples'>,
-            `atomicPreview.${string}.label`
+  const [category, setCategory] = useState('neutral')
+  const statuses =
+    kind === 'badge'
+      ? STATUSES
+      : STATUSES.filter((item) => item.id !== 'info' && item.id !== 'loading')
+  const items = statuses.map((item) => {
+    const title = t(item.labelKey)
+    const props = { kind, status: item.id, size, display, closable }
+    const code = instanceCode('MarkSample', './Marks', props)
+    return {
+      id: item.id,
+      label: title,
+      content: (
+        <>
+          <ExampleControls
+            onReset={() => {
+              setSize('md')
+              setDisplay('text')
+              setClosable(false)
+              setRevision((value) => value + 1)
+            }}
           >
-          const descriptionKey = `atomicPreview.${kind}.v${variant}.description` as Extract<
-            ParseKeys<'examples'>,
-            `atomicPreview.${string}.description`
-          >
-          const title = `${t(labelKey)}/${t(labelKey, { lng: 'en' })}`
-          const code = instanceCode('MarkSample', './Marks', {
-            kind,
-            variant,
-            appearance,
-            tone,
-            size,
-            dot,
-          })
-          return {
-            id: `${kind}:${variant}`,
-            title,
-            description: t(descriptionKey),
-            code,
-            reference: reference?.(() => [title], code),
-            preview: (
-              <MarkSample
-                key={revision}
-                kind={kind}
-                variant={variant}
-                appearance={appearance}
-                tone={tone}
-                size={size}
-                dot={dot}
+            <ExampleChoice
+              label={t('displayRevision.size')}
+              value={size}
+              options={[
+                { value: 'sm', label: t('displayRevision.small') },
+                { value: 'md', label: t('displayRevision.medium') },
+              ]}
+              onChange={(value) => setSize(value === 'sm' ? 'sm' : 'md')}
+            />
+            {kind === 'badge' ? (
+              <ExampleChoice
+                label={t('displayRevision.display')}
+                value={display}
+                options={DISPLAYS.map((item) => ({ value: item.value, label: t(item.labelKey) }))}
+                onChange={(value) =>
+                  setDisplay(DISPLAYS.find((item) => item.value === value)?.value ?? 'text')
+                }
               />
-            ),
-          }
-        })}
-      />
+            ) : (
+              <ExampleChoice
+                label={t('displayRevision.closable')}
+                value={closable ? 'yes' : 'no'}
+                options={[
+                  { value: 'yes', label: t('displayRevision.yes') },
+                  { value: 'no', label: t('displayRevision.no') },
+                ]}
+                onChange={(value) => setClosable(value === 'yes')}
+              />
+            )}
+          </ExampleControls>
+          <ExampleGrid
+            examples={[
+              {
+                id: `${kind}:${item.id}`,
+                title,
+                code,
+                reference: reference?.(() => [title], code),
+                preview: <MarkSample key={`${item.id}-${closable}-${revision}`} {...props} />,
+              },
+            ]}
+          />
+        </>
+      ),
+    }
+  })
+  const current = items.find((item) => item.id === category) ?? items[0]
+  return (
+    <>
+      <ExampleCategories
+        label={t(kind === 'badge' ? 'displayRevision.status' : 'displayRevision.style')}
+        value={current.id}
+        options={items.map((item) => ({ value: item.id, label: item.label }))}
+        onChange={setCategory}
+      >
+        {current.content}
+      </ExampleCategories>
+      {kind === 'badge' && (
+        <ExampleCompositions
+          examples={[
+            {
+              id: 'badge:composition',
+              title: t('displayRevision.status'),
+              fullWidth: true,
+              code: instanceCode('BadgeComposition', './Marks', {}),
+              preview: <BadgeComposition />,
+            },
+          ]}
+        />
+      )}
+    </>
+  )
+}
+
+export function BadgeComposition(): ReactNode {
+  const { t } = useTranslation('examples')
+  return (
+    <div
+      data-testid="badge-composition"
+      className="grid grid-cols-4 gap-[var(--vds-space-4)] max-[900px]:grid-cols-2 max-[520px]:grid-cols-1"
+    >
+      {STATUSES.map((item) => (
+        <Card
+          key={item.id}
+          variant="plain"
+          className="flex min-h-[calc(var(--vds-component-preview-height)/2)] flex-col items-center justify-center gap-[var(--vds-space-4)] !shadow-none"
+        >
+          <MarkSample kind="badge" status={item.id} />
+          <span className="text-[var(--vds-text-tertiary)]">{t(item.labelKey)}</span>
+        </Card>
+      ))}
     </div>
   )
 }

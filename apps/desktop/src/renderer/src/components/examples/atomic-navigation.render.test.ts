@@ -127,6 +127,23 @@ test(
         await expect(
           section.getByText(id === 'input' ? '7 / 80' : '7 / 300', { exact: true }).first()
         ).toBeVisible()
+        const counterInside = await field.evaluate((node) => {
+          const counter = node.parentElement?.querySelector('[data-slot="character-count"]')
+          if (!counter) return false
+          const box = node.getBoundingClientRect()
+          const count = counter.getBoundingClientRect()
+          return (
+            count.x >= box.x &&
+            count.right <= box.right &&
+            count.y >= box.y &&
+            count.bottom <= box.bottom
+          )
+        })
+        assert.ok(counterInside, 'character count must be inside the control outline')
+        await page.screenshot({
+          animations: 'disabled',
+          path: resolve(evidence, `${id}-count.png`),
+        })
         await section
           .getByRole('tablist', { name: 'State', exact: true })
           .getByRole('tab', { name: 'Error', exact: true })
