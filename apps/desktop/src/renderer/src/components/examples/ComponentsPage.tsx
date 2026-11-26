@@ -3314,7 +3314,7 @@ function ToastExampleControls({
 function SheetDrawerExample(): React.JSX.Element {
   const { t } = useTranslation('examples')
   return (
-    <div className="grid gap-[var(--vds-space-3)]">
+    <div className="grid justify-items-center gap-[var(--vds-space-3)]">
       <Sheet>
         <SheetTrigger>{t('sheet.open')}</SheetTrigger>
         <SheetOverlay />
