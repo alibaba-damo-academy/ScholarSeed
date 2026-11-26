@@ -113,26 +113,20 @@ Approval-field propagation, UI mode, and actual tool authorization are different
 
 ## Full-Text Gates and Sandbox Are Separate Boundaries
 
-### Fixed-Domain Allowlisting and Command Escalation Do Not Substitute for Each Other
+### Agent Shell Network Access
 
-[Product default-authorization resolution](../../apps/serve/service/chat/active.py) reads
-`default_permission.allowed_network_domains` from the manifest and accepts only exact lowercase hostnames. The current root and
-Desktop resource manifests declare the same fixed host; new authorization is not derived from an overridable service URL.
-[Session composition](../../apps/serve/service/chat/runtime/composition.py) passes the domains to the neutral
-PermissionIntent; internal read_only does not project this set. Product origins belong to the product Owner. The Adapter
-only maps to the host and must not hard-code business origins or silently ignore restrictions in vendor implementations.
+[Serve session policy](../../apps/serve/service/chat/runtime/permission.py) enables outbound network
+access for interactive Agent modes without a product hostname allowlist. Internal read-only sessions
+keep external network access disabled.
 
-[The native Codex profile](../../packages/adapters/codex/scholarseed_codex/permission.py)
-combines exact hostnames with named local-socket authorization. The `full` field in network mode does not mean the domain table is `*`;
-the latter is generated only by explicit network_access. A generated profile does not prove acceptance of real proxy behavior, subagent inheritance,
-rebinding, or Windows egress. Allowlisting a fixed host also does not grant separate egress permission to redirect hosts, browsers, MCP, or
-managed search. Credential recipients and data transfers still require their own checks.
+The [Codex Adapter](../../packages/adapters/codex/scholarseed_codex/permission.py) maps explicit
+network access to the native proxy profile. The network grant applies even when the caller has no Unix
+socket, as on Windows. Local socket grants, filesystem rights and command approvals remain separate
+from network access. Callers that supply an explicit set of hostnames still get that scoped grant.
 
-Native approval for ask/safe_auto covers the entire escalated command, not only that domain or network request. Escalation may cross
-file and network execution boundaries; it does not change the session to full access or permanently register an approved host. Preserve default command
-network restrictions and approval-failure semantics. The historical investigation into deny-read preventing escalation from taking effect explains the tradeoff in removing hard read restrictions; it does not authorize restoring the withdrawn PaperHub Bridge migration or opening all network access.
-For changes, verify separately that allowlisted requests work by default, non-allowlisted requests are denied by default, the actual target responds after approval, and later default
-requests remain restricted. A successful proxy CONNECT, generated configuration, or historical screenshot is not acceptance of the current version.
+Use the real Agent shell to verify a previously blocked public hostname and a download that redirects
+to another host. Check the sandbox mode and tool result on each platform. Browser navigation, MCP,
+credential handling and full-text retrieval use their own authorization boundaries.
 
 See the [Download Owner](../features/downloads.md#full-text-consent-and-effective-authorization-scope) for full-text authorization and retrieval/read entry points;
 do not maintain a second authorization flow on the network page.

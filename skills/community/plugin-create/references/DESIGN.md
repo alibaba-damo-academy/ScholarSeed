@@ -5,7 +5,7 @@ Start with what the user needs to see, compare and do. Show the result or decisi
 | Job | First view |
 | --- | --- |
 | Scan a result | Short conclusion, key values and evidence locator. Use registered OpenUI text and list primitives when they fit. |
-| Compare values | Align the item, earlier value, revised value and source. Keep unknown values explicit and wrap long cells without separating a number from its unit. |
+| Compare values | Align the item, earlier value, revised value and source. Use display precision that preserves meaningful differences and their direction. Keep unknown values explicit and wrap long cells without separating a number from its unit. |
 | Compare trends | Use a supported chart with a shared scale and clear units. Retain a readable value or evidence path for the decisive result. |
 | Make a decision | Show the choice and trade-offs at the point the workflow needs an answer. Use the native decision surface rather than styling a display as a form. |
 | Explore dense results | Keep the conversation summary useful on its own. In a supported workbench, place controls beside the affected data and let the host own scrolling and opening the view. |

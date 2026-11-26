@@ -17,12 +17,12 @@
 将模板复制到可编辑插件源码的 `components/evidence-badge/`。在 `work/` 下创建构建目录，放入 `package.json`、`view.jsx` 和 `layout.openui` 的副本，再执行：
 
 ```sh
-npm install --ignore-scripts --no-audit
+npm install --ignore-scripts --no-audit --registry=https://registry.npmjs.org/
 npm run build
 node --check entry.js
 ```
 
-把 `entry.js` 和生成的 `package-lock.json` 复制回源码目录，后续通过 `npm ci --ignore-scripts` 重建。连接不到依赖源时，若缓存包含锁定的全部依赖，就用 `npm ci --offline --ignore-scripts`；否则在有访问权限的环境构建，带回已核验的入口和锁文件。保留随包依赖要求附带的许可声明。插件不携带 `node_modules`、开发服务或远程脚本。
+使用 npm 官方源，或选用一个受支持的国内镜像：`https://registry.npmmirror.com/`、`https://mirrors.cloud.tencent.com/npm/`。通过命令行指定所选源。把 `entry.js` 和生成的 `package-lock.json` 复制回源码目录，后续通过 `npm ci --ignore-scripts --registry=<所选源>` 重建。连接不到依赖源时，若缓存包含锁定的全部依赖，就用 `npm ci --offline --ignore-scripts`；否则在有访问权限的环境构建，带回已核验的入口和锁文件。保留随包依赖要求附带的许可声明。插件不携带 `node_modules`、开发服务或远程脚本。
 
 用可执行组件登记（`schema: 2`）：把下面的对象加入根描述文件的 `components` 列表。宿主版本范围查当前作者契约，槽位使用本插件的私有名称。这个纯展示组件的插件 `capabilities` 设为 `[]`。
 

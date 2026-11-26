@@ -146,6 +146,7 @@ test('conversation catalog declares flow and transport policies independently of
       { mode: 'tools' },
       { mode: 'approval' },
       { mode: 'streaming', stream: 'interruptible' },
+      { mode: 'subagents', disconnectAfterDeltas: 1 },
       {
         mode: 'failure',
         disconnectAfterDeltas: 1,
@@ -327,6 +328,7 @@ test('conversation catalog includes streaming, tools, approval, cancellation and
       'conversation-tool',
       'conversation-approval',
       'conversation-cancel',
+      'conversation-subagents',
       'conversation-recovery',
       'conversation-submit-pending',
       'conversation-tool-running',
