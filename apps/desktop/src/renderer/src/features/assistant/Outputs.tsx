@@ -2,7 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Folder, MessageCircle } from 'lucide-react'
 
-import { getSessionFiles, getTaskFiles, type FilesResp, type ServeSession } from '../../api'
+import {
+  getSessionFiles,
+  getTaskFiles,
+  type FilesResp,
+  type ServeSession,
+  type TaskOutputSession,
+} from '../../api'
 import {
   Button,
   EllipsisText,
@@ -60,6 +66,7 @@ type DirectoryProps = {
 }
 const OUTPUT_TABLE_CLASS =
   'w-full table-fixed [&_th]:sticky [&_th]:top-0 [&_th]:z-[var(--z-sticky-header)] [&_th]:bg-[var(--library-header-background)] [&_th]:text-[var(--text-tertiary)] [&_td:not(:first-child)]:font-[var(--fw-regular)] [&_tr]:border-[var(--library-output-divider)] [&_th:first-child]:w-[var(--library-output-name-column)]'
+const MILLISECONDS_PER_SECOND = 1000
 
 function OutputDirectory({
   session,
@@ -368,12 +375,14 @@ function OutputDirectory({
 
 export function Outputs(): React.JSX.Element {
   const { state, act } = useApp()
-  const { t } = useTranslation('layout')
+  const { t, i18n } = useTranslation('layout')
   const project = selectedProject(state)
   const projectId = project?.id
   const projectPath = project?.path
   const currentSession = activeThread(state).sessionId
-  const [catalog, setCatalog] = useState<{ project: string; sessions: ServeSession[] } | null>(null)
+  const [catalog, setCatalog] = useState<{ project: string; sessions: TaskOutputSession[] } | null>(
+    null
+  )
   const refreshCatalog = useRef<(() => void) | null>(null)
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
@@ -398,6 +407,19 @@ export function Outputs(): React.JSX.Element {
   const searching = Boolean(query.trim())
   const searchReady = Boolean(projectId) && search?.project === projectId
   const searchingFiles = !failed && (!searchReady || !search?.complete)
+  const dateTime = useMemo(
+    () =>
+      new Intl.DateTimeFormat(i18n.language, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hourCycle: 'h23',
+      }),
+    [i18n.language]
+  )
   const result = useMemo(
     () =>
       searchReady && search && catalog
@@ -449,7 +471,7 @@ export function Outputs(): React.JSX.Element {
       try {
         while (pending && alive) {
           pending = false
-          const entries: ServeSession[] = []
+          const entries: TaskOutputSession[] = []
           const roots = new Map<string, FilesResp | null>()
           let cursor = ''
           try {
@@ -616,6 +638,11 @@ export function Outputs(): React.JSX.Element {
             )}
             {sessions.map((session) => {
               const open = searching || expanded.has(session.session_id)
+              const start = session.scheduled_started_at
+              const executionTime =
+                start != null && Number.isFinite(start)
+                  ? dateTime.format(start * MILLISECONDS_PER_SECOND)
+                  : ''
               return (
                 <React.Fragment key={session.session_id}>
                   <TableRow data-testid={`output-group-${session.session_id}`}>
@@ -623,7 +650,9 @@ export function Outputs(): React.JSX.Element {
                       <div className="flex min-w-0 items-center gap-[var(--space-1)]">
                         <IconButton
                           variant="ghost"
-                          label={session.title}
+                          label={
+                            executionTime ? `${session.title} · ${executionTime}` : session.title
+                          }
                           aria-expanded={open}
                           disabled={searching}
                           icon={open ? <ChevronDown /> : <ChevronRight />}
@@ -644,9 +673,10 @@ export function Outputs(): React.JSX.Element {
                           }
                         >
                           <MessageCircle />
-                          <EllipsisText wrapperClassName="min-w-0 flex-1" tooltipPortalled>
+                          <EllipsisText wrapperClassName="min-w-0" tooltipPortalled>
                             {session.title}
                           </EllipsisText>
+                          {executionTime && <span className="shrink-0">· {executionTime}</span>}
                         </Button>
                       </div>
                     </TableCell>

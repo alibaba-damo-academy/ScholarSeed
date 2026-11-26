@@ -845,6 +845,13 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(history["task"])
         self.assertEqual(len(history["runs"]), 2)
         self.assertEqual(len(self.store.groups("project", "owner")), 1)
+        sessions = ("first-session", "second-session", "ordinary-session")
+        self.assertEqual(
+            self.store.starts_for_sessions("project", "owner", sessions),
+            {run["session_id"]: run["started_at"] for run in history["runs"]},
+        )
+        self.assertEqual(self.store.starts_for_sessions("project", "other", sessions), {})
+        self.assertEqual(self.store.starts_for_sessions("empty", "owner", sessions), {})
 
     def test_saved_plan_and_legacy_anchor_do_not_create_execution_entries(self):
         self.store.save("project", "task", "owner", "actor", self.schedule, None, True)
