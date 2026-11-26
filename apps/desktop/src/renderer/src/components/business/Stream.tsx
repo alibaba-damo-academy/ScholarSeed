@@ -168,6 +168,8 @@ import {
   webSearchRecordData,
   subagentActivityItem,
   subagentIdentities,
+  subtaskAttemptStatus,
+  subtaskAttemptTiming,
   collaborationStatusKey,
   visibleThinkingItem,
   activityDisclosureOpen,
@@ -2670,6 +2672,11 @@ function TurnProcess({
       statusOwner={statusOwner}
       turnId={process.turnId}
       reveal={focused}
+      persistent={process.rows.some(
+        (row) =>
+          row.kind === 'activity' &&
+          row.items.some((item) => item.kind === 'native_activity' && Boolean(item.subtask))
+      )}
       timing={timing}
     >
       {process.rows.map((row) =>
@@ -2724,6 +2731,8 @@ function ActivityRun({
   const nativeActivities = items.filter(
     (item): item is NativeActivityItem => item.kind === 'native_activity'
   )
+  const subtasks = nativeActivities.filter((item) => item.subtask)
+  const detailItems = items.filter((item) => item.kind !== 'native_activity' || !item.subtask)
   const runningTool = latestRunningTool(tools)
   const runningSearch = latestRunningSearch(searches)
   const runningPaperSearch = latestRunningPaperSearch(paperSearches)
@@ -2824,8 +2833,20 @@ function ActivityRun({
           : lineLabel
       }
       title={state ? `${presentation.label} · ${state}` : presentation.label}
+      summary={
+        subtasks.length > 0
+          ? subtasks.map((item) => (
+              <NativeActivityStep
+                key={`${item.turnId}:${item.activityId}`}
+                item={item}
+                groupOpen
+                now={now}
+              />
+            ))
+          : undefined
+      }
     >
-      {items.map((item, index) => {
+      {detailItems.map((item, index) => {
         if (item.kind === 'thinking') {
           return (
             <ThinkingActivityStep
@@ -3000,11 +3021,13 @@ function SkillActivityStep({
 function NativeActivityStep({
   item,
   agentIdentity,
+  attemptNumber,
   groupOpen,
   now,
 }: {
   item: NativeActivityItem
   agentIdentity?: string | number
+  attemptNumber?: number
   groupOpen: boolean
   now: number
 }): React.JSX.Element {
@@ -3015,14 +3038,19 @@ function NativeActivityStep({
   const subagentRunning = item.activityType === 'subagent_activity' && item.status === 'running'
   const callStatusKey = collaborationStatusKey(item)
   const label =
-    item.activityType === 'subagent_activity' && agentIdentity !== undefined
+    (attemptNumber
+      ? conversation('subagent.priorAttempt', { number: attemptNumber })
+      : undefined) ??
+    item.subtask?.title ??
+    (item.activityType === 'subagent_activity' && agentIdentity !== undefined
       ? typeof agentIdentity === 'number'
         ? conversation('subagent.numbered', { number: agentIdentity })
         : conversation('subagent.named', { name: agentIdentity })
-      : nativeActivityLabel(item, t)
+      : nativeActivityLabel(item, t))
   const progress = item.activityType === 'subagent_activity' ? (item.progress ?? []) : []
-  const hasDetails = Boolean(details || progress.length)
-  const open = activityDisclosureOpen(userExpanded, subagentRunning && groupOpen)
+  const priorAttempts = item.priorAttempts ?? []
+  const hasDetails = Boolean(details || progress.length || priorAttempts.length)
+  const open = activityDisclosureOpen(userExpanded, subagentRunning && groupOpen && !item.subtask)
   const observedAt =
     typeof item.details.last_observed_at === 'number'
       ? item.details.last_observed_at
@@ -3032,8 +3060,22 @@ function NativeActivityStep({
   const activityKey =
     activity in SUBAGENT_ACTION_KEYS ? (activity as keyof typeof SUBAGENT_ACTION_KEYS) : 'work'
   const recentActivityLabel = conversation(SUBAGENT_ACTION_KEYS[activityKey].key)
+  const attemptStatus = item.subtask || attemptNumber ? subtaskAttemptStatus(item) : undefined
+  const attemptTiming = attemptStatus ? subtaskAttemptTiming(item, now) : undefined
+  const durationKey =
+    item.status === 'running'
+      ? 'subagent.elapsed'
+      : attemptStatus === 'unconfirmed'
+        ? 'subagent.observedDuration'
+        : 'subagent.duration'
   const stateTone =
-    item.status === 'error' ? 'is-error' : item.status === 'done' ? 'is-done' : 'is-running'
+    attemptStatus === 'unconfirmed' || attemptStatus === 'interrupted'
+      ? 'is-cancelled'
+      : item.status === 'error'
+        ? 'is-error'
+        : item.status === 'done'
+          ? 'is-done'
+          : 'is-running'
   return (
     <div
       className={cx(TOOL_RUN_STEP_CLASS, open && 'is-open')}
@@ -3048,8 +3090,11 @@ function NativeActivityStep({
         onClick={() => hasDetails && setUserExpanded(!open)}
       >
         <span className="flex w-full min-w-0 items-center gap-[var(--space-2)]">
-          <ActivityStatusIcon status={item.status} />
-          <span className={TOOL_RUN_STEP_NAME_CLASS} data-testid="native-activity-name">
+          <ActivityStatusIcon status={stateTone === 'is-cancelled' ? 'cancelled' : item.status} />
+          <span
+            className={cx(TOOL_RUN_STEP_NAME_CLASS, item.subtask && '!shrink min-w-0 truncate')}
+            data-testid="native-activity-name"
+          >
             {label}
           </span>
           <span
@@ -3057,12 +3102,21 @@ function NativeActivityStep({
             data-testid="native-activity-status"
           >
             {item.status === 'running' && <span className={TOOL_RUN_PULSE_CLASS} />}
-            {callStatusKey
-              ? conversation(callStatusKey)
-              : subagentRunning
-                ? conversation('subagent.running')
-                : t(TOOL_STATUS_KEYS[item.status].messageKey)}
+            {attemptStatus
+              ? conversation(`subagent.attemptStatus.${attemptStatus}`)
+              : callStatusKey
+                ? conversation(callStatusKey)
+                : subagentRunning
+                  ? conversation('subagent.running')
+                  : t(TOOL_STATUS_KEYS[item.status].messageKey)}
           </span>
+          {attemptTiming && (
+            <span className="shrink-0" data-testid="subagent-elapsed">
+              {conversation(durationKey, {
+                duration: elapsedLabel(attemptTiming.startedAt, attemptTiming.endedAt, t),
+              })}
+            </span>
+          )}
           {hasDetails && (
             <span className={TOOL_RUN_STEP_CARET_CLASS}>
               <Icon name="chevron-right" size={12} sw={1.8} />
@@ -3071,7 +3125,7 @@ function NativeActivityStep({
         </span>
         {subagentRunning && (
           <span className="flex w-full min-w-0 flex-wrap gap-x-[var(--space-3)] gap-y-[var(--space-1)] pl-[var(--space-4)] text-[var(--text-tertiary)]">
-            {item.startedAt !== undefined && (
+            {!attemptStatus && item.startedAt !== undefined && (
               <span data-testid="subagent-elapsed">
                 {conversation('subagent.elapsed', {
                   duration: elapsedLabel(item.startedAt, now, t),
@@ -3090,8 +3144,27 @@ function NativeActivityStep({
         )}
       </Button>
       {hasDetails && (
-        <div className={TOOL_RUN_STEP_CONTENT_CLASS} aria-hidden={!open}>
+        <div
+          className={TOOL_RUN_STEP_CONTENT_CLASS}
+          aria-hidden={!open}
+          ref={(element) => {
+            if (element) element.inert = !open || !groupOpen
+          }}
+        >
           <div className={TOOL_RUN_CONTENT_INNER_CLASS}>
+            {priorAttempts.length > 0 && (
+              <div className={TOOL_RUN_IO_STACK_CLASS} data-testid="subtask-attempt-history">
+                {priorAttempts.map((attempt, index) => (
+                  <NativeActivityStep
+                    key={`${attempt.turnId}:${attempt.activityId}`}
+                    item={attempt}
+                    attemptNumber={index + 1}
+                    groupOpen={groupOpen && open}
+                    now={now}
+                  />
+                ))}
+              </div>
+            )}
             {progress.length ? (
               <div
                 className={cx(TOOL_RUN_IO_STACK_CLASS, '!gap-0')}
@@ -3104,7 +3177,7 @@ function NativeActivityStep({
                       <ThinkingActivityStep
                         key={step.itemId}
                         item={activityItem}
-                        groupOpen={open}
+                        groupOpen={groupOpen && open}
                         autoExpand={subagentRunning && index === progress.length - 1}
                         selectionEnabled={false}
                       />
@@ -3112,7 +3185,12 @@ function NativeActivityStep({
                   }
                   if (activityItem?.kind === 'tool') {
                     return (
-                      <ToolStep key={step.itemId} item={activityItem} groupOpen={open} now={now} />
+                      <ToolStep
+                        key={step.itemId}
+                        item={activityItem}
+                        groupOpen={groupOpen && open}
+                        now={now}
+                      />
                     )
                   }
                   if (

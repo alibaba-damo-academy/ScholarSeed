@@ -256,11 +256,11 @@ export function ProjectForm({
                 <Input
                   size="md"
                   className={`${FIELD_INPUT_CLASS_NAME} !pr-[calc(var(--space-10)+var(--space-4))]`}
-                  aria-describedby="project-name-count"
                   value={name}
                   data-testid={editing ? 'project-edit-name' : 'project-create-name'}
                   disabled={busy || creationLocked}
                   maxLength={PROJECT_NAME_MAX}
+                  showCount
                   placeholder={t('project.placeholder')}
                   autoComplete="off"
                   onChange={(event) => {
@@ -269,12 +269,6 @@ export function ProjectForm({
                   }}
                 />
               </FormControl>
-              <span
-                id="project-name-count"
-                className="pointer-events-none absolute right-[var(--space-3)] top-1/2 -translate-y-1/2 text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] font-[var(--fw-regular)] tabular-nums text-[var(--text-placeholder)]"
-              >
-                {name.length}/{PROJECT_NAME_MAX}
-              </span>
             </div>
             {error && (
               <FormMessage>{'messageKey' in error ? t(error.messageKey) : error.text}</FormMessage>
@@ -291,17 +285,11 @@ export function ProjectForm({
                   className="!h-[var(--project-form-description-height)] !min-h-[var(--project-form-description-height)] resize-none !px-[var(--space-3)] !pt-[calc(var(--space-1)+var(--border-width-1))] !pb-[var(--space-6)] !text-[length:var(--font-body-lv2)] !leading-[var(--control-label-line-height)] !font-[var(--fw-regular)]"
                   value={description}
                   maxLength={PROJECT_DESCRIPTION_MAX}
-                  aria-describedby="project-description-count"
+                  showCount
                   placeholder={layoutText('descriptionPlaceholder')}
                   onChange={(event) => setDescription(event.target.value)}
                 />
               </FormControl>
-              <span
-                id="project-description-count"
-                className="pointer-events-none absolute right-[var(--space-3)] bottom-[var(--space-1)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] font-[var(--fw-regular)] tabular-nums text-[var(--text-placeholder)]"
-              >
-                {description.length}/{PROJECT_DESCRIPTION_MAX}
-              </span>
             </div>
           </FormField>
 

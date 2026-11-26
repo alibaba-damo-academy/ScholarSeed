@@ -380,9 +380,10 @@ class CodexProxyContract(unittest.TestCase):
                         profile, arguments = local_socket_permissions(
                             sandbox,
                             (),
-                            network_domains=(domain,),
+                            network_domains=() if network_access else (domain,),
                             network_access=network_access,
                         )
+                        self.assertTrue(arguments, "a network grant must create a profile")
                         self.assertEqual(arguments[0].option, "--strict-config")
                         config = tomllib.loads(
                             "\n".join(argument.value for argument in arguments[1:])

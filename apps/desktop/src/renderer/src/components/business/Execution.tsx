@@ -107,6 +107,7 @@ export interface ExecutionBatchProps {
   running?: boolean
   locked?: boolean
   animated?: boolean
+  summary?: React.ReactNode
   children: React.ReactNode
 }
 
@@ -124,6 +125,7 @@ export function ExecutionBatch({
   running,
   locked,
   animated = true,
+  summary,
   children,
 }: ExecutionBatchProps): React.JSX.Element {
   const { t } = useTranslation('assistant')
@@ -173,6 +175,14 @@ export function ExecutionBatch({
           )}
         </Button>
       </CollapsibleTrigger>
+      {summary && (
+        <div
+          className="ml-[var(--space-3)] min-w-0 border-l border-[var(--border-default)] pl-[var(--space-2)]"
+          data-testid="execution-batch-summary"
+        >
+          {summary}
+        </div>
+      )}
       <CollapsibleContent className="ml-[var(--space-3)] !rounded-none !border-0 !bg-transparent !p-0">
         <div className="min-w-0 border-l border-[var(--divider-default)] pl-[var(--space-2)]">
           {children}
@@ -187,6 +197,7 @@ export function ExecutionProcess({
   statusOwner = true,
   turnId,
   reveal = false,
+  persistent = false,
   timing,
   children,
 }: {
@@ -194,6 +205,7 @@ export function ExecutionProcess({
   statusOwner?: boolean
   turnId?: string
   reveal?: boolean
+  persistent?: boolean
   timing?: TurnTiming
   children: React.ReactNode
 }): React.JSX.Element {
@@ -212,6 +224,26 @@ export function ExecutionProcess({
     unknown: 'process.unknown',
   } as const
   if (!statusOwner) return <>{children}</>
+  if (persistent) {
+    return (
+      <div
+        className="mb-[var(--conversation-block-gap)] min-w-0"
+        data-testid="turn-process"
+        data-turn-id={turnId}
+      >
+        {!running && (
+          <div
+            className="flex min-w-0 flex-wrap items-center gap-[var(--space-1)] text-[var(--text-tertiary)]"
+            data-testid="turn-process-status"
+          >
+            <span>{t(labels[outcome ?? 'unknown'])}</span>
+            {duration && <span data-testid="turn-process-duration">{duration}</span>}
+          </div>
+        )}
+        {children}
+      </div>
+    )
+  }
   return (
     <Collapsible
       open={running || reveal || expanded}

@@ -241,6 +241,9 @@ test('CSS vendor exception requires metadata and exact container-scoped selector
   assert.deepEqual(cssDebtErrors([['editor.css', '.integration .vendor-text { color: var(--text-primary); }']], {}, [exception]), [])
   assert.match(cssDebtErrors([['editor.css', '.integration .toolbar { display: flex; }']], {}, [exception]).join('\n'), /Tailwind/)
   assert.match(validateCssExceptions([{...exception, selector:'.integration .vendor-text, body'}]).join('\n'), /scope/)
+  const dataScope = { ...exception, scope: '[data-chart]', selector: '[data-chart] .vendor-legend' }
+  assert.deepEqual(validateCssExceptions([dataScope]), [])
+  assert.match(validateCssExceptions([{ ...dataScope, selector: '[data-chart-other] .vendor-legend' }]).join('\n'), /scope/)
   assert.match(validateCssExceptions([{...exception, reason:''}]).join('\n'), /reason/)
   assert.match(cssDebtErrors([['editor.css', '.integration .vendor-text { @apply flex; }']], {}, [exception]).join('\n'), /@apply/)
   assert.match(cssDebtErrors([['editor.css', '.integration .vendor-text { .toolbar { display: flex; } }']], {}, [exception]).join('\n'), /Tailwind/)

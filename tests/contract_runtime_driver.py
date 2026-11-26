@@ -968,7 +968,113 @@ async def replacement_waits_for_unknown_reduction_with_batched_observations() ->
         )
 
 
+async def public_projection_barrier_waits_and_validates() -> bool:
+    session = ContractSession(auto_complete=False)
+    projecting = asyncio.Event()
+    durable = asyncio.Event()
+
+    async def observe(_event):
+        projecting.set()
+        await durable.wait()
+
+    driver = RuntimeDriver(session, observe)
+    barrier = getattr(driver, "wait_for_projection", None)
+    if barrier is None:
+        return False
+    for watermark in (0, 1):
+        try:
+            await barrier(watermark)
+        except RuntimeDriverError:
+            pass
+        else:
+            return False
+    driver.start()
+    waiter = asyncio.create_task(barrier(1))
+    session.queue.put_nowait(session.event(1, RuntimeEventKind.TOOL_STARTED, "command"))
+    try:
+        await projecting.wait()
+        held = not waiter.done() and driver._projected_sequence == 0
+        durable.set()
+        watermark = await waiter
+        for invalid in (-1, True, 1.5, "1", None):
+            try:
+                await barrier(invalid)
+            except RuntimeDriverError:
+                pass
+            else:
+                return False
+        return held and watermark == 1 and await barrier(0) == 1
+    finally:
+        durable.set()
+        await driver.close()
+        await asyncio.gather(waiter, return_exceptions=True)
+
+
+async def public_projection_barrier_failure_and_cancellation() -> bool:
+    for mode in ("failure", "consumer_cancel", "waiter_cancel", "close"):
+        session = ContractSession(auto_complete=False)
+        projecting = asyncio.Event()
+        release = asyncio.Event()
+
+        async def observe(_event):
+            projecting.set()
+            await release.wait()
+            if mode == "failure":
+                raise ValueError("private projection error")
+
+        driver = RuntimeDriver(session, observe)
+        barrier = getattr(driver, "wait_for_projection", None)
+        if barrier is None:
+            return False
+        driver.start()
+        consumer = driver._consumer
+        waiter = asyncio.create_task(barrier(1))
+        session.queue.put_nowait(session.event(1, RuntimeEventKind.TOOL_STARTED, "command"))
+        await projecting.wait()
+        with patch("scholarseed_runtime.gateway.driver.logger"):
+            if mode == "failure":
+                release.set()
+            elif mode == "consumer_cancel":
+                consumer.cancel()
+            elif mode == "close":
+                await driver.close()
+            else:
+                waiter.cancel()
+            result = (await asyncio.gather(waiter, return_exceptions=True))[0]
+            if mode == "waiter_cancel":
+                if not isinstance(result, asyncio.CancelledError) or consumer.done():
+                    return False
+                release.set()
+                if await barrier(1) != 1:
+                    return False
+            else:
+                if not isinstance(result, RuntimeDriverError):
+                    return False
+                try:
+                    await barrier(0)
+                except RuntimeDriverError:
+                    pass
+                else:
+                    return False
+            release.set()
+            try:
+                await driver.close()
+            except ValueError:
+                if mode != "failure":
+                    raise
+            await asyncio.gather(consumer, return_exceptions=True)
+    return True
+
+
 def main() -> int:
+    check(
+        "public projection barrier waits for durable events and validates lifecycle/watermarks",
+        asyncio.run(public_projection_barrier_waits_and_validates()),
+    )
+    check(
+        "public projection barrier fails closed on failure/close/cancel without cancelling consumer",
+        asyncio.run(public_projection_barrier_failure_and_cancellation()),
+    )
     result, observed, detached = asyncio.run(successful_turn())
     check("receipt and terminal remain separate", len(observed) == 4)
     check("terminal resolves the matching command", result.command_id == "command-1")

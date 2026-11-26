@@ -24,6 +24,26 @@ def command(*args):
     return result.stdout
 
 
+def test_resume_search_import_after_partial_commit(tmp_path):
+    importer = ROOT / "scripts" / "retrieval" / "import_search_output.py"
+    workspace, source = tmp_path / "review", tmp_path / "search"
+    source.mkdir()
+    raw = b'{"papers":[{"title":"A completed search result"}]}\n'
+    (source / "metadata.json").write_bytes(raw)
+    absent = json.loads(command(importer, "--workspace", workspace, "--resume"))
+    assert absent["status"] == "ABSENT"
+    command(importer, "--workspace", workspace, "--source", source)
+    output = workspace / "02_retrieval"
+    for interrupted_before_manifest in (False, True):
+        (output / "metadata.json").unlink()
+        if interrupted_before_manifest:
+            (output / "search_import.json").unlink()
+        resumed = json.loads(command(importer, "--workspace", workspace, "--resume"))
+        assert resumed["status"] == "SUCCESS", resumed
+        assert (output / "metadata.json").read_bytes() == raw
+        assert (output / "as_run" / "metadata.json").read_bytes() == raw
+
+
 def current_finalizers(search_root: pathlib.Path) -> None:
     """Exercise real AS finalizers through the public SLR import/stage CLI."""
     with tempfile.TemporaryDirectory(prefix="slr-as-migration-") as tmp:

@@ -181,6 +181,18 @@ export function MenuTrigger({
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { asChild?: boolean }): React.JSX.Element {
   const { contentId, open, openMenu, setPosition, triggerRef } = useMenuContext('MenuTrigger')
+  useLayoutEffect(() => {
+    if (!open || !triggerRef.current) return
+    const rect = triggerRef.current.getBoundingClientRect()
+    setPosition({
+      bottom: rect.bottom,
+      kind: 'anchor',
+      left: rect.left,
+      right: rect.right,
+      top: rect.top,
+      width: rect.width,
+    })
+  }, [open, setPosition, triggerRef])
   const triggerProps = {
     ...props,
     'aria-expanded': open,

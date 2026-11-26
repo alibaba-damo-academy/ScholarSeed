@@ -27,6 +27,20 @@ absolute path. An invalid explicit path returns `bridge_context_unavailable`,
 even when the environment variable points to a valid file. Serve checks that
 the file's grant still belongs to a live authorized turn.
 
+`task observe` uses the separate host-issued `SCHOLARSEED_OBSERVATION_CONTEXT`
+file by default. It accepts the activation's `observation_context`, the subtask
+`key`, and the exact native spawn's `execution_ref`. Its grant only authorizes
+status reads; a generic Bridge context cannot authorize observation, and an
+observation context cannot authorize activation or mutation. The host revokes
+both files when their owning turn ends or attachment is released.
+
+## Verify a plugin render
+
+In a live Desktop turn, run `scholarseed-cli plugin verify-render --request-file work/render.json --output-dir work/render-result`. The running Desktop performs the check in a hidden, isolated renderer.
+The local command validates the candidate and renders it in hidden Electron.
+Each run uses a fresh output directory for `component.png` and `result.json`.
+Use `scholarseed-cli plugin verify-render --help` for the request fields and exit codes.
+
 ## Manage schedules, memory and paper discovery
 
 | Commands | Scope and receipt |

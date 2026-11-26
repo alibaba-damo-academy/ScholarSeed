@@ -10,6 +10,7 @@ export type { BadgeSize, BadgeTone }
 export type BadgeVariant = 'default' | 'destructive' | 'outline' | 'secondary' | BadgeTone
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
+  appearance?: 'subtle' | 'filled'
   onRemove?: () => void
   size?: BadgeSize
   tone?: BadgeTone
@@ -17,6 +18,7 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 export interface BadgeVariantsOptions {
+  appearance?: 'subtle' | 'filled'
   className?: string
   size?: BadgeSize
   tone?: BadgeTone
@@ -28,6 +30,7 @@ export function badgeVariants({
   size = 'md',
   tone,
   variant,
+  appearance = 'subtle',
 }: BadgeVariantsOptions = {}): string {
   const resolvedTone =
     tone ??
@@ -35,7 +38,7 @@ export function badgeVariants({
     'neutral'
   return cx(
     badgeClassName({ size, tone: resolvedTone }),
-    badgeStyleClassName({ size, tone: resolvedTone }),
+    badgeStyleClassName({ size, tone: resolvedTone, filled: appearance === 'filled' }),
     className
   )
 }
@@ -47,6 +50,7 @@ export function Badge({
   size = 'md',
   tone,
   variant,
+  appearance = 'subtle',
   ...props
 }: BadgeProps): React.JSX.Element {
   const { t } = useTranslation('ui')
@@ -56,7 +60,7 @@ export function Badge({
   }
 
   return (
-    <span className={badgeVariants({ className, size, tone, variant })} {...props}>
+    <span className={badgeVariants({ className, size, tone, variant, appearance })} {...props}>
       {children}
       {onRemove ? (
         <button

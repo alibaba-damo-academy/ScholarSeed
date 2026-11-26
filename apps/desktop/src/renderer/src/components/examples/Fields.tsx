@@ -22,9 +22,10 @@ import {
   Skeleton,
   LoadingFallback,
   InputOTP,
-  InputOTPGroup,
-  InputOTPSlot,
-  InputOTPSeparator,
+  FormField,
+  FormLabel,
+  FormControl,
+  Label,
 } from '../ui'
 import aiThinking from '../../assets/ai-thinking.gif'
 import { ExampleChoice, ExampleControls, ExampleGrid } from './Example'
@@ -49,7 +50,7 @@ const FIELD_STATES: Record<FieldKind, readonly FieldState[]> = {
   input: ['normal', 'disabled', 'error'],
   textarea: ['normal', 'disabled', 'error'],
   select: ['normal', 'disabled', 'error'],
-  checkbox: ['normal', 'checked', 'disabled', 'disabledChecked'],
+  checkbox: ['normal', 'checked', 'disabled'],
   radio: ['normal', 'checked', 'disabled', 'disabledChecked'],
   switch: ['normal', 'checked', 'disabled', 'disabledChecked'],
   slider: ['normal', 'disabled'],
@@ -59,14 +60,14 @@ const FIELD_STATES: Record<FieldKind, readonly FieldState[]> = {
 const STATE_LABELS = {
   normal: 'buttonPreview.stateLabels.normal',
   disabled: 'buttonPreview.stateLabels.disabled',
-  invalid: 'elements.errorState',
+  invalid: 'atomicRevision.error',
   checked: 'atomicPreview.checkbox.v1.label',
   disabledChecked: 'atomicPreview.switch.v5.label',
 } as const
 const SIZE_LABELS = {
-  sm: 'atomicPreview.dimensions.small',
-  md: 'atomicPreview.dimensions.standard',
-  standard: 'atomicPreview.dimensions.large',
+  sm: 'atomicRevision.fieldSizes.sm',
+  md: 'atomicRevision.fieldSizes.md',
+  standard: 'atomicRevision.fieldSizes.standard',
 } as const
 
 export function FieldSample({
@@ -74,17 +75,23 @@ export function FieldSample({
   variant,
   size = 'md',
   state = 'normal',
+  showLimit = false,
+  labelSize = 'medium',
 }: {
   kind: FieldKind
   variant: string
   size?: FieldSize
   state?: FieldState
+  showLimit?: boolean
+  labelSize?: 'small' | 'medium'
 }): ReactNode {
   const { t } = useTranslation('examples')
   const [checked, setChecked] = useState<boolean | 'mixed'>(
     variant === 'v3' && kind === 'checkbox'
       ? 'mixed'
-      : state === 'checked' || state === 'disabledChecked'
+      : (kind === 'checkbox' && variant === 'v1') ||
+          state === 'checked' ||
+          state === 'disabledChecked'
   )
   const [selected, setSelected] = useState(
     state === 'checked' || state === 'disabledChecked' ? 'second' : 'first'
@@ -92,6 +99,13 @@ export function FieldSample({
   const disabled = state === 'disabled' || state === 'disabledChecked'
   const error = state === 'error' ? t('elements.invalidName') : undefined
   const [otp, setOtp] = useState('135')
+  const [text, setText] = useState(
+    variant === 'v2'
+      ? t(kind === 'textarea' ? 'atomicRevision.objectiveSample' : 'atomicRevision.study')
+      : ''
+  )
+  const limit = kind === 'textarea' ? 300 : 80
+  const labelVariant = labelSize === 'small' ? 'display' : 'form'
   if (kind === 'input-otp') {
     const status = {
       disabled,
@@ -106,14 +120,7 @@ export function FieldSample({
           maxLength={3}
           value={otp}
           onChange={setOtp}
-        >
-          <InputOTPGroup>
-            <InputOTPSlot index={0} />
-            <InputOTPSlot index={1} />
-            <InputOTPSlot index={2} />
-          </InputOTPGroup>
-          <InputOTPSeparator />
-        </InputOTP>
+        />
       )
     return variant === 'v1' ? (
       <InputOTP
@@ -138,14 +145,16 @@ export function FieldSample({
       <Slider
         defaultValue={[21, 75]}
         disabled={disabled}
-        label={t('atomicPreview.slider.v1.label')}
+        label={t('atomicRevision.sliderLabels.v1')}
       />
     ) : (
       <Slider
         defaultValue={variant === 'v2' ? 80 : 34}
         step={variant === 'v2' ? 5 : undefined}
         disabled={disabled}
-        label={t(variant === 'v2' ? 'controls.opacity' : 'atomicPreview.slider.v0.label')}
+        label={t(
+          variant === 'v2' ? 'atomicRevision.sliderLabels.v2' : 'atomicRevision.sliderLabels.v0'
+        )}
       />
     )
   if (kind === 'loading')
@@ -166,52 +175,64 @@ export function FieldSample({
   if (kind === 'input') {
     if (variant === 'v6' || variant === 'v7')
       return (
-        <SearchBox
-          size={size}
-          disabled={disabled}
-          aria-label={t('elements.searchPlaceholder')}
-          placeholder={t('elements.searchPlaceholder')}
-          trailing={
-            variant === 'v7' ? (
-              <IconButton
-                size="xs"
-                variant="ghost"
-                label={t('elements.refresh')}
-                icon={<RotateCw />}
-              />
-            ) : undefined
-          }
-        />
+        <div className="grid gap-[var(--space-2)]">
+          <SearchBox
+            size={size}
+            disabled={disabled}
+            aria-label={t('elements.searchPlaceholder')}
+            placeholder={t('elements.searchPlaceholder')}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            maxLength={showLimit ? limit : undefined}
+            showCount={showLimit}
+            trailing={
+              variant === 'v7' ? (
+                <IconButton
+                  size="xs"
+                  variant="ghost"
+                  label={t('elements.refresh')}
+                  icon={<RotateCw />}
+                />
+              ) : undefined
+            }
+          />
+        </div>
       )
     const props = {
       size,
       disabled,
       error,
-      label: t(variant === 'v3' ? 'elements.password' : 'elements.input'),
+      label: t(variant === 'v3' ? 'elements.password' : 'atomicRevision.researchTitle'),
+      value: text,
+      onChange: (event: React.ChangeEvent<HTMLInputElement>) => setText(event.target.value),
+      maxLength: showLimit ? limit : undefined,
+      showCount: showLimit,
       placeholder: t(
         variant === 'v3' ? 'elements.passwordPlaceholder' : 'elements.namePlaceholder'
       ),
     }
-    return variant === 'v3' ? (
-      <PasswordInput {...props} />
-    ) : (
-      <Input
-        {...props}
-        defaultValue={variant === 'v2' ? t('atomicPreview.samples.filled') : undefined}
-      />
+    return (
+      <div className="grid gap-[var(--space-2)]">
+        {variant === 'v3' ? <PasswordInput {...props} /> : <Input {...props} />}
+      </div>
     )
   }
   if (kind === 'textarea')
     return (
-      <Textarea
-        size={size === 'standard' ? 'lg' : size}
-        disabled={disabled}
-        error={error}
-        label={variant === 'v0' ? undefined : t('elements.bio')}
-        aria-label={t('elements.bio')}
-        placeholder={t('elements.bioPlaceholder')}
-        defaultValue={variant === 'v2' ? t('atomicPreview.samples.biography') : undefined}
-      />
+      <div className="grid gap-[var(--space-2)]">
+        <Textarea
+          size={size === 'standard' ? 'lg' : size}
+          disabled={disabled}
+          error={error}
+          label={variant === 'v0' ? undefined : t('atomicRevision.objective')}
+          aria-label={t('atomicRevision.objective')}
+          placeholder={t('atomicRevision.objectivePlaceholder')}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          maxLength={showLimit ? limit : undefined}
+          showCount={showLimit}
+        />
+      </div>
     )
   if (kind === 'select' && variant === 'v0')
     return (
@@ -219,11 +240,32 @@ export function FieldSample({
         size={size}
         disabled={disabled}
         error={error}
-        label={t('elements.standardSelect')}
+        label={t('atomicRevision.method')}
+        labelVariant={labelVariant}
         defaultValue="first"
       >
-        <option value="first">{t('elements.firstOption')}</option>
-        <option value="second">{t('elements.secondOption')}</option>
+        <option value="first">
+          {t(
+            variant === 'v0'
+              ? 'atomicRevision.methodOptions.singleCell'
+              : variant === 'v1'
+                ? 'atomicRevision.methodOptions.proteomics'
+                : variant === 'v2'
+                  ? 'atomicRevision.methodOptions.cohort'
+                  : 'atomicRevision.methodOptions.validation'
+          )}
+        </option>
+        <option value="second">
+          {t(
+            variant === 'v0'
+              ? 'atomicRevision.methodOptions.spatial'
+              : variant === 'v1'
+                ? 'atomicRevision.methodOptions.metabolomics'
+                : variant === 'v2'
+                  ? 'atomicRevision.methodOptions.caseControl'
+                  : 'atomicRevision.methodOptions.replication'
+          )}
+        </option>
       </Select>
     )
   if (kind === 'select')
@@ -232,15 +274,36 @@ export function FieldSample({
         size={size}
         disabled={disabled}
         error={error}
-        label={t('elements.standardSelect')}
+        label={t('atomicRevision.method')}
+        labelVariant={labelVariant}
         defaultValue="first"
       >
         <SelectTrigger variant={variant === 'v3' ? 'toolbar' : 'outline'}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent sizing={variant === 'v2' ? 'content' : undefined}>
-          <SelectItem value="first">{t('elements.firstOption')}</SelectItem>
-          <SelectItem value="second">{t('elements.secondOption')}</SelectItem>
+          <SelectItem value="first">
+            {t(
+              variant === 'v0'
+                ? 'atomicRevision.methodOptions.singleCell'
+                : variant === 'v1'
+                  ? 'atomicRevision.methodOptions.proteomics'
+                  : variant === 'v2'
+                    ? 'atomicRevision.methodOptions.cohort'
+                    : 'atomicRevision.methodOptions.validation'
+            )}
+          </SelectItem>
+          <SelectItem value="second">
+            {t(
+              variant === 'v0'
+                ? 'atomicRevision.methodOptions.spatial'
+                : variant === 'v1'
+                  ? 'atomicRevision.methodOptions.metabolomics'
+                  : variant === 'v2'
+                    ? 'atomicRevision.methodOptions.caseControl'
+                    : 'atomicRevision.methodOptions.replication'
+            )}
+          </SelectItem>
         </SelectContent>
       </Select>
     )
@@ -252,7 +315,7 @@ export function FieldSample({
         checked={checked}
         onCheckedChange={setChecked}
         disabled={disabled}
-        label={t(variant === 'v3' ? 'atomicPreview.samples.mixed' : 'elements.terms')}
+        label={t(variant === 'v3' ? 'atomicRevision.mixed' : 'atomicRevision.include')}
       />
     )
   if (kind === 'radio')
@@ -264,9 +327,9 @@ export function FieldSample({
         onValueChange={setSelected}
         disabled={disabled}
       >
-        <Radio value="first" label={t('elements.manual')} />
-        <Radio value="second" label={t('elements.auto')} />
-        <Radio value="disabled" disabled label={t('disclosure.disabled')} />
+        <Radio value="first" label={t('atomicRevision.manualReview')} />
+        <Radio value="second" label={t('atomicRevision.autoScreen')} />
+        <Radio value="disabled" label={t('disclosure.disabled')} />
       </RadioGroup>
     ) : (
       <Radio
@@ -274,17 +337,36 @@ export function FieldSample({
         onCheckedChange={setChecked}
         disabled={disabled}
         align={variant === 'v2' ? 'first-line' : 'center'}
-        label={t(variant === 'v2' ? 'elements.longRadio' : 'elements.manual')}
+        label={t(
+          variant === 'v2' ? 'atomicRevision.radioDescription' : 'atomicRevision.manualReview'
+        )}
       />
     )
   return (
-    <Switch
-      variant={variant === 'v2' ? 'text' : variant === 'v3' ? 'icon' : 'default'}
-      checked={checked === true}
-      onCheckedChange={setChecked}
-      disabled={disabled}
-      label={t('elements.push')}
-    />
+    <div className="flex items-center gap-[var(--space-2)]">
+      <Switch
+        variant={variant === 'v2' ? 'text' : variant === 'v3' ? 'icon' : 'default'}
+        checked={checked === true}
+        onCheckedChange={setChecked}
+        disabled={disabled}
+        label={t(
+          variant === 'v2'
+            ? 'atomicRevision.switchLabels.v2'
+            : variant === 'v3'
+              ? 'atomicRevision.switchLabels.v3'
+              : 'atomicRevision.switchLabels.v0'
+        )}
+      />
+      <span>
+        {t(
+          variant === 'v2'
+            ? 'atomicRevision.switchLabels.v2'
+            : variant === 'v3'
+              ? 'atomicRevision.switchLabels.v3'
+              : 'atomicRevision.switchLabels.v0'
+        )}
+      </span>
+    </div>
   )
 }
 
@@ -299,6 +381,8 @@ export function FieldScenes({
   const [size, setSize] = useState<FieldSize>('md')
   const [state, setState] = useState<FieldState>('normal')
   const [revision, setRevision] = useState(0)
+  const [showLimit, setShowLimit] = useState(false)
+  const [labelSize, setLabelSize] = useState<'small' | 'medium'>('medium')
   const sized = kind !== 'radio' && kind !== 'switch' && kind !== 'slider' && kind !== 'input-otp'
   const sizes = kind === 'checkbox' ? FIELD_SIZES.slice(0, 2) : FIELD_SIZES
   return (
@@ -307,6 +391,8 @@ export function FieldScenes({
         onReset={() => {
           setSize('md')
           setState('normal')
+          setShowLimit(false)
+          setLabelSize('medium')
           setRevision((value) => value + 1)
         }}
       >
@@ -319,31 +405,46 @@ export function FieldScenes({
           />
         )}
         {FIELD_STATES[kind].length > 1 && (
-          <div className="flex items-center gap-[var(--space-2)]">
-            <span>{t('buttonPreview.controls.state')}</span>
-            <Select
-              size="sm"
-              value={state}
-              onValueChange={(value) =>
-                setState(FIELD_STATES[kind].find((state) => state === value) ?? 'normal')
-              }
-            >
-              <SelectTrigger aria-label={t('buttonPreview.controls.state')}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {FIELD_STATES[kind].map((value) => (
-                  <SelectItem key={value} value={value}>
-                    {t(STATE_LABELS[value === 'error' ? 'invalid' : value])}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <ExampleChoice
+            label={t('buttonPreview.controls.state')}
+            value={state}
+            options={FIELD_STATES[kind].map((value) => ({
+              value,
+              label: t(STATE_LABELS[value === 'error' ? 'invalid' : value]),
+            }))}
+            onChange={(value) =>
+              setState(FIELD_STATES[kind].find((item) => item === value) ?? 'normal')
+            }
+          />
+        )}
+        {(kind === 'input' || kind === 'textarea') && (
+          <ExampleChoice
+            label={t('atomicRevision.counter')}
+            value={showLimit ? 'on' : 'off'}
+            options={[
+              { value: 'off', label: t('atomicRevision.off') },
+              { value: 'on', label: t('atomicRevision.on') },
+            ]}
+            onChange={(value) => setShowLimit(value === 'on')}
+          />
+        )}
+        {kind === 'select' && (
+          <ExampleChoice
+            label={t('atomicRevision.labelSize')}
+            value={labelSize}
+            options={['small', 'medium'].map((value) => ({
+              value,
+              label: t(value === 'small' ? 'atomicRevision.small' : 'atomicRevision.medium'),
+            }))}
+            onChange={(value) => setLabelSize(value === 'small' ? 'small' : 'medium')}
+          />
         )}
       </ExampleControls>
       <ExampleGrid
-        examples={FIELD_VARIANTS[kind].map((variant) => {
+        examples={(kind === 'checkbox' && state === 'disabled'
+          ? [...FIELD_VARIANTS[kind], 'v1']
+          : FIELD_VARIANTS[kind]
+        ).map((variant) => {
           const labelKey = `atomicPreview.${kind}.${variant}.label` as Extract<
             ParseKeys<'examples'>,
             `atomicPreview.${string}.label`
@@ -352,23 +453,97 @@ export function FieldScenes({
             ParseKeys<'examples'>,
             `atomicPreview.${string}.description`
           >
-          const title = `${t(labelKey)}/${t(labelKey, { lng: 'en' })}`
+          const title = t(labelKey)
           const effectiveState =
             kind === 'input' && (variant === 'v6' || variant === 'v7') && state === 'error'
               ? 'normal'
               : state
-          const props = { kind, variant, size, state: effectiveState }
+          const props = { kind, variant, size, state: effectiveState, showLimit, labelSize }
           const code = instanceCode('FieldSample', './Fields', props)
           return {
             id: `${kind}:${variant}`,
-            title,
+            title: kind === 'switch' && variant === 'v0' ? t('atomicRevision.normalSwitch') : title,
             description: t(descriptionKey),
             code,
             reference: reference?.(() => [title], code),
-            preview: <FieldSample key={`${revision}-${size}-${state}`} {...props} />,
+            preview: <FieldSample key={`${revision}-${size}-${state}-${labelSize}`} {...props} />,
           }
         })}
       />
     </div>
+  )
+}
+
+export function LabelFormSample({
+  size = 'medium',
+  required = false,
+  form = true,
+}: {
+  size?: 'small' | 'medium'
+  required?: boolean
+  form?: boolean
+}): ReactNode {
+  const { t } = useTranslation('examples')
+  const variant = size === 'small' ? 'display' : 'form'
+  return form ? (
+    <FormField>
+      <FormLabel variant={variant} required={required}>
+        {t('atomicRevision.researchTitle')}
+      </FormLabel>
+      <FormControl>
+        <Input required={required} placeholder={t('atomicRevision.researchPlaceholder')} />
+      </FormControl>
+    </FormField>
+  ) : (
+    <Label variant={variant} required={required}>
+      {t('atomicRevision.researchTitle')}
+    </Label>
+  )
+}
+
+export function LabelFormScenes({ reference }: { reference?: SceneReference }): ReactNode {
+  const { t } = useTranslation('examples')
+  const [size, setSize] = useState<'small' | 'medium'>('medium')
+  const [required, setRequired] = useState(false)
+  return (
+    <>
+      <ExampleControls
+        onReset={() => {
+          setSize('medium')
+          setRequired(false)
+        }}
+      >
+        <ExampleChoice
+          label={t('buttonPreview.controls.size')}
+          value={size}
+          options={['small', 'medium'].map((value) => ({
+            value,
+            label: t(value === 'small' ? 'atomicRevision.small' : 'atomicRevision.medium'),
+          }))}
+          onChange={(value) => setSize(value === 'small' ? 'small' : 'medium')}
+        />
+        <div className="flex items-center gap-[var(--space-2)]">
+          <span>{t('atomicRevision.required')}</span>
+          <Switch
+            label={t('atomicRevision.required')}
+            checked={required}
+            onCheckedChange={setRequired}
+          />
+        </div>
+      </ExampleControls>
+      <ExampleGrid
+        examples={[false, true].map((form) => {
+          const title = t(form ? 'atomicRevision.form' : 'atomicRevision.label')
+          const code = instanceCode('LabelFormSample', './Fields', { size, required, form })
+          return {
+            id: String(form),
+            title,
+            code,
+            reference: reference?.(() => [title], code),
+            preview: <LabelFormSample size={size} required={required} form={form} />,
+          }
+        })}
+      />
+    </>
   )
 }

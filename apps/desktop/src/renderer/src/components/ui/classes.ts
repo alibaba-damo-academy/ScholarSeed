@@ -24,6 +24,7 @@ export type ButtonVariant =
   | 'warning'
 export type BadgeSize = 'md' | 'sm'
 export type BadgeTone =
+  | 'info'
   | 'brand'
   | 'danger'
   | 'destructive'
@@ -34,7 +35,7 @@ export type BadgeTone =
   | 'success'
   | 'warning'
 export type TagSize = 'default' | 'small' | 'tab'
-export type TagTone = BadgeTone
+export type TagTone = Exclude<BadgeTone, 'info'>
 export const SEMANTIC_TAG_COLORS = ['brand', 'error', 'warning', 'notice'] as const
 export type SemanticTagColor = (typeof SEMANTIC_TAG_COLORS)[number]
 
@@ -62,10 +63,13 @@ export function semanticTagVariables(color: SemanticTagColor): Record<string, st
 }
 export type TagVariant = 'default' | 'destructive' | 'outline' | 'secondary' | TagTone
 export type CardPadding = 'lg' | 'md' | 'none' | 'sm'
-export type CardVariant = 'bordered' | 'elevated' | 'flat' | 'tinted'
+export type CardVariant = 'bordered' | 'elevated' | 'flat' | 'tinted' | 'emphasis' | 'plain'
 export type DividerOrientation = 'horizontal' | 'vertical'
 export type AlertTone = 'error' | 'info' | 'neutral' | 'success' | 'warning'
 export type LabelVariant = 'form' | 'display'
+/** Shared search surface used by project search and command examples. */
+export const searchPanelClassName =
+  'flex flex-col gap-[var(--space-4)] w-[var(--global-search-panel-width)] max-h-[var(--global-search-panel-max-height)] pb-[var(--space-3)] border border-[var(--border-default)] rounded-[var(--radius-8)] bg-[var(--bg-white-default)] shadow-[var(--global-search-panel-shadow)]'
 export type AvatarSize = ComponentSize
 export type LoadingOverlayTone = 'default' | 'muted'
 export type PaginationItem = number | 'ellipsis-left' | 'ellipsis-right'
@@ -75,7 +79,7 @@ export type TabsOrientation = 'horizontal' | 'vertical'
 export type AccordionMode = 'multiple' | 'single'
 export type ScrollAreaOrientation = 'both' | 'horizontal' | 'vertical'
 export type ToggleSize = ComponentSize
-export type ToggleVariant = 'ghost' | 'outline' | 'primary' | 'secondary'
+export type ToggleVariant = 'normal' | 'tab' | 'ghost' | 'outline' | 'primary' | 'secondary'
 export type ToggleGroupMode = 'multiple' | 'single'
 export type ToggleGroupOrientation = 'horizontal' | 'vertical'
 export type SliderOrientation = 'horizontal' | 'vertical'
@@ -162,10 +166,19 @@ const BADGE_SIZE_CLASS_NAMES: Record<BadgeSize, string> = {
   sm: 'h-[var(--badge-height-sm)] px-[var(--space-2)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)]',
   md: 'h-[var(--badge-height-md)] px-[var(--space-3)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)]',
 }
+const BADGE_FILLED_CLASS_NAMES = {
+  neutral: '![background:var(--other-overlay-2)]',
+  info: '![background:var(--notice-light-bg-hover)]',
+  success: '![background:var(--success-light-bg-hover)]',
+  warning: '![background:var(--warning-light-bg-hover)]',
+  danger: '![background:var(--error-light-bg-hover)]',
+  brand: '![background:var(--brand-light-bg-default)]',
+} as const
 const BADGE_TONE_CLASS_NAMES: Record<
-  'brand' | 'danger' | 'neutral' | 'success' | 'warning',
+  'brand' | 'danger' | 'neutral' | 'success' | 'warning' | 'info',
   string
 > = {
+  info: 'border-[var(--notice-light-border)] bg-[var(--notice-light-bg-default)] text-[var(--notice-text-primary)]',
   neutral:
     'border-[var(--divider-default)] bg-[var(--bg-gray-default)] text-[var(--text-secondary)]',
   brand:
@@ -232,6 +245,9 @@ const ALERT_TONE_CLASS_NAMES: Record<AlertTone, string> = {
 }
 const CARD_BASE_CLASS_NAME = 'min-w-0 rounded-[var(--card-radius)] text-[var(--text-primary)]'
 const CARD_VARIANT_CLASS_NAMES: Record<CardVariant, string> = {
+  emphasis:
+    'border border-solid border-[var(--brand-light-border)] bg-[var(--brand-light-bg-default)]',
+  plain: 'border border-solid border-[var(--divider-default)] bg-transparent',
   bordered:
     'border border-solid border-[var(--card-border)] bg-[var(--surface-raised)] shadow-[var(--shadow-1-center)]',
   elevated:
@@ -353,9 +369,9 @@ const SELECT_BASE_CLASS_NAME = [
 const SELECT_SIZE_CLASS_NAMES: Record<ControlSize, string> = {
   standard:
     '[height:var(--control-height-standard)] ![padding:0_var(--space-3)] ![font-size:var(--font-body-lv2)] ![line-height:var(--control-label-line-height)]',
-  sm: '[height:var(--control-height-sm)] ![padding:var(--select-padding-sm)] ![font-size:var(--font-body-lv1)] ![line-height:var(--lh-body-lv1)]',
+  sm: '[height:var(--control-height-sm)] ![padding:0_var(--space-3)] ![font-size:var(--font-body-lv1)] ![line-height:var(--lh-body-lv1)]',
   md: '[height:var(--control-height-standard)] ![padding:0_var(--space-3)] ![font-size:var(--font-body-lv2)] ![line-height:var(--lh-body-lv2)]',
-  lg: '![height:var(--control-height-lg)] ![padding:var(--select-padding-lg)] ![font-size:var(--font-subhead)] ![line-height:var(--lh-subhead)]',
+  lg: '![height:var(--control-height-lg)] ![padding:0_var(--space-4)] ![font-size:var(--font-subhead)] ![line-height:var(--lh-subhead)]',
 }
 const SLIDER_BASE_CLASS_NAME = 'group grid gap-[var(--slider-gap)] text-[var(--text-primary)]'
 const SLIDER_ORIENTATION_CLASS_NAMES: Record<SliderOrientation, string> = {
@@ -457,13 +473,15 @@ const ACCORDION_CONTENT_INNER_CLASS_NAME =
 const TOGGLE_BASE_CLASS_NAME =
   'inline-flex items-center justify-center [gap:var(--space-2)] [min-width:var(--toggle-min-width)] [border:var(--border-width-1)_solid_transparent] [border-radius:var(--control-radius)] [font:inherit] [font-weight:500] [line-height:1] whitespace-nowrap cursor-pointer transition-[background-color,border-color,color,box-shadow] duration-[var(--duration-fast)] ease-[var(--ease-standard)] hover:not-disabled:[border-color:var(--control-border-hover)] hover:not-disabled:[background:var(--surface-hover)] hover:not-disabled:[color:var(--text-primary)] focus-visible:outline-none focus-visible:[box-shadow:var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-[var(--opacity-disabled)] [&_.vds-icon]:!text-current'
 const TOGGLE_SIZE_CLASS_NAMES: Record<ToggleSize, string> = {
-  sm: '[min-height:var(--control-height-sm)] [padding:var(--control-padding-sm)]',
+  sm: '[min-height:var(--control-height-sm)] [padding:var(--control-padding-sm)] [&_svg]:size-[var(--icon-7)] [&_.vds-icon]:size-[var(--icon-7)] [&_.iconfont]:!text-[length:var(--icon-7)]',
   md: '[min-height:var(--control-height-md)] [padding:var(--control-padding-md)]',
   lg: '[min-height:var(--control-height-lg)] [padding:var(--control-padding-lg)]',
 }
 const TOGGLE_VARIANT_CLASS_NAMES: Record<ToggleVariant, string> = {
+  tab: '![border-color:transparent] [background:var(--other-overlay-1)] [color:var(--text-secondary)] hover:not-disabled:[background:var(--other-overlay-2)]',
+  normal: '[background:transparent] [color:var(--text-tertiary)]',
   primary:
-    '[background:var(--brand-bg-default)] [color:var(--text-on-brand)] hover:not-disabled:[background:var(--brand-bg-hover)] hover:not-disabled:[color:var(--text-on-brand-hover)]',
+    '![border-color:var(--control-border)] [background:var(--bg-white-default)] [color:var(--text-secondary)]',
   secondary:
     '![border-color:var(--control-border)] [background:var(--surface-raised)] [color:var(--text-primary)]',
   outline:
@@ -473,7 +491,7 @@ const TOGGLE_VARIANT_CLASS_NAMES: Record<ToggleVariant, string> = {
 const TOGGLE_PRESSED_CLASS_NAME =
   '![border-color:var(--brand-light-border)] ![background:var(--brand-light-bg-default)] ![color:var(--brand-text-primary)]'
 const TOGGLE_PRIMARY_PRESSED_CLASS_NAME =
-  '![border-color:transparent] ![background:var(--brand-bg-active)] ![color:var(--text-on-brand-active)] hover:not-disabled:![background:var(--brand-bg-hover)] hover:not-disabled:![color:var(--text-on-brand-hover)]'
+  '![border-color:transparent] ![background:var(--brand-bg-default)] ![color:var(--text-on-brand)] hover:not-disabled:![background:var(--brand-bg-hover)] hover:not-disabled:![color:var(--text-on-brand-hover)]'
 const TOGGLE_GROUP_BASE_CLASS_NAME =
   'inline-flex items-center [gap:var(--toggle-group-gap)] [border:var(--border-width-1)_solid_var(--divider-default)] [border-radius:var(--control-radius)] [background:var(--surface-muted)] [padding:var(--toggle-group-padding)] [&_.vds-toggle]:![border-color:transparent]'
 const TOGGLE_GROUP_ORIENTATION_CLASS_NAMES: Record<ToggleGroupOrientation, string> = {
@@ -799,9 +817,11 @@ export function badgeClassName({
 export function badgeStyleClassName({
   size = 'md',
   tone = 'neutral',
+  filled = false,
 }: {
   size?: BadgeSize
   tone?: BadgeTone
+  filled?: boolean
 }): string {
   const visualTone =
     tone === 'primary'
@@ -811,7 +831,15 @@ export function badgeStyleClassName({
         : tone === 'destructive' || tone === 'error'
           ? 'danger'
           : tone
-  return cx(BADGE_BASE_CLASS_NAME, BADGE_SIZE_CLASS_NAMES[size], BADGE_TONE_CLASS_NAMES[visualTone])
+  return cx(
+    BADGE_BASE_CLASS_NAME,
+    BADGE_SIZE_CLASS_NAMES[size],
+    BADGE_TONE_CLASS_NAMES[visualTone],
+    filled &&
+      '![border-color:transparent] !rounded-[var(--radius-3)] ![font-weight:var(--fw-medium)]',
+    filled && BADGE_FILLED_CLASS_NAMES[visualTone],
+    filled && size === 'md' && '!text-[length:var(--font-body-lv2)]'
+  )
 }
 
 export interface TagClassOptions {
@@ -1193,7 +1221,13 @@ export function toggleStyleClassName({
     TOGGLE_SIZE_CLASS_NAMES[size],
     TOGGLE_VARIANT_CLASS_NAMES[variant],
     pressed &&
-      (variant === 'primary' ? TOGGLE_PRIMARY_PRESSED_CLASS_NAME : TOGGLE_PRESSED_CLASS_NAME)
+      (variant === 'primary'
+        ? TOGGLE_PRIMARY_PRESSED_CLASS_NAME
+        : variant === 'tab'
+          ? '![border-color:transparent] ![background:var(--other-overlay-3)] ![color:var(--text-primary)]'
+          : variant === 'normal'
+            ? '![border-color:transparent] ![background:var(--other-overlay-2)] ![color:var(--text-primary)]'
+            : TOGGLE_PRESSED_CLASS_NAME)
   )
 }
 

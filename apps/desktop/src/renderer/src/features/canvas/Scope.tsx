@@ -11,8 +11,8 @@ import React, {
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useApp } from '../../store'
+import { CANVAS_TAB_PREFIX, canvasTabId, openCanvasWorkbench } from './session'
 
-export const CANVAS_TAB_PREFIX = 'canvas/'
 interface CanvasEntry {
   id: string
   title: string
@@ -68,9 +68,8 @@ export function CanvasProvider({ children }: { children: React.ReactNode }): Rea
       changed((version) => version + 1)
       listeners.forEach((listener) => listener())
     }
-    const tabId = (id: string): string => `${CANVAS_TAB_PREFIX}${encodeURIComponent(id)}`
     const hasTab = (id: string): boolean =>
-      stateRef.current.tabs.some((tab) => tab.id === tabId(id))
+      stateRef.current.tabs.some((tab) => tab.id === canvasTabId(id))
     const inCurrentSession = (entry: CanvasEntry): boolean =>
       Boolean(entry.sessionId && entry.sessionId === stateRef.current.activeSession)
     return {
@@ -125,45 +124,22 @@ export function CanvasProvider({ children }: { children: React.ReactNode }): Rea
         if (destination) move(entry, destination)
         emit()
       },
-      close: (id) => actions.current.closeWorkbenchTab(tabId(id)),
+      close: (id) => actions.current.closeWorkbenchTab(canvasTabId(id)),
       open(id) {
         const entry = entries.get(id)
         const sessionId = entry?.sessionId
         if (!sessionId) return
-        set((current) => {
-          if (current.activeSession !== sessionId) return {}
-          return {
-            tabs: current.tabs.some((tab) => tab.id === tabId(id))
-              ? current.tabs
-              : [
-                  ...current.tabs,
-                  {
-                    id: tabId(id),
-                    kind: 'canvas',
-                    title: entry.title,
-                    closable: true,
-                    projectId: current.homeSelectedProjectId,
-                    canvasSessionId: sessionId,
-                  },
-                ],
-            activeTab: tabId(id),
-            mainView: 'resource',
-            workbenchLayout: {
-              ...current.workbenchLayout,
-              open: true,
-              full: false,
-              taskTab: false,
-              conversationFull: false,
-            },
-            aiPanel: { ...current.aiPanel, cover: false },
-          }
-        })
+        set((current) =>
+          current.activeSession === sessionId
+            ? openCanvasWorkbench(current, sessionId, id, entry.title)
+            : {}
+        )
       },
     }
   }, [set])
   useEffect(() => {
     for (const entry of registry.entries.values()) {
-      const id = `${CANVAS_TAB_PREFIX}${encodeURIComponent(entry.id)}`
+      const id = canvasTabId(entry.id)
       if (
         !entry.inline &&
         !entry.target &&

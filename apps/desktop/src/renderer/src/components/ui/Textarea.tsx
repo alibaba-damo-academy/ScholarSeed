@@ -1,5 +1,5 @@
 import type { TextareaHTMLAttributes } from 'react'
-import { forwardRef, useId } from 'react'
+import { forwardRef, useId, useState } from 'react'
 
 import {
   fieldClassName,
@@ -25,6 +25,7 @@ export interface TextareaProps
   labelVariant?: LabelVariant
   size?: TextareaSize
   unstyled?: boolean
+  showCount?: boolean
 }
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
@@ -40,11 +41,17 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
       labelVariant,
       size = 'md',
       unstyled = false,
+      showCount = false,
       ...props
     },
     ref
   ) => {
     const generatedId = useId()
+    const [uncontrolledText, setUncontrolledText] = useState(props.defaultValue ?? '')
+    const counter =
+      showCount && props.maxLength !== undefined
+        ? `${String(props.value ?? uncontrolledText).length} / ${props.maxLength}`
+        : undefined
     const textareaId = id ?? generatedId
     const message = error ?? helperText
     const labelSource = import.meta.env.DEV ? props['data-i18n-label'] : undefined
@@ -57,20 +64,43 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
     const messageId = message ? `${textareaId}-message` : undefined
     const textarea = (
       <textarea
-        aria-describedby={messageId}
         aria-invalid={isInvalid ? true : undefined}
         className={cx(
           textareaClassName({ invalid: isInvalid, size }),
           !unstyled && textareaStyleClassName({ invalid: isInvalid, size }),
-          className
+          className,
+          counter && 'pb-[var(--space-8)]'
         )}
         id={textareaId}
         ref={ref}
         {...props}
+        aria-describedby={
+          [props['aria-describedby'], messageId, counter ? `${textareaId}-count` : undefined]
+            .filter(Boolean)
+            .join(' ') || undefined
+        }
+        onChange={(event) => {
+          setUncontrolledText(event.target.value)
+          props.onChange?.(event)
+        }}
       />
     )
 
-    if (!label && !message) return textarea
+    const control = counter ? (
+      <span className="relative block min-w-0">
+        {textarea}
+        <span
+          id={`${textareaId}-count`}
+          data-slot="character-count"
+          className="pointer-events-none absolute bottom-[var(--space-2)] right-[var(--space-4)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] tabular-nums text-[var(--text-placeholder)]"
+        >
+          {counter}
+        </span>
+      </span>
+    ) : (
+      textarea
+    )
+    if (!label && !message) return control
 
     return (
       <label className={fieldClassName({})} htmlFor={textareaId}>
@@ -82,7 +112,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
             {label}
           </span>
         ) : null}
-        {textarea}
+        {control}
         {message ? (
           <span
             className={fieldMessageClassName({})}

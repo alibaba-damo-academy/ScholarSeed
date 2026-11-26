@@ -977,8 +977,26 @@ export async function persistMarkdownImage(source: DocumentSource, file: File): 
 }
 
 /** Resolve display only; never replace the Markdown node's persisted src. */
-export function markdownImageUrl(source: DocumentSource, url: string): string {
-  if (source.kind !== 'project' || /^(?:[a-z][a-z0-9+.-]*:|\/|#)/i.test(url)) return url
+export function markdownImageUrl(source: DocumentSource, url: string, revision?: string): string {
+  if (/^(?:[a-z][a-z0-9+.-]*:|\/|#)/i.test(url)) return url
+  if (source.kind === 'session-artifact' && source.memberPath === undefined) {
+    const params = new URLSearchParams({ revision: revision ?? source.revision ?? '', href: url })
+    return `${base()}/api/serve/sessions/${encodeURIComponent(source.sessionId)}/artifacts/${encodeURIComponent(source.artifactId)}/image?${params}`
+  }
+  if (
+    source.kind === 'session-file' &&
+    !source.artifactCitation &&
+    !source.savedCitation &&
+    !source.citation
+  ) {
+    const params = new URLSearchParams({
+      path: source.path,
+      revision: revision ?? source.revision ?? '',
+      href: url,
+    })
+    return `${base()}/api/serve/sessions/${encodeURIComponent(source.sessionId)}/files/image?${params}`
+  }
+  if (source.kind !== 'project') return url
   const parent = source.path.slice(0, source.path.lastIndexOf('/') + 1)
   try {
     return `${base()}/api/workbench/content?${paramsFor({ ...source, path: parent + decodeURIComponent(url) })}`
@@ -988,7 +1006,10 @@ export function markdownImageUrl(source: DocumentSource, url: string): string {
 }
 
 /** Document-scoped display resources; serialized Markdown keeps its relative paths. */
-export function createMarkdownImageResolver(source: DocumentSource): {
+export function createMarkdownImageResolver(
+  source: DocumentSource,
+  revision?: () => string
+): {
   resolve: (url: string) => string | Promise<string>
   dispose: () => void
 } {
@@ -997,7 +1018,7 @@ export function createMarkdownImageResolver(source: DocumentSource): {
   const controller = new AbortController()
   return {
     resolve: (url) => {
-      const endpoint = markdownImageUrl(source, url)
+      const endpoint = markdownImageUrl(source, url, revision?.())
       if (endpoint === url) return url
       const cached = requests.get(endpoint)
       if (cached) return cached
@@ -1005,6 +1026,7 @@ export function createMarkdownImageResolver(source: DocumentSource): {
         const response = await fetch(endpoint, {
           credentials: 'include',
           signal: controller.signal,
+          cache: 'no-store',
         })
         if (!response.ok) throw new ImageOperationError('readFailed', response.status)
         const blob = await response.blob()

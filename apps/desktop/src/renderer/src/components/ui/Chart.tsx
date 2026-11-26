@@ -200,7 +200,15 @@ function NativeChart({
       darkTheme={conversationTheme}
       cssSelector="[data-openui-chart]"
     >
-      <div data-openui-chart className={cx(CHART_CLASS_NAME, className)} {...props}>
+      <div
+        data-openui-chart
+        className={cx(
+          CHART_CLASS_NAME,
+          '[&_.openui-chart-legend--bottom]:!pt-0 [&_.openui-chart-legend--bottom>.openui-chart-legend]:pt-[var(--space-4)]',
+          className
+        )}
+        {...props}
+      >
         <div
           tabIndex={0}
           role="img"
