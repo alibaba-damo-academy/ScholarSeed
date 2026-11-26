@@ -190,7 +190,7 @@ class LeasePool:
     def reference_fields(self):
         return {}
 
-    def resume_state(self, state, run_dir, ref, maintenance, allow_handoff):
+    def resume_state(self, state, run_dir, ref, maintenance):
         return state
 
     def write_state(self, state):
@@ -220,9 +220,7 @@ class LeasePool:
             raise PoolError(f"Invalid browser-pool state in slot {slot}; refusing allocation")
         return state
 
-    def acquire(
-        self, run_dir, *, existing_only=False, maintenance=False, on_wait=None, allow_handoff=True
-    ):
+    def acquire(self, run_dir, *, existing_only=False, maintenance=False, on_wait=None):
         run_dir = Path(run_dir).resolve()
         if existing_only and not self.root.exists() and not path_exists(run_dir / REFERENCE):
             return None
@@ -288,9 +286,7 @@ class LeasePool:
                     else:
                         try:
                             if owned:
-                                state = self.resume_state(
-                                    state, run_dir, ref, maintenance, allow_handoff
-                                )
+                                state = self.resume_state(state, run_dir, ref, maintenance)
                             self.write_state(state)
                             atomic_write_json(
                                 ref_path,

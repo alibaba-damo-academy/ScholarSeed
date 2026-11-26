@@ -307,7 +307,7 @@ class PaidPoolIntegrationTests(unittest.TestCase):
                     if uncertain:
                         verify.side_effect = ValueError("pool unavailable")
                     result, manifest = self.run_adapter(run, adapter)
-                verify.assert_called_once_with(run, allow_handoff=False)
+                verify.assert_called_once_with(run)
                 self.assertEqual(result, 0)
                 self.assertEqual(manifest["status"], "completed")
                 self.assertEqual(

@@ -16,6 +16,7 @@ import type { DownloadPoolOwner, FileHandoff } from './writer.ts'
 
 export const DOWNLOAD_BROWSER_ENV = 'SCHOLARSEED_DOWNLOAD_BROWSER'
 export const DOWNLOAD_SCOPE_KEY_ENV = 'SCHOLARSEED_DOWNLOAD_SCOPE_KEY'
+const DESKTOP_POOL_OWNER = randomBytes(16).toString('hex')
 const HOST = '127.0.0.1'
 const ROUTE = '/download-browser'
 const KEY_HEADER = 'x-scholarseed-download-key'
@@ -43,11 +44,13 @@ export type DownloadBrowserPort = Pick<
   'createDownloadContext' | 'onDebuggerDetach' | 'snapshot'
 >
 
+export const DOWNLOAD_CLEANUP_PENDING = 'cleanup-pending'
+
 export interface DownloadBrowserTransport {
   environment: string
   scopeKey: string
   revoke(): Promise<void>
-  close(): Promise<void>
+  close(): Promise<void | typeof DOWNLOAD_CLEANUP_PENDING>
 }
 
 interface Lease {
@@ -188,7 +191,6 @@ export async function createDownloadBrowserTransport(options: {
 }): Promise<DownloadBrowserTransport> {
   const key = randomBytes(32).toString('hex')
   const scopeKey = randomBytes(32)
-  const poolOwner = randomBytes(16).toString('hex')
   const pool = options.claimPool()
   let workRoot: string
   try {
@@ -200,7 +202,7 @@ export async function createDownloadBrowserTransport(options: {
   const leases = new Map<string, Lease>()
   let closed = false
   let port = 0
-  let stopping: Promise<void> | null = null
+  let stopping: ReturnType<DownloadBrowserTransport['close']> | null = null
   let poolRelease: Promise<void> | null = null
   const closeWriter = (lease: Lease) => {
     const writer = lease.writer
@@ -235,12 +237,14 @@ export async function createDownloadBrowserTransport(options: {
           failures.push(error)
         }
       }
-      await clean(() => lease.draining)
-      await clean(() => lease.context?.dispose())
-      await Promise.allSettled([...lease.publications])
-      await clean(() => closeWriter(lease))
-      if (failures.length) throw new AggregateError(failures, 'Download cleanup unconfirmed')
-      lease.drained = true
+      if (!lease.drained) {
+        await clean(() => lease.draining)
+        await clean(() => lease.context?.dispose())
+        await Promise.allSettled([...lease.publications])
+        await clean(() => closeWriter(lease))
+        if (failures.length) throw new AggregateError(failures, 'Download cleanup unconfirmed')
+        lease.drained = true
+      }
       if (lease.staging) await rm(lease.staging, { recursive: true, force: true })
       if (lease.scratch) await rm(lease.scratch, { recursive: true, force: true })
       if (leases.get(id) === lease) leases.delete(id)
@@ -506,12 +510,12 @@ export async function createDownloadBrowserTransport(options: {
       if (payload.action !== 'release') pool.check()
       if (payload.action === 'owner') {
         if (
-          payload.id !== poolOwner ||
+          payload.id !== DESKTOP_POOL_OWNER ||
           Object.keys(payload).some((name) => !['id', 'action', 'scope'].includes(name)) ||
           (payload.scope !== undefined && !downloadSessionScope(payload.scope, scopeKey))
         )
           throw new Error('invalid_request')
-        result = { poolOwner, poolRoot: pool.root }
+        result = { poolOwner: DESKTOP_POOL_OWNER, poolRoot: pool.root }
       } else if (payload.action === 'acquire') {
         const lease = await allocate(payload.id, payload.slot, payload.scope)
         result = {
@@ -612,7 +616,13 @@ export async function createDownloadBrowserTransport(options: {
   }, SWEEP_INTERVAL)
   timer.unref()
   return {
-    environment: JSON.stringify({ port, key, workRoot, poolRoot: pool.root, poolOwner }),
+    environment: JSON.stringify({
+      port,
+      key,
+      workRoot,
+      poolRoot: pool.root,
+      poolOwner: DESKTOP_POOL_OWNER,
+    }),
     scopeKey: scopeKey.toString('hex'),
     revoke,
     close() {
@@ -641,6 +651,11 @@ export async function createDownloadBrowserTransport(options: {
             if (cleanupFailure)
               throw new AggregateError([cleanupFailure.cause, error], 'Download shutdown failed')
             throw error
+          }
+          if (cleanupFailure) {
+            options.log('[download-browser] pool released; temporary file cleanup pending')
+            stopping = null
+            return DOWNLOAD_CLEANUP_PENDING
           }
         }
         if (cleanupFailure) throw cleanupFailure.cause

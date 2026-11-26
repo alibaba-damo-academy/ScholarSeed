@@ -1,5 +1,6 @@
 import io
 import json
+import os
 import signal
 import tempfile
 import unittest
@@ -10,7 +11,10 @@ from unittest import mock
 import download_recovery
 import run_state
 import stage
+from browser_pool_support import EmbeddedService
+from embedded import EmbeddedBrowserPool
 from io_utils import atomic_write_json, read_json
+from leases import REFERENCE
 from process_control import ChildProcessCancelled
 from progress import read_progress
 from validate_json import ContractError, validate_data
@@ -118,6 +122,34 @@ class RecoveryTests(unittest.TestCase):
         )
         stage.prepare_reading(self.run, "user_explicit")
         self.assertEqual(run_state.read_state(self.run)["status"], "READING")
+
+    def test_other_desktop_cannot_settle_manual_or_skip_with_a_new_scope(self):
+        first = EmbeddedService(self.run.parent)
+        self.addCleanup(first.close)
+        second = EmbeddedService(self.run.parent)
+        self.addCleanup(second.close)
+        with mock.patch.dict(os.environ, first.environment):
+            pool = EmbeddedBrowserPool()
+            lease = pool.acquire(self.run)
+            lease.close()
+        state = pool.state(1)
+        reference = (self.run / REFERENCE).read_bytes()
+        original_pdf = (self.run / self.target).read_bytes()
+        with mock.patch.dict(os.environ, second.environment), redirect_stdout(io.StringIO()):
+            for operation, argument in (
+                (download_recovery.finish_manual, self.plan),
+                (download_recovery.skip_remaining, self.path),
+            ):
+                with self.subTest(operation=operation.__name__):
+                    self.assertNotEqual(operation(self.run, argument), 0)
+                    saved = read_json(self.path)
+                    self.assertEqual(saved["papers"][0]["status"], "downloaded")
+                    self.assertEqual(saved["browser_release"], "unconfirmed")
+                    self.assertEqual(saved["status"], "failed")
+                    self.assertNotIn("completion_notice", saved)
+                    self.assertEqual((self.run / self.target).read_bytes(), original_pdf)
+                    self.assertEqual((self.run / REFERENCE).read_bytes(), reference)
+                    self.assertEqual(pool.state(1), state)
 
     def test_skip_survives_negative_ack_and_retry_enters_no_pdf_reading(self):
         self.require_retry(

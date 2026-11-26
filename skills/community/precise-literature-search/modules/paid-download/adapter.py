@@ -707,7 +707,7 @@ def make_manifest(
 
 def unused_browser_release(run_dir, warnings):
     try:
-        if abandon(run_dir, allow_handoff=False)["browser_pool_released"]:
+        if abandon(run_dir)["browser_pool_released"]:
             return BROWSER_RELEASED
     except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
         warnings.append(f"Browser release not confirmed: {exc}")

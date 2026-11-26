@@ -55,7 +55,7 @@ test('download reveals require a live signature from the local Serve', () => {
   assert.equal(downloadSessionScope(`${expired}.${signature(expired)}`, key), null)
 })
 
-test('a live qualified transport alone attests its pool; restart retains only stable state', async (context) => {
+test('Serve restart in one Desktop retains the pool owner but rotates transport credentials', async (context) => {
   const root = await mkdtemp(join(tmpdir(), 'profile-download-'))
   context.after(() => rm(root, { recursive: true, force: true }))
   let held = false
@@ -86,14 +86,18 @@ test('a live qualified transport alone attests its pool; restart retains only st
   const first = await start()
   context.after(() => first.close())
   const original = JSON.parse(first.environment)
+  const requestOwner = (env: typeof original, payload: object) =>
+    fetch(`http://127.0.0.1:${env.port}/download-browser`, {
+      method: 'POST',
+      headers: { 'x-scholarseed-download-key': env.key },
+      body: JSON.stringify({ action: 'owner', id: env.poolOwner, ...payload }),
+    })
   const attest = async (env: typeof original, payload: object) =>
-    (
-      await fetch(`http://127.0.0.1:${env.port}/download-browser`, {
-        method: 'POST',
-        headers: { 'x-scholarseed-download-key': env.key },
-        body: JSON.stringify({ action: 'owner', id: env.poolOwner, ...payload }),
-      })
-    ).json() as Promise<{ ok: boolean; poolOwner?: string; poolRoot?: string }>
+    (await requestOwner(env, payload)).json() as Promise<{
+      ok: boolean
+      poolOwner?: string
+      poolRoot?: string
+    }>
   const scope = Buffer.from(
     JSON.stringify({
       sessionId: 'conversation',
@@ -122,10 +126,13 @@ test('a live qualified transport alone attests its pool; restart retains only st
   context.after(() => second.close())
   const current = JSON.parse(second.environment)
   assert.equal(current.poolRoot, root)
-  assert.notEqual(current.poolOwner, original.poolOwner)
+  assert.equal(current.poolOwner, original.poolOwner)
   assert.notEqual(current.workRoot, original.workRoot)
   assert.notEqual(current.key, original.key)
-  assert.equal((await attest(current, { id: original.poolOwner })).ok, false)
+  assert.deepEqual(await attest(current, {}), expected)
+  assert.equal((await requestOwner({ ...current, key: original.key }, {})).status, 403)
+  assert.equal((await attest(current, { id: randomBytes(16).toString('hex') })).ok, false)
+  assert.notEqual(second.scopeKey, first.scopeKey)
   assert.equal((await attest(current, { scope: signedScope })).ok, false)
 })
 
@@ -138,6 +145,7 @@ test('a failed file handoff does not prevent releasing the browser slot', async 
   let rejectHandoff = false
   let interruptBrowserDrain = false
   let poolCloses = 0
+  const diagnostics: string[] = []
   const writers: { closed: boolean }[] = []
   const transport = await createDownloadBrowserTransport({
     claimPool: () => ({
@@ -181,7 +189,7 @@ test('a failed file handoff does not prevent releasing the browser slot', async 
             }),
           }
         : null,
-    log() {},
+    log: (message) => diagnostics.push(message),
     reveal() {},
     handoff() {
       if (rejectHandoff) throw new Error('writer_unavailable')
@@ -315,8 +323,11 @@ test('a failed file handoff does not prevent releasing the browser slot', async 
       await assert.rejects(transport.close())
       assert.equal(poolCloses, 0)
       interruptBrowserDrain = false
-      await assert.rejects(transport.close())
+      assert.equal(await transport.close(), 'cleanup-pending')
       assert.equal(poolCloses, 1)
+      assert.ok(
+        diagnostics.includes('[download-browser] pool released; temporary file cleanup pending')
+      )
     } finally {
       await chmod(directory, 0o700)
     }

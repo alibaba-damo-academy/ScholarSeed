@@ -249,9 +249,9 @@ def checked_scope(run_dir):
 class EmbeddedBrowserPool(LeasePool):
     abandon_command = "embedded.py abandon"
     other_pool_message = (
-        "This Desktop cannot confirm that the recorded download lease and its workers stopped. "
-        "If the original Desktop is still running, stop its adapter and abandon the run there. "
-        "Otherwise leave this run and its locks intact; start a new task and authorize its papers again."
+        "This lease cannot be verified for the current Desktop. If the original Desktop is still "
+        "running, stop its adapter and abandon the run there. Otherwise leave the run and its "
+        "locks intact; the reserved profile slot cannot be reused."
     )
 
     def __init__(self):
@@ -376,7 +376,9 @@ class EmbeddedBrowserPool(LeasePool):
         saved = {key: state[key] for key in PERSISTED_FIELDS}
         atomic_write_json(self.state_path(state["slot"]), saved)
 
-    def resume_state(self, state, run_dir, ref, maintenance, allow_handoff):
+    def resume_state(self, state, run_dir, ref, maintenance):
+        if state["pool_owner"] != self.configuration.owner:
+            raise PoolError(self.other_pool_message)
         if ref is not None and (
             ref.get("protocol") != PROFILE_RECEIPT
             or set(ref) != {"pool", "slot", "lease_id", "protocol"}
@@ -397,11 +399,7 @@ class EmbeddedBrowserPool(LeasePool):
                 )
             if not maintenance:
                 raise PoolError("A registered download worker requires explicit abandonment")
-        if state["pool_owner"] != self.configuration.owner:
-            if not allow_handoff:
-                raise PoolError("Previous Desktop generation requires explicit recovery")
-            self.require_owner(checked_scope(run_dir))
-            state = {**state, "pool_owner": self.configuration.owner}
+        self.require_owner(checked_scope(run_dir))
         return state
 
     def create_lease(self, run_dir, state, handle):
@@ -561,10 +559,8 @@ class EmbeddedLease(ProcessLease):
         self.pool.request("release", self.state["lease_id"])
 
 
-def abandon(run_dir, *, allow_handoff=True):
-    lease = EmbeddedBrowserPool().acquire(
-        run_dir, existing_only=True, maintenance=True, allow_handoff=allow_handoff
-    )
+def abandon(run_dir):
+    lease = EmbeddedBrowserPool().acquire(run_dir, existing_only=True, maintenance=True)
     if lease:
         try:
             lease.release()
