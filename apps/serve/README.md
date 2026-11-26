@@ -141,8 +141,12 @@ At local 02:00, Serve flushes completed conversations below the five-turn thresh
 consolidates each enabled library through the session's selected model and existing
 usage-accounting path, then releases idle session pins. Active tasks keep their old
 indexes and release after completion, before their next question. Startup catches up
-with the latest missed daily boundary; conversation records are retained. The scheduler
-joins actual background work during shutdown.
+with the latest missed daily boundary; conversation records are retained. When a user
+confirms installation, Serve stops the scan and interrupts queued and running memory
+jobs before acknowledging update preparation. After restart, or when an update is
+cancelled, the scanner picks up interrupted sessions as soon as access and session
+activity permit. It rechecks current memory settings and reuses saved extraction and
+committed library revisions. Ordinary shutdown joins ongoing memory work.
 
 File bodies are immutable, content-addressed revisions. Current indexes and session
 pins share them; garbage collection keeps current and referenced file revisions.
