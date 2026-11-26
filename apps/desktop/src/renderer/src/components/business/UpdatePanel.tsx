@@ -3,13 +3,14 @@ import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import rocketGlyph from '../../assets/update-rocket.png'
-import { updateCandidateKey, type UpdateSnapshot } from '../../../../updates'
+import { updateCandidateKey } from '../../../../updates'
 import {
   hasMoreReleaseNotes,
   isUpdateCompletionVisible,
   releaseNoteLines,
   releaseNotesOf,
   updateActionOf,
+  updateDisplayPhase,
   updateFailureOf,
   updateFailureText,
   updateFailureTitle,
@@ -31,7 +32,7 @@ import {
 } from '../ui'
 import { cx } from '../ui/utils'
 import { UpdateMetadata } from './UpdateMetadata'
-import { UpdateAction } from './UpdateAction'
+import { UpdateAction, UpdateRecoveryFeedback } from './UpdateAction'
 
 // UpdatePanel.tsx — 版本更新浮窗的内容本体，工作台活动栏的火箭入口与 0.1 侧栏底部的
 // 药丸入口共用这一份。
@@ -201,7 +202,7 @@ export function UpdatePanel({
   }, [])
 
   const candidate = state?.candidate
-  const phase: UpdateSnapshot['phase'] = state?.phase ?? 'idle'
+  const phase = updateDisplayPhase(state)
   const stage = updatePanelStageOf(state)
   const action = updateActionOf(state)
   const downloading = stage === 'downloading'
@@ -221,6 +222,7 @@ export function UpdatePanel({
   if (view === 'notes') title = t('update.notesTitle')
   else if (completed) title = accountUpdateText('update.verified')
   else if (failure) title = updateFailureTitle(failure, t)
+  else if (phase === 'installing') title = t('update.installing')
   else if (phase === 'preparing') title = t('update.preparingApp')
   else if (downloading) title = t('update.titleDownloading')
   else if (stage === 'ready') title = t('update.titleReady')
@@ -252,7 +254,9 @@ export function UpdatePanel({
 
   // 设计稿没画的相位仍要如实说明处境：校验中、manual 的操作指引。
   let status: string | null = null
-  if (phase === 'preparing')
+  if (state?.errorFallback === 'activation_pending')
+    status = accountUpdateText('update.activationPending')
+  else if (phase === 'preparing')
     status =
       state?.installation?.step === 'helper'
         ? accountUpdateText('update.helper')
@@ -316,6 +320,9 @@ export function UpdatePanel({
           {primaryLabel}
         </UpdateAction>
       )}
+      {failure?.fallback === 'activation_recovery_required' && (
+        <UpdateRecoveryFeedback className={actionClassName} />
+      )}
     </>
   )
   const failureDetails = failed && (
@@ -331,7 +338,7 @@ export function UpdatePanel({
             {state.resumable ? t('update.failedRetained') : t('update.failedDiscarded')}
           </span>
         )}
-      {stage === 'ready' && (
+      {stage === 'ready' && action === 'install' && (
         <span data-testid="update-panel-retry-hint">{t('update.installRetryHint')}</span>
       )}
     </span>

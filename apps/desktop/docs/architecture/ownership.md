@@ -353,6 +353,12 @@ On Intel native macOS only, exclude a 4 KiB RX commpage submap outside the ordin
 
 **current (source)**: A newly signed App with `--repair-update-target=<canonical App>` enters an independent repair mode before ordinary startup admission. It does not first overwrite the old installation, start the backend, or publish a default profile. `repair.ts` reads startup context for the explicit target; `restoration.ts` reuses the maintenance group, context-write lock, immutable intent, WAL, and mutation reservation. The bundled macOS `repair.node` holds the existing Cleanup/Preparation locks in the same process while observing actual process exit, original data-directory identity, and native requests without installation permission. This independent orphan protocol permits a requested/failed handoff that has not received a downloaded event and therefore has no `nativeRequest`; it does not loosen existing terminal-state observation.
 
+Opening the official installer image's app in Finder automatically checks orphaned
+updates for the matching installation in `/Applications`. The update owner qualifies the
+retained context and native request, records recovery progress, and relaunches
+with the original storage selection. Before admission, the feedback owner accepts
+only a consented, bounded repair report. See the [native update lifecycle](../../native/shipit/README.md#independent-signed-repair-entry).
+
 After persisting the intent and mutation reservation, first archive natively and retire the orphan record and exact unauthorized request; then consume the old context and finally the handoff. A native rejection never clears the original context first.
 
 Cleanup maintenance is observation-only: it does not create missing locks, every existing lock must have private permissions, the journal baseline is frozen when opened, and all Cleanup write APIs return EROFS. `SSCleanupMaintenanceSnapshot` returns a Cleanup rather than Preparation snapshot; ordinary read-only and writable sessions cannot cross-use snapshot entry points. A missing journal is a successful observation that can be compared repeatedly and leaves no ENOENT NSError. Before rereading current and archived Preparation plists, validate their roots and record types. Reject corrupt content rather than raising a native exception, and do not modify evidence.

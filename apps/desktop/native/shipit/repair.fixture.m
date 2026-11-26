@@ -6,6 +6,7 @@
 #include <errno.h>
 #include <unistd.h>
 #import "successor.h"
+#import "succession.h"
 
 @interface SSFixtureSuccessor : NSObject <SSSuccessorFactory, SSSuccessor>
 @end
@@ -56,11 +57,20 @@ static int FixturePidInfo(int process, int flavor, uint64_t argument, void *buff
 }
 
 // Keep all seams in this translation unit, outside the shipped repair.node.
+static BOOL FixtureBoundTrust(NSDictionary *request, NSString *label, NSString *rollbackKey, BOOL authorized, NSError **error) {
+    if (![request[@"bundleIdentifier"] isEqual:@"com.scholarseed.contract.restored"])
+        return SSVerifyBoundApplicationTrust(request, label, rollbackKey, authorized, error);
+    return authorized && [request[@"installationAuthorized"] isEqual:@YES] &&
+        [request[@"launchAfterInstallation"] isEqual:@YES] &&
+        SSSuccessionLabelMatches(request[@"bundleIdentifier"], label) &&
+        SSSuccessionRollbackAbsent(label, rollbackKey, error);
+}
 #define sysctl FixtureSysctl
 #define proc_pidinfo FixturePidInfo
 #define SSBridgeHolder SSRepairContractHolder
 #define SSSuccessorHandle SSFixtureSuccessorHandle
 #define NSClassFromString FixtureClassFromString
+#define SSVerifyBoundApplicationTrust FixtureBoundTrust
 #undef NAPI_MODULE
 #define NAPI_MODULE(modname, regfunc)
 #import "bridge.m"
@@ -69,6 +79,7 @@ static int FixturePidInfo(int process, int flavor, uint64_t argument, void *buff
 #undef SSBridgeHolder
 #undef SSSuccessorHandle
 #undef NSClassFromString
+#undef SSVerifyBoundApplicationTrust
 #undef NAPI_MODULE
 
 static napi_value FixtureProcessScope(napi_env environment, napi_callback_info info) {

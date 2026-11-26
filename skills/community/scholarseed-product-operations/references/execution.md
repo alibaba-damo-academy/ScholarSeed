@@ -7,6 +7,9 @@ computation, data processing, file conversion or software work. This guide owns
 environment use, not research methods or permission grants. Do not load search,
 library, plan or Bridge workflows unless the actual task also requires them.
 
+For multiple documents requiring separate translations, read the
+[translation guide](translation.md) before beginning per-document work.
+
 ## Use the Session Environment
 
 User Python code and dependency installation use the session's cwd-bound venv,

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
+from collections.abc import Callable
 from contextlib import nullcontext
 from typing import Any, BinaryIO, Iterator, Mapping
 
@@ -167,6 +168,7 @@ def mount_session_routes(
     events: EventService,
     artifacts: ArtifactService,
     credentials: SkillCredentialService,
+    output_run_starts: Callable[[str, str, tuple[str, ...]], dict[str, float]] | None = None,
 ) -> None:
     """Mount stable product routes without exposing native-harness controls."""
 
@@ -1076,9 +1078,10 @@ def mount_session_routes(
             raise HTTPException(
                 HTTP_422_UNPROCESSABLE_CONTENT, SESSION_LIST_CURSOR_INVALID
             ) from error
+        principal = request_principal(request)
         payload = await sessions.list(
             limit,
-            request_principal(request),
+            principal,
             scope=SessionListScope.PROJECT,
             project_path=project_path,
             cursor=cursor,
@@ -1096,6 +1099,17 @@ def mount_session_routes(
                 continue
             if listing["has_files"]:
                 entries.append({"session": session, "files": listing})
+        if entries and output_run_starts is not None:
+            started_at = await request.app.state.activities.observe_thread(
+                output_run_starts,
+                project_path,
+                principal.user_id,
+                tuple(entry["session"]["session_id"] for entry in entries),
+            )
+            for entry in entries:
+                session = entry["session"]
+                if session["session_id"] in started_at:
+                    session["scheduled_started_at"] = started_at[session["session_id"]]
         return {"entries": entries, "next_cursor": payload.get("next_cursor")}
 
     @app.get("/api/serve/history/{session_id}", dependencies=session_guard)

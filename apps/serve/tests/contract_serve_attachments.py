@@ -550,6 +550,16 @@ def _file_contracts(
         and second.json()["next_cursor"] is None,
         second.text,
     )
+    check(
+        "only the matching session has a scheduled execution start on its output page",
+        {
+            entry["session"]["session_id"]: entry["session"]["scheduled_started_at"]
+            for entry in entries
+            if "scheduled_started_at" in entry["session"]
+        }
+        == {lives[0].id: 1795677195.0},
+        str(entries),
+    )
     for entry in entries:
         session_id = entry["session"]["session_id"]
         listing = client.get(
@@ -743,6 +753,13 @@ def exercise(lifecycle: ExitStack) -> int:
         event_service.decorate_history("session-b", restored_history) == restored_history
         and len(native_history) == 2,
     )
+
+    def output_run_starts(
+        project_path: str, owner: str, session_ids: tuple[str, ...]
+    ) -> dict[str, float]:
+        assert project_path == str(root) and owner == "local"
+        return {live_a.id: 1795677195.0} if live_a.id in session_ids else {}
+
     mount_session_routes(
         app,
         sessions=session_service,
@@ -750,6 +767,7 @@ def exercise(lifecycle: ExitStack) -> int:
         events=event_service,
         artifacts=ArtifactService(catalog, artifacts, events, WorkbenchFormatPolicy()),
         credentials=skill_credentials_from_env({}, activities=Activities()),
+        output_run_starts=output_run_starts,
     )
     client = lifecycle.enter_context(TestClient(app))
     lifecycle.callback(client.portal.call, live_a.aclose)

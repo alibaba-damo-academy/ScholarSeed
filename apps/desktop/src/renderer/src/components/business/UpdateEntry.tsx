@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import rocketGlyph from '../../assets/update-rocket.png'
 import {
   isUpdateEntryVisible,
+  updateDisplayPhase,
   updateEntryBadgeOf,
   useUpdateAnnouncement,
   useUpdateEntryPopup,
@@ -55,19 +56,22 @@ export function UpdateEntry(): React.JSX.Element | null {
     setOpen(false)
   }
 
-  const phase = state?.phase ?? 'idle'
+  const phase = updateDisplayPhase(state)
   const percent = state?.percent ?? 0
   const downloading = phase === 'downloading' || phase === 'verifying'
   // 与浮窗同一份判据：安装失败时相位停在 ready，入口不能继续报「待重启」的正常态。
   const badge = updateEntryBadgeOf(state, announcement.unread)
   const failed = badge === 'warning'
-  const label = downloading
-    ? t('update.entryPercent', { percent })
-    : failed
-      ? t('update.entryFailed')
-      : phase === 'ready'
-        ? `${t('update.entry')} · ${t('update.entryReady')}`
-        : t('update.entry')
+  const label =
+    phase === 'installing'
+      ? t('update.installing')
+      : downloading
+        ? t('update.entryPercent', { percent })
+        : failed
+          ? t('update.entryFailed')
+          : phase === 'ready'
+            ? `${t('update.entry')} · ${t('update.entryReady')}`
+            : t('update.entry')
 
   return (
     <>

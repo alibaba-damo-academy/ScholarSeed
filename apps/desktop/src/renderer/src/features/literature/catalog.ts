@@ -307,10 +307,7 @@ export const catalogue = {
       showRecommendations: false,
       focusedId,
       focusedAttachmentId: null,
-      detailRequest:
-        focusedId && view
-          ? { id: focusedId, action: view, nonce: Date.now() }
-          : null,
+      detailRequest: focusedId && view ? { id: focusedId, action: view, nonce: Date.now() } : null,
     })
     recordOpen(focusedId)
   },

@@ -3,10 +3,12 @@ import { test } from 'node:test'
 import { createHash } from 'node:crypto'
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
@@ -118,6 +120,17 @@ class FsNative implements DomainNative {
   replaceAt(pin: unknown, name: string, bytes: Buffer): void {
     writeFileSync(join((pin as { path: string }).path, name), bytes)
   }
+  consumeAt(pin: unknown, name: string, bytes: Buffer, device: string, inode: string): void {
+    const path = join((pin as { path: string }).path, name)
+    const info = lstatSync(path, { bigint: true })
+    if (
+      String(info.dev) !== device ||
+      String(info.ino) !== inode ||
+      !readFileSync(path).equals(bytes)
+    )
+      throw new Error('context file replaced before consumption')
+    rmSync(path)
+  }
   createChild(pin: unknown, name: string): string {
     const child = join((pin as { path: string }).path, name)
     mkdirSync(child)
@@ -196,6 +209,43 @@ function launchFixture() {
     root,
   }
 }
+
+test('finishing a launch refuses an identical context replaced during consumption', () => {
+  const fixture = launchFixture()
+  try {
+    fixture.persist()
+    const target = fixture.restore(fixture.target)!
+    const path = join(fixture.directory, 'context.json')
+    const consume = fixture.native.consumeAt.bind(fixture.native)
+    fixture.native.consumeAt = (...args) => {
+      renameSync(path, path + '.previous')
+      writeFileSync(path, args[2])
+      consume(...args)
+    }
+    assert.throws(() => target.complete(), /replaced/)
+    assert.deepEqual(readFileSync(path), readFileSync(path + '.previous'))
+  } finally {
+    rmSync(fixture.root, { recursive: true, force: true })
+  }
+})
+
+test('interruption after durable consumption leaves no context for the next launch', () => {
+  const fixture = launchFixture()
+  try {
+    fixture.persist()
+    const target = fixture.restore(fixture.target)!
+    const consume = fixture.native.consumeAt.bind(fixture.native)
+    fixture.native.consumeAt = (...args) => {
+      consume(...args)
+      throw new Error('interrupted after consume')
+    }
+    assert.throws(() => target.complete(), /interrupted after consume/)
+    assert.equal(fixture.restore(fixture.target), null)
+    assert.doesNotThrow(() => target.complete())
+  } finally {
+    rmSync(fixture.root, { recursive: true, force: true })
+  }
+})
 
 test('expired launch context remains bound to its custom profile until a proved outcome', () => {
   for (const build of ['202610132132', '202610141029', '202610150000']) {
