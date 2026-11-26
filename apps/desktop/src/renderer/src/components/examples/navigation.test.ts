@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { businessMenuItems } from './catalog.ts'
 import { conversationEntries, conversationSections } from './navigation.ts'
 import { markdownTypes } from './prose.ts'
 import { CHART_KINDS } from '../ui/statistics.ts'
@@ -48,6 +49,7 @@ test('conversation directory merges permission and literature confirmation into 
     conversationEntries.map((entry) => entry.id),
     [
       'prototype-overview',
+      'composer',
       'conversation-messages',
       'conversation-context',
       'stream',
@@ -68,7 +70,25 @@ test('conversation directory merges permission and literature confirmation into 
   )
   assert.deepEqual(
     conversationEntries.slice(1).map((entry) => entry.number),
-    ['01', '02', '03', '04', '05', '06', '07', '08', '09', '22', '23', '24', '25', '26', '27', '28']
+    [
+      '01',
+      '02',
+      '03',
+      '04',
+      '05',
+      '06',
+      '07',
+      '08',
+      '09',
+      '10',
+      '22',
+      '23',
+      '24',
+      '25',
+      '26',
+      '27',
+      '28',
+    ]
   )
 })
 
@@ -104,19 +124,20 @@ test('dialogue components keep artifacts, citations, confirmation and clarificat
   assert.deepEqual(
     conversationSections[1].items.map(({ id, number }) => ({ id, number })),
     [
-      { id: 'stream', number: '03' },
-      { id: 'conversation-artifact-files', number: '04' },
-      { id: 'conversation-citation-sources', number: '05' },
-      { id: 'conversation-citation-markers', number: '06' },
-      { id: 'conversation-confirmation', number: '07' },
-      { id: 'conversation-clarify', number: '08' },
+      { id: 'stream', number: '04' },
+      { id: 'conversation-artifact-files', number: '05' },
+      { id: 'conversation-citation-sources', number: '06' },
+      { id: 'conversation-citation-markers', number: '07' },
+      { id: 'conversation-confirmation', number: '08' },
+      { id: 'conversation-clarify', number: '09' },
     ]
   )
 })
 
-test('user input consolidates images and files into references and context', () => {
+test('user input owns Composer alongside messages and context', () => {
   assert.deepEqual(
     conversationSections[0].items.map((entry) => entry.id),
-    ['conversation-messages', 'conversation-context']
+    ['composer', 'conversation-messages', 'conversation-context']
   )
+  assert.ok(!businessMenuItems.some((entry) => String(entry.id) === 'composer'))
 })

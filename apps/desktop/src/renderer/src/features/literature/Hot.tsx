@@ -47,8 +47,11 @@ import {
   HOT_ALL,
   categoryLabel,
   hotPaperDate,
+  hotPaperInterpretation,
   hotSearchPaper,
+  isPrimaryCategory,
   paperCategories,
+  primaryCategory,
   relatedSearchPaper,
   useHotDetail,
   type HotLanguage,
@@ -99,9 +102,13 @@ export function HotSubjects({
   const groups = [...new Set(visible.map((entry) => entry.parent))].map((parent) => ({
     parent,
     entries: visible.filter((entry) => entry.parent === parent),
-    hasChildren: entries.some((entry) => entry.parent === parent && entry.child),
   }))
   const selected = entries.find((entry) => entry.raw === value)
+  const selectedLabel = selected
+    ? selected.label
+    : isPrimaryCategory(value)
+      ? categoryLabel(value, language)
+      : t('discovery.hot.allCategories')
   const choose = (raw: string): void => {
     onChange(raw)
     setOpen(false)
@@ -125,7 +132,7 @@ export function HotSubjects({
           icon={<Tags className={`${ICON} text-[var(--vds-icon-outline-default)]`} />}
           aria-label={t('discovery.hot.filter')}
         >
-          {selected ? selected.label : t('discovery.hot.allCategories')}
+          {selectedLabel}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
@@ -158,8 +165,9 @@ export function HotSubjects({
           >
             {t('discovery.hot.allCategories')}
           </DropdownMenuRadioItem>
-          {groups.map((group) =>
-            group.hasChildren ? (
+          {groups.map((group) => {
+            const primaryRaw = primaryCategory(group.entries[0].raw)
+            return (
               <DropdownMenuSub
                 key={group.parent}
                 open={primary === group.parent}
@@ -185,36 +193,35 @@ export function HotSubjects({
                     className="max-h-[var(--vds-command-list-max-height)]"
                     aria-label={group.parent}
                   >
-                    {group.entries.map((entry) => (
-                      <DropdownMenuRadioItem
-                        key={entry.raw}
-                        variant="select"
-                        className="aria-checked:!bg-transparent aria-checked:!text-[var(--vds-text-primary)] [&>svg]:!text-[var(--vds-brand-text-primary)]"
-                        checked={value === entry.raw}
-                        onSelect={() => choose(entry.raw)}
-                      >
-                        <span className="min-w-0 flex-1 whitespace-normal">
-                          {entry.child || t('discovery.hot.allSubcategories')}
-                        </span>
-                      </DropdownMenuRadioItem>
-                    ))}
+                    <DropdownMenuRadioItem
+                      key={primaryRaw}
+                      variant="select"
+                      className="aria-checked:!bg-transparent aria-checked:!text-[var(--vds-text-primary)] [&>svg]:!text-[var(--vds-brand-text-primary)]"
+                      checked={value === primaryRaw}
+                      onSelect={() => choose(primaryRaw)}
+                    >
+                      <span className="min-w-0 flex-1 whitespace-normal">
+                        {t('discovery.hot.allSubcategories')}
+                      </span>
+                    </DropdownMenuRadioItem>
+                    {group.entries
+                      .filter((entry) => entry.child)
+                      .map((entry) => (
+                        <DropdownMenuRadioItem
+                          key={entry.raw}
+                          variant="select"
+                          className="aria-checked:!bg-transparent aria-checked:!text-[var(--vds-text-primary)] [&>svg]:!text-[var(--vds-brand-text-primary)]"
+                          checked={value === entry.raw}
+                          onSelect={() => choose(entry.raw)}
+                        >
+                          <span className="min-w-0 flex-1 whitespace-normal">{entry.child}</span>
+                        </DropdownMenuRadioItem>
+                      ))}
                   </ScrollArea>
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
-            ) : (
-              group.entries.map((entry) => (
-                <DropdownMenuRadioItem
-                  key={entry.raw}
-                  variant="select"
-                  className="aria-checked:!bg-transparent aria-checked:!text-[var(--vds-text-primary)] [&>svg]:!text-[var(--vds-brand-text-primary)]"
-                  checked={value === entry.raw}
-                  onSelect={() => choose(entry.raw)}
-                >
-                  <span className="min-w-0 flex-1 truncate">{entry.label}</span>
-                </DropdownMenuRadioItem>
-              ))
             )
-          )}
+          })}
           {!visible.length && (
             <p className={`m-0 px-[var(--vds-space-3)] py-[var(--vds-space-2)] ${META}`}>
               {t('discovery.hot.noMatches')}
@@ -258,6 +265,7 @@ function HotCard({
   const categories = paperCategories(paper, language)
   const metadata = hotSearchPaper(paper)
   const date = hotPaperDate(paper.pubdate)
+  const interpretation = hotPaperInterpretation(paper, language)
   return (
     <Card
       data-testid={`hot-paper-${paper.id}`}
@@ -310,11 +318,16 @@ function HotCard({
             {paper.title}
           </EllipsisText>
         </h2>
-        {/* Future one-sentence interpretation belongs here; retain this existing typography and truncation. */}
         <p className="relative m-0 h-[var(--vds-lh-body-lv1)] shrink-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
-          <EllipsisText tooltipPortalled wrapperClassName="pointer-events-auto !block !w-full">
-            {paper.abstract}
-          </EllipsisText>
+          {interpretation ? (
+            <EllipsisText tooltipPortalled wrapperClassName="pointer-events-auto !block !w-full">
+              {interpretation}
+            </EllipsisText>
+          ) : (
+            <span className="text-[var(--vds-text-placeholder)]">
+              {t('discovery.hot.interpretationPlaceholder')}
+            </span>
+          )}
         </p>
         <div className="relative flex min-w-0 items-center gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
           {paper.venue_name && (

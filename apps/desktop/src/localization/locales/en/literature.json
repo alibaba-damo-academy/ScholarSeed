@@ -46,6 +46,7 @@
       "noMatches": "No matching categories",
       "openPaper": "Open {{name}}",
       "abstract": "Paper abstract",
+      "interpretationPlaceholder": "No interpretation yet",
       "related": "Related papers",
       "relatedLoading": "Loading related papers…",
       "relatedEmpty": "No related papers",

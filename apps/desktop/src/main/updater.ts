@@ -3322,6 +3322,8 @@ export async function prepareMacUpdate(
       return { ok: false, errorFallback: 'install_archive_limit' }
     if (macHandoffCommitted() && !macHandoffReady())
       return { ok: false, errorFallback: 'activation_recovery_required' }
+    if ((error as NodeJS.ErrnoException | undefined)?.code === 'ENOSPC')
+      return { ok: false, errorFallback: 'storage_exhausted' }
     return { ok: false, error: String(error) }
   } finally {
     installation.dispose()
