@@ -3710,6 +3710,9 @@ declare module 'i18next' {
         }
     },
     "examples": {
+        "directory": {
+            "markdown": "正文"
+        },
         "processTemplate": {
             "reviewEmptyTitle": "尚未生成科研综述",
             "reviewEmptyDescription": "暂无可供综述的文献，请调整检索条件或补充研究材料。",
