@@ -1,4 +1,7 @@
 {
+  "directory": {
+    "markdown": "Markdown"
+  },
   "processTemplate": {
     "reviewEmptyTitle": "No research review yet",
     "reviewEmptyDescription": "No literature is available for a review. Adjust the search criteria or add research material.",
