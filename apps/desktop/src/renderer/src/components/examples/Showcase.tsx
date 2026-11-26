@@ -76,9 +76,11 @@ export function Showcase({
       <div className={branded ? '@container/component-preview min-w-0' : 'min-w-0'}>
         <div
           className={
-            branded
-              ? 'grid min-w-0 grid-cols-1 items-start gap-[var(--space-8)] preview-wide:grid-cols-[minmax(var(--component-description-min-width),2fr)_minmax(var(--component-stage-min-width),3fr)]'
-              : 'grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,calc(var(--layout-reading-width)/3)),1fr))] items-start gap-[var(--space-5)]'
+            componentId === 'composer'
+              ? 'grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,calc(var(--layout-reading-width)/3)),1fr))] items-start gap-[var(--space-5)]'
+              : branded
+                ? 'grid min-w-0 grid-cols-1 items-start gap-[var(--space-8)] preview-wide:grid-cols-[minmax(var(--component-description-min-width),2fr)_minmax(var(--component-stage-min-width),3fr)]'
+                : 'grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,calc(var(--layout-reading-width)/3)),1fr))] items-start gap-[var(--space-5)]'
           }
           data-testid="component-preview-layout"
         >
@@ -109,7 +111,7 @@ export function Showcase({
                     {withSurface ? (
                       <Card
                         padding="none"
-                        className="mx-auto w-fit min-w-0 max-w-full !gap-0 !rounded-[var(--radius-6)] !border-[length:var(--border-width-1)] !border-[var(--border-default)] !bg-[var(--bg-gray-default)] !px-[var(--space-4)] !py-[var(--space-3)] !shadow-none [&>div]:min-w-0 [&>div]:max-w-full"
+                        className="mx-auto w-fit min-w-0 max-w-full !gap-0 !rounded-[var(--radius-6)] !border-[length:var(--border-width-1)] !border-[var(--divider-default)] !bg-[var(--bg-gray-default)] !px-[var(--space-4)] !py-[var(--space-3)] !shadow-none [&>div]:min-w-0 [&>div]:max-w-full"
                         data-testid="component-preview-surface"
                       >
                         {sample}

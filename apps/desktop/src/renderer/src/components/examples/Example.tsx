@@ -54,7 +54,7 @@ export function ExampleCard({
   return (
     <Card
       padding="none"
-      className={`group/example relative h-full min-w-0 overflow-hidden !gap-0 !shadow-none ${branded ? '!rounded-[var(--radius-6)] !border-0' : ''}`}
+      className="group/example relative h-full min-w-0 overflow-hidden !gap-0 !rounded-[var(--radius-8)] !border-[length:var(--border-width-1)] !border-[var(--divider-default)] !shadow-none"
       data-testid={basic ? 'component-basic-preview' : 'component-example-card'}
       data-example-id={example.id}
     >
@@ -64,7 +64,7 @@ export function ExampleCard({
         className={`h-full !gap-0 ${basic ? 'grid-rows-[minmax(0,1fr)]' : 'grid-rows-[auto_minmax(0,1fr)]'}`}
       >
         <div
-          className={`${basic ? 'absolute right-[var(--space-3)] top-[var(--space-3)] z-[var(--z-local-control)]' : 'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[var(--space-3)] gap-y-[var(--space-1)] bg-[var(--bg-white-default)] p-[var(--space-4)]'}`}
+          className={`${basic ? 'absolute right-[var(--space-3)] top-[var(--space-3)] z-[var(--z-local-control)]' : 'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[var(--space-3)] gap-y-[var(--space-1)] border-b border-[light-dark(var(--divider-default),transparent)] bg-[light-dark(var(--bg-white-default),var(--bg-gray-default))] px-[var(--space-4)] pb-[var(--space-4)] pt-[var(--space-3)]'}`}
         >
           {!basic && (
             <div className="min-w-0">

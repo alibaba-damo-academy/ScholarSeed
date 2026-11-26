@@ -169,6 +169,8 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 :root[data-theme='light']` | single |
 | `--avatar-size-xs` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
+| `--avatar-size-xxl` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
 | `--badge-height-md` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--badge-height-sm` | `src/renderer/src/design/theme.css` · `:root,

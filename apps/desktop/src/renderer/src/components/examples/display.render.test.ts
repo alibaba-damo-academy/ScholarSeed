@@ -65,7 +65,7 @@ test(
       await expect(badgeSample.locator('.vds-badge')).toHaveCSS('border-radius', '6px')
       await expect(badgeSample.locator('.vds-badge')).toHaveCSS('font-size', '12px')
       const markMetrics: Record<string, unknown> = {}
-      for (const size of ['Small', 'Medium']) {
+      for (const size of ['XS', 'S']) {
         await badges
           .getByRole('tablist', { name: 'Size', exact: true })
           .getByRole('tab', { name: size, exact: true })
@@ -88,7 +88,7 @@ test(
       await page.screenshot({ animations: 'disabled', path: resolve(evidence, 'badge.png') })
       await open('Tag')
       const tags = page.locator('#tag')
-      for (const size of ['Small', 'Medium']) {
+      for (const size of ['XS', 'S']) {
         await tags
           .getByRole('tablist', { name: 'Size', exact: true })
           .getByRole('tab', { name: size, exact: true })

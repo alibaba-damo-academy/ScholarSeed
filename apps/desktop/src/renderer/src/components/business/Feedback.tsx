@@ -126,6 +126,7 @@ export function FeedbackRecovery({
 export function Feedback({
   phone,
   sessionId,
+  initialDescription = '',
   autoScreenshot,
   diagnosticsAvailable = true,
   onClose,
@@ -134,6 +135,7 @@ export function Feedback({
   /** 登录手机号原值。上报用原值 (管理台要能真的拨回去), 展示用掩码。 */
   phone: string
   sessionId: string | null
+  initialDescription?: string
   /** 打开弹窗前抓取的当前窗口截图字节; null/缺省 = 没有自动截图 (抓取失败已静默降级)。 */
   autoScreenshot?: Uint8Array | null
   diagnosticsAvailable?: boolean
@@ -141,7 +143,7 @@ export function Feedback({
   onRecord?: () => void
 }): React.JSX.Element {
   const { t } = useTranslation('components')
-  const [description, setDescription] = React.useState('')
+  const [description, setDescription] = React.useState(initialDescription)
   const [includeLogs, setIncludeLogs] = React.useState(diagnosticsAvailable)
   const [includeTrace, setIncludeTrace] = React.useState(true)
   const [images, setImages] = React.useState<File[]>([])
