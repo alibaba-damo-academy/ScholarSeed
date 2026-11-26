@@ -73,15 +73,22 @@ test('a long literature picker scrolls inside the schedule editor', async ({}, t
     await confirm.click()
     await expect(page.getByTestId('reference-picker')).toHaveCount(0)
     const editor = page.getByTestId('schedule-editor')
-    await expect(editor).toContainText(title)
+    const attachment = editor.locator('[data-slot="attachment-list"]').filter({ hasText: title })
+    await expect(attachment).toContainText(title)
     await expect(editor.getByRole('heading')).toBeInViewport({ ratio: 1 })
-    await expect(editor.getByRole('button', { name: 'Cancel', exact: true })).toBeInViewport({ ratio: 1 })
-    await expect(editor.getByRole('button', { name: 'Create task', exact: true })).toBeInViewport({ ratio: 1 })
+    await expect(editor.getByRole('button', { name: 'Cancel', exact: true })).toBeInViewport({
+      ratio: 1,
+    })
+    await expect(editor.getByRole('button', { name: 'Create task', exact: true })).toBeInViewport({
+      ratio: 1,
+    })
     const formBody = editor.getByTestId('schedule-editor-body')
     await formBody.hover()
     await page.mouse.wheel(0, 5000)
-    await expect(editor.getByText(title, { exact: true })).toBeInViewport()
-    await editor.screenshot({ path: join(runtime.artifacts, 'schedule-editor-references-bottom.png') })
+    await expect(attachment.getByText(title, { exact: true })).toBeInViewport()
+    await editor.screenshot({
+      path: join(runtime.artifacts, 'schedule-editor-references-bottom.png'),
+    })
     await page.mouse.wheel(0, -5000)
     await expect(editor.getByRole('textbox', { name: 'Task name' })).toBeInViewport({ ratio: 1 })
     await editor.screenshot({ path: join(runtime.artifacts, 'schedule-editor-references-top.png') })
