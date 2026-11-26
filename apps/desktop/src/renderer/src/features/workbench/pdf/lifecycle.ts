@@ -71,7 +71,9 @@ export class PdfLifecycle<Bytes, Document extends PdfDocumentLike<Page>, Page> {
       return null
     }
 
-    if (sources?.length || hasScholarSeedAnnotations(await document.getAttachments())) {
+    const needsRestore = sources?.length || hasScholarSeedAnnotations(await document.getAttachments())
+    if (generation !== this.generation) return null
+    if (needsRestore) {
       await this.destroy(task)
       if (this.task === task) this.task = null
       const restored = await this.dependencies.restore(bytes, sources)

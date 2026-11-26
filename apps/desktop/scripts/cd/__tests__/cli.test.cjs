@@ -5,7 +5,7 @@ const os = require('node:os')
 const path = require('node:path')
 const vm = require('node:vm')
 const { createRequire } = require('node:module')
-const cache = require('../cache.cjs')
+const { goModules } = require('../go-cache.cjs')
 
 // Compiler-boundary contracts; real Go builds and Windows startup are separate evidence.
 function fixture(t) {
@@ -63,7 +63,7 @@ test('explicit module cache wins and relative overrides fail', async t => {
   const f = fixture(t), configured = path.join(f.root, 'configured-modules')
   await f.prepare('explicit', 'locked', { GOMODCACHE: configured })
   assert.equal(f.calls.find(call => call.args[0] === 'build').env.GOMODCACHE, configured)
-  assert.throws(() => cache.goModules({ GOMODCACHE: 'relative' }, {}), /absolute/)
+  assert.throws(() => goModules({ GOMODCACHE: 'relative' }, {}), /absolute/)
 })
 
 test('module corruption prevents compilation and publication', async t => {

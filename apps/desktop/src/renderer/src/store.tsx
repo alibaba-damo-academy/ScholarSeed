@@ -349,9 +349,11 @@ import {
 } from './features/workbench/api'
 import { pageProjectRole, resolveDocumentWorkspaceProject } from './features/workbench/scope'
 import {
+  DOCUMENT_PANEL_REQUEST_KEY,
   documentWorkspaces,
   documentNavigationView,
   type DocumentNavigationView,
+  type DocumentPanelRequest,
   type DocumentTab,
 } from './features/workbench/workspace'
 import type { WorkbenchTab } from './features/workbench/tabs'
@@ -1730,7 +1732,14 @@ export interface Actions extends AssistantIngress {
       annotation?: Omit<AnnotationFocus, 'sequence'>
       selection?: SelectionReveal
       openReading?: boolean
+      onOpenedTab?: (tabId: string) => void
     }
+  ) => Promise<boolean>
+  openLiteratureComparison: (
+    id: string,
+    original: string,
+    revised: string,
+    options?: { documentPanel: string; onOpenedTabs: (originalTab: string, revisedTab: string) => void }
   ) => Promise<boolean>
   /** 附件被删除后收掉它已打开的文档标签，避免界面继续显示已不存在的全文。 */
   closeLiteratureAttachment: (id: string, attachmentId: string) => void
@@ -7232,6 +7241,7 @@ export function StoreProvider({
             },
           })
           if (options?.selection) workspace.revealSelection(tabId, options.selection)
+          options?.onOpenedTab?.(tabId)
           return true
         } catch (error) {
           if (options?.stillCurrent && !options.stillCurrent()) return false
@@ -7244,6 +7254,39 @@ export function StoreProvider({
           })
           return false
         }
+      },
+      openLiteratureComparison: async (id, original, revised, options) => {
+        const current = stateRef.current
+        const project = resolveDocumentWorkspaceProject(
+          current.homeSelectedProjectId,
+          assistantProject(current).projectId
+        )
+        const open = async (attachmentId: string): Promise<string | undefined> => {
+          let openedTab: string | undefined
+          const opened = await actRef.current.openLiteratureAttachment(id, attachmentId, undefined, {
+            projectId: project,
+            onOpenedTab: (tabId) => { openedTab = tabId },
+          })
+          return opened ? openedTab : undefined
+        }
+        const left = await open(original)
+        if (!left) return false
+        const right = await open(revised)
+        const workspace = documentWorkspaces.forProject(project)
+        if (!right || !(await workspace.showSideBySide(left, right))) return false
+        if (options) {
+          options.onOpenedTabs(left, right)
+          const viewState = workspace.getSnapshot().tabs[right]?.viewState
+          const request = viewState?.[DOCUMENT_PANEL_REQUEST_KEY] as DocumentPanelRequest | undefined
+          workspace.setTabViewState(right, {
+            ...viewState,
+            [DOCUMENT_PANEL_REQUEST_KEY]: {
+              id: options.documentPanel,
+              sequence: (request?.sequence ?? 0) + 1,
+            },
+          })
+        }
+        return true
       },
       closeLiteratureAttachment: (id, attachmentId) => {
         // 标签可能开在别的项目工作区里(文献是全库维度), 交给注册表全量收口。

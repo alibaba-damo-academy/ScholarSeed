@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { withCompiler, run } = require('./compiler.cjs')
 const { cliExecutablePath, developmentBin } = require('../../runtime/cli.cjs')
-const cache = require('./cache.cjs')
+const { goModules } = require('./go-cache.cjs')
 const state = require('../shared/build-state.cjs')
 
 const COMMAND_PACKAGE = './cmd/scholarseed-cli'
@@ -23,7 +23,7 @@ async function prepareCLI({repo, bin, runDirectory, goArchive, environment = pro
       GOPROXY: environment.GOPROXY || DEFAULT_MODULE_PROXY,
       GOSUMDB: MODULE_CHECKSUM_DATABASE,
       GOFLAGS: MODULE_FLAGS,
-      GOMODCACHE: cache.goModules(environment, {sdk: selected.sha256, os: env.GOOS, arch: env.GOARCH, locks}),
+      GOMODCACHE: goModules(environment, {sdk: selected.sha256, os: env.GOOS, arch: env.GOARCH, locks}),
     }
     console.log(`[cli] Verifying locked Go modules; cache=${dependencyEnvironment.GOMODCACHE}`)
     run(go, ['mod', 'verify'], dependencyEnvironment, moduleDirectory)

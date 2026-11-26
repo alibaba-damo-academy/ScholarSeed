@@ -103,7 +103,7 @@ const plugin: Plugin = {
           value: {writeCode: async text => {window.copiedCode = text}},
         }, location.search.includes('fields') ? React.createElement(FieldScenes, {kind: new URLSearchParams(location.search).get('kind')}) : React.createElement(ButtonScenes))
         return React.createElement(Showcase, {
-          componentId: 'conversation-confirmation', title: 'Confirmation', description: 'Usage', code: '',
+          componentId: location.search.includes('classified') ? 'button' : 'conversation-confirmation', title: 'Confirmation', description: 'Usage', code: '',
           sample: React.createElement('p', {'data-testid': 'basic-sample'}, 'Basic sample'),
           reference: React.createElement('span', {'data-testid': 'basic-reference'}, 'Reference'),
         }, location.search.includes('classified') ? React.createElement(ButtonScenes) : location.search.includes('configured') ? React.createElement(FieldScenes,{kind:'input'}) : React.createElement(ConfirmationExample,{reference:() => React.createElement('span',{'data-testid':'usage-reference'},'Reference')}))
@@ -860,7 +860,15 @@ test(
     await expect(code).toContainText('size="standard"')
     await expect(code).toContainText('state="normal"')
     await page.getByRole('tab', { name: '内容构成', exact: true }).click()
-    await expect(cards).toHaveCount(10)
+    await expect(cards).toHaveCount(7)
+    await expect(page.getByTestId('button-sample')).toHaveCount(3)
+    await expect(page.locator('[data-example-id="text"]')).toContainText('纯文本')
+    await expect(page.locator('[data-example-id="iconText"]')).toContainText('文本＋图标')
+    const navigation = page.locator('[data-example-id="navigation"]')
+    await expect(navigation.getByRole('button')).toHaveCount(1)
+    await expect(navigation.locator('[data-slot="navigation-label"]')).toBeVisible()
+    for (const id of ['icon', 'multiline', 'dropzone'])
+      await expect(page.locator('[data-example-id="' + id + '"]')).toHaveCount(0)
   }
 )
 
@@ -1023,6 +1031,10 @@ test(
     const page = await fixture.page(context)
     await page.setViewportSize({ width: 1040, height: 840 })
     await page.goto(new URL('/confirmation-example.html?showroom', fixture.url).href)
+    const categories = page.getByRole('tablist', { name: '示例分类', exact: true })
+    await expect(categories.getByRole('tab')).toHaveCount(1)
+    await expect(categories.getByRole('tab')).toHaveText('表现形式')
+    await expect(categories.getByRole('tab')).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByTestId('basic-sample')).toBeVisible()
     const basic = await page.getByTestId('component-basic-preview').boundingBox()
     const content = await page.getByTestId('basic-sample').boundingBox()
