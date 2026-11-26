@@ -67,6 +67,11 @@ const terminal = componentCheck.elseStatement!.getText(parsed)
 
 async function launch(
   options: {
+    imageTarget?: string
+    imageMode?: 'orphan' | 'retire'
+    hasInstalledContext?: boolean
+    unreadableIntent?: boolean
+    confirmRetirement?: boolean
     observed?: boolean
     error?: string
     admission?: string | string[]
@@ -92,6 +97,36 @@ async function launch(
   const scope = {
     updateRepairMode,
     updateRepairTarget,
+    installationFromImage: () => options.imageTarget ?? null,
+    repairBaseScope: () => ({ expectedTeam: 'team' }),
+    pendingOrphanRecovery: () => {
+      if (options.unreadableIntent) throw new Error('unreadable intent')
+      return options.imageMode ? { recovery: options.imageMode, requestId: 'original' } : null
+    },
+    updateLaunchContextPath: () => '/context.json',
+    existsSync: () => options.hasInstalledContext === true,
+    confirmImageRetirement: async (target: string) => {
+      actions.push(`confirm-retirement:${target}`)
+      return options.confirmRetirement === true
+    },
+    performUpdateRepair: async (
+      target: string,
+      mode: string,
+      _selection: unknown,
+      requestId?: string,
+      automatic?: boolean
+    ) => {
+      actions.push(
+        [`repair:${target}`, mode, requestId, automatic ? 'automatic' : undefined]
+          .filter(Boolean)
+          .join(':')
+      )
+      if (options.error === 'repair') throw new Error('uncertain')
+    },
+    reportImageRepairFailure: async () => {
+      actions.push('offer-report')
+    },
+    clientVersion: () => '0.4.0',
     process: {
       platform,
       resourcesPath: '/fixture.app/Contents/Resources',
@@ -100,6 +135,7 @@ async function launch(
     },
     app: {
       isPackaged: true,
+      getVersion: () => '0.4.0',
       commandLine: {},
       getPath: () => '/fixture.app/Contents/MacOS/App',
       once: () => undefined,
@@ -184,7 +220,7 @@ async function launch(
     Date,
   }
   runInNewContext(
-    ts.transpileModule(entry + '\n' + terminal, {
+    ts.transpileModule(declaration('pendingImageRepair') + '\n' + entry + '\n' + terminal, {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
     }).outputText,
     scope
@@ -192,6 +228,68 @@ async function launch(
   await new Promise<void>((resolve) => setImmediate(resolve))
   return { actions, scope }
 }
+
+test('opening the image automatically repairs a leftover installed context before profile startup', async () => {
+  const imageTarget = '/Applications/ScholarSeed.app'
+  const current = await launch({ imageTarget, hasInstalledContext: true })
+  assert.deepEqual(current.actions, [`repair:${imageTarget}:orphan:automatic`])
+  assert.equal(current.scope.startupAdmissionResolved, false)
+})
+
+test('image recovery resumes the original orphan request even after its context was detached', async () => {
+  const imageTarget = '/Applications/ScholarSeed.app'
+  const current = await launch({ imageTarget, imageMode: 'orphan' })
+  assert.deepEqual(current.actions, [`repair:${imageTarget}:orphan:original:automatic`])
+})
+
+test('an existing retirement requires confirmation and resumes only its original request', async () => {
+  const imageTarget = '/Applications/ScholarSeed.app'
+  const resumed = await launch({
+    imageTarget,
+    imageMode: 'retire',
+    confirmRetirement: true,
+  })
+  assert.deepEqual(resumed.actions, [
+    `confirm-retirement:${imageTarget}`,
+    `repair:${imageTarget}:retire:original`,
+  ])
+  const declined = await launch({ imageTarget, imageMode: 'retire' })
+  assert.deepEqual(declined.actions, [`confirm-retirement:${imageTarget}`, 'exit:0'])
+})
+
+test('a refused orphan resume offers a report and exits before profile startup', async () => {
+  const imageTarget = '/Applications/ScholarSeed.app'
+  const failed = await launch({ imageTarget, imageMode: 'orphan', error: 'repair' })
+  assert.deepEqual(failed.actions, [
+    `repair:${imageTarget}:orphan:original:automatic`,
+    'offer-report',
+    'exit:1',
+  ])
+  assert.equal(failed.scope.startupAdmissionResolved, false)
+})
+
+test('an unreadable recovery intent goes directly to the report even when an installed context exists', async () => {
+  const imageTarget = '/Applications/ScholarSeed.app'
+  const failed = await launch({ imageTarget, unreadableIntent: true, hasInstalledContext: true })
+  assert.deepEqual(failed.actions, ['offer-report', 'exit:1'])
+  assert.equal(failed.scope.startupAdmissionResolved, false)
+})
+
+test('an ordinary installed launch and an image with no pending recovery use standard admission', async () => {
+  for (const options of [
+    { hasInstalledContext: true },
+    { imageTarget: '/Applications/ScholarSeed.app' },
+  ]) {
+    const current = await launch(options)
+    assert.deepEqual(current.actions.slice(0, 4), [
+      'observe',
+      'select',
+      'admission:/default:false',
+      'reclamation',
+    ])
+    assert.equal(current.scope.startupAdmissionResolved, true)
+  }
+})
 
 for (const error of ['observe', 'restore', 'select']) {
   test(`actual entry shows isolated recovery when ${error} fails before admission completes`, async () => {

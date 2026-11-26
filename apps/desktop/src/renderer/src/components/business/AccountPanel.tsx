@@ -124,7 +124,7 @@ import type { AccountSettingsPage } from '../../store'
 import type { BrowserSettingsSection } from '../../../../navigation'
 import { useApp } from '../../store'
 import { PREPARATION_SUPERSEDED_ERROR } from '../../preparation'
-import { UpdateAction } from './UpdateAction'
+import { UpdateAction, UpdateRecoveryFeedback } from './UpdateAction'
 import { PreviewUpdates } from '../../features/updates/Preview'
 import {
   isPreviewUpdateChannel,
@@ -148,6 +148,7 @@ import {
   formatInstallerSize,
   releaseNotesOf,
   updateActionOf,
+  updateDisplayPhase,
   updateFailureOf,
   updateFailureText,
   updateRestartLabelKey,
@@ -821,7 +822,7 @@ function AboutPage(): React.JSX.Element {
   }
   const manualUrl = `${siteBase}${MANUAL_PAGE_PATH}`
   const siteLabel = siteHostLabel(siteBase)
-  const phase = update?.phase ?? 'idle'
+  const phase = updateDisplayPhase(update)
   const candidate = update?.candidate
   const notes = releaseNotesOf(candidate, i18n.resolvedLanguage || i18n.language)
   const candidateVersionLabel = updateCandidateKey(candidate) ?? ''
@@ -856,7 +857,7 @@ function AboutPage(): React.JSX.Element {
             {update.resumable ? t('update.failedRetained') : t('update.failedDiscarded')}
           </span>
         )}
-      {phase === 'ready' && (
+      {phase === 'ready' && action === 'install' && (
         <span className={ABOUT_ROW_DESCRIPTION_CLASS_NAME}>{t('update.installRetryHint')}</span>
       )}
     </>
@@ -904,7 +905,11 @@ function AboutPage(): React.JSX.Element {
     case 'installing':
       versionSub = (
         <span className={ABOUT_ROW_DESCRIPTION_CLASS_NAME} data-testid="version-status">
-          {update?.installStage === 'copying' ? t('update.preparingApp') : t('update.installing')}
+          {update?.errorFallback === 'activation_pending'
+            ? accountUpdateText('update.activationPending')
+            : update?.installStage === 'copying'
+              ? t('update.preparingApp')
+              : t('update.installing')}
         </span>
       )
       break
@@ -993,6 +998,8 @@ function AboutPage(): React.JSX.Element {
     )
   } else if (phase === 'verifying' || phase === 'installing' || phase === 'restarting') {
     versionControl = <Spinner size="sm" />
+  } else if (failure?.fallback === 'activation_recovery_required') {
+    versionControl = <UpdateRecoveryFeedback size="sm" />
   } else if (action !== 'none') {
     let actionLabel: string = t('update.check')
     let actionTestId = 'version-check'

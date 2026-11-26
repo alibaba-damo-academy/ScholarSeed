@@ -7,9 +7,12 @@ static NSUInteger RemoveCalls;
 static BOOL UseFixtureJobs;
 static BOOL AuthorizeFixtureParking;
 static NSArray *FixtureJobs;
+static NSArray *FixtureSystemJobs;
+static BOOL UseOrphanProof;
+static NSArray *JobsAfterArchive;
 static CFArrayRef FixtureAllJobs(CFStringRef domain) {
   if (UseFixtureJobs)
-    return CFBridgingRetain(CFEqual(domain, kSMDomainUserLaunchd) ? FixtureJobs : @[]);
+    return CFBridgingRetain(CFEqual(domain, kSMDomainUserLaunchd) ? FixtureJobs : (FixtureSystemJobs ?: @[]));
   return SMCopyAllJobDictionaries(domain);
 }
 static Boolean FixtureRemoveJob(CFStringRef domain, CFStringRef label, AuthorizationRef authorization, Boolean wait, CFErrorRef *error) {
@@ -25,9 +28,20 @@ static BOOL FixtureVerifyRequest(NSDictionary *request, NSURL *state, NSString *
   if (!AuthorizeFixtureParking) return SSVerifySuccession(request, state, label, rollbackKey, error);
   return ![request[@"installationAuthorized"] boolValue] && ![request[@"launchAfterInstallation"] boolValue];
 }
+static NSDictionary *FixtureOrphanSnapshot(NSURL *source, NSURL *target, NSDictionary *binding, NSURL *state,
+    NSDictionary *expected, SSPreparationActivity (^activity)(void), NSError **error) {
+  return UseOrphanProof ? @{@"binding":binding} : SSPreparationOrphanSnapshot(source, target, binding, state, expected, activity, error);
+}
+static BOOL FixtureArchive(NSDictionary *proof, NSError **error) {
+  if (!UseOrphanProof) return SSPreparationArchiveSnapshot(proof, error);
+  if (JobsAfterArchive) FixtureJobs = JobsAfterArchive;
+  return YES;
+}
 #define SMCopyAllJobDictionaries FixtureAllJobs
 #define SMJobRemove FixtureRemoveJob
 #define SSVerifySuccession FixtureVerifyRequest
+#define SSPreparationOrphanSnapshot FixtureOrphanSnapshot
+#define SSPreparationArchiveSnapshot FixtureArchive
 #import "parking.h"
 #include <assert.h>
 
@@ -130,7 +144,54 @@ int main(int argc, const char **argv) {
     assert([parked[@"binding"] isEqual:binding]);
     assert(prepared[@"journal"] != nil);
     assert(SSParkRequestJob(config, bundle, &parked, &prepared, NULL) && RemoveCalls == 1);
-    NSLog(@"automatic parking checks passed=10; the matching user job was removed only in the fixture");
+    NSDictionary *idleJob = @{@"Label":label, @"ProgramArguments":@[installedHelper, label, state]};
+    NSString *sibling = [bundle stringByAppendingString:@".ShipIt"];
+    BOOL (^valid)(NSError **) = ^BOOL(NSError **failure) { (void)failure; return YES; };
+    BOOL (^invalid)(NSError **) = ^BOOL(NSError **failure) { return SSObservationFail(failure, ESTALE); };
+    FixtureJobs = @[idleJob];
+    assert(!SSParkRestoredJob(bundle, config, YES, invalid, NULL) && RemoveCalls == 1);
+    assert(!SSParkRestoredJob(bundle, config, NO, valid, NULL) && RemoveCalls == 1);
+    FixtureJobs = @[@{@"Label":label, @"ProgramArguments":idleJob[@"ProgramArguments"], @"PID":@(getpid())}];
+    assert(!SSParkRestoredJob(bundle, config, YES, valid, NULL) && RemoveCalls == 1);
+    FixtureJobs = @[idleJob, @{@"Label":sibling}];
+    assert(!SSParkRestoredJob(bundle, config, YES, valid, NULL) && RemoveCalls == 1);
+    FixtureJobs = @[idleJob];
+    FixtureSystemJobs = @[@{@"Label":label}];
+    assert(!SSParkRestoredJob(bundle, config, YES, valid, NULL) && RemoveCalls == 1);
+    FixtureSystemJobs = @[];
+    assert(SSParkRestoredJob(bundle, config, YES, valid, NULL) && RemoveCalls == 2);
+    assert(SSParkRestoredJob(bundle, config, NO, valid, NULL) && RemoveCalls == 2);
+    NSMutableDictionary *automatic = [config mutableCopy];
+    automatic[@"mode"] = @"orphan";
+    automatic[@"automatic"] = @YES;
+    for (id pid in @[@(getpid()), @(-1), @"0", @NO]) {
+      FixtureJobs = @[@{@"Label":label, @"ProgramArguments":idleJob[@"ProgramArguments"], @"PID":pid}];
+      error = nil;
+      assert(!SSParkSuccession(automatic, &error) && error.code == EBUSY && RemoveCalls == 2);
+    }
+    FixtureJobs = @[@{@"Label":sibling}];
+    assert(!SSParkSuccession(automatic, NULL) && RemoveCalls == 2);
+    FixtureJobs = @[];
+    for (NSString *conflict in @[label, sibling]) {
+      FixtureSystemJobs = @[@{@"Label":conflict}];
+      assert(!SSParkSuccession(automatic, NULL) && RemoveCalls == 2);
+    }
+    FixtureSystemJobs = @[];
+    FixtureJobs = nil;
+    assert(!SSParkSuccession(automatic, NULL) && RemoveCalls == 2);
+    FixtureJobs = @[];
+    assert(SSParkSuccession(automatic, NULL) && RemoveCalls == 2);
+    UseOrphanProof = YES;
+    FixtureJobs = @[idleJob];
+    JobsAfterArchive = @[@{@"Label":label, @"ProgramArguments":idleJob[@"ProgramArguments"], @"PID":@(getpid())}];
+    assert(!SSParkSuccession(automatic, NULL) && RemoveCalls == 2);
+    JobsAfterArchive = @[idleJob, @{@"Label":sibling}];
+    FixtureJobs = @[idleJob];
+    assert(!SSParkSuccession(automatic, NULL) && RemoveCalls == 2);
+    JobsAfterArchive = nil;
+    FixtureJobs = @[idleJob];
+    assert(SSParkSuccession(automatic, NULL) && RemoveCalls == 3 && FixtureJobs.count == 0);
+    NSLog(@"automatic parking accepted the exact dormant fixture and refused conflicting or active jobs");
   }
   return 0;
 }
