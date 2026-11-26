@@ -24,12 +24,11 @@ const plugin: Plugin = {
       const localization = createLocalization('en', resources, {report: () => undefined})
       const componentId = new URLSearchParams(location.search).get('component') ?? 'composer'
       createRoot(document.getElementById('root')).render(
-        <I18nextProvider i18n={localization}><TooltipProvider>
-          <Showcase componentId={componentId} title="Preview" description="Component purpose" code="sample"
-            sample={<Input aria-label="Draft" defaultValue="Keep this draft" />}>
-            <div>Usage examples remain below</div>
-          </Showcase>
-        </TooltipProvider></I18nextProvider>)
+        React.createElement(I18nextProvider, {i18n:localization},
+          React.createElement(TooltipProvider, null,
+            React.createElement(Showcase, {componentId, title:'Preview', description:'Component purpose', code:'sample',
+              sample:React.createElement(Input, {'aria-label':'Draft', defaultValue:'Keep this draft'})},
+              React.createElement('div', null, 'Usage examples remain below')))))
     `
   },
   configureServer(server) {
@@ -59,7 +58,7 @@ test(
     for (const component of ['composer', 'conversation-plan', 'project-form']) {
       await page.goto(new URL(`/showcase-layout.html?component=${component}`, fixture.url).href)
       await page.getByRole('textbox', { name: 'Draft', exact: true }).fill('Edited draft')
-      for (const width of [1200, 800, 799]) {
+      for (const width of component === 'composer' ? [1200, 800, 772, 480] : [1200, 800, 799]) {
         await page.locator('#root').evaluate((element, width) => {
           element.style.width = `${width}px`
         }, width)
@@ -87,7 +86,11 @@ test(
         assert.equal(geometry.gap, '12px')
         assert.equal(geometry.radius, '12px')
         assert.ok(geometry.height >= 240)
-        if (width >= 800) {
+        if (component === 'composer' && width >= 500) {
+          assert.equal(geometry.top, geometry.stageTop)
+          assert.ok(Math.abs(geometry.headerWidth - geometry.stageWidth) < 1)
+          assert.ok(Math.abs(geometry.stageLeft - geometry.left - geometry.headerWidth - 20) < 1)
+        } else if (component !== 'composer' && width >= 800) {
           assert.equal(geometry.top, geometry.stageTop)
           assert.ok(geometry.headerWidth >= 280)
           assert.ok(geometry.stageWidth >= 480)
