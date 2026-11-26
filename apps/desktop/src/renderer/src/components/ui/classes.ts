@@ -70,7 +70,7 @@ export type LabelVariant = 'form' | 'display'
 /** Shared search surface used by project search and command examples. */
 export const searchPanelClassName =
   'flex flex-col gap-[var(--space-4)] w-[var(--global-search-panel-width)] max-h-[var(--global-search-panel-max-height)] pb-[var(--space-3)] border border-[var(--border-default)] rounded-[var(--radius-8)] bg-[var(--bg-white-default)] shadow-[var(--global-search-panel-shadow)]'
-export type AvatarSize = ComponentSize | 'xs' | 'xl'
+export type AvatarSize = ComponentSize | 'xs' | 'xl' | 'xxl'
 export type LoadingOverlayTone = 'default' | 'muted'
 export type PaginationItem = number | 'ellipsis-left' | 'ellipsis-right'
 export type RadioGroupOrientation = 'horizontal' | 'vertical'
@@ -273,6 +273,7 @@ const AVATAR_SIZE_CLASS_NAMES: Record<AvatarSize, string> = {
   md: 'size-[var(--avatar-size-md)] text-[length:var(--font-body-lv1)]',
   lg: 'size-[var(--avatar-size-lg)] text-[length:var(--font-body-lv2)]',
   xl: 'size-[var(--avatar-size-xl)] text-[length:var(--font-body-lv2)]',
+  xxl: 'size-[var(--avatar-size-xxl)] text-[length:var(--font-body-lv2)]',
 }
 const SPINNER_BASE_CLASS_NAME =
   '![display:inline-block] [border:var(--border-width-2)_solid_var(--other-overlay-2)] ![border-top-color:currentColor] [border-radius:var(--radius-circle)] animate-[vds-spin_0.8s_linear_infinite]'

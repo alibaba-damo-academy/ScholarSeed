@@ -1,3 +1,4 @@
+import { sizeOptions } from './Sizes'
 import { useState, type ReactNode } from 'react'
 import { Check, CircleAlert, Clock3, Info, LoaderCircle, Sparkles } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -166,10 +167,7 @@ export function MarkScenes({
             <ExampleChoice
               label={t('displayRevision.size')}
               value={size}
-              options={[
-                { value: 'sm', label: t('displayRevision.small') },
-                { value: 'md', label: t('displayRevision.medium') },
-              ]}
+              options={sizeOptions(t, 'mark', ['sm', 'md'])}
               onChange={(value) => setSize(value === 'sm' ? 'sm' : 'md')}
             />
             {kind === 'badge' ? (

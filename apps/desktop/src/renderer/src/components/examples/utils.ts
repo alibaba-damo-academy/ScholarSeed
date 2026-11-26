@@ -1,3 +1,5 @@
+import type { ConvItem } from '../../model'
+
 const MATERIAL_FINALIZATIONS_ROUTE = '/api/resource/finalizations'
 
 type PreviewFetchTarget = { fetch: typeof fetch }
@@ -50,9 +52,26 @@ export function materialSessionRead(
   url: URL,
   method: string,
   project: { id: string; path: string },
-  session: string
+  session: string,
+  conversation: readonly ConvItem[] = []
 ): Response | null {
   if (method !== 'GET' || !session) return null
+  const answer = conversation.find(
+    (item) =>
+      item.kind === 'agent' &&
+      item.turnId &&
+      url.pathname ===
+        `/api/assistant/sessions/${encodeURIComponent(session)}/turns/${encodeURIComponent(item.turnId)}/sources`
+  )
+  if (answer?.kind === 'agent')
+    return new Response(
+      JSON.stringify({
+        sources: [],
+        markdown: answer.text,
+        answer_id: answer.itemId,
+      }),
+      { headers: { 'content-type': 'application/json' } }
+    )
   if (url.pathname === `/api/serve/sessions/${encodeURIComponent(session)}/runtime/reconfigure`)
     return new Response(null, { status: 204 })
   if (

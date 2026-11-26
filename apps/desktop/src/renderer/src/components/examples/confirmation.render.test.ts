@@ -835,7 +835,7 @@ test(
     const reset = page.getByRole('button', { name: '重置', exact: true })
     for (const control of [dimensions, state, reset])
       assert.equal((await control.boundingBox())?.height, 28)
-    await dimensions.getByRole('tab', { name: '小号', exact: true }).click()
+    await dimensions.getByRole('tab', { name: 'M', exact: true }).click()
     await state.click()
     await page.getByRole('option', { name: '禁用', exact: true }).click()
     await expect(card.getByRole('button', { name: '保存修改', exact: true })).toBeDisabled()
