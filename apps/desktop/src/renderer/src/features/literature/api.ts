@@ -2,6 +2,7 @@ import type { GenerationPreviewData } from '../../api'
 import type {
   ApiFailure,
   ConversationSearchResult,
+  LiteratureAttachmentSummary,
   LiteratureCounts,
   LiteratureDetail,
   LiteratureFacets,
@@ -18,6 +19,7 @@ import type {
   LiteratureUpdate,
   ResultLibraryState,
 } from '../../contracts/literature'
+import type { LiteratureDocumentSource } from '../../contracts/workbench'
 import type { PaperMetaPayload, PaperMetaQuery } from './metadata'
 import type { HotList, HotPaperDetail } from './hotpapers'
 import type { InsightRequest } from './insights'
@@ -204,8 +206,10 @@ export async function createLiteratureSearch(
   return payload.task
 }
 
-export async function listLiteratureSearches(): Promise<LiteratureSearchTask[]> {
-  const payload = await searchRequest<{ items: LiteratureSearchTask[] }>()
+export async function listLiteratureSearches(
+  signal?: AbortSignal
+): Promise<LiteratureSearchTask[]> {
+  const payload = await searchRequest<{ items: LiteratureSearchTask[] }>('', { signal })
   return payload.items
 }
 
@@ -353,7 +357,11 @@ export async function listAllLiteratures(
   }
 }
 export const getLiterature = (id: string, projectId?: string): Promise<LiteratureDetail> =>
-  request(`/literatures/${encodeURIComponent(id)}`, { cache: 'no-store' }, { project_id: projectId })
+  request(
+    `/literatures/${encodeURIComponent(id)}`,
+    { cache: 'no-store' },
+    { project_id: projectId }
+  )
 export const updateLiterature = (
   id: string,
   update: LiteratureUpdate,
@@ -369,11 +377,12 @@ export const fetchArxivFulltext = (id: string): Promise<LiteratureDetail> =>
 export const uploadLiteratureAttachment = (
   id: string,
   file: File,
-  primary = false
+  primary = false,
+  version = false
 ): Promise<unknown> => {
   const body = new FormData()
   body.append('file', file, file.name)
-  return request(`/literatures/${encodeURIComponent(id)}/attachments?primary=${String(primary)}`, {
+  return request(`/literatures/${encodeURIComponent(id)}/attachments?primary=${String(primary)}&version=${String(version)}`, {
     method: 'POST',
     body,
   })
@@ -1190,3 +1199,73 @@ export async function attachHeldFulltext(
   }
   return outcome
 }
+
+export interface LiteratureVersionPassage {
+  page: number
+  text: string
+  segments?: readonly { page: number; text: string }[]
+}
+
+export interface LiteratureVersionPreviewPoint {
+  title: string
+  sentences: string[]
+  category?: 'method' | 'result' | 'conclusion'
+  sources?: {
+    original: LiteratureVersionPassage | null
+    updated: LiteratureVersionPassage | null
+  }
+}
+
+export interface LiteratureVersionPreview {
+  state: 'unavailable' | 'unchanged' | 'changed'
+  impact: 'core' | 'extension' | 'uncertain'
+  change: 'core' | 'case_with_appendix' | 'case' | 'topic' | 'unclear'
+  topic: string
+  sections?: LiteratureVersionPreviewPoint[]
+  revisions?: { original: string; updated: string }
+  preview?: string
+  saved?: boolean
+}
+
+export function literatureDocumentSource(
+  literatureId: string,
+  attachment: LiteratureAttachmentSummary
+): LiteratureDocumentSource {
+  return {
+    kind: 'literature',
+    literatureId,
+    attachmentId: attachment.id,
+    recordTarget: attachment.record_target,
+    path: attachment.name,
+    mediaType: attachment.media_type,
+  }
+}
+
+export type LiteratureVersionLanguage = 'zh' | 'en'
+
+const versionPath = (item: string, ...parts: string[]): string =>
+  `/literatures/${encodeURIComponent(item)}/versions/${parts.map(encodeURIComponent).join('/')}`
+
+export const activateLiteratureVersion = (item: string, target: string): Promise<void> =>
+  request(versionPath(item, target, 'activate'), { method: 'POST' })
+
+export const compareLiteratureVersion = (
+  item: string, source: string, target: string, language: LiteratureVersionLanguage, regenerate = false
+): Promise<LiteratureVersionPreview> => request(versionPath(item, source, target, 'preview'), {
+  method: 'POST',
+  body: JSON.stringify({ language, regenerate }),
+})
+
+export const getSavedLiteratureVersionPreview = (
+  item: string, source: string, target: string, language: LiteratureVersionLanguage
+): Promise<LiteratureVersionPreview | null> => request(
+  `${versionPath(item, source, target, 'saved-preview')}?${new URLSearchParams({ language })}`,
+  { cache: 'no-store' },
+)
+
+export const checkLiteratureVersions = (item: string): Promise<{
+  state: 'unsupported' | 'cached' | 'unavailable' | 'unchanged' | 'found'
+}> => request(versionPath(item, 'check'), { method: 'POST' })
+
+export const downloadLiteratureVersion = (item: string, target: string): Promise<void> =>
+  request(versionPath(item, target, 'download'), { method: 'POST' })

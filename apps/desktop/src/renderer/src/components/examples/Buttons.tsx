@@ -9,12 +9,18 @@ import {
   SelectValue,
   SelectContent,
   SelectItem,
-  Switch,
-  Label,
   type ButtonSize,
   type ButtonVariant,
 } from '../ui'
-import { Scene, instanceCode, type SceneReference } from './Scene'
+import { instanceCode, type SceneReference } from './Scene'
+import {
+  bilingualTitle,
+  ExampleCategories,
+  ExampleChoice,
+  ExampleCompositions,
+  ExampleControls,
+  ExampleGrid,
+} from './Example'
 
 const BUTTON_LABELS = {
   primary: 'buttonPreview.labels.primary',
@@ -86,6 +92,51 @@ const APPEARANCE: Record<ButtonScene, ButtonVariant> = {
   navigation: 'primary',
 }
 
+const BUTTON_PAIRS = [
+  {
+    id: 'primarySecondary',
+    nameKey: 'detail.combinationNames.primarySecondary',
+    usageKey: 'detail.combinationUsage.primarySecondary',
+    variants: ['secondary', 'primary'],
+    labels: ['detail.save', 'detail.submit'],
+  },
+  {
+    id: 'normalPrimary',
+    nameKey: 'detail.combinationNames.normalPrimary',
+    usageKey: 'detail.combinationUsage.normalPrimary',
+    variants: ['tertiary', 'primary'],
+    labels: ['detail.download', 'detail.newProject'],
+  },
+  {
+    id: 'ghostPrimary',
+    nameKey: 'detail.combinationNames.ghostPrimary',
+    usageKey: 'detail.combinationUsage.ghostPrimary',
+    variants: ['ghost', 'primary'],
+    labels: ['detail.cancel', 'detail.confirm'],
+  },
+  {
+    id: 'dangerPair',
+    nameKey: 'detail.combinationNames.dangerPair',
+    usageKey: 'detail.combinationUsage.dangerPair',
+    variants: ['outline', 'destructive'],
+    labels: ['detail.cancel', 'detail.delete'],
+  },
+] as const
+
+export function ButtonPair({ id }: { id: (typeof BUTTON_PAIRS)[number]['id'] }): ReactNode {
+  const { t } = useTranslation('examples')
+  const pair = BUTTON_PAIRS.find((pair) => pair.id === id)!
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-[var(--vds-space-2)]">
+      {pair.variants.map((variant, index) => (
+        <Button key={variant} variant={variant}>
+          {t(pair.labels[index])}
+        </Button>
+      ))}
+    </div>
+  )
+}
+
 export function ButtonSample({
   scene = 'primary',
   size = 'standard',
@@ -150,16 +201,12 @@ export function ButtonSample({
           </span>
         </Button>
       ) : scene === 'navigation' ? (
-        <>
-          <Button {...props} className="max-w-[220px]">
-            {t('elements.long')}
-          </Button>
-          <NavigationButton
-            disabled={state === 'disabled'}
-            className="w-[var(--vds-project-selector-width)]"
-            label={t('elements.long')}
-          />
-        </>
+        <NavigationButton
+          disabled={state === 'disabled'}
+          className="w-[var(--vds-project-selector-width)]"
+          label={t('elements.long')}
+          title={t('elements.long')}
+        />
       ) : (
         <Button {...props} variant={APPEARANCE[scene]}>
           {label}
@@ -171,69 +218,53 @@ export function ButtonSample({
 
 export function ButtonScenes({ reference }: { reference?: SceneReference }): ReactNode {
   const { t } = useTranslation('examples')
-  const [scene, setScene] = useState<ButtonScene>('primary')
+  const [dimension, setDimension] = useState('appearance')
   const [size, setSize] = useState<PreviewSize>('standard')
   const [state, setState] = useState<ButtonState>('normal')
-  const [withIcon, setWithIcon] = useState(false)
-  const states =
-    scene === 'navigation'
-      ? (['normal', 'disabled'] as const)
-      : (['normal', 'disabled', 'loading'] as const)
+  const [revision, setRevision] = useState(0)
+  const appearances = VARIANTS.slice(0, 7)
+  const content = [
+    { id: 'text', scene: 'primary', withIcon: false, labelKey: 'buttonPreview.labels.text' },
+    { id: 'iconText', scene: 'primary', withIcon: true, labelKey: 'buttonPreview.labels.iconText' },
+    { id: 'navigation', scene: 'navigation', withIcon: false, labelKey: BUTTON_LABELS.navigation },
+  ] as const
+  const variants =
+    dimension === 'appearance'
+      ? appearances.map((scene) => ({
+          id: scene,
+          scene,
+          withIcon: false,
+          labelKey: BUTTON_LABELS[scene],
+        }))
+      : content
   return (
-    <Scene
-      tabsInHeader
-      controls={
-        <div
-          role="group"
-          aria-label={t('buttonPreview.variants')}
-          className="flex flex-wrap gap-[var(--vds-space-2)]"
+    <div className="grid min-w-0 gap-[var(--vds-space-5)]">
+      <ExampleCategories
+        label={t('detail.classification')}
+        value={dimension}
+        onChange={setDimension}
+        options={[
+          { value: 'appearance', label: t('detail.appearance') },
+          { value: 'content', label: t('detail.content') },
+        ]}
+      >
+        <ExampleControls
+          onReset={() => {
+            setSize('standard')
+            setState('normal')
+            setRevision((value) => value + 1)
+          }}
         >
-          {VARIANTS.map((value) => (
-            <Button
-              key={value}
-              size="sm"
-              variant={value === scene ? 'primary' : 'outline'}
-              aria-pressed={value === scene}
-              onClick={() => {
-                setScene(value)
-                setState('normal')
-              }}
-            >
-              {t(BUTTON_LABELS[value])}
-            </Button>
-          ))}
-        </div>
-      }
-      options={
-        <div
-          className="flex flex-wrap items-end gap-[var(--vds-space-4)]"
-          data-testid="button-options"
-        >
-          {scene !== 'multiline' && scene !== 'dropzone' && (
-            <div className="grid gap-[var(--vds-space-2)]">
-              <Label>{t('buttonPreview.controls.size')}</Label>
-              <Select
-                value={size}
-                onValueChange={(value) =>
-                  setSize(SIZES.find((item) => item === value) ?? 'standard')
-                }
-              >
-                <SelectTrigger aria-label={t('buttonPreview.controls.size')}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {SIZES.map((value) => (
-                    <SelectItem key={value} value={value}>
-                      {t(BUTTON_SIZES[value])}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-          <div className="grid gap-[var(--vds-space-2)]">
-            <Label>{t('buttonPreview.controls.state')}</Label>
+          <ExampleChoice
+            label={t('buttonPreview.controls.size')}
+            value={size}
+            options={SIZES.map((value) => ({ value, label: t(BUTTON_SIZES[value]) }))}
+            onChange={(value) => setSize(SIZES.find((item) => item === value) ?? 'standard')}
+          />
+          <div className="flex items-center gap-[var(--vds-space-2)]">
+            <span>{t('buttonPreview.controls.state')}</span>
             <Select
+              size="sm"
               value={state}
               onValueChange={(value) =>
                 setState(value === 'disabled' || value === 'loading' ? value : 'normal')
@@ -243,39 +274,65 @@ export function ButtonScenes({ reference }: { reference?: SceneReference }): Rea
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {states.map((value) => (
+                {Object.entries(BUTTON_STATES).map(([value, key]) => (
                   <SelectItem key={value} value={value}>
-                    {t(BUTTON_STATES[value])}
+                    {t(key)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
-          {scene !== 'icon' && scene !== 'navigation' && (
-            <Label className="flex items-center gap-[var(--vds-space-2)]">
-              <Switch
-                checked={withIcon}
-                onCheckedChange={setWithIcon}
-                aria-label={t('buttonPreview.controls.icon')}
-              />
-              {t('buttonPreview.controls.icon')}
-            </Label>
-          )}
-        </div>
-      }
-      description={t(BUTTON_DESCRIPTIONS[scene])}
-      label={t(BUTTON_LABELS[scene])}
-      code={instanceCode('ButtonSample', './Buttons', { scene, size, state, withIcon })}
-      reference={reference}
-      onReset={() => {
-        setSize('standard')
-        setState('normal')
-        setWithIcon(false)
-      }}
-      testId="button-variant-stage"
-      stageClassName="!min-h-80"
-    >
-      <ButtonSample scene={scene} size={size} state={state} withIcon={withIcon} />
-    </Scene>
+        </ExampleControls>
+        <ExampleGrid
+          examples={variants.map((item) => {
+            const scene = item.scene as ButtonScene
+            const actualState = scene === 'navigation' && state === 'loading' ? 'normal' : state
+            const title = bilingualTitle(t(item.labelKey), t(item.labelKey, { lng: 'en' }))
+            const code = instanceCode('ButtonSample', './Buttons', {
+              scene,
+              size,
+              state: actualState,
+              withIcon: item.withIcon,
+            })
+            return {
+              id: item.id,
+              title,
+              description: t(
+                item.id === 'text'
+                  ? 'buttonPreview.descriptions.text'
+                  : item.id === 'iconText'
+                    ? 'buttonPreview.descriptions.iconText'
+                    : BUTTON_DESCRIPTIONS[scene]
+              ),
+              code,
+              reference: reference?.(() => [title], code),
+              preview: (
+                <ButtonSample
+                  key={revision}
+                  scene={scene}
+                  size={size}
+                  state={actualState}
+                  withIcon={item.withIcon}
+                />
+              ),
+            }
+          })}
+        />
+      </ExampleCategories>
+      <ExampleCompositions
+        examples={BUTTON_PAIRS.map((pair) => {
+          const title = t(pair.nameKey)
+          const code = instanceCode('ButtonPair', './Buttons', { id: pair.id })
+          return {
+            id: pair.id,
+            title,
+            description: t(pair.usageKey),
+            code,
+            reference: reference?.(() => [title], code),
+            preview: <ButtonPair id={pair.id} />,
+          }
+        })}
+      />
+    </div>
   )
 }

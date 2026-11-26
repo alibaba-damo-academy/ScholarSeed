@@ -1,5 +1,5 @@
 import React, { useLayoutEffect } from 'react'
-import { FileText, Info } from 'lucide-react'
+import { FileText, Info, List } from 'lucide-react'
 
 import { useApp } from '../../store'
 import { catalogue, useCatalogue } from './catalog'
@@ -35,6 +35,8 @@ import {
 } from './ReaderInformation'
 import { LITERATURE_NOTES_PANEL_ID, literatureIdFromDocument } from './note'
 import { reviewSupersessionKey, searchSupersessionKey } from './projection'
+import { VersionComparisonPanel, VersionComparisonTitle } from './ComparisonReader'
+import { matchesVersionComparison, VERSION_COMPARISON_PANEL } from './placement'
 
 function LiteratureOverview(): React.JSX.Element {
   return <LiteratureList />
@@ -149,6 +151,16 @@ export function literatureFeature(): FeatureModule {
       },
     ],
     documentPanels: [
+      {
+        id: VERSION_COMPARISON_PANEL,
+        label: (i18n) => i18n.getFixedT(null, 'literature')('versions.comparison.points'),
+        title: <VersionComparisonTitle />,
+        placement: 'viewer',
+        floating: true,
+        icon: <List size={16} />,
+        matches: matchesVersionComparison,
+        render: (context) => <VersionComparisonPanel key={context.tabId} context={context} />,
+      },
       {
         id: LITERATURE_INFORMATION_PANEL_ID,
         label: (i18n) => i18n.getFixedT(null, 'literature')('information.title'),

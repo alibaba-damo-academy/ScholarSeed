@@ -1,49 +1,80 @@
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { ParseKeys } from 'i18next'
 import {
   Badge,
   BadgeDot,
   Tag,
-  Label,
   Select,
   SelectTrigger,
   SelectValue,
   SelectContent,
   SelectItem,
-  type BadgeVariantsOptions,
   type TagTone,
 } from '../ui'
-import { AtomicScenes, type AtomicVariant } from './Atomic'
-import type { SceneReference } from './Scene'
-import source from './Marks.tsx?raw'
+import { ExampleChoice, ExampleControls, ExampleGrid } from './Example'
+import { instanceCode, type SceneReference } from './Scene'
 
-function Choice({
-  label,
-  value,
-  options,
-  onChange,
+const APPEARANCES = ['default', 'secondary', 'outline', 'destructive'] as const
+type Appearance = (typeof APPEARANCES)[number]
+const TONES = ['brand', 'success', 'warning', 'danger', 'neutral'] as const
+const LABELS = {
+  default: 'elements.badgeDefault',
+  secondary: 'elements.badgeSecondary',
+  outline: 'elements.badgeOutline',
+  destructive: 'elements.important',
+  brand: 'elements.brand',
+  success: 'elements.success',
+  warning: 'elements.caution',
+  danger: 'elements.error',
+  neutral: 'elements.badgeDefault',
+} as const
+
+export function MarkSample({
+  kind,
+  variant,
+  appearance = 'default',
+  tone = 'brand',
+  size = 'default',
+  dot = 'danger',
 }: {
-  label: string
-  value: string
-  options: { value: string; label: string }[]
-  onChange: (value: string) => void
+  kind: 'tag' | 'badge'
+  variant: number
+  appearance?: Appearance
+  tone?: TagTone
+  size?: 'small' | 'default'
+  dot?: 'danger' | 'neutral'
 }): ReactNode {
+  const { t } = useTranslation('examples')
+  const [visible, setVisible] = useState(true)
+  const label = t(
+    variant === 4 ? (kind === 'tag' ? 'elements.truncated' : 'elements.longTag') : 'elements.tagOne'
+  )
+  if (kind === 'badge' && variant === 2)
+    return <BadgeDot tone={dot} role="img" aria-label={t(LABELS[dot])} />
+  if (!visible) return null
+  if (kind === 'tag')
+    return (
+      <Tag
+        variant={variant === 0 ? appearance : undefined}
+        tone={variant === 1 ? tone : variant === 3 ? 'neutral' : undefined}
+        size={variant === 3 ? 'tab' : size}
+        onClose={variant === 2 || variant === 3 ? () => setVisible(false) : undefined}
+        className={variant === 4 ? 'max-w-full' : undefined}
+      >
+        {variant === 0 ? t('elements.badgeDefault') : label}
+      </Tag>
+    )
   return (
-    <div className="grid w-fit gap-[var(--vds-space-2)]">
-      <Label>{label}</Label>
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger className="!w-auto !min-w-0" aria-label={label}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent sizing="content">
-          {options.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
+    <Badge
+      variant={variant === 0 ? appearance : variant === 3 ? 'outline' : undefined}
+      tone={variant === 1 ? tone : variant === 4 ? 'brand' : undefined}
+      size={size === 'small' ? 'sm' : 'md'}
+      onRemove={variant === 3 ? () => setVisible(false) : undefined}
+      className={variant === 4 ? 'max-w-full' : undefined}
+    >
+      {variant === 0 ? t('elements.badgeDefault') : label}
+    </Badge>
   )
 }
 
@@ -55,262 +86,103 @@ export function MarkScenes({
   reference?: SceneReference
 }): ReactNode {
   const { t } = useTranslation('examples')
-  const [variant, setVariant] = useState<NonNullable<BadgeVariantsOptions['variant']>>('default')
+  const [appearance, setAppearance] = useState<Appearance>('default')
   const [tone, setTone] = useState<TagTone>('brand')
-  const [compact, setCompact] = useState(false)
-  const [visible, setVisible] = useState(true)
+  const [size, setSize] = useState<'small' | 'default'>('default')
   const [dot, setDot] = useState<'danger' | 'neutral'>('danger')
-  const appearances = [
-    { value: 'default', label: t('elements.badgeDefault') },
-    { value: 'secondary', label: t('elements.badgeSecondary') },
-    { value: 'outline', label: t('elements.badgeOutline') },
-    { value: 'destructive', label: t('elements.important') },
-  ] as const
-  const tones = [
-    { value: 'brand', label: t('elements.brand') },
-    { value: 'success', label: t('elements.success') },
-    { value: 'warning', label: t('elements.caution') },
-    { value: 'danger', label: t('elements.error') },
-    { value: 'neutral', label: t('elements.badgeDefault') },
-  ] as const
-  const size = (
-    <Choice
-      label={t('buttonPreview.controls.size')}
-      value={compact ? 'small' : 'default'}
-      onChange={(value) => setCompact(value === 'small')}
-      options={[
-        { value: 'default', label: t('atomicPreview.dimensions.standard') },
-        { value: 'small', label: t('atomicPreview.dimensions.small') },
-      ]}
-    />
+  const [revision, setRevision] = useState(0)
+  const choice = (
+    label: string,
+    value: string,
+    values: readonly string[],
+    onChange: (value: string) => void
+  ) => (
+    <div className="flex items-center gap-[var(--vds-space-2)]">
+      <span>{label}</span>
+      <Select size="sm" value={value} onValueChange={onChange}>
+        <SelectTrigger aria-label={label}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {values.map((value) => (
+            <SelectItem key={value} value={value}>
+              {t(LABELS[value as keyof typeof LABELS])}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   )
-  const appearance = (
-    <Choice
-      label={t('atomicPreview.marks.appearance')}
-      value={variant}
-      onChange={(value) =>
-        setVariant(appearances.find((item) => item.value === value)?.value ?? 'default')
-      }
-      options={[...appearances]}
-    />
-  )
-  const color = (
-    <Choice
-      label={t('atomicPreview.marks.tone')}
-      value={tone}
-      onChange={(value) => setTone(tones.find((item) => item.value === value)?.value ?? 'brand')}
-      options={[...tones]}
-    />
-  )
-  const options = (children: ReactNode): ReactNode => (
-    <div className="flex flex-wrap items-end gap-[var(--vds-space-4)]">{children}</div>
-  )
-  const variants: AtomicVariant[] =
-    kind === 'tag'
-      ? [
-          {
-            id: 'marks-tag:0',
-            labelKey: 'atomicPreview.tag.v0.label',
-            descriptionKey: 'atomicPreview.tag.v0.description',
-            options: options(
-              <>
-                {appearance}
-                {size}
-              </>
-            ),
-            sample: (
-              <>
-                {/* atomic:marks-tag:0:start */}
-                <Tag variant={variant} size={compact ? 'small' : 'default'}>
-                  {t('elements.badgeDefault')}
-                </Tag>
-                {/* atomic:marks-tag:0:end */}
-              </>
-            ),
-          },
-          {
-            id: 'marks-tag:1',
-            labelKey: 'atomicPreview.tag.v1.label',
-            descriptionKey: 'atomicPreview.tag.v1.description',
-            options: options(
-              <>
-                {color}
-                {size}
-              </>
-            ),
-            sample: (
-              <>
-                {/* atomic:marks-tag:1:start */}
-                <Tag tone={tone} size={compact ? 'small' : 'default'}>
-                  {t('elements.tagOne')}
-                </Tag>
-                {/* atomic:marks-tag:1:end */}
-              </>
-            ),
-          },
-          {
-            id: 'marks-tag:2',
-            labelKey: 'atomicPreview.tag.v2.label',
-            descriptionKey: 'atomicPreview.tag.v2.description',
-            options: options(size),
-            sample: (
-              <>
-                {/* atomic:marks-tag:2:start */}
-                {visible && (
-                  <Tag size={compact ? 'small' : 'default'} onClose={() => setVisible(false)}>
-                    {t('elements.tagOne')}
-                  </Tag>
-                )}
-                {/* atomic:marks-tag:2:end */}
-              </>
-            ),
-          },
-          {
-            id: 'marks-tag:3',
-            labelKey: 'atomicPreview.tag.v3.label',
-            descriptionKey: 'atomicPreview.tag.v3.description',
-            sample: (
-              <>
-                {/* atomic:marks-tag:3:start */}
-                {visible && (
-                  <Tag size="tab" tone="neutral" onClose={() => setVisible(false)}>
-                    {t('elements.tagOne')}
-                  </Tag>
-                )}
-                {/* atomic:marks-tag:3:end */}
-              </>
-            ),
-          },
-          {
-            id: 'marks-tag:4',
-            labelKey: 'atomicPreview.tag.v4.label',
-            descriptionKey: 'atomicPreview.tag.v4.description',
-            sample: (
-              <>
-                {/* atomic:marks-tag:4:start */}
-                <Tag className="max-w-[180px]">{t('elements.truncated')}</Tag>
-                {/* atomic:marks-tag:4:end */}
-              </>
-            ),
-          },
-        ]
-      : [
-          {
-            id: 'marks-badge:0',
-            labelKey: 'atomicPreview.badge.v0.label',
-            descriptionKey: 'atomicPreview.badge.v0.description',
-            options: options(
-              <>
-                {appearance}
-                {size}
-              </>
-            ),
-            sample: (
-              <>
-                {/* atomic:marks-badge:0:start */}
-                <Badge variant={variant} size={compact ? 'sm' : 'md'}>
-                  {t('elements.badgeDefault')}
-                </Badge>
-                {/* atomic:marks-badge:0:end */}
-              </>
-            ),
-          },
-          {
-            id: 'marks-badge:1',
-            labelKey: 'atomicPreview.badge.v1.label',
-            descriptionKey: 'atomicPreview.badge.v1.description',
-            options: options(
-              <>
-                {color}
-                {size}
-              </>
-            ),
-            sample: (
-              <>
-                {/* atomic:marks-badge:1:start */}
-                <Badge tone={tone} size={compact ? 'sm' : 'md'}>
-                  {t('elements.tagOne')}
-                </Badge>
-                {/* atomic:marks-badge:1:end */}
-              </>
-            ),
-          },
-          {
-            id: 'marks-badge:2',
-            labelKey: 'atomicPreview.badge.v2.label',
-            descriptionKey: 'atomicPreview.badge.v2.description',
-            options: options(
-              <Choice
-                label={t('atomicPreview.marks.tone')}
-                value={dot}
-                onChange={(value) => setDot(value === 'neutral' ? 'neutral' : 'danger')}
-                options={[
-                  { value: 'danger', label: t('elements.error') },
-                  { value: 'neutral', label: t('elements.badgeDefault') },
-                ]}
+  return (
+    <div className="grid min-w-0 gap-[var(--vds-space-4)]">
+      <ExampleControls
+        onReset={() => {
+          setAppearance('default')
+          setTone('brand')
+          setSize('default')
+          setDot('danger')
+          setRevision((value) => value + 1)
+        }}
+      >
+        <ExampleChoice
+          label={t('buttonPreview.controls.size')}
+          value={size}
+          options={[
+            { value: 'small', label: t('atomicPreview.dimensions.small') },
+            { value: 'default', label: t('atomicPreview.dimensions.standard') },
+          ]}
+          onChange={(value) => setSize(value === 'small' ? 'small' : 'default')}
+        />
+        {choice(t('atomicPreview.marks.appearance'), appearance, APPEARANCES, (value) =>
+          setAppearance(APPEARANCES.find((item) => item === value) ?? 'default')
+        )}
+        {choice(t('atomicPreview.marks.tone'), tone, TONES, (value) =>
+          setTone(TONES.find((item) => item === value) ?? 'brand')
+        )}
+        {kind === 'badge' &&
+          choice(t('atomicPreview.badge.v2.label'), dot, ['danger', 'neutral'], (value) =>
+            setDot(value === 'neutral' ? 'neutral' : 'danger')
+          )}
+      </ExampleControls>
+      <ExampleGrid
+        examples={[0, 1, 2, 3, 4].map((variant) => {
+          const labelKey = `atomicPreview.${kind}.v${variant}.label` as Extract<
+            ParseKeys<'examples'>,
+            `atomicPreview.${string}.label`
+          >
+          const descriptionKey = `atomicPreview.${kind}.v${variant}.description` as Extract<
+            ParseKeys<'examples'>,
+            `atomicPreview.${string}.description`
+          >
+          const title = `${t(labelKey)}/${t(labelKey, { lng: 'en' })}`
+          const code = instanceCode('MarkSample', './Marks', {
+            kind,
+            variant,
+            appearance,
+            tone,
+            size,
+            dot,
+          })
+          return {
+            id: `${kind}:${variant}`,
+            title,
+            description: t(descriptionKey),
+            code,
+            reference: reference?.(() => [title], code),
+            preview: (
+              <MarkSample
+                key={revision}
+                kind={kind}
+                variant={variant}
+                appearance={appearance}
+                tone={tone}
+                size={size}
+                dot={dot}
               />
             ),
-            sample: (
-              <>
-                {/* atomic:marks-badge:2:start */}
-                <BadgeDot
-                  tone={dot}
-                  role="img"
-                  aria-label={t(dot === 'danger' ? 'elements.error' : 'elements.badgeDefault')}
-                />
-                {/* atomic:marks-badge:2:end */}
-              </>
-            ),
-          },
-          {
-            id: 'marks-badge:3',
-            labelKey: 'atomicPreview.badge.v3.label',
-            descriptionKey: 'atomicPreview.badge.v3.description',
-            options: options(size),
-            sample: (
-              <>
-                {/* atomic:marks-badge:3:start */}
-                {visible && (
-                  <Badge
-                    variant="outline"
-                    size={compact ? 'sm' : 'md'}
-                    onRemove={() => setVisible(false)}
-                  >
-                    {t('elements.tagOne')}
-                  </Badge>
-                )}
-                {/* atomic:marks-badge:3:end */}
-              </>
-            ),
-          },
-          {
-            id: 'marks-badge:4',
-            labelKey: 'atomicPreview.badge.v4.label',
-            descriptionKey: 'atomicPreview.badge.v4.description',
-            sample: (
-              <>
-                {/* atomic:marks-badge:4:start */}
-                <Badge className="max-w-[220px]" tone="brand">
-                  {t('elements.longTag')}
-                </Badge>
-                {/* atomic:marks-badge:4:end */}
-              </>
-            ),
-          },
-        ]
-  return (
-    <AtomicScenes
-      source={source}
-      variants={variants}
-      reference={reference}
-      sampleClassName="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]"
-      onReset={() => {
-        setVariant('default')
-        setTone('brand')
-        setCompact(false)
-        setVisible(true)
-        setDot('danger')
-      }}
-    />
+          }
+        })}
+      />
+    </div>
   )
 }

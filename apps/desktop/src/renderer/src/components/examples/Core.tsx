@@ -5,7 +5,6 @@ import * as UI from '../ui'
 import { Markdown, Progress as TransitionProgress } from '../primitive'
 import { ToolExecution } from '../business/Execution'
 import { ConfirmationCard } from '../primitive/Confirmation'
-import { Message } from '../primitive/Message'
 import { AttachmentList } from '../primitive/AttachmentList'
 import source from './Core.tsx?raw'
 
@@ -24,8 +23,6 @@ export function CoreExample({ id, fallback }: { id: string; fallback?: ReactNode
   const [value, setValue] = useState(false)
   const [tab, setTab] = useState('first')
   switch (id) {
-    case 'conversation-messages':
-      return <Message text={t('conversation.sampleText')} />
     case 'attachments':
       return (
         <AttachmentList
@@ -56,7 +53,9 @@ export function CoreExample({ id, fallback }: { id: string; fallback?: ReactNode
       return (
         <ConfirmationCard
           title={t('authorization.title')}
-          description={t('authorization.command', { command: 'echo preview' })}
+          description={t('authorization.command', {
+            command: 'python summarize_papers.py --input ./literature',
+          })}
           allowLabel={t('authorization.allow')}
           denyLabel={t('authorization.deny')}
           onAllow={() => setValue(true)}
@@ -151,9 +150,13 @@ export function CoreExample({ id, fallback }: { id: string; fallback?: ReactNode
     case 'loading':
       return <UI.Spinner />
     case 'progress-avatar':
-      return <UI.ProgressBar value={68} label={t('theme.sync')} />
+      return (
+        <div className="w-full">
+          <UI.ProgressBar value={68} label={t('theme.sync')} />
+        </div>
+      )
     case 'empty-copy':
-      return <UI.EmptyState title={t('prototype.unbuilt')} />
+      return <UI.EmptyState title={t('empty.title')} description={t('empty.description')} />
     case 'link':
       return <UI.Link href="https://example.com">{t('menus.support')}</UI.Link>
     case 'ellipsis-text':
@@ -179,7 +182,11 @@ export function CoreExample({ id, fallback }: { id: string; fallback?: ReactNode
         </UI.Page>
       )
     case 'slider':
-      return <UI.Slider defaultValue={[34]} aria-label={t('elements.mode')} />
+      return (
+        <div className="w-full">
+          <UI.Slider defaultValue={[34]} aria-label={t('elements.mode')} />
+        </div>
+      )
     case 'calendar':
       return <UI.Calendar />
     case 'accordion':
@@ -271,7 +278,7 @@ export function CoreExample({ id, fallback }: { id: string; fallback?: ReactNode
           <p>{t('theme.description')}</p>
         </UI.ScrollArea>
       )
-    case 'aspect-breadcrumb':
+    case 'breadcrumb':
       return (
         <UI.Breadcrumb>
           <UI.BreadcrumbList>
