@@ -5,6 +5,7 @@ import { Progress } from '../components/primitive/Progress'
 import { useThemeEffect } from '../theme'
 import { useStartup } from './connection'
 import { FeedbackRecovery } from '../components/business/Feedback'
+import { WindowDragRegion } from '../shell/WindowDragRegion'
 
 export function Startup({ children }: { children: React.ReactNode }): React.JSX.Element {
   const snapshot = useStartup()
@@ -15,6 +16,7 @@ export function Startup({ children }: { children: React.ReactNode }): React.JSX.
   if (entered) return <>{children}</>
   return (
     <div className="relative flex h-screen">
+      <WindowDragRegion />
       <StartupProgress />
     </div>
   )
