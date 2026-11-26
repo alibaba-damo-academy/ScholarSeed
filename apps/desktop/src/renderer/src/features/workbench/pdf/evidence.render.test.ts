@@ -164,7 +164,7 @@ test('PDF evidence navigation floats below the header and preserves region navig
     assert.equal(
       await page.getByTestId('pdf-citation-navigation').evaluate((element) => {
         const style = getComputedStyle(element)
-        return Number(style.zIndex) > Number(style.getPropertyValue('--vds-z-local-control'))
+        return Number(style.zIndex) > Number(style.getPropertyValue('--z-local-control'))
       }),
       true
     )

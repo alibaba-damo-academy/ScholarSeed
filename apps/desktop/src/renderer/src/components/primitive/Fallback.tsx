@@ -41,7 +41,7 @@ export function EmptyAnswer({ onRetry }: { onRetry?: () => Promise<boolean> }): 
     >
       <AlertDescription truncate={false}>{t('answer.empty')}</AlertDescription>
       {!onRetry ? (
-        <p className="m-0 text-[length:var(--vds-font-body-lv3)] text-[var(--vds-text-tertiary)]">
+        <p className="m-0 text-[length:var(--font-body-lv3)] text-[var(--text-tertiary)]">
           {t('answer.retryUnavailable')}
         </p>
       ) : null}

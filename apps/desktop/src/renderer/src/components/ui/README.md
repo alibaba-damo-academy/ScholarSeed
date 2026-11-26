@@ -16,7 +16,7 @@ The complete dynamic inventory of components and exports is generated from `regi
 - `index.ts` is the sole export for consumer domains; `registry.ts` is the machine-readable source of truth for families, intents, alternatives, and anti-patterns.
 - Every new family must include its implementation, styles, barrel export, registry metadata, a `ComponentsPage.tsx` preview, and tests.
 - This layer has no business semantics, does not read APIs/stores, and does not depend on app, shell, feature, or business components.
-- Use `--vds-*` tokens from `design/` for styling; use the shared Iconfont for icons.
+- Use `--*` tokens from `design/` for styling; use the shared Iconfont for icons.
 - `FormField`, `CopyButton`, `Pagination`, `LoadingOverlay`, `EmptyState`, `Table`, and similar components are presentation primitives; they do not own business data, pagination requests, or global business state.
 
 `AlertDescription` keeps the default two-line summary. Pass `truncate={false}`

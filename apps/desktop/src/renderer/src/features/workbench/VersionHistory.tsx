@@ -149,7 +149,7 @@ interface BinaryPreview {
 function Preview({ preview }: { preview: BinaryPreview }): React.JSX.Element {
   const { t, i18n } = useTranslation('workbench')
   return (
-    <div className="vds-version-preview rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] p-[var(--vds-space-3)]">
+    <div className="vds-version-preview rounded-[var(--radius-4)] border border-[var(--divider-default)] p-[var(--space-3)]">
       <strong>{t('history.preview.binary', { sequence: preview.version.sequence })}</strong>
       <span>
         {t('history.preview.binaryDescription', {
@@ -484,9 +484,9 @@ export function VersionHistory({
     []
   )
   const originIcon = (version: ResourceVersion): React.JSX.Element => {
-    if (AGENT_ORIGINS.has(version.origin)) return <Bot className="size-[var(--vds-icon-8)]" />
-    if (USER_ORIGINS.has(version.origin)) return <UserRound className="size-[var(--vds-icon-8)]" />
-    return <Database className="size-[var(--vds-icon-8)]" />
+    if (AGENT_ORIGINS.has(version.origin)) return <Bot className="size-[var(--icon-8)]" />
+    if (USER_ORIGINS.has(version.origin)) return <UserRound className="size-[var(--icon-8)]" />
+    return <Database className="size-[var(--icon-8)]" />
   }
 
   return (
@@ -508,10 +508,10 @@ export function VersionHistory({
         <SheetPortal>
           <SheetOverlay />
           <SheetContent
-            className="vds-version-history !w-[var(--vds-version-history-sheet-width)] min-w-[var(--vds-version-history-sheet-min-width)] max-w-[var(--vds-version-history-sheet-max-width)] !gap-0 !px-0 !py-[var(--vds-space-3)]"
+            className="vds-version-history !w-[var(--version-history-sheet-width)] min-w-[var(--version-history-sheet-min-width)] max-w-[var(--version-history-sheet-max-width)] !gap-0 !px-0 !py-[var(--space-3)]"
             side="right"
           >
-            <SheetHeader className="relative border-b border-[var(--vds-divider-default)] pb-[var(--vds-space-4)] pl-[var(--vds-sheet-padding)] pr-[calc(var(--vds-sheet-padding)+var(--vds-space-10))]">
+            <SheetHeader className="relative border-b border-[var(--divider-default)] pb-[var(--space-4)] pl-[var(--sheet-padding)] pr-[calc(var(--sheet-padding)+var(--space-10))]">
               <SheetTitle>{t('history.title')}</SheetTitle>
               <SheetDescription className="min-w-0">
                 <EllipsisText tooltipPortalled wrapperClassName="block w-full">
@@ -520,13 +520,13 @@ export function VersionHistory({
               </SheetDescription>
               <SheetClose
                 aria-label={t('history.close')}
-                className="absolute right-[var(--vds-sheet-padding)] top-[calc(var(--vds-space-1)*-1)] size-[var(--vds-space-8)] min-h-0 !border-0 bg-transparent !p-0 hover:bg-[var(--vds-other-overlay-1)]"
+                className="absolute right-[var(--sheet-padding)] top-[calc(var(--space-1)*-1)] size-[var(--space-8)] min-h-0 !border-0 bg-transparent !p-0 hover:bg-[var(--other-overlay-1)]"
               >
                 <X size={14} strokeWidth={1.6} />
               </SheetClose>
             </SheetHeader>
-            <div className="flex min-h-0 flex-1 flex-col gap-[var(--vds-space-3)] overflow-hidden px-[var(--vds-sheet-padding)] pt-[var(--vds-space-5)]">
-              <div className="grid grid-cols-[minmax(0,1fr)_124px_124px] gap-[var(--vds-space-2)]">
+            <div className="flex min-h-0 flex-1 flex-col gap-[var(--space-3)] overflow-hidden px-[var(--sheet-padding)] pt-[var(--space-5)]">
+              <div className="grid grid-cols-[minmax(0,1fr)_124px_124px] gap-[var(--space-2)]">
                 <SearchBox
                   aria-label={t('history.search')}
                   placeholder={t('history.searchPlaceholder')}
@@ -589,7 +589,7 @@ export function VersionHistory({
               {conflict && (
                 <Alert
                   action={
-                    <div className="vds-version-actions flex gap-[var(--vds-space-2)]">
+                    <div className="vds-version-actions flex gap-[var(--space-2)]">
                       <Button
                         variant="danger"
                         size="sm"
@@ -613,18 +613,18 @@ export function VersionHistory({
               {preview && <Preview preview={preview} />}
               <div className="vds-version-list min-h-0 flex-1 overflow-y-auto" aria-busy={loading}>
                 {loading && versions.length === 0 && (
-                  <span className="text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-secondary)]">
+                  <span className="text-[length:var(--font-body-lv2)] text-[var(--text-secondary)]">
                     {t('history.loading')}
                   </span>
                 )}
                 {!loading && versions.length === 0 && (
-                  <span className="text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-secondary)]">
+                  <span className="text-[length:var(--font-body-lv2)] text-[var(--text-secondary)]">
                     {t('history.empty')}
                   </span>
                 )}
                 {groups.map((group) => (
-                  <section key={group.label} className="mb-[var(--vds-space-4)]">
-                    <h3 className="mb-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] text-[var(--vds-text-secondary)]">
+                  <section key={group.label} className="mb-[var(--space-4)]">
+                    <h3 className="mb-[var(--space-1)] text-[length:var(--font-body-lv1)] font-[var(--fw-medium)] text-[var(--text-secondary)]">
                       {group.label}
                     </h3>
                     <div>
@@ -636,28 +636,28 @@ export function VersionHistory({
                           version.state === 'tombstone'
                         return (
                           <div
-                            className="vds-version-row group relative grid grid-cols-[var(--vds-space-2)_var(--vds-space-8)_minmax(0,1fr)_auto_auto_auto] items-center gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] px-[var(--vds-space-2)] py-[var(--vds-space-2)] hover:bg-[var(--vds-bg-gray-light-default)]"
+                            className="vds-version-row group relative grid grid-cols-[var(--space-2)_var(--space-8)_minmax(0,1fr)_auto_auto_auto] items-center gap-[var(--space-2)] border-b border-[var(--divider-default)] px-[var(--space-2)] py-[var(--space-2)] hover:bg-[var(--bg-gray-light-default)]"
                             key={version.id}
                           >
-                            <span className="size-[var(--vds-space-2)] rounded-full bg-[var(--vds-accent-bg-default)]" />
-                            <span className="flex size-[var(--vds-space-8)] items-center justify-center rounded-full bg-[var(--vds-bg-component)] text-[var(--vds-text-secondary)]">
+                            <span className="size-[var(--space-2)] rounded-full bg-[var(--accent-bg-default)]" />
+                            <span className="flex size-[var(--space-8)] items-center justify-center rounded-full bg-[var(--bg-component)] text-[var(--text-secondary)]">
                               {originIcon(version)}
                             </span>
                             <Button
                               unstyled
-                              className="min-w-0 cursor-pointer rounded-[var(--vds-radius-2)] px-[var(--vds-space-1)] py-[var(--vds-space-half)] text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--vds-border-brand)] disabled:cursor-default"
+                              className="min-w-0 cursor-pointer rounded-[var(--radius-2)] px-[var(--space-1)] py-[var(--space-half)] text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--border-brand)] disabled:cursor-default"
                               data-testid="version-history-row-action"
                               disabled={disabled}
                               onClick={() => void inspect(version)}
                             >
-                              <span className="flex min-w-0 items-center gap-[calc(var(--vds-space-1)+var(--vds-space-half))] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)]">
+                              <span className="flex min-w-0 items-center gap-[calc(var(--space-1)+var(--space-half))] text-[length:var(--font-body-lv2)] font-[var(--fw-medium)]">
                                 <strong>v{version.sequence}</strong>
                                 {version.alias && (
                                   <span className="truncate">· {version.alias}</span>
                                 )}
                                 {current && <Badge tone="success">{t('history.current')}</Badge>}
                               </span>
-                              <small className="block truncate text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+                              <small className="block truncate text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
                                 {version.review_backup
                                   ? t('history.reviewBackup')
                                   : Object.prototype.hasOwnProperty.call(
@@ -672,7 +672,7 @@ export function VersionHistory({
                                   minute: '2-digit',
                                 })}
                               </small>
-                              <small className="block truncate text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
+                              <small className="block truncate text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]">
                                 {version.restored_from_sequence
                                   ? t('history.restoredFrom', {
                                       sequence: version.restored_from_sequence,
@@ -700,7 +700,7 @@ export function VersionHistory({
                                   variant="ghost"
                                 />
                               </DropdownMenuTrigger>
-                              <DropdownMenuContent className="z-[var(--vds-z-sheet-flyout)]">
+                              <DropdownMenuContent className="z-[var(--z-sheet-flyout)]">
                                 <DropdownMenuItem onSelect={() => openAlias(version)}>
                                   <Pencil />
                                   {t('history.alias')}
@@ -744,7 +744,7 @@ export function VersionHistory({
                 )}
               </div>
             </div>
-            <div className="mt-[var(--vds-space-3)] border-t border-[var(--vds-divider-default)] px-[var(--vds-sheet-padding)] pt-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+            <div className="mt-[var(--space-3)] border-t border-[var(--divider-default)] px-[var(--sheet-padding)] pt-[var(--space-3)] text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
               {t('history.total', { count: total })}
             </div>
           </SheetContent>

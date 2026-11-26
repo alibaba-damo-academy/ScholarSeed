@@ -162,14 +162,14 @@ export function Editor({
           data-testid="schedule-editor"
           inert={discard}
           headerLayout="aligned"
-          className="!flex max-h-[calc(100dvh-var(--vds-space-8))] !w-[var(--vds-schedule-editor-width)] flex-col !gap-[var(--vds-space-3)]"
+          className="!flex max-h-[calc(100dvh-var(--space-8))] !w-[var(--schedule-editor-width)] flex-col !gap-[var(--space-3)]"
         >
           <DialogHeader className="shrink-0">
             <DialogTitle>{t(editing ? 'edit' : 'create')}</DialogTitle>
           </DialogHeader>
           <Form
             key={discard ? 'confirming-discard' : 'editing'}
-            className="flex min-h-0 flex-col gap-[var(--vds-space-3)]"
+            className="flex min-h-0 flex-col gap-[var(--space-3)]"
             onSubmit={(event) => {
               event.preventDefault()
               void submit()
@@ -179,14 +179,14 @@ export function Editor({
               className="flex flex-col"
               viewportProps={{ 'data-testid': 'schedule-editor-body' }}
             >
-              <div className="grid gap-[var(--vds-space-3)] p-[var(--vds-space-half)]">
-                <div className="grid gap-[var(--vds-space-2)]">
+              <div className="grid gap-[var(--space-3)] p-[var(--space-half)]">
+                <div className="grid gap-[var(--space-2)]">
                   <Label htmlFor={`${id}-name`} required>
                     {t('name')}
                   </Label>
                   <Input
                     autoFocus
-                    className="[font-weight:var(--vds-fw-regular)]"
+                    className="[font-weight:var(--fw-regular)]"
                     id={`${id}-name`}
                     aria-label={t('name')}
                     placeholder={t('namePlaceholder')}
@@ -197,9 +197,9 @@ export function Editor({
                     disabled={busy}
                   />
                 </div>
-                <div className="grid gap-[var(--vds-space-2)]">
+                <div className="grid gap-[var(--space-2)]">
                   <Label required>{t('plan')}</Label>
-                  <div className="flex flex-wrap gap-[var(--vds-space-2)]">
+                  <div className="flex flex-wrap gap-[var(--space-2)]">
                     <Select
                       value={value.frequency}
                       onValueChange={(frequency) =>
@@ -208,7 +208,7 @@ export function Editor({
                       disabled={busy}
                     >
                       <SelectTrigger
-                        className="!h-[var(--vds-control-height-md)]"
+                        className="!h-[var(--control-height-md)]"
                         aria-label={t('frequency')}
                       >
                         <SelectValue>
@@ -221,7 +221,7 @@ export function Editor({
                             key={frequency}
                             value={frequency}
                             indicator={
-                              <Check className="block size-[var(--vds-icon-8)]" strokeWidth={1.8} />
+                              <Check className="block size-[var(--icon-8)]" strokeWidth={1.8} />
                             }
                           >
                             {labels.frequencies[frequency]}
@@ -237,7 +237,7 @@ export function Editor({
                       />
                     )}
                     {value.frequency === 'interval' && (
-                      <div className="flex min-w-0 items-center gap-[var(--vds-space-2)]">
+                      <div className="flex min-w-0 items-center gap-[var(--space-2)]">
                         <Input
                           type="number"
                           aria-label={t('interval')}
@@ -256,14 +256,14 @@ export function Editor({
                           required
                           disabled={busy}
                         />
-                        <span className="shrink-0 text-[var(--vds-text-secondary)]">
+                        <span className="shrink-0 text-[var(--text-secondary)]">
                           {t('minutes')}
                         </span>
                         {intervalError && (
                           <span
                             id={`${id}-interval-error`}
                             role="alert"
-                            className="text-[var(--vds-error-text-primary)]"
+                            className="text-[var(--error-text-primary)]"
                           >
                             {intervalError}
                           </span>
@@ -274,7 +274,7 @@ export function Editor({
                   </div>
                   {value.frequency === 'weekly' && (
                     <div
-                      className="flex flex-wrap gap-[var(--vds-space-2)]"
+                      className="flex flex-wrap gap-[var(--space-2)]"
                       role="group"
                       aria-label={t('weekdays')}
                     >
@@ -283,7 +283,7 @@ export function Editor({
                           type="button"
                           key={day}
                           variant={value.weekdays.includes(day) ? 'primary' : 'ghost'}
-                          className="!h-auto !rounded-[var(--vds-radius-4)] !px-[var(--vds-space-3)] !py-[var(--vds-space-1)] aria-[pressed=false]:enabled:!border-[var(--vds-border-default)]"
+                          className="!h-auto !rounded-[var(--radius-4)] !px-[var(--space-3)] !py-[var(--space-1)] aria-[pressed=false]:enabled:!border-[var(--border-default)]"
                           aria-pressed={value.weekdays.includes(day)}
                           disabled={busy}
                           onClick={() =>
@@ -300,10 +300,10 @@ export function Editor({
                     </div>
                   )}
                   {value.frequency === 'monthly' && value.month_day > 28 && (
-                    <p className="text-[var(--vds-text-secondary)]">{t('shortMonth')}</p>
+                    <p className="text-[var(--text-secondary)]">{t('shortMonth')}</p>
                   )}
                   {value.frequency === 'custom' && (
-                    <div className="grid w-full gap-[var(--vds-space-2)]">
+                    <div className="grid w-full gap-[var(--space-2)]">
                       <Label required htmlFor={`${id}-cron`}>
                         {t('cron')}
                       </Label>
@@ -319,14 +319,14 @@ export function Editor({
                       />
                       <p
                         id={`${id}-cron-help`}
-                        className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)]"
+                        className="text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] font-[var(--fw-regular)] text-[var(--text-secondary)]"
                       >
                         {t('cronHelp')}
                       </p>
                       {Boolean(value.cron?.trim()) && !validCron(value.cron) && (
                         <p
                           role="alert"
-                          className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-error-text-primary)]"
+                          className="text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] font-[var(--fw-regular)] text-[var(--error-text-primary)]"
                         >
                           {t('invalidCron')}
                         </p>
@@ -334,7 +334,7 @@ export function Editor({
                     </div>
                   )}
                 </div>
-                <div className="grid gap-[var(--vds-space-2)]">
+                <div className="grid gap-[var(--space-2)]">
                   <Label htmlFor={`${id}-prompt`} required>
                     {t('prompt')}
                   </Label>
@@ -380,8 +380,8 @@ export function Editor({
       </Dialog>
       <AlertDialog open={discard} onOpenChange={setDiscard}>
         <AlertDialogContent
-          className="!z-[var(--vds-z-dialog-nested)]"
-          overlayClassName="!z-[var(--vds-z-dialog-nested-overlay)]"
+          className="!z-[var(--z-dialog-nested)]"
+          overlayClassName="!z-[var(--z-dialog-nested-overlay)]"
         >
           <AlertDialogHeader>
             <AlertDialogTitle>{t('discardTitle')}</AlertDialogTitle>

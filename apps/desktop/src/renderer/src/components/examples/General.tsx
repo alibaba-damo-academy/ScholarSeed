@@ -137,19 +137,19 @@ function generalVariant(id: GeneralScene) {
   return GENERAL_VARIANTS.find((item) => item.id === id) ?? GENERAL_VARIANTS[0]
 }
 const COLOR_SWATCHES = [
-  { id: 'brand', labelKey: 'generalPreview.colors.brand', className: 'bg-[var(--vds-brand-6)]' },
+  { id: 'brand', labelKey: 'generalPreview.colors.brand', className: 'bg-[var(--brand-6)]' },
   {
     id: 'success',
     labelKey: 'generalPreview.colors.success',
-    className: 'bg-[var(--vds-success-6)]',
+    className: 'bg-[var(--success-6)]',
   },
   {
     id: 'warning',
     labelKey: 'generalPreview.colors.warning',
-    className: 'bg-[var(--vds-warning-6)]',
+    className: 'bg-[var(--warning-6)]',
   },
-  { id: 'error', labelKey: 'generalPreview.colors.error', className: 'bg-[var(--vds-error-6)]' },
-  { id: 'help', labelKey: 'generalPreview.colors.help', className: 'bg-[var(--vds-help-6)]' },
+  { id: 'error', labelKey: 'generalPreview.colors.error', className: 'bg-[var(--error-6)]' },
+  { id: 'help', labelKey: 'generalPreview.colors.help', className: 'bg-[var(--help-6)]' },
 ] as const
 
 const GENERAL_SIZES = {
@@ -242,29 +242,29 @@ export function GeneralSample({
   if (kind === 'icon-font')
     return (
       <div
-        className="flex items-center gap-[var(--vds-space-6)] text-[var(--vds-text-primary)]"
+        className="flex items-center gap-[var(--space-6)] text-[var(--text-primary)]"
         data-testid="general-sample"
       >
-        <IconFont type="line-operation-search" className="!text-[length:var(--vds-icon-8)]" />
-        <Search className="size-[var(--vds-icon-8)]" />
+        <IconFont type="line-operation-search" className="!text-[length:var(--icon-8)]" />
+        <Search className="size-[var(--icon-8)]" />
       </div>
     )
   if (kind === 'theme')
     return (
       <div data-testid="general-sample">
-        <div className="grid gap-[var(--vds-space-4)]">
+        <div className="grid gap-[var(--space-4)]">
           <div
-            className="grid gap-[var(--vds-space-5)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-page)] p-[var(--vds-space-5)] text-[var(--vds-text-primary)] shadow-[var(--vds-shadow-1-center)]"
+            className="grid gap-[var(--space-5)] rounded-[var(--radius-4)] border border-[var(--border-default)] bg-[var(--bg-page)] p-[var(--space-5)] text-[var(--text-primary)] shadow-[var(--shadow-1-center)]"
             data-theme={scene}
           >
-            <div className="grid grid-cols-3 gap-[var(--vds-space-3)] max-[960px]:grid-cols-1">
+            <div className="grid grid-cols-3 gap-[var(--space-3)] max-[960px]:grid-cols-1">
               <Card>
                 <CardHeader>
                   <CardTitle>{t('theme.workspace')}</CardTitle>
                   <CardDescription>{t('theme.colors')}</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <div className="grid gap-[var(--vds-space-2)]">
+                  <div className="grid gap-[var(--space-2)]">
                     <ProgressBar label={t('theme.sync')} value={68} />
                     <Alert
                       description={t('theme.applied')}
@@ -281,11 +281,11 @@ export function GeneralSample({
                 </CardFooter>
               </Card>
 
-              <div className="grid content-start gap-[var(--vds-space-3)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)]">
-                <h4 className="m-0 text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]">
+              <div className="grid content-start gap-[var(--space-3)] rounded-[var(--radius-4)] border border-[var(--border-default)] bg-[var(--bg-white-default)] p-[var(--space-4)]">
+                <h4 className="m-0 text-[length:var(--font-body-lv1)] font-[var(--fw-medium)] leading-[var(--lh-body-lv1)] text-[var(--text-primary)]">
                   {t('theme.semantic')}
                 </h4>
-                <div className="flex min-w-0 flex-wrap gap-[var(--vds-space-2)]">
+                <div className="flex min-w-0 flex-wrap gap-[var(--space-2)]">
                   <Badge variant="brand">{t('generalPreview.colors.brand')}</Badge>
                   <Badge variant="success">{t('generalPreview.colors.success')}</Badge>
                   <Badge variant="warning">{t('generalPreview.colors.warning')}</Badge>
@@ -293,15 +293,15 @@ export function GeneralSample({
                 </div>
               </div>
 
-              <div className="grid content-start gap-[var(--vds-space-3)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)]">
-                <h4 className="m-0 text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]">
+              <div className="grid content-start gap-[var(--space-3)] rounded-[var(--radius-4)] border border-[var(--border-default)] bg-[var(--bg-white-default)] p-[var(--space-4)]">
+                <h4 className="m-0 text-[length:var(--font-body-lv1)] font-[var(--fw-medium)] leading-[var(--lh-body-lv1)] text-[var(--text-primary)]">
                   {t('theme.palette')}
                 </h4>
-                <div className="grid grid-cols-4 gap-[var(--vds-space-2)]">
-                  <span className="min-h-10 rounded-[var(--vds-radius-3)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)]" />
-                  <span className="min-h-10 rounded-[var(--vds-radius-3)] bg-[var(--vds-bg-gray-default)]" />
-                  <span className="min-h-10 rounded-[var(--vds-radius-3)] bg-[var(--vds-brand-bg-default)]" />
-                  <span className="min-h-10 rounded-[var(--vds-radius-3)] bg-[var(--vds-brand-light-bg-default)]" />
+                <div className="grid grid-cols-4 gap-[var(--space-2)]">
+                  <span className="min-h-10 rounded-[var(--radius-3)] border border-[var(--border-default)] bg-[var(--bg-white-default)]" />
+                  <span className="min-h-10 rounded-[var(--radius-3)] bg-[var(--bg-gray-default)]" />
+                  <span className="min-h-10 rounded-[var(--radius-3)] bg-[var(--brand-bg-default)]" />
+                  <span className="min-h-10 rounded-[var(--radius-3)] bg-[var(--brand-light-bg-default)]" />
                 </div>
               </div>
             </div>
@@ -312,12 +312,12 @@ export function GeneralSample({
   return (
     <div
       data-testid="general-sample"
-      className="grid grid-cols-5 gap-[var(--vds-space-2)] max-[860px]:grid-cols-2"
+      className="grid grid-cols-5 gap-[var(--space-2)] max-[860px]:grid-cols-2"
     >
       {COLOR_SWATCHES.filter((item) => scene === 'all' || item.id === scene).map((item) => (
         <div
           key={item.id}
-          className={`grid min-h-14 place-items-end rounded-[var(--vds-radius-3)] p-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] text-[var(--vds-static-white)] ${item.className}`}
+          className={`grid min-h-14 place-items-end rounded-[var(--radius-3)] p-[var(--space-2)] text-[length:var(--font-caption)] text-[var(--static-white)] ${item.className}`}
         >
           {t(item.labelKey)}
         </div>
@@ -354,7 +354,7 @@ export function GeneralScenes({
     )
   const values = kind === 'theme' ? [scene] : GENERAL_SCENES[kind]
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-4)]">
+    <div className="grid min-w-0 gap-[var(--space-4)]">
       <ExampleControls
         onReset={() => {
           setSize('md')
@@ -387,7 +387,7 @@ export function GeneralScenes({
           />
         )}
         {(kind === 'icon-button' || kind === 'link') && (
-          <div className="flex items-center gap-[var(--vds-space-2)]">
+          <div className="flex items-center gap-[var(--space-2)]">
             <Label>{t('buttonPreview.controls.state')}</Label>
             <Select
               size="sm"

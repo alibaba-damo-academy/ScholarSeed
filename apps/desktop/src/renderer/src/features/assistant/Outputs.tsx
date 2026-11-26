@@ -59,7 +59,7 @@ type DirectoryProps = {
   onExpanded: React.Dispatch<React.SetStateAction<Set<string>>>
 }
 const OUTPUT_TABLE_CLASS =
-  'w-full table-fixed [&_th]:sticky [&_th]:top-0 [&_th]:z-[var(--vds-z-sticky-header)] [&_th]:bg-[var(--vds-library-header-background)] [&_th]:text-[var(--vds-text-tertiary)] [&_td:not(:first-child)]:font-[var(--vds-fw-regular)] [&_tr]:border-[var(--vds-library-output-divider)] [&_th:first-child]:w-[var(--vds-library-output-name-column)]'
+  'w-full table-fixed [&_th]:sticky [&_th]:top-0 [&_th]:z-[var(--z-sticky-header)] [&_th]:bg-[var(--library-header-background)] [&_th]:text-[var(--text-tertiary)] [&_td:not(:first-child)]:font-[var(--fw-regular)] [&_tr]:border-[var(--library-output-divider)] [&_th:first-child]:w-[var(--library-output-name-column)]'
 
 function OutputDirectory({
   session,
@@ -196,7 +196,7 @@ function OutputDirectory({
               <TableCell>
                 <div
                   style={{
-                    paddingInlineStart: `calc(var(--vds-library-output-tree-offset) + var(--vds-library-tree-indent) * ${depth - 1})`,
+                    paddingInlineStart: `calc(var(--library-output-tree-offset) + var(--library-tree-indent) * ${depth - 1})`,
                   }}
                 >
                   {item.dir ? (
@@ -228,13 +228,13 @@ function OutputDirectory({
                       absolutePath={
                         visiblePage ? absoluteSessionFilePath(visiblePage.root, relative) : ''
                       }
-                      className="!flex w-full min-w-0 !font-[var(--vds-fw-regular)] !text-[var(--vds-text-primary)] !no-underline"
+                      className="!flex w-full min-w-0 !font-[var(--fw-regular)] !text-[var(--text-primary)] !no-underline"
                       sessionId={session.session_id}
                       path={relative}
                       onOpen={preview}
                     >
-                      <span className="inline-flex w-full min-w-0 items-center gap-[var(--vds-space-2)] border border-transparent [padding:var(--vds-control-padding-md)] text-left">
-                        <span aria-hidden="true" className="size-[var(--vds-icon-8)] shrink-0" />
+                      <span className="inline-flex w-full min-w-0 items-center gap-[var(--space-2)] border border-transparent [padding:var(--control-padding-md)] text-left">
+                        <span aria-hidden="true" className="size-[var(--icon-8)] shrink-0" />
                         <FileFormatIcon name={item.name} />
                         <EllipsisText
                           wrapperClassName="min-w-0 flex-1"
@@ -536,17 +536,17 @@ export function Outputs(): React.JSX.Element {
         onRefresh={refresh}
       />
       <div
-        className="min-h-0 flex-1 overflow-auto rounded-[var(--vds-radius-6)] border border-[var(--vds-library-output-border)]"
+        className="min-h-0 flex-1 overflow-auto rounded-[var(--radius-6)] border border-[var(--library-output-border)]"
         tabIndex={0}
       >
         <Table
           density="compact"
-          className={`${LIBRARY_TABLE_HEADER_CLASS} ${OUTPUT_TABLE_CLASS} min-w-[var(--vds-library-output-width)] [&_td]:overflow-hidden`}
+          className={`${LIBRARY_TABLE_HEADER_CLASS} ${OUTPUT_TABLE_CLASS} min-w-[var(--library-output-width)] [&_td]:overflow-hidden`}
         >
           <TableHeader>
             <TableRow>
               <TableHead
-                className="!w-[var(--vds-library-output-name-column)]"
+                className="!w-[var(--library-output-name-column)]"
                 aria-sort={sort === 'name' ? (ascending ? 'ascending' : 'descending') : 'none'}
               >
                 <Button
@@ -561,7 +561,7 @@ export function Outputs(): React.JSX.Element {
                   {sort === 'name' && (ascending ? <ArrowUp /> : <ArrowDown />)}
                 </Button>
               </TableHead>
-              <TableHead className="!w-[var(--vds-library-output-type-column)]">
+              <TableHead className="!w-[var(--library-output-type-column)]">
                 <LibraryFilter
                   label={t('fileType')}
                   value={fileType}
@@ -569,7 +569,7 @@ export function Outputs(): React.JSX.Element {
                   onChange={setFileType}
                 />
               </TableHead>
-              <TableHead className="!w-[var(--vds-library-output-stage-column)]">
+              <TableHead className="!w-[var(--library-output-stage-column)]">
                 <LibraryFilter
                   label={t('outputStage')}
                   value={stage}
@@ -581,7 +581,7 @@ export function Outputs(): React.JSX.Element {
                 />
               </TableHead>
               <TableHead
-                className="!w-[var(--vds-library-output-time-column)]"
+                className="!w-[var(--library-output-time-column)]"
                 aria-sort={sort === 'updated' ? (ascending ? 'ascending' : 'descending') : 'none'}
               >
                 <LibraryFilter
@@ -599,7 +599,7 @@ export function Outputs(): React.JSX.Element {
                 />
               </TableHead>
               <TableHead
-                className="!w-[var(--vds-library-output-action-column)]"
+                className="!w-[var(--library-output-action-column)]"
                 aria-label={t('explorerActions')}
               />
             </TableRow>
@@ -620,7 +620,7 @@ export function Outputs(): React.JSX.Element {
                 <React.Fragment key={session.session_id}>
                   <TableRow data-testid={`output-group-${session.session_id}`}>
                     <TableCell>
-                      <div className="flex min-w-0 items-center gap-[var(--vds-space-1)]">
+                      <div className="flex min-w-0 items-center gap-[var(--space-1)]">
                         <IconButton
                           variant="ghost"
                           label={session.title}
@@ -638,8 +638,10 @@ export function Outputs(): React.JSX.Element {
                         />
                         <Button
                           variant="ghost"
-                          className="min-w-0 flex-1 overflow-hidden !justify-start !px-[var(--vds-space-1)]"
-                          onClick={() => void act.openSession(session.session_id, undefined, 'task')}
+                          className="min-w-0 flex-1 overflow-hidden !justify-start !px-[var(--space-1)]"
+                          onClick={() =>
+                            void act.openSession(session.session_id, undefined, 'task')
+                          }
                         >
                           <MessageCircle />
                           <EllipsisText wrapperClassName="min-w-0 flex-1" tooltipPortalled>

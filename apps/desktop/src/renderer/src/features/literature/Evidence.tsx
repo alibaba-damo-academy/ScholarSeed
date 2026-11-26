@@ -41,8 +41,8 @@ function ReviewReferenceButton({
       unstyled
       className={
         inline
-          ? 'max-w-full whitespace-normal text-left text-[var(--vds-link)] hover:underline focus-visible:[box-shadow:var(--vds-focus-brand)]'
-          : 'inline-flex w-full min-w-0 items-center gap-[var(--vds-space-2)] text-left hover:underline focus-visible:[box-shadow:var(--vds-focus-brand)]'
+          ? 'max-w-full whitespace-normal text-left text-[var(--link)] hover:underline focus-visible:[box-shadow:var(--focus-brand)]'
+          : 'inline-flex w-full min-w-0 items-center gap-[var(--space-2)] text-left hover:underline focus-visible:[box-shadow:var(--focus-brand)]'
       }
       title={title}
       aria-label={title}
@@ -56,11 +56,7 @@ function ReviewReferenceButton({
         (entry.citation.number ?? title)
       ) : (
         <>
-          <Link
-            aria-hidden="true"
-            size={14}
-            className="shrink-0 text-[var(--vds-text-secondary)]"
-          />
+          <Link aria-hidden="true" size={14} className="shrink-0 text-[var(--text-secondary)]" />
           <span className="min-w-0 truncate">{title}</span>
         </>
       )}
@@ -117,13 +113,13 @@ export function ReviewEvidenceTable({
     <Card
       padding="none"
       variant="tinted"
-      className="overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-divider-default)] !bg-transparent"
+      className="overflow-hidden rounded-[var(--radius-6)] border border-[var(--divider-default)] !bg-transparent"
     >
       <Table
         aria-label={t('review.referencesTitle')}
-        className="table-fixed !leading-[var(--vds-literature-review-text-line-height)] [overflow-wrap:anywhere] [&_tbody_tr:last-child]:border-b-0 [&_td]:px-[var(--vds-space-4)] [&_td]:!align-middle [&_th]:px-[var(--vds-space-4)] [&_th]:!font-[var(--vds-fw-regular)]"
+        className="table-fixed !leading-[var(--literature-review-text-line-height)] [overflow-wrap:anywhere] [&_tbody_tr:last-child]:border-b-0 [&_td]:px-[var(--space-4)] [&_td]:!align-middle [&_th]:px-[var(--space-4)] [&_th]:!font-[var(--fw-regular)]"
       >
-        <TableHeader className="bg-[var(--vds-bg-gray-default-transparent)]">
+        <TableHeader className="bg-[var(--bg-gray-default-transparent)]">
           <TableRow>
             <TableHead className="w-2/3 @2xl:w-3/4">{t('review.referencePaper')}</TableHead>
             <TableHead className="w-1/3 @2xl:w-1/4">{t('review.referenceBasis')}</TableHead>
@@ -148,7 +144,7 @@ export function ReviewEvidenceTable({
                   )}
                 </TableCell>
                 <TableCell className="whitespace-normal align-top">
-                  <div className="flex flex-wrap items-center gap-[var(--vds-space-1)]">
+                  <div className="flex flex-wrap items-center gap-[var(--space-1)]">
                     {evidence?.basis === 'fulltext' ? (
                       <Tag size="small" tone="success">
                         {t('review.fulltextReference')}
@@ -157,7 +153,7 @@ export function ReviewEvidenceTable({
                       <Tag
                         size="small"
                         tone="neutral"
-                        className="![--vds-tag-background:color-mix(in_srgb,var(--vds-icon-outline-default)_12%,var(--vds-bg-white-default))]"
+                        className="![--tag-background:color-mix(in_srgb,var(--icon-outline-default)_12%,var(--bg-white-default))]"
                       >
                         {t('review.abstractReference')}
                       </Tag>
@@ -173,14 +169,14 @@ export function ReviewEvidenceTable({
                             icon={
                               <TriangleAlert
                                 size={14}
-                                className="text-[var(--vds-warning-text-primary)]"
+                                className="text-[var(--warning-text-primary)]"
                               />
                             }
                             size="xs"
                             variant="ghostIcon"
                           />
                         </TooltipTrigger>
-                        <TooltipContent className="border border-[var(--vds-warning-light-border)] !bg-[var(--vds-warning-light-bg-default)] !text-[var(--vds-warning-text-primary)]">
+                        <TooltipContent className="border border-[var(--warning-light-border)] !bg-[var(--warning-light-bg-default)] !text-[var(--warning-text-primary)]">
                           {[reason, extracted, t('review.evidenceCaveat')]
                             .filter(Boolean)
                             .join(' · ')}

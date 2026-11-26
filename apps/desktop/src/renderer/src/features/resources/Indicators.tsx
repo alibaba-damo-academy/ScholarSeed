@@ -75,14 +75,14 @@ export function ResourceStatus({ node }: { node: ResourceNode }): React.JSX.Elem
                 variant="ghostIcon"
                 title={undefined}
                 label={warningLabel}
-                className="text-[var(--vds-warning-text-primary)]"
+                className="text-[var(--warning-text-primary)]"
                 data-testid={`tree-warning-${node.path}`}
                 icon={<TriangleAlert size={RESOURCE_STATUS_ICON_SIZE} />}
               />
             </PopoverTrigger>
           </Tooltip>
           <PopoverContent
-            className="max-w-[min(320px,calc(100vw-24px))] p-[var(--vds-space-3)]"
+            className="max-w-[min(320px,calc(100vw-24px))] p-[var(--space-3)]"
             onClick={(event) => event.stopPropagation()}
           >
             <strong>{t('treeStatus.warning')}</strong>

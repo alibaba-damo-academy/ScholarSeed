@@ -42,15 +42,15 @@ export function PdfeMaterials({ translate, pending, onSelect }: { translate: Pdf
     { id: 'principles', scene: 'components-principles', title: 'materialsPrinciples', description: 'materialsPrinciplesDescription', icon: BookOpen },
     ...CATEGORIES,
   ] as const
-  return <nav aria-label={translate('componentsEntry')} className="grid min-w-0 content-start gap-[var(--vds-space-3)]">
+  return <nav aria-label={translate('componentsEntry')} className="grid min-w-0 content-start gap-[var(--space-3)]">
     {categories.map(category => <Button
       key={category.id} data-testid={'preview-materials-' + category.id} variant="ghost" size="content"
       disabled={pending} onClick={() => onSelect(category.scene)} aria-current={selectedScene === category.scene ? 'page' : undefined}
-      className={cx('!grid w-full min-w-0 !justify-stretch justify-items-start gap-[var(--vds-space-2)] !whitespace-normal !rounded-[var(--vds-radius-4)] !border !border-[var(--vds-border-default)] p-[var(--vds-space-4)] text-left', selectedScene === category.scene ? '!border-[var(--vds-brand-light-border)] !bg-[var(--vds-brand-light-bg-default)] !text-[var(--vds-brand-text-primary)]' : '!bg-[var(--vds-surface-muted)]')}
+      className={cx('!grid w-full min-w-0 !justify-stretch justify-items-start gap-[var(--space-2)] !whitespace-normal !rounded-[var(--radius-4)] !border !border-[var(--border-default)] p-[var(--space-4)] text-left', selectedScene === category.scene ? '!border-[var(--brand-light-border)] !bg-[var(--brand-light-bg-default)] !text-[var(--brand-text-primary)]' : '!bg-[var(--surface-muted)]')}
     >
-      <category.icon aria-hidden="true" className="size-[var(--vds-icon-10)]" />
-      <span className="text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)]">{translate(category.title)}</span>
-      <span className="text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-secondary)]">{translate(category.description)}</span>
+      <category.icon aria-hidden="true" className="size-[var(--icon-10)]" />
+      <span className="text-[length:var(--font-subhead)] font-[var(--fw-medium)]">{translate(category.title)}</span>
+      <span className="text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-secondary)]">{translate(category.description)}</span>
     </Button>)}
   </nav>
 }
@@ -62,12 +62,12 @@ function MaterialDirectory({ category, activeId, onSelect, translate, query }: {
     : [{ title: translate('materialsBusiness'), items: businessMenuItems }]
   const term = query.trim().toLocaleLowerCase()
   const filtered = sections.map(section => ({ ...section, items: section.items.filter(item => t(item.labelKey).toLocaleLowerCase().includes(term)) }))
-  return <div className="grid min-w-0 gap-[var(--vds-space-4)]">
-    {category === 'conversation' ? <ConversationDirectory activeId={activeId} onSelect={onSelect} query={query} showOverview={false} /> : filtered.map(section => section.items.length > 0 && <section key={section.title} className="grid min-w-0 gap-[var(--vds-space-1)]">
-      <h3 className="px-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]">{section.title}</h3>
-      {section.items.map(item => <Button key={item.id} variant="ghost" size="content" aria-current={item.id === activeId ? 'page' : undefined} onClick={() => onSelect(item.id)} className="w-full min-w-0 justify-start !whitespace-normal text-left [overflow-wrap:anywhere] aria-[current=page]:!bg-[var(--vds-other-overlay-2)] aria-[current=page]:!text-[var(--vds-text-primary)]"><span className="min-w-0 break-words">{t(item.labelKey)}</span></Button>)}
+  return <div className="grid min-w-0 gap-[var(--space-4)]">
+    {category === 'conversation' ? <ConversationDirectory activeId={activeId} onSelect={onSelect} query={query} showOverview={false} /> : filtered.map(section => section.items.length > 0 && <section key={section.title} className="grid min-w-0 gap-[var(--space-1)]">
+      <h3 className="px-[var(--space-2)] text-[length:var(--font-caption)] text-[var(--text-tertiary)]">{section.title}</h3>
+      {section.items.map(item => <Button key={item.id} variant="ghost" size="content" aria-current={item.id === activeId ? 'page' : undefined} onClick={() => onSelect(item.id)} className="w-full min-w-0 justify-start !whitespace-normal text-left [overflow-wrap:anywhere] aria-[current=page]:!bg-[var(--other-overlay-2)] aria-[current=page]:!text-[var(--text-primary)]"><span className="min-w-0 break-words">{t(item.labelKey)}</span></Button>)}
     </section>)}
-    {category !== 'conversation' && !filtered.some(section => section.items.length) && <p role="status" className="text-[var(--vds-text-secondary)]">{translate('discoveryEmpty')}</p>}
+    {category !== 'conversation' && !filtered.some(section => section.items.length) && <p role="status" className="text-[var(--text-secondary)]">{translate('discoveryEmpty')}</p>}
   </div>
 }
 
@@ -103,14 +103,14 @@ export function PdfeMaterialsProvider({ children, translate }: { children: React
       ? t('detail.upstreamPurpose', {name:title(id)})
       : id in descriptionKeys ? t(descriptionKeys[id as keyof typeof descriptionKeys]) : t('prototype.unbuiltDescription')
     const reference = (id: string, usage?: () => string[], code?: string) => <ComponentReferenceButton reference={{ sceneId: definition.scene, componentId: id, title: title(id), description: description(id), code }} usage={usage} translate={translate} />
-    const toolbar = (activeId: string, onSelect: (id: string) => void) => <div className="flex min-w-0 flex-wrap items-center justify-between gap-[var(--vds-space-3)]" data-testid="component-view-toolbar">
+    const toolbar = (activeId: string, onSelect: (id: string) => void) => <div className="flex min-w-0 flex-wrap items-center justify-between gap-[var(--space-3)]" data-testid="component-view-toolbar">
       <Tabs value={activeId === 'category-overview' ? 'overview' : 'list'} onValueChange={mode => onSelect(mode === 'overview' ? 'category-overview' : remembered())}>
         <TabsList aria-label={translate('materialsViewMode')}>
           <TabsTrigger value="overview">{translate('materialsOverviewMode')}</TabsTrigger>
           <TabsTrigger value="list">{translate('materialsListMode')}</TabsTrigger>
         </TabsList>
       </Tabs>
-      <span className="text-[var(--vds-text-secondary)]">{translate('materialsTotal', { count: items.length })}</span>
+      <span className="text-[var(--text-secondary)]">{translate('materialsTotal', { count: items.length })}</span>
     </div>
     return {
       category,
@@ -127,16 +127,16 @@ export function PdfeMaterialsProvider({ children, translate }: { children: React
       renderToolbar: toolbar,
       renderReference: reference,
       writeCode: window.pdfe?.copyComponent,
-      renderOverview: (onSelect: (id: string) => void, sample: (id: string) => React.ReactNode) => <Page className="h-screen !gap-[var(--vds-space-5)] overflow-hidden bg-[var(--vds-bg-page)]" data-testid="component-category-overview">
+      renderOverview: (onSelect: (id: string) => void, sample: (id: string) => React.ReactNode) => <Page className="h-screen !gap-[var(--space-5)] overflow-hidden bg-[var(--bg-page)]" data-testid="component-category-overview">
         {toolbar('category-overview', onSelect)}
         <PageBody scroll="content" className="auto-rows-max grid-cols-3 content-start max-[1000px]:grid-cols-2 max-[700px]:grid-cols-1">
-          {items.map(item => <Card key={item.id} className="group/component min-w-0 overflow-hidden !p-0 !gap-0 !shadow-none !bg-[var(--vds-surface-muted)]">
-            <CardContent className="relative flex h-[var(--vds-component-preview-height)] items-center justify-center overflow-hidden border-b border-[var(--vds-border-default)] bg-[var(--vds-bg-page)] !p-[var(--vds-space-5)]">
+          {items.map(item => <Card key={item.id} className="group/component min-w-0 overflow-hidden !p-0 !gap-0 !shadow-none !bg-[var(--surface-muted)]">
+            <CardContent className="relative flex h-[var(--component-preview-height)] items-center justify-center overflow-hidden border-b border-[var(--border-default)] bg-[var(--bg-page)] !p-[var(--space-5)]">
               <div inert className="pointer-events-none max-h-full w-full overflow-hidden" aria-hidden>{sample(item.id)}</div>
               <Button variant="ghost" aria-label={t(item.labelKey)} onClick={() => onSelect(item.id)} className="!absolute inset-0 !h-full !w-full" />
-              <div className="absolute bottom-[var(--vds-space-2)] right-[var(--vds-space-2)] z-[var(--vds-z-local-control)] opacity-0 group-hover/component:opacity-[var(--vds-opacity-full)] group-focus-within/component:opacity-[var(--vds-opacity-full)]">{reference(item.id)}</div>
+              <div className="absolute bottom-[var(--space-2)] right-[var(--space-2)] z-[var(--z-local-control)] opacity-0 group-hover/component:opacity-[var(--opacity-full)] group-focus-within/component:opacity-[var(--opacity-full)]">{reference(item.id)}</div>
             </CardContent>
-            <CardHeader className="!mb-0 !p-[var(--vds-space-4)] bg-[var(--vds-surface-muted)]"><CardTitle><Button variant="ghost" size="content" onClick={() => onSelect(item.id)} className="w-full justify-start !whitespace-normal text-left" data-testid={'component-open-' + item.id}>{t(item.labelKey)}</Button></CardTitle><CardDescription>{description(item.id)}</CardDescription></CardHeader>
+            <CardHeader className="!mb-0 !p-[var(--space-4)] bg-[var(--surface-muted)]"><CardTitle><Button variant="ghost" size="content" onClick={() => onSelect(item.id)} className="w-full justify-start !whitespace-normal text-left" data-testid={'component-open-' + item.id}>{t(item.labelKey)}</Button></CardTitle><CardDescription>{description(item.id)}</CardDescription></CardHeader>
           </Card>)}
         </PageBody>
       </Page>,

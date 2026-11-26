@@ -70,48 +70,48 @@ const STATUS_PRESENTATION: Record<TodoDisplayStatus, StatusPresentation> = {
   done: {
     mark: 'a-line-status-success',
     messageKey: 'todo.status.done',
-    className: 'text-[var(--vds-success-text-primary)]',
+    className: 'text-[var(--success-text-primary)]',
   },
   running: {
     mark: 'fill-status-loading',
     messageKey: 'todo.status.running',
-    className: 'text-[var(--vds-brand-text-primary)]',
+    className: 'text-[var(--brand-text-primary)]',
   },
   need: {
     mark: 'a-line-status-help',
     messageKey: 'todo.status.need',
-    className: 'text-[var(--vds-warning-text-primary)]',
+    className: 'text-[var(--warning-text-primary)]',
   },
   unrequested: {
     lucide: CircleDashed,
     messageKey: 'todo.status.unrequested',
-    className: 'text-[var(--vds-text-tertiary)]',
+    className: 'text-[var(--text-tertiary)]',
   },
   // 未开始不用禁用(禁止)字形, 用 lucide 虚线圆; size-[1em] 随继承字号缩放, 与 iconfont 字形行为一致。
   todo: {
     lucide: CircleDashed,
     messageKey: 'todo.status.todo',
-    className: 'text-[var(--vds-text-tertiary)]',
+    className: 'text-[var(--text-tertiary)]',
   },
   partial: {
     mark: 'a-line-status-help',
     messageKey: 'todo.status.partial',
-    className: 'text-[var(--vds-warning-text-primary)]',
+    className: 'text-[var(--warning-text-primary)]',
   },
   blocked: {
     mark: 'a-line-status-error',
     messageKey: 'todo.status.blocked',
-    className: 'text-[var(--vds-error-text-primary)]',
+    className: 'text-[var(--error-text-primary)]',
   },
   failed: {
     lucide: CircleAlert,
     messageKey: 'todo.status.failed',
-    className: 'text-[var(--vds-warning-text-primary)]',
+    className: 'text-[var(--warning-text-primary)]',
   },
   stopped: {
     lucide: CircleAlert,
     messageKey: 'todo.status.stopped',
-    className: 'text-[var(--vds-warning-text-primary)]',
+    className: 'text-[var(--warning-text-primary)]',
   },
 }
 
@@ -129,34 +129,34 @@ function StatusMark({
   const LucideMark = presentation.lucide
   const color =
     tone === 'danger'
-      ? 'text-[var(--vds-error-text-primary)]'
+      ? 'text-[var(--error-text-primary)]'
       : tone === 'neutral'
-        ? 'text-[var(--vds-text-secondary)]'
+        ? 'text-[var(--text-secondary)]'
         : presentation.className
   return (
     /* min-h-[1lh]: iconfont 字形靠行盒撑高(18/22px), svg 没有行盒会缩成图标自身高度,
        在 items-start 的行里顶边对齐显得偏高; 用自身行高兜底后与右侧文字首行居中对齐。 */
     <span
-      className={`inline-grid min-h-[var(--vds-todo-status-mark-min-height)] shrink-0 place-items-center font-[var(--vds-fw-regular)] ${color}`}
+      className={`inline-grid min-h-[var(--todo-status-mark-min-height)] shrink-0 place-items-center font-[var(--fw-regular)] ${color}`}
       data-testid={`todo-mark-${status}`}
       aria-label={paused ? t('todo.summary.interrupted') : t(presentation.messageKey)}
     >
       {paused ? (
-        <TaskPausedIcon className="!size-[var(--vds-icon-6)]" />
+        <TaskPausedIcon className="!size-[var(--icon-6)]" />
       ) : status === 'running' ? (
         <Spinner
           imageSrc={aiThinking}
           size="sm"
-          className="!size-[var(--vds-icon-6)]"
+          className="!size-[var(--icon-6)]"
           aria-hidden="true"
         />
       ) : LucideMark ? (
         /* All plan status marks share the compact icon size. */
-        <LucideMark aria-hidden="true" className="size-[var(--vds-icon-6)]" />
+        <LucideMark aria-hidden="true" className="size-[var(--icon-6)]" />
       ) : presentation.mark ? (
         <IconFont
           type={presentation.mark}
-          className="inline-flex size-[var(--vds-icon-6)] items-center justify-center !text-[length:var(--vds-icon-6)]"
+          className="inline-flex size-[var(--icon-6)] items-center justify-center !text-[length:var(--icon-6)]"
         />
       ) : null}
     </span>
@@ -178,10 +178,10 @@ function Row({
   const emphasized = ['running', 'failed', 'blocked'].includes(item.status)
   const pending = item.status === 'todo' || item.status === 'unrequested'
   const textColor = pending
-    ? 'text-[var(--vds-text-tertiary)]'
+    ? 'text-[var(--text-tertiary)]'
     : emphasized || item.status === 'done'
-      ? 'text-[var(--vds-text-secondary)]'
-      : 'text-[var(--vds-text-primary)]'
+      ? 'text-[var(--text-secondary)]'
+      : 'text-[var(--text-primary)]'
   const pendingDependencies =
     item.status === 'todo'
       ? items.filter(
@@ -191,7 +191,7 @@ function Row({
       : []
   return (
     <li
-      className="flex min-w-0 items-start gap-[var(--vds-space-2)] rounded-[var(--vds-radius-3)] px-[var(--vds-space-1)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)]"
+      className="flex min-w-0 items-start gap-[var(--space-2)] rounded-[var(--radius-3)] px-[var(--space-1)] py-[var(--space-2)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] font-[var(--fw-regular)]"
       data-testid="todo-step"
     >
       <span className="relative self-stretch">
@@ -199,47 +199,43 @@ function Row({
         {!isLast ? (
           <span
             aria-hidden="true"
-            className="absolute left-[calc(50%_-_var(--vds-border-width-1))] top-[calc(1lh+var(--vds-space-1))] -bottom-[var(--vds-space-3)] border-l border-solid border-[var(--vds-divider-default)]"
+            className="absolute left-[calc(50%_-_var(--border-width-1))] top-[calc(1lh+var(--space-1))] -bottom-[var(--space-3)] border-l border-solid border-[var(--divider-default)]"
           />
         ) : null}
       </span>
       <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-        <div className="flex min-w-0 items-start justify-between gap-[var(--vds-space-2)]">
-          <span className={`${textColor} ${emphasized ? 'font-[var(--vds-fw-medium)]' : ''}`}>
+        <div className="flex min-w-0 items-start justify-between gap-[var(--space-2)]">
+          <span className={`${textColor} ${emphasized ? 'font-[var(--fw-medium)]' : ''}`}>
             {item.status === 'running' && item.activeForm ? item.activeForm : item.content}
           </span>
         </div>
         {showDetails && item.reason ? (
           <p
             data-testid="todo-step-reason"
-            className="m-0 mt-[var(--vds-space-1)] whitespace-pre-wrap text-[var(--vds-error-text-primary)] [overflow-wrap:anywhere]"
+            className="m-0 mt-[var(--space-1)] whitespace-pre-wrap text-[var(--error-text-primary)] [overflow-wrap:anywhere]"
           >
             {item.reason}
           </p>
         ) : null}
         {pendingDependencies.length > 0 && (
-          <span className="block text-[var(--text-3)]">
+          <span className="block text-[var(--legacy-text-3)]">
             {t('todo.waitingFor', {
               dependencies: pendingDependencies.map((dependency) => dependency.content).join(', '),
             })}
           </span>
         )}
         {item.status === 'unrequested' && (
-          <Badge
-            size="sm"
-            tone="neutral"
-            className="mt-[var(--vds-space-1)] !font-[var(--vds-fw-regular)]"
-          >
+          <Badge size="sm" tone="neutral" className="mt-[var(--space-1)] !font-[var(--fw-regular)]">
             {t('todo.status.unrequestedBadge')}
           </Badge>
         )}
         {showDetails && item.children?.length ? (
           <Collapsible
-            className="mt-[var(--vds-space-1)] !gap-0 overflow-hidden rounded-[var(--vds-accordion-radius)] border border-solid border-[var(--vds-border-default)] bg-[var(--vds-surface-raised)]"
+            className="mt-[var(--space-1)] !gap-0 overflow-hidden rounded-[var(--accordion-radius)] border border-solid border-[var(--border-default)] bg-[var(--surface-raised)]"
             defaultOpen={item.status !== 'done'}
           >
             <CollapsibleTrigger
-              className="group flex w-full !justify-start gap-[var(--vds-space-1)] !rounded-none !border-0 !bg-transparent ![padding:0_var(--vds-space-4)] text-left text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)] hover:![background:var(--vds-other-overlay-1)]"
+              className="group flex w-full !justify-start gap-[var(--space-1)] !rounded-none !border-0 !bg-transparent ![padding:0_var(--space-4)] text-left text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)] hover:![background:var(--other-overlay-1)]"
               data-testid="todo-subplan-toggle"
             >
               <span className="shrink-0 transition-transform [[data-state=open]>&]:rotate-90">
@@ -252,7 +248,7 @@ function Row({
                 })}
               </span>
             </CollapsibleTrigger>
-            <CollapsibleContent className="!rounded-none !border-x-0 !border-b-0 !bg-transparent !p-[var(--vds-space-2)]">
+            <CollapsibleContent className="!rounded-none !border-x-0 !border-b-0 !bg-transparent !p-[var(--space-2)]">
               <ol
                 className="m-0 list-none p-0"
                 aria-label={t('todo.subplanProgress', {
@@ -333,7 +329,7 @@ export function Plan({
   if (total === 0 && !estimateLabel) return null
   const progress = !allDone ? (
     <span
-      className="shrink-0 font-[var(--vds-fw-medium)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]"
+      className="shrink-0 font-[var(--fw-medium)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)]"
       data-testid="todo-progress"
     >
       {todoProgressLabel(items)}
@@ -342,14 +338,12 @@ export function Plan({
   const renderTimer = (testId: string): React.JSX.Element | null =>
     elapsed ? (
       <span
-        className="inline-flex shrink-0 items-center gap-[var(--vds-space-1)] whitespace-nowrap text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]"
+        className="inline-flex shrink-0 items-center gap-[var(--space-1)] whitespace-nowrap text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] text-[var(--text-tertiary)]"
         data-testid={testId}
         aria-label={t('todo.totalElapsed', { duration: elapsed })}
       >
         <Clock3
-          className={
-            compact ? '!size-[var(--vds-icon-6)] shrink-0' : 'size-[var(--vds-icon-7)] shrink-0'
-          }
+          className={compact ? '!size-[var(--icon-6)] shrink-0' : 'size-[var(--icon-7)] shrink-0'}
           strokeWidth={1.5}
           aria-hidden="true"
         />
@@ -360,7 +354,7 @@ export function Plan({
     <Button
       size="sm"
       variant="secondary"
-      className="shrink-0 !font-[var(--vds-fw-regular)]"
+      className="shrink-0 !font-[var(--fw-regular)]"
       data-testid="todo-continue"
       disabled={continueDisabled || continuing}
       onClick={() => void continuePlan()}
@@ -373,8 +367,8 @@ export function Plan({
       <ol
         className={
           compact
-            ? 'm-0 list-none px-[var(--vds-space-3)] pt-[var(--vds-space-1)]'
-            : 'm-0 mt-[var(--vds-space-2)] max-h-[var(--vds-plan-list-max-height)] list-none overflow-y-auto border-t border-[var(--vds-divider-default)] p-0 pt-[var(--vds-space-1)]'
+            ? 'm-0 list-none px-[var(--space-3)] pt-[var(--space-1)]'
+            : 'm-0 mt-[var(--space-2)] max-h-[var(--plan-list-max-height)] list-none overflow-y-auto border-t border-[var(--divider-default)] p-0 pt-[var(--space-1)]'
         }
       >
         {items.map((item, index) => (
@@ -392,17 +386,13 @@ export function Plan({
   if (compact) {
     const issue = summary.issue
     return (
-      <div
-        ref={compactPanelRef}
-        className="-mb-[var(--vds-space-1)] min-w-0"
-        data-testid="todo-panel"
-      >
+      <div ref={compactPanelRef} className="-mb-[var(--space-1)] min-w-0" data-testid="todo-panel">
         <Popover key={id}>
           <PopoverTrigger asChild>
             <Button
               variant="secondary"
               size="sm"
-              className="!inline-flex !h-auto min-h-[var(--vds-control-height-md)] max-w-full flex-wrap !justify-start !gap-x-[var(--vds-space-2)] !gap-y-0 !rounded-[var(--vds-radius-4)] !border-[var(--border)] !bg-[var(--vds-bg-white-default)] ![font-family:inherit] !font-[var(--vds-fw-regular)] !text-[length:var(--vds-font-body-lv1)] transition-shadow duration-[var(--vds-duration-fast)] motion-reduce:transition-none hover:!shadow-[var(--vds-shadow-1-center)] data-[state=open]:!bg-[var(--vds-surface-hover)]"
+              className="!inline-flex !h-auto min-h-[var(--control-height-md)] max-w-full flex-wrap !justify-start !gap-x-[var(--space-2)] !gap-y-0 !rounded-[var(--radius-4)] !border-[var(--border)] !bg-[var(--bg-white-default)] ![font-family:inherit] !font-[var(--fw-regular)] !text-[length:var(--font-body-lv1)] transition-shadow duration-[var(--duration-fast)] motion-reduce:transition-none hover:!shadow-[var(--shadow-1-center)] data-[state=open]:!bg-[var(--surface-hover)]"
               data-testid="todo-toggle"
               aria-description={summary.label}
             >
@@ -413,13 +403,13 @@ export function Plan({
                 tone={issue ? undefined : resultTone}
                 paused={!issue && summary.paused}
               />
-              <span className="font-[var(--vds-fw-medium)] text-[var(--vds-text-secondary)]">
+              <span className="font-[var(--fw-medium)] text-[var(--text-secondary)]">
                 {t('todo.steps')}
               </span>
               {progress}
               {estimateLabel && !estimateOverrun ? (
                 <span
-                  className="shrink-0 whitespace-nowrap text-[var(--vds-text-tertiary)]"
+                  className="shrink-0 whitespace-nowrap text-[var(--text-tertiary)]"
                   data-testid="todo-summary-estimate"
                 >
                   {estimateLabel}
@@ -433,21 +423,21 @@ export function Plan({
             aria-label={t('todo.title')}
             side="top"
             horizontalAnchorRef={compactPanelRef}
-            className="!block !w-max !max-w-[min(var(--floating-anchor-width,var(--vds-popover-available-width)),var(--vds-popover-available-width))] max-h-[calc(100dvh_-_var(--vds-space-8))] overflow-y-auto border border-[var(--vds-divider-default)] !px-0 !py-[var(--vds-space-3)] !shadow-[var(--vds-shadow-2-center)]"
+            className="!block !w-max !max-w-[min(var(--floating-anchor-width,var(--popover-available-width)),var(--popover-available-width))] max-h-[calc(100dvh_-_var(--space-8))] overflow-y-auto border border-[var(--divider-default)] !px-0 !py-[var(--space-3)] !shadow-[var(--shadow-2-center)]"
             data-testid="todo-body"
           >
-            <div className="flex flex-wrap items-center justify-between gap-x-[var(--vds-space-2)] px-[var(--vds-space-3)]">
-              <div className="text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)]">
+            <div className="flex flex-wrap items-center justify-between gap-x-[var(--space-2)] px-[var(--space-3)]">
+              <div className="text-[length:var(--font-body-lv1)] font-[var(--fw-medium)]">
                 {t('todo.title')}
               </div>
               {renderTimer('todo-detail-elapsed')}
             </div>
             {steps ? (
               <>
-                <div className="mx-[var(--vds-space-3)] mt-[var(--vds-space-2)] border-t border-[var(--vds-divider-menu)]" />
+                <div className="mx-[var(--space-3)] mt-[var(--space-2)] border-t border-[var(--divider-menu)]" />
                 <ScrollArea
                   overlay
-                  viewportClassName="max-h-[var(--vds-plan-list-max-height)]"
+                  viewportClassName="max-h-[var(--plan-list-max-height)]"
                   viewportProps={{ 'aria-label': t('todo.steps') }}
                 >
                   {steps}
@@ -455,7 +445,7 @@ export function Plan({
               </>
             ) : null}
             {continuation ? (
-              <div className="mt-[var(--vds-space-2)] flex justify-end px-[var(--vds-space-3)]">
+              <div className="mt-[var(--space-2)] flex justify-end px-[var(--space-3)]">
                 {continuation}
               </div>
             ) : null}
@@ -468,25 +458,25 @@ export function Plan({
   return (
     <Card
       padding="sm"
-      className="font-[var(--vds-fw-regular)] !rounded-[var(--vds-radius-6)] !border-[length:var(--vds-border-width-1)] !border-[var(--vds-divider-default)] !shadow-none transition-shadow duration-[var(--vds-duration-fast)] motion-reduce:transition-none has-[[data-testid=todo-toggle][data-state=closed]]:hover:!shadow-[var(--vds-shadow-1-center)]"
+      className="font-[var(--fw-regular)] !rounded-[var(--radius-6)] !border-[length:var(--border-width-1)] !border-[var(--divider-default)] !shadow-none transition-shadow duration-[var(--duration-fast)] motion-reduce:transition-none has-[[data-testid=todo-toggle][data-state=closed]]:hover:!shadow-[var(--shadow-1-center)]"
       data-testid="todo-panel"
       aria-label={t('todo.title')}
     >
       <Collapsible
-        className="!gap-[var(--vds-space-1)]"
+        className="!gap-[var(--space-1)]"
         key={`${id}:${allDone}`}
         defaultOpen={!allDone}
       >
-        <div className="flex min-w-0 items-center gap-[var(--vds-space-2)]">
+        <div className="flex min-w-0 items-center gap-[var(--space-2)]">
           <CollapsibleTrigger asChild>
             <Button
               ref={toggleRef}
               variant="ghost"
               size="content"
-              className="!font-[var(--vds-fw-regular)] group !flex flex-1 !shrink min-w-0 flex-wrap !items-center !justify-start !gap-[var(--vds-space-2)] !border-0 !px-[var(--vds-space-1)] !py-[var(--vds-space-1)] text-left data-[state=closed]:hover:!bg-transparent"
+              className="!font-[var(--fw-regular)] group !flex flex-1 !shrink min-w-0 flex-wrap !items-center !justify-start !gap-[var(--space-2)] !border-0 !px-[var(--space-1)] !py-[var(--space-1)] text-left data-[state=closed]:hover:!bg-transparent"
               data-testid="todo-toggle"
             >
-              <span className="flex shrink-0 items-center gap-[var(--vds-space-2)]">
+              <span className="flex shrink-0 items-center gap-[var(--space-2)]">
                 <span className="shrink-0 transition-transform group-data-[state=open]:rotate-90">
                   <ChevronRight size={13} strokeWidth={1.8} aria-hidden="true" />
                 </span>
@@ -497,7 +487,7 @@ export function Plan({
               </span>
               {showCurrent ? (
                 <EllipsisText
-                  className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]"
+                  className="text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]"
                   role="status"
                   data-testid="todo-current"
                   tooltipPortalled
@@ -507,11 +497,11 @@ export function Plan({
                   {stepLabel}
                 </EllipsisText>
               ) : null}
-              <span className="ml-auto flex shrink-0 items-center gap-[var(--vds-space-2)]">
+              <span className="ml-auto flex shrink-0 items-center gap-[var(--space-2)]">
                 <StatusMark status={summary.status} tone={resultTone} paused={summary.paused} />
                 {incomplete ? (
                   <span
-                    className="inline-flex items-center whitespace-nowrap text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-error-text-primary)]"
+                    className="inline-flex items-center whitespace-nowrap text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] font-[var(--fw-regular)] text-[var(--error-text-primary)]"
                     data-testid="todo-incomplete"
                   >
                     {t('todo.status.stopped')}
@@ -522,7 +512,7 @@ export function Plan({
               </span>
               {estimateLabel && headerWidth >= PLAN_ESTIMATE_MIN_WIDTH ? (
                 <EllipsisText
-                  className="max-w-[var(--vds-layout-inline-metadata-max-width)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]"
+                  className="max-w-[var(--layout-inline-metadata-max-width)] text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]"
                   data-testid="todo-estimate"
                   tooltip={estimateTooltip}
                   tooltipPortalled

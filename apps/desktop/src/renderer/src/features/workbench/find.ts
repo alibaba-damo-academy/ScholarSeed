@@ -4,7 +4,7 @@ import { findMatchNeedsTopSpace } from './occlusion'
 
 const FIND_CONTROLLER_ID = 'editor.contrib.findController'
 const FIND_WIDGET_SELECTOR = '.find-widget'
-const FIND_WIDGET_TOP_PROPERTY = '--vds-monaco-find-widget-top'
+const FIND_WIDGET_TOP_PROPERTY = '--monaco-find-widget-top'
 
 interface FindState {
   readonly currentMatch: Range | null
@@ -55,12 +55,12 @@ export function bindAdaptiveFindSpace(
     syncWidgetTop()
     const currentMatch = state.currentMatch
     const shouldEnable = Boolean(
-      state.isRevealed
-      && state.matchesCount > 0
-      && currentMatch
-      && widget
-      && widget.getAttribute('aria-hidden') !== 'true'
-      && findMatchNeedsTopSpace(
+      state.isRevealed &&
+      state.matchesCount > 0 &&
+      currentMatch &&
+      widget &&
+      widget.getAttribute('aria-hidden') !== 'true' &&
+      findMatchNeedsTopSpace(
         editor.getTopForLineNumber(currentMatch.startLineNumber),
         widget.getBoundingClientRect().height,
         editor.getOption(paddingOption).top,
@@ -88,6 +88,6 @@ export function bindAdaptiveFindSpace(
       if (pendingFrame !== null) cancelAnimationFrame(pendingFrame)
       if (spaceEnabled) editor.updateOptions({ find: { addExtraSpaceOnTop: false } })
       host.style.removeProperty(FIND_WIDGET_TOP_PROPERTY)
-    }
+    },
   }
 }

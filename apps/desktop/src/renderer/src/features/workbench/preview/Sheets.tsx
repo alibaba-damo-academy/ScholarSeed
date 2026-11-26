@@ -16,7 +16,7 @@ export function Sheets({ names, selected, onSelect }: Props): React.JSX.Element 
     <div
       role="tablist"
       aria-label={t('officePreview.sheets')}
-      className="flex h-[var(--vds-spreadsheet-sheet-height)] shrink-0 overflow-x-auto border-t border-[var(--vds-spreadsheet-header-border)] bg-[var(--vds-spreadsheet-header-background)]"
+      className="flex h-[var(--spreadsheet-sheet-height)] shrink-0 overflow-x-auto border-t border-[var(--spreadsheet-header-border)] bg-[var(--spreadsheet-header-background)]"
       onKeyDown={(event) => {
         if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return
         event.preventDefault()
@@ -35,7 +35,7 @@ export function Sheets({ names, selected, onSelect }: Props): React.JSX.Element 
           aria-selected={name === selected}
           tabIndex={name === selected ? 0 : -1}
           onClick={() => onSelect(name)}
-          className="h-full shrink-0 border-r border-b-2 border-r-[var(--vds-spreadsheet-header-border)] border-b-transparent px-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-primary)] outline-none aria-selected:border-b-[var(--vds-text-primary)] aria-selected:bg-[var(--vds-bg-container)] aria-selected:[font-weight:var(--vds-fw-medium)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--vds-spreadsheet-selection-border)]"
+          className="h-full shrink-0 border-r border-b-2 border-r-[var(--spreadsheet-header-border)] border-b-transparent px-[var(--space-3)] text-[length:var(--font-body-lv1)] text-[var(--text-primary)] outline-none aria-selected:border-b-[var(--text-primary)] aria-selected:bg-[var(--bg-container)] aria-selected:[font-weight:var(--fw-medium)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--spreadsheet-selection-border)]"
         >
           {name}
         </Button>

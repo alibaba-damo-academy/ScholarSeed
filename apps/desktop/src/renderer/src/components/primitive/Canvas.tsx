@@ -53,13 +53,13 @@ export function Canvas({
       defaultOpen={defaultExpanded}
       open={expanded}
       onOpenChange={onExpandedChange}
-      className="min-w-0 !gap-0 overflow-hidden rounded-[var(--vds-radius-6)] border border-solid border-[var(--vds-border-default)] bg-[var(--vds-surface-raised)]"
+      className="min-w-0 !gap-0 overflow-hidden rounded-[var(--radius-6)] border border-solid border-[var(--border-default)] bg-[var(--surface-raised)]"
     >
-      <div className="flex min-w-0 items-center gap-[var(--vds-space-2)] px-[var(--vds-space-3)] py-[var(--vds-space-2)]">
+      <div className="flex min-w-0 items-center gap-[var(--space-2)] px-[var(--space-3)] py-[var(--space-2)]">
         <CollapsibleTrigger className="group min-w-0 flex-1 !justify-start !border-0 !bg-transparent !p-0 text-left">
           <ChevronDown className="shrink-0 group-data-[state=closed]:-rotate-90" />
           <Tooltip content={title} portalled>
-            <span className="min-w-0 break-words text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-medium)]">
+            <span className="min-w-0 break-words text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] font-[var(--fw-medium)]">
               {title}
             </span>
           </Tooltip>
@@ -81,8 +81,8 @@ export function Canvas({
           aria-label={title}
           className={
             scroll
-              ? 'max-h-[var(--vds-canvas-preview-height)] min-w-0 overflow-auto overscroll-contain p-[var(--vds-space-3)] [&>*]:my-0'
-              : 'min-w-0 p-[var(--vds-space-3)] [&>*]:my-0'
+              ? 'max-h-[var(--canvas-preview-height)] min-w-0 overflow-auto overscroll-contain p-[var(--space-3)] [&>*]:my-0'
+              : 'min-w-0 p-[var(--space-3)] [&>*]:my-0'
           }
         >
           {children}

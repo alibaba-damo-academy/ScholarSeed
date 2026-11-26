@@ -10,10 +10,10 @@ const MONTH_COUNT = 12
 const GRID_LENGTH = 42
 const YEAR_PAGE_SIZE = 12
 const PICKER_CLASS =
-  'rounded-[var(--vds-radius-3)] border border-transparent bg-transparent text-[var(--vds-text-primary)] hover:bg-[var(--vds-surface-hover)] focus-visible:outline focus-visible:outline-[var(--vds-brand-bg-default)]'
+  'rounded-[var(--radius-3)] border border-transparent bg-transparent text-[var(--text-primary)] hover:bg-[var(--surface-hover)] focus-visible:outline focus-visible:outline-[var(--brand-bg-default)]'
 type CalendarView = 'days' | 'months' | 'years'
 const DAY_CLASS =
-  'aspect-square min-w-0 rounded-[var(--vds-radius-3)] border-0 bg-transparent text-[var(--vds-text-primary)] hover:bg-[var(--vds-surface-hover)] focus-visible:outline focus-visible:outline-[var(--vds-brand-bg-default)]'
+  'aspect-square min-w-0 rounded-[var(--radius-3)] border-0 bg-transparent text-[var(--text-primary)] hover:bg-[var(--surface-hover)] focus-visible:outline focus-visible:outline-[var(--brand-bg-default)]'
 
 function dateAt(year: number, month: number, day: number): Date {
   const date = new Date(0)
@@ -123,7 +123,7 @@ export function Calendar({
   return (
     <div
       className={cx(
-        'vds-calendar grid w-[var(--vds-calendar-width)] max-w-full gap-[var(--vds-space-3)] rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-border-default)] bg-[var(--vds-surface-raised)] p-[var(--vds-space-3)] text-[var(--vds-text-primary)]',
+        'vds-calendar grid w-[var(--calendar-width)] max-w-full gap-[var(--space-3)] rounded-[var(--radius-4)] border border-solid border-[var(--border-default)] bg-[var(--surface-raised)] p-[var(--space-3)] text-[var(--text-primary)]',
         className
       )}
       {...props}
@@ -181,11 +181,11 @@ export function Calendar({
       </div>
       <div className="relative">
         <div
-          className={cx('grid gap-[var(--vds-space-3)]', view !== 'days' && 'invisible')}
+          className={cx('grid gap-[var(--space-3)]', view !== 'days' && 'invisible')}
           aria-hidden={view !== 'days'}
           inert={view !== 'days'}
         >
-          <div className="grid grid-cols-7 gap-[var(--vds-space-1)] text-center text-[var(--vds-text-secondary)]">
+          <div className="grid grid-cols-7 gap-[var(--space-1)] text-center text-[var(--text-secondary)]">
             {Array.from({ length: WEEK_LENGTH }, (_, index) => (
               <span key={index}>
                 {format(dateAt(start.getFullYear(), start.getMonth(), start.getDate() + index), {
@@ -198,7 +198,7 @@ export function Calendar({
             ref={grid}
             role="group"
             aria-label={caption}
-            className="grid grid-cols-7 gap-[var(--vds-space-1)]"
+            className="grid grid-cols-7 gap-[var(--space-1)]"
           >
             {days.map((date) => (
               <button
@@ -211,11 +211,8 @@ export function Calendar({
                 aria-current={sameDay(today, date) ? 'date' : undefined}
                 className={cx(
                   DAY_CLASS,
-                  date.getMonth() !== monthIndex &&
-                    !active(date) &&
-                    '!text-[var(--vds-text-tertiary)]',
-                  active(date) &&
-                    '!bg-[var(--vds-brand-bg-default)] !text-[var(--vds-text-on-brand)]'
+                  date.getMonth() !== monthIndex && !active(date) && '!text-[var(--text-tertiary)]',
+                  active(date) && '!bg-[var(--brand-bg-default)] !text-[var(--text-on-brand)]'
                 )}
                 onClick={() => select(date)}
                 onKeyDown={(event) => {
@@ -263,7 +260,7 @@ export function Calendar({
           <div
             role="group"
             aria-label={view === 'months' ? t('calendar.month') : t('calendar.year')}
-            className="absolute inset-0 grid grid-cols-3 grid-rows-4 gap-[var(--vds-space-2)]"
+            className="absolute inset-0 grid grid-cols-3 grid-rows-4 gap-[var(--space-2)]"
           >
             {Array.from(
               { length: view === 'months' ? MONTH_COUNT : YEAR_PAGE_SIZE },
@@ -287,9 +284,8 @@ export function Calendar({
                     data-calendar-option={option}
                     className={cx(
                       PICKER_CLASS,
-                      isCurrent && '!border-[var(--vds-brand-bg-default)]',
-                      isSelected &&
-                        '!bg-[var(--vds-brand-bg-default)] !text-[var(--vds-text-on-brand)]'
+                      isCurrent && '!border-[var(--brand-bg-default)]',
+                      isSelected && '!bg-[var(--brand-bg-default)] !text-[var(--text-on-brand)]'
                     )}
                     onClick={() => {
                       setMonth(

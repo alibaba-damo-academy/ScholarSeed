@@ -20,14 +20,14 @@ import { NativeModalPortal, NativeModalProvider } from '../../shell/Modal'
 // 互斥挂载 —— 放在任何一个里面都会在另一个视图里静默失效。
 
 const OVERLAY_CLASS_NAME =
-  'no-drag fixed inset-0 z-[var(--vds-z-loading)] grid place-items-center bg-[color-mix(in_srgb,var(--vds-bg-gray-default)_92%,transparent)] p-[24px]'
+  'no-drag fixed inset-0 z-[var(--z-loading)] grid place-items-center bg-[color-mix(in_srgb,var(--bg-gray-default)_92%,transparent)] p-[24px]'
 const OVERLAY_CARD_CLASS_NAME =
-  'grid max-h-full min-h-0 overflow-y-auto w-[min(100%,390px)] justify-items-center gap-[12px] rounded-[16px] border border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-default)] p-[28px] text-center shadow-[var(--vds-shadow-2-center)]'
+  'grid max-h-full min-h-0 overflow-y-auto w-[min(100%,390px)] justify-items-center gap-[12px] rounded-[16px] border border-[var(--divider-default)] bg-[var(--bg-gray-default)] p-[28px] text-center shadow-[var(--shadow-2-center)]'
 const OVERLAY_TITLE_CLASS_NAME =
-  'text-[16px] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]'
-const OVERLAY_TEXT_CLASS_NAME = 'text-[12px] leading-[1.6] text-[var(--vds-text-secondary)]'
+  'text-[16px] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]'
+const OVERLAY_TEXT_CLASS_NAME = 'text-[12px] leading-[1.6] text-[var(--text-secondary)]'
 const OVERLAY_LOGO_CLASS_NAME =
-  'block size-[var(--vds-space-10)] rounded-[var(--vds-radius-5)] object-cover'
+  'block size-[var(--space-10)] rounded-[var(--radius-5)] object-cover'
 const OVERLAY_PROGRESS_CLASS_NAME = 'w-full'
 const OVERLAY_CANCEL_CLASS_NAME = 'w-full'
 
@@ -138,7 +138,7 @@ function UpdateContent({ failed = false }: { failed?: boolean }): React.JSX.Elem
           {description}
         </span>
         {installation && (
-          <div className="grid w-full gap-[var(--vds-space-2)]">
+          <div className="grid w-full gap-[var(--space-2)]">
             <span className={OVERLAY_TEXT_CLASS_NAME} data-testid="update-overlay-step">
               {installationStepText(installation, t, accountText)}
             </span>
@@ -176,10 +176,10 @@ function UpdateContent({ failed = false }: { failed?: boolean }): React.JSX.Elem
           </Button>
         )}
         <Divider />
-        <div className="grid w-full min-h-0 gap-[var(--vds-space-3)] overflow-y-auto text-left">
+        <div className="grid w-full min-h-0 gap-[var(--space-3)] overflow-y-auto text-left">
           <span className={OVERLAY_TITLE_CLASS_NAME}>{t('update.notesTitle')}</span>
           {notes.length > 0 ? (
-            <ul className="list-disc pl-[var(--vds-space-4)]" data-testid="update-overlay-notes">
+            <ul className="list-disc pl-[var(--space-4)]" data-testid="update-overlay-notes">
               {notes.map((note, index) => (
                 <li className={OVERLAY_TEXT_CLASS_NAME} key={index}>
                   {note}

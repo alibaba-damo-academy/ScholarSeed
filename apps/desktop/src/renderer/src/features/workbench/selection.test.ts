@@ -260,7 +260,7 @@ test('selection AI results remain suggestions until an editable viewer replaces 
   assert.match(host, /expectedFingerprint/)
   assert.doesNotMatch(host, /documentWorkspace\.save/)
   assert.match(suggestion, /item\.key === selectedModel && !item\.disabled/)
-  assert.match(suggestion, /z-\[var\(--vds-z-floating-panel\)\]/)
+  assert.match(suggestion, /z-\[var\(--z-floating-panel\)\]/)
 })
 
 test('resource AI freezes selected PDF text in the click-time request snapshot', () => {

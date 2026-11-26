@@ -68,12 +68,12 @@ export function LiteratureAuthorizationCard({
               unstyled
               disabled={historical}
               data-testid="hil-question-toggle"
-              className="inline-flex !h-auto !min-h-0 shrink-0 cursor-pointer items-center !gap-[var(--vds-space-1)] !border-0 !bg-transparent !p-0 !font-[var(--vds-fw-regular)] !leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)] focus-visible:shadow-[var(--vds-focus-brand)]"
+              className="inline-flex !h-auto !min-h-0 shrink-0 cursor-pointer items-center !gap-[var(--space-1)] !border-0 !bg-transparent !p-0 !font-[var(--fw-regular)] !leading-[var(--lh-body-lv1)] text-[var(--text-primary)] focus-visible:shadow-[var(--focus-brand)]"
             >
               {t('review.authorization.adjustScope')}
               <ChevronRight
                 aria-hidden="true"
-                className="size-[var(--vds-icon-7)] text-[var(--vds-text-tertiary)] [[data-state=open]>&]:rotate-90"
+                className="size-[var(--icon-7)] text-[var(--text-tertiary)] [[data-state=open]>&]:rotate-90"
               />
             </Button>
           </CollapsibleTrigger>
@@ -91,38 +91,38 @@ export function LiteratureAuthorizationCard({
       {selectable && (
         <CollapsibleContent
           className={cx(
-            'min-h-0 max-h-[var(--vds-authorization-list-max-height)] w-full flex-1 flex-col data-[state=open]:flex !rounded-[var(--vds-radius-4)] !border-0 !bg-[var(--vds-authorization-list-background)] !p-0 !animate-none',
+            'min-h-0 max-h-[var(--authorization-list-max-height)] w-full flex-1 flex-col data-[state=open]:flex !rounded-[var(--radius-4)] !border-0 !bg-[var(--authorization-list-background)] !p-0 !animate-none',
             historical &&
-              '[&_[role=checkbox]:disabled]:!opacity-[var(--vds-opacity-full)] [&_[role=checkbox]:disabled]:!text-[var(--vds-text-secondary)] [&_[role=checkbox]:disabled]:[--vds-text-disabled:var(--vds-brand-light-border)] [&_[role=checkbox][aria-checked=mixed]:disabled_.vds-checkbox__box]:!border-[var(--vds-brand-light-border)] [&_[role=checkbox][aria-checked=mixed]:disabled_.vds-checkbox__box]:!bg-[var(--vds-brand-light-border)]'
+              '[&_[role=checkbox]:disabled]:!opacity-[var(--opacity-full)] [&_[role=checkbox]:disabled]:!text-[var(--text-secondary)] [&_[role=checkbox]:disabled]:[--text-disabled:var(--brand-light-border)] [&_[role=checkbox][aria-checked=mixed]:disabled_.vds-checkbox__box]:!border-[var(--brand-light-border)] [&_[role=checkbox][aria-checked=mixed]:disabled_.vds-checkbox__box]:!bg-[var(--brand-light-border)]'
           )}
         >
-          <div className="mx-[var(--vds-space-2)] mt-[var(--vds-space-2)] flex min-h-[var(--vds-space-7)] min-w-0 shrink-0 items-center gap-[calc(var(--vds-space-2)-var(--vds-border-width-2))] px-[var(--vds-space-2)] py-[var(--vds-space-1)]">
+          <div className="mx-[var(--space-2)] mt-[var(--space-2)] flex min-h-[var(--space-7)] min-w-0 shrink-0 items-center gap-[calc(var(--space-2)-var(--border-width-2))] px-[var(--space-2)] py-[var(--space-1)]">
             <Checkbox
               checked={
                 selectedCount === 0 ? false : selectedCount === papers.length ? true : 'mixed'
               }
               data-testid="hil-subset-all-0"
-              className="!gap-[calc(var(--vds-space-2)-var(--vds-border-width-2))] !font-[var(--vds-fw-regular)] !leading-[var(--vds-control-label-line-height)]"
+              className="!gap-[calc(var(--space-2)-var(--border-width-2))] !font-[var(--fw-regular)] !leading-[var(--control-label-line-height)]"
               disabled={controlsDisabled}
               label={t('review.authorization.subsetSelectAll')}
               onCheckedChange={(checked) =>
                 onSelectionChange?.(checked ? papers.map((paper) => paper.id) : [])
               }
             />
-            <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+            <span className="text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]">
               {t('review.authorization.scopeCount', { count: papers.length })}
             </span>
           </div>
           <ScrollArea
             overlay
-            className="min-h-0 flex-1 [--vds-overlay-scrollbar-size:var(--vds-space-2)] [--vds-scrollbar-thumb:var(--vds-other-overlay-2)]"
+            className="min-h-0 flex-1 [--overlay-scrollbar-size:var(--space-2)] [--scrollbar-thumb:var(--other-overlay-2)]"
             viewportClassName="max-h-full"
             viewportProps={{
               'data-testid': 'hil-question-scroll-area',
               'aria-label': t('review.authorization.subsetHint'),
             }}
           >
-            <div className="grid gap-[var(--vds-space-1)] px-[var(--vds-space-2)] pb-[var(--vds-space-2)] pt-[var(--vds-space-1)]">
+            <div className="grid gap-[var(--space-1)] px-[var(--space-2)] pb-[var(--space-2)] pt-[var(--space-1)]">
               {papers.map((paper) => (
                 <Checkbox
                   key={paper.id}
@@ -130,7 +130,7 @@ export function LiteratureAuthorizationCard({
                   aria-label={`${paper.label}${paper.description ? ` ${paper.description}` : ''}`}
                   data-testid={`hil-subset-paper-0-${paper.id}`}
                   disabled={controlsDisabled}
-                  className="min-h-[var(--vds-space-7)] min-w-0 !gap-[calc(var(--vds-space-2)-var(--vds-border-width-2))] px-[var(--vds-space-2)] py-[var(--vds-space-1)] !font-[var(--vds-fw-regular)] !leading-[var(--vds-control-label-line-height)] !text-[var(--vds-text-secondary)]"
+                  className="min-h-[var(--space-7)] min-w-0 !gap-[calc(var(--space-2)-var(--border-width-2))] px-[var(--space-2)] py-[var(--space-1)] !font-[var(--fw-regular)] !leading-[var(--control-label-line-height)] !text-[var(--text-secondary)]"
                   onCheckedChange={(checked) =>
                     onSelectionChange?.(
                       checked

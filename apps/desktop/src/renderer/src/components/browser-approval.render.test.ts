@@ -31,7 +31,7 @@ test('browser approval uses the catalog approval icon at 12px with semantic colo
       await page.getByRole('button', { name: 'Open approval', exact: true }).click()
       const expectedColor = await page.evaluate(() => {
         const probe = document.createElement('span')
-        probe.style.color = 'var(--vds-icon-outline-default)'
+        probe.style.color = 'var(--icon-outline-default)'
         document.body.append(probe)
         const color = getComputedStyle(probe).color
         probe.remove()
@@ -59,7 +59,7 @@ test('browser approval uses the catalog approval icon at 12px with semantic colo
             .locator('[data-hil-kind=browser_approval] .icon-qingqiupizhun')
             .last()
           await expect(cardIcon).toHaveCSS('font-size', '16px')
-          await expect(cardIcon).toHaveClass(/text-\[length:var\(--vds-icon-8\)\]/)
+          await expect(cardIcon).toHaveClass(/text-\[length:var\(--icon-8\)\]/)
           await expect(cardIcon).not.toHaveClass(/inline-flex|leading-none/)
         }
         if (!expanded) await toggle.click()
@@ -187,7 +187,7 @@ test(
         .locator('dd')
       await expect(scope).toHaveText('已过期')
       await expect(scope.getByText('已过期', { exact: true })).toHaveClass(
-        /text-\[var\(--vds-warning-text-primary\)\]/
+        /text-\[var\(--warning-text-primary\)\]/
       )
       await expect(card.getByTestId('hil-browser-allow-once')).toBeDisabled()
       await expect(card.getByTestId('hil-browser-deny')).toBeDisabled()

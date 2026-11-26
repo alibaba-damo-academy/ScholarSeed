@@ -39,11 +39,11 @@ import {
 } from './accountview'
 
 const AVATAR_CLASS_NAME =
-  'grid size-[26px] flex-none place-items-center rounded-[var(--vds-radius-circle)] bg-[var(--brand-ink)] text-[11px] font-[var(--vds-fw-medium)] leading-none text-[var(--vds-static-white)]'
+  'grid size-[26px] flex-none place-items-center rounded-[var(--radius-circle)] bg-[var(--brand-ink)] text-[11px] font-[var(--fw-medium)] leading-none text-[var(--static-white)]'
 const USER_AVATAR_CLASS_NAMES = {
-  lg: 'grid size-[38px] flex-none place-items-center rounded-[var(--vds-radius-circle)] border border-[var(--active-border)] bg-[var(--accent-soft)] text-[12px] font-[var(--vds-fw-medium)] leading-none text-[var(--accent-ink)]',
-  md: 'grid size-[28px] flex-none place-items-center rounded-[var(--vds-radius-circle)] border border-[var(--active-border)] bg-[var(--accent-soft)] text-[10px] font-[var(--vds-fw-medium)] leading-none text-[var(--accent-ink)]',
-  sm: 'grid size-[26px] flex-none place-items-center rounded-[var(--vds-radius-circle)] border border-[var(--active-border)] bg-[var(--accent-soft)] text-[10px] font-[var(--vds-fw-medium)] leading-none text-[var(--accent-ink)]',
+  lg: 'grid size-[38px] flex-none place-items-center rounded-[var(--radius-circle)] border border-[var(--active-border)] bg-[var(--accent-soft)] text-[12px] font-[var(--fw-medium)] leading-none text-[var(--accent-ink)]',
+  md: 'grid size-[28px] flex-none place-items-center rounded-[var(--radius-circle)] border border-[var(--active-border)] bg-[var(--accent-soft)] text-[10px] font-[var(--fw-medium)] leading-none text-[var(--accent-ink)]',
+  sm: 'grid size-[26px] flex-none place-items-center rounded-[var(--radius-circle)] border border-[var(--active-border)] bg-[var(--accent-soft)] text-[10px] font-[var(--fw-medium)] leading-none text-[var(--accent-ink)]',
 }
 
 const ANONYMOUS_AVATAR_ICON_SIZE = 15
@@ -703,7 +703,7 @@ export function AccountMenu(props: AccountMenuProps): React.JSX.Element | null {
         align="start"
         aria-label={t('accountMenu.title')}
         data-testid="account-menu"
-        className="no-drag grid-cols-1 min-w-[var(--vds-popover-width-sm)] max-w-[var(--vds-popover-width-md)]"
+        className="no-drag grid-cols-1 min-w-[var(--popover-width-sm)] max-w-[var(--popover-width-md)]"
         onKeyDown={(event) => {
           if (
             event.defaultPrevented ||

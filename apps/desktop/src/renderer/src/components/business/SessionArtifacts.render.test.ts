@@ -38,14 +38,14 @@ const plugin: Plugin = {
       import {Button, ScrollArea} from '/components/ui'
       import '/styles.css'
       createRoot(document.getElementById('root')).render(
-        <I18nextProvider i18n={createLocalization('zh', resources)}><div style={{width: 'var(--vds-task-overview-width)', marginLeft: 300}}>
+        <I18nextProvider i18n={createLocalization('zh', resources)}><div style={{width: 'var(--task-overview-width)', marginLeft: 300}}>
           <OverviewSection title="Artifacts"><span>Section content</span></OverviewSection>
           {[0, 5, 6].map(count => <OverviewGroup key={count} title={'Group ' + count}
             testId={'group-' + count} items={Array.from({length: count}, (_, index) =>
               <Button key={index} onClick={event => event.currentTarget.textContent = 'Opened'}>
                 {'Artifact ' + index}
               </Button>)} />)}
-          <ScrollArea shadow="auto" data-testid="scroll" className="max-h-[var(--vds-task-overview-max-height)]">
+          <ScrollArea shadow="auto" data-testid="scroll" className="max-h-[var(--task-overview-max-height)]">
             <OverviewGroup title="Group 40" testId="group-40" items={Array.from({length: 40}, (_, index) => <Button key={index}>{'Artifact ' + index}</Button>)}/>
           </ScrollArea>
           <OverviewGroup title="Sources" testId="sources" previewLimit={0}

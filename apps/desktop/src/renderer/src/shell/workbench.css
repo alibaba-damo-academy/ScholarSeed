@@ -12,15 +12,15 @@
  */
 /* ============ 顶栏 ============ */
 .vds-top-bar {
-  --vds-top-bar-inline-end: 14px;
+  --top-bar-inline-end: 14px;
   display: flex;
   align-items: center;
   gap: 10px;
   flex: 0 0 auto;
   height: 48px;
-  padding: 0 var(--vds-top-bar-inline-end) 0 0;
+  padding: 0 var(--top-bar-inline-end) 0 0;
   /* border-bottom: 1px solid var(--wb-line); */
-  background: var(--vds-bg-gray-default);
+  background: var(--bg-gray-default);
   -webkit-app-region: drag;
 }
 
@@ -30,13 +30,13 @@
 
 .vds-top-bar-collapsed-left {
   position: relative;
-  flex: 0 0 var(--vds-collapsed-sidebar-width);
-  width: var(--vds-collapsed-sidebar-width);
+  flex: 0 0 var(--collapsed-sidebar-width);
+  width: var(--collapsed-sidebar-width);
   min-width: 0;
 }
 
 .vds-top-bar-collapsed-left:has(.vds-tooltip--open) {
-  z-index: var(--vds-z-tooltip);
+  z-index: var(--z-tooltip);
 }
 
 .vds-brand {
@@ -200,12 +200,12 @@
 /* ============ 模块面板 ============ */
 .vds-module-panel {
   position: relative;
-  z-index: var(--vds-z-elevated);
+  z-index: var(--z-elevated);
   display: flex;
   flex: 1 1 auto;
   width: 100%;
   min-width: 0;
-  background: var(--vds-bg-gray-default);
+  background: var(--bg-gray-default);
 }
 
 .vds-module-panel-body {
@@ -265,7 +265,7 @@
   align-items: center;
   gap: 5px;
   font-size: 12px;
-  color: var(--vds-brand-text-primary);
+  color: var(--brand-text-primary);
 }
 
 .vds-ai-search-input {
@@ -734,7 +734,7 @@
 .vds-lit-head {
   position: sticky;
   top: 0;
-  background: var(--vds-bg-gray-default);
+  background: var(--bg-gray-default);
   font-size: 11.5px;
   color: var(--wb-muted);
 }
@@ -913,7 +913,7 @@
 .vds-md-render h1,
 .vds-md-render h2,
 .vds-md-render h3 {
-  font-family: var(--font-serif);
+  font-family: var(--legacy-font-serif);
   color: var(--wb-ink);
 }
 
@@ -2006,7 +2006,7 @@
 
 .vds-document-tabs {
   position: relative;
-  z-index: var(--vds-z-elevated);
+  z-index: var(--z-elevated);
   display: flex;
   min-width: 0;
   overflow-x: auto;
@@ -2023,7 +2023,7 @@
   max-width: 230px;
   padding: 0 7px;
   border-right: 1px solid var(--border-soft);
-  color: var(--text-3);
+  color: var(--legacy-text-3);
   font-size: 11px;
   cursor: default;
   user-select: none;
@@ -2063,7 +2063,7 @@
 }
 .vds-document-tab > small {
   font-size: 9px;
-  color: var(--text-3);
+  color: var(--legacy-text-3);
 }
 .vds-document-tab > i {
   width: 6px;
@@ -2081,12 +2081,12 @@
 .vds-tab-menu-veil {
   position: fixed;
   inset: 0;
-  z-index: calc(var(--vds-z-context-menu) - 1);
+  z-index: calc(var(--z-context-menu) - 1);
 }
 
 .vds-tab-menu {
   position: fixed;
-  z-index: var(--vds-z-context-menu);
+  z-index: var(--z-context-menu);
   display: grid;
   min-width: 188px;
   padding: 5px;
@@ -2101,7 +2101,7 @@
   border: 0;
   border-radius: 5px;
   background: transparent;
-  color: var(--text-2);
+  color: var(--legacy-text-2);
   font: inherit;
   text-align: left;
 }
@@ -2117,7 +2117,7 @@
 
 .vds-dock-drop-preview {
   position: fixed;
-  z-index: calc(var(--vds-z-context-menu) + 1);
+  z-index: calc(var(--z-context-menu) + 1);
   box-sizing: border-box;
   pointer-events: none;
   border: 2px solid var(--accent);
@@ -2188,7 +2188,7 @@
 .vds-ai-translation__head > span {
   gap: 6px;
   font-weight: 650;
-  color: var(--text-1);
+  color: var(--legacy-text-1);
 }
 .vds-ai-translation__controls {
   gap: 7px;
@@ -2205,14 +2205,14 @@
   overflow: hidden;
   border-radius: 7px;
   background: var(--bg-2);
-  color: var(--text-3);
+  color: var(--legacy-text-3);
   font-size: 11px;
   line-height: 1.45;
 }
 .vds-ai-translation__loading {
   gap: 8px;
   padding: 16px 2px 4px;
-  color: var(--text-3);
+  color: var(--legacy-text-3);
 }
 .vds-ai-translation__loading > span {
   color: var(--brand-ink);
@@ -2252,8 +2252,8 @@
   flex: 0 0 auto;
   align-items: center;
   margin-right: auto;
-  color: var(--vds-text-4);
-  font-size: var(--vds-font-body-lv2);
+  color: var(--text-4);
+  font-size: var(--font-body-lv2);
   font-weight: normal;
   line-height: 20px;
   pointer-events: none;
@@ -2261,23 +2261,23 @@
 }
 
 :root[data-theme='dark'] .vds-markdown-crepe .milkdown {
-  --crepe-color-background: var(--vds-bg-page);
-  --crepe-color-on-background: var(--vds-text-primary);
-  --crepe-color-surface: var(--vds-bg-white-default);
-  --crepe-color-surface-low: var(--vds-bg-gray-light-default);
-  --crepe-color-on-surface: var(--vds-text-primary);
-  --crepe-color-on-surface-variant: var(--vds-text-tertiary);
-  --crepe-color-outline: var(--vds-border-default);
-  --crepe-color-primary: var(--vds-brand-text-primary);
-  --crepe-color-secondary: var(--vds-brand-light-bg-default);
-  --crepe-color-on-secondary: var(--vds-text-primary);
-  --crepe-color-inverse: var(--vds-text-primary);
-  --crepe-color-on-inverse: var(--vds-bg-page);
-  --crepe-color-inline-code: var(--vds-error-text-primary);
-  --crepe-color-error: var(--vds-error-text-primary);
-  --crepe-color-hover: var(--vds-bg-white-hover);
-  --crepe-color-selected: var(--vds-brand-light-bg-active);
-  --crepe-color-inline-area: var(--vds-bg-component);
+  --crepe-color-background: var(--bg-page);
+  --crepe-color-on-background: var(--text-primary);
+  --crepe-color-surface: var(--bg-white-default);
+  --crepe-color-surface-low: var(--bg-gray-light-default);
+  --crepe-color-on-surface: var(--text-primary);
+  --crepe-color-on-surface-variant: var(--text-tertiary);
+  --crepe-color-outline: var(--border-default);
+  --crepe-color-primary: var(--brand-text-primary);
+  --crepe-color-secondary: var(--brand-light-bg-default);
+  --crepe-color-on-secondary: var(--text-primary);
+  --crepe-color-inverse: var(--text-primary);
+  --crepe-color-on-inverse: var(--bg-page);
+  --crepe-color-inline-code: var(--error-text-primary);
+  --crepe-color-error: var(--error-text-primary);
+  --crepe-color-hover: var(--bg-white-hover);
+  --crepe-color-selected: var(--brand-light-bg-active);
+  --crepe-color-inline-area: var(--bg-component);
 }
 
 .vds-markdown-crepe .milkdown-table-block .handle[data-show='false'] {
@@ -2310,11 +2310,11 @@
 }
 
 .vds-markdown-crepe .katex .cjk_fallback {
-  font-family: var(--vds-font-main);
+  font-family: var(--font-main);
 }
 
 .vds-markdown-crepe .ProseMirror .katex {
-  font-size: var(--vds-markdown-katex-font-size);
+  font-size: var(--markdown-katex-font-size);
 }
 
 .vds-markdown-crepe .ProseMirror span[data-type='math_inline'] {
@@ -2341,7 +2341,7 @@
 .vds-dock-empty {
   display: grid;
   place-items: center;
-  color: var(--text-3);
+  color: var(--legacy-text-3);
   font-size: 11px;
 }
 
@@ -2969,18 +2969,18 @@
   position: absolute;
   top: 16px;
   right: 16px;
-  z-index: var(--vds-z-elevated);
+  z-index: var(--z-elevated);
   display: flex;
   width: min(680px, calc(100% - 32px));
   min-width: 0;
   min-height: 72px;
   align-items: center;
-  gap: var(--vds-space-3);
-  padding: var(--vds-space-3) var(--vds-space-4);
-  border: var(--vds-border-width-1) solid var(--vds-border-default);
-  border-radius: var(--vds-radius-10);
-  background: color-mix(in srgb, var(--vds-bg-white-default) 96%, transparent);
-  box-shadow: var(--vds-shadow-2-center);
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width-1) solid var(--border-default);
+  border-radius: var(--radius-10);
+  background: color-mix(in srgb, var(--bg-white-default) 96%, transparent);
+  box-shadow: var(--shadow-2-center);
   pointer-events: auto;
 }
 

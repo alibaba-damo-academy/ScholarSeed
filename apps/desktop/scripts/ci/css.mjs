@@ -6,7 +6,7 @@ const HASH_ALGORITHM = 'sha256'
 const FORBIDDEN_AT_RULES = new Set(['apply'])
 const CONTAINER_PATTERN = /^\.[a-zA-Z_][\w-]*$/
 const TAILWIND_IMPORT = /^(['"])tailwindcss\1(?:\s+source\(none\))?$/
-const TAILWIND_SOURCE = /^(['"])[^'"\r\n]+\1$/
+const TAILWIND_SOURCE = /^(?:not\s+)?(['"])[^'"\r\n]+\1$/
 
 function shape(node) {
   if (node.type === 'comment') return null
@@ -16,7 +16,7 @@ function shape(node) {
 }
 
 /** Record each rule's own declarations; child rules carry the ancestor context. */
-export function cssInventory(source, path = 'source.css') {
+export function cssInventory(source, path = 'source.css', historicalTokenName) {
   const entries = []
   function visit(node, ancestors) {
     if (node.type === 'comment') return
@@ -24,7 +24,10 @@ export function cssInventory(source, path = 'source.css') {
     const leaves = node.nodes?.filter((child) => child.type === 'decl') ?? []
     if (leaves.length || !node.nodes) {
       const identity = JSON.stringify([context, leaves.length ? leaves.map(shape) : shape(node)])
-      entries.push({ context: context.join(' → '), digest: createHash(HASH_ALGORITHM).update(identity).digest('hex') })
+      const digest = createHash(HASH_ALGORITHM).update(identity).digest('hex')
+      const historicalDigest = historicalTokenName &&
+        createHash(HASH_ALGORITHM).update(identity.replace(/--[\w-]+/g, historicalTokenName)).digest('hex')
+      entries.push({ context: context.join(' → '), digest, ...(historicalDigest && { historicalDigest }) })
     }
     for (const child of node.nodes ?? []) if (child.type !== 'decl') visit(child, context)
   }
@@ -55,7 +58,7 @@ export function validateCssExceptions(exceptions) {
   return errors
 }
 
-export function cssDebtErrors(sources, baseline, exceptions = []) {
+export function cssDebtErrors(sources, baseline, exceptions = [], historicalTokenName) {
   const errors = validateCssExceptions(exceptions)
   if (errors.length) return errors
   for (const [path, source] of sources) {
@@ -77,9 +80,10 @@ export function cssDebtErrors(sources, baseline, exceptions = []) {
       if (rule.type === 'rule' && vendor.some((entry) => entry.selector === rule.selector) &&
           rule.nodes.every((node) => node.type === 'decl' || node.type === 'comment')) rule.remove()
     }
-    for (const entry of cssInventory(root.toString(), path)) {
-      const remaining = allowed.get(entry.digest) ?? 0
-      if (remaining > 0) allowed.set(entry.digest, remaining - 1)
+    for (const entry of cssInventory(root.toString(), path, historicalTokenName)) {
+      const digest = allowed.get(entry.digest) ? entry.digest : entry.historicalDigest
+      const remaining = allowed.get(digest) ?? 0
+      if (remaining > 0) allowed.set(digest, remaining - 1)
       else errors.push(`${path}: new or changed owned CSS must use Tailwind: ${entry.context}`)
     }
   }

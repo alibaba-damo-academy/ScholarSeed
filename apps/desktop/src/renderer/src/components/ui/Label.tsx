@@ -31,9 +31,9 @@ export const Label = forwardRef<HTMLLabelElement, LabelProps>(
     return (
       <label
         className={cx(
-          'vds-label inline-flex items-center gap-[var(--vds-label-gap)]',
+          'vds-label inline-flex items-center gap-[var(--label-gap)]',
           labelStyleClassName(variant),
-          disabled && 'vds-label--disabled cursor-default text-[var(--vds-text-disabled)]',
+          disabled && 'vds-label--disabled cursor-default text-[var(--text-disabled)]',
           className
         )}
         ref={ref}
@@ -41,10 +41,10 @@ export const Label = forwardRef<HTMLLabelElement, LabelProps>(
       >
         <span className="vds-label__text">{children}</span>
         {required ? (
-          <span className="vds-label__required text-[var(--vds-error-text-primary)]">*</span>
+          <span className="vds-label__required text-[var(--error-text-primary)]">*</span>
         ) : null}
         {!required && optional ? (
-          <span className="vds-label__optional text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]">
+          <span className="vds-label__optional text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] text-[var(--text-tertiary)]">
             {t('optional')}
           </span>
         ) : null}

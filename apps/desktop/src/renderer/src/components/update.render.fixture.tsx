@@ -88,8 +88,8 @@ function SettingsFixture(): React.JSX.Element {
         <DialogPortal>
           <DialogContent
             aria-label="Settings"
-            className="!z-[var(--vds-z-modal)]"
-            overlayClassName="!z-[var(--vds-z-overlay)]"
+            className="!z-[var(--z-modal)]"
+            overlayClassName="!z-[var(--z-overlay)]"
           >
             <Button
               onClick={() =>

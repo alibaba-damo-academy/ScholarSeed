@@ -33,7 +33,7 @@ export function Tabulation({
         className={cx(
           'group/conversation-table relative isolate min-w-0 max-w-full overflow-hidden',
           framed &&
-            'my-[var(--vds-space-3)] rounded-[var(--vds-radius-6)] border border-solid border-[var(--vds-divider-default)]'
+            'my-[var(--space-3)] rounded-[var(--radius-6)] border border-solid border-[var(--divider-default)]'
         )}
       >
         <div className="relative">
@@ -42,10 +42,10 @@ export function Tabulation({
             overlay
             overlayVerticalInsetSelector="thead"
             className={cx(
-              'max-w-full [--vds-scroll-area-track-inset:var(--vds-space-3)]',
+              'max-w-full [--scroll-area-track-inset:var(--space-3)]',
               framed
-                ? 'max-h-[calc(var(--vds-conversation-block-max-height)-2*var(--vds-border-width-1))]'
-                : 'max-h-[var(--vds-conversation-block-max-height)]'
+                ? 'max-h-[calc(var(--conversation-block-max-height)-2*var(--border-width-1))]'
+                : 'max-h-[var(--conversation-block-max-height)]'
             )}
             viewportProps={{
               'data-testid': 'table-scroll',
@@ -53,16 +53,16 @@ export function Tabulation({
               'aria-label': caption ?? t('markdown.table'),
             }}
             viewportClassName={cx(
-              '[&_table]:w-full [&_table]:border-collapse [&_table]:font-[family-name:var(--font-sans)] [&_table]:text-[length:var(--vds-font-body-lv2)] [&_table]:leading-[var(--vds-lh-body-lv2)] [&_table]:text-[var(--vds-text-primary)]',
-              '[&_th]:min-w-[var(--vds-conversation-table-cell-min-width)] [&_td]:min-w-[var(--vds-conversation-table-cell-min-width)] [&_th]:max-w-[var(--vds-conversation-table-cell-max-width)] [&_td]:max-w-[var(--vds-conversation-table-cell-max-width)] [&_tr>*]:px-[var(--vds-space-3)] [&_tr>*]:py-[var(--vds-space-2)] [&_tbody_td]:[font-weight:var(--vds-fw-regular)] [&_tr>*]:text-[var(--vds-text-primary)] [&_td]:whitespace-normal [&_th]:whitespace-normal [&_td]:[overflow-wrap:anywhere] [&_th]:[overflow-wrap:anywhere]',
-              '[&_tr]:border-0 [&_tr:not(:last-child)>*]:border-b-[length:var(--vds-conversation-table-divider-width)] [&_thead_tr>*]:border-b-[length:var(--vds-conversation-table-divider-width)] [&_tr>*:not(:last-child)]:border-r-[length:var(--vds-conversation-table-divider-width)] [&_tr>*]:border-solid [&_tr>*]:border-[var(--vds-divider-default)]',
-              '[&_tbody_td]:bg-[var(--vds-bg-gray-default)] [&_tr>*:first-child]:sticky [&_tr>*:first-child]:left-0 [&_tr>*:first-child]:z-[var(--vds-z-content)] [&_tbody_tr>*:first-child]:bg-[var(--vds-bg-gray-default)] [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-[var(--vds-z-content)] [&_thead_th]:bg-[var(--vds-bg-gray-hover)] [&_thead_tr>*:first-child]:z-[var(--vds-z-local-control)]'
+              '[&_table]:w-full [&_table]:border-collapse [&_table]:font-[family-name:var(--font-sans)] [&_table]:text-[length:var(--font-body-lv2)] [&_table]:leading-[var(--lh-body-lv2)] [&_table]:text-[var(--text-primary)]',
+              '[&_th]:min-w-[var(--conversation-table-cell-min-width)] [&_td]:min-w-[var(--conversation-table-cell-min-width)] [&_th]:max-w-[var(--conversation-table-cell-max-width)] [&_td]:max-w-[var(--conversation-table-cell-max-width)] [&_tr>*]:px-[var(--space-3)] [&_tr>*]:py-[var(--space-2)] [&_tbody_td]:[font-weight:var(--fw-regular)] [&_tr>*]:text-[var(--text-primary)] [&_td]:whitespace-normal [&_th]:whitespace-normal [&_td]:[overflow-wrap:anywhere] [&_th]:[overflow-wrap:anywhere]',
+              '[&_tr]:border-0 [&_tr:not(:last-child)>*]:border-b-[length:var(--conversation-table-divider-width)] [&_thead_tr>*]:border-b-[length:var(--conversation-table-divider-width)] [&_tr>*:not(:last-child)]:border-r-[length:var(--conversation-table-divider-width)] [&_tr>*]:border-solid [&_tr>*]:border-[var(--divider-default)]',
+              '[&_tbody_td]:bg-[var(--bg-gray-default)] [&_tr>*:first-child]:sticky [&_tr>*:first-child]:left-0 [&_tr>*:first-child]:z-[var(--z-content)] [&_tbody_tr>*:first-child]:bg-[var(--bg-gray-default)] [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-[var(--z-content)] [&_thead_th]:bg-[var(--bg-gray-hover)] [&_thead_tr>*:first-child]:z-[var(--z-local-control)]'
             )}
           >
             {invalidSource === undefined ? (
               children
             ) : (
-              <pre className="m-0 whitespace-pre px-[var(--vds-space-3)] py-[var(--vds-space-2)]">
+              <pre className="m-0 whitespace-pre px-[var(--space-3)] py-[var(--space-2)]">
                 {invalidSource}
               </pre>
             )}
@@ -70,7 +70,7 @@ export function Tabulation({
           {onCopy && copyText !== undefined ? (
             <div
               data-testid="table-copy-control"
-              className="pointer-events-none absolute bottom-[var(--vds-space-2)] right-[var(--vds-space-2)] z-[var(--vds-z-local-control)] opacity-0 group-hover/conversation-table:pointer-events-auto group-hover/conversation-table:opacity-[var(--vds-opacity-full)] group-focus-within/conversation-table:pointer-events-auto group-focus-within/conversation-table:opacity-[var(--vds-opacity-full)] [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-[var(--vds-opacity-full)]"
+              className="pointer-events-none absolute bottom-[var(--space-2)] right-[var(--space-2)] z-[var(--z-local-control)] opacity-0 group-hover/conversation-table:pointer-events-auto group-hover/conversation-table:opacity-[var(--opacity-full)] group-focus-within/conversation-table:pointer-events-auto group-focus-within/conversation-table:opacity-[var(--opacity-full)] [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-[var(--opacity-full)]"
             >
               <CopyButton
                 key={copyText}
@@ -89,7 +89,7 @@ export function Tabulation({
         {notes ? (
           <p
             role="note"
-            className="m-0 whitespace-pre-wrap px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv3)] leading-[var(--vds-lh-body-lv3)] text-[var(--vds-text-secondary)] [overflow-wrap:anywhere]"
+            className="m-0 whitespace-pre-wrap px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--font-body-lv3)] leading-[var(--lh-body-lv3)] text-[var(--text-secondary)] [overflow-wrap:anywhere]"
           >
             {notes}
           </p>
@@ -98,7 +98,7 @@ export function Tabulation({
       {invalidSource !== undefined && !pending ? (
         <p
           role="status"
-          className="flex items-start gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv3)] text-[var(--vds-text-tertiary)]"
+          className="flex items-start gap-[var(--space-2)] text-[length:var(--font-body-lv3)] text-[var(--text-tertiary)]"
         >
           <Info aria-hidden="true" className="shrink-0" size="1em" />
           <span>{t('markdown.tableIncomplete')}</span>

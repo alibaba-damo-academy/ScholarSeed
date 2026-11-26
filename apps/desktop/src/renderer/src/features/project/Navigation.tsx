@@ -497,7 +497,7 @@ export function ProjectNavigation({
     draggedSession && !changingSession && dropTarget?.kind === SESSION_DROP_KINDS.detach
   )
   const taskHeadingClassName =
-    'shrink-0 px-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-control-label-line-height)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]'
+    'shrink-0 px-[var(--space-3)] text-[length:var(--font-body-lv2)] leading-[var(--control-label-line-height)] !font-[var(--fw-regular)] !text-[var(--text-tertiary)]'
   return (
     <nav
       ref={navigationRef}
@@ -508,9 +508,9 @@ export function ProjectNavigation({
       <div
         ref={archiveHeightRef}
         aria-hidden="true"
-        className="pointer-events-none invisible absolute h-[var(--vds-project-archive-max-height)] w-0"
+        className="pointer-events-none invisible absolute h-[var(--project-archive-max-height)] w-0"
       />
-      <header className="flex h-[var(--vds-workbench-header-height)] shrink-0 items-center gap-[var(--vds-space-half)] border-b border-[var(--vds-divider-default)] px-[var(--vds-space-2)] [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag] [&_svg]:size-[var(--vds-icon-8)] [&_svg]:[stroke-width:var(--vds-project-header-icon-stroke)]">
+      <header className="flex h-[var(--workbench-header-height)] shrink-0 items-center gap-[var(--space-half)] border-b border-[var(--divider-default)] px-[var(--space-2)] [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag] [&_svg]:size-[var(--icon-8)] [&_svg]:[stroke-width:var(--project-header-icon-stroke)]">
         <Tooltip content={t('back')} side="bottom">
           <IconButton
             variant="ghostIcon"
@@ -523,7 +523,7 @@ export function ProjectNavigation({
             data-testid="project-navigation-home"
           />
         </Tooltip>
-        <span aria-hidden="true" className="shrink-0 text-[var(--vds-text-placeholder)]">
+        <span aria-hidden="true" className="shrink-0 text-[var(--text-placeholder)]">
           /
         </span>
         <Popover open={projectMenuOpen} onOpenChange={setProjectMenuOpen}>
@@ -556,7 +556,7 @@ export function ProjectNavigation({
       <ResizablePanelGroup
         ref={resizeGroupRef}
         direction="vertical"
-        className="min-h-0 flex-1 !gap-0 !rounded-none !border-0 !bg-transparent !opacity-[var(--vds-opacity-full)]"
+        className="min-h-0 flex-1 !gap-0 !rounded-none !border-0 !bg-transparent !opacity-[var(--opacity-full)]"
         sizes={
           archiveOpen
             ? (archiveSizes ?? [
@@ -573,15 +573,15 @@ export function ProjectNavigation({
           maxSize={PANEL_PERCENTAGE_TOTAL}
           className="flex min-h-0 flex-col !overflow-hidden !p-0"
         >
-          <div className="grid shrink-0 gap-[var(--vds-space-1)] px-[var(--vds-space-3)] pt-[var(--vds-space-4)]">
+          <div className="grid shrink-0 gap-[var(--space-1)] px-[var(--space-3)] pt-[var(--space-4)]">
             <Button
               variant="ghost"
-              className="!h-[var(--vds-project-navigation-action-height)] !justify-start !gap-[var(--vds-space-2)] !px-[var(--vds-space-2)] !font-[var(--vds-fw-regular)] !leading-[var(--vds-control-label-line-height)]"
+              className="!h-[var(--project-navigation-action-height)] !justify-start !gap-[var(--space-2)] !px-[var(--space-2)] !font-[var(--fw-regular)] !leading-[var(--control-label-line-height)]"
               onClick={() => act.startPanelDraft()}
               data-testid="project-new-task"
               data-ob={PROJECT_GUIDE_ANCHORS.task}
             >
-              <Plus className="text-[var(--vds-icon-outline-default)]" />
+              <Plus className="text-[var(--icon-outline-default)]" />
               {t('newTask')}
             </Button>
             <Tooltip
@@ -599,10 +599,10 @@ export function ProjectNavigation({
                 variant="ghost"
                 data-testid="project-search"
                 aria-expanded={state.globalSearchOpen}
-                className="w-full !h-[var(--vds-project-navigation-action-height)] !justify-start !gap-[var(--vds-navigation-button-gap)] !px-[var(--vds-space-2)] !font-[var(--vds-fw-regular)] !leading-[var(--vds-control-label-line-height)]"
+                className="w-full !h-[var(--project-navigation-action-height)] !justify-start !gap-[var(--navigation-button-gap)] !px-[var(--space-2)] !font-[var(--fw-regular)] !leading-[var(--control-label-line-height)]"
                 onClick={() => set({ globalSearchOpen: true, globalSearchMode: 'all' })}
               >
-                <Search className="text-[var(--vds-icon-outline-default)]" />
+                <Search className="text-[var(--icon-outline-default)]" />
                 {shellText('chrome.search')}
               </Button>
             </Tooltip>
@@ -620,7 +620,7 @@ export function ProjectNavigation({
                     tabMatchesProject(tab, state.homeSelectedProjectId)
                 )
               }
-              className="w-full !h-[var(--vds-project-navigation-action-height)] !justify-start !gap-[var(--vds-navigation-button-gap)] !px-[var(--vds-space-2)] !font-[var(--vds-fw-regular)] !leading-[var(--vds-control-label-line-height)] aria-pressed:!bg-[var(--vds-surface-hover)]"
+              className="w-full !h-[var(--project-navigation-action-height)] !justify-start !gap-[var(--navigation-button-gap)] !px-[var(--space-2)] !font-[var(--fw-regular)] !leading-[var(--control-label-line-height)] aria-pressed:!bg-[var(--surface-hover)]"
               onClick={() =>
                 set((current) => {
                   return {
@@ -636,14 +636,14 @@ export function ProjectNavigation({
                 })
               }
             >
-              <Folders className="text-[var(--vds-icon-outline-default)]" />
+              <Folders className="text-[var(--icon-outline-default)]" />
               {t('projectFiles')}
             </Button>
           </div>
           <section
             data-ob={PROJECT_GUIDE_ANCHORS.tasks}
             aria-labelledby="project-task-list"
-            className="flex min-h-0 flex-1 flex-col gap-[var(--vds-space-3)] px-[var(--vds-space-3)] pt-[var(--vds-space-4)]"
+            className="flex min-h-0 flex-1 flex-col gap-[var(--space-3)] px-[var(--space-3)] pt-[var(--space-4)]"
           >
             {pinFailed && <Alert tone="error" role="alert" description={t('saveFailed')} />}
             {changeFeedback && (
@@ -659,13 +659,13 @@ export function ProjectNavigation({
               overlay
               shadow="auto"
               data-scrolling={taskScrollbarVisible}
-              className="flex min-h-0 flex-1 flex-col -mr-[var(--vds-space-3)] data-[scrolling=false]:[&>[role=scrollbar]]:invisible before:!-left-[var(--vds-space-3)] before:!h-0 before:![background:none] before:border-t before:border-[var(--vds-divider-default)] after:!-left-[var(--vds-space-3)] after:![background:linear-gradient(to_top,var(--vds-bg-gray-default),transparent)]"
-              viewportClassName="min-h-0 flex-1 pr-[var(--vds-space-3)]"
+              className="flex min-h-0 flex-1 flex-col -mr-[var(--space-3)] data-[scrolling=false]:[&>[role=scrollbar]]:invisible before:!-left-[var(--space-3)] before:!h-0 before:![background:none] before:border-t before:border-[var(--divider-default)] after:!-left-[var(--space-3)] after:![background:linear-gradient(to_top,var(--bg-gray-default),transparent)]"
+              viewportClassName="min-h-0 flex-1 pr-[var(--space-3)]"
               viewportRef={viewportRef}
               viewportProps={{ onScroll: taskScrollbar.scroll, 'aria-label': t('tasks') }}
             >
               <div
-                className="flex min-h-full min-w-0 flex-col gap-[var(--vds-space-1)]"
+                className="flex min-h-full min-w-0 flex-col gap-[var(--space-1)]"
                 data-testid="project-task-list"
                 aria-busy={loading}
                 onDragOver={(event) => {
@@ -699,11 +699,11 @@ export function ProjectNavigation({
                   <section
                     aria-labelledby="project-pinned-task-heading"
                     data-testid="project-pinned-tasks"
-                    className="mb-[var(--vds-space-3)] flex shrink-0 flex-col gap-[var(--vds-space-1)]"
+                    className="mb-[var(--space-3)] flex shrink-0 flex-col gap-[var(--space-1)]"
                   >
                     <h2
                       id="project-pinned-task-heading"
-                      className={`${taskHeadingClassName} relative mb-[var(--vds-space-2)]`}
+                      className={`${taskHeadingClassName} relative mb-[var(--space-2)]`}
                     >
                       {t('pinnedTasks')}
                       {detachDropActive && draggedSession?.pinned && (
@@ -715,7 +715,7 @@ export function ProjectNavigation({
                 )}
                 <h2
                   id="project-task-list"
-                  className={`${taskHeadingClassName} relative mb-[var(--vds-space-2)]`}
+                  className={`${taskHeadingClassName} relative mb-[var(--space-2)]`}
                 >
                   {t('tasks')}
                   {detachDropActive && !draggedSession?.pinned && (
@@ -740,7 +740,7 @@ export function ProjectNavigation({
                     <EmptyState
                       image={{ src: emptyFolder, alt: '' }}
                       title={t('emptyTasks')}
-                      className="[&_.vds-empty-state\_\_title]:text-[length:var(--vds-font-body-lv2)] [&_.vds-empty-state\_\_title]:font-[var(--vds-fw-medium)] [&_.vds-empty-state\_\_title]:text-[var(--vds-text-secondary)]"
+                      className="[&_.vds-empty-state\_\_title]:text-[length:var(--font-body-lv2)] [&_.vds-empty-state\_\_title]:font-[var(--fw-medium)] [&_.vds-empty-state\_\_title]:text-[var(--text-secondary)]"
                     />
                   )}
                 {renderTasks(unpinnedTasks)}
@@ -759,7 +759,7 @@ export function ProjectNavigation({
                   <Button
                     key={group.id}
                     variant="ghost"
-                    className="w-full !h-[var(--vds-project-task-height)] !justify-start !px-[var(--vds-space-3)] !font-[var(--vds-fw-regular)]"
+                    className="w-full !h-[var(--project-task-height)] !justify-start !px-[var(--space-3)] !font-[var(--fw-regular)]"
                     disabled={openingGroup !== null}
                     onClick={() => void openGroup(group)}
                   >
@@ -775,19 +775,19 @@ export function ProjectNavigation({
           disabled={!archiveOpen}
           className={
             archiveOpen
-              ? '!basis-0 !h-0 !bg-transparent before:!left-0 before:!top-0 before:!h-[var(--vds-space-2)] before:!w-full before:!translate-x-0 before:!-translate-y-1/2 before:![background:none] before:!pointer-events-auto after:!hidden [&>span]:!hidden z-[var(--vds-z-local-control)]'
+              ? '!basis-0 !h-0 !bg-transparent before:!left-0 before:!top-0 before:!h-[var(--space-2)] before:!w-full before:!translate-x-0 before:!-translate-y-1/2 before:![background:none] before:!pointer-events-auto after:!hidden [&>span]:!hidden z-[var(--z-local-control)]'
               : '!hidden'
           }
         />
         <ResizablePanel
           minSize={archiveOpen ? archiveDefaultPercentage : 0}
           maxSize={archiveOpen ? archiveMaxPercentage : 0}
-          className={`!overflow-hidden !p-0${archiveOpen ? ' shadow-[var(--vds-project-archive-shadow)]' : ' !basis-auto shrink-0'}`}
+          className={`!overflow-hidden !p-0${archiveOpen ? ' shadow-[var(--project-archive-shadow)]' : ' !basis-auto shrink-0'}`}
         >
           <Collapsible
             open={archiveOpen}
             onOpenChange={setArchiveOpen}
-            className={`!flex min-h-0 flex-col !gap-[var(--vds-space-1)] border-t border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-default)] px-[var(--vds-space-3)]${archiveOpen ? ' h-full' : ''}`}
+            className={`!flex min-h-0 flex-col !gap-[var(--space-1)] border-t border-[var(--divider-default)] bg-[var(--bg-gray-default)] px-[var(--space-3)]${archiveOpen ? ' h-full' : ''}`}
             data-testid="project-archives"
           >
             <CollapsibleTrigger asChild>
@@ -795,24 +795,24 @@ export function ProjectNavigation({
                 variant="ghost"
                 size="content"
                 data-testid="project-archive-toggle"
-                className="!flex !h-[var(--vds-project-archive-header-height)] data-[state=closed]:!h-[var(--vds-project-archive-collapsed-height)] data-[state=closed]:!py-[var(--vds-space-4)] w-full shrink-0 !justify-start !gap-[var(--vds-navigation-button-gap)] !rounded-none !border-0 !px-[var(--vds-space-3)] !pt-[var(--vds-space-4)] !pb-[var(--vds-space-1)] text-left text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-control-label-line-height)] !font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)] hover:![background:transparent] focus-visible:shadow-[var(--vds-focus-brand)] [&_svg]:size-[var(--vds-icon-8)]"
+                className="!flex !h-[var(--project-archive-header-height)] data-[state=closed]:!h-[var(--project-archive-collapsed-height)] data-[state=closed]:!py-[var(--space-4)] w-full shrink-0 !justify-start !gap-[var(--navigation-button-gap)] !rounded-none !border-0 !px-[var(--space-3)] !pt-[var(--space-4)] !pb-[var(--space-1)] text-left text-[length:var(--font-body-lv2)] !leading-[var(--control-label-line-height)] !font-[var(--fw-regular)] text-[var(--text-primary)] hover:![background:transparent] focus-visible:shadow-[var(--focus-brand)] [&_svg]:size-[var(--icon-8)]"
               >
-                <Archive className="text-[var(--vds-text-tertiary)]" />
+                <Archive className="text-[var(--text-tertiary)]" />
                 <span className="min-w-0 flex-1">{t('archivedTasks')}</span>
-                <span className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
+                <span className="text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]">
                   {archivedRows ? archivedRows.length : archiveFailed ? null : <Spinner />}
                 </span>
                 <ChevronDown
                   className={
                     archiveOpen
-                      ? '!size-[var(--vds-icon-7)] rotate-180 text-[var(--vds-text-tertiary)]'
-                      : '!size-[var(--vds-icon-7)] text-[var(--vds-text-tertiary)]'
+                      ? '!size-[var(--icon-7)] rotate-180 text-[var(--text-tertiary)]'
+                      : '!size-[var(--icon-7)] text-[var(--text-tertiary)]'
                   }
                 />
               </Button>
             </CollapsibleTrigger>
             <CollapsibleContent
-              className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden !rounded-none !border-0 !bg-transparent !px-0 !pt-0 !pb-[var(--vds-space-3)] !animate-none [&>div+div]:mt-[var(--vds-space-1)]"
+              className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden !rounded-none !border-0 !bg-transparent !px-0 !pt-0 !pb-[var(--space-3)] !animate-none [&>div+div]:mt-[var(--space-1)]"
               data-testid="project-archived-list"
             >
               {archiveFailed && (
@@ -828,12 +828,12 @@ export function ProjectNavigation({
               {archivedRows?.map((row) => (
                 <div
                   key={row.session_id}
-                  className="group/archive relative flex min-h-[var(--vds-project-task-height)] min-w-0 items-center gap-[var(--vds-space-1)] rounded-[var(--vds-radius-3)] pr-[var(--vds-space-2)] hover:bg-[var(--vds-surface-hover)] [&:has([aria-current=true])]:bg-[var(--vds-surface-hover)]"
+                  className="group/archive relative flex min-h-[var(--project-task-height)] min-w-0 items-center gap-[var(--space-1)] rounded-[var(--radius-3)] pr-[var(--space-2)] hover:bg-[var(--surface-hover)] [&:has([aria-current=true])]:bg-[var(--surface-hover)]"
                   data-testid={`project-archived-task-${row.session_id}`}
                 >
                   <Button
                     variant="ghost"
-                    className="!h-auto min-h-[var(--vds-project-task-height)] min-w-0 flex-1 !justify-start !px-[var(--vds-space-3)] !py-[var(--vds-space-2)] !bg-transparent text-[var(--vds-text-secondary)] hover:!bg-transparent active:!bg-transparent"
+                    className="!h-auto min-h-[var(--project-task-height)] min-w-0 flex-1 !justify-start !px-[var(--space-3)] !py-[var(--space-2)] !bg-transparent text-[var(--text-secondary)] hover:!bg-transparent active:!bg-transparent"
                     aria-current={state.archivedSession?.session_id === row.session_id}
                     onClick={() =>
                       set((current) => ({
@@ -880,7 +880,7 @@ export function ProjectNavigation({
                       </EllipsisText>
                     )}
                   </Button>
-                  <div className="pointer-events-none absolute right-[var(--vds-space-2)] flex shrink-0 items-center gap-[var(--vds-space-1)] opacity-0 group-hover/archive:static group-hover/archive:pointer-events-auto group-hover/archive:opacity-[var(--vds-opacity-full)] group-focus-within/archive:static group-focus-within/archive:pointer-events-auto group-focus-within/archive:opacity-[var(--vds-opacity-full)]">
+                  <div className="pointer-events-none absolute right-[var(--space-2)] flex shrink-0 items-center gap-[var(--space-1)] opacity-0 group-hover/archive:static group-hover/archive:pointer-events-auto group-hover/archive:opacity-[var(--opacity-full)] group-focus-within/archive:static group-focus-within/archive:pointer-events-auto group-focus-within/archive:opacity-[var(--opacity-full)]">
                     <Tooltip content={archiveText('taskArchive.restoreTask')} portalled>
                       <IconButton
                         size="sm"
@@ -898,7 +898,7 @@ export function ProjectNavigation({
                         variant="ghostIcon"
                         label={assistantText('panel.delete')}
                         title={undefined}
-                        icon={<ArchiveX className="text-[var(--vds-error-text-primary)]" />}
+                        icon={<ArchiveX className="text-[var(--error-text-primary)]" />}
                         disabled={restoring !== null}
                         onClick={() =>
                           set({

@@ -150,9 +150,9 @@ export function FieldSample({
     )
   if (kind === 'loading')
     return variant === 'v0' ? (
-      <LoadingFallback className="py-[var(--vds-space-4)]" />
+      <LoadingFallback className="py-[var(--space-4)]" />
     ) : variant === 'v5' ? (
-      <div className="grid gap-[var(--vds-space-3)]">
+      <div className="grid gap-[var(--space-3)]">
         <Skeleton width="80%" />
         <Skeleton height={24} />
         <Skeleton height={48} width="60%" />
@@ -302,7 +302,7 @@ export function FieldScenes({
   const sized = kind !== 'radio' && kind !== 'switch' && kind !== 'slider' && kind !== 'input-otp'
   const sizes = kind === 'checkbox' ? FIELD_SIZES.slice(0, 2) : FIELD_SIZES
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-4)]">
+    <div className="grid min-w-0 gap-[var(--space-4)]">
       <ExampleControls
         onReset={() => {
           setSize('md')
@@ -319,7 +319,7 @@ export function FieldScenes({
           />
         )}
         {FIELD_STATES[kind].length > 1 && (
-          <div className="flex items-center gap-[var(--vds-space-2)]">
+          <div className="flex items-center gap-[var(--space-2)]">
             <span>{t('buttonPreview.controls.state')}</span>
             <Select
               size="sm"

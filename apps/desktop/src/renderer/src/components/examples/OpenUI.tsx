@@ -37,10 +37,10 @@ export function OpenUISample({ name }: { name: string }): JSX.Element {
   const Render = upstreamCollection.render
   if (!entry || !('initial' in entry)) throw new Error(`OpenUI sample missing: ${name}`)
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-3)]">
+    <div className="grid min-w-0 gap-[var(--space-3)]">
       <Render name={name} data={entry.initial} onAction={setAction} surface="conversation" />
       {action && (
-        <output className="break-words text-[length:var(--vds-font-caption)] text-[var(--vds-text-secondary)]">
+        <output className="break-words text-[length:var(--font-caption)] text-[var(--text-secondary)]">
           {action}
         </output>
       )}
@@ -98,7 +98,7 @@ export function OpenUIDirectory({
           size={number ? 'content' : undefined}
           className={
             number
-              ? 'w-full min-w-0 items-start justify-start gap-[var(--vds-space-2)] !whitespace-normal px-[var(--vds-space-2)] py-[var(--vds-space-2)] text-left'
+              ? 'w-full min-w-0 items-start justify-start gap-[var(--space-2)] !whitespace-normal px-[var(--space-2)] py-[var(--space-2)] text-left'
               : 'w-full justify-start'
           }
           data-scene-number={number}
@@ -106,7 +106,7 @@ export function OpenUIDirectory({
           {number && (
             <span
               aria-hidden
-              className="shrink-0 font-[var(--vds-font-code)] text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]"
+              className="shrink-0 font-[var(--font-code)] text-[length:var(--font-caption)] text-[var(--text-tertiary)]"
             >
               {number}
             </span>
@@ -116,7 +116,7 @@ export function OpenUIDirectory({
           </span>
         </Button>
       </CollapsibleTrigger>
-      <CollapsibleContent className="grid gap-[var(--vds-space-1)]">
+      <CollapsibleContent className="grid gap-[var(--space-1)]">
         {openUIEntries.map((entry) => (
           <Button
             key={entry.id}
@@ -125,7 +125,7 @@ export function OpenUIDirectory({
             aria-current={activeId === entry.id ? 'page' : undefined}
             data-upstream-export={entry.name}
             onClick={() => onSelect(entry.id)}
-            className="w-full justify-start px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-left"
+            className="w-full justify-start px-[var(--space-3)] py-[var(--space-2)] text-left"
           >
             {LABEL_KEYS[entry.name as keyof typeof LABEL_KEYS]
               ? t(LABEL_KEYS[entry.name as keyof typeof LABEL_KEYS])

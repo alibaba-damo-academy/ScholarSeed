@@ -66,7 +66,7 @@ export function TaskOverviewBody({
     if (!reserved || !element) return
     const update = (): void => {
       const minimum = Number.parseFloat(
-        getComputedStyle(element).getPropertyValue('--vds-task-overview-dock-min-width')
+        getComputedStyle(element).getPropertyValue('--task-overview-dock-min-width')
       )
       setOverlay(element.getBoundingClientRect().width < minimum)
     }
@@ -90,7 +90,7 @@ export function TaskOverviewBody({
         <div
           ref={host.setTarget}
           hidden={!host.open}
-          className={`h-full min-h-0 w-[calc(var(--vds-task-overview-width)+var(--vds-space-8))] max-w-full shrink-0 px-[var(--vds-space-4)] pb-[var(--vds-space-3)] pt-[var(--vds-space-2)]${overlay ? ' pointer-events-none absolute inset-y-0 right-0 z-[var(--vds-z-surface-panel)]' : ''}`}
+          className={`h-full min-h-0 w-[calc(var(--task-overview-width)+var(--space-8))] max-w-full shrink-0 px-[var(--space-4)] pb-[var(--space-3)] pt-[var(--space-2)]${overlay ? ' pointer-events-none absolute inset-y-0 right-0 z-[var(--z-surface-panel)]' : ''}`}
           data-testid="task-overview-dock"
           data-layout={overlay ? 'overlay' : 'docked'}
         />
@@ -268,7 +268,7 @@ function OverviewPanel({
     if (!actionsOpen.current) setOpen(next)
   }
   const contentClassName =
-    'group/task-overview max-h-[var(--vds-task-overview-max-height)] w-[var(--vds-task-overview-width)] max-w-[var(--vds-popover-available-width)] gap-0 overflow-hidden !border-0 !bg-transparent !p-0 !shadow-none text-[var(--vds-text-primary)]'
+    'group/task-overview max-h-[var(--task-overview-max-height)] w-[var(--task-overview-width)] max-w-[var(--popover-available-width)] gap-0 overflow-hidden !border-0 !bg-transparent !p-0 !shadow-none text-[var(--text-primary)]'
   const content = (
     <OverviewActionsContext.Provider
       value={(next) => {
@@ -284,15 +284,15 @@ function OverviewPanel({
           next: t('overview.scrollDown'),
           variant: 'disclosure',
         }}
-        className={`[--vds-scroll-area-vertical-control-inset:var(--vds-space-2)] ${reserved ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'max-h-[inherit]'}`}
+        className={`[--scroll-area-vertical-control-inset:var(--space-2)] ${reserved ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'max-h-[inherit]'}`}
         viewportClassName={reserved ? 'min-h-0 max-h-none flex-1' : undefined}
         viewportProps={{
-          className: '[--vds-scroll-area-track-inset:var(--vds-space-2)]',
+          className: '[--scroll-area-track-inset:var(--space-2)]',
           'data-testid': 'task-overview-scroll',
           'aria-label': t('overview.title'),
         }}
       >
-        <div ref={bindBoundary} className="grid gap-[var(--vds-space-1)] py-[var(--vds-space-2)]">
+        <div ref={bindBoundary} className="grid gap-[var(--space-1)] py-[var(--space-2)]">
           {children}
           <div className={OVERVIEW_CARD_CLASS}>
             <SessionArtifacts
@@ -365,7 +365,7 @@ function OverviewPanel({
               aria-label={t('overview.panel')}
               data-testid="task-overview"
               data-presentation="reserved"
-              className={`pointer-events-auto flex !max-h-full flex-col rounded-[var(--vds-radius-6)] ${contentClassName}`}
+              className={`pointer-events-auto flex !max-h-full flex-col rounded-[var(--radius-6)] ${contentClassName}`}
             >
               {content}
             </section>,
@@ -420,15 +420,15 @@ function OverviewPanel({
         // Measured toolbar geometry keeps the expanded panel below its trigger.
         style={
           {
-            '--vds-task-overview-right-offset': `${rightOffset}px`,
+            '--task-overview-right-offset': `${rightOffset}px`,
             ...(anchorBottom === undefined
               ? {}
               : {
-                  '--vds-task-overview-max-height': `calc(100dvh - ${anchorBottom}px - var(--vds-space-6) - var(--vds-space-2))`,
+                  '--task-overview-max-height': `calc(100dvh - ${anchorBottom}px - var(--space-6) - var(--space-2))`,
                 }),
           } as React.CSSProperties
         }
-        className={`!z-[var(--vds-z-inline-flyout)] !right-[calc(var(--vds-task-overview-right-offset)+var(--vds-space-4))] mt-[var(--vds-space-4)] ${contentClassName}`}
+        className={`!z-[var(--z-inline-flyout)] !right-[calc(var(--task-overview-right-offset)+var(--space-4))] mt-[var(--space-4)] ${contentClassName}`}
       >
         {content}
       </PopoverContent>

@@ -56,7 +56,7 @@ function ImportToastMessage({ name }: { name: string }): React.JSX.Element {
 
 const PDF_MEDIA_TYPE = 'application/pdf'
 const IMPORT_DIALOG_CLASS =
-  '!w-[min(672px,calc(100vw-var(--vds-space-6)))] !max-w-2xl max-h-[calc(100dvh-var(--vds-space-6))] !flex !flex-col min-w-0 overflow-hidden'
+  '!w-[min(672px,calc(100vw-var(--space-6)))] !max-w-2xl max-h-[calc(100dvh-var(--space-6))] !flex !flex-col min-w-0 overflow-hidden'
 const ERROR_KEYS = {
   import_plan_stale: 'import.errors.stale',
   revision_conflict: 'import.errors.stale',
@@ -365,12 +365,12 @@ export function AttachmentImportDialog({
         }}
         disabled={busy}
       />
-      <div className="ml-[var(--vds-space-5)] text-[var(--vds-text-secondary)]">
+      <div className="ml-[var(--space-5)] text-[var(--text-secondary)]">
         {t('import.recordsHint')}
       </div>
       {replacing && copyRecords ? (
         <Checkbox
-          className="mt-[var(--vds-space-2)]"
+          className="mt-[var(--space-2)]"
           label={t('import.confirmRecords')}
           checked={confirmedRecords}
           onCheckedChange={setConfirmedRecords}
@@ -400,11 +400,11 @@ export function AttachmentImportDialog({
           <ScrollArea
             orientation="both"
             className="min-h-0 min-w-0 flex-1 flex flex-col overflow-hidden"
-            viewportClassName="!min-h-0 !max-h-none min-w-0 flex-1 w-full pb-[var(--vds-space-1)] [scrollbar-gutter:stable] ![scrollbar-width:auto]"
+            viewportClassName="!min-h-0 !max-h-none min-w-0 flex-1 w-full pb-[var(--space-1)] [scrollbar-gutter:stable] ![scrollbar-width:auto]"
             viewportProps={{ 'data-testid': 'literature-import-scroll' }}
           >
-            <div className="grid min-w-0 grid-cols-1 gap-[var(--vds-space-3)]">
-              <div className="flex min-w-0 items-center gap-[calc(var(--vds-space-3)/2)] rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-default)] p-[var(--vds-space-3)]">
+            <div className="grid min-w-0 grid-cols-1 gap-[var(--space-3)]">
+              <div className="flex min-w-0 items-center gap-[calc(var(--space-3)/2)] rounded-[var(--radius-4)] border border-[var(--divider-default)] bg-[var(--bg-gray-default)] p-[var(--space-3)]">
                 <AttachmentIcon size={16} className="shrink-0" aria-hidden="true" />
                 <div className="min-w-0 break-all font-medium">{attachment.name}</div>
               </div>
@@ -415,9 +415,7 @@ export function AttachmentImportDialog({
                 disabled={busy}
                 data-testid="literature-copy-project"
               >
-                <span className="block mb-[var(--vds-space-1)]">
-                  {t('attachment.targetProject')}
-                </span>
+                <span className="block mb-[var(--space-1)]">{t('attachment.targetProject')}</span>
                 <SelectTrigger>
                   <SelectValue placeholder={t('attachment.selectTargetProject')} />
                 </SelectTrigger>
@@ -442,7 +440,7 @@ export function AttachmentImportDialog({
                 </TabsList>
               </Tabs>
               <div>
-                <div className="flex flex-wrap items-center justify-between gap-[var(--vds-space-2)] mb-[var(--vds-space-1)]">
+                <div className="flex flex-wrap items-center justify-between gap-[var(--space-2)] mb-[var(--space-1)]">
                   <span>{t(replacing ? 'import.chooseFile' : 'import.location')}</span>
                   {!replacing ? (
                     <Button
@@ -455,7 +453,7 @@ export function AttachmentImportDialog({
                     </Button>
                   ) : null}
                 </div>
-                <div className="rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] p-[var(--vds-space-2)]">
+                <div className="rounded-[var(--radius-4)] border border-[var(--divider-default)] p-[var(--space-2)]">
                   <Button
                     variant={!replacing && parent === root ? 'secondary' : 'ghost'}
                     className="w-full !justify-start"
@@ -513,7 +511,7 @@ export function AttachmentImportDialog({
                     </Button>
                   ) : null}
                 </div>
-                <div className="mt-[var(--vds-space-1)] break-all text-[var(--vds-text-secondary)]">
+                <div className="mt-[var(--space-1)] break-all text-[var(--text-secondary)]">
                   {replacing ? target || t('import.noTarget') : parent || t('import.root')}
                 </div>
               </div>
@@ -536,7 +534,7 @@ export function AttachmentImportDialog({
               {preview?.conflict && !replacing ? (
                 <Alert
                   action={
-                    <div className="flex gap-[var(--vds-space-2)]">
+                    <div className="flex gap-[var(--space-2)]">
                       <Button
                         variant="secondary"
                         onClick={() => setName(preview.suggested_name ?? name)}
@@ -566,7 +564,7 @@ export function AttachmentImportDialog({
           <DialogFooter className="min-w-0 shrink-0 flex-wrap">
             <EllipsisText
               wrapperClassName="flex-1"
-              className="text-[var(--vds-text-secondary)]"
+              className="text-[var(--text-secondary)]"
               tooltipPortalled
             >
               {preview?.path ?? ''}

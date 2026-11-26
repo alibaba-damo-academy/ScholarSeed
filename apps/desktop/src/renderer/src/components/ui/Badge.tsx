@@ -23,15 +23,32 @@ export interface BadgeVariantsOptions {
   variant?: BadgeVariant
 }
 
-export function badgeVariants({ className, size = 'md', tone, variant }: BadgeVariantsOptions = {}): string {
+export function badgeVariants({
+  className,
+  size = 'md',
+  tone,
+  variant,
+}: BadgeVariantsOptions = {}): string {
   const resolvedTone =
-    tone
-    ?? (variant === 'default' ? 'brand' : variant === 'outline' ? 'neutral' : variant)
-    ?? 'neutral'
-  return cx(badgeClassName({ size, tone: resolvedTone }), badgeStyleClassName({ size, tone: resolvedTone }), className)
+    tone ??
+    (variant === 'default' ? 'brand' : variant === 'outline' ? 'neutral' : variant) ??
+    'neutral'
+  return cx(
+    badgeClassName({ size, tone: resolvedTone }),
+    badgeStyleClassName({ size, tone: resolvedTone }),
+    className
+  )
 }
 
-export function Badge({ children, className, onRemove, size = 'md', tone, variant, ...props }: BadgeProps): React.JSX.Element {
+export function Badge({
+  children,
+  className,
+  onRemove,
+  size = 'md',
+  tone,
+  variant,
+  ...props
+}: BadgeProps): React.JSX.Element {
   const { t } = useTranslation('ui')
   const handleRemove = (event: MouseEvent<HTMLButtonElement>): void => {
     event.stopPropagation()
@@ -44,7 +61,7 @@ export function Badge({ children, className, onRemove, size = 'md', tone, varian
       {onRemove ? (
         <button
           aria-label={t('badge.remove')}
-          className="vds-badge__remove ms-[var(--vds-space-1)] -me-[var(--vds-space-1)] inline-flex size-4 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 leading-none text-current [font:inherit] hover:bg-[color-mix(in_srgb,currentColor_12%,transparent)]"
+          className="vds-badge__remove ms-[var(--space-1)] -me-[var(--space-1)] inline-flex size-4 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 leading-none text-current [font:inherit] hover:bg-[color-mix(in_srgb,currentColor_12%,transparent)]"
           type="button"
           onClick={handleRemove}
         >
@@ -56,6 +73,19 @@ export function Badge({ children, className, onRemove, size = 'md', tone, varian
 }
 
 /** Compact decoration shared by document tabs and file/status indicators. */
-export function BadgeDot({ className, tone = 'danger', ...props }: HTMLAttributes<HTMLSpanElement> & { tone?: 'danger' | 'neutral' }): React.JSX.Element {
-  return <i className={cx('block size-[6px] shrink-0 rounded-full', tone === 'danger' ? 'bg-[var(--vds-error-bg-default)]' : 'bg-current', className)} {...props} />
+export function BadgeDot({
+  className,
+  tone = 'danger',
+  ...props
+}: HTMLAttributes<HTMLSpanElement> & { tone?: 'danger' | 'neutral' }): React.JSX.Element {
+  return (
+    <i
+      className={cx(
+        'block size-[6px] shrink-0 rounded-full',
+        tone === 'danger' ? 'bg-[var(--error-bg-default)]' : 'bg-current',
+        className
+      )}
+      {...props}
+    />
+  )
 }

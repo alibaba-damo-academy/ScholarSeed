@@ -24,7 +24,7 @@ export function BusinessScenes({
   const { t } = useTranslation('examples')
   const [revision, setRevision] = useState(0)
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-4)]" data-testid="business-scenes">
+    <div className="grid min-w-0 gap-[var(--space-4)]" data-testid="business-scenes">
       <ExampleControls
         onReset={() => {
           setRevision((value) => value + 1)

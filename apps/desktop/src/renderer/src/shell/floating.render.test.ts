@@ -89,9 +89,7 @@ test(
       const screenStart = Number(await handle.getAttribute('data-test-screen-start'))
       const inheritedWidth = await page
         .getByTestId('resize-left')
-        .evaluate((element) =>
-          getComputedStyle(element).getPropertyValue('--vds-resizable-left-width')
-        )
+        .evaluate((element) => getComputedStyle(element).getPropertyValue('--resizable-left-width'))
       try {
         for (const clientX of [700, 300, 900, 400]) {
           await handle.dispatchEvent('pointermove', {
@@ -111,7 +109,7 @@ test(
             await page
               .getByTestId('resize-left')
               .evaluate((element) =>
-                getComputedStyle(element).getPropertyValue('--vds-resizable-left-width')
+                getComputedStyle(element).getPropertyValue('--resizable-left-width')
               ),
             inheritedWidth
           )
@@ -124,7 +122,7 @@ test(
           page
             .getByTestId('resize-left')
             .evaluate((element) =>
-              getComputedStyle(element).getPropertyValue('--vds-resizable-left-width')
+              getComputedStyle(element).getPropertyValue('--resizable-left-width')
             )
         )
         .toBe('540px')

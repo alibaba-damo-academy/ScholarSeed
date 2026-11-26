@@ -84,17 +84,17 @@ test('Markdown paper always uses the full available width', () => {
 })
 
 test('visual Markdown uses one body font with distinct heading and body weights', () => {
-  assert.ok(markdownSource.includes('[--crepe-font-default:var(--vds-font-main)]'))
-  assert.ok(markdownSource.includes('[--crepe-font-title:var(--vds-font-main)]'))
-  assert.ok(markdownSource.includes('[&>.ProseMirror]:![font-family:var(--vds-font-main)]'))
+  assert.ok(markdownSource.includes('[--crepe-font-default:var(--font-main)]'))
+  assert.ok(markdownSource.includes('[--crepe-font-title:var(--font-main)]'))
+  assert.ok(markdownSource.includes('[&>.ProseMirror]:![font-family:var(--font-main)]'))
   assert.match(
     styles,
-    /\.vds-markdown-crepe \.katex \.cjk_fallback\s*\{[^}]*font-family: var\(--vds-font-main\)/su
+    /\.vds-markdown-crepe \.katex \.cjk_fallback\s*\{[^}]*font-family: var\(--font-main\)/su
   )
-  assert.ok(markdownSource.includes('[&>.ProseMirror]:![font-weight:var(--vds-fw-regular)]'))
+  assert.ok(markdownSource.includes('[&>.ProseMirror]:![font-weight:var(--fw-regular)]'))
   assert.ok(
     markdownSource.includes(
-      '[&>.ProseMirror_:is(h1,h2,h3,h4,h5,h6)]:![font-weight:var(--vds-fw-medium)]'
+      '[&>.ProseMirror_:is(h1,h2,h3,h4,h5,h6)]:![font-weight:var(--fw-medium)]'
     )
   )
 })
@@ -102,7 +102,7 @@ test('visual Markdown uses one body font with distinct heading and body weights'
 test('visual Markdown formulas follow body font size and inline line height', () => {
   assert.match(
     styles,
-    /\.vds-markdown-crepe \.ProseMirror \.katex\s*\{[^}]*font-size: var\(--vds-markdown-katex-font-size\)/su
+    /\.vds-markdown-crepe \.ProseMirror \.katex\s*\{[^}]*font-size: var\(--markdown-katex-font-size\)/su
   )
   assert.match(
     styles,
@@ -134,7 +134,7 @@ test('visual Markdown shows only document content while source mode uses an IDE 
   assert.match(monacoSource, /data-testid="source-document-toolbar"/u)
   assert.match(
     monacoSource,
-    /className="[^"]*bg-\[var\(--vds-bg-gray-default\)\][^"]*"\s+data-save-state=\{session.saveState\}\s+data-testid="source-document-toolbar"/u
+    /className="[^"]*bg-\[var\(--bg-gray-default\)\][^"]*"\s+data-save-state=\{session.saveState\}\s+data-testid="source-document-toolbar"/u
   )
   assert.match(monacoSource, /vds-code-document is-actions-external/u)
   assert.match(
@@ -308,7 +308,7 @@ test('visual Markdown editing provides the approved toolbar and slash commands',
     /\{toolbarActions\}\s*\{\(\(\) => \{[\s\S]*return modeControlHost \? createPortal\(control, modeControlHost\) : control\s*\}\)\(\)\}\s*<\/div>/
   )
   assert.match(markdownSource, /<div\s+className="vds-markdown-header[^"]*flex-nowrap[^"]*"/)
-  assert.match(markdownSource, /min-w-0 truncate[^"]*text-\[var\(--vds-text-tertiary\)\]/)
+  assert.match(markdownSource, /min-w-0 truncate[^"]*text-\[var\(--text-tertiary\)\]/)
   assert.doesNotMatch(markdownSource, /className="vds-markdown-ai-hint"/)
   assert.match(markdownSource, /grid-rows-\[auto_minmax\(0,1fr\)\]/)
   assert.match(markdownSource, /<Select\s+className="flex-none"\s+size="md"\s+value=\{viewKind\}/)
@@ -347,8 +347,8 @@ test('visual Markdown routes configurable shortcuts to native editor commands', 
 })
 
 test('Markdown toolbars use the shared S controls and design spacing', () => {
-  assert.match(markdownSource, /vds-markdown-header[^"\n]*gap-\[var\(--vds-space-2\)\]/u)
-  assert.match(monacoSource, /vds-code-actions[^"\n]*gap-\[var\(--vds-toolbar-icon-gap\)\]/u)
+  assert.match(markdownSource, /vds-markdown-header[^"\n]*gap-\[var\(--space-2\)\]/u)
+  assert.match(monacoSource, /vds-code-actions[^"\n]*gap-\[var\(--toolbar-icon-gap\)\]/u)
   assert.match(monacoSource, /vds-code-actions[^"\n]*!border-b-0/u)
   assert.match(monacoSource, /markdown-undo[^>]*variant="ghostIcon"\s+size="sm"/u)
   assert.match(

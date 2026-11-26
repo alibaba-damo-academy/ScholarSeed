@@ -294,7 +294,7 @@ export function ResearchSample({
   )
   return (
     <div
-      className="grid min-w-0 gap-[var(--vds-space-3)]"
+      className="grid min-w-0 gap-[var(--space-3)]"
       data-testid="research-sample"
       data-surface={surface}
       data-state={state}
@@ -322,7 +322,7 @@ export function ResearchSample({
       )}
       {surface === 'sidebar' ? (
         <div
-          className="h-[calc(var(--vds-component-preview-height)*2)] min-w-0 overflow-auto"
+          className="h-[calc(var(--component-preview-height)*2)] min-w-0 overflow-auto"
           data-testid="research-sidebar"
         >
           {detail}
@@ -340,7 +340,7 @@ export function ResearchSample({
         />
       ) : null}
       <Dialog open={opened} onOpenChange={setOpened}>
-        <DialogContent className="!flex h-[calc(100dvh-var(--vds-space-8))] max-h-[calc(100dvh-var(--vds-space-8))] !w-[calc(100vw-var(--vds-space-8))] max-w-[calc(100vw-var(--vds-space-8))] flex-col">
+        <DialogContent className="!flex h-[calc(100dvh-var(--space-8))] max-h-[calc(100dvh-var(--space-8))] !w-[calc(100vw-var(--space-8))] max-w-[calc(100vw-var(--space-8))] flex-col">
           <DialogHeader>
             <DialogTitle>{t(KIND_LABELS[kind])}</DialogTitle>
           </DialogHeader>

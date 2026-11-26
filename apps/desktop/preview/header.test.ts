@@ -191,7 +191,7 @@ test('headless workbench chrome regression: public controls, assets navigation, 
     await expect.poll(() => divider.evaluate(element => getComputedStyle(element, '::after').width)).toBe('2px')
     const brand = await divider.evaluate(element => {
       const probe = document.createElement('span')
-      probe.style.color = getComputedStyle(element).getPropertyValue('--vds-border-brand').trim()
+      probe.style.color = getComputedStyle(element).getPropertyValue('--border-brand').trim()
       return probe.style.color
     })
     await expect.poll(() => divider.evaluate(element => getComputedStyle(element, '::after').backgroundColor)).toBe(brand)

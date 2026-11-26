@@ -108,8 +108,8 @@ function PreviewDirectoryDialog(): React.JSX.Element {
     >
       <DialogPortal>
         <DialogContent
-          className="!z-[var(--vds-z-modal-nested)]"
-          overlayClassName="!z-[var(--vds-z-modal-nested-overlay)]"
+          className="!z-[var(--z-modal-nested)]"
+          overlayClassName="!z-[var(--z-modal-nested-overlay)]"
           data-testid="preview-directory-dialog"
         >
           <DialogHeader>
@@ -127,11 +127,11 @@ function PreviewDirectoryDialog(): React.JSX.Element {
                 value={choice.id}
                 data-testid={`preview-directory-choice-${choice.id}`}
               >
-                <span className="grid gap-[var(--vds-space-1)] text-left">
+                <span className="grid gap-[var(--space-1)] text-left">
                   <span>
                     {translate('directoryVirtualLabel')} · {choice.label}
                   </span>
-                  <span className="break-all text-[var(--vds-text-secondary)]">{choice.path}</span>
+                  <span className="break-all text-[var(--text-secondary)]">{choice.path}</span>
                 </span>
               </RadioGroupItem>
             ))}
@@ -398,7 +398,7 @@ function HiddenBrowser(): React.JSX.Element {
         headingLevel={2}
         title={translate('browserSurfaceTitle')}
         description={translate('browserSurfaceScope')}
-        className="shrink-0 px-[var(--vds-layout-page-padding)] py-[var(--vds-space-2)]"
+        className="shrink-0 px-[var(--layout-page-padding)] py-[var(--space-2)]"
       />
       <PageBody className="flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden">
         <Browser />

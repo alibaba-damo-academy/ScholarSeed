@@ -233,11 +233,11 @@ function DocumentToolbar({
     <div className="vds-document-toolbar [&:not(:has(>:not(.vds-document-toolbar-spacer)))]:!hidden">
       {showBreadcrumb && session.source.kind !== 'literature' && (
         <Breadcrumb
-          className="min-w-0 max-w-[var(--vds-dock-result-max-width)] text-[14px] leading-5"
+          className="min-w-0 max-w-[var(--dock-result-max-width)] text-[14px] leading-5"
           label={t('dock.filePath')}
         >
           <BreadcrumbList className="flex-nowrap gap-2 overflow-hidden">
-            <BreadcrumbItem className="min-w-0 max-w-[var(--vds-dock-breadcrumb-max-width)] shrink overflow-hidden font-normal text-[var(--vds-text-placeholder)]">
+            <BreadcrumbItem className="min-w-0 max-w-[var(--dock-breadcrumb-max-width)] shrink overflow-hidden font-normal text-[var(--text-placeholder)]">
               <EllipsisText
                 tooltip={parentPath}
                 tooltipPortalled
@@ -247,9 +247,9 @@ function DocumentToolbar({
                 {parentPath}
               </EllipsisText>
             </BreadcrumbItem>
-            <BreadcrumbSeparator className="shrink-0 text-[var(--vds-text-placeholder)]" />
+            <BreadcrumbSeparator className="shrink-0 text-[var(--text-placeholder)]" />
             <BreadcrumbItem className="min-w-0 shrink overflow-hidden">
-              <BreadcrumbPage className="min-w-0 overflow-hidden font-normal text-[var(--vds-text-primary)]">
+              <BreadcrumbPage className="min-w-0 overflow-hidden font-normal text-[var(--text-primary)]">
                 <EllipsisText
                   tooltip={fileName}
                   tooltipPortalled
@@ -360,7 +360,8 @@ export function DocumentView({
   const { toast } = useToast()
   const documentFailureText = useDocumentFailureText()
   const [activePanelId, setActivePanelId] = useState<string | null>(null)
-  const panelRequest = tab.viewState?.[DOCUMENT_PANEL_REQUEST_KEY] as DocumentPanelRequest | undefined
+  const panelRequest = tab.viewState?.[DOCUMENT_PANEL_REQUEST_KEY] as
+    DocumentPanelRequest | undefined
   useEffect(() => {
     if (panelRequest) setActivePanelId(panelRequest.id)
   }, [panelRequest])
@@ -615,7 +616,7 @@ function LeafView({
   const { state: appState } = useApp()
   return (
     <section
-      className={`vds-dock-leaf !bg-[var(--vds-bg-gray-default)]${state.focusedLeaf?.area === area && state.focusedLeaf.leafId === leaf.id ? ' is-focused' : ''}${showTabs ? ' !grid-rows-[auto_minmax(0,1fr)]' : ' is-tabless'}`}
+      className={`vds-dock-leaf !bg-[var(--bg-gray-default)]${state.focusedLeaf?.area === area && state.focusedLeaf.leafId === leaf.id ? ' is-focused' : ''}${showTabs ? ' !grid-rows-[auto_minmax(0,1fr)]' : ' is-tabless'}`}
       data-dock-area={area}
       data-dock-leaf={leaf.id}
       onPointerDownCapture={() => workspace.focusLeaf(area, leaf.id)}
@@ -924,7 +925,7 @@ export function DocumentDock({ hidden = false }: { hidden?: boolean }): React.JS
 
   return (
     <div
-      className="vds-document-dock !bg-[var(--vds-bg-gray-default)]"
+      className="vds-document-dock !bg-[var(--bg-gray-default)]"
       data-testid="document-dock"
       ref={dockRef}
       hidden={hidden}

@@ -2,7 +2,7 @@ import { Plugin, PluginKey } from '@milkdown/kit/prose/state'
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view'
 
 const MARKDOWN_FIND_MATCH_CLASS =
-  'bg-[var(--vds-warning-light-bg-active)] text-[var(--vds-text-primary)] outline outline-[var(--vds-warning-text-primary)]'
+  'bg-[var(--warning-light-bg-active)] text-[var(--text-primary)] outline outline-[var(--warning-text-primary)]'
 
 export const markdownFindKey = new PluginKey<DecorationSet>('workbenchMarkdownFind')
 

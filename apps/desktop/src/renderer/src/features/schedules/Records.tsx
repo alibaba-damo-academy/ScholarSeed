@@ -19,8 +19,8 @@ const FAILURE_REASONS = {
   schedule_reference_unavailable: 'failureReasons.reference',
 } as const
 const STATUS_COLOR = {
-  failed: 'text-[var(--vds-error-text-primary)]',
-  interrupted: 'text-[var(--vds-warning-text-primary)]',
+  failed: 'text-[var(--error-text-primary)]',
+  interrupted: 'text-[var(--warning-text-primary)]',
 }
 const STATUS_ICON = {
   failed: 'a-line-status-error',
@@ -89,7 +89,7 @@ export function Records({
             key={run.id}
             data-testid="schedule-run-row"
             tabIndex={run.session_id ? 0 : undefined}
-            className={`group/run flex min-h-[calc(var(--vds-space-6)+var(--vds-space-7))] items-center gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-color)] last:border-b-0 px-[var(--vds-space-3)] py-[var(--vds-space-2)] ${run.session_id ? 'cursor-pointer hover:bg-[var(--vds-other-overlay-1)] focus-visible:bg-[var(--vds-other-overlay-1)]' : ''}`}
+            className={`group/run flex min-h-[calc(var(--space-6)+var(--space-7))] items-center gap-[var(--space-2)] border-b border-[var(--divider-color)] last:border-b-0 px-[var(--space-3)] py-[var(--space-2)] ${run.session_id ? 'cursor-pointer hover:bg-[var(--other-overlay-1)] focus-visible:bg-[var(--other-overlay-1)]' : ''}`}
             onClick={() => {
               if (run.session_id) onOpen(run.session_id)
             }}
@@ -112,16 +112,16 @@ export function Records({
                   reason ? `${labels.statuses[status]}: ${reason}` : labels.statuses[status]
                 }
                 data-testid="schedule-run-status"
-                className="flex size-[var(--vds-icon-8)] items-center justify-center"
+                className="flex size-[var(--icon-8)] items-center justify-center"
               >
                 {status === 'completed' ? (
-                  <span className="size-[calc(var(--vds-space-1)+var(--vds-space-half))] rounded-full bg-[var(--vds-success-bg-default)]" />
+                  <span className="size-[calc(var(--space-1)+var(--space-half))] rounded-full bg-[var(--success-bg-default)]" />
                 ) : status === 'running' ? (
-                  <LoaderCircle className="size-full animate-spin text-[var(--vds-text-tertiary)]" />
+                  <LoaderCircle className="size-full animate-spin text-[var(--text-tertiary)]" />
                 ) : (
                   <IconFont
                     type={STATUS_ICON[status]}
-                    className={`!text-[length:var(--vds-icon-8)] ${STATUS_COLOR[status]}`}
+                    className={`!text-[length:var(--icon-8)] ${STATUS_COLOR[status]}`}
                   />
                 )}
               </span>
@@ -130,19 +130,19 @@ export function Records({
               <span className="sr-only">{labels.statuses[status]}</span>
               <EllipsisText
                 tooltipPortalled
-                className="block text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)]"
+                className="block text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] font-[var(--fw-regular)] text-[var(--text-primary)]"
               >
                 {time} {run.name}
               </EllipsisText>
             </div>
             <div className="grid shrink-0 items-center justify-items-end">
               <span
-                className={`col-start-1 row-start-1 min-w-0 text-right text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)] tabular-nums ${actions.length ? 'group-hover/run:invisible group-focus-within/run:invisible' : ''}`}
+                className={`col-start-1 row-start-1 min-w-0 text-right text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] text-[var(--text-tertiary)] tabular-nums ${actions.length ? 'group-hover/run:invisible group-focus-within/run:invisible' : ''}`}
               >
                 {runDate(run.finished_at ?? run.started_at, i18n.language)}{' '}
                 {run.status === 'missed' ? '-' : t('completedRunDuration', { duration })}
               </span>
-              <div className="pointer-events-none col-start-1 row-start-1 flex items-center gap-[var(--vds-space-2)] opacity-0 group-hover/run:pointer-events-auto group-hover/run:opacity-[var(--vds-opacity-full)] group-focus-within/run:pointer-events-auto group-focus-within/run:opacity-[var(--vds-opacity-full)]">
+              <div className="pointer-events-none col-start-1 row-start-1 flex items-center gap-[var(--space-2)] opacity-0 group-hover/run:pointer-events-auto group-hover/run:opacity-[var(--opacity-full)] group-focus-within/run:pointer-events-auto group-focus-within/run:opacity-[var(--opacity-full)]">
                 {actions.map((action) => (
                   <Button
                     key={action}

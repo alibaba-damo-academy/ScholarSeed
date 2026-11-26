@@ -8,1773 +8,1773 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | --- | --- | --- |
 | `--accent` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (4) |
+| `--accent-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--accent-ink` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (4) |
+| `--accent-light-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--accent-light-border` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--accent-soft` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (4) |
+| `--access-body-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--access-body-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--access-body-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--access-body-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--access-border` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--access-code-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--access-footer-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--access-footer-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--access-heading` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--access-heading-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--access-label-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--accordion-chevron-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--accordion-content-padding` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--accordion-gap` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--accordion-radius` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--accordion-trigger-padding` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--account-language-menu-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--active-bg` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (4) |
 | `--active-border` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (4) |
 | `--active-text` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (4) |
+| `--ai-assistant-icon-filter` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--ai-context-empty-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--ai-context-empty-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--ai-header-actions-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--ai-header-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--ai-header-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--ai-header-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--ai-session-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--ai-session-font-weight` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--ai-session-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--ai-session-letter-spacing` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--ai-task-starter-content-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--ai-task-starter-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--ai-task-starter-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--ai-task-starter-radius` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--ai-task-starters-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--alert-content-gap` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--alert-gap` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--alert-icon-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--alert-padding` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--alert-radius` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--answer-annotation-editor-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--answer-annotation-editor-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--answer-annotation-editor-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--answer-annotation-editor-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--answer-annotation-save-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--answer-annotation-text` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--app-shell-drag-region-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--app-shell-drag-region-z-index` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--app-shell-viewport-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--artifact-card-bg` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--artifact-card-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--artifact-card-icon-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--artifact-card-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--artifact-card-pressed` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--assistant-citation-excerpt-collapsed-lines` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-citation-expanded-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-citation-font-scale` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-citation-footer-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-citation-group-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-citation-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-citation-list-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-citation-marker-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-citation-panel-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-citation-panel-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-floating-panel-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-floating-panel-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-floating-panel-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-floating-panel-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-floating-panel-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-floating-panel-radius` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-floating-panel-right` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-floating-panel-shadow` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-floating-panel-top` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-floating-panel-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-literature-citation-marker-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-notes-content-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-notes-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-notes-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-notes-number-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-notes-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-panel-docked-basis` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-source-list-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-source-list-scrollbar-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-source-list-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-source-tag-background` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--assistant-source-tag-stroke` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--assistant-source-title-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-stream-empty-description-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-stream-empty-heading-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-stream-empty-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--assistant-web-citation-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--attachment-card-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--attachment-card-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--attachment-card-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--attachment-line-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--attachment-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--attachment-open-shadow` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--attachment-remove-bg` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--attachment-thumbnail-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--auth-brand-mark-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--auth-card-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--auth-column-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--auth-form-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--auth-hero-copy-letter-spacing` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--auth-hero-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--auth-illustration-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--auth-illustration-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--auth-language-control-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--auth-layout-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--auth-muted` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root` | variants (2) |
 | `--auth-text` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root` | variants (2) |
+| `--auth-title-letter-spacing` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--auth-toolbar-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--authorization-deny-background` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--authorization-list-background` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--authorization-list-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--avatar-background` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']` | variants (2) |
+| `--avatar-color` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']` | variants (2) |
+| `--avatar-size-lg` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--avatar-size-md` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--avatar-size-sm` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--badge-height-md` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--badge-height-sm` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
 | `--bg` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (4) |
 | `--bg-2` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (4) |
 | `--bg-3` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (4) |
+| `--bg-component` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--bg-gray-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--bg-gray-active-transparent` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--bg-gray-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--bg-gray-default-transparent` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--bg-gray-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--bg-gray-hover-transparent` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--bg-gray-light-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--bg-mask` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--bg-page` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--bg-white-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--bg-white-active-transparent` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--bg-white-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--bg-white-disable` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--bg-white-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--bg-white-hover-transparent` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--border` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (3) |
+| `--border-brand` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--border-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--border-soft` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (3) |
+| `--border-width-1` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--border-width-2` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--border-width-3` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--brand-1` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--brand-10` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--brand-2` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--brand-3` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--brand-4` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--brand-5` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--brand-6` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--brand-7` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--brand-8` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--brand-9` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--brand-bg-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--brand-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--brand-bg-disabled` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--brand-bg-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--brand-gold-glow` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--brand-gold-gradient` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--brand-gold-gradient-alert` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--brand-gold-gradient-overlay` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--brand-gold-gradient-track` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--brand-gold-highlight` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--brand-gold-on-gradient` | `src/renderer/src/design/tokens.css` · `:root` | single |
 | `--brand-ink` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--brand-ink-hover` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
+| `--brand-light-bg-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--brand-light-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--brand-light-bg-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--brand-light-border` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--brand-spark` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
+| `--brand-text-placeholder` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--brand-text-primary` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--breadcrumb-gap` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--browser-find-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--button-outline-bg-active` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--button-outline-bg-default` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--button-outline-bg-hover` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--c-experience` | `src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (3) |
 | `--c-fact` | `src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (3) |
 | `--c-inference` | `src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (3) |
 | `--c-opinion` | `src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (3) |
 | `--c-tension` | `src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (3) |
-| `--card-radius` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root` | variants (2) |
-| `--conversation-inline-gutter` | `src/renderer/src/design/legacy.css` · `:root` | single |
+| `--calendar-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--canvas-preview-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--card-border` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--card-padding-lg` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--card-padding-md` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--card-padding-sm` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--card-radius` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--carousel-indicator-active-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--carousel-indicator-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--carousel-indicator-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--carousel-indicator-track` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--carousel-indicator-value` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--carousel-indicator-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--carousel-transition-duration` | `src/renderer/src/design/motion.css` · `:root` | single |
+| `--carousel-transition-ease` | `src/renderer/src/design/motion.css` · `:root` | single |
+| `--chart-bar-max-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--chart-font-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--chart-font-weight` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--chart-heat-high` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--chart-heat-low` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--chart-heat-mid` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--chart-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--chart-series-1` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--chart-series-2` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--chart-series-3` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--chart-series-4` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--chart-series-5` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--chart-series-6` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--chart-series-7` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--chart-series-8` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--chart-surface` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--chart-text` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--chart-zoom-fill` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--checkbox-hit-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--checkbox-mark-border` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--checkbox-mark-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--checkbox-mark-offset-y` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--checkbox-mark-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--checkbox-radius` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--checkbox-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--code-comment` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--code-divider-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--code-font-family` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--code-font-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--code-gutter` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--code-identifier` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--code-keyword` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--code-line-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--code-string` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--code-text` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--collapsible-content-padding` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--collapsible-gap` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--command-empty-padding` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--command-gap` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--command-group-gap` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--command-heading-padding` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--command-input-padding` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--command-item-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--command-item-padding` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--command-list-gap` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--command-list-max-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--command-list-padding` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--command-radius` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--command-separator-margin` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--component-preview-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--composer-attachment-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--composer-hint-padding-bottom` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--composer-mode-menu-viewport-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--composer-reference-picker-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--composer-selection-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--composer-selection-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--composer-send-icon-stroke` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--composer-suggestion-list-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--composer-template-field-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--confirmation-example-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--connector-oauth-background` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--control-border` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--control-border-hover` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--control-height-lg` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--control-height-md` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--control-height-mini` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--control-height-sm` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--control-height-standard` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--control-height-xs` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--control-label-line-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--control-padding-lg` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--control-padding-md` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--control-padding-sm` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--control-padding-xs` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--control-radius` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--conversation-answer-line-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--conversation-block-gap` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--conversation-block-max-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--conversation-content-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--conversation-details-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--conversation-find-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--conversation-inline-gutter` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--conversation-interaction-reply-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--conversation-message-collapsed-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--conversation-message-fade` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--conversation-message-font-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--conversation-message-line-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--conversation-message-max-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--conversation-message-radius` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--conversation-reference-feedback-leading` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--conversation-reference-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--conversation-reference-label-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--conversation-reference-title-leading` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--conversation-reference-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--conversation-scrollbar-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--conversation-split-min-width` | `src/renderer/src/design/legacy.css` · `:root` | single |
+| `--conversation-table-cell-max-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--conversation-table-cell-min-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--conversation-table-divider-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
 | `--conversation-user-message-max` | `src/renderer/src/design/legacy.css` · `:root` | single |
 | `--desktop` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (4) |
+| `--diagram-viewer-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--dialog-list-max-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--discovery-abstract-line` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-abstract-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-article-basis` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-aside-basis` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-body` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-body-line` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-button-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-caption` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-card-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-card-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-card-line` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-card-min` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-card-title` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-chip-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-compact-metric` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-dismiss-duration` | `src/renderer/src/design/motion.css` · `:root` | single |
+| `--discovery-figure-ratio` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-figure-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-flow-min` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-focus-shadow` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-grid-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-hero-bottom` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-hero-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-hero-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-hero-inset` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-hero-line` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-hero-title` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-hero-top` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-meta` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-metric` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-metric-line` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-page-bottom` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-page-y` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-preferences-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-question-min` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-quote-border` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-reader-title` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-reader-title-line` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-reader-top` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-reader-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-reflow-duration` | `src/renderer/src/design/motion.css` · `:root` | single |
+| `--discovery-rule-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-schedule-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-search-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-section-title` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-section-x` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-section-y` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-small` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-small-button-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-small-line` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-soft-inset` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-stat-min` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-stat-value` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-term-min` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-tight-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--discovery-wide-card-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--divider-color` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--divider-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--divider-margin-horizontal` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--divider-margin-vertical` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--divider-menu` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--divider-min-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--divider-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--dock-breadcrumb-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--dock-result-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--drawer-radius` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--drawer-side-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--duration-fast` | `src/renderer/src/design/motion.css` · `:root` | single |
+| `--duration-normal` | `src/renderer/src/design/motion.css` · `:root` | single |
+| `--ease-standard` | `src/renderer/src/design/motion.css` · `:root` | single |
+| `--empty-state-content-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--empty-state-gap` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--empty-state-icon-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--empty-state-image-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--empty-state-image-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--empty-state-padding` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--error-1` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--error-10` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--error-2` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--error-3` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--error-4` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--error-5` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--error-6` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--error-7` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--error-8` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--error-9` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--error-bg-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--error-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--error-bg-disabled` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--error-bg-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--error-light-bg-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--error-light-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--error-light-bg-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--error-light-border` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--error-text-placeholder` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--error-text-primary` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--example-ellipsis-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--example-scroll-content-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--example-scroll-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--example-scroll-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--execution-batch-font` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--execution-batch-leading` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--execution-batch-transition` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--execution-caret-transition` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--execution-detail-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--execution-disclosure-glyph` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--execution-disclosure-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--execution-duration-padding` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--execution-ease` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--execution-error-shadow` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--execution-focus-offset` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--execution-tone-done` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--execution-tone-error` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--execution-tone-running` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--execution-transition` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--explorer-open-menu-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--explorer-tree-active-bg` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--external-resource-menu-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--feedback-annotator-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--feedback-annotator-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--feedback-capture-preview-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--feedback-capture-preview-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--feedback-capture-preview-opacity` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--feedback-dialog-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--feedback-dialog-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--feedback-note-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--feedback-recorder-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--feedback-recorder-width-expanded` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--feedback-review-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--feedback-shutter-duration` | `src/renderer/src/design/motion.css` · `:root` | single |
+| `--file-notice-button-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--file-notice-button-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--file-notice-description-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--file-notice-icon-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--file-notice-inset` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--file-notice-overlap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--file-notice-padding-bottom` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--file-notice-padding-x` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--file-notice-padding-y` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--file-notice-radius` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--file-notice-text-basis` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--file-notice-title-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--fill-1` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--fill-10` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--fill-2` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--fill-3` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--fill-4` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--fill-5` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--fill-6` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--fill-7` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--fill-8` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--fill-9` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--floating-composer-height` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--floating-conversation-entry-size` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--floating-conversation-width` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--focus-brand` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--focus-default` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--focus-error` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--focus-ring` | `src/renderer/src/design/tokens.css` · `:root` | single |
 | `--font` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root` | variants (2) |
+| `--font-body-lv1` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--font-body-lv2` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--font-caption` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--font-code` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--font-display-lv1` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--font-display-lv2` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--font-display-lv3` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--font-display-lv4` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--font-headline` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--font-icon` | `src/renderer/src/design/typography.css` · `:root` | single |
+| `--font-icon-size` | `src/renderer/src/design/typography.css` · `:root` | single |
+| `--font-main` | `src/renderer/src/design/tokens.css` · `:root` | single |
 | `--font-mono` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root` | variants (2) |
 | `--font-sans` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root` | variants (2) |
-| `--font-serif` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root` | variants (2) |
+| `--font-serif` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--font-subhead` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--font-title` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--form-field-gap` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--formula-content-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--fw-light` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--fw-medium` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--fw-regular` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--fw-semibold` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--global-search-group-heading-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--global-search-panel-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--global-search-panel-offset-top` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--global-search-panel-shadow` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--global-search-panel-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--global-search-row-padding-block` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--gradient-1` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--gradient-10` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--gradient-2` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--gradient-3` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--gradient-4` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--gradient-5` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--gradient-6` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--gradient-7` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--gradient-8` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--gradient-9` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--gradient-bg-default` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--gradient-bg-disable` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--gradient-bg-hover` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--gradient-bg-press` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--gradient-border` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--gradient-light-bg` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--gradient-text-highlight-1` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--gradient-text-highlight-2` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--gradient-text-loading` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--help-1` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--help-10` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--help-2` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--help-3` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--help-4` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--help-5` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--help-6` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--help-7` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--help-8` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--help-9` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--help-bg-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--help-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--help-bg-disabled` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--help-bg-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--help-light-bg-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--help-light-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--help-light-bg-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--help-light-border` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--help-text-placeholder` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--help-text-primary` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--hover-bg` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (4) |
 | `--icon` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (4) |
+| `--icon-10` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--icon-6` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--icon-7` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--icon-8` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--icon-9` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--icon-fill-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--icon-outline-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--icon-outline-muted` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--icon-stroke-width` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--icon-tile-background` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--image-preview-blur` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--image-preview-control-bg` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--image-preview-control-fill` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--image-preview-control-hover` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--image-preview-control-hover-fill` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--image-preview-control-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--image-preview-dot-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--image-preview-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--image-preview-mask` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--image-preview-navigation-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--image-preview-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--image-preview-stage-bottom` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--image-preview-stage-inset` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--image-preview-stage-top` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--image-preview-toolbar-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--image-preview-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--image-strip-control-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--image-strip-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--image-strip-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--input-otp-gap` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--input-otp-slot-gap` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--input-otp-slot-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--label-gap` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--language-menu-mark-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--language-menu-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--language-menu-radius` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--language-menu-shadow` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-catalog-content-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-compact-control-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-control-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-home-content-padding-top` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-home-content-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-home-empty-book-bottom` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-home-empty-book-inset` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-home-empty-book-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-home-empty-content-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-home-empty-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-home-empty-image-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-home-project-card-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-home-project-card-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-home-project-content-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-home-project-title-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-home-search-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-home-task-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-home-task-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-home-task-metadata-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-home-task-title-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-inline-metadata-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-new-tab-options-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-overview-column-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-overview-header-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-overview-title-inset` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-page-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-pdf-floating-panel-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-pdf-floating-panel-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-pdf-panel-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-pdf-rail-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-pdf-selection-model-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-pdf-translation-language-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-pdf-translation-model-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-pdf-translation-select-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-rail-button-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-rail-button-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-rail-collapsed-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-rail-icon-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-rail-labeled-button-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-rail-labeled-button-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-rail-labeled-icon-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-rail-toggle-icon-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-rail-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-reading-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-search-row-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-search-row-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-section-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-session-output-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--layout-window-controls-end` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--legacy-card-radius` | `src/renderer/src/design/legacy.css` · `:root,
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root` | variants (2) |
+| `--legacy-conversation-inline-gutter` | `src/renderer/src/design/legacy.css` · `:root` | single |
+| `--legacy-font-serif` | `src/renderer/src/design/legacy.css` · `:root,
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root` | variants (2) |
+| `--legacy-text-1` | `src/renderer/src/design/legacy.css` · `:root,
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (4) |
+| `--legacy-text-2` | `src/renderer/src/design/legacy.css` · `:root,
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (4) |
+| `--legacy-text-3` | `src/renderer/src/design/legacy.css` · `:root,
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (4) |
+| `--legacy-text-4` | `src/renderer/src/design/legacy.css` · `:root,
+:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (4) |
+| `--letter-spacing-normal` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--lh-body-lv1` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--lh-body-lv2` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--lh-caption` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--lh-display-lv1` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--lh-display-lv2` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--lh-display-lv3` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--lh-display-lv4` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--lh-headline` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--lh-subhead` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--lh-title` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--library-action-icon-button-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-attachment-mark-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-attachment-row-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-attachment-row-padding-inline-end` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-attachment-row-padding-inline-start` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-column-actions-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-column-resizer-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-column-resizer-right` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-column-resizer-top` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-column-resizer-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-create-dialog-footer-margin-top` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-create-dialog-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-destination-tree-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-detail-attachment-icon-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-detail-attachment-meta-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-detail-attachment-meta-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-detail-attachment-meta-margin-top` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-detail-attachment-meta-row-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-detail-body-padding-inline` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-detail-body-padding-top` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-detail-column` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-detail-edit-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-detail-edit-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-detail-header-content-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-detail-header-padding-bottom` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-detail-header-padding-inline` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-detail-header-padding-top` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-detail-header-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-detail-label-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-detail-label-padding-top` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-detail-label-wide-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-detail-label-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-detail-loading-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-detail-section-content-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-detail-section-heading-margin-bottom` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-detail-section-margin-inline` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-detail-section-padding-block` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-detail-section-padding-inline` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-detail-value-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-detail-value-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-detail-value-padding-block` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-detail-value-weight` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-group-dialog-responsive-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-group-dialog-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-group-menu-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-group-menu-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-group-row-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-header-action-padding-inline` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-header-background` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-header-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-import-menu-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-list-actions-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-list-empty-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-list-error-margin` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-list-error-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-list-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-list-search-margin-left` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-list-search-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-list-task-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-loading-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-material-action-column` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-material-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-name-column` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-note-editor-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-note-toolbar-divider-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-note-toolbar-divider-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-output-action-column` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-output-border` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
+| `--library-output-divider` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
+| `--library-output-file-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-output-group-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-output-header-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-output-list-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-output-name-column` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-output-row-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-output-search-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-output-stage-column` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-output-time-column` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-output-tree-offset` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-output-type-column` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-output-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-panel-collapsible-title-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-panel-collapsible-title-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-paper-filter-compact-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-paper-filter-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-paper-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-reader-note-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-relation-dialog-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-relation-dialog-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-relation-trigger-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-result-paper-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-result-paper-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-result-paper-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-result-paper-radius` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-row-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-search-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-sticky-cells-columns` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-sticky-cells-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-sticky-cells-padding-inline` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-sticky-cells-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-tab-shadow` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-table-cell-padding-inline` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-table-narrow-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-tag-cloud-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-tag-create-input-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-tag-menu-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-tag-options-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-tag-padding-block` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-tag-padding-inline` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-toolbar-category-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-toolbar-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-toolbar-padding-block` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-toolbar-padding-inline` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-toolbar-search-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-toolbar-tabs-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-tree-indent` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-type-column` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--library-unread-indicator-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--line-1` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--line-10` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--line-2` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--line-3` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--line-4` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--line-5` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--line-6` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--line-7` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--line-8` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--line-9` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--link` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--link-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--link-disabled` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--link-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--literature-author-tooltip-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--literature-receipt-preview-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--literature-results-detail-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--literature-review-text-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--literature-search-preview-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--literature-search-query-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--literature-search-result-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--literature-search-row-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--loading-overlay-preview-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--loading-overlay-z-index` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--markdown-katex-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--markdown-slash-menu-group-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--markdown-slash-menu-heading-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--markdown-slash-menu-item-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--markdown-slash-menu-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--markdown-slash-menu-scrollbar-color` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--markdown-slash-menu-shadow` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--markdown-slash-menu-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--material-tree-indent` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--message-actions-margin-top` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--message-center-content-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--message-center-list-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--message-center-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--message-revision-spacing` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--model-controls-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--model-menu-disabled-opacity` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--model-menu-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--model-menu-list-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--model-menu-max-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--model-menu-min-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--model-menu-paired-max-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--model-menu-row-radius` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--model-menu-viewport-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--native-scrollbar-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--navigation-button-disclosure-stroke` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--navigation-button-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--navigation-button-icon-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--navigation-button-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--navigation-tab-close-icon-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--navigation-tab-close-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--navigation-tab-foot-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--navigation-tab-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--navigation-tab-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--navigation-tab-outline-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--navigation-tab-radius` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--navigation-tab-separator-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--notice-1` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--notice-10` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--notice-2` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--notice-3` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--notice-4` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--notice-5` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--notice-6` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--notice-7` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--notice-8` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--notice-9` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--notice-bg-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--notice-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--notice-bg-disabled` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--notice-bg-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--notice-light-bg-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--notice-light-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--notice-light-bg-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--notice-light-border` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--notice-text-placeholder` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--notice-text-primary` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--office-search-status-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--on-accent` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (4) |
+| `--onboarding-card-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--onboarding-card-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--onboarding-project-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--onboarding-welcome-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--opacity-calendar-picker` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--opacity-deemphasized` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--opacity-disabled` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--opacity-full` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--opacity-menu-disabled` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--opacity-navigation-disabled` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--other-balloon` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--other-mask` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--other-overlay-1` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--other-overlay-2` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--other-overlay-3` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--other-white-overlay-1` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--overlay-scrollbar-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--pagination-gap` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--pagination-item-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
 | `--paper` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (4) |
+| `--pdf-annotation-max-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--pdf-annotation-menu-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--pdf-annotation-preview-max-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--pdf-annotation-tab-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--pdf-citation-highlight` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--pdf-comment-input-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--pdf-comment-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--pdf-outline-inset` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--pdf-outline-row-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--pdf-page-number-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--pdf-rail-label-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--pdf-reading-body-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--pdf-reading-bottom-inset` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--pdf-reading-content-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--pdf-reading-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--pdf-reading-header-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--pdf-reading-toolbar-action-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--pdf-reading-toolbar-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--pdf-selection-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--pdf-selection-margin` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--pdf-selection-result-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--pdf-thumbnail-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--pdf-thumbnail-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--pdf-translation-body-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--pdf-translation-heading-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--pdf-translation-heading-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--pdf-translation-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--pdfe-copy-action-opacity` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--pdfe-principles-editor-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--pdfe-principles-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--plan-list-max-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--pophover-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--popover-arrow-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--popover-available-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--popover-width-md` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--popover-width-sm` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--preview-content-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--preview-editor-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--preview-editor-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--preview-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--progress-gap` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--progress-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--progress-indeterminate-duration` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--progress-indeterminate-end` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--progress-indeterminate-start` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--progress-indeterminate-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--progress-track` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']` | variants (2) |
+| `--progress-value-color` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']` | variants (2) |
+| `--progress-value-image` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--project-archive-collapsed-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--project-archive-header-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--project-archive-list-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--project-archive-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--project-archive-shadow` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--project-form-description-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--project-header-icon-stroke` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--project-menu-item-radius` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--project-nav-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--project-navigation-action-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--project-selector-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--project-starters-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--project-submenu-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--project-task-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--project-welcome-top` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--project-welcome-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--radio-dot-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--radio-hit-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--radio-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
 | `--radius` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root` | variants (2) |
+| `--radius-1` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--radius-10` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--radius-12` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--radius-2` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--radius-3` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--radius-4` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--radius-5` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--radius-6` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--radius-8` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--radius-circle` | `src/renderer/src/design/tokens.css` · `:root` | single |
 | `--radius-lg` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root` | variants (2) |
+| `--radius-pill` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--reading-info-body-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--reading-info-field-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--reading-info-field-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--reading-info-heading-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--reading-info-label-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--reading-info-title-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--reading-info-value-color` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--reading-source-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--ref-chip-suffix-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--reference-list-max-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--reference-list-max-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--reference-picker-list-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--reference-picker-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resizable-handle-active-background` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--resizable-handle-active-border` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--resizable-handle-active-dot-color` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--resizable-handle-active-dot-inner-offset` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--resizable-handle-active-dot-outer-offset` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--resizable-handle-active-dot-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--resizable-handle-active-guide-color` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--resizable-handle-active-guide-edge-color` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--resizable-handle-active-guide-fade-length` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--resizable-handle-active-guide-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--resizable-handle-active-length` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--resizable-handle-active-radius` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--resizable-handle-active-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--resizable-handle-current-background` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--resizable-handle-current-border` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--resizable-handle-current-dot-color` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--resizable-handle-current-guide-color` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--resizable-handle-current-guide-edge-color` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--resizable-handle-drag-background` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--resizable-handle-drag-border` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--resizable-handle-drag-dot-color` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--resizable-handle-drag-guide-color` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--resizable-handle-drag-guide-edge-color` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--resizable-handle-hit-offset` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--resizable-handle-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--resizable-handle-z-index` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--resizable-min-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--resizable-panel-padding` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--resizable-radius` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--resource-ai-line-height` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--resource-ai-result-height` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--resource-dialog-content-margin-top` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-dialog-content-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-dialog-content-radius` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-dialog-list-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-dialog-list-margin-top` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-dialog-list-padding-inline-start` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-dialog-title-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-dialog-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-node-menu-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-node-menu-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-panel-menu-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-search-hit-heading-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-search-hit-kind-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-search-hit-kind-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-search-hit-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-search-hit-sub-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-search-hit-sub-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-search-hit-sub-margin-top` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-suggestion-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-suggestion-item-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-suggestion-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-suggestion-padding-inline` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-tree-action-transition` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-tree-count-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-tree-count-right` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-tree-create-right` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-tree-empty-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-tree-header-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-tree-header-padding-inline` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-tree-input-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-tree-input-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-tree-input-radius` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-tree-load-more-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-tree-load-more-letter-spacing` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-tree-more-right` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-tree-row-padding-right` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-tree-row-transition` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-tree-search-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-tree-search-margin` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-tree-search-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--resource-tree-version-margin-left` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--retrieval-site-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--schedule-composer-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--schedule-composer-padding-block` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--schedule-create-menu-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--schedule-date-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--schedule-editor-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--schedule-filter-trigger-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--schedule-page-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--schedule-recommendation-icon-stroke` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--schedule-task-filter-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--scroll-area-radius` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--scroll-area-shadow-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--scrollbar-radius` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--scrollbar-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--scrollbar-thumb` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--scrollbar-thumb-min-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--select-chevron-offset-y` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--select-chevron-right` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--select-chevron-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--select-padding-lg` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--select-padding-md` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--select-padding-sm` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--selection-preview-content-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--selection-preview-lines` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--selection-preview-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--selection-preview-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--selection-reveal-duration` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--selection-reveal-opacity` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--serif-display` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root` | variants (2) |
+| `--settings-api-key-card-radius` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--settings-archive-icon-stroke` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--settings-card-radius` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--settings-files-card-radius` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--settings-model-columns` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--settings-model-panel-radius` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--settings-model-table-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--settings-prompt-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--settings-prompt-radius` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--settings-shortcut-card-radius` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
 | `--shadow` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (4) |
+| `--shadow-1-center` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--shadow-1-down` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--shadow-1-left` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--shadow-1-right` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--shadow-1-up` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--shadow-2-center` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--shadow-2-down` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--shadow-2-left` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--shadow-2-right` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--shadow-2-up` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--shadow-3-center` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--shadow-3-down` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--shadow-3-left` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--shadow-3-right` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--shadow-3-up` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--shadow-aidialog-1` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--shadow-aidialog-2` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--shadow-card` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (4) |
+| `--shadow-pop-brand` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--sheet-action-gap` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--sheet-edge-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--sheet-edge-max-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--sheet-gap` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--sheet-overlay-bg` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--sheet-overlay-z-index` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--sheet-padding` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--sheet-shadow` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--sheet-side-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--sheet-z-index` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
 | `--sidebar-divider` | `src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (3) |
+| `--sidebar-project-list-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--sidebar-row-icon` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (3) |
 | `--sidebar-surface` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (4) |
+| `--skills-add-dialog-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--skills-add-item-padding-y` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--skills-add-menu-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--skills-card-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--skills-card-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--skills-card-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--skills-connector-detail-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--skills-detail-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--skills-detail-viewport-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--skills-detail-viewport-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--skills-detail-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--skills-document-viewport-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--skills-document-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--skills-empty-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--skills-installed-card-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--skills-search-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--skills-upload-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--skills-upload-icon-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--slider-gap` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--slider-hit-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--slider-vertical-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--space-0` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--space-1` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--space-10` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--space-2` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--space-3` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--space-4` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--space-5` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--space-6` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--space-7` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--space-8` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--space-9` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--space-half` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--spreadsheet-header-background` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--spreadsheet-header-border` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--spreadsheet-header-foreground` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--spreadsheet-header-selected` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--spreadsheet-resize-hit` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--spreadsheet-selection-border` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--spreadsheet-selection-fill` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--spreadsheet-sheet-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--sr-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--static-black` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--static-transparent` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--static-white` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--stream-content-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--stream-error-bg` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--stream-error-border` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--stream-error-text` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--stream-status-card-icon-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--stream-status-card-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--stream-stopped-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--stream-stopped-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--stream-stopped-margin-bottom` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--stream-stopped-padding-y` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--success-1` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--success-10` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--success-2` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--success-3` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--success-4` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--success-5` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--success-6` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--success-7` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--success-8` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--success-9` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--success-bg-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--success-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--success-bg-disabled` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--success-bg-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--success-light-bg-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--success-light-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--success-light-bg-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--success-light-border` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--success-text-placeholder` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--success-text-primary` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--surface-active` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']` | variants (2) |
+| `--surface-hover` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']` | variants (2) |
+| `--surface-muted` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']` | variants (2) |
+| `--surface-raised` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']` | variants (2) |
+| `--switch-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--switch-padding` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--switch-thumb-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--switch-thumb-translate-x` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--switch-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--table-cell-compact-padding-y` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--table-cell-padding-x` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--table-cell-padding-y` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--tabs-active-bg` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--tabs-active-shadow` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--tabs-content-padding` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--tabs-gap` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--tabs-list-gap` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--tabs-list-padding` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--task-overview-directory-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--task-overview-dock-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--task-overview-icon-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--task-overview-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--task-overview-row-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--task-overview-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--text` | `src/renderer/src/design/legacy.css` · `:root,
 :root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (4) |
-| `--text-1` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (4) |
-| `--text-2` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (4) |
-| `--text-3` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (4) |
-| `--text-4` | `src/renderer/src/design/legacy.css` · `:root,
-:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/legacy.css` · `:root[data-theme='light']` | variants (4) |
-| `--vds-accent-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-accent-light-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-accent-light-border` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-access-body-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-access-body-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-access-body-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-access-body-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-access-border` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-access-code-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-access-footer-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-access-footer-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-access-heading` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-access-heading-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-access-label-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-accordion-chevron-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-accordion-content-padding` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-accordion-gap` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-accordion-radius` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-accordion-trigger-padding` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-account-language-menu-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-ai-assistant-icon-filter` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-ai-context-empty-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-ai-context-empty-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-ai-header-actions-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-ai-header-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-ai-header-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-ai-header-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-ai-session-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-ai-session-font-weight` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-ai-session-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-ai-session-letter-spacing` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-ai-task-starter-content-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-ai-task-starter-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-ai-task-starter-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-ai-task-starter-radius` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-ai-task-starters-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-alert-content-gap` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-alert-gap` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-alert-icon-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-alert-padding` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-alert-radius` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-answer-annotation-editor-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-answer-annotation-editor-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-answer-annotation-editor-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-answer-annotation-editor-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-answer-annotation-save-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-answer-annotation-text` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-app-shell-drag-region-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-app-shell-drag-region-z-index` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-app-shell-viewport-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-artifact-card-bg` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-artifact-card-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-artifact-card-icon-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-artifact-card-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-artifact-card-pressed` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-assistant-citation-excerpt-collapsed-lines` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-citation-expanded-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-citation-font-scale` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-citation-footer-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-citation-group-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-citation-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-citation-list-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-citation-marker-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-citation-panel-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-citation-panel-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-floating-panel-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-floating-panel-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-floating-panel-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-floating-panel-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-floating-panel-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-floating-panel-radius` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-floating-panel-right` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-floating-panel-shadow` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-floating-panel-top` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-floating-panel-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-literature-citation-marker-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-notes-content-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-notes-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-notes-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-notes-number-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-notes-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-panel-docked-basis` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-source-list-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-source-list-scrollbar-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-source-list-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-source-tag-background` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-assistant-source-tag-stroke` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-assistant-source-title-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-stream-empty-description-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-stream-empty-heading-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-stream-empty-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-assistant-web-citation-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-attachment-card-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-attachment-card-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-attachment-card-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-attachment-line-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-attachment-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-attachment-open-shadow` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-attachment-remove-bg` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-attachment-thumbnail-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-auth-brand-mark-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-auth-card-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-auth-column-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-auth-form-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-auth-hero-copy-letter-spacing` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-auth-hero-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-auth-illustration-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-auth-illustration-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-auth-language-control-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-auth-layout-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-auth-title-letter-spacing` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-auth-toolbar-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-authorization-deny-background` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-authorization-list-background` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-authorization-list-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-avatar-background` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']` | variants (2) |
-| `--vds-avatar-color` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']` | variants (2) |
-| `--vds-avatar-size-lg` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-avatar-size-md` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-avatar-size-sm` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-badge-height-md` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-badge-height-sm` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-bg-component` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-bg-gray-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-bg-gray-active-transparent` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-bg-gray-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-bg-gray-default-transparent` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-bg-gray-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-bg-gray-hover-transparent` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-bg-gray-light-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-bg-mask` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-bg-page` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-bg-white-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-bg-white-active-transparent` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-bg-white-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-bg-white-disable` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-bg-white-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-bg-white-hover-transparent` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-border-brand` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-border-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-border-width-1` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-border-width-2` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-border-width-3` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-brand-1` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-brand-10` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-brand-2` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-brand-3` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-brand-4` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-brand-5` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-brand-6` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-brand-7` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-brand-8` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-brand-9` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-brand-bg-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-brand-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-brand-bg-disabled` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-brand-bg-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-brand-gold-glow` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-brand-gold-gradient` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-brand-gold-gradient-alert` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-brand-gold-gradient-overlay` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-brand-gold-gradient-track` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-brand-gold-highlight` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-brand-gold-on-gradient` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-brand-light-bg-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-brand-light-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-brand-light-bg-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-brand-light-border` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-brand-text-placeholder` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-brand-text-primary` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-breadcrumb-gap` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-browser-find-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-button-outline-bg-active` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-button-outline-bg-default` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-button-outline-bg-hover` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-calendar-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-canvas-preview-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-card-border` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-card-padding-lg` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-card-padding-md` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-card-padding-sm` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-card-radius` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-carousel-indicator-active-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-carousel-indicator-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-carousel-indicator-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-carousel-indicator-track` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-carousel-indicator-value` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-carousel-indicator-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-carousel-transition-duration` | `src/renderer/src/design/motion.css` · `:root` | single |
-| `--vds-carousel-transition-ease` | `src/renderer/src/design/motion.css` · `:root` | single |
-| `--vds-chart-bar-max-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-chart-font-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-chart-font-weight` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-chart-heat-high` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-chart-heat-low` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-chart-heat-mid` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-chart-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-chart-series-1` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-chart-series-2` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-chart-series-3` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-chart-series-4` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-chart-series-5` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-chart-series-6` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-chart-series-7` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-chart-series-8` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-chart-surface` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-chart-text` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-chart-zoom-fill` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-checkbox-hit-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-checkbox-mark-border` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-checkbox-mark-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-checkbox-mark-offset-y` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-checkbox-mark-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-checkbox-radius` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-checkbox-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-code-comment` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-code-divider-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-code-font-family` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-code-font-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-code-gutter` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-code-identifier` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-code-keyword` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-code-line-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-code-string` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-code-text` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-collapsible-content-padding` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-collapsible-gap` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-command-empty-padding` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-command-gap` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-command-group-gap` | `src/renderer/src/design/theme.css` · `:root,
+| `--text-1` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--text-10` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--text-2` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--text-3` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--text-4` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--text-5` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--text-6` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--text-7` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--text-8` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--text-9` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--text-disabled` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--text-highlight` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--text-inverse` | `src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (2) |
+| `--text-on-brand` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--text-on-brand-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--text-on-brand-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--text-placeholder` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--text-primary` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--text-secondary` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--text-tertiary` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--textarea-min-height-lg` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
-| `--vds-command-heading-padding` | `src/renderer/src/design/theme.css` · `:root,
+| `--textarea-min-height-md` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
-| `--vds-command-input-padding` | `src/renderer/src/design/theme.css` · `:root,
+| `--textarea-min-height-sm` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
-| `--vds-command-item-height` | `src/renderer/src/design/theme.css` · `:root,
+| `--toast-close-size` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
-| `--vds-command-item-padding` | `src/renderer/src/design/theme.css` · `:root,
+| `--toast-content-gap` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
-| `--vds-command-list-gap` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-command-list-max-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-command-list-padding` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-command-radius` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-command-separator-margin` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-component-preview-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-composer-attachment-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-composer-hint-padding-bottom` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-composer-mode-menu-viewport-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-composer-reference-picker-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-composer-selection-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-composer-selection-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-composer-send-icon-stroke` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-composer-suggestion-list-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-composer-template-field-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-confirmation-example-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-connector-oauth-background` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-control-border` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-control-border-hover` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-control-height-lg` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-control-height-md` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-control-height-mini` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-control-height-sm` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-control-height-standard` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-control-height-xs` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-control-label-line-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-control-padding-lg` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-control-padding-md` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-control-padding-sm` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-control-padding-xs` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-control-radius` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-conversation-answer-line-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-conversation-block-gap` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-conversation-block-max-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-conversation-content-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-conversation-details-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-conversation-find-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-conversation-inline-gutter` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-conversation-interaction-reply-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-conversation-message-collapsed-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-conversation-message-fade` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-conversation-message-font-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-conversation-message-line-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-conversation-message-max-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-conversation-message-radius` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-conversation-reference-feedback-leading` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-conversation-reference-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-conversation-reference-label-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-conversation-reference-title-leading` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-conversation-reference-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-conversation-scrollbar-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-conversation-table-cell-max-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-conversation-table-cell-min-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-conversation-table-divider-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-diagram-viewer-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-dialog-list-max-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-discovery-abstract-line` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-abstract-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-article-basis` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-aside-basis` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-body` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-body-line` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-button-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-caption` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-card-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-card-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-card-line` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-card-min` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-card-title` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-chip-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-compact-metric` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-dismiss-duration` | `src/renderer/src/design/motion.css` · `:root` | single |
-| `--vds-discovery-figure-ratio` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-figure-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-flow-min` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-focus-shadow` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-grid-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-hero-bottom` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-hero-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-hero-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-hero-inset` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-hero-line` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-hero-title` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-hero-top` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-meta` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-metric` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-metric-line` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-page-bottom` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-page-y` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-preferences-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-question-min` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-quote-border` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-reader-title` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-reader-title-line` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-reader-top` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-reader-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-reflow-duration` | `src/renderer/src/design/motion.css` · `:root` | single |
-| `--vds-discovery-rule-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-schedule-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-search-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-section-title` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-section-x` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-section-y` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-small` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-small-button-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-small-line` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-soft-inset` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-stat-min` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-stat-value` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-term-min` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-tight-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-discovery-wide-card-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-divider-color` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-divider-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-divider-margin-horizontal` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-divider-margin-vertical` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-divider-menu` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-divider-min-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-divider-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-dock-breadcrumb-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-dock-result-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-drawer-radius` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-drawer-side-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-duration-fast` | `src/renderer/src/design/motion.css` · `:root` | single |
-| `--vds-duration-normal` | `src/renderer/src/design/motion.css` · `:root` | single |
-| `--vds-ease-standard` | `src/renderer/src/design/motion.css` · `:root` | single |
-| `--vds-empty-state-content-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-empty-state-gap` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-empty-state-icon-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-empty-state-image-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-empty-state-image-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-empty-state-padding` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-error-1` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-error-10` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-error-2` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-error-3` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-error-4` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-error-5` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-error-6` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-error-7` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-error-8` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-error-9` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-error-bg-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-error-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-error-bg-disabled` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-error-bg-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-error-light-bg-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-error-light-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-error-light-bg-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-error-light-border` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-error-text-placeholder` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-error-text-primary` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-example-ellipsis-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-example-scroll-content-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-example-scroll-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-example-scroll-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-execution-batch-font` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-execution-batch-leading` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-execution-batch-transition` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-execution-caret-transition` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-execution-detail-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-execution-disclosure-glyph` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-execution-disclosure-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-execution-duration-padding` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-execution-ease` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-execution-error-shadow` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-execution-focus-offset` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-execution-tone-done` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-execution-tone-error` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-execution-tone-running` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-execution-transition` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-explorer-open-menu-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-explorer-tree-active-bg` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-external-resource-menu-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-feedback-annotator-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-feedback-annotator-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-feedback-capture-preview-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-feedback-capture-preview-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-feedback-capture-preview-opacity` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-feedback-dialog-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-feedback-dialog-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-feedback-note-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-feedback-recorder-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-feedback-recorder-width-expanded` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-feedback-review-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-feedback-shutter-duration` | `src/renderer/src/design/motion.css` · `:root` | single |
-| `--vds-file-notice-button-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-file-notice-button-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-file-notice-description-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-file-notice-icon-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-file-notice-inset` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-file-notice-overlap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-file-notice-padding-bottom` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-file-notice-padding-x` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-file-notice-padding-y` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-file-notice-radius` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-file-notice-text-basis` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-file-notice-title-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-fill-1` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-fill-10` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-fill-2` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-fill-3` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-fill-4` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-fill-5` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-fill-6` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-fill-7` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-fill-8` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-fill-9` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-floating-composer-height` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-floating-conversation-entry-size` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-floating-conversation-width` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-focus-brand` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-focus-default` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-focus-error` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-focus-ring` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-font-body-lv1` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-font-body-lv2` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-font-caption` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-font-code` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-font-display-lv1` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-font-display-lv2` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-font-display-lv3` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-font-display-lv4` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-font-headline` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-font-icon` | `src/renderer/src/design/typography.css` · `:root` | single |
-| `--vds-font-icon-size` | `src/renderer/src/design/typography.css` · `:root` | single |
-| `--vds-font-main` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-font-serif` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-font-subhead` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-font-title` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-form-field-gap` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-formula-content-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-fw-light` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-fw-medium` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-fw-regular` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-fw-semibold` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-global-search-group-heading-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-global-search-panel-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-global-search-panel-offset-top` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-global-search-panel-shadow` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-global-search-panel-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-global-search-row-padding-block` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-gradient-1` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-gradient-10` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-gradient-2` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-gradient-3` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-gradient-4` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-gradient-5` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-gradient-6` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-gradient-7` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-gradient-8` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-gradient-9` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-gradient-bg-default` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-gradient-bg-disable` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-gradient-bg-hover` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-gradient-bg-press` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-gradient-border` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-gradient-light-bg` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-gradient-text-highlight-1` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-gradient-text-highlight-2` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-gradient-text-loading` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-help-1` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-help-10` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-help-2` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-help-3` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-help-4` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-help-5` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-help-6` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-help-7` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-help-8` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-help-9` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-help-bg-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-help-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-help-bg-disabled` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-help-bg-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-help-light-bg-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-help-light-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-help-light-bg-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-help-light-border` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-help-text-placeholder` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-help-text-primary` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-icon-10` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-icon-6` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-icon-7` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-icon-8` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-icon-9` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-icon-fill-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-icon-outline-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-icon-outline-muted` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-icon-stroke-width` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-icon-tile-background` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-image-preview-blur` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-image-preview-control-bg` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-image-preview-control-fill` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-image-preview-control-hover` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-image-preview-control-hover-fill` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-image-preview-control-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-image-preview-dot-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-image-preview-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-image-preview-mask` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-image-preview-navigation-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-image-preview-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-image-preview-stage-bottom` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-image-preview-stage-inset` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-image-preview-stage-top` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-image-preview-toolbar-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-image-preview-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-image-strip-control-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-image-strip-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-image-strip-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-input-otp-gap` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-input-otp-slot-gap` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-input-otp-slot-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-label-gap` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-language-menu-mark-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-language-menu-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-language-menu-radius` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-language-menu-shadow` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-catalog-content-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-compact-control-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-control-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-home-content-padding-top` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-home-content-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-home-empty-book-bottom` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-home-empty-book-inset` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-home-empty-book-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-home-empty-content-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-home-empty-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-home-empty-image-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-home-project-card-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-home-project-card-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-home-project-content-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-home-project-title-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-home-search-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-home-task-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-home-task-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-home-task-metadata-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-home-task-title-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-inline-metadata-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-new-tab-options-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-overview-column-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-overview-header-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-overview-title-inset` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-page-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-pdf-floating-panel-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-pdf-floating-panel-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-pdf-panel-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-pdf-rail-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-pdf-selection-model-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-pdf-translation-language-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-pdf-translation-model-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-pdf-translation-select-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-rail-button-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-rail-button-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-rail-collapsed-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-rail-icon-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-rail-labeled-button-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-rail-labeled-button-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-rail-labeled-icon-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-rail-toggle-icon-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-rail-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-reading-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-search-row-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-search-row-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-section-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-session-output-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-layout-window-controls-end` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-letter-spacing-normal` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-lh-body-lv1` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-lh-body-lv2` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-lh-caption` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-lh-display-lv1` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-lh-display-lv2` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-lh-display-lv3` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-lh-display-lv4` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-lh-headline` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-lh-subhead` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-lh-title` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-library-action-icon-button-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-attachment-mark-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-attachment-row-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-attachment-row-padding-inline-end` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-attachment-row-padding-inline-start` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-column-actions-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-column-resizer-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-column-resizer-right` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-column-resizer-top` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-column-resizer-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-create-dialog-footer-margin-top` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-create-dialog-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-destination-tree-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-detail-attachment-icon-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-detail-attachment-meta-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-detail-attachment-meta-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-detail-attachment-meta-margin-top` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-detail-attachment-meta-row-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-detail-body-padding-inline` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-detail-body-padding-top` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-detail-column` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-detail-edit-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-detail-edit-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-detail-header-content-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-detail-header-padding-bottom` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-detail-header-padding-inline` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-detail-header-padding-top` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-detail-header-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-detail-label-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-detail-label-padding-top` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-detail-label-wide-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-detail-label-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-detail-loading-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-detail-section-content-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-detail-section-heading-margin-bottom` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-detail-section-margin-inline` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-detail-section-padding-block` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-detail-section-padding-inline` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-detail-value-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-detail-value-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-detail-value-padding-block` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-detail-value-weight` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-group-dialog-responsive-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-group-dialog-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-group-menu-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-group-menu-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-group-row-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-header-action-padding-inline` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-header-background` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-header-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-import-menu-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-list-actions-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-list-empty-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-list-error-margin` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-list-error-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-list-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-list-search-margin-left` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-list-search-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-list-task-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-loading-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-material-action-column` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-material-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-name-column` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-note-editor-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-note-toolbar-divider-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-note-toolbar-divider-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-output-action-column` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-output-border` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
-| `--vds-library-output-divider` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/layout.css` · `:root[data-theme='dark']` | variants (2) |
-| `--vds-library-output-file-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-output-group-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-output-header-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-output-list-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-output-name-column` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-output-row-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-output-search-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-output-stage-column` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-output-time-column` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-output-tree-offset` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-output-type-column` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-output-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-panel-collapsible-title-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-panel-collapsible-title-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-paper-filter-compact-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-paper-filter-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-paper-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-reader-note-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-relation-dialog-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-relation-dialog-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-relation-trigger-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-result-paper-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-result-paper-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-result-paper-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-result-paper-radius` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-row-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-search-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-sticky-cells-columns` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-sticky-cells-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-sticky-cells-padding-inline` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-sticky-cells-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-tab-shadow` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-table-cell-padding-inline` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-table-narrow-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-tag-cloud-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-tag-create-input-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-tag-menu-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-tag-options-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-tag-padding-block` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-tag-padding-inline` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-toolbar-category-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-toolbar-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-toolbar-padding-block` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-toolbar-padding-inline` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-toolbar-search-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-toolbar-tabs-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-tree-indent` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-type-column` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-library-unread-indicator-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-line-1` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-line-10` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-line-2` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-line-3` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-line-4` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-line-5` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-line-6` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-line-7` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-line-8` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-line-9` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-link` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-link-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-link-disabled` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-link-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-literature-author-tooltip-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-literature-receipt-preview-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-literature-results-detail-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-literature-review-text-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-literature-search-preview-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-literature-search-query-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-literature-search-result-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-literature-search-row-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-loading-overlay-preview-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-loading-overlay-z-index` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-markdown-katex-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-markdown-slash-menu-group-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-markdown-slash-menu-heading-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-markdown-slash-menu-item-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-markdown-slash-menu-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-markdown-slash-menu-scrollbar-color` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-markdown-slash-menu-shadow` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-markdown-slash-menu-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-material-tree-indent` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-message-actions-margin-top` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-message-center-content-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-message-center-list-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-message-center-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-message-revision-spacing` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-model-controls-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-model-menu-disabled-opacity` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-model-menu-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-model-menu-list-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-model-menu-max-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-model-menu-min-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-model-menu-paired-max-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-model-menu-row-radius` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-model-menu-viewport-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-native-scrollbar-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-navigation-button-disclosure-stroke` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-navigation-button-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-navigation-button-icon-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-navigation-button-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-navigation-tab-close-icon-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-navigation-tab-close-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-navigation-tab-foot-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-navigation-tab-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-navigation-tab-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-navigation-tab-outline-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-navigation-tab-radius` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-navigation-tab-separator-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-notice-1` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-notice-10` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-notice-2` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-notice-3` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-notice-4` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-notice-5` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-notice-6` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-notice-7` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-notice-8` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-notice-9` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-notice-bg-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-notice-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-notice-bg-disabled` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-notice-bg-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-notice-light-bg-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-notice-light-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-notice-light-bg-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-notice-light-border` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-notice-text-placeholder` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-notice-text-primary` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-office-search-status-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-onboarding-card-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-onboarding-card-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-onboarding-project-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-onboarding-welcome-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-opacity-calendar-picker` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-opacity-deemphasized` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-opacity-disabled` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-opacity-full` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-opacity-menu-disabled` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-opacity-navigation-disabled` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-other-balloon` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-other-mask` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-other-overlay-1` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-other-overlay-2` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-other-overlay-3` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-other-white-overlay-1` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-overlay-scrollbar-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-pagination-gap` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-pagination-item-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-pdf-annotation-max-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-pdf-annotation-menu-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-pdf-annotation-preview-max-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-pdf-annotation-tab-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-pdf-citation-highlight` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-pdf-comment-input-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-pdf-comment-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-pdf-outline-inset` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-pdf-outline-row-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-pdf-page-number-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-pdf-rail-label-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-pdf-reading-body-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-pdf-reading-bottom-inset` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-pdf-reading-content-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-pdf-reading-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-pdf-reading-header-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-pdf-reading-toolbar-action-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-pdf-reading-toolbar-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-pdf-selection-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-pdf-selection-margin` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-pdf-selection-result-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-pdf-thumbnail-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-pdf-thumbnail-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-pdf-translation-body-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-pdf-translation-heading-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-pdf-translation-heading-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-pdf-translation-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-pdfe-copy-action-opacity` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-pdfe-principles-editor-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-pdfe-principles-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-plan-list-max-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-pophover-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-popover-arrow-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-popover-available-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-popover-width-md` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-popover-width-sm` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-preview-content-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-preview-editor-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-preview-editor-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-preview-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-progress-gap` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-progress-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-progress-indeterminate-duration` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-progress-indeterminate-end` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-progress-indeterminate-start` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-progress-indeterminate-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-progress-track` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']` | variants (2) |
-| `--vds-progress-value-color` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']` | variants (2) |
-| `--vds-progress-value-image` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-project-archive-collapsed-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-project-archive-header-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-project-archive-list-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-project-archive-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-project-archive-shadow` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-project-form-description-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-project-header-icon-stroke` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-project-menu-item-radius` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-project-nav-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-project-navigation-action-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-project-selector-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-project-starters-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-project-submenu-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-project-task-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-project-welcome-top` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-project-welcome-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-radio-dot-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-radio-hit-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-radio-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-radius-1` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-radius-10` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-radius-12` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-radius-2` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-radius-3` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-radius-4` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-radius-5` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-radius-6` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-radius-8` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-radius-circle` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-radius-pill` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-reading-info-body-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-reading-info-field-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-reading-info-field-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-reading-info-heading-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-reading-info-label-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-reading-info-title-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-reading-info-value-color` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-reading-source-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-ref-chip-suffix-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-reference-list-max-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-reference-list-max-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-reference-picker-list-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-reference-picker-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resizable-handle-active-background` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-resizable-handle-active-border` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-resizable-handle-active-dot-color` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-resizable-handle-active-dot-inner-offset` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-resizable-handle-active-dot-outer-offset` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-resizable-handle-active-dot-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-resizable-handle-active-guide-color` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-resizable-handle-active-guide-edge-color` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-resizable-handle-active-guide-fade-length` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-resizable-handle-active-guide-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-resizable-handle-active-length` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-resizable-handle-active-radius` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-resizable-handle-active-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-resizable-handle-current-background` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-resizable-handle-current-border` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-resizable-handle-current-dot-color` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-resizable-handle-current-guide-color` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-resizable-handle-current-guide-edge-color` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-resizable-handle-drag-background` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-resizable-handle-drag-border` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-resizable-handle-drag-dot-color` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-resizable-handle-drag-guide-color` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-resizable-handle-drag-guide-edge-color` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-resizable-handle-hit-offset` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-resizable-handle-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-resizable-handle-z-index` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-resizable-min-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-resizable-panel-padding` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-resizable-radius` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-resource-ai-line-height` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-resource-ai-result-height` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-resource-dialog-content-margin-top` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-dialog-content-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-dialog-content-radius` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-dialog-list-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-dialog-list-margin-top` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-dialog-list-padding-inline-start` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-dialog-title-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-dialog-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-node-menu-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-node-menu-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-panel-menu-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-search-hit-heading-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-search-hit-kind-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-search-hit-kind-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-search-hit-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-search-hit-sub-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-search-hit-sub-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-search-hit-sub-margin-top` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-suggestion-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-suggestion-item-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-suggestion-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-suggestion-padding-inline` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-tree-action-transition` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-tree-count-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-tree-count-right` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-tree-create-right` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-tree-empty-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-tree-header-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-tree-header-padding-inline` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-tree-input-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-tree-input-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-tree-input-radius` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-tree-load-more-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-tree-load-more-letter-spacing` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-tree-more-right` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-tree-row-padding-right` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-tree-row-transition` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-tree-search-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-tree-search-margin` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-tree-search-padding` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-resource-tree-version-margin-left` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-retrieval-site-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-schedule-composer-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-schedule-composer-padding-block` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-schedule-create-menu-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-schedule-date-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-schedule-editor-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-schedule-filter-trigger-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-schedule-page-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-schedule-recommendation-icon-stroke` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-schedule-task-filter-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-scroll-area-radius` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-scroll-area-shadow-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-scrollbar-radius` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-scrollbar-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-scrollbar-thumb` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-scrollbar-thumb-min-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-select-chevron-offset-y` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-select-chevron-right` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-select-chevron-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-select-padding-lg` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-select-padding-md` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-select-padding-sm` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-selection-preview-content-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-selection-preview-lines` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-selection-preview-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-selection-preview-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-selection-reveal-duration` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-selection-reveal-opacity` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-settings-api-key-card-radius` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-settings-archive-icon-stroke` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-settings-card-radius` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-settings-files-card-radius` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-settings-model-columns` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-settings-model-panel-radius` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-settings-model-table-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-settings-prompt-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-settings-prompt-radius` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-settings-shortcut-card-radius` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-shadow-1-center` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-shadow-1-down` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-shadow-1-left` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-shadow-1-right` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-shadow-1-up` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-shadow-2-center` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-shadow-2-down` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-shadow-2-left` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-shadow-2-right` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-shadow-2-up` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-shadow-3-center` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-shadow-3-down` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-shadow-3-left` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-shadow-3-right` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-shadow-3-up` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-shadow-aidialog-1` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-shadow-aidialog-2` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-shadow-pop-brand` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-sheet-action-gap` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-sheet-edge-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-sheet-edge-max-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-sheet-gap` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-sheet-overlay-bg` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-sheet-overlay-z-index` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-sheet-padding` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-sheet-shadow` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-sheet-side-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-sheet-z-index` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-sidebar-project-list-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-skills-add-dialog-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-skills-add-item-padding-y` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-skills-add-menu-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-skills-card-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-skills-card-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-skills-card-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-skills-connector-detail-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-skills-detail-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-skills-detail-viewport-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-skills-detail-viewport-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-skills-detail-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-skills-document-viewport-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-skills-document-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-skills-empty-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-skills-installed-card-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-skills-search-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-skills-upload-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-skills-upload-icon-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-slider-gap` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-slider-hit-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-slider-vertical-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-space-0` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-space-1` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-space-10` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-space-2` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-space-3` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-space-4` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-space-5` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-space-6` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-space-7` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-space-8` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-space-9` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-space-half` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-spreadsheet-header-background` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-spreadsheet-header-border` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-spreadsheet-header-foreground` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-spreadsheet-header-selected` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-spreadsheet-resize-hit` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-spreadsheet-selection-border` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-spreadsheet-selection-fill` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-spreadsheet-sheet-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-sr-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-static-black` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-static-transparent` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-static-white` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-stream-content-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-stream-error-bg` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-stream-error-border` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-stream-error-text` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-stream-status-card-icon-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-stream-status-card-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-stream-stopped-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-stream-stopped-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-stream-stopped-margin-bottom` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-stream-stopped-padding-y` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-success-1` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-success-10` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-success-2` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-success-3` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-success-4` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-success-5` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-success-6` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-success-7` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-success-8` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-success-9` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-success-bg-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-success-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-success-bg-disabled` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-success-bg-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-success-light-bg-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-success-light-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-success-light-bg-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-success-light-border` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-success-text-placeholder` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-success-text-primary` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-surface-active` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']` | variants (2) |
-| `--vds-surface-hover` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']` | variants (2) |
-| `--vds-surface-muted` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']` | variants (2) |
-| `--vds-surface-raised` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']` | variants (2) |
-| `--vds-switch-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-switch-padding` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-switch-thumb-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-switch-thumb-translate-x` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-switch-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-table-cell-compact-padding-y` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-table-cell-padding-x` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-table-cell-padding-y` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-tabs-active-bg` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-tabs-active-shadow` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']`<br>`src/renderer/src/design/theme.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/theme.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-tabs-content-padding` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-tabs-gap` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-tabs-list-gap` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-tabs-list-padding` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-task-overview-directory-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-task-overview-dock-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-task-overview-icon-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-task-overview-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-task-overview-row-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-task-overview-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-text-1` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-text-10` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-text-2` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-text-3` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-text-4` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-text-5` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-text-6` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-text-7` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-text-8` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-text-9` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-text-disabled` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-text-highlight` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-text-inverse` | `src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (2) |
-| `--vds-text-on-brand` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-text-on-brand-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-text-on-brand-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-text-placeholder` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-text-primary` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-text-secondary` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-text-tertiary` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-textarea-min-height-lg` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-textarea-min-height-md` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-textarea-min-height-sm` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-toast-close-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-toast-content-gap` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-toast-indicator-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-toast-min-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-toast-padding` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-toast-radius` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-toast-shadow` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-toast-stack-gap` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-toast-text-gap` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-toast-viewport-gap` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-toast-viewport-top-offset` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-toast-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-toast-z-index` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-todo-status-mark-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-toggle-group-gap` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-toggle-group-padding` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-toggle-min-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-toolbar-divider-margin` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-toolbar-icon-gap` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-tooltip-bg` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-tooltip-color` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-tooltip-max-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-tooltip-max-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-tooltip-offset` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-tooltip-padding` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-tooltip-radius` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-tooltip-shadow` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-tooltip-z-index` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-top-bar-actions-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-type-body-line` | `src/renderer/src/design/typography.css` · `:root` | single |
-| `--vds-type-body-size` | `src/renderer/src/design/typography.css` · `:root` | single |
-| `--vds-type-caption-line` | `src/renderer/src/design/typography.css` · `:root` | single |
-| `--vds-type-caption-size` | `src/renderer/src/design/typography.css` · `:root` | single |
-| `--vds-type-title-line` | `src/renderer/src/design/typography.css` · `:root` | single |
-| `--vds-type-title-size` | `src/renderer/src/design/typography.css` · `:root` | single |
-| `--vds-update-card-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-update-dialog-max-height` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-update-dialog-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-update-entry-badge-offset` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-update-entry-badge-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-update-hero-glow-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-update-note-dot-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-update-notes-dot-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-update-notes-error-padding` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-update-notes-expanded-width` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-update-notes-gap` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-update-notes-hero-icon-size` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-update-notes-hero-radius` | `src/renderer/src/design/theme.css` · `:root,
-:root[data-theme='light']` | single |
-| `--vds-update-notes-hero-size` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/theme.css` · `:root,
+| `--toast-indicator-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--toast-min-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--toast-padding` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--toast-radius` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--toast-shadow` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--toast-stack-gap` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--toast-text-gap` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--toast-viewport-gap` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--toast-viewport-top-offset` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--toast-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--toast-z-index` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--todo-status-mark-min-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--toggle-group-gap` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--toggle-group-padding` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--toggle-min-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--toolbar-divider-margin` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--toolbar-icon-gap` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--tooltip-bg` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--tooltip-color` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--tooltip-max-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--tooltip-max-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--tooltip-offset` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--tooltip-padding` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--tooltip-radius` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--tooltip-shadow` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--tooltip-z-index` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--top-bar-actions-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--type-body-line` | `src/renderer/src/design/typography.css` · `:root` | single |
+| `--type-body-size` | `src/renderer/src/design/typography.css` · `:root` | single |
+| `--type-caption-line` | `src/renderer/src/design/typography.css` · `:root` | single |
+| `--type-caption-size` | `src/renderer/src/design/typography.css` · `:root` | single |
+| `--type-title-line` | `src/renderer/src/design/typography.css` · `:root` | single |
+| `--type-title-size` | `src/renderer/src/design/typography.css` · `:root` | single |
+| `--update-card-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--update-dialog-max-height` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--update-dialog-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--update-entry-badge-offset` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--update-entry-badge-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--update-hero-glow-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--update-note-dot-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--update-notes-dot-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--update-notes-error-padding` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--update-notes-expanded-width` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--update-notes-gap` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--update-notes-hero-icon-size` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--update-notes-hero-radius` | `src/renderer/src/design/theme.css` · `:root,
+:root[data-theme='light']` | single |
+| `--update-notes-hero-size` | `src/renderer/src/design/layout.css` · `:root`<br>`src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | variants (2) |
-| `--vds-update-notes-item-gap` | `src/renderer/src/design/theme.css` · `:root,
+| `--update-notes-item-gap` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
-| `--vds-update-notes-list-max-height` | `src/renderer/src/design/theme.css` · `:root,
+| `--update-notes-list-max-height` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
-| `--vds-update-notes-marker-width` | `src/renderer/src/design/theme.css` · `:root,
+| `--update-notes-marker-width` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
-| `--vds-update-notes-progress-height` | `src/renderer/src/design/theme.css` · `:root,
+| `--update-notes-progress-height` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
-| `--vds-update-notes-sheen-height` | `src/renderer/src/design/theme.css` · `:root,
+| `--update-notes-sheen-height` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
-| `--vds-update-notes-width` | `src/renderer/src/design/theme.css` · `:root,
+| `--update-notes-width` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
-| `--vds-update-progress-line` | `src/renderer/src/design/theme.css` · `:root,
+| `--update-progress-line` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
-| `--vds-update-ready-dot-border` | `src/renderer/src/design/theme.css` · `:root,
+| `--update-ready-dot-border` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
-| `--vds-update-ready-dot-offset` | `src/renderer/src/design/theme.css` · `:root,
+| `--update-ready-dot-offset` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
-| `--vds-update-ready-dot-size` | `src/renderer/src/design/theme.css` · `:root,
+| `--update-ready-dot-size` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
-| `--vds-user-message-collapsed-lines` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-user-message-fade-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-user-message-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-version-history-sheet-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-version-history-sheet-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-version-history-sheet-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-warning-1` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-warning-10` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-warning-2` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-warning-3` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-warning-4` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-warning-5` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-warning-6` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-warning-7` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-warning-8` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-warning-9` | `src/renderer/src/design/tokens.css` · `:root` | single |
-| `--vds-warning-bg-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-warning-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-warning-bg-disabled` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-warning-bg-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-warning-light-bg-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-warning-light-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-warning-light-bg-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-warning-light-border` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-warning-text-placeholder` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-warning-text-primary` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
-| `--vds-web-search-empty-margin-block` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-web-search-padding-block` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-web-search-waiting-padding-block` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-workbench-content-toolbar-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-workbench-header-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-workbench-light-border` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-workbench-light-divider` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-workbench-light-foreground-on-rail` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-workbench-light-paper` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-workbench-light-primary` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-workbench-light-primary-hover` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-workbench-light-rail` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-workbench-light-selection` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-workbench-light-surface` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-workbench-light-text-muted` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-workbench-light-text-primary` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-workbench-light-text-secondary` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-workbench-window-controls-left-space` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-workbench-window-controls-left-space-win32` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-workspace-ai-panel-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-workspace-ai-panel-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-workspace-ai-panel-width` | `src/renderer/src/design/layout.css` · `:root` | single |
-| `--vds-workspace-tab-count-font-size` | `src/renderer/src/design/theme.css` · `:root,
+| `--user-message-collapsed-lines` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--user-message-fade-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--user-message-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--version-history-sheet-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--version-history-sheet-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--version-history-sheet-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--warning-1` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--warning-10` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--warning-2` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--warning-3` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--warning-4` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--warning-5` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--warning-6` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--warning-7` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--warning-8` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--warning-9` | `src/renderer/src/design/tokens.css` · `:root` | single |
+| `--warning-bg-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--warning-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--warning-bg-disabled` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--warning-bg-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--warning-light-bg-active` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--warning-light-bg-default` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--warning-light-bg-hover` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--warning-light-border` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--warning-text-placeholder` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--warning-text-primary` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--web-search-empty-margin-block` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--web-search-padding-block` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--web-search-waiting-padding-block` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--workbench-content-toolbar-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--workbench-header-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--workbench-light-border` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--workbench-light-divider` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--workbench-light-foreground-on-rail` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--workbench-light-paper` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--workbench-light-primary` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--workbench-light-primary-hover` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--workbench-light-rail` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--workbench-light-selection` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--workbench-light-surface` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--workbench-light-text-muted` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--workbench-light-text-primary` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--workbench-light-text-secondary` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--workbench-window-controls-left-space` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--workbench-window-controls-left-space-win32` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--workspace-ai-panel-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--workspace-ai-panel-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--workspace-ai-panel-width` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--workspace-tab-count-font-size` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
-| `--vds-z-background-task` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-base` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-content` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-context-menu` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-dialog` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-dialog-nested` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-dialog-nested-overlay` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-dialog-overlay` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-dropdown` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-elevated` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-feedback-recorder` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-feedback-recorder-dialog` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-feedback-recorder-nested-dialog` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-feedback-recorder-nested-overlay` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-feedback-recorder-overlay` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-floating-panel` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-header` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-inline-flyout` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-landing-language-menu` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-loading` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-local-control` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-local-decoration` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-local-raised` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-local-top` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-markdown-slash-menu` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-modal` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-modal-interaction` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-modal-nested` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-modal-nested-flyout` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-modal-nested-overlay` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-navbar` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-navigation-menu` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-navigation-menu-content` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-notification` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-overlay` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-popover` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-preferences-language-menu` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-rail` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-resize-handle` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-scroll-control` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-select-content` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-session-confirm` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-sheet` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-sheet-flyout` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-sheet-overlay` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-sidebar` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-sticky-header` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-surface-gate` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-surface-panel` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-toast` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-tooltip` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-update-confirmation` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-update-confirmation-overlay` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-update-entry-panel` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-update-entry-tooltip` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-window-close` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-window-close-overlay` | `src/renderer/src/design/zindex.css` · `:root` | single |
-| `--vds-z-workspace-files` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-background-task` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-base` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-content` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-context-menu` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-dialog` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-dialog-nested` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-dialog-nested-overlay` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-dialog-overlay` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-dropdown` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-elevated` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-feedback-recorder` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-feedback-recorder-dialog` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-feedback-recorder-nested-dialog` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-feedback-recorder-nested-overlay` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-feedback-recorder-overlay` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-floating-panel` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-header` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-inline-flyout` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-landing-language-menu` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-loading` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-local-control` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-local-decoration` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-local-raised` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-local-top` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-markdown-slash-menu` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-modal` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-modal-interaction` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-modal-nested` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-modal-nested-flyout` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-modal-nested-overlay` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-navbar` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-navigation-menu` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-navigation-menu-content` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-notification` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-overlay` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-popover` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-preferences-language-menu` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-rail` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-resize-handle` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-scroll-control` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-select-content` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-session-confirm` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-sheet` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-sheet-flyout` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-sheet-overlay` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-sidebar` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-sticky-header` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-surface-gate` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-surface-panel` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-toast` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-tooltip` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-update-confirmation` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-update-confirmation-overlay` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-update-entry-panel` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-update-entry-tooltip` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-window-close` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-window-close-overlay` | `src/renderer/src/design/zindex.css` · `:root` | single |
+| `--z-workspace-files` | `src/renderer/src/design/zindex.css` · `:root` | single |

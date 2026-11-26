@@ -69,53 +69,53 @@ export { visibleMarkdownText }
 export type { MarkdownAnswerAnnotation }
 
 export const MARKDOWN_DOCUMENT_CLASS_NAME = [
-  'min-h-0 min-w-0 flex-1 overflow-auto rounded-[var(--vds-radius-6)] border border-[var(--vds-divider-default)] p-[var(--vds-space-4)] leading-[var(--vds-lh-body-lv1)] [overflow-wrap:anywhere]',
-  'text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)] [&_*]:!text-[length:var(--vds-font-body-lv1)] [&_*]:!text-[var(--vds-text-secondary)]',
-  '[&_.md-h]:!text-[length:var(--vds-font-body-lv2)] [&_.md-h1]:!text-[length:var(--vds-font-subhead)] [&_.md-h2]:!text-[length:var(--vds-font-subhead)]',
+  'min-h-0 min-w-0 flex-1 overflow-auto rounded-[var(--radius-6)] border border-[var(--divider-default)] p-[var(--space-4)] leading-[var(--lh-body-lv1)] [overflow-wrap:anywhere]',
+  'text-[length:var(--font-body-lv1)] text-[var(--text-secondary)] [&_*]:!text-[length:var(--font-body-lv1)] [&_*]:!text-[var(--text-secondary)]',
+  '[&_.md-h]:!text-[length:var(--font-body-lv2)] [&_.md-h1]:!text-[length:var(--font-subhead)] [&_.md-h2]:!text-[length:var(--font-subhead)]',
   '[&_pre]:max-w-full [&_pre]:overflow-x-auto',
 ].join(' ')
 
 const MARKDOWN_CLASS_NAME = [
   'md min-w-0 max-w-full cursor-text select-text font-[var(--font)] text-[15.5px] font-normal leading-[1.62] text-[var(--text)]',
   '[overflow-wrap:anywhere] break-words [&>*:first-child]:mt-0 [&>*:last-child]:mb-0',
-  '[&_strong]:font-[var(--vds-fw-medium)] [&_strong]:text-[var(--text)] [&_em]:italic',
+  '[&_strong]:font-[var(--fw-medium)] [&_strong]:text-[var(--text)] [&_em]:italic',
   /* inline code 用 inline-block + max-w-full：inline 非替换元素不受 max-width 约束，
      带水平内边距的长文件路径 code 会溢出行盒（对话区横向滚动条）；成为 inline-block
      后 max-w-full 生效，短 code 仍内联、长 code 在 chip 内折行。 */
   '[&_code]:inline-block [&_code]:max-w-full [&_code]:align-baseline [&_code]:whitespace-normal [&_code]:rounded-[4px]',
-  '[&_code]:bg-[var(--vds-other-overlay-1)] [&_code]:px-[5px] [&_code]:py-0 [&_code]:font-[var(--font-mono)]',
+  '[&_code]:bg-[var(--other-overlay-1)] [&_code]:px-[5px] [&_code]:py-0 [&_code]:font-[var(--font-mono)]',
   '[&_code]:text-[0.86em] [&_code]:[overflow-wrap:anywhere] [&_code]:break-words',
   '[&_code]:[-webkit-box-decoration-break:clone] [&_code]:[box-decoration-break:clone]',
-  '[&_a]:font-[var(--vds-fw-medium)] [&_a]:text-[var(--text)] [&_a:hover]:underline [&_a:focus-visible]:underline',
+  '[&_a]:font-[var(--fw-medium)] [&_a]:text-[var(--text)] [&_a:hover]:underline [&_a:focus-visible]:underline',
 ].join(' ')
 const MARKDOWN_PARAGRAPH_CLASS_NAME = 'md-p my-2'
-const MARKDOWN_HEADING_CLASS_NAME = 'md-h my-2 mt-4 font-[var(--vds-fw-medium)] leading-[1.3]'
+const MARKDOWN_HEADING_CLASS_NAME = 'md-h my-2 mt-4 font-[var(--fw-medium)] leading-[1.3]'
 const MARKDOWN_HEADING_LEVEL_CLASS_NAMES = {
   1: 'md-h1 text-[21px]',
   2: 'md-h2 text-lg',
   3: 'md-h3 text-base text-[var(--text)]',
-  4: 'md-h4 text-sm text-[var(--text-2)]',
-  5: 'md-h5 text-sm text-[var(--text-2)]',
-  6: 'md-h6 text-sm text-[var(--text-2)]',
+  4: 'md-h4 text-sm text-[var(--legacy-text-2)]',
+  5: 'md-h5 text-sm text-[var(--legacy-text-2)]',
+  6: 'md-h6 text-sm text-[var(--legacy-text-2)]',
 } as const
 const MARKDOWN_LIST_CLASS_NAME = 'my-2 pl-[22px] [&_li]:my-1'
 const MARKDOWN_PRE_CLASS_NAME = [
-  'md-pre my-2.5 box-border max-w-full overflow-x-auto rounded-lg border border-[var(--vds-divider-default)]',
+  'md-pre my-2.5 box-border max-w-full overflow-x-auto rounded-lg border border-[var(--divider-default)]',
   'bg-[var(--bg-3)] px-3.5 py-3',
   '[&_code]:border-0 [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-[12.5px]',
-  '[&_code]:leading-[1.6] [&_code]:text-[var(--text-2)] [&_code]:whitespace-pre-wrap',
+  '[&_code]:leading-[1.6] [&_code]:text-[var(--legacy-text-2)] [&_code]:whitespace-pre-wrap',
 ].join(' ')
 const MARKDOWN_QUOTE_CLASS_NAME =
-  'md-quote my-2.5 border-0 border-l-2 border-solid border-l-[var(--vds-divider-default)] pl-3 text-[var(--text-2)]'
+  'md-quote my-2.5 border-0 border-l-2 border-solid border-l-[var(--divider-default)] pl-3 text-[var(--legacy-text-2)]'
 const MARKDOWN_HR_CLASS_NAME =
   'md-hr my-4 border-0 border-t border-solid border-t-[var(--border-soft)]'
 const MARKDOWN_TABLE_CLASS_NAME = [
-  'md-table m-0 table border-collapse font-[family-name:var(--font-sans)] text-[length:var(--vds-font-body-lv2)]',
-  '[&_th]:bg-[var(--vds-surface-muted)] [&_th]:font-[var(--vds-fw-medium)] [&_th]:text-[var(--vds-text-secondary)]',
+  'md-table m-0 table border-collapse font-[family-name:var(--font-sans)] text-[length:var(--font-body-lv2)]',
+  '[&_th]:bg-[var(--surface-muted)] [&_th]:font-[var(--fw-medium)] [&_th]:text-[var(--text-secondary)]',
 ].join(' ')
 const MARKDOWN_ANSWER_ANNOTATION_CLASS_NAME = 'md-answer-annotation rounded-[3px] text-inherit'
 const MARKDOWN_ANSWER_ANNOTATION_FOCUSED_CLASS_NAME =
-  'bg-[color-mix(in_srgb,var(--vds-notice-5)_28%,transparent)] ring-2 ring-[var(--vds-notice-5)] ring-offset-2 ring-offset-[var(--vds-bg-page)]'
+  'bg-[color-mix(in_srgb,var(--notice-5)_28%,transparent)] ring-2 ring-[var(--notice-5)] ring-offset-2 ring-offset-[var(--bg-page)]'
 const EMPTY_CITATION_URLS: string[] = []
 const EMPTY_CITATION_REFERENCES: MarkdownCitationReference[] = []
 const EMPTY_CITATION_OCCURRENCES: MarkdownCitationOccurrence[] = []
@@ -124,7 +124,7 @@ const EVIDENCE_COLORS: Record<EvidencePriority, string> = {
   supported: 'var(--c-experience)',
   mixed: 'var(--c-opinion)',
   limited: 'var(--c-tension)',
-  unverified: 'var(--text-3)',
+  unverified: 'var(--legacy-text-3)',
 }
 
 const EVIDENCE_LABEL_KEYS = {
@@ -271,7 +271,7 @@ function EvidenceReferenceSpan({
       >
         {children}
         {terminal && (
-          <sup style={{ marginLeft: 3, color, fontSize: 9, fontWeight: 'var(--vds-fw-medium)' }}>
+          <sup style={{ marginLeft: 3, color, fontSize: 9, fontWeight: 'var(--fw-medium)' }}>
             {citationText || '[?]'}
           </sup>
         )}
@@ -295,7 +295,7 @@ function EvidenceReferenceSpan({
             textDecoration: 'none',
           }}
         >
-          <span style={{ display: 'block', color, fontWeight: 'var(--vds-fw-medium)' }}>
+          <span style={{ display: 'block', color, fontWeight: 'var(--fw-medium)' }}>
             {t(EVIDENCE_LABEL_KEYS[annotation.priority])} ·{' '}
             {citationText || t('evidence.unnumbered')}
           </span>
@@ -305,12 +305,14 @@ function EvidenceReferenceSpan({
               marginTop: 5,
               color: 'var(--text)',
               fontSize: 12,
-              fontWeight: 'var(--vds-fw-medium)',
+              fontWeight: 'var(--fw-medium)',
             }}
           >
             {t('evidence.claim')}
           </span>
-          <span style={{ display: 'block', marginTop: 3, color: 'var(--text-2)' }}>{children}</span>
+          <span style={{ display: 'block', marginTop: 3, color: 'var(--legacy-text-2)' }}>
+            {children}
+          </span>
           {sources.length ? (
             <span style={{ display: 'block', marginTop: 10 }}>
               <span
@@ -318,7 +320,7 @@ function EvidenceReferenceSpan({
                   display: 'block',
                   color: 'var(--text)',
                   fontSize: 12,
-                  fontWeight: 'var(--vds-fw-medium)',
+                  fontWeight: 'var(--fw-medium)',
                   marginBottom: 5,
                 }}
               >
@@ -343,7 +345,7 @@ function EvidenceReferenceSpan({
                         display: 'block',
                         color: 'var(--text)',
                         fontSize: 11.5,
-                        fontWeight: 'var(--vds-fw-medium)',
+                        fontWeight: 'var(--fw-medium)',
                       }}
                     >
                       {annotation.citation_nums[index]
@@ -355,7 +357,7 @@ function EvidenceReferenceSpan({
                       style={{
                         display: 'block',
                         marginTop: 3,
-                        color: 'var(--text-2)',
+                        color: 'var(--legacy-text-2)',
                         fontSize: 10.5,
                       }}
                     >
@@ -410,13 +412,15 @@ function EvidenceReferenceSpan({
           }}
           onClick={(event) => event.stopPropagation()}
         >
-          <span style={{ display: 'block', color, fontWeight: 'var(--vds-fw-medium)' }}>
+          <span style={{ display: 'block', color, fontWeight: 'var(--fw-medium)' }}>
             {t(EVIDENCE_LABEL_KEYS[annotation.priority])} ·{' '}
             {t('evidence.sourceCount', { count: annotation.source_refs.length })}
           </span>
-          <span style={{ display: 'block', marginTop: 5, color: 'var(--text-2)' }}>{children}</span>
+          <span style={{ display: 'block', marginTop: 5, color: 'var(--legacy-text-2)' }}>
+            {children}
+          </span>
           {sources.length ? (
-            <span style={{ display: 'block', marginTop: 6, color: 'var(--text-2)' }}>
+            <span style={{ display: 'block', marginTop: 6, color: 'var(--legacy-text-2)' }}>
               {sources
                 .map((source, index) => {
                   const preview = previews[source] ?? sourcePreview(source, t)
@@ -467,7 +471,7 @@ function PendingCitation(): React.JSX.Element {
     <sup
       aria-label={t('loading')}
       data-citation-pending
-      className="[font-weight:var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]"
+      className="[font-weight:var(--fw-regular)] text-[var(--text-tertiary)]"
     >
       …
     </sup>
@@ -649,7 +653,7 @@ function markdownComponents(): Components {
         return (
           <Button
             unstyled
-            className="inline cursor-pointer border-0 bg-transparent p-0 [font:inherit] text-[var(--vds-link)] underline hover:text-[var(--vds-link-hover)] focus-visible:[box-shadow:var(--vds-focus-brand)]"
+            className="inline cursor-pointer border-0 bg-transparent p-0 [font:inherit] text-[var(--link)] underline hover:text-[var(--link-hover)] focus-visible:[box-shadow:var(--focus-brand)]"
             data-testid="session-file-link"
             onClick={() => onOpenSessionFile?.(filePath)}
           >
@@ -717,7 +721,7 @@ function markdownComponents(): Components {
       return (
         <mark
           className={`${MARKDOWN_ANSWER_ANNOTATION_CLASS_NAME} ${
-            highlighted ? 'bg-[var(--vds-other-overlay-2)]' : 'bg-transparent'
+            highlighted ? 'bg-[var(--other-overlay-2)]' : 'bg-transparent'
           } ${focused ? MARKDOWN_ANSWER_ANNOTATION_FOCUSED_CLASS_NAME : ''}`}
           {...props}
         />

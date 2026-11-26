@@ -38,13 +38,13 @@ export interface PasswordInputProps extends Omit<InputProps, 'type' | 'startCont
 }
 
 const PASSWORD_INPUT_WRAP_CLASS_NAME = 'relative min-w-0'
-const PASSWORD_INPUT_CLASS_NAME = 'pr-[calc(var(--vds-space-8)+var(--vds-space-2))]'
+const PASSWORD_INPUT_CLASS_NAME = 'pr-[calc(var(--space-8)+var(--space-2))]'
 const PASSWORD_TOGGLE_CLASS_NAME = [
-  'absolute right-[var(--vds-space-2)] top-1/2 inline-flex size-7 -translate-y-1/2 items-center justify-center',
-  'rounded-[var(--vds-radius-2)] border-0 bg-transparent p-0',
-  'text-base leading-none text-[var(--vds-text-tertiary)]',
-  'hover:text-[var(--vds-text-primary)] focus-visible:outline-none focus-visible:shadow-[var(--vds-focus-brand)]',
-  'disabled:cursor-not-allowed disabled:text-[var(--vds-text-disabled)]',
+  'absolute right-[var(--space-2)] top-1/2 inline-flex size-7 -translate-y-1/2 items-center justify-center',
+  'rounded-[var(--radius-2)] border-0 bg-transparent p-0',
+  'text-base leading-none text-[var(--text-tertiary)]',
+  'hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:shadow-[var(--focus-brand)]',
+  'disabled:cursor-not-allowed disabled:text-[var(--text-disabled)]',
 ].join(' ')
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
@@ -89,7 +89,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             {props.required ? (
               <span
                 aria-hidden="true"
-                className="ml-[var(--vds-space-1)] text-[var(--vds-error-text-primary)]"
+                className="ml-[var(--space-1)] text-[var(--error-text-primary)]"
               >
                 *
               </span>
@@ -101,8 +101,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             startContent !== undefined
               ? cx(
                   !unstyled && inputStyleClassName({ invalid: isInvalid, size }),
-                  'flex !h-auto flex-wrap items-center gap-[var(--vds-space-1)] py-[var(--vds-space-1)] focus-within:border-[var(--vds-border-brand)]',
-                  props.disabled && 'pointer-events-none opacity-[var(--vds-opacity-disabled)]'
+                  'flex !h-auto flex-wrap items-center gap-[var(--space-1)] py-[var(--space-1)] focus-within:border-[var(--border-brand)]',
+                  props.disabled && 'pointer-events-none opacity-[var(--opacity-disabled)]'
                 )
               : 'contents'
           }
@@ -117,7 +117,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
                 startContent === undefined &&
                 inputStyleClassName({ invalid: isInvalid, size }),
               startContent !== undefined &&
-                'min-w-[var(--vds-space-8)] flex-1 basis-[var(--vds-space-8)] border-0 bg-transparent p-0 text-inherit [font:inherit] outline-none placeholder:text-[var(--vds-text-placeholder)]',
+                'min-w-[var(--space-8)] flex-1 basis-[var(--space-8)] border-0 bg-transparent p-0 text-inherit [font:inherit] outline-none placeholder:text-[var(--text-placeholder)]',
               className
             )}
             id={inputId}
@@ -127,10 +127,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         </div>
         {message ? (
           <span
-            className={cx(
-              fieldMessageClassName({}),
-              !isInvalid && '!text-[var(--vds-text-secondary)]'
-            )}
+            className={cx(fieldMessageClassName({}), !isInvalid && '!text-[var(--text-secondary)]')}
             id={messageId}
             {...(messageSource ? { 'data-i18n-text': messageSource } : {})}
           >

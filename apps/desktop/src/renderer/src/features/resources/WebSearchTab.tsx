@@ -72,27 +72,27 @@ function WebSearchLoading({ query }: { query: string }): React.JSX.Element {
     <section
       aria-busy="true"
       aria-label={t('webSearch.loading')}
-      className="grid min-h-0 flex-1 content-start overflow-hidden gap-[var(--vds-space-3)] [&>div:last-child]:min-h-0 [&>div:last-child]:overflow-y-auto [&>div:last-child]:overscroll-contain"
+      className="grid min-h-0 flex-1 content-start overflow-hidden gap-[var(--space-3)] [&>div:last-child]:min-h-0 [&>div:last-child]:overflow-y-auto [&>div:last-child]:overscroll-contain"
       data-testid="web-search-loading"
     >
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-[var(--vds-space-3)] border-0 border-b border-solid border-[var(--vds-divider-default)] pb-[var(--vds-space-4)]">
-        <div className="flex min-w-0 items-center gap-[var(--vds-space-3)]">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-[var(--space-3)] border-0 border-b border-solid border-[var(--divider-default)] pb-[var(--space-4)]">
+        <div className="flex min-w-0 items-center gap-[var(--space-3)]">
           <Spinner size="md" />
-          <span className="flex min-w-0 items-baseline gap-[var(--vds-space-2)]">
-            <span className="flex-none text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-tertiary)]">
+          <span className="flex min-w-0 items-baseline gap-[var(--space-2)]">
+            <span className="flex-none text-[length:var(--font-body-lv2)] text-[var(--text-tertiary)]">
               {t('webSearch.web')}
             </span>
-            <strong className="truncate text-[length:var(--vds-font-subhead)] font-medium leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+            <strong className="truncate text-[length:var(--font-subhead)] font-medium leading-[var(--lh-subhead)] text-[var(--text-primary)]">
               {t('webSearch.query', { query })}
             </strong>
           </span>
         </div>
-        <span className="text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-tertiary)]">
+        <span className="text-[length:var(--font-body-lv2)] text-[var(--text-tertiary)]">
           {t('webSearch.organizing')}
         </span>
       </div>
 
-      <div className="grid gap-[var(--vds-space-3)]" aria-hidden="true">
+      <div className="grid gap-[var(--space-3)]" aria-hidden="true">
         {Array.from({ length: WEB_SEARCH_SKELETON_COUNT }, (_, index) => (
           <Card
             data-testid={`web-search-loading-result-${index}`}
@@ -100,13 +100,13 @@ function WebSearchLoading({ query }: { query: string }): React.JSX.Element {
             padding="lg"
             variant="bordered"
           >
-            <div className="flex items-start gap-[var(--vds-space-3)]">
+            <div className="flex items-start gap-[var(--space-3)]">
               <Skeleton
                 className="shrink-0"
-                height="var(--vds-avatar-size-md)"
-                width="var(--vds-avatar-size-md)"
+                height="var(--avatar-size-md)"
+                width="var(--avatar-size-md)"
               />
-              <div className="grid min-w-0 flex-1 gap-[var(--vds-space-2)]">
+              <div className="grid min-w-0 flex-1 gap-[var(--space-2)]">
                 <span className="block w-2/5">
                   <Skeleton />
                 </span>
@@ -296,7 +296,7 @@ export function WebSearchTab({ tabId }: { tabId: string }): React.JSX.Element {
   if (!search) {
     return (
       <EmptyState
-        className="my-[var(--vds-web-search-empty-margin-block)] mx-auto"
+        className="my-[var(--web-search-empty-margin-block)] mx-auto"
         icon={<Icon name="globe" size={24} />}
         title={t('webSearch.expired')}
         description={t('webSearch.restart')}
@@ -438,7 +438,7 @@ export function WebSearchTab({ tabId }: { tabId: string }): React.JSX.Element {
 
   return (
     <div
-      className="box-border flex h-full min-h-0 w-full flex-col gap-[var(--vds-space-5)] overflow-hidden px-[var(--vds-space-4)] py-[var(--vds-web-search-padding-block)]"
+      className="box-border flex h-full min-h-0 w-full flex-col gap-[var(--space-5)] overflow-hidden px-[var(--space-4)] py-[var(--web-search-padding-block)]"
       data-testid="web-search-tab"
     >
       {searching ? <WebSearchLoading query={search.query} /> : null}
@@ -454,26 +454,26 @@ export function WebSearchTab({ tabId }: { tabId: string }): React.JSX.Element {
 
       {!searching ? (
         <section
-          className="flex min-h-0 flex-1 flex-col gap-[var(--vds-space-3)]"
+          className="flex min-h-0 flex-1 flex-col gap-[var(--space-3)]"
           aria-label={t('webSearch.candidates')}
         >
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-[var(--vds-space-3)] border-0 border-b border-solid border-[var(--vds-divider-default)] pb-[var(--vds-space-4)]">
-            <div className="flex min-w-0 items-center gap-[var(--vds-space-3)]">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-[var(--space-3)] border-0 border-b border-solid border-[var(--divider-default)] pb-[var(--space-4)]">
+            <div className="flex min-w-0 items-center gap-[var(--space-3)]">
               <Checkbox
                 aria-label={t('webSearch.selectAll')}
                 checked={allSelected}
                 disabled={search.importing || eligibleCandidates.length === 0}
                 onCheckedChange={selectAll}
               />
-              <h1 className="m-0 text-[length:var(--vds-font-subhead)] font-medium leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+              <h1 className="m-0 text-[length:var(--font-subhead)] font-medium leading-[var(--lh-subhead)] text-[var(--text-primary)]">
                 {t('webSearch.results')}
               </h1>
-              <span className="text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-tertiary)]">
+              <span className="text-[length:var(--font-body-lv2)] text-[var(--text-tertiary)]">
                 {t('webSearch.total', { total: candidates.length })}
               </span>
             </div>
             {candidates.length > 0 ? (
-              <div className="flex min-w-0 items-center gap-[var(--vds-space-3)]">
+              <div className="flex min-w-0 items-center gap-[var(--space-3)]">
                 <Button
                   data-testid="web-search-save"
                   disabled={!project || selectedCandidates.length === 0}
@@ -495,29 +495,29 @@ export function WebSearchTab({ tabId }: { tabId: string }): React.JSX.Element {
                 const saved = importResult?.status === 'success'
                 return (
                   <article
-                    className="grid min-w-0 grid-cols-[auto_auto_minmax(0,1fr)] items-start gap-[var(--vds-space-3)] border-0 border-b border-solid border-[var(--vds-divider-default)] py-[var(--vds-space-5)] last:border-b-0"
+                    className="grid min-w-0 grid-cols-[auto_auto_minmax(0,1fr)] items-start gap-[var(--space-3)] border-0 border-b border-solid border-[var(--divider-default)] py-[var(--space-5)] last:border-b-0"
                     data-testid={`web-search-result-${index}`}
                     key={candidate.url}
                   >
                     <Checkbox
                       aria-label={t('webSearch.select', { title: candidate.title })}
                       checked={selected.has(candidate.url)}
-                      className="mt-[var(--vds-space-1)]"
+                      className="mt-[var(--space-1)]"
                       disabled={search.importing || saved}
                       onCheckedChange={(checked) => selectCandidate(candidate.url, checked)}
                     />
                     <Avatar
                       aria-hidden="true"
-                      className="![border-radius:var(--vds-radius-4)] border border-solid border-[var(--vds-border-default)] bg-[var(--vds-surface-raised)] shadow-[var(--vds-shadow-xs)]"
+                      className="![border-radius:var(--radius-4)] border border-solid border-[var(--border-default)] bg-[var(--surface-raised)] shadow-[var(--shadow-1-center)]"
                       fallback={sourceMark(candidate.source)}
                       image={webSearchSiteIconUrl(candidate.url)}
                       size="lg"
                     />
-                    <div className="grid min-w-0 gap-[var(--vds-space-2)]">
+                    <div className="grid min-w-0 gap-[var(--space-2)]">
                       <CardTitle className="min-w-0">
                         <Button
                           aria-label={t('webSearch.open', { title: candidate.title })}
-                          className="inline-flex min-w-0 cursor-pointer items-center justify-start gap-[var(--vds-space-1)] rounded-[var(--vds-radius-3)] border-0 bg-transparent p-0 text-left [font:inherit] text-[inherit] hover:underline focus-visible:shadow-[var(--vds-focus-brand)]"
+                          className="inline-flex min-w-0 cursor-pointer items-center justify-start gap-[var(--space-1)] rounded-[var(--radius-3)] border-0 bg-transparent p-0 text-left [font:inherit] text-[inherit] hover:underline focus-visible:shadow-[var(--focus-brand)]"
                           data-testid={`web-search-result-title-${index}`}
                           onClick={() => void openPage(candidate.url)}
                           unstyled
@@ -531,16 +531,16 @@ export function WebSearchTab({ tabId }: { tabId: string }): React.JSX.Element {
                           />
                         </Button>
                       </CardTitle>
-                      <p className="m-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-secondary)]">
+                      <p className="m-0 text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-secondary)]">
                         {candidate.description}
                       </p>
                       {importResult ? (
-                        <div className="flex min-w-0 items-center gap-[var(--vds-space-2)]">
+                        <div className="flex min-w-0 items-center gap-[var(--space-2)]">
                           <Badge tone={saved ? 'success' : 'danger'} size="sm">
                             {saved ? t('webSearch.saved') : t('webSearch.saveFailed')}
                           </Badge>
                           {!saved ? (
-                            <span className="truncate text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]">
+                            <span className="truncate text-[length:var(--font-caption)] text-[var(--text-tertiary)]">
                               {importFailureMessage(t, importResult.error)}
                             </span>
                           ) : null}
@@ -552,7 +552,7 @@ export function WebSearchTab({ tabId }: { tabId: string }): React.JSX.Element {
               })}
             </div>
           ) : failed ? (
-            <div className="py-[var(--vds-web-search-waiting-padding-block)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
+            <div className="py-[var(--web-search-waiting-padding-block)] text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]">
               {t('webSearch.retry')}
             </div>
           ) : (

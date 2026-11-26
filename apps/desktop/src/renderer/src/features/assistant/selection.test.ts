@@ -108,11 +108,11 @@ test('inline annotation marker matches the asymmetric design bubble without a dr
     notes.indexOf('const ANNOTATION_BADGE_CLASS'),
     notes.indexOf('function AnnotationCommentEditor')
   )
-  assert.match(badge, /size-\[var\(--vds-badge-height-sm\)\]/)
-  assert.match(badge, /rounded-\[var\(--vds-radius-8\)\]/)
-  assert.match(badge, /rounded-bl-\[var\(--vds-radius-1\)\]/)
-  assert.match(badge, /bg-\[var\(--vds-text-primary\)\]/)
-  assert.match(badge, /text-\[length:var\(--vds-font-body-lv1\)\]/)
+  assert.match(badge, /size-\[var\(--badge-height-sm\)\]/)
+  assert.match(badge, /rounded-\[var\(--radius-8\)\]/)
+  assert.match(badge, /rounded-bl-\[var\(--radius-1\)\]/)
+  assert.match(badge, /bg-\[var\(--text-primary\)\]/)
+  assert.match(badge, /text-\[length:var\(--font-body-lv1\)\]/)
   assert.doesNotMatch(badge, /<svg|<circle|<path|translate-/)
 })
 

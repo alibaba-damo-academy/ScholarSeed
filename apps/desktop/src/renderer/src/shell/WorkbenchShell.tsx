@@ -55,15 +55,15 @@ import {
 
 const MODULE_PANEL_WIDTH_STORAGE_KEY = 'scholarseed.modulePanel.width'
 const ACTIVITY_RAIL_COLLAPSED_STORAGE_KEY = 'scholarseed.activityRail.collapsed'
-const MODULE_PANEL_WIDTH_PROPERTY = '--vds-workbench-module-width'
+const MODULE_PANEL_WIDTH_PROPERTY = '--workbench-module-width'
 const AI_PANEL_WIDTH_STORAGE_KEY = 'scholarseed.aiPanel.width'
 const AI_PANEL_DEFAULT_WIDTH = '26vw'
 const AI_PANEL_MIN_WIDTH = 320
 const AI_PANEL_MAX_WIDTH_PERCENT = 55
 const MAIN_WORKBENCH_MIN_WIDTH = 160
 const WORKBENCH_ROOT_CLASS_NAME =
-  'vds-workbench flex h-full min-w-0 w-full flex-col bg-[var(--vds-bg-gray-default)] text-[var(--wb-ink)] [--vds-window-controls-left-space:var(--vds-workbench-window-controls-left-space)] [--wb-surface:var(--vds-workbench-light-surface)] [--wb-white:var(--vds-workbench-light-paper)] [--wb-rail:var(--vds-workbench-light-rail)] [--wb-rail-icon:var(--vds-static-white)] [--wb-rail-on:var(--vds-static-white)] [--wb-on-green:var(--vds-workbench-light-foreground-on-rail)] [--wb-green:var(--vds-workbench-light-primary)] [--wb-green-hover:var(--vds-workbench-light-primary-hover)] [--wb-tint:var(--vds-workbench-light-selection)] [--wb-ink:var(--vds-workbench-light-text-primary)] [--wb-ink-2:var(--vds-workbench-light-text-secondary)] [--wb-muted:var(--vds-workbench-light-text-muted)] [--wb-line:var(--vds-workbench-light-border)] [--wb-line-soft:var(--vds-workbench-light-divider)] data-[platform=win32]:[--vds-window-controls-left-space:var(--vds-workbench-window-controls-left-space-win32)] [[data-theme=dark]_&]:[--wb-canvas:var(--vds-bg-page)] [[data-theme=dark]_&]:[--wb-surface:var(--vds-bg-gray-light-default)] [[data-theme=dark]_&]:[--wb-white:var(--vds-bg-white-default)] [[data-theme=dark]_&]:[--wb-green:var(--vds-brand-bg-default)] [[data-theme=dark]_&]:[--wb-green-hover:var(--vds-brand-bg-hover)] [[data-theme=dark]_&]:[--wb-tint:var(--vds-brand-light-bg-default)] [[data-theme=dark]_&]:[--wb-ink:var(--vds-text-primary)] [[data-theme=dark]_&]:[--wb-ink-2:var(--vds-text-secondary)] [[data-theme=dark]_&]:[--wb-muted:var(--vds-text-tertiary)] [[data-theme=dark]_&]:[--wb-line:var(--vds-divider-default)] [[data-theme=dark]_&]:[--wb-line-soft:var(--vds-divider-default)]'
-const WORKBENCH_SPLIT_CLASS_NAME = String.raw`min-h-0 flex-1 [--vds-resizable-handle-active-guide-color:var(--vds-divider-default)] [--vds-resizable-handle-active-guide-edge-color:var(--vds-divider-default)] [--vds-resizable-handle-current-guide-color:var(--vds-divider-default)] [--vds-resizable-handle-current-guide-edge-color:var(--vds-divider-default)] [&:has(.lit-page)>.vds-resizable-split\_\_handle]:bg-[var(--vds-bg-gray-default)] [&:has([data-workbench-divider])>.vds-resizable-split\_\_handle]:[background-image:linear-gradient(to_bottom,transparent_calc(var(--vds-workbench-content-toolbar-height)_-_var(--vds-border-width-1)),var(--vds-divider-default)_0_var(--vds-workbench-content-toolbar-height),transparent_0)] [&:has([data-workbench-divider])>.vds-resizable-split\_\_handle]:[background-position:right_top] [&:has([data-workbench-divider])>.vds-resizable-split\_\_handle]:[background-repeat:no-repeat] [&:has([data-workbench-divider])>.vds-resizable-split\_\_handle]:[background-size:50%_100%] [&:has([data-workbench-divider])>.vds-resizable-split\_\_handle]:before:left-1/2 [&:has([data-workbench-divider])>.vds-resizable-split\_\_handle]:before:translate-x-0 [&>.vds-resizable-split\_\_panel]:flex [&>.vds-resizable-split\_\_panel]:min-h-0 [&>.vds-resizable-split\_\_panel]:overflow-hidden [&>.vds-resizable-split\_\_panel--left]:shrink-0`
+  'vds-workbench flex h-full min-w-0 w-full flex-col bg-[var(--bg-gray-default)] text-[var(--wb-ink)] [--window-controls-left-space:var(--workbench-window-controls-left-space)] [--wb-surface:var(--workbench-light-surface)] [--wb-white:var(--workbench-light-paper)] [--wb-rail:var(--workbench-light-rail)] [--wb-rail-icon:var(--static-white)] [--wb-rail-on:var(--static-white)] [--wb-on-green:var(--workbench-light-foreground-on-rail)] [--wb-green:var(--workbench-light-primary)] [--wb-green-hover:var(--workbench-light-primary-hover)] [--wb-tint:var(--workbench-light-selection)] [--wb-ink:var(--workbench-light-text-primary)] [--wb-ink-2:var(--workbench-light-text-secondary)] [--wb-muted:var(--workbench-light-text-muted)] [--wb-line:var(--workbench-light-border)] [--wb-line-soft:var(--workbench-light-divider)] data-[platform=win32]:[--window-controls-left-space:var(--workbench-window-controls-left-space-win32)] [[data-theme=dark]_&]:[--wb-canvas:var(--bg-page)] [[data-theme=dark]_&]:[--wb-surface:var(--bg-gray-light-default)] [[data-theme=dark]_&]:[--wb-white:var(--bg-white-default)] [[data-theme=dark]_&]:[--wb-green:var(--brand-bg-default)] [[data-theme=dark]_&]:[--wb-green-hover:var(--brand-bg-hover)] [[data-theme=dark]_&]:[--wb-tint:var(--brand-light-bg-default)] [[data-theme=dark]_&]:[--wb-ink:var(--text-primary)] [[data-theme=dark]_&]:[--wb-ink-2:var(--text-secondary)] [[data-theme=dark]_&]:[--wb-muted:var(--text-tertiary)] [[data-theme=dark]_&]:[--wb-line:var(--divider-default)] [[data-theme=dark]_&]:[--wb-line-soft:var(--divider-default)]'
+const WORKBENCH_SPLIT_CLASS_NAME = String.raw`min-h-0 flex-1 [--resizable-handle-active-guide-color:var(--divider-default)] [--resizable-handle-active-guide-edge-color:var(--divider-default)] [--resizable-handle-current-guide-color:var(--divider-default)] [--resizable-handle-current-guide-edge-color:var(--divider-default)] [&:has(.lit-page)>.vds-resizable-split\_\_handle]:bg-[var(--bg-gray-default)] [&:has([data-workbench-divider])>.vds-resizable-split\_\_handle]:[background-image:linear-gradient(to_bottom,transparent_calc(var(--workbench-content-toolbar-height)_-_var(--border-width-1)),var(--divider-default)_0_var(--workbench-content-toolbar-height),transparent_0)] [&:has([data-workbench-divider])>.vds-resizable-split\_\_handle]:[background-position:right_top] [&:has([data-workbench-divider])>.vds-resizable-split\_\_handle]:[background-repeat:no-repeat] [&:has([data-workbench-divider])>.vds-resizable-split\_\_handle]:[background-size:50%_100%] [&:has([data-workbench-divider])>.vds-resizable-split\_\_handle]:before:left-1/2 [&:has([data-workbench-divider])>.vds-resizable-split\_\_handle]:before:translate-x-0 [&>.vds-resizable-split\_\_panel]:flex [&>.vds-resizable-split\_\_panel]:min-h-0 [&>.vds-resizable-split\_\_panel]:overflow-hidden [&>.vds-resizable-split\_\_panel--left]:shrink-0`
 
 function readStoredModulePanelWidth(): number {
   const raw = window.localStorage.getItem(MODULE_PANEL_WIDTH_STORAGE_KEY)
@@ -86,7 +86,7 @@ function parseAiPanelWidth(width: string): number {
 function renderMainWorkbench(): React.JSX.Element {
   return (
     <main className="vds-workbench-main h-full min-h-0" id="main-content">
-      <div className="vds-workbench-pane flex-1 min-h-0 overflow-hidden bg-[var(--vds-bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--vds-bg-page)]">
+      <div className="vds-workbench-pane flex-1 min-h-0 overflow-hidden bg-[var(--bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--bg-page)]">
         <ErrorBoundary embedded>
           <Workbench />
         </ErrorBoundary>
@@ -119,7 +119,7 @@ function renderMainSurface(
       <ResizablePanel
         animated
         aria-label={resizeAssistantLabel}
-        className={`vds-ai-panel-resizable min-h-0 flex-1 [--vds-resizable-handle-z-index:var(--vds-z-inline-flyout)] [&>.vds-resizable-split__panel--left_.vds-workbench-body]:overflow-x-auto [&>.vds-resizable-split__panel--left_.vds-workbench-body]:overflow-y-hidden${dockedAiPanel ? ' [background-image:linear-gradient(to_bottom,transparent_calc(var(--vds-workbench-header-height)_-_var(--vds-border-width-1)),var(--vds-divider-default)_0_var(--vds-workbench-header-height),transparent_0)]' : ''}`}
+        className={`vds-ai-panel-resizable min-h-0 flex-1 [--resizable-handle-z-index:var(--z-inline-flyout)] [&>.vds-resizable-split__panel--left_.vds-workbench-body]:overflow-x-auto [&>.vds-resizable-split__panel--left_.vds-workbench-body]:overflow-y-hidden${dockedAiPanel ? ' [background-image:linear-gradient(to_bottom,transparent_calc(var(--workbench-header-height)_-_var(--border-width-1)),var(--divider-default)_0_var(--workbench-header-height),transparent_0)]' : ''}`}
         defaultRightWidth={aiPanelWidth}
         isCollapsed={!dockedAiPanel}
         leftPanel={mainColumn}
@@ -196,7 +196,16 @@ export function WorkbenchShell(): React.JSX.Element {
         setMessageCenterOpen,
         getMemoryPreferences,
       }),
-    [act, getSnapshot, set, currentContext, presentedSettingsDocument, composerSubmission, setMessageCenterOpen, getMemoryPreferences]
+    [
+      act,
+      getSnapshot,
+      set,
+      currentContext,
+      presentedSettingsDocument,
+      composerSubmission,
+      setMessageCenterOpen,
+      getMemoryPreferences,
+    ]
   )
   const toolActions = useRef(workbenchTools)
   const registeredPageTools = useMemo(() => pageToolRegistry(document), [])
@@ -218,7 +227,9 @@ export function WorkbenchShell(): React.JSX.Element {
     const bridge = window.scholarseed?.workbenchTools
     if (bridge) return connectWorkbenchToolBridge(bridge, () => toolActions.current)
   }, [])
-  const activeLibraryCategory = state.tabs.find((tab) => tab.id === state.activeTab)?.libraryCategory
+  const activeLibraryCategory = state.tabs.find(
+    (tab) => tab.id === state.activeTab
+  )?.libraryCategory
   useLayoutEffect(() => () => registeredPageTools.dispose(), [registeredPageTools])
   useLayoutEffect(() => {
     registeredPageTools.update(workbenchPageTools(workbenchTools))
@@ -288,7 +299,7 @@ export function WorkbenchShell(): React.JSX.Element {
   const assistantOpen = state.aiPanel.open
   const assistantExpanded = assistantOpen && state.aiPanel.cover
   const modulePanelWidthValue = modulePanelVisible
-    ? `calc(var(${MODULE_PANEL_WIDTH_PROPERTY}) + var(--vds-layout-rail-width) + var(--vds-resizable-handle-size) / 2 + var(--vds-border-width-1))`
+    ? `calc(var(${MODULE_PANEL_WIDTH_PROPERTY}) + var(--layout-rail-width) + var(--resizable-handle-size) / 2 + var(--border-width-1))`
     : topBarLeftWidth(modulePanelWidth, false)
   const modulePanelResizeWidth = modulePanelWidthCss(modulePanelWidth)
   const updateModulePanelWidth = (width: string): void => {
@@ -312,7 +323,7 @@ export function WorkbenchShell(): React.JSX.Element {
   return (
     <DocumentDragProvider>
       <div
-        className={`${WORKBENCH_ROOT_CLASS_NAME}${railCollapsed ? ' [--vds-layout-rail-width:var(--vds-layout-rail-collapsed-width)]' : ''}`}
+        className={`${WORKBENCH_ROOT_CLASS_NAME}${railCollapsed ? ' [--layout-rail-width:var(--layout-rail-collapsed-width)]' : ''}`}
         ref={shellRef}
         style={{ [MODULE_PANEL_WIDTH_PROPERTY]: modulePanelResizeWidth } as React.CSSProperties}
         data-testid="workbench-shell"
@@ -320,7 +331,7 @@ export function WorkbenchShell(): React.JSX.Element {
       >
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-[var(--vds-space-4)] focus:top-[var(--vds-space-4)] focus:z-[var(--vds-z-overlay)] focus:rounded-[var(--vds-radius-3)] focus:bg-[var(--vds-bg-brand)] focus:px-[var(--vds-space-4)] focus:py-[var(--vds-space-2)] focus:text-[var(--vds-fg-on-brand)] focus:text-[length:var(--vds-font-body-lv2)] focus:font-[var(--vds-fw-medium)] focus:no-underline focus:outline-none focus:ring-2 focus:ring-[var(--vds-focus-brand)]"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-[var(--space-4)] focus:top-[var(--space-4)] focus:z-[var(--z-overlay)] focus:rounded-[var(--radius-3)] focus:bg-[var(--bg-brand)] focus:px-[var(--space-4)] focus:py-[var(--space-2)] focus:text-[var(--fg-on-brand)] focus:text-[length:var(--font-body-lv2)] focus:font-[var(--fw-medium)] focus:no-underline focus:outline-none focus:ring-2 focus:ring-[var(--focus-brand)]"
         >
           {t('navigation.skipToContent')}
         </a>
@@ -328,7 +339,7 @@ export function WorkbenchShell(): React.JSX.Element {
           <img
             alt=""
             aria-hidden="true"
-            className="pointer-events-none fixed left-[var(--vds-space-4)] top-[var(--vds-space-2)] z-[var(--vds-z-local-raised)] size-[var(--vds-space-8)]"
+            className="pointer-events-none fixed left-[var(--space-4)] top-[var(--space-2)] z-[var(--z-local-raised)] size-[var(--space-8)]"
             draggable={false}
             src={scholarseedLogoMark}
           />
@@ -337,7 +348,7 @@ export function WorkbenchShell(): React.JSX.Element {
           /* 首页空间（原型 home space）：轻量标题栏 + 活动栏 + 全览内容；工作台标签 /
              模块面板 / AI 面板一律不挂 —— 首页是全局面，不携带任何项目上下文。 */
           <div
-            className="vds-home-shell flex flex-[1_1_auto] min-h-0 flex-col bg-[var(--vds-bg-gray-default)]"
+            className="vds-home-shell flex flex-[1_1_auto] min-h-0 flex-col bg-[var(--bg-gray-default)]"
             data-testid="workbench-home-space"
           >
             {page ? (
@@ -349,12 +360,12 @@ export function WorkbenchShell(): React.JSX.Element {
             <div className="vds-home-body flex flex-[1_1_auto] min-h-0">
               <div className="flex shrink-0 flex-col [&>nav]:flex-1">
                 {!page ? (
-                  <header className="h-[var(--vds-workbench-header-height)] shrink-0 border-b border-[var(--vds-divider-default)] [-webkit-app-region:drag]" />
+                  <header className="h-[var(--workbench-header-height)] shrink-0 border-b border-[var(--divider-default)] [-webkit-app-region:drag]" />
                 ) : null}
                 <ActivityRail collapsed={railCollapsed} onToggle={toggleRail} headerAbove={!page} />
               </div>
               <main
-                className={`vds-home-main relative min-w-0 flex-[1_1_auto] overflow-auto bg-[var(--vds-bg-gray-default)]${!page && window.scholarseed?.platform === 'darwin' && !macFullscreen ? ' [&_header]:!pl-[var(--vds-layout-overview-title-inset)]' : ''}`}
+                className={`vds-home-main relative min-w-0 flex-[1_1_auto] overflow-auto bg-[var(--bg-gray-default)]${!page && window.scholarseed?.platform === 'darwin' && !macFullscreen ? ' [&_header]:!pl-[var(--layout-overview-title-inset)]' : ''}`}
                 id="main-content"
               >
                 <ErrorBoundary embedded>{page ? page.render() : <HomeOverview />}</ErrorBoundary>
@@ -364,10 +375,10 @@ export function WorkbenchShell(): React.JSX.Element {
         ) : state.homeSelectedProjectId ? (
           <div className="flex min-h-0 flex-1 flex-col">
             <div
-              className={`flex min-h-0 flex-1${window.scholarseed?.platform === 'darwin' && !macFullscreen ? ' [&_[data-testid=project-navigation]>header]:!pl-[var(--vds-layout-overview-title-inset)]' : ''}`}
+              className={`flex min-h-0 flex-1${window.scholarseed?.platform === 'darwin' && !macFullscreen ? ' [&_[data-testid=project-navigation]>header]:!pl-[var(--layout-overview-title-inset)]' : ''}`}
             >
               <div className="flex shrink-0 flex-col [&>nav]:flex-1">
-                <div className="h-[var(--vds-workbench-header-height)] shrink-0 border-b border-[var(--vds-divider-default)] [-webkit-app-region:drag]" />
+                <div className="h-[var(--workbench-header-height)] shrink-0 border-b border-[var(--divider-default)] [-webkit-app-region:drag]" />
                 <ActivityRail collapsed={railCollapsed} onToggle={toggleRail} headerAbove />
               </div>
               <Workspace
@@ -385,14 +396,14 @@ export function WorkbenchShell(): React.JSX.Element {
             <div className="vds-workbench-body [.vds-ai-panel-resizable>.vds-resizable-split__panel--left_&]:overflow-x-auto [.vds-ai-panel-resizable>.vds-resizable-split__panel--left_&]:overflow-y-hidden">
               {assistantExpanded && modulePanelVisible ? (
                 <div
-                  className="absolute left-0 top-0 z-[var(--vds-z-local-raised)]"
+                  className="absolute left-0 top-0 z-[var(--z-local-raised)]"
                   style={{ width: modulePanelWidthValue }}
                 >
                   <TopBarLeft showRightBorder={false} />
                 </div>
               ) : null}
               <div
-                className={`flex shrink-0${assistantExpanded ? ' pt-[var(--vds-workbench-header-height)]' : ''}`}
+                className={`flex shrink-0${assistantExpanded ? ' pt-[var(--workbench-header-height)]' : ''}`}
               >
                 <ActivityRail
                   collapsed={railCollapsed}
@@ -408,7 +419,7 @@ export function WorkbenchShell(): React.JSX.Element {
                 leftPanel={
                   !panelBlocked ? (
                     <div
-                      className={`flex min-h-0 min-w-0 flex-1${assistantExpanded ? ' pt-[var(--vds-workbench-header-height)]' : ''}`}
+                      className={`flex min-h-0 min-w-0 flex-1${assistantExpanded ? ' pt-[var(--workbench-header-height)]' : ''}`}
                     >
                       <ModulePanel />
                     </div>
@@ -422,7 +433,7 @@ export function WorkbenchShell(): React.JSX.Element {
                 onWidthChangeEnd={updateModulePanelWidth}
                 rightPanel={
                   <div
-                    className={`flex min-h-0 min-w-0 flex-1${assistantExpanded && !modulePanelVisible && window.scholarseed?.platform === 'darwin' && !macFullscreen ? ' [&_.vds-ai-head]:!pl-[var(--vds-layout-overview-title-inset)]' : ''}`}
+                    className={`flex min-h-0 min-w-0 flex-1${assistantExpanded && !modulePanelVisible && window.scholarseed?.platform === 'darwin' && !macFullscreen ? ' [&_.vds-ai-head]:!pl-[var(--layout-overview-title-inset)]' : ''}`}
                   >
                     <div className={assistantExpanded ? 'hidden' : 'min-h-0 min-w-0 flex-1'}>
                       {renderMainWorkbench()}

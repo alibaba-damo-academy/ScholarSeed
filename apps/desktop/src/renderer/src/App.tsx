@@ -1025,7 +1025,7 @@ function AppMain({
     state.startupTaskRecovery === 'waiting' ? act.skipStartupTaskRecovery : undefined
   const recoveryAlertClass =
     window.scholarseed?.platform === 'darwin'
-      ? '!pl-[calc(var(--vds-layout-window-controls-end)+var(--vds-space-3))]'
+      ? '!pl-[calc(var(--layout-window-controls-end)+var(--space-3))]'
       : undefined
   useUpdateHealth(workspaceReady && state.backendReady && state.runtimeReadiness !== null)
   const workspaceFailed = state.workspaceLoadState === 'error'
@@ -1055,7 +1055,7 @@ function AppMain({
     <MemoryProvider ready={workspaceReady && state.backendReady}>
       <div
         onCompositionStart={stopRecoveryForComposition}
-        className={`vds-app-shell h-[var(--vds-app-shell-viewport-height)] min-h-[var(--vds-app-shell-viewport-height)] flex flex-col relative overflow-hidden bg-[var(--vds-bg-white-default)] text-[var(--vds-text-primary)] has-[.vds-workbench]:before:hidden has-[>.vds-window-drag-region]:before:hidden before:fixed before:inset-x-0 before:top-0 before:z-[var(--vds-app-shell-drag-region-z-index)] before:h-[var(--vds-app-shell-drag-region-height)] before:content-[''] before:[-webkit-app-region:drag]${!state.sidebarOpen ? ' is-sidebar-collapsed' : ''}`}
+        className={`vds-app-shell h-[var(--app-shell-viewport-height)] min-h-[var(--app-shell-viewport-height)] flex flex-col relative overflow-hidden bg-[var(--bg-white-default)] text-[var(--text-primary)] has-[.vds-workbench]:before:hidden has-[>.vds-window-drag-region]:before:hidden before:fixed before:inset-x-0 before:top-0 before:z-[var(--app-shell-drag-region-z-index)] before:h-[var(--app-shell-drag-region-height)] before:content-[''] before:[-webkit-app-region:drag]${!state.sidebarOpen ? ' is-sidebar-collapsed' : ''}`}
       >
         {!workspaceVisible && <WindowDragRegion />}
         {/* PRD 2.1.1: no full-width titlebar — the sidebar owns the window row
@@ -1157,9 +1157,9 @@ function AppMain({
             >
               <DialogContent
                 aria-label={accountText('settings.title')}
-                className="!z-[var(--vds-z-modal)] !h-[min(720px,calc(100vh-48px))] !w-[min(920px,calc(100vw-48px))] !max-w-none overflow-hidden !p-0"
+                className="!z-[var(--z-modal)] !h-[min(720px,calc(100vh-48px))] !w-[min(920px,calc(100vw-48px))] !max-w-none overflow-hidden !p-0"
                 closeButtonClassName="z-[6] !right-3 !top-3"
-                overlayClassName="!z-[var(--vds-z-overlay)]"
+                overlayClassName="!z-[var(--z-overlay)]"
               >
                 {state.accountSettingsPage && (
                   <AccountPanel
@@ -1274,12 +1274,12 @@ function ForegroundError(): React.JSX.Element {
           onClose={() => set({ foregroundError: null })}
           tone="error"
         >
-          <div className="grid gap-[var(--vds-space-2)]">
+          <div className="grid gap-[var(--space-2)]">
             <AlertTitle>{t('foreground.title')}</AlertTitle>
-            <div className="text-xs leading-5 text-[var(--vds-text-secondary)]">
+            <div className="text-xs leading-5 text-[var(--text-secondary)]">
               {t('foreground.hint')}
             </div>
-            <div className="overflow-x-auto whitespace-pre-wrap break-words rounded-[var(--vds-radius-3)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-3)] text-xs leading-5 text-[var(--vds-text-secondary)]">
+            <div className="overflow-x-auto whitespace-pre-wrap break-words rounded-[var(--radius-3)] bg-[var(--bg-white-default)] p-[var(--space-3)] text-xs leading-5 text-[var(--text-secondary)]">
               {message}
             </div>
           </div>
