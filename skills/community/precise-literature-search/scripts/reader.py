@@ -15,6 +15,9 @@ from post_open_gate import MANAGED_STORAGE, resolve_under_run, verified_manifest
 from pypdf import PdfReader
 from validate_json import ContractError, download_manifest_papers
 
+from service.literature.persistence.files import read_scoped_file
+from service.literature.service.analysis import MAX_PDF_BYTES
+
 TEXT_DIRECTORY = "work-reading"
 EXTRACTION_FILE = "work-reading/extraction.json"
 MANIFEST_FILE = "downloads/manifest.json"
@@ -39,9 +42,7 @@ def extract(run: Path) -> dict:
         "papers": [],
     }
     for entry in entries:
-        payload = filesystem_path(
-            resolve_under_run(run, entry["file_path"], "local PDF")
-        ).read_bytes()
+        payload = read_scoped_file(run, entry["file_path"], MAX_PDF_BYTES)
         revision = "sha256:" + sha256(payload).hexdigest()
         record = {
             "paper_id": entry["paper_id"],

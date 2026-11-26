@@ -52,6 +52,42 @@ class StructuredReadingTests(unittest.TestCase):
         self.assertIn(first["evidence_id"], summary)
         self.assertIn("Conditional improvement", summary)
 
+    def test_context_summary_keeps_the_nearest_text_on_each_side(self):
+        row = {"paper_id": "paper", "title": "Example", "revision": "sha256:" + "a" * 64}
+        texts = (
+            "Distant earlier paragraph",
+            "A" * 300 + " nearest before",
+            "Our findings improve accuracy.",
+            "nearest after " + "B" * 300,
+            "Distant later paragraph",
+        )
+        projection = {
+            "fields": [
+                {
+                    "group": "results",
+                    "path": "card.conclusion",
+                    "value": "Improved accuracy",
+                    "evidence_ids": ["passage-2"],
+                }
+            ]
+        }
+        snapshot = {
+            "fragments": {
+                str(index): {"fragment_id": f"passage-{index}", "text": text, "pages": [1]}
+                for index, text in enumerate(texts)
+            }
+        }
+        result = evidence_row(row, projection, snapshot, "accuracy")
+        result["evidence"] = result["evidence"][:1]
+        stored_context = deepcopy(result["evidence"][0]["context"])
+        for language, before, after in (("en", "Before", "After"), ("zh", "前文", "后文")):
+            with self.subTest(language=language):
+                summary = render_summary({"papers": [result], "language": language})
+                self.assertIn(f"{before}: …", summary)
+                self.assertIn(f"nearest before / {after}: nearest after", summary)
+                self.assertNotIn("Distant", summary)
+        self.assertEqual(result["evidence"][0]["context"], stored_context)
+
     def test_sentence_citation_resolves_only_to_its_paper_revision(self):
         row = {"paper_id": "paper", "title": "Example", "revision": "sha256:" + "a" * 64}
         result = evidence_row(

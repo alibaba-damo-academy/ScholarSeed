@@ -317,8 +317,13 @@ def settle_recovery(run_dir, path, manifest, result):
     if RELEASE_PENDING not in manifest["warnings"]:
         manifest["warnings"].append(RELEASE_PENDING)
     record_recovery(run_dir, path, manifest, "Download results saved; browser cleanup unconfirmed")
+    unconfirmed_exit = 2
     try:
         receipt = abandon(run_dir)
+    except ChildProcessCancelled as error:
+        print(f"Download recovery cancelled during browser cleanup: {error}", file=sys.stderr)
+        receipt = None
+        unconfirmed_exit = 128 + error.signum
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:
         print(f"Download recovery could not confirm browser cleanup: {error}", file=sys.stderr)
         receipt = None
@@ -333,7 +338,7 @@ def settle_recovery(run_dir, path, manifest, result):
                 ensure_ascii=False,
             )
         )
-        return 2
+        return unconfirmed_exit
     manifest.update(status="completed", browser_release=BROWSER_RELEASED)
     manifest["warnings"].remove(RELEASE_PENDING)
     manifest["completion_notice"] = {

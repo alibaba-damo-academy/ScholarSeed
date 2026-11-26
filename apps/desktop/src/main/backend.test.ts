@@ -706,6 +706,56 @@ test('backend stop attempts download cleanup and preserves both independent erro
   })
 })
 
+test('a successor and browser data clearing wait for the same retired download owner', async () => {
+  let release!: () => void
+  const closed = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let closeAttempts = 0
+  const transport = {
+    environment: '',
+    scopeKey: '',
+    async revoke() {},
+    async close() {
+      closeAttempts += 1
+      await closed
+    },
+  }
+  const retirement = backend.retireBackendDownloadTransport(transport)
+  let waiting = 2
+  const successor = backend.drainRetiringBackendDownloads().then(() => {
+    waiting -= 1
+  })
+  const clearData = backend.drainRetiringBackendDownloads().then(() => {
+    waiting -= 1
+  })
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  assert.equal(closeAttempts, 1)
+  assert.equal(waiting, 2)
+  release()
+  await Promise.all([retirement, successor, clearData])
+  assert.equal(waiting, 0)
+  await backend.drainRetiringBackendDownloads()
+  assert.equal(closeAttempts, 1)
+})
+
+test('an unconfirmed download retirement remains a barrier for the next attempt', async () => {
+  const failure = new Error('browser retirement unconfirmed')
+  let attempts = 0
+  const transport = {
+    environment: '',
+    scopeKey: '',
+    async revoke() {},
+    async close() {
+      if (++attempts < 3) throw failure
+    },
+  }
+  await assert.rejects(backend.retireBackendDownloadTransport(transport), failure)
+  await assert.rejects(backend.drainRetiringBackendDownloads(), failure)
+  await backend.drainRetiringBackendDownloads()
+  assert.equal(attempts, 3)
+})
+
 test('backend preserves the default project seed and independently decodes UTF-8 fragments', async (context) => {
   const entry = new URL('./backend.ts?stream-contract', import.meta.url).href
   const replacements = new Map([

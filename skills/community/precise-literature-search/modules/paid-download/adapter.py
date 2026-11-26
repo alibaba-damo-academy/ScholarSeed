@@ -35,6 +35,7 @@ from filesystem import (
     filesystem_path,
     ordinary_windows_path,
     path_exists,
+    windows_path_length,
     windows_worst_path_length,
 )
 from io_utils import (
@@ -80,6 +81,9 @@ MIN_BATCH_TIMEOUT_SECONDS = 300.0
 BUNDLED_WHEEL_NAME = "paper_fulltext_dl-0.1.3-py3-none-any.whl"
 LIBRARY_DIRECTORY = "library"
 PAPER_DL_MAX_SLUG = 120
+REPORT_FILE = "report.json"
+SUMMARY_FILE = "summary.md"
+IDENTIFIERS_FILE = "input.txt"
 LONG_PATH_STATE = "long_path_blocked"
 # Env var the ScholarSeed host injects to pin the product interpreter; its
 # presence means this adapter already runs under that interpreter.
@@ -136,24 +140,23 @@ def paper_dl_library_root() -> Path:
     return browser_work_root() / LIBRARY_DIRECTORY
 
 
-def ensure_paper_dl_paths_fit_budget(storage_dir: Path, attempt_root: Path) -> None:
-    """Fail fast before any browser or downloader process starts.
-
-    The external downloader writes and reads its paths with native Win32 calls
-    and does not use extended-length prefixes, so every native path it can
-    require (including atomic-write temp forms) must fit the Windows budget.
-    POSIX has no such limit and the check is a no-op there.
-    """
+def ensure_paper_dl_paths_fit_budget(
+    storage_dir: Path, attempt_root: Path, *, report_dir: Path | None = None
+) -> None:
+    """Bound the vendor's native Win32 inputs and writes, not the Skill's own archives."""
     if not WINDOWS:
         return
     slug = "i" * PAPER_DL_MAX_SLUG
-    checked = (
-        (storage_dir / slug, "metadata.json"),
-        (attempt_root, "input.txt"),
-        (attempt_root, "zotero-desktop-first.yaml"),
-        (attempt_root / "output", "report.json"),
+    longest = max(
+        windows_worst_path_length(storage_dir / slug, "metadata.json"),
+        windows_path_length(attempt_root / IDENTIFIERS_FILE),
     )
-    longest = max(windows_worst_path_length(directory, name) for directory, name in checked)
+    if report_dir is not None:
+        longest = max(
+            longest,
+            windows_worst_path_length(report_dir, REPORT_FILE),
+            windows_worst_path_length(report_dir, SUMMARY_FILE),
+        )
     if longest > WINDOWS_PATH_BUDGET:
         raise ValueError(
             f"{LONG_PATH_STATE}: a path the external downloader writes with native "
@@ -891,7 +894,7 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
             attempt_root = logs_root / "paper-dl-attempts" / uuid.uuid4().hex[:12]
             report_dir = attempt_root / "output"
             published_report_dir = report_dir
-            identifiers_path = attempt_root / "input.txt"
+            identifiers_path = attempt_root / IDENTIFIERS_FILE
             ensure_paper_dl_paths_fit_budget(storage_dir, attempt_root)
             last_wait_notice = [0.0]
             slot_deadline = time.monotonic() + BROWSER_WAIT_SECONDS
@@ -919,6 +922,7 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
             lease.ensure_browser(timeout=startup_timeout)
             endpoint = lease.endpoint
             report_dir = Path(lease.state["embedded_scratch"]) / "report"
+            ensure_paper_dl_paths_fit_budget(storage_dir, attempt_root, report_dir=report_dir)
             if mode == "interactive":
                 warnings.append(
                     "paper-dl used a user-controlled local CDP browser; login/CAPTCHA steps require manual authorized interaction and are never bypassed."
@@ -1002,11 +1006,11 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
                     warnings.append(f"Download shutdown not confirmed: {exc}")
                     if not error:
                         status, result, error = "failed", 2, warnings[-1]
-                for name in ("report.json", "summary.md"):
+                for name in (REPORT_FILE, SUMMARY_FILE):
                     source = report_dir / name
                     try:
                         if source.is_file() and not source.is_symlink():
-                            if name == "report.json":
+                            if name == REPORT_FILE:
                                 atomic_write_json(
                                     published_report_dir / name,
                                     redact_json(read_json(source), endpoint),
@@ -1018,9 +1022,9 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
                                 )
                     except (OSError, ValueError) as exc:
                         warnings.append(f"Could not preserve {name}: {type(exc).__name__}")
-                        if not error:
+                        if name == REPORT_FILE and not error:
                             status, result, error = "failed", 2, warnings[-1]
-            external_report = published_report_dir / "report.json"
+            external_report = published_report_dir / REPORT_FILE
             if completed and completed.returncode not in {0, 1} and not error:
                 detail = (
                     completed.stderr or completed.stdout or "see the streamed paper-dl output"
@@ -1038,7 +1042,7 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
                     raise
                 report = None
             if isinstance(report, dict) and isinstance(report.get("results"), list):
-                external_report_relative = external_report.resolve().relative_to(run_dir).as_posix()
+                external_report_relative = canonical_path(external_report).relative_to(run_dir).as_posix()
             elif not error:
                 raise ValueError(f"paper-dl report has no results array: {external_report}")
             result_by_identifier = report_by_input(

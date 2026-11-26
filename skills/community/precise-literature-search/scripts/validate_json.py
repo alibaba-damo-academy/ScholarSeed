@@ -712,6 +712,8 @@ def validate_selection(data: Any) -> None:
 
 
 MANIFEST_PAPER_STATUSES = ("downloaded", "action_required", "failed", "skipped", "not_attempted")
+MANIFEST_STATUSES = ("action_required", "completed", "failed", "cancelled")
+MANIFEST_SUMMARY_FIELDS = ("selected", "downloaded", "action_required", "failed", "skipped")
 
 
 def download_manifest_papers(data: Any) -> list[dict[str, Any]]:
@@ -784,7 +786,12 @@ def validate_manifest(data: Any) -> None:
                     raise ContractError(f"papers[{index}] must not carry a local managed PDF copy")
             elif ref is not None:
                 raise ContractError(f"papers[{index}] keeps a managed ref without a download")
-    _object(obj["summary"], "download manifest summary")
+    summary = _object(obj["summary"], "download manifest summary")
+    for field in MANIFEST_SUMMARY_FIELDS:
+        _integer_at_least(summary.get(field), f"download manifest summary.{field}", 0)
+    _array_of_strings(obj["warnings"], "download manifest warnings")
+    if "status" in obj and obj["status"] not in MANIFEST_STATUSES:
+        raise ContractError("download manifest status is invalid")
     validate_browser_release(obj)
     adapter = obj.get("adapter")
     if isinstance(adapter, dict) and adapter.get("mode") == "interactive":

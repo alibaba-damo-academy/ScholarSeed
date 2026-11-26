@@ -120,6 +120,7 @@ const AGENT_NAVIGATION_NOT_ISSUED = 'navigation_cancelled_before_dispatch'
 const AGENT_NAVIGATION_OUTCOME_UNKNOWN = 'navigation_outcome_unknown'
 const DOWNLOAD_HANDOFF_TIMEOUT_MS = 1000
 const MAX_ACTIVE_POPUPS = 8
+const MAX_DOWNLOAD_TARGETS = 8
 const SEARCH_REQUEST_METHODS = new Set(['GET', 'HEAD'])
 const SEARCH_REDIRECT_TTL_MS = 15_000
 const SEARCH_DISABLED_BLINK_FEATURES = 'AutomationControlled'
@@ -847,6 +848,8 @@ export function createBrowserRegistry(
           managedDownload(item, recipient.tabId)
         } catch {
           event.preventDefault()
+          if (entry.downloadNavigation && urls.includes(entry.downloadNavigation.url))
+            entry.downloadNavigation.complete(false)
           entry.error = BROWSER_ERROR.automaticDownloadUnavailable
           publish()
           return
@@ -1445,6 +1448,10 @@ export function createBrowserRegistry(
     })
     const downloadNavigation = { url: url.href, complete: completeDownload }
     entry.downloadNavigation = downloadNavigation
+    const downloadRejection = () =>
+      entry.error === BROWSER_ERROR.automaticDownloadUnavailable
+        ? BROWSER_ERROR.automaticDownloadUnavailable
+        : BROWSER_ERROR.permissionDenied
     const navigationController = new AbortController()
     entry.navigationController = navigationController
     let issuedLoad: Promise<boolean> | null = null
@@ -1476,8 +1483,8 @@ export function createBrowserRegistry(
           throw new Error(AGENT_NAVIGATION_OUTCOME_UNKNOWN)
         }
         if (!outcome.allowed) {
-          entry.error = BROWSER_ERROR.permissionDenied
-          throw new Error(BROWSER_ERROR.permissionDenied)
+          entry.error = downloadRejection()
+          throw new Error(entry.error)
         }
         entry.error = null
         return
@@ -1505,7 +1512,12 @@ export function createBrowserRegistry(
       }
       if (entry.navigationSerial !== navigationSerial) return
       if (error instanceof Error && error.message.includes(NAVIGATION_ABORTED_MESSAGE)) return
-      if (error instanceof Error && error.message === BROWSER_ERROR.permissionDenied) throw error
+      if (
+        error instanceof Error &&
+        (error.message === BROWSER_ERROR.permissionDenied ||
+          error.message === BROWSER_ERROR.automaticDownloadUnavailable)
+      )
+        throw error
       if ((error as { code?: unknown })?.code === NAVIGATION_FAILED_MESSAGE) {
         let timer: ReturnType<typeof setTimeout> | undefined
         const handoff = new Promise<null>((resolve) => {
@@ -1515,8 +1527,8 @@ export function createBrowserRegistry(
         if (timer) clearTimeout(timer)
         if (accepted === true) return
         if (accepted === false) {
-          entry.error = BROWSER_ERROR.permissionDenied
-          throw new Error(BROWSER_ERROR.permissionDenied, { cause: error })
+          entry.error = downloadRejection()
+          throw new Error(entry.error, { cause: error })
         }
       }
       entry.error = BROWSER_ERROR.navigationFailed
@@ -1583,6 +1595,13 @@ export function createBrowserRegistry(
     pendingPopup = false,
     activate = true
   ): BrowserEntry => {
+    if (
+      registered &&
+      context.downloadProfile &&
+      [...entries.values()].filter((entry) => entry.context === context).length >=
+        MAX_DOWNLOAD_TARGETS
+    )
+      throw new Error(BROWSER_ERROR.cdpBusy)
     const view = new WebContentsView({
       webPreferences: {
         session: context.session,

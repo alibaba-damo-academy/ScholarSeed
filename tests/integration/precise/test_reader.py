@@ -92,6 +92,13 @@ class LocalReaderTests(unittest.TestCase):
         atomic_write_json(self.run / "downloads/manifest.json", {"papers": [entry]})
         self.assertEqual(reader.extract(self.run)["papers"], [])
 
+    def test_oversized_pdf_is_rejected_before_extraction(self):
+        with (self.run / "paper.pdf").open("r+b") as handle:
+            handle.truncate(30 * 1024 * 1024 + 1)
+        with self.assertRaises(ValueError):
+            reader.extract(self.run)
+        self.assertFalse((self.run / reader.TEXT_DIRECTORY).exists())
+
     def test_ref_only_and_escaped_paths_are_not_readable(self):
         for value in (None, "../paper.pdf", str(self.run / "paper.pdf")):
             with self.subTest(path=value):
