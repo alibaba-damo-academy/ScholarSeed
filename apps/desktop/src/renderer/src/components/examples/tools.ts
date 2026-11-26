@@ -14,6 +14,155 @@ type SampleText = (
   key: `conversation.toolSample.${'request' | 'intro' | 'next' | 'readResult' | 'searchResult' | 'failure' | 'answer' | 'partial' | 'queryOne' | 'queryTwo' | 'queryThree' | 'resultTitle'}`
 ) => string
 const SAMPLE_TURN = 'material-tools-turn'
+export type RecordContent = 'tool' | 'authorization' | 'clarification' | 'compression' | 'search'
+export type RecordStatus = 'success' | 'error' | 'expired'
+export type RecordOutcome = 'completed' | 'interrupted' | 'failed'
+export const PROCESS_LABELS = {
+  tool: { labelKey: 'processTemplate.tool' },
+  authorization: { labelKey: 'processTemplate.authorization' },
+  clarification: { labelKey: 'processTemplate.clarification' },
+  compression: { labelKey: 'processTemplate.compression' },
+  search: { labelKey: 'processTemplate.search' },
+  success: { labelKey: 'processTemplate.success' },
+  error: { labelKey: 'processTemplate.error' },
+  expired: { labelKey: 'processTemplate.expired' },
+  completed: { labelKey: 'processTemplate.completed' },
+  interrupted: { labelKey: 'processTemplate.interrupted' },
+  failed: { labelKey: 'processTemplate.failed' },
+  running: { labelKey: 'processTemplate.running' },
+  paused: { labelKey: 'processTemplate.paused' },
+  info: { labelKey: 'processTemplate.info' },
+  warning: { labelKey: 'processTemplate.warning' },
+  content: { labelKey: 'processTemplate.content' },
+  execution: { labelKey: 'processTemplate.execution' },
+  feedback: { labelKey: 'processTemplate.feedback' },
+  normal: { labelKey: 'processTemplate.normal' },
+  overflow: { labelKey: 'processTemplate.overflow' },
+  empty: { labelKey: 'processTemplate.empty' },
+  twenty: { labelKey: 'processTemplate.twenty' },
+  five: { labelKey: 'processTemplate.five' },
+  schedule: { labelKey: 'processTemplate.schedule' },
+  sources: { labelKey: 'processTemplate.sources' },
+  artifacts: { labelKey: 'processTemplate.artifacts' },
+  memory: { labelKey: 'processTemplate.memory' },
+} as const
+type RecordTextKey =
+  | Parameters<SampleText>[0]
+  | `processTemplate.requests.${RecordContent}`
+  | `processTemplate.compressionStates.${RecordStatus}`
+  | `processTemplate.${RecordStatus}`
+  | `processTemplate.outcomes.${RecordOutcome}`
+  | 'processTemplate.cohort'
+  | 'processTemplate.cohortQuestion'
+  | 'processTemplate.cohortAnswer'
+
+export function recordMaterial(
+  options: { content: RecordContent; status: RecordStatus; outcome: RecordOutcome },
+  text: (key: RecordTextKey) => string,
+  now: number
+): Partial<Thread> {
+  const { content, status, outcome } = options
+  const sample = toolMaterial(
+    content === 'search'
+      ? 'search'
+      : status === 'error'
+        ? 'failed'
+        : status === 'expired'
+          ? 'paused'
+          : 'completed',
+    text,
+    now
+  )
+  const prefix: ConvItem[] = [
+    {
+      kind: 'user',
+      itemId: 'record-request',
+      turnId: SAMPLE_TURN,
+      text: text(`processTemplate.requests.${content}`),
+      startedAt: now - SAMPLE_TIMING.total,
+    },
+  ]
+  let records = sample.conversation!.filter(
+    (item) => item.kind === (content === 'search' ? 'web_search' : 'tool')
+  )
+  if (content === 'search' && status !== 'success')
+    records.push({
+      kind: 'status',
+      itemId: 'record-search-status',
+      turnId: SAMPLE_TURN,
+      text: text(`processTemplate.${status}`),
+    })
+  if (content === 'compression')
+    records = [
+      {
+        kind: 'status',
+        itemId: 'record-compaction',
+        turnId: SAMPLE_TURN,
+        text: text(`processTemplate.compressionStates.${status}`),
+        compactionPhase: status === 'success' ? 'completed' : 'failed',
+      },
+    ]
+  if (content === 'authorization' || content === 'clarification')
+    records = [
+      {
+        kind: 'hil',
+        itemId: `record-${content}`,
+        turnId: SAMPLE_TURN,
+        requestId: `record-${content}`,
+        hilKind: content === 'authorization' ? 'command_approval' : 'question',
+        title: text(`processTemplate.requests.${content}`),
+        command:
+          content === 'authorization'
+            ? 'python scripts/analyze_rna_seq.py --input data/counts.tsv --output results/differential-expression'
+            : undefined,
+        hilState: status === 'expired' ? 'stale' : status === 'error' ? 'failed' : 'resolved',
+        resolved: text(`processTemplate.${status}`),
+        ...(status === 'expired' ? { resolvedMessage: { kind: 'stale' as const } } : {}),
+        ...(content === 'clarification'
+          ? {
+              questions: [
+                {
+                  id: 'cohort',
+                  header: text('processTemplate.cohort'),
+                  question: text('processTemplate.cohortQuestion'),
+                  options: [],
+                },
+              ],
+              answers: status === 'success' ? { cohort: text('processTemplate.cohortAnswer') } : {},
+            }
+          : {}),
+      },
+    ]
+  return {
+    ...sample,
+    running: false,
+    activeTurnId: null,
+    status: outcome === 'failed' ? 'failed' : 'done',
+    turnOutcomes: { [SAMPLE_TURN]: outcome },
+    conversation: [
+      ...prefix,
+      ...records,
+      ...(outcome === 'interrupted'
+        ? [
+            {
+              kind: 'status' as const,
+              turnId: SAMPLE_TURN,
+              itemId: 'record-stop',
+              text: '',
+              interruptionReason: USER_INTERRUPT_REASON,
+            },
+          ]
+        : [
+            {
+              kind: 'agent' as const,
+              turnId: SAMPLE_TURN,
+              itemId: 'record-answer',
+              text: text(`processTemplate.outcomes.${outcome}`),
+            },
+          ]),
+    ],
+  }
+}
 const SAMPLE_TIMING = { total: 23_000, first: 1_000, second: 10_000 } as const
 const SAMPLE_RESULT_IDS = [
   'structure',

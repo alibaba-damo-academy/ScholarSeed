@@ -282,11 +282,15 @@ function OverviewPanel({
         verticalControls={{
           previous: t('overview.scrollUp'),
           next: t('overview.scrollDown'),
-          variant: 'image',
+          variant: 'disclosure',
         }}
-        className={reserved ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'max-h-[inherit]'}
+        className={`[--vds-scroll-area-vertical-control-inset:var(--vds-space-2)] ${reserved ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'max-h-[inherit]'}`}
         viewportClassName={reserved ? 'min-h-0 max-h-none flex-1' : undefined}
-        viewportProps={{ 'data-testid': 'task-overview-scroll', 'aria-label': t('overview.title') }}
+        viewportProps={{
+          className: '[--vds-scroll-area-track-inset:var(--vds-space-2)]',
+          'data-testid': 'task-overview-scroll',
+          'aria-label': t('overview.title'),
+        }}
       >
         <div ref={bindBoundary} className="grid gap-[var(--vds-space-1)] py-[var(--vds-space-2)]">
           {children}

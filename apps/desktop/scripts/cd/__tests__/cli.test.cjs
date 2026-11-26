@@ -5,14 +5,15 @@ const os = require('node:os')
 const path = require('node:path')
 const vm = require('node:vm')
 const { createRequire } = require('node:module')
-const cache = require('../cache.cjs')
+const { goModules } = require('../go-cache.cjs')
+const { cliExecutablePath, developmentBin } = require('../../../runtime/cli.cjs')
 
 // Compiler-boundary contracts; real Go builds and Windows startup are separate evidence.
 function fixture(t) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cli modules 中文 ')))
   t.after(() => fs.rmSync(root, { recursive: true, force: true }))
   const source = require.resolve('../cli.cjs'), realRequire = createRequire(source)
-  const calls = [], failure = { verify: false }
+  const calls = [], failure = { verify: false, help: false }
   const module = { exports: {} }
   vm.runInNewContext(fs.readFileSync(source, 'utf8'), { module, process, console,
     __dirname: path.dirname(source), require(name) {
@@ -26,21 +27,27 @@ function fixture(t) {
         run(command, args, env, cwd) {
           calls.push({ command, args: [...args], env, cwd })
           if (args[0] === 'mod' && failure.verify) throw new Error('cached module was modified')
-          if (args[0] === 'build') fs.writeFileSync(args[args.indexOf('-o') + 1], 'reviewed executable')
+          if (args[0] === 'build') fs.copyFileSync(path.join(cwd, 'go.sum'), args[args.indexOf('-o') + 1])
+          if (args[0] === 'history' && failure.help) throw new Error('CLI help check failed')
           return ''
         },
       }
       return realRequire(name)
     } })
   const environment = { SCHOLARSEED_BUILD_CACHE_ROOT: path.join(root, 'cache'), GOPROXY: 'https://approved.example' }
-  const prepare = (name, lock = 'locked', extra = {}) => {
-    const repo = path.join(root, name), bin = path.join(repo, 'bin')
+  const checkout = (name, lock = 'locked') => {
+    const repo = path.join(root, name)
     fs.mkdirSync(path.join(repo, 'apps/cli'), { recursive: true })
     fs.writeFileSync(path.join(repo, 'apps/cli/go.mod'), 'module fixture\n')
     fs.writeFileSync(path.join(repo, 'apps/cli/go.sum'), lock)
-    return module.exports.prepareCLI({ repo, bin, runDirectory: root, environment: { ...environment, ...extra } })
+    return repo
   }
-  return { root, calls, failure, environment, prepare }
+  const prepare = (name, lock, extra = {}) => {
+    const repo = checkout(name, lock)
+    return module.exports.prepareCLI({ repo, bin: path.join(repo, 'bin'), runDirectory: root, environment: { ...environment, ...extra } })
+  }
+  const prepareDevelopment = (name, lock) => module.exports.prepareDevelopmentCLI(checkout(name, lock), environment)
+  return { root, calls, failure, environment, prepare, prepareDevelopment }
 }
 
 test('identical checkouts reuse a retained module cache and verify around compilation', async t => {
@@ -63,7 +70,7 @@ test('explicit module cache wins and relative overrides fail', async t => {
   const f = fixture(t), configured = path.join(f.root, 'configured-modules')
   await f.prepare('explicit', 'locked', { GOMODCACHE: configured })
   assert.equal(f.calls.find(call => call.args[0] === 'build').env.GOMODCACHE, configured)
-  assert.throws(() => cache.goModules({ GOMODCACHE: 'relative' }, {}), /absolute/)
+  assert.throws(() => goModules({ GOMODCACHE: 'relative' }, {}), /absolute/)
 })
 
 test('module corruption prevents compilation and publication', async t => {
@@ -72,4 +79,38 @@ test('module corruption prevents compilation and publication', async t => {
   await assert.rejects(f.prepare('corrupt'), /module was modified/)
   assert.equal(f.calls.some(call => call.args[0] === 'build'), false)
   assert.deepEqual(fs.readdirSync(path.join(f.root, 'corrupt/bin')), [])
+})
+
+test('development builds verify at the same path and publish only verified bytes', async t => {
+  const f = fixture(t), repo = path.join(f.root, 'development')
+  const bin = developmentBin(repo), checkDirectory = path.join(path.dirname(bin), 'cli-check')
+  const candidate = cliExecutablePath(checkDirectory), executable = cliExecutablePath(bin)
+
+  assert.equal(await f.prepareDevelopment('development', 'first build'), executable)
+  assert.equal(await f.prepareDevelopment('development', 'second build'), executable)
+  f.failure.help = true
+  await assert.rejects(f.prepareDevelopment('development', 'failed build'), /CLI help check failed/)
+
+  assert.deepEqual(f.calls.filter(call => call.args[0] === 'history').map(call => call.command),
+    [candidate, candidate, candidate])
+  assert.equal(fs.readFileSync(executable, 'utf8'), 'second build')
+  assert.equal(fs.existsSync(checkDirectory), false)
+})
+
+test('development verification waits while another build owns the fixed path', async t => {
+  const f = fixture(t), bin = developmentBin(path.join(f.root, 'development'))
+  const checkDirectory = path.join(path.dirname(bin), 'cli-check')
+  const candidate = cliExecutablePath(checkDirectory)
+  fs.mkdirSync(checkDirectory, { recursive: true })
+  fs.writeFileSync(candidate, 'other build')
+
+  const build = f.prepareDevelopment('development', 'new build')
+  assert.equal(fs.readFileSync(candidate, 'utf8'), 'other build')
+  assert.equal(f.calls.some(call => call.args[0] === 'history'), false)
+  fs.rmSync(checkDirectory, { recursive: true })
+
+  const executable = cliExecutablePath(bin)
+  assert.equal(await build, executable)
+  assert.equal(fs.readFileSync(executable, 'utf8'), 'new build')
+  assert.equal(f.calls.find(call => call.args[0] === 'history').command, candidate)
 })

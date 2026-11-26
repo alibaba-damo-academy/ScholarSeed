@@ -1,3 +1,13 @@
+export const LAYOUT_KINDS: readonly string[] = [
+  'card',
+  'divider',
+  'table-pagination',
+  'carousel',
+  'scroll-area',
+  'resizable',
+  'chart',
+]
+
 export const exampleMenuItems = [
   { id: 'label-form', labelKey: 'menu.label-form' },
   { id: 'alert', labelKey: 'menu.alert' },
@@ -12,7 +22,7 @@ export const exampleMenuItems = [
   { id: 'floating-toolbar', labelKey: 'menu.floating-toolbar' },
   { id: 'loading-overlay', labelKey: 'menu.loading-overlay' },
   { id: 'table-pagination', labelKey: 'menu.table-pagination' },
-  { id: 'aspect-breadcrumb', labelKey: 'menu.aspect-breadcrumb' },
+  { id: 'breadcrumb', labelKey: 'menu.breadcrumb' },
   { id: 'collapsible', labelKey: 'menu.collapsible' },
   { id: 'tabs', labelKey: 'menu.tabs' },
   { id: 'accordion', labelKey: 'menu.accordion' },
@@ -38,7 +48,6 @@ export const exampleMenuItems = [
   { id: 'input', labelKey: 'menu.input' },
   { id: 'badge', labelKey: 'menu.badge' },
   { id: 'tag', labelKey: 'menu.tag' },
-  { id: 'page', labelKey: 'menu.page' },
   { id: 'card', labelKey: 'menu.card' },
   { id: 'divider', labelKey: 'menu.divider' },
   { id: 'switch', labelKey: 'menu.switch' },
@@ -49,11 +58,17 @@ export const exampleMenuItems = [
   { id: 'loading', labelKey: 'menu.loading' },
 ] as const
 
+/** Audited product consumers (renderer excludes ui/examples and test fixtures), 2026-11-26. */
+export const atomicExamplesUnderConstruction: ReadonlySet<string> = new Set([
+  'navigation-menu',
+  'menubar',
+  'input-otp',
+  'collapsible',
+])
+
 export const primitiveMenuItems = [
   { id: 'image-preview', labelKey: 'menu.image-preview' },
-  { id: 'attachments', labelKey: 'menu.attachments' },
   { id: 'icon-font', labelKey: 'menu.icon-font' },
-  { id: 'markdown', labelKey: 'menu.markdown' },
   { id: 'transition-progress', labelKey: 'menu.transition-progress' },
 ] as const
 
@@ -159,7 +174,7 @@ export const componentNameKeys = {
   'floating-toolbar': 'detail.names.floating-toolbar',
   'loading-overlay': 'detail.names.loading-overlay',
   'table-pagination': 'detail.names.table-pagination',
-  'aspect-breadcrumb': 'detail.names.aspect-breadcrumb',
+  breadcrumb: 'detail.names.breadcrumb',
   collapsible: 'detail.names.collapsible',
   tabs: 'detail.names.tabs',
   accordion: 'detail.names.accordion',

@@ -31,11 +31,14 @@ import {
 import { WindowCloseContent } from '../src/renderer/src/shell/Close'
 import type { WindowCloseAction, WindowCloseReply } from '../src/window.ts'
 import { dropSession } from '../src/renderer/src/account'
+import { useAccountIdentity } from '../src/renderer/src/components/business/AccountMenu'
+import { Feedback } from '../src/renderer/src/components/business/Feedback'
 import type { AccountSettingsPage, BrowserSettingsSection } from '../src/navigation.ts'
 import { useApp } from '../src/renderer/src/store'
 import { useThemeEffect } from '../src/renderer/src/theme'
 import { Annotator } from '../src/renderer/src/features/feedback-recorder/Annotator'
-import { FEEDBACK_SCREENSHOT_MIME_TYPE } from '../src/feedback'
+import { Recorder } from '../src/renderer/src/features/feedback-recorder/Recorder'
+import { FEEDBACK_RECORDER_START_EVENT, FEEDBACK_SCREENSHOT_MIME_TYPE } from '../src/feedback'
 import { PREVIEW_CATALOG, type PreviewScenario } from './catalog.ts'
 import {
   PREVIEW_DIAGNOSTIC_EVENT,
@@ -184,6 +187,30 @@ function PreviewScreenshot(): React.JSX.Element | null {
   />
 }
 
+function PreviewFeedback(): React.JSX.Element {
+  const { state, set } = useApp()
+  const { profile } = useAccountIdentity(state.feedbackOpen)
+  const close = (): void => set({ feedbackOpen: false, feedbackScreenshot: null })
+  return (
+    <>
+      <Recorder />
+      {state.feedbackOpen && (
+        <Feedback
+          phone={profile?.phone || ''}
+          sessionId={state.activeSession}
+          diagnosticsAvailable={!window.pdfe?.submitFeedback}
+          autoScreenshot={state.feedbackScreenshot}
+          onClose={close}
+          onRecord={() => {
+            close()
+            window.dispatchEvent(new Event(FEEDBACK_RECORDER_START_EVENT))
+          }}
+        />
+      )}
+    </>
+  )
+}
+
 function mountPreviewRenderer(content: React.ReactNode): Root {
   const query = new URLSearchParams(window.location.search)
   const memoryPolicy = PREVIEW_CATALOG.flatMap(page => page.scenarios).find(scene => scene.id === query.get('scene'))?.simulation?.memory
@@ -198,6 +225,7 @@ function mountPreviewRenderer(content: React.ReactNode): Root {
       <PreviewMemoryProvider empty={memoryPolicy === 'empty'} review={memoryPolicy === 'review'}>{content}</PreviewMemoryProvider>
       <PreviewDirectoryDialog />
       <PreviewScreenshot />
+      {window.pdfe?.onFeedbackRequested && <PreviewFeedback />}
     </TranslationProvider>
   )
 }

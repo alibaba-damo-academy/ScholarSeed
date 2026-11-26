@@ -81,6 +81,7 @@ from scholarseed_runtime.gateway.driver import (
     RuntimeTurnOutcome,
     RuntimeTurnResult,
 )
+from service.assistant.service.public_pdf import PublicPdfCache
 from service.capabilities.service.canvas import CanvasDocument
 from service.capabilities.service.components import ComponentRegistry
 from service.capabilities.service.declarative import CANVAS_SLOT, OPENUI_SLOT, ConversationDocument
@@ -390,6 +391,7 @@ class LiveSession:
         self._browser_delivery_lock = asyncio.Lock()
         self._browser_scope_end_pending = False
         self.local_socket = local_socket
+        self.public_pdf_cache = PublicPdfCache()
         self.network_domains = network_domains
         if not runtime_id.strip():
             raise ValueError("runtime id must not be empty")
@@ -1045,10 +1047,12 @@ class LiveSession:
             }
             for item in turn_input.items
         )
+        artifact_directory = None
         if self.project_path == self.runtime_workdir:
             output_dir = await self._persistence.run(
                 self._catalog.prepare_output, self.id, self.runtime_workdir
             )
+            artifact_directory = Path(output_dir) if output_dir is not None else None
             record = self._catalog.get(self.id)
             if record is None:
                 raise RuntimeError("session context is unavailable")
@@ -1058,7 +1062,7 @@ class LiveSession:
                     "text": session_context(
                         title=record.title if record.title_fallback is None else "",
                         cwd=self.runtime_workdir,
-                        output_dir=Path(output_dir) if output_dir is not None else None,
+                        output_dir=artifact_directory,
                     ),
                     "path": "",
                     "name": "",
@@ -1097,6 +1101,7 @@ class LiveSession:
                 submission_deadline=turn_input.submission_deadline,
                 submission_attempts=turn_input.submission_attempts,
                 retry_authorizer=self.submission_retry_authorizer,
+                artifact_directory=artifact_directory,
             )
         )
 
@@ -2344,6 +2349,7 @@ class LiveSession:
                         model_key=self.model_id,
                         session_id=self.id,
                         turn_id=event.native_turn_id,
+                        cached_page=self.public_pdf_cache.evidence_page,
                     )
                 )
                 try:

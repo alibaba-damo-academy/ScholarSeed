@@ -325,7 +325,10 @@ export const ComposerEditor = React.memo(function ComposerEditor({
             input.getBoundingClientRect().width)
       )
       input.style.width = previousWidth
-      const contentHeight = text ? input.scrollHeight : lineHeight + padding
+      const contentHeight =
+        text || !Number.isFinite(maximumHeight)
+          ? Math.max(input.scrollHeight, lineHeight + padding)
+          : lineHeight + padding
       input.style.height = `${Math.min(contentHeight, maximumHeight)}px`
       input.style.overflowY = contentHeight > maximumHeight ? 'auto' : 'hidden'
       input.style.maxHeight = maxRows ? `${maximumHeight}px` : ''

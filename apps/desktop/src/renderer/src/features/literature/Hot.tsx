@@ -1,4 +1,4 @@
-import React, { useContext, useMemo, useState } from 'react'
+import React, { useContext, useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeft,
   Check,
@@ -42,6 +42,7 @@ import type { LiteratureErrorMessage } from './error'
 import { JoinLibraryMenu } from './JoinMenu'
 import { JoinedIcon, JoinedLabel } from './Joining'
 import { PaperThumbnail } from './Thumbnail'
+import { loadSearchLibraryStatus } from './api'
 import {
   HOT_ALL,
   categoryLabel,
@@ -231,7 +232,7 @@ function VenueIcon({ url }: { url: string }): React.JSX.Element {
       aria-hidden
       image={webSearchSiteIconUrl(url)}
       fallback={<Globe className="size-[var(--vds-icon-6)]" />}
-      className="!size-[var(--vds-icon-7)] shrink-0 p-[var(--vds-border-width-1)] !bg-[var(--vds-surface-raised)] text-[var(--vds-text-tertiary)] ring-[length:calc(var(--vds-border-width-1)/2)] ring-inset ring-[var(--vds-divider-default)]"
+      className="!size-[var(--vds-icon-7)] shrink-0 border border-solid border-[var(--vds-border-default)] !bg-[var(--vds-surface-raised)] text-[var(--vds-text-tertiary)]"
     />
   )
 }
@@ -341,7 +342,9 @@ function HotCard({
           )}
           {paper.authors.length > 0 && (
             <EllipsisText tooltipPortalled wrapperClassName="pointer-events-auto min-w-0">
-              {paper.authors.join(', ')}
+              {paper.authors.length > 1
+                ? t('discovery.hot.authorSummary', { author: paper.authors[0] })
+                : paper.authors[0]}
             </EllipsisText>
           )}
         </div>
@@ -398,6 +401,19 @@ export function HotDetail({
   const metadata = hotSearchPaper(paper)
   const date = hotPaperDate(paper.pubdate)
   const related = detail?.related_papers ?? []
+  useEffect(() => {
+    const entries = detail?.related_papers ?? []
+    if (!entries.length) return
+    let active = true
+    void loadSearchLibraryStatus(entries.map(relatedSearchPaper))
+      .then((ids) => {
+        if (active) setJoinedRelated((current) => [...new Set([...current, ...ids])])
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [detail])
   const originalUrl = paper.doi ? `https://doi.org/${paper.doi}` : paper.url
   const openOriginal = (url: string): void => {
     try {
