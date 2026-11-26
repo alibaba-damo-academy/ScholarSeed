@@ -12,7 +12,7 @@ from service.chat.constants import (
     TurnSource,
 )
 from service.chat.persistence.catalog import SessionPrincipal
-from service.chat.service.sessions import SessionService
+from service.chat.service.sessions import LocalFileNotFound, SessionService
 from service.chat.service.turns import HTTP_ACCEPTED, HTTP_OK, TurnService
 from service.identity.utils import owner_id_for
 from service.platform.context import ContextRef
@@ -196,12 +196,15 @@ class ScheduledExecution:
         files = [ref for ref in execution.references if ref.type != "skill"]
         registered: dict[str, dict] = {}
         if files:
-            registered = {
-                entry["path"]: entry
-                for entry in self.sessions.register_local_paths(
+            try:
+                entries = self.sessions.register_local_paths(
                     session_id, tuple(ref.path for ref in files)
                 )
-            }
+            except LocalFileNotFound as error:
+                raise ScheduleExecutionError(
+                    RunFailure.REFERENCE, f"{error} ({error.name})"
+                ) from error
+            registered = {entry["path"]: entry for entry in entries}
         for ref in execution.references:
             if ref.type == "skill":
                 # 版本以执行时的 Codex inventory 为准，避免保存版本漂移导致永久失败。
