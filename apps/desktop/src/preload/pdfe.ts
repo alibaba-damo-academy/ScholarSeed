@@ -32,6 +32,7 @@ if (process.isMainFrame) {
       ? {
           copyScene: (target, locale) => ipcRenderer.invoke(PDFE_CHANNEL.copyScene, target, locale),
           captureScreenshot: () => ipcRenderer.invoke(PDFE_CHANNEL.captureScreenshot),
+          openFeedback: () => ipcRenderer.invoke(PDFE_CHANNEL.openFeedback),
           ...(restartAvailable ? { restart: () => ipcRenderer.invoke(PDFE_CHANNEL.restart) } : {}),
           readDiagnostics: () => ipcRenderer.invoke(PDFE_CHANNEL.diagnostics),
           copyDiagnostics: (generation, sequences) =>
@@ -39,6 +40,11 @@ if (process.isMainFrame) {
           readIterations: () => ipcRenderer.invoke(PDFE_CHANNEL.iterations),
         }
       : {
+          onFeedbackRequested: (callback) => {
+            const receive = (): void => callback()
+            ipcRenderer.on(PDFE_CHANNEL.feedbackRequested, receive)
+            return () => ipcRenderer.removeListener(PDFE_CHANNEL.feedbackRequested, receive)
+          },
           onFeedbackShortcut: (callback: () => void) => {
             const receive = (): void => callback()
             ipcRenderer.on(FEEDBACK_SHORTCUT_CHANNEL, receive)
