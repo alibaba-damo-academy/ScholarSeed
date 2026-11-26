@@ -28,6 +28,7 @@ import { retryUpdate } from './retry.ts'
 import { repairNativePaths } from './repair.ts'
 import {
   SquirrelInstallation,
+  SquirrelHandoffConflict,
   SquirrelSourceVerificationRetry,
   squirrelRecordWriter,
   abandonedSquirrelRequest,
@@ -96,6 +97,8 @@ const updaterCode = functions('./updater.ts', [
   'macHandoffCommitted',
   'macPreparationRecoveryPending',
   'recoverMacPreparation',
+  'inspectMacPreparationHandoff',
+  'macHandoffReplacement',
   'previewUpdatesEnabled',
 ])
 const bootstrapCode = functions('./index.ts', ['currentUpdateSnapshot', 'bootstrap'])
@@ -227,6 +230,7 @@ function harness(home: string, recordPath: string, channel: string, platform = '
     | 'prepareMacUpdate'
     | 'macHandoffCommitted'
     | 'recoverMacPreparation'
+    | 'inspectMacPreparationHandoff'
     | 'previewUpdatesEnabled'
   >
   const updaterScope = {
@@ -254,6 +258,8 @@ function harness(home: string, recordPath: string, channel: string, platform = '
     MACOS_PLATFORM: 'darwin',
     app,
     readSquirrelHandoff,
+    SquirrelHandoffConflict,
+    activeMacFailure: undefined,
     decodeSquirrelHandoff,
     captureRecord,
     sameRecord,
@@ -844,6 +850,14 @@ function launchNative(): DomainNative {
     },
     createAt: (pin, name, bytes) => writeFileSync(join(pathOf(pin), name), bytes),
     replaceAt: (pin, name, bytes) => writeFileSync(join(pathOf(pin), name), bytes),
+    consumeAt: (pin, name, bytes, device, inode) => {
+      const path = join(pathOf(pin), name)
+      const info = lstatSync(path, { bigint: true })
+      assert.equal(String(info.dev), device)
+      assert.equal(String(info.ino), inode)
+      assert.deepEqual(readFileSync(path), bytes)
+      rmSync(path)
+    },
     createChild: (pin, name) => {
       const path = join(pathOf(pin), name)
       mkdirSync(path)
@@ -864,6 +878,65 @@ function launchNative(): DomainNative {
     release: () => undefined,
   }
 }
+
+test(
+  'a running workbench qualifies the on-disk handoff before staging a candidate',
+  { skip: MACOS_CONTEXT_FIXTURE_SKIP },
+  async (context) => {
+    const fixture = await records(context)
+    const { updaterScope } = harness(fixture.home, fixture.path, 'release')
+    Object.assign(updaterScope, {
+      abandonedSquirrelRequest,
+      squirrelNativeRequestAbsent,
+      validSquirrelBinding,
+      inspectSquirrelIdle: async () => true,
+      mutateMacRecord: () => (operation: () => void) => operation(),
+      desktopDirectoryWriter: () => ({
+        withRecordLock: (_: string, operation: () => void) => operation(),
+        close: () => undefined,
+      }),
+      SQUIRREL_HANDOFF_LOCK: 'fixture-lock',
+    })
+    const inspect = () => updaterScope.exports.inspectMacPreparationHandoff(() => {}, 'prepare')
+    const active = JSON.parse(fixture.states.requested)
+    writeFileSync(fixture.path, JSON.stringify({ ...active, sourcePid: process.pid }))
+    assert.equal(await inspect(), null)
+    assert.equal(readSquirrelHandoff(fixture.path)?.sourcePid, process.pid)
+
+    const publisher = spawn(process.execPath, ['-e', ''])
+    await once(publisher, 'exit')
+    writeFileSync(fixture.path, JSON.stringify({ ...active, sourcePid: publisher.pid }))
+    assert.equal(
+      await updaterScope.exports.inspectMacPreparationHandoff(() => {}, 'preserve'),
+      null
+    )
+    const recovered = await inspect()
+    assert.ok(recovered && recovered !== 'pending')
+    assert.equal(recovered.startup?.admission, 'failed')
+    let written = false
+    assert.ok(
+      recovered.publish(() => {
+        written = true
+      })
+    )
+    assert.equal(written, true)
+    const sibling = fixture.path + '.replacement'
+    writeFileSync(sibling, readFileSync(fixture.path), { mode: 0o600 })
+    renameSync(sibling, fixture.path)
+    assert.equal(
+      recovered.publish(() => assert.fail('record was replaced while staging')),
+      false
+    )
+    rmSync(fixture.path)
+    const fresh = await inspect()
+    assert.ok(fresh && fresh !== 'pending')
+    writeFileSync(fixture.path, fixture.states.downloaded, { mode: 0o600 })
+    assert.equal(
+      fresh.publish(() => assert.fail('new handoff appeared while staging')),
+      false
+    )
+  }
+)
 
 test('actual ready entry sends only final admission failures to native recovery', async (context) => {
   const fixture = await records(context)

@@ -169,7 +169,10 @@ declare module 'i18next' {
             "preflightImportStoreUnavailable": "书深无法检查本地导入任务数据库。请检查磁盘剩余空间和数据目录写入权限，再重试更新。若仍失败，请重启书深。",
             "installationInProgress": "更新正在安装。书深将自动退出以完成安装，请稍候再打开。",
             "installationFailed": "更新安装失败。请退出并重新打开书深；若仍无法启动，请重新安装最新版本，并在反馈中附上更新诊断日志。",
-            "activationRecoveryRequired": "更新交接结果尚未确认。请退出并重新打开书深；若仍出现此提示，请从官网下载最新版本重新安装，并在反馈中附上更新诊断日志。",
+            "activationPending": "正在等待上一次更新完成，书深会自动检查安装状态。",
+            "activationRecoveryRequired": "书深尚未确认上一次安装的结果，已暂停本次更新。你可以在这里反馈问题。",
+            "reportIssue": "反馈更新问题",
+            "handoffReport": "书深因无法确认上一次安装结果，已暂停我的更新（activation_recovery_required）。",
             "activationCandidateChanged": "此更新已发生变化，已停止重试旧更新包。请重新检查更新。",
             "activationUnavailable": "当前版本尚不支持应用此更新。",
             "preparationUnverified": "更新准备状态已失效，请重新准备更新。",
@@ -9107,15 +9110,22 @@ declare module 'i18next' {
             "unconfirmed": "无法确认更新结果及更新进程是否已停止，书深没有自动重启。在更新进程可能仍然运行时，请勿再次更新或修复安装。请携带下方诊断信息联系支持人员。现有研究数据未被删除。"
         },
         "admissionRecovery": {
+            "resumeRetirement": "上次手动清理旧更新记录时操作中断。要继续完成上次清理并打开原工作区吗？",
+            "resumeRepair": "继续上次清理",
+            "repairStopped": "这次修复未能重新打开书深",
+            "repairReportDetail": "报告会向书深支持团队提供应用版本、系统平台与架构、修复停在哪一步、是否已修改或提交更新记录，以及错误代码。",
+            "repairSend": "发送修复报告",
+            "repairSent": "支持团队已收到报告。反馈编号如下。",
+            "repairUnsent": "报告未能送达。可以稍后重新打开官方安装映像。",
             "title": "书深启动恢复",
             "message": "暂时无法安全启动书深",
             "detail": "更新可能尚未完成，或启动安全校验未通过。工作台尚未启动，更新记录已保留，数据目录未切换。请确认更新安装已结束后重试；若仍失败，请复制诊断信息并联系支持人员。",
             "retry": "重试启动",
             "copy": "复制诊断信息",
             "quit": "退出",
-            "installing": "书深正在安装更新，本次打开已退出，避免阻塞安装。请等待更新后自动打开。诊断可在 macOS“控制台”搜索 ScholarSeedStartup；请勿删除更新记录。",
-            "restoring": "更新失败后的恢复交接尚未结束，本次打开已退出。请等待更新进程结束后重新打开；若仍无法启动，请在 macOS“控制台”搜索 ScholarSeedStartup 并联系支持人员。",
-            "unconfirmed": "无法确认更新是否已结束，本次打开已安全退出，更新记录和研究数据已保留。请在 macOS“控制台”搜索 ScholarSeedStartup 并联系支持人员；在确认更新进程停止前，请勿再次更新、覆盖安装或删除更新记录。"
+            "installing": "书深正在安装更新，完成后会自动打开。",
+            "restoring": "书深正在恢复之前的版本。如果应用一直没有重新打开，请打开最新的官方 macOS 安装映像，双击里面的书深，检查已有安装。",
+            "unconfirmed": "书深暂时无法确认上一次更新结果，已退出并保留研究数据和更新记录。请打开最新的官方 macOS 安装映像，双击里面的书深，检查已有安装。"
         },
         "browserDownload": {
             "recoveryTitle": "浏览器下载需要处理",
