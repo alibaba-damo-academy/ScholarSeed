@@ -560,7 +560,7 @@ function SearchContents({
             />
           </Tooltip>
         ) : null}
-        {JoinBatch ? (
+        {JoinBatch && heldSource ? (
           <JoinBatch
             icon={<Plus size={14} />}
             papers={joinable}
@@ -573,6 +573,7 @@ function SearchContents({
             icon={<Plus size={14} />}
             papers={joinable}
             selection={selection}
+            label={`${t('discovery.prototype.joinLibrary')} (${selection.count}/${selection.total})`}
             size="md"
             variant="primary"
             onJoined={onJoined}
