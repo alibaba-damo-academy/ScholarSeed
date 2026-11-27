@@ -23,6 +23,19 @@ test('release cleanup is unchanged and committed handoff cannot be revoked', (t)
   const committed = setup(t, true, true)
   assert.throws(committed.discard, /handoff/)
   assert.equal(existsSync(committed.partial), true)
+  assert.throws(
+    () => committed.discard({ ...committed.retained, sha512: 'b'.repeat(128) }),
+    /handoff/
+  )
+  committed.discard(committed.retained)
+  assert.equal(existsSync(committed.partial), true)
+  assert.equal(existsSync(join(committed.state, 'preparation.json')), false)
+  assert.equal(committed.cleared(), 0)
+  const reopened = setup(t)
+  writeFileSync(join(reopened.root, 'state', 'native-handoff.json'), '{"state":"downloaded"}')
+  reopened.discard()
+  assert.equal(existsSync(reopened.partial), true)
+  assert.equal(reopened.cleared(), 0)
 })
 
 test('preview payload cleanup preserves the existing active-mount protection', (t) => {

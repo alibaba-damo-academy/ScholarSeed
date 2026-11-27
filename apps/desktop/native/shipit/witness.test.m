@@ -1,4 +1,5 @@
 #import "preparation.h"
+#import "cleanup.h"
 #import "readiness.h"
 #import "witness.h"
 #include <assert.h>
@@ -16,6 +17,21 @@ static NSURL *Bundle(NSString *root, NSString *name) {
     return [NSURL fileURLWithPath:path];
 }
 
+static void AddACL(NSString *path, NSString *entry) {
+    NSTask *chmod = [NSTask new];
+    chmod.executableURL = [NSURL fileURLWithPath:@"/bin/chmod"];
+    chmod.arguments = @[@"+a", entry, path];
+    Check([chmod launchAndReturnError:NULL], "start fixture ACL change");
+    [chmod waitUntilExit];
+    Check(chmod.terminationStatus == 0, "set fixture ACL");
+}
+static BOOL ReceiptHasNoACL(NSString *path) {
+    int fd = open(path.fileSystemRepresentation, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    Check(fd >= 0, "open the ACL fixture inode");
+    BOOL absent = SSReadinessFileHasNoACL(fd);
+    Check(close(fd) == 0, "close ACL fixture inode");
+    return absent;
+}
 static NSDictionary *Binding(void) {
     return @{@"schema":@1, @"requestId":[@"a" stringByPaddingToLength:64 withString:@"a" startingAtIndex:0],
         @"candidate":@"candidate", @"size":@100, @"sha512":[@"b" stringByPaddingToLength:128 withString:@"b" startingAtIndex:0]};
@@ -116,10 +132,25 @@ int main(int argc, const char **argv) {
         Check(candidate != nil && !SSPreparationWatch(source, target, Binding(), candidate, directory, &failure) && failure.code == ESTALE &&
             !SSWitnessQuery(directory, scope, geteuid()), "a rebuilt copy cannot resume the old preparation");
         SSPreparationClose();
-        NSURL *next = Bundle(root, @"next/source.app");
+        NSString *bundle = @"org.scholarseed.witness";
+        NSString *slot = [root stringByAppendingPathComponent:[bundle stringByAppendingString:@".ShipIt"]];
+        NSURL *next = Bundle(slot, @"next/source.app");
+        NSString *statePath = [slot stringByAppendingPathComponent:@"ShipItState.plist"];
+        NSDictionary *request = @{@"bundleIdentifier":bundle, @"binding":Binding(), @"updateBundleURL":next.absoluteString,
+            @"targetBundleURL":target.absoluteString, @"useUpdateBundleName":@YES, @"installationAuthorized":@NO, @"launchAfterInstallation":@NO};
+        NSData *requestBytes = [NSJSONSerialization dataWithJSONObject:request options:0 error:NULL];
+        Check([requestBytes writeToFile:statePath atomically:YES], "write the original ungranted request");
+        NSString *cleanup = [root stringByAppendingPathComponent:@"cleanup-store"];
+        Check([NSFileManager.defaultManager createDirectoryAtPath:cleanup withIntermediateDirectories:NO
+            attributes:@{NSFilePosixPermissions:@0700} error:NULL] && SSCleanupOpenDirectory(cleanup, NULL), "open the cleanup journal");
         NSString *nextStore = [root stringByAppendingPathComponent:@"next-store"];
         Check([NSFileManager.defaultManager createDirectoryAtPath:nextStore withIntermediateDirectories:NO
             attributes:@{NSFilePosixPermissions:@0700} error:NULL], "create independent preparation store");
+        NSString *sourceParent = next.path.stringByDeletingLastPathComponent;
+        AddACL(sourceParent, @"everyone allow write,file_inherit");
+        NSString *inherited = [sourceParent stringByAppendingPathComponent:@"inheritance-control"];
+        Check([@"fixture" writeToFile:inherited atomically:NO encoding:NSUTF8StringEncoding error:NULL] && !ReceiptHasNoACL(inherited),
+            "ordinary file creation inherits the publisher's writable ACL");
         candidate = Prepare(nextStore, next, target);
         Check(chmod(directory.fileSystemRepresentation, 0700) == 0 &&
             !SSPreparationWatch(next, target, Binding(), candidate, directory, &failure) && failure.code == EPERM &&
@@ -132,6 +163,47 @@ int main(int argc, const char **argv) {
         Check(SSPreparationRecoverFailure(next, target, Binding(), &code, NULL) == SSPreparationFailureRestored && code == EPERM,
             "endpoint failure is durable in the original bound journal");
         SSPreparationClose();
+        NSDictionary *denial = Acknowledgement(next);
+        NSDictionary *failed = [NSPropertyListSerialization propertyListWithData:denial[@"data"] options:0 format:NULL error:NULL];
+        Check([failed[@"ownerFailure"][@"state"][@"sha256"] isEqual:SSObservationDigest(requestBytes)] &&
+            [failed[@"code"] isEqual:@(EPERM)], "owner binds the original non-cancellation failure to the exact ungranted state");
+        Check(SSPreparationOpenDirectory(nextStore, NULL) &&
+            SSPreparationFinishFailure(next, target, Binding(), NO, nil, nil, NULL) && [denial isEqual:Acknowledgement(next)],
+            "reopened journal reuses the original denial inode and bytes");
+        NSString *denialPath = [sourceParent stringByAppendingPathComponent:@".scholarseed-prepare.plist"];
+        Check(ReceiptHasNoACL(denialPath), "owner denial is created without an inherited access grant");
+        AddACL(denialPath, @"everyone allow write");
+        Check(!ReceiptHasNoACL(denialPath) && SSPreparationFinishFailure(next, target, Binding(), NO, nil, nil, NULL) &&
+            ReceiptHasNoACL(denialPath) && ![denial[@"snapshot"][@"identity"] isEqual:Acknowledgement(next)[@"snapshot"][@"identity"]],
+            "an altered ACL rejects the pinned inode and the journal owner publishes a newly protected receipt");
+        Check(!SSReadinessRemoveForRequest(next, Binding(), NULL) && !SSReadinessPublishBound(next, target, Binding(), YES, 0, NULL),
+            "a terminally failed request cannot reuse its own receipt as a grant");
+        Check(!SSPreparationFinishFailure(next, target, Binding(), YES, ^{ return NO; }, ^{ return YES; }, NULL),
+            "later authorization cannot relaunch the terminally failed request");
+        Check([requestBytes writeToFile:statePath atomically:YES] && !SSPreparationFinishFailure(next, target, Binding(), NO, nil, nil, NULL),
+            "identical request bytes in a new inode cannot receive another owner denial");
+        NSMutableDictionary *granted = [request mutableCopy];
+        granted[@"installationAuthorized"] = @YES;
+        granted[@"launchAfterInstallation"] = @YES;
+        Check([[NSJSONSerialization dataWithJSONObject:granted options:0 error:NULL] writeToFile:statePath atomically:YES] &&
+            !SSPreparationFinishFailure(next, target, Binding(), NO, nil, nil, NULL), "granted state cannot reuse the owner denial");
+        NSURL *fresh = Bundle(slot, @"fresh/source.app");
+        NSMutableDictionary *freshBinding = [Binding() mutableCopy], *freshRequest = [request mutableCopy];
+        freshBinding[@"requestId"] = [@"c" stringByPaddingToLength:64 withString:@"c" startingAtIndex:0];
+        freshRequest[@"binding"] = freshBinding;
+        freshRequest[@"updateBundleURL"] = fresh.absoluteString;
+        NSData *freshBytes = [NSJSONSerialization dataWithJSONObject:freshRequest options:0 error:NULL];
+        Check([freshBytes writeToFile:statePath atomically:YES], "publish a fresh request");
+        NSURL *freshCandidate = SSPreparationCopy(fresh, target, freshBinding, NULL);
+        failure = nil;
+        Check(freshCandidate && !SSPreparationWatch(fresh, target, freshBinding, freshCandidate, directory, &failure) &&
+            failure.code == EPERM, "fresh request after terminal failure is independently prepared");
+        NSDictionary *freshAck = [NSPropertyListSerialization propertyListWithData:Acknowledgement(fresh)[@"data"] options:0 format:NULL error:NULL];
+        Check([freshAck[@"binding"] isEqual:freshBinding] &&
+            [freshAck[@"ownerFailure"][@"state"][@"sha256"] isEqual:SSObservationDigest(freshBytes)] &&
+            ![freshAck[@"ownerFailure"] isEqual:failed[@"ownerFailure"]], "a later failure cannot reuse the earlier denial");
+        SSPreparationClose();
+        SSCleanupClose();
         NSURL *legacy = Bundle(root, @"legacy/source.app");
         NSString *legacyStore = [root stringByAppendingPathComponent:@"legacy-store"];
         Check([NSFileManager.defaultManager createDirectoryAtPath:legacyStore withIntermediateDirectories:NO

@@ -87,17 +87,16 @@ static SSSuccessorUpdater *SSSuccessors[2];
 @interface SQRLUpdater (SSSuccessorFactory) <SSSuccessorFactory>
 @end
 
-@implementation SQRLUpdater (SSSuccessorFactory)
-+ (id<SSSuccessor>)ss_prepareSuccessor:(NSURL *)feed alternate:(BOOL)alternate
-                            completion:(void (^)(NSError *))completion {
+static id<SSSuccessor> SSPrepareFeed(NSURL *feed, BOOL alternate, BOOL interactive, void (^completion)(NSError *)) {
   if (!NSThread.isMainThread || !completion || SSSuccessors[alternate]) return nil;
-  // Accept only the capability URL emitted by squirrelFeed. The new request
-  // has no interaction header, so background preparation cannot elevate.
+  // Accept only the capability URL emitted by squirrelFeed.
   NSString *address = feed.absoluteString;
   if (!address.length || [address rangeOfString:@"^http://127\\.0\\.0\\.1:[1-9][0-9]{0,4}/[a-f0-9]{64}/feed$"
                                   options:NSRegularExpressionSearch].length != address.length ||
       feed.port.unsignedIntegerValue > UINT16_MAX) return nil;
-  SSSuccessorUpdater *updater = [[SSSuccessorUpdater alloc] initWithUpdateRequest:[NSURLRequest requestWithURL:feed]];
+  NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:feed];
+  if (interactive) [request setValue:SSUpdateInteractionAllowed forHTTPHeaderField:SSUpdateInteractionHeader];
+  SSSuccessorUpdater *updater = [[SSSuccessorUpdater alloc] initWithUpdateRequest:[request copy]];
   if (!updater) return nil;
   updater.alternate = alternate;
   updater.completion = completion;
@@ -105,5 +104,15 @@ static SSSuccessorUpdater *SSSuccessors[2];
   SSSuccessors[alternate] = updater;
   dispatch_async(dispatch_get_main_queue(), ^{ [updater beginCheck]; });
   return updater;
+}
+
+@implementation SQRLUpdater (SSSuccessorFactory)
++ (id<SSSuccessor>)ss_prepareSuccessor:(NSURL *)feed alternate:(BOOL)alternate
+                            completion:(void (^)(NSError *))completion {
+  return SSPrepareFeed(feed, alternate, NO, completion);
+}
++ (id<SSSuccessor>)ss_prepareInteractiveSuccessor:(NSURL *)feed alternate:(BOOL)alternate
+                                       completion:(void (^)(NSError *))completion {
+  return SSPrepareFeed(feed, alternate, YES, completion);
 }
 @end

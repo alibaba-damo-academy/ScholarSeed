@@ -216,6 +216,7 @@ for (const outcome of [
   'renew',
   'expired',
   'refused',
+  'recorded-rejection',
   'cancelled',
   'helper-exited',
   'worker-exited-before-authorization',
@@ -230,6 +231,7 @@ for (const outcome of [
     const initializationError = new Error('helper failed before ready')
     const logs: string[] = []
     const commands: string[] = []
+    let admitted = false
     const controller = new AbortController()
     const child = Object.assign(new EventEmitter(), {
       stdout: new PassThrough(),
@@ -241,6 +243,7 @@ for (const outcome of [
     child.stdin = new Writable({
       write(chunk, _encoding, callback) {
         const { command } = JSON.parse(chunk.toString())
+        if (command === 'commit') assert.ok(admitted)
         commands.push(command)
         queueMicrotask(() => {
           if (outcome === 'worker-exited-before-authorization') child.emit('close', 1, null)
@@ -323,6 +326,7 @@ for (const outcome of [
       return
     }
     const transfer = await preparation
+    await assert.rejects(transfer.start(), /requires final installation authorization/)
     let requests = 0
     let enter!: () => void
     let release!: () => void
@@ -332,17 +336,29 @@ for (const outcome of [
     const waiting = new Promise<void>((resolve) => {
       release = resolve
     })
-    const pending = transfer.start(async () => {
-      requests++
-      assert.deepEqual(commands, ['start'])
-      enter()
-      await waiting
-      if (outcome === 'refused') throw new Error('withdrawn')
-      return () => {
-        if (outcome === 'expired' || (outcome === 'renew' && requests === 1))
-          throw new ActivationExpired()
+    const pending = transfer.start(
+      async () => {
+        requests++
+        assert.deepEqual(commands, ['start'])
+        enter()
+        await waiting
+        if (outcome === 'refused') throw new Error('withdrawn')
+        return () => {
+          assert.ok(admitted)
+          if (outcome === 'expired' || (outcome === 'renew' && requests === 1))
+            throw new ActivationExpired()
+        }
+      },
+      (commit) => {
+        if (outcome === 'recorded-rejection') throw new Error('recorded rejection')
+        admitted = true
+        try {
+          commit()
+        } finally {
+          admitted = false
+        }
       }
-    })
+    )
     if (outcome === 'worker-exited-before-authorization') {
       await assert.rejects(pending, /handoff exited/)
       await assert.rejects(transfer.close(), /exit is unconfirmed/)

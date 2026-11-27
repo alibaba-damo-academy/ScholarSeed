@@ -308,16 +308,44 @@ contract('retry needs terminal publication and an idle ShipIt while the restored
 
 contract('shipped repair library exposes no process-scope or fault-injection controls', (context) => {
   assert.deepEqual(Object.getOwnPropertyNames(production), [
-    'open', 'observedLaunch', 'privilegedPreparation', 'abandonPreparation', 'prepareSuccessor', 'installSuccessor', 'disposeSuccessor',
+    'open', 'observedLaunch', 'rootFailureReceipt', 'privilegedPreparation', 'abandonPreparation', 'prepareSuccessor', 'prepareInteractiveSuccessor', 'installSuccessor', 'disposeSuccessor',
   ])
   assert.throws(() => production.abandonPreparation('{}'), { code: 'ERR_TERMINAL_ARGUMENT' })
   assert.equal(production.privilegedPreparation('{}'), false)
+  assert.equal(production.rootFailureReceipt(-1), false)
+  assert.equal(production.rootFailureReceipt(1.5), false)
   assert.notEqual(fs.realpathSync(library), fs.realpathSync(fixtureLibrary))
   assert.notEqual(path.dirname(fs.realpathSync(library)), path.dirname(fs.realpathSync(fixtureLibrary)))
   const current = fixture(context)
   for (const extra of [{ processScope: [] }, { mappingDenials: 0 }]) {
     assert.throws(() => qualify({ ...current.config, ...extra }, production),
       (error) => error.code === 'ERR_TERMINAL_ARGUMENT')
+  }
+})
+
+contract('interactive successor requires its own framework selector and stays unready until completion', () => {
+  const url = `http://127.0.0.1:1/${'a'.repeat(64)}/feed`
+  const callback = () => assert.fail('Unexpected completion')
+  const legacy = process.env.SCHOLARSEED_FIXTURE_LEGACY_SUCCESSOR
+  try {
+    process.env.SCHOLARSEED_FIXTURE_LEGACY_SUCCESSOR = '1'
+    assert.throws(() => repair.prepareInteractiveSuccessor(url, true, callback), {
+      code: 'ERR_UPDATE_SUCCESSOR', message: 'The running Squirrel framework does not support another update candidate',
+    })
+    delete process.env.SCHOLARSEED_FIXTURE_LEGACY_SUCCESSOR
+    for (const alternate of [false, true]) {
+      const handle = repair.prepareInteractiveSuccessor(url, alternate, callback)
+      try {
+        assert.throws(() => repair.installSuccessor(handle), {
+          code: 'ERR_UPDATE_SUCCESSOR', message: 'Update candidate is not ready',
+        })
+      } finally {
+        repair.disposeSuccessor(handle)
+      }
+    }
+  } finally {
+    if (legacy === undefined) delete process.env.SCHOLARSEED_FIXTURE_LEGACY_SUCCESSOR
+    else process.env.SCHOLARSEED_FIXTURE_LEGACY_SUCCESSOR = legacy
   }
 })
 
@@ -355,6 +383,7 @@ contract('update handles reject unknown requests and an unavailable Electron fra
   assert.throws(() => production.prepareSuccessor(url, 'next', () => {}), refused)
   assert.throws(() => production.prepareSuccessor(url, true, null), refused)
   assert.throws(() => production.prepareSuccessor(url, true, () => assert.fail()), refused)
+  assert.throws(() => production.prepareInteractiveSuccessor(url, true, () => assert.fail()), refused)
   assert.throws(() => repair.prepareSuccessor(url, false, () => assert.fail()), {
     code: 'ERR_UPDATE_SUCCESSOR', message: 'Native update operation failed',
   })

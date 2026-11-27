@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events'
-import type { SquirrelUpdater } from './squirrel.ts'
+import { SQUIRREL_INTERACTION_HEADER, type SquirrelUpdater } from './squirrel.ts'
 
 export interface SuccessorBridge {
   prepareSuccessor(
@@ -7,6 +7,7 @@ export interface SuccessorBridge {
     alternate: boolean,
     callback: (error: string | null) => void
   ): number
+  prepareInteractiveSuccessor?: SuccessorBridge['prepareSuccessor']
   installSuccessor(handle: number): void
   disposeSuccessor(handle: number): void
 }
@@ -22,13 +23,21 @@ export class SuccessorUpdater
 
   constructor(
     private readonly bridge: SuccessorBridge,
-    private readonly alternate: boolean
+    private readonly alternate: boolean,
+    private readonly interactive = false
   ) {
     super()
   }
 
   setFeedURL({ url, headers }: Parameters<SquirrelUpdater['setFeedURL']>[0]): void {
-    if (headers !== undefined)
+    if (this.interactive) {
+      if (
+        !headers ||
+        Object.keys(headers).length !== 1 ||
+        headers[SQUIRREL_INTERACTION_HEADER] !== '1'
+      )
+        throw new Error('Interactive successor requires explicit preparation')
+    } else if (headers !== undefined)
       throw new Error('Successor preparation does not support feed headers')
     this.url = url
   }
@@ -36,7 +45,11 @@ export class SuccessorUpdater
   checkForUpdates(): void {
     if (!this.url || this.detached || this.handle !== undefined)
       throw new Error('Successor preparation unavailable')
-    this.handle = this.bridge.prepareSuccessor(this.url, this.alternate, (error) => {
+    const prepare = this.interactive
+      ? this.bridge.prepareInteractiveSuccessor
+      : this.bridge.prepareSuccessor
+    if (!prepare) throw new Error('Successor preparation unavailable')
+    this.handle = prepare.call(this.bridge, this.url, this.alternate, (error) => {
       if (this.detached) return
       if (error !== null) this.emit('error', new Error(error))
       else this.emit('update-downloaded')

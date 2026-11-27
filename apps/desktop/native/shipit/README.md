@@ -94,15 +94,23 @@ writable installation and never requests administrator interaction.
 The selected request in `squirrel.json` identifies the matching staged metadata
 in `ready.json` or `ready.next.json`. Desktop changes that selection under the
 handoff lock only after binding the newer native readiness receipt to the same
-installed app. If a download, copy or check fails, the earlier selection can
-still be installed. Restart claims the selected request before asynchronous
+installed app. If a download, copy or check fails, the earlier selection stays
+in place. It can be installed while it remains eligible. Restart claims the selected request before asynchronous
 authorization and shutdown. Only its ShipIt receives installation authorization.
 The selected helper performs the usual final signature check and recovery.
 
 等待重启期间，桌面端继续检查当前渠道。开启自动下载后，新版本在另一套 ShipIt
 目录和助手中静默准备。两个版本各自保留绑定来源、准备记录和私有副本。新版本取得
-原生就绪凭据后，客户端才在交接锁内切换。下载、复制、校验失败或需要管理员交互时，
-原版本仍可重启安装。点击确认会先锁定当时已就绪的版本，再执行在线授权、退出和最终验签。
+原生就绪凭据后，客户端才在交接锁内切换。后台下载、复制或校验失败，以及准备需要管理员权限时，
+客户端保留原候选。它仍有资格时可确认重启安装。点击确认会先锁定对应安装包，再执行在线授权、退出和最终验签。
+
+After a retained candidate is withdrawn, an explicit replacement action can use
+the interactive successor factory on the other slot. This factory sets the same
+preparation interaction header as a manual primary update. The background
+factory always creates a request without that header. An older framework must
+expose the interactive selector before Desktop can request this operation.
+Both factories use the selected slot's native request, helper and readiness
+checks, with installation authorization acquired separately.
 
 The small source-parent readiness acknowledgement is readable by the initiating
 user even when ShipIt runs privileged. For an interactive privileged update,
@@ -536,6 +544,20 @@ and the restored target. A present invalid acknowledgement still refuses.
 Standalone terminal inspection requires the acknowledgement. The restored
 Desktop may be running, while the observer still checks for ShipIt in the
 installed, original source and privately prepared application trees.
+
+For an ungranted privileged preparation, a witness startup failure can also
+produce an owner-qualified denial. ShipIt holds the private Preparation and
+Cleanup locks, verifies the terminal publication and restored target, and checks
+that its rollback store and cleanup journal are idle. It binds the denial to the
+original ungranted request bytes, inode, change time, slot and both bundles'
+physical identities, including Contents. Reopening the same journal preserves
+the published receipt. ShipIt disables ACL inheritance when it creates the receipt.
+Desktop pins the inode and checks through its open descriptor that it is a
+root-owned, single-link file with mode 0644 and no extended ACL. It then
+rechecks the request, directories and absence of ShipIt under the handoff lock.
+This permits a fresh preparation after the privileged helper exits. Installation
+still requires the new request's own authorization. A legacy notification does
+not carry this proof.
 
 While the failed record remains current, its same-source request cannot resume an
 old installation. An independently authorized new source may advance preparation;

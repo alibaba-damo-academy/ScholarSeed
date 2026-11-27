@@ -109,6 +109,11 @@ static void CheckSlots(NSString *root, SQRLShipItRequest *request) {
   assert(![SQRLUpdater ss_prepareSuccessor:[NSURL URLWithString:@"file:///tmp/feed"] alternate:YES completion:failed]);
   SQRLUpdater<SSSuccessor> *next = (id)[SQRLUpdater ss_prepareSuccessor:feed alternate:YES completion:failed];
   assert(next && ![next ss_installSuccessor:NULL]);
+  NSUInteger before = Submissions;
+  NSError *interactionError = nil;
+  assert(![[next launchShipItWithRequiredPrivilege:YES] waitUntilCompleted:&interactionError]);
+  assert(interactionError.code == EACCES && Submissions == before);
+  assert(![SQRLUpdater ss_prepareInteractiveSuccessor:feed alternate:YES completion:failed]);
   assert(![SQRLUpdater ss_prepareSuccessor:feed alternate:YES completion:failed]);
   SQRLUpdater *primary = [SQRLUpdater alloc];
   NSURL *primaryState = [[primary shipItStateURL] first];
@@ -148,8 +153,11 @@ static void CheckSlots(NSString *root, SQRLShipItRequest *request) {
     bundleIdentifier:request.bundleIdentifier launchAfterInstallation:NO useUpdateBundleName:YES binding:binding installationAuthorized:NO];
   assert([[successor writeUsingURL:[RACSignal return:nextState]] waitUntilCompleted:NULL]);
   assert(SSReadinessPublishBound(source, request.targetBundleURL, binding, YES, 0, NULL));
-  SQRLUpdater<SSSuccessor> *winner = (id)[SQRLUpdater ss_prepareSuccessor:feed alternate:YES completion:failed];
-  assert(winner);
+  SQRLUpdater<SSSuccessor> *winner = (id)[SQRLUpdater ss_prepareInteractiveSuccessor:feed alternate:YES completion:failed];
+  assert(winner && [[[winner ss_launcherClass] shipItJobLabel] isEqual:@"fixture.slots.ShipIt.next"]);
+  assert(![SQRLUpdater ss_prepareSuccessor:feed alternate:YES completion:failed]);
+  assert([[winner launchShipItWithRequiredPrivilege:YES] waitUntilCompleted:NULL] && LastSubmissionPrivileged && Submissions == before + 1);
+  assert(![[[SQRLShipItRequest readUsingURL:[RACSignal return:nextState]] first] installationAuthorized]);
   [winner setValue:request forKey:@"scholarseedRequest"];
   assert(![[winner ss_authorizeRelaunch] waitUntilCompleted:NULL]);
   [winner setValue:successor forKey:@"scholarseedRequest"];

@@ -19,8 +19,18 @@
 - (void)ss_disposeSuccessor {}
 @end
 
+@interface SSFixtureInteractiveSuccessor : SSFixtureSuccessor
+@end
+@implementation SSFixtureInteractiveSuccessor
++ (id<SSSuccessor>)ss_prepareInteractiveSuccessor:(NSURL *)feed alternate:(BOOL)alternate completion:(void (^)(NSError *))completion {
+  // The legacy fixture throws on the primary slot. Distinguish actual selector dispatch.
+  return [self new];
+}
+@end
+
 static Class FixtureClassFromString(NSString *name) {
-  return [name isEqualToString:@"SQRLUpdater"] ? SSFixtureSuccessor.class : NSClassFromString(name);
+  if (![name isEqualToString:@"SQRLUpdater"]) return NSClassFromString(name);
+  return getenv("SCHOLARSEED_FIXTURE_LEGACY_SUCCESSOR") ? SSFixtureSuccessor.class : SSFixtureInteractiveSuccessor.class;
 }
 
 static NSArray<NSNumber *> *SSFixtureChildren;

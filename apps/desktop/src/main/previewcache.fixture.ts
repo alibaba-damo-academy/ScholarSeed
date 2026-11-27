@@ -18,6 +18,7 @@ import { dirname, join } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import type test from 'node:test'
 import ts from 'typescript'
+import type { LatestVersionMeta } from '../updates.ts'
 import type { discardPreviewPreparation } from './updater.ts'
 import { reclaimMacComponentCache, type MacCacheNative } from './maccomponentcache.ts'
 import { planUpdatePrune, stagedInstallerName, updateArtifactKind } from './staging.ts'
@@ -66,6 +67,17 @@ export function setupPreviewCache(
   if (!base) t.after(() => rmSync(root, { recursive: true, force: true }))
   const stateRoot = join(root, 'state')
   mkdirSync(stateRoot, { recursive: true })
+  const retained: LatestVersionMeta = {
+    id: 'withdrawn',
+    version: '0.3.0',
+    build_number: '202610200001',
+    channel: 'preview',
+    product_id: 'scholarseed',
+    bundle_id: 'com.scholarseed.desktop',
+    arch_type: 'darwin-arm64',
+    sha512: 'a'.repeat(128),
+    file_size: 1,
+  }
   let cleared = 0
   const exports = {} as {
     cache: () => string
@@ -108,6 +120,13 @@ export function setupPreviewCache(
       planUpdatePrune,
       previewUpdatesEnabled: () => preview,
       macHandoffCommitted: () => handoff,
+      readRetainedMacPreparation: (expected: LatestVersionMeta) =>
+        handoff && expected.id === retained.id && expected.sha512 === retained.sha512
+          ? { meta: retained }
+          : null,
+      squirrelHandoffPath: () => join(stateRoot, 'native-handoff.json'),
+      readSquirrelHandoff: (path: string) =>
+        existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null,
       validatedPreviewCandidates: new Map(),
       updateStateDirectory: () => stateRoot,
       systemCacheDir: () => join(root, 'cache'),
@@ -136,9 +155,11 @@ export function setupPreviewCache(
     cache,
     state,
     partial,
+    retained,
     ready: exports.ready(),
     cleared: () => cleared,
-    discard: () => exports.discardPreviewPreparation(() => {}),
+    discard: (retained?: Parameters<typeof discardPreviewPreparation>[1]) =>
+      exports.discardPreviewPreparation(() => {}, retained),
     pruneInactive: exports.pruneInactive,
     ensureSpace: exports.ensureSpace,
   }

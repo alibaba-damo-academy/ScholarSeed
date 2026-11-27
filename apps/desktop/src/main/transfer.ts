@@ -6,7 +6,11 @@ import { copyFile, mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, relative, isAbsolute } from 'node:path'
 import { createInterface } from 'node:readline'
 import { ComponentDiagnostics, ComponentTimer, COMPONENT_TIMING } from './timing.ts'
-import { commitWithActivation, type HandoffAuthorization } from './update-authorization.ts'
+import {
+  commitWithActivation,
+  type HandoffAdmission,
+  type HandoffAuthorization,
+} from './update-authorization.ts'
 import updateTimeouts from '../../updater/handoff/timeouts.json' with { type: 'json' }
 
 const POLICY = Object.freeze({
@@ -95,7 +99,7 @@ export interface WindowsTransfer {
   readonly principalSid: string | undefined
   readonly runtimeReady: boolean | undefined
   /** Acquire a fresh grant after native preparation, immediately before commit. */
-  start(authorize?: HandoffAuthorization): Promise<void>
+  start(authorize?: HandoffAuthorization, admit?: HandoffAdmission): Promise<void>
   /** Only releases a handoff that has not been committed. */
   close(): Promise<void>
 }
@@ -369,8 +373,10 @@ export async function prepareWindowsTransfer(options: TransferOptions): Promise<
     get principalSid() {
       return principalSid
     },
-    async start(authorize = async () => () => {}) {
+    async start(authorize, admit) {
       if (closed || committed) throw new Error('Windows handoff is no longer available')
+      if (options.operation === 'apply' && (!authorize || !admit))
+        throw new Error('Windows update requires final installation authorization')
       options.signal?.throwIfAborted()
       end = timing.start(COMPONENT_TIMING.authorize)
       startSent = true
@@ -379,17 +385,21 @@ export async function prepareWindowsTransfer(options: TransferOptions): Promise<
       end()
       options.signal?.throwIfAborted()
       let committedCommand: Promise<void> | undefined
-      await commitWithActivation(authorize, (guard) => {
-        options.signal?.throwIfAborted()
-        if (closed || committed) throw new Error('Windows handoff is no longer available')
-        events.assertOpen()
-        guard()
-        // Once commit is sent, the coordinator owns recovery/restart. A lost ACK
-        // must never start a second backend while the privileged updater is alive.
-        committed = true
-        detach()
-        end = timing.start(COMPONENT_TIMING.commit)
-        committedCommand = command(child, 'commit')
+      await commitWithActivation(authorize ?? (async () => () => {}), (guard) => {
+        const commit = () => {
+          options.signal?.throwIfAborted()
+          if (closed || committed) throw new Error('Windows handoff is no longer available')
+          events.assertOpen()
+          guard()
+          // Once commit is sent, the coordinator owns recovery/restart. A lost ACK
+          // must never start a second backend while the privileged updater is alive.
+          committed = true
+          detach()
+          end = timing.start(COMPONENT_TIMING.commit)
+          committedCommand = command(child, 'commit')
+        }
+        if (admit) admit(commit)
+        else commit()
       })
       let acknowledgement: ReturnType<typeof setTimeout> | undefined
       try {

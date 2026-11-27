@@ -918,24 +918,33 @@ const updateChecks = new UpdateChecks(async () => {
     !updateRestartRequested &&
     !updateInstallationInProgress &&
     !macMaintenanceUncertain &&
-    !updater.macHandoffCommitted() &&
     !updateHandoffBlocked(currentUpdateSnapshot().errorFallback)
   ) {
-    const candidate = currentUpdateSnapshot().candidate
-    if (
-      !result.has_update ||
-      (candidate &&
-        (!updater.previewCandidateAllowed(candidate, pushLog) ||
-          (result.latest &&
-            candidate.id !== result.latest.id &&
-            isNewerRelease(
-              { version: candidate.version, buildNumber: candidate.build_number },
-              { version: result.latest.version, buildNumber: result.latest.build_number }
-            ) !== true)))
-    ) {
+    const snapshot = currentUpdateSnapshot()
+    const candidate = snapshot.candidate
+    const committed = updater.macHandoffCommitted()
+    const withdrawn =
+      committed &&
+      snapshot.phase === 'ready' &&
+      candidate &&
+      !updatePreparation.running &&
+      updater.isUpdateRejected(candidate) &&
+      updater.readRetainedMacPreparation(candidate)
+    const obsolete =
+      !committed &&
+      (!result.has_update ||
+        (candidate &&
+          (!updater.previewCandidateAllowed(candidate, pushLog) ||
+            (result.latest &&
+              candidate.id !== result.latest.id &&
+              isNewerRelease(
+                { version: candidate.version, buildNumber: candidate.build_number },
+                { version: result.latest.version, buildNumber: result.latest.build_number }
+              ) !== true))))
+    if (withdrawn || obsolete) {
       previewPolicyChanging = true
       try {
-        await resetPreviewCandidates()
+        await resetPreviewCandidates(withdrawn ? withdrawn.meta : undefined)
       } finally {
         previewPolicyChanging = false
       }
@@ -951,7 +960,7 @@ function requirePreviewSender(event: Electron.IpcMainInvokeEvent): void {
     throw new Error('Invalid preview policy sender')
 }
 
-function requirePreviewPolicyChange(): void {
+function requirePreviewPolicyChange(): LatestVersionMeta | undefined {
   requireDesktopWorkbench()
   if (!updater.previewUpdatesEnabled(pushLog))
     throw new Error('Preview update controls are unavailable')
@@ -961,30 +970,35 @@ function requirePreviewPolicyChange(): void {
     updateInstallationInProgress ||
     updateRestartRequested ||
     macMaintenanceUncertain ||
-    updater.macHandoffCommitted() ||
     updateHandoffBlocked(currentUpdateSnapshot().errorFallback)
   )
     throw new Error('Update installation is busy')
+  if (updater.macHandoffCommitted()) {
+    const owner = updater.readRetainedMacPreparation()
+    if (!owner || !updater.isUpdateRejected(owner.meta))
+      throw new Error('Update installation is busy')
+    return owner.meta
+  }
 }
 
-async function resetPreviewCandidates(): Promise<void> {
+async function resetPreviewCandidates(retained?: LatestVersionMeta): Promise<void> {
   await updatePreparation.reset()
   if (windowsPrepared) await windowsPrepared.update.close()
   windowsPrepared = null
-  updater.discardPreviewPreparation(pushLog)
+  updater.discardPreviewPreparation(pushLog, retained)
   latestUpdateCandidate = null
   lastPreparationDeferral = null
   publishUpdateSnapshot({ phase: 'idle', currentVersion: app.getVersion() })
 }
 
 async function changePreviewPolicy(next: PreviewUpdatePolicy): Promise<PreviewUpdatePolicy> {
-  requirePreviewPolicyChange()
+  const retained = requirePreviewPolicyChange()
   previewPolicyChanging = true
   try {
     // Persist intent before draining old work. A crash can never restore its old permission.
     updater.writePreviewUpdatePolicy(next, pushLog)
     updateChecks.invalidate()
-    await resetPreviewCandidates()
+    await resetPreviewCandidates(retained)
     if (next.target) {
       try {
         await updater.validateListedCandidate(next.target, 'selection', pushLog)
@@ -1327,21 +1341,24 @@ async function installWindowsPreparedUpdate(): Promise<StartUpdateResult> {
     await receipt.update.verify(controller.signal)
     assertWindowsInstallationIdle()
     controller.signal.throwIfAborted()
-    await receipt.update.apply(async () => {
-      controller.signal.throwIfAborted()
-      assertWindowsInstallationIdle()
-      const authorize = await retryUpdate(
-        () => updater.authorizeActivation(receipt.candidate, pushLog, controller.signal),
-        controller.signal
-      )
-      return () => {
+    await receipt.update.apply(
+      async () => {
         controller.signal.throwIfAborted()
-        if (windowsPrepared !== receipt || backend !== null || desktopHandoff.isBusy())
-          throw new Error('Workbench changed before Windows update')
         assertWindowsInstallationIdle()
-        authorize()
-      }
-    })
+        const authorize = await retryUpdate(
+          () => updater.authorizeActivation(receipt.candidate, pushLog, controller.signal),
+          controller.signal
+        )
+        return () => {
+          controller.signal.throwIfAborted()
+          if (windowsPrepared !== receipt || backend !== null || desktopHandoff.isBusy())
+            throw new Error('Workbench changed before Windows update')
+          assertWindowsInstallationIdle()
+          authorize()
+        }
+      },
+      (commit) => updater.commitInstallableCandidate(receipt.candidate, commit, pushLog)
+    )
     windowsPrepared = null
     updateRestartRequested = true
     publishUpdateSnapshot({
@@ -1366,9 +1383,9 @@ async function installWindowsPreparedUpdate(): Promise<StartUpdateResult> {
       recoveryFailed = true
     }
     candidateChanged = error instanceof updater.ActivationCandidateChanged
-    if (candidateChanged && receipt) {
+    if (error instanceof updater.ActivationCandidateChanged && receipt) {
       try {
-        await updater.discardRejectedUpdate(receipt.candidate, pushLog)
+        await updater.discardRejectedUpdate(receipt.candidate, pushLog, error)
       } catch (recovery) {
         recoveryFailed = true
         pushLog(`[update] candidate revocation failed: ${String(recovery)}\n`)
@@ -1476,14 +1493,19 @@ const updatePreparation = new UpdatePreparation(
         snapshot.phase === 'ready' ? snapshot.candidate : updater.readRetainedMacPreparation()?.meta
     }
     const retainedCandidate =
-      activeCandidate && activeCandidate.id !== candidate.id ? activeCandidate : undefined
+      activeCandidate && !samePreviewArtifact(activeCandidate, candidate)
+        ? activeCandidate
+        : undefined
     let windowsStage: WindowsPreparationStage | 'preview-candidate' = 'preview-candidate'
     let errorOrigin: 'download' | 'preparation' = windows ? 'preparation' : 'download'
     const progress = (next: UpdateProgress): void => {
       if (next.phase === 'preparing') errorOrigin = 'preparation'
       if (isCurrent()) publishUpdateProgress(next)
     }
-    const publishMacReady = (ready: LatestVersionMeta, readyOrigin?: string): true => {
+    const publishMacReady = (
+      ready: LatestVersionMeta,
+      readyOrigin?: UpdateSnapshot['readyOrigin']
+    ): true => {
       record('finish', 'ready')
       publishUpdateSnapshot({
         ...currentUpdateSnapshot(),
@@ -1580,7 +1602,8 @@ const updatePreparation = new UpdatePreparation(
           () => {},
           pushLog,
           signal,
-          canPromote
+          canPromote,
+          attempt.origin === 'manual'
         )
         if (!isCurrent()) return false
         if (!replacement.ok || !updater.macPreparationReady(candidate)) {
@@ -1596,7 +1619,12 @@ const updatePreparation = new UpdatePreparation(
           !updater.isUpdateRejected(retainedCandidate)
         return publishMacReady(
           candidate,
-          continued ? (previous.readyOrigin ?? retainedCandidate.id) : undefined
+          continued
+            ? (previous.readyOrigin ?? {
+                id: retainedCandidate.id,
+                sha512: retainedCandidate.sha512,
+              })
+            : undefined
         )
       }
       if (windows) {
@@ -1767,7 +1795,7 @@ const updatePreparation = new UpdatePreparation(
       if (isCurrent()) {
         if (error instanceof updater.ActivationCandidateChanged) {
           try {
-            await updater.discardRejectedUpdate(candidate, pushLog)
+            await updater.discardRejectedUpdate(candidate, pushLog, error)
           } catch (failure) {
             if (isCurrent())
               publishUpdateSnapshot({
@@ -4059,7 +4087,9 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
                   currentVersion: app.getVersion(),
                   candidate: retained.meta,
                   readyOrigin:
-                    current.candidate?.id === retained.meta.id ? current.readyOrigin : undefined,
+                    current.candidate && samePreviewArtifact(current.candidate, retained.meta)
+                      ? current.readyOrigin
+                      : undefined,
                 })
               } else if (current.candidate && current.phase !== 'ready') {
                 publishUpdateSnapshot({
@@ -4635,7 +4665,8 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
     async (
       _event,
       confirmedId: string,
-      followNativePromotion?: boolean
+      followNativePromotion: boolean,
+      confirmedSha512: string
     ): Promise<StartUpdateResult> => {
       requireDesktopWorkbench()
       const snapshot = currentUpdateSnapshot()
@@ -4654,12 +4685,14 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
       // Only an explicit latest-ready confirmation can follow a native promotion
       // between the renderer's final read and this synchronous restart claim.
       if (
-        confirmedId !== expectedId &&
+        !(confirmedId === expectedId && confirmedSha512 === candidate.sha512) &&
         !(
           followNativePromotion === true &&
           process.platform === MACOS_PLATFORM &&
           typeof confirmedId === 'string' &&
-          snapshot.readyOrigin === confirmedId
+          typeof confirmedSha512 === 'string' &&
+          snapshot.readyOrigin?.id === confirmedId &&
+          snapshot.readyOrigin.sha512 === confirmedSha512
         )
       )
         return { ok: false, error: updater.NO_STAGED_UPDATE }

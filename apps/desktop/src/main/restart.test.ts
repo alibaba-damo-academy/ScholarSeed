@@ -12,7 +12,7 @@ import { installationFailure } from './family.ts'
 import { updateInstallFailure } from './failure.ts'
 import { redactDiagnosticError } from './redaction.ts'
 import { retryUpdate, transientUpdateFailure, UpdateTransportError } from './retry.ts'
-import { captureDirectory, squirrelPreparedDevice } from './squirrel.ts'
+import { capturePreparedDirectory, squirrelPreparedDevice } from './squirrel.ts'
 import { preparedIdentity } from './prepared.ts'
 import { decideUpdateRecovery } from './recovery.ts'
 import { samePreviewArtifact } from './preview.ts'
@@ -23,6 +23,7 @@ import {
   ActivationCandidateChanged,
   ActivationExpired,
   commitWithActivation,
+  type HandoffAdmission,
   type HandoffAuthorization,
 } from './update-authorization.ts'
 import { WindowsHandoffCancelled, WindowsHandoffExitUnconfirmed } from './transfer.ts'
@@ -311,6 +312,7 @@ for (const outcome of [
   'restored-view',
   'reauthorized-owner',
   'replaced-rejected-owner',
+  'replaced-rejected-format',
   'failed',
   'exception',
   'receipt-lost',
@@ -319,10 +321,14 @@ for (const outcome of [
 ] as const) {
   test(`macOS prepares a successor while the active release remains restartable: ${outcome}`, async () => {
     const first = candidate('202610131000'),
-      next = candidate('202610131001')
+      next =
+        outcome === 'replaced-rejected-format'
+          ? { ...first, artifact_kind: 'macos-zip' as const, sha512: 'b'.repeat(128) }
+          : candidate('202610131001')
     let active = first
     let receiptLost = false
-    const replacesRejected = outcome === 'replaced-rejected-owner'
+    const replacesRejected =
+      outcome === 'replaced-rejected-owner' || outcome === 'replaced-rejected-format'
     const recovering = replacesRejected || outcome === 'reauthorized-owner'
     const chosen = outcome === 'reauthorized-owner' ? first : next
     let snapshot: UpdateSnapshot = recovering
@@ -377,20 +383,22 @@ for (const outcome of [
         validatePreviewCandidate: async () => {},
         macHandoffReady: () => true,
         isUpdateRejected: (release: LatestVersionMeta) =>
-          replacesRejected && release.id === first.id,
+          replacesRejected && samePreviewArtifact(release, first),
         readRetainedMacPreparation: () => (receiptLost ? null : { meta: active }),
         macPreparationReady: (release: LatestVersionMeta) =>
           !receiptLost &&
           release.id === active.id &&
-          !(replacesRejected && release.id === first.id),
+          !(replacesRejected && samePreviewArtifact(release, first)),
         prepareMacSuccessor: async (
           candidate: LatestVersionMeta,
           progress: (value: { phase: string }) => void,
           _log: unknown,
           signal: AbortSignal,
-          canPromote: () => boolean
+          canPromote: () => boolean,
+          manual: boolean
         ) => {
           assert.equal(candidate, next)
+          assert.equal(manual, outcome !== 'promoted')
           nativeSignal = signal
           promotionAllowed = canPromote
           progress({ phase: 'downloading' })
@@ -463,14 +471,23 @@ for (const outcome of [
     assert.equal(snapshot.phase, 'ready')
     assert.equal(snapshot.candidate?.id, expected.id)
     assert.equal(
-      snapshot.readyOrigin,
+      snapshot.readyOrigin?.id,
       expected === next && !replacesRejected ? first.id : undefined
+    )
+    assert.equal(
+      snapshot.readyOrigin?.sha512,
+      expected === next && !replacesRejected ? first.sha512 : undefined
     )
     assert.deepEqual(
       publications,
       outcome === 'restored-view'
         ? [first.id, next.id]
-        : ['promoted', 'replaced-rejected-owner', 'archive-limit'].includes(outcome)
+        : [
+              'promoted',
+              'replaced-rejected-owner',
+              'replaced-rejected-format',
+              'archive-limit',
+            ].includes(outcome)
           ? [next.id]
           : []
     )
@@ -525,7 +542,8 @@ for (const windows of [false, true]) {
       let install!: (
         _event: unknown,
         expectedId: string,
-        followNativePromotion?: boolean
+        followNativePromotion?: boolean,
+        digest?: string
       ) => Promise<{ ok: boolean }>
       let checks = 0,
         exits = 0
@@ -577,8 +595,8 @@ for (const windows of [false, true]) {
               assert.deepEqual(Array.from(args), ['--user-data-dir=C:/profile'])
             },
             verify: async () => {},
-            apply: async (authorize: HandoffAuthorization) =>
-              commitWithActivation(authorize, (guard) => guard()),
+            apply: async (authorize: HandoffAuthorization, admit: HandoffAdmission) =>
+              commitWithActivation(authorize, (guard) => admit(guard)),
             close: async () => {},
           },
         },
@@ -598,6 +616,7 @@ for (const windows of [false, true]) {
         updater: {
           ActivationCandidateChanged,
           isCurrentPreviewResult: () => true,
+          commitInstallableCandidate: (_value: LatestVersionMeta, commit: () => void) => commit(),
           NO_STAGED_UPDATE: 'no staged update',
           macHandoffCommitted: () => false,
           macHandoffReady: () => nativeReady,
@@ -651,7 +670,7 @@ for (const windows of [false, true]) {
       }
       runInNewContext(code, context)
       if (!windows) {
-        const blocked = install(null, first.id)
+        const blocked = install(null, first.id, false, first.sha512)
         assert.equal(
           context.updateInstallAbort,
           null,
@@ -667,11 +686,12 @@ for (const windows of [false, true]) {
       // cannot follow a promotion. A macOS latest-ready confirmation from this
       // uninterrupted native chain can, even if the IPC was sent before promotion.
       const origin = 'previously-ready'
-      snapshot = { ...snapshot, readyOrigin: origin }
+      snapshot = { ...snapshot, readyOrigin: { id: origin, sha512: first.sha512 } }
       assert.equal((await install(null, origin)).ok, false)
       assert.equal((await install(null, 'unrelated', true)).ok, false)
       if (windows) assert.equal((await install(null, origin, true)).ok, false)
-      const pending = install(null, windows ? first.id : origin, !windows)
+      assert.equal((await install(null, first.id, false, 'different-digest')).ok, false)
+      const pending = install(null, windows ? first.id : origin, !windows, first.sha512)
       assert.equal(checks, 0, 'restart must not reselect the latest release')
       runInNewContext('publishUpdateCheckResult({ has_update: true, latest: newer })', context)
       assert.equal(preparation.offer(newer), false)
@@ -822,7 +842,7 @@ for (const failure of [
             events.push(`verify${++verifies}`)
             if (failure === 'signature') throw new Error('invalid signature')
           },
-          apply: async (authorize: HandoffAuthorization) => {
+          apply: async (authorize: HandoffAuthorization, admit: HandoffAdmission) => {
             events.push('apply')
             if (
               [
@@ -837,7 +857,7 @@ for (const failure of [
             await Promise.resolve()
             if (failure === 'uac-cancelled') throw new WindowsHandoffCancelled()
             events.push('uac-authorized')
-            await commitWithActivation(authorize, (guard) => guard())
+            await commitWithActivation(authorize, (guard) => admit(guard))
           },
           close: async () => {
             events.push('close')
@@ -899,6 +919,10 @@ for (const failure of [
           assert.equal(value, selected)
           events.push('revoke')
           if (failure === 'conflict-revocation') throw new Error('disk unavailable')
+        },
+        commitInstallableCandidate: (value: LatestVersionMeta, commit: () => void) => {
+          assert.equal(value, selected)
+          commit()
         },
         authorizeActivation: async (value: LatestVersionMeta) => {
           assert.equal(value, selected)
@@ -1143,7 +1167,9 @@ for (const failure of [
     const updateEvents: Array<Record<string, unknown>> = []
     let install!: (
       _event: unknown,
-      expectedId: string
+      expectedId: string,
+      followNativePromotion: boolean,
+      digest: string
     ) => Promise<{ ok: boolean; cancelled?: boolean; errorFallback?: string }>
     const context = {
       macShutdownReady: false,
@@ -1322,8 +1348,8 @@ for (const failure of [
       const directory = realpathSync(mkdtempSync(join(tmpdir(), 'mac-handoff-retry-')))
       t.after(() => rmSync(directory, { recursive: true, force: true }))
       const path = join(directory, 'Prepared.app')
-      mkdirSync(path)
-      const prepared = captureDirectory(path)
+      mkdirSync(join(path, 'Contents'), { recursive: true })
+      const prepared = capturePreparedDirectory(path)
       const staged = { meta: selected, archive: {} }
       let grants = 0
       const native = runInNewContext(
@@ -1362,7 +1388,7 @@ for (const failure of [
       Object.assign(context.updater, native)
     }
     runInNewContext(code, context)
-    const result = await install(null, selected.id)
+    const result = await install(null, selected.id, false, selected.sha512)
     if (finalTransport) {
       const lost = failure === 'final-transport-lost-copy'
       assert.equal(result.ok, false)
@@ -1377,7 +1403,7 @@ for (const failure of [
       if (lost) {
         const afterFailure = events.slice()
         for (let attempt = 0; attempt < 3; attempt++)
-          assert.equal((await install(null, selected.id)).ok, false)
+          assert.equal((await install(null, selected.id, false, selected.sha512)).ok, false)
         assert.deepEqual(events, afterFailure)
       }
       return
@@ -1402,7 +1428,7 @@ for (const failure of [
       ])
       const afterConflict = events.slice()
       for (let attempt = 0; attempt < 3; attempt++)
-        assert.equal((await install(null, selected.id)).ok, false)
+        assert.equal((await install(null, selected.id, false, selected.sha512)).ok, false)
       assert.deepEqual(events, afterConflict)
       return
     }

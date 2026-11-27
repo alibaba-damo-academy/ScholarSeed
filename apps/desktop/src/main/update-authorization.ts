@@ -5,6 +5,7 @@ import { UpdateTransportError } from './retry.ts'
 
 export type ActivationKeys = Readonly<Record<string, string>>
 export type HandoffAuthorization = () => Promise<() => void>
+export type HandoffAdmission = (commit: () => void) => void
 const MAX_HANDOFF_AUTHORIZATION_ATTEMPTS = 2
 
 export class ActivationExpired extends Error {
@@ -152,8 +153,18 @@ export function activationCommitGuard(
   }
 }
 
+interface ActivationConflictEvidence extends ErrorOptions {
+  assertCurrent?: () => void
+  recorded?: boolean
+}
+
 export class ActivationCandidateChanged extends Error {
   static readonly httpStatus = 409
+  readonly evidence?: ActivationConflictEvidence
+  constructor(message: string, evidence?: ActivationConflictEvidence) {
+    super(message, evidence)
+    this.evidence = evidence
+  }
 }
 
 export async function requestActivationGrant(

@@ -30,7 +30,7 @@ import {
 } from './components.ts'
 import { RUNTIME_MANIFEST_LIMIT } from '../../runtime/components.cjs'
 import type { LatestVersionMeta } from '../updates.ts'
-import type { HandoffAuthorization } from './update-authorization.ts'
+import type { HandoffAdmission, HandoffAuthorization } from './update-authorization.ts'
 import {
   VELOPACK_POLICY,
   assertNewerPackage,
@@ -104,7 +104,7 @@ export interface PreparedWindowsVelopack {
   lock(restartArgs: string[], signal?: AbortSignal): Promise<void>
   verify(signal?: AbortSignal): Promise<void>
   /** Acquire authorization after UAC; after commit the caller must quit. */
-  apply(authorize: HandoffAuthorization): Promise<void>
+  apply(authorize: HandoffAuthorization, admit: HandoffAdmission): Promise<void>
   close(): Promise<void>
 }
 function officialAsset(asset: PackageAsset, appId: string): VelopackAsset {
@@ -443,11 +443,11 @@ export async function prepareWindowsVelopack(
         verified = false
         await verifyPrepared(signal)
       },
-      async apply(authorize) {
+      async apply(authorize, admit) {
         if (!verified || handedOff || !transfer)
           throw new Error('Velopack update is not verified or already handed off')
         options.signal?.throwIfAborted()
-        await transfer.start(authorize)
+        await transfer.start(authorize, admit)
         handedOff = true
       },
       async close() {

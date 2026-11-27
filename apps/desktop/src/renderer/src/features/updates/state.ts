@@ -172,8 +172,16 @@ export function matchesRestartConfirmation(
   const confirmed = requested?.candidate
   const ready = current?.candidate
   if (updateActionOf(current) !== 'install' || !confirmed || !ready) return false
-  if (confirmed.id === ready.id) return updateCandidateKey(confirmed) === updateCandidateKey(ready)
-  return followNativePromotion && current?.readyOrigin === (requested?.readyOrigin ?? confirmed.id)
+  if (confirmed.id === ready.id)
+    return (
+      updateCandidateKey(confirmed) === updateCandidateKey(ready) &&
+      confirmed.sha512 === ready.sha512
+    )
+  return (
+    followNativePromotion &&
+    current?.readyOrigin?.id === (requested?.readyOrigin?.id ?? confirmed.id) &&
+    current.readyOrigin.sha512 === (requested?.readyOrigin?.sha512 ?? confirmed.sha512)
+  )
 }
 
 /**
@@ -199,11 +207,19 @@ export async function runUpdateAction(
     const current = await window.scholarseed.getUpdateState()
     if (!current.candidate || !matchesRestartConfirmation(state, current, followNativePromotion))
       return 'candidate-changed'
-    const confirmedId = followNativePromotion ? (current.readyOrigin ?? current.candidate.id) : id
-    const result = await window.scholarseed.installUpdate(confirmedId, followNativePromotion)
+    const confirmed = (followNativePromotion && current.readyOrigin) || current.candidate
+    const result = await window.scholarseed.installUpdate(
+      confirmed.id,
+      followNativePromotion,
+      confirmed.sha512
+    )
     if (!result.ok) {
       const after = await window.scholarseed.getUpdateState()
-      if (after.candidate?.id !== current.candidate.id) return 'candidate-changed'
+      if (
+        after.candidate?.id !== current.candidate.id ||
+        after.candidate.sha512 !== current.candidate.sha512
+      )
+        return 'candidate-changed'
       // The update UI localizes the refusal from the snapshot. Returning here preserves that
       // specific message when the same refusal repeats.
       if (

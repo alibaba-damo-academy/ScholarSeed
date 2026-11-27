@@ -208,7 +208,7 @@ export interface UpdateSnapshot {
   candidate?: LatestVersionMeta
   latestCandidate?: LatestVersionMeta
   /** First ready candidate in an uninterrupted chain of native macOS promotions. */
-  readyOrigin?: string
+  readyOrigin?: Pick<LatestVersionMeta, 'id' | 'sha512'>
   nextBackgroundPreparationAt?: number
   percent?: number
   receivedBytes?: number
