@@ -5055,14 +5055,19 @@ test('native scenario controls, F8 and help preserve the same product draft and 
 test('native controls preserve settings selection across collapse and native viewport changes', async ({}, testInfo) => {
   const native = await app.browserWindow(product)
   const available = await app.evaluate(({ screen }) => screen.getPrimaryDisplay().workAreaSize.width)
-  const size = await native.evaluate(window => window.getContentSize())
-  expect(size[0]).toBe(pdfeWindowWidth(available))
+  const { size, frameWidth } = await native.evaluate(window => ({
+    size: window.getContentSize(),
+    frameWidth: window.getBounds().width - window.getContentBounds().width,
+  }))
+  // Windows constrains the outer frame to the work area, including its native borders.
+  const availableContent = Math.max(WORKSPACE_WINDOW_MINIMUM.width, available - frameWidth)
+  expect(size[0]).toBe(Math.min(pdfeWindowWidth(available), availableContent))
   const surfaces = await nativeEvidenceSurfaces()
   const productWidth = surfaces.find(surface => surface.role === 'product').bounds.width
   const controlsWidth = surfaces.find(surface => surface.role === 'controls').bounds.width
   expect(productWidth + controlsWidth).toBe(size[0])
   expect(controlsWidth).toBe(PDFE_CONTROL_SIZE.width)
-  writeFileSync(testInfo.outputPath('native-startup-window.json'), JSON.stringify({ available, size, productWidth, controlsWidth }, null, 2))
+  writeFileSync(testInfo.outputPath('native-startup-window.json'), JSON.stringify({ available, frameWidth, size, productWidth, controlsWidth }, null, 2))
   await product.screenshot({ path: testInfo.outputPath('native-startup-product.png') })
   await controls.screenshot({ path: testInfo.outputPath('native-startup-controls.png') })
   await normalUi(testInfo, async () => {
