@@ -1,8 +1,13 @@
 import { realpathSync } from 'node:fs'
 import { userInfo } from 'node:os'
 import { dirname, join } from 'node:path'
-import { beginDomains, ensureDirectories, type DomainNative } from '../../native/domains.cjs'
-import { bindRegistry, downloadPoolLockName, REGISTRY_DIRECTORY } from '../../native/registry.cjs'
+import {
+  beginDomains,
+  ensureDirectories,
+  reserveWriterDomain,
+  type DomainNative,
+} from '../../native/domains.cjs'
+import { downloadPoolLockName, REGISTRY_DIRECTORY } from '../../native/registry.cjs'
 import { uncertainRecordWriteCode, writeRecord, type QualifiedRecordWriter } from './journal.ts'
 
 export interface DirectoryWriter {
@@ -45,11 +50,11 @@ export function retainUncertainDirectoryOwnership(...owners: unknown[]): void {
   uncertain = true
 }
 
-function acquireWriter(
+function prepareWriterRoots(
   native: DomainNative,
   coordinator: string,
   roots: string[],
-  { maintenance = false, create = false, holdAdmission = false } = {}
+  create: boolean
 ) {
   assertDirectoryOwnership()
   const coordinate = native.pin(coordinator, true)
@@ -62,16 +67,28 @@ function acquireWriter(
   // Creation holds the existing parent's namespace qualification. In native
   // launches the original application family also retains the encompassing
   // data-root membership; this is not a replacement for that guardian.
+  if (create) ensureDirectories(native, coordinator, roots)
+}
+
+function checkAdmissionFailure(error: unknown): never {
+  const code = (error as NodeJS.ErrnoException).code
+  if (code === 'ERR_DOMAIN_RELEASE' || code === 'ERR_LEASE_RELEASE' || code === 'ERR_LEASE_SYNC')
+    retainUncertainDirectoryOwnership(error)
+  throw error
+}
+
+function acquireWriter(
+  native: DomainNative,
+  coordinator: string,
+  roots: string[],
+  { maintenance = false, create = false } = {}
+) {
   let domains: ReturnType<typeof beginDomains>
   try {
-    if (create) ensureDirectories(native, coordinator, roots)
+    prepareWriterRoots(native, coordinator, roots, create)
     domains = beginDomains(native, coordinator, roots, maintenance)
   } catch (error) {
-    const code = (error as { code?: string }).code
-    if (code === 'ERR_DOMAIN_RELEASE' || code === 'ERR_LEASE_RELEASE') {
-      retainUncertainDirectoryOwnership(error)
-    }
-    throw error
+    checkAdmissionFailure(error)
   }
   let closed = false
   const close = () => {
@@ -86,8 +103,7 @@ function acquireWriter(
   }
   try {
     domains.occupy()
-    if (holdAdmission) domains.verifyReadBarriers()
-    else if (!maintenance) domains.admit()
+    if (!maintenance) domains.admit()
   } catch (error) {
     try {
       close()
@@ -211,66 +227,41 @@ export function acquireDownloadPool(
   coordinator: string,
   root: string
 ): DownloadPoolOwner {
-  const qualified = acquireWriter(native, coordinator, [root], {
-    create: true,
-    holdAdmission: true,
-  })
-  let pin: unknown
-  let lock: unknown
-  let registry = native
-  let closed = false
-  const close = () => {
-    if (closed) return
-    closed = true
-    try {
-      qualified.close()
-      if (lock !== undefined) registry.release(lock)
-      if (pin !== undefined) native.release(pin)
-    } catch (error) {
-      retainUncertainDirectoryOwnership(qualified, pin, lock, error)
-      throw error
-    }
-  }
+  let domains: ReturnType<typeof reserveWriterDomain>
+  let canonical: string
   try {
-    const canonical = realpathSync.native(root)
-    pin = native.pin(coordinator, false)
-    registry = bindRegistry(native, coordinator, pin)
-    lock = registry.acquireAt(pin, downloadPoolLockName(canonical), true)
-    const check = () => {
+    prepareWriterRoots(native, coordinator, [root], true)
+    canonical = realpathSync.native(root)
+    domains = reserveWriterDomain(native, coordinator, root, downloadPoolLockName(canonical))
+  } catch (error) {
+    checkAdmissionFailure(error)
+  }
+  let closed = false
+  const owner = {
+    root: canonical,
+    check() {
       if (closed) throw new Error('Download pool ownership has ended')
       assertDirectoryOwnership()
-      qualified.domains.check()
-    }
-    check()
-    const owner = {
-      root: canonical,
-      check,
-      close() {
-        close()
-        retainedPoolOwners.delete(owner)
-      },
-    }
-    retainedPoolOwners.add(owner)
-    return owner
-  } catch (error) {
-    if (
-      ['ERR_LEASE_RELEASE', 'ERR_DOMAIN_RELEASE', 'ERR_LEASE_SYNC'].includes(
-        (error as NodeJS.ErrnoException).code ?? ''
-      )
-    )
-      retainUncertainDirectoryOwnership(qualified, pin, lock, error)
-    else {
       try {
-        close()
-      } catch (releaseError) {
-        throw new AggregateError(
-          [error, releaseError],
-          'Download pool admission and cleanup failed'
-        )
+        domains.check()
+      } catch (error) {
+        checkAdmissionFailure(error)
       }
-    }
-    throw error
+    },
+    close() {
+      if (closed) return
+      closed = true
+      try {
+        domains.close()
+        retainedPoolOwners.delete(owner)
+      } catch (error) {
+        retainUncertainDirectoryOwnership(owner, error)
+        throw error
+      }
+    },
   }
+  retainedPoolOwners.add(owner)
+  return owner
 }
 
 export function desktopDownloadPool(root: string): DownloadPoolOwner {

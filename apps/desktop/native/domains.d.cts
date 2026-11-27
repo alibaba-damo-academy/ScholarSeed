@@ -73,6 +73,12 @@ export function beginDomains(
   maintenance?: boolean,
   roles?: Readonly<Record<string, DirectoryRole>>
 ): Domains
+export function reserveWriterDomain(
+  native: DomainNative,
+  coordinator: string,
+  root: string,
+  name: string
+): Pick<Domains, 'check' | 'close'>
 export function createDirectory(
   native: DomainNative,
   coordinator: string,
