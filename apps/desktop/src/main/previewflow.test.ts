@@ -1,3 +1,4 @@
+import * as rejections from './rejections.ts'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -61,7 +62,6 @@ const names = new Set([
   'getJson',
   'getDownloadInfo',
   'logUpdateEvent',
-  'matchesRejectedUpdate',
   'readRejectedUpdate',
   'rejectedUpdatePath',
   'candidateStateDirectory',
@@ -70,7 +70,6 @@ const names = new Set([
 const constants = new Set([
   'PREVIEW_CANDIDATE_DIRNAME',
   'REJECTED_STATE_FILE',
-  'REJECTED_STATE_LIMIT',
   'UPDATE_EVENT_SCHEMA_VERSION',
 ])
 const declarations = file.statements
@@ -145,7 +144,7 @@ function harness(channel = 'preview', stored?: unknown) {
     previewRevision: 0,
     previewLines: [],
     validatedPreviewCandidates: new Map(),
-    readRejectedUpdate: () => null,
+    rejections,
     resolveDesktopConfig: () => config,
     resolveProductConfig: () => ({ updateActivationKeys: {} }),
     archType: () => 'darwin-arm64',

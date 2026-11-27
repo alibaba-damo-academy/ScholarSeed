@@ -38,22 +38,30 @@ static BOOL WINAPI interrupted_close(HANDLE handle) {
 #include <sys/stat.h>
 #include <string.h>
 #include <sys/attr.h>
-static attrgroup_t absent_volume_fields;
-static int volume_error;
-static bool malformed_uuid;
+struct volume_fixture {
+  struct { uint32_t length; unsigned char bytes[16]; } uuid;
+  struct { uint32_t length; vol_attributes_attr_t fields; } capabilities;
+  int uuid_error, capability_error;
+};
+static struct volume_fixture *volume_fixture;
+
+static int attribute_reply(void *buffer, size_t capacity, const void *reply, size_t size, int error) {
+  if (error) { errno = error; return -1; }
+  if (capacity < size) { errno = ERANGE; return -1; }
+  memcpy(buffer, reply, size);
+  return 0;
+}
+
 static int observed_volume_attributes(int fd, void *attrs, void *buffer, size_t size, unsigned int options) {
   struct attrlist *request = attrs;
-  if (volume_error) { errno = volume_error; return -1; }
-  int result = fgetattrlist(fd, attrs, buffer, size, options);
-  if (!result && (request->volattr & ATTR_VOL_ATTRIBUTES) && absent_volume_fields) {
-    uint32_t *length = buffer;
-    if (*length == sizeof(*length) + sizeof(vol_attributes_attr_t)) {
-      vol_attributes_attr_t *fields = (vol_attributes_attr_t *)(length + 1);
-      fields->validattr.commonattr &= ~absent_volume_fields;
-    }
+  if (volume_fixture && request->volattr == (ATTR_VOL_INFO | ATTR_VOL_UUID)) {
+    return attribute_reply(buffer, size, &volume_fixture->uuid, sizeof(volume_fixture->uuid), volume_fixture->uuid_error);
   }
-  if (!result && (request->volattr & ATTR_VOL_UUID) && malformed_uuid) *(uint32_t *)buffer = 8;
-  return result;
+  if (volume_fixture && request->volattr == (ATTR_VOL_INFO | ATTR_VOL_ATTRIBUTES)) {
+    return attribute_reply(buffer, size, &volume_fixture->capabilities, sizeof(volume_fixture->capabilities),
+                           volume_fixture->capability_error);
+  }
+  return fgetattrlist(fd, attrs, buffer, size, options);
 }
 #define fgetattrlist observed_volume_attributes
 static ssize_t zero_write(int file, const void *bytes, size_t length) {
@@ -109,30 +117,65 @@ static bool persistent_identity_contract(void) {
     close(fd);
     return false;
   }
+  struct volume_fixture fixture = {0};
+  fixture.uuid.length = sizeof(fixture.uuid);
+  fixture.capabilities.length = sizeof(fixture.capabilities);
+  fixture.capabilities.fields.validattr.commonattr = ATTR_CMN_FILEID | ATTR_CMN_CRTIME;
+  for (size_t i = 0; i < sizeof(fixture.uuid.bytes); i++) fixture.uuid.bytes[i] = (unsigned char)(0xf0 + i);
+  volume_fixture = &fixture;
+  info.st_ino = UINT64_C(0x1020304050607080);
+  info.st_birthtimespec = (struct timespec){.tv_sec = 0x12345678, .tv_nsec = 0x0a0b0c0d};
   struct directory_error error = {0};
+  const char expected[] =
+    "darwin:f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff:1020304050607080:0000000012345678:0a0b0c0d";
   char identity[IDENTITY_BYTES];
-  bool valid = persistent_file_identity(fd, &info, identity, &error);
-  volume_error = EINVAL;
-  valid = valid && identity_rejected(fd, &info, "ERR_LEASE_NATIVE", EINVAL);
-  volume_error = 0;
-  malformed_uuid = true;
+  memset(identity, 0xff, sizeof(identity));
+  bool valid = persistent_file_identity(fd, &info, identity, &error) && !memcmp(identity, expected, sizeof(expected));
+
+  const int uuid_failures[] = {EIO, EINVAL, ENOTSUP, EOPNOTSUPP};
+  for (size_t i = 0; i < sizeof(uuid_failures) / sizeof(uuid_failures[0]); i++) {
+    fixture.uuid_error = uuid_failures[i];
+    bool unsupported = fixture.uuid_error == ENOTSUP || fixture.uuid_error == EOPNOTSUPP;
+    valid = valid && identity_rejected(fd, &info, unsupported ? "ERR_LEASE_UNSUPPORTED" : "ERR_LEASE_NATIVE",
+                                       unsupported ? 0 : (uint32_t)fixture.uuid_error);
+  }
+  fixture.uuid_error = 0;
+  fixture.uuid.length = sizeof(uint32_t);
+  valid = valid && identity_rejected(fd, &info, "ERR_LEASE_UNSUPPORTED", 0);
+  fixture.uuid.length++;
   valid = valid && identity_rejected(fd, &info, "ERR_LEASE_NATIVE", EIO);
-  malformed_uuid = false;
+  fixture.uuid.length = sizeof(fixture.uuid);
+  memset(fixture.uuid.bytes, 0, sizeof(fixture.uuid.bytes));
+  valid = valid && identity_rejected(fd, &info, "ERR_LEASE_UNSUPPORTED", 0);
+
   info.st_birthtimespec = (struct timespec){0};
   valid = valid && identity_rejected(fd, &info, "ERR_LEASE_NATIVE", EINVAL);
-  absent_volume_fields = ATTR_CMN_CRTIME;
+  fixture.capabilities.fields.validattr.commonattr = ATTR_CMN_FILEID;
   valid = valid && identity_rejected(fd, &info, "ERR_LEASE_UNSUPPORTED", 0);
   const int capability_failures[] = {EIO, ENOTSUP};
   for (size_t i = 0; i < sizeof(capability_failures) / sizeof(capability_failures[0]); i++) {
-    volume_error = capability_failures[i];
-    valid = valid && identity_rejected(fd, &info, "ERR_LEASE_NATIVE", (uint32_t)volume_error);
+    fixture.capability_error = capability_failures[i];
+    valid = valid && identity_rejected(fd, &info, "ERR_LEASE_NATIVE", (uint32_t)fixture.capability_error);
   }
-  volume_error = 0;
+  fixture.capability_error = 0;
+  fixture.capabilities.length = sizeof(uint32_t);
+  valid = valid && identity_rejected(fd, &info, "ERR_LEASE_NATIVE", ENOTSUP);
+  fixture.capabilities.length++;
+  valid = valid && identity_rejected(fd, &info, "ERR_LEASE_NATIVE", EIO);
+  fixture.capabilities.length = sizeof(fixture.capabilities);
+
   info.st_ino = 0;
   valid = valid && identity_rejected(fd, &info, "ERR_LEASE_NATIVE", EINVAL);
-  absent_volume_fields |= ATTR_CMN_FILEID;
+  fixture.capabilities.fields.validattr.commonattr = 0;
   valid = valid && identity_rejected(fd, &info, "ERR_LEASE_UNSUPPORTED", 0);
-  absent_volume_fields = 0;
+  // Malformed timestamps take precedence over a missing inode and require no capability query.
+  fixture.capability_error = EACCES;
+  const struct timespec malformed[] = {{0, 1}, {-1, 0}, {1, -1}, {1, 1000000000}};
+  for (size_t i = 0; i < sizeof(malformed) / sizeof(malformed[0]); i++) {
+    info.st_birthtimespec = malformed[i];
+    valid = valid && identity_rejected(fd, &info, "ERR_LEASE_NATIVE", EINVAL);
+  }
+  volume_fixture = NULL;
   return close(fd) == 0 && valid;
 }
 

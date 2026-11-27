@@ -176,6 +176,7 @@ for (const outcome of [
   'missing-receipt',
   'storage-exhausted',
   'candidate-replaced',
+  'candidate-rejected',
 ] as const) {
   test(`macOS waits for a current native receipt before publishing restart readiness: ${outcome}`, async () => {
     const release = candidate('202610131000')
@@ -185,6 +186,8 @@ for (const outcome of [
     const manual =
       outcome === 'manual-ready' || outcome === 'manual-blocked' || outcome === 'storage-exhausted'
     let staged = 0
+    const events: { event: string; result?: string; updateId: string }[] = []
+    let rechecks = 0
     let request: { id: string; allowInteraction: boolean } | undefined
     let finishNative!: () => void
     const nativeGate = new Promise<void>((resolve) => {
@@ -213,17 +216,21 @@ for (const outcome of [
       requireDesktopWorkbench: () => {},
       retainedUpdateReady: () => null,
       runBackgroundUpdateCheck: () => {},
+      queueMicrotask,
+      recoverUpdateConflict: () => {
+        rechecks++
+      },
       updater: {
         ActivationCandidateChanged,
-        isUpdateRejected: () => false,
-        logUpdateEvent: () => {},
+        isUpdateRejected: () => outcome === 'candidate-rejected',
+        logUpdateEvent: (_log: unknown, entry: (typeof events)[number]) => events.push(entry),
         resolveDesktopConfig: () => ({ buildNumber: '202610120900' }),
         validatePreviewCandidate: async () => {},
         stageUpdate: async () => {
           staged++
           return { ok: true, ready: { meta: release } }
         },
-        macHandoffReady: () => false,
+        readRetainedMacPreparation: () => null,
         inspectMacPreparationHandoff: async () =>
           outcome.endsWith('-blocked')
             ? null
@@ -256,6 +263,18 @@ for (const outcome of [
       isCurrent: () => current,
       signal: new AbortController().signal,
     })
+    if (outcome === 'candidate-rejected') {
+      assert.equal(await pending, false)
+      assert.deepEqual(
+        events.map(({ event }) => event),
+        ['start', 'origin', 'finish']
+      )
+      assert.equal(events[2].updateId, events[0].updateId)
+      assert.equal(events[2].result, 'activation_candidate_changed')
+      assert.equal(rechecks, 1)
+      assert.equal(staged, 0)
+      return
+    }
     if (outcome.endsWith('-blocked') || outcome === 'native-active') {
       assert.equal(await pending, false)
       assert.equal(staged, 0)

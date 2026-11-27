@@ -28,6 +28,7 @@ import {
 
 import { app, autoUpdater, shell } from 'electron'
 import { createHash, randomUUID } from 'crypto'
+import * as rejections from './rejections.ts'
 import { isDeepStrictEqual } from 'node:util'
 import {
   ActivationCandidateChanged,
@@ -545,7 +546,6 @@ function candidateStateDirectory(): string {
 const PREPARATION_STATE_FILE = 'preparation.json'
 const REJECTED_STATE_FILE = 'rejected.json'
 const REJECTED_STATE_LOCK = 'rejected.lock'
-const REJECTED_STATE_LIMIT = 1024 * 1024
 
 function rejectedUpdatePath(): string {
   const directory = updateStateDirectory()
@@ -555,59 +555,34 @@ function rejectedUpdatePath(): string {
     : join(directory, REJECTED_STATE_FILE)
 }
 
-interface RejectedUpdate {
-  id: string
-  sha512?: string
-  revision: string
-}
-
-function matchesRejectedUpdate(record: RejectedUpdate, candidate: LatestVersionMeta): boolean {
-  return (
-    record.id === candidate.id &&
-    (!record.sha512 || record.sha512 === candidate.sha512.toLowerCase())
-  )
-}
-
-function readRejectedUpdate(path = rejectedUpdatePath()): RejectedUpdate[] {
+function readRejectedUpdate(path = rejectedUpdatePath()): rejections.State {
+  let bytes: Buffer
   try {
-    const stored = JSON.parse(readRecord(path, REJECTED_STATE_LIMIT).toString('utf8'))
-    // Older installations stored a single release ID without an artifact digest.
-    const records = Array.isArray(stored) ? stored : [stored]
-    if (
-      !records.length ||
-      !records.every(
-        (record) =>
-          record &&
-          typeof record.id === 'string' &&
-          record.id &&
-          typeof record.revision === 'string' &&
-          record.revision &&
-          (record.sha512 === undefined ||
-            (typeof record.sha512 === 'string' && /^[a-f0-9]{128}$/.test(record.sha512)))
-      )
-    )
-      throw new Error('Invalid rejected update record')
-    return records
+    bytes = readRecord(path, rejections.MAX_BYTES)
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+    if ((error as NodeJS.ErrnoException).code === 'ERR_RECORD_TOO_LARGE')
+      return rejections.readOversizedLegacy(path)
     throw error
   }
+  return rejections.decode(bytes)
 }
 
-function writeRejectedUpdates(path: string, records: RejectedUpdate[]): void {
-  if (!records.length) {
-    rmSync(path)
-    return
+function writeRejectedUpdates(path: string, state: rejections.State): void {
+  if (Array.isArray(state)) {
+    if (!state.length) {
+      rmSync(path)
+      return
+    }
+    // Keep a single ordinary rejection readable by older clients.
+    writeJson(path, state.length === 1 ? state[0] : state)
+  } else {
+    writeJson(path, state)
   }
-  // A single rejection remains readable by old clients; multiple rejections must fail closed there.
-  const value = records.length === 1 ? records[0] : records
-  if (Buffer.byteLength(JSON.stringify(value)) + 1 > REJECTED_STATE_LIMIT)
-    throw new Error('Update rejection record exceeds its size limit')
-  writeJson(path, value)
 }
 
 export function isUpdateRejected(candidate: LatestVersionMeta): boolean {
-  return readRejectedUpdate().some((record) => matchesRejectedUpdate(record, candidate))
+  return rejections.rejectedRevision(readRejectedUpdate(), candidate) !== undefined
 }
 
 function withRejectedRecordLock(path: string, mutate: () => void): void {
@@ -629,15 +604,7 @@ async function persistRejectedUpdate(
     try {
       withRejectedRecordLock(path, () => {
         acquired = true
-        const records = readRejectedUpdate(path)
-        const previous = records.find((record) => matchesRejectedUpdate(record, candidate))
-        // Preserve the broader scope of a legacy rejection until online revalidation.
-        const rejected = previous ?? { id: candidate.id, sha512: candidate.sha512.toLowerCase() }
-        const next = [
-          ...records.filter((record) => record !== previous),
-          { ...rejected, revision: randomUUID() },
-        ]
-        writeRejectedUpdates(path, next)
+        writeRejectedUpdates(path, rejections.reject(readRejectedUpdate(path), candidate))
         const validated = validatedPreviewCandidates.get(candidate.id)
         if (validated && samePreviewArtifact(validated, candidate))
           validatedPreviewCandidates.delete(candidate.id)
@@ -721,9 +688,8 @@ export async function checkForUpdate(
   // that same candidate online; this short-lived grant is never reused for installation.
   const rejectedPath = rejectedUpdatePath()
   const candidate = result.latest
-  const rejections = readRejectedUpdate(rejectedPath)
-  const rejected =
-    candidate && rejections.find((record) => matchesRejectedUpdate(record, candidate))
+  const rejectionState = readRejectedUpdate(rejectedPath)
+  const rejected = candidate && rejections.rejectedRevision(rejectionState, candidate)
   if (rejected && candidate) {
     const assertValid = await authorizeActivation(
       candidate,
@@ -732,14 +698,12 @@ export async function checkForUpdate(
     )
     withRejectedRecordLock(rejectedPath, () => {
       assertValid()
-      const records = readRejectedUpdate(rejectedPath)
-      const current = records.find((record) => matchesRejectedUpdate(record, candidate))
-      if (current?.revision !== rejected.revision)
+      const current = readRejectedUpdate(rejectedPath)
+      const revisionNow = rejections.rejectedRevision(current, candidate)
+      if (revisionNow === undefined) return
+      if (revisionNow !== rejected)
         throw new ActivationCandidateChanged('candidate rejection changed during revalidation')
-      writeRejectedUpdates(
-        rejectedPath,
-        records.filter((record) => record !== current)
-      )
+      writeRejectedUpdates(rejectedPath, rejections.admit(current, candidate))
     })
   }
   return policy ? { ...result, previewRevision: revision } : result
@@ -2210,7 +2174,7 @@ export function onActiveMacUpdateFailure(listener: () => void): void {
 
 /** Prove ownership of a prepared request independently of its current online eligibility. */
 export function readRetainedMacPreparation(expected?: LatestVersionMeta): ReadyState | null {
-  if (!macHandoffReady() || squirrel?.installationRequested) return null
+  if (!macHandoffReady()) return null
   const staged = readStagedRecord()
   try {
     return staged &&
@@ -2941,11 +2905,9 @@ export async function stageUpdate(
   handoff?: MacPreparationHandoff
 ): Promise<StageUpdateResult> {
   const previousPreparation = macPrepared
-  const previousReady = retained
-    ? readRetainedMacPreparation(retained.meta)
-    : process.platform === MACOS_PLATFORM
-      ? readReadyState()
-      : null
+  let previousReady: ReadyState | null = null
+  if (retained) previousReady = readRetainedMacPreparation(retained.meta)
+  else if (process.platform === MACOS_PLATFORM) previousReady = readReadyState()
   if (!retained && previousReady && macArchiveReady(previousReady, candidate))
     return { ok: true, ready: previousReady }
   try {
@@ -3772,10 +3734,11 @@ export function initialUpdateSnapshot(log: LogSink, startup?: MacStartupAdmissio
           staged?.meta.id === handoff.candidate &&
           staged.meta.version === handoff.version &&
           staged.meta.build_number === handoff.buildNumber
-        const recovery = decideUpdateRecovery(
-          'available',
-          matches && isUpdateRejected(staged.meta) ? 'rejected' : 'unrejected'
-        )
+        const recovery = decideUpdateRecovery({
+          owner: 'released',
+          successorEligibility:
+            matches && isUpdateRejected(staged.meta) ? 'rejected' : 'unrejected',
+        })
         if (recovery.action === 'check')
           return {
             phase: 'failed',

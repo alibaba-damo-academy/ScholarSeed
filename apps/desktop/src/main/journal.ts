@@ -64,7 +64,11 @@ export function readRecord(path: string, maxBytes: number): Buffer {
   const descriptor = openSync(path, 'r')
   try {
     const before = fstatSync(descriptor)
-    if (!before.isFile() || before.size > maxBytes) throw new Error('Invalid or oversized record')
+    if (!before.isFile()) throw new Error('Invalid or oversized record')
+    if (before.size > maxBytes)
+      throw Object.assign(new Error('Invalid or oversized record'), {
+        code: 'ERR_RECORD_TOO_LARGE',
+      })
     const bytes = Buffer.alloc(before.size + 1)
     let length = 0
     while (length < bytes.length) {

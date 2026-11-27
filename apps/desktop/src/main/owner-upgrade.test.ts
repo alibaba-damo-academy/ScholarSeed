@@ -1,3 +1,4 @@
+import * as rejections from './rejections.ts'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
@@ -25,16 +26,11 @@ const names = new Set([
   'getPreviewUpdatePolicy',
   'writePreviewUpdatePolicy',
   'currentPreviewContext',
-  'matchesRejectedUpdate',
   'readRejectedUpdate',
   'rejectedUpdatePath',
   'candidateStateDirectory',
 ])
-const constants = new Set([
-  'PREVIEW_CANDIDATE_DIRNAME',
-  'REJECTED_STATE_FILE',
-  'REJECTED_STATE_LIMIT',
-])
+const constants = new Set(['PREVIEW_CANDIDATE_DIRNAME', 'REJECTED_STATE_FILE'])
 const declarations = source.statements.filter(
   (node) =>
     (ts.isFunctionDeclaration(node) && names.has(node.name?.text ?? '')) ||
@@ -80,6 +76,7 @@ function harness(latest = current, platform = 'win32', forceOffer = false) {
   const records: string[] = []
   const context = {
     ...preview,
+    rejections,
     isPreviewUpdateChannel,
     structuredClone,
     URL,

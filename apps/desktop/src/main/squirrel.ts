@@ -107,10 +107,14 @@ export function squirrelCaptureMatches(
   actual: SquirrelNativeCapture
 ): boolean {
   return (
-    expected.path === actual.path &&
+    typeof expected?.path === 'string' &&
+    expected.path === actual?.path &&
     (['parent', 'item'] as const).every((part) =>
       (['dev', 'ino', 'uid'] as const).every(
-        (field) => expected[part]?.[field] === actual[part][field]
+        (field) =>
+          Number.isSafeInteger(expected[part]?.[field]) &&
+          expected[part][field] >= 0 &&
+          expected[part][field] === actual[part]?.[field]
       )
     )
   )
@@ -527,8 +531,9 @@ export class SquirrelInstallation {
   private matchesPreparedCapture(request: SquirrelNativeRequest | undefined): boolean {
     const prepared = request?.prepared
     return (
+      !!prepared &&
       isDeepStrictEqual(prepared, this.downloadedHandoff?.nativeRequest?.prepared) &&
-      (prepared === undefined || squirrelPreparedDevice(prepared) !== undefined)
+      squirrelPreparedDevice(prepared) !== undefined
     )
   }
 
@@ -645,6 +650,9 @@ export class SquirrelInstallation {
           !sameSquirrelBinding(pending.binding, identity.binding)
         )
           throw new Error('Squirrel handoff changed during request binding')
+        // Historical handoffs can lack the private-copy capture. A new live preparation cannot.
+        if (squirrelPreparedDevice(nativeRequest.prepared) === undefined)
+          throw new Error('Squirrel prepared copy is missing or changed')
         const downloadedHandoff: SquirrelHandoff = {
           ...identity,
           sourcePid: pending.sourcePid,

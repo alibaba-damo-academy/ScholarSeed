@@ -113,6 +113,21 @@ static void AbandonMissing(NSString *root, NSDictionary *binding, BOOL remounted
     assert(candidate);
     SSPreparationClose();
     assert(SSReadinessPublishBound(source, target, binding, YES, 0, NULL));
+    if (!remounted) {
+        // The journal and its lock remain readable at the moved location; the copy moved with its parent.
+        NSString *moved = [root stringByAppendingPathComponent:@"relocated-preparation"];
+        assert([Manager moveItemAtPath:preparation toPath:moved error:NULL]);
+        NSString *journal = [moved stringByAppendingPathComponent:@"journal.plist"];
+        NSData *before = [NSData dataWithContentsOfFile:journal];
+        NSError *error = nil;
+        Check(!SSPreparationAbandonSnapshot(moved, source, target, binding, YES, &error) && error.code == ESTALE,
+            @"a missing recorded parent cannot prove abandonment of the moved copy");
+        Check(before && [[NSData dataWithContentsOfFile:journal] isEqual:before] &&
+            SSReadinessReadBound(source, target, binding, NULL) == SSReadinessReady,
+            @"inconclusive parent absence preserves the journal and readiness");
+        assert([Manager moveItemAtPath:moved toPath:preparation error:NULL]);
+        assert([Manager fileExistsAtPath:candidate.path]);
+    }
     assert([Manager removeItemAtURL:candidate.URLByDeletingLastPathComponent error:NULL]);
     NSString *journal = [preparation stringByAppendingPathComponent:@"journal.plist"];
     NSMutableDictionary *initial = [Read(journal) mutableCopy];
@@ -197,6 +212,29 @@ static void AbandonMissing(NSString *root, NSDictionary *binding, BOOL remounted
     assert([[NSJSONSerialization dataWithJSONObject:request options:0 error:NULL] writeToURL:state atomically:NO]);
     Check(!SSPreparationRetrySnapshot(source, target, binding, state, idle, NULL),
         @"a lost copy cannot qualify an authorized request as cancelled");
+    if (!remounted) {
+        request[@"installationAuthorized"] = @NO;
+        request[@"launchAfterInstallation"] = @NO;
+        request[@"bundleIdentifier"] = @"com.scholarseed.other";
+        assert([[NSJSONSerialization dataWithJSONObject:request options:0 error:NULL] writeToURL:state atomically:NO]);
+        Check(!SSPreparationRetrySnapshot(source, target, binding, state, idle, NULL),
+            @"a cancellation from another job label cannot qualify the missing copy");
+        request[@"bundleIdentifier"] = @"com.scholarseed.fixture";
+        assert([[NSJSONSerialization dataWithJSONObject:request options:0 error:NULL] writeToURL:state atomically:NO]);
+        Check(SSPreparationRetrySnapshot(source, target, binding, state, idle, NULL) != nil,
+            @"restoring the bound job name restores eligibility with no cleanup evidence");
+        SSCleanupClose();
+        assert(SSCleanupOpenDirectory(cleanup, NULL));
+        NSURL *stage = Bundle([root stringByAppendingPathComponent:@"competing/stage.app"]);
+        NSURL *previous = Bundle([root stringByAppendingPathComponent:@"competing/previous.app"]);
+        NSURL *other = Bundle([root stringByAppendingPathComponent:@"competing/other.app"]);
+        assert(SSCleanupCommit(source, stage, previous, other, other, NULL));
+        SSCleanupClose();
+        assert(SSCleanupOpenExistingDirectory(cleanup, NULL));
+        Check(SSCleanupKnownRequest(source) && !SSCleanupCommittedRequest(source, target) &&
+            !SSPreparationRetrySnapshot(source, target, binding, state, idle, NULL),
+            @"a known cleanup for a different target precludes missing-copy cancellation evidence");
+    }
     SSPreparationClose(); SSCleanupClose();
     assert(SSPreparationOpenDirectory(preparation, NULL));
     Check(SSPreparationCopy(source, target, binding, NULL) == nil, @"cancelled source cannot be prepared again");

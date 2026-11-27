@@ -5,6 +5,7 @@ import { activationCommitGuard, ActivationExpired } from './update-authorization
 import { EventEmitter, once } from 'node:events'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { preparedFixturePath } from '../test-helpers/squirrel.ts'
 import {
   mkdtemp,
   mkdir,
@@ -23,6 +24,7 @@ import { isDeepStrictEqual, promisify } from 'node:util'
 import { writeJson, writeRecord } from './journal.ts'
 import {
   captureDirectory,
+  squirrelCaptureMatches,
   SquirrelInstallation,
   SquirrelSourceVerificationRetry,
   discardOnTerminalSquirrelFailure,
@@ -328,6 +330,7 @@ class InstallationFixture extends SquirrelInstallation {
       const request = {
         source,
         target: { ...source, path: '/fixture/target' },
+        prepared: captureDirectory(preparedFixturePath(dirname(record))),
         binding: candidate.binding,
       }
       if (verifySource) await verifySource(source.path, request)
@@ -856,6 +859,7 @@ test('native request binding precedes readiness and survives the installing reco
     item: { dev: 1, ino: 3, uid: 501 },
   }
   const binding: SquirrelNativeRequest = {
+    prepared: captureDirectory(preparedFixturePath(dirname(record))),
     source: capture,
     target: { ...capture, path: '/fixture/target' },
   }
@@ -914,6 +918,7 @@ test('ZIP ticket retry reuses the native request and rejects a replaced extracti
             ? { ...source, item: { ...source.item, ino: 4 } }
             : source
         const request = {
+          prepared: captureDirectory(preparedFixturePath(dirname(record))),
           source: actual,
           target: { ...source, path: '/fixture/target' },
           binding: candidate.binding,
@@ -1438,3 +1443,64 @@ for (const outcome of [
     }
   })
 }
+
+test('malformed directory captures fail identity comparison on either side', () => {
+  const capture = {
+    path: '/source',
+    parent: { dev: 2, ino: 3, uid: 4 },
+    item: { dev: 5, ino: 6, uid: 7 },
+  }
+  assert.equal(squirrelCaptureMatches(capture, capture), true)
+  for (const incomplete of [
+    null,
+    {},
+    { ...capture, parent: undefined },
+    { ...capture, item: {} },
+  ]) {
+    const malformed = incomplete as typeof capture
+    assert.equal(squirrelCaptureMatches(capture, malformed), false)
+    assert.equal(squirrelCaptureMatches(malformed, capture), false)
+    assert.equal(squirrelCaptureMatches(malformed, malformed), false)
+  }
+})
+
+test('historical requests may omit the private copy but a live handle cannot publish one', async (t) => {
+  const { archive, record } = await fixture(t)
+  const native = new Updater()
+  const directory = {
+    path: '/fixture/source',
+    parent: { dev: 1, ino: 2, uid: 3 },
+    item: { dev: 1, ino: 4, uid: 3 },
+  }
+  const owner = new InstallationFixture(
+    native,
+    record,
+    () => {},
+    undefined,
+    async (handoff) => ({
+      source: directory,
+      target: { ...directory, path: '/fixture/target' },
+      binding: handoff.binding,
+    })
+  )
+  native.check = () => native.emit('update-downloaded')
+  await assert.rejects(
+    owner.prepare(archive, identity, async () => () => {}),
+    /prepared copy is missing/
+  )
+  const failed = readSquirrelHandoff(record)!
+  assert.equal(failed.state, 'failed')
+  writeJson(record, {
+    ...failed,
+    state: 'downloaded',
+    nativeRequest: {
+      source: directory,
+      target: { ...directory, path: '/fixture/target' },
+      binding: failed.binding,
+    },
+  })
+  assert.equal(readSquirrelHandoff(record)?.state, 'downloaded')
+  assert.equal(owner.matches(archive, identity), false)
+  assert.throws(() => owner.quitAndInstall(), /not ready/)
+  assert.equal(native.quits, 0)
+})

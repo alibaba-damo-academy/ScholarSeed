@@ -454,8 +454,10 @@ async function buildShipIt({ directory, electronDist, arch, sourceCache }) {
     fs.copyFileSync(path.join(OWNER, name), filename)
     overlays[name] = await sha256(filename)
   }
-  for (const name of SHIPIT_OVERLAYS.filter(name => name.endsWith('.patch')))
-    command('/usr/bin/patch', ['--batch', '--fuzz=0', '-p1', '-i', path.join(directory, name)], directory, dependencies.squirrel)
+  // Later patches apply to the tree produced by earlier ones in the frozen manifest.
+  const patches = SHIPIT_OVERLAYS.filter(name => name.endsWith('.patch'))
+  for (const patchName of patches)
+    command('/usr/bin/patch', ['--batch', '--fuzz=0', '-p1', '-i', path.join(directory, patchName)], directory, dependencies.squirrel)
   const executable = path.join(directory, 'ShipIt')
   const compiler = [
     'clang', '-arch', ARCHITECTURES[arch], `-mmacosx-version-min=${MINIMUM_MACOS_VERSION}`,
