@@ -26,7 +26,12 @@ import {
   DEVELOPMENT_CONTROL_TIMEOUT_MS,
   startDevelopmentControl,
 } from './development.ts'
-import { FeedbackSubmissionService, collectServeFeedbackBundle } from './submission'
+import {
+  FeedbackSubmissionService,
+  collectServeFeedbackBundle,
+  feedbackSubmissionRequest,
+  submitConversationFeedback,
+} from './submission'
 import { readFeedbackSandboxLog, readFeedbackUpdateLog } from './feedback-log.ts'
 import {
   applicationResources,
@@ -258,6 +263,7 @@ import {
   FEEDBACK_DIAGNOSTICS_CHANNEL,
   FEEDBACK_SUBMIT_CHANNEL,
   FEEDBACK_BUNDLE_PATH,
+  FEEDBACK_LIMITS,
   feedbackSubmissionForm,
   FEEDBACK_CAPTURE_CHANNEL,
   FEEDBACK_SHORTCUT_CHANNEL,
@@ -3411,10 +3417,31 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
     }
     window.webContents.once('did-start-navigation', invalidate)
     try {
-      const result = await feedbackSubmission.submit(
-        request,
-        () => current && !appQuitting && isMainWindowSender(event.sender, frame)
-      )
+      const isCurrent = () => current && !appQuitting && isMainWindowSender(event.sender, frame)
+      const submit = () => feedbackSubmission.submit(request, isCurrent)
+      const result =
+        feedbackSubmissionRequest(request) && request.interactionId && request.sessionId
+          ? await submitConversationFeedback(
+              request.sessionId,
+              request.interactionId,
+              async (path, body) => {
+                const endpoint = new URL(apiBase)
+                if (endpoint.protocol !== 'http:' || endpoint.hostname !== '127.0.0.1')
+                  throw new Error('Conversation feedback requires the local desktop backend')
+                return event.sender.session.fetch(`${apiBase}${path}`, {
+                  method: 'POST',
+                  redirect: 'error',
+                  headers: {
+                    [HOST_PROCESS_HEADER]: backendHostProcessKey(),
+                    'content-type': 'application/json',
+                  },
+                  body: JSON.stringify(body),
+                  signal: AbortSignal.timeout(FEEDBACK_LIMITS.collectionTimeoutMs),
+                })
+              },
+              submit
+            )
+          : await submit()
       pushLog(
         `[feedback] transport=main status=${result.ok ? 'submitted' : result.code} ticket=${result.id ?? ''} diagnostics=${result.diagnostics ?? ''}\n`
       )

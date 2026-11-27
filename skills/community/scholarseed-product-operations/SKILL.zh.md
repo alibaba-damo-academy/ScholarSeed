@@ -15,6 +15,7 @@
 | 读取或管理项目资源 | [资源](references/scholarseed-cli/guides/resources.md) |
 | 解读 PDF 或检索证据 | [证据](references/scholarseed-cli/guides/retrieval.zh.md) |
 | 读取历史或附加会话 | [历史](references/scholarseed-cli/guides/history.md) |
+| 整理或提交当前对话的问题反馈 | [问题反馈](#问题反馈) |
 | 查看记忆状态、检索相关记忆或明确要求记住偏好 | [记忆](references/scholarseed-cli/guides/memory.md) |
 | 传输、处理、发布文件或目录 | [产物](references/scholarseed-cli/guides/artifacts.zh.md) |
 | 明确要求入库 | [入库](references/scholarseed-cli/guides/imports.zh.md) |
@@ -36,3 +37,11 @@ UI 类型不明确时用 [UI 选择指南](references/scholarseed-chat-ui/README
 纯文件传输或处理使用产物指南；文件字节不是研究证据，不因 PDF 就加载检索或文献库流程。
 证据任务使用 pdf-evidence、web-search 或 project-literature；研究推理归 academic-research-guidance。
 文本更清楚时不用组件。输入、进度、澄清、授权和恢复保持原生流程。本 Skill 不授予访问或写入权限。
+
+## 问题反馈
+
+用户明确要求整理或提交反馈时，先以空参数调用 `feedback prepare`。
+结合上一轮对话和返回的诊断，用用户的语言说明实际现象、预期结果和相关证据。
+对缺失的证据和推测的原因标明不确定性。仅保留与问题有关的细节。
+用户要求发送时，再用反馈描述调用 `feedback submit`。桌面会打开可编辑表单，
+等待用户确认提交。按实际返回的状态和反馈 ID 汇报。结果未确认时不要重试。

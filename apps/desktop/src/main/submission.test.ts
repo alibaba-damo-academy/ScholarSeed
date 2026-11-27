@@ -10,7 +10,11 @@ import { build } from 'esbuild'
 import { unzipSync, strFromU8 } from 'fflate'
 
 import { FEEDBACK_LIMITS } from '../feedback.ts'
-import { collectServeFeedbackBundle, FeedbackSubmissionService } from './submission.ts'
+import {
+  collectServeFeedbackBundle,
+  FeedbackSubmissionService,
+  submitConversationFeedback,
+} from './submission.ts'
 import {
   parseRunnerExitEvents,
   readFeedbackSandboxLog,
@@ -41,6 +45,56 @@ async function compiledSubmission() {
   })
   return result.outputFiles[0].text
 }
+
+test('conversation feedback claims once and retries only its original receipt', async () => {
+  const requestId = 'feedback-request'
+  const receipt = { ok: true, id: 'upstream-id', diagnostics: 'partial' } as const
+  const posted: object[] = []
+  let claimed = false
+  let uploads = 0
+  const post = async (path: string, body: object): Promise<Response> => {
+    if (path.endsWith('/claim')) {
+      assert.equal(path, '/api/serve/sessions/original/feedback/feedback-request/claim')
+      if (claimed) return new Response(null, { status: 409 })
+      claimed = true
+    } else {
+      assert.equal(path, '/api/serve/sessions/original/hil/feedback-request')
+      posted.push(body)
+      if (posted.length === 1) throw new Error('Receipt response was lost')
+    }
+    return new Response(null, { status: 200 })
+  }
+  const submit = async () => {
+    uploads += 1
+    return receipt
+  }
+  assert.deepEqual(await submitConversationFeedback('original', requestId, post, submit), receipt)
+  const duplicate = await submitConversationFeedback('original', requestId, post, submit)
+  assert.equal(duplicate.ok, false)
+  assert.equal(duplicate.outcomeUnconfirmed, true)
+  assert.equal(uploads, 1)
+  assert.equal(posted.length, 2)
+  assert.deepEqual(posted[0], posted[1])
+  assert.deepEqual(posted[0], {
+    answers: { [requestId]: '{"status":"submitted","id":"upstream-id","diagnostics":"partial"}' },
+  })
+})
+
+test('conversation feedback reports an uncertain upload without fabricating an ID', async () => {
+  const requestId = 'feedback-request'
+  const result = await submitConversationFeedback(
+    'original',
+    requestId,
+    async (path, body) => {
+      if (path.endsWith('/hil/feedback-request'))
+        assert.deepEqual(body, { answers: { [requestId]: '{"status":"unconfirmed"}' } })
+      return new Response(null, { status: 200 })
+    },
+    async () => ({ ok: false, code: 'failed', outcomeUnconfirmed: true })
+  )
+  assert.equal(result.outcomeUnconfirmed, true)
+  assert.equal(result.id, undefined)
+})
 
 test('compiled feedback submission retains the production closure security boundary', async () => {
   const compiled = await compiledSubmission()
