@@ -563,6 +563,9 @@ const windowController = createWindowController({
   log: logWindowLifecycle,
 })
 const SCHOLARSEED_DEFAULT_WORKSPACE_ENV = 'SCHOLARSEED_DEFAULT_WORKSPACE'
+const SCHOLARSEED_SERVE_URL_ENV = 'SCHOLARSEED_SERVE_URL'
+const SCHOLARSEED_SERVE_WORKSPACE_ENV = 'SCHOLARSEED_SERVE_WORKSPACE'
+const REMOTE_SERVE_WORKSPACE = 'remote'
 const SCHOLARSEED_DEVTOOLS_ENV = 'SCHOLARSEED_DEVTOOLS'
 const MAIN_DEVTOOLS_DOCK_MODE = 'detach'
 const MACOS_PLATFORM = 'darwin'
@@ -626,6 +629,10 @@ let windowServices: BrowserWindow | null = null
 let startupFinalized = false
 const startupState = new StartupState((snapshot) => sendToMainWindow(STARTUP_CHANNEL, snapshot))
 let backendManaged = false
+const attachedServeUrl = (process.env[SCHOLARSEED_SERVE_URL_ENV] || '').replace(/\/+$/, '')
+const remoteServeWorkspace =
+  Boolean(attachedServeUrl) &&
+  process.env[SCHOLARSEED_SERVE_WORKSPACE_ENV] === REMOTE_SERVE_WORKSPACE
 let mainRendererOrigin: string | null = null
 let mainRendererNavigationEpoch = 0
 let taskRecoveryOwner: TaskRecovery | undefined
@@ -2866,7 +2873,9 @@ async function ensureBackendForWindow(): Promise<boolean> {
 }
 
 const configuredWorkspace = process.env[SCHOLARSEED_DEFAULT_WORKSPACE_ENV]
-if (configuredWorkspace) pathAuthorizer.add('workspace', configuredWorkspace)
+if (configuredWorkspace && !remoteServeWorkspace) {
+  pathAuthorizer.add('workspace', configuredWorkspace)
+}
 
 function pathAuthorizerForApplication(path: string): string {
   return realpathSync.native(resolve(path))
@@ -3740,6 +3749,7 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
     e.returnValue = {
       apiBase,
       startup: startupState.snapshot(),
+      remoteServeWorkspace,
       platform: process.platform,
       fullscreen: mainWindow?.isFullScreen() ?? false,
       systemVersion: formatSystemVersion(systemType(), process.getSystemVersion(), process.arch),
@@ -4069,6 +4079,7 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
     desktopReminders?.synchronize()
   })
   ipcMain.handle('scholarseed:authorized-roots-sync', (_event, scope: unknown, roots: unknown) => {
+    if (remoteServeWorkspace) return false
     // 档位校验走 authorization.ts 导出的集合：字面量在两处各写一遍时，新增
     // 档位会静默失效（类型通过、运行时被拒）。
     if (!isAuthorizationScope(scope)) return false
@@ -4077,6 +4088,7 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
     return true
   })
   ipcMain.handle('scholarseed:authorized-root-add', (_event, scope: unknown, root: unknown) => {
+    if (remoteServeWorkspace) return false
     if (!isAuthorizationScope(scope)) return false
     if (typeof root !== 'string') return false
     return pathAuthorizer.add(scope, root)
@@ -5959,7 +5971,7 @@ async function bootstrap(): Promise<void> {
     rendererBase = assetServer.url
   }
   if (appQuitting) return
-  const attachUrl = (process.env.SCHOLARSEED_SERVE_URL || '').replace(/\/+$/, '')
+  const attachUrl = attachedServeUrl
   backendManaged = !attachUrl
   openStartupScreen()
   let resolveComponentsReused!: (reused: boolean) => void

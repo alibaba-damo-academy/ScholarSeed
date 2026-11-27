@@ -835,6 +835,12 @@ export async function readNavigationSession(
   }
 }
 
+/** Serve owns session admission. Local sessions also need a native file grant. */
+export async function admitSessionWorkspace(root: string): Promise<boolean> {
+  if (window.scholarseed.remoteServeWorkspace) return true
+  return window.scholarseed.addAuthorizedRoot('session', root).catch(() => false)
+}
+
 export async function openSession(
   opts: SessionOpenOptions = {}
 ): Promise<OpenResp | OpenErrorResp | null> {
