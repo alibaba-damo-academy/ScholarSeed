@@ -708,21 +708,25 @@ It verifies executable paths, process start times and parent identities up to
 the caller. A separate app instance, ShipIt or a process whose ancestry cannot
 be verified still blocks cancellation.
 
-If the downloaded handoff retains its original native request and both launchd
-domains have no matching job, the cancellation path can also use a ready journal
+If a downloaded or installing handoff retains its original ungranted native request
+and both launchd domains have no matching job, cancellation can also use a ready journal
 whose private app copy is absent. It confirms the original source, installed app
 and private directory's parent, and records cancellation without moving either app. New journals
 persist the volume UUID, inode and creation time for these directories. A changed
 mount device number can be reconciled only with those identities and when the
-entire private directory is absent. If the volume remounts again after a
+entire private directory is absent. Desktop can record `installing` just before
+the native grant is published. After an interruption in that window, recovery
+requires the bound cancellation receipt and native qualification before retrying.
+If the volume remounts again after a
 cancellation, the journal pins the exact previous cancellation receipt before
 publishing its replacement. An interruption between those writes can resume
 under the same checks. Older journals with a changed device number
 require the separate signed retirement flow. Windows continues to use Velopack.
 
-若已下载的旧交接保留了原始原生请求，且用户和系统 launchd 域都没有对应任务，私有应用副本缺失时也可依据就绪日志取消。
+若已下载或已记为 `installing` 的交接保留了原始未授权请求，且用户和系统 launchd 域都没有对应任务，私有应用副本缺失时也可依据就绪日志取消。
 取消会核对原缓存应用、已安装应用和私有目录的父目录，并保留这两个应用。新日志记录这些目录所在卷的
 UUID、inode 和创建时间。仅在整个私有目录都已消失且这些持久身份仍匹配时，才能接管设备号变化后的记录。
+若在 Desktop 记录 `installing` 后、原生授权发布前中断，重试时须验证绑定的取消回执并重新取得原生资格。
 取消后卷再次挂载时，日志先记录上一张取消回执的摘要，再发布当前回执。两次写入之间中断时，可在相同校验下重试。
 Desktop 执行检查时会核对可执行文件路径、进程启动时间和父子关系，以识别当前实例及其包内同用户子进程。
 另一实例、ShipIt 或归属无法确认的进程仍会阻止取消。缺少持久身份且设备号已变化的旧日志需要使用独立签名修复流程。Windows 继续使用 Velopack。

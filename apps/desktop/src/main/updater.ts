@@ -1671,8 +1671,15 @@ export function macRestartReadiness(meta: LatestVersionMeta): MacRestartReadines
     const proof = macNativePreparationProof(staged)
     if (proof === undefined) return 'probe-unavailable'
     if (!proof) return 'invalid'
-    return updateCandidateEligible(meta, () => {}) ? 'ready' : 'ineligible'
   } catch {
+    return 'invalid'
+  }
+  try {
+    return updateCandidateEligible(meta, () => {}) ? 'ready' : 'ineligible'
+  } catch (error) {
+    // A concurrent rejection writer can delay eligibility after the native proof succeeds.
+    const code = (error as NodeJS.ErrnoException | null)?.code
+    if (code === 'ERR_LEASE_BUSY' || code === 'ERR_RECORD_CHANGED') return 'probe-unavailable'
     return 'invalid'
   }
 }
@@ -2009,7 +2016,7 @@ export async function macStartupAdmission(
       const cache = systemCacheDir()
       const application = realpathSync(resolve(dirname(process.execPath), '..', '..'))
       const finished = () =>
-        inspectFinishedSquirrelRequest(cache, config.bundleId, application, handoff, true)
+        inspectFinishedSquirrelRequest(cache, config.bundleId, application, handoff, 'failure')
       const confirmed = (outcome: FinishedSquirrelRequest | null, rebound = false): boolean => {
         if (!outcome) return false
         if (recoverPreparation && !rebound && outcome.recheck()) return true
@@ -2021,7 +2028,6 @@ export async function macStartupAdmission(
       let terminal = confirmed(await finished())
       if (
         !terminal &&
-        recoverPreparation &&
         record &&
         retained &&
         retained === retainedMacCancellation &&
@@ -2034,8 +2040,7 @@ export async function macStartupAdmission(
       if (!terminal && allowAbandonment && record) {
         const abandoned = await abandonMacPreparation(path, record, handoff, application, log)
         terminal = !!abandoned && confirmed(abandoned.outcome, abandoned.rebound)
-        if (recoverPreparation && terminal && abandoned?.rebound)
-          reboundPreparation = abandoned.outcome
+        if (terminal && abandoned?.rebound) reboundPreparation = abandoned.outcome
       }
       if (terminal && recoverInstallation) status = 'failed'
       preparationFinished = recoverPreparation && terminal
@@ -2292,8 +2297,13 @@ async function macHandoffReplacement(
     : null
   if (cancelled?.recheck())
     return () => (cancelled.recheck() ? { replacement: cancelled.request } : undefined)
-  let terminal = await inspectFinishedSquirrelRequest(cache, bundle, application, prior, true)
-  if (!terminal && reboundPreparation && prior.state === 'downloaded' && prior.sourcePid) {
+  let terminal = await inspectFinishedSquirrelRequest(cache, bundle, application, prior, 'failure')
+  if (
+    !terminal &&
+    reboundPreparation &&
+    prior.sourcePid &&
+    (prior.state === 'downloaded' || (prior.state === 'installing' && prior.nativeRequest))
+  ) {
     const { request } = reboundPreparation
     const retained = retainedMacCancellation
     if (
@@ -2350,7 +2360,7 @@ export async function recoverMacPreparation(log: LogSink): Promise<MacStartupAdm
     resolveDesktopConfig(log).bundleId,
     realpathSync(resolve(dirname(process.execPath), '..', '..')),
     handoff,
-    true
+    'failure'
   )
   if (!outcome || !sameSquirrelBinding(handoff.binding, outcome.request.binding)) return null
   const path = squirrelHandoffPath(home)
@@ -3511,8 +3521,10 @@ async function abandonMacPreparation(
   if (!macLaunchObserver?.abandonPreparation || !publisher || !squirrelPublisherExited(publisher))
     return null
   const downloaded = handoff.state === 'downloaded'
-  // Only the recorded native identity can qualify cancellation with a missing private copy.
-  const allowMissingCandidate = downloaded && !!handoff.nativeRequest
+  // Desktop may have recorded installing before the atomic native grant. Native
+  // abandonment checks the ungranted request under both maintenance locks.
+  const allowMissingCandidate =
+    !!handoff.nativeRequest && (downloaded || handoff.state === 'installing')
   const { bundleId } = resolveDesktopConfig(log)
   const cache = systemCacheDir()
   const bindRequest = (phase: 'before' | 'after') =>
@@ -3575,9 +3587,15 @@ async function abandonMacPreparation(
     })
     return outcome ? { outcome, rebound: true } : null
   }
-  const finished = await inspectFinishedSquirrelRequest(cache, bundleId, application, handoff, true)
+  const finished = await inspectFinishedSquirrelRequest(
+    cache,
+    bundleId,
+    application,
+    handoff,
+    handoff.state === 'installing' ? 'cancellation' : 'failure'
+  )
   if (finished) return { outcome: finished, rebound: false }
-  if (!downloaded) return null
+  if (!allowMissingCandidate) return null
 
   // Native cancellation can publish current snapshots after a mount device number changes.
   // Rebind only this request and require its exact cancellation receipt before reusing it.
@@ -3588,10 +3606,13 @@ async function abandonMacPreparation(
     !sameDirectoryAcrossMounts(request.target, current.target)
   )
     return null
-  const outcome = await inspectFinishedSquirrelRequest(cache, bundleId, application, {
-    ...handoff,
-    nativeRequest: current,
-  })
+  const outcome = await inspectFinishedSquirrelRequest(
+    cache,
+    bundleId,
+    application,
+    { ...handoff, nativeRequest: current },
+    'cancellation'
+  )
   if (!outcome) return null
   return { outcome, rebound: true }
 }

@@ -809,14 +809,24 @@ test(
     const ack = { ...native, code: osConstants.errno.ECANCELED }
     const inspect = (entry = current) =>
       inspectFinishedSquirrelRequest(cache, bundle, application, entry)
+    const installing = { ...current, state: 'installing' as const }
+    const cancellation = (entry: SquirrelHandoff = installing) =>
+      inspectFinishedSquirrelRequest(cache, bundle, application, entry, 'cancellation')
     const requested = { ...current, state: 'requested' as const, nativeRequest: undefined }
 
     await writeFile(statePath, JSON.stringify(request), { mode: 0o600 })
     assert.equal(await inspect(), null)
     assert.equal(await inspect(requested), null)
+    assert.equal(await cancellation(), null)
     await writeFile(ackPath, JSON.stringify(ack), { mode: 0o600 })
     assert.equal(await inspect({ ...current, sourcePid: process.pid }), null)
     assert.equal(await inspect({ ...current, state: 'installing' }), null)
+    assert.equal((await cancellation())?.recheck(), true)
+    assert.equal(await cancellation({ ...installing, sourcePid: process.pid }), null)
+    assert.equal(
+      await cancellation({ ...installing, nativeRequest: undefined, previousFailure: native }),
+      null
+    )
     const proof = await inspect()
     assert.equal(proof?.recheck(), true)
     assert.equal((await inspect(requested))?.recheck(), true)
@@ -873,12 +883,14 @@ test(
       await writeFile(statePath, JSON.stringify({ ...request, ...authorization }))
       assert.equal(await inspect(), null)
       assert.equal(await inspect(requested), null)
+      assert.equal(await cancellation(), null)
     }
     await writeFile(statePath, JSON.stringify(request))
     await writeFile(ackPath, JSON.stringify({ ...ack, code: osConstants.errno.EIO }))
     assert.equal(await inspect(), null)
+    assert.equal(await cancellation(), null)
     const recover = (entry: SquirrelHandoff) =>
-      inspectFinishedSquirrelRequest(cache, bundle, application, entry, true)
+      inspectFinishedSquirrelRequest(cache, bundle, application, entry, 'failure')
     const earlier = {
       ...native,
       binding: { ...native.binding!, requestId: 'e'.repeat(64) },

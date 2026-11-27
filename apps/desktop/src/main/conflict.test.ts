@@ -1,4 +1,5 @@
 import { SERIALIZED_WRITE } from '../../native/domains.cjs'
+import { REGISTRY_DIRECTORY } from '../../native/registry.cjs'
 import * as rejections from './rejections.ts'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
@@ -468,6 +469,53 @@ test('a failed rejection write blocks recovery and leaves preparation untouched'
 })
 
 const nativeLibrary = process.env.SCHOLARSEED_LEASE_LIBRARY
+test(
+  'macOS rechecks the retained candidate after a legacy preview rejection writer releases its lock',
+  { skip: !nativeLibrary },
+  (t) => {
+    const { root, context } = diskHarness(t)
+    const native = createRequire(import.meta.url)(nativeLibrary!)
+    const scratch = realpathSync.native(mkdtempSync(join(tmpdir(), 'rejection-recheck-')))
+    t.after(() => rmSync(scratch, { recursive: true, force: true }))
+    const coordinator = join(scratch, REGISTRY_DIRECTORY)
+    const preview = join(root, 'preview')
+    Object.assign(context, {
+      PREVIEW_CANDIDATE_DIRNAME: 'preview',
+      desktopDirectoryWriter: (directory: string, mode?: typeof SERIALIZED_WRITE) =>
+        acquireDirectoryWriter(native, coordinator, directory, mode),
+      previewUpdatesEnabled: () => true,
+      previewCandidateAllowed: () => true,
+      macArchiveReady: () => true,
+      macNativePreparationProof: () => true,
+    })
+    const readiness = runInNewContext(
+      functions(['macRestartReadiness', 'updateCandidateEligible']) + '\nmacRestartReadiness',
+      context
+    ) as typeof Updater.macRestartReadiness
+    for (const id of ['unrelated', candidate.id]) {
+      const writer = acquireDirectoryWriter(native, coordinator, preview)
+      try {
+        writer.withRecordLock('rejected.lock', () => {
+          writeJson(join(preview, 'rejected.json'), { id, revision: randomUUID() })
+          assert.equal(readiness(candidate), 'probe-unavailable')
+          assert.throws(
+            () =>
+              context.exports.commitInstallableCandidate(
+                candidate,
+                () => assert.fail(),
+                () => {}
+              ),
+            { code: 'EBUSY' }
+          )
+        })
+      } finally {
+        writer.close()
+      }
+      assert.equal(readiness(candidate), id === candidate.id ? 'ineligible' : 'ready')
+    }
+  }
+)
+
 test(
   'a second process cannot acquire the rejection writer during the installation command',
   { skip: !nativeLibrary },

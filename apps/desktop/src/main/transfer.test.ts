@@ -227,6 +227,9 @@ for (const outcome of [
   'worker-exited-before-authorization',
   'helper-error',
   'early-ack',
+  'cleanup-before-commit',
+  'closed-command-pipe',
+  'cleanup-after-commit-without-ack',
   'closed',
   'close-timeout',
   'initialization-close-timeout',
@@ -256,12 +259,19 @@ for (const outcome of [
         }
         queueMicrotask(() => {
           if (outcome === 'worker-exited-before-authorization') child.emit('close', 1, null)
-          else emit(command === 'start' ? 'authorized' : 'started')
+          else if (command === 'commit' && outcome === 'cleanup-after-commit-without-ack') {
+            emit('cleanup-complete')
+            child.emit('close', 1, null)
+          } else emit(command === 'start' ? 'authorized' : 'started')
         })
         callback()
       },
       final(callback) {
-        if (!['close-timeout', 'initialization-close-timeout'].includes(outcome))
+        if (
+          !['close-timeout', 'initialization-close-timeout', 'cleanup-before-commit'].includes(
+            outcome
+          )
+        )
           queueMicrotask(() => {
             if (!['helper-exited', 'worker-exited-before-authorization'].includes(outcome))
               emit('cleanup-complete')
@@ -404,6 +414,8 @@ for (const outcome of [
     if (outcome === 'helper-exited') child.emit('close', 1, null)
     if (outcome === 'helper-error') emit('error')
     if (outcome === 'early-ack') emit('started')
+    if (outcome === 'cleanup-before-commit') emit('cleanup-complete')
+    if (outcome === 'closed-command-pipe') child.stdin.destroy()
     if (outcome === 'closed') await transfer.close()
     if (outcome === 'close-timeout') await assert.rejects(transfer.close(), /exit is unconfirmed/)
     release()
@@ -411,6 +423,7 @@ for (const outcome of [
       outcome === 'success' ||
       outcome === 'renew' ||
       outcome === 'double-commit' ||
+      outcome === 'cleanup-after-commit-without-ack' ||
       outcome === 'admission-failed-after-commit' ||
       outcome === 'commit-write-failed-with-admission-error'
     ) {
@@ -422,7 +435,10 @@ for (const outcome of [
         outcome === 'commit-write-failed-with-admission-error'
       )
         assert.ok(logs.some((message) => message.includes('admission cleanup failed')))
-      if (outcome === 'commit-write-failed-with-admission-error')
+      if (
+        outcome === 'commit-write-failed-with-admission-error' ||
+        outcome === 'cleanup-after-commit-without-ack'
+      )
         assert.ok(logs.some((message) => message.includes('acknowledgement unavailable')))
       await assert.rejects(transfer.start(), /no longer available/)
     } else {
@@ -433,12 +449,27 @@ for (const outcome of [
           lateCommit()
         }
         assert.equal(guardCalls, 0)
+      } else if (outcome === 'cleanup-before-commit' || outcome === 'closed-command-pipe') {
+        await assert.rejects(pending, /before commit/)
+        assert.equal(guardCalls, 0)
       } else await assert.rejects(pending)
       assert.deepEqual(commands, ['start'])
       if (outcome === 'close-timeout' || outcome === 'helper-exited')
         await assert.rejects(transfer.close(), /exit is unconfirmed/)
-      else await transfer.close()
-      assert.equal(child.stdin.writableEnded, true)
+      else if (outcome === 'cleanup-before-commit' || outcome === 'closed-command-pipe') {
+        let exited = false
+        const closing = transfer.close().then(() => {
+          exited = true
+        })
+        await new Promise<void>((resolve) => setImmediate(resolve))
+        assert.equal(exited, false, 'recovery must await coordinator exit')
+        if (outcome === 'closed-command-pipe') emit('cleanup-complete')
+        emit('error')
+        child.emit('close', 1, null)
+        await closing
+      } else await transfer.close()
+      if (outcome === 'closed-command-pipe') assert.equal(child.stdin.destroyed, true)
+      else assert.equal(child.stdin.writableEnded, true)
     }
     assert.equal(requests, outcome === 'renew' || outcome === 'expired' ? 2 : 1)
     child.stdout.end()

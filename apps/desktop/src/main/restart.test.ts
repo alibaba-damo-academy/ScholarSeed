@@ -88,6 +88,7 @@ test('restart readiness classifies eligibility only after proving the original n
   const staged = { meta: selected, archive: { path: 'selected' } }
   let proof: boolean | undefined = true
   let eligible = false
+  let eligibilityError: Error | undefined
   const readiness = runInNewContext(
     updaterFunctions(['macRestartReadiness', 'macNativePreparationProof']) +
       '\nmacRestartReadiness',
@@ -97,7 +98,10 @@ test('restart readiness classifies eligibility only after proving the original n
       macArchiveReady: (record: typeof staged, expected: LatestVersionMeta) =>
         record === staged && samePreviewArtifact(expected, selected),
       squirrel: { preparationProof: () => proof },
-      updateCandidateEligible: () => eligible,
+      updateCandidateEligible: () => {
+        if (eligibilityError) throw eligibilityError
+        return eligible
+      },
     }
   )
   assert.equal(readiness(selected), 'ineligible')
@@ -110,6 +114,15 @@ test('restart readiness classifies eligibility only after proving the original n
   assert.equal(readiness(selected), 'invalid')
   proof = true
   assert.equal(readiness(selected), 'ready')
+  eligibilityError = Object.assign(new Error('rejection record replaced'), {
+    code: 'ERR_RECORD_CHANGED',
+  })
+  assert.equal(readiness(selected), 'probe-unavailable')
+  assert.equal(readiness({ ...selected, sha512: 'different' }), 'invalid')
+  eligibilityError = Object.assign(new Error('uncertain writer release'), {
+    code: 'ERR_DOMAIN_RELEASE',
+  })
+  assert.equal(readiness(selected), 'invalid')
 })
 
 const updateCheckDeclaration = source.statements

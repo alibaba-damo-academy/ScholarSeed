@@ -180,16 +180,15 @@ function confirmedRestartArtifact(
   const confirmed = requested?.candidate
   const ready = current?.candidate
   if (updateActionOf(current) !== 'install' || !confirmed || !ready) return
-  if (confirmed.id === ready.id) {
-    if (
-      sameArtifact(confirmed, ready) &&
-      updateCandidateKey(confirmed) === updateCandidateKey(ready)
-    )
-      return confirmed
+  const sameRelease = confirmed.id === ready.id
+  if (
+    sameRelease &&
+    (!sameArtifact(confirmed, ready) || updateCandidateKey(confirmed) !== updateCandidateKey(ready))
+  )
     return
-  }
   const origin = requested?.readyOrigin ?? confirmed
   if (followNativePromotion && sameArtifact(origin, current?.readyOrigin)) return origin
+  if (sameRelease) return confirmed
 }
 
 export function matchesRestartConfirmation(

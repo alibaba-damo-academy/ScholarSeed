@@ -190,6 +190,7 @@ export class TransferEvents {
 
   assertOpen(): void {
     if (this.failure) throw this.failure
+    if (this.cleanupConfirmed) throw new Error('Windows handoff cleaned up before commit')
     if (this.queue.length) throw new Error('Unexpected Windows handoff event before commit')
   }
 
@@ -393,6 +394,8 @@ export async function prepareWindowsTransfer(options: TransferOptions): Promise<
           options.signal?.throwIfAborted()
           if (closed || committed) throw new Error('Windows handoff is no longer available')
           events.assertOpen()
+          if (!child.stdin.writable)
+            throw new Error('Windows handoff command pipe closed before commit')
           guard()
           // Once commit is sent, the coordinator owns recovery/restart. A lost ACK
           // must never start a second backend while the privileged updater is alive.
