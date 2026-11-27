@@ -6,6 +6,7 @@ import ts from 'typescript'
 import type { IpcMain, IpcMainInvokeEvent } from 'electron'
 import { PREVIEW_UPDATE_IPC, updateHandoffBlocked } from '../updates.ts'
 import type { LatestVersionMeta, PreviewUpdatePolicy, UpdateSnapshot } from '../updates.ts'
+import type { PreviewPolicyChange } from './updater.ts'
 import { previewAllows, previewScope } from './preview.ts'
 import { UpdatePreparation } from './preparation.ts'
 
@@ -92,18 +93,16 @@ function harness(preview = true) {
         previewAllows(policy, '0.2.0', '202610190900', meta),
       getPreviewUpdatePolicy: () => structuredClone(policy),
       previewPolicyRevision: () => revision,
-      writePreviewUpdatePolicy: (next: PreviewUpdatePolicy, _log: unknown, expected?: number) => {
+      writePreviewUpdatePolicy: (change: PreviewPolicyChange, _log: unknown, expected?: number) => {
         if (expected !== undefined && revision !== expected)
           throw new Error('Preview selection changed')
+        if ('targetId' in change && change.targetId !== target.id) throw new Error('not listed')
         events.push('persist')
-        policy = structuredClone(next)
-        return ++revision
+        policy = 'scope' in change ? structuredClone(change) : { scope: policy.scope }
+        if ('targetId' in change) policy.target = target
+        return { policy, revision: ++revision }
       },
       listPreviewUpdateLines: async () => [{ line: '0.3', latest: target }],
-      previewTarget: (id: unknown) => {
-        if (id !== target.id) throw new Error('not listed')
-        return target
-      },
       validateListedCandidate: async (selected: LatestVersionMeta, origin: string) => {
         assert.equal(selected, target)
         assert.equal(origin, 'selection')

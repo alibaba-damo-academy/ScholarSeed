@@ -21,7 +21,7 @@ import ts from 'typescript'
 import { zipSync } from 'fflate'
 import { assertSquirrelArchiveSize, UpdateArchiveLimitError } from './archive.ts'
 import { assertDownloadSpace, downloadWithProgress } from './download.ts'
-import { PreparedArchive, PublishedZipDigestMismatch } from './prepared.ts'
+import { preparedIdentity, PreparedArchive, PublishedZipDigestMismatch } from './prepared.ts'
 import { componentStep, macComponentDiagnostic } from './maccomponentfailure.ts'
 import { samePreviewArtifact } from './preview.ts'
 import { planUpdatePrune, stagedInstallerName, updateArtifactKind } from './staging.ts'
@@ -33,6 +33,7 @@ import {
   SQUIRREL_INTERACTION_HEADER,
   SquirrelSourceVerificationRetry,
   SquirrelPreparationProbeRetry,
+  SquirrelPreparationChanged,
   SquirrelHandoffConflict,
   type SquirrelHandoff,
 } from './squirrel.ts'
@@ -40,8 +41,9 @@ import {
   commitWithActivation,
   ActivationCandidateChanged,
   ActivationExpired,
+  ActivationPolicyChanged,
 } from './update-authorization.ts'
-import { retryUpdate, UpdateTransportError } from './retry.ts'
+import { retryUpdate, transientUpdateFailure, UpdateTransportError } from './retry.ts'
 import { basename, dirname, join, resolve } from 'node:path'
 import { SuccessorUpdater } from './successor.ts'
 import { readRecord, writeJson } from './journal.ts'
@@ -317,7 +319,7 @@ test('a successor only replaces the selected slot after its native receipt and a
           throw new Error('refused')
         if (outcome === 'clicked' || outcome === 'zip-clicked') controller.abort()
       },
-      matches: () => outcome !== 'interactive-proof-lost',
+      preparationProof: () => outcome !== 'interactive-proof-lost',
       preparedCandidate: () =>
         interactive || outcome === 'missing-copy' ? undefined : { device: 1 },
       promoteTo(path: string, _mutation: unknown, prior: unknown, guard: Function) {
@@ -385,6 +387,7 @@ test('a successor only replaces the selected slot after its native receipt and a
       MACOS_UPDATE_ZIP,
       SquirrelSourceVerificationRetry,
       SquirrelPreparationProbeRetry,
+      SquirrelPreparationChanged,
       resolveDesktopConfig: () => ({ buildNumber: '0' }),
       verifyUpdateApplication: async (source: string, meta: unknown) => {
         assert.equal(source, '/native/standby')
@@ -481,6 +484,8 @@ test('a successor only replaces the selected slot after its native receipt and a
     assert.equal(events.includes('revoke D'), outcome === 'successor-conflict')
     if (outcome === 'successor-conflict')
       assert.equal(result.errorFallback, 'activation_candidate_changed')
+    if (outcome === 'interactive-proof-lost')
+      assert.equal(result.errorFallback, 'preparation_restart_required')
     assert.deepEqual(
       JSON.parse(readFileSync(readyPath(environment.activeReadyAlternate), 'utf8')),
       selected || outcome === 'active-references-D' ? next : current,
@@ -1006,7 +1011,7 @@ test(
 )
 
 function fixture(
-  failHelper = false,
+  failHelper: boolean | Error = false,
   failFinalGrant = false,
   writable = true,
   zip: boolean | ((installation: InstallationProgress) => Promise<void>) = false
@@ -1077,7 +1082,7 @@ function fixture(
         guard()
         committed = true
       }
-      if (failHelper) throw new Error('native refused')
+      if (failHelper) throw failHelper instanceof Error ? failHelper : new Error('native refused')
       try {
         await verifySource?.('/native/unpacked')
       } catch (error) {
@@ -1138,6 +1143,7 @@ function fixture(
     updateLog: undefined,
     discardOnTerminalSquirrelFailure: () => {},
     ActivationCandidateChanged,
+    SquirrelPreparationChanged,
     SquirrelHandoffConflict,
     PreparedArtifactChangedError: class extends Error {},
     UpdateVerifyError,
@@ -1408,6 +1414,13 @@ test('native preparation refusal never quiesces product writers or persists a la
   assert.ok(current.progress.every((value) => value.phase === 'preparing'))
 })
 
+test('a denied private preparation keeps the original request until normal quit', async () => {
+  const current = fixture(new SquirrelPreparationChanged('original private copy disappeared'))
+  const result = await current.prepare(true)
+  assert.equal(result.errorFallback, 'preparation_restart_required')
+  assert.equal(current.events.includes('quiesce-and-context'), false)
+})
+
 test('an unwritable installation needs explicit preparation before native side effects', async () => {
   const current = fixture(false, false, false)
   assert.equal((await current.prepare()).errorFallback, 'preparation_failed')
@@ -1653,9 +1666,6 @@ test('a newer independently opened App cannot acknowledge another or unbound ins
 })
 
 test('native installation authorization is fresh after shutdown and rechecks exact candidate synchronously', async () => {
-  const entry = parsed.statements.find(
-    (statement) => ts.isFunctionDeclaration(statement) && statement.name?.text === 'quitMacUpdate'
-  )!
   for (const failure of [
     'none',
     'transport',
@@ -1664,23 +1674,47 @@ test('native installation authorization is fresh after shutdown and rechecks exa
     'backend',
     'disk',
     'conflict',
+    'superseded',
+    'refusal-disk',
     'recorded',
   ] as const) {
     const exports: Record<string, Function> = {}
     const events: string[] = []
     let attempts = 0
     let diskFull = failure === 'disk'
+    let eligible = true
+    let privateCopyPresent = true
+    const candidate = {
+      id: 'candidate',
+      version: '0.3.1',
+      build_number: '202611100001',
+      sha512: 'a'.repeat(128),
+    }
     const archive = { sha512: 'digest', size: 1 }
     runInNewContext(
-      ts.transpileModule(entry.getText(parsed), {
-        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-      }).outputText,
+      updaterFunctions([
+        'quitMacUpdate',
+        'macHandoffFailure',
+        'macRestartReadiness',
+        'macArchiveReady',
+        'macNativePreparationProof',
+      ]),
       {
         exports,
         commitWithActivation,
         ActivationCandidateChanged,
+        ActivationPolicyChanged,
+        ActivationExpired,
+        transientUpdateFailure,
+        macHandoffReady: () => true,
+        preparedIdentity,
+        readStagedRecord: () => ({ meta: candidate, archive }),
+        updateCandidateEligible: () => eligible,
         persistRejectedUpdate: async () => {
           events.push('persist-rejection')
+          if (failure === 'refusal-disk')
+            throw Object.assign(new Error('disk full during refusal'), { code: 'ENOSPC' })
+          return failure === 'superseded' ? 'superseded' : 'recorded'
         },
         commitInstallableCandidate: (candidate: { id: string }, commit: () => void) => {
           assert.equal(candidate.id, 'candidate')
@@ -1696,14 +1730,16 @@ test('native installation authorization is fresh after shutdown and rechecks exa
           events.push('disk-check')
           if (diskFull) throw Object.assign(new Error('disk full'), { code: 'ENOSPC' })
         },
-        readReadyState: () => ({
-          meta: { id: 'candidate', version: '0.3.1', build_number: '202611100001' },
-          archive,
-        }),
+        readReadyState: () => ({ meta: candidate, archive }),
         authorizeActivation: async () => {
           attempts++
           events.push('grant')
-          if (failure === 'conflict') throw new ActivationCandidateChanged('withdrawn')
+          if (
+            failure === 'conflict' ||
+            failure === 'refusal-disk' ||
+            (failure === 'superseded' && attempts === 1)
+          )
+            throw new ActivationCandidateChanged('withdrawn')
           if (failure === 'transport' && attempts === 1) throw new UpdateTransportError(503)
           return () => {
             events.push('guard')
@@ -1712,6 +1748,7 @@ test('native installation authorization is fresh after shutdown and rechecks exa
         },
         squirrel: {
           ready: true,
+          preparationProof: () => privateCopyPresent,
           preparedCandidate: () => undefined,
           matches: (selected: unknown, identity: { candidate: string }) => {
             assert.equal(selected, archive)
@@ -1734,7 +1771,30 @@ test('native installation authorization is fresh after shutdown and rechecks exa
           if (failure === 'backend') throw new Error('backend still active')
         }
       )
-    if (failure === 'conflict') {
+    if (failure === 'superseded' || failure === 'refusal-disk') {
+      await assert.rejects(run(), (error: unknown) => {
+        assert.equal(
+          exports.macHandoffFailure(error, candidate),
+          failure === 'superseded' ? 'activation_unavailable' : 'activation_recovery_required'
+        )
+        eligible = false
+        assert.equal(
+          exports.macHandoffFailure(error, candidate),
+          failure === 'superseded' ? 'preparation_restart_required' : 'activation_recovery_required'
+        )
+        privateCopyPresent = false
+        assert.equal(exports.macHandoffFailure(error, candidate), 'activation_recovery_required')
+        eligible = true
+        privateCopyPresent = true
+        return true
+      })
+      assert.deepEqual(events, ['grant', 'persist-rejection'])
+      if (failure === 'superseded') {
+        await run()
+        assert.equal(attempts, 2)
+        assert.equal(events.at(-1), 'install')
+      }
+    } else if (failure === 'conflict') {
       await assert.rejects(run(), ActivationCandidateChanged)
       assert.deepEqual(events, ['grant', 'persist-rejection'])
     } else if (failure === 'backend' || failure === 'binding' || failure === 'recorded') {

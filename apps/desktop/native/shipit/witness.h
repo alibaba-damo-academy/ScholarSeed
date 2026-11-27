@@ -1,12 +1,13 @@
 #import <Foundation/Foundation.h>
 #import "binding.h"
 #import "observation.h"
+#import "preparation.h"
 #include <poll.h>
 #include <sys/file.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 
-// A client receives one digest from a ready helper. The helper never reads
+// A client receives a bound observation from a waiting helper. The helper never reads
 // commands, paths or authorization data from a connection.
 static const int SSWitnessTimeoutMS = 150;
 static const int SSWitnessBacklog = 4;
@@ -40,24 +41,34 @@ static inline BOOL SSWitnessPoll(int fd, short events) {
     return poll(&descriptor, 1, SSWitnessTimeoutMS) == 1 && (descriptor.revents & events);
 }
 
-static inline BOOL SSWitnessQuery(NSString *directory, NSDictionary *scope, uid_t helperUID) {
+// Keep the original ready digest for older clients. A denial uses a different
+// digest over the same pinned scope; no response is evidence of neither result.
+static inline NSData *SSWitnessDenial(NSData *readyDigest) {
+    return [SSObservationDigest(readyDigest) dataUsingEncoding:NSASCIIStringEncoding];
+}
+
+static inline SSPreparationProof SSWitnessQuery(NSString *directory, NSDictionary *scope, uid_t helperUID) {
     NSData *expected = SSWitnessDigest(scope);
     struct sockaddr_un address = {0};
-    if (!expected || !SSWitnessAddress(directory, scope, &address)) return NO;
+    if (!expected || !SSWitnessAddress(directory, scope, &address)) return SSPreparationProofUnavailable;
     int fd = SSWitnessSocket();
-    if (fd < 0) return NO;
+    if (fd < 0) return SSPreparationProofUnavailable;
     int connected = connect(fd, (const struct sockaddr *)&address, sizeof(address));
     int error = 0;
     socklen_t length = sizeof(error);
-    BOOL ready = connected == 0 || (errno == EINPROGRESS && SSWitnessPoll(fd, POLLOUT) &&
+    BOOL reachable = connected == 0 || (errno == EINPROGRESS && SSWitnessPoll(fd, POLLOUT) &&
         getsockopt(fd, SOL_SOCKET, SO_ERROR, &error, &length) == 0 && !error);
     uid_t uid;
     gid_t gid;
     unsigned char bytes[CC_SHA256_DIGEST_LENGTH * 2];
-    ready = ready && getpeereid(fd, &uid, &gid) == 0 && uid == helperUID &&
-        SSWitnessPoll(fd, POLLIN) && recv(fd, bytes, sizeof(bytes), 0) == sizeof(bytes) &&
-        [expected isEqualToData:[NSData dataWithBytes:bytes length:sizeof(bytes)]];
-    return close(fd) == 0 && ready;
+    SSPreparationProof proof = SSPreparationProofUnavailable;
+    if (reachable && getpeereid(fd, &uid, &gid) == 0 && uid == helperUID &&
+        SSWitnessPoll(fd, POLLIN) && recv(fd, bytes, sizeof(bytes), 0) == sizeof(bytes)) {
+        NSData *response = [NSData dataWithBytes:bytes length:sizeof(bytes)];
+        if ([response isEqualToData:expected]) proof = SSPreparationProofReady;
+        else if ([response isEqualToData:SSWitnessDenial(expected)]) proof = SSPreparationProofInvalid;
+    }
+    return close(fd) == 0 ? proof : SSPreparationProofUnavailable;
 }
 
 // The preparation lock serializes the journal. This short-lived lock separately
@@ -93,12 +104,13 @@ static inline BOOL SSWitnessBind(int fd, int directory, const char *name, const 
 }
 
 static inline dispatch_block_t SSWitnessServe(NSString *directory, NSDictionary *scope, uid_t clientUID,
-    BOOL (^verify)(void), NSError **error) {
+    SSPreparationProof (^verify)(void), NSError **error) {
     NSData *response = SSWitnessDigest(scope);
     struct sockaddr_un address = {0};
     if (!response || !SSWitnessAddress(directory, scope, &address)) {
         SSObservationFail(error, EINVAL); return nil;
     }
+    NSData *denial = SSWitnessDenial(response);
     int owner = SSWitnessLock(directory);
     if (owner < 0) { SSObservationFail(error, errno); return nil; }
     int fd = SSWitnessSocket();
@@ -123,8 +135,12 @@ static inline dispatch_block_t SSWitnessServe(NSString *directory, NSDictionary 
         int noSignal = 1;
         if (active && fcntl(client, F_SETFD, FD_CLOEXEC) == 0 &&
             !setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &noSignal, sizeof(noSignal)) &&
-            !getpeereid(client, &uid, &gid) && uid == clientUID && verify())
-            (void)send(client, response.bytes, response.length, MSG_DONTWAIT);
+            !getpeereid(client, &uid, &gid) && uid == clientUID) {
+            SSPreparationProof proof = verify();
+            NSData *reply = proof == SSPreparationProofReady ? response :
+                proof == SSPreparationProofInvalid ? denial : nil;
+            if (reply) (void)send(client, reply.bytes, reply.length, MSG_DONTWAIT);
+        }
         close(client);
     });
     dispatch_source_set_cancel_handler(server, ^{ close(fd); close(owner); });

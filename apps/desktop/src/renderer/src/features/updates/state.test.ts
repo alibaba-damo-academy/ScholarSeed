@@ -747,6 +747,7 @@ test('update preparation and activation failures use current-language resources 
     ['launcher_maintenance_required', 'launcherMaintenanceRequired', 'preparation'],
     ['preparation_connection_closed', 'preparationConnectionClosed', 'preparation'],
     ['preparation_failed', 'preparationFailed', 'preparation'],
+    ['preparation_restart_required', 'preparationRestartRequired', 'preparation'],
     ['preparation_probe_unavailable', 'preparationProbeUnavailable', 'preparation'],
     ['activation_candidate_changed', 'activationCandidateChanged', 'check'],
     ['activation_unavailable', 'activationUnavailable', 'install'],

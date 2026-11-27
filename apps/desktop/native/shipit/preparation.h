@@ -32,7 +32,12 @@ BOOL SSPreparationValidate(NSURL *source, NSURL *target, NSDictionary *binding, 
 // A waiting helper exposes only a read-only check of its own prepared candidate.
 FOUNDATION_EXPORT NSString *const SSPreparationWitnessDirectory;
 dispatch_block_t SSPreparationWatch(NSURL *source, NSURL *target, NSDictionary *binding, NSURL *candidate, NSString *socketDirectory, NSError **error);
-BOOL SSPreparationPrivilegedReady(NSDictionary *scope);
+typedef NS_ENUM(NSInteger, SSPreparationProof) {
+    SSPreparationProofUnavailable,
+    SSPreparationProofReady,
+    SSPreparationProofInvalid,
+};
+SSPreparationProof SSPreparationPrivilegedProof(NSDictionary *scope);
 // A fresh file-security read may avoid rewriting already-normalized metadata.
 BOOL SSPreparationFileSecurityMatches(CFFileSecurityRef security);
 // Persist intent before any ownership mutation; an interrupted intent can only fail.

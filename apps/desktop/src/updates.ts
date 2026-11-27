@@ -168,6 +168,7 @@ export type UpdateInstallFallback =
   | 'launcher_maintenance_required'
   | 'preparation_failed'
   | 'preparation_probe_unavailable'
+  | 'preparation_restart_required'
   | 'activation_unavailable'
   | 'activation_candidate_changed'
   | 'activation_pending'
@@ -180,7 +181,8 @@ export function updateHandoffBlocked(fallback: UpdateSnapshot['errorFallback']):
   return (
     fallback === 'activation_pending' ||
     fallback === 'activation_recovery_required' ||
-    fallback === 'preparation_probe_unavailable'
+    fallback === 'preparation_probe_unavailable' ||
+    fallback === 'preparation_restart_required'
   )
 }
 

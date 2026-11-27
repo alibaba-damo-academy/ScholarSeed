@@ -33,6 +33,7 @@ import { isDeepStrictEqual } from 'node:util'
 import {
   ActivationCandidateChanged,
   ActivationExpired,
+  ActivationPolicyChanged,
   requestActivationGrant,
   commitWithActivation,
 } from './update-authorization.ts'
@@ -62,6 +63,8 @@ import {
   SquirrelHandoffConflict,
   SquirrelSourceVerificationRetry,
   SquirrelPreparationProbeRetry,
+  SquirrelPreparationChanged,
+  type SquirrelPrivilegedProbe,
   discardOnTerminalSquirrelFailure,
   readSquirrelHandoff,
   decodeSquirrelHandoff,
@@ -204,7 +207,7 @@ const macLaunchObserver =
         observedLaunch(configuration: string): boolean
         commitPrimary?(binding: string, admit: () => void): void
         rootFailureReceipt?(descriptor: number): boolean
-        privilegedPreparation?(configuration: string): boolean
+        privilegedPreparation?: SquirrelPrivilegedProbe
         abandonPreparation(configuration: string): boolean
         open(configuration: string): Qualification
       })
@@ -361,19 +364,29 @@ export function previewPolicyRevision(): number {
   return previewRevision
 }
 
+export type PreviewPolicyChange = PreviewUpdatePolicy | { targetId: unknown } | { cancel: true }
+
 export function writePreviewUpdatePolicy(
-  policy: PreviewUpdatePolicy,
+  change: PreviewPolicyChange,
   log: LogSink,
   expectedRevision?: number
-): number {
+): { policy: PreviewUpdatePolicy; revision: number } {
   if (!previewUpdatesEnabled(log)) throw new Error('Preview update controls are unavailable')
-  previewScope(policy.scope)
+  let policy!: PreviewUpdatePolicy
   withRejectedRecordLock(rejectedUpdatePath(), () => {
     if (expectedRevision !== undefined && expectedRevision !== previewPolicyRevision())
       throw new Error('Preview policy changed before selection was restored')
+    if ('scope' in change) {
+      previewScope(change.scope)
+      policy = change
+    } else {
+      // Refreshing the shared policy also invalidates listings from an older generation.
+      policy = { scope: readPreviewPolicy(log).policy.scope }
+      if ('targetId' in change) policy.target = previewTarget(change.targetId)
+    }
     savePreviewPolicy(policy, log)
   })
-  return previewRevision
+  return { policy, revision: previewRevision }
 }
 
 export function previewCandidateAllowed(candidate: LatestVersionMeta, log: LogSink): boolean {
@@ -439,8 +452,7 @@ export async function listPreviewUpdateLines(log: LogSink): Promise<PreviewUpdat
   return structuredClone(previewLines)
 }
 
-export function previewTarget(id: unknown, log: LogSink): LatestVersionMeta {
-  getPreviewUpdatePolicy(log)
+function previewTarget(id: unknown): LatestVersionMeta {
   if (typeof id !== 'string') throw new Error('Invalid preview target')
   const line = previewLines.find((entry) => entry.latest.id === id)
   if (!line) throw new Error('Preview target is no longer listed')
@@ -456,10 +468,11 @@ export async function validatePreviewCandidate(
   if (!previewUpdatesEnabled(log)) return
   const policy = getPreviewUpdatePolicy(log)
   if (!previewAllows(policy, app.getVersion(), resolveDesktopConfig(log).buildNumber, candidate))
-    throw new Error('Preview candidate is outside the selected range')
+    throw new ActivationPolicyChanged()
   const revision = previewRevision
   const fresh = await getDownloadInfo(candidate.id, log, signal, candidate)
-  if (revision !== previewPolicyRevision() || !samePreviewArtifact(candidate, fresh))
+  if (revision !== previewPolicyRevision()) throw new ActivationPolicyChanged()
+  if (!samePreviewArtifact(candidate, fresh))
     throw new Error('Preview candidate changed during validation')
   validatedPreviewCandidates.set(candidate.id, structuredClone(fresh))
 }
@@ -537,9 +550,10 @@ export async function authorizeActivation(
     throw new Error('prepared update is not newer than the running release')
   const context = previewUpdatesEnabled(log) ? currentPreviewContext(log) : undefined
   const revision = previewRevision
+  const isCurrent = () =>
+    !context || (previewCandidateAllowed(candidate, log) && revision === previewRevision)
   const assertCurrent = () => {
-    if (context && (!previewCandidateAllowed(candidate, log) || revision !== previewRevision))
-      throw new Error('Preview policy changed before activation')
+    if (!isCurrent()) throw new ActivationPolicyChanged()
   }
   await validatePreviewCandidate(candidate, log, signal)
   assertCurrent()
@@ -557,7 +571,7 @@ export async function authorizeActivation(
     if (context && error instanceof ActivationCandidateChanged) {
       signal.throwIfAborted()
       assertCurrent()
-      throw new ActivationCandidateChanged(error.message, { cause: error, assertCurrent })
+      throw new ActivationCandidateChanged(error.message, { cause: error, isCurrent })
     }
     throw error
   }
@@ -670,15 +684,21 @@ async function persistRejectedUpdate(
   candidate: LatestVersionMeta,
   cleanup?: () => void,
   conflict?: ActivationCandidateChanged
-): Promise<void> {
-  if (conflict?.evidence?.recorded) return
+): Promise<'recorded' | 'superseded'> {
+  if (conflict?.evidence?.policyChanged) return 'superseded'
+  if (conflict?.evidence?.recorded) return 'recorded'
   const path = rejectedUpdatePath()
+  let superseded = false
   const failed = await retryUpdate(async () => {
     let acquired = false
     try {
       withRejectedRecordLock(path, () => {
         acquired = true
-        conflict?.evidence?.assertCurrent?.()
+        // A newer policy owns this candidate. Its state and preparation must survive the old 409.
+        if (conflict?.evidence?.isCurrent?.() === false) {
+          superseded = true
+          return
+        }
         writeRejectedUpdates(
           path,
           rejections.reject(rejections.load(path, readRecord).state, candidate),
@@ -700,6 +720,7 @@ async function persistRejectedUpdate(
     }
   })
   if (failed) throw failed.error
+  return superseded ? 'superseded' : 'recorded'
 }
 
 /** Persist revocation before cleanup so a crash cannot restore installation readiness. */
@@ -708,7 +729,7 @@ export async function discardRejectedUpdate(
   log: LogSink,
   conflict?: ActivationCandidateChanged
 ): Promise<void> {
-  await persistRejectedUpdate(
+  const disposition = await persistRejectedUpdate(
     candidate,
     () => {
       // Native recovery may still need this archive to identify the owner of the prepared request.
@@ -723,7 +744,8 @@ export async function discardRejectedUpdate(
     },
     conflict
   )
-  logUpdateEvent(log, { phase: 'activation', event: 'candidate-revoked', updateId: candidate.id })
+  if (disposition === 'recorded')
+    logUpdateEvent(log, { phase: 'activation', event: 'candidate-revoked', updateId: candidate.id })
 }
 
 export function readPreparationCheckpoint(): PreparationCheckpoint | null {
@@ -793,8 +815,11 @@ export async function validateListedCandidate(
     if (!rejected) return
     assertValid = await authorizeActivation(candidate, log, signal ?? new AbortController().signal)
   } catch (error) {
-    if (error instanceof ActivationCandidateChanged)
-      await persistRejectedUpdate(candidate, undefined, error)
+    if (
+      error instanceof ActivationCandidateChanged &&
+      (await persistRejectedUpdate(candidate, undefined, error)) === 'superseded'
+    )
+      throw new ActivationPolicyChanged()
     throw error
   }
   withRejectedRecordLock(rejectedPath, () => {
@@ -916,19 +941,17 @@ export async function getDownloadInfo(
           preview &&
           selected?.id === id &&
           error instanceof UpdateTransportError &&
-          error.status === ActivationCandidateChanged.httpStatus &&
-          previewCandidateAllowed(selected, log) &&
-          revision === previewRevision
+          error.status === ActivationCandidateChanged.httpStatus
         ) {
+          const allowed = previewCandidateAllowed(selected, log)
+          if (revision !== previewRevision) throw new ActivationPolicyChanged()
+          if (!allowed) throw error
           const validated = validatedPreviewCandidates.get(id)
           if (validated && samePreviewArtifact(validated, selected))
             validatedPreviewCandidates.delete(id)
           throw new ActivationCandidateChanged('Preview candidate eligibility changed', {
             cause: error,
-            assertCurrent: () => {
-              if (!previewCandidateAllowed(selected, log) || revision !== previewRevision)
-                throw new Error('Preview policy changed before recording candidate eligibility')
-            },
+            isCurrent: () => previewCandidateAllowed(selected, log) && revision === previewRevision,
           })
         }
         throw error
@@ -945,8 +968,11 @@ export async function getDownloadInfo(
     }
   )
   const info = parseDownloadInfo(raw, config, targetArchType, id, requestComponents)
-  if (preview && (!previewCandidateAllowed(info, log) || revision !== previewRevision))
-    throw new Error('Preview download is outside the selected range')
+  if (preview) {
+    const allowed = previewCandidateAllowed(info, log)
+    if (revision !== previewRevision) throw new ActivationPolicyChanged()
+    if (!allowed) throw new Error('Preview download is outside the selected range')
+  }
   signal?.throwIfAborted()
   if (manifestFallback)
     logUpdateEvent(log, {
@@ -2507,13 +2533,12 @@ export async function prepareMacSuccessor(
       (error) => interactive && error instanceof SquirrelPreparationProbeRetry
     )
     checkSelection()
+    const proof = pending.preparationProof(archive, identity)
+    if (interactive && proof === false)
+      throw new SquirrelPreparationChanged('Privileged successor preparation changed')
     if (
       (!interactive && squirrelPreparedDevice(pending.preparedCandidate()) === undefined) ||
-      !pending.matches(archive, {
-        candidate: candidate.id,
-        buildNumber: candidate.build_number,
-        version: candidate.version,
-      })
+      proof !== true
     )
       throw new Error('Successor native readiness was revoked')
     // A crash before the handoff CAS still selects the previous ready file. After it,
@@ -2546,6 +2571,8 @@ export async function prepareMacSuccessor(
     return { ok: true, mode: 'auto' }
   } catch (error) {
     logUpdateLine(log, `[update] successor preparation failed: ${String(error)}\n`)
+    if (error instanceof SquirrelPreparationChanged)
+      return { ok: false, errorFallback: 'preparation_restart_required' }
     if (error instanceof ActivationCandidateChanged)
       return await revokeMacCandidate(candidate, log, error)
     if (signal.aborted) return { ok: false, cancelled: true }
@@ -2714,14 +2741,24 @@ export function startMacDeferredCleanup(log: LogSink): void {
   })
 }
 
-export function macHandoffRetryable(error: unknown, candidate: LatestVersionMeta): boolean {
-  return (
-    macHandoffReady() &&
-    (error instanceof ActivationExpired ||
-      (error as NodeJS.ErrnoException | undefined)?.code === 'ENOSPC' ||
-      transientUpdateFailure(error)) &&
-    macPreparationReady(candidate)
+export function macHandoffFailure(error: unknown, candidate: LatestVersionMeta) {
+  const policyChanged = error instanceof ActivationPolicyChanged
+  const diskFull = (error as NodeJS.ErrnoException | undefined)?.code === 'ENOSPC'
+  if (
+    !macHandoffReady() ||
+    !(
+      policyChanged ||
+      diskFull ||
+      error instanceof ActivationExpired ||
+      transientUpdateFailure(error)
+    )
   )
+    return 'activation_recovery_required'
+  const readiness = macRestartReadiness(candidate)
+  if (readiness === 'ready') return diskFull ? 'install_disk_space' : 'activation_unavailable'
+  // Shutdown is complete and this proven request has no grant under the new policy.
+  if (policyChanged && readiness === 'ineligible') return 'preparation_restart_required'
+  return 'activation_recovery_required'
 }
 
 export async function quitMacUpdate(log: LogSink, beforeCommit: () => void): Promise<void> {
@@ -2735,8 +2772,15 @@ export async function quitMacUpdate(log: LogSink, beforeCommit: () => void): Pro
       try {
         return await retryUpdate(() => authorizeActivation(staged.meta, log, signal), signal)
       } catch (error) {
-        if (error instanceof ActivationCandidateChanged)
-          await persistRejectedUpdate(staged.meta, undefined, error)
+        if (error instanceof ActivationCandidateChanged) {
+          let disposition: Awaited<ReturnType<typeof persistRejectedUpdate>>
+          try {
+            disposition = await persistRejectedUpdate(staged.meta, undefined, error)
+          } catch (failure) {
+            throw new Error('Cannot persist final installation refusal', { cause: failure })
+          }
+          if (disposition === 'superseded') throw new ActivationPolicyChanged()
+        }
         throw error
       }
     },
@@ -3835,8 +3879,13 @@ export async function prepareMacUpdate(
       undefined,
       macZipSourceVerifier(staged.meta, installation, log)
     )
-    if (!macPreparationReady(staged.meta))
-      throw new Error('Mac update native readiness is required')
+    const readiness = macRestartReadiness(staged.meta)
+    if (readiness === 'invalid') throw new SquirrelPreparationChanged('Mac prepared copy changed')
+    if (readiness === 'probe-unavailable') {
+      installation.finish('failed')
+      return { ok: false, errorFallback: 'preparation_probe_unavailable' }
+    }
+    if (readiness !== 'ready') throw new Error('Mac update native readiness is required')
     installation.finish('handoff')
     return { ok: true, mode: 'auto' }
   } catch (error) {
@@ -3847,6 +3896,8 @@ export async function prepareMacUpdate(
         squirrel?.canRetrySourceVerification(staged.archive, handoffIdentity))
     installation.finish(cancelled ? 'cancelled' : 'failed')
     persistUpdateLog(`[update] native preparation failed: ${String(error)}\n`)
+    if (error instanceof SquirrelPreparationChanged)
+      return { ok: false, errorFallback: 'preparation_restart_required' }
     if (error instanceof SquirrelHandoffConflict)
       return { ok: false, error: String(error), errorFallback: 'activation_recovery_required' }
     if (error instanceof ActivationCandidateChanged)

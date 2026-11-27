@@ -1031,6 +1031,34 @@ test('final authorization expiring during the helper check preserves the downloa
   assert.equal(readSquirrelHandoff(record)?.state, 'installing')
 })
 
+test('native disk pressure before admission keeps the downloaded request available for retry', async (t) => {
+  const { archive, record, directory } = await fixture(t)
+  const prepared = capturePreparedDirectory(preparedFixturePath(directory))
+  const updater = new Updater()
+  updater.check = () => updater.emit('update-downloaded')
+  const owner = new SquirrelInstallation(
+    updater,
+    record,
+    () => {},
+    undefined,
+    async (handoff) => ({ source: prepared, target: prepared, prepared, binding: handoff.binding })
+  )
+  await owner.prepare(archive, identity, async () => validGrant)
+  const downloaded = readFileSync(record)
+  const commit = updater.grant.commit
+  updater.grant.commit = () => {
+    throw Object.assign(new Error('Cannot stage installation grant'), { code: 'ENOSPC' })
+  }
+  assert.throws(() => owner.quitAndInstall(validGrant), { code: 'ENOSPC' })
+  assert.deepEqual(readFileSync(record), downloaded)
+  assert.equal(owner.ready, true)
+  assert.equal(updater.quits, 0)
+  updater.grant.commit = commit
+  owner.quitAndInstall(validGrant)
+  assert.equal(readSquirrelHandoff(record)?.state, 'installing')
+  assert.equal(updater.quits, 1)
+})
+
 test('expiration while persisting the install claim rolls back before native publication', async (t) => {
   const { archive, record, directory } = await fixture(t)
   const prepared = capturePreparedDirectory(preparedFixturePath(directory))

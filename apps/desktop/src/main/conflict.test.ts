@@ -286,7 +286,7 @@ test('a rejection lock release error after native commit preserves handoff owner
 })
 
 test('a preview rejection waiting for the shared writer rechecks its policy before writing', async (t) => {
-  const { root, context } = diskHarness(t)
+  const { root, context, locked } = diskHarness(t)
   const writer = context.desktopDirectoryWriter
   let current = true
   context.desktopDirectoryWriter = () => {
@@ -294,15 +294,49 @@ test('a preview rejection waiting for the shared writer rechecks its policy befo
     return writer()
   }
   const conflict = new ActivationCandidateChanged('preview refused', {
-    assertCurrent() {
-      if (!current) throw new Error('policy changed')
+    isCurrent() {
+      assert.equal(locked(), true)
+      return current
     },
   })
-  const pending = context.exports.discardRejectedUpdate(candidate, () => {}, conflict)
+  const revoke = runInNewContext(functions(['revokeMacCandidate']) + '\nrevokeMacCandidate', {
+    discardRejectedUpdate: context.exports.discardRejectedUpdate,
+  })
+  const pending = revoke(candidate, () => {}, conflict)
   current = false
-  await assert.rejects(pending, /policy changed/)
+  assert.equal((await pending).errorFallback, 'activation_candidate_changed')
   assert.equal(existsSync(join(root, 'rejected.json')), false)
   assert.equal(existsSync(join(root, 'ready.json')), true)
+  assert.equal(existsSync(join(root, 'preparation.json')), true)
+  assert.equal(context.validatedPreviewCandidates.get(candidate.id), candidate)
+})
+
+test('unreadable policy or an unconfirmed writer release keeps conflict recovery fenced', async (t) => {
+  const { root, context } = diskHarness(t)
+  const writer = context.desktopDirectoryWriter
+  const revoke = runInNewContext(functions(['revokeMacCandidate']) + '\nrevokeMacCandidate', {
+    discardRejectedUpdate: context.exports.discardRejectedUpdate,
+  })
+  for (const failure of ['policy', 'release']) {
+    context.desktopDirectoryWriter = () => ({
+      ...writer(),
+      close() {
+        if (failure === 'release') throw new Error('lock release failed')
+      },
+    })
+    const conflict = new ActivationCandidateChanged('refused', {
+      isCurrent() {
+        if (failure === 'policy') throw new Error('policy read failed')
+        return false
+      },
+    })
+    assert.equal(
+      (await revoke(candidate, () => {}, conflict)).errorFallback,
+      'activation_recovery_required'
+    )
+    assert.equal(existsSync(join(root, 'rejected.json')), false)
+    assert.equal(existsSync(join(root, 'ready.json')), true)
+  }
 })
 
 test('a new rejection saved while a grant is in flight survives the old grant', async (t) => {
