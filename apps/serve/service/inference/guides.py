@@ -43,6 +43,15 @@ GUIDES = {
         "dispatch",
         "Start or hand off a specialized research deliverable such as a literature review. Exclude answering a methods question.",
     ),
+    "delegation": Guide(
+        PRODUCT,
+        "delegation",
+        "Select when the user requests delegation. Without an explicit request, select only "
+        "for separate substantive analyses of multiple supplied items followed by a shared "
+        "conclusion or recommendation. Items can be in the message, attachments, or prior "
+        "context. Single-item analysis, dependent steps and mechanical batching alone do "
+        "not imply delegation. Exclude merely discussing delegation or asking to work alone.",
+    ),
     "execution": Guide(
         PRODUCT,
         "execution",

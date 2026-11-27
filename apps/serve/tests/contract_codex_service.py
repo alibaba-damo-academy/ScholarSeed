@@ -196,6 +196,7 @@ from service.chat.service.workspaces import SessionWorkspaceService
 from service.content.persistence.catalog import ContentCatalog
 from service.content.service.port import ContentService, ProjectRegistry
 from service.identity.service.skill_credentials import skill_credentials_from_env
+from service.inference.auto import GuideQuery, decide, project_guidance
 from service.paths import SERVICE_BUNDLED_SKILLS_DIR, SERVICE_SKILL_ROOTS, SERVICE_SKILLS_DIR
 from service.platform.activity import (
     Activities,
@@ -619,6 +620,64 @@ class FakeRuntimeSession:
 
     async def detach(self) -> None:
         return None
+
+
+class GuideRoutingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_delegation_decision_is_scoped_to_the_selected_turn(self) -> None:
+        identity = AsyncMock(return_value={"path": str(PRODUCT_OPERATIONS_ROOT / "SKILL.md")})
+        live = SimpleNamespace(
+            id="session", user_id="user", auto_history=[], skill_identity_by_name=identity
+        )
+        turn = SimpleNamespace(client_user_message_id="first", items=())
+        accounts = Mock()
+        accounts.current.return_value = "account"
+        task_skill = {
+            "role": "developer",
+            "content": "Follow the selected experiment-review Skill.",
+        }
+
+        async def decide_guide(query: GuideQuery) -> tuple[dict, str]:
+            self.assertIn("delegation", query.questions)
+            answers = {
+                key: (
+                    {"choice": "neither", "confidence": 1} if q["type"] == "choice" else {"noul": 0}
+                )
+                for key, q in query.questions.items()
+            }
+            answers["delegation"] = {"noul": 1 if query.turn == "first" else 0}
+            return answers, "accepted"
+
+        with (
+            patch(
+                "service.inference.guides.SERVICE_BUNDLED_SKILLS_DIR",
+                PRODUCT_OPERATIONS_ROOT.parent,
+            ),
+            patch.object(GuideQuery, "fetch", decide_guide),
+        ):
+            for turn_id, text in (
+                ("first", "分别分析甲乙两项试验，最后给一个建议"),
+                ("second", "Work alone to revise the recommendation."),
+            ):
+                turn.client_user_message_id = turn_id
+                route = await decide(
+                    live,
+                    turn,
+                    accounts,
+                    auto=False,
+                    body={"input": [{"type": "text", "text": text}]},
+                )
+                self.assertIsNotNone(route)
+                user = {"role": "user", "content": text}
+                projected = project_guidance({"input": [task_skill, user]}, route)["input"]
+                self.assertEqual(projected[-2:], [task_skill, user])
+                if turn_id == "first":
+                    self.assertEqual(route.context["route"]["selected_guides"], ["delegation"])
+                    self.assertIn("references/delegation.md", projected[0]["content"][0]["text"])
+                else:
+                    self.assertEqual(route.context["route"]["selected_guides"], [])
+                    self.assertEqual(projected, [task_skill, user])
+                live.auto_history.append(route.context)
+        identity.assert_awaited_once_with("scholarseed-product-operations", force_reload=False)
 
 
 class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
