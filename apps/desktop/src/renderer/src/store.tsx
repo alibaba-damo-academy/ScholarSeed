@@ -2392,6 +2392,11 @@ export function StoreProvider({
       }
       return
     }
+    // Starting the Windows execution host can prompt for elevation. Wait for a user action.
+    if (window.scholarseed?.platform === 'win32') {
+      intent.started = true
+      return
+    }
     const context: PreparationContext = { ...intent, modelId }
     let cancelled = false
     queueMicrotask(() => {
