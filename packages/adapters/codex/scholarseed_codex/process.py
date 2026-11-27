@@ -984,7 +984,7 @@ class CodexProcessHost:
         if self._mcp_environment is not None:
             resolved_arguments = projected_mcp_arguments(resolved_arguments)
         arguments.extend(resolved_arguments)
-        if self._sandbox.enabled:
+        if self._sandbox.execution_check_required:
             arguments.extend((SANDBOX_READONLY_ARGUMENT.option, SANDBOX_READONLY_ARGUMENT.value))
 
         launch_started = time.perf_counter()
@@ -1645,7 +1645,7 @@ class CodexProcessHost:
     async def _prepare_thread_resources(
         self, request: CodexSessionOpenRequest, generation: int
     ) -> None:
-        if not self._sandbox.enabled:
+        if not self._sandbox.execution_check_required:
             return
         process = self._proc
         policy = sandbox_policy(request, normalized_roots(request.writable_roots))
