@@ -8,7 +8,7 @@ import { decideUpdateRecovery, type PreparationPublication } from './recovery.ts
 import { ActivationCandidateChanged } from './update-authorization.ts'
 import { backgroundPreparationPolicy, UpdatePreparation } from './preparation.ts'
 import type { PreparationCheckpoint } from './preparation.ts'
-import { nextUpdateCheckAt } from './checks.ts'
+import { nextUpdateCheckAt, UpdateChecks } from './checks.ts'
 import { samePreviewArtifact } from './preview.ts'
 import { isNewerRelease } from './version.ts'
 import { updateCandidateKey, updateHandoffBlocked } from '../updates.ts'
@@ -36,6 +36,7 @@ function visit(node: ts.Node): void {
       'installationBlocksUpdateCheck',
       'publishUpdateCheckResult',
       'armBackgroundUpdateCheck',
+      'runBackgroundUpdateCheck',
     ].includes(node.name?.text ?? '')
   )
     declarations.push(node.getText(source))
@@ -49,7 +50,7 @@ function visit(node: ts.Node): void {
   ts.forEachChild(node, visit)
 }
 visit(source)
-assert.equal(declarations.length, 9)
+assert.equal(declarations.length, 10)
 const code = ts.transpileModule(declarations.join('\n'), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText
@@ -118,13 +119,13 @@ test('checks resample blocked preparation without downloading or abandoning the 
       },
     },
   })
-  await run()
+  await run(() => true)
   assert.equal(snapshot.errorFallback, 'activation_pending')
   inspection = null
-  await run()
+  await run(() => true)
   assert.equal(snapshot.errorFallback, 'activation_recovery_required')
   inspection = { publish: () => assert.fail('an observation must not publish') }
-  await run()
+  await run(() => true)
   assert.equal(snapshot.phase, 'idle')
   snapshot = {
     ...snapshot,
@@ -132,7 +133,7 @@ test('checks resample blocked preparation without downloading or abandoning the 
     errorOrigin: 'install',
     errorFallback: 'activation_recovery_required',
   }
-  await run()
+  await run(() => true)
   assert.equal(snapshot.errorFallback, 'activation_recovery_required')
   assert.equal(reads, 3)
 })
@@ -259,6 +260,57 @@ test('a manual preview check reports an unreadable policy without retrying the f
   assert.match(h.snapshot().error ?? '', /policy unavailable/)
 })
 
+test('a manual check joining an older policy discards its failure and remains retryable', async () => {
+  for (const state of ['idle', 'ready', 'newer-snapshot'] as const) {
+    const h = await harness()
+    if (state !== 'ready')
+      h.context.updateSnapshot = { phase: 'idle', currentVersion: first.version }
+    let posted!: () => void
+    let fail!: (error: Error) => void
+    const started = new Promise<void>((resolve) => {
+      posted = resolve
+    })
+    let requests = 0
+    const checks = new UpdateChecks(async () => {
+      if (++requests > 1) throw new Error('current policy unavailable')
+      return new Promise((_resolve, reject) => {
+        fail = reject
+        posted()
+      })
+    })
+    Object.assign(h.context, { updateChecks: checks })
+    Object.assign(h.context.updater, {
+      ActivationCandidateChanged,
+      previewUpdatesEnabled: () => true,
+      refreshPreviewPolicyRevision: () => 2,
+      previewPolicyRevision: () => 2,
+    })
+    const background = checks.run()
+    await started
+    const manual = h.invoke('check')
+    if (state === 'newer-snapshot')
+      h.context.updateSnapshot = {
+        phase: 'available',
+        currentVersion: first.version,
+        candidate: newer,
+      }
+    fail(new ActivationCandidateChanged('old policy', { policyChanged: true }))
+    await Promise.all([manual, assert.rejects(background, /old policy/)])
+    assert.equal(requests, 1)
+    const snapshot = h.snapshot()
+    assert.equal(snapshot.phase, state === 'newer-snapshot' ? 'available' : state)
+    assert.equal(
+      snapshot.candidate?.id,
+      state === 'newer-snapshot' ? newer.id : state === 'ready' ? first.id : undefined
+    )
+    assert.equal(snapshot.error, undefined)
+    await h.invoke('check')
+    assert.equal(requests, 2)
+    assert.match(h.snapshot().error ?? '', /current policy unavailable/)
+    assert.equal(h.snapshot().candidate, snapshot.candidate)
+  }
+})
+
 test('periodic checks stay armed for failed preparation but stop after installation handoff', async () => {
   const h = await harness('darwin')
   h.context.updater.macHandoffCommitted = () => true
@@ -271,6 +323,39 @@ test('periodic checks stay armed for failed preparation but stop after installat
   h.context.macShutdownReady = true
   h.schedule()
   assert.equal(h.timers.length, 1)
+})
+
+test('an invalidated background poll cannot replace a newer macOS startup decision after recovery', async () => {
+  const h = await harness('darwin')
+  const checks = new UpdateChecks(async () => ({ has_update: false, latest: null }))
+  let enter!: () => void
+  let resume!: () => void
+  const started = new Promise<void>((resolve) => {
+    enter = resolve
+  })
+  const context = Object.assign(h.context, {
+    updateChecks: checks,
+    completeUpdateLaunch: undefined,
+    UPDATE_CHECK_JITTER: 0,
+    macStartupDecision: 'original',
+  })
+  Object.assign(context.updater, {
+    macPreparationRecoveryPending: () => true,
+    recoverMacPreparation: async () => {
+      enter()
+      await new Promise<void>((resolve) => {
+        resume = resolve
+      })
+      return 'old'
+    },
+  })
+  runInNewContext('runBackgroundUpdateCheck()', context)
+  await started
+  checks.invalidate()
+  context.macStartupDecision = 'replacement'
+  resume()
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  assert.equal(context.macStartupDecision, 'replacement')
 })
 
 for (const enabled of [false, true]) {

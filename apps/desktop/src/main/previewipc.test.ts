@@ -5,10 +5,17 @@ import test from 'node:test'
 import ts from 'typescript'
 import type { IpcMain, IpcMainInvokeEvent } from 'electron'
 import { PREVIEW_UPDATE_IPC, updateHandoffBlocked } from '../updates.ts'
-import type { LatestVersionMeta, PreviewUpdatePolicy, UpdateSnapshot } from '../updates.ts'
+import type {
+  LatestVersionMeta,
+  PreviewUpdatePolicy,
+  UpdateCheckResult,
+  UpdateSnapshot,
+} from '../updates.ts'
 import type { PreviewPolicyChange } from './updater.ts'
 import { previewAllows, previewScope } from './preview.ts'
 import { UpdatePreparation } from './preparation.ts'
+import { UpdateChecks } from './checks.ts'
+import { decideUpdateRecovery } from './recovery.ts'
 
 const source = ts.createSourceFile(
   'index.ts',
@@ -108,8 +115,14 @@ function harness(preview = true) {
         assert.equal(origin, 'selection')
         events.push('validate')
       },
-      discardPreviewPreparation: (_log: unknown, retained?: LatestVersionMeta) => {
+      discardPreviewPreparation: (
+        _log: unknown,
+        retained: LatestVersionMeta | undefined,
+        expected: number
+      ) => {
+        if (revision !== expected) return false
         events.push(retained ? 'retain:' + retained.id : 'discard')
+        return true
       },
     },
     updateChecks: {
@@ -143,6 +156,185 @@ function harness(preview = true) {
     preparation,
     target,
   }
+}
+
+function previewPoll(
+  h: ReturnType<typeof harness>,
+  checkForUpdate: () => Promise<UpdateCheckResult>
+) {
+  const registration = source.statements
+    .filter(ts.isVariableStatement)
+    .flatMap((statement) => Array.from(statement.declarationList.declarations))
+    .find((entry) => entry.name.getText(source) === 'updateChecks')?.initializer
+  assert.ok(registration && ts.isNewExpression(registration))
+  Object.assign(h.context, {
+    UpdateChecks,
+    MACOS_PLATFORM: 'darwin',
+    process: { platform: 'darwin' },
+  })
+  Object.assign(h.context.updater, { checkForUpdate, isCurrentPreviewResult: () => true })
+  const script = ts.transpileModule(registration.getText(source), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022 },
+  }).outputText
+  return runInNewContext(script, h.context) as UpdateChecks
+}
+
+test('a delayed empty preview poll cannot cancel the download started after conflict recovery', async () => {
+  const h = harness()
+  let finishOld!: (result: UpdateCheckResult) => void
+  let starts = 0
+  const fresh = { has_update: true, latest: h.target, previewRevision: 0 }
+  const checks = previewPoll(h, async () =>
+    ++starts === 1
+      ? new Promise((resolve) => {
+          finishOld = resolve
+        })
+      : fresh
+  )
+  const old = checks.run()
+  await Promise.resolve()
+  checks.invalidate()
+  assert.equal((await checks.run()).latest, h.target)
+  let finishDownload!: () => void
+  const worker = new UpdatePreparation(async ({ signal }) => {
+    await new Promise<void>((resolve) => {
+      finishDownload = resolve
+      signal.addEventListener('abort', () => resolve(), { once: true })
+    })
+    return !signal.aborted
+  })
+  h.context.updatePreparation = worker
+  h.context.publishUpdateSnapshot({
+    phase: 'downloading',
+    candidate: h.target,
+    currentVersion: '0.2.0',
+  })
+  worker.request(h.target)
+  finishOld({ has_update: false, latest: null, previewRevision: 0 })
+  assert.equal(checks.isCurrent(await old), false)
+  assert.equal(worker.running, true)
+  assert.equal(worker.candidate, h.target)
+  assert.equal(h.snapshot().phase, 'downloading')
+  assert.equal(h.events.includes('discard'), false)
+  finishDownload()
+  await worker.settled()
+})
+
+for (const boundary of ['reset', 'close'] as const) {
+  test(`invalidating a preview poll during ${boundary} preserves the replacement candidate and cache`, async () => {
+    const h = harness()
+    let release!: () => void
+    let entered!: () => void
+    const started = new Promise<void>((resolve) => {
+      entered = resolve
+    })
+    const wait = () =>
+      new Promise<void>((resolve) => {
+        release = resolve
+        entered()
+      })
+    if (boundary === 'reset') h.preparation.reset = wait
+    else Object.assign(h.context, { windowsPrepared: { update: { close: wait } } })
+    const checks = previewPoll(h, async () => ({
+      has_update: false,
+      latest: null,
+      previewRevision: 0,
+    }))
+    const old = checks.run()
+    await started
+    checks.invalidate()
+    h.context.publishUpdateSnapshot({
+      phase: 'available',
+      candidate: h.target,
+      currentVersion: '0.2.0',
+    })
+    release()
+    assert.equal(checks.isCurrent(await old), false)
+    assert.equal(h.snapshot().candidate, h.target)
+    assert.equal(h.events.includes('discard'), false)
+  })
+}
+
+test('a preview scope change during receipt closure prevents an otherwise current poll from publishing idle', async () => {
+  const h = harness()
+  const snapshot = h.context.publishUpdateSnapshot({
+    phase: 'available',
+    candidate: h.target,
+    currentVersion: '0.2.0',
+  })
+  let close!: () => void
+  let enter!: () => void
+  const closing = new Promise<void>((resolve) => {
+    enter = resolve
+  })
+  Object.assign(h.context, {
+    windowsPrepared: {
+      update: {
+        close: () =>
+          new Promise<void>((resolve) => {
+            close = resolve
+            enter()
+          }),
+      },
+    },
+  })
+  const checks = previewPoll(h, async () => ({
+    has_update: false,
+    latest: null,
+    previewRevision: 0,
+  }))
+  const poll = checks.run()
+  await closing
+  h.context.updater.writePreviewUpdatePolicy({ scope: 'current-version' }, () => {})
+  close()
+  assert.equal(checks.isCurrent(await poll), true)
+  assert.equal(h.snapshot(), snapshot)
+  assert.equal(h.events.includes('discard'), false)
+})
+
+for (const boundary of ['native recovery', 'handoff observation'] as const) {
+  test(`a poll invalidated during ${boundary} leaves the blocked handoff for the next check`, async () => {
+    const h = harness()
+    const blocked = h.context.publishUpdateSnapshot({
+      phase: 'failed',
+      currentVersion: '0.2.0',
+      errorOrigin: 'preparation',
+      errorFallback: 'activation_pending',
+    })
+    let resume!: () => void
+    let enter!: () => void
+    const started = new Promise<void>((resolve) => {
+      enter = resolve
+    })
+    const wait = () =>
+      new Promise<void>((resolve) => {
+        resume = resolve
+        enter()
+      })
+    let inspections = 0
+    Object.assign(h.context, {
+      completeUpdateLaunch: undefined,
+      macShutdownReady: false,
+      decideUpdateRecovery,
+    })
+    Object.assign(h.context.updater, {
+      macPreparationRecoveryPending: () => boundary === 'native recovery',
+      recoverMacPreparation: wait,
+      inspectMacPreparationHandoff: async () => {
+        inspections++
+        if (boundary === 'handoff observation') await wait()
+        return { publish: () => assert.fail('observation committed a handoff') }
+      },
+    })
+    const checks = previewPoll(h, async () => ({ has_update: false, latest: null }))
+    const old = checks.run()
+    await started
+    checks.invalidate()
+    resume()
+    assert.equal(checks.isCurrent(await old), false)
+    assert.equal(inspections, boundary === 'native recovery' ? 0 : 1)
+    assert.equal(h.snapshot(), blocked)
+  })
 }
 
 test('preview IPC scope change clears a higher candidate and allows lower in-line repair', async () => {

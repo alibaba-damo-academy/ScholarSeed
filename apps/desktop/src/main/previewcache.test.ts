@@ -4,6 +4,26 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { setupPreviewCache as setup } from './previewcache.fixture.ts'
 import { stagedInstallerName } from './staging.ts'
+import { PREVIEW_STATE_FILE, PREVIEW_STATE_SCHEMA } from './preview.ts'
+import { writeJson } from './journal.ts'
+
+test('cleanup rechecks the shared preview generation under its directory writer before deleting files', (t) => {
+  const h = setup(t)
+  const before = h.observe()
+  writeJson(join(h.root, 'state', PREVIEW_STATE_FILE), {
+    schema: PREVIEW_STATE_SCHEMA,
+    source: 'fixture',
+    generation: 'peer',
+    scope: 'current-version',
+  })
+  assert.equal(h.discard(undefined, before), false)
+  assert.deepEqual(h.policyReads, [false, true])
+  assert.equal(existsSync(h.partial), true)
+  assert.equal(existsSync(join(h.state, 'preparation.json')), true)
+  assert.equal(h.cleared(), 0)
+  assert.equal(h.discard(undefined, h.observe()), true)
+  assert.equal(existsSync(h.partial), false)
+})
 
 test('preview cancellation removes partial payload without ready state and preserves unrelated files', (t) => {
   const h = setup(t)

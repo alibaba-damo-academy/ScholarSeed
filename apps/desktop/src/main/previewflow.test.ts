@@ -391,9 +391,50 @@ test('a failed preview poll observes a peer revision before its error is reporte
     peer.api.writePreviewUpdatePolicy({ scope: 'current-version' }, log)
     throw new Error('poll unavailable')
   })
-  await assert.rejects(h.api.checkForUpdate(log), /poll unavailable/)
+  await assert.rejects(h.api.checkForUpdate(log), (error) => {
+    assert.ok(error instanceof ActivationCandidateChanged && error.evidence?.policyChanged)
+    assert.match(String(error.evidence.cause), /poll unavailable/)
+    return true
+  })
   h.context.readRecord = () => assert.fail('the error handler reopened the policy file')
   assert.notEqual(h.api.previewPolicyRevision(), before)
+})
+
+test('a listing authorization failure belongs to the check that started it', async () => {
+  for (const policy of ['unchanged', 'changed', 'unreadable'] as const) {
+    const h = harness()
+    const peer = harness()
+    Object.assign(peer.context, h.storage)
+    const candidate = artifact()
+    h.reject({ id: candidate.id, revision: 'withdrawn' })
+    const unavailable = new Error('authorization unavailable')
+    const unreadable = new Error('policy unreadable')
+    h.responder(async () =>
+      h.requests.at(-1)?.pathname.endsWith('/check')
+        ? { has_update: true, latest: candidate }
+        : { ...candidate, download_url: 'https://cdn.example/package' }
+    )
+    Object.assign(h.context, {
+      resolveProductConfig: () => ({ updateActivationKeys: { fixture: 'key' } }),
+      requestActivationGrant: async () => {
+        if (policy === 'changed')
+          peer.api.writePreviewUpdatePolicy({ scope: 'current-version' }, log)
+        if (policy === 'unreadable')
+          h.context.readRecord = () => {
+            throw unreadable
+          }
+        throw unavailable
+      },
+    })
+    await assert.rejects(h.api.checkForUpdate(log), (error) => {
+      if (policy === 'changed') {
+        assert.ok(error instanceof ActivationCandidateChanged && error.evidence?.policyChanged)
+        assert.equal(error.evidence.cause, unavailable)
+      } else assert.equal(error, policy === 'unreadable' ? unreadable : unavailable)
+      return true
+    })
+    assert.ok(h.rejectedReads() > 0)
+  }
 })
 
 test('a selection metadata 409 prevents the listing from restoring the artifact without a grant', async () => {

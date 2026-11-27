@@ -759,6 +759,7 @@ test('concurrent conflict recoveries share a reset and block rechecking until th
     pushLog: (line: string) => logs.push(line),
     updatePreparation: preparation,
     updater: { macHandoffCommitted: () => false },
+    currentUpdateSnapshot: () => snapshot,
     publishUpdateSnapshot: (next: UpdateSnapshot) => {
       snapshot = next
     },
@@ -807,6 +808,11 @@ test('conflict recovery uses owner evidence supplied while preparation drains', 
     'ineligible',
     'missing',
     'conflicting',
+    'conflicting-offline',
+    'offline',
+    'offline-after-shutdown',
+    'probe-lost-before-publication',
+    'revoked-before-publication',
     'replaced',
     'lost',
     'released',
@@ -820,6 +826,8 @@ test('conflict recovery uses owner evidence supplied while preparation drains', 
     let checks = 0
     let invalidations = 0
     let resets = 0
+    let timers = 0
+    let validated = false
     const replacement = { ...candidate, sha512: 'b'.repeat(128) }
     const recover = conflictRecovery({
       updateChecks: { invalidate: () => invalidations++ },
@@ -831,15 +839,25 @@ test('conflict recovery uses owner evidence supplied while preparation drains', 
         adopt: (owner: LatestVersionMeta) => adopted.push(owner),
       },
       app: { getVersion: () => '0.2.0' },
+      currentUpdateSnapshot: () => snapshots.at(-1) ?? { phase: 'idle', currentVersion: '0.2.0' },
+      macShutdownReady: evidence === 'offline-after-shutdown',
+      armBackgroundUpdateCheck: () => timers++,
       updater: {
         macHandoffCommitted: () => evidence !== 'released',
-        macRestartReadiness: () => {
+        macRestartReadiness: (owner: LatestVersionMeta) => {
+          if (validated && evidence === 'probe-lost-before-publication') return 'probe-unavailable'
+          if (validated && evidence === 'revoked-before-publication') return 'ineligible'
+          if (evidence === 'replaced' && owner === replacement) return 'ready'
           if (evidence === 'replaced' || evidence === 'lost') return 'invalid'
+          if (evidence.includes('offline')) return 'probe-unavailable'
           return evidence === 'ineligible' ? 'ineligible' : 'ready'
         },
         readRetainedMacPreparation: () => (evidence === 'replaced' ? { meta: replacement } : null),
         macPreparationReady: () => evidence !== 'ineligible',
-        previewCandidateValidated: () => evidence !== 'unvalidated',
+        previewCandidateValidated: () => {
+          validated = true
+          return evidence !== 'unvalidated'
+        },
       },
       pushLog: () => {},
       redactDiagnosticError,
@@ -857,13 +875,31 @@ test('conflict recovery uses owner evidence supplied while preparation drains', 
     assert.equal(checks, 0)
     assert.equal(snapshots.at(-1)?.errorFallback, 'activation_pending')
     if (evidence !== 'missing') assert.equal(recover(candidate), recovery)
-    if (evidence === 'conflicting' || evidence === 'released')
+    if (evidence.startsWith('conflicting') || evidence === 'released')
       assert.equal(recover(replacement), recovery)
     assert.equal(recover(), recovery)
     finish()
     await recovery
     assert.equal(resets, 1)
-    const blocked = ['missing', 'conflicting', 'lost'].includes(evidence)
+    if (evidence === 'offline' || evidence === 'probe-lost-before-publication') {
+      const snapshot = snapshots.at(-1)
+      assert.equal(snapshot?.candidate, candidate)
+      assert.equal(snapshot?.phase, 'failed')
+      assert.equal(snapshot?.errorOrigin, 'preparation')
+      assert.equal(snapshot?.errorFallback, 'preparation_probe_unavailable')
+      assert.equal(timers, 1)
+      assert.equal(checks, 0)
+      assert.deepEqual(adopted, [])
+      continue
+    }
+    assert.equal(timers, 0)
+    const blocked = [
+      'missing',
+      'conflicting',
+      'conflicting-offline',
+      'offline-after-shutdown',
+      'lost',
+    ].includes(evidence)
     assert.equal(checks, blocked ? 0 : 1)
     const expected =
       evidence === 'confirmed' ? candidate : evidence === 'replaced' ? replacement : undefined
