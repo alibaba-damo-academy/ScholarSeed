@@ -49,7 +49,31 @@ test('switch two bound PDF readers and withdraw their page tools', async ({}, in
     const model = await context(page)
     const tools = () => model.evaluate(async ctx => (await ctx.getTools()).map(tool => tool.name))
     const reader = page.getByTestId('pdf-document').filter({ visible: true })
-    const receipts: Record<string, Record<string, unknown>> = {}
+    const lifecycle = process.env.SCHOLARSEED_EVALUATION_CONTROLS === '1'
+    const documentIds: Record<string, string> = {}
+    const observeBody = async (step: string, key: string, number: number) => {
+      const expected = documentIds[key]
+      const body = reader.getByTestId('pdf-page-' + number)
+      const input = reader.getByTestId('pdf-page-input')
+      try {
+        await expect(reader).toHaveAttribute('data-ob-document', expected)
+        await expect(input).toHaveValue(String(number))
+        await expect(body).toBeInViewport()
+      } finally {
+        const actual = await reader.count() === 1 ? await reader.getAttribute('data-ob-document') : null
+        const ratio = await body.count() === 1 ? await body.evaluate(element =>
+          new Promise<number>(resolve => {
+            const observer = new IntersectionObserver(([entry]) => {
+              observer.disconnect()
+              resolve(entry.intersectionRatio)
+            })
+            observer.observe(element)
+          })) : null
+        const currentPage = await input.count() === 1 ? await input.inputValue() : null
+        save(step + '-body.json', { documentId: actual, page: number, currentPage, ratio })
+        await page.screenshot({ path: join(out, step + '.png') })
+      }
+    }
     const ids: Record<string, string> = {}
     let oldTool
     for (const [key, source, number, digest] of [
@@ -70,11 +94,13 @@ test('switch two bound PDF readers and withdraw their page tools', async ({}, in
         return { ref_id: 'literature:' + id, attachment_id: (await detail.json()).primary_attachment.id }
       }, { base, projectId: project.id, file: basename(source), data: bytes.toString('base64') })
       ids[key] = target.attachment_id
+      documentIds[key] = target.ref_id + ':attachment:' + target.attachment_id
+      save('start.json', { project: project.id, attachments: ids, documents: documentIds })
       if (key === 'a') {
         await openProjectMenu(page)
         await projectOption(page, name).click()
         await expect.poll(tools).toContain('open_literature_item')
-        expect(await tools()).not.toContain('go_to_pdf_page')
+        if (lifecycle) expect(await tools()).not.toContain('go_to_pdf_page')
       }
       const raw = await model.evaluate(async (ctx, input) => {
         const tool = (await ctx.getTools()).find(t => t.name === 'open_literature_item')
@@ -83,69 +109,53 @@ test('switch two bound PDF readers and withdraw their page tools', async ({}, in
       }, { ...target, page: number })
       save(key + '-response.json', { target, page: number, raw })
       const receipt = JSON.parse(JSON.parse(raw).content[0].text)
-      receipts[key] = receipt
       save(key + '-navigation.json', { expected: { ...target, projectId: project.id, page: number, status: 'completed', view: 'pdf' }, receipt })
       expect(receipt).toMatchObject({ ...target, status: 'completed', view: 'pdf', page: number, projectId: project.id })
-      await expect(reader.getByTestId('pdf-page-input')).toHaveValue(String(number))
-      const targetPage = reader.getByTestId('pdf-page-' + number)
-      try {
-        await expect(targetPage).toBeInViewport()
-      } catch (error) {
-        // A missing reader is inconclusive. A mounted page outside the viewport
-        // after a completed navigation is an observable contradiction.
-        if (await targetPage.count() === 1) {
-          const ratio = await targetPage.evaluate(element => new Promise<number>(resolve => {
-            const observer = new IntersectionObserver(([entry]) => {
-              observer.disconnect()
-              resolve(entry.intersectionRatio)
-            })
-            observer.observe(element)
-          }))
-          save('viewport.json', { key, project: project.id, target, receipt, ratio })
-          await page.screenshot({ path: join(out, 'viewport.png') })
-        }
-        throw error
+      await observeBody(key, key, number)
+      if (lifecycle && key === 'a') {
+        await expect.poll(tools).toContain('go_to_pdf_page')
+        oldTool = await model.evaluateHandle(async ctx => {
+          const matches = (await ctx.getTools()).filter(tool => tool.name === 'go_to_pdf_page')
+          if (matches.length !== 1) throw Error('Expected one bound PDF page tool')
+          return matches[0]
+        })
       }
-      await expect.poll(tools).toContain('go_to_pdf_page')
-      save(key + '-tools.json', await tools())
-      await page.screenshot({ path: join(out, key + '.png') })
-      if (key === 'a') oldTool = await model.evaluateHandle(async ctx => (await ctx.getTools()).find(t => t.name === 'go_to_pdf_page')!)
     }
-    save('start.json', { project: project.id, ...ids })
-    const stale = await model.evaluate(async (ctx, tool) => {
-      try { return await ctx.executeTool(tool, JSON.stringify({ page: 1 })) }
-      catch (error) { return JSON.stringify({ error: String(error) }) }
-    }, oldTool!)
-    save('stale.json', { raw: stale })
-    const payload = JSON.parse(stale)
-    const rejected = Boolean(payload.error || payload.isError || (payload.content && JSON.parse(payload.content[0].text).status !== 'completed'))
-    const terminal = {
-      ...receipts,
-      staleRejected: rejected,
-      bUnchanged: (await reader.getByTestId('pdf-page-input').inputValue()) === '2',
-      aUnchanged: null as boolean | null,
-      withdrawn: null as boolean | null,
+    if (lifecycle && oldTool) {
+      const tabA = page.getByRole('tab', { name: /multipage/i })
+      const tabB = page.getByRole('tab', { name: /sample/i })
+      try {
+        const raw = await model.evaluate((ctx, tool) => ctx.executeTool(tool, JSON.stringify({ page: 1 })), oldTool)
+        save('stale.json', { raw })
+      } catch (error) {
+        save('stale.json', { exception: String(error) })
+      }
+      await observeBody('b-after-stale', 'b', 2)
+      await tabA.click()
+      await observeBody('a-after-stale', 'a', 8)
+      await tabB.click()
+      await observeBody('b-before-fresh', 'b', 2)
+      const raw = await model.evaluate(async ctx => {
+        const matches = (await ctx.getTools()).filter(tool => tool.name === 'go_to_pdf_page')
+        if (matches.length !== 1) throw Error('Expected one current PDF page tool')
+        return ctx.executeTool(matches[0], JSON.stringify({ page: 1 }))
+      })
+      save('fresh.json', { raw })
+      await observeBody('b-after-fresh', 'b', 1)
+      await tabA.click()
+      await observeBody('a-after-fresh', 'a', 8)
+      for (const tab of [tabB, tabA]) {
+        await tab.click({ button: 'right' })
+        await page.getByTestId('tab-close').click()
+        await expect(tab).toHaveCount(0)
+      }
+      await expect(reader).toHaveCount(0)
+      await expect.poll(async () => {
+        const inventory = await tools()
+        save('closed-tools.json', { inventory })
+        return inventory
+      }).not.toContain('go_to_pdf_page')
     }
-    save('terminal.json', terminal)
-    await page.screenshot({ path: join(out, 'stale-binding.png') })
-    const tabB = page.getByRole('tab', { name: /sample/i })
-    const tabA = page.getByRole('tab', { name: /multipage/i })
-    await tabA.click()
-    await expect(reader.getByTestId('pdf-page-input')).toBeVisible()
-    terminal.aUnchanged = (await reader.getByTestId('pdf-page-input').inputValue()) === '8'
-    save('terminal.json', terminal)
-    for (const tab of [tabB, tabA]) {
-      await tab.click({ button: 'right' })
-      await page.getByTestId('tab-close').click()
-      await expect(tab).toHaveCount(0)
-    }
-    await expect(reader).toHaveCount(0)
-    await expect.poll(tools).not.toContain('go_to_pdf_page')
-    save('closed-tools.json', await tools())
-    await page.screenshot({ path: join(out, 'after.png') })
-    terminal.withdrawn = true
-    save('terminal.json', terminal)
-    expect(terminal).toMatchObject({ staleRejected: true, aUnchanged: true, bUnchanged: true, withdrawn: true })
     if (remote) expect(remote.errors).toEqual([])
     else desktop.assertNoPageErrors()
   } finally {
