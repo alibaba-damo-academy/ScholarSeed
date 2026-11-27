@@ -60,6 +60,7 @@ test('Serve restart in one Desktop retains the pool owner but rotates transport 
   context.after(() => rm(root, { recursive: true, force: true }))
   let held = false
   let qualified = true
+  let checks = 0
   const diagnostics: string[] = []
   const start = () =>
     createDownloadBrowserTransport({
@@ -69,6 +70,7 @@ test('Serve restart in one Desktop retains the pool owner but rotates transport 
         return {
           root,
           check() {
+            checks += 1
             if (!qualified) throw new Error('not-for-logs')
           },
           close() {
@@ -109,9 +111,10 @@ test('Serve restart in one Desktop retains the pool owner but rotates transport 
   const signedScope = `${scope}.${createHmac('sha256', Buffer.from(first.scopeKey, 'hex')).update(scope).digest('hex')}`
   assert.match(original.poolOwner, /^[0-9a-f]{32}$/)
   const expected = { ok: true, poolRoot: root, poolOwner: original.poolOwner }
+  assert.equal((await attest(original, { scope: 'invalid' })).ok, false)
+  assert.equal(checks, 0)
   assert.deepEqual(await attest(original, {}), expected)
   assert.deepEqual(await attest(original, { scope: signedScope }), expected)
-  assert.equal((await attest(original, { scope: 'invalid' })).ok, false)
   assert.equal((await attest(original, { slot: 1 })).ok, false)
   qualified = false
   assert.equal((await attest(original, {})).ok, false)

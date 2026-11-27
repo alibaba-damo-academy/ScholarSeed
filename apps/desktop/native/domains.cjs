@@ -32,7 +32,7 @@ function releaseAll(native, handles) {
 function cleanup(native, groups, cause) {
   // A failed close is not evidence that the resource has stopped protecting IO.
   // Retain all later capabilities and require process exit, even during begin().
-  if (cause?.code === 'ERR_DOMAIN_RELEASE') throw cause
+  if (cause?.code === 'ERR_DOMAIN_RELEASE' || cause?.code === 'ERR_LEASE_SYNC') throw cause
   if (cause?.code === 'ERR_LEASE_RELEASE')
     throw Object.assign(new AggregateError([cause], 'uncertain native directory release'), {
       code: 'ERR_DOMAIN_RELEASE',
@@ -157,6 +157,16 @@ function checkFamilies(native, coordinator, location, plan, owned = {}) {
  * slots may be reclaimed only under the native reclamation protocol.
  */
 function beginDomains(native, coordinatorPath, roots, maintenance = false, roles = {}) {
+  return openDomains(native, coordinatorPath, roots, maintenance, roles)
+}
+
+// Reserve a single writer's name and pin its directory. Tree admission starts
+// on first use, so a backend can maintain an ancestor before the first pool IO.
+function reserveWriterDomain(native, coordinatorPath, root, name) {
+  return openDomains(native, coordinatorPath, [root], false, {}, name)
+}
+
+function openDomains(native, coordinatorPath, roots, maintenance, roles, reservation) {
   if (!Array.isArray(roots) || !roots.length || typeof maintenance !== 'boolean')
     throw new TypeError('domains require nonempty roots and an explicit maintenance mode')
   if (!roles || typeof roles !== 'object' || Array.isArray(roles) || Object.keys(roles).some(root => !roots.includes(root)))
@@ -165,7 +175,7 @@ function beginDomains(native, coordinatorPath, roots, maintenance = false, roles
   const coordination = []
   let admission = []
   let occupancy = []
-  let state = 'guarded'
+  let state = reservation === undefined ? 'guarded' : 'reserved'
   // Set only by verifyReadBarriers() for the current occupancy. A maintainer can
   // register a durable intent only after exclusive occupancy, which the shared
   // slots exclude, so one check per continuous occupancy is sufficient.
@@ -213,7 +223,8 @@ function beginDomains(native, coordinatorPath, roots, maintenance = false, roles
             ? 'maintainIntent'
             : 'intent',
       ])
-    admission = acquire(native, coordinator, plan, 'admission')
+    if (reservation === undefined) admission = acquire(native, coordinator, plan, 'admission')
+    else coordination.push(native.acquireAt(coordinator, reservation, true))
     revalidate(native, bindings)
     const failedOccupancy = (error) => {
       if (error.code === 'ERR_LEASE_BUSY') {
@@ -247,7 +258,7 @@ function beginDomains(native, coordinatorPath, roots, maintenance = false, roles
       }
       state = 'occupied'
     }
-    return Object.freeze({
+    const domains = Object.freeze({
       reserveMutation(owner) {
         if (!maintenance || state !== 'occupied')
           throw new Error('mutation reservation requires exclusive admission')
@@ -522,6 +533,43 @@ function beginDomains(native, coordinatorPath, roots, maintenance = false, roles
         }
       },
     })
+    if (reservation === undefined) return domains
+    return Object.freeze({
+      close: domains.close,
+      check() {
+        const firstUse = state === 'reserved'
+        if (!firstUse && state !== 'occupied') throw new Error('writer reservation is unavailable')
+        try {
+          if (firstUse) {
+            admission = acquire(native, coordinator, plan, 'admission')
+            occupancy = acquire(native, coordinator, plan, 'occupancy')
+            revalidate(native, bindings)
+            barriers.check(native, coordinator, coordinatorBinding, bindings.slice(1))
+          }
+          revalidate(native, bindings)
+          state = 'occupied'
+        } catch (error) {
+          if (['ERR_LEASE_SYNC', 'ERR_LEASE_RELEASE', 'ERR_DOMAIN_RELEASE'].includes(error.code)) {
+            state = 'uncertain'
+            throw error
+          }
+          state = firstUse && error.code === 'ERR_LEASE_BUSY' ? 'reserved' : 'failed'
+          // Until the first check succeeds the downloader has no IO authority.
+          // Keep the named reservation, but give maintenance back its tree locks.
+          if (firstUse) {
+            try {
+              releaseAll(native, occupancy)
+              releaseAll(native, admission)
+            } catch (releaseError) {
+              state = 'uncertain'
+              releaseError.errors.unshift(error)
+              throw releaseError
+            }
+          }
+          throw error
+        }
+      },
+    })
   } catch (error) {
     cleanup(native, [pins, occupancy, admission, coordination], error)
   }
@@ -637,4 +685,4 @@ function ensureDirectories(native, coordinatorPath, roots, roles = {}) {
   }
 }
 
-module.exports = { beginDomains, createDirectory, ensureDirectories }
+module.exports = { beginDomains, reserveWriterDomain, createDirectory, ensureDirectories }
