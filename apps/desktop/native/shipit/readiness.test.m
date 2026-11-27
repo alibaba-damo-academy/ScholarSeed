@@ -3,12 +3,54 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <fcntl.h>
+#include <limits.h>
+#include <stdlib.h>
 #include <sys/wait.h>
 
 static NSURL *Make(NSString *root, NSString *name) {
     NSURL *url = [NSURL fileURLWithPath:[root stringByAppendingPathComponent:name]];
     assert([NSFileManager.defaultManager createDirectoryAtURL:url withIntermediateDirectories:YES attributes:@{NSFilePosixPermissions:@0700} error:NULL]);
     return url;
+}
+static NSDictionary *DirectoryIdentity(NSString *path) {
+    struct stat st;
+    assert(lstat(path.fileSystemRepresentation, &st) == 0 && S_ISDIR(st.st_mode));
+    return @{@"dev":@(st.st_dev), @"ino":@(st.st_ino), @"uid":@(st.st_uid)};
+}
+static NSDictionary *PreparationCapture(NSURL *bundle) {
+    char canonical[PATH_MAX];
+    assert(realpath(bundle.path.fileSystemRepresentation, canonical));
+    NSString *path = @(canonical);
+    return @{@"path":path, @"parent":DirectoryIdentity(path.stringByDeletingLastPathComponent),
+        @"item":DirectoryIdentity(path), @"contents":DirectoryIdentity([path stringByAppendingPathComponent:@"Contents"])};
+}
+static void CheckCancellation(NSString *root, NSURL *source, NSURL *target, NSString *ack) {
+    Make(root, @"source/App.app/Contents");
+    Make(root, @"live/App.app/Contents");
+    NSDictionary *src = PreparationCapture(source), *dst = PreparationCapture(target);
+    NSDictionary *binding = @{@"schema":@1, @"requestId":[@"a" stringByPaddingToLength:64 withString:@"a" startingAtIndex:0],
+        @"sha512":[@"b" stringByPaddingToLength:128 withString:@"b" startingAtIndex:0], @"candidate":@"fixture", @"size":@1};
+    assert(SSReadinessPublishBound(source, target, binding, YES, 0, NULL));
+    NSData *prior = [NSData dataWithContentsOfFile:ack];
+    for (NSURL *bundle in @[source, target]) {
+        NSString *contents = [bundle.path stringByAppendingPathComponent:@"Contents"];
+        NSString *saved = [contents stringByAppendingString:@".saved"];
+        assert(rename(contents.fileSystemRepresentation, saved.fileSystemRepresentation) == 0);
+        assert(mkdir(contents.fileSystemRepresentation, 0700) == 0);
+        NSError *error = nil;
+        assert(!SSReadinessPublishCancellation(source, target, binding, src, dst, &error) && error.code == ESTALE);
+        assert([[NSData dataWithContentsOfFile:ack] isEqual:prior]);
+        assert(rmdir(contents.fileSystemRepresentation) == 0);
+        assert(symlink(saved.fileSystemRepresentation, contents.fileSystemRepresentation) == 0);
+        assert(!SSReadinessPublishCancellation(source, target, binding, src, dst, NULL));
+        assert([[NSData dataWithContentsOfFile:ack] isEqual:prior]);
+        assert(unlink(contents.fileSystemRepresentation) == 0);
+        assert(rename(saved.fileSystemRepresentation, contents.fileSystemRepresentation) == 0);
+    }
+    assert(SSReadinessPublishCancellation(source, target, binding, src, dst, NULL));
+    NSError *error = nil;
+    assert(SSReadinessReadBound(source, target, binding, &error) == SSReadinessFailed && error.code == ECANCELED);
+    assert(SSReadinessRemove(source, NULL));
 }
 int main(int argc, const char **argv) {
     @autoreleasepool {
@@ -94,6 +136,8 @@ int main(int argc, const char **argv) {
         assert(!SSReadinessRemove(source, &error));
         close(active);
         assert(SSReadinessRemove(source, &error));
+        CheckCancellation(root, source, target, ack);
+        NSLog(@"[readiness-test] checked source and target Contents for cancellation");
         NSLog(@"[readiness-test] partial-crash-republish empty-remove absent-ack symlink-next active-writer PASS");
     }
     return 0;

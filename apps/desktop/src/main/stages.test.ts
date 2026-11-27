@@ -976,6 +976,7 @@ function fixture(
   runInNewContext(
     updaterFunctions([
       'prepareMacUpdate',
+      'mutateMacRecord',
       'macHandoffReplacement',
       'macZipSourceVerifier',
       'revalidateMacArchive',
@@ -1440,6 +1441,7 @@ test('a newer independently opened App cannot acknowledge another or unbound ins
         captureRecord: () => ({ bytes: JSON.stringify(handoff) }),
         decodeSquirrelHandoff: JSON.parse,
         squirrelHandoffPath: () => '/home/squirrel.json',
+        retainedMacCancellation: undefined,
         resolveDesktopConfig: () => ({ buildNumber: '202611100001' }),
         squirrelAdmission: () => 'allow',
         JSON,

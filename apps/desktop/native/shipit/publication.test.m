@@ -52,6 +52,7 @@ typedef NS_ENUM(NSUInteger, PublicationFault) {
   PublicationVolumeIO,
   PublicationVolumeClose,
   PublicationAncestorClose,
+  PublicationUnsupportedThenIO,
 };
 static PublicationFault Fault;
 static BOOL Armed, Fired, Counting;
@@ -66,6 +67,16 @@ static int PublicationStatFS(int descriptor, struct statfs *volume) {
   if (Armed && !Fired && Fault == PublicationVolumeIO) { Fired = YES; errno = EIO; return -1; }
   int result = fstatfs(descriptor, volume);
   if (result == 0 && Armed && !Fired) {
+    if (Fault == PublicationUnsupportedThenIO) {
+      if (!VolumeObserved) volume->f_flags &= ~MNT_LOCAL;
+      else {
+        struct stat info;
+        assert(fstat(descriptor, &info) == 0);
+        if ([Identity(info) isEqual:SSPreparationRecord[@"target"][@"contents"]]) {
+          Fired = YES; errno = EIO; return -1;
+        }
+      }
+    }
     VolumeObserved = YES;
     if (Fault == PublicationVolumeClose) PersistentDescriptor = descriptor;
     if (Fault == PublicationNonlocalVolume) { Fired = YES; volume->f_flags &= ~MNT_LOCAL; }
@@ -135,6 +146,30 @@ static NSData *Bytes(NSString *path) {
 }
 static NSDictionary *DiskJournal(NSString *path) {
   return [NSPropertyListSerialization propertyListWithData:Bytes(path) options:0 format:NULL error:NULL];
+}
+static void CheckPersistentMetadata(void) {
+  int fd = open(".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+  struct stat valid;
+  assert(fd >= 0 && fstat(fd, &valid) == 0);
+  char identity[SSPersistentIdentityBytes];
+  const char *operation = NULL;
+  Check(SSPersistentIdentity(-1, &valid, identity, sizeof(identity), &operation) == EBADF &&
+        !strcmp(operation, "fgetattrlist"), @"volume query returns its positive system error");
+  struct stat info = valid;
+  info.st_ino = 0;
+  Check(SSPersistentIdentity(fd, &info, identity, sizeof(identity), NULL) == EINVAL,
+        @"a missing inode is invalid object evidence");
+  info = valid;
+  info.st_birthtimespec.tv_sec = 0;
+  Check(SSPersistentIdentity(fd, &info, identity, sizeof(identity), NULL) == EINVAL,
+        @"a missing creation time is invalid object evidence");
+  info = valid;
+  for (NSNumber *nsec in @[@(-1), @(1000000000)]) {
+    info.st_birthtimespec.tv_nsec = nsec.longValue;
+    Check(SSPersistentIdentity(fd, &info, identity, sizeof(identity), NULL) == EINVAL,
+          @"out-of-range creation time is invalid object evidence");
+  }
+  assert(close(fd) == 0);
 }
 static void CheckPersistentCapture(NSString *root, PublicationFault fault) {
   NSURL *source = FixtureBundle([root stringByAppendingPathComponent:@"source/New.app"]);
@@ -323,6 +358,7 @@ int main(int argc, const char **argv) {
   fputs("[shipit-publication-fault] stage=main-enter\n", stderr); fflush(stderr);
   @autoreleasepool {
     assert(argc == 2 && geteuid() != 0);
+    CheckPersistentMetadata();
     NSUInteger failures = 0;
     for (NSUInteger fault = PublicationChildClose; fault <= PublicationWriteClose; fault++) {
       NSString *root = [@(argv[1]) stringByAppendingPathComponent:[NSString stringWithFormat:@"case-%lu", (unsigned long)fault]];
@@ -355,7 +391,7 @@ int main(int argc, const char **argv) {
     assert(failures == 0);
     NSLog(@"[shipit-publication-fault] initial and rebuild directory publication passed");
     for (NSNumber *fault in @[@(PublicationNonlocalVolume), @(PublicationVolumeIO), @(PublicationVolumeClose),
-                              @(PublicationAncestorClose)]) {
+                              @(PublicationAncestorClose), @(PublicationUnsupportedThenIO)]) {
       NSString *root = [@(argv[1]) stringByAppendingPathComponent:[NSString stringWithFormat:@"persistent-%@", fault]];
       pid_t child = fork(); assert(child >= 0);
       if (child == 0) { CheckPersistentCapture(root, fault.unsignedIntegerValue); _exit(0); }

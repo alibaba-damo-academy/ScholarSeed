@@ -157,10 +157,8 @@ static NSString *PersistentDirectory(NSString *path, NSDictionary *expected, NSS
         else if (fstatfs(fd, &volume) != 0) { operation = "fstatfs"; code = errno; }
         else if (!(volume.f_flags & MNT_LOCAL)) { operation = "local-volume"; code = ENOTSUP; unsupported = YES; }
         else {
-            operation = "persistent-identity";
-            code = SSPersistentIdentity(fd, &info, identity, sizeof(identity));
-            if (code < 0) { operation = "fgetattrlist"; code = errno; }
-            unsupported = code == ENOTSUP || code == EOPNOTSUPP;
+            code = SSPersistentIdentity(fd, &info, identity, sizeof(identity), &operation);
+            unsupported = code == ENOTSUP;
         }
         if (close(fd) != 0) {
             UncertainIO(NULL, errno);
@@ -177,22 +175,26 @@ static NSString *PersistentDirectory(NSString *path, NSDictionary *expected, NSS
     return nil;
 }
 static NSDictionary *PersistentPreparation(NSDictionary *record, NSError **error) {
-    NSDictionary *directory = record[@"directory"];
-    NSString *parent = PersistentDirectory([directory[@"path"] stringByDeletingLastPathComponent], directory[@"parent"], @"directory", @"parent", error);
-    if (!parent) return nil;
-    NSMutableDictionary *result = [@{@"parent":parent} mutableCopy];
-    for (NSString *key in @[@"source", @"target"]) {
+    NSMutableDictionary *result = [NSMutableDictionary dictionary];
+    BOOL complete = YES;
+    for (NSString *key in @[@"directory", @"source", @"target"]) {
         NSDictionary *capture = record[key];
         NSString *path = capture[@"path"];
-        NSString *pinnedParent = PersistentDirectory(path.stringByDeletingLastPathComponent, capture[@"parent"], key, @"parent", error);
-        if (!pinnedParent) return nil;
-        NSString *item = PersistentDirectory(path, capture[@"item"], key, @"item", error);
-        if (!item) return nil;
-        NSString *contents = PersistentDirectory([path stringByAppendingPathComponent:@"Contents"], capture[@"contents"], key, @"contents", error);
-        if (!contents) return nil;
-        result[key] = @{@"parent":pinnedParent, @"item":item, @"contents":contents};
+        BOOL directory = [key isEqual:@"directory"];
+        NSMutableDictionary *identities = directory ? result : [NSMutableDictionary dictionary];
+        for (NSString *part in directory ? @[@"parent"] : @[@"parent", @"item", @"contents"]) {
+            NSString *location = path;
+            if ([part isEqual:@"parent"]) location = path.stringByDeletingLastPathComponent;
+            if ([part isEqual:@"contents"]) location = [path stringByAppendingPathComponent:@"Contents"];
+            NSError *failure = nil;
+            NSString *identity = PersistentDirectory(location, capture[part], key, part, &failure);
+            if (failure) { if (error) *error = failure; return nil; }
+            if (identity) identities[part] = identity;
+            else complete = NO;
+        }
+        if (!directory) result[key] = identities;
     }
-    return result;
+    return complete ? result : nil;
 }
 // A rebuild keeps its other private directory reachable across a crash. An
 // empty dictionary means the single rebuild was charged and cleanup finished.
