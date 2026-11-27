@@ -146,6 +146,7 @@ static void CheckCancellation(NSString *root, NSURL *source, NSURL *target, NSSt
     }
     assert(SSReadinessRemove(source, NULL));
     assert(SSReadinessPublishCancellation(source, target, binding, src, dst, NULL)); // No predecessor acknowledgement.
+    assert(!SSReadinessCapturePredecessor(source, nil, nil, NULL, &error) && error.code == EINVAL);
     assert(SSReadinessReadBound(source, target, binding, &error) == SSReadinessFailed && error.code == ECANCELED);
     BOOL missing = NO;
     assert(SSReadinessFailureSnapshot(source, target, binding, ECANCELED, &missing, NULL) && !missing);

@@ -74,8 +74,19 @@ export function recordVersion(path: string) {
   return regularVersion(lstatSync(path, { bigint: true }))
 }
 
-/** Read one stable regular-file record without an unbounded allocation. */
-export function readRecord(path: string, maxBytes: number, strictLeaf = false): Buffer {
+function recordChanged(cause?: unknown) {
+  return Object.assign(new Error('Record changed during read', { cause }), {
+    code: 'ERR_RECORD_CHANGED',
+  })
+}
+
+/** A strict read reports the verified leaf stamp, including when the file exceeds the size limit. */
+export function readRecord(
+  path: string,
+  maxBytes: number,
+  strictLeaf = false,
+  onVerified?: (stamp: string) => void
+): Buffer {
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) throw new RangeError('Invalid record limit')
   const expected = strictLeaf ? recordVersion(path) : undefined
   // Windows verifies the opened file against the named regular leaf. POSIX also refuses link traversal at open.
@@ -88,12 +99,13 @@ export function readRecord(path: string, maxBytes: number, strictLeaf = false): 
     const fd = openSync(path, flags)
     descriptor = fd
     const verifyLeaf = () => {
+      if (!expected) return
       if (
-        expected &&
-        (regularVersion(fstatSync(fd, { bigint: true })).stamp !== expected.stamp ||
-          recordVersion(path).stamp !== expected.stamp)
+        regularVersion(fstatSync(fd, { bigint: true })).stamp !== expected.stamp ||
+        recordVersion(path).stamp !== expected.stamp
       )
-        throw new Error('Record changed during read')
+        throw recordChanged()
+      onVerified?.(expected.stamp)
     }
     const before = fstatSync(descriptor)
     if (!before.isFile()) throw new Error('Invalid or oversized record')
@@ -117,12 +129,11 @@ export function readRecord(path: string, maxBytes: number, strictLeaf = false): 
       after.mtimeMs !== before.mtimeMs ||
       after.ctimeMs !== before.ctimeMs
     )
-      throw new Error('Record changed during read')
+      throw recordChanged()
     verifyLeaf()
     return bytes.subarray(0, length)
   } catch (error) {
-    if (expected && (error as NodeJS.ErrnoException).code === 'ENOENT')
-      throw new Error('Record changed during read', { cause: error })
+    if (expected && (error as NodeJS.ErrnoException).code === 'ENOENT') throw recordChanged(error)
     throw error
   } finally {
     if (descriptor !== undefined) closeSync(descriptor)

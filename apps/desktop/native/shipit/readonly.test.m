@@ -100,7 +100,10 @@ static NSDictionary *EarlierMount(NSDictionary *capture, unsigned int mask) {
     for (NSString *part in @[@"parent", @"item", @"contents"]) {
         NSMutableDictionary *identity = [capture[part] mutableCopy];
         if (!identity) continue;
-        identity[@"dev"] = @([identity[@"dev"] unsignedLongLongValue] ^ mask);
+        NSNumber *previous = identity[@"dev"];
+        assert(mask && [previous isKindOfClass:NSNumber.class]);
+        identity[@"dev"] = @([previous unsignedLongLongValue] ^ mask);
+        assert(![identity[@"dev"] isEqual:previous]);
         result[part] = identity;
     }
     return result;

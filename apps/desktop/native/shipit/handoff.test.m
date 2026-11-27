@@ -98,14 +98,13 @@ static void CheckPreparationReceipts(NSString *root) {
 
 int main(int argc, const char *argv[]) {
     @autoreleasepool {
-        assert(argc == 2 || (argc == 3 && strcmp(argv[2], "--preparation-receipts") == 0));
+        assert(argc == 2);
         NSString *root = @(argv[1]);
         Dl_info loaded;
         assert(dladdr((__bridge const void *)SQRLUpdater.class, &loaded));
         assert([@(loaded.dli_fname) hasPrefix:root]);
         assert(!NSBundle.mainBundle.bundleIdentifier); // never write a real application's cache
         CheckPreparationReceipts(root);
-        if (argc == 3) return 0;
         CheckRetryHousekeeping(root);
         NSError *expected = [NSError errorWithDomain:@"fixture" code:42 userInfo:nil];
         __block NSError *received = nil;

@@ -197,7 +197,10 @@ export function desktopDirectoryNative(): DomainNative {
 }
 
 /** Scope to the actual persistence directory, never a broad home lease. */
-export function desktopDirectoryWriter(root: string, mode?: 'serialized-write'): RecordWriter {
+export function desktopDirectoryWriter(
+  root: string,
+  mode?: Exclude<DomainAccessMode, boolean>
+): RecordWriter {
   return acquireDirectoryWriter(
     desktopDirectoryNative(),
     join(userInfo().homedir, REGISTRY_DIRECTORY),

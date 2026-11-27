@@ -311,9 +311,7 @@ static inline BOOL SSParkRequestJob(NSDictionary *config, NSString *expectedBund
       return SSObservationFail(error, ESTALE);
     NSString *image = nil;
     BOOL exited = NO;
-    if (!ObserveImage(identity, ^BOOL(pid_t pid, SSProcessIdentity *current, BOOL *found) {
-          return ObserveIdentity(pid, current, found);
-        }, ^NSString *(pid_t pid) { return ObserveExecutable(pid); }, &image, &exited) ||
+    if (!ObserveImage(identity, ObserveIdentity, ObserveExecutable, &image, &exited) ||
         exited || !image || !exemption(identity, image)) return SSObservationFail(error, ESTALE);
   }
   if (!verify(job, error) || (automatic && !SSParkingExclusiveSlot(bundle, config, error))) return NO;

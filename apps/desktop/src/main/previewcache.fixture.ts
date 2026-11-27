@@ -1,3 +1,4 @@
+import { SERIALIZED_WRITE } from '../../native/domains.cjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import {
@@ -18,9 +19,15 @@ import { dirname, join } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import type test from 'node:test'
 import ts from 'typescript'
-import type { LatestVersionMeta } from '../updates.ts'
-import type { discardPreviewPreparation, refreshPreviewPolicyRevision } from './updater.ts'
-import { readRecord } from './journal.ts'
+import { MACOS_UPDATE_ZIP, type LatestVersionMeta } from '../updates.ts'
+import type {
+  discardPreviewPreparation,
+  readRetainedMacPreparation,
+  refreshPreviewPolicyRevision,
+} from './updater.ts'
+import { readRecord, writeJson } from './journal.ts'
+import { preparedIdentity } from './prepared.ts'
+import { readSquirrelHandoff } from './squirrel.ts'
 import { PREVIEW_STATE_FILE, PREVIEW_STATE_LIMIT, restorePreviewPolicy } from './preview.ts'
 import { reclaimMacComponentCache, type MacCacheNative } from './maccomponentcache.ts'
 import { planUpdatePrune, stagedInstallerName, updateArtifactKind } from './staging.ts'
@@ -57,6 +64,10 @@ const code = updaterFunctions([
   'inactiveMacCache',
   'ensureMacUpdateSpace',
   'readyStatePath',
+  'readRetainedMacPreparation',
+  'readStagedRecord',
+  'macArchiveReady',
+  'stagedInstallerPath',
 ])
 
 export function setupPreviewCache(
@@ -79,7 +90,8 @@ export function setupPreviewCache(
     product_id: 'scholarseed',
     bundle_id: 'com.scholarseed.desktop',
     arch_type: 'darwin-arm64',
-    sha512: 'a'.repeat(128),
+    artifact_kind: MACOS_UPDATE_ZIP,
+    sha512: createHash('sha512').update('x').digest('hex'),
     file_size: 1,
   }
   let cleared = 0
@@ -92,6 +104,7 @@ export function setupPreviewCache(
     ensureSpace: (check: () => void) => Promise<void>
     state: () => string
     ready: () => string
+    readRetainedMacPreparation: typeof readRetainedMacPreparation
     discardPreviewPreparation: typeof discardPreviewPreparation
     refreshPreviewPolicyRevision: typeof refreshPreviewPolicyRevision
   }
@@ -139,21 +152,25 @@ export function setupPreviewCache(
         return readRecord(...args)
       },
       macHandoffCommitted: () => handoff,
-      readRetainedMacPreparation: (expected: LatestVersionMeta) =>
-        handoff && expected.id === retained.id && expected.sha512 === retained.sha512
-          ? { meta: retained }
-          : null,
+      macHandoffReady: () => handoff,
+      macNativePreparationProof: () => handoff,
+      macPrepared: { receipt: { matches: () => handoff } },
+      preparedIdentity,
+      selectedReadyAlternate: () => false,
+      MACOS_UPDATE_ZIP,
+      stagedInstallerName,
+      readFileSync,
       squirrelHandoffPath: () => join(stateRoot, 'native-handoff.json'),
-      readSquirrelHandoff: (path: string) =>
-        existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null,
+      readSquirrelHandoff,
       validatedPreviewCandidates: new Map(),
       updateStateDirectory: () => stateRoot,
       systemCacheDir: () => join(root, 'cache'),
       UPDATE_CACHE_DIRNAME: 'scholarseed-update',
       PREVIEW_CANDIDATE_DIRNAME: 'preview',
       READY_STATE_FILE: 'ready.json',
+      SERIALIZED_WRITE,
       desktopDirectoryWriter: (directory: string, mode?: string) => {
-        if (mode !== 'serialized-write') return { close() {} }
+        if (mode !== SERIALIZED_WRITE) return { close() {} }
         assert.equal(directory, stateRoot)
         assert.equal(policyWriter, false)
         policyWriter = true
@@ -164,7 +181,6 @@ export function setupPreviewCache(
         }
       },
       PREPARATION_STATE_FILE: 'preparation.json',
-      readStagedRecord: () => null,
       clearReadyState: () => {
         cleared++
       },
@@ -178,6 +194,19 @@ export function setupPreviewCache(
   writeFileSync(join(cache, 'user-notes.txt'), 'keep')
   writeFileSync(join(cache, 'install-owned.sh'), 'keep')
   writeFileSync(join(state, 'preparation.json'), '{}')
+  if (handoff) {
+    const path = join(
+      cache,
+      stagedInstallerName(retained.version, retained.build_number, 'darwin', true)
+    )
+    writeFileSync(path, 'x')
+    writeJson(exports.ready(), {
+      at: 1,
+      path,
+      meta: retained,
+      archive: { path, size: retained.file_size, sha512: retained.sha512 },
+    } satisfies NonNullable<ReturnType<typeof readRetainedMacPreparation>>)
+  }
   return {
     root,
     cacheRoot: exports.cacheRoot(),
@@ -185,12 +214,13 @@ export function setupPreviewCache(
     state,
     partial,
     retained,
+    readRetained: exports.readRetainedMacPreparation,
     ready: exports.ready(),
     cleared: () => cleared,
     policyReads,
     observe: () => exports.refreshPreviewPolicyRevision(() => {}),
-    discard: (retained?: Parameters<typeof discardPreviewPreparation>[1], revision = 0) =>
-      exports.discardPreviewPreparation(() => {}, retained, revision),
+    discard: (keep?: LatestVersionMeta, revision = 0) =>
+      exports.discardPreviewPreparation(() => {}, keep, revision),
     pruneInactive: exports.pruneInactive,
     ensureSpace: exports.ensureSpace,
   }

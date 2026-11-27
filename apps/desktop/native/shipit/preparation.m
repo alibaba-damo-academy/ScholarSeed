@@ -895,14 +895,17 @@ NSURL *SSPreparationCopy(NSURL *sourceURL, NSURL *targetURL, NSDictionary *bindi
     if (binding) record[@"binding"] = binding;
     NSDictionary *directory = RegisterPreparationDirectory(store, record, NO, error);
     if (!directory) return nil;
-    NSDictionary *candidate = CopyCandidate(source, target, directory, sourceURL, targetURL, error);
-    if (!candidate) return nil;
+    // Persistent proof covers the registered parent and the original bundles.
+    // A hard identity error must not leave a fully copied application behind.
+    NSDictionary *persistent = nil;
     if (binding) {
         NSError *identityError = nil;
-        NSDictionary *persistent = PersistentPreparation(SSPreparationRecord, &identityError);
+        persistent = PersistentPreparation(SSPreparationRecord, &identityError);
         if (identityError) { Fail(error, (int)identityError.code); return nil; }
-        SSPreparationRecord[@"persistent"] = persistent;
     }
+    NSDictionary *candidate = CopyCandidate(source, target, directory, sourceURL, targetURL, error);
+    if (!candidate) return nil;
+    SSPreparationRecord[@"persistent"] = persistent;
     // The normal installer still validates the candidate signature after termination.
     SSPreparationRecord[@"candidate"] = candidate;
     SSPreparationRecord[@"state"] = SSPreparationReady;

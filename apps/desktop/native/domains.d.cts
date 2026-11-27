@@ -9,7 +9,8 @@ export interface MaintenanceNative {
   maintenanceSession(pipe: string, workerPID: number): NativeSessionObservation
 }
 export type DirectoryRole = 'private' | 'project'
-export type DomainAccessMode = boolean | 'serialized-write'
+export const SERIALIZED_WRITE: 'serialized-write'
+export type DomainAccessMode = boolean | typeof SERIALIZED_WRITE
 export type DirectoryPinRole = DirectoryRole | 'installation'
 export interface DirectoryBinding {
   readonly role?: DirectoryRole

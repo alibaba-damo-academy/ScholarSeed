@@ -4,7 +4,7 @@ const path = require('node:path')
 const { createHash } = require('node:crypto')
 const { spawnSync } = require('node:child_process')
 const { sha256 } = require('../shared/digest.cjs')
-const { SQUIRREL_OVERLAYS } = require('../../native/shipit/overlays.cjs')
+const { SQUIRREL_OVERLAYS, SQUIRREL_PATCH_ORDER, SQUIRREL_RECEIPT_SCHEMA } = require('../../native/shipit/overlays.cjs')
 const { fingerprint } = require('../../native/shipit/fingerprint.cjs')
 const { command, validateTarget, copyHeaders, fetchSource } = require('./shipit.cjs')
 
@@ -88,15 +88,13 @@ async function buildSquirrel({ directory, electronDist, arch, sourceCache }) {
   const header = path.join(directory, 'handoff.h')
   fs.copyFileSync(path.join(OWNER, 'handoff.patch'), patch)
   fs.copyFileSync(path.join(OWNER, 'handoff.h'), header)
-  command('/usr/bin/patch', ['--batch', '--fuzz=0', '-p1', '-i', patch], directory, dependencies.squirrel)
   const overlays = {}
   for (const name of SQUIRREL_OVERLAYS) {
     const filename = path.join(directory, name)
     fs.copyFileSync(path.join(OWNER, name), filename)
     overlays[name] = await sha256(filename)
   }
-  command('/usr/bin/patch', ['--batch', '--fuzz=0', '-p1', '-i', path.join(directory, 'readiness.patch')], directory, dependencies.squirrel)
-  for (const name of ['binding.patch', 'transfer.patch', 'interaction.patch', 'successor.patch'])
+  for (const name of SQUIRREL_PATCH_ORDER)
     command('/usr/bin/patch', ['--batch', '--fuzz=0', '-p1', '-i', path.join(directory, name)], directory, dependencies.squirrel)
   const executable = path.join(directory, 'Squirrel.dylib')
   const common = [
@@ -154,14 +152,14 @@ async function buildSquirrel({ directory, electronDist, arch, sourceCache }) {
     licenses.push({ name: source.name, path: filename, sha256: await sha256(filename) })
   }
   const metadata = {
-    schema: 1, electronVersion: version, arch, executable,
+    schema: SQUIRREL_RECEIPT_SCHEMA, electronVersion: version, arch, executable,
     sha256: await sha256(executable), executableDigest: fingerprint(executable),
     sources: manifest.sources.map(({ name, commit, files }) => ({
       name, commit, sha256: createHash('sha256').update(JSON.stringify(files)).digest('hex'),
     })),
     sourceManifestSha256: createHash('sha256').update(manifestBytes).digest('hex'),
     patchSha256: await sha256(patch), headerSha256: await sha256(header), licenses,
-    overlays,
+    overlays, patchOrder: SQUIRREL_PATCH_ORDER,
     compiler: command('/usr/bin/xcrun', ['clang', '--version'], directory),
     sdk: command('/usr/bin/xcrun', ['--show-sdk-version'], directory), abi,
   }

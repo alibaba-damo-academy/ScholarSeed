@@ -41,6 +41,13 @@ test('release cleanup is unchanged and committed handoff cannot be revoked', (t)
   assert.equal(existsSync(join(release.state, 'preparation.json')), true)
   assert.equal(release.cleared(), 0)
   const committed = setup(t, true, true)
+  const staged = committed.readRetained()
+  assert.ok(staged?.archive)
+  assert.equal(staged.path, staged.archive.path)
+  assert.equal(readFileSync(staged.path).length, staged.archive.size)
+  assert.equal(staged.archive.sha512, committed.retained.sha512)
+  assert.deepEqual(committed.readRetained(committed.retained), staged)
+  assert.equal(committed.readRetained({ ...committed.retained, build_number: 'next' }), null)
   assert.throws(committed.discard, /handoff/)
   assert.equal(existsSync(committed.partial), true)
   assert.throws(
@@ -52,10 +59,27 @@ test('release cleanup is unchanged and committed handoff cannot be revoked', (t)
   assert.equal(existsSync(join(committed.state, 'preparation.json')), false)
   assert.equal(committed.cleared(), 0)
   const reopened = setup(t)
-  writeFileSync(join(reopened.root, 'state', 'native-handoff.json'), '{"state":"downloaded"}')
+  writeJson(join(reopened.root, 'state', 'native-handoff.json'), {
+    candidate: reopened.retained.id,
+    version: reopened.retained.version,
+    buildNumber: reopened.retained.build_number,
+    state: 'downloaded',
+    at: 1,
+  })
   reopened.discard()
   assert.equal(existsSync(reopened.partial), true)
   assert.equal(reopened.cleared(), 0)
+})
+
+test('unreadable native handoff evidence preserves the staged payload', (t) => {
+  const h = setup(t)
+  const record = join(h.root, 'state', 'native-handoff.json')
+  writeFileSync(record, '{"state":"downloaded"}')
+  assert.throws(h.discard, /Invalid Squirrel handoff/)
+  writeFileSync(record, ' '.repeat(4097))
+  assert.throws(h.discard, /oversized record/)
+  assert.equal(existsSync(h.partial), true)
+  assert.equal(h.cleared(), 0)
 })
 
 test('preview payload cleanup preserves the existing active-mount protection', (t) => {

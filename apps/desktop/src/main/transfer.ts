@@ -374,7 +374,7 @@ export async function prepareWindowsTransfer(options: TransferOptions): Promise<
       return principalSid
     },
     async start(authorize, admit) {
-      if (closed || committed) throw new Error('Windows handoff is no longer available')
+      if (closed || startSent) throw new Error('Windows handoff is no longer available')
       if (options.operation === 'apply' && (!authorize || !admit))
         throw new Error('Windows update requires final installation authorization')
       options.signal?.throwIfAborted()
@@ -386,7 +386,10 @@ export async function prepareWindowsTransfer(options: TransferOptions): Promise<
       options.signal?.throwIfAborted()
       let committedCommand: Promise<void> | undefined
       await commitWithActivation(authorize ?? (async () => () => {}), (guard) => {
+        let admissionOpen = true
         const commit = () => {
+          if (!admissionOpen) return
+          admissionOpen = false
           options.signal?.throwIfAborted()
           if (closed || committed) throw new Error('Windows handoff is no longer available')
           events.assertOpen()
@@ -398,8 +401,18 @@ export async function prepareWindowsTransfer(options: TransferOptions): Promise<
           end = timing.start(COMPONENT_TIMING.commit)
           committedCommand = command(child, 'commit')
         }
-        if (admit) admit(commit)
-        else commit()
+        try {
+          if (admit) admit(commit)
+          else commit()
+        } catch (error) {
+          if (!committedCommand) throw error
+          // The coordinator already owns activation even if admission cleanup failed.
+          options.log?.(`[update] handoff committed; admission cleanup failed: ${String(error)}\n`)
+        } finally {
+          admissionOpen = false
+        }
+        if (!committedCommand)
+          throw new Error('Windows handoff admission did not commit synchronously')
       })
       let acknowledgement: ReturnType<typeof setTimeout> | undefined
       try {

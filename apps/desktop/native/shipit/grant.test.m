@@ -225,6 +225,15 @@ int main(int argc, const char **argv) {
     CheckGrant(state, request, request, NO);
     assert(SSReadinessPublishBound(source, target, binding, YES, 0, NULL));
     CheckGrant(state, request, request, YES);
+    GrantUpdater *missingState = [GrantUpdater alloc];
+    [missingState setValue:request forKey:@"scholarseedRequest"];
+    SSRememberPrimaryUpdater(missingState);
+    for (id location in @[NSNull.null, [NSURL URLWithString:@"https://example.invalid/state"]]) {
+      missingState.fixtureState = location == NSNull.null ? nil : location;
+      NSError *error = nil;
+      assert(![SQRLUpdater ss_commitPrimary:binding admit:^BOOL{ abort(); } error:&error] &&
+             [error.domain isEqual:NSPOSIXErrorDomain] && error.code == EINVAL);
+    }
     CheckSlots(root, request);
     CheckGrant(state, nil, request, NO);
     SQRLShipItRequest *changed = [[SQRLShipItRequest alloc] initWithUpdateBundleURL:source targetBundleURL:target bundleIdentifier:@"fixture.other" launchAfterInstallation:NO useUpdateBundleName:YES binding:binding installationAuthorized:NO];

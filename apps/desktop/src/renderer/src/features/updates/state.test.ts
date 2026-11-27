@@ -7,7 +7,11 @@ import { createLocalization } from '../../../../localization/engine.ts'
 import enAccount from '../../../../localization/locales/en/account.json' with { type: 'json' }
 import zhAccount from '../../../../localization/locales/zh/account.json' with { type: 'json' }
 
-import type { LatestVersionMeta, UpdateSnapshot } from '../../../../updates'
+import type {
+  LatestVersionMeta,
+  UpdateInstallConfirmation,
+  UpdateSnapshot,
+} from '../../../../updates'
 import { updateCandidateKey } from '../../../../updates.ts'
 import {
   formatInstallerSize,
@@ -38,10 +42,13 @@ test('temporarily unavailable prepared update offers a check before restart', ()
     errorFallback: 'preparation_probe_unavailable',
   }
   assert.equal(updateActionOf(snapshot), 'check')
-  assert.equal(
-    updateActionOf({ ...snapshot, errorFallback: 'activation_recovery_required' }),
-    'none'
-  )
+  assert.equal(updateActionOf({ ...snapshot, restartPending: true }), 'none')
+  for (const errorFallback of [
+    'activation_pending',
+    'activation_recovery_required',
+    'preparation_restart_required',
+  ] as const)
+    assert.equal(updateActionOf({ ...snapshot, errorFallback }), 'none')
 })
 
 test('release notes select English at render time and fall back to original notes without changing identity', () => {
@@ -84,8 +91,10 @@ test('installation requires explicit confirmation for the same ready candidate',
     window: {
       scholarseed: {
         getUpdateState: async () => current,
-        installUpdate: async (expectedId: string) => {
-          assert.equal(expectedId, CANDIDATE.id)
+        installUpdate: async ({ id, sha512, followNativePromotion }: UpdateInstallConfirmation) => {
+          assert.equal(id, CANDIDATE.id)
+          assert.equal(sha512, CANDIDATE.sha512)
+          assert.equal(followNativePromotion, false)
           if (promoteAtInstall) {
             current = { ...current, candidate: replacement }
             return { ok: false }
@@ -219,16 +228,17 @@ test('latest-ready consent follows only completed promotions from the confirmed 
     window: {
       scholarseed: {
         getUpdateState: async () => current,
-        installUpdate: async (confirmedId: string, latest: boolean, digest: string) => {
-          assert.equal(digest, CANDIDATE.sha512)
-          assert.equal(latest, true)
-          calls.push(confirmedId)
+        installUpdate: async ({ id, sha512, followNativePromotion }: UpdateInstallConfirmation) => {
+          assert.equal(sha512, CANDIDATE.sha512)
+          assert.equal(followNativePromotion, true)
+          calls.push(id)
           return { ok: true }
         },
       },
     },
   })
   try {
+    current = { ...current, readyOrigin: { id: 'earlier', sha512: 'd'.repeat(128) } }
     await runUpdateAction(first, key, true)
     assert.deepEqual(calls, [CANDIDATE.id])
     current = {

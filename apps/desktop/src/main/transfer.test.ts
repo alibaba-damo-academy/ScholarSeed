@@ -217,6 +217,11 @@ for (const outcome of [
   'expired',
   'refused',
   'recorded-rejection',
+  'admission-without-commit',
+  'late-commit',
+  'double-commit',
+  'admission-failed-after-commit',
+  'commit-write-failed-with-admission-error',
   'cancelled',
   'helper-exited',
   'worker-exited-before-authorization',
@@ -245,6 +250,10 @@ for (const outcome of [
         const { command } = JSON.parse(chunk.toString())
         if (command === 'commit') assert.ok(admitted)
         commands.push(command)
+        if (command === 'commit' && outcome === 'commit-write-failed-with-admission-error') {
+          callback(new Error('commit write failed'))
+          return
+        }
         queueMicrotask(() => {
           if (outcome === 'worker-exited-before-authorization') child.emit('close', 1, null)
           else emit(command === 'start' ? 'authorized' : 'started')
@@ -328,6 +337,8 @@ for (const outcome of [
     const transfer = await preparation
     await assert.rejects(transfer.start(), /requires final installation authorization/)
     let requests = 0
+    let lateCommit: (() => void) | undefined
+    let guardCalls = 0
     let enter!: () => void
     let release!: () => void
     const entered = new Promise<void>((resolve) => {
@@ -345,15 +356,27 @@ for (const outcome of [
         if (outcome === 'refused') throw new Error('withdrawn')
         return () => {
           assert.ok(admitted)
+          guardCalls++
           if (outcome === 'expired' || (outcome === 'renew' && requests === 1))
             throw new ActivationExpired()
         }
       },
       (commit) => {
         if (outcome === 'recorded-rejection') throw new Error('recorded rejection')
+        if (outcome === 'admission-without-commit') return
+        if (outcome === 'late-commit') {
+          lateCommit = commit
+          return
+        }
         admitted = true
         try {
           commit()
+          if (outcome === 'double-commit') commit()
+          if (
+            outcome === 'admission-failed-after-commit' ||
+            outcome === 'commit-write-failed-with-admission-error'
+          )
+            throw new ActivationExpired()
         } finally {
           admitted = false
         }
@@ -369,6 +392,14 @@ for (const outcome of [
     }
     await entered
     assert.deepEqual(commands, ['start'])
+    if (outcome === 'double-commit')
+      await assert.rejects(
+        transfer.start(
+          async () => () => {},
+          (commit) => commit()
+        ),
+        /no longer available/
+      )
     if (outcome === 'cancelled') controller.abort(new Error('cancelled'))
     if (outcome === 'helper-exited') child.emit('close', 1, null)
     if (outcome === 'helper-error') emit('error')
@@ -376,12 +407,33 @@ for (const outcome of [
     if (outcome === 'closed') await transfer.close()
     if (outcome === 'close-timeout') await assert.rejects(transfer.close(), /exit is unconfirmed/)
     release()
-    if (outcome === 'success' || outcome === 'renew') {
+    if (
+      outcome === 'success' ||
+      outcome === 'renew' ||
+      outcome === 'double-commit' ||
+      outcome === 'admission-failed-after-commit' ||
+      outcome === 'commit-write-failed-with-admission-error'
+    ) {
       await pending
+      assert.equal(guardCalls, outcome === 'renew' ? 2 : 1)
       assert.deepEqual(commands, ['start', 'commit'])
+      if (
+        outcome === 'admission-failed-after-commit' ||
+        outcome === 'commit-write-failed-with-admission-error'
+      )
+        assert.ok(logs.some((message) => message.includes('admission cleanup failed')))
+      if (outcome === 'commit-write-failed-with-admission-error')
+        assert.ok(logs.some((message) => message.includes('acknowledgement unavailable')))
       await assert.rejects(transfer.start(), /no longer available/)
     } else {
-      await assert.rejects(pending)
+      if (outcome === 'admission-without-commit' || outcome === 'late-commit') {
+        await assert.rejects(pending, /did not commit synchronously/)
+        if (outcome === 'late-commit') {
+          assert.ok(lateCommit)
+          lateCommit()
+        }
+        assert.equal(guardCalls, 0)
+      } else await assert.rejects(pending)
       assert.deepEqual(commands, ['start'])
       if (outcome === 'close-timeout' || outcome === 'helper-exited')
         await assert.rejects(transfer.close(), /exit is unconfirmed/)

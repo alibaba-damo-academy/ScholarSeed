@@ -4,7 +4,7 @@ import { runInNewContext } from 'node:vm'
 import test from 'node:test'
 import ts from 'typescript'
 import type { IpcMain, IpcMainInvokeEvent } from 'electron'
-import { PREVIEW_UPDATE_IPC, updateHandoffBlocked } from '../updates.ts'
+import { PREVIEW_UPDATE_IPC, updateHandoffAction, updateHandoffBlocked } from '../updates.ts'
 import type {
   LatestVersionMeta,
   PreviewUpdatePolicy,
@@ -75,6 +75,7 @@ function harness(preview = true) {
   const context = {
     PREVIEW_UPDATE_IPC,
     updateHandoffBlocked,
+    updateHandoffAction,
     previewScope,
     updatePreparation: preparation,
     ipcMain: {

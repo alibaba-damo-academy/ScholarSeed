@@ -28,7 +28,12 @@ import {
   type HandoffAuthorization,
 } from './update-authorization.ts'
 import { WindowsHandoffCancelled, WindowsHandoffExitUnconfirmed } from './transfer.ts'
-import { updateHandoffBlocked, type LatestVersionMeta, type UpdateSnapshot } from '../updates.ts'
+import {
+  updateHandoffAction,
+  updateHandoffBlocked,
+  type LatestVersionMeta,
+  type UpdateSnapshot,
+} from '../updates.ts'
 
 // Contract-test the real IPC handler with controlled installation boundaries;
 // this does not substitute for packaged update acceptance.
@@ -154,6 +159,7 @@ test('macOS restart rechecks a retained candidate without claiming a changed or 
       completeUpdateLaunch: false,
       requireDesktopWorkbench() {},
       pushLog() {},
+      updateHandoffAction,
       updateHandoffBlocked,
       decideUpdateRecovery,
       macRestartFailure,
@@ -1542,6 +1548,7 @@ for (const failure of [
         buildNumber: '202610130001',
       }),
       updateHandoffBlocked,
+      updateHandoffAction,
       persistUpdateLaunch: () => {
         events.push('context')
         return () => {}

@@ -70,6 +70,10 @@ export interface UpdateCheckResult {
   checkRevision?: number
 }
 
+export interface UpdateInstallConfirmation extends Pick<LatestVersionMeta, 'id' | 'sha512'> {
+  followNativePromotion: boolean
+}
+
 export interface DownloadInfo extends LatestVersionMeta {
   download_url: string
   /** Ephemeral transport details, validated against the selected ZIP before use. */
@@ -176,14 +180,22 @@ export type UpdateInstallFallback =
   | 'preparation_unverified'
   | 'activation_authorization_required'
 
-/** A previous native request still owns activation until its outcome has been established. */
+/** Only an unavailable preparation probe can be retried by the user's check action. */
+export function updateHandoffAction(
+  fallback: UpdateSnapshot['errorFallback']
+): 'check' | 'none' | undefined {
+  switch (fallback) {
+    case 'preparation_probe_unavailable':
+      return 'check'
+    case 'activation_pending':
+    case 'activation_recovery_required':
+    case 'preparation_restart_required':
+      return 'none'
+  }
+}
+
 export function updateHandoffBlocked(fallback: UpdateSnapshot['errorFallback']): boolean {
-  return (
-    fallback === 'activation_pending' ||
-    fallback === 'activation_recovery_required' ||
-    fallback === 'preparation_probe_unavailable' ||
-    fallback === 'preparation_restart_required'
-  )
+  return updateHandoffAction(fallback) !== undefined
 }
 
 /**

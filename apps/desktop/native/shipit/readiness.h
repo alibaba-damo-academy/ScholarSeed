@@ -30,6 +30,8 @@ BOOL SSReadinessRepublishCancellation(NSURL *source, NSURL *target, NSDictionary
     NSDictionary *expectedSource, NSDictionary *expectedTarget, NSString *previousDigest, NSError **error);
 NSInteger SSReadinessReadBound(NSURL *source, NSURL *target, NSDictionary *binding, NSError **error);
 BOOL SSReadinessFailedRequestBound(NSURL *source, NSURL *target, NSDictionary *binding);
+// Ordinary journal recovery accepts only a plain bound failure. An ownerFailure
+// receipt requires the separate root descriptor, request-state and process checks.
 NSDictionary *SSReadinessFailureSnapshot(NSURL *source, NSURL *target, NSDictionary *binding, NSInteger code, BOOL *missing, NSError **error);
 BOOL SSReadinessRemove(NSURL *source, NSError **error);
 BOOL SSReadinessRemoveForRequest(NSURL *source, NSDictionary *binding, NSError **error);

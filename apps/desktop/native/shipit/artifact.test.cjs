@@ -4,8 +4,9 @@ const fs = require('node:fs/promises')
 const path = require('node:path')
 const os = require('node:os')
 const crypto = require('node:crypto')
-const { install, verify, EXECUTABLE, FRAMEWORK, EVIDENCE } = require('./artifact.cjs')
-const { SHIPIT_OVERLAYS, SHIPIT_PATCH_ORDER, SHIPIT_RECEIPT_SCHEMA, SQUIRREL_OVERLAYS } = require('./overlays.cjs')
+const { install, verify, metadata, EXECUTABLE, FRAMEWORK, EVIDENCE } = require('./artifact.cjs')
+const { SHIPIT_OVERLAYS, SHIPIT_PATCH_ORDER, SHIPIT_RECEIPT_SCHEMA,
+  SQUIRREL_OVERLAYS, SQUIRREL_PATCH_ORDER, SQUIRREL_RECEIPT_SCHEMA, validateSquirrelInputs } = require('./overlays.cjs')
 const hash = value => crypto.createHash('sha256').update(value).digest('hex')
 
 async function fixture(t) {
@@ -22,16 +23,19 @@ async function fixture(t) {
   await fs.writeFile(executable, 'diagnostic', { mode: 0o755 })
   const license = path.join(root, 'Squirrel-LICENSE')
   await fs.writeFile(license, 'license')
-  const frozen = { platform: 'darwin', arch: 'arm64', shipit: {
-    schema: 1, electronVersion: '44.3.0', arch: 'arm64', executable,
+  const binary = {
+    electronVersion: '44.3.0', arch: 'arm64', executable,
     sha256: hash('diagnostic'), executableDigest: hash('diagnostic'),
     patchSha256: hash('patch'), headerSha256: hash('header'),
     sources: [{ name: 'Squirrel', commit: 'a'.repeat(40), sha256: hash('source') }],
     licenses: [{ path: license, sha256: hash('license') }],
-    overlays: Object.fromEntries(SHIPIT_OVERLAYS.map(name => [name, hash(name)])),
-  } }
-  frozen.squirrel = { ...frozen.shipit, overlays: Object.fromEntries(SQUIRREL_OVERLAYS.map(name => [name, hash(name)])) }
-  Object.assign(frozen.shipit, { schema: SHIPIT_RECEIPT_SCHEMA, patchOrder: SHIPIT_PATCH_ORDER })
+  }
+  const frozen = { platform: 'darwin', arch: 'arm64',
+    shipit: { ...binary, schema: SHIPIT_RECEIPT_SCHEMA, patchOrder: SHIPIT_PATCH_ORDER,
+      overlays: Object.fromEntries(SHIPIT_OVERLAYS.map(name => [name, hash(name)])) },
+    squirrel: { ...binary, schema: SQUIRREL_RECEIPT_SCHEMA, patchOrder: SQUIRREL_PATCH_ORDER,
+      overlays: Object.fromEntries(SQUIRREL_OVERLAYS.map(name => [name, hash(name)])) },
+  }
   return { root, app, target, frozen }
 }
 
@@ -41,6 +45,7 @@ test('stages exact executable, bounded evidence and licenses; catches post-pack 
   await verify(fx.app, fx.frozen, false)
   const receipt = await fs.readFile(path.join(fx.app, EVIDENCE, 'build.json'), 'utf8')
   assert.deepEqual(JSON.parse(receipt).patchOrder, SHIPIT_PATCH_ORDER)
+  assert.deepEqual(JSON.parse(receipt).squirrel.patchOrder, SQUIRREL_PATCH_ORDER)
   assert.ok(!receipt.includes(fx.root))
   await fs.writeFile(fx.target, 'changed')
   await assert.rejects(verify(fx.app, fx.frozen, false), /differs/)
@@ -79,38 +84,76 @@ test('rejects modified receipt and missing license', async t => {
 
 test('packaging requires the frozen patch sequence even when all input hashes match', async t => {
   const fx = await fixture(t)
-  for (const order of [undefined, [...SHIPIT_PATCH_ORDER].reverse()]) {
-    fx.frozen.shipit.patchOrder = order
-    await assert.rejects(install(fx.app, fx.frozen), /patch order/)
-    assert.equal(await fs.readFile(fx.target, 'utf8'), 'original')
+  for (const [binary, expected] of [['shipit', SHIPIT_PATCH_ORDER], ['squirrel', SQUIRREL_PATCH_ORDER]]) {
+    for (const order of [undefined, [...expected].reverse()]) {
+      fx.frozen[binary].patchOrder = order
+      await assert.rejects(install(fx.app, fx.frozen), /patch order/)
+      assert.equal(await fs.readFile(fx.target, 'utf8'), 'original')
+    }
+    fx.frozen[binary].patchOrder = expected
   }
-  fx.frozen.shipit.patchOrder = SHIPIT_PATCH_ORDER
   await install(fx.app, fx.frozen)
   const receipt = path.join(fx.app, EVIDENCE, 'build.json')
   const packaged = JSON.parse(await fs.readFile(receipt, 'utf8'))
   packaged.patchOrder.reverse()
   await fs.writeFile(receipt, JSON.stringify(packaged))
   await assert.rejects(verify(fx.app, fx.frozen, false), /evidence changed/)
+  packaged.patchOrder.reverse()
+  packaged.squirrel.patchOrder.reverse()
+  await fs.writeFile(receipt, JSON.stringify(packaged))
+  await assert.rejects(verify(fx.app, fx.frozen, false), /evidence changed/)
 })
 
-for (const [schema, persistent] of [[1, false], [1, true], [2, true]]) test(`legacy schema ${schema} persistent=${persistent} verifies the original package but cannot stage a new one`, async t => {
+test('receipt inputs retain the validated snapshot and require an identified helper', async t => {
+  const { frozen } = await fixture(t)
+  const sequence = [...SQUIRREL_PATCH_ORDER]
+  frozen.squirrel.patchOrder = sequence
+  const receipt = metadata(frozen)
+  sequence.reverse()
+  delete frozen.squirrel.overlays['interaction.patch']
+  assert.deepEqual(receipt.squirrel.patchOrder, SQUIRREL_PATCH_ORDER)
+  assert.equal(receipt.squirrel.overlays['interaction.patch'], hash('interaction.patch'))
+  for (const inputs of [SHIPIT_OVERLAYS, SHIPIT_PATCH_ORDER, SQUIRREL_OVERLAYS, SQUIRREL_PATCH_ORDER])
+    assert.ok(Object.isFrozen(inputs))
+  for (const helper of [null, { schema: 1 }, { schema: 1, overlays: null }])
+    assert.throws(() => validateSquirrelInputs(frozen.squirrel, helper, true), /frozen ShipIt evidence/)
+})
+
+const successor = ['successor.h', 'successor.m', 'successor.patch']
+for (const [name, schema, absentShipIt, absentSquirrel] of [
+  ['initial retirement', 1, ['witness.h', 'persistent.h', 'metadata.patch'], ['interaction.patch', ...successor]],
+  ['interactive', 1, ['witness.h', 'persistent.h'], successor],
+  ['successor', 1, ['witness.h', 'persistent.h'], []],
+  ['persistent preparation', 1, ['witness.h'], []],
+  ['ordered ShipIt patches', 2, ['witness.h'], []],
+  ['live witness', 3, [], []],
+]) test(`legacy ${name} verifies against its original frozen inputs but cannot stage a new package`, async t => {
   const fx = await fixture(t)
   const receipt = path.join(fx.app, EVIDENCE, 'build.json')
   await install(fx.app, fx.frozen)
   const legacy = JSON.parse(await fs.readFile(receipt, 'utf8'))
-  legacy.schema = schema
-  if (schema === 1) delete legacy.patchOrder
-  delete legacy.overlays['witness.h']
-  if (!persistent) delete legacy.overlays['persistent.h']
+  function originalInputs(helper, squirrel) {
+    helper.schema = schema
+    if (schema === 1) delete helper.patchOrder
+    for (const overlay of absentShipIt) delete helper.overlays[overlay]
+    squirrel.schema = 1
+    delete squirrel.patchOrder
+    for (const overlay of absentSquirrel) delete squirrel.overlays[overlay]
+  }
+  originalInputs(legacy, legacy.squirrel)
   await fs.writeFile(receipt, JSON.stringify(legacy))
   await assert.rejects(verify(fx.app, fx.frozen, false), /evidence changed/)
-  fx.frozen.shipit.schema = schema
-  if (schema === 1) delete fx.frozen.shipit.patchOrder
-  await assert.rejects(verify(fx.app, fx.frozen, false), /overlays/)
-  delete fx.frozen.shipit.overlays['witness.h']
-  if (!persistent) delete fx.frozen.shipit.overlays['persistent.h']
-  await assert.rejects(install(fx.app, fx.frozen), /evidence/)
+  originalInputs(fx.frozen.shipit, fx.frozen.squirrel)
+  await assert.rejects(install(fx.app, fx.frozen), schema === 3 ? /frozen Squirrel evidence/ : /frozen ShipIt evidence/)
   await verify(fx.app, fx.frozen, false)
+  fx.frozen.squirrel.patchOrder = SQUIRREL_PATCH_ORDER
+  await assert.rejects(verify(fx.app, fx.frozen, false), /unexpected legacy Squirrel patch order/)
+  delete fx.frozen.squirrel.patchOrder
+  if (schema === 1 && absentSquirrel.length) {
+    fx.frozen.squirrel.overlays['successor.h'] = hash('successor.h')
+    await assert.rejects(verify(fx.app, fx.frozen, false), /overlays/)
+    delete fx.frozen.squirrel.overlays['successor.h']
+  }
   fx.frozen.shipit.patchOrder = [...SHIPIT_PATCH_ORDER].reverse()
   await assert.rejects(verify(fx.app, fx.frozen, false), /patch order/)
   if (schema === 2) {

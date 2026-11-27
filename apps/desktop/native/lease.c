@@ -42,22 +42,21 @@ struct context {
 
 static napi_value fail_detail(napi_env env, const char *code, uint32_t system_code, const struct directory_error *source) {
   napi_value name, message, error, detail;
-  const char *description = code;
-#ifndef _WIN32
-  char identity_detail[128];
-  if (source && source->identity_system) {
-    snprintf(identity_detail, sizeof(identity_detail), "%s: persistent identity errno=%u, volume attribute query errno=%u",
-             code, source->identity_system, system_code);
-    description = identity_detail;
-  }
-#endif
   if (napi_create_string_utf8(env, code, NAPI_AUTO_LENGTH, &name) != napi_ok ||
-      napi_create_string_utf8(env, description, NAPI_AUTO_LENGTH, &message) != napi_ok ||
+      napi_create_string_utf8(env, code, NAPI_AUTO_LENGTH, &message) != napi_ok ||
       napi_create_error(env, name, message, &error) != napi_ok ||
       napi_create_uint32(env, system_code, &detail) != napi_ok ||
       napi_set_named_property(env, error, "systemCode", detail) != napi_ok) {
     napi_throw_error(env, "ERR_LEASE_NATIVE", "native lease error construction failed");
     return NULL;
+  }
+  if (source && source->identity_system) {
+    napi_value identity;
+    if (napi_create_uint32(env, source->identity_system, &identity) == napi_ok) {
+      napi_property_descriptor property = { .utf8name = "identitySystemCode", .value = identity,
+        .attributes = napi_writable | napi_configurable };
+      napi_define_properties(env, error, 1, &property);
+    }
   }
   if (source && source->native_status) {
     napi_value status;

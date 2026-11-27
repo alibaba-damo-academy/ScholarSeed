@@ -1,3 +1,4 @@
+import { SERIALIZED_WRITE } from '../../native/domains.cjs'
 import { randomUUID } from 'node:crypto'
 import * as rejections from './rejections.ts'
 import assert from 'node:assert/strict'
@@ -196,6 +197,7 @@ function harness(channel = 'preview', stored?: unknown) {
     archType: () => 'darwin-arm64',
     app: { getVersion: () => '0.2.0' },
     updateStateDirectory: () => '/owned/updates',
+    SERIALIZED_WRITE,
     desktopDirectoryWriter: () => ({ close() {} }),
     withRejectedRecordLock: (_path: string, operation: () => void) => operation(),
     ...storage,
@@ -285,7 +287,7 @@ test(
       dirname,
       REJECTED_STATE_LOCK: 'rejected.lock',
       updateStateDirectory: () => updates,
-      desktopDirectoryWriter: (path: string, mode?: 'serialized-write') =>
+      desktopDirectoryWriter: (path: string, mode?: typeof SERIALIZED_WRITE) =>
         acquireDirectoryWriter(native, registry, path, mode),
       readRecord,
       writeJson: (path: string, value: unknown) => {

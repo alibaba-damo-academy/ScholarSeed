@@ -1,3 +1,4 @@
+import { SERIALIZED_WRITE } from '../../native/domains.cjs'
 import * as rejections from './rejections.ts'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
@@ -205,6 +206,7 @@ function diskHarness(t: test.TestContext) {
     REJECTED_STATE_FILE: 'rejected.json',
     rejections,
     REJECTED_STATE_LOCK: 'rejected.lock',
+    SERIALIZED_WRITE,
     desktopDirectoryWriter: () => ({
       withRecordLock: (name: string, action: () => void) => {
         assert.equal(name, 'rejected.lock')
@@ -1508,9 +1510,9 @@ for (const [name, file, bytes] of [
     const { root, context, locked } = diskHarness(t)
     const path = join(root, file)
     writeFileSync(path, bytes)
-    context.readRecord = (target, limit) => {
-      if (target === path && file === 'rejected.json') assert.ok(limit <= rejections.MAX_BYTES)
-      return readRecord(target, limit)
+    context.readRecord = (...args) => {
+      if (args[0] === path && file === 'rejected.json') assert.ok(args[1] <= rejections.MAX_BYTES)
+      return readRecord(...args)
     }
     const { isUpdateRejected, validateListedCandidate, commitInstallableCandidate } =
       context.exports
@@ -1549,6 +1551,26 @@ for (const [name, file, bytes] of [
     assert.equal(isUpdateRejected({ ...candidate, sha512: 'b'.repeat(128) }), true)
   })
 }
+
+test('a damaged rejection history keeps the observed denial if its pathname disappears after reading', (t) => {
+  const { root } = diskHarness(t)
+  const path = join(root, 'rejected.json')
+  const history = rejections.historyPath(path)
+  for (const bytes of ['{', 'x'.repeat(rejections.HISTORY_LIMIT + 1)]) {
+    writeFileSync(history, bytes)
+    const before = rejections.rejectedRevision(rejections.load(path, readRecord).state, candidate)
+    assert.ok(before)
+    const observed = rejections.load(path, (...args) => {
+      try {
+        return readRecord(...args)
+      } finally {
+        if (args[0] === history) rmSync(history)
+      }
+    })
+    assert.equal(rejections.rejectedRevision(observed.state, candidate), before)
+    assert.equal(observed.imported, undefined)
+  }
+})
 
 test('a new legacy rejection fences a grant obtained against damaged modern history', async (t) => {
   const { root, context } = diskHarness(t)

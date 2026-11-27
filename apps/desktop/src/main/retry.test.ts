@@ -11,7 +11,7 @@ import type { PreparationCheckpoint } from './preparation.ts'
 import { nextUpdateCheckAt, UpdateChecks } from './checks.ts'
 import { samePreviewArtifact } from './preview.ts'
 import { isNewerRelease } from './version.ts'
-import { updateCandidateKey, updateHandoffBlocked } from '../updates.ts'
+import { updateCandidateKey, updateHandoffAction, updateHandoffBlocked } from '../updates.ts'
 import type { LatestVersionMeta, UpdateSnapshot } from '../updates.ts'
 
 const source = ts.createSourceFile(
@@ -96,6 +96,7 @@ test('checks resample blocked preparation without downloading or abandoning the 
     process: { platform: 'darwin' },
     pushLog: () => {},
     updateHandoffBlocked,
+    updateHandoffAction,
     currentUpdateSnapshot: () => snapshot,
     completeUpdateLaunch: undefined,
     macShutdownReady: false,

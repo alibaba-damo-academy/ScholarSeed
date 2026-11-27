@@ -260,7 +260,9 @@ NSDictionary *SSCleanupIdleMaintenanceSnapshot(NSError **error) {
     return snapshot;
 }
 BOOL SSCleanupAllowsPreparation(BOOL *idle) {
-    return (!SSReadOnly || SSMaintenance) && idle && SSCleanupSnapshot(idle, NULL) != nil;
+    if (!idle) { errno = EINVAL; return NO; }
+    *idle = NO;
+    return (!SSReadOnly || SSMaintenance) && SSCleanupSnapshot(idle, NULL) != nil;
 }
 BOOL SSCleanupClearRollback(NSString *label, NSString *key) {
     if (SSReadOnly) { errno = EROFS; return NO; }

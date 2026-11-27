@@ -22,6 +22,7 @@ import {
   isUpdatePreflightFailure,
   UPDATE_PREFLIGHT_FAILURE,
   updateCandidateKey,
+  updateHandoffAction,
   updateHandoffBlocked,
   type LatestVersionMeta,
   type UpdateErrorOrigin,
@@ -126,8 +127,8 @@ export function updateDisplayPhase(state: UpdateSnapshot | null): UpdateSnapshot
 export function updateActionOf(state: UpdateSnapshot | null): UpdateAction {
   if (!state) return 'check'
   if (state.restartPending) return 'none'
-  if (state.errorFallback === 'preparation_probe_unavailable') return 'check'
-  if (updateHandoffBlocked(state.errorFallback)) return 'none'
+  const handoffAction = updateHandoffAction(state.errorFallback)
+  if (handoffAction) return handoffAction
   switch (state.phase) {
     case 'ready':
       return 'install'
@@ -165,24 +166,38 @@ export function updateRestartLabelKey(
   return platform === 'darwin' ? 'update.restartUpdate' : nonMacLabelKey
 }
 
+type ArtifactIdentity = NonNullable<UpdateSnapshot['readyOrigin']>
+
+function sameArtifact(left?: ArtifactIdentity, right?: ArtifactIdentity): boolean {
+  return !!left && !!right && left.id === right.id && left.sha512 === right.sha512
+}
+
+function confirmedRestartArtifact(
+  requested: UpdateSnapshot | null,
+  current: UpdateSnapshot | null,
+  followNativePromotion: boolean
+): ArtifactIdentity | undefined {
+  const confirmed = requested?.candidate
+  const ready = current?.candidate
+  if (updateActionOf(current) !== 'install' || !confirmed || !ready) return
+  if (confirmed.id === ready.id) {
+    if (
+      sameArtifact(confirmed, ready) &&
+      updateCandidateKey(confirmed) === updateCandidateKey(ready)
+    )
+      return confirmed
+    return
+  }
+  const origin = requested?.readyOrigin ?? confirmed
+  if (followNativePromotion && sameArtifact(origin, current?.readyOrigin)) return origin
+}
+
 export function matchesRestartConfirmation(
   requested: UpdateSnapshot | null,
   current: UpdateSnapshot | null,
   followNativePromotion: boolean
 ): boolean {
-  const confirmed = requested?.candidate
-  const ready = current?.candidate
-  if (updateActionOf(current) !== 'install' || !confirmed || !ready) return false
-  if (confirmed.id === ready.id)
-    return (
-      updateCandidateKey(confirmed) === updateCandidateKey(ready) &&
-      confirmed.sha512 === ready.sha512
-    )
-  return (
-    followNativePromotion &&
-    current?.readyOrigin?.id === (requested?.readyOrigin?.id ?? confirmed.id) &&
-    current.readyOrigin.sha512 === (requested?.readyOrigin?.sha512 ?? confirmed.sha512)
-  )
+  return confirmedRestartArtifact(requested, current, followNativePromotion) !== undefined
 }
 
 /**
@@ -206,21 +221,16 @@ export async function runUpdateAction(
     )
       return 'candidate-changed'
     const current = await window.scholarseed.getUpdateState()
-    if (!current.candidate || !matchesRestartConfirmation(state, current, followNativePromotion))
-      return 'candidate-changed'
-    const confirmed = (followNativePromotion && current.readyOrigin) || current.candidate
-    const result = await window.scholarseed.installUpdate(
-      confirmed.id,
+    const confirmed = confirmedRestartArtifact(state, current, followNativePromotion)
+    if (!confirmed) return 'candidate-changed'
+    const result = await window.scholarseed.installUpdate({
+      id: confirmed.id,
+      sha512: confirmed.sha512,
       followNativePromotion,
-      confirmed.sha512
-    )
+    })
     if (!result.ok) {
       const after = await window.scholarseed.getUpdateState()
-      if (
-        after.candidate?.id !== current.candidate.id ||
-        after.candidate.sha512 !== current.candidate.sha512
-      )
-        return 'candidate-changed'
+      if (!sameArtifact(after.candidate, current.candidate)) return 'candidate-changed'
       // The update UI localizes the refusal from the snapshot. Returning here preserves that
       // specific message when the same refusal repeats.
       if (
