@@ -1,13 +1,113 @@
 #import "successor.h"
 #import "SQRLUpdater.h"
+#import "SQRLShipItRequest.h"
+#import "binding.h"
+#import "readiness.h"
+#import "observation.h"
 #import "SQRLShipItLauncher.h"
 #import <AppKit/AppKit.h>
 #import <ReactiveObjC/ReactiveObjC.h>
 #include <errno.h>
+#include <copyfile.h>
 
 @interface SQRLUpdater (SSSuccessorSupport)
 - (RACSignal *)ss_authorizeRelaunch;
+- (RACSignal *)shipItStateURL;
+- (SQRLShipItRequest *)scholarseedRequest;
 @end
+
+static const NSUInteger SSGrantRequestLimit = 64 * 1024;
+
+static BOOL SSGrantFileUnchanged(int directory, const char *name, const struct stat *original) {
+  struct stat current;
+  return fstatat(directory, name, &current, AT_SYMLINK_NOFOLLOW) == 0 &&
+    original->st_dev == current.st_dev && original->st_ino == current.st_ino &&
+    original->st_size == current.st_size && original->st_mode == current.st_mode && current.st_nlink == 1 &&
+    original->st_ctimespec.tv_sec == current.st_ctimespec.tv_sec && original->st_ctimespec.tv_nsec == current.st_ctimespec.tv_nsec &&
+    original->st_mtimespec.tv_sec == current.st_mtimespec.tv_sec && original->st_mtimespec.tv_nsec == current.st_mtimespec.tv_nsec;
+}
+
+// The coordinator serializes Squirrel writers for this slot. Stage and flush all
+// bytes before calling Desktop, so admission only authorizes the final rename.
+static BOOL SSPublishGrant(NSURL *url, NSDictionary *expected, NSData *bytes, BOOL (^admit)(void), NSError **error) {
+  NSString *name = url.lastPathComponent;
+  int directory = SSObservationOpenDirectory(url.URLByDeletingLastPathComponent.path);
+  if (directory < 0) return SSObservationFail(error, errno);
+  int source = -1, draft = -1;
+  NSString *temporary = [@".scholarseed-grant-" stringByAppendingString:NSUUID.UUID.UUIDString];
+  BOOL published = NO;
+  struct stat original, staged;
+  @try {
+    source = openat(directory, name.fileSystemRepresentation, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+    if (source < 0 || fstat(source, &original) != 0) return SSObservationFail(error, errno);
+    NSDictionary *observed = SSObservationReadAt(directory, name, SSGrantRequestLimit, NO, NO, error);
+    if (!observed) return NO;
+    if (![expected isEqual:[NSJSONSerialization JSONObjectWithData:observed[@"data"] options:0 error:error]] ||
+        !SSGrantFileUnchanged(directory, name.fileSystemRepresentation, &original)) return SSObservationFail(error, ESTALE);
+    draft = openat(directory, temporary.fileSystemRepresentation, O_CREAT | O_EXCL | O_NOFOLLOW | O_WRONLY | O_CLOEXEC, 0600);
+    if (draft < 0) return SSObservationFail(error, errno);
+    for (NSUInteger offset = 0; offset < bytes.length;) {
+      ssize_t count = write(draft, (const unsigned char *)bytes.bytes + offset, bytes.length - offset);
+      if (count < 0 && errno == EINTR) continue;
+      if (count <= 0) return SSObservationFail(error, count ? errno : EIO);
+      offset += (NSUInteger)count;
+    }
+    // Preserve the existing request's permissions, ACL and ownership.
+    if (fcopyfile(source, draft, NULL, COPYFILE_SECURITY) != 0 || fsync(draft) != 0 || fstat(draft, &staged) != 0)
+      return SSObservationFail(error, errno);
+    if (!SSGrantFileUnchanged(directory, name.fileSystemRepresentation, &original) ||
+        !SSGrantFileUnchanged(directory, temporary.fileSystemRepresentation, &staged)) return SSObservationFail(error, ESTALE);
+    if (!admit()) return SSObservationFail(error, ECANCELED);
+    if (!SSGrantFileUnchanged(directory, name.fileSystemRepresentation, &original) ||
+        !SSGrantFileUnchanged(directory, temporary.fileSystemRepresentation, &staged)) return SSObservationFail(error, ESTALE);
+    if (renameat(directory, temporary.fileSystemRepresentation, directory, name.fileSystemRepresentation) != 0)
+      return SSObservationFail(error, errno);
+    published = YES;
+    if (fsync(directory) != 0) NSLog(@"[squirrel-grant] directory flush after committed grant failed: %d", errno);
+    return YES;
+  } @finally {
+    if (draft >= 0) {
+      if (!published && fstat(draft, &staged) == 0 && SSGrantFileUnchanged(directory, temporary.fileSystemRepresentation, &staged))
+        unlinkat(directory, temporary.fileSystemRepresentation, 0);
+      close(draft);
+    }
+    if (source >= 0) close(source);
+    close(directory);
+  }
+}
+
+static BOOL SSCommitGrant(SQRLUpdater *updater, NSDictionary *binding, BOOL (^admit)(void), NSError **error) {
+  SQRLShipItRequest *prepared = updater.scholarseedRequest;
+  if (!NSThread.isMainThread || !admit || !SSBindingValid(binding) || ![binding isEqual:prepared.binding] ||
+      prepared.installationAuthorized || prepared.launchAfterInstallation) {
+    if (error) *error = [NSError errorWithDomain:NSPOSIXErrorDomain code:ESTALE userInfo:nil];
+    return NO;
+  }
+  NSDictionary *expected = [MTLJSONAdapter JSONDictionaryFromModel:(id<MTLJSONSerializing>)prepared error:error];
+  if (!expected) return NO;
+  NSMutableDictionary *grant = [expected mutableCopy];
+  grant[@"installationAuthorized"] = @YES;
+  grant[@"launchAfterInstallation"] = @YES;
+  NSData *bytes = [NSJSONSerialization dataWithJSONObject:grant options:0 error:error];
+  NSURL *state = [updater.shipItStateURL firstOrDefault:nil success:NULL error:error];
+  if (!bytes || !state.isFileURL) return NO;
+  __block BOOL written = NO;
+  __block NSError *failure = nil;
+  NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
+  [coordinator coordinateWritingItemAtURL:state options:0 error:error byAccessor:^(NSURL *url) {
+    if (!NSThread.isMainThread || ![url isEqual:state]) {
+      failure = [NSError errorWithDomain:NSPOSIXErrorDomain code:ESTALE userInfo:nil];
+      return;
+    }
+    written = SSPublishGrant(url, expected, bytes, ^BOOL {
+      return updater.scholarseedRequest == prepared &&
+        SSReadinessReadBound(prepared.updateBundleURL, prepared.targetBundleURL, binding, &failure) == SSReadinessReady &&
+        admit();
+    }, &failure);
+  }];
+  if (!written && error && failure) *error = failure;
+  return written;
+}
 
 @interface SSAlternateLauncher : SQRLShipItLauncher
 @end
@@ -76,6 +176,16 @@ static SSSuccessorUpdater *SSSuccessors[2];
   return YES;
 }
 
+- (BOOL)ss_commitSuccessor:(NSDictionary *)binding admit:(BOOL (^)(void))admit error:(NSError **)error {
+  if (!NSThread.isMainThread || !self.ready || SSSuccessors[self.alternate] != self) {
+    if (error) *error = [NSError errorWithDomain:NSPOSIXErrorDomain code:ESTALE userInfo:nil];
+    return NO;
+  }
+  if (!SSCommitGrant(self, binding, admit, error)) return NO;
+  self.ready = NO;
+  return YES;
+}
+
 - (void)ss_disposeSuccessor {
   if (!NSThread.isMainThread || SSSuccessors[self.alternate] != self) return;
   self.completion = nil;
@@ -106,7 +216,22 @@ static id<SSSuccessor> SSPrepareFeed(NSURL *feed, BOOL alternate, BOOL interacti
   return updater;
 }
 
+// Electron owns this instance. A standby, including one reusing the primary slot,
+// must never replace the original Electron updater in this registration.
+static __weak SQRLUpdater *SSPrimaryUpdater;
+void SSRememberPrimaryUpdater(id updater) {
+  if (![updater isKindOfClass:SQRLUpdater.class] || [updater isKindOfClass:SSSuccessorUpdater.class]) return;
+  @synchronized (SQRLUpdater.class) { SSPrimaryUpdater = updater; }
+}
+
 @implementation SQRLUpdater (SSSuccessorFactory)
++ (BOOL)ss_commitPrimary:(NSDictionary *)binding admit:(BOOL (^)(void))admit error:(NSError **)error {
+  SQRLUpdater *updater;
+  @synchronized (SQRLUpdater.class) { updater = SSPrimaryUpdater; }
+  return SSCommitGrant(updater, binding, ^BOOL {
+    @synchronized (SQRLUpdater.class) { return SSPrimaryUpdater == updater && admit(); }
+  }, error);
+}
 + (id<SSSuccessor>)ss_prepareSuccessor:(NSURL *)feed alternate:(BOOL)alternate
                             completion:(void (^)(NSError *))completion {
   return SSPrepareFeed(feed, alternate, NO, completion);

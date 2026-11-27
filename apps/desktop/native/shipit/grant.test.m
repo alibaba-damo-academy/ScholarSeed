@@ -10,6 +10,7 @@
 #include <assert.h>
 #include <dlfcn.h>
 #include <objc/runtime.h>
+#include <sys/stat.h>
 
 @interface SQRLUpdater (GrantContract) <SSSuccessorFactory>
 - (RACSignal *)relaunchToInstallUpdate;
@@ -126,15 +127,34 @@ static void CheckSlots(NSString *root, SQRLShipItRequest *request) {
   // Commit B using the original updater while D's independent check is outstanding.
   assert([[request writeUsingURL:[RACSignal return:primaryState]] waitUntilCompleted:NULL]);
   [primary setValue:request forKey:@"scholarseedRequest"];
-  __block NSError *primaryError = nil;
-  RACDisposable *install = [[primary relaunchToInstallUpdate] subscribeError:^(NSError *error) { primaryError = error; }];
-  __block SQRLShipItRequest *selected;
-  WaitFor(@"primary installation grant", ^BOOL {
-    selected = [[SQRLShipItRequest readUsingURL:[RACSignal return:primaryState]] first];
-    return primaryError != nil || selected.installationAuthorized;
-  });
-  [install dispose];
-  assert(!primaryError && selected.installationAuthorized && [selected.binding isEqual:request.binding]);
+  SSRememberPrimaryUpdater(primary);
+  SSRememberPrimaryUpdater(next);
+  __block NSUInteger admissions = 0;
+  BOOL (^accept)(void) = ^BOOL{ admissions++; return YES; };
+  BOOL (^refuse)(void) = ^BOOL{ admissions++; return NO; };
+  NSMutableDictionary *stale = [request.binding mutableCopy];
+  stale[@"requestId"] = [@"f" stringByPaddingToLength:64 withString:@"f" startingAtIndex:0];
+  assert(chmod(primaryState.fileSystemRepresentation, 0640) == 0);
+  assert(![SQRLUpdater ss_commitPrimary:stale admit:accept error:NULL] && admissions == 0);
+  assert(![SQRLUpdater ss_commitPrimary:request.binding admit:refuse error:NULL] && admissions == 1);
+  assert(![[[SQRLShipItRequest readUsingURL:[RACSignal return:primaryState]] first] installationAuthorized]);
+  // A replacement recorded during admission must remain selected and ungranted.
+  NSData *originalRequest = [NSData dataWithContentsOfURL:primaryState];
+  NSData *replacement = [NSJSONSerialization dataWithJSONObject:@{@"replacement":@YES} options:0 error:NULL];
+  assert(![SQRLUpdater ss_commitPrimary:request.binding admit:^BOOL{
+    assert([replacement writeToURL:primaryState atomically:YES]);
+    return YES;
+  } error:NULL]);
+  assert([replacement isEqual:[NSData dataWithContentsOfURL:primaryState]]);
+  assert([originalRequest writeToURL:primaryState atomically:YES] && chmod(primaryState.fileSystemRepresentation, 0640) == 0);
+  assert([SQRLUpdater ss_commitPrimary:request.binding admit:accept error:NULL] && admissions == 2);
+  struct stat grantedState;
+  assert(stat(primaryState.fileSystemRepresentation, &grantedState) == 0 && (grantedState.st_mode & 0777) == 0640);
+  NSArray *siblings = [NSFileManager.defaultManager contentsOfDirectoryAtPath:primaryState.URLByDeletingLastPathComponent.path error:NULL];
+  for (NSString *name in siblings) assert(![name hasPrefix:@".scholarseed-grant-"]);
+  SQRLShipItRequest *selected = [[SQRLShipItRequest readUsingURL:[RACSignal return:primaryState]] first];
+  assert(selected.installationAuthorized && [selected.binding isEqual:request.binding]);
+  assert(![SQRLUpdater ss_commitPrimary:request.binding admit:accept error:NULL] && admissions == 2);
   WaitFor(@"successor check failure", ^BOOL { return errors > 0; });
   assert(errors == 1);
   assert(![NSFileManager.defaultManager fileExistsAtPath:nextState.path] && ![next ss_installSuccessor:NULL]);
@@ -159,9 +179,13 @@ static void CheckSlots(NSString *root, SQRLShipItRequest *request) {
   assert([[winner launchShipItWithRequiredPrivilege:YES] waitUntilCompleted:NULL] && LastSubmissionPrivileged && Submissions == before + 1);
   assert(![[[SQRLShipItRequest readUsingURL:[RACSignal return:nextState]] first] installationAuthorized]);
   [winner setValue:request forKey:@"scholarseedRequest"];
-  assert(![[winner ss_authorizeRelaunch] waitUntilCompleted:NULL]);
+  [winner setValue:@YES forKey:@"ready"];
+  assert(![winner ss_commitSuccessor:binding admit:accept error:NULL] && admissions == 2);
   [winner setValue:successor forKey:@"scholarseedRequest"];
-  assert([[winner ss_authorizeRelaunch] waitUntilCompleted:NULL]);
+  assert(![winner ss_commitSuccessor:binding admit:refuse error:NULL] && admissions == 3);
+  assert(![[[SQRLShipItRequest readUsingURL:[RACSignal return:nextState]] first] installationAuthorized]);
+  assert([winner ss_commitSuccessor:binding admit:accept error:NULL] && admissions == 4);
+  assert(![winner ss_commitSuccessor:binding admit:accept error:NULL] && admissions == 4);
   SQRLShipItRequest *chosen = [[SQRLShipItRequest readUsingURL:[RACSignal return:nextState]] first];
   assert(chosen.installationAuthorized && chosen.launchAfterInstallation && [chosen.binding isEqual:binding]);
   assert([[NSData dataWithContentsOfURL:primaryState] isEqual:retained]);

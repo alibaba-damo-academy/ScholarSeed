@@ -40,6 +40,7 @@ import {
   SQUIRREL_HANDOFF_FAILED_EVENT,
   type SquirrelHandoff,
   type SquirrelArchive,
+  type SquirrelBinding,
   type SquirrelNativeRequest,
   type SquirrelRecordMutation,
   type SquirrelSourceVerifier,
@@ -93,6 +94,10 @@ class Updater extends EventEmitter {
   headers?: Record<string, string>
   checks = 0
   quits = 0
+  grant = {
+    commit: (_binding: SquirrelBinding, admit: () => void) => admit(),
+    quit: () => this.quitAndInstall(),
+  }
   initializeError = false
   check = (): void => {}
   setFeedURL({ url, headers }: { url: string; headers?: Record<string, string> }): void {
@@ -959,6 +964,15 @@ for (const result of ['DMG ready', 'ZIP ready', 'scope changed'] as const) {
     if (proof) {
       await prepare()
       assert.equal(owner.matches(archive, identity), true)
+      proof = undefined
+      assert.equal(owner.preparationProof(archive, identity), undefined)
+      assert.equal(owner.matches(archive, identity), false)
+      assert.equal(owner.preparationProof(archive, { ...identity, candidate: 'other' }), false)
+      assert.throws(() => owner.quitAndInstall(validGrant), /prepared copy changed/)
+      proof = false
+      assert.equal(owner.preparationProof(archive, identity), false)
+      proof = true
+      assert.equal(owner.preparationProof(archive, identity), true)
       owner.quitAndInstall(validGrant)
       assert.equal(updater.quits, 1)
     } else {
@@ -1015,6 +1029,47 @@ test('final authorization expiring during the helper check preserves the downloa
   await install(200)
   assert.equal(updater.quits, 1)
   assert.equal(readSquirrelHandoff(record)?.state, 'installing')
+})
+
+test('expiration while persisting the install claim rolls back before native publication', async (t) => {
+  const { archive, record, directory } = await fixture(t)
+  const prepared = capturePreparedDirectory(preparedFixturePath(directory))
+  const updater = new Updater()
+  updater.check = () => updater.emit('update-downloaded')
+  let now = 0
+  let published = 0
+  updater.grant.commit = (_binding, admit) => {
+    admit()
+    published++
+  }
+  const owner = new SquirrelInstallation(
+    updater,
+    record,
+    () => {},
+    undefined,
+    async (handoff) => ({ source: prepared, target: prepared, prepared, binding: handoff.binding }),
+    (operation) =>
+      operation((handoff) => {
+        writeRecord(record, Buffer.from(JSON.stringify(handoff, null, 2)))
+        if (handoff.state === 'installing') now += 100
+      })
+  )
+  await owner.prepare(archive, identity, async () => validGrant)
+  const downloaded = readFileSync(record)
+  const guard = (budget: number) =>
+    activationCommitGuard(
+      now + budget,
+      () => now,
+      () => now
+    )
+  assert.throws(() => owner.quitAndInstall(guard(50)), ActivationExpired)
+  assert.deepEqual(readFileSync(record), downloaded)
+  assert.equal(published, 0)
+  assert.equal(updater.quits, 0)
+  owner.quitAndInstall(guard(200))
+  assert.equal(published, 1)
+  assert.equal(updater.quits, 1)
+  assert.throws(() => owner.quitAndInstall(guard(200)), /not ready/)
 })
 
 for (const change of ['missing', 'replaced', 'replaced Contents'] as const) {

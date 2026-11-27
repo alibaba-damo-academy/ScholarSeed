@@ -503,6 +503,11 @@ test('a transient successor failure after a rejected native owner can be retried
   let promoted = false
   let validations = 0
   const owner = { meta: first }
+  function restartReadiness(candidate: LatestVersionMeta) {
+    if (promoted && candidate.id === newer.id) return 'ready'
+    if (!promoted && candidate.id === first.id) return 'ineligible'
+    return 'invalid'
+  }
   Object.assign(context, {
     decideUpdateRecovery,
     appQuitting: false,
@@ -516,8 +521,10 @@ test('a transient successor failure after a rejected native owner can be retried
     macHandoffReady: () => true,
     readRetainedMacPreparation: () => owner,
     canPrepareMacSuccessor: () => true,
-    macPreparationReady: (candidate: LatestVersionMeta) => promoted && candidate.id === newer.id,
+    macRestartReadiness: restartReadiness,
+    macPreparationReady: (candidate: LatestVersionMeta) => restartReadiness(candidate) === 'ready',
     isUpdateRejected: (candidate: LatestVersionMeta) => candidate.id === first.id,
+    updateCandidateEligible: (candidate: LatestVersionMeta) => candidate.id !== first.id,
     validatePreviewCandidate: async (candidate: LatestVersionMeta) => {
       assert.equal(candidate.id, newer.id)
       validations++

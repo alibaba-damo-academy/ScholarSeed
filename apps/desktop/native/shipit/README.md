@@ -110,7 +110,18 @@ preparation interaction header as a manual primary update. The background
 factory always creates a request without that header. An older framework must
 expose the interactive selector before Desktop can request this operation.
 Both factories use the selected slot's native request, helper and readiness
-checks, with installation authorization acquired separately.
+checks. If the user changes preview lines, online readmission of the old
+artifact leaves the new selection in effect.
+
+At restart, the primary and successor updater use the same coordinated write
+to the selected ShipIt state file. Squirrel matches the original ungranted
+request and readiness receipt inside the file coordinator. It stages and flushes
+the new state in the same directory with the existing permissions. Desktop rechecks
+the prepared copy, shared preview selection, rejection history and grant
+expiry while holding the rejection and handoff locks. Squirrel publishes the
+authorized request by atomic rename before Desktop closes any windows. A temporary privileged
+probe failure before shutdown keeps the existing request available for a
+manual or scheduled recheck. Restart requires a fresh confirmation.
 
 The small source-parent readiness acknowledgement is readable by the initiating
 user even when ShipIt runs privileged. For an interactive privileged update,

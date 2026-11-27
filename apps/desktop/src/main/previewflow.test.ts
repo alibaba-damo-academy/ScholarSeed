@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import * as rejections from './rejections.ts'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -23,6 +24,7 @@ import { macComponentDiagnostic } from './maccomponentfailure.ts'
 
 type PreviewFixtureExports = Pick<
   typeof Updater,
+  | 'commitInstallableCandidate'
   | 'authorizeActivation'
   | 'checkForUpdate'
   | 'getDownloadInfo'
@@ -47,6 +49,8 @@ const file = ts.createSourceFile(
 const names = new Set([
   'previewUpdatesEnabled',
   'previewSource',
+  'readPreviewPolicy',
+  'savePreviewPolicy',
   'getPreviewUpdatePolicy',
   'writePreviewUpdatePolicy',
   'previewCandidateAllowed',
@@ -70,6 +74,7 @@ const names = new Set([
   'rejectedUpdatePath',
   'candidateStateDirectory',
   'authorizeActivation',
+  'commitInstallableCandidate',
 ])
 const constants = new Set([
   'PREVIEW_CANDIDATE_DIRNAME',
@@ -127,6 +132,7 @@ function harness(channel = 'preview', stored?: unknown) {
   let history: unknown
   const context = {
     ...preview,
+    randomUUID,
     process: { platform: 'darwin', pid: process.pid },
     MACOS_PLATFORM: 'darwin',
     UPDATE_CACHE_PROFILE_DIRNAME: 'profiles',
@@ -571,4 +577,134 @@ test('source identity changes durably consume consent and corrupt policy can be 
   assert.throws(() => broken.api.getPreviewUpdatePolicy(log), /schema/)
   broken.api.writePreviewUpdatePolicy({ scope: 'current-line' }, log)
   assert.equal(broken.api.getPreviewUpdatePolicy(log).scope, 'current-line')
+})
+
+test('profiles share policy generations across cancellation, ABA, old denials and final installation', async () => {
+  const active = harness()
+  const peer = harness()
+  const shared = active.context
+  let locked = false
+  const withRecordLock = (path: string, operation: () => void) => {
+    assert.equal(path, '/owned/updates/preview/rejected.json')
+    if (locked) throw Object.assign(new Error('busy'), { code: 'ERR_LEASE_BUSY' })
+    locked = true
+    try {
+      operation()
+    } finally {
+      locked = false
+    }
+  }
+  for (const profile of [active, peer]) {
+    Object.assign(profile.context, {
+      readRecord: shared.readRecord,
+      writeJson: shared.writeJson,
+      withRejectedRecordLock: withRecordLock,
+      resolveProductConfig: () => ({ updateActivationKeys: { fixture: 'key' } }),
+      logUpdateLine() {},
+      requestActivationGrant: async () => ({ revision: 'granted', assertValid() {} }),
+    })
+  }
+  const candidate = artifact()
+  const info = { ...candidate, download_url: 'https://cdn.example/package' }
+  active.response(info)
+  peer.response(info)
+  const authorize = () =>
+    active.api.authorizeActivation(candidate, log, new AbortController().signal)
+  const guard = await authorize()
+  assert.equal(active.api.previewCandidateValidated(candidate, log), true)
+  peer.api.writePreviewUpdatePolicy({ scope: 'current-version' }, log)
+  assert.throws(
+    () => active.api.commitInstallableCandidate(candidate, guard, log),
+    /policy changed/i
+  )
+  assert.equal(active.api.previewCandidateValidated(candidate, log), false)
+  peer.api.writePreviewUpdatePolicy({ scope: 'current-line' }, log)
+  await authorize()
+  assert.throws(guard, /policy changed/i)
+  const renewed = await authorize()
+  active.api.commitInstallableCandidate(
+    candidate,
+    () => {
+      assert.equal(locked, true)
+      assert.throws(
+        () => peer.api.writePreviewUpdatePolicy({ scope: 'current-version' }, log),
+        /busy/
+      )
+      renewed()
+    },
+    log
+  )
+
+  // A 409 received after another profile's complete policy round-trip cannot create a new rejection.
+  active.reject({ id: candidate.id, sha512: candidate.sha512, revision: 'withdrawn' })
+  let reject!: (error: Error) => void
+  let started!: () => void
+  const posted = new Promise<void>((resolve) => {
+    started = resolve
+  })
+  Object.assign(active.context, {
+    requestActivationGrant: () =>
+      new Promise((_resolve, fail) => {
+        reject = fail
+        started()
+      }),
+  })
+  const stale = active.api.validateListedCandidate(candidate, 'listing', log)
+  await posted
+  peer.api.writePreviewUpdatePolicy({ scope: 'current-version' }, log)
+  peer.api.writePreviewUpdatePolicy({ scope: 'current-line' }, log)
+  Object.assign(peer.context, { rmSync: () => active.reject(undefined) })
+  await peer.api.validateListedCandidate(candidate, 'listing', log)
+  reject(new ActivationCandidateChanged('old 409'))
+  await assert.rejects(stale, /policy changed/i)
+  const requests = peer.requests.length
+  await peer.api.validateListedCandidate(candidate, 'listing', log)
+  assert.equal(peer.requests.length, requests)
+})
+
+test('a cold legacy fixed target gains a generation and remains fenced after an old writer replaces it', async () => {
+  const original = harness()
+  const candidate = artifact('0.3.0')
+  original.api.writePreviewUpdatePolicy({ scope: 'current-line', target: candidate }, log)
+  const legacy = { ...(original.writes[0] as Record<string, unknown>) }
+  delete legacy.generation
+  const reader = harness('preview', legacy)
+  assert.equal(reader.api.getPreviewUpdatePolicy(log).target?.id, candidate.id)
+  assert.equal(reader.writes.length, 1)
+  const generation = (reader.writes[0] as { generation?: string }).generation
+  assert.ok(generation)
+  reader.response({ ...candidate, download_url: 'https://cdn.example/package' })
+  Object.assign(reader.context, {
+    resolveProductConfig: () => ({ updateActivationKeys: { fixture: 'key' } }),
+    logUpdateLine() {},
+    requestActivationGrant: async () => ({ revision: 'granted', assertValid() {} }),
+  })
+  const guard = await reader.api.authorizeActivation(candidate, log, new AbortController().signal)
+  reader.context.writeJson('/owned/updates/preview.json', legacy)
+  assert.throws(guard, /policy changed/i)
+  reader.api.getPreviewUpdatePolicy(log)
+  assert.notEqual((reader.writes.at(-1) as { generation?: string }).generation, generation)
+})
+
+test('a different installed source consumes a fixed target once and both sources retain the scope', () => {
+  const previous = harness()
+  const installed = harness()
+  Object.assign(installed.context, {
+    readRecord: previous.context.readRecord,
+    writeJson: previous.context.writeJson,
+    app: { getVersion: () => '0.2.1' },
+  })
+  previous.api.writePreviewUpdatePolicy(
+    { scope: 'current-version', target: artifact('0.3.0') },
+    log
+  )
+  assert.equal(installed.api.getPreviewUpdatePolicy(log).target, undefined)
+  const writes = previous.writes.length
+  assert.equal(writes, 2)
+  for (const profile of [previous, installed, previous]) {
+    const policy = profile.api.getPreviewUpdatePolicy(log)
+    assert.equal(policy.scope, 'current-version')
+    assert.equal(policy.target, undefined)
+  }
+  assert.equal(previous.writes.length, writes)
 })

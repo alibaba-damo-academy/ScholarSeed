@@ -50,12 +50,19 @@ import { updaterFunctions } from './previewcache.fixture.ts'
 
 const source = readFileSync(new URL('./updater.ts', import.meta.url), 'utf8')
 const parsed = ts.createSourceFile('updater.ts', source, ts.ScriptTarget.Latest, true)
+const slotBinding = {
+  schema: 1 as const,
+  candidate: 'release',
+  requestId: 'a'.repeat(64),
+  sha512: 'b'.repeat(128),
+  size: 8,
+}
+
 test('successor rejects feed headers and releases a failed native disposal only once', () => {
   let disposals = 0
   const updater = new SuccessorUpdater(
     {
       prepareSuccessor: () => 42,
-      installSuccessor: () => assert.fail('detached handle cannot install'),
       disposeSuccessor: (handle) => {
         assert.equal(handle, 42)
         disposals++
@@ -71,7 +78,7 @@ test('successor rejects feed headers and releases a failed native disposal only 
   assert.throws(() => updater.dispose(), /native release failed/)
   updater.dispose()
   assert.equal(disposals, 1)
-  assert.throws(() => updater.quitAndInstall(), /unavailable/)
+  assert.throws(() => updater.commit(slotBinding, () => {}), /unavailable/)
 })
 
 test('successor consumes only a successful install and keeps its handle for disposal', () => {
@@ -84,10 +91,15 @@ test('successor consumes only a successful install and keeps its handle for disp
         complete = callback
         return 19
       },
-      installSuccessor(handle) {
+      commitSuccessor(handle, binding, admit) {
+        assert.equal(binding, JSON.stringify(slotBinding))
+        admit()
         installations.push(handle)
         if (installations.length === 1) throw new Error('grant refused')
-        assert.throws(() => port.quitAndInstall(), /Successor installation unavailable/)
+        assert.throws(
+          () => port.commit(slotBinding, () => {}),
+          /Successor installation unavailable/
+        )
       },
       disposeSuccessor(handle) {
         disposed.push(handle)
@@ -101,9 +113,9 @@ test('successor consumes only a successful install and keeps its handle for disp
   port.checkForUpdates()
   complete(null)
   assert.equal(downloaded, 1)
-  assert.throws(() => port.quitAndInstall(), /grant refused/)
-  port.quitAndInstall()
-  assert.throws(() => port.quitAndInstall(), /Successor installation unavailable/)
+  assert.throws(() => port.commit(slotBinding, () => {}), /grant refused/)
+  port.commit(slotBinding, () => {})
+  assert.throws(() => port.commit(slotBinding, () => {}), /Successor installation unavailable/)
   assert.throws(() => port.checkForUpdates(), /Successor preparation unavailable/)
   complete(null)
   assert.equal(downloaded, 1)
@@ -117,7 +129,6 @@ test('only the explicit successor port accepts the interaction marker and select
   const calls: boolean[] = []
   const legacy = {
     prepareSuccessor: () => assert.fail('the ordinary factory cannot elevate'),
-    installSuccessor() {},
     disposeSuccessor() {},
   }
   const marker = { [SQUIRREL_INTERACTION_HEADER]: '1' }
@@ -158,6 +169,8 @@ test('a successor only replaces the selected slot after its native receipt and a
     'zip-promoted',
     'zip-withdrawn-dmg',
     'returned-to-line',
+    'readmitted-after-line-change',
+    'interactive-readmitted-after-line-change',
     'interactive-successor',
     'interactive-proof-lost',
     'interactive-delayed',
@@ -207,13 +220,15 @@ test('a successor only replaces the selected slot after its native receipt and a
       }
     }
     const interactive = outcome.startsWith('interactive-')
+    const readmitted = outcome.endsWith('readmitted-after-line-change')
     const withdrawn =
-      outcome === 'zip-withdrawn-dmg' || outcome === 'returned-to-line' || interactive
+      outcome === 'zip-withdrawn-dmg' || outcome === 'returned-to-line' || interactive || readmitted
+    let ownerRejected = withdrawn
     const current = release('B', '2', zip && !withdrawn)
     const next =
       outcome === 'zip-withdrawn-dmg'
         ? release('B', '2')
-        : release('D', outcome === 'returned-to-line' ? '1' : '4')
+        : release('D', outcome === 'returned-to-line' || readmitted ? '1' : '4')
     for (const item of outcome === 'download-failed' ? [current] : [current, next]) {
       writeFileSync(item.path, item.meta.id)
       mkdirSync(workspace(item.meta))
@@ -331,13 +346,14 @@ test('a successor only replaces the selected slot after its native receipt and a
       isNewerRelease: (from: { buildNumber: string }, to: { buildNumber: string }) =>
         to.buildNumber > from.buildNumber,
       app: { getVersion: () => '1' },
-      isUpdateRejected: (meta: unknown) => withdrawn && meta === current.meta,
-      previewCandidateAllowed: (meta: unknown) => meta === next.meta,
+      isUpdateRejected: (meta: unknown) => ownerRejected && meta === current.meta,
+      previewCandidateAllowed: (meta: unknown) => meta === next.meta || !readmitted,
       previewCandidateValidated: (meta: unknown) => meta === next.meta,
       squirrelHandoffPath: () => '/canonical',
       readSquirrelHandoff: (path: string) =>
         path === '/canonical' ? canonical : readSquirrelHandoff(path),
       macLaunchObserver: {
+        supportsInstallAdmission: () => true,
         prepareSuccessor: () => 11,
         prepareInteractiveSuccessor: () => {
           events.push('interactive factory')
@@ -361,6 +377,7 @@ test('a successor only replaces the selected slot after its native receipt and a
       ) => {
         assert.equal(retained, current)
         assert.equal(candidate, next.meta)
+        if (readmitted) ownerRejected = false
         if (outcome === 'cancelled-after-staging') controller.abort()
         return outcome === 'download-failed' ? { ok: false } : { ok: true, ready: next, prepared }
       },
@@ -431,6 +448,7 @@ test('a successor only replaces the selected slot after its native receipt and a
     }
     runInNewContext(
       updaterFunctions([
+        'updateCandidateEligible',
         'prepareMacSuccessor',
         'captureSuccessorFiles',
         'macZipSourceVerifier',
@@ -510,11 +528,19 @@ test('a successor only replaces the selected slot after its native receipt and a
 })
 
 test('interactive successor refuses background work, unconfirmed withdrawal, unvalidated candidates and older hosts before staging', async () => {
-  for (const reason of ['background', 'not-withdrawn', 'unvalidated', 'legacy', 'no-probe']) {
+  for (const reason of [
+    'background',
+    'not-withdrawn',
+    'unvalidated',
+    'legacy',
+    'no-probe',
+    'no-grant',
+  ]) {
     const current = { id: 'withdrawn', version: '1', build_number: '2' }
     const next = { id: 'next', version: '2', build_number: '3' }
     const prepare = runInNewContext(
-      updaterFunctions(['prepareMacSuccessor']) + '\nprepareMacSuccessor',
+      updaterFunctions(['updateCandidateEligible', 'prepareMacSuccessor']) +
+        '\nprepareMacSuccessor',
       {
         exports: {},
         squirrel: {},
@@ -522,7 +548,9 @@ test('interactive successor refuses background work, unconfirmed withdrawal, unv
         readRetainedMacPreparation: () => ({ meta: current }),
         canPrepareMacUpdateWithoutInteraction: () => false,
         isNewerRelease: () => true,
+        logUpdateLine() {},
         macLaunchObserver: {
+          supportsInstallAdmission: () => reason !== 'no-grant',
           prepareSuccessor() {},
           ...(reason === 'legacy' ? {} : { prepareInteractiveSuccessor() {} }),
           ...(reason === 'no-probe' ? {} : { privilegedPreparation() {} }),
@@ -584,7 +612,7 @@ test('cold-start selection follows the canonical handoff across a staged but unc
       squirrel: installation,
       macArchiveReady: (staged: { meta: { id: string } }, expected: { id: string }) =>
         staged.meta.id === expected.id,
-      macNativePreparationMatches: () => true,
+      macNativePreparationProof: () => true,
       stagedInstallerPath: path,
       preparedApplicationDirectory: directory,
       readFileSync,
@@ -1011,6 +1039,12 @@ function fixture(
   }
   const owner = {
     preparedCandidate: () => undefined,
+    preparationProof(
+      archive: unknown,
+      identity: { candidate: string; buildNumber: string; version: string }
+    ) {
+      return this.matches(archive, identity)
+    },
     matches: (
       _archive: unknown,
       identity: { candidate: string; buildNumber: string; version: string }
@@ -1075,6 +1109,7 @@ function fixture(
     MACOS_PLATFORM: 'darwin',
     MACOS_UPDATE_ZIP,
     NO_STAGED_UPDATE: 'No staged update',
+    macLaunchObserver: { supportsInstallAdmission: () => true },
     InstallationProgress,
     commitWithActivation,
     retryUpdate,
@@ -1084,6 +1119,8 @@ function fixture(
     },
     assertSquirrelInstallSpace: () => nativeSpaceChecks.push(true),
     readReadyState: () => staged,
+    readStagedRecord: () => staged,
+    updateCandidateEligible: () => true,
     preparedIdentity: (meta: { id: string }) => meta.id,
     authorizeActivation: authorize,
     canPrepareMacUpdateWithoutInteraction: () => writable,
@@ -1130,7 +1167,8 @@ function fixture(
       'installStagedUpdate',
       'macArchiveReady',
       'macPreparationReady',
-      'macNativePreparationMatches',
+      'macNativePreparationProof',
+      'macRestartReadiness',
     ]),
     environment
   )
@@ -1157,6 +1195,21 @@ function fixture(
     )
   return { prepare, install, events, progress, nativeSpaceChecks, handoff, environment }
 }
+
+test('an older Squirrel framework stops primary preparation before starting a native request', async () => {
+  const current = fixture()
+  const logs: string[] = []
+  Object.assign(current.environment, {
+    macLaunchObserver: {},
+    logUpdateLine: (_log: unknown, message: string) => logs.push(message),
+  })
+  assert.deepEqual(
+    { ...(await current.prepare(true)) },
+    { ok: false, errorFallback: 'preparation_failed' }
+  )
+  assert.ok(logs.some((message) => message.includes('native installation admission unavailable')))
+  assert.deepEqual(current.events, [])
+})
 
 test('manual and background preparation both require current restoration evidence', async () => {
   const prior: SquirrelHandoff = {

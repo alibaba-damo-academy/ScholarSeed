@@ -167,6 +167,7 @@ export type UpdateInstallFallback =
   | 'preparation_connection_closed'
   | 'launcher_maintenance_required'
   | 'preparation_failed'
+  | 'preparation_probe_unavailable'
   | 'activation_unavailable'
   | 'activation_candidate_changed'
   | 'activation_pending'
@@ -176,7 +177,11 @@ export type UpdateInstallFallback =
 
 /** A previous native request still owns activation until its outcome has been established. */
 export function updateHandoffBlocked(fallback: UpdateSnapshot['errorFallback']): boolean {
-  return fallback === 'activation_pending' || fallback === 'activation_recovery_required'
+  return (
+    fallback === 'activation_pending' ||
+    fallback === 'activation_recovery_required' ||
+    fallback === 'preparation_probe_unavailable'
+  )
 }
 
 /**

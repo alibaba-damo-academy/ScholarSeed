@@ -1,5 +1,9 @@
 import { EventEmitter } from 'node:events'
-import { SQUIRREL_INTERACTION_HEADER, type SquirrelUpdater } from './squirrel.ts'
+import {
+  SQUIRREL_INTERACTION_HEADER,
+  type SquirrelBinding,
+  type SquirrelUpdater,
+} from './squirrel.ts'
 
 export interface SuccessorBridge {
   prepareSuccessor(
@@ -8,7 +12,8 @@ export interface SuccessorBridge {
     callback: (error: string | null) => void
   ): number
   prepareInteractiveSuccessor?: SuccessorBridge['prepareSuccessor']
-  installSuccessor(handle: number): void
+  commitSuccessor?(handle: number, binding: string, admit: () => void): void
+  supportsInstallAdmission?(): boolean
   disposeSuccessor(handle: number): void
 }
 
@@ -56,13 +61,13 @@ export class SuccessorUpdater
     })
   }
 
-  quitAndInstall(): void {
-    if (this.detached || this.handle === undefined)
+  commit(binding: SquirrelBinding, admit: () => void): void {
+    if (this.detached || this.handle === undefined || !this.bridge.commitSuccessor)
       throw new Error('Successor installation unavailable')
-    // AppKit can synchronously notify quit listeners. Keep the handle for disposal.
+    // The synchronous native admission consumes this handle only on successful submission.
     this.detached = true
     try {
-      this.bridge.installSuccessor(this.handle)
+      this.bridge.commitSuccessor(this.handle, JSON.stringify(binding), admit)
     } catch (error) {
       if (this.handle !== undefined) this.detached = false
       throw error

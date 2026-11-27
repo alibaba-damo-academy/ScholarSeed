@@ -109,15 +109,19 @@ static napi_value SSPrepareInteractiveSuccessor(napi_env env, napi_callback_info
   return SSStartSuccessor(env, info, YES);
 }
 
-static SSSuccessorHandle *SSLookupSuccessor(napi_env env, napi_callback_info info) {
-  size_t count = 2;
-  napi_value arguments[2];
+static SSSuccessorHandle *SSFindSuccessor(napi_env env, napi_value argument) {
   double identifier;
-  if (!NSThread.isMainThread || napi_get_cb_info(env, info, &count, arguments, NULL, NULL) != napi_ok || count != 1 ||
-      napi_get_value_double(env, arguments[0], &identifier) != napi_ok || !(identifier > 0 && identifier <= UINT32_MAX) ||
+  if (!NSThread.isMainThread || napi_get_value_double(env, argument, &identifier) != napi_ok || !(identifier > 0 && identifier <= UINT32_MAX) ||
       (double)(uint32_t)identifier != identifier) return nil;
   SSSuccessorHandle *handle = SSHandles[@((uint32_t)identifier)];
   return handle.environment == env && !handle.disposed ? handle : nil;
+}
+
+static SSSuccessorHandle *SSLookupSuccessor(napi_env env, napi_callback_info info) {
+  size_t count = 2;
+  napi_value arguments[2];
+  return napi_get_cb_info(env, info, &count, arguments, NULL, NULL) == napi_ok && count == 1
+    ? SSFindSuccessor(env, arguments[0]) : nil;
 }
 
 static napi_value SSInstallSuccessor(napi_env env, napi_callback_info info) {
