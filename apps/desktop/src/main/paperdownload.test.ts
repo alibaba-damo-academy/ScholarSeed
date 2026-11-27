@@ -55,85 +55,38 @@ test('download reveals require a live signature from the local Serve', () => {
   assert.equal(downloadSessionScope(`${expired}.${signature(expired)}`, key), null)
 })
 
-test('Serve restart in one Desktop retains the pool owner but rotates transport credentials', async (context) => {
+test('Serve restart rotates the transport credentials without opening a pool or browser', async (context) => {
   const root = await mkdtemp(join(tmpdir(), 'profile-download-'))
   context.after(() => rm(root, { recursive: true, force: true }))
-  let held = false
-  let qualified = true
-  const diagnostics: string[] = []
+  const legacyRoot = join(root, 'legacy-pool')
   const start = () =>
     createDownloadBrowserTransport({
-      claimPool() {
-        if (held) throw new Error('busy')
-        held = true
-        return {
-          root,
-          check() {
-            if (!qualified) throw new Error('not-for-logs')
-          },
-          close() {
-            held = false
-          },
-        }
+      legacyRoot,
+      registry() {
+        throw new Error('unexpected browser')
       },
-      registry: () => null,
       handoff() {
         throw new Error('unexpected download')
       },
       reveal() {},
-      log: (line) => diagnostics.push(line),
+      log() {},
     })
   const first = await start()
   context.after(() => first.close())
   const original = JSON.parse(first.environment)
-  const requestOwner = (env: typeof original, payload: object) =>
-    fetch(`http://127.0.0.1:${env.port}/download-browser`, {
-      method: 'POST',
-      headers: { 'x-scholarseed-download-key': env.key },
-      body: JSON.stringify({ action: 'owner', id: env.poolOwner, ...payload }),
-    })
-  const attest = async (env: typeof original, payload: object) =>
-    (await requestOwner(env, payload)).json() as Promise<{
-      ok: boolean
-      poolOwner?: string
-      poolRoot?: string
-    }>
-  const scope = Buffer.from(
-    JSON.stringify({
-      sessionId: 'conversation',
-      runId: 'run',
-      workspace: 'runs/run',
-      expires: Math.floor(Date.now() / 1000) + 120,
-    })
-  ).toString('base64url')
-  const signedScope = `${scope}.${createHmac('sha256', Buffer.from(first.scopeKey, 'hex')).update(scope).digest('hex')}`
-  assert.match(original.poolOwner, /^[0-9a-f]{32}$/)
-  const expected = { ok: true, poolRoot: root, poolOwner: original.poolOwner }
-  assert.deepEqual(await attest(original, {}), expected)
-  assert.deepEqual(await attest(original, { scope: signedScope }), expected)
-  assert.equal((await attest(original, { scope: 'invalid' })).ok, false)
-  assert.equal((await attest(original, { slot: 1 })).ok, false)
-  qualified = false
-  assert.equal((await attest(original, {})).ok, false)
-  assert.deepEqual(diagnostics, ['[download-browser] request failed: operation_failed'])
-  qualified = true
-  await writeFile(join(root, 'receipt'), 'retained')
-  await assert.rejects(start(), /busy/)
+  assert.equal(original.legacyRoot, legacyRoot)
+  assert.deepEqual(Object.keys(original).sort(), ['key', 'legacyRoot', 'port', 'workRoot'])
+  await assert.rejects(stat(legacyRoot), { code: 'ENOENT' })
   await first.close()
   await assert.rejects(stat(original.workRoot), { code: 'ENOENT' })
-  assert.equal(await readFile(join(root, 'receipt'), 'utf8'), 'retained')
   const second = await start()
   context.after(() => second.close())
   const current = JSON.parse(second.environment)
-  assert.equal(current.poolRoot, root)
-  assert.equal(current.poolOwner, original.poolOwner)
+  assert.equal(current.legacyRoot, legacyRoot)
   assert.notEqual(current.workRoot, original.workRoot)
   assert.notEqual(current.key, original.key)
-  assert.deepEqual(await attest(current, {}), expected)
-  assert.equal((await requestOwner({ ...current, key: original.key }, {})).status, 403)
-  assert.equal((await attest(current, { id: randomBytes(16).toString('hex') })).ok, false)
   assert.notEqual(second.scopeKey, first.scopeKey)
-  assert.equal((await attest(current, { scope: signedScope })).ok, false)
+  await assert.rejects(stat(legacyRoot), { code: 'ENOENT' })
 })
 
 test('a failed file handoff does not prevent releasing the browser slot', async (context) => {
@@ -144,17 +97,9 @@ test('a failed file handoff does not prevent releasing the browser slot', async 
   let revokeOnHandoff = false
   let rejectHandoff = false
   let interruptBrowserDrain = false
-  let poolCloses = 0
   const diagnostics: string[] = []
   const writers: { closed: boolean }[] = []
   const transport = await createDownloadBrowserTransport({
-    claimPool: () => ({
-      root: join(tmpdir(), 'handoff-pool'),
-      check() {},
-      close() {
-        poolCloses += 1
-      },
-    }),
     registry: () =>
       enabled
         ? {
@@ -240,6 +185,10 @@ test('a failed file handoff does not prevent releasing the browser slot', async 
   const nextId = 'cd'.repeat(16)
   const leased = await request({ action: 'acquire', id, scope, slot: 1 })
   assert.equal(leased.ok, true)
+  assert.deepEqual(await request({ action: 'acquire', id: nextId, scope, slot: 1 }), {
+    ok: false,
+    error: 'browser_busy',
+  })
   assert.ok('scratch' in leased && typeof leased.scratch === 'string')
   assert.ok('endpoint' in leased && typeof leased.endpoint === 'string')
   scratch = leased.scratch
@@ -308,6 +257,11 @@ test('a failed file handoff does not prevent releasing the browser slot', async 
   assert.ok(next.ok && 'scratch' in next && typeof next.scratch === 'string')
   const afterExpiry = Date.now() + 61_000
   context.mock.method(Date, 'now', () => afterExpiry)
+  assert.deepEqual(await request({ action: 'acquire', id, scope, slot: 1 }), {
+    ok: false,
+    error: 'browser_busy',
+  })
+  assert.equal((await request({ action: 'release', id: nextId })).ok, true)
   const replacement = await request({ action: 'acquire', id, scope, slot: 1 })
   assert.ok(replacement.ok && 'scratch' in replacement && typeof replacement.scratch === 'string')
   await assert.rejects(stat(next.scratch), { code: 'ENOENT' })
@@ -321,46 +275,17 @@ test('a failed file handoff does not prevent releasing the browser slot', async 
       assert.equal((await request({ action: 'ping', id })).ok, false)
       assert.equal((await request({ action: 'acquire', id: nextId, scope, slot: 1 })).ok, false)
       await assert.rejects(transport.close())
-      assert.equal(poolCloses, 0)
       interruptBrowserDrain = false
       assert.equal(await transport.close(), 'cleanup-pending')
-      assert.equal(poolCloses, 1)
       assert.ok(
-        diagnostics.includes('[download-browser] pool released; temporary file cleanup pending')
+        diagnostics.includes('[download-browser] downloads drained; temporary file cleanup pending')
       )
     } finally {
       await chmod(directory, 0o700)
     }
     await transport.close()
     await assert.rejects(stat(directory), { code: 'ENOENT' })
-    assert.equal(poolCloses, 1)
   } else assert.equal((await request({ action: 'release', id })).ok, true)
-})
-
-test('transport close never retries an unconfirmed pool release', async (context) => {
-  const root = await mkdtemp(join(tmpdir(), 'browser-download-unconfirmed-pool-'))
-  context.after(() => rm(root, { recursive: true, force: true }))
-  const failure = new Error('pool owner close unconfirmed')
-  let closeAttempts = 0
-  const transport = await createDownloadBrowserTransport({
-    claimPool: () => ({
-      root,
-      check() {},
-      close() {
-        closeAttempts += 1
-        if (closeAttempts === 1) throw failure
-      },
-    }),
-    registry: () => null,
-    reveal() {},
-    log() {},
-    handoff() {
-      throw new Error('Unexpected file handoff')
-    },
-  })
-  await assert.rejects(transport.close(), (error) => error === failure)
-  await assert.rejects(transport.close(), (error) => error === failure)
-  assert.equal(closeAttempts, 1)
 })
 
 test('a scoped browser opens before downloading, updates intervention and releases its page', async (context) => {
@@ -380,7 +305,6 @@ test('a scoped browser opens before downloading, updates intervention and releas
   let hasPage = false
   let enabled = true
   const transport = await createDownloadBrowserTransport({
-    claimPool: () => ({ root: join(tmpdir(), 'browser-scope-pool'), check() {}, close() {} }),
     registry: () =>
       enabled
         ? {

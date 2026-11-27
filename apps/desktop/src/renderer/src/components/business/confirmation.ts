@@ -1,6 +1,6 @@
 import { createContext } from 'react'
 import { availabilityPolicy } from '../../app/policy'
-import { isTerminalHil, pendingHilItems, type HilItem } from '../../hil'
+import { isFeedbackQuestion, isTerminalHil, pendingHilItems, type HilItem } from '../../hil'
 import type { ConvItem, Thread } from '../../model'
 
 export function isDockedInstallation(item: ConvItem): item is HilItem {
@@ -19,8 +19,10 @@ export function pendingConversationConfirmations(
 ) {
   return thread.readOnly
     ? []
-    : pendingHilItems(thread.conversation).filter((item) =>
-        availabilityPolicy.hilAvailable(item.hilKind ?? '', item.browserApproval?.action)
+    : pendingHilItems(thread.conversation).filter(
+        (item) =>
+          !isFeedbackQuestion(item.questions) &&
+          availabilityPolicy.hilAvailable(item.hilKind ?? '', item.browserApproval?.action)
       )
 }
 

@@ -1,10 +1,13 @@
 import { zipSync, strToU8 } from 'fflate/browser'
 import {
   FEEDBACK_LIMITS,
+  FEEDBACK_REQUEST_ID,
   FEEDBACK_SUBMIT_PATH,
   FEEDBACK_HTTP_RATE_LIMITED,
+  FEEDBACK_HTTP_SERVER_ERROR,
   type FeedbackSubmissionRequest,
   type FeedbackSubmissionResult,
+  type ConversationFeedbackReceipt,
 } from '../feedback.ts'
 import { redactUpdateLog } from './redaction.ts'
 import { SOURCE_BASELINE_ARCNAME } from '../feedback.ts'
@@ -19,6 +22,7 @@ const REQUEST_FIELDS = new Set([
   'includeLogs',
   'includeTrace',
   'sessionId',
+  'interactionId',
   'images',
   'recordingReport',
   'rendererDiagnostics',
@@ -94,6 +98,10 @@ export function feedbackSubmissionRequest(value: unknown): value is FeedbackSubm
       request.sessionId !== null &&
       (typeof request.sessionId !== 'string' ||
         request.sessionId.length > FEEDBACK_LIMITS.description)) ||
+    (request.interactionId !== undefined &&
+      (typeof request.interactionId !== 'string' ||
+        !FEEDBACK_REQUEST_ID.test(request.interactionId) ||
+        !request.sessionId)) ||
     !Array.isArray(request.images) ||
     request.images.length > FEEDBACK_LIMITS.images ||
     !validReport(request.recordingReport) ||
@@ -235,10 +243,16 @@ export async function sendFeedbackForm(
       ok: false,
       code: 'failed',
       rateLimited: response.status === FEEDBACK_HTTP_RATE_LIMITED,
+      ...(response.status >= FEEDBACK_HTTP_SERVER_ERROR ? { outcomeUnconfirmed: true } : {}),
     }
   const payload = await responseObject(response)
-  if (payload.ok === false || typeof payload.id !== 'string' || !payload.id)
-    return { ok: false, code: 'failed' }
+  if (payload.ok === false) return { ok: false, code: 'failed' }
+  if (
+    typeof payload.id !== 'string' ||
+    !payload.id.trim() ||
+    payload.id.length > FEEDBACK_LIMITS.receiptId
+  )
+    return { ok: false, code: 'failed', outcomeUnconfirmed: true }
   return { ok: true, id: payload.id }
 }
 
@@ -329,10 +343,39 @@ export class FeedbackSubmissionService {
       body.set('attach_logs', 'true')
       body.set('logs_bundle', blob(bundle, 'application/zip'), `scholarseed-logs-${Date.now()}.zip`)
     }
-    const submitted = await sendFeedbackForm(ports.baseUrl, body, ports.fetch, key)
+    const submitted = await sendFeedbackForm(ports.baseUrl, body, ports.fetch, key).catch(
+      (): FeedbackSubmissionResult => ({ ok: false, code: 'failed', outcomeUnconfirmed: true })
+    )
     if (!submitted.ok) return submitted
     if (!isCurrent() || (await ports.readToken()) !== token)
-      return { ok: false, code: 'identity_changed' }
+      return { ok: false, code: 'identity_changed', outcomeUnconfirmed: true }
     return { ...submitted, diagnostics }
   }
+}
+
+export async function submitConversationFeedback(
+  sessionId: string,
+  requestId: string,
+  post: (path: string, body: object) => Promise<Response>,
+  submit: () => Promise<FeedbackSubmissionResult>
+): Promise<FeedbackSubmissionResult> {
+  const session = `/api/serve/sessions/${encodeURIComponent(sessionId)}`
+  const request = encodeURIComponent(requestId)
+  const claim = await post(`${session}/feedback/${request}/claim`, {}).catch(() => null)
+  if (!claim?.ok)
+    return { ok: false, code: 'unavailable', outcomeUnconfirmed: !claim || claim.status === 409 }
+
+  const result = await submit()
+  const receipt: ConversationFeedbackReceipt = {
+    status: result.ok ? 'submitted' : result.outcomeUnconfirmed ? 'unconfirmed' : 'failed',
+    id: result.id,
+    diagnostics: result.diagnostics,
+  }
+  const path = `${session}/hil/${request}`
+  const body = { answers: { [requestId]: JSON.stringify(receipt) } }
+  // The HIL endpoint accepts an identical answer again if the first response was lost.
+  const acknowledge = () => post(path, body).catch(() => null)
+  const first = await acknowledge()
+  const acknowledged = first ?? (await acknowledge())
+  return acknowledged?.ok ? result : { ...result, outcomeUnconfirmed: !result.ok }
 }

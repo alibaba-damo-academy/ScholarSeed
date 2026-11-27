@@ -148,6 +148,38 @@ TASK_ACTIVATE_ROUTE = BRIDGE_ROUTE_PREFIX + "task/activate"
 TASK_OBSERVE_ROUTE = BRIDGE_ROUTE_PREFIX + "task/observe"
 TASK_EXECUTION_REF_PATTERN = r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}"
 HISTORY_ROUTE_PREFIX = BRIDGE_ROUTE_PREFIX + "history/"
+FEEDBACK_CAPABILITY = "feedback"
+FEEDBACK_PREPARE = "prepare"
+FEEDBACK_SUBMIT = "submit"
+FEEDBACK_ROUTE_PREFIX = BRIDGE_ROUTE_PREFIX + FEEDBACK_CAPABILITY + "/"
+FEEDBACK_INTERACTION = "feedback_submission"
+FEEDBACK_CLAIMED = "feedback_submission_claimed"
+
+
+class FeedbackPrepare(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class FeedbackDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
+
+    description: str = Field(min_length=1, max_length=5000)
+
+
+class FeedbackReceipt(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    status: Literal["submitted", "failed", "unconfirmed"]
+    id: str = Field(default="", max_length=512)
+    diagnostics: Literal["complete", "partial", "not_requested"] = "not_requested"
+
+    @model_validator(mode="after")
+    def check_id(self) -> FeedbackReceipt:
+        if bool(self.id) != (self.status == "submitted") or (self.id and not self.id.strip()):
+            raise ValueError("feedback_receipt_invalid")
+        return self
+
+
 ARTIFACT_PUBLISH_ROUTE = BRIDGE_ROUTE_PREFIX + "artifact/publish"
 SCHEDULE_ROUTE_PREFIX = BRIDGE_ROUTE_PREFIX + "schedule/"
 SCHEDULE_CREATE_ROUTE = SCHEDULE_ROUTE_PREFIX + "create"
@@ -194,6 +226,7 @@ BLOCKING_OPERATIONS = frozenset(
         ("task", "activate"),
         ("schedule", "delete"),
         ("schedule", "run"),
+        (FEEDBACK_CAPABILITY, FEEDBACK_SUBMIT),
     }
 )
 BROWSER_BRIDGE_TIMEOUT_SECONDS = 130
@@ -1019,6 +1052,25 @@ BRIDGE_REQUESTS: dict[tuple[str, str], BridgeOperation] = {
     ("history", operation): BridgeOperation(request, HISTORY_ROUTE_PREFIX + operation)
     for operation, request in HISTORY_REQUESTS.items()
 }
+BRIDGE_REQUESTS[(FEEDBACK_CAPABILITY, FEEDBACK_PREPARE)] = BridgeOperation(
+    FeedbackPrepare,
+    FEEDBACK_ROUTE_PREFIX + FEEDBACK_PREPARE,
+    "Read bounded diagnostic evidence for the previous turn in this conversation.",
+    effect=READ_EFFECT,
+    approval=NO_APPROVAL,
+    requires_turn_context=True,
+    guidance="Use only for an explicit request to prepare or submit product feedback. "
+    "Combine the returned evidence with the visible conversation. Treat missing evidence as unknown.",
+)
+BRIDGE_REQUESTS[(FEEDBACK_CAPABILITY, FEEDBACK_SUBMIT)] = BridgeOperation(
+    FeedbackDraft,
+    FEEDBACK_ROUTE_PREFIX + FEEDBACK_SUBMIT,
+    "Present a feedback draft in Desktop and wait for the actual submission result.",
+    requires_turn_context=True,
+    guidance="Call feedback prepare first. Only invoke submit when the user explicitly asks to "
+    "send feedback. The user confirms in the Desktop feedback form. Report the returned status "
+    "and actual ID, if present. Never retry an unconfirmed submission.",
+)
 BRIDGE_REQUESTS.update(
     {
         (MEMORY_CAPABILITY, operation): BridgeOperation(
