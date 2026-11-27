@@ -354,6 +354,7 @@ function harness(home: string, recordPath: string, channel: string, platform = '
     exports: {} as { bootstrap: () => Promise<void>; health: (event: unknown) => Promise<boolean> },
     app,
     process: { platform, env: {} },
+    attachedServeUrl: '',
     WINDOWS_PLATFORM: 'win32',
     updater: {
       ...exports,

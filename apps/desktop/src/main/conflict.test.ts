@@ -1160,6 +1160,144 @@ for (const oldAction of ['keep', 'replace', 'remove'] as const) {
   })
 }
 
+for (const action of ['replaces', 'restores'] as const) {
+  test(`repeated pending recovery preserves an observed legacy rejection after the old writer ${action} its marker`, async (t) => {
+    const { root, context } = diskHarness(t)
+    const path = join(root, 'rejected.json')
+    const pending = rejections.pendingPath(path)
+    const observed = { ...candidate, id: 'observed-by-recovery' }
+    const later = { ...candidate, id: 'later' }
+    context.rmSync = (...args) => {
+      if (args[0] === pending) throw new Error('pending cleanup interrupted')
+      rmSync(...args)
+    }
+    await assert.rejects(
+      context.exports.discardRejectedUpdate(candidate, () => {}),
+      /pending cleanup interrupted/
+    )
+    const original = JSON.parse(readRecord(path, 4096).toString('utf8'))
+    writeJson(path, { id: observed.id, revision: 'observed' })
+    for (let attempt = 0; attempt < 2; attempt++)
+      assert.throws(() => context.exports.isUpdateRejected(observed), /pending cleanup interrupted/)
+
+    writeJson(path, action === 'replaces' ? { id: later.id, revision: 'later' } : original)
+    context.rmSync = rmSync
+    assert.equal(
+      context.exports.isUpdateRejected(observed),
+      true,
+      'the imported rejection survives'
+    )
+    assert.equal(context.exports.isUpdateRejected(candidate), true)
+    assert.equal(context.exports.isUpdateRejected(later), action === 'replaces')
+    assert.equal(context.exports.isUpdateRejected({ ...candidate, id: 'unrelated' }), false)
+    assert.equal(existsSync(pending), false)
+  })
+}
+
+function writePendingRejection(path: string, state: rejections.State, rejected: LatestVersionMeta) {
+  const { history, marker } = rejections.publication(path, state, rejected, readRecord)
+  assert.ok(marker)
+  writeJson(rejections.pendingPath(path), { ...history, marker })
+  writeJson(path, marker)
+}
+
+for (const [committedKind, pendingKind] of [
+  ['wildcard', 'wildcard'],
+  ['compact', 'compact'],
+  ['wildcard', 'compact'],
+  ['compact', 'wildcard'],
+] as const) {
+  test(`replaying ${committedKind} and ${pendingKind} rejection histories preserves only their shared digest grants`, (t) => {
+    const { root, context } = diskHarness(t)
+    const path = join(root, 'rejected.json')
+    const committedOnly = { ...candidate, sha512: 'b'.repeat(128) }
+    const pendingOnly = { ...candidate, sha512: 'c'.repeat(128) }
+    const withdrawn = { ...candidate, sha512: 'd'.repeat(128) }
+    const base = {
+      wildcard: [{ id: candidate.id, revision: 'before' }],
+      compact: { schema: 2, revision: 'before', allowed: [] },
+    } satisfies Record<typeof committedKind, rejections.State>
+    const committed = rejections.admit(
+      rejections.admit(base[committedKind], candidate),
+      committedOnly
+    )
+    const pending = rejections.admit(rejections.admit(base[pendingKind], candidate), pendingOnly)
+    const intent = rejections.reject(pending, withdrawn)
+    const history = rejections.publication(path, committed, undefined, readRecord).history
+    writeJson(rejections.historyPath(path), history)
+    writePendingRejection(path, intent, withdrawn)
+
+    context.rmSync = (...args) => {
+      if (args[0] === rejections.pendingPath(path)) throw new Error('pending cleanup interrupted')
+      rmSync(...args)
+    }
+    const revision = () =>
+      rejections.rejectedRevision(rejections.load(path, readRecord).state, withdrawn)
+    const before = revision()
+    assert.ok(before)
+    for (let attempt = 0; attempt < 2; attempt++) {
+      assert.throws(
+        () => context.exports.isUpdateRejected(withdrawn),
+        /pending cleanup interrupted/
+      )
+      assert.equal(revision(), before)
+    }
+    context.rmSync = rmSync
+    assert.equal(context.exports.isUpdateRejected(candidate), false)
+    for (const item of [committedOnly, pendingOnly, withdrawn])
+      assert.equal(context.exports.isUpdateRejected(item), true)
+    assert.equal(
+      context.exports.isUpdateRejected({ ...candidate, id: 'unrelated' }),
+      committedKind === 'compact' || pendingKind === 'compact'
+    )
+    assert.equal(revision(), before)
+    assert.equal(existsSync(rejections.pendingPath(path)), false)
+  })
+}
+
+test('an exact pending rejection preserves only the shared exceptions of duplicate legacy scopes', (t) => {
+  const { root, context } = diskHarness(t)
+  const path = join(root, 'rejected.json')
+  const leftOnly = { ...candidate, sha512: 'b'.repeat(128) }
+  const rightOnly = { ...candidate, sha512: 'c'.repeat(128) }
+  const withdrawn = { ...candidate, sha512: 'd'.repeat(128) }
+  const repeated = { ...candidate, id: 'twice-revoked' }
+  const exact = { id: repeated.id, sha512: repeated.sha512 }
+  const committed = [
+    { id: candidate.id, revision: 'left', allowed: [candidate.sha512, leftOnly.sha512] },
+    { id: candidate.id, revision: 'right', allowed: [candidate.sha512, rightOnly.sha512] },
+    { ...exact, revision: 'first' },
+    { ...exact, revision: 'second' },
+  ]
+  const history = rejections.publication(path, committed, undefined, readRecord).history
+  writeJson(rejections.historyPath(path), history)
+  writePendingRejection(path, rejections.reject([], withdrawn), withdrawn)
+
+  assert.equal(context.exports.isUpdateRejected(candidate), false)
+  for (const item of [leftOnly, rightOnly, withdrawn, repeated])
+    assert.equal(context.exports.isUpdateRejected(item), true, item.sha512)
+  assert.equal(context.exports.isUpdateRejected({ ...candidate, id: 'unrelated' }), false)
+  const revision = rejections.rejectedRevision(rejections.load(path, readRecord).state, repeated)
+  assert.ok(revision)
+  assert.notEqual(revision, 'first')
+  assert.notEqual(revision, 'second')
+})
+
+test('a valid pending rejection cannot release artifacts from a damaged committed history', async (t) => {
+  const { root, context } = diskHarness(t)
+  const path = join(root, 'rejected.json')
+  const unrelated = { ...candidate, id: 'unrelated' }
+  writeFileSync(rejections.historyPath(path), '{')
+  writePendingRejection(path, rejections.reject([], candidate), candidate)
+  assert.equal(context.exports.isUpdateRejected(unrelated), true)
+  assert.equal(context.exports.isUpdateRejected(candidate), true)
+  Object.assign(context, { authorizeActivation: async () => () => {} })
+  await context.exports.validateListedCandidate(unrelated, 'listing', () => {})
+  assert.equal(context.exports.isUpdateRejected(unrelated), false)
+  assert.equal(context.exports.isUpdateRejected({ ...unrelated, sha512: 'b'.repeat(128) }), true)
+  assert.equal(context.exports.isUpdateRejected(candidate), true)
+})
+
 test('a pending marker inconsistent with its history requires fresh authorization', async (t) => {
   const { root, context } = diskHarness(t)
   const path = join(root, 'rejected.json')
