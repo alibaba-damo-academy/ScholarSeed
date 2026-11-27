@@ -1014,7 +1014,7 @@ async function recoverUpdateConflict(): Promise<void> {
   const committed = updater.macHandoffCommitted()
   const owner = committed ? updater.readRetainedMacPreparation() : null
   const decision = decideUpdateRecovery({
-    owner: committed ? owner : 'released',
+    owner: owner ? 'retained' : committed ? null : 'released',
     successorEligibility: 'rejected',
   })
   publishUpdateSnapshot({
@@ -1509,7 +1509,7 @@ const updatePreparation = new UpdatePreparation(
         // The previous, rejected release can still safely own the slot while its successor retries.
         const retained = updater.readRetainedMacPreparation(active)
         const decision = decideUpdateRecovery({
-          owner: retained && updater.isUpdateRejected(active) ? retained : null,
+          owner: retained && updater.isUpdateRejected(active) ? 'retained' : null,
           successorEligibility: 'unrejected',
         })
         publishUpdateSnapshot({

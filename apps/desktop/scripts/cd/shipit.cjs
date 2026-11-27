@@ -8,7 +8,7 @@ const { setTimeout: delay } = require('node:timers/promises')
 const { sha256 } = require('../shared/digest.cjs')
 const { fingerprint } = require('../../native/shipit/fingerprint.cjs')
 const { ensureArtifact } = require('../../../../scripts/shared/artifacts.cjs')
-const { SHIPIT_OVERLAYS } = require('../../native/shipit/overlays.cjs')
+const { SHIPIT_OVERLAYS, SHIPIT_PATCH_ORDER, SHIPIT_RECEIPT_SCHEMA } = require('../../native/shipit/overlays.cjs')
 const { SUPPORT_UNITS } = require('../../native/shipit/compilation.cjs')
 
 const OWNER = path.resolve(__dirname, '../../native/shipit')
@@ -447,16 +447,13 @@ async function buildShipIt({ directory, electronDist, arch, sourceCache }) {
   const header = path.join(directory, 'timing.h')
   fs.copyFileSync(path.join(OWNER, 'timing.patch'), patch)
   fs.copyFileSync(path.join(OWNER, 'timing.h'), header)
-  command('/usr/bin/patch', ['--batch', '--fuzz=0', '-p1', '-i', patch], directory, dependencies.squirrel)
   const overlays = {}
   for (const name of SHIPIT_OVERLAYS) {
     const filename = path.join(directory, name)
     fs.copyFileSync(path.join(OWNER, name), filename)
     overlays[name] = await sha256(filename)
   }
-  // Later patches apply to the tree produced by earlier ones in the frozen manifest.
-  const patches = SHIPIT_OVERLAYS.filter(name => name.endsWith('.patch'))
-  for (const patchName of patches)
+  for (const patchName of SHIPIT_PATCH_ORDER)
     command('/usr/bin/patch', ['--batch', '--fuzz=0', '-p1', '-i', path.join(directory, patchName)], directory, dependencies.squirrel)
   const executable = path.join(directory, 'ShipIt')
   const compiler = [
@@ -488,14 +485,14 @@ async function buildShipIt({ directory, electronDist, arch, sourceCache }) {
     licenses.push({ name: source.name, path: filename, sha256: await sha256(filename) })
   }
   const metadata = {
-    schema: 1, electronVersion: version, arch, executable,
+    schema: SHIPIT_RECEIPT_SCHEMA, electronVersion: version, arch, executable,
     sha256: await sha256(executable), executableDigest: fingerprint(executable),
     sources: manifest.sources.map(({ name, commit, files }) => ({
       name, commit, sha256: createHash('sha256').update(JSON.stringify(files)).digest('hex'),
     })),
     sourceManifestSha256: createHash('sha256').update(manifestBytes).digest('hex'),
     patchSha256: await sha256(patch), headerSha256: await sha256(header), licenses,
-    overlays,
+    overlays, patchOrder: SHIPIT_PATCH_ORDER,
     compiler: command('/usr/bin/xcrun', ['clang', '--version'], directory),
     sdk: command('/usr/bin/xcrun', ['--show-sdk-version'], directory),
   }

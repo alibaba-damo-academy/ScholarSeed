@@ -114,6 +114,7 @@ function nativeSourceFiles(platform) {
       ? ['darwin-permissions.h', 'notarization.c', 'notarization.test.cjs', 'notarization.fixture.json']
       : []),
     ...(platform === 'darwin' ? [
+      // admission.patch includes admission.h in SQRLInstaller and ShipIt-main; repair.node does not import it.
       ...SHIPIT_OVERLAYS
         .filter(name => !name.endsWith('.patch') && name !== 'admission.h')
         .map(name => `shipit/${name}`),

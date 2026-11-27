@@ -4,7 +4,7 @@ import { runInNewContext } from 'node:vm'
 import test from 'node:test'
 import { retryUpdate, transientUpdateFailure, UpdateTransportError } from './retry.ts'
 import ts from 'typescript'
-import { decideUpdateRecovery } from './recovery.ts'
+import { decideUpdateRecovery, type PreparationPublication } from './recovery.ts'
 import { ActivationCandidateChanged } from './update-authorization.ts'
 import { backgroundPreparationPolicy, UpdatePreparation } from './preparation.ts'
 import type { PreparationCheckpoint } from './preparation.ts'
@@ -67,6 +67,18 @@ function workerSource(name: 'updateChecks' | 'updatePreparation'): string {
   }).outputText
 }
 
+test('preparation carries a publication handle only when the handoff was inspected', () => {
+  for (const owner of ['released', 'retained'] as const) {
+    assert.deepEqual(decideUpdateRecovery({ owner, successorEligibility: 'unrejected' }), {
+      action: 'prepare',
+    })
+  }
+  const handoff = { publish: () => assert.fail('the decision must not publish') }
+  const decision = decideUpdateRecovery({ owner: handoff, successorEligibility: 'unrejected' })
+  assert.equal(decision.action, 'prepare')
+  assert.equal(decision.handoff, handoff)
+})
+
 test('checks resample blocked preparation without downloading or abandoning the old native request', async () => {
   let snapshot: UpdateSnapshot = {
     phase: 'failed',
@@ -75,7 +87,7 @@ test('checks resample blocked preparation without downloading or abandoning the 
     errorOrigin: 'preparation',
     errorFallback: 'activation_recovery_required',
   }
-  let inspection: 'pending' | null | object = 'pending'
+  let inspection: 'pending' | null | PreparationPublication = 'pending'
   let reads = 0
   const run = runInNewContext(workerSource('updateChecks'), {
     decideUpdateRecovery,
@@ -111,7 +123,7 @@ test('checks resample blocked preparation without downloading or abandoning the 
   inspection = null
   await run()
   assert.equal(snapshot.errorFallback, 'activation_recovery_required')
-  inspection = {}
+  inspection = { publish: () => assert.fail('an observation must not publish') }
   await run()
   assert.equal(snapshot.phase, 'idle')
   snapshot = {

@@ -281,7 +281,7 @@ function harness(home: string, recordPath: string, channel: string, platform = '
     sameSquirrelBinding,
     retainedMacCancellation: undefined,
     isDeepStrictEqual,
-    logUpdateLine: () => undefined,
+    logUpdateLine: (log: (line: string) => void, line: string) => log(line),
     TERMINAL_RECORD_LIMITS,
     realpathSync: (path: string) => path,
     squirrelHandoffPath: () => recordPath,
@@ -877,6 +877,26 @@ for (const next of [
             }
             assert.equal(await inspect('observe'), null)
             assert.equal(abandoned, beforeRemoval)
+            const unavailable = context.mock.method(scope, 'bindSquirrelRequest', async () => {
+              throw new Error('EIO reading cancellation state')
+            })
+            try {
+              const messages: string[] = []
+              assert.equal(
+                await scope.exports.inspectMacPreparationHandoff(
+                  (line) => messages.push(line),
+                  'prepare'
+                ),
+                null
+              )
+              assert.match(
+                messages.join(''),
+                /after cancellation: .*EIO reading cancellation state/
+              )
+              assert.deepEqual(readFileSync(fixture.path), original)
+            } finally {
+              unavailable.mock.restore()
+            }
             const restored = await inspect('prepare')
             assert.ok(restored && restored !== 'pending' && restored.startup?.preparationFinished)
             decision = restored.startup

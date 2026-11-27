@@ -10,10 +10,12 @@ const SHIPIT_OVERLAYS = [
   'binding.h', 'binding.patch', 'authorization.patch', 'recovery.patch',
   'succession.h', 'metadata.patch',
 ]
+const SHIPIT_PATCH_ORDER = Object.freeze(['timing.patch', ...SHIPIT_OVERLAYS.filter(name => name.endsWith('.patch'))])
+const SHIPIT_RECEIPT_SCHEMA = 2
 const SQUIRREL_OVERLAYS = [
   'readiness.h', 'readiness.m', 'readinesswait.h', 'readiness.patch',
   'observation.h',
   'binding.h', 'binding.patch', 'transfer.patch', 'interaction.patch',
   'successor.h', 'successor.m', 'successor.patch',
 ]
-module.exports = { SHIPIT_OVERLAYS, SQUIRREL_OVERLAYS }
+module.exports = { SHIPIT_OVERLAYS, SHIPIT_PATCH_ORDER, SHIPIT_RECEIPT_SCHEMA, SQUIRREL_OVERLAYS }

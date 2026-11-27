@@ -1,4 +1,4 @@
-const { SHIPIT_OVERLAYS, SQUIRREL_OVERLAYS } = require('./overlays.cjs')
+const { SHIPIT_OVERLAYS, SHIPIT_PATCH_ORDER, SHIPIT_RECEIPT_SCHEMA, SQUIRREL_OVERLAYS } = require('./overlays.cjs')
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -32,6 +32,7 @@ test('real Mach-O re-sign preserves fingerprint; signed loader mutation is rejec
     overlays: Object.fromEntries(SHIPIT_OVERLAYS.map(name => [name, digest])),
   } }
   frozen.squirrel = { ...frozen.shipit, overlays: Object.fromEntries(SQUIRREL_OVERLAYS.map(name => [name, digest])) }
+  Object.assign(frozen.shipit, { schema: SHIPIT_RECEIPT_SCHEMA, patchOrder: SHIPIT_PATCH_ORDER })
   const app = path.join(directory, 'Test.app')
   const helper = path.join(app, 'Contents/Frameworks/Squirrel.framework/Resources/ShipIt')
   fs.mkdirSync(path.dirname(helper), { recursive: true })
