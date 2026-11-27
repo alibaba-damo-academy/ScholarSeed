@@ -816,16 +816,13 @@ test('backend preserves the default project seed and independently decodes UTF-8
     ],
     [
       './storage',
-      `export const desktopHome = () => ${JSON.stringify(directory)}; export const downloadPoolRoot = () => ${JSON.stringify(join(directory, 'pool'))}; export const desktopStorage = () => ({ home: ${JSON.stringify(directory)}, workspace: ${JSON.stringify(directory)}, createWorkspace: false });`,
+      `export const desktopHome = () => ${JSON.stringify(directory)}; export const legacyDownloadPoolRoot = () => ${JSON.stringify(join(directory, 'pool'))}; export const desktopStorage = () => ({ home: ${JSON.stringify(directory)}, workspace: ${JSON.stringify(directory)}, createWorkspace: false });`,
     ],
     [
       './logging',
       'export class AsyncFileLog { async write() { return true } resume() {} async end() {} }',
     ],
-    [
-      './writer',
-      'export const desktopDownloadPool = () => { throw new Error("Unexpected download pool") }; export const desktopDirectoryWriter = () => ({ close() {} });',
-    ],
+    ['./writer', 'export const desktopDirectoryWriter = () => ({ close() {} });'],
   ])
   const fixture = registerHooks({
     resolve(specifier, resolveContext, nextResolve) {
