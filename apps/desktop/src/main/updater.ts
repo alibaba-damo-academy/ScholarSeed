@@ -28,6 +28,7 @@ import {
 
 import { app, autoUpdater, shell } from 'electron'
 import { createHash, randomUUID } from 'crypto'
+import { isDeepStrictEqual } from 'node:util'
 import {
   ActivationCandidateChanged,
   ActivationExpired,
@@ -1625,7 +1626,12 @@ function squirrelHandoffPath(home = desktopHome()): string {
 // The TS handoff keeps its original device IDs until replacement. Read-only polls
 // can reuse the native cancellation receipt while this exact handoff still exists.
 let retainedMacCancellation:
-  { path: string; record: CapturedRecord; outcome: FinishedSquirrelRequest } | undefined
+  | { path: string; snapshot: CapturedRecord['snapshot']; outcome: FinishedSquirrelRequest }
+  | undefined
+
+function forgetMacCancellation(path: string): void {
+  if (retainedMacCancellation?.path === path) retainedMacCancellation = undefined
+}
 
 export interface MacStartupAdmission {
   readonly admission: SquirrelAdmission
@@ -1684,6 +1690,14 @@ export async function macStartupAdmission(
     const record = liveHandoff
       ? captureRecord(path, TERMINAL_RECORD_LIMITS.handoff, [process.getuid!()])
       : null
+    if (
+      retainedMacCancellation &&
+      (retainedMacCancellation.path !== path ||
+        !record ||
+        !isDeepStrictEqual(retainedMacCancellation.snapshot, record.snapshot))
+    )
+      retainedMacCancellation = undefined
+    const retained = retainedMacCancellation
     if (
       record &&
       JSON.stringify(decodeSquirrelHandoff(record.bytes)) !== JSON.stringify(liveHandoff)
@@ -1827,18 +1841,19 @@ export async function macStartupAdmission(
         return true
       }
       let terminal = confirmed(await finished())
-      const retained = retainedMacCancellation
       if (
         !terminal &&
         recoverPreparation &&
         record &&
-        retained?.path === path &&
-        sameRecord(path, retained.record, TERMINAL_RECORD_LIMITS.handoff, [process.getuid!()]) &&
+        retained &&
+        retained === retainedMacCancellation &&
+        sameRecord(path, record, TERMINAL_RECORD_LIMITS.handoff, [process.getuid!()]) &&
         retained.outcome.recheck()
       ) {
         terminal = confirmed(retained.outcome, true)
         if (terminal) reboundPreparation = retained.outcome
-      } else if (allowAbandonment && !terminal && record) {
+      }
+      if (!terminal && allowAbandonment && record) {
         const abandoned = await abandonMacPreparation(path, record, handoff, application, log)
         terminal = !!abandoned && confirmed(abandoned.outcome, abandoned.rebound)
         if (recoverPreparation && terminal && abandoned?.rebound)
@@ -1850,6 +1865,11 @@ export async function macStartupAdmission(
     const admission = squirrelAdmission(current, handoff, status)
     if (JSON.stringify(readSquirrelHandoff(path)) !== JSON.stringify(liveHandoff))
       throw new Error('Mac handoff changed during startup admission')
+    if (reboundPreparation && record) {
+      if (!sameRecord(path, record, TERMINAL_RECORD_LIMITS.handoff, [process.getuid!()]))
+        throw new Error('Mac handoff replaced during cancellation admission')
+      retainedMacCancellation = { path, snapshot: record.snapshot, outcome: reboundPreparation }
+    }
     log(
       `[update] startup admission=${admission} status=${status} candidate=${handoff!.candidate}\n`
     )
@@ -1916,6 +1936,7 @@ export async function completeMacStartupAdmission(
     // Persist the verified handoff before retiring it. Backend and renderer can
     // fail before readiness acknowledges the launch context.
     launch?.retainAdmittedHandoff(record.bytes)
+    forgetMacCancellation(path)
     maintenance.consume(basename(path), record.bytes, record.snapshot.device, record.snapshot.inode)
   } finally {
     maintenance.close()
@@ -1955,6 +1976,7 @@ export async function inspectMacPreparationHandoff(
   const path = squirrelHandoffPath(home)
   try {
     const prior = readSquirrelHandoff(path)
+    if (!prior) forgetMacCancellation(path)
     const staged = macHandoffCommitted() ? readReadyState() : null
     // Verification resumes on the original handle and never stages another artifact.
     if (
@@ -2043,6 +2065,20 @@ export async function inspectMacPreparationHandoff(
   }
 }
 
+// A remount can change device numbers while preserving both directory identities.
+function sameDirectoryAcrossMounts(
+  before: SquirrelNativeCapture,
+  after: SquirrelNativeCapture
+): boolean {
+  return (
+    before.path === after.path &&
+    before.parent.ino === after.parent.ino &&
+    before.parent.uid === after.parent.uid &&
+    before.item.ino === after.item.ino &&
+    before.item.uid === after.item.uid
+  )
+}
+
 /** Native evidence is observed before the lock and rechecked inside every publication. */
 async function macHandoffReplacement(
   record: CapturedRecord,
@@ -2080,7 +2116,26 @@ async function macHandoffReplacement(
   if (cancelled?.recheck())
     return () => (cancelled.recheck() ? { replacement: cancelled.request } : undefined)
   let terminal = await inspectFinishedSquirrelRequest(cache, bundle, application, prior, true)
-  if (!terminal && reboundPreparation?.recheck()) terminal = reboundPreparation
+  if (!terminal && reboundPreparation && prior.state === 'downloaded' && prior.sourcePid) {
+    const { request } = reboundPreparation
+    const retained = retainedMacCancellation
+    if (
+      retained?.outcome === reboundPreparation &&
+      retained.path === squirrelHandoffPath() &&
+      isDeepStrictEqual(retained.snapshot, record.snapshot) &&
+      squirrelPublisherExited(prior.sourcePid) &&
+      request.binding?.candidate === prior.candidate &&
+      sameSquirrelBinding(prior.binding, request.binding) &&
+      request.target.path === application &&
+      dirname(dirname(request.source.path)) ===
+        join(cache, squirrelJobLabel(bundle, prior.alternate)) &&
+      (!prior.nativeRequest ||
+        (sameDirectoryAcrossMounts(prior.nativeRequest.source, request.source) &&
+          sameDirectoryAcrossMounts(prior.nativeRequest.target, request.target))) &&
+      reboundPreparation.recheck()
+    )
+      terminal = reboundPreparation
+  }
   if (!terminal && allowAbandonment) {
     const abandoned = await abandonMacPreparation(
       squirrelHandoffPath(),
@@ -2139,6 +2194,7 @@ export async function recoverMacPreparation(log: LogSink): Promise<MacStartupAdm
     writer.close()
   }
   if (!qualified || !installation.releaseFailedPreparation(handoff)) return null
+  forgetMacCancellation(path)
   squirrel = null
   logUpdateLine(log, '[update] terminal native preparation recovered in this session\n')
   return startup
@@ -3188,8 +3244,8 @@ async function abandonMacPreparation(
   if (!macLaunchObserver?.abandonPreparation || !publisher || !squirrelPublisherExited(publisher))
     return null
   const downloaded = handoff.state === 'downloaded'
-  // A downloaded request needs its original capture to verify the cancellation receipt.
-  if (downloaded && !handoff.nativeRequest) return null
+  // Only the recorded native identity can qualify cancellation with a missing private copy.
+  const allowMissingCandidate = downloaded && !!handoff.nativeRequest
   const { bundleId } = resolveDesktopConfig(log)
   const cache = systemCacheDir()
   const request =
@@ -3225,7 +3281,7 @@ async function abandonMacPreparation(
           target: request.target.path,
           binding: request.binding,
           publisher,
-          ...(downloaded ? { allowMissingCandidate: true } : {}),
+          ...(allowMissingCandidate ? { allowMissingCandidate: true } : {}),
         })
       )
     })
@@ -3237,6 +3293,15 @@ async function abandonMacPreparation(
   }
   if (!abandoned) return null
   log('[update] unauthorized native preparation abandoned\n')
+  if (downloaded && !handoff.nativeRequest) {
+    // Native abandonment required the complete preparation. Pin its pre-cancellation
+    // directories when checking the receipt and require native qualification for reuse.
+    const outcome = await inspectFinishedSquirrelRequest(cache, bundleId, application, {
+      ...handoff,
+      nativeRequest: request,
+    })
+    return outcome ? { outcome, rebound: true } : null
+  }
   const finished = await inspectFinishedSquirrelRequest(cache, bundleId, application, handoff, true)
   if (finished) return { outcome: finished, rebound: false }
   if (!downloaded) return null
@@ -3246,12 +3311,6 @@ async function abandonMacPreparation(
   const current = await bindSquirrelRequest(cache, bundleId, application, handoff).catch(
     () => undefined
   )
-  const sameDirectoryAcrossMounts = (before: SquirrelNativeCapture, after: SquirrelNativeCapture) =>
-    before.path === after.path &&
-    before.parent.ino === after.parent.ino &&
-    before.parent.uid === after.parent.uid &&
-    before.item.ino === after.item.ino &&
-    before.item.uid === after.item.uid
   if (
     !current ||
     !sameDirectoryAcrossMounts(request.source, current.source) ||
@@ -3263,7 +3322,6 @@ async function abandonMacPreparation(
     nativeRequest: current,
   })
   if (!outcome) return null
-  retainedMacCancellation = { path, record, outcome }
   return { outcome, rebound: true }
 }
 
@@ -3316,15 +3374,24 @@ function qualifyMacRetry(
   return undefined
 }
 
-function mutateMacRecord(path: string): SquirrelRecordMutation {
+function mutateMacRecord(path: string, releaseQualification?: () => void): SquirrelRecordMutation {
   return (operation) => {
     const writer = desktopDirectoryWriter(dirname(path))
     try {
       writer.withRecordLock(SQUIRREL_HANDOFF_LOCK, () =>
-        operation(squirrelRecordWriter((bytes) => writer.replace(basename(path), bytes)))
+        operation(
+          squirrelRecordWriter((bytes) => {
+            forgetMacCancellation(path)
+            writer.replace(basename(path), bytes)
+          })
+        )
       )
     } finally {
-      writer.close()
+      try {
+        releaseQualification?.()
+      } finally {
+        writer.close()
+      }
     }
   }
 }
@@ -3519,22 +3586,11 @@ export async function prepareMacUpdate(
           app.getPath('appData'),
           verifySource
         ),
-      (operation) => {
-        const path = squirrelHandoffPath()
-        const writer = desktopDirectoryWriter(dirname(path))
-        try {
-          writer.withRecordLock(SQUIRREL_HANDOFF_LOCK, () =>
-            operation(squirrelRecordWriter((bytes) => writer.replace(basename(path), bytes)))
-          )
-        } finally {
-          try {
-            retryQualification?.close()
-          } finally {
-            retryQualification = undefined
-            writer.close()
-          }
-        }
-      },
+      mutateMacRecord(squirrelHandoffPath(), () => {
+        const qualification = retryQualification
+        retryQualification = undefined
+        qualification?.close()
+      }),
       false,
       () => {
         const evidence = startup?.evidence

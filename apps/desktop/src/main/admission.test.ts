@@ -401,6 +401,7 @@ async function probe(
   let inspected = false
   const scope = {
     process: { platform: 'darwin', execPath: '/fixture.app/Contents/MacOS/App', getuid: () => 501 },
+    retainedMacCancellation: undefined,
     MACOS_PLATFORM: 'darwin',
     app: { isPackaged: true, getVersion: () => '0.2.0' },
     readSquirrelHandoff: () =>

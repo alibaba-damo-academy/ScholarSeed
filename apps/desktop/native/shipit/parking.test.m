@@ -11,6 +11,7 @@ static NSArray *FixtureSystemJobs;
 static BOOL UseOrphanProof;
 static NSArray *JobsAfterArchive;
 static void (^AfterRemoval)(void);
+static void (^DuringVerification)(void);
 static CFArrayRef FixtureAllJobs(CFStringRef domain) {
   if (UseFixtureJobs)
     return CFBridgingRetain(CFEqual(domain, kSMDomainUserLaunchd) ? FixtureJobs : (FixtureSystemJobs ?: @[]));
@@ -28,6 +29,7 @@ static Boolean FixtureRemoveJob(CFStringRef domain, CFStringRef label, Authoriza
 static BOOL FixtureVerifyRequest(NSDictionary *request, NSURL *state, NSString *label,
     NSString *rollbackKey, NSError **error) {
   if (!AuthorizeFixtureParking) return SSVerifySuccession(request, state, label, rollbackKey, error);
+  if (DuringVerification) DuringVerification();
   return ![request[@"installationAuthorized"] boolValue] && ![request[@"launchAfterInstallation"] boolValue];
 }
 static NSDictionary *FixtureOrphanSnapshot(NSURL *source, NSURL *target, NSDictionary *binding, NSURL *state,
@@ -162,8 +164,27 @@ int main(int argc, const char **argv) {
     assert([manager moveItemAtURL:candidate toURL:movedCandidate error:NULL]);
     assert(!SSParkRequestJob(config, bundle, &parked, &prepared, NULL) && RemoveCalls == 1);
     NSMutableDictionary *missingConfig = [config mutableCopy];
+    for (id invalid in @[@1, @"true", @NO, NSNull.null]) {
+      missingConfig[@"allowMissingCandidate"] = invalid;
+      error = nil;
+      assert(!SSParkRequestJob(missingConfig, bundle, &parked, &prepared, &error) && error.code == EINVAL && RemoveCalls == 1);
+    }
     missingConfig[@"allowMissingCandidate"] = @YES;
+    missingConfig[@"mode"] = @"retry";
+    error = nil;
+    assert(!SSParkRequestJob(missingConfig, bundle, &parked, &prepared, &error) && error.code == EINVAL && RemoveCalls == 1);
+    missingConfig[@"mode"] = @"abandon";
     assert(SSParkRequestJob(missingConfig, bundle, &parked, &prepared, NULL) && RemoveCalls == 1);
+    for (NSString *domain in @[@"user", @"system"]) {
+      DuringVerification = ^{
+        if ([domain isEqual:@"user"]) FixtureJobs = @[installedJob];
+        else FixtureSystemJobs = @[installedJob];
+      };
+      assert(!SSParkRequestJob(missingConfig, bundle, &parked, &prepared, NULL) && RemoveCalls == 1);
+      DuringVerification = nil;
+      FixtureJobs = @[];
+      FixtureSystemJobs = @[];
+    }
     FixtureSystemJobs = @[@{@"Label":label}];
     assert(!SSParkRequestJob(missingConfig, bundle, &parked, &prepared, NULL) && RemoveCalls == 1);
     FixtureSystemJobs = @[];
@@ -189,7 +210,7 @@ int main(int argc, const char **argv) {
     assert(!SSParkRequestJob(missingConfig, bundle, &parked, &prepared, NULL) && RemoveCalls == 1);
     assert([manager removeItemAtURL:privateDirectory error:NULL]);
     assert([manager moveItemAtURL:movedDirectory toURL:privateDirectory error:NULL]);
-    NSLog(@"missing preparation parking checks passed=10; no further user job was removed");
+    NSLog(@"missing preparation parking checks passed; no further user job was removed");
 
     NSDictionary *idleJob = @{@"Label":label, @"ProgramArguments":@[installedHelper, label, state]};
     NSString *sibling = [bundle stringByAppendingString:@".ShipIt"];
@@ -241,7 +262,7 @@ int main(int argc, const char **argv) {
     NSLog(@"automatic parking accepted the exact dormant fixture and refused conflicting or active jobs");
 
     NSData *originalState = [NSData dataWithContentsOfFile:state];
-    for (NSString *change in @[@"candidate", @"no-opt-in", @"journal", @"system-job"]) {
+    for (NSString *change in @[@"candidate", @"no-opt-in", @"journal", @"lock", @"system-job"]) {
       FixtureJobs = @[installedJob];
       NSUInteger beforeRemoval = RemoveCalls;
       AfterRemoval = ^{
@@ -250,6 +271,11 @@ int main(int argc, const char **argv) {
           // Preserve all journal bytes but replace the file that supplied the initial proof.
           assert([ready writeToFile:journal atomically:YES]);
           assert(chmod(journal.fileSystemRepresentation, 0600) == 0);
+        }
+        if ([change isEqual:@"lock"]) {
+          NSString *lock = [preparation stringByAppendingPathComponent:@"lock"];
+          assert([[NSData dataWithContentsOfFile:lock] writeToFile:lock atomically:YES]);
+          assert(chmod(lock.fileSystemRepresentation, 0600) == 0);
         }
         if ([change isEqual:@"system-job"]) FixtureSystemJobs = @[installedJob];
       };

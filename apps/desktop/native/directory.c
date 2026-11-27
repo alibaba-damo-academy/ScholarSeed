@@ -71,10 +71,10 @@ _Static_assert(DIRECTORY_IDENTITY_BYTES >= SSPersistentIdentityBytes,
 static bool persistent_file_identity(file_handle volume_handle, const struct stat *info,
                                      char identity[DIRECTORY_IDENTITY_BYTES],
                                      struct directory_error *error) {
-  int code = SSPersistentIdentity(volume_handle, info, identity, DIRECTORY_IDENTITY_BYTES);
+  int code = SSPersistentIdentity(volume_handle, info, identity, DIRECTORY_IDENTITY_BYTES, NULL);
   if (!code) return true;
   failure(error, code == ENOTSUP ? "ERR_LEASE_UNSUPPORTED" : "ERR_LEASE_NATIVE",
-          code == ENOTSUP ? 0 : (uint32_t)(code < 0 ? errno : code));
+          code == ENOTSUP ? 0 : (uint32_t)code);
   return false;
 }
 

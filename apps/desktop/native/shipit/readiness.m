@@ -31,7 +31,7 @@ static int SSOpenDirectory(NSString *path) {
     }
     return fd;
 }
-static NSDictionary *SSCapture(NSURL *url, int *parentFD) {
+static NSDictionary *SSCapture(NSURL *url, int *parentFD, NSDictionary *expected) {
     if (!url.isFileURL || ![url.path hasPrefix:@"/"]) { errno = EINVAL; return nil; }
     NSString *path = url.path.stringByStandardizingPath;
     if ([path isEqual:@"/"]) { errno = EINVAL; return nil; }
@@ -47,6 +47,21 @@ static NSDictionary *SSCapture(NSURL *url, int *parentFD) {
     if (ok && !S_ISDIR(s.st_mode)) { errno = EINVAL; ok = NO; }
     if (!ok) { int code = errno; close(fd); errno = code; return nil; }
     NSDictionary *capture = @{@"path":[parent stringByAppendingPathComponent:path.lastPathComponent], @"parent":SSIdentity(p), @"item":SSIdentity(s)};
+    if (expected) {
+        // The journal also binds Contents. Keep the three-field acknowledgement format.
+        int bundle = openat(fd, path.lastPathComponent.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+        struct stat opened, inner;
+        int failure = 0;
+        if (bundle < 0 || fstat(bundle, &opened) != 0 || fstatat(bundle, "Contents", &inner, AT_SYMLINK_NOFOLLOW) != 0)
+            failure = errno;
+        else {
+            NSMutableDictionary *scope = [capture mutableCopy];
+            scope[@"contents"] = SSIdentity(inner);
+            if (!S_ISDIR(inner.st_mode) || ![SSIdentity(opened) isEqual:capture[@"item"]] || ![scope isEqual:expected]) failure = ESTALE;
+        }
+        if (bundle >= 0 && close(bundle) != 0) failure = errno;
+        if (failure) { close(fd); errno = failure; return nil; }
+    }
     if (parentFD) *parentFD = fd; else close(fd);
     return capture;
 }
@@ -72,12 +87,12 @@ static BOOL SSRemoveNext(int directory) {
 }
 BOOL SSReadinessRemove(NSURL *source, NSError **error) {
     int directory = -1;
-    NSDictionary *src = SSCapture(source, &directory);
+    NSDictionary *src = SSCapture(source, &directory, nil);
     if (!src) return SSFail(error, errno);
     int fd = openat(directory, SSAckName, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
     if (fd < 0) {
         int saved = errno;
-        BOOL ok = saved == ENOENT && [src isEqual:SSCapture(source, NULL)] && SSRemoveNext(directory);
+        BOOL ok = saved == ENOENT && [src isEqual:SSCapture(source, NULL, nil)] && SSRemoveNext(directory);
         if (saved == ENOENT && !ok) saved = errno ?: ESTALE;
         close(directory); return ok ? YES : SSFail(error, saved);
     }
@@ -94,7 +109,7 @@ BOOL SSReadinessRemove(NSURL *source, NSError **error) {
     close(fd);
     id record = ok && used <= SSMaximumAckBytes ? [NSPropertyListSerialization propertyListWithData:[NSData dataWithBytes:buffer length:used] options:0 format:NULL error:NULL] : nil;
     ok = [record isKindOfClass:NSDictionary.class] && [record[@"schema"] isEqual:@1] &&
-        [record[@"source"] isEqual:src] && [src isEqual:SSCapture(source, NULL)] &&
+        [record[@"source"] isEqual:src] && [src isEqual:SSCapture(source, NULL, nil)] &&
         fstatat(directory, SSAckName, &current, AT_SYMLINK_NOFOLLOW) == 0 &&
         SSSafeAck(current) && [SSIdentity(st) isEqual:SSIdentity(current)];
     if (!ok) { close(directory); return SSFail(error, ESTALE); }
@@ -107,15 +122,10 @@ static BOOL SSPublishBound(NSURL *source, NSURL *target, NSDictionary *binding, 
     NSDictionary *expectedSource, NSDictionary *expectedTarget, NSError **error) {
     if (binding && !SSBindingValid(binding)) return SSFail(error, EINVAL);
     int directory = -1;
-    NSDictionary *src = SSCapture(source, &directory), *dst = SSCapture(target, NULL);
-    if (!src || !dst) { int saved = errno; if (directory >= 0) close(directory); return SSFail(error, saved); }
-    for (NSString *key in @[@"path", @"parent", @"item"]) {
-        if ((expectedSource && ![src[key] isEqual:expectedSource[key]]) ||
-            (expectedTarget && ![dst[key] isEqual:expectedTarget[key]])) {
-            close(directory);
-            return SSFail(error, ESTALE);
-        }
-    }
+    NSDictionary *src = SSCapture(source, &directory, expectedSource);
+    if (!src) return SSFail(error, errno);
+    NSDictionary *dst = SSCapture(target, NULL, expectedTarget);
+    if (!dst) { int saved = errno; close(directory); return SSFail(error, saved); }
     struct stat parent;
     BOOL safe = fstat(directory, &parent) == 0 && !(parent.st_mode & (S_IWGRP | S_IWOTH)) &&
         (geteuid() == 0 || parent.st_uid == geteuid());
@@ -137,7 +147,7 @@ static BOOL SSPublishBound(NSURL *source, NSURL *target, NSDictionary *binding, 
     BOOL ok = left == 0 && fchmod(fd, 0644) == 0 && fsync(fd) == 0;
     int saved = errno;
     // Refuse a changed request even if copying finished successfully.
-    if (ok && (![src isEqual:SSCapture(source, NULL)] || ![dst isEqual:SSCapture(target, NULL)])) { ok = NO; saved = ESTALE; }
+    if (ok && (![src isEqual:SSCapture(source, NULL, expectedSource)] || ![dst isEqual:SSCapture(target, NULL, expectedTarget)])) { ok = NO; saved = ESTALE; }
     if (ok) { ok = renameat(directory, SSNextAckName, directory, SSAckName) == 0 && fsync(directory) == 0; saved = errno; }
     if (!ok) {
         struct stat owned, named;
@@ -161,7 +171,7 @@ BOOL SSReadinessPublish(NSURL *source, NSURL *target, BOOL success, NSInteger co
 static NSDictionary *SSReadinessObserveBound(NSURL *source, NSURL *target, NSDictionary *binding, BOOL strict, BOOL *pending, NSError **error) {
     if (pending) *pending = NO;
     int directory = -1;
-    NSDictionary *src = SSCapture(source, &directory), *dst = SSCapture(target, NULL);
+    NSDictionary *src = SSCapture(source, &directory, nil), *dst = SSCapture(target, NULL, nil);
     if (!src || !dst) { int saved = errno; if (directory >= 0) close(directory); SSFail(error, saved); return nil; }
     NSDictionary *observation = SSObservationReadAt(directory, @(SSAckName), SSMaximumAckBytes, NO, YES, error);
     int saved = errno;
@@ -172,7 +182,7 @@ static NSDictionary *SSReadinessObserveBound(NSURL *source, NSURL *target, NSDic
         (!binding || (SSBindingValid(binding) && [binding isEqual:record[@"binding"]])) &&
         [record[@"source"] isEqual:src] && [record[@"target"] isEqual:dst] &&
         [record[@"ready"] isKindOfClass:NSNumber.class] && [record[@"code"] isKindOfClass:NSNumber.class] &&
-        [src isEqual:SSCapture(source, NULL)] && [dst isEqual:SSCapture(target, NULL)];
+        [src isEqual:SSCapture(source, NULL, nil)] && [dst isEqual:SSCapture(target, NULL, nil)];
     if (strict) ok = ok && [record count] == 6 && SSBindingValid(binding) &&
         SSObservationInteger(record[@"schema"]) && SSObservationBoolean(record[@"ready"]) && SSObservationInteger(record[@"code"]);
     if (!ok) { SSFail(error, EINVAL); return nil; }
