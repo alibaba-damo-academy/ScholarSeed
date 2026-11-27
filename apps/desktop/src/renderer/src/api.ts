@@ -5002,6 +5002,7 @@ export interface FeedbackInput {
    * 缺省/空字串 = 无活跃会话, 就一字对话也不打包。
    */
   sessionId?: string | null
+  interactionId?: string
   images?: File[]
   /** 问题反馈录制器生成的结构化报告，由 serve 固定名称写入反馈包。 */
   recordingReport?: File
@@ -5037,6 +5038,7 @@ export async function submitFeedback(input: FeedbackInput): Promise<FeedbackResu
       includeLogs: Boolean(input.includeLogs),
       includeTrace: Boolean(input.includeLogs && input.includeTrace),
       sessionId: input.sessionId,
+      ...(input.interactionId ? { interactionId: input.interactionId } : {}),
       images: await Promise.all(
         (input.images ?? []).map(async (file) => ({
           name: file.name,

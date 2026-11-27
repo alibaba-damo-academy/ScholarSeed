@@ -17,6 +17,7 @@ import type { ComponentType, ReactNode } from 'react'
 import type { TFunction, i18n } from 'i18next'
 
 import type { IconName } from '../icons'
+import type { HilItem } from '../hil'
 import type { AssistantContextCandidate, AssistantSourceFilter, ContextRefKind } from './assistant'
 import type {
   ContentKind,
@@ -373,6 +374,8 @@ export interface InteractionPolicyContribution {
   selectablePapers?: boolean
   composerAttached?: boolean
   showQuestionDetails?: boolean
+  /** Render a feature-owned interaction at its original position in the transcript. */
+  renderInline?: (props: { item: HilItem; sessionId: string | null; readOnly?: boolean }) => ReactNode
   renderReply?: (props: {
     cancelled?: boolean
     decisionSource?: string

@@ -61,6 +61,7 @@ from service.chat.api.browserhistory import register_browser_history_routes
 from service.chat.api.browsersearch import register_browser_search_routes
 from service.chat.api.cards import register_card_routes
 from service.chat.api.contracts import register_contract_routes
+from service.chat.api.feedback import mount_feedback_bridge
 from service.chat.api.generation import register_generation_routes
 from service.chat.api.history import register_history_routes
 from service.chat.api.mcp import register_mcp_bridge
@@ -4855,6 +4856,13 @@ def _compose_app(
     discovery_router = register_hotpapers_bridge(
         app, app.state.session_service, activities=activities
     )
+    feedback_router = mount_feedback_bridge(
+        app,
+        app.state.session_service,
+        app.state.session_catalog,
+        app.state.product_events,
+        activities,
+    )
     workbench_tools_router = workbench_tool_router(app.state.session_service, activities)
     app.include_router(workbench_tools_router)
     if local_bridge_root is not None:
@@ -4864,6 +4872,7 @@ def _compose_app(
         bridge_router.include_router(memory_router)
         bridge_router.include_router(memory_management_router)
         bridge_router.include_router(discovery_router)
+        bridge_router.include_router(feedback_router)
         bridge_router.include_router(mcp_router)
         bridge_router.include_router(artifact_router)
         bridge_router.include_router(skill_router)

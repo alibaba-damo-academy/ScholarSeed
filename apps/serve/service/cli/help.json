@@ -53,6 +53,13 @@
       "run": {"result":"Returns a receipt for the output file recorded under the supplied request ID.","example":{"request_id":"request-123","input_path":"prompts/summary.json","output_path":"reports/summary.json"}}
     }
   },
+  "feedback": {
+    "summary": "Prepare or submit problem feedback for the current Desktop conversation.",
+    "operations": {
+      "prepare": {"result":"Returns the previous turn ID and bounded diagnostic evidence when available.","example":{}},
+      "submit": {"result":"Waits for the Desktop form and returns submitted with a real ID, failed, cancelled, or unconfirmed.","example":{"description":"The previous turn stopped before producing an answer. A completed response was expected."}}
+    }
+  },
   "history": {
     "summary": "List, search and read authorized conversation history.",
     "operations": {
