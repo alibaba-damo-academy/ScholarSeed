@@ -15,6 +15,7 @@ import {
   desktopDirectoryMaintenance,
   desktopDirectoryNative,
   desktopDirectoryWriter,
+  type RecordWriter,
 } from './writer'
 import { SuccessorUpdater, type SuccessorBridge } from './successor.ts'
 import {
@@ -337,12 +338,8 @@ function savePreviewPolicy(policy: PreviewUpdatePolicy, log: LogSink): void {
     generation: randomUUID(),
   }
   const directory = updateStateDirectory()
-  const writer = desktopDirectoryWriter(directory)
-  try {
-    writeJson(join(directory, PREVIEW_STATE_FILE), record)
-  } finally {
-    writer.close()
-  }
+  // The caller holds the serialized update-directory writer through this publication.
+  writeJson(join(directory, PREVIEW_STATE_FILE), record)
   // Read through the same boundary as a peer (including the writer's JSON encoding).
   readPreviewPolicy(log)
 }
@@ -656,10 +653,20 @@ export function isUpdateRejected(candidate: LatestVersionMeta): boolean {
   return rejections.rejectedRevision(readRejectedUpdate(), candidate) !== undefined
 }
 
-function withRejectedRecordLock(path: string, mutate: () => void): void {
+function withRejectedRecordLock(path: string, mutate: (policyWriter?: RecordWriter) => void): void {
   const writer = desktopDirectoryWriter(dirname(path))
   try {
-    writer.withRecordLock(REJECTED_STATE_LOCK, mutate)
+    writer.withRecordLock(REJECTED_STATE_LOCK, () => {
+      if (!previewUpdatesEnabled(() => {})) return mutate()
+      // Older policy writers hold shared occupancy on updates itself. They
+      // do not take the rejection lock inside its preview subdirectory.
+      const policyWriter = desktopDirectoryWriter(updateStateDirectory(), 'serialized-write')
+      try {
+        mutate(policyWriter)
+      } finally {
+        policyWriter.close()
+      }
+    })
   } finally {
     writer.close()
   }
@@ -668,20 +675,20 @@ function withRejectedRecordLock(path: string, mutate: () => void): void {
 /** Share the rejection writer's linearization point with the irreversible native command. */
 export function commitInstallableCandidate(
   candidate: LatestVersionMeta,
-  commit: () => void,
+  commit: (policyWriter?: RecordWriter) => void,
   log: LogSink
 ): void {
   const path = rejectedUpdatePath()
   let entered = false
   let committed = false
   try {
-    withRejectedRecordLock(path, () => {
+    withRejectedRecordLock(path, (policyWriter) => {
       entered = true
       if (rejections.rejectedRevision(readRejectedUpdate(path, true), candidate) !== undefined)
         throw new ActivationCandidateChanged('candidate was rejected before installation', {
           recorded: true,
         })
-      commit()
+      commit(policyWriter)
       committed = true
     })
   } catch (error) {
@@ -2759,16 +2766,12 @@ export function startMacDeferredCleanup(log: LogSink): void {
 export function macHandoffFailure(error: unknown, candidate: LatestVersionMeta) {
   const policyChanged = error instanceof ActivationPolicyChanged
   const diskFull = (error as NodeJS.ErrnoException | undefined)?.code === 'ENOSPC'
-  if (
-    !macHandoffReady() ||
-    !(
-      policyChanged ||
-      diskFull ||
-      error instanceof ActivationExpired ||
-      transientUpdateFailure(error)
-    )
-  )
-    return 'activation_recovery_required'
+  // An unrecorded refusal stays blocked even if its storage error is transient.
+  const retryable =
+    error instanceof ActivationCandidateChanged
+      ? policyChanged
+      : diskFull || error instanceof ActivationExpired || transientUpdateFailure(error)
+  if (!retryable || !macHandoffReady()) return 'activation_recovery_required'
   const readiness = macRestartReadiness(candidate)
   if (readiness === 'ready') return diskFull ? 'install_disk_space' : 'activation_unavailable'
   // Shutdown is complete and this proven request has no grant under the new policy.
@@ -2792,7 +2795,9 @@ export async function quitMacUpdate(log: LogSink, beforeCommit: () => void): Pro
           try {
             disposition = await persistRejectedUpdate(staged.meta, undefined, error)
           } catch (failure) {
-            throw new Error('Cannot persist final installation refusal', { cause: failure })
+            throw new ActivationCandidateChanged('Cannot persist final installation refusal', {
+              cause: failure,
+            })
           }
           if (disposition === 'superseded') throw new ActivationPolicyChanged()
         }
@@ -2811,7 +2816,15 @@ export async function quitMacUpdate(log: LogSink, beforeCommit: () => void): Pro
         throw new Error('Squirrel candidate changed before installation authorization')
       assertSquirrelInstallSpace(receipt.expandedBytes, squirrel.preparedCandidate())
       const installation = squirrel
-      commitInstallableCandidate(staged.meta, () => installation.quitAndInstall(guard), log)
+      commitInstallableCandidate(
+        staged.meta,
+        (writer) =>
+          installation.quitAndInstall(
+            guard,
+            writer && ((path) => mutateMacRecord(path, undefined, writer))
+          ),
+        log
+      )
     }
   )
 }
@@ -3595,9 +3608,15 @@ function qualifyMacRetry(
   return undefined
 }
 
-function mutateMacRecord(path: string, releaseQualification?: () => void): SquirrelRecordMutation {
+function mutateMacRecord(
+  path: string,
+  releaseQualification?: () => void,
+  policyWriter?: RecordWriter
+): SquirrelRecordMutation {
   return (operation) => {
-    const writer = desktopDirectoryWriter(dirname(path))
+    if (policyWriter && path !== squirrelHandoffPath())
+      throw new Error('Preview writer requires the selected installation handoff')
+    const writer = policyWriter ?? desktopDirectoryWriter(dirname(path))
     try {
       writer.withRecordLock(SQUIRREL_HANDOFF_LOCK, () =>
         operation(
@@ -3611,7 +3630,7 @@ function mutateMacRecord(path: string, releaseQualification?: () => void): Squir
       try {
         releaseQualification?.()
       } finally {
-        writer.close()
+        if (!policyWriter) writer.close()
       }
     }
   }

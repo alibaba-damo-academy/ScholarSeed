@@ -1567,7 +1567,8 @@ for (const failure of [
           updateEvents.push({ ...event }),
         NO_STAGED_UPDATE: 'none',
         checkForUpdate: async () => ({ has_update: false, latest: null }),
-        macHandoffCommitted: () => failure === 'candidate-conflict' || grantChanged,
+        macHandoffCommitted: () =>
+          failure === 'candidate-conflict' || grantChanged || finalTransport,
         macHandoffReady: () => !(failure === 'grant-conflict-submitted' && rejected),
         macPreparationReady: () => !rejected && readiness === 'ready',
         macRestartReadiness: () => (rejected && readiness === 'ready' ? 'ineligible' : readiness),
@@ -1786,6 +1787,14 @@ for (const failure of [
         const afterFailure = events.slice()
         for (let attempt = 0; attempt < 3; attempt++)
           assert.equal((await install(null, selected.id, false, selected.sha512)).ok, false)
+        assert.deepEqual(events, afterFailure)
+      } else {
+        // A peer can exclude the proven candidate while the user waits to retry.
+        readiness = 'ineligible'
+        const afterFailure = events.slice()
+        assert.equal((await install(null, selected.id, false, selected.sha512)).ok, false)
+        assert.equal(snapshot.phase, 'failed')
+        assert.equal(snapshot.errorFallback, 'preparation_restart_required')
         assert.deepEqual(events, afterFailure)
       }
       return

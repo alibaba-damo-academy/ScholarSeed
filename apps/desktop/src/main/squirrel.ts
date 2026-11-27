@@ -505,12 +505,12 @@ export class SquirrelInstallation {
       this.diagnostic(terminal ? SQUIRREL_HANDOFF_FAILED_EVENT : 'native-outcome-unknown')
     }
   }
-  private recordFailure(): boolean {
+  private recordFailure(mutate = this.mutateRecord): boolean {
     this.nativeFailed = true
     this.pendingVerification = undefined
     try {
       let recorded = false
-      this.mutateRecord((write) => {
+      mutate((write) => {
         const handoff = readSquirrelHandoff(this.recordPath)
         if (!handoff) throw new Error('Squirrel handoff missing')
         if (!sameSquirrelBinding(handoff.binding, this.binding))
@@ -985,14 +985,18 @@ export class SquirrelInstallation {
     this.mutateRecord = mutateRecord
     this.requiresPromotion = false
   }
-  quitAndInstall(assertAuthorized: () => void): void {
+  quitAndInstall(
+    assertAuthorized: () => void,
+    selectedWriter?: (path: string) => SquirrelRecordMutation
+  ): void {
     if (!this.ready) throw new Error('Squirrel installation is not ready')
     const grant = this.nativeGrant
     if (!grant) throw new Error('Native Squirrel installation admission unavailable')
     let checkingGrant = false
     let claiming = false
+    const mutate = selectedWriter?.(this.recordPath) ?? this.mutateRecord
     try {
-      this.mutateRecord((write) => {
+      mutate((write) => {
         const handoff = readSquirrelHandoff(this.recordPath)
         if (!handoff || handoff.state !== 'downloaded')
           throw new Error('Squirrel handoff is not downloaded')
@@ -1026,7 +1030,7 @@ export class SquirrelInstallation {
     } catch (error) {
       if (!this.installRequested) {
         if (claiming && !checkingGrant && !(error instanceof SquirrelHandoffConflict))
-          this.recordFailure()
+          this.recordFailure(mutate)
         throw error
       }
       this.diagnostic('handoff-lock-release-failed-after-native-grant')

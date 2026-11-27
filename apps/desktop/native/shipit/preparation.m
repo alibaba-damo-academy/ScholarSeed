@@ -954,9 +954,9 @@ static SSPreparationProof WitnessLookupFailure(int code) {
         default: return SSPreparationProofUnavailable;
     }
 }
-static NSDictionary *WatchFailureState(NSURL *source, NSURL *target, NSDictionary *binding);
+static NSDictionary *WatchRequestState(NSURL *source, NSURL *target, NSDictionary *binding, BOOL *cleanupIdle);
 static dispatch_block_t PublishWitness(NSURL *source, NSURL *target, NSDictionary *binding, NSURL *candidate,
-    NSString *socketDirectory, NSDictionary *original, NSError **error) {
+    NSString *socketDirectory, NSDictionary *original, BOOL *cleanupIdle, NSError **error) {
     if (!original) { Fail(error, ESTALE); return nil; }
     if (!SSBindingValid(binding)) { Fail(error, EINVAL); return nil; }
     if (!SSPreparationValidate(source, target, binding, candidate, error)) return nil;
@@ -986,19 +986,23 @@ static dispatch_block_t PublishWitness(NSURL *source, NSURL *target, NSDictionar
         }
         return close(directory) == 0 ? proof : SSPreparationProofUnavailable;
     }, error);
-    if (stop && ![original isEqual:WatchFailureState(source, target, binding)]) {
-        stop(); Fail(error, ESTALE); return nil;
+    if (stop) {
+        BOOL stillIdle = NO;
+        if (![original isEqual:WatchRequestState(source, target, binding, &stillIdle)]) {
+            stop(); Fail(error, ESTALE); return nil;
+        }
+        if (!stillIdle) *cleanupIdle = NO;
     }
     if (stop && !SSReadinessPublishWitness(source, target, binding, preparation, error)) { stop(); return nil; }
     return stop;
 }
 // The public request belongs to the publishing user even when launchd runs ShipIt as root.
 // Bind the denial to the original inode as well as its bytes so a copied request cannot reuse it.
-static NSDictionary *WatchFailureState(NSURL *source, NSURL *target, NSDictionary *binding) {
+static NSDictionary *WatchRequestState(NSURL *source, NSURL *target, NSDictionary *binding, BOOL *cleanupIdle) {
     NSDictionary *src = SSPreparationRecord[@"source"];
     if (![binding isEqual:SSPreparationRecord[@"binding"]] || ![Capture(source.path, YES) isEqual:src] ||
         ![Capture(target.path, YES) isEqual:SSPreparationRecord[@"target"]] || SSPreparationRecord[@"ownership"] ||
-        [SSPreparationRecord[@"rebuild"] count] || SSCleanupKnownRequest(source) || !SSCleanupIdleMaintenanceSnapshot(NULL)) return nil;
+        [SSPreparationRecord[@"rebuild"] count] || SSCleanupKnownRequest(source) || !SSCleanupAllowsPreparation(cleanupIdle)) return nil;
     NSString *slot = [src[@"path"] stringByDeletingLastPathComponent].stringByDeletingLastPathComponent;
     int parent = OpenDirectory(slot);
     if (parent < 0) return nil;
@@ -1025,17 +1029,25 @@ static NSDictionary *WatchFailureState(NSURL *source, NSURL *target, NSDictionar
     return @{@"sha256":snapshot[@"sha256"], @"device":[identity[@"dev"] stringValue], @"inode":[identity[@"ino"] stringValue],
         @"uid":identity[@"uid"], @"changed":[NSString stringWithFormat:@"%@%09u", ctime[0], [ctime[1] unsignedIntValue]], @"parent":Identity(directory)};
 }
+static NSDictionary *WatchFailureState(NSURL *source, NSURL *target, NSDictionary *binding) {
+    BOOL cleanupIdle = NO;
+    NSDictionary *state = WatchRequestState(source, target, binding, &cleanupIdle);
+    return cleanupIdle ? state : nil;
+}
 static BOOL RecordFailure(NSURL *source, NSURL *target, NSDictionary *binding, NSInteger code, NSDictionary *ownerState, NSError **error);
 dispatch_block_t SSPreparationWatch(NSURL *source, NSURL *target, NSDictionary *binding, NSURL *candidate, NSString *socketDirectory, NSError **error) {
     NSError *failure = nil;
-    NSDictionary *original = WatchFailureState(source, target, binding);
-    dispatch_block_t stop = PublishWitness(source, target, binding, candidate, socketDirectory, original, &failure);
-    if (stop) { SSPreparationWitnessState = original; return stop; }
+    BOOL cleanupIdle = NO;
+    NSDictionary *original = WatchRequestState(source, target, binding, &cleanupIdle);
+    dispatch_block_t stop = PublishWitness(source, target, binding, candidate, socketDirectory, original, &cleanupIdle, &failure);
+    // Only an idle cleanup journal can qualify the original observation for a later denial.
+    NSDictionary *failureState = cleanupIdle ? original : nil;
+    if (stop) { SSPreparationWitnessState = failureState; return stop; }
     // Squirrel waits for a bound result. Persist failure before notification so an
     // interruption can finish publishing it through ordinary ShipIt recovery.
     NSInteger code = failure.code ?: EIO;
     NSError *terminalError = nil;
-    NSDictionary *state = code != ECANCELED && [original isEqual:WatchFailureState(source, target, binding)] ? original : nil;
+    NSDictionary *state = code != ECANCELED && [failureState isEqual:WatchFailureState(source, target, binding)] ? failureState : nil;
     if (!RecordFailure(source, target, binding, code, state, &terminalError) ||
         !SSPreparationFinishFailure(source, target, binding, NO, nil, nil, &terminalError)) {
         NSError *publicationError = nil;

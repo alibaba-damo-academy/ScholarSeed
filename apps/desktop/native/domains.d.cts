@@ -9,6 +9,7 @@ export interface MaintenanceNative {
   maintenanceSession(pipe: string, workerPID: number): NativeSessionObservation
 }
 export type DirectoryRole = 'private' | 'project'
+export type DomainAccessMode = boolean | 'serialized-write'
 export type DirectoryPinRole = DirectoryRole | 'installation'
 export interface DirectoryBinding {
   readonly role?: DirectoryRole
@@ -70,7 +71,7 @@ export function beginDomains(
   native: DomainNative,
   coordinator: string,
   roots: string[],
-  maintenance?: boolean,
+  mode?: DomainAccessMode,
   roles?: Readonly<Record<string, DirectoryRole>>
 ): Domains
 export function createDirectory(

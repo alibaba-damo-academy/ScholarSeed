@@ -134,7 +134,10 @@ digest of the private directory and bundle identities. A restarted helper reuses
 original receipt inode only for those same identities. A live helper returns a distinct, scope-bound denial for a missing or replaced
 copy. A timeout, an unreachable helper, or a legacy helper's silence keeps the
 original request pending. On a denial, Desktop asks the user to quit normally
-and reopen. At normal exit, the helper can publish a terminal receipt for a
+and reopen. A fresh request can become ready while an earlier confirmed launch
+still has deferred deletion work. The helper qualifies a cancellation receipt
+only if cleanup was idle when it published readiness and is still idle when
+it records the failure. At normal exit, the helper can publish a terminal receipt for a
 missing copy only under its original parent, with the original ungranted state,
 unchanged source and target, and empty rollback state. Desktop checks that
 receipt and helper exit before preparing again. A substituted copy remains

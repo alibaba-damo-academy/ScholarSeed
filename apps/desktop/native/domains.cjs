@@ -156,9 +156,11 @@ function checkFamilies(native, coordinator, location, plan, owned = {}) {
  * locks until process exit. The admission-a anchor is permanent; idle sibling
  * slots may be reclaimed only under the native reclamation protocol.
  */
-function beginDomains(native, coordinatorPath, roots, maintenance = false, roles = {}) {
-  if (!Array.isArray(roots) || !roots.length || typeof maintenance !== 'boolean')
-    throw new TypeError('domains require nonempty roots and an explicit maintenance mode')
+function beginDomains(native, coordinatorPath, roots, mode = false, roles = {}) {
+  const maintenance = mode === true
+  const serialized = mode === 'serialized-write'
+  if (!Array.isArray(roots) || !roots.length || (typeof mode !== 'boolean' && !serialized))
+    throw new TypeError('domains require nonempty roots and a supported access mode')
   if (!roles || typeof roles !== 'object' || Array.isArray(roles) || Object.keys(roles).some(root => !roots.includes(root)))
     throw new TypeError('directory roles require selected roots')
   const pins = []
@@ -201,18 +203,13 @@ function beginDomains(native, coordinatorPath, roots, maintenance = false, roles
       selected.add(identity)
       for (const ancestor of current.ancestors) ancestors.add(ancestor)
     }
+    // Slot b excludes direct writers on the selected root while preserving
+    // normal access to ancestors and descendants. It grants no maintenance rights.
+    const rootMode = maintenance ? 'exclusive' : serialized ? 'maintainIntent' : 'shared'
+    const ancestorMode = maintenance ? 'maintainIntent' : 'intent'
     const plan = [...new Set([...ancestors, ...selected])]
       .sort()
-      .map((identity) => [
-        identity,
-        selected.has(identity)
-          ? maintenance
-            ? 'exclusive'
-            : 'shared'
-          : maintenance
-            ? 'maintainIntent'
-            : 'intent',
-      ])
+      .map((identity) => [identity, selected.has(identity) ? rootMode : ancestorMode])
     admission = acquire(native, coordinator, plan, 'admission')
     revalidate(native, bindings)
     const failedOccupancy = (error) => {

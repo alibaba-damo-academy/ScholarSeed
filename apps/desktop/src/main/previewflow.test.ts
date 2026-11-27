@@ -1,8 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import * as rejections from './rejections.ts'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import test from 'node:test'
 import ts from 'typescript'
@@ -21,6 +24,10 @@ import type * as Updater from './updater.ts'
 import { retryUpdate, UpdateTransportError } from './retry.ts'
 import { ActivationCandidateChanged, ActivationPolicyChanged } from './update-authorization.ts'
 import { macComponentDiagnostic } from './maccomponentfailure.ts'
+import { acquireDirectoryWriter } from './writer.ts'
+import { readRecord, writeJson } from './journal.ts'
+import { REGISTRY_DIRECTORY } from '../../native/registry.cjs'
+import { updaterFunctions } from './previewcache.fixture.ts'
 
 type PreviewFixtureExports = Pick<
   typeof Updater,
@@ -222,6 +229,98 @@ function harness(channel = 'preview', stored?: unknown) {
   }
 }
 const log = () => {}
+
+test(
+  'preview mutations and native submission exclude the previous directory writer',
+  {
+    skip: !process.env.SCHOLARSEED_LEASE_LIBRARY,
+  },
+  (t) => {
+    const library = process.env.SCHOLARSEED_LEASE_LIBRARY!
+    const native = createRequire(import.meta.url)(library)
+    const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'preview-writer-')))
+    const registry = join(root, REGISTRY_DIRECTORY)
+    const home = join(root, 'home')
+    const updates = join(home, 'updates')
+    const family = acquireDirectoryWriter(native, registry, home)
+    t.after(() => {
+      family.close()
+      rmSync(root, { recursive: true, force: true })
+    })
+    const h = harness()
+    const peer = () =>
+      execFileSync(
+        process.execPath,
+        [
+          '--experimental-transform-types',
+          '--input-type=module',
+          '-e',
+          `
+    import { createRequire } from 'node:module'
+    import { acquireDirectoryWriter } from ${JSON.stringify(new URL('./writer.ts', import.meta.url).href)}
+    import { writeJson } from ${JSON.stringify(new URL('./journal.ts', import.meta.url).href)}
+    const [library, registry, updates] = process.argv.slice(1)
+    try {
+      const writer = acquireDirectoryWriter(createRequire(import.meta.url)(library), registry, updates)
+      try {
+        writeJson(updates + '/preview.json', {schema: 1, scope: 'current-version', source: 'old'})
+      } finally {
+        writer.close()
+      }
+      process.stdout.write('saved')
+    } catch (error) {
+      if (error.code !== 'ERR_LEASE_BUSY') throw error
+      process.stdout.write('busy')
+    }`,
+          library,
+          registry,
+          updates,
+        ],
+        { encoding: 'utf8', timeout: 15000 }
+      )
+    let checked = 0
+    Object.assign(h.context, {
+      dirname,
+      REJECTED_STATE_LOCK: 'rejected.lock',
+      updateStateDirectory: () => updates,
+      desktopDirectoryWriter: (path: string, mode?: 'serialized-write') =>
+        acquireDirectoryWriter(native, registry, path, mode),
+      readRecord,
+      writeJson: (path: string, value: unknown) => {
+        assert.equal(peer(), 'busy')
+        checked++
+        writeJson(path, value)
+      },
+    })
+    runInNewContext(updaterFunctions(['withRejectedRecordLock']), h.context)
+    assert.equal(peer(), 'saved')
+    assert.equal(
+      h.api.writePreviewUpdatePolicy({ cancel: true }, log).policy.scope,
+      'current-version'
+    )
+    assert.equal(checked, 1)
+    const old = acquireDirectoryWriter(native, registry, updates)
+    try {
+      assert.throws(() => h.api.writePreviewUpdatePolicy({ cancel: true }, log), {
+        code: 'ERR_LEASE_BUSY',
+      })
+      assert.throws(() => h.api.commitInstallableCandidate(artifact(), () => assert.fail(), log), {
+        code: 'EBUSY',
+      })
+    } finally {
+      old.close()
+    }
+    h.api.commitInstallableCandidate(
+      artifact(),
+      (writer) => {
+        assert.ok(writer)
+        writer.withRecordLock('handoff.lock', () => assert.equal(peer(), 'busy'))
+      },
+      log
+    )
+    assert.equal(peer(), 'saved')
+  }
+)
 
 test('candidate rejection records fail closed before an update response can restore admission', async () => {
   const h = harness()
