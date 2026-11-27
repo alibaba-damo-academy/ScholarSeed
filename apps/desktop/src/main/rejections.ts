@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { dirname, join } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import type { readRecord } from './journal.ts'
 import { recordVersion } from './journal.ts'
 import type { LatestVersionMeta } from '../updates.ts'
@@ -54,7 +55,20 @@ function decode(value: unknown): State {
   }
   const records = decodeLegacy(value)
   if (records.length > MAX_RECORDS) return requireRevalidation(fingerprint(records))
-  return records
+  const scopes = new Map<string, Rejection>()
+  for (const record of records) {
+    const key = JSON.stringify([record.id, record.sha512])
+    const previous = scopes.get(key)
+    // Older lists can repeat a scope. Keep only shared exceptions and fence both old revisions.
+    if (previous && !isDeepStrictEqual(previous, record)) {
+      scopes.set(key, {
+        ...record,
+        revision: fingerprint([previous, record]),
+        allowed: previous.allowed?.filter((digest) => record.allowed?.includes(digest)),
+      })
+    } else scopes.set(key, record)
+  }
+  return [...scopes.values()]
 }
 
 function decodeLegacy(value: unknown): Rejection[] {
@@ -106,7 +120,9 @@ function readOversizedLegacy(path: string, read: typeof readRecord): Revalidatio
   return state
 }
 
-function matches(record: Rejection, candidate: LatestVersionMeta): boolean {
+type Artifact = Pick<LatestVersionMeta, 'id' | 'sha512'>
+
+function matches(record: Rejection, candidate: Artifact): boolean {
   return (
     record.id === candidate.id &&
     (!record.sha512 || record.sha512 === candidate.sha512.toLowerCase()) &&
@@ -114,13 +130,13 @@ function matches(record: Rejection, candidate: LatestVersionMeta): boolean {
   )
 }
 
-function artifactKey(candidate: Pick<LatestVersionMeta, 'id' | 'sha512'>): string {
+function artifactKey(candidate: Artifact): string {
   return createHash('sha256')
     .update(JSON.stringify([candidate.id, candidate.sha512.toLowerCase()]))
     .digest('hex')
 }
 
-export function rejectedRevision(state: State, candidate: LatestVersionMeta): string | undefined {
+export function rejectedRevision(state: State, candidate: Artifact): string | undefined {
   if (Array.isArray(state)) return state.find((record) => matches(record, candidate))?.revision
   return state.allowed.includes(artifactKey(candidate)) ? undefined : state.revision
 }
@@ -313,9 +329,64 @@ function readHistory(
   }
 }
 
+function mergePendingRejections(state: State, records: Rejection[], revision: string): State {
+  if (!Array.isArray(state)) {
+    // Compact grants store hashes. A wildcard can only retain exceptions whose
+    // original ID and digest we can recover from the explicit records.
+    const known = new Map<string, Artifact>()
+    const wildcard = records.some((record) => !record.sha512)
+    for (const record of records) {
+      for (const sha512 of record.sha512 ? [record.sha512] : (record.allowed ?? [])) {
+        const artifact = { id: record.id, sha512 }
+        known.set(artifactKey(artifact), artifact)
+      }
+    }
+    const allowed = state.allowed.filter((key) => {
+      const artifact = known.get(key)
+      return artifact ? !rejectedRevision(records, artifact) : !wildcard
+    })
+    return { ...state, revision, allowed }
+  }
+  for (const record of records) {
+    // Replaying the same durable entry must retain its revision and its verified exceptions.
+    if (Array.isArray(state) && state.some((entry) => isDeepStrictEqual(entry, record))) continue
+    // An exception to a wildcard is valid only when the other history also permits that digest.
+    const allowed = record.allowed?.filter(
+      (sha512) => !rejectedRevision(state, { id: record.id, sha512 })
+    )
+    state = addRejection(state, { ...record, revision, allowed })
+  }
+  return state
+}
+
+function replayHistory(pending: History | Revalidation, committed: History | Revalidation) {
+  // A prior replay may have committed additional legacy denials before pending-file removal.
+  // Both snapshots bound eligibility until the shared writer has finished the transaction.
+  if (pending.schema === 2 || committed.schema === 2)
+    return requireRevalidation(fingerprint([pending, committed]))
+  const intent = pending.state
+  const saved = committed.state
+  if (isDeepStrictEqual(intent, saved)) return pending
+
+  // A fresh revision fences responses issued before this interrupted revocation. Derive it
+  // from the unchanged intent so retrying recovery does not manufacture successive revisions.
+  const revision = fingerprint(pending)
+  let state: State
+  if (Array.isArray(intent)) state = mergePendingRejections(saved, intent, revision)
+  else if (Array.isArray(saved)) state = mergePendingRejections(intent, saved, revision)
+  else
+    state = {
+      ...intent,
+      revision,
+      allowed: intent.allowed.filter((key) => saved.allowed.includes(key)),
+    }
+  return { ...pending, state }
+}
+
 export function load(path: string, read: typeof readRecord): Snapshot {
   const pending = readHistory(pendingPath(path), read, true)
-  const disk = pending ?? readHistory(historyPath(path), read)
+  const committed = readHistory(historyPath(path), read)
+  const disk = pending && committed ? replayHistory(pending, committed) : (pending ?? committed)
   const legacy = legacyState(path, read)
   if (!disk) return initialImport(legacy)
   const identity = fingerprint(legacy)
