@@ -517,6 +517,155 @@ async function restoredRecord(home: string, bytes: string) {
   }
 }
 
+for (const remounted of [false, true]) {
+  test(
+    `an interrupted install claim recovers a missing private copy, remounted=${remounted}`,
+    { skip: MACOS_CONTEXT_FIXTURE_SKIP },
+    async (context) => {
+      const { home, path, states } = await records(context)
+      const { handoff, state, acknowledgement } = await restoredRecord(home, states.downloaded)
+      const { source, target } = handoff.nativeRequest
+      const contents = join(source.path, 'Contents')
+      mkdirSync(join(contents, 'Resources'), { recursive: true })
+      writeFileSync(
+        join(contents, 'Resources', 'product.json'),
+        JSON.stringify({ build_number: handoff.buildNumber })
+      )
+      writeFileSync(
+        join(contents, 'Info.plist'),
+        JSON.stringify({ CFBundleShortVersionString: handoff.version })
+      )
+      const candidate = join(home, 'private', 'Candidate.app')
+      mkdirSync(join(candidate, 'Contents'), { recursive: true })
+      const nativeRequest = {
+        ...handoff.nativeRequest,
+        prepared: capturePreparedDirectory(candidate),
+      }
+      rmSync(remounted ? dirname(candidate) : candidate, { recursive: true })
+      if (remounted) {
+        for (const capture of [nativeRequest.source, nativeRequest.target]) {
+          capture.parent.dev++
+          capture.item.dev++
+        }
+      }
+      const publisher = spawn('/usr/bin/true')
+      await once(publisher, 'exit')
+      const claim = JSON.stringify({ ...handoff, nativeRequest, sourcePid: publisher.pid })
+      writeFileSync(path, claim)
+      rmSync(acknowledgement)
+      const granted = readFileSync(state)
+      const ungranted = JSON.stringify({
+        ...JSON.parse(granted.toString()),
+        installationAuthorized: false,
+        launchAfterInstallation: false,
+      })
+      let cancellations = 0
+      let qualified = false
+      let allowQualification = true
+      const startup = harness(home, path, 'release')
+      const services = {
+        repairNativePaths,
+        abandonedSquirrelRequest,
+        squirrelNativeRequestAbsent,
+        squirrelRecordWriter,
+        SQUIRREL_HANDOFF_LOCK: 'fixture',
+        desktopDirectoryWriter: () => ({
+          withRecordLock: (_name: string, run: () => void) => run(),
+          close: () => {},
+        }),
+        macLaunchObserver: {
+          abandonPreparation: (configuration: string) => {
+            const options = JSON.parse(configuration)
+            assert.deepEqual(options.binding, handoff.binding)
+            assert.equal(options.publisher, publisher.pid)
+            if (!options.allowMissingCandidate || readFileSync(state, 'utf8') !== ungranted)
+              return false
+            cancellations++
+            const receipt = JSON.stringify({
+              schema: 2,
+              binding: handoff.binding,
+              source: capturePreparedDirectory(source.path),
+              target: capturePreparedDirectory(target.path),
+              ready: false,
+              code: osConstants.errno.ECANCELED,
+            })
+            if (existsSync(acknowledgement))
+              return readFileSync(acknowledgement, 'utf8') === receipt
+            writeFileSync(acknowledgement, receipt, { mode: 0o600 })
+            return true
+          },
+          open: () => {
+            if (!allowQualification || !cancellations)
+              throw new Error('Native qualification unavailable')
+            qualified = true
+            return {
+              observe: () =>
+                JSON.stringify({
+                  proof: {
+                    kind: 'terminal-failure-observation',
+                    bundleIdentifier: 'fixture',
+                    state: {
+                      sha256: createHash('sha256').update(readFileSync(state)).digest('hex'),
+                    },
+                  },
+                }),
+              close: () => {
+                qualified = false
+              },
+            }
+          },
+        },
+      }
+      Object.assign(startup.updaterScope, services)
+      assert.equal((await startup.admit()).admission, 'exit')
+      assert.equal(cancellations, 0)
+      assert.equal(existsSync(acknowledgement), false)
+      writeFileSync(state, ungranted)
+      writeFileSync(
+        path,
+        JSON.stringify({ ...handoff, nativeRequest: undefined, sourcePid: publisher.pid })
+      )
+      assert.equal((await startup.admit()).admission, 'exit')
+      assert.equal(cancellations, 0)
+      writeFileSync(path, claim)
+      const decision = await startup.admit()
+      assert.equal(decision.admission, 'failed', String(decision.cause ?? ''))
+      assert.equal(!!decision.reboundPreparation, remounted)
+      assert.equal(cancellations, 1)
+      const observation = await startup.updaterScope.exports.inspectMacPreparationHandoff(
+        () => {},
+        'observe'
+      )
+      assert.ok(observation && observation !== 'pending')
+      allowQualification = false
+      assert.equal(
+        observation.publish(() => assert.fail('unqualified replacement')),
+        false
+      )
+      allowQualification = true
+      assert.equal(
+        observation.publish(() => assert.equal(qualified, true)),
+        true
+      )
+      assert.equal(qualified, false)
+      assert.equal(cancellations, 1)
+      if (remounted) {
+        const reopened = harness(home, path, 'release')
+        Object.assign(reopened.updaterScope, services)
+        assert.equal(reopened.updaterScope.retainedMacCancellation, undefined)
+        allowQualification = false
+        assert.equal((await reopened.admit()).admission, 'exit')
+        assert.equal(reopened.updaterScope.retainedMacCancellation, undefined)
+        allowQualification = true
+        const replay = await reopened.admit()
+        assert.equal(replay.admission, 'failed')
+        assert.ok(replay.reboundPreparation)
+      }
+      assert.equal(readFileSync(path, 'utf8'), claim)
+    }
+  )
+}
+
 for (const next of [
   'same',
   'newer',
@@ -696,7 +845,7 @@ for (const next of [
               assert.equal(request.allowMissingCandidate, undefined)
               if (!legacyCopyIntact) return false
             } else {
-              assert.equal(request.allowMissingCandidate, abandonedDownload ? true : undefined)
+              assert.equal(request.allowMissingCandidate, true)
             }
             abandoned++
             published = true
@@ -1732,7 +1881,7 @@ for (const channel of ['release', 'preview']) {
   }
 }
 
-test('publication only qualifies a cached cancellation of the recorded download', async (context) => {
+test('publication qualifies a cached cancellation of the exact handoff', async (context) => {
   const fixture = await records(context)
   const restored = await restoredRecord(fixture.home, fixture.states.downloaded)
   const prior: SquirrelHandoff = { ...restored.handoff, state: 'downloaded' }
@@ -1767,7 +1916,10 @@ test('publication only qualifies a cached cancellation of the recorded download'
     return qualify()
   }
   assert.equal((await claim())?.replacement, rebound)
-  for (const state of ['requested', 'failed', 'installing'] as const)
+  const installing = { ...prior, state: 'installing' as const }
+  assert.equal((await claim(installing))?.replacement, rebound)
+  assert.equal(await claim({ ...installing, nativeRequest: undefined }), undefined)
+  for (const state of ['requested', 'failed'] as const)
     assert.equal(await claim({ ...prior, state }), undefined)
   assert.equal(
     await claim(prior, { ...rebound, binding: { ...rebound.binding!, candidate: 'other' } }),
@@ -1784,6 +1936,7 @@ test('publication only qualifies a cached cancellation of the recorded download'
   const substitute = structuredClone(rebound)
   substitute.source.item.ino++
   assert.equal(await claim(prior, substitute), undefined)
+  assert.equal(await claim(installing, substitute), undefined)
   const legacy = { ...prior, nativeRequest: undefined }
   assert.equal((await claim(legacy))?.replacement, rebound)
   for (const mismatch of ['path', 'snapshot', 'receipt'] as const)

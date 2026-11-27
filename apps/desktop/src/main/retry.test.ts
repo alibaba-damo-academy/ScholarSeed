@@ -312,6 +312,47 @@ test('a manual check joining an older policy discards its failure and remains re
   }
 })
 
+test('an invalidated check cannot publish a failure or delay the next check after recovery', async () => {
+  const h = await harness()
+  let fail!: (error: Error) => void
+  let requests = 0
+  const checks = new UpdateChecks(async () => {
+    if (++requests === 1)
+      return new Promise((_resolve, reject) => {
+        fail = reject
+      })
+    return { has_update: false, latest: null }
+  })
+  const context = Object.assign(h.context, {
+    updateChecks: checks,
+    completeUpdateLaunch: undefined,
+    PERIODIC_UPDATE_CHECK_INTERVAL_MS: 60_000,
+    updateSnapshot: { phase: 'idle', currentVersion: first.version } as UpdateSnapshot,
+  })
+  Object.assign(context.updater, {
+    ActivationCandidateChanged,
+    previewUpdatesEnabled: () => true,
+    refreshPreviewPolicyRevision: () => 2,
+    previewPolicyRevision: () => 2,
+  })
+  runInNewContext('runBackgroundUpdateCheck()', context)
+  const manual = h.invoke('check')
+  await Promise.resolve()
+  checks.invalidate()
+  runInNewContext('runBackgroundUpdateCheck()', context)
+  await h.invoke('check')
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  const fresh = h.snapshot()
+  assert.equal(fresh.phase, 'up-to-date')
+  assert.equal(context.updateCheckRetryAt, 0)
+  fail(new Error('HTTP 503'))
+  await manual
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  assert.equal(requests, 2)
+  assert.equal(h.snapshot(), fresh)
+  assert.equal(context.updateCheckRetryAt, 0)
+})
+
 test('periodic checks stay armed for failed preparation but stop after installation handoff', async () => {
   const h = await harness('darwin')
   h.context.updater.macHandoffCommitted = () => true

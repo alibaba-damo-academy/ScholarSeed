@@ -494,19 +494,26 @@ export async function inspectFinishedSquirrelRequest(
   bundle: string,
   application: string,
   handoff: SquirrelHandoff,
-  recoverFailure = false
+  mode: 'handoff' | 'failure' | 'cancellation' = 'handoff'
 ): Promise<FinishedSquirrelRequest | null> {
   const { sourcePid } = handoff
   const owner = join(cache, squirrelJobLabel(bundle, handoff.alternate))
   const uid = process.getuid?.()
+  const recoverFailure = mode === 'failure'
   const installing = handoff.state === 'installing'
   const abandonedPreparation = () => !!sourcePid && squirrelPublisherExited(sourcePid)
+  // A native cancellation still needs an exited publisher when Desktop had
+  // already recorded its intent to install.
   const publisherReleased = () =>
-    installing || abandonedPreparation() || (recoverFailure && handoff.state === 'failed')
+    (installing && mode !== 'cancellation') ||
+    abandonedPreparation() ||
+    (recoverFailure && handoff.state === 'failed')
   if (
     process.platform !== 'darwin' ||
     uid === undefined ||
     !/^[A-Za-z0-9.-]+$/.test(bundle) ||
+    (mode === 'cancellation' &&
+      !sameSquirrelBinding(handoff.binding, handoff.nativeRequest?.binding)) ||
     !publisherReleased()
   )
     return null
@@ -517,13 +524,11 @@ export async function inspectFinishedSquirrelRequest(
     (['requested', 'failed'].includes(handoff.state)
       ? await bindSquirrelRequest(cache, bundle, application, handoff).catch(() => undefined)
       : undefined)
-  const outcome = installing
-    ? recoverFailure
-      ? 'terminal-failure'
-      : 'failed-installation'
-    : recoverFailure
-      ? 'failed-preparation'
-      : 'cancelled-preparation'
+  const outcomes = {
+    handoff: installing ? 'failed-installation' : 'cancelled-preparation',
+    failure: installing ? 'terminal-failure' : 'failed-preparation',
+    cancellation: 'cancelled-preparation',
+  } as const
   const inspect = async (
     nativeRequest: SquirrelNativeRequest | undefined,
     expected: NonNullable<Parameters<typeof inspectSquirrelIdle>[5]>
@@ -636,7 +641,7 @@ export async function inspectFinishedSquirrelRequest(
     }
   }
   return (
-    (await inspect(current, outcome)) ??
+    (await inspect(current, outcomes[mode])) ??
     (recoverFailure ? await inspect(handoff.previousFailure, 'terminal-failure') : null)
   )
 }

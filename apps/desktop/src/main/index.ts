@@ -4803,6 +4803,7 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
         installStage: undefined,
         installation: undefined,
       })
+    const checkRevision = updateChecks.currentRevision
     let policyRevision: number | undefined
     try {
       if (updater.previewUpdatesEnabled(pushLog))
@@ -4819,6 +4820,7 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
       )
         return currentUpdateSnapshot()
       if (
+        checkRevision !== updateChecks.currentRevision ||
         (policyRevision !== undefined && policyRevision !== updater.previewPolicyRevision()) ||
         (error instanceof updater.ActivationCandidateChanged && error.evidence?.policyChanged)
       ) {
@@ -6128,6 +6130,7 @@ function runBackgroundUpdateCheck(): void {
   }
   if (updater.updateLaneUnsupported(pushLog) || !updater.archType()) return
   updateCheckRetryAt = Date.now() + ACTIVE_UPDATE_CHECK_INTERVAL_MS
+  const checkRevision = updateChecks.currentRevision
   void updateChecks
     .run()
     .then(async (result) => {
@@ -6159,6 +6162,7 @@ function runBackgroundUpdateCheck(): void {
       if (decision?.at === undefined || decision.at > Date.now()) updateCheckRetryAt = 0
     })
     .catch((error) => {
+      if (checkRevision !== updateChecks.currentRevision) return
       updateCheckRetryAt = Date.now() + ACTIVE_UPDATE_CHECK_INTERVAL_MS
       pushLog(`[update] background check unavailable: ${String(error)}\n`)
     })

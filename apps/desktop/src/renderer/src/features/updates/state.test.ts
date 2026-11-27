@@ -262,6 +262,55 @@ test('latest-ready consent follows only completed promotions from the confirmed 
   }
 })
 
+test('restart carries the confirmed origin across a second native promotion during IPC', async () => {
+  const origin = { id: 'first', sha512: 'b'.repeat(128) }
+  const requested: UpdateSnapshot = {
+    phase: 'ready',
+    currentVersion: '0.2.0',
+    candidate: CANDIDATE,
+    readyOrigin: origin,
+  }
+  const key = updateCandidateKey(CANDIDATE)!
+  const calls: UpdateInstallConfirmation[] = []
+  const original = globalThis.window
+  let current = requested
+  Object.assign(globalThis, {
+    window: {
+      scholarseed: {
+        getUpdateState: async () => current,
+        installUpdate: async (confirmation: UpdateInstallConfirmation) => {
+          calls.push(confirmation)
+          current = { ...current, candidate: { ...CANDIDATE, id: 'third' } }
+          return { ok: true }
+        },
+      },
+    },
+  })
+  try {
+    await runUpdateAction(requested, key, true)
+    assert.deepEqual(calls.pop(), { ...origin, followNativePromotion: true })
+    current = requested
+    await runUpdateAction(requested, key, false)
+    assert.deepEqual(calls.pop(), {
+      id: CANDIDATE.id,
+      sha512: CANDIDATE.sha512,
+      followNativePromotion: false,
+    })
+    current = { ...requested, readyOrigin: { ...origin, sha512: 'c'.repeat(128) } }
+    await runUpdateAction(requested, key, true)
+    assert.deepEqual(calls.pop(), {
+      id: CANDIDATE.id,
+      sha512: CANDIDATE.sha512,
+      followNativePromotion: true,
+    })
+    current = { ...requested, candidate: { ...CANDIDATE, sha512: 'd'.repeat(128) } }
+    assert.equal(await runUpdateAction(requested, key, true), 'candidate-changed')
+    assert.equal(calls.length, 0)
+  } finally {
+    Object.assign(globalThis, { window: original })
+  }
+})
+
 // 更新入口有两个表面（工作台活动栏与 0.1 侧栏底部），PRD 第 12 条要求它们是同一个
 // 任务的同一个状态。动作判定与入口可见性因此必须是纯函数、只此一份 —— 这两个测试
 // 钉的就是「两个表面不会各说一套」这件事。
