@@ -139,21 +139,31 @@ static void AbandonMissing(NSString *root, NSDictionary *binding, BOOL remounted
     }
     Check(!SSPreparationAbandonSnapshot(preparation, source, target, binding, NO, NULL),
         @"missing copy requires explicit qualification");
-    assert(SSCleanupOpenMaintenanceDirectory(cleanup, NULL));
-    assert(SSPreparationOpenMaintenanceDirectory(preparation, NULL));
     SSPreparationActivity (^idle)(void) = ^SSPreparationActivity { return SSPreparationActivityAbsent; };
     NSString *nextAck = [[source.path stringByDeletingLastPathComponent] stringByAppendingPathComponent:@".scholarseed-prepare.next"];
     assert(symlink("fixture-missing", nextAck.fileSystemRepresentation) == 0);
-    for (NSUInteger attempt = 0; attempt < 2; attempt++) {
+    NSDictionary *cancelledJournal = nil;
+    for (NSUInteger attempt = 0; attempt < 3; attempt++) {
+        assert(SSCleanupOpenMaintenanceDirectory(cleanup, NULL));
+        assert(SSPreparationOpenMaintenanceDirectory(preparation, NULL));
         NSDictionary *snapshot = SSPreparationAbandonSnapshot(preparation, source, target, binding, YES, NULL);
         Check(snapshot[@"missingCandidate"] != nil, @"absent private copy is bound to the held source and target");
-        BOOL abandoned = SSPreparationAbandon(source, target, binding, snapshot, idle, ^BOOL(NSError **error) {
+        BOOL (^verify)(NSError **) = ^BOOL(NSError **error) {
             return [snapshot isEqual:SSPreparationAbandonSnapshot(preparation, source, target, binding, YES, error)];
-        }, NULL);
-        Check(abandoned == (attempt == 1), @"interrupted acknowledgement can be republished from the same cancellation");
+        };
+        if (attempt == 1) {
+            NSError *busy = nil;
+            Check(!SSPreparationAbandon(source, target, binding, snapshot, ^{ return SSPreparationActivityUnknown; },
+                verify, &busy) && busy.code == EBUSY, @"uncertain activity after restart cannot resume cancellation");
+        }
+        BOOL abandoned = SSPreparationAbandon(source, target, binding, snapshot, idle, verify, NULL);
+        Check(abandoned == (attempt > 0), @"interrupted acknowledgement can be republished from the same cancellation");
+        NSDictionary *current = SSPreparationAbandonSnapshot(preparation, source, target, binding, YES, NULL)[@"journal"];
+        if (attempt == 0) cancelledJournal = current;
+        Check(current && [current isEqual:cancelledJournal], @"reopened sessions never replace the cancelled journal on retry");
+        SSPreparationClose(); SSCleanupClose();
         if (attempt == 0) assert(unlink(nextAck.fileSystemRepresentation) == 0);
     }
-    SSPreparationClose(); SSCleanupClose();
     NSDictionary *record = Read(journal)[@"record"];
     Check([record[@"source"] isEqual:sourceIdentity] && [record[@"target"] isEqual:targetIdentity] &&
         [record[@"failure"][@"code"] isEqual:@(ECANCELED)] && record[@"failure"][@"publication"] != nil &&

@@ -381,6 +381,7 @@ import { DiagnosticLog, isRendererDiagnostic } from './logfile'
 import { AsyncFileLog } from './logging'
 import { backgroundPreparationPolicy, UpdatePreparation } from './preparation.ts'
 import { nextUpdateCheckAt, UpdateChecks } from './checks.ts'
+import { decideUpdateRecovery } from './recovery.ts'
 import {
   IMPORT_PICKER_TARGET,
   IMPORT_PICKER_CHANNEL,
@@ -901,13 +902,11 @@ const updateChecks = new UpdateChecks(async () => {
     if (updater.macPreparationRecoveryPending()) await updater.recoverMacPreparation(pushLog)
     const handoff = await updater.inspectMacPreparationHandoff(pushLog, 'observe')
     if (currentUpdateSnapshot() === blocked) {
-      if (handoff && handoff !== 'pending') {
+      const decision = decideUpdateRecovery(handoff, 'unrejected')
+      if (decision.action === 'prepare') {
         publishUpdateSnapshot({ phase: 'idle', currentVersion: app.getVersion() })
-      } else {
-        const errorFallback =
-          handoff === 'pending' ? 'activation_pending' : 'activation_recovery_required'
-        if (blocked.errorFallback !== errorFallback)
-          publishUpdateSnapshot({ ...blocked, errorFallback })
+      } else if (blocked.errorFallback !== decision.errorFallback) {
+        publishUpdateSnapshot({ ...blocked, errorFallback: decision.errorFallback })
       }
     }
   }
@@ -1012,18 +1011,36 @@ async function changePreviewPolicy(next: PreviewUpdatePolicy): Promise<PreviewUp
 /** Called only after the installation attempt has released its native/maintenance locks. */
 async function recoverUpdateConflict(): Promise<void> {
   updateChecks.invalidate()
-  const nativePending = updater.macHandoffCommitted()
+  const committed = updater.macHandoffCommitted()
+  const owner = committed ? updater.readRetainedMacPreparation() : null
+  const decision = decideUpdateRecovery(!committed || owner ? 'available' : null, 'rejected')
   publishUpdateSnapshot({
     phase: 'failed',
     currentVersion: app.getVersion(),
-    errorOrigin: nativePending ? 'install' : 'check',
-    errorFallback: nativePending ? 'activation_recovery_required' : 'activation_candidate_changed',
+    errorOrigin: decision.action === 'check' ? 'check' : 'install',
+    errorFallback: decision.errorFallback,
   })
   await updatePreparation.reset()
   windowsPrepared = null
   latestUpdateCandidate = null
   lastPreparationDeferral = null
-  if (!nativePending) runBackgroundUpdateCheck()
+  if (decision.action === 'check') {
+    // A rejected successor must not take away an independently installable previous release.
+    if (
+      owner &&
+      updater.macPreparationReady(owner.meta) &&
+      updater.previewCandidateValidated(owner.meta, pushLog)
+    ) {
+      updatePreparation.adopt(owner.meta)
+      publishUpdateSnapshot({
+        phase: 'ready',
+        currentVersion: app.getVersion(),
+        candidate: owner.meta,
+        percent: 100,
+      })
+    }
+    runBackgroundUpdateCheck()
+  }
 }
 
 function retainedUpdateReady(): ReturnType<typeof updater.readReadyState> {
@@ -1042,7 +1059,12 @@ function installationBlocksUpdateCheck(): boolean {
     updateInstallationInProgress ||
     updateRestartRequested ||
     macMaintenanceUncertain ||
-    (updater.macHandoffCommitted() && !updater.canPrepareMacSuccessor())
+    (updater.macHandoffCommitted() &&
+      !updater.canPrepareMacSuccessor() &&
+      !(
+        currentUpdateSnapshot().errorFallback === 'activation_candidate_changed' &&
+        updater.readRetainedMacPreparation()
+      ))
   )
 }
 
@@ -1451,9 +1473,10 @@ const updatePreparation = new UpdatePreparation(
         : snapshot.phase === 'ready'
           ? snapshot.candidate
           : updater.macHandoffReady()
-            ? retainedUpdateReady()?.meta
+            ? updater.readRetainedMacPreparation()?.meta
             : undefined
-    const retainedCandidate = activeCandidate?.id !== candidate.id ? activeCandidate : undefined
+    const retainedCandidate =
+      activeCandidate && activeCandidate.id !== candidate.id ? activeCandidate : undefined
     let windowsStage: WindowsPreparationStage | 'preview-candidate' = 'preview-candidate'
     let errorOrigin: 'download' | 'preparation' = windows ? 'preparation' : 'download'
     const progress = (next: UpdateProgress): void => {
@@ -1483,10 +1506,20 @@ const updatePreparation = new UpdatePreparation(
       reason?: StartUpdateResult['errorFallback']
     ): false | 'archive-limit' => {
       if (!updater.macPreparationReady(active)) {
+        // The previous, rejected release can still safely own the slot while its successor retries.
+        const retained = updater.readRetainedMacPreparation(active)
+        const decision = decideUpdateRecovery(
+          retained && updater.isUpdateRejected(active) ? retained : null,
+          'unrejected'
+        )
         publishUpdateSnapshot({
           ...currentUpdateSnapshot(),
           phase: 'failed',
-          errorFallback: 'activation_recovery_required',
+          candidate,
+          errorFallback:
+            decision.action === 'prepare'
+              ? (reason ?? 'preparation_failed')
+              : decision.errorFallback,
           errorOrigin: 'preparation',
         })
       } else if (reason === 'install_archive_limit') {
@@ -1495,7 +1528,15 @@ const updatePreparation = new UpdatePreparation(
       }
       return false
     }
+    const recheckConflict = (): false => {
+      // Reset drains this worker. Schedule it after returning instead of awaiting our own job.
+      queueMicrotask(() => {
+        if (isCurrent()) void recoverUpdateConflict()
+      })
+      return false
+    }
     try {
+      if (updater.isUpdateRejected(candidate)) return recheckConflict()
       await updater.validatePreviewCandidate(candidate, pushLog, signal)
       if (!isCurrent()) return false
       if (
@@ -1503,7 +1544,7 @@ const updatePreparation = new UpdatePreparation(
         snapshot.phase !== 'ready' &&
         updater.macPreparationReady(activeCandidate)
       ) {
-        if (activeCandidate.id === candidate.id) return publishMacReady(activeCandidate)
+        if (samePreviewArtifact(activeCandidate, candidate)) return publishMacReady(activeCandidate)
         publishUpdateSnapshot({
           ...currentUpdateSnapshot(),
           phase: 'ready',
@@ -1524,8 +1565,10 @@ const updatePreparation = new UpdatePreparation(
             !updateRestartRequested &&
             !updateInstallationInProgress &&
             !macMaintenanceUncertain &&
-            current.phase === 'ready' &&
-            current.candidate?.id === retainedCandidate.id
+            ((current.phase === 'ready' &&
+              current.candidate &&
+              samePreviewArtifact(current.candidate, retainedCandidate)) ||
+              (current.phase !== 'ready' && updater.isUpdateRejected(retainedCandidate)))
           )
         }
         const replacement = await updater.prepareMacSuccessor(
@@ -1539,9 +1582,19 @@ const updatePreparation = new UpdatePreparation(
         if (!isCurrent()) return false
         if (!replacement.ok || !updater.macPreparationReady(candidate)) {
           record('finish', replacement.errorFallback ?? 'failed')
+          if (replacement.errorFallback === 'activation_candidate_changed') return recheckConflict()
           return retainMacReadyAfterFailure(retainedCandidate, replacement.errorFallback)
         }
-        return publishMacReady(candidate, snapshot.readyOrigin ?? retainedCandidate.id)
+        const previous = currentUpdateSnapshot()
+        const continued =
+          previous.phase === 'ready' &&
+          previous.candidate &&
+          samePreviewArtifact(previous.candidate, retainedCandidate) &&
+          !updater.isUpdateRejected(retainedCandidate)
+        return publishMacReady(
+          candidate,
+          continued ? (previous.readyOrigin ?? retainedCandidate.id) : undefined
+        )
       }
       if (windows) {
         await windowsPrepared?.update.close()
@@ -1625,9 +1678,9 @@ const updatePreparation = new UpdatePreparation(
         candidate
       )
       if (!isCurrent()) return false
-      if (!handoff || handoff === 'pending') {
-        const errorFallback =
-          handoff === 'pending' ? 'activation_pending' : 'activation_recovery_required'
+      const decision = decideUpdateRecovery(handoff, 'unrejected')
+      if (decision.action !== 'prepare') {
+        const { errorFallback } = decision
         record('finish', errorFallback)
         publishUpdateSnapshot({
           ...currentUpdateSnapshot(),
@@ -1648,7 +1701,7 @@ const updatePreparation = new UpdatePreparation(
         pushLog,
         signal,
         undefined,
-        handoff
+        decision.handoff
       )
       if (!isCurrent()) {
         record('finish', 'interrupted')
@@ -1676,7 +1729,7 @@ const updatePreparation = new UpdatePreparation(
         progress,
         pushLog,
         signal,
-        handoff.startup,
+        decision.handoff.startup,
         attempt.origin === 'manual'
       )
       if (!isCurrent()) {
@@ -1685,26 +1738,21 @@ const updatePreparation = new UpdatePreparation(
       }
       if (!native.ok || !updater.macPreparationReady(staged.ready.meta)) {
         record('finish', 'failed')
-        if (native.errorFallback === 'activation_candidate_changed') {
-          queueMicrotask(() => {
-            if (isCurrent()) void recoverUpdateConflict()
-          })
-        } else {
-          publishUpdateSnapshot(
-            {
-              ...currentUpdateSnapshot(),
-              phase: 'failed',
-              candidate: staged.ready.meta,
-              error: native.error,
-              errorFallback: updater.macPreparationRecoveryPending()
-                ? 'preparation_failed'
-                : (native.errorFallback ?? 'preparation_failed'),
-              errorOrigin: 'preparation',
-              installation: undefined,
-            },
-            native.errorFallback === 'install_archive_limit' ? candidate.id : undefined
-          )
-        }
+        if (native.errorFallback === 'activation_candidate_changed') return recheckConflict()
+        publishUpdateSnapshot(
+          {
+            ...currentUpdateSnapshot(),
+            phase: 'failed',
+            candidate: staged.ready.meta,
+            error: native.error,
+            errorFallback: updater.macPreparationRecoveryPending()
+              ? 'preparation_failed'
+              : (native.errorFallback ?? 'preparation_failed'),
+            errorOrigin: 'preparation',
+            installation: undefined,
+          },
+          native.errorFallback === 'install_archive_limit' ? candidate.id : undefined
+        )
         return native.errorFallback === 'install_archive_limit' ? 'archive-limit' : false
       }
       return publishMacReady(staged.ready.meta)
@@ -1714,6 +1762,22 @@ const updatePreparation = new UpdatePreparation(
         diagnostic: redactDiagnosticError(error),
       })
       if (isCurrent()) {
+        if (error instanceof updater.ActivationCandidateChanged) {
+          try {
+            await updater.discardRejectedUpdate(candidate, pushLog)
+          } catch (failure) {
+            if (isCurrent())
+              publishUpdateSnapshot({
+                phase: 'failed',
+                currentVersion: app.getVersion(),
+                errorOrigin: 'preparation',
+                errorFallback: 'activation_recovery_required',
+                error: String(failure),
+              })
+            return false
+          }
+          return recheckConflict()
+        }
         if (retainedCandidate) return retainMacReadyAfterFailure(retainedCandidate)
         const retained = preparationPolicy ? retainedUpdateReady() : null
         publishUpdateSnapshot({
@@ -1740,8 +1804,9 @@ const updatePreparation = new UpdatePreparation(
       const checkpoint = updater.readPreparationCheckpoint()
       try {
         return checkpoint &&
-          updater.previewUpdatesEnabled(pushLog) &&
-          !updater.previewCandidateAllowed(checkpoint.desiredRelease, pushLog)
+          (updater.isUpdateRejected(checkpoint.desiredRelease) ||
+            (updater.previewUpdatesEnabled(pushLog) &&
+              !updater.previewCandidateAllowed(checkpoint.desiredRelease, pushLog)))
           ? null
           : checkpoint
       } catch (error) {
@@ -3299,7 +3364,7 @@ function requireDesktopWorkbench(): void {
   }
 }
 
-async function finishMacUpdateHandoff(): Promise<StartUpdateResult> {
+async function finishMacUpdateHandoff(candidate: LatestVersionMeta): Promise<StartUpdateResult> {
   updateRestartRequested = true
   setUpdateInstallationInProgress(true)
   publishUpdateSnapshot({
@@ -3319,7 +3384,7 @@ async function finishMacUpdateHandoff(): Promise<StartUpdateResult> {
     updateRestartRequested = false
     setUpdateInstallationInProgress(false)
     preferenceQuiescence.allowInteraction()
-    const retryable = updater.macHandoffRetryable(error)
+    const retryable = updater.macHandoffRetryable(error, candidate)
     const errorFallback = retryable
       ? (error as NodeJS.ErrnoException | undefined)?.code === 'ENOSPC'
         ? 'install_disk_space'
@@ -4608,7 +4673,7 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
         return { ok: false, error: updater.NO_STAGED_UPDATE }
       }
       if (process.platform === MACOS_PLATFORM && macShutdownReady && updater.macHandoffReady())
-        return finishMacUpdateHandoff()
+        return finishMacUpdateHandoff(candidate)
       const liveReceipt =
         process.platform === MACOS_PLATFORM
           ? () => updater.macPreparationReady(candidate)
@@ -4725,10 +4790,14 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
         macInstallCommit = null
         updateInstallAbort = null
       }
-      if (
-        (!result.ok || result.mode !== 'auto') &&
-        (!updater.macHandoffCommitted() || updater.macHandoffReady())
-      ) {
+      // A rejected release can still own a prepared, ungranted native request.
+      // Restore the workbench only while the original request is provably pre-install.
+      const canResume = () =>
+        !updater.macHandoffCommitted() ||
+        (result.errorFallback === 'activation_candidate_changed'
+          ? !!updater.readRetainedMacPreparation()
+          : updater.macHandoffReady())
+      if ((!result.ok || result.mode !== 'auto') && canResume()) {
         try {
           await resumeMaintenance()
         } catch (error) {
@@ -4739,10 +4808,7 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
           updatePreparation.release()
         }
       }
-      if (
-        (updater.macHandoffCommitted() && !updater.macHandoffReady() && !result.ok) ||
-        macMaintenanceUncertain
-      ) {
+      if ((!result.ok && !canResume()) || macMaintenanceUncertain) {
         setUpdateInstallationInProgress(false)
         publishUpdateSnapshot({
           ...currentUpdateSnapshot(),
@@ -4787,7 +4853,7 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
             await preferenceQuiescence.prepare()
             requireCleanBackendStop(await finishApplicationShutdown())
             macShutdownReady = true
-            return await finishMacUpdateHandoff()
+            return await finishMacUpdateHandoff(candidate)
           } catch (error) {
             // Keep the saved receipt fenced while exposing the failure/recovery UI.
             updateRestartRequested = false

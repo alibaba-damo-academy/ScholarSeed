@@ -15,12 +15,14 @@ import {
   truncate,
   access,
   realpath,
+  rename,
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { isDeepStrictEqual, promisify } from 'node:util'
 import { writeJson, writeRecord } from './journal.ts'
 import {
+  captureDirectory,
   SquirrelInstallation,
   SquirrelSourceVerificationRetry,
   discardOnTerminalSquirrelFailure,
@@ -777,6 +779,73 @@ test('a ready native request can resume the same candidate without repeating nat
   assert.equal(updater.checks, 1)
   assert.equal(readSquirrelHandoff(record)?.state, 'downloaded')
 })
+
+for (const change of ['missing', 'replaced'] as const) {
+  test(
+    `a ${change} recorded prepared copy blocks reuse and install across retries`,
+    {
+      skip: process.platform !== 'darwin',
+    },
+    async (t) => {
+      const { archive, record, directory } = await fixture(t)
+      const path = join(await realpath(directory), 'Prepared.app')
+      const moved = `${path}.original`
+      await mkdir(path)
+      const prepared = captureDirectory(path)
+      const updater = new Updater()
+      const owner = new InstallationFixture(
+        updater,
+        record,
+        () => {},
+        undefined,
+        async (candidate) => ({
+          source: { ...prepared, path: '/fixture/source' },
+          target: { ...prepared, path: '/fixture/target' },
+          prepared,
+          binding: candidate.binding,
+        })
+      )
+      updater.check = () => updater.emit('update-downloaded')
+      const authorize = async () => () => {}
+      await owner.prepare(archive, identity, authorize)
+      const downloaded = readSquirrelHandoff(record)!
+      assert.equal(owner.matches(archive, identity), true)
+      await rename(path, moved)
+      if (change === 'replaced') await mkdir(path)
+      for (let attempt = 0; attempt < 3; attempt++) {
+        assert.equal(owner.matches(archive, identity), false)
+        await assert.rejects(owner.prepare(archive, identity, authorize), /consumed/)
+        assert.throws(() => owner.quitAndInstall(), /prepared copy changed/)
+        assert.deepEqual(readSquirrelHandoff(record), downloaded)
+      }
+      assert.equal(updater.checks, 1)
+      assert.equal(updater.quits, 0)
+      assert.equal(owner.committed, true)
+      assert.equal(owner.installationRequested, false)
+      writeJson(record, {
+        ...downloaded,
+        nativeRequest: { ...downloaded.nativeRequest!, prepared: undefined },
+      })
+      assert.equal(owner.matches(archive, identity), false)
+      assert.throws(() => owner.quitAndInstall(), /prepared copy changed/)
+      writeJson(record, downloaded)
+
+      if (change === 'replaced') await rm(path, { recursive: true })
+      await rename(moved, path)
+      assert.equal(owner.matches(archive, identity), true)
+      owner.quitAndInstall()
+      assert.equal(readSquirrelHandoff(record)?.state, 'installing')
+      assert.equal(owner.installationRequested, true)
+      for (let attempt = 0; attempt < 3; attempt++) {
+        assert.equal(owner.matches(archive, identity), false)
+        await assert.rejects(owner.prepare(archive, identity, authorize), /consumed/)
+        assert.throws(() => owner.quitAndInstall(), /not ready/)
+      }
+      assert.equal(updater.quits, 1)
+      assert.equal(updater.checks, 1)
+    }
+  )
+}
 
 test('native request binding precedes readiness and survives the installing record', async (t) => {
   const { archive, record } = await fixture(t)

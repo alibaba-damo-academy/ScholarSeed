@@ -4,6 +4,8 @@ import { runInNewContext } from 'node:vm'
 import test from 'node:test'
 import { retryUpdate, transientUpdateFailure, UpdateTransportError } from './retry.ts'
 import ts from 'typescript'
+import { decideUpdateRecovery } from './recovery.ts'
+import { ActivationCandidateChanged } from './update-authorization.ts'
 import { backgroundPreparationPolicy, UpdatePreparation } from './preparation.ts'
 import type { PreparationCheckpoint } from './preparation.ts'
 import { nextUpdateCheckAt } from './checks.ts'
@@ -54,15 +56,18 @@ const code = ts.transpileModule(declarations.join('\n'), {
 const first = { id: 'first', version: '0.2.0', build_number: '202610152235' } as LatestVersionMeta
 const newer = { ...first, id: 'newer', build_number: '202610160100' }
 
-test('checks resample blocked preparation without downloading or abandoning the old native request', async () => {
+function workerSource(name: 'updateChecks' | 'updatePreparation'): string {
   const registration = source.statements
     .filter(ts.isVariableStatement)
     .flatMap((statement) => Array.from(statement.declarationList.declarations))
-    .find((declaration) => declaration.name.getText(source) === 'updateChecks')!.initializer
+    .find((declaration) => declaration.name.getText(source) === name)!.initializer
   assert.ok(registration && ts.isNewExpression(registration))
-  const check = ts.transpileModule(`(${registration.arguments![0].getText(source)})`, {
+  return ts.transpileModule(`(${registration.arguments![0].getText(source)})`, {
     compilerOptions: { target: ts.ScriptTarget.ES2022 },
   }).outputText
+}
+
+test('checks resample blocked preparation without downloading or abandoning the old native request', async () => {
   let snapshot: UpdateSnapshot = {
     phase: 'failed',
     currentVersion: '0.4.0',
@@ -72,7 +77,8 @@ test('checks resample blocked preparation without downloading or abandoning the 
   }
   let inspection: 'pending' | null | object = 'pending'
   let reads = 0
-  const run = runInNewContext(check, {
+  const run = runInNewContext(workerSource('updateChecks'), {
+    decideUpdateRecovery,
     MACOS_PLATFORM: 'darwin',
     process: { platform: 'darwin' },
     pushLog: () => {},
@@ -476,6 +482,69 @@ test('the shell publishes, returns and restores the acknowledged announcement', 
   assert.equal(available.announcedKey, key)
   runInNewContext('updateSnapshot = undefined; updateAnnouncedKey = null', h.context)
   assert.equal(h.snapshot().announcedKey, key)
+})
+
+test('a transient successor failure after a rejected native owner can be retried from the workbench', async () => {
+  const h = await harness('darwin')
+  const { context } = h
+  let online = false
+  let promoted = false
+  let validations = 0
+  const owner = { meta: first }
+  Object.assign(context, {
+    decideUpdateRecovery,
+    appQuitting: false,
+    redactDiagnosticError: String,
+    runBackgroundUpdateCheck: () => {},
+  })
+  Object.assign(context.updater, {
+    ActivationCandidateChanged,
+    resolveDesktopConfig: () => ({ buildNumber: '202610150001' }),
+    macHandoffCommitted: () => true,
+    macHandoffReady: () => true,
+    readRetainedMacPreparation: () => owner,
+    canPrepareMacSuccessor: () => true,
+    macPreparationReady: (candidate: LatestVersionMeta) => promoted && candidate.id === newer.id,
+    isUpdateRejected: (candidate: LatestVersionMeta) => candidate.id === first.id,
+    validatePreviewCandidate: async (candidate: LatestVersionMeta) => {
+      assert.equal(candidate.id, newer.id)
+      validations++
+      if (!online) throw new UpdateTransportError(503)
+    },
+    prepareMacSuccessor: async (
+      _candidate: LatestVersionMeta,
+      _progress: unknown,
+      _log: unknown,
+      _signal: AbortSignal,
+      canPromote: () => boolean
+    ) => {
+      assert.equal(canPromote(), true)
+      promoted = true
+      return { ok: true, mode: 'auto' }
+    },
+  })
+  context.updatePreparation = new UpdatePreparation(
+    runInNewContext(workerSource('updatePreparation'), context),
+    undefined,
+    context.preparationPolicy
+  )
+  context.updateSnapshot = {
+    phase: 'failed',
+    currentVersion: first.version,
+    errorOrigin: 'check',
+    errorFallback: 'activation_candidate_changed',
+  }
+  context.loadRendererPreferences = () => ({ autoDownloadUpdates: false })
+  h.check(newer)
+  assert.equal(((await h.invoke('start', newer.id)) as { ok: boolean }).ok, false)
+  assert.equal(validations, 1)
+  assert.equal(updateHandoffBlocked(h.snapshot().errorFallback), false)
+  online = true
+  h.check(newer)
+  assert.equal(((await h.invoke('start', newer.id)) as { ok: boolean }).ok, true)
+  assert.equal(validations, 2)
+  assert.equal(h.snapshot().phase, 'ready')
+  assert.equal(h.snapshot().candidate?.id, newer.id)
 })
 
 test('manual preparation rejects a ready snapshot for a different artifact of the requested build', async () => {

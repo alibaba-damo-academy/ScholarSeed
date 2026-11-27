@@ -72,6 +72,7 @@ import {
   type SquirrelUpdater,
   type SquirrelRecordMutation,
   squirrelRecordWriter,
+  squirrelPreparedDevice,
   type SquirrelNativeCapture,
   type SquirrelNativeRequest,
   type SquirrelLaunchCleanup,
@@ -88,7 +89,6 @@ import {
   inspectCancelledSquirrelPreparation,
   inspectRestoredSquirrelInstallation,
   inspectLegacySquirrelPublisher,
-  squirrelPreparedDevice,
   squirrelNativeRequestAbsent,
   verifySquirrelReplacement,
   squirrelLaunchSuperseded,
@@ -98,6 +98,7 @@ import {
   type SquirrelStartupStatus,
 } from './squirrelstartup.ts'
 import { retryMacCleanup } from './squirrelcleanup.ts'
+import { decideUpdateRecovery } from './recovery.ts'
 import { repairNativePaths } from './repair.ts'
 import type { Qualification } from './restoration.ts'
 import { RotatingFileLog } from './logfile'
@@ -404,7 +405,26 @@ export async function validatePreviewCandidate(
   if (!previewCandidateAllowed(candidate, log))
     throw new Error('Preview candidate is outside the selected range')
   const revision = previewRevision
-  const fresh = await getDownloadInfo(candidate.id, log, signal, candidate)
+  let fresh: DownloadInfo
+  try {
+    fresh = await getDownloadInfo(candidate.id, log, signal, candidate)
+  } catch (error) {
+    signal?.throwIfAborted()
+    if (
+      revision === previewRevision &&
+      error instanceof UpdateTransportError &&
+      error.status === ActivationCandidateChanged.httpStatus
+    ) {
+      const validated = validatedPreviewCandidates.get(candidate.id)
+      if (validated && samePreviewArtifact(validated, candidate))
+        validatedPreviewCandidates.delete(candidate.id)
+      throw new ActivationCandidateChanged(
+        'preview candidate eligibility changed before activation',
+        { cause: error }
+      )
+    }
+    throw error
+  }
   if (revision !== previewRevision || !samePreviewArtifact(candidate, fresh))
     throw new Error('Preview candidate changed during validation')
   validatedPreviewCandidates.set(candidate.id, structuredClone(fresh))
@@ -524,7 +544,7 @@ function candidateStateDirectory(): string {
 const PREPARATION_STATE_FILE = 'preparation.json'
 const REJECTED_STATE_FILE = 'rejected.json'
 const REJECTED_STATE_LOCK = 'rejected.lock'
-const REJECTED_STATE_LIMIT = 4096
+const REJECTED_STATE_LIMIT = 1024 * 1024
 
 function rejectedUpdatePath(): string {
   const directory = updateStateDirectory()
@@ -534,21 +554,59 @@ function rejectedUpdatePath(): string {
     : join(directory, REJECTED_STATE_FILE)
 }
 
-function readRejectedUpdate(path = rejectedUpdatePath()): { id: string; revision: string } | null {
+interface RejectedUpdate {
+  id: string
+  sha512?: string
+  revision: string
+}
+
+function matchesRejectedUpdate(record: RejectedUpdate, candidate: LatestVersionMeta): boolean {
+  return (
+    record.id === candidate.id &&
+    (!record.sha512 || record.sha512 === candidate.sha512.toLowerCase())
+  )
+}
+
+function readRejectedUpdate(path = rejectedUpdatePath()): RejectedUpdate[] {
   try {
-    const record = JSON.parse(readRecord(path, REJECTED_STATE_LIMIT).toString('utf8'))
+    const stored = JSON.parse(readRecord(path, REJECTED_STATE_LIMIT).toString('utf8'))
+    // Older installations stored a single release ID without an artifact digest.
+    const records = Array.isArray(stored) ? stored : [stored]
     if (
-      typeof record.id !== 'string' ||
-      !record.id ||
-      typeof record.revision !== 'string' ||
-      !record.revision
+      !records.length ||
+      !records.every(
+        (record) =>
+          record &&
+          typeof record.id === 'string' &&
+          record.id &&
+          typeof record.revision === 'string' &&
+          record.revision &&
+          (record.sha512 === undefined ||
+            (typeof record.sha512 === 'string' && /^[a-f0-9]{128}$/.test(record.sha512)))
+      )
     )
       throw new Error('Invalid rejected update record')
-    return record
+    return records
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
     throw error
   }
+}
+
+function writeRejectedUpdates(path: string, records: RejectedUpdate[]): void {
+  if (!records.length) {
+    rmSync(path)
+    return
+  }
+  // A single rejection remains readable by old clients; multiple rejections must fail closed there.
+  const value = records.length === 1 ? records[0] : records
+  if (Buffer.byteLength(JSON.stringify(value)) + 1 > REJECTED_STATE_LIMIT)
+    throw new Error('Update rejection record exceeds its size limit')
+  writeJson(path, value)
+}
+
+export function isUpdateRejected(candidate: LatestVersionMeta): boolean {
+  return readRejectedUpdate().some((record) => matchesRejectedUpdate(record, candidate))
 }
 
 function withRejectedRecordLock(path: string, mutate: () => void): void {
@@ -560,14 +618,33 @@ function withRejectedRecordLock(path: string, mutate: () => void): void {
   }
 }
 
-async function persistRejectedUpdate(candidate: LatestVersionMeta): Promise<void> {
+async function persistRejectedUpdate(
+  candidate: LatestVersionMeta,
+  cleanup?: () => void
+): Promise<void> {
   const path = rejectedUpdatePath()
-  await retryUpdate(async () => {
+  const failed = await retryUpdate(async () => {
+    let acquired = false
     try {
-      withRejectedRecordLock(path, () =>
-        writeJson(path, { id: candidate.id, revision: randomUUID() })
-      )
+      withRejectedRecordLock(path, () => {
+        acquired = true
+        const records = readRejectedUpdate(path)
+        const previous = records.find((record) => matchesRejectedUpdate(record, candidate))
+        // Preserve the broader scope of a legacy rejection until online revalidation.
+        const rejected = previous ?? { id: candidate.id, sha512: candidate.sha512.toLowerCase() }
+        const next = [
+          ...records.filter((record) => record !== previous),
+          { ...rejected, revision: randomUUID() },
+        ]
+        writeRejectedUpdates(path, next)
+        const validated = validatedPreviewCandidates.get(candidate.id)
+        if (validated && samePreviewArtifact(validated, candidate))
+          validatedPreviewCandidates.delete(candidate.id)
+        cleanup?.()
+      })
     } catch (error) {
+      // Once mutation starts, a write or release failure can have an uncertain outcome.
+      if (acquired) return { error }
       if ((error as NodeJS.ErrnoException).code === 'ERR_LEASE_BUSY')
         throw Object.assign(new Error('Update rejection record is busy', { cause: error }), {
           code: 'EBUSY',
@@ -575,7 +652,7 @@ async function persistRejectedUpdate(candidate: LatestVersionMeta): Promise<void
       throw error
     }
   })
-  validatedPreviewCandidates.delete(candidate.id)
+  if (failed) throw failed.error
 }
 
 /** Persist revocation before cleanup so a crash cannot restore installation readiness. */
@@ -583,12 +660,17 @@ export async function discardRejectedUpdate(
   candidate: LatestVersionMeta,
   log: LogSink
 ): Promise<void> {
-  await persistRejectedUpdate(candidate)
-  const staged = readReadyState()
-  if (staged?.meta.id === candidate.id) dropStagedUpdate(staged, log)
-  const checkpoint = readPreparationCheckpoint()
-  if (checkpoint?.desiredRelease.id === candidate.id)
-    rmSync(join(candidateStateDirectory(), PREPARATION_STATE_FILE), { force: true })
+  await persistRejectedUpdate(candidate, () => {
+    // Native recovery may still need this archive to identify the owner of the prepared request.
+    const nativeOwner =
+      process.platform === MACOS_PLATFORM &&
+      (macHandoffCommitted() || readSquirrelHandoff(squirrelHandoffPath()) !== null)
+    const staged = nativeOwner ? null : readStagedRecord()
+    if (staged && samePreviewArtifact(staged.meta, candidate)) dropStagedUpdate(staged, log)
+    const checkpoint = readPreparationCheckpoint()
+    if (checkpoint && samePreviewArtifact(checkpoint.desiredRelease, candidate))
+      rmSync(join(candidateStateDirectory(), PREPARATION_STATE_FILE), { force: true })
+  })
   logUpdateEvent(log, { phase: 'activation', event: 'candidate-revoked', updateId: candidate.id })
 }
 
@@ -637,18 +719,26 @@ export async function checkForUpdate(
   // A publication response alone cannot undo an activation rejection. Revalidate
   // that same candidate online; this short-lived grant is never reused for installation.
   const rejectedPath = rejectedUpdatePath()
-  const rejected = readRejectedUpdate(rejectedPath)
-  if (result.latest && rejected?.id === result.latest.id) {
+  const candidate = result.latest
+  const rejections = readRejectedUpdate(rejectedPath)
+  const rejected =
+    candidate && rejections.find((record) => matchesRejectedUpdate(record, candidate))
+  if (rejected && candidate) {
     const assertValid = await authorizeActivation(
-      result.latest,
+      candidate,
       log,
       signal ?? new AbortController().signal
     )
     withRejectedRecordLock(rejectedPath, () => {
       assertValid()
-      if (readRejectedUpdate(rejectedPath)?.revision !== rejected.revision)
+      const records = readRejectedUpdate(rejectedPath)
+      const current = records.find((record) => matchesRejectedUpdate(record, candidate))
+      if (current?.revision !== rejected.revision)
         throw new ActivationCandidateChanged('candidate rejection changed during revalidation')
-      rmSync(rejectedPath)
+      writeRejectedUpdates(
+        rejectedPath,
+        records.filter((record) => record !== current)
+      )
     })
   }
   return policy ? { ...result, previewRevision: revision } : result
@@ -2062,10 +2152,23 @@ export function onActiveMacUpdateFailure(listener: () => void): void {
   activeMacFailure = listener
 }
 
+/** Prove ownership of a prepared request independently of its current online eligibility. */
+export function readRetainedMacPreparation(expected?: LatestVersionMeta): ReadyState | null {
+  if (!macHandoffReady() || squirrel?.installationRequested) return null
+  const staged = readStagedRecord()
+  try {
+    return staged &&
+      macArchiveReady(staged, expected ?? staged.meta) &&
+      macNativePreparationMatches(staged)
+      ? staged
+      : null
+  } catch {
+    return null
+  }
+}
+
 export function canPrepareMacSuccessor(): boolean {
-  if (!macHandoffReady() || !macLaunchObserver?.prepareSuccessor) return false
-  const ready = readReadyState()
-  return !!ready && macPreparationReady(ready.meta)
+  return !!macLaunchObserver?.prepareSuccessor && readRetainedMacPreparation() !== null
 }
 
 /** Keep the currently installable request selected until the successor has its own native receipt. */
@@ -2077,13 +2180,12 @@ export async function prepareMacSuccessor(
   canPromote: () => boolean
 ): Promise<StartUpdateResult> {
   const active = squirrel
-  const retained = readReadyState()
+  const retained = readRetainedMacPreparation()
   if (
     successorPreparing ||
     !active ||
     !retained ||
     !macLaunchObserver?.prepareSuccessor ||
-    !macPreparationReady(retained.meta) ||
     !canPrepareMacUpdateWithoutInteraction() ||
     isNewerRelease(
       { version: retained.meta.version, buildNumber: retained.meta.build_number },
@@ -2103,7 +2205,7 @@ export async function prepareMacSuccessor(
       !canPromote() ||
       squirrel !== active ||
       canonical !== squirrelHandoffPath() ||
-      !macPreparationReady(retained.meta)
+      !readRetainedMacPreparation(retained.meta)
     )
       throw new Error('Active macOS installation changed during successor preparation')
   }
@@ -2238,6 +2340,7 @@ export async function prepareMacSuccessor(
     return { ok: true, mode: 'auto' }
   } catch (error) {
     logUpdateLine(log, `[update] successor preparation failed: ${String(error)}\n`)
+    if (error instanceof ActivationCandidateChanged) return await revokeMacCandidate(candidate, log)
     if (signal.aborted) return { ok: false, cancelled: true }
     if (error instanceof SquirrelSourceVerificationRetry)
       return { ok: false, errorFallback: 'install_notarization_indeterminate' }
@@ -2405,12 +2508,13 @@ export function startMacDeferredCleanup(log: LogSink): void {
   })
 }
 
-export function macHandoffRetryable(error: unknown): boolean {
+export function macHandoffRetryable(error: unknown, candidate: LatestVersionMeta): boolean {
   return (
     macHandoffReady() &&
     (error instanceof ActivationExpired ||
       (error as NodeJS.ErrnoException | undefined)?.code === 'ENOSPC' ||
-      transientUpdateFailure(error))
+      transientUpdateFailure(error)) &&
+    macPreparationReady(candidate)
   )
 }
 
@@ -2568,13 +2672,12 @@ function selectedReadyAlternate(): boolean {
  * 暂存包必须还在磁盘上且大小与发布元数据一致 —— 系统会清理 temp 目录，用户也可能
  * 手删，少了这道校验就会报一个假的「已就绪」，等用户点重启才失败。
  */
-export function readReadyState(): ReadyState | null {
+function readStagedRecord(): ReadyState | null {
   try {
     const value = JSON.parse(
       readFileSync(readyStatePath(selectedReadyAlternate()), 'utf8')
     ) as ReadyState
     const meta = value.meta
-    if (meta && readRejectedUpdate()?.id === meta.id) return null
     if (typeof value.path !== 'string' || !meta || typeof meta.sha512 !== 'string') return null
     const zip = meta.artifact_kind === MACOS_UPDATE_ZIP
     if (meta.artifact_kind !== undefined && (process.platform !== MACOS_PLATFORM || !zip))
@@ -2600,6 +2703,15 @@ export function readReadyState(): ReadyState | null {
         return null
     }
     return value
+  } catch {
+    return null
+  }
+}
+
+export function readReadyState(): ReadyState | null {
+  const staged = readStagedRecord()
+  try {
+    return staged && !isUpdateRejected(staged.meta) ? staged : null
   } catch {
     return null
   }
@@ -2737,7 +2849,7 @@ async function discardPreparedApplications(
   active?: ReadyState
 ): Promise<void> {
   if (process.platform !== MACOS_PLATFORM) return
-  if (macHandoffCommitted() && !(active && macPreparationReady(active.meta)))
+  if (macHandoffCommitted() && !(active && readRetainedMacPreparation(active.meta)))
     throw new Error('Squirrel handoff requires recovery')
   for (const entry of readdirSync(updateCacheDir(), { withFileTypes: true })) {
     if (!entry.isDirectory() || updateArtifactKind(entry.name) !== 'prepared') continue
@@ -2773,12 +2885,16 @@ export async function stageUpdate(
   handoff?: MacPreparationHandoff
 ): Promise<StageUpdateResult> {
   const previousPreparation = macPrepared
-  const previousReady = process.platform === MACOS_PLATFORM ? readReadyState() : null
-  if (previousReady && macArchiveReady(previousReady, candidate))
+  const previousReady = retained
+    ? readRetainedMacPreparation(retained.meta)
+    : process.platform === MACOS_PLATFORM
+      ? readReadyState()
+      : null
+  if (!retained && previousReady && macArchiveReady(previousReady, candidate))
     return { ok: true, ready: previousReady }
   try {
     // Only the preparation owner calls this after its previous worker has drained.
-    if (macHandoffCommitted() && !(retained && macPreparationReady(retained.meta)))
+    if (retained ? !previousReady : macHandoffCommitted())
       return {
         ok: false,
         errorFallback: 'activation_recovery_required',
@@ -3592,7 +3708,26 @@ export async function installStagedUpdate(
 export function initialUpdateSnapshot(log: LogSink, startup?: MacStartupAdmission): UpdateSnapshot {
   if (process.platform === MACOS_PLATFORM && app.isPackaged) {
     try {
-      readAdmittedMacHandoff(log, startup)
+      const handoff = readAdmittedMacHandoff(log, startup)
+      if (handoff && startup?.admission === 'failed' && startup.preparationFinished) {
+        // A confirmed cancellation releases the native handoff, not a prior online rejection.
+        const staged = readStagedRecord()
+        const matches =
+          staged?.meta.id === handoff.candidate &&
+          staged.meta.version === handoff.version &&
+          staged.meta.build_number === handoff.buildNumber
+        const recovery = decideUpdateRecovery(
+          'available',
+          matches && isUpdateRejected(staged.meta) ? 'rejected' : 'unrejected'
+        )
+        if (recovery.action === 'check')
+          return {
+            phase: 'failed',
+            currentVersion: app.getVersion(),
+            errorOrigin: 'check',
+            errorFallback: recovery.errorFallback,
+          }
+      }
       if (startup?.admission === 'failed' && !startup.preparationFinished)
         return {
           phase: 'failed',

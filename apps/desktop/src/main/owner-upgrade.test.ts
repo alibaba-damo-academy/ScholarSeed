@@ -25,6 +25,7 @@ const names = new Set([
   'getPreviewUpdatePolicy',
   'writePreviewUpdatePolicy',
   'currentPreviewContext',
+  'matchesRejectedUpdate',
   'readRejectedUpdate',
   'rejectedUpdatePath',
   'candidateStateDirectory',

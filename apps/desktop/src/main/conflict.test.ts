@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { createRequire } from 'node:module'
@@ -10,6 +10,8 @@ import test from 'node:test'
 import ts from 'typescript'
 import { ActivationCandidateChanged } from './update-authorization.ts'
 import { retryUpdate } from './retry.ts'
+import { decideUpdateRecovery } from './recovery.ts'
+import { samePreviewArtifact } from './preview.ts'
 import { UpdatePreparation } from './preparation.ts'
 import { acquireDirectoryWriter } from './writer.ts'
 import type { LatestVersionMeta, UpdateSnapshot } from '../updates.ts'
@@ -19,6 +21,7 @@ interface RejectedFixtureExports {
   read: () => { id: string; revision: string } | null
   discardRejectedUpdate: typeof Updater.discardRejectedUpdate
   checkForUpdate: typeof Updater.checkForUpdate
+  isUpdateRejected: typeof Updater.isUpdateRejected
 }
 
 // Real production functions at controlled native boundaries; not signed-package acceptance.
@@ -43,6 +46,7 @@ const candidate = {
   id: 'withdrawn',
   version: '0.2.0',
   build_number: '202610211636',
+  sha512: 'a'.repeat(128),
 } as LatestVersionMeta
 
 for (const outcome of ['conflict', 'offline', 'cancelled'] as const)
@@ -154,7 +158,7 @@ test('restart does not promote a disk candidate to ready before a fresh online c
 })
 
 function diskHarness(t: test.TestContext) {
-  const root = mkdtempSync(join(tmpdir(), 'conflict-'))
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'conflict-')))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   let locked = false
   const context = {
@@ -165,6 +169,13 @@ function diskHarness(t: test.TestContext) {
     writeJson,
     randomUUID,
     retryUpdate,
+    samePreviewArtifact,
+    Buffer,
+    process: { platform: 'darwin' },
+    MACOS_PLATFORM: 'darwin',
+    macHandoffCommitted: () => false,
+    squirrelHandoffPath: () => 'unused',
+    readSquirrelHandoff: (): { state: string } | null => null,
     readRecord,
     updateStateDirectory: () => root,
     previewUpdatesEnabled: () => false,
@@ -187,7 +198,7 @@ function diskHarness(t: test.TestContext) {
     }),
     PREPARATION_STATE_FILE: 'preparation.json',
     validatedPreviewCandidates: new Map([[candidate.id, candidate]]),
-    readReadyState: () => ({ meta: candidate }),
+    readStagedRecord: () => ({ meta: candidate }),
     dropStagedUpdate: () => rmSync(join(root, 'ready.json')),
     readPreparationCheckpoint: () => ({ desiredRelease: candidate }),
     logUpdateEvent: () => {},
@@ -196,10 +207,13 @@ function diskHarness(t: test.TestContext) {
     functions([
       'discardRejectedUpdate',
       'persistRejectedUpdate',
+      'writeRejectedUpdates',
+      'matchesRejectedUpdate',
+      'isUpdateRejected',
       'readRejectedUpdate',
       'rejectedUpdatePath',
       'withRejectedRecordLock',
-    ]) + '\nexports.read = readRejectedUpdate;',
+    ]) + '\nexports.read = () => readRejectedUpdate()[0];',
     context
   )
   writeFileSync(join(root, 'ready.json'), 'staged')
@@ -238,6 +252,8 @@ test('a new rejection saved while a grant is in flight survives the old grant', 
   const api = runInNewContext(
     functions([
       'checkForUpdate',
+      'writeRejectedUpdates',
+      'matchesRejectedUpdate',
       'readRejectedUpdate',
       'rejectedUpdatePath',
       'withRejectedRecordLock',
@@ -281,6 +297,51 @@ test('a new rejection waits for an in-progress clear before cleaning up', async 
   assert.equal(existsSync(join(root, 'ready.json')), false)
 })
 
+test('rejection uses one lease and leaves a reauthorized ready file intact after release', async (t) => {
+  const { root, context, locked } = diskHarness(t)
+  const writer = context.desktopDirectoryWriter
+  const drop = context.dropStagedUpdate
+  const readyPath = join(root, 'ready.json')
+  let lockedOnce = false
+  context.dropStagedUpdate = () => {
+    assert.equal(locked(), true)
+    assert.equal(context.exports.isUpdateRejected(candidate), true)
+    drop()
+  }
+  context.desktopDirectoryWriter = () => ({
+    ...writer(),
+    withRecordLock: (name, action) => {
+      if (lockedOnce)
+        throw Object.assign(new Error('another writer owns the lock'), { code: 'ERR_LEASE_BUSY' })
+      lockedOnce = true
+      writer().withRecordLock(name, action)
+      // A competing reauthorization takes the released lock and prepares its own copy.
+      rmSync(join(root, 'rejected.json'))
+      writeFileSync(readyPath, 'reauthorized')
+    },
+  })
+  await context.exports.discardRejectedUpdate(candidate, () => {})
+  assert.equal(readFileSync(readyPath, 'utf8'), 'reauthorized')
+})
+
+test('a failed rejection write blocks recovery and leaves preparation untouched', async (t) => {
+  const { root, context } = diskHarness(t)
+  let writes = 0
+  context.writeJson = () => {
+    writes++
+    throw Object.assign(new Error('rejection disk busy'), { code: 'EBUSY' })
+  }
+  const revoke = runInNewContext(functions(['revokeMacCandidate']) + '\nrevokeMacCandidate', {
+    discardRejectedUpdate: context.exports.discardRejectedUpdate,
+  })
+  const result = await revoke(candidate, () => {})
+  assert.equal(result.errorFallback, 'activation_recovery_required')
+  assert.equal(writes, 1)
+  assert.equal(existsSync(join(root, 'rejected.json')), false)
+  assert.equal(readFileSync(join(root, 'ready.json'), 'utf8'), 'staged')
+  assert.equal(readFileSync(join(root, 'preparation.json'), 'utf8'), 'checkpoint')
+})
+
 const nativeLibrary = process.env.SCHOLARSEED_LEASE_LIBRARY
 test(
   'rejection persists after a competing native writer clears the old record',
@@ -288,7 +349,7 @@ test(
   async (t) => {
     const { root, context } = diskHarness(t)
     const native = createRequire(import.meta.url)(nativeLibrary!)
-    const coordinator = mkdtempSync(join(tmpdir(), 'rejection-coordinator-'))
+    const coordinator = realpathSync.native(mkdtempSync(join(tmpdir(), 'rejection-coordinator-')))
     t.after(() => rmSync(coordinator, { recursive: true, force: true }))
     context.desktopDirectoryWriter = () => acquireDirectoryWriter(native, coordinator, root)
     const path = join(root, 'rejected.json')
@@ -321,10 +382,77 @@ test('revocation persists before cleanup and survives a new process with unrelat
   const restarted = { ...context, exports: {} as Record<string, () => { id: string }> }
   runInNewContext(
     functions(['readRejectedUpdate', 'rejectedUpdatePath']) +
-      '\nexports.read = readRejectedUpdate;',
+      '\nexports.read = () => readRejectedUpdate()[0];',
     restarted
   )
   assert.equal(restarted.exports.read().id, candidate.id)
+})
+
+test('rejected owner and successor survive restart and reauthorize independently', async (t) => {
+  const { root, context, locked } = diskHarness(t)
+  const successor = { ...candidate, sha512: 'b'.repeat(128) }
+  const unrelated = { ...candidate, id: 'different-release' }
+  context.readSquirrelHandoff = () => ({ state: 'downloaded' })
+  const diskRecord = () => JSON.parse(readFileSync(join(root, 'rejected.json'), 'utf8'))
+  await context.exports.discardRejectedUpdate(successor, () => {})
+  assert.equal(diskRecord().id, successor.id)
+  assert.equal(diskRecord().sha512, successor.sha512)
+  assert.equal(existsSync(join(root, 'preparation.json')), true)
+  await context.exports.discardRejectedUpdate(candidate, () => {})
+  assert.equal(Array.isArray(diskRecord()), true)
+  assert.equal(existsSync(join(root, 'preparation.json')), false)
+  assert.equal(existsSync(join(root, 'ready.json')), true)
+
+  let permitted = false
+  const restarted = {
+    ...context,
+    exports: {} as RejectedFixtureExports,
+    validatedPreviewCandidates: new Map(),
+    archType: () => 'darwin-arm64',
+    resolveDesktopConfig: () => ({ baseUrl: 'https://example.test' }),
+    app: { getVersion: () => '0.1.0' },
+    previewRevision: 0,
+    buildUpdateCheckUrl: () => 'https://example.test/check',
+    URL,
+    AbortController,
+    ActivationCandidateChanged,
+    getJson: async () => ({ has_update: true, latest: successor }),
+    parseUpdateCheckResult: (value: unknown) => value,
+    monotonicUpdateResult: (_version: unknown, _config: unknown, value: unknown) => value,
+    authorizeActivation: async (selected: LatestVersionMeta) => {
+      assert.equal(selected.sha512, successor.sha512)
+      if (!permitted) throw new ActivationCandidateChanged('preview eligibility denied')
+      return () => assert.equal(locked(), true)
+    },
+  }
+  runInNewContext(
+    functions([
+      'checkForUpdate',
+      'writeRejectedUpdates',
+      'isUpdateRejected',
+      'readRejectedUpdate',
+      'matchesRejectedUpdate',
+      'rejectedUpdatePath',
+      'withRejectedRecordLock',
+    ]),
+    restarted
+  )
+  assert.equal(restarted.exports.isUpdateRejected(unrelated), false)
+  for (let retry = 0; retry < 4; retry++) {
+    await assert.rejects(
+      restarted.exports.checkForUpdate(() => {}),
+      ActivationCandidateChanged
+    )
+    assert.equal(restarted.exports.isUpdateRejected(candidate), true)
+    assert.equal(restarted.exports.isUpdateRejected(successor), true)
+  }
+  permitted = true
+  assert.equal((await restarted.exports.checkForUpdate(() => {})).latest?.sha512, successor.sha512)
+  assert.equal(restarted.exports.isUpdateRejected(successor), false)
+  assert.equal(restarted.exports.isUpdateRejected(candidate), true)
+  assert.equal(diskRecord().id, candidate.id)
+  assert.equal(diskRecord().sha512, candidate.sha512)
+  assert.equal(typeof diskRecord().revision, 'string')
 })
 
 test('cleanup failure retains durable rejection and damaged records fail closed', async (t) => {
@@ -381,7 +509,13 @@ for (const outcome of [
       },
     }
     runInNewContext(
-      functions(['checkForUpdate', 'readRejectedUpdate', 'rejectedUpdatePath']),
+      functions([
+        'checkForUpdate',
+        'writeRejectedUpdates',
+        'matchesRejectedUpdate',
+        'readRejectedUpdate',
+        'rejectedUpdatePath',
+      ]),
       checks
     )
     if (outcome === 'conflict' || outcome === 'offline' || outcome === 'raced') {
@@ -420,6 +554,7 @@ test('conflict recovery clears the claimed preparation before requesting a fresh
     (node) => ts.isFunctionDeclaration(node) && node.name?.text === 'recoverUpdateConflict'
   )!
   const context = {
+    decideUpdateRecovery,
     updateChecks: { invalidate: () => {} },
     updatePreparation: preparation,
     updater: { macHandoffCommitted: () => false },

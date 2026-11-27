@@ -24,9 +24,8 @@ import {
   squirrelHelpersAbsent,
   squirrelLaunchSuperseded,
   legacySquirrelPublisherAbsent,
-  squirrelPreparedDevice,
 } from './squirrelstartup.ts'
-import type { SquirrelHandoff } from './squirrel.ts'
+import { squirrelPreparedDevice, type SquirrelHandoff } from './squirrel.ts'
 
 const now = 1_800_000_000_000
 
