@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { readRecord } from './journal.ts'
+import type { readRecord } from './journal.ts'
+import { recordVersion } from './journal.ts'
 import type { LatestVersionMeta } from '../updates.ts'
 
 const MAX_RECORDS = 32
@@ -9,6 +9,7 @@ export const MAX_BYTES = 16 * 1024
 const LEGACY_MAX_BYTES = 1024 * 1024
 const LEGACY_READER_LIMIT = 4096
 const HISTORY_FILE = 'rejections.json'
+const PENDING_FILE = 'rejections.pending.json'
 export const HISTORY_LIMIT = MAX_BYTES + 1024
 const DIGEST = /^[0-9a-f]{128}$/
 const HASH = /^[0-9a-f]{64}$/
@@ -29,6 +30,8 @@ interface Revalidation {
 
 export type State = Rejection[] | Revalidation
 
+class InvalidRejectionRecord extends Error {}
+
 function requireRevalidation(revision: string): Revalidation {
   return { schema: 2, revision, allowed: [] }
 }
@@ -47,7 +50,7 @@ function decode(value: unknown): State {
       stored.allowed.every((key: unknown) => typeof key === 'string' && HASH.test(key))
     )
       return stored as Revalidation
-    throw new Error('Invalid rejected update record')
+    throw new InvalidRejectionRecord('Invalid rejected update record')
   }
   const records = decodeLegacy(value)
   if (records.length > MAX_RECORDS) return requireRevalidation(fingerprint(records))
@@ -75,7 +78,7 @@ function decodeLegacy(value: unknown): Rejection[] {
             record.allowed.every((key: unknown) => typeof key === 'string' && DIGEST.test(key))))
     )
   )
-    throw new Error('Invalid rejected update record')
+    throw new InvalidRejectionRecord('Invalid rejected update record')
   return records
 }
 
@@ -83,22 +86,23 @@ function decodeLegacy(value: unknown): Rejection[] {
 // Keep only a verified deny-by-default snapshot; never cache positive authorization.
 let legacySnapshot: { path: string; stamp: string; state: Revalidation } | undefined
 
-function readOversizedLegacy(path: string): Revalidation {
-  const stamp = () => {
-    const file = statSync(path, { bigint: true })
-    if (!file.isFile() || file.size <= MAX_BYTES || file.size > LEGACY_MAX_BYTES)
-      throw new Error('Invalid or oversized rejected update record')
-    return `${file.dev}:${file.ino}:${file.size}:${file.ctimeNs}:${file.mtimeNs}`
+function readOversizedLegacy(path: string, read: typeof readRecord): Revalidation {
+  const { size, stamp } = recordVersion(path)
+  if (size <= MAX_BYTES) throw new Error('Rejected update record changed during migration')
+  if (legacySnapshot?.path === path && legacySnapshot.stamp === stamp) return legacySnapshot.state
+  const hash = createHash('sha256').update(stamp)
+  // Beyond the legacy writer's own ceiling, deny everything without allocating the file.
+  if (size <= LEGACY_MAX_BYTES) {
+    const bytes = read(path, LEGACY_MAX_BYTES, true)
+    const value = JSON.parse(bytes.toString('utf8'))
+    if (value?.schema !== undefined) throw new Error('Invalid legacy update rejection record')
+    if (!Array.isArray(value) || value.length) decodeLegacy(value)
+    hash.update(bytes)
   }
-  const before = stamp()
-  if (legacySnapshot?.path === path && legacySnapshot.stamp === before) return legacySnapshot.state
-  const bytes = readRecord(path, LEGACY_MAX_BYTES)
-  const value = JSON.parse(bytes.toString('utf8'))
-  if (value?.schema !== undefined) throw new Error('Invalid legacy update rejection record')
-  decodeLegacy(value)
-  if (stamp() !== before) throw new Error('Rejected update record changed during migration')
-  const state = requireRevalidation(createHash('sha256').update(before).update(bytes).digest('hex'))
-  legacySnapshot = { path, stamp: before, state }
+  if (recordVersion(path).stamp !== stamp)
+    throw new Error('Rejected update record changed during migration')
+  const state = requireRevalidation(hash.digest('hex'))
+  legacySnapshot = { path, stamp, state }
   return state
 }
 
@@ -170,7 +174,7 @@ function fingerprint(value: unknown): string {
 
 function optionalBytes(path: string, limit: number, read: typeof readRecord): Buffer | null {
   try {
-    return read(path, limit)
+    return read(path, limit, true)
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
     throw error
@@ -180,10 +184,15 @@ function optionalBytes(path: string, limit: number, read: typeof readRecord): Bu
 function legacyState(path: string, read: typeof readRecord): State {
   try {
     const bytes = optionalBytes(path, MAX_BYTES, read)
-    return bytes ? decode(JSON.parse(bytes.toString('utf8'))) : []
+    if (!bytes) return []
+    const value = JSON.parse(bytes.toString('utf8'))
+    // The legacy writer removed an empty list. An on-disk [] cannot clear revocations.
+    if (Array.isArray(value) && !value.length)
+      return requireRevalidation(fingerprint(recordVersion(path).stamp))
+    return decode(value)
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ERR_RECORD_TOO_LARGE')
-      return readOversizedLegacy(path)
+      return readOversizedLegacy(path, read)
     throw error
   }
 }
@@ -192,42 +201,151 @@ export function historyPath(path: string): string {
   return join(dirname(path), HISTORY_FILE)
 }
 
+export function pendingPath(path: string): string {
+  return join(dirname(path), PENDING_FILE)
+}
+
+type Marker = Rejection | Revalidation
+
+function markerState(marker?: Marker): State {
+  if (!marker) return []
+  return 'id' in marker ? [marker] : marker
+}
+
+function compatibilityMarker(record: Rejection): Marker {
+  const { id, revision, sha512 } = record
+  const marker = { id, revision, ...(sha512 ? { sha512 } : {}) }
+  // The old reader refuses a compact denial if the release ID cannot fit in its slot.
+  if (Buffer.byteLength(JSON.stringify(marker)) + 1 > LEGACY_READER_LIMIT)
+    return requireRevalidation(fingerprint(revision))
+  return marker
+}
+
+function projectsRevocation(state: State, marker: Marker): boolean {
+  if (Array.isArray(state)) {
+    const last = state.at(-1)
+    return !!last && fingerprint(compatibilityMarker(last)) === fingerprint(marker)
+  }
+  if (!('id' in marker)) return marker.revision === fingerprint(state.revision)
+  return (
+    marker.revision === state.revision &&
+    !!marker.sha512 &&
+    !state.allowed.includes(artifactKey({ id: marker.id, sha512: marker.sha512 }))
+  )
+}
+
 // The old updater owns one {id, revision} slot. Its writes and removals must
 // never erase the modern updater's independent candidate history. The two
 // fingerprints recognize either side of an interrupted compatibility write.
+interface History {
+  schema: 1
+  previous: string
+  projected: string
+  state: State
+  marker?: Marker
+}
+
 interface Snapshot {
   state: State
-  imported?: { schema: 1; previous: string; projected: string; state: State }
+  imported?: History
+  pending?: boolean
+  restoreMarker?: Marker
 }
 
 function imported(state: State, identity: string): Snapshot {
   return { state, imported: { schema: 1, previous: identity, projected: identity, state } }
 }
 
-export function load(path: string, read: typeof readRecord): Snapshot {
-  const bytes = optionalBytes(historyPath(path), HISTORY_LIMIT, read)
-  const legacy = legacyState(path, read)
-  if (!bytes)
-    return Array.isArray(legacy) && !legacy.length
-      ? { state: legacy }
-      : imported(legacy, fingerprint(legacy))
-  const disk = JSON.parse(bytes.toString('utf8'))
-  if (
-    disk?.schema !== 1 ||
-    typeof disk.previous !== 'string' ||
-    !HASH.test(disk.previous) ||
-    typeof disk.projected !== 'string' ||
-    !HASH.test(disk.projected)
-  )
-    throw new Error('Invalid rejection history')
-  const state: State = Array.isArray(disk.state) && !disk.state.length ? [] : decode(disk.state)
+// A compatibility slot can convey revocations, but only the modern history retains grants.
+function initialImport(legacy: State): Snapshot {
+  if (Array.isArray(legacy) && !legacy.length) return { state: [] }
   const identity = fingerprint(legacy)
+  const state = Array.isArray(legacy)
+    ? legacy.map(({ id, revision, sha512 }) => ({ id, revision, sha512 }))
+    : requireRevalidation(identity)
+  return imported(state, identity)
+}
+
+function readHistory(
+  path: string,
+  read: typeof readRecord,
+  pending = false
+): History | Revalidation | undefined {
+  let bytes: Buffer | null
+  try {
+    bytes = optionalBytes(path, pending ? HISTORY_LIMIT + LEGACY_READER_LIMIT : HISTORY_LIMIT, read)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ERR_RECORD_TOO_LARGE') throw error
+    return requireRevalidation(fingerprint(recordVersion(path).stamp))
+  }
+  if (!bytes) return undefined
+  try {
+    const disk = JSON.parse(bytes.toString('utf8'))
+    if (
+      disk?.schema !== 1 ||
+      typeof disk.previous !== 'string' ||
+      !HASH.test(disk.previous) ||
+      typeof disk.projected !== 'string' ||
+      !HASH.test(disk.projected)
+    )
+      throw new InvalidRejectionRecord('Invalid rejection history')
+    const state = Array.isArray(disk.state) && !disk.state.length ? [] : decode(disk.state)
+    if (pending) {
+      const marker = disk.marker
+      const projected = decode(marker)
+      if (
+        Array.isArray(marker) ||
+        marker.allowed?.length ||
+        fingerprint(projected) !== disk.projected ||
+        !projectsRevocation(state, marker)
+      )
+        throw new InvalidRejectionRecord('Invalid pending rejection marker')
+      return { schema: 1, previous: disk.previous, projected: disk.projected, state, marker }
+    }
+    return { schema: 1, previous: disk.previous, projected: disk.projected, state }
+  } catch (error) {
+    if (!(error instanceof SyntaxError || error instanceof InvalidRejectionRecord)) throw error
+    const revision = createHash('sha256')
+      .update(recordVersion(path).stamp)
+      .update(bytes)
+      .digest('hex')
+    return requireRevalidation(revision)
+  }
+}
+
+export function load(path: string, read: typeof readRecord): Snapshot {
+  const pending = readHistory(pendingPath(path), read, true)
+  const disk = pending ?? readHistory(historyPath(path), read)
+  const legacy = legacyState(path, read)
+  if (!disk) return initialImport(legacy)
+  const identity = fingerprint(legacy)
+  // Leave damaged history untouched during probes. Either file changing fences an in-flight grant.
+  if (disk.schema === 2) {
+    const state = requireRevalidation(fingerprint([disk.revision, identity]))
+    if (!pending) return { state }
+    return {
+      state,
+      imported: { schema: 1, state, previous: identity, projected: fingerprint(state) },
+      restoreMarker: state,
+      pending: true,
+    }
+  }
+  const state = disk.state
   if (
     identity === disk.previous ||
     identity === disk.projected ||
     (Array.isArray(legacy) && !legacy.length)
-  )
-    return { state }
+  ) {
+    if (!pending) return { state }
+    // Roll forward an interrupted revocation, including when the old client removed its slot.
+    const { marker, ...history } = disk
+    return {
+      state,
+      imported: history,
+      pending: true,
+      restoreMarker: identity !== disk.projected ? marker : undefined,
+    }
+  }
   // Another version published a rejection since the last compatibility write.
   const merged = Array.isArray(legacy)
     ? legacy.reduce<State>(
@@ -235,7 +353,7 @@ export function load(path: string, read: typeof readRecord): Snapshot {
         state
       )
     : requireRevalidation(identity)
-  return imported(merged, identity)
+  return { ...imported(merged, identity), pending: !!pending }
 }
 
 export function publication(
@@ -263,18 +381,17 @@ export function publication(
         selected = last
     }
   }
-  let marker: Rejection | undefined
-  if (selected) {
-    const { id, revision, sha512 } = selected
-    marker = { id, revision, ...(sha512 ? { sha512 } : {}) }
-    if (Buffer.byteLength(JSON.stringify(marker)) + 1 > LEGACY_READER_LIMIT) marker = undefined
+  let marker: Marker | undefined
+  if (selected) marker = compatibilityMarker(selected)
+  else if (!Array.isArray(state) && !Array.isArray(legacy)) {
+    marker = requireRevalidation(state.revision)
   }
   return {
     history: {
       schema: 1,
       state,
       previous: fingerprint(legacy),
-      projected: fingerprint(marker ? [marker] : []),
+      projected: fingerprint(markerState(marker)),
     },
     marker,
   }

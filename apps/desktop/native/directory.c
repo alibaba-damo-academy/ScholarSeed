@@ -57,6 +57,9 @@ struct directory {
 static void failure(struct directory_error *error, const char *code, uint32_t system) {
   error->code = code;
   error->system = system;
+#ifndef _WIN32
+  error->identity_system = 0;
+#endif
   error->native_status = 0;
   error->permission_reason = NULL;
   error->permission_mask = 0;
@@ -77,20 +80,26 @@ static int check_volume_identity_attributes(file_handle descriptor, attrgroup_t 
   // An omitted capability report cannot confirm which object fields are unsupported.
   if (volume.length == sizeof(volume.length)) return ENOTSUP;
   if (volume.length != sizeof(volume)) return EIO;
-  *unsupported = !(volume.fields.validattr.commonattr & missing);
+  // Native support is a subset of valid support. Even an inconsistent report
+  // advertising a missing field in only one set cannot authorize a fallback.
+  *unsupported = !((volume.fields.validattr.commonattr | volume.fields.nativeattr.commonattr) & missing);
   return 0;
 }
 
 static bool persistent_file_identity(file_handle volume_handle, const struct stat *info,
                                      char identity[DIRECTORY_IDENTITY_BYTES],
                                      struct directory_error *error) {
-  attrgroup_t missing;
+  attrgroup_t missing = 0;
   int code = SSReadPersistentIdentity(volume_handle, info, identity, DIRECTORY_IDENTITY_BYTES, NULL, &missing);
   if (!code) return true;
   bool unsupported = code == ENOTSUP;
   int probe_error = missing ? check_volume_identity_attributes(volume_handle, missing, &unsupported) : 0;
-  if (probe_error) failure(error, "ERR_LEASE_NATIVE", (uint32_t)probe_error);
-  else failure(error, unsupported ? "ERR_LEASE_UNSUPPORTED" : "ERR_LEASE_NATIVE", unsupported ? 0 : (uint32_t)code);
+  if (probe_error) {
+    failure(error, "ERR_LEASE_NATIVE", (uint32_t)probe_error);
+    error->identity_system = (uint32_t)code;
+  } else {
+    failure(error, unsupported ? "ERR_LEASE_UNSUPPORTED" : "ERR_LEASE_NATIVE", unsupported ? 0 : (uint32_t)code);
+  }
   return false;
 }
 

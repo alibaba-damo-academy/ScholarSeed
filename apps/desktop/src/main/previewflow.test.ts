@@ -127,8 +127,35 @@ function harness(channel = 'preview', stored?: unknown) {
   }
   let reads = 0
   let rejectedReads = 0
-  let rejected: unknown
-  let history: unknown
+  const policyPath = join('/owned/updates', preview.PREVIEW_STATE_FILE)
+  const rejectedPath = join(
+    '/owned/updates',
+    channel === 'preview' ? 'preview' : '',
+    'rejected.json'
+  )
+  const files = new Map<string, Buffer>()
+  const missing = (path: string) => Object.assign(new Error(`Missing ${path}`), { code: 'ENOENT' })
+  if (stored !== undefined) files.set(policyPath, Buffer.from(`${JSON.stringify(stored)}\n`))
+  const storage = {
+    writeJson(path: string, value: unknown) {
+      files.set(path, Buffer.from(`${JSON.stringify(value)}\n`))
+      if (path === policyPath) writes.push(value)
+    },
+    readRecord(path: string, limit: number) {
+      if (path === policyPath) reads++
+      if (path === rejectedPath) rejectedReads++
+      const bytes = files.get(path)
+      if (!bytes) throw missing(path)
+      if (bytes.length > limit)
+        throw Object.assign(new Error('Invalid or oversized record'), {
+          code: 'ERR_RECORD_TOO_LARGE',
+        })
+      return Buffer.from(bytes)
+    },
+    rmSync(path: string, { force = false } = {}) {
+      if (!files.delete(path) && !force) throw missing(path)
+    },
+  }
   const context = {
     ...preview,
     randomUUID,
@@ -162,39 +189,7 @@ function harness(channel = 'preview', stored?: unknown) {
     updateStateDirectory: () => '/owned/updates',
     desktopDirectoryWriter: () => ({ close() {} }),
     withRejectedRecordLock: (_path: string, operation: () => void) => operation(),
-    writeJson: (path: string, value: unknown) => {
-      if (path.endsWith('rejections.json')) {
-        history = value
-        return
-      }
-      if (path.endsWith('rejected.json')) {
-        rejected = value
-        return
-      }
-      stored = value
-      writes.push(value)
-    },
-    readRecord: (path: string) => {
-      if (path.endsWith('rejections.json')) {
-        if (history !== undefined) return Buffer.from(JSON.stringify(history))
-        throw Object.assign(new Error('missing'), { code: 'ENOENT' })
-      }
-      if (path.endsWith('rejected.json')) {
-        assert.equal(
-          path,
-          channel === 'preview'
-            ? '/owned/updates/preview/rejected.json'
-            : '/owned/updates/rejected.json'
-        )
-        rejectedReads++
-        if (rejected !== undefined) return Buffer.from(JSON.stringify(rejected))
-        throw Object.assign(new Error('missing'), { code: 'ENOENT' })
-      }
-      assert.ok(path.endsWith(preview.PREVIEW_STATE_FILE))
-      reads++
-      if (stored === undefined) throw Object.assign(new Error('missing'), { code: 'ENOENT' })
-      return Buffer.from(JSON.stringify(stored))
-    },
+    ...storage,
     retryUpdate,
     ActivationCandidateChanged,
     ActivationPolicyChanged,
@@ -210,14 +205,13 @@ function harness(channel = 'preview', stored?: unknown) {
   runInNewContext(code, context)
   return {
     context,
+    storage,
     requests,
     persisted,
     writes,
     reads: () => reads,
     rejectedReads: () => rejectedReads,
-    reject: (value: unknown) => {
-      rejected = value
-    },
+    reject: (value: unknown) => context.writeJson(rejectedPath, value),
     api: context.exports,
     response: (value: unknown) => {
       response = value
@@ -408,8 +402,7 @@ test('manual preview discovery and selection bind the exact published artifact',
 test('target changes observe the scope and listings at the time the policy lock is acquired', async () => {
   const active = harness()
   const peer = harness()
-  peer.context.readRecord = active.context.readRecord
-  peer.context.writeJson = active.context.writeJson
+  Object.assign(peer.context, active.storage)
   const target = artifact('0.3.0')
   active.response({ lines: [{ line: '0.3', latest: target }] })
   const narrowBeforeNextWrite = () => {
@@ -560,7 +553,6 @@ test('a late activation POST conflict preserves admission under the current prev
   Object.assign(h.context, {
     resolveProductConfig: () => ({ updateActivationKeys: { fixture: 'key' } }),
     logUpdateLine() {},
-    rmSync: () => h.reject(undefined),
     requestActivationGrant: () =>
       new Promise((_resolve, fail) => {
         reject = fail
@@ -619,7 +611,6 @@ test('source identity changes durably consume consent and corrupt policy can be 
 test('profiles share policy generations across cancellation, ABA, old denials and final installation', async () => {
   const active = harness()
   const peer = harness()
-  const shared = active.context
   let locked = false
   const withRecordLock = (path: string, operation: () => void) => {
     assert.equal(path, '/owned/updates/preview/rejected.json')
@@ -633,8 +624,7 @@ test('profiles share policy generations across cancellation, ABA, old denials an
   }
   for (const profile of [active, peer]) {
     Object.assign(profile.context, {
-      readRecord: shared.readRecord,
-      writeJson: shared.writeJson,
+      ...active.storage,
       withRejectedRecordLock: withRecordLock,
       resolveProductConfig: () => ({ updateActivationKeys: { fixture: 'key' } }),
       logUpdateLine() {},
@@ -690,7 +680,6 @@ test('profiles share policy generations across cancellation, ABA, old denials an
   await posted
   peer.api.writePreviewUpdatePolicy({ scope: 'current-version' }, log)
   peer.api.writePreviewUpdatePolicy({ scope: 'current-line' }, log)
-  Object.assign(peer.context, { rmSync: () => active.reject(undefined) })
   await peer.api.validateListedCandidate(candidate, 'listing', log)
   reject(new ActivationCandidateChanged('old 409'))
   await assert.rejects(stale, /policy changed/i)
@@ -727,8 +716,7 @@ test('a different installed source consumes a fixed target once and both sources
   const previous = harness()
   const installed = harness()
   Object.assign(installed.context, {
-    readRecord: previous.context.readRecord,
-    writeJson: previous.context.writeJson,
+    ...previous.storage,
     app: { getVersion: () => '0.2.1' },
   })
   previous.api.writePreviewUpdatePolicy(

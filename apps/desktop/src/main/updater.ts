@@ -615,11 +615,15 @@ function rejectedUpdatePath(): string {
 function readRejectedUpdate(path = rejectedUpdatePath(), lockHeld = false): rejections.State {
   let snapshot = rejections.load(path, readRecord)
   if (!snapshot.imported) return snapshot.state
-  // Only an unfamiliar legacy marker needs the writer. Re-read under the shared
-  // lock so a concurrent admission cannot be overwritten by the earlier snapshot.
+  // Reconcile legacy writes and interrupted revocations under the writer lock.
+  // A concurrent admission must not be overwritten by an optimistic snapshot.
   const importLegacy = () => {
     if (!lockHeld) snapshot = rejections.load(path, readRecord)
-    if (snapshot.imported) writeJson(rejections.historyPath(path), snapshot.imported)
+    if (snapshot.imported) {
+      if (snapshot.restoreMarker) writeJson(path, snapshot.restoreMarker)
+      writeJson(rejections.historyPath(path), snapshot.imported)
+      if (snapshot.pending) rmSync(rejections.pendingPath(path), { force: true })
+    }
   }
   if (lockHeld) importLegacy()
   else withRejectedRecordLock(path, importLegacy)
@@ -632,6 +636,17 @@ function writeRejectedUpdates(
   rejected?: LatestVersionMeta
 ): void {
   const { history, marker } = rejections.publication(path, state, rejected, readRecord)
+  if (rejected) {
+    if (!marker) throw new Error('Missing compatibility marker for revoked update')
+    // A single-file intent retains all revocations if an older client replaces its
+    // slot after a crash. Publish the old reader's denial before committing history.
+    writeJson(rejections.pendingPath(path), { ...history, marker })
+    writeJson(path, marker)
+    writeJson(rejections.historyPath(path), history)
+    rmSync(rejections.pendingPath(path), { force: true })
+    return
+  }
+  // A grant is durable before the conservative compatibility marker is relaxed.
   writeJson(rejections.historyPath(path), history)
   if (marker) writeJson(path, marker)
   else rmSync(path, { force: true })
@@ -701,7 +716,7 @@ async function persistRejectedUpdate(
         }
         writeRejectedUpdates(
           path,
-          rejections.reject(rejections.load(path, readRecord).state, candidate),
+          rejections.reject(readRejectedUpdate(path, true), candidate),
           candidate
         )
         const validated = validatedPreviewCandidates.get(candidate.id)

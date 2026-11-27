@@ -47,10 +47,18 @@ function visit(node: ts.Node): void {
       'publishUpdateCheckResult',
       'installWindowsPreparedUpdate',
       'recoverUpdateConflict',
+      'reconcileUpdateConflict',
       'recoverWindowsInstallationBackend',
       'finishMacUpdateHandoff',
       'checkMacRestartReadiness',
     ].includes(node.name?.text ?? '')
+  )
+    declarations.push(node.getText(source))
+  if (
+    ts.isVariableStatement(node) &&
+    node.declarationList.declarations.some(
+      (entry) => entry.name.getText(source) === 'updateConflictRecovery'
+    )
   )
     declarations.push(node.getText(source))
   if (
@@ -63,7 +71,7 @@ function visit(node: ts.Node): void {
   ts.forEachChild(node, visit)
 }
 visit(source)
-assert.equal(declarations.length, 8)
+assert.equal(declarations.length, 10)
 const code = ts.transpileModule(declarations.join('\n'), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText
@@ -406,7 +414,10 @@ for (const outcome of [
         macRestartReadiness: () =>
           outcome === 'probe-unavailable' ? 'probe-unavailable' : ready ? 'ready' : 'invalid',
         macHandoffCommitted: () => false,
-        macPreparationReady: () => ready,
+        macPreparationReady: (meta: LatestVersionMeta) => {
+          assert.equal(meta, release)
+          return ready
+        },
         macPreparationRecoveryPending: () =>
           request !== undefined && outcome === 'private-copy-changed',
       },
@@ -938,7 +949,9 @@ const windowsHandoff = ts.transpileModule(
     .filter(
       (text) =>
         text.startsWith('async function installWindowsPreparedUpdate') ||
-        text.startsWith('async function recoverUpdateConflict') ||
+        text.startsWith('let updateConflictRecovery') ||
+        text.startsWith('function recoverUpdateConflict') ||
+        text.startsWith('async function reconcileUpdateConflict') ||
         text.startsWith('async function recoverWindowsInstallationBackend')
     )
     .join('\n'),
