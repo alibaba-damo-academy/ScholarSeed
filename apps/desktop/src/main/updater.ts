@@ -104,7 +104,12 @@ import {
   type SquirrelStartupStatus,
 } from './squirrelstartup.ts'
 import { retryMacCleanup } from './squirrelcleanup.ts'
-import { decideUpdateRecovery, type PreparationPublication } from './recovery.ts'
+import {
+  decideUpdateRecovery,
+  macRestartFailure,
+  type MacRestartReadiness,
+  type PreparationPublication,
+} from './recovery.ts'
 import { repairNativePaths } from './repair.ts'
 import type { Qualification } from './restoration.ts'
 import { RotatingFileLog } from './logfile'
@@ -357,7 +362,12 @@ export function getPreviewUpdatePolicy(log: LogSink): PreviewUpdatePolicy {
 }
 
 export function previewPolicyRevision(): number {
-  if (previewUpdatesEnabled(() => {})) readPreviewPolicy(() => {})
+  return previewRevision
+}
+
+// Preview callers crossing an asynchronous boundary must also observe changes made by other clients.
+export function refreshPreviewPolicyRevision(log: LogSink): number {
+  readPreviewPolicy(log)
   return previewRevision
 }
 
@@ -371,7 +381,7 @@ export function writePreviewUpdatePolicy(
   if (!previewUpdatesEnabled(log)) throw new Error('Preview update controls are unavailable')
   let policy!: PreviewUpdatePolicy
   withRejectedRecordLock(rejectedUpdatePath(), () => {
-    if (expectedRevision !== undefined && expectedRevision !== previewPolicyRevision())
+    if (expectedRevision !== undefined && expectedRevision !== refreshPreviewPolicyRevision(log))
       throw new Error('Preview policy changed before selection was restored')
     if ('scope' in change) {
       previewScope(change.scope)
@@ -397,8 +407,12 @@ export function previewCandidateAllowed(candidate: LatestVersionMeta, log: LogSi
   )
 }
 
-export function isCurrentPreviewResult(result: UpdateCheckResult): boolean {
-  return result.previewRevision === undefined || result.previewRevision === previewPolicyRevision()
+export function isCurrentPreviewResult(result: UpdateCheckResult, log: LogSink): boolean {
+  return (
+    result.previewRevision === undefined ||
+    (result.previewRevision === previewRevision &&
+      result.previewRevision === refreshPreviewPolicyRevision(log))
+  )
 }
 
 function currentPreviewContext(log: LogSink, policy = getPreviewUpdatePolicy(log)): PreviewContext {
@@ -422,7 +436,7 @@ export async function listPreviewUpdateLines(log: LogSink): Promise<PreviewUpdat
   url.searchParams.delete('target_id')
   url.searchParams.delete('target_line')
   const raw = (await getJson(url.toString(), log)) as { lines?: unknown }
-  if (revision !== previewPolicyRevision())
+  if (revision !== refreshPreviewPolicyRevision(log))
     throw new Error('Preview policy changed during discovery')
   if (!Array.isArray(raw?.lines) || raw.lines.length > 100) throw new Error('Invalid preview lines')
   const seen = new Set<string>()
@@ -468,7 +482,7 @@ export async function validatePreviewCandidate(
     throw new ActivationPolicyChanged()
   const revision = previewRevision
   const fresh = await getDownloadInfo(candidate.id, log, signal, candidate)
-  if (revision !== previewPolicyRevision()) throw new ActivationPolicyChanged()
+  if (revision !== refreshPreviewPolicyRevision(log)) throw new ActivationPolicyChanged()
   if (!samePreviewArtifact(candidate, fresh))
     throw new Error('Preview candidate changed during validation')
   validatedPreviewCandidates.set(candidate.id, structuredClone(fresh))
@@ -803,7 +817,14 @@ export async function checkForUpdate(
   const revision = previewRevision
   const url = new URL(buildUpdateCheckUrl(config, version, targetArchType, policy?.target))
   if (policy) appendPreviewContext(url, currentPreviewContext(log, policy))
-  const raw = await getJson(url.toString(), log, signal)
+  let raw: unknown
+  try {
+    raw = await getJson(url.toString(), log, signal)
+  } finally {
+    // A failed poll also belongs to the scope that started it. The UI's error handler
+    // can compare the observed revision without doing another fallible disk read.
+    if (policy) readPreviewPolicy(log)
+  }
   const result = monotonicUpdateResult(
     version,
     config,
@@ -812,7 +833,7 @@ export async function checkForUpdate(
   )
   if (policy && result.latest && !previewAllows(policy, version, config.buildNumber, result.latest))
     throw new Error('Server returned a preview candidate outside the selected range')
-  if (!policy || revision === previewPolicyRevision())
+  if (!policy || revision === previewRevision)
     await validateListedCandidate(result.latest, 'listing', log, signal)
   return policy ? { ...result, previewRevision: revision } : result
 }
@@ -824,10 +845,9 @@ export async function validateListedCandidate(
   log: LogSink,
   signal?: AbortSignal
 ): Promise<void> {
-  const rejectedPath = rejectedUpdatePath()
-  const rejectionState = readRejectedUpdate(rejectedPath)
   if (!candidate) return
-  let rejected = rejections.rejectedRevision(rejectionState, candidate)
+  const rejectedPath = rejectedUpdatePath()
+  let rejected = rejections.rejectedRevision(readRejectedUpdate(rejectedPath), candidate)
   let assertValid: () => void
   try {
     if (!rejected && origin === 'selection') {
@@ -1630,8 +1650,6 @@ function macNativePreparationProof(staged: ReadyState): boolean | undefined {
     buildNumber: staged.meta.build_number,
   })
 }
-
-type MacRestartReadiness = 'ready' | 'ineligible' | 'probe-unavailable' | 'invalid'
 
 export function macRestartReadiness(meta: LatestVersionMeta): MacRestartReadiness {
   try {
@@ -2774,9 +2792,8 @@ export function macHandoffFailure(error: unknown, candidate: LatestVersionMeta) 
   if (!retryable || !macHandoffReady()) return 'activation_recovery_required'
   const readiness = macRestartReadiness(candidate)
   if (readiness === 'ready') return diskFull ? 'install_disk_space' : 'activation_unavailable'
-  // Shutdown is complete and this proven request has no grant under the new policy.
-  if (policyChanged && readiness === 'ineligible') return 'preparation_restart_required'
-  return 'activation_recovery_required'
+  if (readiness === 'ineligible' && !policyChanged) return 'activation_recovery_required'
+  return macRestartFailure(readiness, { committed: true, shutdown: true })
 }
 
 export async function quitMacUpdate(log: LogSink, beforeCommit: () => void): Promise<void> {

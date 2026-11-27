@@ -37,7 +37,7 @@ const VOLUME_COMMAND_TIMEOUT_MS = 60_000
 const PREPARATION_VOLUME_SIZE = '16m'
 const PREPARATION_CONTRACTS = {
   preparation: { units: SUPPORT_UNITS, separateVolume: true },
-  readiness: { units: ['readiness.m'] },
+  readiness: { units: [] },
   witness: { units: SUPPORT_UNITS },
   terminal: { units: SUPPORT_UNITS },
   publication: { units: ['cleanup.m', 'readiness.m'] },

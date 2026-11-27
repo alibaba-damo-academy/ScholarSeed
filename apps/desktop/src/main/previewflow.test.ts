@@ -39,6 +39,7 @@ type PreviewFixtureExports = Pick<
   | 'isCurrentPreviewResult'
   | 'listPreviewUpdateLines'
   | 'previewCandidateValidated'
+  | 'previewPolicyRevision'
   | 'validateListedCandidate'
   | 'validatePreviewCandidate'
   | 'writePreviewUpdatePolicy'
@@ -61,6 +62,7 @@ const names = new Set([
   'writePreviewUpdatePolicy',
   'previewCandidateAllowed',
   'previewPolicyRevision',
+  'refreshPreviewPolicyRevision',
   'isCurrentPreviewResult',
   'currentPreviewContext',
   'listPreviewUpdateLines',
@@ -335,6 +337,63 @@ test('candidate rejection records fail closed before an update response can rest
   assert.equal(h.rejectedReads(), 5)
   assert.equal(h.requests.length, 4)
   assert.equal(h.writes.length, 0)
+})
+
+test('an empty update listing does not open or lock rejection history', async () => {
+  for (const channel of ['release', 'preview']) {
+    const h = harness(channel)
+    h.context.readRecord = (path, limit) => {
+      assert.equal(path, join('/owned/updates', preview.PREVIEW_STATE_FILE))
+      return h.storage.readRecord(path, limit)
+    }
+    h.context.withRejectedRecordLock = () =>
+      assert.fail('empty listing acquired the rejection lock')
+    assert.equal((await h.api.checkForUpdate(log)).latest, null)
+    assert.equal(h.rejectedReads(), 0)
+  }
+})
+
+test('a revision snapshot is memory-only and publication observes peer changes with its log sink', async () => {
+  const h = harness()
+  const peer = harness()
+  Object.assign(peer.context, h.storage)
+  const result = await h.api.checkForUpdate(log)
+  peer.api.writePreviewUpdatePolicy({ scope: 'current-version' }, log)
+  const reads = h.reads()
+  assert.equal(h.api.previewPolicyRevision(), result.previewRevision)
+  assert.equal(h.reads(), reads)
+
+  const config = h.context.resolveDesktopConfig()
+  const diagnostics: string[] = []
+  Object.assign(h.context, {
+    resolveDesktopConfig: (sink: Updater.LogSink) => {
+      sink('observed policy source')
+      return config
+    },
+  })
+  assert.equal(
+    h.api.isCurrentPreviewResult(result, (line) => diagnostics.push(line)),
+    false
+  )
+  assert.ok(diagnostics.includes('observed policy source'))
+  assert.notEqual(h.api.previewPolicyRevision(), result.previewRevision)
+  h.context.readRecord = () => assert.fail('an already stale result reopened the policy file')
+  assert.equal(h.api.isCurrentPreviewResult(result, log), false)
+})
+
+test('a failed preview poll observes a peer revision before its error is reported', async () => {
+  const h = harness()
+  const peer = harness()
+  Object.assign(peer.context, h.storage)
+  h.api.getPreviewUpdatePolicy(log)
+  const before = h.api.previewPolicyRevision()
+  h.responder(async () => {
+    peer.api.writePreviewUpdatePolicy({ scope: 'current-version' }, log)
+    throw new Error('poll unavailable')
+  })
+  await assert.rejects(h.api.checkForUpdate(log), /poll unavailable/)
+  h.context.readRecord = () => assert.fail('the error handler reopened the policy file')
+  assert.notEqual(h.api.previewPolicyRevision(), before)
 })
 
 test('a selection metadata 409 prevents the listing from restoring the artifact without a grant', async () => {
@@ -686,7 +745,7 @@ test('a delayed check cannot publish after scope changes', async () => {
   h.api.writePreviewUpdatePolicy({ scope: 'current-version' }, log)
   finish({ has_update: true, latest: artifact() })
   const old = await waiting
-  assert.equal(h.api.isCurrentPreviewResult(old), false)
+  assert.equal(h.api.isCurrentPreviewResult(old, log), false)
 })
 
 test('source identity changes durably consume consent and corrupt policy can be explicitly overwritten', () => {

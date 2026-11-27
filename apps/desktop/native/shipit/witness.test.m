@@ -2,6 +2,7 @@
 #import "cleanup.h"
 #import "readiness.h"
 #import "witness.h"
+#import <objc/runtime.h>
 #include <assert.h>
 #include <signal.h>
 
@@ -204,10 +205,26 @@ int main(int argc, const char **argv) {
         NSData *freshBytes = [NSJSONSerialization dataWithJSONObject:freshRequest options:0 error:NULL];
         Check([freshBytes writeToFile:statePath atomically:YES], "publish a fresh request");
         NSURL *freshCandidate = SSPreparationCopy(fresh, target, freshBinding, NULL);
+        Method serializer = class_getClassMethod(NSJSONSerialization.class, @selector(dataWithJSONObject:options:error:));
+        IMP originalSerializer = method_getImplementation(serializer);
+        IMP rejectCaptures = imp_implementationWithBlock(^NSData *(id receiver, id captures, NSJSONWritingOptions options, NSError **error) {
+            (void)receiver;
+            Check(captures[@"directory"] && captures[@"candidate"] && options == NSJSONWritingSortedKeys && error,
+                "only witness capture serialization fails");
+            method_setImplementation(serializer, originalSerializer);
+            *error = [NSError errorWithDomain:NSCocoaErrorDomain code:NSPropertyListWriteInvalidError userInfo:nil];
+            return nil;
+        });
+        method_setImplementation(serializer, rejectCaptures);
         failure = nil;
         Check(freshCandidate && !SSPreparationWatch(fresh, target, freshBinding, freshCandidate, directory, &failure) &&
-            failure.code == EPERM, "fresh request after terminal failure is independently prepared");
+            [failure.domain isEqual:NSCocoaErrorDomain] && failure.code == NSPropertyListWriteInvalidError,
+            "the witness caller retains the original serialization error");
+        imp_removeBlock(rejectCaptures);
         NSDictionary *freshAck = [NSPropertyListSerialization propertyListWithData:Acknowledgement(fresh)[@"data"] options:0 format:NULL error:NULL];
+        Check([freshAck[@"code"] isEqual:@(EIO)] &&
+            SSPreparationRecoverFailure(fresh, target, freshBinding, &code, NULL) == SSPreparationFailureRestored && code == EIO,
+            "the bound receipt and journal publish an I/O failure for Cocoa serialization");
         Check([freshAck[@"binding"] isEqual:freshBinding] &&
             [freshAck[@"ownerFailure"][@"state"][@"sha256"] isEqual:SSObservationDigest(freshBytes)] &&
             ![freshAck[@"ownerFailure"] isEqual:failed[@"ownerFailure"]], "a later failure cannot reuse the earlier denial");

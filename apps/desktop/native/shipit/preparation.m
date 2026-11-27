@@ -1045,7 +1045,8 @@ dispatch_block_t SSPreparationWatch(NSURL *source, NSURL *target, NSDictionary *
     if (stop) { SSPreparationWitnessState = failureState; return stop; }
     // Squirrel waits for a bound result. Persist failure before notification so an
     // interruption can finish publishing it through ordinary ShipIt recovery.
-    NSInteger code = failure.code ?: EIO;
+    NSInteger code = [failure.domain isEqual:NSPOSIXErrorDomain] && failure.code > 0 && failure.code <= INT_MAX
+        ? failure.code : EIO;
     NSError *terminalError = nil;
     NSDictionary *state = code != ECANCELED && [failureState isEqual:WatchFailureState(source, target, binding)] ? failureState : nil;
     if (!RecordFailure(source, target, binding, code, state, &terminalError) ||

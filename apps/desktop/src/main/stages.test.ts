@@ -24,6 +24,7 @@ import { assertDownloadSpace, downloadWithProgress } from './download.ts'
 import { preparedIdentity, PreparedArchive, PublishedZipDigestMismatch } from './prepared.ts'
 import { componentStep, macComponentDiagnostic } from './maccomponentfailure.ts'
 import { samePreviewArtifact } from './preview.ts'
+import { macRestartFailure } from './recovery.ts'
 import { planUpdatePrune, stagedInstallerName, updateArtifactKind } from './staging.ts'
 import { InstallationProgress } from './installation.ts'
 import {
@@ -1707,6 +1708,7 @@ test('native installation authorization is fresh after shutdown and rechecks exa
         ActivationPolicyChanged,
         ActivationExpired,
         transientUpdateFailure,
+        macRestartFailure,
         macHandoffReady: () => true,
         preparedIdentity,
         readStagedRecord: () => ({ meta: candidate, archive }),

@@ -1,6 +1,19 @@
 export interface PreparationPublication {
   publish(operation: () => void): boolean
 }
+
+export type MacRestartReadiness = 'ready' | 'ineligible' | 'probe-unavailable' | 'invalid'
+
+export function macRestartFailure(
+  status: Exclude<MacRestartReadiness, 'ready'>,
+  { committed, shutdown }: { committed: boolean; shutdown: boolean }
+) {
+  if (status === 'probe-unavailable' && !shutdown) return 'preparation_probe_unavailable'
+  if (!committed) return 'preparation_failed'
+  if (!shutdown || status === 'ineligible') return 'preparation_restart_required'
+  return 'activation_recovery_required'
+}
+
 type RecoveryOwner = PreparationPublication | 'retained' | 'released'
 type SuccessorEligibility = 'rejected' | 'unrejected'
 type RecoveryInput<T extends RecoveryOwner, E extends SuccessorEligibility> = {

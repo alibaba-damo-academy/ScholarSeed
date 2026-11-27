@@ -2,11 +2,61 @@
 #include <assert.h>
 #include <sys/stat.h>
 #include <sys/file.h>
+#include <sys/acl.h>
 #include <unistd.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <stdlib.h>
 #include <sys/wait.h>
+
+static BOOL FailACLSetup, FailACLRead;
+static int SetupError;
+static int FixtureSetProperty(filesec_t security, filesec_property_t property, const void *value) {
+    if (FailACLSetup && property == FILESEC_ACL) {
+        if (SetupError) errno = SetupError;
+        return -1;
+    }
+    int result = filesec_set_property(security, property, value);
+    if (FailACLSetup && result == 0) errno = EEXIST;
+    return result;
+}
+static acl_t FixtureGetACL(int fd, acl_type_t type) {
+    if (FailACLRead) { errno = EIO; return NULL; }
+    return acl_get_fd_np(fd, type);
+}
+#define filesec_set_property FixtureSetProperty
+#define acl_get_fd_np FixtureGetACL
+#import "readiness.m"
+#undef filesec_set_property
+#undef acl_get_fd_np
+
+static void CheckProtectedDraft(NSString *parent) {
+    char canonical[PATH_MAX];
+    assert(realpath(parent.fileSystemRepresentation, canonical));
+    parent = @(canonical);
+    int directory = open(parent.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    assert(directory >= 0);
+    struct stat info;
+    FailACLSetup = YES;
+    for (NSNumber *code in @[@0, @(ENOTSUP)]) {
+        SetupError = code.intValue;
+        assert(SSOpenNext(directory, parent, YES) < 0 && errno == (SetupError ?: EIO));
+        assert(fstatat(directory, SSNextAckName, &info, AT_SYMLINK_NOFOLLOW) < 0 && errno == ENOENT);
+    }
+    FailACLSetup = NO;
+    FailACLRead = YES;
+    assert(SSOpenNext(directory, parent, YES) < 0 && errno == ESTALE);
+    assert(fstatat(directory, SSNextAckName, &info, AT_SYMLINK_NOFOLLOW) < 0 && errno == ENOENT);
+    FailACLRead = NO;
+    int draft = SSOpenNext(directory, parent, YES);
+    int other = openat(directory, "other-draft", O_CREAT | O_EXCL | O_RDWR, 0600);
+    assert(draft >= 0 && other >= 0);
+    SSDiscardHeldNext(directory, other);
+    assert(fstatat(directory, SSNextAckName, &info, AT_SYMLINK_NOFOLLOW) == 0);
+    SSDiscardHeldNext(directory, draft);
+    assert(close(other) == 0 && close(draft) == 0 && close(directory) == 0);
+    NSLog(@"[readiness-test] protected draft ACL errors and inode-bound cleanup PASS");
+}
 
 static NSURL *Make(NSString *root, NSString *name) {
     NSURL *url = [NSURL fileURLWithPath:[root stringByAppendingPathComponent:name]];
@@ -153,6 +203,7 @@ int main(int argc, const char **argv) {
         assert(argc == 2);
         NSString *root = @(argv[1]);
         NSURL *source = Make(root, @"source/App.app"), *target = Make(root, @"live/App.app");
+        CheckProtectedDraft(source.path.stringByDeletingLastPathComponent);
         NSString *ack = [source.path.stringByDeletingLastPathComponent stringByAppendingPathComponent:@".scholarseed-prepare.plist"];
         NSError *error = nil;
         assert(SSReadinessRead(source, target, &error) == SSReadinessPending);
