@@ -41,6 +41,9 @@ from service.platform.bridge import (
     BROWSER_HISTORY_OFFSET_MAX,
     BROWSER_HISTORY_SEARCH_CHARS,
     BROWSER_INTENT_CHARS,
+    FEEDBACK_CLAIMED,
+    FEEDBACK_INTERACTION,
+    FeedbackReceipt,
 )
 
 USER_INPUT_METHOD = "user_input"
@@ -141,6 +144,13 @@ def _valid_browser_navigate(
 
 def _decision_values(decision: Mapping[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in decision.items() if key != QUESTION_ANSWER_DETAILS}
+
+
+def _abandoned_feedback(record: SessionHilRecord) -> dict[str, Any] | None:
+    if (record.decision or {}).get(FEEDBACK_CLAIMED) is not True:
+        return None
+    receipt = FeedbackReceipt(status="unconfirmed")
+    return {"answers": {record.product_request_id: receipt.model_dump_json(exclude_defaults=True)}}
 
 
 def interaction_snapshot(record: SessionHilRecord) -> dict[str, Any]:
@@ -783,7 +793,9 @@ class SessionInteractions:
                     current = self._catalog.hil(request_id)
                     if not (current.decision or {}).get(PRODUCT_INTERACTION_TIMEOUT_CANCELLED):
                         await self._finish_product_input(
-                            record, {PRODUCT_INTERACTION_TIMED_OUT: True}, turn_id
+                            record,
+                            _abandoned_feedback(current) or {PRODUCT_INTERACTION_TIMED_OUT: True},
+                            turn_id,
                         )
                 return await asyncio.shield(waiter)
         except asyncio.CancelledError:
@@ -791,7 +803,8 @@ class SessionInteractions:
                 async with self._lock:
                     await self._finish_product_input(
                         record,
-                        {"cancelled": True, "reason": PRODUCT_INTERACTION_CANCELLED},
+                        _abandoned_feedback(self._catalog.hil(request_id))
+                        or {"cancelled": True, "reason": PRODUCT_INTERACTION_CANCELLED},
                         turn_id,
                     )
             raise
@@ -864,7 +877,10 @@ class SessionInteractions:
             for request_id, waiter in tuple(self._product_waiters.items()):
                 if waiter.done():
                     continue
-                decision = {"cancelled": True, "reason": PRODUCT_INTERACTION_CANCELLED}
+                decision = _abandoned_feedback(self._catalog.hil(request_id)) or {
+                    "cancelled": True,
+                    "reason": PRODUCT_INTERACTION_CANCELLED,
+                }
                 changed = self._catalog.resolve_hil(request_id, decision)
                 record = self._catalog.hil(request_id)
                 if record.status in {HilStatus.PENDING, HilStatus.UNKNOWN}:
@@ -995,6 +1011,24 @@ class SessionInteractions:
             if record.method not in {USER_INPUT_METHOD, PRODUCT_USER_INPUT_METHOD}:
                 decision.pop(QUESTION_ANSWER_DETAILS, None)
             if record.method == PRODUCT_USER_INPUT_METHOD:
+                if any(
+                    isinstance(question, Mapping)
+                    and question.get("presentation") == {"kind": FEEDBACK_INTERACTION}
+                    for question in record.payload.get("questions", ())
+                ):
+                    claimed = (record.decision or {}).get(FEEDBACK_CLAIMED) is True
+                    if claimed:
+                        answers = response.get("answers")
+                        if (
+                            active_turn_id != record.vendor_turn_id
+                            or set(response) != {"answers"}
+                            or not isinstance(answers, Mapping)
+                            or set(answers) != {request_id}
+                        ):
+                            raise ValueError("feedback_receipt_invalid")
+                        FeedbackReceipt.model_validate_json(answers[request_id])
+                    elif response != {"cancelled": True}:
+                        raise ValueError("feedback_receipt_invalid")
                 decision.pop(PRODUCT_INTERACTION_TIMED_OUT, None)
                 decision.pop(PRODUCT_DECISION_SOURCE, None)
                 if any(
