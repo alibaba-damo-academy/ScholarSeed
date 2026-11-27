@@ -85,7 +85,7 @@ static NSDictionary *SSCapture(NSURL *url, int *parentFD, NSDictionary *expected
             scope[@"contents"] = SSIdentity(inner);
             if (!S_ISDIR(inner.st_mode) || ![SSIdentity(opened) isEqual:capture[@"item"]] || ![scope isEqual:expected]) failure = ESTALE;
         }
-        if (bundle >= 0 && close(bundle) != 0) failure = errno;
+        if (bundle >= 0 && close(bundle) != 0 && failure == 0) failure = errno;
         if (failure) { close(fd); errno = failure; return nil; }
     }
     if (parentFD) *parentFD = fd; else close(fd);

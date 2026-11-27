@@ -30,7 +30,10 @@ static BOOL FixtureVerifyRequest(NSDictionary *request, NSURL *state, NSString *
     NSString *rollbackKey, NSError **error) {
   if (!AuthorizeFixtureParking) return SSVerifySuccession(request, state, label, rollbackKey, error);
   if (DuringVerification) DuringVerification();
-  NSDictionary *current = [NSJSONSerialization JSONObjectWithData:[NSData dataWithContentsOfURL:state] options:0 error:error];
+  NSData *bytes = [NSData dataWithContentsOfURL:state options:0 error:error];
+  if (!bytes) return NO;
+  id current = [NSJSONSerialization JSONObjectWithData:bytes options:0 error:error];
+  if (!current) return NO;
   return [current isEqual:SSSuccessionRequest(request)] && ![request[@"installationAuthorized"] boolValue] &&
     ![request[@"launchAfterInstallation"] boolValue] ? YES : SSObservationFail(error, EPERM);
 }
@@ -321,6 +324,14 @@ int main(int argc, const char **argv) {
     };
     error = nil;
     assert(!abandon(config, &error) && error.code == ESTALE);
+    NSURL *consumedState = [stateURL URLByAppendingPathExtension:@"consumed"];
+    assert([manager moveItemAtURL:stateURL toURL:consumedState error:NULL]);
+    error = nil;
+    assert(!abandon(missingConfig, &error) && [error.domain isEqual:NSCocoaErrorDomain] && error.code == NSFileReadNoSuchFileError);
+    assert([manager moveItemAtURL:consumedState toURL:stateURL error:NULL]);
+    assert([@"{" writeToURL:stateURL atomically:NO encoding:NSUTF8StringEncoding error:NULL]);
+    error = nil;
+    assert(!abandon(missingConfig, &error) && [error.domain isEqual:NSCocoaErrorDomain] && error.code == NSPropertyListReadCorruptError);
     assert([[NSJSONSerialization dataWithJSONObject:granted options:0 error:NULL] writeToFile:state atomically:NO]);
     error = nil;
     assert(!abandon(missingConfig, &error) && error.code == EPERM);
