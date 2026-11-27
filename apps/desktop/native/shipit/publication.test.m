@@ -5,6 +5,7 @@
 #import "cleanup.h"
 #import "observation.h"
 #include <sys/stat.h>
+#include <sys/mount.h>
 #include <sys/file.h>
 #include <sys/wait.h>
 #include <fcntl.h>
@@ -21,17 +22,20 @@
 static int PublicationClose(int descriptor);
 static int PublicationOpenAt(int directory, const char *name, int flags, ...);
 static int PublicationSync(int descriptor);
+static int PublicationStatFS(int descriptor, struct statfs *volume);
 static ssize_t PublicationWrite(int descriptor, const void *bytes, size_t length);
 static char *PublicationRealpath(const char *path, char *resolved);
 #define close PublicationClose
 #define openat PublicationOpenAt
 #define fsync PublicationSync
+#define fstatfs(fd, volume) PublicationStatFS(fd, volume)
 #define write PublicationWrite
 #define realpath PublicationRealpath
 #import "preparation.m"
 #undef close
 #undef openat
 #undef fsync
+#undef fstatfs
 #undef write
 #undef realpath
 
@@ -44,6 +48,10 @@ typedef NS_ENUM(NSUInteger, PublicationFault) {
   PublicationWriteClose,
   PublicationCandidateCapture,
   PublicationCandidateOpen,
+  PublicationNonlocalVolume,
+  PublicationVolumeIO,
+  PublicationVolumeClose,
+  PublicationAncestorClose,
 };
 static PublicationFault Fault;
 static BOOL Armed, Fired, Counting;
@@ -51,8 +59,24 @@ static NSUInteger Matches, MatchToFail, Passed;
 static NSDictionary *ClosingIdentity;
 static BOOL WriteFailed, SuppressWriteClose;
 static NSUInteger PriorDirectoryCount;
+static int PersistentDescriptor = -1;
+static BOOL VolumeObserved;
+
+static int PublicationStatFS(int descriptor, struct statfs *volume) {
+  if (Armed && !Fired && Fault == PublicationVolumeIO) { Fired = YES; errno = EIO; return -1; }
+  int result = fstatfs(descriptor, volume);
+  if (result == 0 && Armed && !Fired) {
+    VolumeObserved = YES;
+    if (Fault == PublicationVolumeClose) PersistentDescriptor = descriptor;
+    if (Fault == PublicationNonlocalVolume) { Fired = YES; volume->f_flags &= ~MNT_LOCAL; }
+  }
+  return result;
+}
 
 static int PublicationOpenAt(int directory, const char *name, int flags, ...) {
+  if (Armed && !Fired && Fault == PublicationAncestorClose && VolumeObserved && (flags & O_DIRECTORY)) {
+    PersistentDescriptor = directory;
+  }
   if (Armed && !Fired && Fault == PublicationCandidateOpen && directory == SSPreparationFD &&
       (flags & O_DIRECTORY) && !strncmp(name, SSPreparationPrefix.UTF8String, SSPreparationPrefix.length)) {
     Fired = YES; errno = EMFILE; return -1;
@@ -65,6 +89,9 @@ static int PublicationOpenAt(int directory, const char *name, int flags, ...) {
   return openat(directory, name, flags, mode);
 }
 static int PublicationClose(int descriptor) {
+  if (Armed && !Fired && descriptor >= 0 && descriptor == PersistentDescriptor) {
+    Fired = YES; errno = EBADF; return -1;
+  }
   int saved = errno;
   struct stat info;
   BOOL observed = fstat(descriptor, &info) == 0;
@@ -108,6 +135,38 @@ static NSData *Bytes(NSString *path) {
 }
 static NSDictionary *DiskJournal(NSString *path) {
   return [NSPropertyListSerialization propertyListWithData:Bytes(path) options:0 format:NULL error:NULL];
+}
+static void CheckPersistentCapture(NSString *root, PublicationFault fault) {
+  NSURL *source = FixtureBundle([root stringByAppendingPathComponent:@"source/New.app"]);
+  NSURL *target = FixtureBundle([root stringByAppendingPathComponent:@"target/Old.app"]);
+  NSString *store = [root stringByAppendingPathComponent:@"store"];
+  assert(mkdir(store.fileSystemRepresentation, S_IRWXU) == 0 && SSPreparationOpenDirectory(store, NULL));
+  NSDictionary *binding = FixtureBinding(@"e");
+  NSError *error = nil;
+  Fault = fault; Armed = YES;
+  NSURL *candidate = SSPreparationCopy(source, target, binding, &error);
+  Armed = NO;
+  NSDictionary *record = DiskJournal([store stringByAppendingPathComponent:SSPreparationJournal])[@"record"];
+  Check(Fired && !record[@"persistent"], @"incomplete persistent identities are never published");
+  if (fault == PublicationNonlocalVolume) {
+    Check(candidate && !error && [record[@"state"] isEqual:SSPreparationReady] &&
+          SSPreparationValidate(source, target, binding, candidate, NULL), @"nonlocal volumes keep ordinary preparation");
+  } else {
+    BOOL closeFault = fault == PublicationVolumeClose || fault == PublicationAncestorClose;
+    int code = closeFault ? EBADF : EIO;
+    Check(!candidate && [error.domain isEqual:NSPOSIXErrorDomain] && error.code == code,
+          @"required identity capture propagates its I/O error");
+    Check([record[@"state"] isEqual:SSPreparationCopying] && !record[@"candidate"],
+          @"failed identity capture leaves the owned directory recorded for recovery");
+    if (closeFault) {
+      Check(SSPreparationUncertaintyCode() == code && !SSPreparationCloseChecked(NULL),
+            @"persistent descriptor close failure retains the writer lock");
+      return;
+    }
+    Check(SSPreparationCopy(source, target, binding, NULL) != nil,
+          @"a fresh attempt can recover after the transient volume error");
+  }
+  Check(SSPreparationCloseChecked(NULL), @"healthy writer closes after persistent capture");
 }
 static NSSet *CandidateDirectories(NSString *store) {
   NSArray *names = [NSFileManager.defaultManager contentsOfDirectoryAtPath:store error:NULL];
@@ -295,6 +354,15 @@ int main(int argc, const char **argv) {
     }
     assert(failures == 0);
     NSLog(@"[shipit-publication-fault] initial and rebuild directory publication passed");
+    for (NSNumber *fault in @[@(PublicationNonlocalVolume), @(PublicationVolumeIO), @(PublicationVolumeClose),
+                              @(PublicationAncestorClose)]) {
+      NSString *root = [@(argv[1]) stringByAppendingPathComponent:[NSString stringWithFormat:@"persistent-%@", fault]];
+      pid_t child = fork(); assert(child >= 0);
+      if (child == 0) { CheckPersistentCapture(root, fault.unsignedIntegerValue); _exit(0); }
+      int status = 0; assert(waitpid(child, &status, 0) == child);
+      assert(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+    }
+    NSLog(@"[shipit-publication-fault] persistent identity capture cases passed");
   }
   return 0;
 }

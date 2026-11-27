@@ -68,26 +68,41 @@ static BOOL ValidIdentity(id value) {
     for (NSString *key in @[@"dev", @"ino", @"uid"]) if (![value[key] isKindOfClass:NSNumber.class]) return NO;
     return YES;
 }
-static int OpenDirectory(NSString *path) {
+// Identity capture reports each failure at its caller and requires certain closes throughout the walk.
+static int OpenDirectoryPath(NSString *path, const char **identityOperation) {
+    if (identityOperation) *identityOperation = "open";
     if (![path hasPrefix:@"/"] || [path.pathComponents containsObject:@".."] || [path.pathComponents containsObject:@"."]) { errno = EINVAL; return -1; }
     int fd = open("/", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     if (fd < 0) {
         int code = errno;
-        NSLog(@"[shipit-directory] event=open-failed operation=open path=/ component=/ uid=%u euid=%u errno=%d", getuid(), geteuid(), code);
+        if (!identityOperation) NSLog(@"[shipit-directory] event=open-failed operation=open path=/ component=/ uid=%u euid=%u errno=%d", getuid(), geteuid(), code);
         errno = code;
         return -1;
     }
     for (NSString *component in path.pathComponents) {
         if ([component isEqual:@"/"]) continue;
         int next = openat(fd, component.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
-        int code = errno; close(fd); fd = next; errno = code;
+        int code = errno;
+        if (close(fd) != 0 && identityOperation) {
+            int closeCode = errno;
+            if (next >= 0) close(next);
+            *identityOperation = "close";
+            UncertainIO(NULL, closeCode);
+            return -1;
+        }
+        fd = next;
+        errno = code;
         if (fd < 0) {
-            NSLog(@"[shipit-directory] event=open-failed operation=openat path=%@ component=%@ uid=%u euid=%u errno=%d", path, component, getuid(), geteuid(), code);
+            if (identityOperation) *identityOperation = "openat";
+            else NSLog(@"[shipit-directory] event=open-failed operation=openat path=%@ component=%@ uid=%u euid=%u errno=%d", path, component, getuid(), geteuid(), code);
             errno = code;
             return -1;
         }
     }
     return fd;
+}
+static int OpenDirectory(NSString *path) {
+    return OpenDirectoryPath(path, NULL);
 }
 static NSDictionary *Capture(NSString *path, BOOL contents) {
     char canonical[PATH_MAX];
@@ -128,30 +143,53 @@ static BOOL StrictCapture(NSDictionary *capture, BOOL contents) {
     }
     return YES;
 }
-static NSString *PersistentDirectory(NSString *path, NSDictionary *expected) {
-    int fd = OpenDirectory(path);
-    if (fd < 0) return nil;
-    struct stat info;
-    struct statfs volume;
+static NSString *PersistentDirectory(NSString *path, NSDictionary *expected, NSString *subject, NSString *part, NSError **error) {
+    const char *operation;
+    int fd = OpenDirectoryPath(path, &operation);
+    int code = fd < 0 ? errno : 0;
+    BOOL unsupported = NO;
     char identity[SSPersistentIdentityBytes];
-    BOOL matched = fstat(fd, &info) == 0 && [Identity(info) isEqual:expected] &&
-        fstatfs(fd, &volume) == 0 && (volume.f_flags & MNT_LOCAL) &&
-        SSPersistentIdentity(fd, &info, identity, sizeof(identity)) == 0;
-    if (close(fd) != 0) { UncertainIO(NULL, errno); return nil; }
-    return matched ? @(identity) : nil;
+    if (fd >= 0) {
+        struct stat info;
+        struct statfs volume;
+        if (fstat(fd, &info) != 0) { operation = "fstat"; code = errno; }
+        else if (![Identity(info) isEqual:expected]) { operation = "identity-check"; code = ESTALE; }
+        else if (fstatfs(fd, &volume) != 0) { operation = "fstatfs"; code = errno; }
+        else if (!(volume.f_flags & MNT_LOCAL)) { operation = "local-volume"; code = ENOTSUP; unsupported = YES; }
+        else {
+            operation = "persistent-identity";
+            code = SSPersistentIdentity(fd, &info, identity, sizeof(identity));
+            if (code < 0) { operation = "fgetattrlist"; code = errno; }
+            unsupported = code == ENOTSUP || code == EOPNOTSUPP;
+        }
+        if (close(fd) != 0) {
+            UncertainIO(NULL, errno);
+            operation = "close";
+            code = SSPreparationUncertaintyCode();
+            unsupported = NO;
+        }
+    }
+    if (!code) return @(identity);
+    NSLog(@"[shipit-preparation] event=persistent-identity-unavailable subject=%@ part=%@ operation=%s errno=%d",
+          subject, part, operation, code);
+    // Only a volume without persistent identity support may publish ready without this proof.
+    if (!unsupported) Fail(error, code);
+    return nil;
 }
-static NSDictionary *PersistentPreparation(NSDictionary *record) {
+static NSDictionary *PersistentPreparation(NSDictionary *record, NSError **error) {
     NSDictionary *directory = record[@"directory"];
-    NSString *parent = PersistentDirectory([directory[@"path"] stringByDeletingLastPathComponent], directory[@"parent"]);
+    NSString *parent = PersistentDirectory([directory[@"path"] stringByDeletingLastPathComponent], directory[@"parent"], @"directory", @"parent", error);
     if (!parent) return nil;
     NSMutableDictionary *result = [@{@"parent":parent} mutableCopy];
     for (NSString *key in @[@"source", @"target"]) {
         NSDictionary *capture = record[key];
         NSString *path = capture[@"path"];
-        NSString *pinnedParent = PersistentDirectory(path.stringByDeletingLastPathComponent, capture[@"parent"]);
-        NSString *item = PersistentDirectory(path, capture[@"item"]);
-        NSString *contents = PersistentDirectory([path stringByAppendingPathComponent:@"Contents"], capture[@"contents"]);
-        if (!pinnedParent || !item || !contents) return nil;
+        NSString *pinnedParent = PersistentDirectory(path.stringByDeletingLastPathComponent, capture[@"parent"], key, @"parent", error);
+        if (!pinnedParent) return nil;
+        NSString *item = PersistentDirectory(path, capture[@"item"], key, @"item", error);
+        if (!item) return nil;
+        NSString *contents = PersistentDirectory([path stringByAppendingPathComponent:@"Contents"], capture[@"contents"], key, @"contents", error);
+        if (!contents) return nil;
         result[key] = @{@"parent":pinnedParent, @"item":item, @"contents":contents};
     }
     return result;
@@ -828,10 +866,15 @@ NSURL *SSPreparationCopy(NSURL *sourceURL, NSURL *targetURL, NSDictionary *bindi
     if (!directory) return nil;
     NSDictionary *candidate = CopyCandidate(source, target, directory, sourceURL, targetURL, error);
     if (!candidate) return nil;
+    if (binding) {
+        NSError *identityError = nil;
+        NSDictionary *persistent = PersistentPreparation(SSPreparationRecord, &identityError);
+        if (identityError) { Fail(error, (int)identityError.code); return nil; }
+        SSPreparationRecord[@"persistent"] = persistent;
+    }
     // The normal installer still validates the candidate signature after termination.
     SSPreparationRecord[@"candidate"] = candidate;
     SSPreparationRecord[@"state"] = SSPreparationReady;
-    if (binding) SSPreparationRecord[@"persistent"] = PersistentPreparation(SSPreparationRecord);
     if (!Save(error)) {
         SSPreparationRecord[@"state"] = SSPreparationCopying;
         [SSPreparationRecord removeObjectsForKeys:@[@"candidate", @"persistent"]];
@@ -985,7 +1028,7 @@ static NSDictionary *MissingPreparation(NSDictionary *record, NSURL *source, NSU
     BOOL exact = [currentSource isEqual:record[@"source"]] && [currentTarget isEqual:record[@"target"]];
     SSPreparedCandidateState state = PreparedCandidateState(record);
     if (exact && MissingCandidate(state)) {
-        if (record[@"persistent"] && ![PersistentPreparation(record) isEqual:record[@"persistent"]]) return nil;
+        if (record[@"persistent"] && ![PersistentPreparation(record, NULL) isEqual:record[@"persistent"]]) return nil;
         return @{@"state":@(state), @"source":currentSource, @"target":currentTarget, @"directory":directory};
     }
     if (!allowRemount || ![record[@"persistent"] isKindOfClass:NSDictionary.class] ||
@@ -1012,7 +1055,7 @@ static NSDictionary *MissingPreparation(NSDictionary *record, NSURL *source, NSU
         }
     }
     if (PreparedCandidateState(remounted) != SSPreparedCandidateMissingDirectory ||
-        ![PersistentPreparation(remounted) isEqual:record[@"persistent"]]) return nil;
+        ![PersistentPreparation(remounted, NULL) isEqual:record[@"persistent"]]) return nil;
     return @{@"state":@(SSPreparedCandidateMissingDirectory), @"source":currentSource, @"target":currentTarget, @"directory":currentDirectory};
 }
 static BOOL BoundMissingCancellation(NSDictionary *record) {

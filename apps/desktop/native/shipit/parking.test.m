@@ -10,6 +10,7 @@ static NSArray *FixtureJobs;
 static NSArray *FixtureSystemJobs;
 static BOOL UseOrphanProof;
 static NSArray *JobsAfterArchive;
+static void (^AfterRemoval)(void);
 static CFArrayRef FixtureAllJobs(CFStringRef domain) {
   if (UseFixtureJobs)
     return CFBridgingRetain(CFEqual(domain, kSMDomainUserLaunchd) ? FixtureJobs : (FixtureSystemJobs ?: @[]));
@@ -21,6 +22,7 @@ static Boolean FixtureRemoveJob(CFStringRef domain, CFStringRef label, Authoriza
   if (!AuthorizeFixtureParking || !CFEqual(domain, kSMDomainUserLaunchd) || !wait ||
       ![FixtureJobs.firstObject[@"Label"] isEqual:(__bridge NSString *)label]) return false;
   FixtureJobs = @[];
+  if (AfterRemoval) AfterRemoval();
   return true;
 }
 static BOOL FixtureVerifyRequest(NSDictionary *request, NSURL *state, NSString *label,
@@ -237,6 +239,37 @@ int main(int argc, const char **argv) {
     FixtureJobs = @[idleJob];
     assert(SSParkSuccession(automatic, NULL) && RemoveCalls == 3 && FixtureJobs.count == 0);
     NSLog(@"automatic parking accepted the exact dormant fixture and refused conflicting or active jobs");
+
+    NSData *originalState = [NSData dataWithContentsOfFile:state];
+    for (NSString *change in @[@"candidate", @"no-opt-in", @"journal", @"system-job"]) {
+      FixtureJobs = @[installedJob];
+      NSUInteger beforeRemoval = RemoveCalls;
+      AfterRemoval = ^{
+        assert([manager moveItemAtURL:candidate toURL:movedCandidate error:NULL]);
+        if ([change isEqual:@"journal"]) {
+          // Preserve all journal bytes but replace the file that supplied the initial proof.
+          assert([ready writeToFile:journal atomically:YES]);
+          assert(chmod(journal.fileSystemRepresentation, 0600) == 0);
+        }
+        if ([change isEqual:@"system-job"]) FixtureSystemJobs = @[installedJob];
+      };
+      parked = nil;
+      prepared = nil;
+      error = nil;
+      NSDictionary *options = [change isEqual:@"no-opt-in"] ? config : missingConfig;
+      BOOL accepted = SSParkRequestJob(options, bundle, &parked, &prepared, &error);
+      if ([change isEqual:@"candidate"]) {
+        assert(accepted && [parked[@"binding"] isEqual:binding] && prepared[@"missingCandidate"]);
+      } else {
+        assert(!accepted && error.code == ESTALE && !parked && !prepared);
+      }
+      assert(RemoveCalls == beforeRemoval + 1 && FixtureJobs.count == 0);
+      assert([[NSData dataWithContentsOfFile:journal] isEqual:ready]);
+      assert([[NSData dataWithContentsOfFile:state] isEqual:originalState]);
+      AfterRemoval = nil;
+      FixtureSystemJobs = @[];
+      assert([manager moveItemAtURL:movedCandidate toURL:candidate error:NULL]);
+    }
   }
   return 0;
 }

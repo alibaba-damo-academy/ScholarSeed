@@ -186,15 +186,22 @@ static inline BOOL SSParkRequestJob(NSDictionary *config, NSString *expectedBund
   NSDictionary *job = SSParkingJob(label, error);
   if (!job) return NO;
   if (automatic && !SSParkingDormant(job)) return SSObservationFail(error, EBUSY);
-  BOOL allowMissingCandidate = !job.count && [config[@"allowMissingCandidate"] isEqual:@YES];
   __block NSDictionary *prepared = nil;
   NSURL *source = request[@"updateBundleURL"], *target = request[@"targetBundleURL"];
-  BOOL (^verify)(NSError **) = ^BOOL(NSError **failure) {
+  BOOL (^verify)(BOOL, NSError **) = ^BOOL(BOOL jobsAbsent, NSError **failure) {
     if (abandon) {
       if (!SSParkingPublisherExited(config)) return SSObservationFail(failure, EBUSY);
       if (!SSVerifySuccession(request, state, label, SSSuccessionRollbackKey, failure)) return NO;
+      BOOL allowMissingCandidate = jobsAbsent && [config[@"allowMissingCandidate"] isEqual:@YES];
       NSDictionary *snapshot = SSPreparationAbandonSnapshot(config[@"preparation"], source, target, config[@"binding"], allowMissingCandidate, failure);
-      if (!snapshot || (prepared && ![prepared isEqual:snapshot])) return SSObservationFail(failure, ESTALE);
+      if (!snapshot) return SSObservationFail(failure, ESTALE);
+      if (prepared && ![prepared isEqual:snapshot]) {
+        // After parking, the copy can be gone while its exact journal and lock remain.
+        if (!allowMissingCandidate || !snapshot[@"missingCandidate"]) return SSObservationFail(failure, ESTALE);
+        NSMutableDictionary *originalScope = [snapshot mutableCopy];
+        [originalScope removeObjectForKey:@"missingCandidate"];
+        if (![prepared isEqual:originalScope]) return SSObservationFail(failure, ESTALE);
+      }
       prepared = snapshot;
       return YES;
     }
@@ -207,7 +214,7 @@ static inline BOOL SSParkRequestJob(NSDictionary *config, NSString *expectedBund
     return valid;
   };
   if (!job.count) {
-    if (abandon && !verify(error)) return NO;
+    if (abandon && !verify(YES, error)) return NO;
     if (abandon) { *parkedRequest = request; *preparationSnapshot = prepared; }
     return YES;
   }
@@ -217,7 +224,7 @@ static inline BOOL SSParkRequestJob(NSDictionary *config, NSString *expectedBund
   NSString *helper = @(canonical);
   if (![helper hasPrefix:[config[@"target"] stringByAppendingPathComponent:@"Contents/"]] ||
       !SSParkingMatches(job, helper, label, state.path) ||
-      !verify(error)) return SSObservationFail(error, EPERM);
+      !verify(NO, error)) return SSObservationFail(error, EPERM);
   SSProcessExemption exemption = nil;
   id process = job[@"PID"];
   if (process && (!SSObservationInteger(process) || [process longLongValue] < 0 || [process longLongValue] > INT_MAX)) return SSObservationFail(error, EINVAL);
@@ -262,7 +269,7 @@ static inline BOOL SSParkRequestJob(NSDictionary *config, NSString *expectedBund
         }, ^NSString *(pid_t pid) { return ObserveExecutable(pid); }, &image, &exited) ||
         exited || !image || !exemption(identity, image)) return SSObservationFail(error, ESTALE);
   }
-  if (!verify(error) || (automatic && !SSParkingExclusiveSlot(bundle, config, error))) return NO;
+  if (!verify(NO, error) || (automatic && !SSParkingExclusiveSlot(bundle, config, error))) return NO;
   NSDictionary *fresh = SSParkingJob(label, error);
   if (!fresh || !SSParkingMatches(fresh, helper, label, state.path) ||
       (automatic && !SSParkingDormant(fresh)) ||
@@ -278,7 +285,7 @@ static inline BOOL SSParkRequestJob(NSDictionary *config, NSString *expectedBund
     return NO;
   }
   NSDictionary *remaining = SSParkingJob(label, error);
-  if (!remaining || remaining.count || !verify(error) ||
+  if (!remaining || remaining.count || (abandon && !SSParkingSystemAbsent(label, error)) || !verify(YES, error) ||
       (automatic && !SSParkingExclusiveSlot(bundle, config, error))) return SSObservationFail(error, ESTALE);
   if (abandon) { *parkedRequest = request; *preparationSnapshot = prepared; }
   NSLog(@"[shipit-preparation] event=legacy-user-job-parked label=%@", label);
