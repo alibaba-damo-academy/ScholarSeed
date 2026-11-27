@@ -8,7 +8,9 @@ import {
   pdfeDockWidth,
   pdfeWindowWidth,
   pdfeWorkbenchLayout,
+  pdfeFloatingToolbar,
   PDFE_HEADER_HEIGHT,
+  PDFE_TOOLBAR_INSET,
 } from './pdfe.ts'
 
 const manifest = {
@@ -28,25 +30,42 @@ const manifest = {
   ],
 }
 
-test('PDFE reserves a persistent header and a collapsible right navigation without resizing content on overlays', () => {
-  const expanded = pdfeWorkbenchLayout(1280, 840, 'docked', true, 420)
-  assert.deepEqual(expanded.product, {
-    x: 0,
-    y: PDFE_HEADER_HEIGHT,
-    width: 860,
-    height: 840 - PDFE_HEADER_HEIGHT,
+test('PDFE docks in a full-height right pane and expands only the overlay surface', () => {
+  const fullWindow = { x: 0, y: 0, width: 1280, height: 840 }
+  const expanded = pdfeWorkbenchLayout(1280, 840, 'docked', true, 420, false)
+  assert.deepEqual(expanded, {
+    product: { x: 0, y: 0, width: 860, height: 840 },
+    controls: { x: 860, y: 0, width: 420, height: 840 },
   })
-  assert.deepEqual(expanded.controls, { x: 0, y: 0, width: 1280, height: 840 })
-  const collapsed = pdfeWorkbenchLayout(1280, 840, 'docked', false, 420)
-  assert.equal(collapsed.product.x, 0)
-  assert.equal(collapsed.product.width, 1280)
-  assert.equal(collapsed.product.y, expanded.product.y)
-  assert.deepEqual(pdfeWorkbenchLayout(1280, 840, 'detached', true, 420).product, {
-    x: 0,
-    y: 0,
-    width: 1280,
-    height: 840,
+  assert.deepEqual(pdfeWorkbenchLayout(1280, 840, 'docked', true, 420, true), {
+    product: expanded.product,
+    controls: fullWindow,
   })
+  assert.deepEqual(pdfeWorkbenchLayout(1280, 840, 'docked', false, 420, false), {
+    product: fullWindow,
+    controls: {
+      x: 1280 - 420 - PDFE_TOOLBAR_INSET,
+      y: PDFE_HEADER_HEIGHT + PDFE_TOOLBAR_INSET,
+      width: 420,
+      height: PDFE_HEADER_HEIGHT,
+    },
+  })
+  const position = { x: 120, y: 240 }
+  assert.deepEqual(pdfeWorkbenchLayout(1280, 840, 'docked', false, 600, false, position), {
+    product: fullWindow,
+    controls: { ...position, width: 420, height: PDFE_HEADER_HEIGHT },
+  })
+  assert.deepEqual(pdfeWorkbenchLayout(1280, 840, 'docked', false, 600, true, position), {
+    product: fullWindow,
+    controls: fullWindow,
+  })
+  assert.deepEqual(pdfeFloatingToolbar(640, 480, { x: 900, y: -30 }), {
+    x: 212,
+    y: PDFE_TOOLBAR_INSET,
+    width: 420,
+    height: 48,
+  })
+  assert.deepEqual(pdfeWorkbenchLayout(1280, 840, 'detached', true, 420, false).product, fullWindow)
 })
 
 test('PDFE initial width reserves the workbench while preserving the product minimum and display limit', () => {

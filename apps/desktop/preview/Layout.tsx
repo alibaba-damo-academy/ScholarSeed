@@ -1,5 +1,18 @@
-import { useEffect, useState } from 'react'
-import type { PdfeNativeBridge } from '../src/pdfe'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import type { PdfeNativeBridge, PdfeWorkbenchState } from '../src/pdfe'
+
+function subscribeToResize(update: () => void): () => void {
+  window.addEventListener('resize', update)
+  return () => window.removeEventListener('resize', update)
+}
+
+/** The native layout event and Chromium viewport resize can arrive in either order. */
+export function useWorkbenchOverlayReady(viewport: PdfeWorkbenchState['overlayViewport']): boolean {
+  return useSyncExternalStore(
+    subscribeToResize,
+    () => viewport?.width === window.innerWidth && viewport.height === window.innerHeight
+  )
+}
 
 /** Keep the two native documents isolated while allowing workbench portals above the viewport. */
 export function useWorkbenchLayout(native: PdfeNativeBridge, onError: () => void) {
@@ -19,7 +32,7 @@ export function useWorkbenchLayout(native: PdfeNativeBridge, onError: () => void
       void native.setWorkbenchOverlay(next).catch(onError)
     }
     const observer = new MutationObserver(synchronize)
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-state', 'style', 'hidden'] })
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-state', 'style', 'hidden', 'data-pdfe-overlay'] })
     synchronize()
     return () => {
       observer.disconnect()
