@@ -7,7 +7,7 @@ import { mkdtemp, mkdir, chmod, copyFile, symlink, writeFile, rm, rename } from 
 import { constants as osConstants, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { lstatSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import fs, { lstatSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import {
   classifySquirrelStartup,
   inspectSquirrelStartup,
@@ -567,12 +567,74 @@ test(
     execFileSync('/usr/bin/plutil', ['-convert', 'binary1', journal])
     const ready = await bindSquirrelRequest(directory, bundle, target, current, directory)
     assert.equal(squirrelPreparedDevice(ready.prepared), identity(prepared).dev)
+    // A scheduling acknowledgement can outlive the private copy it reported as ready.
+    const readyAck = join(dirname(source), '.scholarseed-prepare.plist')
+    await writeFile(readyAck, JSON.stringify({ schema: 1, ...bound, ready: true, code: 0 }))
+    execFileSync('/usr/bin/plutil', ['-convert', 'binary1', readyAck])
     await rename(prepared, prepared + '.old')
     await mkdir(prepared)
     assert.equal(squirrelPreparedDevice(ready.prepared), undefined)
     assert.equal(
       (await bindSquirrelRequest(directory, bundle, target, current, directory)).prepared,
       undefined
+    )
+    await t.test(
+      'the privileged proof pins the exact acknowledgement, request and helper response',
+      async (t) => {
+        let recheck: (() => boolean) | undefined
+        let live = true
+        const observer = {
+          probe(input: string) {
+            assert.deepEqual(JSON.parse(input), bound)
+            return live
+          },
+          retain(check: () => boolean) {
+            recheck = check
+          },
+        }
+        const bind = () =>
+          bindSquirrelRequest(directory, bundle, target, current, directory, undefined, observer)
+        await bind()
+        assert.equal(recheck, undefined)
+        // Model only the UID of this fixture inode. Bytes, plist conversion,
+        // stable file identity and directory captures use the normal OS calls.
+        const ackInode = lstatSync(readyAck, { bigint: true })
+        if (process.getuid!() === 0)
+          t.mock.method(process as { getuid(): number }, 'getuid', () => 501)
+        const mocks = (['fstatSync', 'lstatSync'] as const).map((name) => {
+          const original = fs[name]
+          return t.mock.method(fs, name, (...args: unknown[]) => {
+            const stat = Reflect.apply(original, fs, args)
+            if (stat && BigInt(stat.dev) === ackInode.dev && BigInt(stat.ino) === ackInode.ino)
+              stat.uid = typeof stat.uid === 'bigint' ? 0n : 0
+            return stat
+          })
+        })
+        syncBuiltinESMExports()
+        try {
+          assert.equal(
+            (await bindSquirrelRequest(directory, bundle, target, current, directory)).prepared,
+            undefined
+          )
+          await bind()
+          const currentProof = () => recheck?.()
+          assert.equal(currentProof(), true)
+          live = false
+          assert.equal(currentProof(), false)
+          live = true
+          await rename(state, state + '.prior')
+          await copyFile(state + '.prior', state)
+          assert.equal(currentProof(), false)
+          await bind()
+          assert.equal(currentProof(), true)
+          await rename(readyAck, readyAck + '.prior')
+          await copyFile(readyAck + '.prior', readyAck)
+          assert.equal(currentProof(), false)
+        } finally {
+          for (const method of mocks) method.mock.restore()
+          syncBuiltinESMExports()
+        }
+      }
     )
     await assert.rejects(
       bindSquirrelRequest(directory, bundle, target, {

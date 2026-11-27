@@ -6,6 +6,41 @@
 
 static const NSUInteger SSParkingArguments = 3;
 static NSString * const SSParkingHelperPath = @"Contents/Frameworks/Squirrel.framework/Resources/ShipIt";
+
+// The installed Desktop and its children can keep running during abandonment.
+// Recheck every edge to this caller, including process identity and executable.
+static inline SSProcessExemption SSParkingDesktopExemption(NSString *target, NSString *executable,
+    SSProcessIdentityRead readIdentity, SSProcessImageRead readImage) {
+  NSString *macOS = [target stringByAppendingPathComponent:@"Contents/MacOS"];
+  if (!executable.length || ![executable.stringByDeletingLastPathComponent isEqual:macOS]) return nil;
+  NSString *contents = [target stringByAppendingPathComponent:@"Contents/"];
+  pid_t desktop = getpid();
+  uid_t owner = getuid();
+  return ^BOOL(SSProcessIdentity process, NSString *image) {
+    if (![image hasPrefix:contents]) return NO;
+    NSMutableSet *visited = [NSMutableSet set];
+    for (;;) {
+      char resolved[PATH_MAX];
+      if (process.owner != owner || process.real != owner || process.saved != owner ||
+          !realpath(image.fileSystemRepresentation, resolved)) return NO;
+      NSString *canonical = @(resolved);
+      if (![canonical hasPrefix:contents] ||
+          [canonical.lastPathComponent caseInsensitiveCompare:SSParkingHelperPath.lastPathComponent] == NSOrderedSame) return NO;
+      if (process.process == desktop) return [canonical isEqual:executable];
+      if ([canonical isEqual:executable] || [visited containsObject:@(process.process)]) return NO;
+      [visited addObject:@(process.process)];
+      SSProcessIdentity fresh, parent;
+      BOOL present = NO, exited = NO;
+      if (!readIdentity(process.process, &fresh, &present) || !present || !EqualProcess(process, fresh) ||
+          fresh.parentPidAtSnapshot != process.parentPidAtSnapshot || fresh.parentPidAtSnapshot <= 1 ||
+          !readIdentity(fresh.parentPidAtSnapshot, &parent, &present) || !present ||
+          parent.process != fresh.parentPidAtSnapshot || timercmp(&parent.started, &fresh.started, >) ||
+          !ObserveImage(parent, readIdentity, readImage, &image, &exited) || exited) return NO;
+      process = parent;
+    }
+  };
+}
+
 static inline SSPreparationActivity SSParkingActivity(NSDictionary *config, NSDictionary *expected, SSProcessExemption exemption) {
   NSURL *source = [NSURL fileURLWithPath:config[@"source"]], *target = [NSURL fileURLWithPath:config[@"target"]];
   SSPreparationActivity current = InspectActivityPolicy(source, target, exemption);

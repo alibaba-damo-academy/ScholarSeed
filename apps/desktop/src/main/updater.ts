@@ -202,6 +202,7 @@ const macLaunchObserver =
   process.platform === MACOS_PLATFORM
     ? (require('./repair.node') as SuccessorBridge & {
         observedLaunch(configuration: string): boolean
+        privilegedPreparation?(configuration: string): boolean
         abandonPreparation(configuration: string): boolean
         open(configuration: string): Qualification
       })
@@ -407,26 +408,7 @@ export async function validatePreviewCandidate(
   if (!previewCandidateAllowed(candidate, log))
     throw new Error('Preview candidate is outside the selected range')
   const revision = previewRevision
-  let fresh: DownloadInfo
-  try {
-    fresh = await getDownloadInfo(candidate.id, log, signal, candidate)
-  } catch (error) {
-    signal?.throwIfAborted()
-    if (
-      revision === previewRevision &&
-      error instanceof UpdateTransportError &&
-      error.status === ActivationCandidateChanged.httpStatus
-    ) {
-      const validated = validatedPreviewCandidates.get(candidate.id)
-      if (validated && samePreviewArtifact(validated, candidate))
-        validatedPreviewCandidates.delete(candidate.id)
-      throw new ActivationCandidateChanged(
-        'preview candidate eligibility changed before activation',
-        { cause: error }
-      )
-    }
-    throw error
-  }
+  const fresh = await getDownloadInfo(candidate.id, log, signal, candidate)
   if (revision !== previewRevision || !samePreviewArtifact(candidate, fresh))
     throw new Error('Preview candidate changed during validation')
   validatedPreviewCandidates.set(candidate.id, structuredClone(fresh))
@@ -556,29 +538,18 @@ function rejectedUpdatePath(): string {
 }
 
 function readRejectedUpdate(path = rejectedUpdatePath()): rejections.State {
-  let bytes: Buffer
-  try {
-    bytes = readRecord(path, rejections.MAX_BYTES)
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
-    if ((error as NodeJS.ErrnoException).code === 'ERR_RECORD_TOO_LARGE')
-      return rejections.readOversizedLegacy(path)
-    throw error
-  }
-  return rejections.decode(bytes)
+  return rejections.load(path, readRecord)
 }
 
-function writeRejectedUpdates(path: string, state: rejections.State): void {
-  if (Array.isArray(state)) {
-    if (!state.length) {
-      rmSync(path, { force: true })
-      return
-    }
-    // Keep a single ordinary rejection readable by older clients.
-    writeJson(path, state.length === 1 ? state[0] : state)
-  } else {
-    writeJson(path, state)
-  }
+function writeRejectedUpdates(
+  path: string,
+  state: rejections.State,
+  rejected?: LatestVersionMeta
+): void {
+  const { history, marker } = rejections.publication(path, state, rejected, readRecord)
+  writeJson(rejections.historyPath(path), history)
+  if (marker) writeJson(path, marker)
+  else rmSync(path, { force: true })
 }
 
 export function isUpdateRejected(candidate: LatestVersionMeta): boolean {
@@ -604,7 +575,11 @@ async function persistRejectedUpdate(
     try {
       withRejectedRecordLock(path, () => {
         acquired = true
-        writeRejectedUpdates(path, rejections.reject(readRejectedUpdate(path), candidate))
+        writeRejectedUpdates(
+          path,
+          rejections.reject(readRejectedUpdate(path), candidate),
+          candidate
+        )
         const validated = validatedPreviewCandidates.get(candidate.id)
         if (validated && samePreviewArtifact(validated, candidate))
           validatedPreviewCandidates.delete(candidate.id)
@@ -805,7 +780,29 @@ export async function getDownloadInfo(
   if (preview) appendPreviewContext(url, currentPreviewContext(log))
   const revision = previewRevision
   const raw = await retryUpdate(
-    () => getJson(url.toString(), log, signal),
+    async () => {
+      try {
+        return await getJson(url.toString(), log, signal)
+      } catch (error) {
+        signal?.throwIfAborted()
+        if (
+          preview &&
+          selected?.id === id &&
+          revision === previewRevision &&
+          error instanceof UpdateTransportError &&
+          error.status === ActivationCandidateChanged.httpStatus &&
+          previewCandidateAllowed(selected, log)
+        ) {
+          const validated = validatedPreviewCandidates.get(id)
+          if (validated && samePreviewArtifact(validated, selected))
+            validatedPreviewCandidates.delete(id)
+          throw new ActivationCandidateChanged('Preview candidate eligibility changed', {
+            cause: error,
+          })
+        }
+        throw error
+      }
+    },
     signal,
     (_attempt, error) => {
       // Optional storage metadata may time out even when the selected full ZIP is available.
@@ -2932,6 +2929,7 @@ export async function stageUpdate(
     if (retained && stagedInstallerPath(info) === retained.path)
       throw new Error('Successor release identity changed')
   } catch (error) {
+    if (error instanceof ActivationCandidateChanged) throw error
     return {
       ok: false,
       error: `${DOWNLOAD_METADATA_FAILED}: ${String(error)}`,
@@ -3058,6 +3056,7 @@ export async function stageUpdate(
       }
     }
   } catch (error) {
+    if (error instanceof ActivationCandidateChanged) throw error
     // 下载失败保留部分文件，「重试下载」才是真的从断点继续而不是从头再来。
     return {
       ok: false,
@@ -3542,14 +3541,17 @@ export async function prepareMacUpdate(
         if (event === 'native-error') activeMacFailure?.()
       },
       undefined,
-      (identity, verifySource) =>
+      (identity, verifySource, retainPrivileged) =>
         bindSquirrelRequest(
           systemCacheDir(),
           resolveDesktopConfig(log).bundleId,
           resolve(dirname(process.execPath), '..', '..'),
           identity,
           app.getPath('appData'),
-          verifySource
+          verifySource,
+          retainPrivileged && macLaunchObserver?.privilegedPreparation
+            ? { probe: macLaunchObserver.privilegedPreparation, retain: retainPrivileged }
+            : undefined
         ),
       mutateMacRecord(squirrelHandoffPath(), () => {
         const qualification = retryQualification

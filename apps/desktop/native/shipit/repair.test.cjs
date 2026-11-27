@@ -246,9 +246,10 @@ contract('retry needs terminal publication and an idle ShipIt while the restored
 
 contract('shipped repair library exposes no process-scope or fault-injection controls', (context) => {
   assert.deepEqual(Object.getOwnPropertyNames(production), [
-    'open', 'observedLaunch', 'abandonPreparation', 'prepareSuccessor', 'installSuccessor', 'disposeSuccessor',
+    'open', 'observedLaunch', 'privilegedPreparation', 'abandonPreparation', 'prepareSuccessor', 'installSuccessor', 'disposeSuccessor',
   ])
   assert.throws(() => production.abandonPreparation('{}'), { code: 'ERR_TERMINAL_ARGUMENT' })
+  assert.equal(production.privilegedPreparation('{}'), false)
   assert.notEqual(fs.realpathSync(library), fs.realpathSync(fixtureLibrary))
   assert.notEqual(path.dirname(fs.realpathSync(library)), path.dirname(fs.realpathSync(fixtureLibrary)))
   const current = fixture(context)

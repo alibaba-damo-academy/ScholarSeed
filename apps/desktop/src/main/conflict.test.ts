@@ -407,7 +407,13 @@ test('rejected owner and successor survive restart and reauthorize independently
   assert.equal(diskRecord().sha512, successor.sha512)
   assert.equal(existsSync(join(root, 'preparation.json')), true)
   await context.exports.discardRejectedUpdate(candidate, () => {})
-  assert.equal(Array.isArray(diskRecord()), true)
+  assert.equal(diskRecord().id, candidate.id)
+  assert.equal(diskRecord().sha512, candidate.sha512)
+  assert.equal(
+    JSON.parse(readFileSync(rejections.historyPath(join(root, 'rejected.json')), 'utf8')).state
+      .length,
+    2
+  )
   assert.equal(existsSync(join(root, 'preparation.json')), false)
   assert.equal(existsSync(join(root, 'ready.json')), true)
 
@@ -707,7 +713,7 @@ for (const prior of ['incremental', 'large legacy file'] as const) {
     assert.equal(api.isUpdateRejected(first), false)
     assert.equal(api.isUpdateRejected({ ...first, sha512: 'b'.repeat(128) }), true)
     assert.equal(api.isUpdateRejected(artifact(0)), true)
-    assert.ok(statSync(path).size <= rejections.MAX_BYTES)
+    assert.ok(statSync(rejections.historyPath(path)).size <= rejections.HISTORY_LIMIT)
     await context.exports.discardRejectedUpdate(first, () => {})
     assert.equal(api.isUpdateRejected(first), true)
     grant = () => context.exports.discardRejectedUpdate(first, () => {})
@@ -724,7 +730,7 @@ for (const prior of ['incremental', 'large legacy file'] as const) {
     assert.equal(api.isUpdateRejected(first), true)
     assert.equal(api.isUpdateRejected(selected), false)
     assert.equal(api.isUpdateRejected(artifact(0)), true)
-    assert.ok(statSync(path).size <= rejections.MAX_BYTES)
+    assert.ok(statSync(rejections.historyPath(path)).size <= rejections.HISTORY_LIMIT)
   })
 }
 
@@ -759,7 +765,48 @@ test('a legacy ID-only rejection never releases another digest on precise revali
   await Promise.all([check(() => {}), check(() => {})])
   assert.equal(context.exports.isUpdateRejected(candidate), false)
   assert.equal(context.exports.isUpdateRejected({ ...candidate, sha512: 'b'.repeat(128) }), true)
-  assert.equal(JSON.parse(readFileSync(path, 'utf8')).allowed.length, 1)
+  const unrelated = { ...candidate, id: 'unrelated' }
+  assert.equal(context.exports.isUpdateRejected(unrelated), false)
+  const marker = JSON.parse(readRecord(path, 4096).toString('utf8'))
+  assert.equal(marker.id, candidate.id)
+  assert.equal(marker.revision, 'legacy')
+  // An old client may revalidate the ID and delete its single record.
+  rmSync(path)
+  assert.equal(context.exports.isUpdateRejected(candidate), false)
+  assert.equal(context.exports.isUpdateRejected({ ...candidate, sha512: 'b'.repeat(128) }), true)
+  assert.equal(context.exports.isUpdateRejected(unrelated), false)
+})
+
+test('mixed-version rejection writes and an interrupted compatibility write preserve history', async (t) => {
+  const { root, context } = diskHarness(t)
+  context.macHandoffCommitted = () => true
+  const path = join(root, 'rejected.json')
+  const newer = { ...candidate, id: 'newer' }
+  const other = { ...candidate, id: 'other' }
+  await context.exports.discardRejectedUpdate(candidate, () => {})
+  writeJson(path, { id: other.id, revision: 'written-by-old-client' })
+  assert.equal(context.exports.isUpdateRejected(candidate), true)
+  assert.equal(context.exports.isUpdateRejected(other), true)
+  const write = context.writeJson
+  context.writeJson = (target, value) => {
+    if (target === path) throw new Error('interrupted legacy publication')
+    write(target, value)
+  }
+  await assert.rejects(
+    context.exports.discardRejectedUpdate(newer, () => {}),
+    /interrupted/
+  )
+  assert.equal(JSON.parse(readRecord(path, 4096).toString('utf8')).id, other.id)
+  for (const item of [candidate, newer, other])
+    assert.equal(context.exports.isUpdateRejected(item), true)
+  context.writeJson = write
+  await context.exports.discardRejectedUpdate(newer, () => {})
+  const marker = JSON.parse(readRecord(path, 4096).toString('utf8'))
+  assert.equal(marker.id, newer.id)
+  assert.equal(typeof marker.revision, 'string')
+  rmSync(path)
+  for (const item of [candidate, newer, other])
+    assert.equal(context.exports.isUpdateRejected(item), true)
 })
 
 test('corrupt and oversized legacy rejections never become an authorization record', async (t) => {

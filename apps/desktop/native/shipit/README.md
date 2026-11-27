@@ -105,13 +105,21 @@ The selected helper performs the usual final signature check and recovery.
 原版本仍可重启安装。点击确认会先锁定当时已就绪的版本，再执行在线授权、退出和最终验签。
 
 The small source-parent readiness acknowledgement is readable by the initiating
-user even when ShipIt runs privileged. It controls exit timing only: it cannot
-supply the installer candidate path or authorize installation. Squirrel waits
+user even when ShipIt runs privileged. For an interactive privileged update,
+Desktop pins that receipt and checks the running helper before publishing
+readiness, retrying or handing off. The helper verifies its original private
+copy and returns a digest bound to the request and both apps. The client
+checks the helper's kernel-reported UID. Only ShipIt selects the candidate,
+and installation requires a separate online grant. Squirrel waits
 asynchronously with a bound, reports errors without exiting, and preserves the
 source once it may be owned by the helper. The helper removes the acknowledgement
 after application termination. An interrupted acknowledgement write uses one fixed
 next-file name, reclaimed only after ownership, type, size and inode checks plus
 an exclusive lock. Active writers and substituted objects are never swept.
+
+New packages require a schema-3 ShipIt build receipt with the live-probe
+header and the frozen patch order. An existing schema-1 or schema-2 package
+can still be verified against its own frozen inputs and recorded binary.
 
 After termination the installer rechecks quarantine, per-member ownership and
 the strict signature of the actual candidate against the current designated
@@ -640,19 +648,30 @@ until its own native request is published, so interruption can resume normally.
 An existing native grant, system job, invalid journal or another live publisher
 does not qualify for this path.
 
+When Desktop itself observes an abandoned preparation, the process check
+recognizes the installed caller and its same-user descendants inside that app.
+It verifies executable paths, process start times and parent identities up to
+the caller. A separate app instance, ShipIt or a process whose ancestry cannot
+be verified still blocks cancellation.
+
 If the downloaded handoff retains its original native request and both launchd
 domains have no matching job, the cancellation path can also use a ready journal
 whose private app copy is absent. It confirms the original source, installed app
 and private directory's parent, and records cancellation without moving either app. New journals
 persist the volume UUID, inode and creation time for these directories. A changed
 mount device number can be reconciled only with those identities and when the
-entire private directory is absent. Older journals with a changed device number
+entire private directory is absent. If the volume remounts again after a
+cancellation, the journal pins the exact previous cancellation receipt before
+publishing its replacement. An interruption between those writes can resume
+under the same checks. Older journals with a changed device number
 require the separate signed retirement flow. Windows continues to use Velopack.
 
 若已下载的旧交接保留了原始原生请求，且用户和系统 launchd 域都没有对应任务，私有应用副本缺失时也可依据就绪日志取消。
 取消会核对原缓存应用、已安装应用和私有目录的父目录，并保留这两个应用。新日志记录这些目录所在卷的
 UUID、inode 和创建时间。仅在整个私有目录都已消失且这些持久身份仍匹配时，才能接管设备号变化后的记录。
-缺少持久身份且设备号已变化的旧日志需要使用独立签名修复流程。Windows 继续使用 Velopack。
+取消后卷再次挂载时，日志先记录上一张取消回执的摘要，再发布当前回执。两次写入之间中断时，可在相同校验下重试。
+Desktop 执行检查时会核对可执行文件路径、进程启动时间和父子关系，以识别当前实例及其包内同用户子进程。
+另一实例、ShipIt 或归属无法确认的进程仍会阻止取消。缺少持久身份且设备号已变化的旧日志需要使用独立签名修复流程。Windows 继续使用 Velopack。
 
 After a pre-grant timeout or error, ordinary update checks and preparation
 retries may observe terminal state again in the current Desktop process. Once

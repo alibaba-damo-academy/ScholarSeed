@@ -38,6 +38,7 @@ const PREPARATION_VOLUME_SIZE = '16m'
 const PREPARATION_CONTRACTS = {
   preparation: { units: SUPPORT_UNITS, separateVolume: true },
   readiness: { units: ['readiness.m'] },
+  witness: { units: SUPPORT_UNITS },
   terminal: { units: SUPPORT_UNITS },
   publication: { units: ['cleanup.m', 'readiness.m'] },
   readonly: { units: SUPPORT_UNITS, flags: ['-DCFPreferencesSetValue=SSReadOnlyPreferenceSet', '-DCFPreferencesSynchronize=SSReadOnlyPreferenceSync'] },

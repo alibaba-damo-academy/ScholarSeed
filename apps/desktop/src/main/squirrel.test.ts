@@ -783,6 +783,61 @@ test('a ready native request can resume the same candidate without repeating nat
   assert.equal(readSquirrelHandoff(record)?.state, 'downloaded')
 })
 
+for (const mode of ['interactive', 'automatic', 'missing-probe', 'refused'] as const) {
+  test(`an inaccessible candidate requires the interactive helper's live proof: ${mode}`, async (t) => {
+    const { record, directory, archive } = await fixture(t)
+    const source = captureDirectory(preparedFixturePath(directory))
+    const updater = new Updater()
+    updater.check = () => updater.emit('update-downloaded')
+    let available = mode !== 'refused'
+    let observations = 0
+    const owner = new SquirrelInstallation(
+      updater,
+      record,
+      () => {},
+      undefined,
+      async (identity, _verify, retain) => {
+        if (mode !== 'missing-probe')
+          retain?.(() => {
+            observations++
+            return available
+          })
+        return { source, target: source, binding: identity.binding }
+      }
+    )
+    const prepare = () =>
+      owner.prepare(archive, identity, async () => () => {}, mode !== 'automatic')
+    if (mode !== 'interactive') {
+      await assert.rejects(prepare(), /missing or changed/)
+      assert.equal(observations, mode === 'refused' ? 1 : 0)
+      assert.equal(owner.ready, false)
+      return
+    }
+    await prepare()
+    const downloaded = readSquirrelHandoff(record)!
+    assert.deepEqual(Object.keys(downloaded.nativeRequest!).sort(), ['binding', 'source', 'target'])
+    assert.equal(
+      new SquirrelInstallation(new Updater(), record, () => {}).matches(archive, identity),
+      false
+    )
+    assert.equal(owner.matches(archive, identity), true)
+    writeJson(record, {
+      ...downloaded,
+      nativeRequest: { ...downloaded.nativeRequest!, target: { ...source, path: '/changed' } },
+    })
+    assert.equal(owner.matches(archive, identity), false)
+    writeJson(record, downloaded)
+    available = false
+    await assert.rejects(prepare(), /consumed/)
+    assert.throws(() => owner.quitAndInstall(), /prepared copy changed/)
+    assert.equal(updater.quits, 0)
+    available = true
+    owner.quitAndInstall()
+    assert.equal(updater.quits, 1)
+    assert.equal(observations >= 5, true)
+  })
+}
+
 for (const change of ['missing', 'replaced'] as const) {
   test(
     `a ${change} recorded prepared copy blocks reuse and install across retries`,

@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { sha256 } = require('../../scripts/shared/digest.cjs')
 const { fingerprint } = require('./fingerprint.cjs')
-const { SHIPIT_OVERLAYS, SHIPIT_PATCH_ORDER, SHIPIT_RECEIPT_SCHEMA, SQUIRREL_OVERLAYS } = require('./overlays.cjs')
+const { SHIPIT_OVERLAYS, SHIPIT_PATCH_ORDER, SHIPIT_RECEIPT_SCHEMA, LEGACY_SHIPIT_OVERLAYS, LEGACY_SHIPIT_PATCH_ORDER, SQUIRREL_OVERLAYS } = require('./overlays.cjs')
 
 const EXECUTABLE = 'Contents/Frameworks/Squirrel.framework/Resources/ShipIt'
 const FRAMEWORK = 'Contents/Frameworks/Squirrel.framework/Versions/A/Squirrel'
@@ -10,6 +10,7 @@ const BINARIES = { shipit: EXECUTABLE, squirrel: FRAMEWORK }
 const EVIDENCE = 'Contents/Resources/shipit'
 const RECEIPT = 'build.json'
 const HASH = /^[a-f0-9]{64}$/
+const ORIGINAL_SHIPIT_OVERLAYS = LEGACY_SHIPIT_OVERLAYS.filter(name => name !== 'persistent.h')
 
 function binaryMetadata(value, arch, expectedOverlays, schema) {
   if (!value || value.schema !== schema || !HASH.test(value.sha256) ||
@@ -42,12 +43,19 @@ function binaryMetadata(value, arch, expectedOverlays, schema) {
 
 function metadata(frozen, { allowLegacy = false } = {}) {
   const arch = frozen.arch === 'x86_64' ? 'x64' : frozen.arch
-  const legacy = allowLegacy && frozen.shipit?.schema === 1 && frozen.shipit.patchOrder === undefined
-  const helper = binaryMetadata(frozen.shipit, arch, SHIPIT_OVERLAYS, legacy ? 1 : SHIPIT_RECEIPT_SCHEMA)
-  if (!legacy) {
+  const schema = frozen.shipit?.schema
+  const legacy = allowLegacy && (schema === 1 || schema === 2)
+  let expectedOverlays = SHIPIT_OVERLAYS
+  if (legacy) expectedOverlays = schema === 1 && !Object.hasOwn(frozen.shipit.overlays || {}, 'persistent.h')
+    ? ORIGINAL_SHIPIT_OVERLAYS : LEGACY_SHIPIT_OVERLAYS
+  const helper = binaryMetadata(frozen.shipit, arch, expectedOverlays, legacy ? schema : SHIPIT_RECEIPT_SCHEMA)
+  if (schema === 1) {
+    if (frozen.shipit.patchOrder !== undefined) throw new Error('unexpected legacy ShipIt patch order')
+  } else {
+    const expected = legacy ? LEGACY_SHIPIT_PATCH_ORDER : SHIPIT_PATCH_ORDER
     const order = frozen.shipit.patchOrder
-    if (!Array.isArray(order) || order.length !== SHIPIT_PATCH_ORDER.length ||
-        SHIPIT_PATCH_ORDER.some((patch, index) => order[index] !== patch))
+    if (!Array.isArray(order) || order.length !== expected.length ||
+        expected.some((patch, index) => order[index] !== patch))
       throw new Error('missing or invalid frozen ShipIt patch order')
     helper.patchOrder = order
   }
@@ -95,7 +103,7 @@ async function install(application, frozen) {
 
 async function verify(application, frozen, signed) {
   if (frozen.platform !== 'darwin') return
-  // Existing packaged schema-1 receipts can still be checked against their original freeze.
+  // Previously shipped receipts are checked only against their own frozen schema.
   const expected = metadata(frozen, { allowLegacy: true })
   for (const [name, relative] of Object.entries(BINARIES)) {
     const value = name === 'shipit' ? expected : expected.squirrel

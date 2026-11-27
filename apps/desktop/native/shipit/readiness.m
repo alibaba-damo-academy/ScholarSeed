@@ -46,6 +46,14 @@ static BOOL SSBaseMatches(NSDictionary *capture, NSDictionary *base) {
     return [capture[@"path"] isEqual:base[@"path"]] && [capture[@"parent"] isEqual:base[@"parent"]] &&
         [capture[@"item"] isEqual:base[@"item"]];
 }
+static BOOL SSSameAcrossMounts(NSDictionary *previous, NSDictionary *current) {
+    if (![previous[@"path"] isEqual:current[@"path"]]) return NO;
+    for (NSString *part in @[@"parent", @"item", @"contents"]) {
+        if (![previous[part][@"ino"] isEqual:current[part][@"ino"]] ||
+            ![previous[part][@"uid"] isEqual:current[part][@"uid"]]) return NO;
+    }
+    return YES;
+}
 static int SSOpenDirectory(NSString *path) {
     int fd = open("/", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     if (fd < 0) return -1;
@@ -161,20 +169,44 @@ BOOL SSReadinessRemoveForRequest(NSURL *source, NSDictionary *binding, NSError *
     return SSRemove(source, binding, error);
 }
 
+BOOL SSReadinessCapturePredecessor(NSURL *source, NSDictionary *publication, NSString *previousDigest, NSString **digest, NSError **error) {
+    *digest = nil;
+    int directory = -1;
+    if (!SSCapture(source, &directory, nil)) return SSFail(error, errno);
+    NSError *failure = nil;
+    NSDictionary *observation = SSObservationReadAt(directory, @(SSAckName), SSMaximumAckBytes, NO, YES, &failure);
+    if (close(directory) != 0) return SSFail(error, errno);
+    if (!observation) return failure.code == ENOENT ? YES : SSFail(error, (int)failure.code ?: EIO);
+    id prior = [NSPropertyListSerialization propertyListWithData:observation[@"data"] options:0 format:NULL error:NULL];
+    if (![prior isKindOfClass:NSDictionary.class] || ![prior[@"schema"] isEqual:@2])
+        return previousDigest ? SSFail(error, ESTALE) : YES;
+    NSString *hash = observation[@"snapshot"][@"sha256"];
+    if (!SSCancellation(prior) || ![prior[@"binding"] isEqual:publication[@"binding"]] ||
+        (!([prior[@"source"] isEqual:publication[@"source"]] && [prior[@"target"] isEqual:publication[@"target"]]) &&
+         ![hash isEqual:previousDigest])) return SSFail(error, ESTALE);
+    *digest = hash;
+    return YES;
+}
+
 // Called under the source parent's exclusive lock, shared by removal and all publishers.
-static BOOL SSCanPublish(int directory, NSDictionary *next, NSError **error) {
+static BOOL SSCanPublish(int directory, NSDictionary *next, NSString *previousDigest, NSError **error) {
     struct stat named;
     if (fstatat(directory, SSAckName, &named, AT_SYMLINK_NOFOLLOW) != 0)
         return errno == ENOENT ? YES : SSFail(error, errno);
-    if (S_ISLNK(named.st_mode)) return YES; // renameat replaces this leaf without following it.
+    if (S_ISLNK(named.st_mode)) return previousDigest ? SSFail(error, ESTALE) : YES; // renameat never follows this leaf.
     NSDictionary *observation = SSObservationReadAt(directory, @(SSAckName), SSMaximumAckBytes, NO, YES, error);
     if (!observation) return NO;
     id prior = [NSPropertyListSerialization propertyListWithData:observation[@"data"] options:0 format:NULL error:NULL];
+    if (previousDigest && ![observation[@"snapshot"][@"sha256"] isEqual:previousDigest] && ![prior isEqual:next])
+        return SSFail(error, ESTALE);
     if (!SSCancellation(prior)) {
         if ([prior isKindOfClass:NSDictionary.class] && [prior[@"schema"] isEqual:@2]) return SSFail(error, EINVAL);
         return YES;
     }
     BOOL scoped = [prior[@"schema"] isEqual:@2];
+    if (scoped && SSCancellation(next) && [next[@"schema"] isEqual:@2] && [prior[@"binding"] isEqual:next[@"binding"]] &&
+        [observation[@"snapshot"][@"sha256"] isEqual:previousDigest] &&
+        SSSameAcrossMounts(prior[@"source"], next[@"source"]) && SSSameAcrossMounts(prior[@"target"], next[@"target"])) return YES;
     if (!SSBaseMatches(prior[@"source"], next[@"source"]) || !SSBaseMatches(prior[@"target"], next[@"target"]) ||
         (next[@"binding"] && ![prior[@"binding"] isEqual:next[@"binding"]])) {
         // A new request clears its own source's predecessor before publishing.
@@ -184,7 +216,7 @@ static BOOL SSCanPublish(int directory, NSDictionary *next, NSError **error) {
     return SSFail(error, ECANCELED);
 }
 static BOOL SSPublishBound(NSURL *source, NSURL *target, NSDictionary *binding, BOOL success, NSInteger code,
-    NSDictionary *expectedSource, NSDictionary *expectedTarget, NSError **error) {
+    NSDictionary *expectedSource, NSDictionary *expectedTarget, NSString *previousDigest, NSError **error) {
     if (binding && !SSBindingValid(binding)) return SSFail(error, EINVAL);
     int directory = -1;
     NSDictionary *src = SSCapture(source, &directory, expectedSource);
@@ -217,7 +249,7 @@ static BOOL SSPublishBound(NSURL *source, NSURL *target, NSDictionary *binding, 
     if (ok && (![src isEqual:SSCapture(source, NULL, expectedSource)] || ![dst isEqual:SSCapture(target, NULL, expectedTarget)])) { ok = NO; saved = ESTALE; }
     // The named next inode is still exclusively held here, including against legacy writers.
     NSError *fenceError = nil;
-    if (ok && !SSCanPublish(directory, record, &fenceError)) { ok = NO; saved = (int)fenceError.code ?: EIO; }
+    if (ok && !SSCanPublish(directory, record, previousDigest, &fenceError)) { ok = NO; saved = (int)fenceError.code ?: EIO; }
     if (ok) { ok = renameat(directory, SSNextAckName, directory, SSAckName) == 0 && fsync(directory) == 0; saved = errno; }
     if (!ok) {
         struct stat owned, named;
@@ -228,12 +260,16 @@ static BOOL SSPublishBound(NSURL *source, NSURL *target, NSDictionary *binding, 
     return ok ? YES : SSFail(error, saved ?: EIO);
 }
 BOOL SSReadinessPublishBound(NSURL *source, NSURL *target, NSDictionary *binding, BOOL success, NSInteger code, NSError **error) {
-    return SSPublishBound(source, target, binding, success, code, nil, nil, error);
+    return SSPublishBound(source, target, binding, success, code, nil, nil, nil, error);
 }
 BOOL SSReadinessPublishCancellation(NSURL *source, NSURL *target, NSDictionary *binding,
     NSDictionary *expectedSource, NSDictionary *expectedTarget, NSError **error) {
+    return SSReadinessRepublishCancellation(source, target, binding, expectedSource, expectedTarget, nil, error);
+}
+BOOL SSReadinessRepublishCancellation(NSURL *source, NSURL *target, NSDictionary *binding,
+    NSDictionary *expectedSource, NSDictionary *expectedTarget, NSString *previousDigest, NSError **error) {
     if (!SSBindingValid(binding) || !SSValidCapture(expectedSource, YES) || !SSValidCapture(expectedTarget, YES)) return SSFail(error, EINVAL);
-    return SSPublishBound(source, target, binding, NO, ECANCELED, expectedSource, expectedTarget, error);
+    return SSPublishBound(source, target, binding, NO, ECANCELED, expectedSource, expectedTarget, previousDigest, error);
 }
 BOOL SSReadinessPublish(NSURL *source, NSURL *target, BOOL success, NSInteger code, NSError **error) {
     return SSReadinessPublishBound(source, target, nil, success, code, error);

@@ -131,6 +131,7 @@ test('Windows performs one Velopack check and never offers equal or older builds
     assert.equal(h.urls.length, 1)
     assert.deepEqual(h.records, [
       join('/owned/updates', 'preview.json'),
+      join('/owned/updates', 'preview', 'rejections.json'),
       join('/owned/updates', 'preview', 'rejected.json'),
     ])
     const query = h.urls[0].searchParams

@@ -127,20 +127,30 @@ diff --git a/Squirrel/ShipIt-main.m b/Squirrel/ShipIt-main.m
 +                        SSReadinessPublishBound(request.updateBundleURL, request.targetBundleURL, request.binding, NO, failure.code ?: ECANCELED, NULL);
 +                        return [RACSignal error:failure];
 +                    }];
-@@ -201,2 +218,10 @@
+@@ -201,2 +218,20 @@
 -                preparedRequest = request;
 -                NSLog(@"[shipit-preparation] event=ready-before-termination");
 +                return [metadata then:^{
 +                    NSError *readyError = nil;
++                    dispatch_block_t stop = nil;
++                    if (geteuid() == 0 && targetRunning && !request.installationAuthorized && !request.launchAfterInstallation) {
++                        stop = SSPreparationWatch(request.updateBundleURL, request.targetBundleURL, request.binding, candidate, SSPreparationWitnessDirectory, &readyError);
++                        if (!stop) {
++                            preparationFailed = YES;
++                            return [RACSignal error:readyError];
++                        }
++                    }
 +                    if (!SSReadinessPublishBound(request.updateBundleURL, request.targetBundleURL, request.binding, YES, 0, &readyError)) {
++                        if (stop) stop();
 +                        preparationFailed = YES;
 +                        return [RACSignal error:readyError];
 +                    }
 +                    preparedRequest = request;
 +                    NSLog(@"[shipit-preparation] event=ready-before-termination");
-+                    return waitForTerminationIfNecessary(request);
++                    RACSignal *waiting = waitForTerminationIfNecessary(request);
++                    return stop ? [waiting finally:stop] : waiting;
 +                }];
-@@ -212 +237,9 @@
+@@ -212 +247,9 @@
 -            if (!request.installationAuthorized) return [RACSignal error:[NSError errorWithDomain:SSAdmissionErrorDomain code:ECANCELED userInfo:nil]];
 +            if (!request.installationAuthorized) {
 +                NSError *rollbackError = nil;

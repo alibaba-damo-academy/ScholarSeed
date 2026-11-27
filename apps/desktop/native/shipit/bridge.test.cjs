@@ -7,6 +7,7 @@ const { spawnSync } = require('node:child_process')
 const { createHash } = require('node:crypto')
 const test = require('node:test')
 const { observeSpawn } = require('../observations.cjs')
+const { COMPILE_FLAGS, LINK_FLAGS, SUPPORT_UNITS } = require('./compilation.cjs')
 const policy = require('../toolchain.json')
 
 assert.equal(process.platform, 'darwin')
@@ -19,7 +20,7 @@ const api = require(library)
 const lease = require(leaseLibrary)
 const CHILD_TIMEOUT = 20_000
 
-function acquire(api, config, observations = 0) {
+function acquire(api, config, observations = 0, afterFaultExit = false) {
   const errno = require('node:os').constants.errno
   const attempts = 5
   for (let attempt = 1; ; attempt++) {
@@ -36,7 +37,8 @@ function acquire(api, config, observations = 0) {
       if (
         attempt === attempts ||
         error.code !== 'ERR_TERMINAL_OBSERVATION' ||
-        ![errno.EAGAIN, errno.ESTALE].includes(error.systemCode)
+        (![errno.EAGAIN, errno.ESTALE].includes(error.systemCode) &&
+          !(afterFaultExit && error.systemCode === errno.EBUSY))
       )
         throw error
     }
@@ -482,7 +484,7 @@ test('uncertain pin closure and Objective-C exceptions report release failure wi
     }
   `
   )
-  const flags = ['-fobjc-arc', '-fblocks', '-Wall', '-Wextra', '-Werror']
+  const flags = [...COMPILE_FLAGS, '-Wall', '-Wextra', '-Werror']
   const compiled = spawnSync(
     '/usr/bin/xcrun',
     [
@@ -491,6 +493,7 @@ test('uncertain pin closure and Objective-C exceptions report release failure wi
       '-c',
       '-DNAPI_VERSION=8',
       '-DNODE_GYP_MODULE_NAME=terminal',
+      '-DSS_TERMINAL_MAINTENANCE',
       '-Ddirectory_close=SSFixtureDirectoryClose',
       '-I',
       headers,
@@ -512,11 +515,10 @@ test('uncertain pin closure and Objective-C exceptions report release failure wi
       'dynamic_lookup',
       '-I',
       path.dirname(__dirname),
-      '-framework',
-      'Foundation',
+      ...LINK_FLAGS,
       object,
       fault,
-      ...['cleanup.m', 'preparation.m', 'readiness.m'].map((name) => path.join(__dirname, name)),
+      ...SUPPORT_UNITS.map((name) => path.join(__dirname, name)),
       path.join(path.dirname(__dirname), 'directory.c'),
       '-o',
       addon,
@@ -572,7 +574,9 @@ function preparationFaultAddon(context) {
   fs.writeFileSync(injection, `#include <unistd.h>\nint SSFixturePreparationClose(int, const char *);\n#define close(fd) SSFixturePreparationClose((fd), __func__)\n`)
   fs.writeFileSync(napiInjection, `
     #include <node_api.h>
+    #include <sys/sysctl.h>
     #include "directory.h"
+    int SSFixtureProcessList(int *, u_int, void *, size_t *, void *, size_t);
     napi_status SSFixtureCreateString(napi_env, const char *, size_t, napi_value *);
     napi_status SSFixtureCreateError(napi_env, napi_value, napi_value, napi_value *);
     napi_status SSFixtureCreateInteger(napi_env, int32_t, napi_value *);
@@ -589,10 +593,12 @@ function preparationFaultAddon(context) {
     #define napi_throw_error SSFixtureThrowError
     #define napi_is_exception_pending SSFixturePending
     #define directory_close SSFixturePinClose
+    #define sysctl SSFixtureProcessList
   `)
   fs.writeFileSync(fault, `
     #import <Foundation/Foundation.h>
     #include <sys/stat.h>
+    #include <sys/sysctl.h>
     #include <errno.h>
     #include <stdlib.h>
     #include <string.h>
@@ -603,10 +609,20 @@ function preparationFaultAddon(context) {
     #include "preparation.h"
     static BOOL fired;
     static NSString *napiMode;
+    // The descriptor-fault contract owns this process and its private bundle fixtures.
+    // Use its real kernel identity without including unrelated machine-wide process churn.
+    int SSFixtureProcessList(int *name, u_int length, void *output, size_t *bytes, void *input, size_t inputBytes) {
+      if (length == 4 && name[0] == CTL_KERN && name[1] == KERN_PROC && name[2] == KERN_PROC_ALL) {
+        int self[] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()};
+        if (!output) { *bytes = sizeof(struct kinfo_proc); return 0; }
+        return sysctl(self, 4, output, bytes, input, inputBytes);
+      }
+      return sysctl(name, length, output, bytes, input, inputBytes);
+    }
     int SSFixturePreparationClose(int descriptor, const char *function) {
       int saved = errno;
       const char *marker = getenv("SCHOLARSEED_TERMINAL_PREPARATION_FAULT");
-      if (!fired && marker && !strcmp(function, "PublishedCandidateMatches")) {
+      if (!fired && marker && !strcmp(function, "PreparedCandidateState")) {
         NSData *data = [NSData dataWithContentsOfFile:@(marker)];
         NSDictionary *expected = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL] : nil;
         struct stat info;
@@ -647,15 +663,15 @@ function preparationFaultAddon(context) {
       return Mode(@"pending-check") ? napi_generic_failure : napi_is_exception_pending(env, pending);
     }
   `)
-  const flags = ['-O0', '-fobjc-arc', '-fblocks', '-Wall', '-Wextra', '-Werror']
+  const flags = ['-O0', ...COMPILE_FLAGS, '-Wall', '-Wextra', '-Werror']
   const compiled = spawnSync('/usr/bin/xcrun', ['clang', ...flags, '-include', injection, '-c', path.join(__dirname, 'preparation.m'), '-o', preparation], { encoding: 'utf8', timeout: CHILD_TIMEOUT })
   assert.ifError(compiled.error)
   assert.equal(compiled.status, 0, compiled.stderr)
-  const bridgeCompiled = spawnSync('/usr/bin/xcrun', ['clang', ...flags, '-include', napiInjection, '-DNAPI_VERSION=8', '-DNODE_GYP_MODULE_NAME=terminal', '-I', headers, '-I', path.dirname(__dirname), '-c', path.join(__dirname, 'bridge.m'), '-o', bridge], { encoding: 'utf8', timeout: CHILD_TIMEOUT })
+  const bridgeCompiled = spawnSync('/usr/bin/xcrun', ['clang', ...flags, '-include', napiInjection, '-DNAPI_VERSION=8', '-DNODE_GYP_MODULE_NAME=terminal', '-DSS_TERMINAL_MAINTENANCE', '-I', headers, '-I', path.dirname(__dirname), '-c', path.join(__dirname, 'bridge.m'), '-o', bridge], { encoding: 'utf8', timeout: CHILD_TIMEOUT })
   assert.ifError(bridgeCompiled.error)
   assert.equal(bridgeCompiled.status, 0, bridgeCompiled.stderr)
   const linked = spawnSync('/usr/bin/xcrun', ['clang', ...flags, '-bundle', '-undefined', 'dynamic_lookup', '-DNAPI_VERSION=8', '-DNODE_GYP_MODULE_NAME=terminal', '-I', headers,
-    '-I', path.dirname(__dirname), '-I', __dirname, '-framework', 'Foundation', bridge, preparation, fault, ...['cleanup.m', 'readiness.m'].map((name) => path.join(__dirname, name)),
+    '-I', path.dirname(__dirname), '-I', __dirname, ...LINK_FLAGS, bridge, preparation, fault, ...SUPPORT_UNITS.filter((name) => name !== 'preparation.m').map((name) => path.join(__dirname, name)),
     path.join(path.dirname(__dirname), 'directory.c'), '-o', addon], { encoding: 'utf8', timeout: CHILD_TIMEOUT })
   assert.ifError(linked.error)
   assert.equal(linked.status, 0, linked.stderr)
@@ -689,7 +705,7 @@ test('preparation owner uncertainty reaches opaque observation before any releas
       const output = JSON.parse(result.stdout)
       assert.deepEqual(output.evidence, Array.from({ length: stage === 'observe' ? 4 : 3 }, () => ({ code: 'ERR_TERMINAL_RELEASE', systemCode: os.constants.errno.EBADF })))
       assert.equal(output.contender, 'ERR_TERMINAL_OPEN')
-      const holder = acquire(api, JSON.stringify(config))
+      const holder = acquire(api, JSON.stringify(config), 0, true)
       holder.close()
     }
   }
@@ -726,7 +742,8 @@ test('uncertain qualification error encoding preserves release or fails the main
       assert.equal(JSON.parse(result.stdout).code, 'ERR_TERMINAL_RELEASE')
     }
     fs.rmSync(marker, { force: true })
-    const holder = acquire(api, JSON.stringify(config))
+    // CrashReporter can change the real host inventory just after an intentional fatal exit.
+    const holder = acquire(api, JSON.stringify(config), 0, true)
     holder.close()
   }
 })

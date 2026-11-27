@@ -532,6 +532,7 @@ test('a failed successor download preserves the rejected owner and its archive t
       readReadyState: () => null,
       readRetainedMacPreparation: (meta: unknown) => (meta === b ? retained : null),
       getDownloadInfo: async () => d,
+      ActivationCandidateChanged,
       preparedIdentity: (meta: { id: string }) => meta.id,
       updateCacheDir: () => cache,
       stagedInstallerPath: dmg,
@@ -602,6 +603,7 @@ test(
     let fullDownloads = 0
     let expiredUrls: 'none' | 'first' | 'both' | 'changed' = 'none'
     let refreshes = 0
+    let rejectMetadata: 'initial' | 'renewal' | undefined
     let budgetChecks = 0
     let diskFull = false
     let reclaimed = 0
@@ -643,6 +645,8 @@ test(
         ) => {
           assert.equal(id, selected.id)
           assert.equal(expected, selected)
+          if (rejectMetadata === (forDownload ? 'initial' : 'renewal'))
+            throw new ActivationCandidateChanged('Withdrawn preview candidate')
           if (!forDownload) refreshes++
           return {
             ...selected,
@@ -690,6 +694,7 @@ test(
         },
         retryUpdate,
         UpdateTransportError,
+        ActivationCandidateChanged,
         downloadWithProgress: (...args: Parameters<typeof downloadWithProgress>) => {
           fullDownloads++
           if (expiredUrls !== 'none' && (expiredUrls === 'both' || refreshes === 0))
@@ -826,6 +831,19 @@ test(
       assert.equal(result.ok, expiredUrls === 'first', String(result.error))
       assert.equal(refreshes, 1)
       assert.equal(fullDownloads - before, expiredUrls === 'changed' ? 1 : 2)
+    }
+    for (rejectMetadata of ['initial', 'renewal'] as const) {
+      rmSync(path, { force: true })
+      refreshes = 0
+      expiredUrls = 'first'
+      await assert.rejects(
+        stage(
+          candidate,
+          () => {},
+          () => {}
+        ),
+        ActivationCandidateChanged
+      )
     }
   }
 )

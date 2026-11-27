@@ -93,25 +93,30 @@ test('packaging requires the frozen patch sequence even when all input hashes ma
   await assert.rejects(verify(fx.app, fx.frozen, false), /evidence changed/)
 })
 
-test('legacy patch evidence can verify an existing package but cannot stage a new one', async t => {
+for (const [schema, persistent] of [[1, false], [1, true], [2, true]]) test(`legacy schema ${schema} persistent=${persistent} verifies the original package but cannot stage a new one`, async t => {
   const fx = await fixture(t)
-  fx.frozen.shipit.schema = 1
-  delete fx.frozen.shipit.patchOrder
-  await assert.rejects(install(fx.app, fx.frozen), /evidence/)
-  assert.equal(await fs.readFile(fx.target, 'utf8'), 'original')
-
   const receipt = path.join(fx.app, EVIDENCE, 'build.json')
-  fx.frozen.shipit.schema = SHIPIT_RECEIPT_SCHEMA
-  fx.frozen.shipit.patchOrder = SHIPIT_PATCH_ORDER
   await install(fx.app, fx.frozen)
   const legacy = JSON.parse(await fs.readFile(receipt, 'utf8'))
-  delete legacy.patchOrder
-  legacy.schema = 1
+  legacy.schema = schema
+  if (schema === 1) delete legacy.patchOrder
+  delete legacy.overlays['witness.h']
+  if (!persistent) delete legacy.overlays['persistent.h']
   await fs.writeFile(receipt, JSON.stringify(legacy))
   await assert.rejects(verify(fx.app, fx.frozen, false), /evidence changed/)
-  fx.frozen.shipit.schema = 1
-  delete fx.frozen.shipit.patchOrder
+  fx.frozen.shipit.schema = schema
+  if (schema === 1) delete fx.frozen.shipit.patchOrder
+  await assert.rejects(verify(fx.app, fx.frozen, false), /overlays/)
+  delete fx.frozen.shipit.overlays['witness.h']
+  if (!persistent) delete fx.frozen.shipit.overlays['persistent.h']
+  await assert.rejects(install(fx.app, fx.frozen), /evidence/)
   await verify(fx.app, fx.frozen, false)
+  fx.frozen.shipit.patchOrder = [...SHIPIT_PATCH_ORDER].reverse()
+  await assert.rejects(verify(fx.app, fx.frozen, false), /patch order/)
+  if (schema === 2) {
+    delete fx.frozen.shipit.overlays['persistent.h']
+    await assert.rejects(verify(fx.app, fx.frozen, false), /overlays/)
+  }
 })
 
 test('Windows has no ShipIt filesystem dependency', async () => {

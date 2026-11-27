@@ -54,6 +54,57 @@ static BOOL FixtureArchive(NSDictionary *proof, NSError **error) {
 #import "parking.h"
 #include <assert.h>
 
+static void CheckDesktopActivity(NSString *source, NSString *target) {
+  NSString *desktop = [target stringByAppendingPathComponent:@"Contents/MacOS/Fixture"];
+  NSString *backend = [target stringByAppendingPathComponent:@"Contents/Resources/backend/python/bin/python3"];
+  NSString *worker = [target stringByAppendingPathComponent:@"Contents/Resources/backend/codex"];
+  NSString *shipIt = [target stringByAppendingPathComponent:SSParkingHelperPath];
+  NSString *sourceImage = [source stringByAppendingPathComponent:@"Contents/MacOS/Fixture"];
+  for (NSString *image in @[desktop, backend, worker, shipIt, sourceImage]) {
+    assert([NSFileManager.defaultManager createDirectoryAtPath:image.stringByDeletingLastPathComponent
+        withIntermediateDirectories:YES attributes:nil error:NULL]);
+    assert([NSData.data writeToFile:image atomically:NO]);
+  }
+  SSProcessIdentity caller;
+  BOOL present = NO;
+  assert(ObserveIdentity(getpid(), &caller, &present) && present);
+  pid_t child = getpid() + 1, grandchild = child + 1;
+  __block NSString *childImage = backend;
+  SSProcessIdentityRead identities = ^BOOL(pid_t pid, SSProcessIdentity *value, BOOL *found) {
+    *found = pid == getpid() || pid == child || pid == grandchild;
+    *value = caller;
+    value->process = pid;
+    value->parentPidAtSnapshot = pid == getpid() ? caller.parentPidAtSnapshot : pid - 1;
+    return YES;
+  };
+  SSProcessImageRead images = ^NSString *(pid_t pid) { return pid == getpid() ? desktop : childImage; };
+  SSProcessExemption exemption = SSParkingDesktopExemption(target, desktop, identities, images);
+  assert(exemption && !SSParkingDesktopExemption(target, shipIt, identities, images));
+  SSPreparationActivity (^inspect)(pid_t, pid_t, NSString *, SSProcessExemption) =
+      ^SSPreparationActivity(pid_t pid, pid_t parent, NSString *image, SSProcessExemption allowed) {
+    SSProcessIdentity process = caller;
+    process.process = pid;
+    process.parentPidAtSnapshot = parent;
+    BOOL live = NO;
+    return ClassifyProcess(process, @[[source stringByAppendingPathComponent:@"Contents/"],
+        [target stringByAppendingPathComponent:@"Contents/"]],
+        ^BOOL(__unused SSProcessIdentity identity, NSString **path, BOOL *exited) { *path = image; *exited = NO; return YES; },
+        ^NSString *(NSString *path) { return path; }, &live, allowed, nil);
+  };
+  assert(inspect(caller.process, caller.parentPidAtSnapshot, desktop, nil) == SSPreparationActivityActive);
+  assert(inspect(caller.process, caller.parentPidAtSnapshot, desktop, exemption) == SSPreparationActivityAbsent);
+  assert(inspect(child, caller.process, backend, exemption) == SSPreparationActivityAbsent);
+  assert(inspect(grandchild, child, worker, exemption) == SSPreparationActivityAbsent);
+  assert(inspect(child, caller.process, shipIt, exemption) == SSPreparationActivityActive);
+  assert(inspect(child, caller.process, desktop, exemption) == SSPreparationActivityActive);
+  assert(inspect(child, grandchild, backend, exemption) == SSPreparationActivityActive);
+  assert(inspect(caller.process, caller.parentPidAtSnapshot, sourceImage, exemption) == SSPreparationActivityActive);
+  childImage = desktop;
+  assert(inspect(grandchild, child, worker, exemption) == SSPreparationActivityActive);
+  childImage = shipIt;
+  assert(inspect(grandchild, child, worker, exemption) == SSPreparationActivityActive);
+}
+
 int main(int argc, const char **argv) {
   (void)InspectActivity;
   (void)InspectSelection;
@@ -90,6 +141,8 @@ int main(int argc, const char **argv) {
     error = nil;
     assert(!SSParkSuccession(config, &error) && error.code == ESTALE && RemoveCalls == 0);
     NSString *source = [directory stringByAppendingPathComponent:@"source.app"], *target = [directory stringByAppendingPathComponent:@"target.app"];
+    CheckDesktopActivity([directory stringByAppendingPathComponent:@"activity/source.app"],
+        [directory stringByAppendingPathComponent:@"activity/target.app"]);
     NSString *installedHelper = [target stringByAppendingPathComponent:SSParkingHelperPath];
     assert([NSFileManager.defaultManager createDirectoryAtPath:installedHelper.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:@{NSFilePosixPermissions:@0700} error:NULL]);
     assert([@"fixture" writeToFile:installedHelper atomically:NO encoding:NSUTF8StringEncoding error:NULL]);

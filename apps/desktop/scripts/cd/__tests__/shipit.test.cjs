@@ -307,13 +307,15 @@ test('native contract registry selects each dependency without changing executio
     }, volumeCalls),
   })
   loaded.exports.verifyPreparation(directory)
-  assert.equal(calls.length, 18)
+  assert.equal(calls.length, 20)
   assert.deepEqual(volumeCalls.map(args => args[0]), ['create', 'attach', 'detach'])
   const preparation = calls.find(call => call.executable === path.join(directory, 'preparation-test'))
   const mount = volumeCalls[1][volumeCalls[1].indexOf('-mountpoint') + 1]
   assert.deepEqual(Array.from(preparation.args), [path.join(directory, 'preparation-fixture'), mount])
   assert.equal(fs.existsSync(path.dirname(mount)), false)
   const compilation = name => calls.find(call => call.args.includes(path.join(directory, `${name}-test`)))
+  assert.ok(compilation('witness').args.some(argument => argument.endsWith('/preparation.m')))
+  assert.ok(calls.some(call => call.executable === path.join(directory, 'witness-test')))
   const succession = compilation('succession').args
   const architecture = { arm64: 'arm64', x64: 'x86_64' }[process.arch]
   for (const call of calls.filter(call => call.executable === '/usr/bin/xcrun'))
