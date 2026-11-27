@@ -30,7 +30,9 @@ static BOOL FixtureVerifyRequest(NSDictionary *request, NSURL *state, NSString *
     NSString *rollbackKey, NSError **error) {
   if (!AuthorizeFixtureParking) return SSVerifySuccession(request, state, label, rollbackKey, error);
   if (DuringVerification) DuringVerification();
-  return ![request[@"installationAuthorized"] boolValue] && ![request[@"launchAfterInstallation"] boolValue];
+  NSDictionary *current = [NSJSONSerialization JSONObjectWithData:[NSData dataWithContentsOfURL:state] options:0 error:error];
+  return [current isEqual:SSSuccessionRequest(request)] && ![request[@"installationAuthorized"] boolValue] &&
+    ![request[@"launchAfterInstallation"] boolValue] ? YES : SSObservationFail(error, EPERM);
 }
 static NSDictionary *FixtureOrphanSnapshot(NSURL *source, NSURL *target, NSDictionary *binding, NSURL *state,
     NSDictionary *expected, SSPreparationActivity (^activity)(void), NSError **error) {
@@ -296,6 +298,54 @@ int main(int argc, const char **argv) {
       FixtureSystemJobs = @[];
       assert([manager moveItemAtURL:movedCandidate toURL:candidate error:NULL]);
     }
+
+    NSString *cleanup = [directory stringByAppendingPathComponent:@"cleanup"];
+    assert([manager createDirectoryAtPath:cleanup withIntermediateDirectories:NO attributes:@{NSFilePosixPermissions:@0700} error:NULL]);
+    assert(SSCleanupOpenDirectory(cleanup, NULL));
+    assert(SSCleanupCloseChecked(NULL));
+    NSURL *stateURL = [NSURL fileURLWithPath:state];
+    FixtureJobs = @[installedJob];
+    NSUInteger beforeParking = RemoveCalls;
+    assert(SSParkRequestJob(missingConfig, bundle, &parked, &prepared, NULL));
+    assert(RemoveCalls == beforeParking + 1 && !FixtureJobs.count && prepared[@"journal"] && !prepared[@"missingCandidate"]);
+    // The initial proof is intact. The copy disappears before either maintenance lock opens.
+    assert([manager moveItemAtURL:candidate toURL:movedCandidate error:NULL]);
+    assert(SSCleanupOpenMaintenanceDirectory(cleanup, NULL));
+    assert(SSPreparationOpenMaintenanceDirectory(preparation, NULL));
+    NSURL *sourceURL = parked[@"updateBundleURL"], *targetURL = parked[@"targetBundleURL"];
+    SSPreparationActivity (^idle)(void) = ^{ return SSPreparationActivityAbsent; };
+    BOOL (^abandon)(NSDictionary *, NSError **) = ^BOOL(NSDictionary *options, NSError **failure) {
+      return SSPreparationAbandon(sourceURL, targetURL, binding, prepared, idle, ^NSDictionary *(NSError **verificationError) {
+        return SSParkingAbandonSnapshot(options, parked, stateURL, label, YES, verificationError);
+      }, failure);
+    };
+    error = nil;
+    assert(!abandon(config, &error) && error.code == ESTALE);
+    assert([[NSJSONSerialization dataWithJSONObject:granted options:0 error:NULL] writeToFile:state atomically:NO]);
+    error = nil;
+    assert(!abandon(missingConfig, &error) && error.code == EPERM);
+    assert([originalState writeToFile:state atomically:NO]);
+    for (NSString *domain in @[@"user", @"system"]) {
+      DuringVerification = ^{
+        if ([domain isEqual:@"user"]) FixtureJobs = @[installedJob];
+        else FixtureSystemJobs = @[installedJob];
+      };
+      error = nil;
+      assert(!abandon(missingConfig, &error) && error.code == EBUSY);
+      DuringVerification = nil;
+      FixtureJobs = @[];
+      FixtureSystemJobs = @[];
+    }
+    assert([[NSData dataWithContentsOfFile:journal] isEqual:ready]);
+    assert(abandon(missingConfig, NULL));
+    assert(SSPreparationCloseChecked(NULL) && SSCleanupCloseChecked(NULL));
+    NSDictionary *terminal = [NSDictionary dictionaryWithContentsOfFile:journal][@"record"];
+    assert([terminal[@"binding"] isEqual:binding] && [terminal[@"failure"][@"code"] isEqual:@(ECANCELED)] &&
+      !terminal[@"failure"][@"launched"] && !terminal[@"ownership"]);
+    error = nil;
+    assert(SSReadinessReadBound(sourceURL, targetURL, binding, &error) == SSReadinessFailed && error.code == ECANCELED);
+    assert(RemoveCalls == beforeParking + 1 && [[NSData dataWithContentsOfFile:state] isEqual:originalState]);
+    NSLog(@"intact parking proof qualified an unauthorized missing copy under the maintenance locks");
   }
   return 0;
 }

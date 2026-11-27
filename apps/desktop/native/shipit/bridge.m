@@ -484,15 +484,11 @@ static napi_value BridgeAbandonPreparation(napi_env environment, napi_callback_i
                 NSURL *state = [NSURL fileURLWithPath:config[@"state"]];
                 NSString *label = SSSuccessionStateLabel(request[@"bundleIdentifier"], state.path);
                 NSURL *source = request[@"updateBundleURL"], *target = request[@"targetBundleURL"];
-                BOOL missingCandidate = prepared[@"missingCandidate"] != nil;
                 abandoned = label && SSPreparationAbandon(source, target, config[@"binding"],
                     prepared,
                     ^SSPreparationActivity { return SSParkingActivity(config, nil, nil); },
-                    ^BOOL(NSError **error) {
-                        NSDictionary *job = SSParkingJob(label, error);
-                        return job && !job.count && SSParkingSystemAbsent(label, error) &&
-                            SSParkingPublisherExited(config) && SSVerifySuccession(request, state, label, SSSuccessionRollbackKey, error) &&
-                            [prepared isEqual:SSPreparationAbandonSnapshot(config[@"preparation"], source, target, config[@"binding"], missingCandidate, error)];
+                    ^NSDictionary *(NSError **error) {
+                        return SSParkingAbandonSnapshot(config, request, state, label, YES, error);
                     }, &failure);
             }
             if (!SSPreparationCloseChecked(NULL) || !SSCleanupCloseChecked(NULL))

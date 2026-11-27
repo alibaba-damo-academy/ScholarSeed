@@ -115,7 +115,7 @@ function nativeSourceFiles(platform) {
     ...(platform === 'darwin' ? [
       'shipit/bridge.m', 'shipit/preflight.m', 'shipit/preparation.m', 'shipit/preparation.h', 'shipit/persistent.h',
       'shipit/cleanup.m', 'shipit/cleanup.h', 'shipit/readiness.m', 'shipit/readiness.h',
-      'shipit/binding.h', 'shipit/observation.h', 'shipit/succession.h',
+      'shipit/binding.h', 'shipit/observation.h', 'shipit/retirement.h', 'shipit/succession.h',
       'shipit/parking.h', 'shipit/successor.h', 'shipit/successorbridge.h',
       'shipit/compilation.cjs',
       'shipit/repair.test.cjs', 'shipit/repair.fixture.m', 'shipit/preflight.test.m',

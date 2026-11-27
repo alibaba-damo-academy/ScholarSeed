@@ -2,6 +2,7 @@
 #import "binding.h"
 #import "observation.h"
 #include <sys/stat.h>
+#include <sys/file.h>
 #include <fcntl.h>
 #include <unistd.h>
 #include <errno.h>
@@ -19,6 +20,31 @@ static BOOL SSFail(NSError **error, int code) {
 }
 static NSDictionary *SSIdentity(struct stat st) {
     return @{@"dev":@(st.st_dev), @"ino":@(st.st_ino), @"uid":@(st.st_uid)};
+}
+static BOOL SSValidCapture(id capture, BOOL contents) {
+    if (![capture isKindOfClass:NSDictionary.class] || [capture count] != (contents ? 4u : 3u) ||
+        ![capture[@"path"] isKindOfClass:NSString.class] || ![capture[@"path"] hasPrefix:@"/"]) return NO;
+    for (NSString *part in contents ? @[@"parent", @"item", @"contents"] : @[@"parent", @"item"]) {
+        id identity = capture[part];
+        if (![identity isKindOfClass:NSDictionary.class] || [identity count] != 3) return NO;
+        for (NSString *key in @[@"dev", @"ino", @"uid"])
+            if (!SSObservationInteger(identity[key]) || [identity[key] longLongValue] < 0) return NO;
+    }
+    return YES;
+}
+// Schema 1 bound ECANCELED acknowledgements predate the Contents-qualified schema.
+static BOOL SSCancellation(id record) {
+    if (![record isKindOfClass:NSDictionary.class] || [record count] != 6 ||
+        !SSObservationInteger(record[@"schema"]) || !SSBindingValid(record[@"binding"]) ||
+        !SSObservationBoolean(record[@"ready"]) || [record[@"ready"] boolValue] ||
+        !SSObservationInteger(record[@"code"]) || ![record[@"code"] isEqual:@(ECANCELED)]) return NO;
+    BOOL scoped = [record[@"schema"] isEqual:@2];
+    return (scoped || [record[@"schema"] isEqual:@1]) &&
+        SSValidCapture(record[@"source"], scoped) && SSValidCapture(record[@"target"], scoped);
+}
+static BOOL SSBaseMatches(NSDictionary *capture, NSDictionary *base) {
+    return [capture[@"path"] isEqual:base[@"path"]] && [capture[@"parent"] isEqual:base[@"parent"]] &&
+        [capture[@"item"] isEqual:base[@"item"]];
 }
 static int SSOpenDirectory(NSString *path) {
     int fd = open("/", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
@@ -48,7 +74,7 @@ static NSDictionary *SSCapture(NSURL *url, int *parentFD, NSDictionary *expected
     if (!ok) { int code = errno; close(fd); errno = code; return nil; }
     NSDictionary *capture = @{@"path":[parent stringByAppendingPathComponent:path.lastPathComponent], @"parent":SSIdentity(p), @"item":SSIdentity(s)};
     if (expected) {
-        // The journal also binds Contents. Keep the three-field acknowledgement format.
+        // Open the bundle relative to its pinned parent before observing Contents.
         int bundle = openat(fd, path.lastPathComponent.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
         struct stat opened, inner;
         int failure = 0;
@@ -85,10 +111,11 @@ static BOOL SSRemoveNext(int directory) {
     int saved = errno; close(fd); errno = saved;
     return ok;
 }
-BOOL SSReadinessRemove(NSURL *source, NSError **error) {
+static BOOL SSRemove(NSURL *source, NSDictionary *nextBinding, NSError **error) {
     int directory = -1;
     NSDictionary *src = SSCapture(source, &directory, nil);
     if (!src) return SSFail(error, errno);
+    if (flock(directory, LOCK_EX | LOCK_NB) != 0) { int saved = errno; close(directory); return SSFail(error, saved); }
     int fd = openat(directory, SSAckName, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
     if (fd < 0) {
         int saved = errno;
@@ -108,15 +135,53 @@ BOOL SSReadinessRemove(NSURL *source, NSError **error) {
     }
     close(fd);
     id record = ok && used <= SSMaximumAckBytes ? [NSPropertyListSerialization propertyListWithData:[NSData dataWithBytes:buffer length:used] options:0 format:NULL error:NULL] : nil;
-    ok = [record isKindOfClass:NSDictionary.class] && [record[@"schema"] isEqual:@1] &&
-        [record[@"source"] isEqual:src] && [src isEqual:SSCapture(source, NULL, nil)] &&
+    BOOL scoped = [record isKindOfClass:NSDictionary.class] && [record[@"schema"] isEqual:@2];
+    BOOL cancelled = SSCancellation(record);
+    ok = [record isKindOfClass:NSDictionary.class] && (scoped ? cancelled : [record[@"schema"] isEqual:@1]) &&
+        (scoped ? SSBaseMatches(record[@"source"], src) : [record[@"source"] isEqual:src]) && [src isEqual:SSCapture(source, NULL, scoped ? record[@"source"] : nil)] &&
         fstatat(directory, SSAckName, &current, AT_SYMLINK_NOFOLLOW) == 0 &&
         SSSafeAck(current) && [SSIdentity(st) isEqual:SSIdentity(current)];
     if (!ok) { close(directory); return SSFail(error, ESTALE); }
+    if (scoped && !SSCapture([NSURL fileURLWithPath:record[@"target"][@"path"]], NULL, record[@"target"])) {
+        close(directory); return SSFail(error, ESTALE);
+    }
+    if (cancelled && ((!nextBinding && scoped) || [nextBinding isEqual:record[@"binding"]])) {
+        close(directory); return SSFail(error, ECANCELED);
+    }
     // Only this fixed leaf is removed. A substituted symlink is never followed.
     ok = SSRemoveNext(directory) && unlinkat(directory, SSAckName, 0) == 0 && fsync(directory) == 0;
     int saved = errno; close(directory);
     return ok ? YES : SSFail(error, saved);
+}
+BOOL SSReadinessRemove(NSURL *source, NSError **error) {
+    return SSRemove(source, nil, error);
+}
+BOOL SSReadinessRemoveForRequest(NSURL *source, NSDictionary *binding, NSError **error) {
+    if (!SSBindingValid(binding)) return SSFail(error, EINVAL);
+    return SSRemove(source, binding, error);
+}
+
+// Called under the source parent's exclusive lock, shared by removal and all publishers.
+static BOOL SSCanPublish(int directory, NSDictionary *next, NSError **error) {
+    struct stat named;
+    if (fstatat(directory, SSAckName, &named, AT_SYMLINK_NOFOLLOW) != 0)
+        return errno == ENOENT ? YES : SSFail(error, errno);
+    if (S_ISLNK(named.st_mode)) return YES; // renameat replaces this leaf without following it.
+    NSDictionary *observation = SSObservationReadAt(directory, @(SSAckName), SSMaximumAckBytes, NO, YES, error);
+    if (!observation) return NO;
+    id prior = [NSPropertyListSerialization propertyListWithData:observation[@"data"] options:0 format:NULL error:NULL];
+    if (!SSCancellation(prior)) {
+        if ([prior isKindOfClass:NSDictionary.class] && [prior[@"schema"] isEqual:@2]) return SSFail(error, EINVAL);
+        return YES;
+    }
+    BOOL scoped = [prior[@"schema"] isEqual:@2];
+    if (!SSBaseMatches(prior[@"source"], next[@"source"]) || !SSBaseMatches(prior[@"target"], next[@"target"]) ||
+        (next[@"binding"] && ![prior[@"binding"] isEqual:next[@"binding"]])) {
+        // A new request clears its own source's predecessor before publishing.
+        return scoped ? SSFail(error, ESTALE) : YES;
+    }
+    if (SSCancellation(next) && ([prior[@"schema"] isEqual:@1] || [prior isEqual:next])) return YES;
+    return SSFail(error, ECANCELED);
 }
 static BOOL SSPublishBound(NSURL *source, NSURL *target, NSDictionary *binding, BOOL success, NSInteger code,
     NSDictionary *expectedSource, NSDictionary *expectedTarget, NSError **error) {
@@ -130,7 +195,9 @@ static BOOL SSPublishBound(NSURL *source, NSURL *target, NSDictionary *binding, 
     BOOL safe = fstat(directory, &parent) == 0 && !(parent.st_mode & (S_IWGRP | S_IWOTH)) &&
         (geteuid() == 0 || parent.st_uid == geteuid());
     if (!safe) { close(directory); return SSFail(error, EPERM); }
-    NSMutableDictionary *record = [@{@"schema":@1, @"source":src, @"target":dst, @"ready":@(success), @"code":@(code)} mutableCopy];
+    if (flock(directory, LOCK_EX | LOCK_NB) != 0) { int saved = errno; close(directory); return SSFail(error, saved); }
+    NSMutableDictionary *record = [@{@"schema":expectedSource ? @2 : @1, @"source":expectedSource ?: src,
+        @"target":expectedTarget ?: dst, @"ready":@(success), @"code":@(code)} mutableCopy];
     if (binding) record[@"binding"] = binding;
     NSData *data = [NSPropertyListSerialization dataWithPropertyList:record format:NSPropertyListBinaryFormat_v1_0 options:0 error:error];
     if (!data || data.length > SSMaximumAckBytes) { close(directory); return SSFail(error, EFBIG); }
@@ -148,6 +215,9 @@ static BOOL SSPublishBound(NSURL *source, NSURL *target, NSDictionary *binding, 
     int saved = errno;
     // Refuse a changed request even if copying finished successfully.
     if (ok && (![src isEqual:SSCapture(source, NULL, expectedSource)] || ![dst isEqual:SSCapture(target, NULL, expectedTarget)])) { ok = NO; saved = ESTALE; }
+    // The named next inode is still exclusively held here, including against legacy writers.
+    NSError *fenceError = nil;
+    if (ok && !SSCanPublish(directory, record, &fenceError)) { ok = NO; saved = (int)fenceError.code ?: EIO; }
     if (ok) { ok = renameat(directory, SSNextAckName, directory, SSAckName) == 0 && fsync(directory) == 0; saved = errno; }
     if (!ok) {
         struct stat owned, named;
@@ -162,7 +232,7 @@ BOOL SSReadinessPublishBound(NSURL *source, NSURL *target, NSDictionary *binding
 }
 BOOL SSReadinessPublishCancellation(NSURL *source, NSURL *target, NSDictionary *binding,
     NSDictionary *expectedSource, NSDictionary *expectedTarget, NSError **error) {
-    if (!SSBindingValid(binding) || !expectedSource || !expectedTarget) return SSFail(error, EINVAL);
+    if (!SSBindingValid(binding) || !SSValidCapture(expectedSource, YES) || !SSValidCapture(expectedTarget, YES)) return SSFail(error, EINVAL);
     return SSPublishBound(source, target, binding, NO, ECANCELED, expectedSource, expectedTarget, error);
 }
 BOOL SSReadinessPublish(NSURL *source, NSURL *target, BOOL success, NSInteger code, NSError **error) {
@@ -178,19 +248,24 @@ static NSDictionary *SSReadinessObserveBound(NSURL *source, NSURL *target, NSDic
     if (close(directory) != 0) { SSFail(error, errno); return nil; }
     if (!observation) { if (pending && saved == ENOENT) *pending = YES; return nil; }
     id record = [NSPropertyListSerialization propertyListWithData:observation[@"data"] options:0 format:NULL error:NULL];
-    BOOL ok = [record isKindOfClass:NSDictionary.class] && [record[@"schema"] isEqual:@1] &&
+    BOOL scoped = [record isKindOfClass:NSDictionary.class] && [record[@"schema"] isEqual:@2];
+    BOOL ok = [record isKindOfClass:NSDictionary.class] && (scoped ? SSCancellation(record) : [record[@"schema"] isEqual:@1]) &&
         (!binding || (SSBindingValid(binding) && [binding isEqual:record[@"binding"]])) &&
-        [record[@"source"] isEqual:src] && [record[@"target"] isEqual:dst] &&
-        [record[@"ready"] isKindOfClass:NSNumber.class] && [record[@"code"] isKindOfClass:NSNumber.class] &&
-        [src isEqual:SSCapture(source, NULL, nil)] && [dst isEqual:SSCapture(target, NULL, nil)];
+        [record[@"ready"] isKindOfClass:NSNumber.class] && [record[@"code"] isKindOfClass:NSNumber.class];
     if (strict) ok = ok && [record count] == 6 && SSBindingValid(binding) &&
         SSObservationInteger(record[@"schema"]) && SSObservationBoolean(record[@"ready"]) && SSObservationInteger(record[@"code"]);
     if (!ok) { SSFail(error, EINVAL); return nil; }
+    if (!(scoped ? SSBaseMatches(record[@"source"], src) && SSBaseMatches(record[@"target"], dst) :
+          [record[@"source"] isEqual:src] && [record[@"target"] isEqual:dst]) ||
+        ![src isEqual:SSCapture(source, NULL, scoped ? record[@"source"] : nil)] ||
+        ![dst isEqual:SSCapture(target, NULL, scoped ? record[@"target"] : nil)]) {
+        SSFail(error, ESTALE); return nil;
+    }
     return @{@"record":record, @"snapshot":observation[@"snapshot"]};
 }
 NSDictionary *SSReadinessFailureSnapshot(NSURL *source, NSURL *target, NSDictionary *binding, NSInteger code, BOOL *missing, NSError **error) {
     NSDictionary *observation = SSReadinessObserveBound(source, target, binding, YES, missing, error);
-    if (missing && *missing) return nil;
+    if (!observation) return nil;
     NSDictionary *record = observation[@"record"];
     if (!record || [record[@"ready"] boolValue] || [record[@"code"] longLongValue] != code) { SSFail(error, EINVAL); return nil; }
     return observation[@"snapshot"];

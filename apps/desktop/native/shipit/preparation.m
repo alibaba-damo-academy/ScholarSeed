@@ -175,6 +175,8 @@ static NSString *PersistentDirectory(NSString *path, NSDictionary *expected, NSS
     return nil;
 }
 static NSDictionary *PersistentPreparation(NSDictionary *record, NSError **error) {
+    // Persisted journals store the preparation directory's parent at the top level.
+    // Each source and target entry holds its own parent, item and Contents identities.
     NSMutableDictionary *result = [NSMutableDictionary dictionary];
     BOOL complete = YES;
     for (NSString *key in @[@"directory", @"source", @"target"]) {
@@ -1540,8 +1542,17 @@ static BOOL CancelMissingPreparation(NSURL *source, NSURL *target, NSDictionary 
     if (![scope isEqual:MissingPreparation(SSPreparationRecord, source, target, NO)]) return Fail(error, ESTALE);
     return SSReadinessPublishCancellation(source, target, binding, scope[@"source"], scope[@"target"], error);
 }
+BOOL SSPreparationAbandonScopeMatches(NSDictionary *previous, NSDictionary *current) {
+    if (!previous || !current) return NO;
+    if ([previous isEqual:current]) return YES;
+    // Only a separately qualified missing copy can extend the same journal and lock proof.
+    if (previous[@"missingCandidate"] || !current[@"missingCandidate"]) return NO;
+    NSMutableDictionary *journalAndLockScope = [current mutableCopy];
+    [journalAndLockScope removeObjectForKey:@"missingCandidate"];
+    return [previous isEqual:journalAndLockScope];
+}
 BOOL SSPreparationAbandon(NSURL *source, NSURL *target, NSDictionary *binding,
-    NSDictionary *snapshot, SSPreparationActivity (^activity)(void), BOOL (^verify)(NSError **), NSError **error) {
+    NSDictionary *snapshot, SSPreparationActivity (^activity)(void), NSDictionary *(^verify)(NSError **), NSError **error) {
     if (SSPreparationCloseUncertain) return Fail(error, SSPreparationUncertaintyCode());
     if (SSPreparationReadOnly || SSPreparationFD < 0 || !activity || !verify) return Fail(error, EBADF);
     NSDictionary *cleanup = SSCleanupIdleMaintenanceSnapshot(error);
@@ -1549,17 +1560,19 @@ BOOL SSPreparationAbandon(NSURL *source, NSURL *target, NSDictionary *binding,
     NSDictionary *qualification = SSObservationDirectorySnapshot(SSPreparationFD, SSPreparationLockFD, SSPreparationLock, SSPreparationObservedDirectory, error);
     if (!qualification) return NO;
     if (activity() != SSPreparationActivityAbsent) return Fail(error, EBUSY);
-    BOOL missing = snapshot[@"missingCandidate"] != nil;
     if (!SSBindingValid(binding) || ![binding isEqual:SSPreparationRecord[@"binding"]] ||
-        ![SSPreparationRecord[@"state"] isEqual:SSPreparationReady] ||
-        (!missing && (![Capture(source.path, YES) isEqual:SSPreparationRecord[@"source"]] ||
-        ![Capture(target.path, YES) isEqual:SSPreparationRecord[@"target"]]))) return Fail(error, ESTALE);
-    if (!verify(error) || activity() != SSPreparationActivityAbsent ||
+        ![SSPreparationRecord[@"state"] isEqual:SSPreparationReady]) return Fail(error, ESTALE);
+    NSDictionary *current = verify(error);
+    if (!current) return NO;
+    if (!SSPreparationAbandonScopeMatches(snapshot, current) || ![qualification isEqual:current[@"qualification"]] ||
+        activity() != SSPreparationActivityAbsent ||
         ![qualification isEqual:SSObservationDirectorySnapshot(SSPreparationFD, SSPreparationLockFD, SSPreparationLock, SSPreparationObservedDirectory, error)] ||
         ![cleanup isEqual:SSCleanupIdleMaintenanceSnapshot(error)]) return Fail(error, ESTALE);
     // A durable cancellation is consumed by the same successor protocol as
     // normal termination. Preserve the native request and never relaunch it.
-    if (missing) return CancelMissingPreparation(source, target, binding, snapshot, error);
+    if (current[@"missingCandidate"]) return CancelMissingPreparation(source, target, binding, current, error);
+    if (![Capture(source.path, YES) isEqual:SSPreparationRecord[@"source"]] ||
+        ![Capture(target.path, YES) isEqual:SSPreparationRecord[@"target"]]) return Fail(error, ESTALE);
     if (!SSPreparationRecord[@"failure"] &&
         !SSPreparationRecordFailure(source, target, binding, ECANCELED, error)) return NO;
     return SSPreparationFinishFailure(source, target, binding, NO, nil, nil, error);

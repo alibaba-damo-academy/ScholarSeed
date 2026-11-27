@@ -6,6 +6,7 @@ const { createRequire } = require('node:module')
 const { runInNewContext } = require('node:vm')
 const { execFileSync, spawnSync } = require('node:child_process')
 const { test } = require('node:test')
+const { SHIPIT_OVERLAYS } = require('../../../native/shipit/overlays.cjs')
 const { validateTarget, verifyAdmission, command } = require('../shipit.cjs')
 
 function fixtureModules(originalRequire, spawn, volumeCalls, faults = {}) {
@@ -64,6 +65,51 @@ function fixtureModules(originalRequire, spawn, volumeCalls, faults = {}) {
     return originalRequire(name)
   }
 }
+
+test('ShipIt applies the timing patch first and every frozen patch in manifest order', async t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'shipit-overlay-'))
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }))
+  const filename = require.resolve('../shipit.cjs')
+  const scopedRequire = createRequire(filename)
+  const expected = ['cleanup.patch', 'preparation.patch', 'admission.patch', 'binding.patch',
+    'authorization.patch', 'recovery.patch', 'metadata.patch']
+  assert.deepEqual(SHIPIT_OVERLAYS.filter(name => name.endsWith('.patch')), expected)
+  // Use an existing file as an additional overlay without modifying the source checkout.
+  const extra = 'transfer.patch'
+  const overlays = [extra, ...SHIPIT_OVERLAYS]
+  const patches = []
+  const compiled = new Error('reached compilation')
+  const loaded = { exports: {} }
+  const build = runInNewContext(fs.readFileSync(filename, 'utf8') + `
+    fetchSource = async (source, directory) => {
+      const target = path.join(directory, source.name)
+      fs.mkdirSync(path.join(target, 'ReactiveObjC'), { recursive: true })
+      fs.mkdirSync(path.join(target, 'Mantle'))
+      return target
+    }
+    module.exports.buildShipIt
+  `, {
+    module: loaded, __dirname: path.dirname(filename), process: { platform: 'darwin', arch: 'arm64', env: {} },
+    require(name) {
+      if (name === '../../native/shipit/overlays.cjs') return { SHIPIT_OVERLAYS: overlays }
+      if (name === 'node:child_process') return {
+        spawnSync(executable, args, options) {
+          if (executable === '/usr/bin/xcrun') throw compiled
+          assert.equal(executable, '/usr/bin/patch')
+          assert.deepEqual(Array.from(args).slice(0, -1), ['--batch', '--fuzz=0', '-p1', '-i'])
+          assert.equal(path.basename(options.cwd), 'squirrel')
+          patches.push(path.basename(args.at(-1)))
+          return { status: 0, stdout: '' }
+        },
+      }
+      return scopedRequire(name)
+    },
+  })
+  const { electronVersion } = require('../../../native/shipit/sources.json')
+  fs.writeFileSync(path.join(directory, 'version'), electronVersion)
+  await assert.rejects(build({ directory, electronDist: directory, arch: 'arm64' }), error => error === compiled)
+  assert.deepEqual(patches, ['timing.patch', extra, ...expected])
+})
 
 test('volume cleanup preserves attached images and cleans independent paths after confirmed detachment', t => {
   const directory = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'shipit-volume-errors-'))

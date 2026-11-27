@@ -25,7 +25,7 @@ import {
   squirrelLaunchSuperseded,
   legacySquirrelPublisherAbsent,
 } from './squirrelstartup.ts'
-import { squirrelPreparedDevice, type SquirrelHandoff } from './squirrel.ts'
+import { captureDirectory, squirrelPreparedDevice, type SquirrelHandoff } from './squirrel.ts'
 
 const now = 1_800_000_000_000
 
@@ -684,9 +684,50 @@ test(
     assert.equal((await inspect(requested))?.recheck(), true)
     assert.equal(await inspect({ ...requested, binding: undefined }), null)
 
+    const scoped = {
+      ...ack,
+      schema: 2,
+      source: { ...native.source, contents: captureDirectory(join(source, 'Contents')).item },
+      target: { ...native.target, contents: captureDirectory(join(application, 'Contents')).item },
+    }
+    const read = () => readSquirrelFailure(request.updateBundleURL, application, native)
+    for (const malformed of [
+      { ...scoped, extra: true },
+      { ...scoped, schema: 3 },
+      { ...scoped, schema: 1 },
+      { ...scoped, code: osConstants.errno.EIO },
+      { ...scoped, ready: true },
+      { ...scoped, binding: { ...scoped.binding, extra: true } },
+      { ...scoped, source: native.source },
+      {
+        ...scoped,
+        target: { ...scoped.target, contents: { ...scoped.target.contents, extra: true } },
+      },
+    ]) {
+      await writeFile(ackPath, JSON.stringify(malformed))
+      assert.equal(await read(), false)
+    }
+    await writeFile(ackPath, JSON.stringify(scoped))
+    for (const root of [source, application]) {
+      const qualified = await inspect()
+      assert.equal(qualified?.recheck(), true)
+      const contents = join(root, 'Contents')
+      const moved = join(root, 'Contents.before')
+      await rename(contents, moved)
+      await mkdir(contents)
+      assert.equal(qualified?.recheck(), false)
+      assert.equal(await read(), false)
+      assert.equal(await inspect(), null)
+      await rm(contents, { recursive: true })
+      await rename(moved, contents)
+      assert.equal(await read(), true)
+    }
+    await writeFile(ackPath, JSON.stringify(ack))
+    const restoredProof = await inspect()
+    assert.equal(restoredProof?.recheck(), true)
     await writeFile(statePath + '.replacement', JSON.stringify(request), { mode: 0o600 })
     await rename(statePath + '.replacement', statePath)
-    assert.equal(proof?.recheck(), false)
+    assert.equal(restoredProof?.recheck(), false)
     for (const authorization of [
       { installationAuthorized: true, launchAfterInstallation: true },
       { installationAuthorized: false, launchAfterInstallation: true },
