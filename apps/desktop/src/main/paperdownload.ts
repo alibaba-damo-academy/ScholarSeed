@@ -271,13 +271,13 @@ export async function createDownloadBrowserTransport(options: {
         void release(id).catch(() => options.log('[download-browser] cleanup failed'))
       throw new Error('invalid_request')
     }
+    pool.check()
     if (!lease) {
       const occupied = [...leases].find(([, value]) => value.slot === slot)
       if (occupied) {
         if (occupied[1].expires > Date.now() || occupied[1].draining)
           throw new Error('browser_busy')
         await release(occupied[0])
-        pool.check()
         return allocate(id, slot, scope)
       }
       lease = {
@@ -507,7 +507,6 @@ export async function createDownloadBrowserTransport(options: {
         throw new Error('invalid_request')
       let result: object = {}
       if (closed) throw new Error('lease_closed')
-      if (payload.action !== 'release') pool.check()
       if (payload.action === 'owner') {
         if (
           payload.id !== DESKTOP_POOL_OWNER ||
@@ -515,6 +514,7 @@ export async function createDownloadBrowserTransport(options: {
           (payload.scope !== undefined && !downloadSessionScope(payload.scope, scopeKey))
         )
           throw new Error('invalid_request')
+        pool.check()
         result = { poolOwner: DESKTOP_POOL_OWNER, poolRoot: pool.root }
       } else if (payload.action === 'acquire') {
         const lease = await allocate(payload.id, payload.slot, payload.scope)
@@ -531,6 +531,7 @@ export async function createDownloadBrowserTransport(options: {
         if (lease.draining || lease.expires <= Date.now() || !options.registry())
           throw new Error('lease_closed')
         if (payload.action !== 'ping') throw new Error('invalid_request')
+        pool.check()
         lease.expires = Date.now() + ACTIVE_TTL
         if (payload.interaction !== undefined && typeof payload.interaction !== 'boolean')
           throw new Error('invalid_request')
