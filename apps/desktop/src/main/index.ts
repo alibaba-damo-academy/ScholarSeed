@@ -3308,9 +3308,11 @@ function workbenchObservation(event: Electron.IpcMainInvokeEvent) {
   return { currentBackend, isCurrent }
 }
 
+const DESKTOP_WORKBENCH_NOT_READY = 'ERR_WORKBENCH_NOT_READY'
+
 function requireDesktopWorkbench(): void {
   if (!desktopWorkbenchReady()) {
-    throw new Error('ERR_WORKBENCH_NOT_READY')
+    throw new Error(DESKTOP_WORKBENCH_NOT_READY)
   }
 }
 
@@ -3999,6 +4001,12 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
         preferenceQuiescence.save(submission, async () => {
           if (!event.senderFrame || !isMainWindowSender(event.sender, event.senderFrame))
             throw new Error('Invalid preference sender')
+          if (remoteServeWorkspace) {
+            if (appQuitting || startupState.snapshot().phase !== STARTUP_PHASE.ready) {
+              throw new Error(DESKTOP_WORKBENCH_NOT_READY)
+            }
+            return commitRendererPreferences(preferences, diagnostics)
+          }
           requireDesktopWorkbench()
           const before = loadRendererPreferences().autoDownloadUpdates
           const saved = await commitRendererPreferences(preferences, diagnostics)
