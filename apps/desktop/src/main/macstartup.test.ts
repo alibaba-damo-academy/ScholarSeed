@@ -1,3 +1,5 @@
+import * as rejections from './rejections.ts'
+import { preparedFixturePath } from '../test-helpers/squirrel.ts'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
@@ -32,6 +34,7 @@ import { retryUpdate } from './retry.ts'
 import { repairNativePaths } from './repair.ts'
 import {
   SquirrelInstallation,
+  captureDirectory,
   SquirrelHandoffConflict,
   SquirrelSourceVerificationRetry,
   squirrelRecordWriter,
@@ -96,7 +99,6 @@ const updaterCode = functions('./updater.ts', [
   'initialUpdateSnapshot',
   'readStagedRecord',
   'readRejectedUpdate',
-  'matchesRejectedUpdate',
   'isUpdateRejected',
   'abandonMacPreparation',
   'qualifyMacRetry',
@@ -186,9 +188,11 @@ async function records(context: test.TestContext) {
         parent: { dev: 1, ino: 2, uid: 501 },
         item: { dev: 1, ino: 3, uid: 501 },
       }
+      const prepared = captureDirectory(preparedFixturePath(home))
       return {
         source: capture,
-        target: { ...capture, path: join(home, 'target.app') },
+        target: { ...capture, path: `${prepared.path}/target.app` },
+        prepared,
         binding: handoff.binding,
       }
     }
@@ -306,7 +310,7 @@ function harness(home: string, recordPath: string, channel: string, platform = '
     squirrel: null as { committed: boolean } | null,
     readReadyState: () => null,
     decideUpdateRecovery,
-    REJECTED_STATE_LIMIT: 1024 * 1024,
+    rejections,
     readRecord,
     rejectedUpdatePath: () => join(home, 'rejected.json'),
     MACOS_UPDATE_ZIP,
@@ -729,7 +733,11 @@ for (const next of [
             rebound++
             return bindSquirrelRequest(cache, bundle, application, entry)
           }
-          return { ...restored.handoff.nativeRequest, binding: entry.binding }
+          return {
+            ...restored.handoff.nativeRequest,
+            binding: entry.binding,
+            prepared: captureDirectory(preparedFixturePath(fixture.home)),
+          }
         },
         desktopDirectoryWriter: () => ({
           withRecordLock: (_name: string, operation: () => void) => {

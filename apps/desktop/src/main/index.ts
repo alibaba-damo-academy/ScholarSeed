@@ -902,7 +902,7 @@ const updateChecks = new UpdateChecks(async () => {
     if (updater.macPreparationRecoveryPending()) await updater.recoverMacPreparation(pushLog)
     const handoff = await updater.inspectMacPreparationHandoff(pushLog, 'observe')
     if (currentUpdateSnapshot() === blocked) {
-      const decision = decideUpdateRecovery(handoff, 'unrejected')
+      const decision = decideUpdateRecovery({ owner: handoff, successorEligibility: 'unrejected' })
       if (decision.action === 'prepare') {
         publishUpdateSnapshot({ phase: 'idle', currentVersion: app.getVersion() })
       } else if (blocked.errorFallback !== decision.errorFallback) {
@@ -1013,7 +1013,10 @@ async function recoverUpdateConflict(): Promise<void> {
   updateChecks.invalidate()
   const committed = updater.macHandoffCommitted()
   const owner = committed ? updater.readRetainedMacPreparation() : null
-  const decision = decideUpdateRecovery(!committed || owner ? 'available' : null, 'rejected')
+  const decision = decideUpdateRecovery({
+    owner: committed ? owner : 'released',
+    successorEligibility: 'rejected',
+  })
   publishUpdateSnapshot({
     phase: 'failed',
     currentVersion: app.getVersion(),
@@ -1467,14 +1470,11 @@ const updatePreparation = new UpdatePreparation(
     })
     const windows = process.platform === WINDOWS_PLATFORM
     const snapshot = currentUpdateSnapshot()
-    const activeCandidate =
-      process.platform !== MACOS_PLATFORM
-        ? undefined
-        : snapshot.phase === 'ready'
-          ? snapshot.candidate
-          : updater.macHandoffReady()
-            ? updater.readRetainedMacPreparation()?.meta
-            : undefined
+    let activeCandidate: LatestVersionMeta | undefined
+    if (process.platform === MACOS_PLATFORM) {
+      activeCandidate =
+        snapshot.phase === 'ready' ? snapshot.candidate : updater.readRetainedMacPreparation()?.meta
+    }
     const retainedCandidate =
       activeCandidate && activeCandidate.id !== candidate.id ? activeCandidate : undefined
     let windowsStage: WindowsPreparationStage | 'preview-candidate' = 'preview-candidate'
@@ -1508,10 +1508,10 @@ const updatePreparation = new UpdatePreparation(
       if (!updater.macPreparationReady(active)) {
         // The previous, rejected release can still safely own the slot while its successor retries.
         const retained = updater.readRetainedMacPreparation(active)
-        const decision = decideUpdateRecovery(
-          retained && updater.isUpdateRejected(active) ? retained : null,
-          'unrejected'
-        )
+        const decision = decideUpdateRecovery({
+          owner: retained && updater.isUpdateRejected(active) ? retained : null,
+          successorEligibility: 'unrejected',
+        })
         publishUpdateSnapshot({
           ...currentUpdateSnapshot(),
           phase: 'failed',
@@ -1536,7 +1536,10 @@ const updatePreparation = new UpdatePreparation(
       return false
     }
     try {
-      if (updater.isUpdateRejected(candidate)) return recheckConflict()
+      if (updater.isUpdateRejected(candidate)) {
+        record('finish', 'activation_candidate_changed')
+        return recheckConflict()
+      }
       await updater.validatePreviewCandidate(candidate, pushLog, signal)
       if (!isCurrent()) return false
       if (
@@ -1678,7 +1681,7 @@ const updatePreparation = new UpdatePreparation(
         candidate
       )
       if (!isCurrent()) return false
-      const decision = decideUpdateRecovery(handoff, 'unrejected')
+      const decision = decideUpdateRecovery({ owner: handoff, successorEligibility: 'unrejected' })
       if (decision.action !== 'prepare') {
         const { errorFallback } = decision
         record('finish', errorFallback)

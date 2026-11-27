@@ -169,7 +169,13 @@ int main(int argc, const char **argv) {
     assert([manager moveItemAtURL:candidate toURL:movedCandidate error:NULL]);
     assert(!SSParkRequestJob(config, bundle, &parked, &prepared, NULL) && RemoveCalls == 1);
     NSMutableDictionary *missingConfig = [config mutableCopy];
-    for (id invalid in @[@1, @"true", @NO, NSNull.null]) {
+    missingConfig[@"allowMissingCandidate"] = @NO;
+    error = nil;
+    assert(!SSParkRequestJob(missingConfig, bundle, &parked, &prepared, &error) && error.code == ESTALE && RemoveCalls == 1);
+    assert([manager moveItemAtURL:movedCandidate toURL:candidate error:NULL]);
+    assert(SSParkRequestJob(missingConfig, bundle, &parked, &prepared, NULL) && !prepared[@"missingCandidate"] && RemoveCalls == 1);
+    assert([manager moveItemAtURL:candidate toURL:movedCandidate error:NULL]);
+    for (id invalid in @[@1, @"true", NSNull.null]) {
       missingConfig[@"allowMissingCandidate"] = invalid;
       error = nil;
       assert(!SSParkRequestJob(missingConfig, bundle, &parked, &prepared, &error) && error.code == EINVAL && RemoveCalls == 1);

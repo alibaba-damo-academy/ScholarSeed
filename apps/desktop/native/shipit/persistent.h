@@ -17,13 +17,20 @@ enum {
 
 // st_dev identifies the current mount. The UUID, inode and birth time identify
 // the object across mounts without granting authority over a reused inode.
-static inline int SSPersistentIdentity(int descriptor, const struct stat *info, char *identity,
-                                       size_t capacity, const char **operation) {
+static inline int SSReadPersistentIdentity(int descriptor, const struct stat *info, char *identity,
+                                           size_t capacity, const char **operation, attrgroup_t *missingFields) {
   struct attrlist attributes = {.bitmapcount = ATTR_BIT_MAP_COUNT, .volattr = ATTR_VOL_INFO | ATTR_VOL_UUID};
   struct { uint32_t length; uuid_t uuid; } volume = {0};
   if (operation) *operation = "persistent-identity";
-  if (!info->st_ino || info->st_birthtimespec.tv_sec <= 0 || info->st_birthtimespec.tv_nsec < 0 ||
-      info->st_birthtimespec.tv_nsec >= 1000000000) return EINVAL;
+  if (missingFields) *missingFields = 0;
+  struct timespec birth = info->st_birthtimespec;
+  if (birth.tv_sec < 0 || birth.tv_nsec < 0 || birth.tv_nsec >= 1000000000 ||
+      (!birth.tv_sec && birth.tv_nsec)) return EINVAL;
+  attrgroup_t missing = (!info->st_ino ? ATTR_CMN_FILEID : 0) | (!birth.tv_sec ? ATTR_CMN_CRTIME : 0);
+  if (missing) {
+    if (missingFields) *missingFields = missing;
+    return EINVAL;
+  }
   if (fgetattrlist(descriptor, &attributes, &volume, sizeof(volume), 0)) {
     int code = errno;
     if (operation) *operation = "fgetattrlist";
@@ -38,5 +45,10 @@ static inline int SSPersistentIdentity(int descriptor, const struct stat *info, 
   int length = snprintf(identity, capacity, SS_PERSISTENT_IDENTITY_PREFIX "%s:%016" PRIx64 ":%016" PRIx64 ":%08" PRIx32,
       uuid, (uint64_t)info->st_ino, (uint64_t)info->st_birthtimespec.tv_sec, (uint32_t)info->st_birthtimespec.tv_nsec);
   return length >= 0 && (size_t)length < capacity ? 0 : EOVERFLOW;
+}
+
+static inline int SSPersistentIdentity(int descriptor, const struct stat *info, char *identity,
+                                       size_t capacity, const char **operation) {
+  return SSReadPersistentIdentity(descriptor, info, identity, capacity, operation, NULL);
 }
 #endif

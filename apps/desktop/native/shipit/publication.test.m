@@ -52,6 +52,7 @@ typedef NS_ENUM(NSUInteger, PublicationFault) {
   PublicationVolumeIO,
   PublicationVolumeClose,
   PublicationAncestorClose,
+  PublicationAncestorCleanupClose,
   PublicationUnsupportedThenIO,
 };
 static PublicationFault Fault;
@@ -62,6 +63,8 @@ static BOOL WriteFailed, SuppressWriteClose;
 static NSUInteger PriorDirectoryCount;
 static int PersistentDescriptor = -1;
 static BOOL VolumeObserved;
+static int CleanupDescriptor = -1;
+static BOOL CleanupCloseFailed;
 
 static int PublicationStatFS(int descriptor, struct statfs *volume) {
   if (Armed && !Fired && Fault == PublicationVolumeIO) { Fired = YES; errno = EIO; return -1; }
@@ -85,8 +88,12 @@ static int PublicationStatFS(int descriptor, struct statfs *volume) {
 }
 
 static int PublicationOpenAt(int directory, const char *name, int flags, ...) {
-  if (Armed && !Fired && Fault == PublicationAncestorClose && VolumeObserved && (flags & O_DIRECTORY)) {
+  if (Armed && !Fired && (Fault == PublicationAncestorClose || Fault == PublicationAncestorCleanupClose) &&
+      VolumeObserved && (flags & O_DIRECTORY)) {
+    int next = openat(directory, name, flags);
     PersistentDescriptor = directory;
+    if (Fault == PublicationAncestorCleanupClose) CleanupDescriptor = next;
+    return next;
   }
   if (Armed && !Fired && Fault == PublicationCandidateOpen && directory == SSPreparationFD &&
       (flags & O_DIRECTORY) && !strncmp(name, SSPreparationPrefix.UTF8String, SSPreparationPrefix.length)) {
@@ -100,6 +107,10 @@ static int PublicationOpenAt(int directory, const char *name, int flags, ...) {
   return openat(directory, name, flags, mode);
 }
 static int PublicationClose(int descriptor) {
+  if (Armed && Fired && Fault == PublicationAncestorCleanupClose && descriptor >= 0 && descriptor == CleanupDescriptor && !CleanupCloseFailed) {
+    assert(close(descriptor) == 0);
+    CleanupCloseFailed = YES; errno = EIO; return -1;
+  }
   if (Armed && !Fired && descriptor >= 0 && descriptor == PersistentDescriptor) {
     Fired = YES; errno = EBADF; return -1;
   }
@@ -172,6 +183,8 @@ static void CheckPersistentMetadata(void) {
   assert(close(fd) == 0);
 }
 static void CheckPersistentCapture(NSString *root, PublicationFault fault) {
+  Armed = NO; Fired = NO; VolumeObserved = NO; CleanupCloseFailed = NO;
+  PersistentDescriptor = -1; CleanupDescriptor = -1;
   NSURL *source = FixtureBundle([root stringByAppendingPathComponent:@"source/New.app"]);
   NSURL *target = FixtureBundle([root stringByAppendingPathComponent:@"target/Old.app"]);
   NSString *store = [root stringByAppendingPathComponent:@"store"];
@@ -187,13 +200,14 @@ static void CheckPersistentCapture(NSString *root, PublicationFault fault) {
     Check(candidate && !error && [record[@"state"] isEqual:SSPreparationReady] &&
           SSPreparationValidate(source, target, binding, candidate, NULL), @"nonlocal volumes keep ordinary preparation");
   } else {
-    BOOL closeFault = fault == PublicationVolumeClose || fault == PublicationAncestorClose;
+    BOOL closeFault = fault == PublicationVolumeClose || fault == PublicationAncestorClose || fault == PublicationAncestorCleanupClose;
     int code = closeFault ? EBADF : EIO;
     Check(!candidate && [error.domain isEqual:NSPOSIXErrorDomain] && error.code == code,
           @"required identity capture propagates its I/O error");
     Check([record[@"state"] isEqual:SSPreparationCopying] && !record[@"candidate"],
           @"failed identity capture leaves the owned directory recorded for recovery");
     if (closeFault) {
+      if (fault == PublicationAncestorCleanupClose) Check(CleanupCloseFailed, @"cleanup close also failed after the ancestor close");
       Check(SSPreparationUncertaintyCode() == code && !SSPreparationCloseChecked(NULL),
             @"persistent descriptor close failure retains the writer lock");
       return;
@@ -391,7 +405,7 @@ int main(int argc, const char **argv) {
     assert(failures == 0);
     NSLog(@"[shipit-publication-fault] initial and rebuild directory publication passed");
     for (NSNumber *fault in @[@(PublicationNonlocalVolume), @(PublicationVolumeIO), @(PublicationVolumeClose),
-                              @(PublicationAncestorClose), @(PublicationUnsupportedThenIO)]) {
+                              @(PublicationAncestorClose), @(PublicationAncestorCleanupClose), @(PublicationUnsupportedThenIO)]) {
       NSString *root = [@(argv[1]) stringByAppendingPathComponent:[NSString stringWithFormat:@"persistent-%@", fault]];
       pid_t child = fork(); assert(child >= 0);
       if (child == 0) { CheckPersistentCapture(root, fault.unsignedIntegerValue); _exit(0); }

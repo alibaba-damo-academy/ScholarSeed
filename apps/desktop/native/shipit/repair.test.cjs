@@ -258,6 +258,29 @@ contract('shipped repair library exposes no process-scope or fault-injection con
   }
 })
 
+contract('abandon accepts both JSON booleans and rejects malformed missing-copy options', async (context) => {
+  const { config } = fixture(context)
+  const publisher = spawn('/usr/bin/true')
+  await once(publisher, 'exit')
+  const { selection: _selection, ...abandon } = {
+    ...config,
+    mode: 'abandon',
+    publisher: publisher.pid,
+    target: path.dirname(fs.realpathSync(process.execPath)),
+    state: path.join(path.dirname(config.state), 'missing-state.plist'),
+  }
+  for (const allowMissingCandidate of [undefined, false, true]) {
+    assert.throws(() => production.abandonPreparation(JSON.stringify({ ...abandon, allowMissingCandidate })),
+      { code: 'ERR_TERMINAL_ABANDON', systemCode: os.constants.errno.ENOENT })
+  }
+  for (const allowMissingCandidate of [0, 1, 'false', null]) {
+    assert.throws(() => production.abandonPreparation(JSON.stringify({ ...abandon, allowMissingCandidate })),
+      { code: 'ERR_TERMINAL_ARGUMENT' })
+  }
+  assert.throws(() => qualify({ ...config, allowMissingCandidate: false }, production),
+    { code: 'ERR_TERMINAL_ARGUMENT' })
+})
+
 contract('update handles reject unknown requests and an unavailable Electron framework', () => {
   const refused = (error) => error.code === 'ERR_UPDATE_SUCCESSOR'
   const unknown = { code: 'ERR_UPDATE_SUCCESSOR', message: 'Unknown update candidate' }

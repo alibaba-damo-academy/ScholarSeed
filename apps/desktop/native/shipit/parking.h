@@ -169,7 +169,7 @@ static inline BOOL SSParkRequestJob(NSDictionary *config, NSString *expectedBund
   BOOL abandon = parkedRequest != NULL;
   id missingOptIn = config[@"allowMissingCandidate"];
   if ((abandon && !preparationSnapshot) ||
-      (missingOptIn && (!abandon || ![config[@"mode"] isEqual:@"abandon"] || !SSObservationBoolean(missingOptIn) || ![missingOptIn boolValue])))
+      (missingOptIn && (!abandon || ![config[@"mode"] isEqual:@"abandon"] || !SSObservationBoolean(missingOptIn))))
     return SSObservationFail(error, EINVAL);
   NSString *label = nil;
   NSURL *state = [NSURL fileURLWithPath:config[@"state"]];

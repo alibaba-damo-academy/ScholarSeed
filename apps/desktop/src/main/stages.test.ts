@@ -451,7 +451,7 @@ test('cold-start selection follows the canonical handoff across a staged but unc
       ALTERNATE_READY_STATE_FILE: 'ready.next.json',
       candidateStateDirectory: () => cache,
       isUpdateRejected: () => selectedIsRejected,
-      macHandoffReady: () => liveOwner,
+      macHandoffReady: () => liveOwner && !installation.installationRequested,
       squirrel: installation,
       macArchiveReady: (staged: { meta: { id: string } }, expected: { id: string }) =>
         staged.meta.id === expected.id,

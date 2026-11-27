@@ -94,14 +94,14 @@ static NSDictionary *BridgeConfig(napi_env environment, napi_value argument) {
     BOOL retry = [config[@"mode"] isEqual:@"retry"];
     BOOL restored = [config[@"mode"] isEqual:@"restored"];
     BOOL abandon = [config[@"mode"] isEqual:@"abandon"];
-    BOOL allowMissingCandidate = SSObservationBoolean(config[@"allowMissingCandidate"]) && [config[@"allowMissingCandidate"] boolValue];
+    id missingOptIn = config[@"allowMissingCandidate"];
     BOOL planning = [config[@"mode"] isEqual:@"orphan-plan"];
     BOOL orphan = [config[@"mode"] isEqual:@"orphan"] || [config[@"mode"] isEqual:@"retire"] || planning;
     BOOL parking = [config[@"park"] isEqual:@YES] && SSObservationBoolean(config[@"park"]);
     BOOL automatic = [config[@"automatic"] isEqual:@YES] && SSObservationBoolean(config[@"automatic"]);
     NSUInteger fields = orphan ? 9 + (config[@"expected"] ? 1u : 0u) + (parking ? 1u : 0u) : (abandon || restored ? 9u : 8u);
-    if (config.count != fields + (automatic ? 1u : 0u) + (allowMissingCandidate ? 1u : 0u) ||
-        (config[@"allowMissingCandidate"] && (!abandon || !allowMissingCandidate)) ||
+    if (config.count != fields + (automatic ? 1u : 0u) + (missingOptIn ? 1u : 0u) ||
+        (missingOptIn && (!abandon || !SSObservationBoolean(missingOptIn))) ||
         (config[@"automatic"] && (!automatic || !(restored || ([config[@"mode"] isEqual:@"orphan"] && parking)))) ||
         (planning && (parking || config[@"expected"])) || (config[@"park"] && (!parking || !orphan)) ||
         (config[@"mode"] && !orphan && !retry && !abandon && !restored) || (config[@"expected"] && (![config[@"expected"] isKindOfClass:NSDictionary.class] || !orphan)) || !SSObservationInteger(config[@"schema"]) || ![config[@"schema"] isEqual:@1] ||

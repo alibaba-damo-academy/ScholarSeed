@@ -85,9 +85,12 @@ static int OpenDirectoryPath(NSString *path, const char **identityOperation) {
         int code = errno;
         if (close(fd) != 0 && identityOperation) {
             int closeCode = errno;
-            if (next >= 0) close(next);
+            if (next >= 0 && close(next) != 0) {
+                int cleanupCode = errno;
+                NSLog(@"[shipit-directory] event=cleanup-close-failed close-errno=%d cleanup-errno=%d", closeCode, cleanupCode);
+            }
             *identityOperation = "close";
-            UncertainIO(NULL, closeCode);
+            UncertainIO(NULL, closeCode); // Preserve the first close failure even if cleanup also failed.
             return -1;
         }
         fd = next;
@@ -527,6 +530,7 @@ static BOOL PublishedCandidateMatches(NSDictionary *record) {
     return PreparedCandidateState(record) != SSPreparedCandidateInvalid;
 }
 static BOOL MissingCandidate(SSPreparedCandidateState state) {
+    // Absence is evidence only inside the recorded parent. A missing parent may have moved with its copy.
     return state == SSPreparedCandidateMissingBundle || state == SSPreparedCandidateMissingDirectory;
 }
 static BOOL PublishedFailure(NSDictionary *record) {
@@ -1073,6 +1077,7 @@ static BOOL FailureFilesMatch(NSURL *source, NSURL *target, NSURL *state, NSDict
         SSObservationBoolean(request[@"launchAfterInstallation"]) && ![request[@"launchAfterInstallation"] boolValue] &&
         BoundMissingCancellation(SSPreparationRecord) &&
         MissingPreparation(SSPreparationRecord, source, target, NO)) {
+        // A missing copy cannot prove an intact preparation. Its cancellation must have no competing installation or rollback.
         NSString *label = SSSuccessionStateLabel(request[@"bundleIdentifier"], state.path);
         return label && !SSCleanupKnownRequest(source) && SSSuccessionRollbackAbsent(label, SSSuccessionRollbackKey, error);
     }

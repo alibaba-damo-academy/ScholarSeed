@@ -70,27 +70,27 @@ _Static_assert(DIRECTORY_IDENTITY_BYTES >= SSPersistentIdentityBytes,
 
 // A lease may report a missing field as unsupported only when the volume
 // confirms it cannot supply every absent attribute. Malformed data stays fatal.
-static bool volume_lacks_identity_attributes(file_handle descriptor, const struct stat *info, int *code) {
-  struct timespec birth = info->st_birthtimespec;
-  if (birth.tv_sec < 0 || birth.tv_nsec < 0 || birth.tv_nsec >= 1000000000 ||
-      (!birth.tv_sec && birth.tv_nsec)) return false;
-  attrgroup_t missing = (!info->st_ino ? ATTR_CMN_FILEID : 0) | (!birth.tv_sec ? ATTR_CMN_CRTIME : 0);
-  if (!missing) return false;
+static int check_volume_identity_attributes(file_handle descriptor, attrgroup_t missing, bool *unsupported) {
   struct attrlist request = {.bitmapcount = ATTR_BIT_MAP_COUNT, .volattr = ATTR_VOL_INFO | ATTR_VOL_ATTRIBUTES};
   struct { uint32_t length; vol_attributes_attr_t fields; } volume = {0};
-  if (fgetattrlist(descriptor, &request, &volume, sizeof(volume), 0)) { *code = errno; return false; }
-  if (volume.length != sizeof(volume)) { *code = EIO; return false; }
-  return !(volume.fields.validattr.commonattr & missing);
+  if (fgetattrlist(descriptor, &request, &volume, sizeof(volume), 0)) return errno;
+  // An omitted capability report cannot confirm which object fields are unsupported.
+  if (volume.length == sizeof(volume.length)) return ENOTSUP;
+  if (volume.length != sizeof(volume)) return EIO;
+  *unsupported = !(volume.fields.validattr.commonattr & missing);
+  return 0;
 }
 
 static bool persistent_file_identity(file_handle volume_handle, const struct stat *info,
                                      char identity[DIRECTORY_IDENTITY_BYTES],
                                      struct directory_error *error) {
-  int code = SSPersistentIdentity(volume_handle, info, identity, DIRECTORY_IDENTITY_BYTES, NULL);
+  attrgroup_t missing;
+  int code = SSReadPersistentIdentity(volume_handle, info, identity, DIRECTORY_IDENTITY_BYTES, NULL, &missing);
   if (!code) return true;
-  bool unsupported = code == ENOTSUP ||
-    (code == EINVAL && volume_lacks_identity_attributes(volume_handle, info, &code));
-  failure(error, unsupported ? "ERR_LEASE_UNSUPPORTED" : "ERR_LEASE_NATIVE", unsupported ? 0 : (uint32_t)code);
+  bool unsupported = code == ENOTSUP;
+  int probe_error = missing ? check_volume_identity_attributes(volume_handle, missing, &unsupported) : 0;
+  if (probe_error) failure(error, "ERR_LEASE_NATIVE", (uint32_t)probe_error);
+  else failure(error, unsupported ? "ERR_LEASE_UNSUPPORTED" : "ERR_LEASE_NATIVE", unsupported ? 0 : (uint32_t)code);
   return false;
 }
 

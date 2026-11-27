@@ -1,6 +1,15 @@
+import * as rejections from './rejections.ts'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { createRequire } from 'node:module'
@@ -181,7 +190,7 @@ function diskHarness(t: test.TestContext) {
     previewUpdatesEnabled: () => false,
     candidateStateDirectory: () => root,
     REJECTED_STATE_FILE: 'rejected.json',
-    REJECTED_STATE_LIMIT: 4096,
+    rejections,
     REJECTED_STATE_LOCK: 'rejected.lock',
     desktopDirectoryWriter: () => ({
       withRecordLock: (name: string, action: () => void) => {
@@ -208,7 +217,6 @@ function diskHarness(t: test.TestContext) {
       'discardRejectedUpdate',
       'persistRejectedUpdate',
       'writeRejectedUpdates',
-      'matchesRejectedUpdate',
       'isUpdateRejected',
       'readRejectedUpdate',
       'rejectedUpdatePath',
@@ -253,7 +261,6 @@ test('a new rejection saved while a grant is in flight survives the old grant', 
     functions([
       'checkForUpdate',
       'writeRejectedUpdates',
-      'matchesRejectedUpdate',
       'readRejectedUpdate',
       'rejectedUpdatePath',
       'withRejectedRecordLock',
@@ -268,7 +275,8 @@ test('a new rejection saved while a grant is in flight survives the old grant', 
   assert.equal(context.exports.read()?.id, candidate.id)
   scope.authorizeActivation = async () => () => assert.equal(locked(), true)
   await api(() => {})
-  assert.equal(existsSync(path), false)
+  assert.equal(context.exports.isUpdateRejected(candidate), false)
+  assert.equal(context.exports.isUpdateRejected({ ...candidate, sha512: 'b'.repeat(128) }), true)
 })
 
 test('a new rejection waits for an in-progress clear before cleaning up', async (t) => {
@@ -431,7 +439,6 @@ test('rejected owner and successor survive restart and reauthorize independently
       'writeRejectedUpdates',
       'isUpdateRejected',
       'readRejectedUpdate',
-      'matchesRejectedUpdate',
       'rejectedUpdatePath',
       'withRejectedRecordLock',
     ]),
@@ -512,7 +519,6 @@ for (const outcome of [
       functions([
         'checkForUpdate',
         'writeRejectedUpdates',
-        'matchesRejectedUpdate',
         'readRejectedUpdate',
         'rejectedUpdatePath',
       ]),
@@ -621,4 +627,151 @@ test('a failed cold preparation cannot restore an unchecked disk candidate', () 
   assert.equal(runInNewContext('retainedUpdateReady()', context), null)
   warm = true
   assert.equal(runInNewContext('retainedUpdateReady()', context), ready)
+})
+
+for (const prior of ['incremental', 'large legacy file'] as const) {
+  test(`overflow never releases old candidates offline and admits a fresh online selection: ${prior}`, async (t) => {
+    const { root, context, locked } = diskHarness(t)
+    const path = join(root, 'rejected.json')
+    context.macHandoffCommitted = () => true
+    const artifact = (index: number) => ({ ...candidate, id: `release-${index}` })
+    if (prior === 'incremental') {
+      for (let index = 0; index < 100; index++) {
+        await context.exports.discardRejectedUpdate(artifact(index), () => {})
+        assert.ok(statSync(path).size <= rejections.MAX_BYTES)
+      }
+    } else {
+      const old = Array.from({ length: 1200 }, (_, index) => ({
+        id: artifact(index).id,
+        revision: randomUUID(),
+      }))
+      writeJson(path, old)
+      assert.ok(statSync(path).size > rejections.MAX_BYTES)
+    }
+    let selected = artifact(5000)
+    let grant: () => Promise<void> = async () => {
+      throw new Error('offline')
+    }
+    const restart = () => {
+      const cold = {
+        ...context,
+        exports: {} as RejectedFixtureExports,
+        archType: () => 'darwin-arm64',
+        resolveDesktopConfig: () => ({ baseUrl: 'https://example.test' }),
+        app: { getVersion: () => '0.1.0' },
+        previewRevision: 0,
+        URL,
+        AbortController,
+        ActivationCandidateChanged,
+        buildUpdateCheckUrl: () => 'https://example.test/check',
+        getJson: async () => ({ has_update: true, latest: selected }),
+        parseUpdateCheckResult: (value: unknown) => value,
+        monotonicUpdateResult: (_v: unknown, _c: unknown, value: unknown) => value,
+        authorizeActivation: async (value: LatestVersionMeta) => {
+          assert.deepEqual(value, selected)
+          await grant()
+          return () => assert.equal(locked(), true)
+        },
+      }
+      runInNewContext(
+        functions([
+          'checkForUpdate',
+          'writeRejectedUpdates',
+          'readRejectedUpdate',
+          'rejectedUpdatePath',
+          'isUpdateRejected',
+        ]),
+        cold
+      )
+      return cold.exports
+    }
+    let api = restart()
+    assert.equal(api.isUpdateRejected(artifact(0)), true)
+    await assert.rejects(
+      api.checkForUpdate(() => {}),
+      /offline/
+    )
+    assert.equal(api.isUpdateRejected(selected), true)
+    grant = async () => {}
+    assert.equal((await api.checkForUpdate(() => {})).latest?.id, selected.id)
+    const first = selected
+    api = restart()
+    assert.equal(api.isUpdateRejected(first), false)
+    assert.equal(api.isUpdateRejected({ ...first, sha512: 'b'.repeat(128) }), true)
+    assert.equal(api.isUpdateRejected(artifact(0)), true)
+    assert.ok(statSync(path).size <= rejections.MAX_BYTES)
+    await context.exports.discardRejectedUpdate(first, () => {})
+    assert.equal(api.isUpdateRejected(first), true)
+    grant = () => context.exports.discardRejectedUpdate(first, () => {})
+    await assert.rejects(
+      api.checkForUpdate(() => {}),
+      /rejection changed/
+    )
+    assert.equal(restart().isUpdateRejected(first), true)
+    grant = async () => {}
+    for (let index = 0; index < 100; index++) {
+      selected = artifact(index + 5000)
+      await api.checkForUpdate(() => {})
+    }
+    assert.equal(api.isUpdateRejected(first), true)
+    assert.equal(api.isUpdateRejected(selected), false)
+    assert.equal(api.isUpdateRejected(artifact(0)), true)
+    assert.ok(statSync(path).size <= rejections.MAX_BYTES)
+  })
+}
+
+test('a legacy ID-only rejection never releases another digest on precise revalidation', async (t) => {
+  const { root, context } = diskHarness(t)
+  const path = join(root, 'rejected.json')
+  writeJson(path, { id: candidate.id, revision: 'legacy' })
+  const scope = {
+    ...context,
+    archType: () => 'darwin-arm64',
+    resolveDesktopConfig: () => ({ baseUrl: 'https://example.test' }),
+    app: { getVersion: () => '0.1.0' },
+    previewRevision: 0,
+    URL,
+    AbortController,
+    ActivationCandidateChanged,
+    buildUpdateCheckUrl: () => 'https://example.test/check',
+    getJson: async () => ({ has_update: true, latest: candidate }),
+    parseUpdateCheckResult: (value: unknown) => value,
+    monotonicUpdateResult: (_v: unknown, _c: unknown, value: unknown) => value,
+    authorizeActivation: async () => () => {},
+  }
+  const check = runInNewContext(
+    functions([
+      'checkForUpdate',
+      'readRejectedUpdate',
+      'rejectedUpdatePath',
+      'writeRejectedUpdates',
+    ]) + '\nexports.checkForUpdate',
+    scope
+  )
+  await Promise.all([check(() => {}), check(() => {})])
+  assert.equal(context.exports.isUpdateRejected(candidate), false)
+  assert.equal(context.exports.isUpdateRejected({ ...candidate, sha512: 'b'.repeat(128) }), true)
+  assert.equal(JSON.parse(readFileSync(path, 'utf8')).allowed.length, 1)
+})
+
+test('corrupt and oversized legacy rejections never become an authorization record', async (t) => {
+  const { root, context } = diskHarness(t)
+  const path = join(root, 'rejected.json')
+  for (const bytes of [
+    'x'.repeat(rejections.MAX_BYTES + 1),
+    JSON.stringify({ schema: 2, revision: 'scope', allowed: [], id: candidate.id }),
+    JSON.stringify({
+      schema: 2,
+      revision: 'scope',
+      allowed: [],
+      padding: 'x'.repeat(rejections.MAX_BYTES),
+    }),
+    JSON.stringify([{ id: 'a'.repeat(rejections.MAX_BYTES) }]),
+    JSON.stringify([{ id: 'a'.repeat(1024 * 1024), revision: 'legacy' }]),
+  ]) {
+    writeFileSync(path, bytes)
+    assert.throws(() => context.exports.isUpdateRejected(candidate))
+    await assert.rejects(context.exports.discardRejectedUpdate(candidate, () => {}))
+    assert.equal(readFileSync(path, 'utf8'), bytes)
+  }
 })
