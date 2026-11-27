@@ -1,0 +1,117 @@
+"""Verify the standard metadata artifact through the normal export path."""
+import csv
+import hashlib
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import delivery
+import finalize
+import state
+
+
+class MetadataExportTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.session = directory.name
+        state.init_state(self.session, "Panel tracking", time_budget_minutes=5)
+
+    def test_delivery_publishes_the_ranked_confirmed_metadata(self):
+        state.commit_batch(
+            self.session, "metadata-fixture",
+            [
+                {"title": "Panel tracking analysis", "doi": "10.1234/tracking",
+                 "authors": ["Jia Li"], "abstract": "摘要：本研究评估了追踪方法。",
+                 "publication_date": "2024-05-16", "source": "paperhub", "source_id": "123",
+                 "journal_name": "Tracking Research", "is_open_access": True},
+                {"title": "An experiment on panels", "arxiv_id": "2501.12345",
+                 "date": "2025-01-17T00:00:00Z", "date_kind": "first_submission", "source": "arxiv"},
+                {"title": "Panel tracking feasibility", "doi": "10.1234/feasibility"},
+                {"title": "Pending panel tracking", "doi": "10.1234/pending",
+                 "abstract": "An unreviewed candidate."},
+            ],
+            provenance={"source": "paperhub", "query": "panel tracking"},
+        )
+
+        def judge(snapshot):
+            scores = {"Panel tracking analysis": 87.5, "An experiment on panels": 50,
+                      "Panel tracking feasibility": 49}
+            for paper in snapshot["pool"].values():
+                if paper["title"] in scores:
+                    paper.update(
+                        status="relevant", relevance_score=scores[paper["title"]],
+                        reason="The paper reports a tracking experiment.", needs_fulltext=False,
+                        evidence_level="abstract",
+                        condition_evidence=[{"condition_id": condition["id"], "verdict": "support",
+                                             "source": "abstract", "evidence": "Reports an experiment."}
+                                            for condition in snapshot["scope"]["conditions"]],
+                    )
+        state.mutate(self.session, judge)
+
+        receipt = delivery.finish(self.session, reason="user_stop")
+        self.assertTrue(receipt["export_succeeded"], receipt.get("errors"))
+        artifacts = receipt["artifacts"]
+        metadata = json.loads(Path(artifacts["metadata.json"]).read_text(encoding="utf-8"))
+        with open(artifacts["papers.csv"], encoding="utf-8", newline="") as stream:
+            confirmed_rows = list(csv.DictReader(stream))
+        papers = metadata["papers"]
+        self.assertEqual(set(metadata), {"search_summary", "papers"})
+        self.assertEqual(metadata["search_summary"]["selected_count"], 3)
+        self.assertEqual(metadata["search_summary"]["pool_size"], 4)
+        self.assertEqual(metadata["search_summary"]["total_queries"], 1)
+        self.assertEqual(metadata["search_summary"]["stop_reason"], "user_stop")
+        self.assertEqual([paper["paper_id"] for paper in papers], [row["paper_id"] for row in confirmed_rows])
+        self.assertEqual([paper["relevance_score"] for paper in papers],
+                         [float(row["relevance_score"]) for row in confirmed_rows])
+        self.assertEqual([paper["relevance_score"] for paper in papers], [87.5, 50, 49])
+        self.assertTrue(all("tier" not in paper for paper in papers))
+        self.assertEqual(papers[0]["title"], "Panel tracking analysis")
+        self.assertEqual(papers[0]["authors"], ["Jia Li"])
+        self.assertEqual(papers[0]["year"], 2024)
+        self.assertEqual(papers[0]["publication_date"], "2024-05-16")
+        self.assertEqual(papers[0]["abstract"], "摘要：本研究评估了追踪方法。")
+        self.assertEqual(papers[0]["paperhub_id"], "123")
+        self.assertEqual(papers[0]["access"], "open")
+        self.assertEqual(papers[1]["date"], "2025-01-17T00:00:00Z")
+        self.assertEqual(papers[1]["publication_date"], "")
+        self.assertEqual(papers[1]["abstract"], "")
+
+    def test_legacy_recovery_and_same_revision_publication(self):
+        legacy = finalize.export_snapshot(self.session)["artifacts"]
+        manifest_path = Path(legacy["manifest.json"])
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["format_version"] = 2
+        del manifest["files"]["metadata.json"]
+        del manifest["paths"]["metadata.json"]
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        Path(legacy["metadata.json"]).unlink()
+
+        recovered = finalize.read_latest(self.session)
+        self.assertEqual(recovered["artifacts"]["manifest.json"], str(manifest_path))
+        self.assertNotIn("metadata.json", recovered["artifacts"])
+
+        fresh = finalize.export_snapshot(self.session)
+        self.assertEqual(fresh["revision"], recovered["revision"])
+        self.assertEqual(fresh["publication_status"], "published")
+        self.assertEqual(finalize.export_snapshot(self.session)["export_id"], fresh["export_id"])
+        artifacts = fresh["artifacts"]
+        metadata_path = Path(artifacts["metadata.json"])
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+        self.assertEqual(metadata["papers"], [])
+
+        metadata["search_summary"]["selected_count"] = 1
+        metadata_path.write_text(json.dumps(metadata), encoding="utf-8")
+        fresh_manifest_path = Path(artifacts["manifest.json"])
+        fresh_manifest = json.loads(fresh_manifest_path.read_text(encoding="utf-8"))
+        fresh_manifest["files"]["metadata.json"] = hashlib.sha256(metadata_path.read_bytes()).hexdigest()
+        fresh_manifest_path.write_text(json.dumps(fresh_manifest), encoding="utf-8")
+        fallback = finalize.read_latest(self.session)
+        self.assertEqual(fallback["export_id"], recovered["export_id"])
+
+
+if __name__ == "__main__":
+    unittest.main()

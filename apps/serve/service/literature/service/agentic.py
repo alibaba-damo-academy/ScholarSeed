@@ -15,6 +15,7 @@ from service.literature.service.result import (
     SEARCH_FILE_BYTES,
     SEARCH_MAX_PAPERS,
     SEARCH_SHORT,
+    SEARCH_STATUS_PAPERS,
     SEARCH_TEXT,
     AuthorizationSource,
     SearchPaper,
@@ -22,12 +23,14 @@ from service.literature.service.result import (
     SearchResult,
     SearchSource,
     authorization_source,
+    search_relevance_score,
 )
 
 AGENTIC_REPORT_FILE = "report.md"
 AGENTIC_OPEN_ACCESS = frozenset(("open", "yes", "true"))
 AGENTIC_CLOSED_ACCESS = frozenset(("closed", "no", "false", "paywalled"))
 AGENTIC_SOURCE_DEFAULT = "paperhub"
+EXHAUSTIVE_RETRIEVAL_SKILL = "exhaustive-literature-search"
 
 
 @dataclass(frozen=True)
@@ -106,6 +109,7 @@ def project_agentic_papers(metadata: object, *, complete: bool = False) -> list[
                 abstract=_text(raw.get("abstract"), text_limit) or None,
                 reasons=[reason] if reason else [],
                 tier=_count(raw.get("tier")) or None,
+                relevance_score=search_relevance_score(raw.get("relevance_score")),
                 citation_count=_count(raw.get("citation_count")),
                 access=_access(raw.get("access")),
                 sources=[_text(raw.get("source"), short_limit) or AGENTIC_SOURCE_DEFAULT],
@@ -123,6 +127,7 @@ def prepare_agentic_search(workdir: Path, metadata_path: str) -> PreparedAgentic
     papers = project_agentic_papers(metadata)
     summary = metadata.get("search_summary") if isinstance(metadata, dict) else None
     summary = summary if isinstance(summary, dict) else {}
+    ranked = summary.get("retrieval_skill") == EXHAUSTIVE_RETRIEVAL_SKILL
     candidate_report_path = scoped_relative(scoped_parent(metadata_path), AGENTIC_REPORT_FILE)
     try:
         report = read_scoped_file(workdir, candidate_report_path, SEARCH_FILE_BYTES)
@@ -151,7 +156,7 @@ def prepare_agentic_search(workdir: Path, metadata_path: str) -> PreparedAgentic
         candidates=len(papers),
         deduplicated=_count(summary.get("pool_size")),
         retained=len(papers),
-        papers=papers,
+        papers=papers[:SEARCH_STATUS_PAPERS] if ranked else papers,
         warnings=[],
         origin=AGENTIC_SEARCH_ORIGIN,
     )

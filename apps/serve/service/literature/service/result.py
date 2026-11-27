@@ -105,6 +105,7 @@ class SearchPaper(SearchRecord):
     abstract: str | None = None
     reasons: list[str] = Field(default_factory=list, max_length=SEARCH_REASONS)
     tier: int | None = Field(default=None, ge=1)
+    relevance_score: float | None = Field(default=None, ge=0, le=100)
     citation_count: int | None = Field(default=None, ge=0)
     access: Literal["yes", "no", "unknown"] = "unknown"
     sources: list[str] = Field(default_factory=list, max_length=SEARCH_SOURCES)
@@ -205,6 +206,10 @@ def validate_search_card(value: Any) -> dict[str, Any]:
 def search_card_slot(value: Mapping[str, Any]) -> str:
     card = SearchResult.model_validate(value)
     return json.dumps([card.session_id, card.origin, card.run_id, card.round])
+
+
+def search_relevance_score(value: Any) -> float | None:
+    return float(value) if type(value) in (int, float) and 0 <= value <= 100 else None
 
 
 def _count(value: Any) -> int | None:

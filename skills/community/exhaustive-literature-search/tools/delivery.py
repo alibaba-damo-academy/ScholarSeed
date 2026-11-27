@@ -1,0 +1,523 @@
+#!/usr/bin/env python3
+"""Bounded file delivery for ordinary skill callers and evaluation supervisors.
+
+The watcher owns file publication, not the host's native tool scheduler. All
+bundled research writes are fenced by state.py. Hosts must cancel their own
+native/remote work; its late output cannot enter a frozen budget segment.
+"""
+import argparse
+import copy
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+import uuid
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import state
+import finalize
+import search_policy
+from transport import redact
+
+CHECKPOINT_INTERVAL = 30.0
+CHECKPOINT_CANDIDATES = 100
+CHECKPOINT_TIMEOUT = 10.0
+DELIVERY_ENVIRONMENT_KEYS = frozenset(
+    {"SYSTEMROOT", "WINDIR", "TMP", "TEMP", "TMPDIR", "PYTHONHOME", "PYTHONPATH"}
+)
+
+
+def _worker_environment():
+    environment = {name: value for name, value in os.environ.items()
+                   if name.upper() in DELIVERY_ENVIRONMENT_KEYS}
+    return {**environment, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONUTF8": "1"}
+
+
+def _read_json(path):
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def _control(session):
+    # The authority is atomically replaced. This preliminary read only obtains
+    # clock/segment information; freeze_for_delivery rechecks it under its lock.
+    value = _read_json(Path(session) / "search_state.json")
+    if not isinstance(value, dict) or value.get("schema_version") != 1:
+        raise ValueError("expected an initialized exhaustive-literature-search session")
+    return value
+
+
+def _directory(session):
+    path = Path(session).resolve() / "delivery"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _window(snapshot):
+    budget = snapshot["budget"]
+    seconds = float(budget.get("delivery_window_seconds", 120))
+    if not 0 <= seconds <= 120:
+        raise ValueError("delivery window must be between zero and 120 seconds")
+    return seconds
+
+
+def _maximum_deadline(snapshot):
+    budget = snapshot["budget"]
+    if state.is_unlimited(budget):
+        return budget["delivery_deadline_epoch"]
+    return state.research_deadline(budget) + _window(snapshot)
+
+
+def _clean(value):
+    if isinstance(value, str):
+        return redact(value)
+    if isinstance(value, dict):
+        return {str(k): _clean(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_clean(v) for v in value]
+    return value
+
+
+def _error(exc):
+    return {"type": type(exc).__name__, "message": redact(str(exc))}
+
+
+def _latest(session, run_id, segment_id=None, max_revision=None, deadline=None):
+    """Verify a fallback in a bounded worker, including slow file reads."""
+    deadline = time.time() + 5 if deadline is None else deadline
+    if time.time() >= deadline:
+        raise TimeoutError("no time remains to verify a complete export")
+    command = [sys.executable, str(Path(__file__).resolve()), "_lookup", "--session", str(Path(session).resolve()),
+               "--run-id", run_id, "--deadline-epoch", str(deadline)]
+    if segment_id is not None:
+        command.extend(["--segment-id", str(segment_id)])
+    if max_revision is not None:
+        command.extend(["--max-revision", str(max_revision)])
+    result = subprocess.run(command, env=_worker_environment(), capture_output=True, encoding="utf-8",
+                            timeout=max(.001, deadline - time.time()), check=False)
+    if result.returncode:
+        raise ValueError("no verified export: " + redact(result.stderr.strip()[-1500:]))
+    return json.loads(result.stdout)
+
+
+def _publish_bounded(session, snapshot, deadline):
+    """A stalled renderer cannot keep the coordinator in I/O indefinitely.
+
+    Only this package's trusted Python entrypoint is executed, with argv, never
+    a shell or a command supplied by a paper. A killed staging export cannot
+    replace the prior complete publication.
+    """
+    if time.time() >= deadline:
+        raise TimeoutError("no delivery time remains for export")
+    directory = _directory(session)
+    source = directory / (".export-input-" + uuid.uuid4().hex + ".json")
+    state._atomic_json_write(str(source), snapshot)
+    try:
+        remaining = deadline - time.time()
+        if remaining <= 0:
+            raise TimeoutError("export deadline expired before launch")
+        result = subprocess.run(
+            [sys.executable, str(Path(__file__).resolve()), "_export", "--session", str(Path(session).resolve()),
+             "--snapshot-file", str(source), "--deadline-epoch", str(deadline)],
+            env=_worker_environment(), capture_output=True, encoding="utf-8", timeout=remaining, check=False)
+        if result.returncode:
+            raise RuntimeError("export failed: " + redact(result.stderr.strip()[-2000:]))
+        receipt = json.loads(result.stdout)
+        if not isinstance(receipt, dict) or not receipt.get("artifacts"):
+            raise ValueError("exporter returned no validated artifact receipt")
+        return receipt
+    finally:
+        source.unlink(missing_ok=True)
+
+
+def _write_receipt(session, receipt, deadline=None):
+    """Publish machine delivery independently of a model's final message."""
+    directory = _directory(session)
+    segment = receipt["segment_id"]
+    with state.file_lock(str(directory / ".receipt.lock"), deadline=deadline):
+        current = _control(session)
+        per_segment = directory / ("receipt-segment-" + str(segment) + ".json")
+        previous = _read_json(per_segment) if per_segment.exists() else {}
+        if previous.get("phase") == "finished" and receipt.get("phase") != "finished":
+            return
+        if (previous.get("phase") == "finished" and previous.get("export_succeeded")
+                and previous.get("frozen_revision") == current.get("delivery", {}).get("frozen_revision")
+                and not receipt.get("export_succeeded")):
+            return previous
+        state._atomic_json_write(str(per_segment), receipt)
+        if current["budget"]["segment_id"] == segment:
+            state._atomic_json_write(str(Path(session) / "delivery.json"), receipt)
+
+
+def _record_error(session, operation, exc):
+    # This diagnostic is separate from frozen research state. Failure to write
+    # it must not undo a candidate commit or turn a failed export into success.
+    try:
+        state._atomic_json_write(str(_directory(session) / "last-error.json"), {
+            "at_epoch": time.time(), "operation": operation, "error": _error(exc)})
+    except (OSError, ValueError):
+        pass
+
+
+def checkpoint(session, force=False):
+    """Publish first persisted candidates and bounded periodic full snapshots.
+
+    Called after commits, outside the state lock, as well as by the watcher.
+    Export failures never invalidate a successful research-state commit.
+    """
+    try:
+        initial = _control(session)
+        research_deadline = state.research_deadline(initial["budget"])
+        if time.time() >= research_deadline or initial.get("stop_reason") or initial.get("delivery", {}).get("phase") == "frozen":
+            return None
+        deadline = min(research_deadline, time.time() + CHECKPOINT_TIMEOUT)
+        directory = _directory(session)
+        with state.file_lock(str(directory / ".checkpoint.lock"), deadline=min(deadline, time.time() + .2)):
+            snapshot = state.read_state(session, deadline=deadline)
+            if snapshot["budget"]["segment_id"] != initial["budget"]["segment_id"]:
+                return None
+            if snapshot.get("stop_reason") or time.time() >= research_deadline:
+                return None
+            previous_path = directory / "checkpoint.json"
+            try:
+                previous = _read_json(previous_path)
+            except (OSError, ValueError):
+                previous = {}
+            count = len(snapshot["pool"])
+            same_segment = previous.get("segment_id") == snapshot["budget"]["segment_id"]
+            previous_count = previous.get("counts", {}).get("total", 0)
+            due = (force or not same_segment or not previous.get("artifacts")
+                   or (count > 0 and previous_count == 0)
+                   or (snapshot["revision"] != previous.get("exported_revision") and
+                       (time.time() - previous.get("published_at_epoch", 0) >= CHECKPOINT_INTERVAL
+                        or abs(count - previous_count) >= CHECKPOINT_CANDIDATES)))
+            if not due:
+                return None
+            exported = _publish_bounded(session, snapshot, deadline)
+            receipt = {**exported, "phase": "checkpoint", "delivered": True,
+                       "export_succeeded": True, "fallback": False,
+                       "segment_id": snapshot["budget"]["segment_id"],
+                       "exported_revision": exported["revision"], "frozen_revision": None,
+                       "published_at_epoch": time.time(), "errors": [],
+                       "research_deadline_epoch": snapshot["budget"]["deadline_epoch"],
+                       "delivery_deadline_epoch": _maximum_deadline(snapshot),
+                       "status_note": "Interim snapshot; research may still be running."}
+            state._atomic_json_write(str(previous_path), receipt)
+            _write_receipt(session, receipt, deadline=deadline)
+            return receipt
+    except (OSError, ValueError, TypeError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
+        _record_error(session, "checkpoint", exc)
+        return {"phase": "checkpoint_failed", "delivered": False, "errors": [_error(exc)]}
+
+
+def _pending(snapshot, session):
+    import scoring
+    papers = list(snapshot.get("pool", {}).values())
+    batches = snapshot.get("scoring_batches", {})
+    result = {"unreviewed": sum(p.get("status") == "unreviewed" for p in papers),
+              "possible": sum(p.get("status") == "possible" for p in papers),
+              "scoring_batches": [key for key, batch in batches.items() if batch.get("pending_ids")],
+              "source_continuations": [key for key, batch in snapshot.get("batches", {}).items()
+                                       if batch.get("cursor") or (batch.get("outcome") or {}).get("truncated")],
+              "plans_not_observed_finished": [],
+              "late_results_policy": "Raw returns may finish later; no post-stop candidate/evidence/score commits enter this segment. Resume explicitly to recover raw returns."}
+    if any(batch.get("protocol_version") == 2 for batch in batches.values()):
+        observed = (snapshot.get("delivery") or {}).get("research_stopped_at_epoch", time.time())
+        result["scoring_at_snapshot"] = scoring.queue_snapshot(snapshot, now=observed)
+        result["scoring_recovery"] = "Inspect pipeline.py inbox for validation failures or unfinished work. Valid received judgments commit automatically. After research closes, resume explicitly and create current assignments before scoring again."
+    for path in (Path(session) / "plans").glob("*.json"):
+        try:
+            plan = _read_json(path)
+            if not plan.get("finished_at_epoch"):
+                result["plans_not_observed_finished"].append(path.name)
+        except (OSError, ValueError):
+            result["plans_not_observed_finished"].append(path.name)
+    return result
+
+
+def _timing(receipt, ended_at):
+    started = receipt["started_at_epoch"]
+    stopped = receipt["research_stopped_at_epoch"]
+    receipt.update(ended_at_epoch=ended_at,
+                   research_elapsed_seconds=max(0., stopped - started),
+                   delivery_elapsed_seconds=max(0., ended_at - stopped),
+                   total_elapsed_seconds=max(0., ended_at - started),
+                   delivery_window_exceeded=ended_at > receipt["delivery_deadline_epoch"])
+    return receipt
+
+
+def record_completion(session, receipt, ended_at=None, cleanup=None):
+    """Include host cleanup in timing, without changing any exported snapshot."""
+    receipt = _timing(copy.deepcopy(receipt), time.time() if ended_at is None else float(ended_at))
+    if cleanup is not None:
+        receipt["cleanup"] = _clean(cleanup)
+    try:
+        receipt["receipt_persisted"] = True
+        preserved = _write_receipt(session, receipt, deadline=time.time() + .5)
+        if preserved is not None:
+            return preserved
+        # Include the completed publication in the returned timing. If that
+        # write crosses the boundary, persist the overrun instead of leaving a
+        # misleading in-window status on disk.
+        receipt = _timing(receipt, max(receipt["ended_at_epoch"], time.time()))
+        if receipt["delivery_window_exceeded"]:
+            _write_receipt(session, receipt, deadline=time.time() + .5)
+        receipt["receipt_persisted"] = True
+    except (OSError, ValueError, TimeoutError) as exc:
+        receipt["receipt_persisted"] = False
+        receipt.setdefault("errors", []).append(_error(exc))
+    return receipt
+
+
+def finish(session, reason="budget_limit", segment_id=None, details=None):
+    """Freeze persisted work, independently export, or locate a complete fallback."""
+    session = str(Path(session).resolve())
+    initial = _control(session)
+    untimed = state.is_unlimited(initial["budget"])
+    segment = initial["budget"]["segment_id"] if segment_id is None else segment_id
+    directory = _directory(session)
+    prior_path = directory / ("receipt-segment-" + str(segment) + ".json")
+    # Looking up an already finished delivery is a read operation, not a new
+    # delivery attempt with a fresh clock. Preserve its original completion.
+    prior = _read_json(prior_path) if prior_path.exists() else {}
+    if (prior.get("phase") == "finished" and prior.get("delivered")
+            and (not untimed or prior.get("frozen_revision") is not None)):
+        try:
+            verified = _latest(session, initial["run_id"], segment_id=segment,
+                               max_revision=prior.get("exported_revision"))
+            if verified["revision"] == prior.get("exported_revision"):
+                return {**prior, "superseded_segment": segment != initial["budget"]["segment_id"]}
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+            pass
+    if segment != initial["budget"]["segment_id"]:
+        raise ValueError("old delivery coordinator cannot freeze a resumed segment")
+    if reason == "budget_limit" and untimed:
+        reason = initial.get("stop_reason")
+        if reason is None:
+            raise ValueError("untimed research requires an explicit stop reason")
+    if not initial.get("stop_reason"):
+        state.validate_stop_time(initial["budget"], reason, time.time())
+    deadline = _maximum_deadline(initial)
+    if deadline is None:
+        # Bound the freeze attempt while starting the delivery window at the actual stop.
+        deadline = time.time() + CHECKPOINT_TIMEOUT + _window(initial)
+    current_delivery = initial.get("delivery") or {}
+    if current_delivery.get("phase") == "frozen":
+        deadline = min(deadline, current_delivery.get("delivery_deadline_epoch", deadline))
+    errors, frozen, exported, fallback = [], None, None, None
+    fresh = False
+    # A coordinator that woke too late may locate a previous complete export,
+    # but cannot pretend to have a fresh delivery window.
+    try:
+        if time.time() >= deadline:
+            raise TimeoutError("delivery window expired before coordinator completed")
+        with state.file_lock(str(directory / (".finish-" + str(segment) + ".lock")), deadline=deadline):
+            frozen = state.freeze_for_delivery(session, reason=reason, deadline=deadline,
+                                               expected_segment_id=segment, details=_clean(details))
+            delivery = frozen["delivery"]
+            deadline = min(deadline, delivery["delivery_deadline_epoch"])
+            # Reserve a little of the same delivery window for the receipt.
+            # Verify fallback before spending the rest on the final exporter.
+            reserve = min(1., max(.02, (deadline - time.time()) * .1))
+            export_deadline = deadline - reserve
+            try:
+                fallback = _latest(session, frozen["run_id"], segment_id=segment,
+                                   max_revision=frozen["revision"], deadline=min(export_deadline, time.time() + 2))
+            except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+                fallback_error = _error(exc)
+            else:
+                fallback_error = None
+            try:
+                exported = _publish_bounded(session, frozen, export_deadline)
+                fresh = (exported["revision"] == frozen["revision"] and exported.get("segment_id") == segment)
+                if not fresh:
+                    raise ValueError("published generation does not match this frozen revision")
+            except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError) as exc:
+                errors.append(_error(exc))
+                if fallback_error:
+                    errors.append(fallback_error)
+    except (OSError, ValueError, TypeError, KeyError, RuntimeError) as exc:
+        errors.append(_error(exc))
+    if untimed and frozen is None and current_delivery.get("phase") != "frozen":
+        return {"phase": "finish_failed", "delivered": False, "segment_id": segment, "errors": errors,
+                "status_note": "Freeze failed. Retry finish; the last complete checkpoint remains available."}
+    snapshot = frozen or initial
+    if not fresh:
+        if fallback is None and time.time() + .02 < deadline:
+            try:
+                fallback = _latest(session, snapshot["run_id"], segment_id=segment,
+                                   max_revision=snapshot["revision"], deadline=min(deadline - .02, time.time() + 2))
+            except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError) as exc:
+                errors.append(_error(exc))
+        exported = fallback
+    delivery = snapshot.get("delivery") or {}
+    stopped = delivery.get("research_stopped_at_epoch", min(time.time(), state.research_deadline(snapshot["budget"])))
+    receipt = {**(exported or {}), "phase": "finished", "session_dir": session,
+               "run_id": snapshot["run_id"], "segment_id": segment,
+               "delivered": bool(exported and exported.get("artifacts")),
+               "export_succeeded": fresh, "fallback": bool(exported and not fresh),
+               "frozen_revision": (snapshot["revision"] if snapshot.get("delivery", {}).get("phase") == "frozen" else None),
+               "exported_revision": exported.get("revision") if exported else None,
+               "artifacts": (exported or {}).get("artifacts", {}),
+               "counts": (exported or {}).get("counts"),
+               "current_persisted_counts": state.snapshot_counts(snapshot),
+               "stop_reason": snapshot.get("stop_reason") or reason,
+               "stop_details": delivery.get("stop_details", _clean(details)),
+               "pending": _pending(snapshot, session), "errors": errors,
+               "started_at_epoch": snapshot["budget"]["started_at_epoch"],
+               "research_deadline_epoch": snapshot["budget"]["deadline_epoch"],
+               "research_stopped_at_epoch": stopped,
+               "delivery_deadline_epoch": deadline,
+               "unincorporated_revision": snapshot["revision"] if not fresh else None,
+               "status_note": ("Frozen snapshot delivered." if fresh else
+                               "Latest verified complete export returned; newer persisted work was not included." if exported else
+                               "No verified complete export could be delivered.")}
+    return record_completion(session, receipt)
+
+
+def watch(session, segment_id, nonce):
+    directory = _directory(session)
+    lease = directory / (".watcher-" + str(segment_id) + ".lock")
+    with state.file_lock(str(lease), deadline=time.time() + .5):
+        last_stamp, heartbeat_at, checked_revision, checked_at = None, 0., None, 0.
+        snapshot = None
+        while True:
+            stamp = (Path(session) / "search_state.json").stat().st_mtime_ns
+            if snapshot is None or stamp != last_stamp:
+                snapshot = _control(session)
+                last_stamp = stamp
+            if snapshot["budget"]["segment_id"] != segment_id:
+                return {"superseded_segment": True}
+            if time.time() - heartbeat_at >= 2:
+                heartbeat_at = time.time()
+                state._atomic_json_write(str(directory / "watcher.json"), {
+                    "pid": os.getpid(), "segment_id": segment_id, "nonce": nonce,
+                    "heartbeat_at_epoch": heartbeat_at, "research_deadline_epoch": snapshot["budget"]["deadline_epoch"]})
+            deadline = state.research_deadline(snapshot["budget"])
+            if snapshot.get("stop_reason") or time.time() >= deadline:
+                return finish(session, reason=snapshot.get("stop_reason") or "budget_limit", segment_id=segment_id)
+            if snapshot["revision"] != checked_revision or time.time() - checked_at >= CHECKPOINT_INTERVAL:
+                checkpoint(session)
+                checked_revision = snapshot["revision"]
+                checked_at = time.time()
+            time.sleep(min(.25, max(0., deadline - time.time())))
+
+
+def start(session):
+    """Start a file-only child without detaching from the host process group."""
+    session = str(Path(session).resolve())
+    snapshot = _control(session)
+    segment = snapshot["budget"]["segment_id"]
+    directory = _directory(session)
+    checkpoint(session, force=True)
+    if snapshot.get("stop_reason") or time.time() >= state.research_deadline(snapshot["budget"]):
+        return finish(session, reason=snapshot.get("stop_reason") or "budget_limit", segment_id=segment)
+    with state.file_lock(str(directory / ".launcher.lock"), deadline=time.time() + 3):
+        try:
+            with state.file_lock(str(directory / (".watcher-" + str(segment) + ".lock")), deadline=time.time() + .1):
+                pass
+        except TimeoutError:
+            return {"supervised": True, "existing_watcher": True, **_read_json(directory / "watcher.json")}
+        nonce = uuid.uuid4().hex
+        with (directory / "watcher.log").open("a", encoding="utf-8") as log:
+            process = subprocess.Popen(
+                [sys.executable, str(Path(__file__).resolve()), "watch", "--session", session,
+                 "--segment-id", str(segment), "--nonce", nonce],
+                stdin=subprocess.DEVNULL, stdout=log, stderr=log, env=_worker_environment())
+        until = time.time() + 3
+        maximum = _maximum_deadline(snapshot)
+        if maximum is not None:
+            until = min(until, maximum)
+        while time.time() < until:
+            try:
+                heartbeat = _read_json(directory / "watcher.json")
+                if heartbeat.get("nonce") == nonce:
+                    return {"supervised": True, "watcher_pid": process.pid,
+                            "research_deadline_epoch": snapshot["budget"]["deadline_epoch"],
+                            "delivery_deadline_epoch": _maximum_deadline(snapshot),
+                            "delivery_receipt": str(Path(session) / "delivery.json")}
+            except (OSError, ValueError):
+                pass
+            if process.poll() is not None:
+                break
+            time.sleep(.05)
+        return {"supervised": False, "status": "background_watcher_unavailable",
+                "delivery_receipt": str(Path(session) / "delivery.json"),
+                "limitation": "Only synchronous checkpoints and state deadline guards are available. Host must run watch in a retained process or call finish."}
+
+
+def initialize(session, query, scope=None, time_budget_minutes=None, started_at_epoch=None,
+               delivery_window_seconds=120, mode=None):
+    """Ordinary caller entry: persist the run and start its delivery supervisor."""
+    captured_start = time.time() if started_at_epoch is None else float(started_at_epoch)
+    state.init_state(session, query, scope=scope, mode=mode, time_budget_minutes=time_budget_minutes,
+                     started_at_epoch=captured_start, delivery_window_seconds=delivery_window_seconds)
+    return start(session)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("init", "start", "watch", "checkpoint", "finish", "status", "guard", "_export", "_lookup"))
+    parser.add_argument("--session", required=True)
+    parser.add_argument("--reason", default="budget_limit", choices=state.STOP_REASONS)
+    parser.add_argument("--segment-id", type=int)
+    parser.add_argument("--nonce", default="foreground")
+    parser.add_argument("--snapshot-file")
+    parser.add_argument("--deadline-epoch", type=float)
+    parser.add_argument("--query")
+    parser.add_argument("--scope")
+    parser.add_argument("--time-budget-minutes", type=float)
+    parser.add_argument("--mode", choices=tuple(search_policy.USER_MODES))
+    parser.add_argument("--started-at-epoch", type=float)
+    parser.add_argument("--delivery-window-seconds", type=float, default=120)
+    parser.add_argument("--run-id")
+    parser.add_argument("--max-revision", type=int)
+    args = parser.parse_args()
+    try:
+        if args.action == "init":
+            if not args.query:
+                raise ValueError("init requires the original query")
+            result = initialize(args.session, args.query, scope=_read_json(args.scope) if args.scope else None,
+                                time_budget_minutes=args.time_budget_minutes, started_at_epoch=args.started_at_epoch,
+                                delivery_window_seconds=args.delivery_window_seconds, mode=args.mode)
+        elif args.action == "_lookup":
+            result = finalize.read_latest(args.session, run_id=args.run_id, segment_id=args.segment_id,
+                                          max_revision=args.max_revision, deadline=args.deadline_epoch)
+        elif args.action == "_export":
+            if not args.snapshot_file or args.deadline_epoch is None:
+                raise ValueError("bounded export requires snapshot and deadline")
+            result = finalize.export_snapshot(args.session, snapshot=_read_json(args.snapshot_file), deadline=args.deadline_epoch)
+        elif args.action == "start":
+            result = start(args.session)
+        elif args.action == "watch":
+            segment = args.segment_id or _control(args.session)["budget"]["segment_id"]
+            result = watch(args.session, segment, args.nonce)
+        elif args.action == "checkpoint":
+            result = checkpoint(args.session, force=True)
+        elif args.action == "finish":
+            result = finish(args.session, reason=args.reason, segment_id=args.segment_id)
+        elif args.action == "guard":
+            snapshot = _control(args.session)
+            state.ensure_active(snapshot, segment_id=args.segment_id)
+            result = {"research_allowed": True, "segment_id": snapshot["budget"]["segment_id"],
+                      "deadline_epoch": snapshot["budget"]["deadline_epoch"]}
+        else:
+            snapshot = _control(args.session)
+            watcher_path = Path(args.session) / "delivery/watcher.json"
+            watcher = _read_json(watcher_path) if watcher_path.exists() else None
+            result = {"latest": _latest(args.session, snapshot["run_id"]),
+                      "delivery": _read_json(Path(args.session) / "delivery.json") if (Path(args.session) / "delivery.json").exists() else None,
+                      "watcher": watcher,
+                      "watcher_heartbeat_recent": bool(watcher and time.time() - watcher.get("heartbeat_at_epoch", 0) < 10)}
+        print(json.dumps(result, ensure_ascii=False, allow_nan=False))
+        if isinstance(result, dict) and (result.get("delivered") is False or result.get("supervised") is False):
+            return 2
+        return 0
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError) as exc:
+        print(json.dumps({"delivered": False, "error": _error(exc)}, ensure_ascii=False), file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
