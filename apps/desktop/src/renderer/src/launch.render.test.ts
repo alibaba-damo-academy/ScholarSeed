@@ -3500,20 +3500,32 @@ async function startupReady(page: Page): Promise<void> {
   await settleStartup(page)
 }
 
-test('startup warmup shows a Windows policy rejection before first send', async (context) => {
+test('Windows defers execution host preparation until the first send', async (context) => {
   await fixture(context, async (page) => {
+    await page.evaluate(() => {
+      Reflect.set(window, 'scholarseed', { ...window.scholarseed, platform: 'win32' })
+    })
     const control = await preparation(page)
-    const warmup = page.waitForRequest(
-      (request) =>
-        request.method() === 'POST' &&
-        new URL(request.url()).pathname === '/api/serve/runtime/prepare'
-    )
+    const preparations: Request[] = []
+    let submissions = 0
+    page.on('request', (request) => {
+      if (request.method() !== 'POST') return
+      const pathname = new URL(request.url()).pathname
+      if (pathname === '/api/serve/runtime/prepare') preparations.push(request)
+      if (pathname.endsWith('/turns')) submissions++
+    })
     await startupReady(page)
-    assert.equal((await warmup).postDataJSON().warmup_only, true)
+    assert.equal(preparations.length, 0)
+
+    const input = page.getByTestId('composer-input')
+    await input.fill('first message')
+    await page.getByTestId('composer-send').click()
+    await expect.poll(() => preparations.length).toBe(1)
+    assert.ok(!preparations[0].postDataJSON().warmup_only)
     control.finish('restart_required', 'windows_sandbox_policy_rejected')
     await expect(page.getByTestId('runtime-preparation')).toContainText('目录权限')
-    await page.getByTestId('composer-input').fill('first message')
-    await expect(page.getByTestId('composer-send')).toBeDisabled()
+    await expect(input).toHaveValue('first message')
+    assert.equal(submissions, 0)
   })
 })
 
