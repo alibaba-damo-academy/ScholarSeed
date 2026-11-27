@@ -6,7 +6,7 @@ import ts from 'typescript'
 import type { IpcMain, IpcMainInvokeEvent } from 'electron'
 import { PREVIEW_UPDATE_IPC, updateHandoffBlocked } from '../updates.ts'
 import type { LatestVersionMeta, PreviewUpdatePolicy, UpdateSnapshot } from '../updates.ts'
-import { previewScope } from './preview.ts'
+import { previewAllows, previewScope } from './preview.ts'
 import { UpdatePreparation } from './preparation.ts'
 
 const source = ts.createSourceFile(
@@ -57,6 +57,7 @@ function harness(preview = true) {
   const frame = {},
     sender = {}
   const target = candidate('0.3.0')
+  let revision = 0
   let policy: PreviewUpdatePolicy = { scope: 'current-line' }
   let snapshot: UpdateSnapshot = { phase: 'idle', currentVersion: '0.2.0' }
   const preparation = new UpdatePreparation(async ({ candidate }) => {
@@ -87,11 +88,16 @@ function harness(preview = true) {
       previewUpdatesEnabled: () => preview,
       macHandoffCommitted: () => false,
       readRetainedMacPreparation: (): { meta: LatestVersionMeta } | null => null,
-      isUpdateRejected: (_candidate: LatestVersionMeta) => false,
+      updateCandidateEligible: (meta: LatestVersionMeta) =>
+        previewAllows(policy, '0.2.0', '202610190900', meta),
       getPreviewUpdatePolicy: () => structuredClone(policy),
-      writePreviewUpdatePolicy: (next: PreviewUpdatePolicy) => {
+      previewPolicyRevision: () => revision,
+      writePreviewUpdatePolicy: (next: PreviewUpdatePolicy, _log: unknown, expected?: number) => {
+        if (expected !== undefined && revision !== expected)
+          throw new Error('Preview selection changed')
         events.push('persist')
         policy = structuredClone(next)
+        return ++revision
       },
       listPreviewUpdateLines: async () => [{ line: '0.3', latest: target }],
       previewTarget: (id: unknown) => {
@@ -191,7 +197,8 @@ test('a withdrawn downloaded owner allows an explicit preview change and keeps i
   await assert.rejects(h.call(PREVIEW_UPDATE_IPC.cancel), /busy/)
   updater.readRetainedMacPreparation = () => ({ meta: h.target })
   await assert.rejects(h.call(PREVIEW_UPDATE_IPC.cancel), /busy/)
-  updater.isUpdateRejected = (candidate) => candidate === h.target
+  const eligible = updater.updateCandidateEligible
+  updater.updateCandidateEligible = () => false
   assert.equal((await h.call(PREVIEW_UPDATE_IPC.lines)).length, 1)
   h.events.length = 0
   await h.call(PREVIEW_UPDATE_IPC.cancel)
@@ -199,6 +206,9 @@ test('a withdrawn downloaded owner allows an explicit preview change and keeps i
   assert.ok(h.events.includes('retain:' + h.target.id))
   assert.equal(h.events.includes('discard'), false)
   assert.equal(h.snapshot().phase, 'idle')
+  // The withdrawal is lifted after cancellation. The old owner is still outside the current line.
+  updater.updateCandidateEligible = eligible
+  assert.equal(eligible(h.target), false)
   await h.call(PREVIEW_UPDATE_IPC.select, h.target.id)
   assert.equal(h.policy().target?.id, h.target.id)
 })
@@ -213,4 +223,26 @@ test('server withdrawal after selection consumes the target and leaves no prepar
   assert.equal(h.preparation.candidate, null)
   assert.equal(h.snapshot().candidate, undefined)
   assert.equal(h.context.previewPolicyChanging, false)
+})
+
+test('a late manual-selection failure preserves the replacement policy', async () => {
+  const h = harness()
+  let refuse!: (error: Error) => void
+  let validating!: () => void
+  const started = new Promise<void>((resolve) => {
+    validating = resolve
+  })
+  h.context.updater.validateListedCandidate = async () => {
+    validating()
+    await new Promise<void>((_, reject) => {
+      refuse = reject
+    })
+  }
+  const selecting = h.call(PREVIEW_UPDATE_IPC.select, h.target.id)
+  await started
+  h.context.updater.writePreviewUpdatePolicy({ scope: 'current-version' }, undefined)
+  refuse(new Error('withdrawn'))
+  await assert.rejects(selecting, /selection changed/i)
+  assert.deepEqual(h.policy(), { scope: 'current-version' })
+  assert.equal(h.preparation.candidate, null)
 })

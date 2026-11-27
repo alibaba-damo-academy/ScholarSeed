@@ -22,6 +22,12 @@
 @interface SSFixtureInteractiveSuccessor : SSFixtureSuccessor
 @end
 @implementation SSFixtureInteractiveSuccessor
++ (BOOL)ss_commitPrimary:(NSDictionary *)binding admit:(BOOL (^)(void))admit error:(NSError **)error {
+  return admit();
+}
+- (BOOL)ss_commitSuccessor:(NSDictionary *)binding admit:(BOOL (^)(void))admit error:(NSError **)error {
+  return admit();
+}
 + (id<SSSuccessor>)ss_prepareInteractiveSuccessor:(NSURL *)feed alternate:(BOOL)alternate completion:(void (^)(NSError *))completion {
   // The legacy fixture throws on the primary slot. Distinguish actual selector dispatch.
   return [self new];
@@ -29,7 +35,7 @@
 @end
 
 static Class FixtureClassFromString(NSString *name) {
-  if (![name isEqualToString:@"SQRLUpdater"]) return NSClassFromString(name);
+  if (![name isEqualToString:@"SQRLUpdater"] && ![name isEqualToString:@"SSSuccessorUpdater"]) return NSClassFromString(name);
   return getenv("SCHOLARSEED_FIXTURE_LEGACY_SUCCESSOR") ? SSFixtureSuccessor.class : SSFixtureInteractiveSuccessor.class;
 }
 

@@ -126,6 +126,7 @@ export function updateDisplayPhase(state: UpdateSnapshot | null): UpdateSnapshot
 export function updateActionOf(state: UpdateSnapshot | null): UpdateAction {
   if (!state) return 'check'
   if (state.restartPending) return 'none'
+  if (state.errorFallback === 'preparation_probe_unavailable') return 'check'
   if (updateHandoffBlocked(state.errorFallback)) return 'none'
   switch (state.phase) {
     case 'ready':
@@ -502,6 +503,8 @@ export function updateFailureText(
     return accountText('update.launcherMaintenanceRequired')
   if (failure.fallback === 'preparation_connection_closed')
     return accountText('update.preparationConnectionClosed')
+  if (failure.fallback === 'preparation_probe_unavailable')
+    return accountText('update.preparationProbeUnavailable')
   if (failure.fallback === 'preparation_failed') return accountText('update.preparationFailed')
   if (failure.fallback === 'download_failed') return t('update.downloadFailed')
   if (failure.fallback === 'storage_exhausted') return t('update.insufficientSpace')

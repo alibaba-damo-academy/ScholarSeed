@@ -308,10 +308,11 @@ contract('retry needs terminal publication and an idle ShipIt while the restored
 
 contract('shipped repair library exposes no process-scope or fault-injection controls', (context) => {
   assert.deepEqual(Object.getOwnPropertyNames(production), [
-    'open', 'observedLaunch', 'rootFailureReceipt', 'privilegedPreparation', 'abandonPreparation', 'prepareSuccessor', 'prepareInteractiveSuccessor', 'installSuccessor', 'disposeSuccessor',
+    'open', 'observedLaunch', 'rootFailureReceipt', 'privilegedPreparation', 'abandonPreparation', 'supportsInstallAdmission', 'commitPrimary', 'commitSuccessor', 'prepareSuccessor', 'prepareInteractiveSuccessor', 'installSuccessor', 'disposeSuccessor',
   ])
   assert.throws(() => production.abandonPreparation('{}'), { code: 'ERR_TERMINAL_ARGUMENT' })
   assert.equal(production.privilegedPreparation('{}'), false)
+  assert.equal(production.supportsInstallAdmission(), false)
   assert.equal(production.rootFailureReceipt(-1), false)
   assert.equal(production.rootFailureReceipt(1.5), false)
   assert.notEqual(fs.realpathSync(library), fs.realpathSync(fixtureLibrary))
@@ -329,10 +330,18 @@ contract('interactive successor requires its own framework selector and stays un
   const legacy = process.env.SCHOLARSEED_FIXTURE_LEGACY_SUCCESSOR
   try {
     process.env.SCHOLARSEED_FIXTURE_LEGACY_SUCCESSOR = '1'
+    assert.equal(repair.supportsInstallAdmission(), false)
     assert.throws(() => repair.prepareInteractiveSuccessor(url, true, callback), {
       code: 'ERR_UPDATE_SUCCESSOR', message: 'The running Squirrel framework does not support another update candidate',
     })
     delete process.env.SCHOLARSEED_FIXTURE_LEGACY_SUCCESSOR
+    assert.equal(repair.supportsInstallAdmission(), true)
+    const binding = JSON.stringify({ schema: 1, requestId: 'a'.repeat(64), sha512: 'b'.repeat(128), size: 1, candidate: 'contract' })
+    const expired = new Error('grant expired')
+    assert.throws(() => repair.commitPrimary(binding, () => { throw expired }), (error) => error === expired)
+    let granted = 0
+    repair.commitPrimary(binding, () => granted++)
+    assert.equal(granted, 1)
     for (const alternate of [false, true]) {
       const handle = repair.prepareInteractiveSuccessor(url, alternate, callback)
       try {

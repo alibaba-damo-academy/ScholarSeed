@@ -177,7 +177,6 @@ async function records(context: test.TestContext) {
       requested = readFileSync(path, 'utf8')
       native.emit('update-downloaded')
     },
-    quitAndInstall: () => undefined,
   })
   const installation = new SquirrelInstallation(
     native,
@@ -235,6 +234,7 @@ function harness(home: string, recordPath: string, channel: string, platform = '
     getPath: () => home,
     on: () => undefined,
     exit: () => actions.push('exit'),
+    quit: () => actions.push('quit'),
     whenReady: async () => undefined,
     setAsDefaultProtocolClient: () => true,
     isDefaultProtocolClient: () => true,
@@ -657,9 +657,6 @@ for (const next of [
           }
           autoUpdater.emit('update-downloaded')
         },
-        quitAndInstall: () => {
-          installs++
-        },
       })
       const services = {
         InstallationProgress,
@@ -674,6 +671,15 @@ for (const next of [
         squirrelNativeRequestAbsent,
         repairNativePaths,
         macLaunchObserver: {
+          supportsInstallAdmission: () => true,
+          commitPrimary(binding: string, admit: () => void) {
+            const selected = readSquirrelHandoff(fixture.path)!
+            assert.equal(selected.state, 'downloaded')
+            assert.deepEqual(JSON.parse(binding), selected.binding)
+            admit()
+            assert.equal(readSquirrelHandoff(fixture.path)?.state, 'installing')
+            installs++
+          },
           abandonPreparation: (configuration: string) => {
             if (!allowAbandonment) return false
             assert.equal(abandonment, true)
@@ -1094,6 +1100,7 @@ for (const next of [
       assert.ok(installation)
       installation.quitAndInstall(() => {})
       assert.equal(installs, 1)
+      assert.equal(startup.actions.at(-1), 'quit')
       assert.equal(readSquirrelHandoff(fixture.path)?.state, 'installing')
       assert.deepEqual(readFileSync(restored.state), request)
       if (next === 'without-cached-acknowledgement') {

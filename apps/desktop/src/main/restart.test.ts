@@ -48,6 +48,7 @@ function visit(node: ts.Node): void {
       'recoverUpdateConflict',
       'recoverWindowsInstallationBackend',
       'finishMacUpdateHandoff',
+      'checkMacRestartReadiness',
     ].includes(node.name?.text ?? '')
   )
     declarations.push(node.getText(source))
@@ -61,12 +62,148 @@ function visit(node: ts.Node): void {
   ts.forEachChild(node, visit)
 }
 visit(source)
-assert.equal(declarations.length, 7)
+assert.equal(declarations.length, 8)
 const code = ts.transpileModule(declarations.join('\n'), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText
 
 const PREFLIGHT_FAILURES = ['update_storage_full', 'update_import_store_unavailable'] as const
+
+test('restart readiness classifies eligibility only after proving the original native owner', () => {
+  const selected = candidate('202610131000')
+  const staged = { meta: selected, archive: { path: 'selected' } }
+  let proof: boolean | undefined = true
+  let eligible = false
+  const readiness = runInNewContext(
+    updaterFunctions(['macRestartReadiness', 'macNativePreparationProof']) +
+      '\nmacRestartReadiness',
+    {
+      exports: {},
+      readStagedRecord: () => staged,
+      macArchiveReady: (record: typeof staged, expected: LatestVersionMeta) =>
+        record === staged && samePreviewArtifact(expected, selected),
+      squirrel: { preparationProof: () => proof },
+      updateCandidateEligible: () => eligible,
+    }
+  )
+  assert.equal(readiness(selected), 'ineligible')
+  proof = undefined
+  assert.equal(readiness(selected), 'probe-unavailable')
+  eligible = true
+  assert.equal(readiness(selected), 'probe-unavailable')
+  assert.equal(readiness({ ...selected, sha512: 'different' }), 'invalid')
+  proof = false
+  assert.equal(readiness(selected), 'invalid')
+  proof = true
+  assert.equal(readiness(selected), 'ready')
+})
+
+const updateCheckDeclaration = source.statements
+  .filter(ts.isVariableStatement)
+  .flatMap((entry) => [...entry.declarationList.declarations])
+  .find((entry) => entry.name.getText(source) === 'updateChecks')
+assert.ok(
+  updateCheckDeclaration?.initializer && ts.isNewExpression(updateCheckDeclaration.initializer)
+)
+const checkCallback = updateCheckDeclaration.initializer.arguments![0]
+const checkCode = ts.transpileModule('(' + checkCallback.getText(source) + ')', {
+  compilerOptions: { target: ts.ScriptTarget.ES2022 },
+}).outputText
+
+test('macOS restart rechecks a retained candidate without claiming a changed or inconclusive preparation', async () => {
+  const selected = candidate('202610131000')
+  for (const outcome of ['withdrawn', 'retry', 'identity-changed', 'shutdown'] as const) {
+    let status = outcome === 'withdrawn' ? 'ineligible' : 'probe-unavailable'
+    let snapshot: UpdateSnapshot = {
+      phase: 'ready',
+      currentVersion: '0.2.0',
+      candidate: selected,
+    }
+    const events: string[] = []
+    let install!: (
+      event: unknown,
+      id: string,
+      follow: boolean,
+      digest: string
+    ) => Promise<{ ok: boolean }>
+    const context = {
+      ipcMain: {
+        handle: (_channel: string, fn: typeof install) => {
+          install = fn
+        },
+      },
+      process: { platform: 'darwin' },
+      MACOS_PLATFORM: 'darwin',
+      completeUpdateLaunch: false,
+      requireDesktopWorkbench() {},
+      pushLog() {},
+      updateHandoffBlocked,
+      decideUpdateRecovery,
+      macShutdownReady: outcome === 'shutdown',
+      macMaintenanceUncertain: false,
+      updateInstallAbort: null,
+      updateRestartRequested: false,
+      updateInstallationInProgress: false,
+      previewPolicyChanging: false,
+      currentUpdateSnapshot: () => snapshot,
+      publishUpdateSnapshot: (next: UpdateSnapshot) => {
+        snapshot = next
+      },
+      updater: {
+        macHandoffCommitted: () => true,
+        macRestartReadiness: (expected: LatestVersionMeta) => {
+          assert.equal(expected, selected)
+          return status
+        },
+        macPreparationReady: () => false,
+        checkForUpdate: async () => {
+          events.push('online')
+          return { has_update: false, latest: null }
+        },
+      },
+      updatePreparation: {
+        running: false,
+        reset: async () => {
+          events.push('reset')
+        },
+      },
+      updateChecks: { invalidate: () => events.push('invalidate') },
+      app: { getVersion: () => '0.2.0' },
+      windowsPrepared: null,
+      latestUpdateCandidate: selected,
+      lastPreparationDeferral: null,
+      armBackgroundUpdateCheck: () => events.push('timer'),
+      runBackgroundUpdateCheck: () => events.push('check'),
+    }
+    runInNewContext(code, context)
+    const refresh = runInNewContext(checkCode, context)
+    assert.equal((await install(null, selected.id, false, selected.sha512)).ok, false)
+    if (outcome === 'withdrawn') {
+      assert.equal(snapshot.errorFallback, 'activation_candidate_changed')
+      assert.equal(snapshot.candidate, undefined)
+      assert.deepEqual(events, ['invalidate', 'reset', 'check'])
+    } else if (outcome === 'shutdown') {
+      assert.equal(snapshot.errorFallback, 'activation_recovery_required')
+      assert.equal(snapshot.errorOrigin, 'install')
+      assert.deepEqual(events, [])
+    } else {
+      assert.equal(snapshot.errorFallback, 'preparation_probe_unavailable')
+      assert.equal(snapshot.phase, 'failed')
+      assert.equal(snapshot.candidate, selected)
+      await refresh()
+      assert.equal(snapshot.errorFallback, 'preparation_probe_unavailable')
+      status = outcome === 'retry' ? 'ready' : 'invalid'
+      await refresh()
+      assert.equal(snapshot.phase, outcome === 'retry' ? 'ready' : 'failed')
+      assert.equal(
+        snapshot.errorFallback,
+        outcome === 'retry' ? undefined : 'activation_recovery_required'
+      )
+      assert.equal(snapshot.candidate, selected)
+      assert.deepEqual(events, ['timer', 'timer', 'online', 'online'])
+    }
+  }
+})
 
 test('native quit cleanup failure keeps maintenance writes fenced but exposes recovery', async () => {
   let registration = ''
@@ -163,8 +300,12 @@ const preparationDeclaration = source.statements
   .find((declaration) => declaration.name.getText(source) === 'updatePreparation')
 const preparationConstructor = preparationDeclaration?.initializer
 assert.ok(preparationConstructor && ts.isNewExpression(preparationConstructor))
+const restartReadiness = declarations.find((text) =>
+  text.startsWith('async function checkMacRestartReadiness(')
+)
+assert.ok(restartReadiness)
 const preparationWorker = ts.transpileModule(
-  `(${preparationConstructor.arguments?.[0].getText(source)})`,
+  `${restartReadiness}\n(${preparationConstructor.arguments?.[0].getText(source)})`,
   { compilerOptions: { target: ts.ScriptTarget.ES2022 } }
 ).outputText
 
@@ -175,6 +316,7 @@ for (const outcome of [
   'background-blocked',
   'native-active',
   'missing-receipt',
+  'probe-unavailable',
   'storage-exhausted',
   'candidate-replaced',
   'candidate-rejected',
@@ -213,6 +355,7 @@ for (const outcome of [
       WINDOWS_PLATFORM: 'win32',
       publishUpdateProgress: () => {},
       publishUpdateSnapshot: (next: UpdateSnapshot) => snapshots.push(next),
+      armBackgroundUpdateCheck: () => {},
       pushLog: () => {},
       requireDesktopWorkbench: () => {},
       retainedUpdateReady: () => null,
@@ -253,6 +396,9 @@ for (const outcome of [
             return { ok: false, errorFallback: 'storage_exhausted' }
           return { ok: true }
         },
+        macRestartReadiness: () =>
+          outcome === 'probe-unavailable' ? 'probe-unavailable' : ready ? 'ready' : 'invalid',
+        macHandoffCommitted: () => false,
         macPreparationReady: () => ready,
         macPreparationRecoveryPending: () => false,
       },
@@ -298,8 +444,14 @@ for (const outcome of [
     assert.equal(phases.includes('ready'), expectedReady)
     assert.equal(
       phases.includes('failed'),
-      outcome === 'missing-receipt' || outcome === 'storage-exhausted'
+      outcome === 'missing-receipt' ||
+        outcome === 'storage-exhausted' ||
+        outcome === 'probe-unavailable'
     )
+    if (outcome === 'probe-unavailable') {
+      assert.equal(snapshots.at(-1)?.candidate, release)
+      assert.equal(snapshots.at(-1)?.errorFallback, 'preparation_probe_unavailable')
+    }
     if (outcome === 'storage-exhausted') {
       assert.equal(snapshots.at(-1)?.errorOrigin, 'preparation')
       assert.equal(snapshots.at(-1)?.errorFallback, 'storage_exhausted')
@@ -309,10 +461,14 @@ for (const outcome of [
 
 for (const outcome of [
   'promoted',
+  'promoted-probe-unavailable',
+  'promoted-ineligible',
+  'retained-probe-unavailable',
   'restored-view',
   'reauthorized-owner',
   'replaced-rejected-owner',
   'replaced-rejected-format',
+  'readmitted-outside-policy',
   'failed',
   'exception',
   'receipt-lost',
@@ -327,9 +483,17 @@ for (const outcome of [
           : candidate('202610131001')
     let active = first
     let receiptLost = false
+    let probeUnavailable = false
+    let scheduled = 0
+    let revoked = false
+    let rechecked: LatestVersionMeta | undefined
     const replacesRejected =
       outcome === 'replaced-rejected-owner' || outcome === 'replaced-rejected-format'
-    const recovering = replacesRejected || outcome === 'reauthorized-owner'
+    const ineligibleOwner = replacesRejected || outcome === 'readmitted-outside-policy'
+    const eligible = (meta: LatestVersionMeta) =>
+      !(ineligibleOwner && samePreviewArtifact(meta, first)) &&
+      !(revoked && samePreviewArtifact(meta, next))
+    const recovering = ineligibleOwner || outcome === 'reauthorized-owner'
     const chosen = outcome === 'reauthorized-owner' ? first : next
     let snapshot: UpdateSnapshot = recovering
       ? {
@@ -352,7 +516,7 @@ for (const outcome of [
     })
     let promotionAllowed: (() => boolean) | undefined
     let nativeSignal: AbortSignal | undefined
-    const worker = runInNewContext(preparationWorker, {
+    const context = {
       decideUpdateRecovery,
       samePreviewArtifact,
       MACOS_PLATFORM: 'darwin',
@@ -369,6 +533,12 @@ for (const outcome of [
       publishUpdateProgress: () => assert.fail('background progress replaced the restart action'),
       requireDesktopWorkbench: () => {},
       runBackgroundUpdateCheck: () => {},
+      armBackgroundUpdateCheck: () => scheduled++,
+      queueMicrotask,
+      recoverUpdateConflict: (owner: LatestVersionMeta) => {
+        rechecked = owner
+      },
+      macShutdownReady: false,
       retainedUpdateReady: () => ({ meta: active }),
       updateInstallAbort: null,
       appQuitting: false,
@@ -384,11 +554,15 @@ for (const outcome of [
         macHandoffReady: () => true,
         isUpdateRejected: (release: LatestVersionMeta) =>
           replacesRejected && samePreviewArtifact(release, first),
+        updateCandidateEligible: eligible,
         readRetainedMacPreparation: () => (receiptLost ? null : { meta: active }),
         macPreparationReady: (release: LatestVersionMeta) =>
-          !receiptLost &&
-          release.id === active.id &&
-          !(replacesRejected && samePreviewArtifact(release, first)),
+          !receiptLost && samePreviewArtifact(release, active) && eligible(release),
+        macRestartReadiness: (release: LatestVersionMeta) => {
+          if (receiptLost || !samePreviewArtifact(release, active)) return 'invalid'
+          if (probeUnavailable) return 'probe-unavailable'
+          return eligible(release) ? 'ready' : 'ineligible'
+        },
         prepareMacSuccessor: async (
           candidate: LatestVersionMeta,
           progress: (value: { phase: string }) => void,
@@ -410,14 +584,19 @@ for (const outcome of [
             receiptLost = true
             throw new Error('Active native receipt lost')
           }
-          if (outcome === 'failed' || !canPromote()) return { ok: false }
+          probeUnavailable =
+            outcome === 'retained-probe-unavailable' || outcome === 'promoted-probe-unavailable'
+          if (outcome === 'retained-probe-unavailable' || outcome === 'failed' || !canPromote())
+            return { ok: false }
           if (outcome === 'archive-limit')
             return { ok: false, errorFallback: 'install_archive_limit' }
           active = next
+          revoked = outcome === 'promoted-ineligible'
           return { ok: true, mode: 'auto' }
         },
       },
-    })
+    }
+    const worker = runInNewContext(preparationWorker, context)
     const queue = new UpdatePreparation(worker, undefined, {
       ...backgroundPreparationPolicy('darwin')!,
       coalesceMs: 0,
@@ -434,8 +613,8 @@ for (const outcome of [
       return
     }
     await started
-    assert.equal(snapshot.phase, replacesRejected ? 'failed' : 'ready')
-    assert.equal(snapshot.candidate?.id, replacesRejected ? undefined : first.id)
+    assert.equal(snapshot.phase, ineligibleOwner ? 'failed' : 'ready')
+    assert.equal(snapshot.candidate?.id, ineligibleOwner ? undefined : first.id)
     assert.equal(promotionAllowed!(), true)
     if (outcome === 'restart-active') {
       assert.equal(
@@ -451,6 +630,29 @@ for (const outcome of [
     }
     finish()
     await queue.settled()
+    if (revoked) {
+      assert.equal(rechecked, next)
+      assert.equal(active, next)
+      assert.deepEqual(publications, [])
+      return
+    }
+    if (probeUnavailable) {
+      const owner = outcome === 'promoted-probe-unavailable' ? next : first
+      assert.equal(active, owner)
+      assert.equal(snapshot.phase, 'failed')
+      assert.equal(snapshot.candidate, owner)
+      assert.equal(snapshot.readyOrigin, undefined)
+      assert.equal(snapshot.errorFallback, 'preparation_probe_unavailable')
+      assert.equal(scheduled, 1)
+      probeUnavailable = false
+      await runInNewContext('checkMacRestartReadiness', context)(snapshot.candidate)
+      assert.equal(snapshot.phase, 'ready')
+      assert.equal(snapshot.candidate, owner)
+      assert.equal(snapshot.readyOrigin, undefined)
+      assert.deepEqual(publications, [owner.id, owner.id])
+      assert.ok(queue.claim(owner, () => samePreviewArtifact(owner, active)))
+      return
+    }
     if (outcome === 'exception') {
       const failure = events.find((event) => event.event === 'finish' && event.result === 'failed')
       assert.equal(failure?.diagnostic?.message, 'Transfer failed for <URL>')
@@ -466,17 +668,17 @@ for (const outcome of [
       return
     }
     const expected =
-      outcome === 'promoted' || outcome === 'restored-view' || replacesRejected ? next : first
+      outcome === 'promoted' || outcome === 'restored-view' || ineligibleOwner ? next : first
     assert.equal(active.id, expected.id)
     assert.equal(snapshot.phase, 'ready')
     assert.equal(snapshot.candidate?.id, expected.id)
     assert.equal(
       snapshot.readyOrigin?.id,
-      expected === next && !replacesRejected ? first.id : undefined
+      expected === next && !ineligibleOwner ? first.id : undefined
     )
     assert.equal(
       snapshot.readyOrigin?.sha512,
-      expected === next && !replacesRejected ? first.sha512 : undefined
+      expected === next && !ineligibleOwner ? first.sha512 : undefined
     )
     assert.deepEqual(
       publications,
@@ -486,6 +688,7 @@ for (const outcome of [
               'promoted',
               'replaced-rejected-owner',
               'replaced-rejected-format',
+              'readmitted-outside-policy',
               'archive-limit',
             ].includes(outcome)
           ? [next.id]
@@ -621,6 +824,7 @@ for (const windows of [false, true]) {
           macHandoffCommitted: () => false,
           macHandoffReady: () => nativeReady,
           macPreparationReady: () => nativeReady,
+          macRestartReadiness: () => (nativeReady ? 'ready' : 'invalid'),
           checkForUpdate: async () => {
             checks++
             return { has_update: true, latest: newer }
@@ -1150,11 +1354,22 @@ for (const failure of [
   'shutdown',
   'final-transport',
   'final-transport-lost-copy',
+  'final-transport-lost-probe',
+  'grant-probe-unavailable',
+  'grant-ineligible',
+  'grant-identity-changed',
+  'grant-resume-unconfirmed',
+  'grant-conflict-probe',
+  'grant-conflict-identity',
+  'grant-conflict-submitted',
+  'grant-conflict-changed-on-resume',
   'cancelled',
   'expired',
   'resume-failed',
 ] as const) {
-  const finalTransport = failure === 'final-transport' || failure === 'final-transport-lost-copy'
+  const finalTransport = failure.startsWith('final-transport')
+  const grantChanged = failure.startsWith('grant-')
+  const conflictDuringGrant = failure.startsWith('grant-conflict-')
   test(`macOS resumes maintenance without consuming handoff: ${failure}`, async (t) => {
     if (finalTransport && process.platform !== 'darwin') return t.skip('macOS copy identity')
     const selected = candidate('202610131000')
@@ -1164,6 +1379,15 @@ for (const failure of [
     await preparation.settled()
     const events: string[] = []
     let rejected = false
+    let readiness: 'ready' | 'probe-unavailable' | 'invalid' | 'ineligible' = 'ready'
+    let authorizeStarted!: () => void
+    let returnGrant!: () => void
+    const waiting = new Promise<void>((resolve) => {
+      authorizeStarted = resolve
+    })
+    const grant = new Promise<void>((resolve) => {
+      returnGrant = resolve
+    })
     const updateEvents: Array<Record<string, unknown>> = []
     let install!: (
       _event: unknown,
@@ -1173,6 +1397,8 @@ for (const failure of [
     ) => Promise<{ ok: boolean; cancelled?: boolean; errorFallback?: string }>
     const context = {
       macShutdownReady: false,
+      completeUpdateLaunch: false,
+      armBackgroundUpdateCheck: () => events.push('arm-probe'),
       decideUpdateRecovery,
       samePreviewArtifact,
       updateChecks: { invalidate: () => events.push('invalidate-check') },
@@ -1260,7 +1486,9 @@ for (const failure of [
         resume: async (generation: string) => {
           assert.equal(generation, 'generation')
           events.push('resume')
-          if (failure === 'resume-failed') throw new Error('resume failed')
+          if (failure === 'grant-conflict-changed-on-resume') readiness = 'invalid'
+          if (failure === 'resume-failed' || failure === 'grant-resume-unconfirmed')
+            throw new Error('resume failed')
         },
       }),
       setUpdateInstallationInProgress: () => {},
@@ -1274,10 +1502,11 @@ for (const failure of [
         logUpdateEvent: (_log: unknown, event: Record<string, unknown>) =>
           updateEvents.push({ ...event }),
         NO_STAGED_UPDATE: 'none',
-        macHandoffCommitted: () => failure === 'candidate-conflict',
-        readRetainedMacPreparation: () => ({ meta: selected }),
-        macHandoffReady: () => true,
-        macPreparationReady: () => !rejected,
+        checkForUpdate: async () => ({ has_update: false, latest: null }),
+        macHandoffCommitted: () => failure === 'candidate-conflict' || grantChanged,
+        macHandoffReady: () => !(failure === 'grant-conflict-submitted' && rejected),
+        macPreparationReady: () => !rejected && readiness === 'ready',
+        macRestartReadiness: () => (rejected && readiness === 'ready' ? 'ineligible' : readiness),
         macHandoffRetryable: () => false,
         readReadyState: () => ({ meta: selected }),
         quitMacUpdate: async (_log: unknown, beforeCommit: () => void) => {
@@ -1286,6 +1515,12 @@ for (const failure of [
         },
         authorizeActivation: async () => {
           events.push('authorize')
+          if (grantChanged) {
+            authorizeStarted()
+            await grant
+            if (conflictDuringGrant) throw new ActivationCandidateChanged('changed')
+            return () => {}
+          }
           if (failure === 'none' || failure === 'shutdown' || finalTransport) return () => {}
           if (failure === 'candidate-conflict') throw new ActivationCandidateChanged('changed')
           if (failure === 'cancelled') context.updateInstallAbort?.abort()
@@ -1316,7 +1551,7 @@ for (const failure of [
         },
       },
     }
-    if (failure === 'candidate-conflict') {
+    if (failure === 'candidate-conflict' || grantChanged) {
       const native = context.updater
       native.installStagedUpdate = runInNewContext(
         updaterFunctions(['installStagedUpdate', 'revokeMacCandidate']) + '\ninstallStagedUpdate',
@@ -1357,7 +1592,8 @@ for (const failure of [
           'macHandoffRetryable',
           'macPreparationReady',
           'macArchiveReady',
-          'macNativePreparationMatches',
+          'macNativePreparationProof',
+          'macRestartReadiness',
           'quitMacUpdate',
         ]) + '\n({ macHandoffRetryable, quitMacUpdate })',
         {
@@ -1371,10 +1607,16 @@ for (const failure of [
           transientUpdateFailure,
           commitWithActivation,
           readReadyState: () => staged,
+          readStagedRecord: () => staged,
+          updateCandidateEligible: () => true,
           macPrepared: { receipt: { matches: () => true } },
           squirrel: {
             ready: true,
             matches: () => squirrelPreparedDevice(prepared) !== undefined,
+            preparationProof: () =>
+              grants > 0 && failure === 'final-transport-lost-probe'
+                ? undefined
+                : squirrelPreparedDevice(prepared) !== undefined,
             quitAndInstall: () => assert.fail('offline authorization cannot install'),
           },
           authorizeActivation: async () => {
@@ -1388,9 +1630,84 @@ for (const failure of [
       Object.assign(context.updater, native)
     }
     runInNewContext(code, context)
-    const result = await install(null, selected.id, false, selected.sha512)
+    const installing = install(null, selected.id, false, selected.sha512)
+    if (grantChanged) {
+      await waiting
+      assert.equal(snapshot.phase, 'installing')
+      assert.equal(context.macUpdateMaintenanceActive, true)
+      readiness =
+        failure === 'grant-identity-changed' || failure === 'grant-conflict-identity'
+          ? 'invalid'
+          : failure === 'grant-ineligible'
+            ? 'ineligible'
+            : 'probe-unavailable'
+      returnGrant()
+    }
+    const result = await installing
+    if (grantChanged) {
+      assert.equal(result.ok, false)
+      assert.equal(snapshot.phase, 'failed')
+      assert.equal(events.includes('drain'), false)
+      assert.equal(events.includes('quit'), false)
+      if (
+        failure === 'grant-conflict-identity' ||
+        failure === 'grant-conflict-submitted' ||
+        failure === 'grant-conflict-changed-on-resume'
+      ) {
+        assert.equal(rejected, true)
+        assert.equal(snapshot.errorFallback, 'activation_recovery_required')
+        assert.equal(events.includes('resume'), failure === 'grant-conflict-changed-on-resume')
+        assert.equal(events.includes('preferences-resume'), false)
+        assert.equal(events.includes('arm-probe'), false)
+        assert.equal(events.includes('fresh-check'), false)
+        return
+      }
+      assert.equal(events.includes('resume'), true)
+      if (failure === 'grant-resume-unconfirmed') {
+        assert.equal(snapshot.errorFallback, 'activation_recovery_required')
+        assert.equal(snapshot.errorOrigin, 'install')
+        assert.equal(context.macMaintenanceUncertain, true)
+        assert.equal(events.includes('preferences-resume'), false)
+        assert.equal(events.includes('arm-probe'), false)
+        return
+      }
+      assert.ok(events.indexOf('preferences-resume') > events.indexOf('resume'))
+      assert.equal(context.macUpdateMaintenanceActive, false)
+      if (failure === 'grant-ineligible') {
+        assert.equal(snapshot.errorFallback, 'activation_candidate_changed')
+        assert.equal(snapshot.candidate, undefined)
+        assert.equal(events.includes('fresh-check'), true)
+      } else if (failure === 'grant-identity-changed') {
+        assert.equal(snapshot.errorFallback, 'activation_recovery_required')
+        assert.equal(events.includes('arm-probe'), false)
+      } else {
+        assert.equal(snapshot.errorFallback, 'preparation_probe_unavailable')
+        assert.equal(snapshot.errorOrigin, 'preparation')
+        assert.equal(snapshot.installStage, undefined)
+        assert.equal(snapshot.candidate, selected)
+        assert.equal(events.includes('arm-probe'), true)
+        readiness = 'ready'
+        await runInNewContext(checkCode, context)()
+        if (failure === 'grant-conflict-probe') {
+          assert.equal(rejected, true)
+          assert.equal(snapshot.errorFallback, 'activation_candidate_changed')
+          assert.equal(snapshot.candidate, undefined)
+          assert.equal(events.includes('fresh-check'), true)
+          assert.equal((await install(null, selected.id, false, selected.sha512)).ok, false)
+          return
+        }
+        assert.equal(snapshot.phase, 'ready')
+        assert.equal(snapshot.errorFallback, undefined)
+        assert.equal(events.includes('drain'), false)
+        assert.equal(events.includes('quit'), false)
+        assert.equal((await install(null, selected.id, false, selected.sha512)).ok, true)
+        assert.equal(events.filter((event) => event === 'drain').length, 1)
+        assert.equal(events.filter((event) => event === 'quit').length, 1)
+      }
+      return
+    }
     if (finalTransport) {
-      const lost = failure === 'final-transport-lost-copy'
+      const lost = failure !== 'final-transport'
       assert.equal(result.ok, false)
       assert.equal(
         result.errorFallback,

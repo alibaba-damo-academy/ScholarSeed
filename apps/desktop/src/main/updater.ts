@@ -72,7 +72,6 @@ import {
   sameSquirrelBinding,
   type SquirrelArchive,
   type SquirrelHandoff,
-  type SquirrelUpdater,
   type SquirrelRecordMutation,
   squirrelRecordWriter,
   squirrelPreparedDevice,
@@ -203,6 +202,7 @@ const macLaunchObserver =
   process.platform === MACOS_PLATFORM
     ? (require('./repair.node') as SuccessorBridge & {
         observedLaunch(configuration: string): boolean
+        commitPrimary?(binding: string, admit: () => void): void
         rootFailureReceipt?(descriptor: number): boolean
         privilegedPreparation?(configuration: string): boolean
         abandonPreparation(configuration: string): boolean
@@ -262,7 +262,12 @@ export function resolveDesktopConfig(log: LogSink): DesktopUpdateConfig {
   }
 }
 
-let previewPolicy: PreviewUpdatePolicy | null = null
+let previewPolicy: {
+  policy: PreviewUpdatePolicy
+  bytes: string | null
+  source: string
+  migrate: boolean
+} | null = null
 let previewRevision = 0
 let previewLines: PreviewUpdateLine[] = []
 const validatedPreviewCandidates = new Map<string, LatestVersionMeta>()
@@ -282,73 +287,114 @@ function previewSource(log: LogSink): string {
   ])
 }
 
-export function getPreviewUpdatePolicy(log: LogSink): PreviewUpdatePolicy {
-  if (!previewUpdatesEnabled(log)) throw new Error('Preview update controls are unavailable')
-  if (!previewPolicy) {
-    const config = resolveDesktopConfig(log)
-    const path = join(updateStateDirectory(), PREVIEW_STATE_FILE)
-    try {
-      const record = JSON.parse(readRecord(path, PREVIEW_STATE_LIMIT).toString('utf8'))
-      const source = previewSource(log)
-      previewPolicy = restorePreviewPolicy(
-        record,
-        source,
-        (candidate) =>
-          parseUpdateCheckResult({ has_update: true, latest: candidate }, config, archType() || '')
-            .latest!
-      )
-      if (record.source !== source) {
-        const restored = previewPolicy
-        // Consume old source consent durably, so reinstalling it cannot revive the target.
-        previewPolicy = null
-        writePreviewUpdatePolicy(restored, log)
-      }
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-      previewPolicy = { scope: 'current-line' }
-    }
-  }
-  if (!previewPolicy) throw new Error('Preview policy could not be restored')
-  return structuredClone(previewPolicy)
-}
-
-export function previewPolicyRevision(): number {
-  return previewRevision
-}
-
-export function writePreviewUpdatePolicy(policy: PreviewUpdatePolicy, log: LogSink): void {
-  if (!previewUpdatesEnabled(log)) throw new Error('Preview update controls are unavailable')
-  previewScope(policy.scope)
-  const writer = desktopDirectoryWriter(updateStateDirectory())
+// Observation never takes the writer lock. Final installation, revalidation and 409
+// persistence also call this while holding the shared native rejection lock.
+function readPreviewPolicy(log: LogSink): { policy: PreviewUpdatePolicy; migrate: boolean } {
+  const path = join(updateStateDirectory(), PREVIEW_STATE_FILE)
+  const source = previewSource(log)
+  let bytes: string | null = null
   try {
-    writeJson(join(updateStateDirectory(), PREVIEW_STATE_FILE), {
-      ...policy,
-      schema: PREVIEW_STATE_SCHEMA,
-      source: previewSource(log),
-    })
-    previewPolicy = structuredClone(policy)
+    bytes = readRecord(path, PREVIEW_STATE_LIMIT).toString('utf8')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+  }
+  if (previewPolicy?.bytes === bytes && previewPolicy.source === source) return previewPolicy
+  let policy: PreviewUpdatePolicy = { scope: 'current-line' }
+  let migrate = false
+  if (bytes !== null) {
+    const record = JSON.parse(bytes)
+    const config = resolveDesktopConfig(log)
+    policy = restorePreviewPolicy(
+      record,
+      source,
+      (candidate) =>
+        parseUpdateCheckResult({ has_update: true, latest: candidate }, config, archType() || '')
+          .latest!
+    )
+    // Legacy records remain readable and get a fresh generation before an online request.
+    migrate =
+      (record.source !== source && record.target !== undefined) ||
+      typeof record.generation !== 'string' ||
+      !record.generation
+  }
+  if (previewPolicy) {
     previewRevision += 1
     previewLines = []
     validatedPreviewCandidates.clear()
+  }
+  previewPolicy = { policy, bytes, source, migrate }
+  return previewPolicy
+}
+
+function savePreviewPolicy(policy: PreviewUpdatePolicy, log: LogSink): void {
+  const record = {
+    ...policy,
+    schema: PREVIEW_STATE_SCHEMA,
+    source: previewSource(log),
+    generation: randomUUID(),
+  }
+  const directory = updateStateDirectory()
+  const writer = desktopDirectoryWriter(directory)
+  try {
+    writeJson(join(directory, PREVIEW_STATE_FILE), record)
   } finally {
     writer.close()
   }
+  // Read through the same boundary as a peer (including the writer's JSON encoding).
+  readPreviewPolicy(log)
+}
+
+export function getPreviewUpdatePolicy(log: LogSink): PreviewUpdatePolicy {
+  if (!previewUpdatesEnabled(log)) throw new Error('Preview update controls are unavailable')
+  let current = readPreviewPolicy(log)
+  if (current.migrate) {
+    withRejectedRecordLock(rejectedUpdatePath(), () => {
+      current = readPreviewPolicy(log)
+      if (current.migrate) savePreviewPolicy(current.policy, log)
+    })
+  }
+  return structuredClone(current.policy)
+}
+
+export function previewPolicyRevision(): number {
+  if (previewUpdatesEnabled(() => {})) readPreviewPolicy(() => {})
+  return previewRevision
+}
+
+export function writePreviewUpdatePolicy(
+  policy: PreviewUpdatePolicy,
+  log: LogSink,
+  expectedRevision?: number
+): number {
+  if (!previewUpdatesEnabled(log)) throw new Error('Preview update controls are unavailable')
+  previewScope(policy.scope)
+  withRejectedRecordLock(rejectedUpdatePath(), () => {
+    if (expectedRevision !== undefined && expectedRevision !== previewPolicyRevision())
+      throw new Error('Preview policy changed before selection was restored')
+    savePreviewPolicy(policy, log)
+  })
+  return previewRevision
 }
 
 export function previewCandidateAllowed(candidate: LatestVersionMeta, log: LogSink): boolean {
   if (!previewUpdatesEnabled(log)) return true
   const config = resolveDesktopConfig(log)
-  return previewAllows(getPreviewUpdatePolicy(log), app.getVersion(), config.buildNumber, candidate)
+  return previewAllows(
+    readPreviewPolicy(log).policy,
+    app.getVersion(),
+    config.buildNumber,
+    candidate
+  )
 }
 
 export function isCurrentPreviewResult(result: UpdateCheckResult): boolean {
-  return result.previewRevision === undefined || result.previewRevision === previewRevision
+  return result.previewRevision === undefined || result.previewRevision === previewPolicyRevision()
 }
 
-function currentPreviewContext(log: LogSink): PreviewContext {
+function currentPreviewContext(log: LogSink, policy = getPreviewUpdatePolicy(log)): PreviewContext {
   const config = resolveDesktopConfig(log)
   return previewContext(
-    getPreviewUpdatePolicy(log),
+    policy,
     app.getVersion(),
     config.buildNumber,
     archType() === 'windows-amd64' && config.releaseLane === 'distribution' ? 'velopack' : undefined
@@ -366,7 +412,8 @@ export async function listPreviewUpdateLines(log: LogSink): Promise<PreviewUpdat
   url.searchParams.delete('target_id')
   url.searchParams.delete('target_line')
   const raw = (await getJson(url.toString(), log)) as { lines?: unknown }
-  if (revision !== previewRevision) throw new Error('Preview policy changed during discovery')
+  if (revision !== previewPolicyRevision())
+    throw new Error('Preview policy changed during discovery')
   if (!Array.isArray(raw?.lines) || raw.lines.length > 100) throw new Error('Invalid preview lines')
   const seen = new Set<string>()
   previewLines = raw.lines.map((item) => {
@@ -407,23 +454,21 @@ export async function validatePreviewCandidate(
   signal?: AbortSignal
 ): Promise<void> {
   if (!previewUpdatesEnabled(log)) return
-  if (!previewCandidateAllowed(candidate, log))
+  const policy = getPreviewUpdatePolicy(log)
+  if (!previewAllows(policy, app.getVersion(), resolveDesktopConfig(log).buildNumber, candidate))
     throw new Error('Preview candidate is outside the selected range')
   const revision = previewRevision
   const fresh = await getDownloadInfo(candidate.id, log, signal, candidate)
-  if (revision !== previewRevision || !samePreviewArtifact(candidate, fresh))
+  if (revision !== previewPolicyRevision() || !samePreviewArtifact(candidate, fresh))
     throw new Error('Preview candidate changed during validation')
   validatedPreviewCandidates.set(candidate.id, structuredClone(fresh))
 }
 
 export function previewCandidateValidated(candidate: LatestVersionMeta, log: LogSink): boolean {
   if (!previewUpdatesEnabled(log)) return true
+  if (!previewCandidateAllowed(candidate, log)) return false
   const validated = validatedPreviewCandidates.get(candidate.id)
-  return (
-    !!validated &&
-    samePreviewArtifact(validated, candidate) &&
-    previewCandidateAllowed(candidate, log)
-  )
+  return !!validated && samePreviewArtifact(validated, candidate)
 }
 
 export function archType(platform = process.platform, arch = process.arch): string | null {
@@ -490,13 +535,14 @@ export async function authorizeActivation(
     ) !== true
   )
     throw new Error('prepared update is not newer than the running release')
-  await validatePreviewCandidate(candidate, log, signal)
-  const revision = previewRevision
   const context = previewUpdatesEnabled(log) ? currentPreviewContext(log) : undefined
+  const revision = previewRevision
   const assertCurrent = () => {
-    if (context && (revision !== previewRevision || !previewCandidateAllowed(candidate, log)))
+    if (context && (!previewCandidateAllowed(candidate, log) || revision !== previewRevision))
       throw new Error('Preview policy changed before activation')
   }
+  await validatePreviewCandidate(candidate, log, signal)
+  assertCurrent()
   let grant: Awaited<ReturnType<typeof requestActivationGrant>>
   try {
     grant = await requestActivationGrant(
@@ -712,7 +758,7 @@ export async function checkForUpdate(
   const policy = previewUpdatesEnabled(log) ? getPreviewUpdatePolicy(log) : null
   const revision = previewRevision
   const url = new URL(buildUpdateCheckUrl(config, version, targetArchType, policy?.target))
-  if (policy) appendPreviewContext(url, currentPreviewContext(log))
+  if (policy) appendPreviewContext(url, currentPreviewContext(log, policy))
   const raw = await getJson(url.toString(), log, signal)
   const result = monotonicUpdateResult(
     version,
@@ -722,7 +768,8 @@ export async function checkForUpdate(
   )
   if (policy && result.latest && !previewAllows(policy, version, config.buildNumber, result.latest))
     throw new Error('Server returned a preview candidate outside the selected range')
-  await validateListedCandidate(result.latest, 'listing', log, signal)
+  if (!policy || revision === previewPolicyRevision())
+    await validateListedCandidate(result.latest, 'listing', log, signal)
   return policy ? { ...result, previewRevision: revision } : result
 }
 
@@ -853,10 +900,11 @@ export async function getDownloadInfo(
   const config = resolveDesktopConfig(log)
   const preview = previewUpdatesEnabled(log)
   const url = packageDownloadUrl(config, id)
-  const target = selected ?? (preview ? getPreviewUpdatePolicy(log).target : undefined)
+  const policy = preview ? getPreviewUpdatePolicy(log) : undefined
+  const target = selected ?? policy?.target
   let requestComponents = appendMacUpdateFormat(url, config, targetArchType, target, forDownload)
   let manifestFallback: ReturnType<typeof macComponentDiagnostic> | undefined
-  if (preview) appendPreviewContext(url, currentPreviewContext(log))
+  if (policy) appendPreviewContext(url, currentPreviewContext(log, policy))
   const revision = previewRevision
   const raw = await retryUpdate(
     async () => {
@@ -867,10 +915,10 @@ export async function getDownloadInfo(
         if (
           preview &&
           selected?.id === id &&
-          revision === previewRevision &&
           error instanceof UpdateTransportError &&
           error.status === ActivationCandidateChanged.httpStatus &&
-          previewCandidateAllowed(selected, log)
+          previewCandidateAllowed(selected, log) &&
+          revision === previewRevision
         ) {
           const validated = validatedPreviewCandidates.get(id)
           if (validated && samePreviewArtifact(validated, selected))
@@ -878,7 +926,7 @@ export async function getDownloadInfo(
           throw new ActivationCandidateChanged('Preview candidate eligibility changed', {
             cause: error,
             assertCurrent: () => {
-              if (revision !== previewRevision || !previewCandidateAllowed(selected, log))
+              if (!previewCandidateAllowed(selected, log) || revision !== previewRevision)
                 throw new Error('Preview policy changed before recording candidate eligibility')
             },
           })
@@ -897,7 +945,7 @@ export async function getDownloadInfo(
     }
   )
   const info = parseDownloadInfo(raw, config, targetArchType, id, requestComponents)
-  if (preview && (revision !== previewRevision || !previewCandidateAllowed(info, log)))
+  if (preview && (!previewCandidateAllowed(info, log) || revision !== previewRevision))
     throw new Error('Preview download is outside the selected range')
   signal?.throwIfAborted()
   if (manifestFallback)
@@ -1526,25 +1574,32 @@ function macArchiveReady(ready: ReadyState, meta: LatestVersionMeta): boolean {
   )
 }
 
-function macNativePreparationMatches(staged: ReadyState): boolean {
-  return (
-    !!staged.archive &&
-    squirrel?.matches(staged.archive, {
-      candidate: staged.meta.id,
-      version: staged.meta.version,
-      buildNumber: staged.meta.build_number,
-    }) === true
-  )
+function macNativePreparationProof(staged: ReadyState): boolean | undefined {
+  if (!squirrel || !staged.archive) return false
+  return squirrel.preparationProof(staged.archive, {
+    candidate: staged.meta.id,
+    version: staged.meta.version,
+    buildNumber: staged.meta.build_number,
+  })
+}
+
+type MacRestartReadiness = 'ready' | 'ineligible' | 'probe-unavailable' | 'invalid'
+
+export function macRestartReadiness(meta: LatestVersionMeta): MacRestartReadiness {
+  try {
+    const staged = readStagedRecord()
+    if (!staged || !macArchiveReady(staged, meta)) return 'invalid'
+    const proof = macNativePreparationProof(staged)
+    if (proof === undefined) return 'probe-unavailable'
+    if (!proof) return 'invalid'
+    return updateCandidateEligible(meta, () => {}) ? 'ready' : 'ineligible'
+  } catch {
+    return 'invalid'
+  }
 }
 
 export function macPreparationReady(meta: LatestVersionMeta): boolean {
-  const ready = readReadyState()
-  try {
-    return !!ready && macArchiveReady(ready, meta) && macNativePreparationMatches(ready)
-  } catch {
-    // A changed or unreadable handoff cannot release the native readiness gate.
-    return false
-  }
+  return macRestartReadiness(meta) === 'ready'
 }
 
 async function ensureMacUpdateSpace(
@@ -2264,7 +2319,7 @@ export function readRetainedMacPreparation(expected?: LatestVersionMeta): ReadyS
   try {
     return staged &&
       macArchiveReady(staged, expected ?? staged.meta) &&
-      macNativePreparationMatches(staged)
+      macNativePreparationProof(staged) === true
       ? staged
       : null
   } catch {
@@ -2272,8 +2327,17 @@ export function readRetainedMacPreparation(expected?: LatestVersionMeta): ReadyS
   }
 }
 
+/** An online admission cannot override the preview scope selected for this installation. */
+export function updateCandidateEligible(candidate: LatestVersionMeta, log: LogSink): boolean {
+  return previewCandidateAllowed(candidate, log) && !isUpdateRejected(candidate)
+}
+
 export function canPrepareMacSuccessor(): boolean {
-  return !!macLaunchObserver?.prepareSuccessor && readRetainedMacPreparation() !== null
+  return (
+    macLaunchObserver?.supportsInstallAdmission?.() === true &&
+    !!macLaunchObserver.prepareSuccessor &&
+    readRetainedMacPreparation() !== null
+  )
 }
 
 /** Keep the currently installable request selected until the successor has its own native receipt. */
@@ -2290,32 +2354,45 @@ export async function prepareMacSuccessor(
   if (successorPreparing || !active || !retained || !macLaunchObserver?.prepareSuccessor)
     return { ok: false, errorFallback: 'preparation_failed' }
 
+  if (macLaunchObserver.supportsInstallAdmission?.() !== true) {
+    logUpdateLine(
+      log,
+      '[update] macOS native installation admission unavailable for the successor slot\n'
+    )
+    return { ok: false, errorFallback: 'preparation_failed' }
+  }
+
   const interactive = !canPrepareMacUpdateWithoutInteraction()
-  const interactionAllowed = () =>
-    !interactive ||
-    (manual &&
-      !!macLaunchObserver.prepareInteractiveSuccessor &&
-      !!macLaunchObserver.privilegedPreparation &&
-      isUpdateRejected(retained.meta) &&
-      previewCandidateValidated(candidate, log))
   const nextRelease = { version: candidate.version, buildNumber: candidate.build_number }
   const newer =
     isNewerRelease(
       { version: retained.meta.version, buildNumber: retained.meta.build_number },
       nextRelease
     ) === true
-  // A withdrawn owner can outlive a change of format or an explicit change of preview line.
-  const canReplace = () =>
-    interactionAllowed() &&
-    !isUpdateRejected(candidate) &&
-    previewCandidateAllowed(candidate, log) &&
-    (newer ||
-      (isUpdateRejected(retained.meta) &&
-        stagedInstallerPath(candidate) !== retained.path &&
+  const canReplace = () => {
+    if (!updateCandidateEligible(candidate, log)) return false
+    if (!interactive && newer) return true
+    if (updateCandidateEligible(retained.meta, log)) return false
+    if (
+      interactive &&
+      !(
+        manual &&
+        macLaunchObserver.prepareInteractiveSuccessor &&
+        macLaunchObserver.privilegedPreparation &&
+        previewCandidateValidated(candidate, log)
+      )
+    )
+      return false
+    // Re-admitting the old artifact online does not put it back inside a newly selected line.
+    return (
+      newer ||
+      (stagedInstallerPath(candidate) !== retained.path &&
         isNewerRelease(
           { version: app.getVersion(), buildNumber: resolveDesktopConfig(log).buildNumber },
           nextRelease
-        ) === true))
+        ) === true)
+    )
+  }
   if (!canReplace()) return { ok: false, errorFallback: 'preparation_failed' }
   const canonical = squirrelHandoffPath()
   const previous = readSquirrelHandoff(canonical)
@@ -3482,7 +3559,7 @@ function mutateMacRecord(path: string, releaseQualification?: () => void): Squir
 }
 
 function newMacInstallation(
-  port: SquirrelUpdater,
+  port: SuccessorUpdater,
   path: string,
   meta: LatestVersionMeta,
   log: LogSink,
@@ -3518,7 +3595,9 @@ function newMacInstallation(
           : undefined
       ),
     mutateMacRecord(path),
-    standby
+    standby,
+    undefined,
+    { commit: (binding, admit) => port.commit(binding, admit), quit: () => app.quit() }
   )
   return instance
 }
@@ -3587,6 +3666,13 @@ export async function prepareMacUpdate(
   if (!staged?.archive || staged.meta.id !== expectedId)
     return { ok: false, error: NO_STAGED_UPDATE }
   if (signal.aborted) return { ok: false, cancelled: true }
+  if (macLaunchObserver?.supportsInstallAdmission?.() !== true) {
+    logUpdateLine(
+      log,
+      '[update] macOS native installation admission unavailable for the primary slot\n'
+    )
+    return { ok: false, errorFallback: 'preparation_failed' }
+  }
   if (macPreparationReady(staged.meta)) return { ok: true, mode: 'auto' }
   const handoffIdentity = {
     version: staged.meta.version,
@@ -3699,6 +3785,14 @@ export async function prepareMacUpdate(
         if (!claim || claim.replacement === true) return claim?.replacement ?? false
         const { source, target, binding } = claim.replacement
         return { source, target, binding }
+      },
+      {
+        commit(binding, admit) {
+          if (!macLaunchObserver?.commitPrimary)
+            throw new Error('Primary Squirrel installation admission unavailable')
+          macLaunchObserver.commitPrimary(JSON.stringify(binding), admit)
+        },
+        quit: () => app.quit(),
       }
     )
     if (!retryingVerification) installation.step('helper')

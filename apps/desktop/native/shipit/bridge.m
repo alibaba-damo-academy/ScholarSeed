@@ -439,6 +439,60 @@ static napi_value BridgeRootFailureReceipt(napi_env env, napi_callback_info info
         (held.st_mode & ALLPERMS) == 0644 && SSReadinessFileHasNoACL((int)fd);
     return napi_get_boolean(env, safe, &result) == napi_ok ? result : BridgeFallback(env, "ERR_TERMINAL_NATIVE");
 }
+#if SS_DESKTOP_UPDATE_SUCCESSORS
+static napi_value BridgeSupportsInstallAdmission(napi_env env, napi_callback_info info) {
+    (void)info;
+    Class primary = NSClassFromString(@"SQRLUpdater");
+    Class successor = NSClassFromString(@"SSSuccessorUpdater");
+    BOOL available = [primary respondsToSelector:@selector(ss_commitPrimary:admit:error:)] &&
+        [successor instancesRespondToSelector:@selector(ss_commitSuccessor:admit:error:)];
+    napi_value result;
+    return napi_get_boolean(env, available, &result) == napi_ok ? result : BridgeFallback(env, "ERR_TERMINAL_NATIVE");
+}
+
+static napi_value BridgeCommitGrant(napi_env env, napi_callback_info info, BOOL primary) {
+    @autoreleasepool {
+        size_t count = 4, expected = primary ? 2 : 3;
+        napi_value args[4], receiver;
+        napi_valuetype type;
+        if (!NSThread.isMainThread || napi_get_cb_info(env, info, &count, args, NULL, NULL) != napi_ok || count != expected ||
+            napi_typeof(env, args[count - 1], &type) != napi_ok || type != napi_function ||
+            napi_get_undefined(env, &receiver) != napi_ok) return SSSuccessorError(env, "Invalid installation admission");
+        NSDictionary *binding = BridgeArguments(env, args[count - 2]);
+        if (!SSBindingValid(binding)) return SSSuccessorError(env, "Invalid installation binding");
+        napi_value callback = args[count - 1];
+        __block napi_status status = napi_ok;
+        BOOL (^admit)(void) = ^BOOL{
+            if (!NSThread.isMainThread) return NO;
+            status = napi_call_function(env, receiver, callback, 0, NULL, NULL);
+            return status == napi_ok;
+        };
+        NSError *error = nil;
+        BOOL committed;
+        if (primary) {
+            Class<SSSuccessorFactory> factory = (Class<SSSuccessorFactory>)NSClassFromString(@"SQRLUpdater");
+            if (![factory respondsToSelector:@selector(ss_commitPrimary:admit:error:)])
+                return SSSuccessorError(env, "Primary installation admission unavailable");
+            committed = [factory ss_commitPrimary:binding admit:admit error:&error];
+        } else {
+            SSSuccessorHandle *handle = SSFindSuccessor(env, args[0]);
+            if (!handle.ready || ![handle.updater respondsToSelector:@selector(ss_commitSuccessor:admit:error:)])
+                return SSSuccessorError(env, "Successor installation admission unavailable");
+            committed = [handle.updater ss_commitSuccessor:binding admit:admit error:&error];
+            if (committed) handle.ready = NO;
+        }
+        if (status == napi_pending_exception) return NULL;
+        if (!committed) return SSSuccessorError(env, error.localizedDescription.UTF8String);
+        return receiver;
+    }
+}
+static napi_value BridgeCommitPrimary(napi_env env, napi_callback_info info) {
+    return BridgeCommitGrant(env, info, YES);
+}
+static napi_value BridgeCommitSuccessor(napi_env env, napi_callback_info info) {
+    return BridgeCommitGrant(env, info, NO);
+}
+#endif
 static napi_value BridgePrivilegedPreparation(napi_env environment, napi_callback_info info) {
     @autoreleasepool {
         size_t count = 1;
@@ -551,6 +605,9 @@ static napi_value BridgeInitialize(napi_env environment, napi_value exports) {
         {.utf8name = "privilegedPreparation", .method = BridgePrivilegedPreparation, .attributes = napi_default},
         {.utf8name = "abandonPreparation", .method = BridgeAbandonPreparation, .attributes = napi_default},
 #if SS_DESKTOP_UPDATE_SUCCESSORS
+        {.utf8name = "supportsInstallAdmission", .method = BridgeSupportsInstallAdmission, .attributes = napi_default},
+        {.utf8name = "commitPrimary", .method = BridgeCommitPrimary, .attributes = napi_default},
+        {.utf8name = "commitSuccessor", .method = BridgeCommitSuccessor, .attributes = napi_default},
         {.utf8name = "prepareSuccessor", .method = SSPrepareSuccessor, .attributes = napi_default},
         {.utf8name = "prepareInteractiveSuccessor", .method = SSPrepareInteractiveSuccessor, .attributes = napi_default},
         {.utf8name = "installSuccessor", .method = SSInstallSuccessor, .attributes = napi_default},

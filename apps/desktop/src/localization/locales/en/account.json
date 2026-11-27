@@ -156,6 +156,7 @@
     "installFailed": "Update installation failed. Try again.",
     "launcherMaintenanceRequired": "The installed launcher needs an upgrade. Quit ScholarSeed normally, download the latest installer from the official channel, and install it in the existing location. Then reopen the app. In-app updates cannot replace this launcher.",
     "preparationConnectionClosed": "The update preparation connection closed. Retry preparation.",
+    "preparationProbeUnavailable": "The update is downloaded. Check again to confirm it is ready to install.",
     "preparationFailed": "Could not prepare the update. Retry preparation.",
     "preflightStorageFull": "There is not enough disk space to check local import tasks. Free up space, then retry the update.",
     "preflightImportStoreUnavailable": "ScholarSeed could not check the local import task database. Check available disk space and make sure the data folder is writable, then retry the update. If it still fails, restart ScholarSeed.",

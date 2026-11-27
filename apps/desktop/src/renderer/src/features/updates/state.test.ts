@@ -29,6 +29,21 @@ import {
   visibleReleaseNotes,
 } from './state.ts'
 
+test('temporarily unavailable prepared update offers a check before restart', () => {
+  const snapshot: UpdateSnapshot = {
+    phase: 'failed',
+    currentVersion: '0.2.0',
+    candidate: CANDIDATE,
+    errorOrigin: 'preparation',
+    errorFallback: 'preparation_probe_unavailable',
+  }
+  assert.equal(updateActionOf(snapshot), 'check')
+  assert.equal(
+    updateActionOf({ ...snapshot, errorFallback: 'activation_recovery_required' }),
+    'none'
+  )
+})
+
 test('release notes select English at render time and fall back to original notes without changing identity', () => {
   const bilingual = {
     ...CANDIDATE,
@@ -732,6 +747,7 @@ test('update preparation and activation failures use current-language resources 
     ['launcher_maintenance_required', 'launcherMaintenanceRequired', 'preparation'],
     ['preparation_connection_closed', 'preparationConnectionClosed', 'preparation'],
     ['preparation_failed', 'preparationFailed', 'preparation'],
+    ['preparation_probe_unavailable', 'preparationProbeUnavailable', 'preparation'],
     ['activation_candidate_changed', 'activationCandidateChanged', 'check'],
     ['activation_unavailable', 'activationUnavailable', 'install'],
     ['activation_recovery_required', 'activationRecoveryRequired', 'install'],

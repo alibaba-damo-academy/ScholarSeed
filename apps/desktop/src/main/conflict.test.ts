@@ -81,6 +81,8 @@ for (const outcome of ['conflict', 'offline', 'cancelled'] as const)
       MACOS_PLATFORM: 'darwin',
       WINDOWS_PLATFORM: 'win32',
       readReadyState: () => ready,
+      readStagedRecord: () => ready,
+      updateCandidateEligible: () => true,
       macHandoffReady: () => true,
       commitWithActivation: async (
         authorize: () => Promise<() => void>,
@@ -103,7 +105,7 @@ for (const outcome of ['conflict', 'offline', 'cancelled'] as const)
       logUpdateEvent: () => {},
       persistUpdateLog: () => {},
       updateLog: null,
-      squirrel: { matches: () => true, preparedCandidate: () => undefined },
+      squirrel: { preparationProof: () => true, preparedCandidate: () => undefined },
       macLaunchCleanup: undefined,
       ActivationCandidateChanged,
       discardRejectedUpdate: (selected: LatestVersionMeta) => {
@@ -128,7 +130,8 @@ for (const outcome of ['conflict', 'offline', 'cancelled'] as const)
         'installStagedUpdate',
         'macPreparationReady',
         'macArchiveReady',
-        'macNativePreparationMatches',
+        'macNativePreparationProof',
+        'macRestartReadiness',
         'revokeMacCandidate',
       ]),
       context

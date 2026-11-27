@@ -212,10 +212,15 @@ export function validSquirrelNativeRequest(value: unknown): value is SquirrelNat
     )
   })
 }
+export interface SquirrelGrantPort {
+  commit(binding: SquirrelBinding, admit: () => void): void
+  quit(): void
+}
+
 export interface SquirrelUpdater extends Pick<EventEmitter, 'on' | 'once' | 'removeListener'> {
   setFeedURL(options: { url: string; headers?: Record<string, string> }): void
   checkForUpdates(): void
-  quitAndInstall(): void
+  readonly grant?: SquirrelGrantPort
 }
 
 /** A committed handoff was durably recorded as failed. */
@@ -532,7 +537,10 @@ export class SquirrelInstallation {
     private mutateRecord: SquirrelRecordMutation = (operation) =>
       operation(squirrelRecordWriter((bytes) => writeRecord(recordPath, bytes))),
     private requiresPromotion = false,
-    private readonly mayReplaceHandoff?: (prior: SquirrelHandoff) => boolean | SquirrelNativeRequest
+    private readonly mayReplaceHandoff?: (
+      prior: SquirrelHandoff
+    ) => boolean | SquirrelNativeRequest,
+    private readonly nativeGrant: SquirrelGrantPort | undefined = updater.grant
   ) {
     // A late error revokes readiness without restoring candidate replacement.
     // The durable handoff remains consumed until startup reconciles the installed build.
@@ -575,25 +583,23 @@ export class SquirrelInstallation {
       : undefined
   }
 
-  private matchesPreparedCapture(request: SquirrelNativeRequest | undefined): boolean {
-    if (this.privilegedPreparation)
-      return (
-        !!request &&
-        isDeepStrictEqual(request, this.downloadedHandoff?.nativeRequest) &&
-        this.privilegedPreparation() === true
-      )
-    const prepared = request?.prepared
-    return (
-      !!prepared &&
-      isDeepStrictEqual(prepared, this.downloadedHandoff?.nativeRequest?.prepared) &&
-      squirrelPreparedDevice(prepared) !== undefined
-    )
+  private matchesPreparedCapture(request: SquirrelNativeRequest | undefined): boolean | undefined {
+    if (!request || !isDeepStrictEqual(request, this.downloadedHandoff?.nativeRequest)) return false
+    if (this.privilegedPreparation) return this.privilegedPreparation()
+    return squirrelPreparedDevice(request.prepared) !== undefined
   }
 
   matches(
     archive: SquirrelArchive,
     identity: Pick<SquirrelHandoff, 'candidate' | 'version' | 'buildNumber'>
   ): boolean {
+    return this.preparationProof(archive, identity) === true
+  }
+
+  preparationProof(
+    archive: SquirrelArchive,
+    identity: Pick<SquirrelHandoff, 'candidate' | 'version' | 'buildNumber'>
+  ): boolean | undefined {
     if (!this.nativeReady || !this.binding) return false
     const handoff = readSquirrelHandoff(this.recordPath)
     return (
@@ -972,7 +978,10 @@ export class SquirrelInstallation {
   }
   quitAndInstall(assertAuthorized: () => void): void {
     if (!this.ready) throw new Error('Squirrel installation is not ready')
+    const grant = this.nativeGrant
+    if (!grant) throw new Error('Native Squirrel installation admission unavailable')
     let checkingGrant = false
+    let claiming = false
     try {
       this.mutateRecord((write) => {
         const handoff = readSquirrelHandoff(this.recordPath)
@@ -984,21 +993,38 @@ export class SquirrelInstallation {
           !sameSquirrelBinding(handoff.nativeRequest?.binding, this.binding)
         )
           throw new Error('Squirrel request binding changed')
-        if (!this.matchesPreparedCapture(handoff.nativeRequest))
-          throw new SquirrelHandoffConflict('Squirrel prepared copy changed before installation')
-        // A live helper query can outlast the grant. Renew only before the first install write.
-        checkingGrant = true
-        assertAuthorized()
-        checkingGrant = false
-        write({ ...handoff, state: 'installing', at: Date.now() })
+        grant.commit(handoff.binding, () => {
+          // Native owns the coordinated state file. Check the private copy and the
+          // grant here, after any wait for coordination, while holding both Desktop locks.
+          if (!this.matchesPreparedCapture(handoff.nativeRequest))
+            throw new SquirrelHandoffConflict('Squirrel prepared copy changed before installation')
+          checkingGrant = true
+          assertAuthorized()
+          checkingGrant = false
+          claiming = true
+          write({ ...handoff, state: 'installing', at: Date.now() })
+          try {
+            assertAuthorized()
+          } catch (error) {
+            // Native has not submitted its atomic write. Restore a retryable request.
+            write(handoff)
+            checkingGrant = true
+            throw error
+          }
+        })
+        this.installRequested = true
       })
-      this.diagnostic('quit-and-install')
-      this.installRequested = true
-      this.updater.quitAndInstall()
     } catch (error) {
-      if (!checkingGrant && !(error instanceof SquirrelHandoffConflict)) this.recordFailure()
-      throw error
+      if (!this.installRequested) {
+        if (claiming && !checkingGrant && !(error instanceof SquirrelHandoffConflict))
+          this.recordFailure()
+        throw error
+      }
+      this.diagnostic('handoff-lock-release-failed-after-native-grant')
     }
+    this.diagnostic('quit-and-install')
+    // Both slots have already committed their grant. Closing windows only exits.
+    grant.quit()
   }
 }
 
