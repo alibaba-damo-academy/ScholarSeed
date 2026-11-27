@@ -212,6 +212,21 @@ class LiteratureResultContract(unittest.TestCase):
             ):
                 self.assertEqual(projected[0].model_dump()["arxiv_id"], "1706.03762")
 
+    def test_ranked_metadata_preserves_original_scores_and_no_tiers(self) -> None:
+        scores = [87.5, 0, True, "85", 101]
+        metadata = {
+            "papers": [
+                {"paper_id": f"p-{index}", "title": f"Paper {index}", "relevance_score": score}
+                for index, score in enumerate(scores)
+            ]
+        }
+        for complete in (False, True):
+            papers = project_agentic_papers(metadata, complete=complete)
+            self.assertEqual(
+                [paper.relevance_score for paper in papers], [87.5, 0, None, None, None]
+            )
+            self.assertTrue(all(paper.tier is None for paper in papers))
+
     def test_precise_skill_requires_selected_list_before_one_click_authorization(self) -> None:
         skill = PRECISE_SKILL.read_text(encoding="utf-8")
         prompt = HOST_PROMPT.read_text(encoding="utf-8")
@@ -1548,6 +1563,30 @@ class LiteratureResultContract(unittest.TestCase):
         result = prepare_agentic_search(self.root, metadata.relative_to(self.root).as_posix())
         content = validate_search_card(result.card.model_dump(mode="json"))
         self.assertEqual([paper["id"] for paper in content["papers"]], paper_ids)
+
+    def test_exhaustive_export_keeps_full_snapshot_with_bounded_card_preview(self) -> None:
+        metadata = (
+            self.root / "exhaustive-literature-search-results/topic/exports/final/metadata.json"
+        )
+        metadata.parent.mkdir(parents=True)
+        papers = [
+            {"paper_id": f"p-{index}", "title": f"Paper {index}", "relevance_score": 99 - index}
+            for index in range(27)
+        ]
+        self.write(
+            metadata,
+            {
+                "search_summary": {"retrieval_skill": "exhaustive-literature-search"},
+                "papers": papers,
+            },
+        )
+        result = prepare_agentic_search(self.root, metadata.relative_to(self.root).as_posix())
+        self.assertEqual(result.card.retained, len(papers))
+        self.assertEqual(
+            [paper.relevance_score for paper in result.card.papers], list(range(99, 79, -1))
+        )
+        full = project_agentic_papers(json.loads(metadata.read_bytes()), complete=True)
+        self.assertEqual([paper.id for paper in full], [paper["paper_id"] for paper in papers])
 
     def test_idea_candidates_checkpoint_waits_in_turn(self) -> None:
         topic = self.root / "agentic-search-results/topic"

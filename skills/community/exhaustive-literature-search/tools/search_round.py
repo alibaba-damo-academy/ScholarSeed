@@ -1,0 +1,287 @@
+#!/usr/bin/env python3
+"""Run bounded, durable source batches; recover captured responses without re-fetching."""
+import argparse
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+import json
+from pathlib import Path
+import sys
+import time
+import uuid
+
+import sources
+import state
+import transport
+import scheduler
+
+UNTIMED_CAPTURE_SECONDS = 60.0
+
+
+def _load_plan(path):
+    if path == "-":
+        value = json.load(sys.stdin)
+    else:
+        with open(path, encoding="utf-8") as stream:
+            value = json.load(stream)
+    if not isinstance(value, dict):
+        raise ValueError("plan must be an object")
+    return value
+
+
+def _normalize_queries(plan):
+    items = plan.get("queries", [])
+    if not isinstance(items, list):
+        raise ValueError("queries must be a list")
+    items = list(items)
+    if plan.get("citation_ids"):
+        items.append({"source": "paperhub", "mode": "references",
+                      "ids": plan["citation_ids"], "limit": plan.get("citation_limit", 100)})
+    if plan.get("auto_citations"):
+        raise ValueError("Select citation seeds from evidence and provide citation_ids or explicit queries")
+    result, seen = [], set()
+    for item in items:
+        query = sources.normalize_query(item)
+        key = sources.request_key(sources.request_spec(query))
+        if key not in seen:
+            result.append((query, key))
+            seen.add(key)
+    return result
+
+
+def _successful_requests(snapshot):
+    return {batch.get("request_key") for batch in snapshot.get("batches", {}).values()
+            if isinstance(batch, dict) and
+            (batch.get("outcome") or {}).get("status") == "success"}
+
+
+def _unstarted_queries(snapshot, plan_id, normalized):
+    successful = _successful_requests(snapshot)
+    batches = snapshot.get("batches", {})
+    pending, skipped = [], []
+    for index, (query, key) in enumerate(normalized):
+        if key in successful:
+            skipped.append({"query": query, "reason": "identical_successful_request"})
+        elif f"{plan_id}-{index:04d}" in batches:
+            skipped.append({"query": query, "reason": "source_batch_already_committed"})
+        else:
+            pending.append((index, query, key))
+    return pending, skipped
+
+
+def _commit(session, batch_id, parsed, expected_segment_id=None):
+    papers = parsed["papers"]
+    query = parsed["query"]
+    outcome = {k: v for k, v in parsed.items()
+               if k not in {"papers", "query", "request_key", "raw_path", "timing"}}
+    provenance = {"source": query["source"], "mode": query["mode"],
+                  "query": query.get("query"), "seed": query.get("ids"),
+                  "batch_id": batch_id, "raw_path": parsed["raw_path"]}
+    committed = state.commit_batch(session, batch_id, papers, provenance=provenance,
+                                   raw_path=parsed["raw_path"],
+                                   request_key=parsed["request_key"],
+                                   outcome=outcome, cursor=parsed.get("next_query"),
+                                   expected_segment_id=expected_segment_id)
+    return {"batch_id": batch_id, "source": query["source"],
+            "status": parsed["status"], "returned_count": parsed.get("returned_count"),
+            "parsed_count": parsed["parsed_count"], "added": committed.get("added", 0),
+            "total_pool": committed.get("total_pool"), "raw_path": parsed["raw_path"],
+            "next_query": parsed.get("next_query"), "followups": parsed.get("followups", []),
+            "missing_ids": parsed.get("missing_ids", []),
+            "parsing_gaps": parsed.get("parsing_gaps", []),
+            "timing": parsed.get("timing"),
+            "error_code": parsed.get("error_code"), "truncated": parsed.get("truncated", False)}
+
+
+def recover(session):
+    snapshot = state.read_state(session)
+    if snapshot is None:
+        raise ValueError("session is not initialized")
+    state.ensure_active(snapshot)
+    segment_id = snapshot["budget"]["segment_id"]
+    committed = snapshot.get("batches", {})
+    results, problems = [], []
+    for path in sorted((Path(session) / "raw").glob("*.json")):
+        try:
+            with path.open(encoding="utf-8") as stream:
+                journal = json.load(stream)
+            batch_id = transport.safe_batch_id(journal["batch_id"])
+            if batch_id in committed or journal.get("query", {}).get("mode") == "quota":
+                continue
+            parsed = sources.parse_envelope(journal)
+            parsed.update(raw_path=str(path.resolve()), request_key=journal["request_key"],
+                          query=journal["query"])
+            results.append(_commit(session, batch_id, parsed, expected_segment_id=segment_id))
+        except (OSError, ValueError, TypeError, KeyError) as error:
+            problems.append({"raw_path": str(path.resolve()), "error_type": type(error).__name__})
+    return {"recovered": results, "recovery_gaps": problems}
+
+
+def _fetch_active(session, segment_id, query, raw_dir, batch_id, deadline):
+    current = state._read_state_file(session)
+    state.ensure_active(current, segment_id=segment_id)
+    decision = scheduler.query_guard(current, query)
+    if scheduler.is_hydration(current, query):
+        def reserve_hydration(value):
+            scheduler.query_guard(value, query)
+            counts = value.setdefault("pipeline", {}).setdefault("hydration_requests", {})
+            key = str(segment_id)
+            counts[key] = counts.get(key, 0) + 1
+        state.mutate(session, reserve_hydration, expected_segment_id=segment_id)
+    started = time.time()
+    parsed = sources.fetch(query, raw_dir, batch_id, deadline)
+    ended = time.time()
+    parsed["timing"] = {"started_at_epoch": started, "finished_at_epoch": ended,
+                        "wall_seconds": max(0., ended - started)}
+    return parsed
+
+
+def run_plan(session, plan, workers=3):
+    session = str(Path(session).resolve())
+    snapshot = state.read_state(session)
+    if snapshot is None:
+        raise ValueError("initialize the session with state.py before searching")
+    state.ensure_active(snapshot)
+    if not isinstance(plan, dict):
+        raise ValueError("plan must be an object")
+    budget = snapshot.get("budget") or {}
+    if not budget.get("enabled"):
+        raise ValueError("an enabled research budget is required")
+    deadline = state.research_deadline(budget)
+    segment_id = budget["segment_id"]
+    normalized = _normalize_queries(plan)
+    plan_id = transport.safe_batch_id(str(plan.get("batch_id") or ("round-" + uuid.uuid4().hex)))
+    # Keep original indices when an earlier operation already committed: replay
+    # must address the same raw journal, including after a mid-plan crash.
+    pending, skipped = _unstarted_queries(snapshot, plan_id, normalized)
+    state.register_source_plan(session, plan_id, {
+        "queries": [q for q, _ in normalized],
+        "batch_ids": [plan_id + "-" + str(i).zfill(4) for i, _ in enumerate(normalized)]}, segment_id)
+    plan_path = Path(session) / "plans" / (plan_id + ".json")
+    if plan_path.exists():
+        with plan_path.open(encoding="utf-8") as stream:
+            existing = json.load(stream)
+        if existing.get("input_plan") != plan:
+            raise ValueError("plan batch_id belongs to different plan content")
+    envelope = {"plan_id": plan_id, "input_plan": plan, "started_at_epoch": time.time(),
+                "queued_queries": [q for _, q, _ in pending], "skipped": skipped, "operations": [],
+                "not_started": []}
+    transport.atomic_json(plan_path, envelope)
+    workers = max(1, min(3, int(workers)))
+    active = {}
+    interrupted = None
+    paused = None
+    executor = ThreadPoolExecutor(max_workers=workers)
+    try:
+        while pending or active:
+            current = state._read_state_file(session)
+            if current.get("stop_reason"):
+                interrupted = current["stop_reason"]
+            elif current["budget"]["segment_id"] != segment_id:
+                interrupted = "budget_segment_changed"
+            while pending and not interrupted and len(active) < workers and time.time() < deadline:
+                current = state._read_state_file(session)
+                if current.get("stop_reason") or current["budget"]["segment_id"] != segment_id:
+                    interrupted = current.get("stop_reason") or "budget_segment_changed"
+                    break
+                decision = scheduler.decide(current)
+                eligible = []
+                for position, item in enumerate(pending):
+                    try:
+                        scheduler.query_guard(current, item[1])
+                        eligible.append((position, item))
+                    except scheduler.SchedulingPaused as reason:
+                        paused = reason.reason
+                available = decision["candidate_headroom"] - sum(
+                    item[2].get("limit", 40) for item in active.values()
+                    if not scheduler.is_hydration(current, item[2]))
+                if not eligible:
+                    break
+                fitting = [(i, item) for i, item in eligible
+                           if not decision["enabled"] or scheduler.is_hydration(current, item[1])
+                           or item[1].get("limit", 40) <= available]
+                if not fitting and not active:
+                    # One intact source page may exceed the soft target. It runs alone,
+                    # remains inside the hard WIP allowance, and never rewrites query IDs.
+                    fitting = [(i, item) for i, item in eligible
+                               if item[1].get("limit", 40) <= decision["single_page_headroom"]]
+                if not fitting:
+                    paused = "request_exceeds_candidate_headroom"
+                    break
+                position, (index, query, key) = fitting[0]
+                pending.pop(position)
+                paused = None
+                batch_id = plan_id + "-" + str(index).zfill(4)
+                transport.safe_batch_id(batch_id)
+                capture_deadline = time.time() + UNTIMED_CAPTURE_SECONDS if state.is_unlimited(budget) else deadline
+                future = executor.submit(
+                    _fetch_active, session, segment_id, query, Path(session) / "raw", batch_id, capture_deadline)
+                active[future] = (index, batch_id, query, key)
+            if not active:
+                break
+            done, _ = wait(active, timeout=max(0.01, min(0.2, deadline - time.time())), return_when=FIRST_COMPLETED)
+            for future in done:
+                index, batch_id, query, key = active.pop(future)
+                try:
+                    parsed = future.result()
+                    envelope["operations"].append(_commit(session, batch_id, parsed, expected_segment_id=segment_id))
+                except scheduler.SchedulingPaused as reason:
+                    pending.append((index, query, key))
+                    pending.sort(key=lambda item: item[0])
+                    paused = reason.reason
+                except (OSError, ValueError, TypeError, KeyError) as error:
+                    # Keep the durable raw journal recoverable if parse/import failed.
+                    envelope["operations"].append({"batch_id": batch_id, "source": query["source"],
+                                                   "status": "uncommitted", "error_type": type(error).__name__,
+                                                   "raw_path": str(Path(session) / "raw" / (batch_id + ".json"))})
+                transport.atomic_json(plan_path, envelope)
+            if interrupted or time.time() >= deadline:
+                for future, (index, batch_id, query, key) in active.items():
+                    future.cancel()
+                    envelope["operations"].append({"batch_id": batch_id, "source": query["source"],
+                                                   "status": "unfinished_after_stop" if interrupted else "unfinished_at_deadline",
+                                                   "raw_path": str(Path(session) / "raw" / (batch_id + ".json"))})
+                break
+    finally:
+        # Captures have finite deadlines. Stop waiting cannot cancel a remote request.
+        executor.shutdown(wait=False)
+    current = state._read_state_file(session)
+    interrupted = (interrupted or current.get("stop_reason") or
+                   ("budget_segment_changed" if current["budget"]["segment_id"] != segment_id else None))
+    envelope["not_started"] = [q for _, q, _ in pending]
+    envelope["pause_reason"] = paused if pending else None
+    envelope["scheduler"] = scheduler.decide(current)
+    envelope["finished_at_epoch"] = time.time()
+    envelope["stop_reason"] = (interrupted or ("budget_limit" if time.time() >= deadline else
+                               "selection_reserve" if paused == "selection_reserve" else
+                               "scheduler_paused" if pending and paused else
+                               "selection_reserve" if pending else "batch_complete"))
+    transport.atomic_json(plan_path, envelope)
+    return {"plan_id": plan_id, "plan_path": str(plan_path), "operations": envelope["operations"],
+            "skipped": skipped, "not_started": envelope["not_started"],
+            "pause_reason": envelope["pause_reason"], "scheduler": envelope["scheduler"],
+            "stop_reason": envelope["stop_reason"], "budget": state.budget_status(session)}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--session", required=True)
+    parser.add_argument("--plan", help="JSON plan file, or - for stdin")
+    parser.add_argument("--recover", action="store_true")
+    parser.add_argument("--workers", type=int, default=3)
+    args = parser.parse_args()
+    if not args.plan and not args.recover:
+        parser.error("provide --plan or --recover")
+    try:
+        result = {}
+        if args.recover:
+            result["recovery"] = recover(args.session)
+        if args.plan:
+            result["search"] = run_plan(args.session, _load_plan(args.plan), args.workers)
+        print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
+        return 0
+    except (ValueError, OSError, KeyError, TypeError) as error:
+        print(json.dumps({"error_type": type(error).__name__, "error": transport.redact(str(error))}))
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

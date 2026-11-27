@@ -239,6 +239,8 @@ export function visibleSearchPapers(
     if (sort === 'title') return left.title.localeCompare(right.title)
     if (sort === 'year') return (right.year ?? -1) - (left.year ?? -1)
     if (sort === 'citations') return (right.citation_count ?? -1) - (left.citation_count ?? -1)
+    const relevance = (right.relevance_score ?? -1) - (left.relevance_score ?? -1)
+    if (relevance !== 0) return relevance
     return (left.tier ?? Number.MAX_SAFE_INTEGER) - (right.tier ?? Number.MAX_SAFE_INTEGER)
   })
 }
@@ -326,6 +328,7 @@ export function conversationSearchPapers(
     arxiv_id: paper.arxiv_id ?? '',
     citation_count: paper.citation_count ?? null,
     tier: paper.tier ?? null,
+    relevance_score: paper.relevance_score ?? null,
     reason: paper.reasons.join('；'),
     subtopics_covered: [],
     access: paper.access === 'yes' ? 'open' : 'unknown',
