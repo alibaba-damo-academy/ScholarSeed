@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import json
 import math
 import os
@@ -13,7 +14,6 @@ import sys
 import threading
 import time
 import uuid
-from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,24 +22,28 @@ from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import ProxyHandler, Request, build_opener
 
+from filesystem import filesystem_path
 from interaction import LOGIN_INTERACTION, UNKNOWN_LOGIN_GROUP, LoginBudget
 from io_utils import atomic_write_json
 from leases import (
-    CAPACITY,
     DOWNLOAD_BROWSER_ENV,
     DOWNLOAD_CLIENT_ENV,
-    LeasePool,
+    REFERENCE,
+    DownloadProcess,
     NoRedirect,
     PoolError,
-    ProcessLease,
     cancellation_signals,
     embedded_output,
     run_lock,
     stop_process,
+    worker_active,
 )
-from platform_support import WINDOWS, is_reparse, open_regular_nofollow, private_directory
+from platform_support import WINDOWS, is_reparse, lock_file, private_directory
 from process_control import ChildProcessCancelled
 from progress import heartbeat_if_due, read_progress
+
+if WINDOWS:
+    from windows_support import open_regular
 
 SERVICE_ENV = DOWNLOAD_BROWSER_ENV
 SERVICE_ROUTE = "/download-browser"
@@ -50,15 +54,10 @@ SCOPE_TOKEN_HEADER = "X-ScholarSeed-Bridge-Token"
 HEARTBEAT_SECONDS = 10
 INTERACTION_POLL_SECONDS = 0.25
 DOWNLOAD_PROFILE_SLOT = 1
-PROFILE_RECEIPT = "desktop-profile-v1"
-PERSISTED_FIELDS = ("version", "slot", "lease_id", "run_dir", "phase", "download", "pool_owner")
-POOL_STATE_LIMIT = 65536
+WORKER_RECEIPT = "downloads/.paid-download-worker.json"
+RECEIPT_LIMIT = 65536
 REQUEST_TIMEOUT = 10
-POOL_CHECK_TIMEOUT = 2
 STARTUP_DEADLINE: ContextVar[float | None] = ContextVar("download_browser_startup_deadline", default=None)
-POOL_CHECK_DEADLINE: ContextVar[float | None] = ContextVar(
-    "download_browser_pool_check_deadline", default=None
-)
 MAX_RESPONSE = 16_384
 ZOTERO_MODE = "off"
 
@@ -85,11 +84,10 @@ class BrowserConfiguration:
     port: int
     key: str
     work_root: Path
-    pool_root: Path
-    owner: str
+    legacy_root: Path | None
 
 
-def owner_id(value):
+def valid_id(value):
     return (
         isinstance(value, str)
         and len(value) == 32
@@ -101,8 +99,8 @@ def browser_configuration() -> BrowserConfiguration:
     try:
         configuration = json.loads(os.environ.get(SERVICE_ENV, ""))
         port, key = configuration["port"], configuration["key"]
-        root, pool = Path(configuration["workRoot"]), Path(configuration["poolRoot"])
-        owner = configuration["poolOwner"]
+        root = Path(configuration["workRoot"])
+        legacy_root = Path(configuration["legacyRoot"]) if "legacyRoot" in configuration else None
         if type(port) is not int or not 1 <= port <= 65535:
             raise ValueError
         if (
@@ -110,15 +108,14 @@ def browser_configuration() -> BrowserConfiguration:
             or len(key) != 64
             or any(char not in "0123456789abcdef" for char in key)
             or not root.is_absolute()
-            or not pool.is_absolute()
-            or not owner_id(owner)
+            or (legacy_root is not None and not legacy_root.is_absolute())
         ):
             raise ValueError
     except (ValueError, KeyError, TypeError):
         raise PoolError(
             "ScholarSeed embedded browser is unavailable; run this download inside Desktop"
         ) from None
-    return BrowserConfiguration(port, key, root, pool, owner)
+    return BrowserConfiguration(port, key, root, legacy_root)
 
 
 def browser_work_root() -> Path:
@@ -134,17 +131,16 @@ def browser_work_root() -> Path:
 
 def request_timeout():
     deadline = STARTUP_DEADLINE.get()
-    message = "Embedded browser startup timed out"
-    pool_deadline = POOL_CHECK_DEADLINE.get()
-    if pool_deadline is not None and (deadline is None or pool_deadline < deadline):
-        deadline = pool_deadline
-        message = "Embedded browser pool ownership check timed out"
     if deadline is None:
         return REQUEST_TIMEOUT
     remaining = deadline - time.monotonic()
     if remaining <= 0:
-        raise PoolError(message)
+        raise PoolError("Embedded browser startup timed out")
     return remaining
+
+
+class BrowserBusy(PoolError):
+    pass
 
 
 def browser_request(action, lease_id, *, configuration=None, **payload):
@@ -169,6 +165,8 @@ def browser_request(action, lease_id, *, configuration=None, **payload):
         return result
     except HTTPError as error:
         error.close()
+        if action == "acquire" and error.code == 409:
+            raise BrowserBusy("The download browser is busy") from None
         raise PoolError(
             "ScholarSeed embedded browser lease operation failed; no external browser was started"
         ) from None
@@ -246,195 +244,200 @@ def checked_scope(run_dir):
     return scope
 
 
-class EmbeddedBrowserPool(LeasePool):
-    abandon_command = "embedded.py abandon"
-    other_pool_message = (
-        "This lease cannot be verified for the current Desktop. If the original Desktop is still "
-        "running, stop its adapter and abandon the run there. Otherwise leave the run and its "
-        "locks intact; the reserved profile slot cannot be reused."
-    )
+def regular_receipt(info):
+    if not stat.S_ISREG(info.st_mode) or is_reparse(info) or info.st_nlink != 1:
+        raise PoolError("Invalid download receipt file")
 
-    def __init__(self):
-        self.configuration = browser_configuration()
-        root = self.configuration.pool_root
-        self.require_owner()
-        if not root.is_dir():
-            raise PoolError("Desktop profile lease storage is unavailable")
-        private_directory(root)
-        super().__init__(root)
 
-    def request(self, action, identifier, **payload):
-        return browser_request(action, identifier, configuration=self.configuration, **payload)
-
-    def require_owner(self, scope=None):
-        owner = self.configuration.owner
-        result = self.request("owner", owner, **({"scope": scope} if scope is not None else {}))
-        if result.get("poolOwner") != owner or result.get("poolRoot") != str(
-            self.configuration.pool_root
-        ):
-            raise PoolError("Desktop no longer owns this profile lease generation")
-
-    def acquire(self, run_dir, **options):
-        self.require_owner()
-        return super().acquire(run_dir, **options)
-
-    def status(self):
-        self.require_owner()
-        return super().status()
-
-    def prepare(self, run_dir):
-        if self.root == run_dir or run_dir in self.root.parents:
-            raise PoolError("Browser pool must stay outside the run directory")
-        self.directory(self.root)
-
-    @staticmethod
-    def directory(path):
+def read_receipt(path):
+    path = filesystem_path(path)
+    try:
         info = path.lstat()
+    except FileNotFoundError:
+        return None
+    regular_receipt(info)
+    descriptor = (
+        open_regular(path)
+        if WINDOWS
+        else os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    )
+    with os.fdopen(descriptor, "rb") as handle:
+        opened = os.fstat(handle.fileno())
+        regular_receipt(opened)
+        if not os.path.samestat(info, opened):
+            raise PoolError("Download receipt changed while opening it")
+        raw = handle.read(RECEIPT_LIMIT + 1)
+        current = path.lstat()
+        # On Windows the descriptor and path APIs can report different metadata
+        # timestamps. Compare both path snapshots using the same API.
+        if (
+            not os.path.samestat(info, current)
+            or (info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+            != (current.st_size, current.st_mtime_ns, current.st_ctime_ns)
+        ):
+            raise PoolError("Download receipt changed while reading it")
+    if len(raw) > RECEIPT_LIMIT:
+        raise PoolError("Download receipt exceeds its size limit")
+    result = json.loads(raw)
+    if not isinstance(result, dict):
+        raise PoolError("Invalid download receipt contents")
+    return result
+
+
+def check_worker(record):
+    if record is not None and (
+        not isinstance(record, dict)
+        or type(record.get("pid")) is not int
+        or not 0 < record["pid"] <= 4294967295
+        or not isinstance(record.get("started"), str)
+        or not record["started"]
+        or (WINDOWS and (not isinstance(record.get("job"), str) or not record["job"]))
+    ):
+        raise PoolError("Cannot verify the registered download worker")
+
+
+def worker_receipt(run_dir):
+    receipt = read_receipt(run_dir / WORKER_RECEIPT)
+    if receipt is not None:
+        if (
+            set(receipt) != {"version", "lease_id", "profile", "download"}
+            or receipt["version"] != 1
+            or not valid_id(receipt["lease_id"])
+            or not valid_id(receipt["profile"])
+        ):
+            raise PoolError("Invalid download worker receipt")
+        check_worker(receipt["download"])
+    return receipt
+
+
+def check_legacy(run_dir):
+    reference = read_receipt(run_dir / REFERENCE)
+    if reference is None:
+        return False
+
+    legacy_root = browser_configuration().legacy_root
+    message = (
+        "Cannot confirm older download cleanup. Close its Desktop and worker, then retry recovery."
+    )
+    if (
+        legacy_root is None
+        or set(reference) != {"pool", "slot", "lease_id", "protocol"}
+        or reference["protocol"] != "desktop-profile-v1"
+        or type(reference["slot"]) is not int
+        or reference["slot"] != DOWNLOAD_PROFILE_SLOT
+        or not valid_id(reference["lease_id"])
+        or not isinstance(reference["pool"], str)
+        or not Path(reference["pool"]).is_absolute()
+    ):
+        raise PoolError(message)
+    root = filesystem_path(legacy_root)
+    slot = root / "slot-1"
+    for directory in (root.parent, root, slot):
+        info = directory.lstat()
         if (
             not stat.S_ISDIR(info.st_mode)
             or is_reparse(info)
             or (not WINDOWS and info.st_mode & 0o077)
         ):
-            raise PoolError("Invalid private Desktop lease directory")
-        return info.st_dev, info.st_ino
-
-    @staticmethod
-    def regular(info):
-        if not stat.S_ISREG(info.st_mode) or is_reparse(info) or info.st_nlink != 1:
-            raise PoolError("Invalid Desktop lease file")
-
-    def lock_handle(self, path):
-        parent = self.directory(path.parent)
-        try:
-            self.regular(path.lstat())
-        except FileNotFoundError:
-            pass
-        descriptor = os.open(
-            path,
-            os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0),
-            0o600,
-        )
-        try:
-            opened, located = os.fstat(descriptor), path.lstat()
-            self.regular(opened)
-            self.regular(located)
-            if not os.path.samestat(opened, located) or self.directory(path.parent) != parent:
-                raise PoolError("Desktop lease lock identity changed")
-            return os.fdopen(descriptor, "r+")
-        except BaseException:
-            os.close(descriptor)
-            raise
-
-    def state(self, slot):
-        path = self.state_path(slot)
-        self.directory(self.root)
-        try:
-            parent = self.directory(path.parent)
-            info = path.lstat()
-        except FileNotFoundError:
-            return None
-        self.regular(info)
-        expected = (info.st_mode, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
-        with os.fdopen(open_regular_nofollow(path, expected), "rb") as handle:
-            self.regular(os.fstat(handle.fileno()))
-            if self.directory(path.parent) != parent:
-                raise PoolError("Desktop lease directory identity changed")
-            raw = handle.read(POOL_STATE_LIMIT + 1)
-        if len(raw) > POOL_STATE_LIMIT:
-            raise PoolError("Desktop lease state exceeds its size limit")
-        state = json.loads(raw)
+            raise PoolError(message)
+    if filesystem_path(reference["pool"]) != filesystem_path(root.resolve(strict=True)):
+        raise PoolError(message)
+    lock_path = slot / "execution.lock"
+    regular_receipt(lock_path.lstat())
+    # Windows byte-range locks need a writable handle. This opens the existing
+    # file without creating or modifying any legacy data.
+    descriptor = os.open(
+        lock_path, os.O_RDWR | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    )
+    try:
+        regular_receipt(os.fstat(descriptor))
+        if not os.path.samestat(os.fstat(descriptor), lock_path.lstat()):
+            raise PoolError(message)
+        lock_file(descriptor, blocking=False)
+        state = read_receipt(slot / "state.json")
         if (
-            not isinstance(state, dict)
-            or set(state) != set(PERSISTED_FIELDS)
+            state is None
+            or set(state)
+            != {"version", "slot", "lease_id", "run_dir", "phase", "download", "pool_owner"}
             or state["version"] != 1
             or type(state["slot"]) is not int
-            or state["slot"] != slot
-            or not owner_id(state["lease_id"])
-            or not owner_id(state["pool_owner"])
+            or state["slot"] != DOWNLOAD_PROFILE_SLOT
+            or not valid_id(state["pool_owner"])
+            or state["lease_id"] != reference["lease_id"]
+            or state["run_dir"] != str(run_dir)
+            or state["phase"] not in (
+                "allocated", "starting_download", "running", "waiting_user", "cleaning", "needs_cleanup"
+            )
         ):
-            raise PoolError(self.other_pool_message)
-        return state
-
-    @contextmanager
-    def locked(self):
-        self.require_owner()
-        with super().locked():
-            token = POOL_CHECK_DEADLINE.set(time.monotonic() + POOL_CHECK_TIMEOUT)
-            try:
-                self.require_owner()
-                yield
-            finally:
-                POOL_CHECK_DEADLINE.reset(token)
-
-    def state_fields(self, slot):
-        return {"pool_owner": self.configuration.owner}
-
-    def reference_fields(self):
-        return {"protocol": PROFILE_RECEIPT}
-
-    def write_state(self, state):
-        saved = {key: state[key] for key in PERSISTED_FIELDS}
-        atomic_write_json(self.state_path(state["slot"]), saved)
-
-    def resume_state(self, state, run_dir, ref, maintenance):
-        if state["pool_owner"] != self.configuration.owner:
-            raise PoolError(self.other_pool_message)
-        if ref is not None and (
-            ref.get("protocol") != PROFILE_RECEIPT
-            or set(ref) != {"pool", "slot", "lease_id", "protocol"}
-        ):
-            raise PoolError(self.other_pool_message)
-        record = state["download"]
-        if record is not None:
-            if (
-                not isinstance(record, dict)
-                or type(record.get("pid")) is not int
-                or record["pid"] <= 0
-                or not isinstance(record.get("started"), str)
-                or not record["started"]
-                or (WINDOWS and (not isinstance(record.get("job"), str) or not record["job"]))
-            ):
-                raise PoolError(
-                    "Cannot verify the registered download worker; the lease stays reserved"
-                )
-            if not maintenance:
-                raise PoolError("A registered download worker requires explicit abandonment")
-        self.require_owner(checked_scope(run_dir))
-        return state
-
-    def create_lease(self, run_dir, state, handle):
-        return EmbeddedLease(self, run_dir, state, handle)
-
-    def unavailable_slots(self, run_dir, existing_only):
-        return set(range(DOWNLOAD_PROFILE_SLOT + 1, CAPACITY + 1))
+            raise PoolError(message)
+        worker = state["download"]
+        check_worker(worker)
+        if worker is not None and worker_active(worker):
+            raise PoolError(message)
+        return True
+    finally:
+        os.close(descriptor)
 
 
-class EmbeddedLease(ProcessLease):
-    def __init__(self, *args):
-        super().__init__(*args)
+def prepare_download(run_dir):
+    # Call under run_lock so an interrupted adapter cannot overlap its recovery.
+    if worker_receipt(run_dir) is not None:
+        raise PoolError("Previous download cleanup is pending. Run embedded.py abandon for this run first.")
+    check_legacy(run_dir)
+    return EmbeddedLease(run_dir, browser_configuration())
+
+
+class EmbeddedLease(DownloadProcess):
+    def __init__(self, run_dir, configuration, receipt=None):
+        if configuration.legacy_root is None:
+            raise PoolError("The Desktop download profile is unavailable")
+        profile_path = os.fsencode(os.path.normcase(configuration.legacy_root))
+        profile = hashlib.sha256(profile_path).hexdigest()[:32]
+        if receipt is not None and receipt["profile"] != profile:
+            raise PoolError("Download cleanup requires the original Desktop profile")
+        super().__init__(
+            run_dir,
+            receipt or {"version": 1, "lease_id": uuid.uuid4().hex, "profile": profile, "download": None},
+        )
+        self.configuration = configuration
         self._reader = None
+        self.registered = receipt is not None
 
-    def require_current(self):
-        if self.handle.closed:
-            raise PoolError("Browser execution lock is no longer held")
-        self.pool.require_owner()
+    def request(self, action, **payload):
+        return browser_request(
+            action, self.state["lease_id"], configuration=self.configuration, **payload
+        )
 
-    def ensure_browser(self, timeout=15):
+    def save(self, **changes):
+        if self.registered and "download" in changes:
+            fields = {key: self.state[key] for key in ("version", "lease_id", "profile")}
+            fields["download"] = changes["download"]
+            atomic_write_json(self.run_dir / WORKER_RECEIPT, fields)
+        self.state.update(changes)
+
+    def ensure_browser(self, timeout=15, on_wait=None):
         if not math.isfinite(timeout) or timeout <= 0:
             raise PoolError("Embedded browser startup timeout must be positive and finite")
-        token = STARTUP_DEADLINE.set(time.monotonic() + timeout)
-        try:
-            self._connect()
-            request_timeout()
-        finally:
-            STARTUP_DEADLINE.reset(token)
+        while True:
+            token = STARTUP_DEADLINE.set(time.monotonic() + timeout)
+            try:
+                self._connect()
+                request_timeout()
+                return
+            except BrowserBusy:
+                if on_wait is None:
+                    raise
+            finally:
+                STARTUP_DEADLINE.reset(token)
+            on_wait()
+            time.sleep(0.25)
 
     def _connect(self):
-        self.require_current()
         scope = checked_scope(self.run_dir)
-        result = self.pool.request(
-            "acquire", self.state["lease_id"], slot=self.state["slot"], scope=scope
-        )
+        if not self.registered:
+            self.registered = True
+            self.save(download=None)
+        result = self.request("acquire", slot=DOWNLOAD_PROFILE_SLOT, scope=scope)
         endpoint = result.get("endpoint", "")
         address = urlsplit(endpoint)
         scratch = result.get("scratch", "")
@@ -501,9 +504,7 @@ class EmbeddedLease(ProcessLease):
                 signal = (interaction, prompt and prompt["id"])
                 choice = None
                 if prompt or signal != previous or now - last_ping >= HEARTBEAT_SECONDS:
-                    result = self.pool.request(
-                        "ping", self.state["lease_id"], interaction=interaction, prompt=prompt
-                    )
+                    result = self.request("ping", interaction=interaction, prompt=prompt)
                     previous, last_ping = signal, now
                     decision = result.get("decision")
                     if prompt and isinstance(decision, dict) and decision.get("id") == prompt["id"]:
@@ -535,16 +536,20 @@ class EmbeddedLease(ProcessLease):
                 raise
 
     def verify_browser(self):
-        self.require_current()
-        self.pool.request("ping", self.state["lease_id"])
+        self.request("ping")
         return self.endpoint
 
     def release(self):
+        if not self.registered:
+            return
         self.stop_download()
-        super().release()
+        for child in self.children:
+            child.wait(timeout=2)
+        self.request("release")
+        filesystem_path(self.run_dir / WORKER_RECEIPT).unlink(missing_ok=True)
+        self.registered = False
 
     def stop_download(self):
-        self.require_current()
         record = self.state.get("download")
         if record:
             stop_process(record)
@@ -554,38 +559,33 @@ class EmbeddedLease(ProcessLease):
             if self._reader.is_alive():
                 raise PoolError("Embedded download output did not finish")
 
-    def release_browser(self):
-        self.require_current()
-        self.pool.request("release", self.state["lease_id"])
-
-
 def abandon(run_dir):
-    lease = EmbeddedBrowserPool().acquire(run_dir, existing_only=True, maintenance=True)
-    if lease:
-        try:
-            lease.release()
-        finally:
-            lease.close()
-    return {"browser_pool_released": True, "had_lease": lease is not None}
+    receipt = worker_receipt(run_dir)
+    if receipt is not None:
+        checked_scope(run_dir)
+        EmbeddedLease(run_dir, browser_configuration(), receipt).release()
+    legacy = check_legacy(run_dir)
+    return {"browser_pool_released": True, "had_lease": receipt is not None or legacy}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["status", "abandon"])
-    parser.add_argument("--run-dir", type=Path)
+    parser.add_argument("--run-dir", type=Path, required=True)
     arguments = parser.parse_args()
     try:
-        if arguments.command == "status":
-            result = [
-                {"slot": state["slot"], "phase": state["phase"], "run_dir": state["run_dir"]}
-                for state in EmbeddedBrowserPool().status()
-                if state
-            ]
-        else:
-            if arguments.run_dir is None or not arguments.run_dir.is_dir():
-                raise PoolError("abandon requires an existing --run-dir")
-            with cancellation_signals(), run_lock(arguments.run_dir, blocking=False):
-                result = abandon(arguments.run_dir.resolve())
+        run_dir = arguments.run_dir.resolve()
+        if not filesystem_path(run_dir).is_dir():
+            raise PoolError("Expected an existing --run-dir")
+        with cancellation_signals(), run_lock(run_dir, blocking=False):
+            result = (
+                abandon(run_dir)
+                if arguments.command == "abandon"
+                else {
+                    "cleanup_pending": worker_receipt(run_dir) is not None,
+                    "legacy_reference": read_receipt(run_dir / REFERENCE) is not None,
+                }
+            )
         print(json.dumps(result, ensure_ascii=False))
         return 0
     except (OSError, ValueError, ChildProcessCancelled) as error:
