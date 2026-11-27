@@ -12,11 +12,10 @@ import type { BrowserDownloadContext, BrowserRegistry } from './browser.ts'
 import { createCdpBroker } from './cdp.ts'
 import type { CdpBroker, CdpOwnedContext } from './cdp.ts'
 import { BLANK_PAGE } from './navigation.ts'
-import type { DownloadPoolOwner, FileHandoff } from './writer.ts'
+import type { FileHandoff } from './writer.ts'
 
 export const DOWNLOAD_BROWSER_ENV = 'SCHOLARSEED_DOWNLOAD_BROWSER'
 export const DOWNLOAD_SCOPE_KEY_ENV = 'SCHOLARSEED_DOWNLOAD_SCOPE_KEY'
-const DESKTOP_POOL_OWNER = randomBytes(16).toString('hex')
 const HOST = '127.0.0.1'
 const ROUTE = '/download-browser'
 const KEY_HEADER = 'x-scholarseed-download-key'
@@ -187,23 +186,15 @@ export async function createDownloadBrowserTransport(options: {
   reveal(tabId: string, sessionId: string): void
   log(message: string): void
   handoff(source: string, destination: string): FileHandoff
-  claimPool(): DownloadPoolOwner
+  legacyRoot?: string
 }): Promise<DownloadBrowserTransport> {
   const key = randomBytes(32).toString('hex')
   const scopeKey = randomBytes(32)
-  const pool = options.claimPool()
-  let workRoot: string
-  try {
-    workRoot = await mkdtemp(join(await realpath(tmpdir()), DOWNLOAD_WORK_PREFIX))
-  } catch (error) {
-    pool.close()
-    throw error
-  }
+  const workRoot = await mkdtemp(join(await realpath(tmpdir()), DOWNLOAD_WORK_PREFIX))
   const leases = new Map<string, Lease>()
   let closed = false
   let port = 0
   let stopping: ReturnType<DownloadBrowserTransport['close']> | null = null
-  let poolRelease: Promise<void> | null = null
   const closeWriter = (lease: Lease) => {
     const writer = lease.writer
     if (!writer) return
@@ -274,11 +265,9 @@ export async function createDownloadBrowserTransport(options: {
     if (!lease) {
       const occupied = [...leases].find(([, value]) => value.slot === slot)
       if (occupied) {
-        if (occupied[1].expires > Date.now() || occupied[1].draining)
-          throw new Error('browser_busy')
-        await release(occupied[0])
-        pool.check()
-        return allocate(id, slot, scope)
+        if (occupied[1].expires <= Date.now() && !occupied[1].draining)
+          void release(occupied[0]).catch(() => options.log('[download-browser] cleanup failed'))
+        throw new Error('browser_busy')
       }
       lease = {
         slot,
@@ -495,6 +484,7 @@ export async function createDownloadBrowserTransport(options: {
         if (size > MAX_BYTES) throw new Error('request_too_large')
         chunks.push(chunk)
       }
+      if (response.destroyed) return
       const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'))
       if (
         !payload ||
@@ -507,16 +497,7 @@ export async function createDownloadBrowserTransport(options: {
         throw new Error('invalid_request')
       let result: object = {}
       if (closed) throw new Error('lease_closed')
-      if (payload.action !== 'release') pool.check()
-      if (payload.action === 'owner') {
-        if (
-          payload.id !== DESKTOP_POOL_OWNER ||
-          Object.keys(payload).some((name) => !['id', 'action', 'scope'].includes(name)) ||
-          (payload.scope !== undefined && !downloadSessionScope(payload.scope, scopeKey))
-        )
-          throw new Error('invalid_request')
-        result = { poolOwner: DESKTOP_POOL_OWNER, poolRoot: pool.root }
-      } else if (payload.action === 'acquire') {
+      if (payload.action === 'acquire') {
         const lease = await allocate(payload.id, payload.slot, payload.scope)
         result = {
           endpoint: lease.broker!.connectionEndpoint(),
@@ -578,7 +559,7 @@ export async function createDownloadBrowserTransport(options: {
         options.log(`[download-browser] request failed: ${category}`)
       }
       response
-        .writeHead(400, { 'Content-Type': 'application/json' })
+        .writeHead(message === 'browser_busy' ? 409 : 400, { 'Content-Type': 'application/json' })
         .end(JSON.stringify({ ok: false, error: message }))
     }
   })
@@ -592,7 +573,6 @@ export async function createDownloadBrowserTransport(options: {
     })
   } catch (error) {
     await rm(workRoot, { recursive: true, force: true })
-    pool.close()
     throw error
   }
   port = (server.address() as { port: number }).port
@@ -620,8 +600,7 @@ export async function createDownloadBrowserTransport(options: {
       port,
       key,
       workRoot,
-      poolRoot: pool.root,
-      poolOwner: DESKTOP_POOL_OWNER,
+      legacyRoot: options.legacyRoot,
     }),
     scopeKey: scopeKey.toString('hex'),
     revoke,
@@ -643,20 +622,10 @@ export async function createDownloadBrowserTransport(options: {
         } catch (cause) {
           cleanupFailure = { cause }
         }
-        if ([...leases.values()].every((lease) => lease.drained)) {
-          try {
-            poolRelease ??= Promise.resolve().then(() => pool.close())
-            await poolRelease
-          } catch (error) {
-            if (cleanupFailure)
-              throw new AggregateError([cleanupFailure.cause, error], 'Download shutdown failed')
-            throw error
-          }
-          if (cleanupFailure) {
-            options.log('[download-browser] pool released; temporary file cleanup pending')
-            stopping = null
-            return DOWNLOAD_CLEANUP_PENDING
-          }
+        if (cleanupFailure && [...leases.values()].every((lease) => lease.drained)) {
+          options.log('[download-browser] downloads drained; temporary file cleanup pending')
+          stopping = null
+          return DOWNLOAD_CLEANUP_PENDING
         }
         if (cleanupFailure) throw cleanupFailure.cause
       })().catch((error) => {

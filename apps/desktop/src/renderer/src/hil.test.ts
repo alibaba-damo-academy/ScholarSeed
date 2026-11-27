@@ -7,7 +7,8 @@ import componentsZh from '../../localization/locales/zh/components.json' with { 
 import componentsEn from '../../localization/locales/en/components.json' with { type: 'json' }
 import browserZh from '../../localization/locales/zh/browser.json' with { type: 'json' }
 import browserEn from '../../localization/locales/en/browser.json' with { type: 'json' }
-import { projectActivityEvents } from './transcript.ts'
+import { FEEDBACK_INTERACTION } from '../../feedback.ts'
+import { projectActivityEvents, resolveHilItem } from './transcript.ts'
 import {
   componentOptionAnswers,
   submittedPluginValues,
@@ -800,6 +801,38 @@ test('keeps pending interactions out of the transcript for the composer dock', (
     transcriptPresentationItems(items).map((item) => item.kind),
     ['user']
   )
+})
+
+test('keeps a feedback draft and its receipt at the same transcript position', () => {
+  const feedback: ConvItem = {
+    kind: 'hil',
+    hilKind: 'question',
+    hilState: 'pending',
+    requestId: 'feedback',
+    turnId: 'turn',
+    eventSeq: 2,
+    questions: [
+      { question: 'Feedback draft', options: [], presentation: { kind: FEEDBACK_INTERACTION } },
+    ],
+  }
+  const later: ConvItem = {
+    kind: 'agent',
+    text: 'Waiting for confirmation',
+    turnId: 'turn',
+    eventSeq: 3,
+  }
+  assert.deepEqual(transcriptPresentationItems([feedback, later]), [feedback, later])
+  const answers = { feedback: '{"status":"submitted","id":"receipt"}' }
+  const resolved = resolveHilItem(
+    [feedback, later],
+    'feedback',
+    { hilState: 'resolved', answers },
+    4
+  )
+  assert.deepEqual(transcriptPresentationItems(resolved), [
+    { ...feedback, hilState: 'resolved', answers },
+    later,
+  ])
 })
 
 test('projects confirmed questions as distinct ordered interaction replies', () => {
