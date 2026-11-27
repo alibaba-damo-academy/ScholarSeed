@@ -1,16 +1,17 @@
 ---
 name: scholarseed-product-operations
-version: "2026.11.26+5"
+version: "2026.11.27+3"
 description: >-
   Use ScholarSeed product operations, conversation components, local code execution
-  and project edits, including document translation. Covers resources/PDFs,
+  and project edits. Covers resources/PDFs,
   retrieval, history, delivery/imports, memory recall and explicit requests to
-  remember, plans, schedules, MCP, webpages
-  and permission recovery. Load for workbench how-to questions and requests to
-  operate the workbench, or for choosing displayed rows even if no card was requested.
-  Skip for self-contained text answers unrelated to product usage.
+  remember, plans, schedules, MCP, webpages, problem feedback
+  and permission recovery. Load for requests to report a conversation problem, workbench
+  how-to and operation requests, or choosing displayed rows even if no card was requested.
+  Also load for independent assessments of multiple supplied items followed by a shared conclusion.
+  Skip for self-contained text answers outside these tasks.
 metadata:
-  version: "2026.11.26+5"
+  version: "2026.11.27+3"
 ---
 
 # ScholarSeed Product Operations
@@ -25,13 +26,13 @@ Do not load Bridge merely to run local code or use the native plan tool.
 | Intent | Read directly |
 | --- | --- |
 | Run code or install dependencies, including research/data work | [Execution](references/execution.md) |
-| Translate multiple documents into separate deliverables | [Translation](references/translation.md) |
-| Delegate independent work or coordinate a bounded subagent queue | [Delegation](references/delegation.md) |
+| Analyze several supplied items independently for a combined conclusion, delegate independent work, or coordinate a bounded subagent queue | [Delegation](references/delegation.md) |
 | Edit project files, test or maintain a repository | [Project](references/project.md) |
 | Recover a denied tool call | [Recovery](references/recovery.md) |
 | Read/manage project resources | [Resources](references/scholarseed-cli/guides/resources.md) |
 | Interpret PDFs or retrieve evidence | [Evidence](references/scholarseed-cli/guides/retrieval.md) |
 | Read earlier/attached conversations | [History](references/scholarseed-cli/guides/history.md) |
+| Prepare or submit problem feedback about the current conversation | [Feedback](#problem-feedback) |
 | Inspect memory state, recall evidence or explicitly remember a preference | [Memory](references/scholarseed-cli/guides/memory.md) |
 | Transfer/process/publish files or directories | [Artifacts](references/scholarseed-cli/guides/artifacts.md) |
 | Explicitly import into a library | [Imports](references/scholarseed-cli/guides/imports.md) |
@@ -59,6 +60,15 @@ research reasoning remains with `academic-research-guidance`.
 Use text when clearer. Input, progress, clarification, authorization and recovery
 remain native product flows. This skill grants no access or write permission.
 
+## Problem feedback
+
+For an explicit feedback request, invoke `feedback prepare` with an empty request.
+Describe the observed behavior and expected result in the user's language, using
+the previous turn and returned diagnostics. Mark missing evidence or a suspected
+cause as uncertain. Include only relevant details and evidence references.
+If the user asked to send feedback, invoke `feedback submit` with the description.
+Desktop opens the editable form and waits for the user's submission decision.
+Use the returned status and ID as the receipt. Do not retry an unconfirmed submission.
 
 For remembered file attention or annotations, use `perception.search` in the current
 project, then `perception.detail` or `perception.evidence` when the injected file

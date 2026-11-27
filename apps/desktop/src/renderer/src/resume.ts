@@ -1,4 +1,10 @@
-import { getHistoryWithTodos, openSession, type HistoryResult, type OpenResp } from './api.ts'
+import {
+  admitSessionWorkspace,
+  getHistoryWithTodos,
+  openSession,
+  type HistoryResult,
+  type OpenResp,
+} from './api.ts'
 import type { HistoryProjectionCaller } from './app/api/timing.ts'
 import type { Cognitive, ConvItem, SessionStatus, Thread } from './model'
 import { mergeQueuedOutbox } from './outbox.ts'
@@ -28,9 +34,7 @@ export async function prepareStartupSession(
 
   const runtimeRoot = opened.runtime_workdir || opened.workdir
   if (runtimeRoot) {
-    const authorized = await window.scholarseed
-      .addAuthorizedRoot('session', runtimeRoot)
-      .catch(() => false)
+    const authorized = await admitSessionWorkspace(runtimeRoot)
     if (signal.aborted) return null
     if (!authorized) {
       console.warn(

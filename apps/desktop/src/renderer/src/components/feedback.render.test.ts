@@ -36,6 +36,58 @@ const FEEDBACK_LANGUAGES = [
   { language: 'English', receipt: `Feedback ID: ${FEEDBACK_TICKET}` },
 ] as const
 
+test('an inline feedback draft is editable and both diagnostic options start checked', async () => {
+  const server = await servers.create({
+    cacheKey: 'feedback',
+    configFile: false,
+    root: ROOT_DIR,
+    plugins: [react()],
+    server: { host: '127.0.0.1', port: 0 },
+  })
+  let browser: Browser | undefined
+  try {
+    await server.listen()
+    const url = server.resolvedUrls?.local[0]
+    assert.ok(url)
+    browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL })
+    const page = await browser.newPage()
+    const posts: string[] = []
+    await page.route(FEEDBACK_SUBMISSION_URL, (route) => {
+      posts.push(route.request().postData() ?? '')
+      return route.fulfill({ json: { id: FEEDBACK_TICKET } })
+    })
+    await page.goto(new URL(`${FIXTURE_URL}?conversation`, url).toString())
+    await page.getByRole('button', { name: 'Open feedback', exact: true }).click()
+    await expect(page.getByTestId('feedback-description')).toHaveValue('The previous response stopped.')
+    await expect(page.getByTestId('feedback-dialog')).toHaveCount(0)
+    const logs = page.getByTestId('feedback-include-logs')
+    const trace = page.getByTestId('feedback-include-trace')
+    await expect(logs).toBeChecked()
+    await expect(trace).toBeChecked()
+    await logs.click()
+    await expect(trace).toBeDisabled()
+    await expect(trace).not.toBeChecked()
+    await logs.click()
+    await expect(trace).toBeChecked()
+    await page.getByTestId('feedback-cancel').click()
+    await expect(page.getByTestId('feedback-description')).toHaveCount(0)
+    assert.equal(posts.length, 0)
+    await page.getByRole('button', { name: 'Open feedback', exact: true }).click()
+    await page.getByTestId('feedback-description').fill('The previous response stopped at step two.')
+    await page.getByTestId('feedback-submit').click()
+    await expect(page.getByTestId('feedback-ticket')).toContainText(FEEDBACK_TICKET)
+    assert.equal(posts.length, 1)
+    assert.match(posts[0], /name="description"\r\n\r\nThe previous response stopped at step two\./)
+    assert.match(posts[0], /name="session_id"\r\n\r\noriginal-session/)
+    assert.match(posts[0], /name="include_logs"\r\n\r\ntrue/)
+    assert.match(posts[0], /name="include_trace"\r\n\r\ntrue/)
+    assert.doesNotMatch(posts[0], /name="images"/)
+  } finally {
+    await browser?.close()
+    await server.close()
+  }
+})
+
 test('feedback recording entry delegates without submitting and is absent when unavailable', async () => {
   const server = await servers.create({
     cacheKey: 'feedback',

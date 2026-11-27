@@ -572,8 +572,7 @@ class PaperDlLibraryPathTests(unittest.TestCase):
                 "SCHOLARSEED_DOWNLOAD_BROWSER": json.dumps(
                     {
                         "workRoot": str(self.work_root),
-                        "poolRoot": str(self.work_root.parent / "pool"),
-                        "poolOwner": "c" * 32,
+                        "legacyRoot": str(self.work_root.parent / "pool"),
                         "port": 8123,
                         "key": "a" * 64,
                     }

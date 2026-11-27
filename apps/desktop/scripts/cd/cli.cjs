@@ -64,11 +64,16 @@ async function prepareCLI({repo, bin, runDirectory, checkDirectory, goArchive, e
     const candidate = checkDirectory ? cliExecutablePath(checkDirectory) : staged
     if (checkDirectory) await reserveCheckDirectory(checkDirectory)
     try {
-      if (checkDirectory) fs.renameSync(staged, candidate)
+      // Windows can retain a handle to the executable used by the self-test.
+      if (checkDirectory) fs.copyFileSync(staged, candidate, fs.constants.COPYFILE_EXCL)
       console.log(`[cli] Verifying native CLI at ${candidate}`)
       run(candidate, ['history', 'list', '--help'], env, moduleDirectory)
-      if (!fs.existsSync(executable) || !fs.readFileSync(executable).equals(fs.readFileSync(candidate))) {
-        fs.renameSync(candidate, executable)
+      const verified = fs.readFileSync(candidate)
+      if (checkDirectory && !verified.equals(fs.readFileSync(staged))) {
+        throw new Error('Native CLI staging differs from the verified executable')
+      }
+      if (!fs.existsSync(executable) || !verified.equals(fs.readFileSync(executable))) {
+        fs.renameSync(staged, executable)
       }
       return executable
     } finally {

@@ -1322,6 +1322,12 @@ declare module 'i18next' {
         "feedback": {
             "title": "问题反馈",
             "received": "已收到，谢谢你的反馈。",
+            "submitted": "反馈已提交。",
+            "cancelled": "已取消提交反馈。",
+            "cancel": "取消",
+            "cancelFailed": "无法取消反馈，请重试。",
+            "unavailable": "当前视图无法处理这条反馈请求。",
+            "unconfirmed": "无法确认反馈是否已提交。请先核对结果再重新发送。",
             "partialDiagnostics": "反馈已提交。未能连接本地服务，仅附带可用的桌面诊断、截图和操作记录；完整运行日志及会话记录未能附带。",
             "ticket": "反馈编号",
             "ticketLine": "反馈编号：{{ticket}}",
@@ -3274,7 +3280,7 @@ declare module 'i18next' {
         },
         "sandbox": {
             "toolProbeFailed": "Windows 安全运行环境的内置工具检查失败，消息尚未发送。请提交问题反馈，并附上工具检查日志以便定位原因。",
-            "policyRejected": "Windows 安全运行环境未通过安全检查。请联系管理员检查安装和目录权限，或提交问题反馈并附上诊断日志。",
+            "policyRejected": "Windows 沙箱未通过权限或安全策略检查。请联系管理员核查安装和沙箱文件的访问权限，或提交问题反馈。",
             "setupCancelled": "Windows 安全运行环境的系统授权已取消。请重新发送，并在系统请求时完成授权。",
             "passwordPolicyRejected": "Windows 拒绝了沙箱账户密码（错误 2245）：密码不符合系统策略。消息尚未发送，已停止自动重试。可主动重新发送以再次初始化；若仍失败，请联系管理员核查密码策略或提交反馈，不要降低安全策略。"
         },

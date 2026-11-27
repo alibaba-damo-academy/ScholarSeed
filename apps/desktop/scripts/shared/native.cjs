@@ -19,6 +19,7 @@ const BUILD_SCHEMA = 2
 const COMPILER_TIMEOUT = 120000
 const COMMAND_OUTPUT_LIMIT = 4 * 1024 * 1024
 const OUTPUT_LIMIT_ERROR_CODE = 'ENOBUFS'
+const DETERMINISTIC_WINDOWS_PE_LINKER_FLAG = '-Wl,--no-insert-timestamp'
 const DIRECTORY_CLOSE_BOUNDARIES = 6
 const NATIVE_BUILD_ROOT = 'scholarseed-native-build'
 const CONTRACT_STATUS = Object.freeze({ passed: 'passed', notRequested: 'not-requested' })
@@ -230,7 +231,7 @@ async function compileNative({
         path.join(NATIVE, 'hook.c'),
         library,
         '-Wl,--delayload=node.exe',
-        '-Wl,--no-insert-timestamp',
+        DETERMINISTIC_WINDOWS_PE_LINKER_FLAG,
         '-ldelayimp',
         '-ladvapi32',
         '-lntdll',
@@ -297,6 +298,9 @@ async function compileNative({
         [
           ...contractArguments,
           path.join(NATIVE, 'installation.test.c'),
+          DETERMINISTIC_WINDOWS_PE_LINKER_FLAG,
+          // Assertion diagnostics embed __FILE__ in the executable.
+          `-fmacro-prefix-map=${NATIVE}=.`,
           '-o',
           installationContract,
         ],
