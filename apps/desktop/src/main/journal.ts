@@ -2,14 +2,17 @@
 import { randomUUID } from 'node:crypto'
 import {
   closeSync,
+  constants,
   fsyncSync,
   fstatSync,
+  lstatSync,
   mkdirSync,
   openSync,
   renameSync,
   readSync,
   rmSync,
   writeFileSync,
+  type BigIntStats,
 } from 'node:fs'
 import { basename, dirname } from 'node:path'
 
@@ -58,17 +61,48 @@ export interface RecordWriteEvent {
 
 export type RecordWriteObserver = (event: RecordWriteEvent) => void
 
+function regularVersion(file: BigIntStats) {
+  if (!file.isFile() || file.nlink !== 1n) throw new Error('Invalid linked or non-regular record')
+  if (!file.ino) throw new Error('Record file identity is unavailable')
+  return {
+    size: file.size,
+    stamp: `${file.dev}:${file.ino}:${file.size}:${file.ctimeNs}:${file.mtimeNs}`,
+  }
+}
+
+export function recordVersion(path: string) {
+  return regularVersion(lstatSync(path, { bigint: true }))
+}
+
 /** Read one stable regular-file record without an unbounded allocation. */
-export function readRecord(path: string, maxBytes: number): Buffer {
+export function readRecord(path: string, maxBytes: number, strictLeaf = false): Buffer {
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) throw new RangeError('Invalid record limit')
-  const descriptor = openSync(path, 'r')
+  const expected = strictLeaf ? recordVersion(path) : undefined
+  // Windows verifies the opened file against the named regular leaf. POSIX also refuses link traversal at open.
+  const flags =
+    strictLeaf && process.platform !== 'win32'
+      ? constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
+      : constants.O_RDONLY
+  let descriptor: number | undefined
   try {
+    const fd = openSync(path, flags)
+    descriptor = fd
+    const verifyLeaf = () => {
+      if (
+        expected &&
+        (regularVersion(fstatSync(fd, { bigint: true })).stamp !== expected.stamp ||
+          recordVersion(path).stamp !== expected.stamp)
+      )
+        throw new Error('Record changed during read')
+    }
     const before = fstatSync(descriptor)
     if (!before.isFile()) throw new Error('Invalid or oversized record')
-    if (before.size > maxBytes)
+    if (before.size > maxBytes) {
+      verifyLeaf()
       throw Object.assign(new Error('Invalid or oversized record'), {
         code: 'ERR_RECORD_TOO_LARGE',
       })
+    }
     const bytes = Buffer.alloc(before.size + 1)
     let length = 0
     while (length < bytes.length) {
@@ -84,9 +118,14 @@ export function readRecord(path: string, maxBytes: number): Buffer {
       after.ctimeMs !== before.ctimeMs
     )
       throw new Error('Record changed during read')
+    verifyLeaf()
     return bytes.subarray(0, length)
+  } catch (error) {
+    if (expected && (error as NodeJS.ErrnoException).code === 'ENOENT')
+      throw new Error('Record changed during read', { cause: error })
+    throw error
   } finally {
-    closeSync(descriptor)
+    if (descriptor !== undefined) closeSync(descriptor)
   }
 }
 

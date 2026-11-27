@@ -1039,16 +1039,37 @@ async function changePreviewPolicy(
   return updater.getPreviewUpdatePolicy(pushLog)
 }
 
+let updateConflictRecovery: Promise<void> | undefined
+
 /** Called only after the installation attempt has released its native/maintenance locks. */
-async function recoverUpdateConflict(confirmedOwner?: LatestVersionMeta): Promise<void> {
+function recoverUpdateConflict(confirmedOwner?: LatestVersionMeta): Promise<void> {
+  updateConflictRecovery ??= reconcileUpdateConflict(confirmedOwner)
+    .catch((error) => {
+      pushLog(
+        `[update] conflict recovery failed: ${JSON.stringify(redactDiagnosticError(error))}\n`
+      )
+      publishUpdateSnapshot({
+        phase: 'failed',
+        currentVersion: app.getVersion(),
+        errorOrigin: 'install',
+        errorFallback: 'activation_recovery_required',
+      })
+    })
+    .finally(() => {
+      updateConflictRecovery = undefined
+    })
+  return updateConflictRecovery
+}
+
+async function reconcileUpdateConflict(confirmedOwner?: LatestVersionMeta): Promise<void> {
   updateChecks.invalidate()
   const committed = updater.macHandoffCommitted()
   const owner =
     confirmedOwner ?? (committed ? updater.readRetainedMacPreparation()?.meta : undefined)
-  const decision = decideUpdateRecovery({
-    owner: owner ? 'retained' : committed ? null : 'released',
-    successorEligibility: 'rejected',
-  })
+  let recoveryOwner: 'retained' | 'released' | null = 'released'
+  if (owner) recoveryOwner = 'retained'
+  else if (committed) recoveryOwner = null
+  const decision = decideUpdateRecovery({ owner: recoveryOwner, successorEligibility: 'rejected' })
   publishUpdateSnapshot({
     phase: 'failed',
     currentVersion: app.getVersion(),

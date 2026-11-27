@@ -4,11 +4,15 @@ import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import {
   existsSync,
+  linkSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -21,6 +25,7 @@ import ts from 'typescript'
 import { ActivationCandidateChanged } from './update-authorization.ts'
 import { retryUpdate } from './retry.ts'
 import { decideUpdateRecovery } from './recovery.ts'
+import { redactDiagnosticError } from './redaction.ts'
 import { samePreviewArtifact } from './preview.ts'
 import { UpdatePreparation } from './preparation.ts'
 import { acquireDirectoryWriter } from './writer.ts'
@@ -708,7 +713,7 @@ for (const outcome of [
     assert.equal(authorizations, ['replacement', 'withdrawn'].includes(outcome) ? 0 : 1)
   })
 
-test('conflict recovery clears the claimed preparation before requesting a fresh candidate', async () => {
+test('concurrent conflict recoveries share a reset and block rechecking until the preparation releases its claim', async () => {
   const prepared: string[] = []
   const preparation = new UpdatePreparation(async ({ candidate }) => {
     prepared.push(candidate.id)
@@ -717,21 +722,29 @@ test('conflict recovery clears the claimed preparation before requesting a fresh
   preparation.offer(candidate)
   await preparation.settled()
   assert.equal(preparation.claim(candidate), true)
-  preparation.release()
   let snapshot: UpdateSnapshot = { phase: 'ready', candidate, currentVersion: '0.2.0' }
-  let checked = false
+  let checks = 0
+  let invalidations = 0
+  const logs: string[] = []
   const index = ts.createSourceFile(
     'index.ts',
     readFileSync(new URL('./index.ts', import.meta.url), 'utf8'),
     ts.ScriptTarget.Latest,
     true
   )
-  const recovery = index.statements.find(
-    (node) => ts.isFunctionDeclaration(node) && node.name?.text === 'recoverUpdateConflict'
-  )!
+  const recovery = index.statements
+    .filter(ts.isFunctionDeclaration)
+    .filter((node) =>
+      ['recoverUpdateConflict', 'reconcileUpdateConflict'].includes(node.name?.text ?? '')
+    )
+    .map((node) => node.getText(index))
+    .join('\n')
   const context = {
+    updateConflictRecovery: undefined,
     decideUpdateRecovery,
-    updateChecks: { invalidate: () => {} },
+    updateChecks: { invalidate: () => invalidations++ },
+    redactDiagnosticError,
+    pushLog: (line: string) => logs.push(line),
     updatePreparation: preparation,
     updater: { macHandoffCommitted: () => false },
     publishUpdateSnapshot: (next: UpdateSnapshot) => {
@@ -743,20 +756,35 @@ test('conflict recovery clears the claimed preparation before requesting a fresh
     lastPreparationDeferral: 'old',
     nextPreparationRetryAt: 1,
     runBackgroundUpdateCheck: () => {
-      checked = true
+      checks++
       assert.equal(snapshot.candidate, undefined)
       assert.equal(preparation.candidate, null)
       assert.equal(preparation.latest, null)
     },
   }
   runInNewContext(
-    ts.transpileModule(recovery.getText(index), {
+    ts.transpileModule(recovery, {
       compilerOptions: { target: ts.ScriptTarget.ES2022 },
     }).outputText,
     context
   )
-  await runInNewContext('recoverUpdateConflict()', context)
-  assert.equal(checked, true)
+  const recover: () => Promise<void> = runInNewContext('recoverUpdateConflict', context)
+  const blocked = recover()
+  assert.equal(recover(), blocked)
+  await blocked
+  assert.equal(invalidations, 1)
+  assert.equal(checks, 0)
+  assert.equal(snapshot.errorOrigin, 'install')
+  assert.equal(snapshot.errorFallback, 'activation_recovery_required')
+  assert.equal(snapshot.candidate, undefined)
+  assert.match(logs.join('\n'), /Preparation cannot change after handoff/)
+
+  preparation.release()
+  const retry = recover()
+  assert.equal(recover(), retry)
+  await retry
+  assert.equal(invalidations, 2)
+  assert.equal(checks, 1)
   assert.equal(snapshot.errorFallback, 'activation_candidate_changed')
   assert.equal(context.windowsPrepared, null)
   assert.deepEqual(prepared, [candidate.id])
@@ -1081,16 +1109,103 @@ test('mixed-version rejection writes and an interrupted compatibility write pres
     /interrupted/
   )
   assert.equal(JSON.parse(readRecord(path, 4096).toString('utf8')).id, other.id)
+  assert.throws(() => context.exports.isUpdateRejected(newer), /interrupted/)
+  context.writeJson = write
   for (const item of [candidate, newer, other])
     assert.equal(context.exports.isUpdateRejected(item), true)
-  context.writeJson = write
-  await context.exports.discardRejectedUpdate(newer, () => {})
+  assert.equal(existsSync(rejections.pendingPath(path)), false)
   const marker = JSON.parse(readRecord(path, 4096).toString('utf8'))
   assert.equal(marker.id, newer.id)
   assert.equal(typeof marker.revision, 'string')
   rmSync(path)
   for (const item of [candidate, newer, other])
     assert.equal(context.exports.isUpdateRejected(item), true)
+})
+
+for (const oldAction of ['keep', 'replace', 'remove'] as const) {
+  test(`interrupted revocation is visible to the old reader and survives a legacy ${oldAction}`, async (t) => {
+    const { root, context } = diskHarness(t)
+    context.macHandoffCommitted = () => true
+    const path = join(root, 'rejected.json')
+    const history = rejections.historyPath(path)
+    const pending = rejections.pendingPath(path)
+    const earlier = { ...candidate, id: 'earlier' }
+    const later = { ...candidate, id: 'later' }
+    await context.exports.discardRejectedUpdate(earlier, () => {})
+    const before = readFileSync(history)
+    const write = context.writeJson
+    context.writeJson = (target, value) => {
+      if (target === history) {
+        assert.equal(JSON.parse(readRecord(path, 4096).toString('utf8')).id, candidate.id)
+        throw new Error('history commit interrupted')
+      }
+      write(target, value)
+    }
+    await assert.rejects(
+      context.exports.discardRejectedUpdate(candidate, () => {}),
+      /history commit interrupted/
+    )
+    assert.deepEqual(readFileSync(history), before)
+    if (oldAction === 'replace') writeJson(path, { id: later.id, revision: 'legacy' })
+    if (oldAction === 'remove') rmSync(path)
+    context.writeJson = write
+    for (const item of [earlier, candidate])
+      assert.equal(context.exports.isUpdateRejected(item), true)
+    assert.equal(context.exports.isUpdateRejected(later), oldAction === 'replace')
+    assert.equal(existsSync(pending), false)
+    assert.equal(
+      JSON.parse(readRecord(path, 4096).toString('utf8')).id,
+      oldAction === 'replace' ? later.id : candidate.id
+    )
+  })
+}
+
+test('a pending marker inconsistent with its history requires fresh authorization', async (t) => {
+  const { root, context } = diskHarness(t)
+  const path = join(root, 'rejected.json')
+  const { marker, history } = rejections.publication(
+    path,
+    rejections.reject([], candidate),
+    candidate,
+    readRecord
+  )
+  writeJson(rejections.pendingPath(path), { ...history, marker, state: [] })
+  for (const item of [candidate, { ...candidate, id: 'other' }]) {
+    assert.equal(context.exports.isUpdateRejected(item), true)
+  }
+  assert.equal(existsSync(rejections.pendingPath(path)), false)
+  assert.deepEqual(JSON.parse(readRecord(path, 4096).toString('utf8')).allowed, [])
+})
+
+test('a grant keeps the old denial until its history has committed', async (t) => {
+  const { root, context } = diskHarness(t)
+  const path = join(root, 'rejected.json')
+  await context.exports.discardRejectedUpdate(candidate, () => {})
+  Object.assign(context, { authorizeActivation: async () => () => {} })
+  const write = context.writeJson
+  context.writeJson = (target, value) => {
+    if (target === rejections.historyPath(path)) throw new Error('grant commit interrupted')
+    write(target, value)
+  }
+  await assert.rejects(
+    context.exports.validateListedCandidate(candidate, 'listing', () => {}),
+    /grant commit interrupted/
+  )
+  assert.equal(context.exports.isUpdateRejected(candidate), true)
+  assert.equal(JSON.parse(readRecord(path, 4096).toString('utf8')).id, candidate.id)
+  assert.equal(existsSync(rejections.pendingPath(path)), false)
+})
+
+test('a release ID exceeding the old reader limit publishes a bounded denial', async (t) => {
+  const { root, context } = diskHarness(t)
+  context.macHandoffCommitted = () => true
+  const long = { ...candidate, id: 'x'.repeat(5000) }
+  await context.exports.discardRejectedUpdate(long, () => {})
+  const marker = JSON.parse(readRecord(join(root, 'rejected.json'), 4096).toString('utf8'))
+  assert.equal(marker.id, undefined)
+  assert.deepEqual(marker.allowed, [])
+  assert.equal(context.exports.isUpdateRejected(long), true)
+  assert.equal(context.exports.isUpdateRejected(candidate), false)
 })
 
 test('corrupt and oversized legacy rejections never become an authorization record', async (t) => {
@@ -1106,11 +1221,159 @@ test('corrupt and oversized legacy rejections never become an authorization reco
       padding: 'x'.repeat(rejections.MAX_BYTES),
     }),
     JSON.stringify([{ id: 'a'.repeat(rejections.MAX_BYTES) }]),
-    JSON.stringify([{ id: 'a'.repeat(1024 * 1024), revision: 'legacy' }]),
   ]) {
     writeFileSync(path, bytes)
     assert.throws(() => context.exports.isUpdateRejected(candidate))
     await assert.rejects(context.exports.discardRejectedUpdate(candidate, () => {}))
     assert.equal(readFileSync(path, 'utf8'), bytes)
+  }
+})
+
+for (const [name, file, bytes] of [
+  ['invalid history JSON', 'rejections.json', '{'],
+  ['invalid history envelope', 'rejections.json', '{}'],
+  [
+    'invalid history state',
+    'rejections.json',
+    JSON.stringify({
+      schema: 1,
+      previous: 'a'.repeat(64),
+      projected: 'b'.repeat(64),
+      state: [null],
+    }),
+  ],
+  ['oversized history', 'rejections.json', 'a'.repeat(rejections.HISTORY_LIMIT + 1)],
+  ['oversized legacy file', 'rejected.json', 'a'.repeat(1024 * 1024 + 1)],
+  ['empty legacy array', 'rejected.json', '[]'],
+]) {
+  test(`${name} preserves evidence and requires an online grant for the exact artifact`, async (t) => {
+    const { root, context, locked } = diskHarness(t)
+    const path = join(root, file)
+    writeFileSync(path, bytes)
+    context.readRecord = (target, limit) => {
+      if (target === path && file === 'rejected.json') assert.ok(limit <= rejections.MAX_BYTES)
+      return readRecord(target, limit)
+    }
+    const { isUpdateRejected, validateListedCandidate, commitInstallableCandidate } =
+      context.exports
+    const check = () => validateListedCandidate(candidate, 'listing', () => {})
+    Object.assign(context, {
+      authorizeActivation: async () => {
+        throw new Error('offline')
+      },
+    })
+    assert.equal(isUpdateRejected(candidate), true)
+    assert.throws(
+      () =>
+        commitInstallableCandidate(
+          candidate,
+          () => assert.fail(),
+          () => {}
+        ),
+      ActivationCandidateChanged
+    )
+    await assert.rejects(check, /offline/)
+    assert.equal(readFileSync(path, 'utf8'), bytes)
+
+    // Even an identical replacement from another process invalidates the pending grant.
+    Object.assign(context, {
+      authorizeActivation: async () => {
+        writeFileSync(path + '.replacement', bytes)
+        renameSync(path + '.replacement', path)
+        return () => assert.equal(locked(), true)
+      },
+    })
+    await assert.rejects(check, /rejection changed/)
+    assert.equal(isUpdateRejected(candidate), true)
+    Object.assign(context, { authorizeActivation: async () => () => assert.equal(locked(), true) })
+    await check()
+    assert.equal(isUpdateRejected(candidate), false)
+    assert.equal(isUpdateRejected({ ...candidate, sha512: 'b'.repeat(128) }), true)
+  })
+}
+
+test('a new legacy rejection fences a grant obtained against damaged modern history', async (t) => {
+  const { root, context } = diskHarness(t)
+  const path = join(root, 'rejected.json')
+  writeFileSync(rejections.historyPath(path), '{')
+  Object.assign(context, {
+    authorizeActivation: async () => {
+      writeJson(path, { id: candidate.id, revision: 'new' })
+      return () => {}
+    },
+  })
+  await assert.rejects(
+    context.exports.validateListedCandidate(candidate, 'listing', () => {}),
+    /rejection changed/
+  )
+  assert.equal(context.exports.isUpdateRejected(candidate), true)
+  assert.equal(readFileSync(rejections.historyPath(path), 'utf8'), '{')
+})
+
+test('history read failures propagate before granting authority', (t) => {
+  const { root, context } = diskHarness(t)
+  const history = rejections.historyPath(join(root, 'rejected.json'))
+  const denied = Object.assign(new Error('access denied'), { code: 'EACCES' })
+  context.readRecord = (path, limit) => {
+    if (path === history) throw denied
+    return readRecord(path, limit)
+  }
+  assert.throws(
+    () => context.exports.isUpdateRejected(candidate),
+    (error) => error === denied
+  )
+})
+
+for (const [name, oldState] of [
+  ['compacted', { schema: 2, revision: 'old', allowed: [] }],
+  ['wildcard', [{ id: candidate.id, revision: 'old' }]],
+] satisfies [string, rejections.State][]) {
+  test(`first import of ${name} legacy history does not grant an old exception`, async (t) => {
+    const { root, context } = diskHarness(t)
+    const path = join(root, 'rejected.json')
+    const old = rejections.admit(oldState, candidate)
+    assert.equal(rejections.rejectedRevision(old, candidate), undefined)
+    writeJson(path, old)
+    assert.equal(context.exports.isUpdateRejected(candidate), true)
+    Object.assign(context, { authorizeActivation: async () => () => {} })
+    await context.exports.validateListedCandidate(candidate, 'listing', () => {})
+    assert.equal(context.exports.isUpdateRejected(candidate), false)
+    assert.equal(context.exports.isUpdateRejected({ ...candidate, sha512: 'b'.repeat(128) }), true)
+  })
+}
+
+test('rejection readers refuse named directories and hardlinked regular files', (t) => {
+  const { root, context } = diskHarness(t)
+  const path = join(root, 'rejected.json')
+  const external = join(root, 'external')
+  writeJson(external, { id: 'external', revision: 'external' })
+  for (const file of [path, rejections.historyPath(path)]) {
+    mkdirSync(file)
+    assert.throws(() => context.exports.isUpdateRejected(candidate), /non-regular/)
+    rmSync(file, { recursive: true })
+    linkSync(external, file)
+    assert.throws(() => context.exports.isUpdateRejected(candidate), /linked/)
+    rmSync(file)
+  }
+  assert.equal(JSON.parse(readFileSync(external, 'utf8')).id, 'external')
+})
+
+test('a rejection symlink cannot grant access or disguise a dangling record as missing', (t) => {
+  const { root, context } = diskHarness(t)
+  const path = join(root, 'rejected.json')
+  const external = join(root, 'external')
+  for (const file of [path, rejections.historyPath(path)]) {
+    try {
+      symlinkSync(external, file, 'file')
+    } catch (error) {
+      if (process.platform === 'win32' && (error as NodeJS.ErrnoException).code === 'EPERM')
+        return t.skip('Windows symlink privilege unavailable')
+      throw error
+    }
+    assert.throws(() => context.exports.isUpdateRejected(candidate), /linked/)
+    writeJson(external, { id: 'external', revision: 'external' })
+    assert.throws(() => context.exports.isUpdateRejected(candidate), /linked/)
+    rmSync(file)
+    rmSync(external)
   }
 })
