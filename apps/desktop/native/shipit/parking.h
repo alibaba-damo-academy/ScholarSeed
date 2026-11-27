@@ -146,6 +146,22 @@ static inline BOOL SSParkRestoredJob(NSString *bundle, NSDictionary *config, BOO
   return remaining && !remaining.count;
 }
 
+// Only an absent user and system job can qualify the missing-copy path.
+static inline NSDictionary *SSParkingAbandonSnapshot(NSDictionary *config, NSDictionary *request,
+    NSURL *state, NSString *label, BOOL requireJobsAbsent, NSError **error) {
+  if (!SSParkingPublisherExited(config)) { SSObservationFail(error, EBUSY); return nil; }
+  if (!SSVerifySuccession(request, state, label, SSSuccessionRollbackKey, error)) return nil;
+  if (requireJobsAbsent) {
+    NSDictionary *job = SSParkingJob(label, error);
+    if (!job) return nil;
+    if (job.count) { SSObservationFail(error, EBUSY); return nil; }
+    if (!SSParkingSystemAbsent(label, error)) return nil;
+  }
+  id optIn = config[@"allowMissingCandidate"];
+  return SSPreparationAbandonSnapshot(config[@"preparation"], request[@"updateBundleURL"],
+    request[@"targetBundleURL"], config[@"binding"], requireJobsAbsent && SSObservationBoolean(optIn) && [optIn boolValue], error);
+}
+
 static inline BOOL SSParkRequestJob(NSDictionary *config, NSString *expectedBundle,
     NSDictionary **parkedRequest, NSDictionary **preparationSnapshot, NSError **error) {
   BOOL retirement = [config[@"mode"] isEqual:@"retire"];
@@ -193,25 +209,11 @@ static inline BOOL SSParkRequestJob(NSDictionary *config, NSString *expectedBund
   NSURL *source = request[@"updateBundleURL"], *target = request[@"targetBundleURL"];
   BOOL (^verify)(NSDictionary *, NSError **) = ^BOOL(NSDictionary *observedUserJob, NSError **failure) {
     if (abandon) {
-      if (!SSParkingPublisherExited(config)) return SSObservationFail(failure, EBUSY);
-      if (!SSVerifySuccession(request, state, label, SSSuccessionRollbackKey, failure)) return NO;
-      BOOL allowMissingCandidate = missingOptIn && observedUserJob && !observedUserJob.count;
-      if (allowMissingCandidate) {
-        NSDictionary *current = SSParkingJob(label, failure);
-        if (!current) return NO;
-        if (current.count) return SSObservationFail(failure, EBUSY);
-        if (!SSParkingSystemAbsent(label, failure)) return NO;
-      }
-      NSDictionary *snapshot = SSPreparationAbandonSnapshot(config[@"preparation"], source, target, config[@"binding"], allowMissingCandidate, failure);
-      if (!snapshot) return SSObservationFail(failure, ESTALE);
-      if (prepared && ![prepared isEqual:snapshot]) {
-        // After parking, the copy can be gone while its exact journal and lock remain.
-        if (!allowMissingCandidate || prepared[@"missingCandidate"] || !snapshot[@"missingCandidate"])
-          return SSObservationFail(failure, ESTALE);
-        NSMutableDictionary *journalAndLockScope = [snapshot mutableCopy];
-        [journalAndLockScope removeObjectForKey:@"missingCandidate"];
-        if (![prepared isEqual:journalAndLockScope]) return SSObservationFail(failure, ESTALE);
-      }
+      NSDictionary *snapshot = SSParkingAbandonSnapshot(config, request, state, label,
+        observedUserJob && !observedUserJob.count, failure);
+      if (!snapshot) return NO;
+      if (prepared && !SSPreparationAbandonScopeMatches(prepared, snapshot))
+        return SSObservationFail(failure, ESTALE);
       prepared = snapshot;
       return YES;
     }

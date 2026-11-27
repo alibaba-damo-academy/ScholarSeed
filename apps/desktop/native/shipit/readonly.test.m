@@ -68,19 +68,23 @@ static void Abandon(NSString *root, NSDictionary *binding) {
     assert(SSCleanupOpenMaintenanceDirectory(cleanup, NULL));
     assert(SSPreparationOpenMaintenanceDirectory(preparation, NULL));
     SSPreparationActivity (^idle)(void) = ^SSPreparationActivity { return SSPreparationActivityAbsent; };
-    BOOL (^verified)(NSError **) = ^BOOL(NSError **error) { (void)error; return YES; };
+    NSDictionary *(^verified)(NSError **) = ^NSDictionary *(NSError **error) {
+        return SSPreparationAbandonSnapshot(preparation, source, target, binding, NO, error);
+    };
+    NSDictionary *snapshot = verified(NULL);
+    assert(snapshot);
     NSError *error = nil;
-    Check(!SSPreparationAbandon(source, target, binding, nil,
+    Check(!SSPreparationAbandon(source, target, binding, snapshot,
         ^SSPreparationActivity { return SSPreparationActivityActive; }, verified, &error) && error.code == EBUSY,
         @"still-active helper cannot publish abandonment");
-    Check(!SSPreparationAbandon(source, target, binding, nil, idle,
-        ^BOOL(NSError **failure) { (void)failure; return NO; }, NULL),
+    Check(!SSPreparationAbandon(source, target, binding, snapshot, idle,
+        ^NSDictionary *(NSError **failure) { (void)failure; return nil; }, NULL),
         @"unverified grant or rollback state cannot publish abandonment");
     Check(SSReadinessReadBound(source, target, binding, NULL) == SSReadinessReady,
         @"refused abandonment preserves readiness");
-    Check(SSPreparationAbandon(source, target, binding, nil, idle, verified, NULL),
+    Check(SSPreparationAbandon(source, target, binding, snapshot, idle, verified, NULL),
         @"idle prepared transaction becomes cancelled without an existing failure");
-    Check(SSPreparationAbandon(source, target, binding, nil, idle, verified, NULL),
+    Check(SSPreparationAbandon(source, target, binding, verified(NULL), idle, verified, NULL),
         @"interrupted abandonment can be retried with the same scope");
     SSPreparationClose(); SSCleanupClose();
     error = nil;
@@ -115,30 +119,43 @@ static void AbandonMissing(NSString *root, NSDictionary *binding, BOOL remounted
     NSDictionary *original = Read(journal)[@"record"];
     NSDictionary *sourceIdentity = original[@"source"];
     NSDictionary *targetIdentity = original[@"target"];
+    void (^expectStale)(BOOL, NSString *) = ^(BOOL allowMissing, NSString *label) {
+        NSError *error = nil;
+        NSDictionary *snapshot = SSPreparationAbandonSnapshot(preparation, source, target, binding, allowMissing, &error);
+        Check(!snapshot && [error.domain isEqual:NSPOSIXErrorDomain] && error.code == ESTALE, label);
+    };
     if (remounted) {
         NSMutableDictionary *record = initial[@"record"];
-        id persistent = record[@"persistent"];
+        NSDictionary *persistent = record[@"persistent"];
         assert(persistent);
         // Simulate the old mount device number without changing the probed objects.
         for (NSString *key in @[@"source", @"target", @"directory", @"candidate"]) {
             for (NSString *part in @[@"parent", @"item", @"contents"]) {
                 NSMutableDictionary *identity = record[key][part];
-                if (identity) identity[@"dev"] = @([identity[@"dev"] intValue] + 1);
+                if (identity) identity[@"dev"] = @([identity[@"dev"] unsignedLongLongValue] ^ 1ULL);
             }
         }
         [record removeObjectForKey:@"persistent"];
         Write(journal, initial);
-        Check(!SSPreparationAbandonSnapshot(preparation, source, target, binding, YES, NULL),
-            @"legacy mount-device change has no persistent identity proof");
-        record[@"persistent"] = @{@"parent":@"unrelated volume"};
+        expectStale(YES, @"legacy mount-device change has no persistent identity proof");
+        NSMutableDictionary *substituted = [persistent mutableCopy];
+        substituted[@"parent"] = persistent[@"source"][@"item"];
+        assert(![substituted isEqual:persistent]);
+        record[@"persistent"] = substituted;
         Write(journal, initial);
-        Check(!SSPreparationAbandonSnapshot(preparation, source, target, binding, YES, NULL),
-            @"changed volume evidence refuses the cancellation");
+        expectStale(YES, @"another persistent directory identity refuses the cancellation");
         record[@"persistent"] = persistent;
+        NSMutableDictionary *item = record[@"source"][@"item"];
+        for (NSString *field in @[@"ino", @"uid"]) {
+            NSNumber *originalValue = item[field];
+            item[field] = @(originalValue.unsignedLongLongValue ^ 1ULL);
+            Write(journal, initial);
+            expectStale(YES, [NSString stringWithFormat:@"a changed %@ refuses the remounted source", field]);
+            item[field] = originalValue;
+        }
         Write(journal, initial);
     }
-    Check(!SSPreparationAbandonSnapshot(preparation, source, target, binding, NO, NULL),
-        @"missing copy requires explicit qualification");
+    expectStale(NO, @"missing copy requires explicit qualification");
     SSPreparationActivity (^idle)(void) = ^SSPreparationActivity { return SSPreparationActivityAbsent; };
     NSString *nextAck = [[source.path stringByDeletingLastPathComponent] stringByAppendingPathComponent:@".scholarseed-prepare.next"];
     assert(symlink("fixture-missing", nextAck.fileSystemRepresentation) == 0);
@@ -148,8 +165,8 @@ static void AbandonMissing(NSString *root, NSDictionary *binding, BOOL remounted
         assert(SSPreparationOpenMaintenanceDirectory(preparation, NULL));
         NSDictionary *snapshot = SSPreparationAbandonSnapshot(preparation, source, target, binding, YES, NULL);
         Check(snapshot[@"missingCandidate"] != nil, @"absent private copy is bound to the held source and target");
-        BOOL (^verify)(NSError **) = ^BOOL(NSError **error) {
-            return [snapshot isEqual:SSPreparationAbandonSnapshot(preparation, source, target, binding, YES, error)];
+        NSDictionary *(^verify)(NSError **) = ^NSDictionary *(NSError **error) {
+            return SSPreparationAbandonSnapshot(preparation, source, target, binding, YES, error);
         };
         if (attempt == 1) {
             NSError *busy = nil;

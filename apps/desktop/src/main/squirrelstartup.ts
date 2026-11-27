@@ -243,7 +243,8 @@ export async function inspectSquirrelIdle(
     alternate?: boolean
     observedLaunch(source: string, target: string, alternate: boolean): boolean
   },
-  missingAcknowledgement?: () => boolean
+  missingAcknowledgement?: () => boolean,
+  retainCancellationScope?: (check: () => boolean) => void
 ): Promise<boolean> {
   if (requiredOutcome === false) requiredOutcome = undefined
   if (requiredOutcome === true) requiredOutcome = 'cancelled-preparation'
@@ -396,7 +397,8 @@ export async function inspectSquirrelIdle(
               target,
               native,
               verifyReplacement ? replacement : undefined,
-              requiredOutcome === 'cancelled-preparation' ? osConstants.errno.ECANCELED : undefined
+              requiredOutcome === 'cancelled-preparation' ? osConstants.errno.ECANCELED : undefined,
+              retainCancellationScope
             ))
       } else {
         if (
@@ -485,6 +487,7 @@ export async function inspectFinishedSquirrelRequest(
       }
       const ack = readAcknowledgement()
       const acknowledgementMissing = () => readAcknowledgement() === null
+      let cancellationScope: (() => boolean) | undefined
       if (!validSquirrelBinding(nativeRequest.binding)) return null
       const bound = {
         ...handoff,
@@ -501,7 +504,10 @@ export async function inspectFinishedSquirrelRequest(
           undefined,
           expected,
           undefined,
-          ack ? undefined : acknowledgementMissing
+          ack ? undefined : acknowledgementMissing,
+          (check) => {
+            cancellationScope = check
+          }
         ))
       )
         return null
@@ -509,6 +515,7 @@ export async function inspectFinishedSquirrelRequest(
         try {
           return (
             publisherReleased() &&
+            (!cancellationScope || cancellationScope()) &&
             (stateSha256 === state.snapshot.sha256 || (!!ack && stateSha256 === undefined)) &&
             sameRecord(statePath, state, PROBE_MAX_BYTES, owners) &&
             (ack
@@ -812,7 +819,8 @@ async function readFailure(
   application: string,
   expected?: SquirrelNativeRequest,
   replacement?: SquirrelNativeCapture,
-  failureCode?: number
+  failureCode?: number,
+  retainCancellationScope?: (check: () => boolean) => void
 ): Promise<boolean> {
   let descriptor: number | undefined
   try {
@@ -887,8 +895,27 @@ async function readFailure(
           observed[part]?.uid === expected[part].uid
         )
       })
-    return (
-      record.schema === 1 &&
+    // Missing-copy cancellations bind both Contents directories. Retain that exact
+    // scope for the synchronous handoff recheck after the async plist inspection.
+    const captureWithContents = (path: string) => {
+      const scope = { ...capture(path), contents: identity(join(path, 'Contents')) }
+      for (const part of [scope.parent, scope.item, scope.contents]) {
+        if (!Object.values(part).every(Number.isSafeInteger))
+          throw new Error('Unrepresentable native cancellation identity')
+      }
+      return scope
+    }
+    const cancellationScope =
+      record.schema === 2
+        ? () =>
+            isDeepStrictEqual(record.source, captureWithContents(sourcePath)) &&
+            isDeepStrictEqual(record.target, captureWithContents(targetPath))
+        : undefined
+    const valid =
+      ((record.schema === 1 && !('contents' in record.source) && !('contents' in record.target)) ||
+        (record.schema === 2 &&
+          Object.keys(record).length === 6 &&
+          record.code === osConstants.errno.ECANCELED)) &&
       record.ready === false &&
       Number.isSafeInteger(record.code) &&
       record.code !== 0 &&
@@ -903,8 +930,10 @@ async function readFailure(
       matches(record.source, expected.source) &&
       matches(record.target, expected.target) &&
       same(expectedSource, capture(sourcePath)) &&
-      same(expectedTarget, capture(targetPath))
-    )
+      same(expectedTarget, capture(targetPath)) &&
+      (!cancellationScope || cancellationScope())
+    if (valid && cancellationScope) retainCancellationScope?.(cancellationScope)
+    return valid
   } catch {
     return false
   } finally {

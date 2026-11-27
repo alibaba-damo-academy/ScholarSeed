@@ -68,13 +68,29 @@ static void failure(struct directory_error *error, const char *code, uint32_t sy
 _Static_assert(DIRECTORY_IDENTITY_BYTES >= SSPersistentIdentityBytes,
                "Directory identity buffer must fit a Darwin persistent identity");
 
+// A lease may report a missing field as unsupported only when the volume
+// confirms it cannot supply every absent attribute. Malformed data stays fatal.
+static bool volume_lacks_identity_attributes(file_handle descriptor, const struct stat *info, int *code) {
+  struct timespec birth = info->st_birthtimespec;
+  if (birth.tv_sec < 0 || birth.tv_nsec < 0 || birth.tv_nsec >= 1000000000 ||
+      (!birth.tv_sec && birth.tv_nsec)) return false;
+  attrgroup_t missing = (!info->st_ino ? ATTR_CMN_FILEID : 0) | (!birth.tv_sec ? ATTR_CMN_CRTIME : 0);
+  if (!missing) return false;
+  struct attrlist request = {.bitmapcount = ATTR_BIT_MAP_COUNT, .volattr = ATTR_VOL_INFO | ATTR_VOL_ATTRIBUTES};
+  struct { uint32_t length; vol_attributes_attr_t fields; } volume = {0};
+  if (fgetattrlist(descriptor, &request, &volume, sizeof(volume), 0)) { *code = errno; return false; }
+  if (volume.length != sizeof(volume)) { *code = EIO; return false; }
+  return !(volume.fields.validattr.commonattr & missing);
+}
+
 static bool persistent_file_identity(file_handle volume_handle, const struct stat *info,
                                      char identity[DIRECTORY_IDENTITY_BYTES],
                                      struct directory_error *error) {
   int code = SSPersistentIdentity(volume_handle, info, identity, DIRECTORY_IDENTITY_BYTES, NULL);
   if (!code) return true;
-  failure(error, code == ENOTSUP ? "ERR_LEASE_UNSUPPORTED" : "ERR_LEASE_NATIVE",
-          code == ENOTSUP ? 0 : (uint32_t)code);
+  bool unsupported = code == ENOTSUP ||
+    (code == EINVAL && volume_lacks_identity_attributes(volume_handle, info, &code));
+  failure(error, unsupported ? "ERR_LEASE_UNSUPPORTED" : "ERR_LEASE_NATIVE", unsupported ? 0 : (uint32_t)code);
   return false;
 }
 

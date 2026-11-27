@@ -1,4 +1,5 @@
 // Exact native inputs frozen into each signed product's build receipt.
+// After timing.patch, ShipIt applies the .patch entries in this order.
 const SHIPIT_OVERLAYS = [
   'cleanup.h', 'cleanup.m', 'cleanup.patch',
   'preparation.h', 'preparation.m', 'preparation.patch', 'persistent.h',

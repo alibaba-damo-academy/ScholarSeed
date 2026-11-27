@@ -454,10 +454,7 @@ async function buildShipIt({ directory, electronDist, arch, sourceCache }) {
     fs.copyFileSync(path.join(OWNER, name), filename)
     overlays[name] = await sha256(filename)
   }
-  command('/usr/bin/patch', ['--batch', '--fuzz=0', '-p1', '-i', path.join(directory, 'cleanup.patch')], directory, dependencies.squirrel)
-  command('/usr/bin/patch', ['--batch', '--fuzz=0', '-p1', '-i', path.join(directory, 'preparation.patch')], directory, dependencies.squirrel)
-  command('/usr/bin/patch', ['--batch', '--fuzz=0', '-p1', '-i', path.join(directory, 'admission.patch')], directory, dependencies.squirrel)
-  for (const name of ['binding.patch', 'authorization.patch', 'recovery.patch', 'metadata.patch'])
+  for (const name of SHIPIT_OVERLAYS.filter(name => name.endsWith('.patch')))
     command('/usr/bin/patch', ['--batch', '--fuzz=0', '-p1', '-i', path.join(directory, name)], directory, dependencies.squirrel)
   const executable = path.join(directory, 'ShipIt')
   const compiler = [

@@ -37,6 +37,25 @@ static BOOL WINAPI interrupted_close(HANDLE handle) {
 #include <sys/file.h>
 #include <sys/stat.h>
 #include <string.h>
+#include <sys/attr.h>
+static attrgroup_t absent_volume_fields;
+static int volume_error;
+static bool malformed_uuid;
+static int observed_volume_attributes(int fd, void *attrs, void *buffer, size_t size, unsigned int options) {
+  struct attrlist *request = attrs;
+  if (volume_error) { errno = volume_error; return -1; }
+  int result = fgetattrlist(fd, attrs, buffer, size, options);
+  if (!result && (request->volattr & ATTR_VOL_ATTRIBUTES) && absent_volume_fields) {
+    uint32_t *length = buffer;
+    if (*length == sizeof(*length) + sizeof(vol_attributes_attr_t)) {
+      vol_attributes_attr_t *fields = (vol_attributes_attr_t *)(length + 1);
+      fields->validattr.commonattr &= ~absent_volume_fields;
+    }
+  }
+  if (!result && (request->volattr & ATTR_VOL_UUID) && malformed_uuid) *(uint32_t *)buffer = 8;
+  return result;
+}
+#define fgetattrlist observed_volume_attributes
 static ssize_t zero_write(int file, const void *bytes, size_t length) {
   if (!zero_next_write) return write(file, bytes, length);
   zero_next_write = false;
@@ -75,6 +94,44 @@ static int interrupted_close(int handle) {
 #include "directory.c"
 
 #ifndef _WIN32
+static bool identity_rejected(int fd, const struct stat *info, const char *expected, uint32_t system) {
+  char identity[IDENTITY_BYTES];
+  struct directory_error error = {0};
+  return !persistent_file_identity(fd, info, identity, &error) &&
+    !strcmp(error.code, expected) && error.system == system;
+}
+
+static bool persistent_identity_contract(void) {
+  int fd = open(".", O_RDONLY | O_DIRECTORY);
+  struct stat info;
+  if (fd < 0 || fstat(fd, &info)) return false;
+  struct directory_error error = {0};
+  char identity[IDENTITY_BYTES];
+  bool valid = persistent_file_identity(fd, &info, identity, &error);
+  volume_error = EINVAL;
+  valid = valid && identity_rejected(fd, &info, "ERR_LEASE_NATIVE", EINVAL);
+  volume_error = 0;
+  malformed_uuid = true;
+  valid = valid && identity_rejected(fd, &info, "ERR_LEASE_NATIVE", EIO);
+  malformed_uuid = false;
+  info.st_birthtimespec = (struct timespec){0};
+  valid = valid && identity_rejected(fd, &info, "ERR_LEASE_NATIVE", EINVAL);
+  absent_volume_fields = ATTR_CMN_CRTIME;
+  valid = valid && identity_rejected(fd, &info, "ERR_LEASE_UNSUPPORTED", 0);
+  const int capability_failures[] = {EIO, ENOTSUP};
+  for (size_t i = 0; i < sizeof(capability_failures) / sizeof(capability_failures[0]); i++) {
+    volume_error = capability_failures[i];
+    valid = valid && identity_rejected(fd, &info, "ERR_LEASE_NATIVE", (uint32_t)volume_error);
+  }
+  volume_error = 0;
+  info.st_ino = 0;
+  valid = valid && identity_rejected(fd, &info, "ERR_LEASE_NATIVE", EINVAL);
+  absent_volume_fields |= ATTR_CMN_FILEID;
+  valid = valid && identity_rejected(fd, &info, "ERR_LEASE_UNSUPPORTED", 0);
+  absent_volume_fields = 0;
+  return close(fd) == 0 && valid;
+}
+
 static bool check_workspace_faults(const char *root, const char *path) {
   struct directory_error error = {0};
   open_fault = EINTR;
@@ -452,6 +509,7 @@ int main(int argc, char **argv) {
   size_t requested = (size_t)strtoul(argv[1], NULL, 10);
 #ifndef _WIN32
   if (!requested && !interrupted_workspace_contract()) return 93;
+  if (!requested && !persistent_identity_contract()) return 94;
   calls = 0;
 #endif
   if (requested > TOTAL_HANDLES) return 2;
