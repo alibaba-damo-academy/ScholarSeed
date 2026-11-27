@@ -32,7 +32,7 @@ function releaseAll(native, handles) {
 function cleanup(native, groups, cause) {
   // A failed close is not evidence that the resource has stopped protecting IO.
   // Retain all later capabilities and require process exit, even during begin().
-  if (cause?.code === 'ERR_DOMAIN_RELEASE') throw cause
+  if (cause?.code === 'ERR_DOMAIN_RELEASE' || cause?.code === 'ERR_LEASE_SYNC') throw cause
   if (cause?.code === 'ERR_LEASE_RELEASE')
     throw Object.assign(new AggregateError([cause], 'uncertain native directory release'), {
       code: 'ERR_DOMAIN_RELEASE',

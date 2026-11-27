@@ -46,14 +46,12 @@ def cleanup_pool(root):
 
 
 class EmbeddedService:
-    def __init__(self, root, *, desktop_owner=None):
+    def __init__(self, root, *, legacy_root=None):
         self.root = Path(root)
         transport_id = uuid4().hex
-        self.owner = desktop_owner or transport_id
         self.active = True
         self.scope_allowed = True
-        self.pool_root = self.root / "download-pool"
-        self.pool_root.mkdir(mode=0o700, exist_ok=True)
+        self.legacy_root = legacy_root or self.root / "download-pool"
         self.work_root = self.root / ("download-host-" + transport_id)
         self.work_root.mkdir(mode=0o700)
         self.leases = {}
@@ -107,15 +105,12 @@ class EmbeddedService:
                     self.send_error(400)
                     return
                 decision = None
-                if action == "owner":
-                    if lease_id != owner.owner or (
-                        "scope" in payload and payload["scope"] not in owner.download_scopes
-                    ):
-                        self.send_error(403)
-                        return
-                elif action == "acquire":
+                if action == "acquire":
                     if payload.get("scope") not in owner.download_scopes:
                         self.send_error(403)
+                        return
+                    if owner.leases and lease_id not in owner.leases:
+                        self.send_error(409)
                         return
                     scratch = owner.root / lease_id
                     scratch.mkdir(exist_ok=True)
@@ -141,11 +136,6 @@ class EmbeddedService:
                     json.dumps(
                         {
                             "ok": True,
-                            **(
-                                {"poolOwner": owner.owner, "poolRoot": str(owner.pool_root)}
-                                if action == "owner"
-                                else {}
-                            ),
                             **(owner.leases.get(lease_id, {}) if action == "acquire" else {}),
                             **({"decision": decision} if decision else {}),
                         }
@@ -164,8 +154,7 @@ class EmbeddedService:
                     "port": self.server.server_port,
                     "key": "a" * 64,
                     "workRoot": str(self.work_root),
-                    "poolRoot": str(self.pool_root),
-                    "poolOwner": self.owner,
+                    "legacyRoot": str(self.legacy_root),
                 }
             ),
         }
@@ -174,3 +163,31 @@ class EmbeddedService:
         self.server.shutdown()
         self.server.server_close()
         self.thread.join()
+
+
+def legacy_receipt(root, run, *, worker=None):
+    root.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    root.mkdir(mode=0o700)
+    directory = root / "slot-1"
+    directory.mkdir(mode=0o700)
+    (directory / "execution.lock").touch()
+    reference = {
+        "pool": str(root),
+        "slot": 1,
+        "lease_id": uuid4().hex,
+        "protocol": "desktop-profile-v1",
+    }
+    state = {
+        "version": 1,
+        "slot": 1,
+        "lease_id": reference["lease_id"],
+        "pool_owner": uuid4().hex,
+        "phase": "waiting_user",
+        "run_dir": str(run),
+        "download": worker,
+    }
+    (run / "downloads").mkdir(exist_ok=True)
+    (run / "downloads" / "browser-lease.json").write_text(json.dumps(reference))
+    state_path = directory / "state.json"
+    state_path.write_text(json.dumps(state))
+    return state_path

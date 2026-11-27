@@ -8,6 +8,7 @@ import json
 import ntpath
 import os
 import posixpath
+import shutil
 import sqlite3
 import tempfile
 import threading
@@ -157,6 +158,7 @@ from service.chat.persistence.events import (
     ProductEventRecord,
     ProductEventStore,
 )
+from service.chat.prompts.skills import manual_skill_instructions
 from service.chat.provenance import MODEL_RUN_FIELD, ModelRun
 from service.chat.runtime.activation import (
     RESOURCE_WAIT_BLOCKED,
@@ -196,6 +198,7 @@ from service.chat.service.workspaces import SessionWorkspaceService
 from service.content.persistence.catalog import ContentCatalog
 from service.content.service.port import ContentService, ProjectRegistry
 from service.identity.service.skill_credentials import skill_credentials_from_env
+from service.inference.auto import GuideQuery, decide, project_guidance
 from service.paths import SERVICE_BUNDLED_SKILLS_DIR, SERVICE_SKILL_ROOTS, SERVICE_SKILLS_DIR
 from service.platform.activity import (
     Activities,
@@ -619,6 +622,187 @@ class FakeRuntimeSession:
 
     async def detach(self) -> None:
         return None
+
+
+class GuideRoutingTests(unittest.IsolatedAsyncioTestCase):
+    resource_request = "Read the two project resources, assess each, and recommend one."
+    resource_decisions = {
+        "delegation": {"noul": 1},
+        "library": {"choice": "resources", "confidence": 0.80},
+    }
+    research_root = PRODUCT_OPERATIONS_ROOT.with_name("academic-research-guidance")
+
+    @staticmethod
+    def catalog_entry(root: Path) -> str:
+        return f"- {root.name}: Skill instructions (file: {root / 'SKILL.md'})"
+
+    def setUp(self) -> None:
+        self.live = SimpleNamespace(id="session", user_id="user", auto_history=[])
+        self.accounts = Mock()
+        self.accounts.current.return_value = "account"
+
+    async def project_turn(
+        self, text, decisions, *, root=PRODUCT_OPERATIONS_ROOT, instructions="", auto=False
+    ):
+        turn = SimpleNamespace(client_user_message_id=str(len(self.live.auto_history)), items=())
+
+        async def skill_identity(name, *, force_reload):
+            return {"path": str(root.parent / name / "SKILL.md")}
+
+        self.live.skill_identity_by_name = skill_identity
+        task_skill = {
+            "role": "developer",
+            "content": [
+                {"type": "input_text", "text": "Follow the selected experiment-review Skill."}
+            ],
+        }
+        user = {"role": "user", "content": text}
+        inventory = {
+            "role": "developer",
+            "content": [
+                {
+                    "type": "input_text",
+                    "text": "\n".join(
+                        (
+                            "<skills_instructions>",
+                            "### Available skills",
+                            self.catalog_entry(root),
+                            self.catalog_entry(root.parent / self.research_root.name),
+                            "</skills_instructions>",
+                        )
+                    ),
+                }
+            ],
+        }
+
+        async def classifier_response(query: GuideQuery) -> tuple[dict, str]:
+            answers = {
+                key: (
+                    {"choice": "neither", "confidence": 1} if q["type"] == "choice" else {"noul": 0}
+                )
+                for key, q in query.questions.items()
+            }
+            self.assertTrue(decisions.keys() <= answers.keys())
+            answers.update(decisions)
+            if auto:
+                answers["selection"] = {
+                    "choice": query.state["allowed_choices"][0],
+                    "confidence": 1,
+                }
+            return answers, "accepted"
+
+        with (
+            patch("service.inference.guides.SERVICE_BUNDLED_SKILLS_DIR", root.parent),
+            patch.object(GuideQuery, "fetch", classifier_response),
+        ):
+            route = await decide(
+                self.live,
+                turn,
+                self.accounts,
+                auto=auto,
+                body={"input": [{"type": "text", "text": text}]},
+            )
+        self.assertIsNotNone(route)
+        LiveSession.remember_guide_decision(self.live, route)
+        payload = project_guidance(
+            {"instructions": instructions, "input": [inventory, task_skill, user]}, route
+        )
+        self.assertEqual(payload["input"][-2:], [task_skill, user])
+        guidance = "\n".join(
+            [
+                payload["instructions"],
+                *(part["text"] for item in payload["input"][:-2] for part in item["content"]),
+            ]
+        )
+        return route.context["route"]["selected_guides"], guidance
+
+    async def test_resources_and_delegation_are_delivered_only_for_the_selected_turn(self) -> None:
+        selected, guidance = await self.project_turn(self.resource_request, self.resource_decisions)
+        self.assertCountEqual(selected, ["delegation", "resources"])
+        references = PRODUCT_OPERATIONS_ROOT / "references"
+        for path in (
+            references / "delegation.md",
+            references / "scholarseed-cli" / "guides" / "resources.md",
+            references / "scholarseed-cli" / "README.md",
+        ):
+            self.assertIn(str(path), guidance)
+            self.assertIn(path.read_text(encoding="utf-8"), guidance)
+        self.assertNotIn(self.catalog_entry(PRODUCT_OPERATIONS_ROOT), guidance)
+        self.assertNotIn(self.catalog_entry(self.research_root), guidance)
+        self.assertNotIn(manual_skill_instructions(), guidance)
+
+        selected, next_guidance = await self.project_turn(
+            "Work alone to revise the recommendation.", {}
+        )
+        self.assertEqual(selected, [])
+        self.assertNotIn(str(references), next_guidance)
+        self.assertNotIn(self.catalog_entry(PRODUCT_OPERATIONS_ROOT), next_guidance)
+        self.assertNotIn(self.catalog_entry(self.research_root), next_guidance)
+        self.assertNotIn(manual_skill_instructions(), next_guidance)
+
+    async def test_uncertain_resource_choice_keeps_only_its_skill_discoverable(self) -> None:
+        references = PRODUCT_OPERATIONS_ROOT / "references"
+        resources = references / "scholarseed-cli" / "guides" / "resources.md"
+        for answer in ({"choice": "resources", "confidence": 0.79}, {"choice": "resources"}):
+            with self.subTest(answer=answer):
+                selected, guidance = await self.project_turn(
+                    self.resource_request,
+                    {**self.resource_decisions, "library": answer},
+                )
+                self.assertEqual(selected, ["delegation"])
+                self.assertIn((references / "delegation.md").read_text(encoding="utf-8"), guidance)
+                self.assertNotIn(resources.read_text(encoding="utf-8"), guidance)
+                self.assertIn(self.catalog_entry(PRODUCT_OPERATIONS_ROOT), guidance)
+                self.assertNotIn(self.catalog_entry(self.research_root), guidance)
+                self.assertNotIn(manual_skill_instructions(), guidance)
+
+    async def test_uncertain_evidence_keeps_only_the_research_skill_discoverable(self) -> None:
+        selected, guidance = await self.project_turn(
+            "Delegate separate assessments of both studies and compare their evidence.",
+            {"delegation": {"noul": 1}, "evidence": {"noul": 0.55}},
+        )
+        self.assertEqual(selected, ["delegation"])
+        evidence = self.research_root / "references" / "evidence.md"
+        self.assertNotIn(evidence.read_text(encoding="utf-8"), guidance)
+        self.assertIn(self.catalog_entry(self.research_root), guidance)
+        self.assertNotIn(self.catalog_entry(PRODUCT_OPERATIONS_ROOT), guidance)
+        self.assertNotIn(manual_skill_instructions(), guidance)
+
+    async def test_low_confidence_neither_does_not_add_a_discovery_candidate(self) -> None:
+        selected, guidance = await self.project_turn(
+            "Delegate two independent assessments of the supplied items.",
+            {"delegation": {"noul": 1}, "library": {"choice": "neither", "confidence": 0.79}},
+        )
+        self.assertEqual(selected, ["delegation"])
+        self.assertNotIn(self.catalog_entry(PRODUCT_OPERATIONS_ROOT), guidance)
+        self.assertNotIn(self.catalog_entry(self.research_root), guidance)
+        self.assertNotIn(manual_skill_instructions(), guidance)
+
+    async def test_missing_selected_guide_keeps_available_guidance_and_discovery(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve() / PRODUCT_OPERATIONS_ROOT.name
+            shutil.copytree(PRODUCT_OPERATIONS_ROOT, root)
+            shutil.copytree(self.research_root, root.parent / self.research_root.name)
+            references = root / "references"
+            (references / "scholarseed-cli" / "guides" / "resources.md").unlink()
+            for auto, instructions in ((False, ""), (True, manual_skill_instructions())):
+                with self.subTest(auto=auto, inherited_discovery=bool(instructions)):
+                    selected, guidance = await self.project_turn(
+                        self.resource_request,
+                        self.resource_decisions,
+                        root=root,
+                        instructions=instructions,
+                        auto=auto,
+                    )
+                    self.assertEqual(selected, ["delegation"])
+                    self.assertIn(
+                        (references / "delegation.md").read_text(encoding="utf-8"), guidance
+                    )
+                    self.assertIn(self.catalog_entry(root), guidance)
+                    self.assertIn(
+                        self.catalog_entry(root.parent / self.research_root.name), guidance
+                    )
+                    self.assertEqual(guidance.count(manual_skill_instructions()), 1)
 
 
 class CodexServiceContract(unittest.IsolatedAsyncioTestCase):

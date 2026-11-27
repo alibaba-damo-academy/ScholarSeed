@@ -39,7 +39,7 @@ const IMAGE_MAX_BYTES = 20 * 1024 * 1024
 // 选图那一刻，而不是让用户传完才吃一个 422；真正的闸在 serve 侧。
 const IMAGE_MAX_TOTAL_BYTES = 40 * 1024 * 1024
 
-type Phase = 'editing' | 'submitting' | 'done'
+type Phase = 'editing' | 'submitting' | 'cancelling' | 'done'
 
 const scrimClassName = 'feedback-scrim z-[var(--z-dialog-overlay)]'
 const dialogClassName =
@@ -123,10 +123,49 @@ export function FeedbackRecovery({
   )
 }
 
+function FeedbackSurface({
+  inline,
+  busy,
+  onClose,
+  onPaste,
+  children,
+}: {
+  inline: boolean
+  busy: boolean
+  onClose: () => void
+  onPaste: React.ClipboardEventHandler<HTMLElement>
+  children: React.ReactNode
+}): React.JSX.Element {
+  const { t } = useTranslation('components')
+  if (inline) {
+    return (
+      <div className="flex min-w-0 flex-col gap-[var(--space-2)]" onPaste={onPaste}>
+        {children}
+      </div>
+    )
+  }
+  return (
+    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
+      <DialogContent
+        aria-label={t('feedback.title')}
+        className={dialogClassName}
+        data-testid="feedback-dialog"
+        onPaste={onPaste}
+        overlayClassName={scrimClassName}
+        overlayProps={{ onClick: () => !busy && onClose() }}
+      >
+        <DialogTitle className={titleClassName}>{t('feedback.title')}</DialogTitle>
+        {children}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 export function Feedback({
   phone,
   sessionId,
   initialDescription = '',
+  interactionId,
   autoScreenshot,
   diagnosticsAvailable = true,
   onClose,
@@ -136,10 +175,11 @@ export function Feedback({
   phone: string
   sessionId: string | null
   initialDescription?: string
+  interactionId?: string
   /** 打开弹窗前抓取的当前窗口截图字节; null/缺省 = 没有自动截图 (抓取失败已静默降级)。 */
   autoScreenshot?: Uint8Array | null
   diagnosticsAvailable?: boolean
-  onClose: () => void
+  onClose: () => void | Promise<boolean>
   onRecord?: () => void
 }): React.JSX.Element {
   const { t } = useTranslation('components')
@@ -155,12 +195,17 @@ export function Feedback({
   const [error, setError] = React.useState<
     | { kind: 'limit' }
     | { kind: 'file' | 'total'; name: string }
-    | { kind: 'message'; messageKey: 'feedback.rateLimited' | 'feedback.failed' }
+    | {
+        kind: 'message'
+        messageKey: 'feedback.rateLimited' | 'feedback.failed' | 'feedback.cancelFailed'
+      }
     | { kind: 'raw'; text: string }
     | null
   >(null)
   const [ticket, setTicket] = React.useState('')
   const [partialDiagnostics, setPartialDiagnostics] = React.useState(false)
+  const [unconfirmed, setUnconfirmed] = React.useState(false)
+  const [cancelled, setCancelled] = React.useState(false)
   const errorText = !error
     ? ''
     : error.kind === 'raw'
@@ -175,10 +220,11 @@ export function Feedback({
                 (error.kind === 'file' ? IMAGE_MAX_BYTES : IMAGE_MAX_TOTAL_BYTES) / 1024 / 1024,
             })
   const areaRef = React.useRef<HTMLTextAreaElement>(null)
+  const descriptionId = React.useId()
 
   React.useEffect(() => {
-    areaRef.current?.focus()
-  }, [])
+    if (!interactionId) areaRef.current?.focus()
+  }, [interactionId])
 
   // objectURL 必须在 effect 内创建、并由同一个 effect 自管回收。若用 useMemo 建 URL、
   // 另用 effect cleanup 回收, StrictMode 双挂载与 Fast Refresh 重跑 effect 时会 revoke
@@ -244,6 +290,7 @@ export function Feedback({
 
   const trimmed = description.trim()
   const ready = trimmed.length > 0 && phase === 'editing'
+  const busy = phase === 'submitting' || phase === 'cancelling'
   const hasSession = Boolean(sessionId)
   const traceEnabled = includeLogs && hasSession
 
@@ -256,10 +303,16 @@ export function Feedback({
       includeLogs,
       includeTrace: traceEnabled && includeTrace,
       sessionId,
+      ...(interactionId ? { interactionId } : {}),
       // 自动截图 (若保留) 排首位, 其后是手动附图; 共用同一个 images[] 通道与上限。
       images: mergeFeedbackImages(autoShot, images),
     })
     if (!result.ok) {
+      if (interactionId && result.outcomeUnconfirmed) {
+        setUnconfirmed(true)
+        setPhase('done')
+        return
+      }
       setPhase('editing')
       setError(
         result.rateLimited
@@ -275,250 +328,277 @@ export function Feedback({
     setPhase('done')
   }
 
-  return (
-    <Dialog open onOpenChange={(open) => !open && phase !== 'submitting' && onClose()}>
-      <DialogContent
-        aria-label={t('feedback.title')}
-        className={dialogClassName}
-        data-testid="feedback-dialog"
-        onPaste={(event) => {
-          if (phase !== 'editing' || preview) return
-          const pastedImages = clipboardImageFiles(event.clipboardData.items)
-          if (!pastedImages.length) return
-          event.preventDefault()
-          addImages(pastedImages)
-        }}
-        overlayClassName={scrimClassName}
-        overlayProps={{
-          onClick: () => phase !== 'submitting' && onClose(),
-        }}
-      >
-        <DialogTitle className={titleClassName}>{t('feedback.title')}</DialogTitle>
+  const handleCancel = async (): Promise<void> => {
+    if (phase !== 'editing') return
+    setPhase('cancelling')
+    setError(null)
+    if ((await onClose()) === false) {
+      setPhase('editing')
+      setError({ kind: 'message', messageKey: 'feedback.cancelFailed' })
+      return
+    }
+    setCancelled(true)
+    setPhase('done')
+  }
 
-        {phase === 'done' ? (
-          <div className={doneClassName} data-testid="feedback-done">
-            <p className={doneTitleClassName}>{t('feedback.received')}</p>
-            {partialDiagnostics && (
-              <p
-                className={doneTitleClassName}
-                role="status"
-                data-testid="feedback-partial-diagnostics"
-              >
-                {t('feedback.partialDiagnostics')}
-              </p>
+  return (
+    <FeedbackSurface
+      inline={Boolean(interactionId)}
+      busy={busy}
+      onClose={() => void onClose()}
+      onPaste={(event) => {
+        if (phase !== 'editing' || preview) return
+        const pastedImages = clipboardImageFiles(event.clipboardData.items)
+        if (!pastedImages.length) return
+        event.preventDefault()
+        addImages(pastedImages)
+      }}
+    >
+      {phase === 'done' ? (
+        <div className={doneClassName} data-testid="feedback-done">
+          <p className={doneTitleClassName}>
+            {t(
+              unconfirmed
+                ? 'feedback.unconfirmed'
+                : cancelled
+                  ? 'feedback.cancelled'
+                  : 'feedback.received'
             )}
-            {ticket && (
-              <p className={doneIdClassName}>
-                <FeedbackReceipt ticket={ticket} />
-              </p>
-            )}
+          </p>
+          {partialDiagnostics && (
+            <p
+              className={doneTitleClassName}
+              role="status"
+              data-testid="feedback-partial-diagnostics"
+            >
+              {t('feedback.partialDiagnostics')}
+            </p>
+          )}
+          {ticket && (
+            <p className={doneIdClassName}>
+              <FeedbackReceipt ticket={ticket} />
+            </p>
+          )}
+          {!interactionId && (
             <Button className="self-end" type="button" size="sm" onClick={onClose}>
               {t('feedback.done')}
             </Button>
+          )}
+        </div>
+      ) : (
+        <>
+          <label className={labelClassName} htmlFor={descriptionId}>
+            {t('feedback.question')}
+          </label>
+          <Textarea
+            id={descriptionId}
+            ref={areaRef}
+            className={textareaClassName}
+            data-testid="feedback-description"
+            value={description}
+            maxLength={DESCRIPTION_MAX}
+            placeholder={t('feedback.placeholder')}
+            onChange={(event) => setDescription(event.target.value)}
+            disabled={busy}
+            unstyled
+          />
+          <div className={counterClassName}>
+            {description.length} / {DESCRIPTION_MAX}
           </div>
-        ) : (
-          <>
-            <label className={labelClassName} htmlFor="feedback-description">
-              {t('feedback.question')}
-            </label>
-            <Textarea
-              id="feedback-description"
-              ref={areaRef}
-              className={textareaClassName}
-              data-testid="feedback-description"
-              value={description}
-              maxLength={DESCRIPTION_MAX}
-              placeholder={t('feedback.placeholder')}
-              onChange={(event) => setDescription(event.target.value)}
-              disabled={phase === 'submitting'}
-              unstyled
-            />
-            <div className={counterClassName}>
-              {description.length} / {DESCRIPTION_MAX}
-            </div>
 
-            {autoShot && (
-              <div className={autoShotClassName} data-testid="feedback-auto-screenshot">
+          {autoShot && (
+            <div className={autoShotClassName} data-testid="feedback-auto-screenshot">
+              <Button
+                variant="ghost"
+                size="content"
+                aria-label={t('feedback.preview', { name: t('feedback.autoScreenshot') })}
+                data-testid="feedback-auto-screenshot-preview"
+                onClick={() => setPreview(autoShot)}
+              >
+                <img
+                  src={autoShotUrl ?? undefined}
+                  alt={t('feedback.autoScreenshot')}
+                  className={autoShotThumbClassName}
+                  data-testid="feedback-auto-screenshot-thumb"
+                />
+              </Button>
+              <span className={autoShotTextClassName}>
+                <strong className={checkTitleClassName}>{t('feedback.autoScreenshot')}</strong>
+                <em className={checkDescriptionClassName}>
+                  {t('feedback.autoScreenshotDescription')}
+                </em>
+              </span>
+              <Button
+                type="button"
+                aria-label={t('feedback.autoScreenshotRemove')}
+                onClick={() => setAutoShot(null)}
+                disabled={busy}
+                className={chipRemoveClassName}
+                data-testid="feedback-auto-screenshot-remove"
+                unstyled
+              >
+                <Icon name="close" size={12} color="var(--legacy-text-3)" />
+              </Button>
+            </div>
+          )}
+
+          <div className={imagesClassName}>
+            {images.map((file, index) => (
+              <span key={`${file.name}-${index}`} className={chipClassName}>
                 <Button
                   variant="ghost"
-                  size="content"
-                  aria-label={t('feedback.preview', { name: t('feedback.autoScreenshot') })}
-                  data-testid="feedback-auto-screenshot-preview"
-                  onClick={() => setPreview(autoShot)}
+                  size="xs"
+                  className="min-w-0"
+                  aria-label={t('feedback.preview', { name: file.name })}
+                  data-testid="feedback-image-preview"
+                  onClick={() => setPreview(file)}
                 >
-                  <img
-                    src={autoShotUrl ?? undefined}
-                    alt={t('feedback.autoScreenshot')}
-                    className={autoShotThumbClassName}
-                    data-testid="feedback-auto-screenshot-thumb"
-                  />
+                  <span className="truncate">{file.name}</span>
                 </Button>
-                <span className={autoShotTextClassName}>
-                  <strong className={checkTitleClassName}>{t('feedback.autoScreenshot')}</strong>
-                  <em className={checkDescriptionClassName}>
-                    {t('feedback.autoScreenshotDescription')}
-                  </em>
-                </span>
                 <Button
                   type="button"
-                  aria-label={t('feedback.autoScreenshotRemove')}
-                  onClick={() => setAutoShot(null)}
-                  disabled={phase === 'submitting'}
+                  aria-label={t('feedback.remove', { name: file.name })}
+                  onClick={() => removeImage(index)}
+                  disabled={busy}
                   className={chipRemoveClassName}
-                  data-testid="feedback-auto-screenshot-remove"
                   unstyled
                 >
                   <Icon name="close" size={12} color="var(--legacy-text-3)" />
                 </Button>
-              </div>
-            )}
-
-            <div className={imagesClassName}>
-              {images.map((file, index) => (
-                <span key={`${file.name}-${index}`} className={chipClassName}>
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    className="min-w-0"
-                    aria-label={t('feedback.preview', { name: file.name })}
-                    data-testid="feedback-image-preview"
-                    onClick={() => setPreview(file)}
-                  >
-                    <span className="truncate">{file.name}</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    aria-label={t('feedback.remove', { name: file.name })}
-                    onClick={() => removeImage(index)}
-                    disabled={phase === 'submitting'}
-                    className={chipRemoveClassName}
-                    unstyled
-                  >
-                    <Icon name="close" size={12} color="var(--legacy-text-3)" />
-                  </Button>
-                </span>
-              ))}
-              {feedbackImageRoom(images.length, autoShot !== null, FEEDBACK_MAX_IMAGES) > 0 && (
-                <label className={attachClassName}>
-                  <Icon name="plus" size={13} color="var(--legacy-text-2)" />
-                  {t('feedback.attach')}
-                  <input
-                    type="file"
-                    accept={IMAGE_ACCEPT}
-                    multiple
-                    hidden
-                    data-testid="feedback-images"
-                    disabled={phase === 'submitting'}
-                    onChange={(event) => {
-                      addImages(event.target.files)
-                      event.target.value = ''
-                    }}
-                  />
-                </label>
-              )}
-            </div>
-
-            <div className={consentClassName} hidden={!diagnosticsAvailable}>
-              <Checkbox
-                align="first-line"
-                checked={includeLogs}
-                data-testid="feedback-include-logs"
-                disabled={phase === 'submitting'}
-                aria-label={t('feedback.logs')}
-                onCheckedChange={setIncludeLogs}
-              >
-                <span className={checkTextClassName}>
-                  <strong className={checkTitleClassName}>{t('feedback.logs')}</strong>
-                  <em className={checkDescriptionClassName}>{t('feedback.logsDescription')}</em>
-                </span>
-              </Checkbox>
-              <Checkbox
-                align="first-line"
-                checked={traceEnabled && includeTrace}
-                data-testid="feedback-include-trace"
-                disabled={!traceEnabled || phase === 'submitting'}
-                aria-label={t('feedback.trace')}
-                onCheckedChange={setIncludeTrace}
-              >
-                <span className={checkTextClassName}>
-                  <strong className={checkTitleClassName}>{t('feedback.trace')}</strong>
-                  <em className={checkDescriptionClassName}>
-                    {hasSession ? t('feedback.traceDescription') : t('feedback.noSession')}
-                  </em>
-                </span>
-              </Checkbox>
-            </div>
-
-            {error && (
-              <div className={errorClassName} role="alert" data-testid="feedback-error">
-                {errorText}
-              </div>
-            )}
-
-            <div className={actionsClassName}>
-              <span className={contactClassName}>
-                {phone ? t('feedback.contact', { phone: maskPhone(phone) }) : ''}
               </span>
-              <div className="flex shrink-0 items-center gap-[var(--space-2)]">
-                {onRecord && (
-                  <Tooltip
-                    content={
-                      window.scholarseed?.platform === 'darwin'
-                        ? FEEDBACK_SHORTCUT.macLabel
-                        : FEEDBACK_SHORTCUT.otherLabel
-                    }
-                  >
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      data-testid="feedback-record"
-                      disabled={phase !== 'editing'}
-                      onClick={onRecord}
-                    >
-                      {t('feedback.record')}
-                    </Button>
-                  </Tooltip>
-                )}
+            ))}
+            {feedbackImageRoom(images.length, autoShot !== null, FEEDBACK_MAX_IMAGES) > 0 && (
+              <label className={attachClassName}>
+                <Icon name="plus" size={13} color="var(--legacy-text-2)" />
+                {t('feedback.attach')}
+                <input
+                  type="file"
+                  accept={IMAGE_ACCEPT}
+                  multiple
+                  hidden
+                  data-testid="feedback-images"
+                  disabled={busy}
+                  onChange={(event) => {
+                    addImages(event.target.files)
+                    event.target.value = ''
+                  }}
+                />
+              </label>
+            )}
+          </div>
+
+          <div className={consentClassName} hidden={!diagnosticsAvailable}>
+            <Checkbox
+              align="first-line"
+              checked={includeLogs}
+              data-testid="feedback-include-logs"
+              disabled={busy}
+              aria-label={t('feedback.logs')}
+              onCheckedChange={setIncludeLogs}
+            >
+              <span className={checkTextClassName}>
+                <strong className={checkTitleClassName}>{t('feedback.logs')}</strong>
+                <em className={checkDescriptionClassName}>{t('feedback.logsDescription')}</em>
+              </span>
+            </Checkbox>
+            <Checkbox
+              align="first-line"
+              checked={traceEnabled && includeTrace}
+              data-testid="feedback-include-trace"
+              disabled={!traceEnabled || busy}
+              aria-label={t('feedback.trace')}
+              onCheckedChange={setIncludeTrace}
+            >
+              <span className={checkTextClassName}>
+                <strong className={checkTitleClassName}>{t('feedback.trace')}</strong>
+                <em className={checkDescriptionClassName}>
+                  {hasSession ? t('feedback.traceDescription') : t('feedback.noSession')}
+                </em>
+              </span>
+            </Checkbox>
+          </div>
+
+          {error && (
+            <div className={errorClassName} role="alert" data-testid="feedback-error">
+              {errorText}
+            </div>
+          )}
+
+          <div className={actionsClassName}>
+            <span className={contactClassName}>
+              {phone ? t('feedback.contact', { phone: maskPhone(phone) }) : ''}
+            </span>
+            <div className="flex shrink-0 items-center gap-[var(--space-2)]">
+              {interactionId && (
                 <Button
                   type="button"
+                  variant="secondary"
                   size="sm"
-                  data-testid="feedback-submit"
-                  disabled={!ready}
-                  onClick={() => void handleSubmit()}
+                  data-testid="feedback-cancel"
+                  disabled={busy}
+                  onClick={() => void handleCancel()}
                 >
-                  {t(phase === 'submitting' ? 'feedback.submitting' : 'feedback.submit')}
+                  {t('feedback.cancel')}
                 </Button>
-              </div>
+              )}
+              {onRecord && (
+                <Tooltip
+                  content={
+                    window.scholarseed?.platform === 'darwin'
+                      ? FEEDBACK_SHORTCUT.macLabel
+                      : FEEDBACK_SHORTCUT.otherLabel
+                  }
+                >
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    data-testid="feedback-record"
+                    disabled={phase !== 'editing'}
+                    onClick={onRecord}
+                  >
+                    {t('feedback.record')}
+                  </Button>
+                </Tooltip>
+              )}
+              <Button
+                type="button"
+                size="sm"
+                data-testid="feedback-submit"
+                disabled={!ready}
+                onClick={() => void handleSubmit()}
+              >
+                {t(phase === 'submitting' ? 'feedback.submitting' : 'feedback.submit')}
+              </Button>
             </div>
-          </>
-        )}
-        <Dialog open={preview !== null} onOpenChange={(open) => !open && setPreview(null)}>
-          <DialogPortal>
-            <DialogContent
-              aria-label={t('feedback.preview', { name: previewName })}
-              data-testid="feedback-preview-dialog"
-              className="!z-[var(--z-dialog-nested)] !flex h-[var(--image-preview-height)] !w-[var(--image-preview-width)] flex-col"
-              overlayClassName="!z-[var(--z-dialog-nested-overlay)]"
-              overlayProps={{ onClick: () => setPreview(null) }}
-            >
-              <DialogTitle className="shrink-0 break-all pr-[var(--space-8)]">
-                {previewName}
-              </DialogTitle>
-              {previewFailed ? (
-                <p role="alert">{t('feedback.previewFailed')}</p>
-              ) : previewUrl ? (
-                <img
-                  src={previewUrl}
-                  alt={previewName}
-                  className="min-h-0 w-full flex-1 object-contain"
-                  data-testid="feedback-preview-image"
-                  onError={() => setPreviewFailed(true)}
-                />
-              ) : null}
-            </DialogContent>
-          </DialogPortal>
-        </Dialog>
-      </DialogContent>
-    </Dialog>
+          </div>
+        </>
+      )}
+      <Dialog open={preview !== null} onOpenChange={(open) => !open && setPreview(null)}>
+        <DialogPortal>
+          <DialogContent
+            aria-label={t('feedback.preview', { name: previewName })}
+            data-testid="feedback-preview-dialog"
+            className="!z-[var(--z-dialog-nested)] !flex h-[var(--image-preview-height)] !w-[var(--image-preview-width)] flex-col"
+            overlayClassName="!z-[var(--z-dialog-nested-overlay)]"
+            overlayProps={{ onClick: () => setPreview(null) }}
+          >
+            <DialogTitle className="shrink-0 break-all pr-[var(--space-8)]">
+              {previewName}
+            </DialogTitle>
+            {previewFailed ? (
+              <p role="alert">{t('feedback.previewFailed')}</p>
+            ) : previewUrl ? (
+              <img
+                src={previewUrl}
+                alt={previewName}
+                className="min-h-0 w-full flex-1 object-contain"
+                data-testid="feedback-preview-image"
+                onError={() => setPreviewFailed(true)}
+              />
+            ) : null}
+          </DialogContent>
+        </DialogPortal>
+      </Dialog>
+    </FeedbackSurface>
   )
 }

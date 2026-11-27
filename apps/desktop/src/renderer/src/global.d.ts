@@ -101,6 +101,7 @@ declare global {
     onStartup?: (callback: (snapshot: StartupSnapshot) => void) => () => void
     retryStartup?: () => Promise<boolean>
     getApiBase: () => string
+    remoteServeWorkspace?: boolean
     platform: string
     systemVersion: string
     fullscreen?: boolean

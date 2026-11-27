@@ -325,7 +325,7 @@ interface BrowserFixture {
   downloadItem(url: string, onSave: () => void): Electron.DownloadItem
   createSearchGrants: typeof createBrowserReadGrants
   createDownloadTransport(
-    options: Omit<Parameters<typeof createDownloadBrowserTransport>[0], 'handoff' | 'claimPool'>
+    options: Omit<Parameters<typeof createDownloadBrowserTransport>[0], 'handoff'>
   ): Promise<DownloadBrowserTransport>
   downloadTransport?: DownloadBrowserTransport
   finishDownload(popup?: boolean): Promise<void>
@@ -2572,7 +2572,7 @@ async function launchRegistryProbe(
     import { promises as dns } from 'node:dns'
     import { createBrowserRegistry } from './src/main/browser.ts'
     import { createDownloadBrowserTransport } from './src/main/paperdownload.ts'
-    import { acquireDownloadPool, acquireFileHandoff } from './src/main/writer.ts'
+    import { acquireFileHandoff } from './src/main/writer.ts'
     import { createBrowserReadGrants } from './src/main/grant.ts'
     import { selectStorage, publishStorage } from './src/main/storage.ts'
     app.setPath('userData', ${JSON.stringify(join(temporary, 'profile'))})
@@ -2600,7 +2600,6 @@ async function launchRegistryProbe(
     globalThis.createSearchGrants = createBrowserReadGrants
     globalThis.createDownloadTransport = options => createDownloadBrowserTransport({
       ...options,
-      claimPool: () => acquireDownloadPool(require('./lease.node'), ${JSON.stringify(join(temporary, 'coordination'))}, ${JSON.stringify(join(temporary, 'pool'))}),
       handoff: (source, destination) => acquireFileHandoff(require('./lease.node'), ${JSON.stringify(join(temporary, 'coordination'))}, source, destination),
     })
     globalThis.finishDownload = async (popup = false) => {
