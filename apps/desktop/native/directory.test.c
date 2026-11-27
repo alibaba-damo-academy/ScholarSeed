@@ -103,8 +103,12 @@ static bool identity_rejected(int fd, const struct stat *info, const char *expec
 
 static bool persistent_identity_contract(void) {
   int fd = open(".", O_RDONLY | O_DIRECTORY);
+  if (fd < 0) return false;
   struct stat info;
-  if (fd < 0 || fstat(fd, &info)) return false;
+  if (fstat(fd, &info)) {
+    close(fd);
+    return false;
+  }
   struct directory_error error = {0};
   char identity[IDENTITY_BYTES];
   bool valid = persistent_file_identity(fd, &info, identity, &error);
