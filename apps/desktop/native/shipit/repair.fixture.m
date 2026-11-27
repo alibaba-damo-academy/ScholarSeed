@@ -23,6 +23,12 @@
 @end
 @implementation SSFixtureInteractiveSuccessor
 + (BOOL)ss_commitPrimary:(NSDictionary *)binding admit:(BOOL (^)(void))admit error:(NSError **)error {
+  NSString *candidate = binding[@"candidate"];
+  if ([candidate isEqual:@"disk-full-before-admission"] || [candidate isEqual:@"disk-full-after-admission"]) {
+    if ([candidate isEqual:@"disk-full-after-admission"] && !admit()) return NO;
+    if (error) *error = [NSError errorWithDomain:NSPOSIXErrorDomain code:ENOSPC userInfo:nil];
+    return NO;
+  }
   return admit();
 }
 - (BOOL)ss_commitSuccessor:(NSDictionary *)binding admit:(BOOL (^)(void))admit error:(NSError **)error {

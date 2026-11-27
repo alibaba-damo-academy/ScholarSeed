@@ -154,8 +154,9 @@ export function activationCommitGuard(
 }
 
 interface ActivationConflictEvidence extends ErrorOptions {
-  assertCurrent?: () => void
+  isCurrent?: () => boolean
   recorded?: boolean
+  policyChanged?: boolean
 }
 
 export class ActivationCandidateChanged extends Error {
@@ -164,6 +165,12 @@ export class ActivationCandidateChanged extends Error {
   constructor(message: string, evidence?: ActivationConflictEvidence) {
     super(message, evidence)
     this.evidence = evidence
+  }
+}
+
+export class ActivationPolicyChanged extends ActivationCandidateChanged {
+  constructor() {
+    super('Preview policy changed before activation', { policyChanged: true })
   }
 }
 

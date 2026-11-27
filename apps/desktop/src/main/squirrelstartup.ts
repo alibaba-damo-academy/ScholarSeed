@@ -29,6 +29,7 @@ import {
   type SquirrelNativeCapture,
   type SquirrelPreparedCapture,
   type SquirrelPrivilegedPreparation,
+  type SquirrelPrivilegedProbe,
 } from './squirrel.ts'
 import { BUILD_NUMBER_PATTERN, isNewerRelease } from './version.ts'
 import { classifyMacosTrust, parseCodesignIdentity } from './codesign.ts'
@@ -780,7 +781,7 @@ export async function bindSquirrelRequest(
   applicationSupport?: string,
   verifySource?: SquirrelSourceVerifier,
   privileged?: {
-    probe(configuration: string): boolean
+    probe: SquirrelPrivilegedProbe
     retain(check: SquirrelPrivilegedPreparation): void
   }
 ): Promise<SquirrelNativeRequest> {
@@ -890,9 +891,11 @@ export async function bindSquirrelRequest(
         // The acknowledgement binds this helper's original request. Only its live
         // observation can establish the current state of the inaccessible private copy.
         privileged.retain(() => {
-          let live = false
+          let live: boolean | undefined
           try {
-            live = privileged.probe(configuration) === true
+            const result = privileged.probe(configuration)
+            if (result === true) live = true
+            else if (result === 'invalid') live = false
           } catch {
             // The native query could not establish readiness on this attempt.
           }
@@ -903,7 +906,7 @@ export async function bindSquirrelRequest(
               !scopeUnchanged()
             )
               return false
-            return live || undefined
+            return live
           } catch {
             return false
           }

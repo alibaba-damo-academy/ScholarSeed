@@ -22,6 +22,7 @@ import { PreferenceQuiescence } from '../quiescence.ts'
 import {
   ActivationCandidateChanged,
   ActivationExpired,
+  ActivationPolicyChanged,
   commitWithActivation,
   type HandoffAdmission,
   type HandoffAuthorization,
@@ -197,7 +198,7 @@ test('macOS restart rechecks a retained candidate without claiming a changed or 
       assert.equal(snapshot.phase, outcome === 'retry' ? 'ready' : 'failed')
       assert.equal(
         snapshot.errorFallback,
-        outcome === 'retry' ? undefined : 'activation_recovery_required'
+        outcome === 'retry' ? undefined : 'preparation_restart_required'
       )
       assert.equal(snapshot.candidate, selected)
       assert.deepEqual(events, ['timer', 'timer', 'online', 'online'])
@@ -318,6 +319,7 @@ for (const outcome of [
   'missing-receipt',
   'probe-unavailable',
   'storage-exhausted',
+  'private-copy-changed',
   'candidate-replaced',
   'candidate-rejected',
 ] as const) {
@@ -327,7 +329,10 @@ for (const outcome of [
     let current = true
     let ready = false
     const manual =
-      outcome === 'manual-ready' || outcome === 'manual-blocked' || outcome === 'storage-exhausted'
+      outcome === 'manual-ready' ||
+      outcome === 'manual-blocked' ||
+      outcome === 'storage-exhausted' ||
+      outcome === 'private-copy-changed'
     let staged = 0
     const events: { event: string; result?: string; updateId: string }[] = []
     let rechecks = 0
@@ -392,6 +397,8 @@ for (const outcome of [
           request = { id, allowInteraction }
           nativeStarted()
           await nativeGate
+          if (outcome === 'private-copy-changed')
+            return { ok: false, errorFallback: 'preparation_restart_required' }
           if (outcome === 'storage-exhausted')
             return { ok: false, errorFallback: 'storage_exhausted' }
           return { ok: true }
@@ -400,7 +407,8 @@ for (const outcome of [
           outcome === 'probe-unavailable' ? 'probe-unavailable' : ready ? 'ready' : 'invalid',
         macHandoffCommitted: () => false,
         macPreparationReady: () => ready,
-        macPreparationRecoveryPending: () => false,
+        macPreparationRecoveryPending: () =>
+          request !== undefined && outcome === 'private-copy-changed',
       },
     })
     const pending = worker({
@@ -446,11 +454,16 @@ for (const outcome of [
       phases.includes('failed'),
       outcome === 'missing-receipt' ||
         outcome === 'storage-exhausted' ||
-        outcome === 'probe-unavailable'
+        outcome === 'probe-unavailable' ||
+        outcome === 'private-copy-changed'
     )
     if (outcome === 'probe-unavailable') {
       assert.equal(snapshots.at(-1)?.candidate, release)
       assert.equal(snapshots.at(-1)?.errorFallback, 'preparation_probe_unavailable')
+    }
+    if (outcome === 'private-copy-changed') {
+      assert.equal(snapshots.at(-1)?.errorOrigin, 'preparation')
+      assert.equal(snapshots.at(-1)?.errorFallback, 'preparation_restart_required')
     }
     if (outcome === 'storage-exhausted') {
       assert.equal(snapshots.at(-1)?.errorOrigin, 'preparation')
@@ -948,6 +961,8 @@ for (const failure of [
   'lost-prepare-update',
   'authorization',
   'candidate-conflict',
+  'conflict-superseded',
+  'guard-policy-changed',
   'conflict-recovery',
   'conflict-revocation',
   'drain',
@@ -1136,11 +1151,16 @@ for (const failure of [
           if (failure === 'cancel-authorizing')
             (context.updateInstallAbort as AbortController | null)?.abort()
           if (failure === 'backend-raced') context.backend = { stopping: false, port: 1234 }
+          if (failure === 'conflict-superseded')
+            throw new ActivationCandidateChanged('old policy refused', {
+              isCurrent: () => !events.includes('close'),
+            })
           if (failure.startsWith('conflict-') || failure === 'candidate-conflict')
             throw new ActivationCandidateChanged('changed')
           if (failure === 'authorization') throw new Error('withdrawn')
           return () => {
             events.push('grant-check')
+            if (failure === 'guard-policy-changed') throw new ActivationPolicyChanged()
             if (failure === 'grant-expired' && events.includes('uac-authorized'))
               throw new ActivationExpired()
           }
@@ -1189,6 +1209,25 @@ for (const failure of [
       pushLog: () => {},
       app: { getVersion: () => '0.2.0', quit: () => events.push('quit') },
     }
+    if (failure === 'conflict-superseded' || failure === 'guard-policy-changed') {
+      const disk = runInNewContext(
+        updaterFunctions(['discardRejectedUpdate', 'persistRejectedUpdate']) +
+          '\ndiscardRejectedUpdate',
+        {
+          exports: {},
+          retryUpdate,
+          rejectedUpdatePath: () => 'rejected.json',
+          withRejectedRecordLock: (_path: string, inspect: () => void) => {
+            assert.equal(failure, 'conflict-superseded')
+            events.push('policy-recheck')
+            inspect()
+          },
+          writeRejectedUpdates: () => assert.fail('superseded refusal must not be written'),
+          logUpdateEvent: () => assert.fail('superseded refusal must not report revocation'),
+        }
+      )
+      context.updater.discardRejectedUpdate = disk
+    }
     runInNewContext(windowsHandoff, context)
     const result = await runInNewContext('installWindowsPreparedUpdate()', context)
     assert.equal(result.ok, failure === 'none')
@@ -1217,6 +1256,8 @@ for (const failure of [
       [
         'authorization',
         'candidate-conflict',
+        'conflict-superseded',
+        'guard-policy-changed',
         'conflict-recovery',
         'conflict-revocation',
         'lost-prepare-update',
@@ -1321,12 +1362,22 @@ for (const failure of [
         assert.notEqual(startupState.snapshot().phase, STARTUP_PHASE.ready)
       assert.equal(events.includes('release'), false)
       assert.equal(events.includes('preferences-resume'), false)
-    } else if (failure === 'candidate-conflict') {
+    } else if (
+      ['candidate-conflict', 'conflict-superseded', 'guard-policy-changed'].includes(failure)
+    ) {
       assert.equal(result.errorFallback, 'activation_candidate_changed')
       assert.equal(snapshot.phase, 'failed')
       assert.equal(snapshot.candidate, undefined)
       assert.equal(context.windowsPrepared, null)
-      assert.ok(events.indexOf('revoke') < events.indexOf('restart-runtime'))
+      if (failure === 'guard-policy-changed') {
+        assert.ok(events.includes('grant-check'))
+        assert.equal(events.includes('policy-recheck'), false)
+      } else {
+        const disposition = failure === 'candidate-conflict' ? 'revoke' : 'policy-recheck'
+        assert.ok(events.indexOf(disposition) > events.indexOf('close'))
+        assert.ok(events.indexOf(disposition) < events.indexOf('restart-runtime'))
+      }
+      assert.equal(context.windowsUpdateMaintenanceActive, false)
       assert.ok(events.indexOf('close') < events.indexOf('reset'))
       assert.ok(events.indexOf('reset') < events.indexOf('fresh-check'))
       assert.equal(events.includes('apply'), true)
@@ -1507,7 +1558,7 @@ for (const failure of [
         macHandoffReady: () => !(failure === 'grant-conflict-submitted' && rejected),
         macPreparationReady: () => !rejected && readiness === 'ready',
         macRestartReadiness: () => (rejected && readiness === 'ready' ? 'ineligible' : readiness),
-        macHandoffRetryable: () => false,
+        macHandoffFailure: () => 'activation_recovery_required',
         readReadyState: () => ({ meta: selected }),
         quitMacUpdate: async (_log: unknown, beforeCommit: () => void) => {
           beforeCommit()
@@ -1589,18 +1640,19 @@ for (const failure of [
       let grants = 0
       const native = runInNewContext(
         updaterFunctions([
-          'macHandoffRetryable',
+          'macHandoffFailure',
           'macPreparationReady',
           'macArchiveReady',
           'macNativePreparationProof',
           'macRestartReadiness',
           'quitMacUpdate',
-        ]) + '\n({ macHandoffRetryable, quitMacUpdate })',
+        ]) + '\n({ macHandoffFailure, quitMacUpdate })',
         {
           exports: {},
           AbortController,
           ActivationExpired,
           ActivationCandidateChanged,
+          ActivationPolicyChanged,
           macHandoffReady: () => true,
           preparedIdentity,
           retryUpdate,
@@ -1678,7 +1730,7 @@ for (const failure of [
         assert.equal(snapshot.candidate, undefined)
         assert.equal(events.includes('fresh-check'), true)
       } else if (failure === 'grant-identity-changed') {
-        assert.equal(snapshot.errorFallback, 'activation_recovery_required')
+        assert.equal(snapshot.errorFallback, 'preparation_restart_required')
         assert.equal(events.includes('arm-probe'), false)
       } else {
         assert.equal(snapshot.errorFallback, 'preparation_probe_unavailable')

@@ -118,7 +118,9 @@ to the selected ShipIt state file. Squirrel matches the original ungranted
 request and readiness receipt inside the file coordinator. It stages and flushes
 the new state in the same directory with the existing permissions. Desktop rechecks
 the prepared copy, shared preview selection, rejection history and grant
-expiry while holding the rejection and handoff locks. Squirrel publishes the
+expiry while holding the rejection and handoff locks. If staging the grant runs out
+of space before admission, the same downloaded request can be retried after the
+user frees space. Squirrel publishes the
 authorized request by atomic rename before Desktop closes any windows. A temporary privileged
 probe failure before shutdown keeps the existing request available for a
 manual or scheduled recheck. Restart requires a fresh confirmation.
@@ -129,8 +131,14 @@ Desktop pins that receipt and checks the running helper before publishing
 readiness, retrying or handing off. The helper verifies its original private
 copy and returns a response bound to the request, both apps, and the receipt's
 digest of the private directory and bundle identities. A restarted helper reuses the
-original receipt inode only for those same identities. A missing or replaced
-copy requires a fresh preparation. Endpoint setup failures publish the bound
+original receipt inode only for those same identities. A live helper returns a distinct, scope-bound denial for a missing or replaced
+copy. A timeout, an unreachable helper, or a legacy helper's silence keeps the
+original request pending. On a denial, Desktop asks the user to quit normally
+and reopen. At normal exit, the helper can publish a terminal receipt for a
+missing copy only under its original parent, with the original ungranted state,
+unchanged source and target, and empty rollback state. Desktop checks that
+receipt and helper exit before preparing again. A substituted copy remains
+blocked for native recovery. Endpoint setup failures publish the bound
 error through the preparation journal. The client
 checks the helper's kernel-reported UID. Only ShipIt selects the candidate,
 and installation requires a separate online grant. Squirrel waits

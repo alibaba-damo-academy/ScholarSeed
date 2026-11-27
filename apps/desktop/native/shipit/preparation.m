@@ -42,6 +42,7 @@ static const NSUInteger SSPreparationPublicationFields = 8;
 static int SSPreparationFD = -1, SSPreparationLockFD = -1;
 static NSMutableDictionary *SSPreparationRecord;
 static NSMutableDictionary *SSPreparationOwnershipRecord;
+static NSDictionary *SSPreparationWitnessState;
 static BOOL SSPreparationReadOnly;
 static NSDictionary *SSPreparationObservation;
 static NSString *SSPreparationObservedDirectory;
@@ -309,6 +310,7 @@ BOOL SSPreparationCloseChecked(NSError **error) {
     }
     SSPreparationRecord = nil;
     SSPreparationOwnershipRecord = nil;
+    SSPreparationWitnessState = nil;
     SSPreparationReadOnly = NO;
     SSPreparationObservation = nil;
     SSPreparationObservedDirectory = nil;
@@ -944,7 +946,18 @@ BOOL SSPreparationValidate(NSURL *sourceURL, NSURL *targetURL, NSDictionary *bin
     return Fail(error, ESTALE);
 }
 NSString *const SSPreparationWitnessDirectory = @"/private/var/db/scholarseed-shipit";
-static dispatch_block_t PublishWitness(NSURL *source, NSURL *target, NSDictionary *binding, NSURL *candidate, NSString *socketDirectory, NSError **error) {
+// Only a concrete path or identity change can invalidate a user's preparation.
+static SSPreparationProof WitnessLookupFailure(int code) {
+    switch (code) {
+        case ENOENT: case ENOTDIR: case ELOOP: case ESTALE: case EINVAL:
+            return SSPreparationProofInvalid;
+        default: return SSPreparationProofUnavailable;
+    }
+}
+static NSDictionary *WatchFailureState(NSURL *source, NSURL *target, NSDictionary *binding);
+static dispatch_block_t PublishWitness(NSURL *source, NSURL *target, NSDictionary *binding, NSURL *candidate,
+    NSString *socketDirectory, NSDictionary *original, NSError **error) {
+    if (!original) { Fail(error, ESTALE); return nil; }
     if (!SSBindingValid(binding)) { Fail(error, EINVAL); return nil; }
     if (!SSPreparationValidate(source, target, binding, candidate, error)) return nil;
     NSDictionary *record = [SSPreparationRecord copy];
@@ -955,18 +968,27 @@ static dispatch_block_t PublishWitness(NSURL *source, NSURL *target, NSDictionar
     if (!bytes) return nil;
     NSString *preparation = SSObservationDigest(bytes);
     NSDictionary *scope = @{@"binding":binding, @"source":src, @"target":dst, @"preparation":preparation};
-    dispatch_block_t stop = SSWitnessServe(socketDirectory, scope, [src[@"parent"][@"uid"] unsignedIntValue], ^BOOL{
+    dispatch_block_t stop = SSWitnessServe(socketDirectory, scope, [src[@"parent"][@"uid"] unsignedIntValue], ^SSPreparationProof{
         for (NSString *key in captures) {
             NSDictionary *expected = captures[key];
-            if (![expected isEqual:Capture(expected[@"path"], ![key isEqual:@"directory"])]) return NO;
+            NSDictionary *actual = Capture(expected[@"path"], ![key isEqual:@"directory"]);
+            if (!actual) return WitnessLookupFailure(errno);
+            if (![expected isEqual:actual]) return SSPreparationProofInvalid;
         }
         int directory = OpenDirectory(record[@"directory"][@"path"]);
-        if (directory < 0) return NO;
+        if (directory < 0) return WitnessLookupFailure(errno);
         struct stat info;
-        BOOL private = fstat(directory, &info) == 0 && [Identity(info) isEqual:record[@"directory"][@"item"]] &&
-            info.st_uid == geteuid() && !(info.st_mode & (S_IRWXG | S_IRWXO));
-        return close(directory) == 0 && private;
+        SSPreparationProof proof = SSPreparationProofUnavailable;
+        if (fstat(directory, &info) == 0) {
+            BOOL private = [Identity(info) isEqual:record[@"directory"][@"item"]] &&
+                info.st_uid == geteuid() && !(info.st_mode & (S_IRWXG | S_IRWXO));
+            proof = private ? SSPreparationProofReady : SSPreparationProofInvalid;
+        }
+        return close(directory) == 0 ? proof : SSPreparationProofUnavailable;
     }, error);
+    if (stop && ![original isEqual:WatchFailureState(source, target, binding)]) {
+        stop(); Fail(error, ESTALE); return nil;
+    }
     if (stop && !SSReadinessPublishWitness(source, target, binding, preparation, error)) { stop(); return nil; }
     return stop;
 }
@@ -1006,13 +1028,14 @@ static NSDictionary *WatchFailureState(NSURL *source, NSURL *target, NSDictionar
 static BOOL RecordFailure(NSURL *source, NSURL *target, NSDictionary *binding, NSInteger code, NSDictionary *ownerState, NSError **error);
 dispatch_block_t SSPreparationWatch(NSURL *source, NSURL *target, NSDictionary *binding, NSURL *candidate, NSString *socketDirectory, NSError **error) {
     NSError *failure = nil;
-    dispatch_block_t stop = PublishWitness(source, target, binding, candidate, socketDirectory, &failure);
-    if (stop) return stop;
+    NSDictionary *original = WatchFailureState(source, target, binding);
+    dispatch_block_t stop = PublishWitness(source, target, binding, candidate, socketDirectory, original, &failure);
+    if (stop) { SSPreparationWitnessState = original; return stop; }
     // Squirrel waits for a bound result. Persist failure before notification so an
     // interruption can finish publishing it through ordinary ShipIt recovery.
     NSInteger code = failure.code ?: EIO;
     NSError *terminalError = nil;
-    NSDictionary *state = code != ECANCELED ? WatchFailureState(source, target, binding) : nil;
+    NSDictionary *state = code != ECANCELED && [original isEqual:WatchFailureState(source, target, binding)] ? original : nil;
     if (!RecordFailure(source, target, binding, code, state, &terminalError) ||
         !SSPreparationFinishFailure(source, target, binding, NO, nil, nil, &terminalError)) {
         NSError *publicationError = nil;
@@ -1022,7 +1045,7 @@ dispatch_block_t SSPreparationWatch(NSURL *source, NSURL *target, NSDictionary *
     if (error) *error = failure ?: [NSError errorWithDomain:NSPOSIXErrorDomain code:code userInfo:nil];
     return nil;
 }
-BOOL SSPreparationPrivilegedReady(NSDictionary *scope) {
+SSPreparationProof SSPreparationPrivilegedProof(NSDictionary *scope) {
     return SSWitnessQuery(SSPreparationWitnessDirectory, scope, 0);
 }
 BOOL SSPreparationFileSecurityMatches(CFFileSecurityRef security) {
@@ -1486,12 +1509,20 @@ NSDictionary *SSPreparationRetrySnapshot(NSURL *source, NSURL *target, NSDiction
     NSURL *state, SSPreparationActivity (^activity)(void), NSError **error) {
     return FailureSnapshot(source, target, binding, state, activity, YES, error);
 }
+// A waiting helper may finish an ungranted request whose private copy is
+// provably absent under its recorded parent. A substituted object or a missing
+// parent remains owned. Never inspect or delete a replacement at the old path.
+static BOOL MissingWitnessCopy(NSURL *source, NSURL *target, NSDictionary *binding, NSDictionary *state) {
+    return state && MissingPreparation(SSPreparationRecord, source, target, NO) &&
+        [state isEqual:WatchFailureState(source, target, binding)];
+}
 static BOOL RecordFailure(NSURL *source, NSURL *actualTarget, NSDictionary *binding, NSInteger code, NSDictionary *ownerState, NSError **error) {
     if (SSPreparationCloseUncertain) return Fail(error, SSPreparationUncertaintyCode());
     if (SSPreparationReadOnly) return Fail(error, EROFS);
     if (SSPreparationRecord[@"failure"]) return Fail(error, EALREADY);
     if (![(binding ?: @{}) isEqual:(SSPreparationRecord[@"binding"] ?: @{})]) return Fail(error, ESTALE);
-    if (!FailureTrusted(source, error) || !actualTarget.isFileURL) return NO;
+    BOOL missing = code == ENOENT && MissingWitnessCopy(source, actualTarget, binding, ownerState);
+    if ((!missing && !FailureTrusted(source, error)) || !actualTarget.isFileURL) return NO;
     NSDictionary *expected = SSPreparationRecord[@"target"], *actual = Capture(actualTarget.path, YES);
     if (!actual || ![actual[@"parent"] isEqual:expected[@"parent"]] ||
         ![actual[@"item"] isEqual:expected[@"item"]] || ![actual[@"contents"] isEqual:expected[@"contents"]] ||
@@ -1499,8 +1530,8 @@ static BOOL RecordFailure(NSURL *source, NSURL *actualTarget, NSDictionary *bind
     id previous = SSPreparationRecord[@"failure"];
     id previousOwnership = SSPreparationRecord[@"ownership"];
     NSDictionary *previousCandidate = SSPreparationRecord[@"candidate"];
-    NSDictionary *candidate = Capture(previousCandidate[@"path"], YES);
-    if (!CandidateOwnershipMatches(previousCandidate, candidate)) return Fail(error, ESTALE);
+    NSDictionary *candidate = missing ? previousCandidate : Capture(previousCandidate[@"path"], YES);
+    if (!missing && !CandidateOwnershipMatches(previousCandidate, candidate)) return Fail(error, ESTALE);
     // A failed signature/permission operation can have completed ownership first.
     // Persist that snapshot only with the terminal fence; this never admits install.
     SSPreparationRecord[@"candidate"] = candidate;
@@ -1515,6 +1546,8 @@ static BOOL RecordFailure(NSURL *source, NSURL *actualTarget, NSDictionary *bind
     return NO;
 }
 BOOL SSPreparationRecordFailure(NSURL *source, NSURL *actualTarget, NSDictionary *binding, NSInteger code, NSError **error) {
+    if (code == ECANCELED && MissingWitnessCopy(source, actualTarget, binding, SSPreparationWitnessState))
+        return RecordFailure(source, actualTarget, binding, ENOENT, SSPreparationWitnessState, error);
     return RecordFailure(source, actualTarget, binding, code, nil, error);
 }
 SSPreparationFailure SSPreparationRecoverFailure(NSURL *source, NSURL *target, NSDictionary *binding, NSInteger *code, NSError **error) {
@@ -1537,8 +1570,12 @@ SSPreparationFailure SSPreparationRecoverFailure(NSURL *source, NSURL *target, N
         Fail(error, ECANCELED); return SSPreparationFailureInvalid;
     }
     if (![(binding ?: @{}) isEqual:(SSPreparationRecord[@"binding"] ?: @{})]) { Fail(error, ESTALE); return SSPreparationFailureInvalid; }
-    if (!FailureTrusted(source, error)) return SSPreparationFailureInvalid;
     NSDictionary *expected = SSPreparationRecord[@"target"], *failure = SSPreparationRecord[@"failure"];
+    if ([failure[@"code"] isEqual:@(ENOENT)] && MissingWitnessCopy(source, target, binding, failure[@"ownerState"])) {
+        if (code) *code = ENOENT;
+        return SSPreparationFailureRestored;
+    }
+    if (!FailureTrusted(source, error)) return SSPreparationFailureInvalid;
     char canonical[PATH_MAX];
     if (!realpath(target.path.stringByDeletingLastPathComponent.fileSystemRepresentation, canonical) ||
         ![[@(canonical) stringByAppendingPathComponent:target.lastPathComponent] isEqual:expected[@"path"]]) {
@@ -1590,7 +1627,9 @@ BOOL SSPreparationFinishFailure(NSURL *source, NSURL *target, NSDictionary *bind
     NSDictionary *ownerState = SSPreparationRecord[@"failure"][@"ownerState"];
     if (ownerState) {
         if (authorized || !SSPreparationRecord[@"failure"][@"publication"] ||
-            ![ownerState isEqual:WatchFailureState(source, target, binding)]) return Fail(error, ESTALE);
+            ![ownerState isEqual:WatchFailureState(source, target, binding)] ||
+            (code == ENOENT && !FailureTrusted(source, NULL) && !MissingWitnessCopy(source, target, binding, ownerState)))
+            return Fail(error, ESTALE);
         return SSReadinessPublishOwnerFailure(source, target, binding, code, SSPreparationRecord[@"source"],
             SSPreparationRecord[@"target"], SSPreparationRecord[@"candidate"][@"path"], ownerState, error);
     }

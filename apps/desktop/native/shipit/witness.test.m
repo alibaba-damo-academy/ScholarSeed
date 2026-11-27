@@ -59,12 +59,24 @@ int main(int argc, const char **argv) {
         char parent[PATH_MAX];
         Check(realpath(input.stringByDeletingLastPathComponent.fileSystemRepresentation, parent) != NULL, "canonical fixture parent");
         NSString *root = [@(parent) stringByAppendingPathComponent:input.lastPathComponent];
-        NSURL *source = Bundle(root, @"update/source.app"), *target = Bundle(root, @"target.app");
+        NSString *bundle = @"org.scholarseed.witness";
+        NSString *slot = [root stringByAppendingPathComponent:[bundle stringByAppendingString:@".ShipIt"]];
+        NSString *statePath = [slot stringByAppendingPathComponent:@"ShipItState.plist"];
+        NSString *cleanup = [root stringByAppendingPathComponent:@"cleanup-store"];
+        NSURL *source = Bundle(slot, @"update/source.app"), *target = Bundle(root, @"target.app");
+        NSDictionary *initial = @{@"bundleIdentifier":bundle, @"binding":Binding(), @"updateBundleURL":source.absoluteString,
+            @"targetBundleURL":target.absoluteString, @"useUpdateBundleName":@YES, @"installationAuthorized":@NO, @"launchAfterInstallation":@NO};
+        if (argc == 2) {
+            Check([[NSJSONSerialization dataWithJSONObject:initial options:0 error:NULL] writeToFile:statePath atomically:YES] &&
+                [NSFileManager.defaultManager createDirectoryAtPath:cleanup withIntermediateDirectories:NO
+                attributes:@{NSFilePosixPermissions:@0700} error:NULL], "publish original ungranted request and create the cleanup journal");
+        }
         NSString *store = [root stringByAppendingPathComponent:@"store"];
         Check([NSFileManager.defaultManager createDirectoryAtPath:store withIntermediateDirectories:YES
             attributes:@{NSFilePosixPermissions:@0700} error:NULL], "create private store");
         NSURL *candidate = Prepare(store, source, target);
         if (argc == 3) {
+            Check(SSCleanupOpenDirectory(cleanup, NULL), "child opens cleanup owner");
             dispatch_block_t stop = SSPreparationWatch(source, target, Binding(), candidate, @(argv[2]), NULL);
             Check(stop != nil, "child serves its preparation");
             Check(write(STDOUT_FILENO, "R", 1) == 1, "signal ready");
@@ -85,44 +97,47 @@ int main(int argc, const char **argv) {
         NSDictionary *scope = [receipt dictionaryWithValuesForKeys:@[@"binding", @"source", @"target", @"preparation"]];
         Check(SSBindingHex(scope[@"preparation"], 64) && SSReadinessReadBound(source, target, Binding(), NULL) == SSReadinessReady,
             "framework accepts the helper's bound receipt");
-        Check(SSWitnessQuery(directory, scope, geteuid()), "peer proves live scope");
-        Check(!SSWitnessQuery(directory, scope, geteuid() == 0 ? 1 : 0), "wrong peer uid refused");
-        Check(!SSWitnessServe(directory, scope, geteuid(), ^{return YES;}, NULL), "active endpoint cannot be reclaimed");
+        Check(SSWitnessQuery(directory, scope, geteuid()) == SSPreparationProofReady, "peer proves live scope");
+        Check(SSWitnessQuery(directory, scope, geteuid() == 0 ? 1 : 0) == SSPreparationProofUnavailable, "wrong peer uid refused");
+        Check(!SSWitnessServe(directory, scope, geteuid(), ^{return SSPreparationProofReady;}, NULL), "active endpoint cannot be reclaimed");
         for (NSString *key in @[@"source", @"target", @"binding"]) {
             NSMutableDictionary *different = [scope mutableCopy], *value = [scope[key] mutableCopy];
             if ([key isEqual:@"binding"]) value[@"candidate"] = @"other";
             else value[@"path"] = @"/other";
             different[key] = value;
-            Check(!SSWitnessQuery(directory, different, geteuid()), "response belongs to original source, target and binding");
+            Check(SSWitnessQuery(directory, different, geteuid()) == SSPreparationProofUnavailable, "response belongs to original source, target and binding");
         }
         NSMutableDictionary *other = [scope mutableCopy];
         other[@"preparation"] = [@"f" stringByPaddingToLength:64 withString:@"f" startingAtIndex:0];
-        Check(!SSWitnessQuery(directory, other, geteuid()), "another private preparation cannot answer the pinned receipt");
+        Check(SSWitnessQuery(directory, other, geteuid()) == SSPreparationProofUnavailable, "another private preparation cannot answer the pinned receipt");
         NSString *private = candidate.path.stringByDeletingLastPathComponent;
-        Check(chmod(private.fileSystemRepresentation, 0755) == 0 && !SSWitnessQuery(directory, scope, geteuid()),
+        Check(chmod(private.fileSystemRepresentation, 0755) == 0 && SSWitnessQuery(directory, scope, geteuid()) == SSPreparationProofInvalid,
             "new private-directory permissions invalidate proof");
         Check(chmod(private.fileSystemRepresentation, 0700) == 0, "restore fixture mode");
         NSString *saved = [candidate.path stringByAppendingString:@".saved"];
         Check(rename(candidate.path.fileSystemRepresentation, saved.fileSystemRepresentation) == 0, "move fixture candidate");
+        Check(SSWitnessQuery(directory, scope, geteuid()) == SSPreparationProofInvalid, "live helper reports missing private copy");
+        Check(SSWitnessQuery(directory, other, geteuid()) == SSPreparationProofUnavailable, "denial belongs to the pinned scope");
         Bundle(private, candidate.lastPathComponent);
-        Check(!SSWitnessQuery(directory, scope, geteuid()), "replacement at same path invalidates proof");
+        Check(SSWitnessQuery(directory, scope, geteuid()) == SSPreparationProofInvalid, "replacement at same path invalidates proof");
         Check([NSFileManager.defaultManager removeItemAtURL:candidate error:NULL] &&
             rename(saved.fileSystemRepresentation, candidate.path.fileSystemRepresentation) == 0 &&
-            SSWitnessQuery(directory, scope, geteuid()), "restore original candidate identity");
+            SSWitnessQuery(directory, scope, geteuid()) == SSPreparationProofReady, "restore original candidate identity");
         Check(kill(child.processIdentifier, SIGKILL) == 0, "interrupt waiting helper");
         [child waitUntilExit];
         NSString *socketPath = [directory stringByAppendingPathComponent:Binding()[@"requestId"]];
         struct stat info;
         Check(lstat(socketPath.fileSystemRepresentation, &info) == 0 && S_ISSOCK(info.st_mode) &&
-            !SSWitnessQuery(directory, scope, geteuid()), "orphan socket has no proof");
+            SSWitnessQuery(directory, scope, geteuid()) == SSPreparationProofUnavailable, "orphan socket has no proof");
+        Check(SSCleanupOpenDirectory(cleanup, NULL), "restarted helper opens cleanup owner");
         candidate = Prepare(store, source, target);
         dispatch_block_t stop = SSPreparationWatch(source, target, Binding(), candidate, directory, NULL);
-        Check(stop != nil && SSWitnessQuery(directory, scope, geteuid()) && [original isEqual:Acknowledgement(source)],
+        Check(stop != nil && SSWitnessQuery(directory, scope, geteuid()) == SSPreparationProofReady && [original isEqual:Acknowledgement(source)],
             "restarted helper reclaims stale socket and preserves all pinned public receipt bytes and inode metadata");
         stop();
-        Check(!SSWitnessQuery(directory, scope, geteuid()), "stopping withdraws proof");
+        Check(SSWitnessQuery(directory, scope, geteuid()) == SSPreparationProofUnavailable, "stopping withdraws proof");
         Check([@"keep" writeToFile:socketPath atomically:NO encoding:NSUTF8StringEncoding error:NULL] &&
-            !SSWitnessServe(directory, scope, geteuid(), ^{return YES;}, NULL) &&
+            !SSWitnessServe(directory, scope, geteuid(), ^{return SSPreparationProofReady;}, NULL) &&
             [@"keep" isEqual:[NSString stringWithContentsOfFile:socketPath encoding:NSUTF8StringEncoding error:NULL]], "unrelated entry preserved");
         Check(unlink(socketPath.fileSystemRepresentation) == 0, "remove fixture file");
         Check(rename(private.fileSystemRepresentation, [root stringByAppendingPathComponent:@"old-copy"].fileSystemRepresentation) == 0,
@@ -130,19 +145,13 @@ int main(int argc, const char **argv) {
         candidate = SSPreparationCopy(source, target, Binding(), NULL);
         NSError *failure = nil;
         Check(candidate != nil && !SSPreparationWatch(source, target, Binding(), candidate, directory, &failure) && failure.code == ESTALE &&
-            !SSWitnessQuery(directory, scope, geteuid()), "a rebuilt copy cannot resume the old preparation");
+            SSWitnessQuery(directory, scope, geteuid()) == SSPreparationProofUnavailable, "a rebuilt copy cannot resume the old preparation");
         SSPreparationClose();
-        NSString *bundle = @"org.scholarseed.witness";
-        NSString *slot = [root stringByAppendingPathComponent:[bundle stringByAppendingString:@".ShipIt"]];
         NSURL *next = Bundle(slot, @"next/source.app");
-        NSString *statePath = [slot stringByAppendingPathComponent:@"ShipItState.plist"];
         NSDictionary *request = @{@"bundleIdentifier":bundle, @"binding":Binding(), @"updateBundleURL":next.absoluteString,
             @"targetBundleURL":target.absoluteString, @"useUpdateBundleName":@YES, @"installationAuthorized":@NO, @"launchAfterInstallation":@NO};
         NSData *requestBytes = [NSJSONSerialization dataWithJSONObject:request options:0 error:NULL];
         Check([requestBytes writeToFile:statePath atomically:YES], "write the original ungranted request");
-        NSString *cleanup = [root stringByAppendingPathComponent:@"cleanup-store"];
-        Check([NSFileManager.defaultManager createDirectoryAtPath:cleanup withIntermediateDirectories:NO
-            attributes:@{NSFilePosixPermissions:@0700} error:NULL] && SSCleanupOpenDirectory(cleanup, NULL), "open the cleanup journal");
         NSString *nextStore = [root stringByAppendingPathComponent:@"next-store"];
         Check([NSFileManager.defaultManager createDirectoryAtPath:nextStore withIntermediateDirectories:NO
             attributes:@{NSFilePosixPermissions:@0700} error:NULL], "create independent preparation store");
@@ -202,9 +211,58 @@ int main(int argc, const char **argv) {
         Check([freshAck[@"binding"] isEqual:freshBinding] &&
             [freshAck[@"ownerFailure"][@"state"][@"sha256"] isEqual:SSObservationDigest(freshBytes)] &&
             ![freshAck[@"ownerFailure"] isEqual:failed[@"ownerFailure"]], "a later failure cannot reuse the earlier denial");
+        NSURL *watched = Bundle(slot, @"watched/source.app");
+        freshBinding = [freshBinding mutableCopy];
+        freshRequest[@"binding"] = freshBinding;
+        freshBinding[@"requestId"] = [@"e" stringByPaddingToLength:64 withString:@"e" startingAtIndex:0];
+        freshRequest[@"updateBundleURL"] = watched.absoluteString;
+        NSData *watchedBytes = [NSJSONSerialization dataWithJSONObject:freshRequest options:0 error:NULL];
+        Check([watchedBytes writeToFile:statePath atomically:YES] && chmod(directory.fileSystemRepresentation, 0711) == 0,
+            "publish ungranted request with a working endpoint");
+        candidate = SSPreparationCopy(watched, target, freshBinding, NULL);
+        stop = SSPreparationWatch(watched, target, freshBinding, candidate, directory, NULL);
+        Check(stop != nil, "start the waiting helper with the original request");
+        stop();
+        NSString *parked = [candidate.path stringByAppendingString:@".parked"];
+        Check(rename(candidate.path.fileSystemRepresentation, parked.fileSystemRepresentation) == 0, "move the private copy");
+        Bundle(candidate.path.stringByDeletingLastPathComponent, candidate.lastPathComponent);
+        Check(!SSPreparationRecordFailure(watched, target, freshBinding, ECANCELED, NULL),
+            "a replacement cannot yield terminal proof of absence");
+        Check([NSFileManager.defaultManager removeItemAtURL:candidate error:NULL] &&
+            SSPreparationRecordFailure(watched, target, freshBinding, ECANCELED, NULL),
+            "normal quit records witnessed absence under the original parent");
         SSPreparationClose();
-        SSCleanupClose();
-        NSURL *legacy = Bundle(root, @"legacy/source.app");
+        Check(SSPreparationOpenDirectory(nextStore, NULL) &&
+            SSPreparationRecoverFailure(watched, target, freshBinding, &code, NULL) == SSPreparationFailureRestored &&
+            code == ENOENT && SSPreparationFinishFailure(watched, target, freshBinding, NO, nil, nil, NULL),
+            "helper restart finishes the durable denial without touching the missing copy");
+        NSDictionary *missingAck = [NSPropertyListSerialization propertyListWithData:Acknowledgement(watched)[@"data"] options:0 format:NULL error:NULL];
+        Check([missingAck[@"ownerFailure"][@"state"][@"sha256"] isEqual:SSObservationDigest(watchedBytes)] &&
+            [missingAck[@"code"] isEqual:@(ENOENT)] && !SSPreparationFinishFailure(watched, target, freshBinding, YES, nil, nil, NULL),
+            "only the original ungranted request can consume the missing-copy denial");
+        NSURL *retry = Bundle(slot, @"retry/source.app");
+        freshBinding = [freshBinding mutableCopy];
+        freshRequest[@"binding"] = freshBinding;
+        freshBinding[@"requestId"] = [@"f" stringByPaddingToLength:64 withString:@"f" startingAtIndex:0];
+        freshRequest[@"updateBundleURL"] = retry.absoluteString;
+        Check([[NSJSONSerialization dataWithJSONObject:freshRequest options:0 error:NULL] writeToFile:statePath atomically:YES] &&
+            SSPreparationCopy(retry, target, freshBinding, NULL), "a new request can prepare after the confirmed missing-copy failure");
+        SSPreparationClose();
+        NSURL *unbound = Bundle(slot, @"unbound/source.app");
+        NSString *unboundStore = [root stringByAppendingPathComponent:@"unbound-store"];
+        Check([NSFileManager.defaultManager createDirectoryAtPath:unboundStore withIntermediateDirectories:NO
+            attributes:@{NSFilePosixPermissions:@0700} error:NULL] && unlink(statePath.fileSystemRepresentation) == 0,
+            "remove the native state before preparing");
+        candidate = Prepare(unboundStore, unbound, target);
+        Check(!SSPreparationWatch(unbound, target, Binding(), candidate, directory, NULL) &&
+            SSReadinessReadBound(unbound, target, Binding(), NULL) == SSReadinessFailed,
+            "a helper without the original ungranted state cannot publish readiness");
+        SSPreparationClose();
+        NSURL *legacy = Bundle(slot, @"legacy/source.app");
+        NSMutableDictionary *legacyRequest = [initial mutableCopy];
+        legacyRequest[@"updateBundleURL"] = legacy.absoluteString;
+        Check([[NSJSONSerialization dataWithJSONObject:legacyRequest options:0 error:NULL] writeToFile:statePath atomically:YES],
+            "publish the legacy request");
         NSString *legacyStore = [root stringByAppendingPathComponent:@"legacy-store"];
         Check([NSFileManager.defaultManager createDirectoryAtPath:legacyStore withIntermediateDirectories:NO
             attributes:@{NSFilePosixPermissions:@0700} error:NULL] && chmod(directory.fileSystemRepresentation, 0711) == 0,
@@ -216,6 +274,7 @@ int main(int argc, const char **argv) {
         Check(!SSPreparationWatch(legacy, target, Binding(), candidate, directory, &failure) && failure.code == ESTALE,
             "a legacy success cannot attest an earlier private copy");
         SSPreparationClose();
+        SSCleanupClose();
         Check([NSFileManager.defaultManager removeItemAtPath:@(temporary) error:NULL], "remove isolated namespace");
         puts("live preparation, peer UID, request binding, private candidate, disconnect and crash recovery passed");
     }

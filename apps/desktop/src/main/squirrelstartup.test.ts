@@ -624,7 +624,7 @@ test(
       'the privileged proof pins the exact acknowledgement, request and helper response',
       async (t) => {
         let recheck: SquirrelPrivilegedPreparation | undefined
-        let live: boolean | Error = true
+        let live: boolean | Error | 'invalid' = true
         const preparation = 'd'.repeat(64)
         const observer = {
           probe(input: string) {
@@ -658,6 +658,8 @@ test(
           assert.equal(currentProof(), true)
           live = false
           assert.equal(currentProof(), undefined)
+          live = 'invalid'
+          assert.equal(currentProof(), false)
           live = new Error('helper query unavailable')
           assert.equal(currentProof(), undefined)
           await rename(state, state + '.prior')

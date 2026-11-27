@@ -462,8 +462,10 @@ static napi_value BridgeCommitGrant(napi_env env, napi_callback_info info, BOOL 
         if (!SSBindingValid(binding)) return SSSuccessorError(env, "Invalid installation binding");
         napi_value callback = args[count - 1];
         __block napi_status status = napi_ok;
+        __block BOOL admissionStarted = NO;
         BOOL (^admit)(void) = ^BOOL{
             if (!NSThread.isMainThread) return NO;
+            admissionStarted = YES;
             status = napi_call_function(env, receiver, callback, 0, NULL, NULL);
             return status == napi_ok;
         };
@@ -482,6 +484,13 @@ static napi_value BridgeCommitGrant(napi_env env, napi_callback_info info, BOOL 
             if (committed) handle.ready = NO;
         }
         if (status == napi_pending_exception) return NULL;
+        // Before admission, Desktop still owns the original downloaded request.
+        if (!committed && !admissionStarted &&
+            (([error.domain isEqual:NSPOSIXErrorDomain] && error.code == ENOSPC) ||
+             ([error.domain isEqual:NSCocoaErrorDomain] && error.code == NSFileWriteOutOfSpaceError))) {
+            napi_throw_error(env, "ENOSPC", error.localizedDescription.UTF8String);
+            return NULL;
+        }
         if (!committed) return SSSuccessorError(env, error.localizedDescription.UTF8String);
         return receiver;
     }
@@ -499,8 +508,13 @@ static napi_value BridgePrivilegedPreparation(napi_env environment, napi_callbac
         napi_value argument, result;
         if (napi_get_cb_info(environment, info, &count, &argument, NULL, NULL) != napi_ok || count != 1)
             return BridgeFail(environment, "ERR_TERMINAL_ARGUMENT", EINVAL);
-        BOOL ready = SSPreparationPrivilegedReady(BridgeArguments(environment, argument));
-        return napi_get_boolean(environment, ready, &result) == napi_ok ? result : BridgeFallback(environment, "ERR_TERMINAL_NATIVE");
+        SSPreparationProof proof = SSPreparationPrivilegedProof(BridgeArguments(environment, argument));
+        // Legacy bridges returned false for transport failure. Only this tagged
+        // reply identifies a live helper's bound denial.
+        napi_status status = proof == SSPreparationProofInvalid ?
+            napi_create_string_utf8(environment, "invalid", NAPI_AUTO_LENGTH, &result) :
+            napi_get_boolean(environment, proof == SSPreparationProofReady, &result);
+        return status == napi_ok ? result : BridgeFallback(environment, "ERR_TERMINAL_NATIVE");
     }
 }
 static napi_value BridgeObservedLaunch(napi_env environment, napi_callback_info info) {

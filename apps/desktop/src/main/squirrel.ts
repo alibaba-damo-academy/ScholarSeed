@@ -463,10 +463,12 @@ function readPublishedHandoff(read: () => Buffer): Buffer {
 
 export class SquirrelSourceVerificationRetry extends Error {}
 export class SquirrelPreparationProbeRetry extends Error {}
+export class SquirrelPreparationChanged extends Error {}
 
-// A live denial is terminal only when the pinned local request has changed.
+// A bound denial from the helper or a change to the pinned request invalidates readiness.
 // An unavailable helper supplies no readiness proof and may be checked again.
 export type SquirrelPrivilegedPreparation = () => boolean | undefined
+export type SquirrelPrivilegedProbe = (configuration: string) => boolean | 'invalid'
 
 export type SquirrelSourceVerifier = (
   source: string,
@@ -728,7 +730,11 @@ export class SquirrelInstallation {
           this.pendingVerification = { identity, request: nativeRequest, privileged }
           throw new SquirrelPreparationProbeRetry('Squirrel prepared copy could not be confirmed')
         }
-        if (!proof) throw new Error('Squirrel prepared copy is missing or changed')
+        if (!proof) {
+          if (privileged)
+            throw new SquirrelPreparationChanged('Privileged prepared copy is missing or changed')
+          throw new Error('Squirrel prepared copy is missing or changed')
+        }
         const downloadedHandoff: SquirrelHandoff = {
           ...identity,
           sourcePid: pending.sourcePid,
@@ -943,12 +949,15 @@ export class SquirrelInstallation {
           !isDeepStrictEqual(successor, this.downloadedHandoff) ||
           !sameSquirrelBinding(successor.binding, this.binding) ||
           !sameSquirrelBinding(successor.nativeRequest?.binding, this.binding) ||
-          !this.matchesPreparedCapture(successor.nativeRequest) ||
           current.alternate === successor.alternate ||
           current.binding!.requestId === successor.binding!.requestId ||
           !isDeepStrictEqual(current.nativeRequest?.target, successor.nativeRequest?.target)
         )
           throw new Error('Squirrel handoff changed before promotion')
+        const proof = this.matchesPreparedCapture(successor.nativeRequest)
+        if (proof === false && this.privilegedPreparation)
+          throw new SquirrelPreparationChanged('Privileged successor preparation changed')
+        if (!proof) throw new Error('Squirrel successor preparation changed before promotion')
         guard()
         write(successor, (bytes) => {
           attempted = Buffer.from(bytes)

@@ -35,6 +35,7 @@ import { repairNativePaths } from './repair.ts'
 import {
   SquirrelInstallation,
   capturePreparedDirectory,
+  SquirrelPreparationChanged,
   SquirrelHandoffConflict,
   SquirrelSourceVerificationRetry,
   squirrelRecordWriter,
@@ -275,6 +276,7 @@ function harness(home: string, recordPath: string, channel: string, platform = '
     MACOS_PLATFORM: 'darwin',
     app,
     readSquirrelHandoff,
+    SquirrelPreparationChanged,
     SquirrelHandoffConflict,
     activeMacFailure: undefined,
     decodeSquirrelHandoff,
@@ -732,6 +734,7 @@ for (const next of [
         readReadyState: () => ({ archive, meta }),
         macArchiveReady: () => true,
         macPreparationReady: squirrelReady,
+        macRestartReadiness: () => (squirrelReady() ? 'ready' : 'invalid'),
         macHandoffReady: squirrelReady,
         bindSquirrelRequest: async (
           cache: string,

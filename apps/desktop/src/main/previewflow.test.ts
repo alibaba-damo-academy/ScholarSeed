@@ -19,7 +19,7 @@ import { isNewerRelease } from './version.ts'
 import type { LatestVersionMeta, PreviewUpdatePolicy } from '../updates.ts'
 import type * as Updater from './updater.ts'
 import { retryUpdate, UpdateTransportError } from './retry.ts'
-import { ActivationCandidateChanged } from './update-authorization.ts'
+import { ActivationCandidateChanged, ActivationPolicyChanged } from './update-authorization.ts'
 import { macComponentDiagnostic } from './maccomponentfailure.ts'
 
 type PreviewFixtureExports = Pick<
@@ -32,7 +32,6 @@ type PreviewFixtureExports = Pick<
   | 'isCurrentPreviewResult'
   | 'listPreviewUpdateLines'
   | 'previewCandidateValidated'
-  | 'previewTarget'
   | 'validateListedCandidate'
   | 'validatePreviewCandidate'
   | 'writePreviewUpdatePolicy'
@@ -198,6 +197,7 @@ function harness(channel = 'preview', stored?: unknown) {
     },
     retryUpdate,
     ActivationCandidateChanged,
+    ActivationPolicyChanged,
     UpdateTransportError,
     macComponentDiagnostic,
     persistUpdateLog: (line: string) => persisted.push(line),
@@ -383,10 +383,10 @@ test('manifest negotiation logs one sanitized fallback for a confirmed full ZIP 
 test('manual preview discovery and selection bind the exact published artifact', async () => {
   const h = harness()
   const target = artifact('0.3.0')
+  h.api.writePreviewUpdatePolicy({ scope: 'current-version' }, log)
   h.response({ lines: [{ line: '0.3', latest: target }] })
   await h.api.listPreviewUpdateLines(log)
-  const selected = h.api.previewTarget(target.id, log)
-  h.api.writePreviewUpdatePolicy({ scope: 'current-version', target: selected }, log)
+  const selected = h.api.writePreviewUpdatePolicy({ targetId: target.id }, log).policy.target!
   h.response({ has_update: true, latest: target })
   assert.equal((await h.api.checkForUpdate(log)).latest!.id, target.id)
   assert.equal(h.requests.at(-1)!.searchParams.get('target_id'), target.id)
@@ -399,7 +399,44 @@ test('manual preview discovery and selection bind the exact published artifact',
   await assert.rejects(h.api.validatePreviewCandidate(selected, log), /outside|changed/)
   h.api.writePreviewUpdatePolicy({ scope: 'current-version' }, log)
   assert.equal(h.api.previewCandidateValidated(selected, log), false)
-  assert.throws(() => h.api.previewTarget(target.id, log), /no longer listed/)
+  assert.throws(
+    () => h.api.writePreviewUpdatePolicy({ targetId: target.id }, log),
+    /no longer listed/
+  )
+})
+
+test('target changes observe the scope and listings at the time the policy lock is acquired', async () => {
+  const active = harness()
+  const peer = harness()
+  peer.context.readRecord = active.context.readRecord
+  peer.context.writeJson = active.context.writeJson
+  const target = artifact('0.3.0')
+  active.response({ lines: [{ line: '0.3', latest: target }] })
+  const narrowBeforeNextWrite = () => {
+    const acquire = active.context.withRejectedRecordLock
+    active.context.withRejectedRecordLock = (path, operation) => {
+      active.context.withRejectedRecordLock = acquire
+      peer.api.writePreviewUpdatePolicy({ scope: 'current-version' }, log)
+      acquire(path, operation)
+    }
+  }
+
+  // Selection must not reuse a listing obtained before the peer changed policy.
+  await active.api.listPreviewUpdateLines(log)
+  narrowBeforeNextWrite()
+  assert.throws(
+    () => active.api.writePreviewUpdatePolicy({ targetId: target.id }, log),
+    /no longer listed/
+  )
+  assert.deepEqual(active.api.getPreviewUpdatePolicy(log), { scope: 'current-version' })
+
+  active.api.writePreviewUpdatePolicy({ scope: 'current-line' }, log)
+  await active.api.listPreviewUpdateLines(log)
+  active.api.writePreviewUpdatePolicy({ targetId: target.id }, log)
+  narrowBeforeNextWrite()
+  const { policy } = active.api.writePreviewUpdatePolicy({ cancel: true }, log)
+  assert.equal(policy.scope, 'current-version')
+  assert.deepEqual(peer.api.getPreviewUpdatePolicy(log), { scope: 'current-version' })
 })
 
 test('final authorization preserves a ready DMG or ZIP after both are published under one release id', async () => {
@@ -506,7 +543,7 @@ test('a late eligibility conflict cannot invalidate approval under a newer polic
   await h.api.validatePreviewCandidate(selected, log)
   const conflict = new UpdateTransportError(409)
   reject(conflict)
-  await assert.rejects(waiting, (error) => error === conflict)
+  await assert.rejects(waiting, ActivationPolicyChanged)
   assert.equal(h.api.previewCandidateValidated(selected, log), true)
 })
 

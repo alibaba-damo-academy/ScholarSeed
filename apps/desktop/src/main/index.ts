@@ -910,7 +910,10 @@ const updateChecks = new UpdateChecks(async () => {
         })
         if (decision.action === 'prepare') {
           publishUpdateSnapshot({ phase: 'idle', currentVersion: app.getVersion() })
-        } else if (blocked.errorFallback !== decision.errorFallback) {
+        } else if (
+          blocked.errorFallback !== 'preparation_restart_required' &&
+          blocked.errorFallback !== decision.errorFallback
+        ) {
           publishUpdateSnapshot({ ...blocked, errorFallback: decision.errorFallback })
         }
       }
@@ -998,22 +1001,26 @@ async function resetPreviewCandidates(retained?: LatestVersionMeta): Promise<voi
   publishUpdateSnapshot({ phase: 'idle', currentVersion: app.getVersion() })
 }
 
-async function changePreviewPolicy(next: PreviewUpdatePolicy): Promise<PreviewUpdatePolicy> {
+async function changePreviewPolicy(
+  change: updater.PreviewPolicyChange
+): Promise<PreviewUpdatePolicy> {
   const retained = requirePreviewPolicyChange()
+  let target: LatestVersionMeta | undefined
   previewPolicyChanging = true
   try {
     // Persist intent before draining old work. A crash can never restore its old permission.
-    const revision = updater.writePreviewUpdatePolicy(next, pushLog)
+    const { policy, revision } = updater.writePreviewUpdatePolicy(change, pushLog)
+    target = policy.target
     updateChecks.invalidate()
     await resetPreviewCandidates(retained)
     if (revision !== updater.previewPolicyRevision()) throw new Error('Preview selection changed')
-    if (next.target) {
+    if (target) {
       try {
-        await updater.validateListedCandidate(next.target, 'selection', pushLog)
+        await updater.validateListedCandidate(target, 'selection', pushLog)
         if (revision !== updater.previewPolicyRevision())
           throw new Error('Preview selection changed')
       } catch (error) {
-        updater.writePreviewUpdatePolicy({ scope: next.scope }, pushLog, revision)
+        updater.writePreviewUpdatePolicy({ cancel: true }, pushLog, revision)
         throw error
       }
     }
@@ -1021,13 +1028,13 @@ async function changePreviewPolicy(next: PreviewUpdatePolicy): Promise<PreviewUp
     previewPolicyChanging = false
     armBackgroundUpdateCheck()
   }
-  if (next.target) {
+  if (target) {
     publishUpdateSnapshot({
       phase: 'available',
       currentVersion: app.getVersion(),
-      candidate: next.target,
+      candidate: target,
     })
-    updatePreparation.request(next.target)
+    updatePreparation.request(target)
   } else runBackgroundUpdateCheck()
   return updater.getPreviewUpdatePolicy(pushLog)
 }
@@ -1799,9 +1806,11 @@ const updatePreparation = new UpdatePreparation(
             phase: 'failed',
             candidate: staged.ready.meta,
             error: native.error,
-            errorFallback: updater.macPreparationRecoveryPending()
-              ? 'preparation_failed'
-              : (native.errorFallback ?? 'preparation_failed'),
+            errorFallback:
+              native.errorFallback !== 'preparation_restart_required' &&
+              updater.macPreparationRecoveryPending()
+                ? 'preparation_failed'
+                : (native.errorFallback ?? 'preparation_failed'),
             errorOrigin: 'preparation',
             installation: undefined,
           },
@@ -3451,7 +3460,9 @@ async function checkMacRestartReadiness(
     errorFallback: retryProbe
       ? 'preparation_probe_unavailable'
       : updater.macHandoffCommitted()
-        ? 'activation_recovery_required'
+        ? macShutdownReady
+          ? 'activation_recovery_required'
+          : 'preparation_restart_required'
         : 'preparation_failed',
     errorOrigin: macShutdownReady ? 'install' : 'preparation',
     readyOrigin: undefined,
@@ -3480,12 +3491,9 @@ async function finishMacUpdateHandoff(candidate: LatestVersionMeta): Promise<Sta
     updateRestartRequested = false
     setUpdateInstallationInProgress(false)
     preferenceQuiescence.allowInteraction()
-    const retryable = updater.macHandoffRetryable(error, candidate)
-    const errorFallback = retryable
-      ? (error as NodeJS.ErrnoException | undefined)?.code === 'ENOSPC'
-        ? 'install_disk_space'
-        : 'activation_unavailable'
-      : 'activation_recovery_required'
+    const errorFallback = updater.macHandoffFailure(error, candidate)
+    const retryable =
+      errorFallback === 'install_disk_space' || errorFallback === 'activation_unavailable'
     pushLog(`[update] final installation authorization refused: ${String(error)}\n`)
     publishUpdateSnapshot({
       ...currentUpdateSnapshot(),
@@ -4594,14 +4602,11 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
   })
   ipcMain.handle(PREVIEW_UPDATE_IPC.select, async (event, id: unknown) => {
     requirePreviewSender(event)
-    return changePreviewPolicy({
-      ...updater.getPreviewUpdatePolicy(pushLog),
-      target: updater.previewTarget(id, pushLog),
-    })
+    return changePreviewPolicy({ targetId: id })
   })
   ipcMain.handle(PREVIEW_UPDATE_IPC.cancel, async (event) => {
     requirePreviewSender(event)
-    return changePreviewPolicy({ scope: updater.getPreviewUpdatePolicy(pushLog).scope })
+    return changePreviewPolicy({ cancel: true })
   })
   ipcMain.handle('scholarseed:update-state-get', () => currentUpdateSnapshot())
   ipcMain.handle('scholarseed:update-diagnose', async () => updater.diagnoseUpdate(pushLog))

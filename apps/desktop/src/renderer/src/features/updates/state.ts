@@ -503,6 +503,8 @@ export function updateFailureText(
     return accountText('update.launcherMaintenanceRequired')
   if (failure.fallback === 'preparation_connection_closed')
     return accountText('update.preparationConnectionClosed')
+  if (failure.fallback === 'preparation_restart_required')
+    return accountText('update.preparationRestartRequired')
   if (failure.fallback === 'preparation_probe_unavailable')
     return accountText('update.preparationProbeUnavailable')
   if (failure.fallback === 'preparation_failed') return accountText('update.preparationFailed')

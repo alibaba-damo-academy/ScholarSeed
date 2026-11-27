@@ -358,6 +358,17 @@ contract('interactive successor requires its own framework selector and stays un
   }
 })
 
+contract('only disk pressure before grant admission can retry the original request', () => {
+  let admissions = 0
+  const commit = (candidate) => repair.commitPrimary(JSON.stringify({
+    schema: 1, requestId: 'a'.repeat(64), sha512: 'b'.repeat(128), size: 1, candidate,
+  }), () => { admissions++ })
+  assert.throws(() => commit('disk-full-before-admission'), { code: 'ENOSPC' })
+  assert.equal(admissions, 0)
+  assert.throws(() => commit('disk-full-after-admission'), { code: 'ERR_UPDATE_SUCCESSOR' })
+  assert.equal(admissions, 1)
+})
+
 contract('abandon accepts both JSON booleans and rejects malformed missing-copy options', async (context) => {
   const { config } = fixture(context)
   const publisher = spawn('/usr/bin/true')

@@ -1295,6 +1295,23 @@ test('update manual entry preserves release notes, download, failure and confirm
   }, '/components/update.render.fixture.html')
 })
 
+test('a failed preparation that requires reopening explains how to recover', async () => {
+  await withFixture(async (page) => {
+    await page.evaluate(() =>
+      Reflect.get(window, 'updateFixture').publish({
+        phase: 'failed',
+        errorOrigin: 'preparation',
+        errorFallback: 'preparation_restart_required',
+      })
+    )
+    await page.getByTestId('activity-update').click()
+    const panel = page.getByTestId('update-panel')
+    await expect(panel.getByTestId('update-panel-error')).toContainText('正常退出并重新打开书深')
+    await expect(panel.getByTestId('update-panel-action')).toHaveCount(0)
+    await expect(page.getByTestId('update-actions')).toBeEmpty()
+  }, '/components/update.render.fixture.html')
+})
+
 test('a delayed readiness check offers a recheck and requires a new restart confirmation', async () => {
   await withFixture(async (page) => {
     await page.evaluate(() => {
