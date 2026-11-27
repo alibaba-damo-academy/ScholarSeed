@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 RESEARCH = "academic-research-guidance"
 PRODUCT = "scholarseed-product-operations"
-BRIDGE = "scholarseed-bridge/"
+BRIDGE = "scholarseed-cli/"
 UI = "scholarseed-chat-ui/guides/"
 
 
@@ -49,8 +49,9 @@ GUIDES = {
         "The user asks to delegate, or asks for separate substantive analyses of multiple "
         "supplied items followed by a shared conclusion or recommendation. Items can be in "
         "the message, attachments, or prior context. The user need not mention agents. "
-        "Exclude single-item analysis, dependent steps, mechanical list operations, "
-        "discussion of delegation, and requests to work without subagents.",
+        "When the user leaves the method open, exclude single-item analysis, dependent "
+        "steps and mechanical list operations. Exclude requests to work without subagents "
+        "and questions that only discuss delegation.",
     ),
     "execution": Guide(
         PRODUCT,
