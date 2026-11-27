@@ -208,7 +208,7 @@ def main() -> int:
     except ChildProcessCancelled as exc:
         mark_progress("cancelled", f"{progress_activity} cancelled")
         cleanup = (
-            "command stopped; check embedded.py status for retained browser leases after forced cancellation"
+            "command stopped; check embedded.py status --run-dir <run> for pending download cleanup"
             if WINDOWS
             else "child process tree stopped"
         )

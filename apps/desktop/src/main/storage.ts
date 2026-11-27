@@ -325,12 +325,8 @@ export function browserProfileId(home = desktopHome(), allowMissing = false): st
   return canonicalPathDigest(canonical)
 }
 
-export function downloadPoolRoot(storage = desktopStorage(), allowMissingHome = false): string {
-  return join(
-    storage.sessionData,
-    DOWNLOAD_POOLS_DIRECTORY,
-    browserProfileId(storage.home, allowMissingHome)
-  )
+export function legacyDownloadPoolRoot(storage = desktopStorage()): string {
+  return join(storage.sessionData, DOWNLOAD_POOLS_DIRECTORY, browserProfileId(storage.home, true))
 }
 
 /** 当前进程唯一数据根；不能通过运行期 env/指针变更切换已启动的 writer。 */

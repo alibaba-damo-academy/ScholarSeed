@@ -1,13 +1,7 @@
-import { realpathSync } from 'node:fs'
 import { userInfo } from 'node:os'
 import { dirname, join } from 'node:path'
-import {
-  beginDomains,
-  ensureDirectories,
-  reserveWriterDomain,
-  type DomainNative,
-} from '../../native/domains.cjs'
-import { downloadPoolLockName, REGISTRY_DIRECTORY } from '../../native/registry.cjs'
+import { beginDomains, ensureDirectories, type DomainNative } from '../../native/domains.cjs'
+import { REGISTRY_DIRECTORY } from '../../native/registry.cjs'
 import { uncertainRecordWriteCode, writeRecord, type QualifiedRecordWriter } from './journal.ts'
 
 export interface DirectoryWriter {
@@ -28,13 +22,6 @@ export interface RecordWriter extends DirectoryMaintenance, QualifiedRecordWrite
 export interface FileHandoff extends DirectoryWriter {
   copy(name: string, maxBytes: number): void
 }
-
-export interface DownloadPoolOwner extends DirectoryWriter {
-  readonly root: string
-  check(): void
-}
-
-const retainedPoolOwners = new Set<DownloadPoolOwner>()
 
 // An uncertain release must not become a fresh writer capability. Keep the
 // remaining native owners reachable and reject later admissions until exit.
@@ -219,56 +206,6 @@ export function desktopDirectoryMaintenance(root: string): RecordWriter {
     join(userInfo().homedir, REGISTRY_DIRECTORY),
     root,
     true
-  )
-}
-
-export function acquireDownloadPool(
-  native: DomainNative,
-  coordinator: string,
-  root: string
-): DownloadPoolOwner {
-  let domains: ReturnType<typeof reserveWriterDomain>
-  let canonical: string
-  try {
-    prepareWriterRoots(native, coordinator, [root], true)
-    canonical = realpathSync.native(root)
-    domains = reserveWriterDomain(native, coordinator, root, downloadPoolLockName(canonical))
-  } catch (error) {
-    checkAdmissionFailure(error)
-  }
-  let closed = false
-  const owner = {
-    root: canonical,
-    check() {
-      if (closed) throw new Error('Download pool ownership has ended')
-      assertDirectoryOwnership()
-      try {
-        domains.check()
-      } catch (error) {
-        checkAdmissionFailure(error)
-      }
-    },
-    close() {
-      if (closed) return
-      closed = true
-      try {
-        domains.close()
-        retainedPoolOwners.delete(owner)
-      } catch (error) {
-        retainUncertainDirectoryOwnership(owner, error)
-        throw error
-      }
-    },
-  }
-  retainedPoolOwners.add(owner)
-  return owner
-}
-
-export function desktopDownloadPool(root: string): DownloadPoolOwner {
-  return acquireDownloadPool(
-    desktopDirectoryNative(),
-    join(userInfo().homedir, REGISTRY_DIRECTORY),
-    root
   )
 }
 
