@@ -358,6 +358,7 @@ import {
   UPDATE_HEALTH_CHANNEL,
   updateCandidateKey,
   updateHandoffBlocked,
+  updateHandoffAction,
 } from '../updates'
 import { AuthorizationScope, PathAuthorizer, isAuthorizationScope } from './authorization'
 import { saveFileCopy, savePathCopy, SAVE_COPY_SENDER_ERROR } from './save'
@@ -915,7 +916,7 @@ const updateChecks = new UpdateChecks(async (isCurrent) => {
     updateHandoffBlocked(blocked.errorFallback) &&
     canObserveHandoff()
   ) {
-    if (blocked.errorFallback === 'preparation_probe_unavailable' && blocked.candidate) {
+    if (updateHandoffAction(blocked.errorFallback) === 'check' && blocked.candidate) {
       await checkMacRestartReadiness(blocked.candidate)
     } else {
       if (updater.macPreparationRecoveryPending()) await updater.recoverMacPreparation(pushLog)

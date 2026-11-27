@@ -188,9 +188,14 @@ function fingerprint(value: unknown): string {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex')
 }
 
-function optionalBytes(path: string, limit: number, read: typeof readRecord): Buffer | null {
+function optionalBytes(
+  path: string,
+  limit: number,
+  read: typeof readRecord,
+  onVerified?: (stamp: string) => void
+): Buffer | null {
   try {
-    return read(path, limit, true)
+    return read(path, limit, true, onVerified)
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
     throw error
@@ -288,11 +293,22 @@ function readHistory(
   pending = false
 ): History | Revalidation | undefined {
   let bytes: Buffer | null
+  let stamp: string | undefined
+  // Use the observed file identity even if the name is replaced after the read.
+  // Without verified identity a fresh denial must never match a previous online grant.
+  const damaged = (contents?: Buffer) => {
+    const hash = createHash('sha256').update(stamp ?? randomUUID())
+    if (contents) hash.update(contents)
+    return requireRevalidation(hash.digest('hex'))
+  }
   try {
-    bytes = optionalBytes(path, pending ? HISTORY_LIMIT + LEGACY_READER_LIMIT : HISTORY_LIMIT, read)
+    const limit = pending ? HISTORY_LIMIT + LEGACY_READER_LIMIT : HISTORY_LIMIT
+    bytes = optionalBytes(path, limit, read, (verified) => {
+      stamp = verified
+    })
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ERR_RECORD_TOO_LARGE') throw error
-    return requireRevalidation(fingerprint(recordVersion(path).stamp))
+    return damaged()
   }
   if (!bytes) return undefined
   try {
@@ -321,11 +337,7 @@ function readHistory(
     return { schema: 1, previous: disk.previous, projected: disk.projected, state }
   } catch (error) {
     if (!(error instanceof SyntaxError || error instanceof InvalidRejectionRecord)) throw error
-    const revision = createHash('sha256')
-      .update(recordVersion(path).stamp)
-      .update(bytes)
-      .digest('hex')
-    return requireRevalidation(revision)
+    return damaged(bytes)
   }
 }
 

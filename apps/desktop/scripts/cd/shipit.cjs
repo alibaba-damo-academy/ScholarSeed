@@ -37,6 +37,7 @@ const VOLUME_COMMAND_TIMEOUT_MS = 60_000
 const PREPARATION_VOLUME_SIZE = '16m'
 const PREPARATION_CONTRACTS = {
   preparation: { units: SUPPORT_UNITS, separateVolume: true },
+  // readiness.test.m imports readiness.m to exercise its ACL system calls under injected failures.
   readiness: { units: [] },
   witness: { units: SUPPORT_UNITS },
   terminal: { units: SUPPORT_UNITS },
@@ -444,6 +445,7 @@ async function buildShipIt({ directory, electronDist, arch, sourceCache }) {
   const headers = path.join(directory, 'headers')
   copyHeaders(path.join(dependencies.reactive, 'ReactiveObjC'), path.join(headers, 'ReactiveObjC'))
   copyHeaders(path.join(dependencies.mantle, 'Mantle'), path.join(headers, 'Mantle'))
+  // The first patch and its header are frozen separately in patchSha256 and headerSha256.
   const patch = path.join(directory, 'timing.patch')
   const header = path.join(directory, 'timing.h')
   fs.copyFileSync(path.join(OWNER, 'timing.patch'), patch)

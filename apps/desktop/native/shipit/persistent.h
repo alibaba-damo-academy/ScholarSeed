@@ -15,6 +15,13 @@ enum {
       2 * (sizeof(uuid_t) + 2 * sizeof(uint64_t) + sizeof(uint32_t))
 };
 
+static inline int SSPersistentVolumeError(int code) {
+#if defined(EOPNOTSUPP) && EOPNOTSUPP != ENOTSUP
+  if (code == EOPNOTSUPP) return ENOTSUP;
+#endif
+  return code ? code : EIO;
+}
+
 // st_dev identifies the current mount. The UUID, inode and birth time identify
 // the object across mounts without granting authority over a reused inode.
 static inline int SSReadPersistentIdentity(int descriptor, const struct stat *info, char *identity,
@@ -34,7 +41,7 @@ static inline int SSReadPersistentIdentity(int descriptor, const struct stat *in
   if (fgetattrlist(descriptor, &attributes, &volume, sizeof(volume), 0)) {
     int code = errno;
     if (operation) *operation = "fgetattrlist";
-    return code == EOPNOTSUPP ? ENOTSUP : code;
+    return SSPersistentVolumeError(code);
   }
   // getattrlist can omit an unsupported UUID, leaving only the byte count.
   if (volume.length == sizeof(volume.length)) return ENOTSUP;

@@ -166,7 +166,7 @@ contract('Desktop can abandon an intact legacy request from inside its own app w
   execFileSync('/usr/bin/plutil', ['-convert', 'xml1', '-o', path.join(target, 'Contents/Info.plist'), '-'], {
     input: JSON.stringify({ CFBundleIdentifier: bundleId, CFBundleExecutable: 'Desktop', CFBundlePackageType: 'APPL' }),
   })
-  const { selection, ...abandon } = config
+  const { selection: _selection, ...abandon } = config
   abandon.mode = 'abandon'
   const publisher = spawnSync('/usr/bin/true')
   assert.equal(publisher.status, 0)
@@ -367,6 +367,20 @@ contract('only disk pressure before grant admission can retry the original reque
   assert.equal(admissions, 0)
   assert.throws(() => commit('disk-full-after-admission'), { code: 'ERR_UPDATE_SUCCESSOR' })
   assert.equal(admissions, 1)
+})
+
+contract('framework grant exceptions reach JavaScript and preserve pending admission errors', () => {
+  const commit = (candidate, admit) => repair.commitPrimary(JSON.stringify({
+    schema: 1, requestId: 'a'.repeat(64), sha512: 'b'.repeat(128), size: 1, candidate,
+  }), admit)
+  let admissions = 0
+  const failure = { code: 'ERR_UPDATE_SUCCESSOR', message: 'grant fixture exception' }
+  assert.throws(() => commit('exception-before-admission', () => admissions++), failure)
+  assert.equal(admissions, 0)
+  assert.throws(() => commit('exception-after-admission', () => admissions++), failure)
+  assert.equal(admissions, 1)
+  const expired = new Error('grant expired')
+  assert.throws(() => commit('exception-after-admission', () => { throw expired }), error => error === expired)
 })
 
 contract('abandon accepts both JSON booleans and rejects malformed missing-copy options', async (context) => {

@@ -89,8 +89,13 @@ static BOOL SSCommitGrant(SQRLUpdater *updater, NSDictionary *binding, BOOL (^ad
   grant[@"installationAuthorized"] = @YES;
   grant[@"launchAfterInstallation"] = @YES;
   NSData *bytes = [NSJSONSerialization dataWithJSONObject:grant options:0 error:error];
-  NSURL *state = [updater.shipItStateURL firstOrDefault:nil success:NULL error:error];
-  if (!bytes || !state.isFileURL) return NO;
+  if (!bytes) return NO;
+  NSError *stateError = nil;
+  NSURL *state = [updater.shipItStateURL firstOrDefault:nil success:NULL error:&stateError];
+  if (!state.isFileURL) {
+    if (error) *error = stateError ?: [NSError errorWithDomain:NSPOSIXErrorDomain code:EINVAL userInfo:nil];
+    return NO;
+  }
   __block BOOL written = NO;
   __block NSError *failure = nil;
   NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];

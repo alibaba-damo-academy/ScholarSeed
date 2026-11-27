@@ -24,6 +24,10 @@
 @implementation SSFixtureInteractiveSuccessor
 + (BOOL)ss_commitPrimary:(NSDictionary *)binding admit:(BOOL (^)(void))admit error:(NSError **)error {
   NSString *candidate = binding[@"candidate"];
+  if ([candidate isEqual:@"exception-before-admission"] || [candidate isEqual:@"exception-after-admission"]) {
+    if ([candidate isEqual:@"exception-after-admission"]) admit();
+    @throw [NSException exceptionWithName:NSInternalInconsistencyException reason:@"grant fixture exception" userInfo:nil];
+  }
   if ([candidate isEqual:@"disk-full-before-admission"] || [candidate isEqual:@"disk-full-after-admission"]) {
     if ([candidate isEqual:@"disk-full-after-admission"] && !admit()) return NO;
     if (error) *error = [NSError errorWithDomain:NSPOSIXErrorDomain code:ENOSPC userInfo:nil];

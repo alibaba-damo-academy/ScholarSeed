@@ -3,7 +3,12 @@ import { createRoot } from 'react-dom/client'
 import { I18nextProvider } from 'react-i18next'
 import { createLocalization } from '../../../localization/engine'
 import { resources } from '../../../localization/resources'
-import { updateCandidateKey, type StartUpdateResult, type UpdateSnapshot } from '../../../updates'
+import {
+  updateCandidateKey,
+  type StartUpdateResult,
+  type UpdateInstallConfirmation,
+  type UpdateSnapshot,
+} from '../../../updates'
 import { UpdateEntry } from './business/UpdateEntry'
 import { UpdateOverlay } from './business/UpdateOverlay'
 import { AccountPanel } from './business/AccountPanel'
@@ -65,8 +70,8 @@ Object.assign(window, {
       publish({ ...snapshot, phase: 'downloading', percent: 40, errorFallback: undefined })
       return { ok: true }
     },
-    installUpdate: async (confirmedId: string) => {
-      recordAction(`install:${confirmedId}`)
+    installUpdate: async ({ id }: UpdateInstallConfirmation) => {
+      recordAction(`install:${id}`)
       publish({ ...snapshot, phase: 'installing', errorFallback: undefined })
       return { ok: true }
     },

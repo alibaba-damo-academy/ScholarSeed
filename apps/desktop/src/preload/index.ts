@@ -97,6 +97,7 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { DesktopAuthSnapshot } from '../main/handoff'
 import type {
   StartUpdateResult,
+  UpdateInstallConfirmation,
   UpdateDiagnosis,
   UpdateSnapshot,
   PreviewUpdatePolicy,
@@ -749,16 +750,12 @@ const bridge = {
   startUpdate(id: string): Promise<StartUpdateResult> {
     return ipcRenderer.invoke('scholarseed:update-start', id)
   },
-  installUpdate(
-    confirmedId: string,
-    followNativePromotion: boolean,
-    confirmedSha512: string
-  ): Promise<StartUpdateResult> {
+  installUpdate(confirmation: UpdateInstallConfirmation): Promise<StartUpdateResult> {
     return ipcRenderer.invoke(
       'scholarseed:update-install',
-      confirmedId,
-      followNativePromotion,
-      confirmedSha512
+      confirmation.id,
+      confirmation.followNativePromotion,
+      confirmation.sha512
     )
   },
   cancelUpdate(): Promise<StartUpdateResult> {

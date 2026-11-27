@@ -151,9 +151,13 @@ after application termination. An interrupted acknowledgement write uses one fix
 next-file name, reclaimed only after ownership, type, size and inode checks plus
 an exclusive lock. Active writers and substituted objects are never swept.
 
-New packages require a schema-3 ShipIt build receipt with the live-probe
-header and the frozen patch order. An existing schema-1 or schema-2 package
-can still be verified against its own frozen inputs and recorded binary.
+New packages require schema-3 ShipIt inputs with the live-probe header and
+schema-2 Squirrel inputs. Each records the patch order used to build its binary.
+Offline checks support older ShipIt receipts that include the retirement overlay.
+They use the package's original external build context to verify its native
+binaries, receipt and licenses. Historical schema-1 Squirrel receipts have no
+patch order. Installed-helper maintenance separately checks the signed app's
+sealed ShipIt receipt and the helper's Mach-O fingerprint.
 
 After termination the installer rechecks quarantine, per-member ownership and
 the strict signature of the actual candidate against the current designated

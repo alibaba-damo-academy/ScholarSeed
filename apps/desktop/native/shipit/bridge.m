@@ -471,17 +471,25 @@ static napi_value BridgeCommitGrant(napi_env env, napi_callback_info info, BOOL 
         };
         NSError *error = nil;
         BOOL committed;
-        if (primary) {
+        SSSuccessorHandle *handle = nil;
+        @try {
+          if (primary) {
             Class<SSSuccessorFactory> factory = (Class<SSSuccessorFactory>)NSClassFromString(@"SQRLUpdater");
             if (![factory respondsToSelector:@selector(ss_commitPrimary:admit:error:)])
                 return SSSuccessorError(env, "Primary installation admission unavailable");
             committed = [factory ss_commitPrimary:binding admit:admit error:&error];
-        } else {
-            SSSuccessorHandle *handle = SSFindSuccessor(env, args[0]);
+          } else {
+            handle = SSFindSuccessor(env, args[0]);
             if (!handle.ready || ![handle.updater respondsToSelector:@selector(ss_commitSuccessor:admit:error:)])
                 return SSSuccessorError(env, "Successor installation admission unavailable");
             committed = [handle.updater ss_commitSuccessor:binding admit:admit error:&error];
             if (committed) handle.ready = NO;
+          }
+        } @catch (NSException *exception) {
+            // Publication may already have occurred after admission.
+            if (admissionStarted) handle.ready = NO;
+            if (status == napi_pending_exception) return NULL;
+            return SSSuccessorError(env, exception.reason.UTF8String ?: "Native installation grant raised an exception");
         }
         if (status == napi_pending_exception) return NULL;
         // Before admission, Desktop still owns the original downloaded request.
@@ -491,7 +499,7 @@ static napi_value BridgeCommitGrant(napi_env env, napi_callback_info info, BOOL 
             napi_throw_error(env, "ENOSPC", error.localizedDescription.UTF8String);
             return NULL;
         }
-        if (!committed) return SSSuccessorError(env, error.localizedDescription.UTF8String);
+        if (!committed) return SSSuccessorError(env, error.localizedDescription.UTF8String ?: "Installation grant did not commit");
         return receiver;
     }
 }
@@ -581,10 +589,8 @@ static napi_value BridgeAbandonPreparation(napi_env environment, napi_callback_i
                 NSURL *state = [NSURL fileURLWithPath:config[@"state"]];
                 NSString *label = SSSuccessionStateLabel(request[@"bundleIdentifier"], state.path);
                 NSURL *source = request[@"updateBundleURL"], *target = request[@"targetBundleURL"];
-                SSProcessExemption desktop = SSParkingDesktopExemption(application,
-                    @(executablePath),
-                    ^BOOL(pid_t pid, SSProcessIdentity *identity, BOOL *present) { return ObserveIdentity(pid, identity, present); },
-                    ^NSString *(pid_t pid) { return ObserveExecutable(pid); });
+                SSProcessExemption desktop = SSParkingDesktopExemption(application, @(executablePath),
+                    ObserveIdentity, ObserveExecutable);
                 abandoned = label && SSPreparationAbandon(source, target, config[@"binding"],
                     prepared,
                     ^SSPreparationActivity { return SSParkingActivity(config, nil, desktop); },

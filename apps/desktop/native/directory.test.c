@@ -58,14 +58,21 @@ static int attribute_reply(void *buffer, size_t capacity, const void *reply, siz
 
 static int observed_volume_attributes(int fd, void *attrs, void *buffer, size_t size, unsigned int options) {
   struct attrlist *request = attrs;
-  if (volume_fixture && request->volattr == (ATTR_VOL_INFO | ATTR_VOL_UUID)) {
+  if (!volume_fixture) return fgetattrlist(fd, attrs, buffer, size, options);
+  if (request->bitmapcount != ATTR_BIT_MAP_COUNT || request->reserved || request->commonattr ||
+      request->dirattr || request->fileattr || request->forkattr || options) {
+    fprintf(stderr, "unexpected volume attribute fixture request shape\n");
+    exit(EXIT_FAILURE);
+  }
+  if (request->volattr == (ATTR_VOL_INFO | ATTR_VOL_UUID)) {
     return attribute_reply(buffer, size, &volume_fixture->uuid, sizeof(volume_fixture->uuid), volume_fixture->uuid_error);
   }
-  if (volume_fixture && request->volattr == (ATTR_VOL_INFO | ATTR_VOL_ATTRIBUTES)) {
+  if (request->volattr == (ATTR_VOL_INFO | ATTR_VOL_ATTRIBUTES)) {
     return attribute_reply(buffer, size, &volume_fixture->capabilities, sizeof(volume_fixture->capabilities),
                            volume_fixture->capability_error);
   }
-  return fgetattrlist(fd, attrs, buffer, size, options);
+  fprintf(stderr, "unexpected volume attributes 0x%x\n", request->volattr);
+  exit(EXIT_FAILURE);
 }
 #define fgetattrlist observed_volume_attributes
 static ssize_t zero_write(int file, const void *bytes, size_t length) {
@@ -154,7 +161,7 @@ static bool persistent_identity_contract(void) {
   const struct { const char *name; int error; const char *code; uint32_t system; } uuid_failures[] = {
     {"UUID I/O failure", EIO, native, EIO}, {"UUID invalid argument", EINVAL, native, EINVAL},
     {"UUID unsupported", ENOTSUP, unsupported, 0},
-#if EOPNOTSUPP != ENOTSUP
+#if defined(EOPNOTSUPP) && EOPNOTSUPP != ENOTSUP
     {"UUID operation unsupported", EOPNOTSUPP, unsupported, 0},
 #endif
   };
@@ -179,9 +186,15 @@ static bool persistent_identity_contract(void) {
   failures += identity_rejection("volume query I/O failure", fd, &info, native, EIO, EINVAL);
   fixture.capability_error = ENOTSUP;
   failures += identity_rejection("volume query unsupported", fd, &info, native, ENOTSUP, EINVAL);
+#if defined(EOPNOTSUPP) && EOPNOTSUPP != ENOTSUP
+  fixture.capability_error = EOPNOTSUPP;
+  failures += identity_rejection("volume query operation unsupported", fd, &info, native, ENOTSUP, EINVAL);
+#endif
+  fixture.capability_error = ENODATA;
+  failures += identity_rejection("volume query no data error", fd, &info, native, ENODATA, EINVAL);
   fixture.capability_error = 0;
   fixture.capabilities.length = sizeof(uint32_t);
-  failures += identity_rejection("omitted volume report", fd, &info, native, ENOTSUP, EINVAL);
+  failures += identity_rejection("omitted volume report", fd, &info, native, 0, EINVAL);
   fixture.capabilities.length++;
   failures += identity_rejection("truncated volume report", fd, &info, native, EIO, EINVAL);
   fixture.capabilities.length = sizeof(fixture.capabilities);
@@ -200,6 +213,11 @@ static bool persistent_identity_contract(void) {
     failures += identity_rejection(reports[i].name, fd, &info, reports[i].supported ? native : unsupported,
                                    reports[i].supported ? EINVAL : 0, 0);
   }
+  info.st_birthtimespec = (struct timespec){.tv_sec = 0x12345678, .tv_nsec = 0x0a0b0c0d};
+  fixture.capabilities.fields.validattr.commonattr = ATTR_CMN_CRTIME;
+  failures += identity_rejection("only missing inode unsupported", fd, &info, unsupported, 0, 0);
+  fixture.capabilities.fields.validattr.commonattr |= ATTR_CMN_FILEID;
+  failures += identity_rejection("only missing inode supported", fd, &info, native, EINVAL, 0);
   // Malformed timestamps take precedence over a missing inode and require no capability query.
   fixture.capability_error = EACCES;
   const struct { const char *name; struct timespec birth; } malformed[] = {

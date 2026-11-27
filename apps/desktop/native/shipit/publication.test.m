@@ -206,6 +206,8 @@ static void CheckPersistentCapture(NSString *root, PublicationFault fault) {
           @"required identity capture propagates its I/O error");
     Check([record[@"state"] isEqual:SSPreparationCopying] && !record[@"candidate"],
           @"failed identity capture leaves the owned directory recorded for recovery");
+    NSString *path = [record[@"directory"][@"path"] stringByAppendingPathComponent:source.lastPathComponent];
+    Check(![NSFileManager.defaultManager fileExistsAtPath:path], @"identity failure precedes copying the staged bundle");
     if (closeFault) {
       if (fault == PublicationAncestorCleanupClose) Check(CleanupCloseFailed, @"cleanup close also failed after the ancestor close");
       Check(SSPreparationUncertaintyCode() == code && !SSPreparationCloseChecked(NULL),

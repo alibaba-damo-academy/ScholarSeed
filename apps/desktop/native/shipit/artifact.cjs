@@ -11,14 +11,13 @@ const EVIDENCE = 'Contents/Resources/shipit'
 const RECEIPT = 'build.json'
 const HASH = /^[a-f0-9]{64}$/
 
-function binaryMetadata(value, arch) {
+function binaryMetadata(value, arch, inputs) {
   if (!value || !HASH.test(value.sha256) ||
       !HASH.test(value.executableDigest) || !HASH.test(value.patchSha256) ||
       !HASH.test(value.headerSha256) || !Array.isArray(value.licenses) || !value.licenses.length ||
       !Array.isArray(value.sources) || !value.sources.length ||
       value.arch !== arch)
     throw new Error('missing or invalid frozen ShipIt evidence')
-  const overlays = value.overlays
   const names = new Set()
   const licenses = value.licenses.map(license => {
     const name = path.basename(license.path)
@@ -33,18 +32,14 @@ function binaryMetadata(value, arch) {
     sources: value.sources, patchSha256: value.patchSha256, headerSha256: value.headerSha256,
     sourceManifestSha256: value.sourceManifestSha256,
     ...(value.abi ? { abi: value.abi } : {}),
-    licenses, overlays,
+    licenses, ...inputs,
   }
 }
 
 function metadata(frozen, { allowLegacy = false } = {}) {
   const arch = frozen.arch === 'x86_64' ? 'x64' : frozen.arch
-  validateShipItInputs(frozen.shipit, allowLegacy)
-  const helper = binaryMetadata(frozen.shipit, arch)
-  if (frozen.shipit.patchOrder) helper.patchOrder = frozen.shipit.patchOrder
-  if (frozen.squirrel?.schema !== 1) throw new Error('missing or invalid frozen Squirrel evidence')
-  const squirrel = binaryMetadata(frozen.squirrel, arch)
-  validateSquirrelInputs(squirrel.overlays, helper)
+  const helper = binaryMetadata(frozen.shipit, arch, validateShipItInputs(frozen.shipit, allowLegacy))
+  const squirrel = binaryMetadata(frozen.squirrel, arch, validateSquirrelInputs(frozen.squirrel, helper, allowLegacy))
   if (helper.electronVersion !== squirrel.electronVersion)
     throw new Error('ShipIt and Squirrel Electron versions differ')
   if (JSON.stringify(helper.licenses) !== JSON.stringify(squirrel.licenses))
@@ -88,7 +83,7 @@ async function install(application, frozen) {
 
 async function verify(application, frozen, signed) {
   if (frozen.platform !== 'darwin') return
-  // Previously shipped receipts are checked only against their own frozen schema.
+  // Offline re-verification uses the original external build context as the reference.
   const expected = metadata(frozen, { allowLegacy: true })
   for (const [name, relative] of Object.entries(BINARIES)) {
     const value = name === 'shipit' ? expected : expected.squirrel

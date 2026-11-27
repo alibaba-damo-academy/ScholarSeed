@@ -235,6 +235,7 @@ BOOL SSReadinessRemoveForRequest(NSURL *source, NSDictionary *binding, NSError *
 }
 
 BOOL SSReadinessCapturePredecessor(NSURL *source, NSDictionary *publication, NSString *previousDigest, NSString **digest, NSError **error) {
+    if (!digest) return SSFail(error, EINVAL);
     *digest = nil;
     int directory = -1;
     if (!SSCapture(source, &directory, nil)) return SSFail(error, errno);

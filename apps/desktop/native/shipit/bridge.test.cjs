@@ -41,6 +41,10 @@ function acquire(api, config, observations = 0, afterFaultExit = false) {
           !(afterFaultExit && error.systemCode === errno.EBUSY))
       )
         throw error
+      if (afterFaultExit && error.systemCode === errno.EBUSY) {
+        // Only fatal-exit fixtures can leave CrashReporter briefly visible to preflight.
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, attempt * 100)
+      }
     }
   }
 }

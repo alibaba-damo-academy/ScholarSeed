@@ -169,6 +169,9 @@ int main(int argc, const char **argv) {
         failure = nil;
         Check(SSReadinessReadBound(next, target, Binding(), &failure) == SSReadinessFailed && failure.code == EPERM,
             "framework observes the endpoint error without polling for a timeout");
+        BOOL missingOrdinaryAck = YES;
+        Check(!SSReadinessFailureSnapshot(next, target, Binding(), EPERM, &missingOrdinaryAck, &failure) &&
+            !missingOrdinaryAck && failure.code == EINVAL, "owner failure cannot substitute for an ordinary failure snapshot");
         NSInteger code = 0;
         Check(SSPreparationRecoverFailure(next, target, Binding(), &code, NULL) == SSPreparationFailureRestored && code == EPERM,
             "endpoint failure is durable in the original bound journal");
@@ -239,8 +242,9 @@ int main(int argc, const char **argv) {
         NSURL *oldSource = Bundle(root, @"old-source/source.app");
         Check(SSCleanupCommit(oldSource, Bundle(root, @"old-stage/source.app"), Bundle(root, @"old-target/target.app"),
             target, target, NULL), "commit the previous installation");
-        BOOL cleanupIdle = NO;
-        Check(!SSCleanupAllowsPreparation(&cleanupIdle), "an unconfirmed launch still blocks a new witness");
+        BOOL cleanupIdle = YES;
+        Check(!SSCleanupAllowsPreparation(NULL) && errno == EINVAL, "idle output is required");
+        Check(!SSCleanupAllowsPreparation(&cleanupIdle) && !cleanupIdle, "an unconfirmed launch still blocks a new witness");
         Check(SSCleanupMarkLaunched(oldSource, target) && !SSCleanupIdleMaintenanceSnapshot(NULL),
             "keep deferred cleanup for a previously launched installation");
         candidate = SSPreparationCopy(watched, target, freshBinding, NULL);

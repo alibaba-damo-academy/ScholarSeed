@@ -1,3 +1,4 @@
+import { SERIALIZED_WRITE } from '../../native/domains.cjs'
 import { retryUpdate, transientUpdateFailure, UpdateTransportError } from './retry.ts'
 import { assertDownloadSpace, assertUpdateSpace, downloadWithProgress } from './download.ts'
 import { rebuildMacUpdateZip } from './maccomponents.ts'
@@ -674,7 +675,7 @@ function withRejectedRecordLock(path: string, mutate: (policyWriter?: RecordWrit
       if (!previewUpdatesEnabled(() => {})) return mutate()
       // Older policy writers hold shared occupancy on updates itself. They
       // do not take the rejection lock inside its preview subdirectory.
-      const policyWriter = desktopDirectoryWriter(updateStateDirectory(), 'serialized-write')
+      const policyWriter = desktopDirectoryWriter(updateStateDirectory(), SERIALIZED_WRITE)
       try {
         mutate(policyWriter)
       } finally {
@@ -3121,7 +3122,7 @@ export function discardPreviewPreparation(
   expectedRevision: number
 ): boolean {
   if (!previewUpdatesEnabled(log)) return false
-  const writer = desktopDirectoryWriter(updateStateDirectory(), 'serialized-write')
+  const writer = desktopDirectoryWriter(updateStateDirectory(), SERIALIZED_WRITE)
   try {
     if (expectedRevision !== refreshPreviewPolicyRevision(log)) return false
     if (macHandoffCommitted() && !(retained && readRetainedMacPreparation(retained)))

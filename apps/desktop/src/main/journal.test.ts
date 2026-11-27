@@ -9,7 +9,6 @@ import {
   writeJson,
   writeRecord,
   type RecordWriteEvent,
-  type RecordWriteObserver,
 } from './journal.ts'
 import * as fs from 'node:fs'
 import * as pathModule from 'node:path'
@@ -84,11 +83,8 @@ test('a failed receipt write preserves the last complete record and removes its 
   assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), { generation: 2 })
 })
 
-function controlledWriter(overrides: Record<string, unknown>, platform = process.platform) {
-  const exports: Record<
-    string,
-    (path: string, value: unknown, observe?: RecordWriteObserver) => void
-  > = {}
+function controlledJournal(overrides: Record<string, unknown>, platform = process.platform) {
+  const exports = {} as Pick<typeof import('./journal.ts'), 'readRecord' | 'writeJson'>
   const source = readFileSync(new URL('./journal.ts', import.meta.url), 'utf8')
   runInNewContext(
     ts.transpileModule(source, {
@@ -98,6 +94,7 @@ function controlledWriter(overrides: Record<string, unknown>, platform = process
       exports,
       process: { ...process, platform },
       performance,
+      Buffer,
       require: (name: string) => {
         if (name === 'node:fs') return { ...fs, ...overrides }
         if (name === 'node:path') return pathModule
@@ -106,8 +103,41 @@ function controlledWriter(overrides: Record<string, unknown>, platform = process
       },
     }
   )
-  return exports.writeJson
+  return exports
 }
+
+function controlledWriter(overrides: Record<string, unknown>, platform = process.platform) {
+  return controlledJournal(overrides, platform).writeJson
+}
+
+test('strict reads distinguish initial absence from a disappearing observed leaf', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'journal-observation-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const path = join(root, 'record')
+  assert.throws(() => readRecord(path, 16, true), { code: 'ENOENT' })
+  for (const boundary of ['open', 'verification']) {
+    fs.writeFileSync(path, 'record')
+    let stats = 0
+    const journal = controlledJournal({
+      openSync(...args: Parameters<typeof fs.openSync>) {
+        if (boundary === 'open') fs.unlinkSync(path)
+        return fs.openSync(...args)
+      },
+      lstatSync(target: string, options: { bigint: true }) {
+        if (++stats === 2 && boundary === 'verification') fs.unlinkSync(path)
+        return fs.lstatSync(target, options)
+      },
+    })
+    assert.throws(
+      () => journal.readRecord(path, 16, true),
+      (error: NodeJS.ErrnoException) => {
+        assert.equal(error.code, 'ERR_RECORD_CHANGED')
+        assert.equal((error.cause as NodeJS.ErrnoException).code, 'ENOENT')
+        return true
+      }
+    )
+  }
+})
 
 for (const platform of ['darwin', 'win32'] as const) {
   test(`write diagnostics preserve rename failure and cleanup semantics on ${platform}`, (t) => {
