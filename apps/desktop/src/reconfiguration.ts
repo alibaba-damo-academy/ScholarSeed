@@ -10,6 +10,7 @@ export const RECONFIGURATION_ERRORS = {
   stale: 'runtime_reconfiguration_stale',
   resourceWaitTimeout: 'runtime_resource_wait_timeout',
   hostBusy: 'runtime_host_busy',
+  sandboxSetupFailed: 'windows_sandbox_setup_failed',
 } as const
 
 export class ReconfigurationQueryError extends Error {

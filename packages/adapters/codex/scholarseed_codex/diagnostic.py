@@ -78,6 +78,8 @@ SETUP_LAUNCH_FAILED = "orchestrator_helper_launch_failed"
 NATIVE_SETUP_CANCELLED = "orchestrator_helper_launch_canceled"
 WINDOWS_ERROR_CANCELLED = 1223
 WINDOWS_PASSWORD_POLICY_REJECTED = 2245
+SANDBOX_SETUP_STAGE = "setup"
+SANDBOX_FAILURE_REASON = "windows_sandbox_failed"
 SETUP_ACCOUNT_STAGE = "setup_account_update"
 SETUP_ACCOUNT_ERROR = "helper_user_create_or_update_failed"
 SETUP_ACCOUNT_FAILURE = re.compile(
@@ -164,8 +166,8 @@ def sandbox_setup_metadata(detail: str) -> tuple[str | None, str | None, int | N
             if code <= SYSTEM_CODE_LIMIT and (code == WINDOWS_ERROR_CANCELLED) == (
                 name == NATIVE_SETUP_CANCELLED
             ):
-                return "setup", WIN32_CODE_TYPE, code
-    return "setup", None, None
+                return SANDBOX_SETUP_STAGE, WIN32_CODE_TYPE, code
+    return SANDBOX_SETUP_STAGE, None, None
 
 
 def _sandbox_rpc_metadata(message: str) -> tuple[str | None, str | None, int | None]:
@@ -284,7 +286,7 @@ def native_diagnostic(
                 " ".join((f"reason={reason}", *fields, _redacted_diagnostic(channel, message))),
             )
     if SANDBOX_MARKER in sample:
-        reason = "windows_sandbox_failed"
+        reason = SANDBOX_FAILURE_REASON
         timeout = PIPE_TIMEOUT.search(sample)
         if timeout is not None:
             reason = "windows_sandbox_runner_pipe_timeout"

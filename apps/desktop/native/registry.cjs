@@ -1,10 +1,12 @@
 // Keep slot lookup and native acquisition in the same transaction as reclamation.
 const fs = require('node:fs')
+const { createHash } = require('node:crypto')
 const path = require('node:path')
 const { performance } = require('node:perf_hooks')
 const { AsyncLocalStorage } = require('node:async_hooks')
 const MAX_SLOT = 0xffffffff
 const REGISTRY_DIRECTORY = '.scholarseed-locks-v2'
+const DOWNLOAD_POOL_PREFIX = 'download-pool-'
 const LEGACY_DIRECTORY = '.scholarseed-coordination'
 const RANGES = 'ranges'
 const PENDING_RANGES = 'ranges.pending'
@@ -152,7 +154,16 @@ function removeLegacyCoordination(coordinator) {
   })
 }
 
+function canonicalPathDigest(canonical) {
+  return createHash('sha256').update(process.platform === 'win32' ? canonical.toLowerCase() : canonical).digest('hex')
+}
+
+function downloadPoolLockName(canonical) {
+  return DOWNLOAD_POOL_PREFIX + canonicalPathDigest(canonical)
+}
+
 function referenced(coordinator, name) {
+  if (name.startsWith(DOWNLOAD_POOL_PREFIX) && /^[0-9a-f]{64}$/.test(name.slice(DOWNLOAD_POOL_PREFIX.length))) return false
   const identity = DOMAIN_SLOT.exec(name)?.[1]
   if (identity === undefined) return true
   // Policy locks protect a single operation and have no durable domain reference.
@@ -383,5 +394,6 @@ function bindRegistry(native, coordinator, pin) {
 }
 
 module.exports = {
+  canonicalPathDigest, downloadPoolLockName,
   observeRegistry,
   withRegistryObserver, acquireSlot, bindRegistry, collectSlot, REGISTRY_DIRECTORY, removeLegacyCoordination }

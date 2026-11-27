@@ -69,6 +69,7 @@ export interface ScheduledRun {
   finished_at: number | null
   session_id: string | null
   error: string | null
+  error_detail?: string | null
 }
 export interface ScheduleSnapshot {
   tasks: ScheduledTask[]

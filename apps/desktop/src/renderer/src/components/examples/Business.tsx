@@ -12,6 +12,7 @@ export interface BusinessVariant {
   sample: ReactNode
   code: string
   options?: ReactNode
+  fullWidth?: boolean
 }
 
 export function BusinessScenes({
@@ -39,6 +40,7 @@ export function BusinessScenes({
             title,
             description: t(variant.descriptionKey),
             wide: wideComponentExamples.has(variant.id.split(':')[0]),
+            fullWidth: variant.fullWidth,
             code,
             reference: reference?.(() => [title], code),
             preview: (

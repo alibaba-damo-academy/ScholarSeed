@@ -133,7 +133,7 @@ from service.chat.runtime.projection import (
     RUNTIME_DEFAULT_MODEL_UNAVAILABLE_ERROR,
 )
 from service.chat.runtime.reconfiguration import RECONFIGURATION_STALE, HostReconfiguration
-from service.chat.runtime.secrets import _launch_secret_contract
+from service.chat.runtime.secrets import BRIDGE_ENVIRONMENT_KEYS, _launch_secret_contract
 from service.chat.runtime.selection import RuntimeDiscovery, RuntimeGateway
 from service.chat.runtime.timing import ActivationStage, InvocationTiming
 from service.chat.runtime.tools import (
@@ -160,6 +160,7 @@ from service.platform.activity import (
 )
 from service.platform.bridge import SkillCaller
 from service.platform.citations import CitationAnswerFilter
+from service.platform.download import download_client_environment, download_client_key
 from service.platform.grants import BridgeGrant
 from service.platform.python import prepare_commands
 from service.platform.resources import AgentResourceChangeSink
@@ -169,14 +170,6 @@ from service.platform.toolchain import (
     CompilerResources,
     ToolchainReadiness,
     ToolchainState,
-)
-from service.platform.vocabulary import (
-    BRIDGE_CONTEXT_ENV,
-    BRIDGE_SESSION_ENV,
-    BRIDGE_SOCKET_ENV,
-    BRIDGE_TOKEN_ENV,
-    INTERNAL_BASE_URL_ENV,
-    OBSERVATION_ENVIRONMENT_KEYS,
 )
 from service.settings.capabilities import REASONING_EFFORT_LEVELS
 
@@ -1882,6 +1875,10 @@ class LiveSessionService:
         model_intent, credential_port = model.runtime_model(effort, thinking)
         live._trace.add_secrets(tuple((model.process_environment or {}).values()))
         launch_environment = self._launch_environment(live)
+        download_key = download_client_key(live.bridge_token)
+        download_environment = download_client_environment(live.id, download_key)
+        if download_environment:
+            live._trace.add_secrets((download_key, *download_environment.values()))
         compiler = self.toolchain.resources or self._compiler_resources
         execution_environment = (
             compiler.prepare_environment(live.runtime_workdir) if compiler else {}
@@ -1892,6 +1889,7 @@ class LiveSessionService:
             execution_environment.update(live.observation_context.environment)
         launch_secrets, secret_port = _launch_secret_contract(
             launch_environment,
+            tool_environment=download_environment,
             execution_environment=execution_environment,
             include_skill_credentials=True,
             cwd=live.runtime_workdir,
@@ -2810,16 +2808,10 @@ class LiveSessionService:
     def _launch_environment(live: LiveSession) -> dict[str, str]:
         """Keep session-scoped bridge identity out of the shared App Server process."""
 
-        blocked = {
-            BRIDGE_SESSION_ENV,
-            BRIDGE_TOKEN_ENV,
-            BRIDGE_SOCKET_ENV,
-            INTERNAL_BASE_URL_ENV,
-            *OBSERVATION_ENVIRONMENT_KEYS,
-            BRIDGE_CONTEXT_ENV,
-        }
         return {
-            name: value for name, value in live.process_environment.items() if name not in blocked
+            name: value
+            for name, value in live.process_environment.items()
+            if name.upper() not in BRIDGE_ENVIRONMENT_KEYS
         }
 
     def _session_options(

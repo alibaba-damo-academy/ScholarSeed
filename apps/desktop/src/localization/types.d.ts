@@ -958,6 +958,12 @@ declare module 'i18next' {
         "listening": "本机端口 {{port}} · 仅授权的网页标签可被控制",
         "disabled": "自动化已停用",
         "connected": "此网页正由外部程序控制",
+        "download": {
+            "interaction_required": "需要人工处理。请在此页完成出版商提示。",
+            "login_group": "此平台有 {{papers}} 篇待下载。请先在此页完成机构登录。",
+            "login_retry": "已登录，重试本组",
+            "login_skip": "暂不登录"
+        },
         "loading": "网页加载中",
         "approval": {
             "title": "请求浏览器访问",
@@ -3713,6 +3719,9 @@ declare module 'i18next' {
         }
     },
     "examples": {
+        "directory": {
+            "markdown": "正文"
+        },
         "processTemplate": {
             "reviewEmptyTitle": "尚未生成科研综述",
             "reviewEmptyDescription": "暂无可供综述的文献，请调整检索条件或补充研究材料。",

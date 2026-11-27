@@ -13,7 +13,7 @@ const TOLERANCE_PX = 1
 const RATIOS = [0.2, 0.37, 0.65, 0.8]
 const WIDTHS = [420, 800, 1000]
 
-test('workspace actions and native title inset stay inside the first and last tab panes', async () => {
+test('workspace actions and native title inset stay inside split tab panes', async (context) => {
   const workspace = ts.createSourceFile(
     'Workspace.tsx',
     readFileSync(path.join(import.meta.dirname, 'Workspace.tsx'), 'utf8'),
@@ -77,6 +77,7 @@ test('workspace actions and native title inset stay inside the first and last ta
         import {MessageCircle, Minimize2, Maximize2, PanelRight} from 'lucide-react'
         import {Button, IconButton, Tooltip} from './src/renderer/src/components/ui'
         import {DOCK_DIVIDER_SIZE} from './src/renderer/src/features/workbench/layout'
+        import {DEFAULT_PROJECT_LAYOUT, projectConversationMode, projectWorkspacePresentation} from './src/layout'
         const t = value => value
         const PROJECT_GUIDE_ANCHORS = {workspace:'workspace',closeWorkspace:'closeWorkspace'}
         const patch = () => {}
@@ -86,13 +87,15 @@ test('workspace actions and native title inset stay inside the first and last ta
         const tabOverflowTarget = null
         const NewTabButton = () => <IconButton label="New tab" icon={<MessageCircle/>}/>
         function Fixture() {
-          const [scenario,setScenario] = useState({width:800,ratio:0.5,leading:false,full:false})
+          const [scenario,setScenario] = useState({width:800,ratio:0.5,leading:false,full:false,fallback:false})
           window.setScenario = setScenario
           const state = {modulePanelOpen:!scenario.leading}
           const conversationFull = false
           const conversationHeaderLeading = !scenario.leading
-          const conversationMode = scenario.full ? 'hidden' : 'split'
-          const layout = {full:scenario.full,taskTab:scenario.full,open:true}
+          const savedLayout = {...DEFAULT_PROJECT_LAYOUT,full:scenario.full,taskTab:scenario.full,open:true}
+          const layout = projectWorkspacePresentation(savedLayout, scenario.fallback === true)
+          const singlePaneFallback = layout.full && !savedLayout.full
+          const conversationMode = projectConversationMode(layout, false)
           const sidebarToggle = <IconButton label="Sidebar" icon={<PanelRight/>}/>
           const workspaceControls = () => <IconButton label="Workspace controls" icon={<MessageCircle/>}/>
           function TabBar({leading:leadingAction,actions,trailing}) {
@@ -137,6 +140,22 @@ test('workspace actions and native title inset stay inside the first and last ta
     await page.setContent('<div id="root"></div>')
     await page.addStyleTag({ content: styles.css })
     await page.addScriptTag({ content: bundle.outputFiles[0].text })
+    await context.test('forced single pane keeps close but hides layout toggles', async () => {
+      const showScenario = (width: number, fallback: boolean) =>
+        page.evaluate((scenario) => Reflect.get(window, 'setScenario')(scenario), {
+          width,
+          ratio: 0.5,
+          leading: false,
+          full: false,
+          fallback,
+        })
+      await showScenario(420, true)
+      await expect(page.getByTestId('workspace-close')).toBeVisible()
+      await expect(page.getByTestId('workspace-full')).toHaveCount(0)
+      await expect(page.getByTestId('workspace-expand-conversation')).toHaveCount(0)
+      await showScenario(800, false)
+      await expect(page.getByTestId('workspace-full')).toBeVisible()
+    })
     for (const platform of ['darwin', 'win32']) {
       await page.evaluate((value) => {
         Reflect.get(window, 'scholarseed').platform = value

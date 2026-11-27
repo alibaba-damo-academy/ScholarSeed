@@ -42,10 +42,15 @@ const groups: OutputGroup[] = [
   },
 ]
 
-test('supporting files are process and only final deliveries are output', () => {
-  assert.equal(outputCategory(groups[0].artifacts[0]), 'intermediate')
+test('project output categories match the task overview for published files', () => {
+  assert.equal(outputCategory(groups[0].artifacts[0]), 'final')
   assert.equal(outputCategory(groups[0].artifacts[1]), 'final')
   assert.equal(outputCategory(groups[1].artifacts[0]), 'intermediate')
+  assert.equal(
+    outputCategory({ ...groups[0].artifacts[1], publication_id: undefined }),
+    'intermediate'
+  )
+  assert.equal(outputCategory(undefined), 'intermediate')
 })
 
 test('name sorting sorts files inside each session and does not merge duplicate names', () => {
@@ -58,11 +63,12 @@ test('name sorting sorts files inside each session and does not merge duplicate 
 })
 
 test('search uses filenames even with a publication title and combines category and type', () => {
-  const rows = visibleOutputs(groups, { query: 'z.csv', fileType: 'CSV', stage: 'intermediate' })
+  const rows = visibleOutputs(groups, { query: 'z.csv', fileType: 'CSV', stage: 'final' })
   assert.deepEqual(
     rows.map((row) => row.artifacts.map((item) => item.artifact_id)),
     [['one']]
   )
+  assert.equal(visibleOutputs(groups, { query: 'z.csv', stage: 'intermediate' }).length, 0)
   assert.equal(visibleOutputs(groups, { query: 'Second task', stage: 'final' }).length, 0)
   assert.equal(visibleOutputs(groups, { query: 'missing' }).length, 0)
 })

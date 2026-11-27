@@ -4,20 +4,22 @@
 from __future__ import annotations
 
 import argparse
-from platform_support import lock_file
 import json
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
-from io_utils import atomic_write_json
 from filesystem import canonical_path, filesystem_path
-
+from io_utils import atomic_write_json
+from platform_support import lock_file
 
 PROGRESS_FILENAME = "progress.json"
 DEFAULT_HEARTBEAT_SECONDS = 20.0
 TERMINAL_STATUSES = {"completed", "failed", "cancelled"}
+BROWSER_RELEASED = "released"
+BROWSER_RELEASE_UNCONFIRMED = "unconfirmed"
+BROWSER_RELEASE_STATES = {BROWSER_RELEASED, BROWSER_RELEASE_UNCONFIRMED}
 
 
 def _utc_now() -> datetime:
@@ -45,6 +47,12 @@ def _progress_lock(run_dir: Path) -> Iterator[None]:
         yield
 
 
+def _current_receipt(status: Any, receipt: Any) -> Any:
+    if receipt == BROWSER_RELEASED and (not isinstance(status, str) or status not in TERMINAL_STATUSES):
+        return BROWSER_RELEASE_UNCONFIRMED
+    return receipt
+
+
 def read_progress(run_dir: Path) -> dict[str, Any] | None:
     path = run_dir / PROGRESS_FILENAME
     try:
@@ -52,7 +60,11 @@ def read_progress(run_dir: Path) -> dict[str, Any] | None:
             value = json.load(handle)
     except (FileNotFoundError, json.JSONDecodeError):
         return None
-    return value if isinstance(value, dict) else None
+    if not isinstance(value, dict):
+        return None
+    if value.get("stage") == "download" and "browser_release" in value:
+        value["browser_release"] = _current_receipt(value.get("status"), value["browser_release"])
+    return value
 
 
 def format_progress(progress: dict[str, Any]) -> str:
@@ -74,6 +86,9 @@ def format_progress(progress: dict[str, Any]) -> str:
     action = progress.get("action")
     if status == "action_required" and isinstance(action, str) and action.strip():
         parts.append(action.strip())
+    receipt = _current_receipt(status, progress.get("browser_release"))
+    if stage == "download" and isinstance(receipt, str) and receipt in BROWSER_RELEASE_STATES:
+        parts.append(f"browser_release={receipt}")
     return f"[{prefix}] " + " | ".join(parts)
 
 
@@ -88,10 +103,13 @@ def update_progress(
     completed: int | None = None,
     needs_user_action: bool = False,
     action: str | None = None,
+    browser_release: str | None = None,
     now: datetime | None = None,
     emit: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
     """Atomically replace progress state and optionally emit its readable form."""
+    if browser_release == BROWSER_RELEASED and (stage != "download" or status not in TERMINAL_STATUSES):
+        raise ValueError("a released browser requires terminal download progress")
     run_dir = canonical_path(run_dir)
     if not filesystem_path(run_dir).is_dir():
         raise ValueError(f"run directory does not exist: {run_dir}")
@@ -99,7 +117,9 @@ def update_progress(
     with _progress_lock(run_dir):
         previous = read_progress(run_dir) or {}
         previous_started = _parse_timestamp(previous.get("started_at"))
-        started = previous_started if previous.get("stage") == stage and previous_started else moment
+        started = (
+            previous_started if previous.get("stage") == stage and previous_started else moment
+        )
         sequence = int(previous.get("sequence", 0)) + 1
         progress = {
             "schema_version": "1.0",
@@ -116,6 +136,12 @@ def update_progress(
             "updated_at": _format_timestamp(moment),
             "elapsed_seconds": max(0, int((moment - started).total_seconds())),
         }
+        if stage == "download":
+            receipt = browser_release
+            if receipt is None and previous.get("stage") == stage:
+                receipt = _current_receipt(status, previous.get("browser_release"))
+            if isinstance(receipt, str) and receipt in BROWSER_RELEASE_STATES:
+                progress["browser_release"] = receipt
         atomic_write_json(run_dir / PROGRESS_FILENAME, progress)
     if emit:
         emit(format_progress(progress))

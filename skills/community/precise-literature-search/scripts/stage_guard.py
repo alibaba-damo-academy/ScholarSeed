@@ -10,7 +10,7 @@ from pathlib import Path
 
 from io_utils import atomic_write_json, read_json, utc_now
 from filesystem import canonical_path, filesystem_path, path_exists
-from platform_support import lock_file
+from platform_support import lock_file, posix_form
 
 STAGES = {"search", "reading", "final-report"}
 
@@ -81,7 +81,7 @@ def claim_stage(run_dir: Path, stage: str, round_number: int, inputs: list[Path]
         bindings = {}
         for input_path in inputs or []:
             bound = contained(run_dir, input_path)
-            bindings[str(bound.relative_to(root))] = digest(bound)
+            bindings[posix_form(bound.relative_to(root))] = digest(bound)
         lease = {"schema_version": "1.0", "stage": stage, "round": round_number,
                  "token": "stage_" + secrets.token_urlsafe(24),
                  "status": "active", "created_at": utc_now(), "input_sha256": bindings}

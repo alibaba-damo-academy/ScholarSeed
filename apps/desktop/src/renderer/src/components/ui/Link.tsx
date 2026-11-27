@@ -68,7 +68,7 @@ export const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
       {icon && (
         <span
           aria-hidden
-          className="mr-[var(--space-1)] inline-flex items-center align-middle [&>svg]:block [&>svg]:size-[var(--font-body-lv2)]"
+          className="mr-[var(--space-1)] inline-block align-baseline [&>svg]:block [&>svg]:size-[var(--icon-6)]"
         >
           <LinkIcon strokeWidth={1.5} />
         </span>

@@ -206,10 +206,18 @@ from service.platform.activity import (
 from service.platform.bridge import ComponentInvocation, PlanEnable, PluginInstallation
 from service.platform.citations import CITATION_SCHEME
 from service.platform.content import ArtifactScopeKind, RootKind
+from service.platform.download import download_client_key
 from service.platform.files import FILE_ACCESS_DENIED, FILE_ACCESS_FAILED, read_file_raw
 from service.platform.resources import ResourceTurnContext, ReviewCaptureResult
 from service.platform.toolchain import CompilerResources
-from service.platform.vocabulary import BRIDGE_SESSION_HEADER, BRIDGE_TOKEN_HEADER
+from service.platform.vocabulary import (
+    BRIDGE_SESSION_HEADER,
+    BRIDGE_TOKEN_HEADER,
+    DOWNLOAD_BROWSER_ENV,
+    DOWNLOAD_CLIENT_ENV,
+    DOWNLOAD_SCOPE_KEY_ENV,
+    INTERNAL_BASE_URL_ENV,
+)
 from service.settings.capabilities import apply_capability, bundled_registry
 from service.settings.catalog import (
     DEEPRD_GATEWAY_BASE_URL,
@@ -4297,6 +4305,42 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
                     self.assertIsInstance(plan.request, runtime_module.ResumeSessionRequest)
                     self.assertIsNone(plan.replaces)
                     self.assertEqual(plan.request.binding, binding)
+
+    async def test_activation_projects_download_client_only_into_tool_scope(self) -> None:
+        runtime, _provider = self.runtime_service()
+        self.live.retarget_environment(
+            {
+                DOWNLOAD_CLIENT_ENV.lower(): "stale-client",
+                DOWNLOAD_SCOPE_KEY_ENV.lower(): "stale-key",
+            }
+        )
+        with patch.dict(
+            os.environ,
+            {
+                DOWNLOAD_BROWSER_ENV: "desktop",
+                INTERNAL_BASE_URL_ENV: "http://127.0.0.1:43210",
+                DOWNLOAD_CLIENT_ENV: "inherited",
+            },
+        ):
+            request = runtime._activation_plan(self.live).request
+        bindings = [
+            item
+            for item in request.launch_secrets.bindings
+            if item.name.upper() in {DOWNLOAD_CLIENT_ENV, DOWNLOAD_SCOPE_KEY_ENV}
+        ]
+        self.assertEqual(
+            [(item.name, item.scope) for item in bindings],
+            [(DOWNLOAD_CLIENT_ENV, LaunchSecretScope.TOOL)],
+        )
+        secret = await request.secret_port.resolve(bindings[0].secret_ref)
+        self.assertEqual(
+            json.loads(secret.value),
+            {
+                "port": 43210,
+                "session": self.live.id,
+                "key": download_client_key(self.live.bridge_token),
+            },
+        )
 
     async def test_activation_preserves_current_skill_key_in_process_scope(self) -> None:
         runtime, _provider = self.runtime_service()
@@ -8976,6 +9020,41 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         self.catalog.rename(PRODUCT_SESSION_ID, OWNER, "新的显示标题")
         self.assertEqual(Path(self.catalog.get(PRODUCT_SESSION_ID).output_root), self.workdir)
         self.assertTrue((output / "report.md").is_file())
+
+    async def test_project_output_keeps_publication_for_matching_observations(self) -> None:
+        runtime, _provider = self.runtime_service()
+        service = self.session_service(runtime)
+        self.live.relocate(cwd=self.workdir, project_path=self.workdir, output_root=self.workdir)
+        self.catalog.relocate(
+            PRODUCT_SESSION_ID,
+            OWNER,
+            runtime_workdir=str(self.workdir),
+            project_path=str(self.workdir),
+            output_root=str(self.workdir),
+        )
+        path = "output/metadata.json"
+        target = self.workdir / path
+        target.parent.mkdir(exist_ok=True)
+        target.write_text("{}", encoding="utf-8")
+        published = await self.live.publish_artifact(path, "supporting", turn_id="turn-1")
+
+        for sequence, content, expected_role, expected_publication in (
+            (1, "{}", "supporting", published["publication_id"]),
+            (2, '{"changed":true}', "intermediate", None),
+        ):
+            with self.subTest(sequence=sequence):
+                target.write_text(content, encoding="utf-8")
+                await self.emit(
+                    RuntimeEventKind.ARTIFACT_OBSERVED,
+                    sequence=sequence,
+                    item_id=f"write-{sequence}",
+                    payload={"status": "completed", "changes": [{"path": path}]},
+                )
+                listing = service.files(PRODUCT_SESSION_ID, outputs_only=True)
+                self.assertEqual([item["name"] for item in listing["items"]], [path])
+                artifact = listing["items"][0]["artifact"]
+                self.assertEqual(artifact["publication_id"], expected_publication)
+                self.assertEqual(artifact["role"], expected_role)
 
     async def test_overview_directory_tracks_only_current_session_artifacts(self) -> None:
         runtime, _provider = self.runtime_service()

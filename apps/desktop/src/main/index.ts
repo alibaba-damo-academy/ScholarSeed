@@ -241,6 +241,7 @@ import { BackendMaintenanceRejected } from './backend-control.ts'
 import {
   startBackend,
   stopBackend,
+  drainRetiringBackendDownloads,
   requireCleanBackendStop,
   type BackendStopResult,
   runtimeStoreRoot,
@@ -2322,6 +2323,22 @@ async function startManagedBackend(
   const generation = preparedGeneration ?? startupState.begin()
   const historyOwner = {}
   const next = startBackend(pushLog, {
+    downloadBrowser: () =>
+      browserPolicy?.agentUseEnabled() ? (browserHost?.download ?? null) : null,
+    downloadReveal: (tabId, sessionId) => {
+      const host = browserHost
+      void host?.ui
+        .page({ kind: 'target', tabId })
+        .then((reply) => {
+          if (reply.ok && host === browserHost)
+            sendToMainWindow(BROWSER_REVEAL_CHANNEL, {
+              source: 'download',
+              sessionId,
+              target: reply.target,
+            })
+        })
+        .catch(() => pushLog('[download-browser] page reveal failed\n'))
+    },
     defaultProjectName: mainLocalization().t('project:defaultName'),
     ...(preferredPort == null ? {} : { port: preferredPort }),
     testHarness: headless,
@@ -2330,17 +2347,22 @@ async function startManagedBackend(
     lifecycleLog: logWindowLifecycle,
     browserList: () => {
       if (!browserPolicy?.agentUseEnabled()) throw new Error('browser_agent_use_disabled')
-      return (browserHost?.snapshot().tabs ?? []).map((tab) => ({
-        tab_id: tab.tabId,
-        origin: (() => {
-          try {
-            return new URL(tab.url).origin
-          } catch {
-            return ''
-          }
-        })(),
-        title: tab.title.slice(0, 256),
-      }))
+      const host = browserHost
+      if (!host) return []
+      return host
+        .snapshot()
+        .tabs.filter((tab) => !host.agent.isDownloadTarget(tab.tabId))
+        .map((tab) => ({
+          tab_id: tab.tabId,
+          origin: (() => {
+            try {
+              return new URL(tab.url).origin
+            } catch {
+              return ''
+            }
+          })(),
+          title: tab.title.slice(0, 256),
+        }))
     },
     browserListAuthority: () => browserPolicy?.agentUseRevision() ?? null,
     componentCheck: renderComponent,
@@ -2735,7 +2757,7 @@ async function startManagedBackend(
     try {
       ready = await next.ready
     } catch (e) {
-      next.error = { kind: 'startupFailed', detail: String(e) }
+      next.error ??= { kind: 'startupFailed', detail: String(e) }
     }
     if (appQuitting || next.stopping || backend !== next) return false
     if (!ready) {
@@ -3410,6 +3432,10 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
     contents: () => mainWindow?.webContents ?? null,
     rendererOrigin: () => mainRendererOrigin,
     policy: () => browserPolicy,
+    revokeDownloads: async () => {
+      await drainRetiringBackendDownloads()
+      await backend?.downloadTransport?.revoke()
+    },
     host: () => browserHost,
     saveAutomationEnabled: async (enabled) => {
       await saveBrowserAutomationPreference(enabled)
@@ -5603,7 +5629,11 @@ async function initializeWindowServices(
     })
     const grantController = browserAgentController
     browserGrantPolicySubscription =
-      grantPolicy?.onChange(() => {
+      grantPolicy?.onChange((agentUseEnabled) => {
+        if (!agentUseEnabled)
+          void backend?.downloadTransport
+            ?.revoke()
+            .catch(() => pushLog('[download-browser] revocation cleanup failed\n'))
         browserGrants?.revokeAll()
         browserHost?.historyAgent.revokeAll()
         revokeAgentBrowserLeases()

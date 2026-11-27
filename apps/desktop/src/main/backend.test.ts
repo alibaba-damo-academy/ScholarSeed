@@ -51,7 +51,7 @@ const hooks = registerHooks({
       ? {
           format: 'module',
           shortCircuit: true,
-          source: `export const session = {}; export class BrowserWindow {} export const app = { isPackaged: false, getVersion: () => "0.3.0", getAppPath: () => ${JSON.stringify(directory)}, getPath: () => ${JSON.stringify(directory)} };`,
+          source: `export const session = {}; export class BrowserWindow {} export const app = { isPackaged: false, getVersion: () => "0.3.0", getAppPath: () => ${JSON.stringify(directory)}, getPath: () => ${JSON.stringify(directory)} }; export default { app, session, BrowserWindow };`,
         }
       : nextLoad(url, context)
   },
@@ -631,6 +631,13 @@ test('backend stop retries after timeout and a late forced exit, preserving upda
 
 test('backend stop retries still wait for exit and propagate another timeout', async (context) => {
   const { child, kill, handle } = delayedChild(context)
+  const closeDownload = context.mock.fn(async () => {})
+  handle.downloadTransport = {
+    environment: '',
+    scopeKey: '',
+    revoke: async () => {},
+    close: closeDownload,
+  }
   const first = backend.stopBackend(handle)
   await exhaustStop(context, first)
   const second = backend.stopBackend(handle)
@@ -638,12 +645,14 @@ test('backend stop retries still wait for exit and propagate another timeout', a
   assert.equal(backend.stopBackend(handle), second)
   await exhaustStop(context, second)
   assert.equal(kill.mock.callCount(), 2)
+  assert.equal(closeDownload.mock.callCount(), 0)
   assert.equal(child.exitCode, null)
   assert.equal(child.signalCode, null)
   const third = backend.stopBackend(handle)
   Object.defineProperty(child, 'exitCode', { value: 0 })
   child.emit('exit', 0, null)
   assert.equal((await third).kind, backend.BackendStopKind.Clean)
+  assert.equal(closeDownload.mock.callCount(), 1)
 })
 
 test('backend stop retries resource cleanup without treating an exited child as fully drained', async () => {
@@ -664,6 +673,120 @@ test('backend stop retries resource cleanup without treating an exited child as 
   assert.equal(result.kind, backend.BackendStopKind.Clean)
   assert.equal(await backend.stopBackend(handle), result)
   assert.equal(attempts, 3)
+})
+
+test('backend stop attempts download cleanup and preserves both independent errors', async () => {
+  const child = new childProcess.ChildProcess()
+  Object.defineProperty(child, 'pid', { value: 12345 })
+  Object.defineProperty(child, 'exitCode', { value: 0 })
+  const handle = ownedHandle(child)
+  const agentFailure = new Error('agent transport failed')
+  const downloadFailure = new Error('download transport failed')
+  let downloadCloseAttempts = 0
+  handle.agentTransport = {
+    port: 0,
+    key: '',
+    activeScope: () => null,
+    onScopeEnd: () => () => {},
+    async close() {
+      throw agentFailure
+    },
+  }
+  handle.downloadTransport = {
+    environment: '',
+    scopeKey: '',
+    async revoke() {},
+    async close() {
+      if (++downloadCloseAttempts === 1) throw downloadFailure
+    },
+  }
+  await assert.rejects(backend.stopBackend(handle), (error) => {
+    assert.ok(error instanceof AggregateError)
+    assert.deepEqual(error.errors, [agentFailure, downloadFailure])
+    return true
+  })
+  await backend.drainRetiringBackendDownloads()
+  assert.equal(downloadCloseAttempts, 2)
+})
+
+test('a successor and browser data clearing wait for the same retired download owner', async () => {
+  let release!: () => void
+  const closed = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let closeAttempts = 0
+  const transport = {
+    environment: '',
+    scopeKey: '',
+    async revoke() {},
+    async close() {
+      closeAttempts += 1
+      await closed
+    },
+  }
+  const retirement = backend.retireBackendDownloadTransport(transport)
+  let waiting = 2
+  const successor = backend.drainRetiringBackendDownloads().then(() => {
+    waiting -= 1
+  })
+  const clearData = backend.drainRetiringBackendDownloads().then(() => {
+    waiting -= 1
+  })
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  assert.equal(closeAttempts, 1)
+  assert.equal(waiting, 2)
+  release()
+  await Promise.all([retirement, successor, clearData])
+  assert.equal(waiting, 0)
+  await backend.drainRetiringBackendDownloads()
+  assert.equal(closeAttempts, 1)
+})
+
+test('an unconfirmed download retirement remains a barrier for the next attempt', async () => {
+  const failure = new Error('browser retirement unconfirmed')
+  let attempts = 0
+  const transport = {
+    environment: '',
+    scopeKey: '',
+    async revoke() {},
+    async close() {
+      if (++attempts < 3) throw failure
+    },
+  }
+  await assert.rejects(backend.retireBackendDownloadTransport(transport), failure)
+  await assert.rejects(backend.drainRetiringBackendDownloads(), failure)
+  await backend.drainRetiringBackendDownloads()
+  assert.equal(attempts, 3)
+})
+
+test('released ownership lets a successor and clear-all proceed while scratch cleanup retries', async () => {
+  let attempts = 0
+  let cleaned!: () => void
+  const cleanup = new Promise<void>((resolve) => {
+    cleaned = resolve
+  })
+  const transport = {
+    environment: '',
+    scopeKey: '',
+    async revoke() {},
+    async close(): Promise<void | 'cleanup-pending'> {
+      if (++attempts === 1) return 'cleanup-pending'
+      await cleanup
+    },
+  }
+  await backend.retireBackendDownloadTransport(transport)
+  try {
+    await Promise.all([
+      backend.drainRetiringBackendDownloads(),
+      backend.drainRetiringBackendDownloads(),
+    ])
+    assert.equal(attempts, 2)
+  } finally {
+    cleaned()
+  }
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  await backend.drainRetiringBackendDownloads()
+  assert.equal(attempts, 2)
 })
 
 test('backend preserves the default project seed and independently decodes UTF-8 fragments', async (context) => {
@@ -693,9 +816,16 @@ test('backend preserves the default project seed and independently decodes UTF-8
     ],
     [
       './storage',
-      `export const desktopHome = () => ${JSON.stringify(directory)}; export const desktopStorage = () => ({ home: ${JSON.stringify(directory)}, workspace: ${JSON.stringify(directory)}, createWorkspace: false });`,
+      `export const desktopHome = () => ${JSON.stringify(directory)}; export const downloadPoolRoot = () => ${JSON.stringify(join(directory, 'pool'))}; export const desktopStorage = () => ({ home: ${JSON.stringify(directory)}, workspace: ${JSON.stringify(directory)}, createWorkspace: false });`,
     ],
-    ['./writer', 'export const desktopDirectoryWriter = () => ({ close() {} });'],
+    [
+      './logging',
+      'export class AsyncFileLog { async write() { return true } resume() {} async end() {} }',
+    ],
+    [
+      './writer',
+      'export const desktopDownloadPool = () => { throw new Error("Unexpected download pool") }; export const desktopDirectoryWriter = () => ({ close() {} });',
+    ],
   ])
   const fixture = registerHooks({
     resolve(specifier, resolveContext, nextResolve) {
@@ -795,6 +925,14 @@ test('backend preserves the default project seed and independently decodes UTF-8
         decodedErr += delivered(errBytes.subarray(index, index + 1), stderr)
     }
     // Process exit does not imply the last stderr chunk has arrived.
+    Object.defineProperty(child, 'pid', { value: 12345, configurable: true })
+    let exitSeen = false
+    void handle.exited.then(() => {
+      exitSeen = true
+    })
+    child.emit('error', new Error('control failed before exit'))
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    assert.equal(exitSeen, false)
     Object.defineProperty(child, 'exitCode', { value: 7 })
     child.emit('exit', 7, null)
     await new Promise<void>((resolve) => setImmediate(resolve))
@@ -821,6 +959,37 @@ test('backend preserves the default project seed and independently decodes UTF-8
       handle.error && 'detail' in handle.error ? handle.error.detail : null,
       expected.trim()
     )
+    await context.test('startup cancellation drains logs when download cleanup fails', async () => {
+      assert.ok(streaming)
+      const lifecycle = streaming
+      const cleanupFailure = new Error('download cleanup failed')
+      let stopping: ReturnType<typeof lifecycle.stopBackend> | undefined
+      let diagnostic: Promise<boolean> | undefined
+      const cancelled = lifecycle.startBackend(
+        (line) => {
+          if (line.startsWith('[shell] spawning backend:') && !stopping) {
+            diagnostic = lifecycle.writeBackendDiagnostic(cancelled, 'before drain')
+            stopping = lifecycle.stopBackend(cancelled)
+            void stopping.catch(() => undefined)
+          }
+        },
+        { port: 0 }
+      )
+      cancelled.downloadTransport = {
+        environment: '',
+        scopeKey: '',
+        async revoke() {},
+        async close() {
+          throw cleanupFailure
+        },
+      }
+      await assert.rejects(cancelled.ready, cleanupFailure)
+      assert.equal(cancelled.proc, null)
+      assert.equal(await diagnostic, true)
+      assert.ok(stopping)
+      await assert.rejects(stopping, cleanupFailure)
+      assert.equal(await lifecycle.writeBackendDiagnostic(cancelled, 'after drain'), false)
+    })
   } finally {
     try {
       releaseHealth?.({
@@ -835,9 +1004,7 @@ test('backend preserves the default project seed and independently decodes UTF-8
           child.emit('exit', 7, null)
           child.emit('close', 7, null)
         }
-        // Attach identity only after this fixture has exited; no native family
-        // is opened for a synthetic process on Windows.
-        Object.defineProperty(child, 'pid', { value: 12345 })
+        if (child.pid === undefined) Object.defineProperty(child, 'pid', { value: 12345 })
         const stopped = await streaming!.stopBackend(handle)
         assert.equal(stopped.kind, streaming!.BackendStopKind.FailedExit)
         assert.equal(stopped.code, 7)

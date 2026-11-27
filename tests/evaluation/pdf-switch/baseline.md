@@ -7,6 +7,12 @@ WORK.PDF.01 covers a project with two different, readable attachments. Bind the 
 | A | [multipage.pdf](../../../examples/projects/pdf-multipage/files/multipage.pdf) | 255322ad540ce1297af7252a4a807eb8f56c7a847e29347cc76229d4066a672d | 8 of 10 |
 | B | [sample.pdf](../../../examples/projects/evaluation/files/sample.pdf) | ebcb3b918e0367e4d5715efe7628ff5a9e6701fc89a163776270d49700d74a36 | 2 of 2 |
 
-From the project, discover the live tools, open A, then switch to B. At each step record the tool arguments and receipt, active document identity, visible page number, and screenshot. Rediscover tools after switching. Check that a retained document-specific binding for A cannot act on B or mutate A in the background. The same tool name may legitimately appear for both documents. Close both readers, leave PDF context, and verify the PDF-only tool is withdrawn.
+## Functional
 
-A mismatched document, unexpected mutation, wrong page, or callable PDF-only tool outside the reader fails the check. Missing identity, page or lifecycle evidence leaves it insufficient. All checks are deterministic.
+Open A at page 8, then B at page 2 in the same project. Bind each imported literature and attachment ID to the active reader's document identity. Observe the requested page in the reader viewport and capture a screenshot. Preserve the navigation request and raw receipt before checking them. The receipt and toolbar alone cannot establish a visible page. Finish daily verification after B/2.
+
+## Tool acceptance
+
+Use the same two opens. Retain A's page tool before switching. While B is active, invoke the retained tool for page 1. Require an explicit rejection of the old binding and verify B/2 and A/8 in their respective readers. Return to B/2, discover its current page tool again, invoke it for page 1, verify B/1 in the visible reader, and return to A to verify A/8. Close both readers and verify that fresh discovery no longer lists the PDF page tool.
+
+An observed wrong document or page, an accepted stale call, or a tool remaining registered after close is FAIL. A communication exception, an unrecognized rejection, or missing required evidence is INSUFFICIENT unless an independent observation already proves a contradiction. Only a documented binding rejection (currently `context_changed` or `tool_unavailable`) counts as rejection. Both scopes are deterministic. Keep the historical failure; rerun only this scenario when the fix candidate is available.
