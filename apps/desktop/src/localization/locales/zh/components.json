@@ -156,6 +156,12 @@
   "feedback": {
     "title": "问题反馈",
     "received": "已收到，谢谢你的反馈。",
+    "submitted": "反馈已提交。",
+    "cancelled": "已取消提交反馈。",
+    "cancel": "取消",
+    "cancelFailed": "无法取消反馈，请重试。",
+    "unavailable": "当前视图无法处理这条反馈请求。",
+    "unconfirmed": "无法确认反馈是否已提交。请先核对结果再重新发送。",
     "partialDiagnostics": "反馈已提交。未能连接本地服务，仅附带可用的桌面诊断、截图和操作记录；完整运行日志及会话记录未能附带。",
     "ticket": "反馈编号",
     "ticketLine": "反馈编号：{{ticket}}",

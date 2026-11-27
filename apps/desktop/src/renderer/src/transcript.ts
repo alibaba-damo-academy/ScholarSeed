@@ -32,6 +32,7 @@ import {
   reviseHilCard,
   hilEventResolution,
   hilTimestamp,
+  isFeedbackQuestion,
   isQuestionHil,
   type HilItem,
 } from './hil.ts'
@@ -841,7 +842,11 @@ export function resolveHilItem(
     return items
   const resolved = { ...previous, ...patch }
   const hasAnswer = isQuestionHil(resolved) && resolved.hilState === 'resolved'
-  if (!hasAnswer || (eventSeq === undefined && previous.hilState === 'resolved')) {
+  if (
+    !hasAnswer ||
+    isFeedbackQuestion(previous.questions) ||
+    (eventSeq === undefined && previous.hilState === 'resolved')
+  ) {
     return items.map((item) => (item === previous ? resolved : item))
   }
   const remaining = items.filter((item) => item !== previous)
