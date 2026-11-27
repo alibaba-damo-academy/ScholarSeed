@@ -11,8 +11,7 @@ from unittest import mock
 import download_recovery
 import run_state
 import stage
-from browser_pool_support import EmbeddedService
-from embedded import EmbeddedBrowserPool
+from browser_pool_support import EmbeddedService, legacy_receipt
 from io_utils import atomic_write_json, read_json
 from leases import REFERENCE
 from process_control import ChildProcessCancelled
@@ -126,13 +125,10 @@ class RecoveryTests(unittest.TestCase):
     def test_other_desktop_cannot_settle_manual_or_skip_with_a_new_scope(self):
         first = EmbeddedService(self.run.parent)
         self.addCleanup(first.close)
-        second = EmbeddedService(self.run.parent)
+        second = EmbeddedService(self.run.parent, legacy_root=self.run.parent / "other-profile")
         self.addCleanup(second.close)
-        with mock.patch.dict(os.environ, first.environment):
-            pool = EmbeddedBrowserPool()
-            lease = pool.acquire(self.run)
-            lease.close()
-        state = pool.state(1)
+        state_path = legacy_receipt(first.legacy_root, self.run)
+        state = state_path.read_bytes()
         reference = (self.run / REFERENCE).read_bytes()
         original_pdf = (self.run / self.target).read_bytes()
         with mock.patch.dict(os.environ, second.environment), redirect_stdout(io.StringIO()):
@@ -149,7 +145,7 @@ class RecoveryTests(unittest.TestCase):
                     self.assertNotIn("completion_notice", saved)
                     self.assertEqual((self.run / self.target).read_bytes(), original_pdf)
                     self.assertEqual((self.run / REFERENCE).read_bytes(), reference)
-                    self.assertEqual(pool.state(1), state)
+                    self.assertEqual(state_path.read_bytes(), state)
 
     def test_skip_survives_negative_ack_and_retry_enters_no_pdf_reading(self):
         self.require_retry(
