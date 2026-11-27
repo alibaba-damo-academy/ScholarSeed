@@ -152,7 +152,9 @@ export function activationCommitGuard(
   }
 }
 
-export class ActivationCandidateChanged extends Error {}
+export class ActivationCandidateChanged extends Error {
+  static readonly httpStatus = 409
+}
 
 export async function requestActivationGrant(
   url: string,
@@ -178,7 +180,7 @@ export async function requestActivationGrant(
   })
   if (!response.ok) {
     await response.body?.cancel()
-    if (response.status === 409)
+    if (response.status === ActivationCandidateChanged.httpStatus)
       throw new ActivationCandidateChanged('update release changed before handoff')
     throw new UpdateTransportError(response.status)
   }

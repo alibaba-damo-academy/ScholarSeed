@@ -16,6 +16,8 @@ import { constants as osConstants } from 'node:os'
 import { isDeepStrictEqual, promisify } from 'node:util'
 import { setTimeout as delay } from 'node:timers/promises'
 import {
+  captureDirectory,
+  squirrelCaptureMatches,
   sameSquirrelBinding,
   squirrelJobLabel,
   squirrelPublisherExited,
@@ -757,20 +759,6 @@ export async function bindSquirrelRequest(
   return prepared ? { ...nativeRequest, prepared } : nativeRequest
 }
 
-function squirrelCaptureMatches(
-  expected: SquirrelNativeCapture,
-  actual: SquirrelNativeCapture
-): boolean {
-  return (
-    expected.path === actual.path &&
-    (['parent', 'item'] as const).every((part) =>
-      (['dev', 'ino', 'uid'] as const).every(
-        (field) => expected[part]?.[field] === actual[part][field]
-      )
-    )
-  )
-}
-
 async function readPreparedCandidate(
   support: string,
   bundle: string,
@@ -809,30 +797,6 @@ async function readPreparedCandidate(
   } catch {
     return undefined
   }
-}
-
-export function squirrelPreparedDevice(
-  prepared: SquirrelNativeCapture | undefined
-): number | undefined {
-  try {
-    if (prepared && squirrelCaptureMatches(prepared, captureDirectory(realpathSync(prepared.path))))
-      return prepared.item.dev
-  } catch {
-    // The native copy has changed. Keep the conservative space check.
-  }
-  return undefined
-}
-
-function captureDirectory(path: string): SquirrelNativeCapture {
-  const identity = (value: string) => {
-    const info = lstatSync(value)
-    // /Applications can be admin-group writable. Its exact identity, rather
-    // than a private-cache permission policy, binds the replacement namespace.
-    if (!info.isDirectory() || ![0, process.getuid!()].includes(info.uid))
-      throw new Error('Unsafe Squirrel directory')
-    return { dev: info.dev, ino: info.ino, uid: info.uid }
-  }
-  return { path, parent: identity(dirname(path)), item: identity(path) }
 }
 
 export async function readSquirrelFailure(

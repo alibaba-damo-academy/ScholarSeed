@@ -11,6 +11,7 @@ import {
   realpathSync,
   renameSync,
   rmSync,
+  statSync,
   statfsSync,
   writeFileSync,
 } from 'node:fs'
@@ -23,6 +24,8 @@ import { pathToFileURL } from 'node:url'
 import ts from 'typescript'
 import { assertUpdateSpace } from './download.ts'
 import { InstallationProgress } from './installation.ts'
+import { readRecord, writeJson } from './journal.ts'
+import { decideUpdateRecovery } from './recovery.ts'
 import { ActivationCandidateChanged } from './update-authorization.ts'
 import { retryUpdate } from './retry.ts'
 import { repairNativePaths } from './repair.ts'
@@ -89,6 +92,10 @@ const updaterCode = functions('./updater.ts', [
   'readAdmittedMacHandoff',
   'completeMacStartupAdmission',
   'initialUpdateSnapshot',
+  'readStagedRecord',
+  'readRejectedUpdate',
+  'matchesRejectedUpdate',
+  'isUpdateRejected',
   'abandonMacPreparation',
   'qualifyMacRetry',
   'revalidateMacArchive',
@@ -294,6 +301,17 @@ function harness(home: string, recordPath: string, channel: string, platform = '
     isPreviewUpdateChannel,
     squirrel: null as { committed: boolean } | null,
     readReadyState: () => null,
+    decideUpdateRecovery,
+    REJECTED_STATE_LIMIT: 1024 * 1024,
+    readRecord,
+    rejectedUpdatePath: () => join(home, 'rejected.json'),
+    MACOS_UPDATE_ZIP,
+    readFileSync,
+    existsSync,
+    statSync,
+    selectedReadyAlternate: () => false,
+    readyStatePath: () => join(home, 'ready.json'),
+    stagedInstallerPath: () => join(home, 'application.zip'),
     logUpdateEvent: () => undefined,
     desktopDirectoryMaintenance: (directory: string) => {
       assert.equal(directory, dirname(recordPath))
@@ -502,7 +520,9 @@ for (const next of [
       skip: MACOS_CONTEXT_FIXTURE_SKIP,
     },
     async (context) => {
-      const { fixture, startup } = await sourceRecovery(context)
+      const source = await sourceRecovery(context)
+      const { fixture } = source
+      let startup = source.startup
       const restored = await restoredRecord(fixture.home, fixture.states.downloaded)
       const deviceChanged = next === 'abandoned-after-device-change'
       const abandonedDownload = next === 'abandoned-downloaded' || deviceChanged
@@ -628,7 +648,7 @@ for (const next of [
           installs++
         },
       })
-      const scope = Object.assign(startup.updaterScope, {
+      const services = {
         InstallationProgress,
         ActivationCandidateChanged,
         retryUpdate,
@@ -723,7 +743,8 @@ for (const next of [
         PreparedArtifactChangedError: class extends Error {},
         UpdateVerifyError: class extends Error {},
         UpdateArchiveLimitError: class extends Error {},
-      })
+      }
+      let scope = Object.assign(startup.updaterScope, services)
       function squirrelReady(): boolean {
         return (startup.updaterScope.squirrel as SquirrelInstallation | null)?.ready ?? false
       }
@@ -806,6 +827,36 @@ for (const next of [
         assert.equal(abandoned, 1)
         assert.equal(decision.preparationFinished, abandonedDownload)
         assert.equal(rebound, deviceChanged ? 1 : 0)
+        assert.deepEqual(readFileSync(fixture.path), original)
+      }
+      if (next === 'abandoned-downloaded') {
+        const rejected = {
+          id: restored.handoff.candidate,
+          version: restored.handoff.version,
+          build_number: restored.handoff.buildNumber,
+          artifact_kind: MACOS_UPDATE_ZIP,
+          file_size: archive.size,
+          sha512: archive.sha512,
+        }
+        writeJson(join(fixture.home, 'ready.json'), {
+          meta: rejected,
+          path: archivePath,
+          archive,
+          at: Date.now(),
+        })
+        writeJson(join(fixture.home, 'rejected.json'), [
+          { id: rejected.id, sha512: rejected.sha512, revision: 'install-conflict' },
+        ])
+        // Reopen the persisted handoff in a fresh Desktop main process context.
+        startup = harness(fixture.home, fixture.path, 'release')
+        scope = Object.assign(startup.updaterScope, services)
+        decision = await startup.admit()
+        assert.equal(decision.preparationFinished, true)
+        const snapshot = startup.snapshot()
+        assert.equal(snapshot.phase, 'failed')
+        assert.equal(snapshot.errorFallback, 'activation_candidate_changed')
+        assert.equal(snapshot.candidate, undefined)
+        assert.equal(abandoned, 1)
         assert.deepEqual(readFileSync(fixture.path), original)
       }
       if (deviceChanged) {
@@ -926,6 +977,24 @@ for (const next of [
       assert.equal(prepared?.buildNumber, meta.build_number)
       assert.notEqual(prepared?.binding?.requestId, restored.handoff.binding?.requestId)
       assert.equal(prepared?.previousFailure, undefined)
+      if (next === 'abandoned-downloaded') {
+        await context.test(
+          'repeated preparations after restart reuse the recovered request',
+          async () => {
+            const ready = readFileSync(fixture.path)
+            const nativeChecks = checks
+            for (let attempt = 0; attempt < 3; attempt++) {
+              assert.equal((await prepare()).ok, true)
+              assert.deepEqual(readFileSync(fixture.path), ready)
+            }
+            assert.equal(checks, nativeChecks)
+            assert.equal(abandoned, 1)
+            assert.equal(installs, 0)
+            assert.deepEqual(readFileSync(restored.acknowledgement), cancelledAck)
+            assert.deepEqual(readFileSync(archivePath), bytes)
+          }
+        )
+      }
       const installation = scope.squirrel as SquirrelInstallation | null
       assert.ok(installation)
       installation.quitAndInstall()

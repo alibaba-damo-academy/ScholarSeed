@@ -1,8 +1,8 @@
 // Squirrel owns installation after checkForUpdates. There is no public cancellation API.
 import { randomBytes, createHash } from 'node:crypto'
-import { constants } from 'node:fs'
+import { constants, lstatSync, realpathSync } from 'node:fs'
 import { open, readdir, lstat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { createServer } from 'node:http'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -102,6 +102,44 @@ export interface SquirrelNativeCapture {
   parent: { dev: number; ino: number; uid: number }
   item: { dev: number; ino: number; uid: number }
 }
+export function squirrelCaptureMatches(
+  expected: SquirrelNativeCapture,
+  actual: SquirrelNativeCapture
+): boolean {
+  return (
+    expected.path === actual.path &&
+    (['parent', 'item'] as const).every((part) =>
+      (['dev', 'ino', 'uid'] as const).every(
+        (field) => expected[part]?.[field] === actual[part][field]
+      )
+    )
+  )
+}
+
+export function squirrelPreparedDevice(
+  prepared: SquirrelNativeCapture | undefined
+): number | undefined {
+  try {
+    if (prepared && squirrelCaptureMatches(prepared, captureDirectory(realpathSync(prepared.path))))
+      return prepared.item.dev
+  } catch {
+    // A missing, inaccessible or replaced copy cannot prove native readiness.
+  }
+  return undefined
+}
+
+export function captureDirectory(path: string): SquirrelNativeCapture {
+  const identity = (value: string) => {
+    const info = lstatSync(value)
+    // /Applications can be admin-group writable. Its exact identity, rather
+    // than a private-cache permission policy, binds the replacement namespace.
+    if (!info.isDirectory() || ![0, process.getuid!()].includes(info.uid))
+      throw new Error('Unsafe Squirrel directory')
+    return { dev: info.dev, ino: info.ino, uid: info.uid }
+  }
+  return { path, parent: identity(dirname(path)), item: identity(path) }
+}
+
 export interface SquirrelNativeRequest {
   source: SquirrelNativeCapture
   target: SquirrelNativeCapture
@@ -453,7 +491,7 @@ export class SquirrelInstallation {
     return this.handedOff
   }
   private get nativeReady(): boolean {
-    return this.downloaded && !this.nativeFailed && !this.detached
+    return this.downloaded && !this.nativeFailed && !this.detached && !this.installRequested
   }
   get ready(): boolean {
     return this.nativeReady && !this.requiresPromotion
@@ -486,6 +524,14 @@ export class SquirrelInstallation {
       : undefined
   }
 
+  private matchesPreparedCapture(request: SquirrelNativeRequest | undefined): boolean {
+    const prepared = request?.prepared
+    return (
+      isDeepStrictEqual(prepared, this.downloadedHandoff?.nativeRequest?.prepared) &&
+      (prepared === undefined || squirrelPreparedDevice(prepared) !== undefined)
+    )
+  }
+
   matches(
     archive: SquirrelArchive,
     identity: Pick<SquirrelHandoff, 'candidate' | 'version' | 'buildNumber'>
@@ -502,7 +548,8 @@ export class SquirrelInstallation {
       archive.sha512.toLowerCase() === this.binding.sha512 &&
       validSquirrelNativeRequest(handoff.nativeRequest) &&
       sameSquirrelBinding(handoff.binding, this.binding) &&
-      sameSquirrelBinding(handoff.nativeRequest.binding, this.binding)
+      sameSquirrelBinding(handoff.nativeRequest.binding, this.binding) &&
+      this.matchesPreparedCapture(handoff.nativeRequest)
     )
   }
 
@@ -806,6 +853,7 @@ export class SquirrelInstallation {
           !isDeepStrictEqual(successor, this.downloadedHandoff) ||
           !sameSquirrelBinding(successor.binding, this.binding) ||
           !sameSquirrelBinding(successor.nativeRequest?.binding, this.binding) ||
+          !this.matchesPreparedCapture(successor.nativeRequest) ||
           current.alternate === successor.alternate ||
           current.candidate === successor.candidate ||
           current.binding!.requestId === successor.binding!.requestId ||
@@ -852,13 +900,16 @@ export class SquirrelInstallation {
           !sameSquirrelBinding(handoff.nativeRequest?.binding, this.binding)
         )
           throw new Error('Squirrel request binding changed')
+        if (!this.matchesPreparedCapture(handoff.nativeRequest))
+          throw new SquirrelHandoffConflict('Squirrel prepared copy changed before installation')
         write({ ...handoff, state: 'installing', at: Date.now() })
       })
       this.diagnostic('quit-and-install')
       this.installRequested = true
       this.updater.quitAndInstall()
     } catch (error) {
-      this.recordFailure()
+      // A changed copy has an unknown native outcome. Preserve its handoff for reconciliation.
+      if (!(error instanceof SquirrelHandoffConflict)) this.recordFailure()
       throw error
     }
   }

@@ -17,6 +17,7 @@ import { isNewerRelease } from './version.ts'
 import type { LatestVersionMeta, PreviewUpdatePolicy } from '../updates.ts'
 import type * as Updater from './updater.ts'
 import { retryUpdate, UpdateTransportError } from './retry.ts'
+import { ActivationCandidateChanged } from './update-authorization.ts'
 import { macComponentDiagnostic } from './maccomponentfailure.ts'
 
 type PreviewFixtureExports = Pick<
@@ -57,8 +58,10 @@ const names = new Set([
   'monotonicUpdateResult',
   'checkForUpdate',
   'packageDownloadUrl',
+  'getJson',
   'getDownloadInfo',
   'logUpdateEvent',
+  'matchesRejectedUpdate',
   'readRejectedUpdate',
   'rejectedUpdatePath',
   'candidateStateDirectory',
@@ -126,6 +129,8 @@ function harness(channel = 'preview', stored?: unknown) {
     updateProfileKey: () => 'profile',
     structuredClone,
     AbortController,
+    AbortSignal,
+    REQUEST_TIMEOUT_MS: 1000,
     isPreviewUpdateChannel,
     isNewerRelease,
     URL,
@@ -169,11 +174,14 @@ function harness(channel = 'preview', stored?: unknown) {
       return Buffer.from(JSON.stringify(stored))
     },
     retryUpdate,
+    ActivationCandidateChanged,
+    UpdateTransportError,
     macComponentDiagnostic,
     persistUpdateLog: (line: string) => persisted.push(line),
-    getJson: async (url: string) => {
+    fetch: async (url: string) => {
       requests.push(new URL(url))
-      return responder ? responder() : response
+      const value = responder ? await responder() : response
+      return value instanceof Response ? value : Response.json(value)
     },
   }
   runInNewContext(code, context)
@@ -258,7 +266,7 @@ test('only the selected macOS ZIP download requests component URLs', async () =>
       const info = await h.api.getDownloadInfo(selected.id, log, undefined, selected, forDownload)
       const negotiated = selected === zip && forDownload
       assert.equal(h.requests.at(-1)!.searchParams.get('macos_components'), negotiated ? '1' : null)
-      assert.equal(info.macos_zip_components, negotiated ? components : undefined)
+      assert.deepEqual(info.macos_zip_components, negotiated ? components : undefined)
       assert.deepEqual(h.persisted, [])
     }
   }
@@ -390,6 +398,61 @@ test('final authorization preserves a ready DMG or ZIP after both are published 
   h.responder(async () => ({ ...zip, download_url: 'https://cdn.example/fixed' }))
   await assert.rejects(h.api.authorizeActivation(dmg, log, new AbortController().signal), /changed/)
   assert.equal(grants.length, 2)
+})
+
+test('preview eligibility conflicts invalidate only the selected artifact before activation', async () => {
+  const h = harness()
+  const selected = artifact()
+  const other = { ...selected, id: 'another-release' }
+  for (const candidate of [other, selected]) {
+    h.response({ ...candidate, download_url: 'https://cdn.example/package' })
+    await h.api.validatePreviewCandidate(candidate, log)
+  }
+  const transportConflict = (error: unknown) =>
+    error instanceof UpdateTransportError && error.status === 409
+  let grants = 0
+  Object.assign(h.context, {
+    resolveProductConfig: () => ({ updateActivationKeys: { fixture: 'key' } }),
+    requestActivationGrant: async () => {
+      grants++
+    },
+  })
+  h.responder(async () => new Response(null, { status: 409 }))
+  await assert.rejects(h.api.checkForUpdate(log), transportConflict)
+  await assert.rejects(
+    h.api.getDownloadInfo(selected.id, log, undefined, selected, true),
+    transportConflict
+  )
+  assert.equal(h.api.previewCandidateValidated(selected, log), true)
+  for (let attempt = 0; attempt < 4; attempt++) {
+    await assert.rejects(
+      h.api.authorizeActivation(selected, log, new AbortController().signal),
+      (error) => error instanceof ActivationCandidateChanged && transportConflict(error.cause)
+    )
+    assert.equal(h.api.previewCandidateValidated(selected, log), false)
+  }
+  assert.equal(h.api.previewCandidateValidated(other, log), true)
+  assert.equal(grants, 0)
+})
+
+test('a late eligibility conflict cannot invalidate approval under a newer policy', async () => {
+  const h = harness()
+  const selected = artifact()
+  let reject!: (error: unknown) => void
+  h.responder(
+    () =>
+      new Promise((_resolve, rejected) => {
+        reject = rejected
+      })
+  )
+  const waiting = h.api.validatePreviewCandidate(selected, log)
+  h.api.writePreviewUpdatePolicy({ scope: 'current-line' }, log)
+  h.responder(async () => ({ ...selected, download_url: 'https://cdn.example/package' }))
+  await h.api.validatePreviewCandidate(selected, log)
+  const conflict = new UpdateTransportError(409)
+  reject(conflict)
+  await assert.rejects(waiting, (error) => error === conflict)
+  assert.equal(h.api.previewCandidateValidated(selected, log), true)
 })
 
 test('a delayed check cannot publish after scope changes', async () => {

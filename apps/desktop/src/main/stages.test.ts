@@ -122,6 +122,7 @@ test('a successor only replaces the selected slot after its native receipt and a
     'rotated',
     'download-failed',
     'native-failed',
+    'successor-conflict',
     'missing-copy',
     'clicked',
     'changed-on-disk',
@@ -261,12 +262,11 @@ test('a successor only replaces the selected slot after its native receipt and a
       activeReadyAlternate: alternate,
       activeSuccessorUpdater: undefined,
       canPrepareMacUpdateWithoutInteraction: () => true,
-      macPreparationReady: () => true,
+      readRetainedMacPreparation: () => current,
       isNewerRelease: () => true,
       squirrelHandoffPath: () => '/canonical',
       readSquirrelHandoff: (path: string) =>
         path === '/canonical' ? canonical : readSquirrelHandoff(path),
-      readReadyState: () => current,
       macLaunchObserver: {
         prepareSuccessor: () => 11,
         disposeSuccessor: () => {
@@ -305,7 +305,16 @@ test('a successor only replaces the selected slot after its native receipt and a
         return pending
       },
       SUCCESSOR_HANDOFF_FILE: 'squirrel.pending.json',
-      authorizeActivation: async () => () => {},
+      ActivationCandidateChanged,
+      authorizeActivation: async () => {
+        if (outcome === 'successor-conflict') throw new ActivationCandidateChanged('rejected')
+        return () => {}
+      },
+      revokeMacCandidate: async (meta: typeof next.meta) => {
+        assert.equal(meta, next.meta)
+        events.push('revoke D')
+        return { ok: false, errorFallback: 'activation_candidate_changed' }
+      },
       retryUpdate,
       squirrelPreparedDevice: (copy?: { device: number }) => copy?.device,
       mutateMacRecord: () => (operation: () => void) => operation(),
@@ -359,6 +368,9 @@ test('a successor only replaces the selected slot after its native receipt and a
     const selected = outcome === 'promoted' || outcome === 'rotated' || outcome === 'zip-promoted'
     assert.equal(events.includes('verified standby ZIP'), zip)
     assert.equal(result.ok, selected, outcome)
+    assert.equal(events.includes('revoke D'), outcome === 'successor-conflict')
+    if (outcome === 'successor-conflict')
+      assert.equal(result.errorFallback, 'activation_candidate_changed')
     assert.deepEqual(
       JSON.parse(readFileSync(readyPath(environment.activeReadyAlternate), 'utf8')),
       selected || outcome === 'active-references-D' ? next : current,
@@ -409,6 +421,9 @@ test('cold-start selection follows the canonical handoff across a staged but unc
   const cache = mkdtempSync(join(tmpdir(), 'update-slots-'))
   t.after(() => rmSync(cache, { recursive: true, force: true }))
   let alternate = false
+  let selectedIsRejected = false
+  let liveOwner = true
+  const installation = { installationRequested: false }
   const exports: Record<string, Function> = {}
   const path = (meta: { id: string; artifact_kind?: string }) =>
     join(cache, meta.id + (meta.artifact_kind === MACOS_UPDATE_ZIP ? '.zip' : '.dmg'))
@@ -416,6 +431,8 @@ test('cold-start selection follows the canonical handoff across a staged but unc
   runInNewContext(
     updaterFunctions([
       'readReadyState',
+      'readStagedRecord',
+      'readRetainedMacPreparation',
       'readyStatePath',
       'selectedReadyAlternate',
       'writeReadyState',
@@ -433,7 +450,12 @@ test('cold-start selection follows the canonical handoff across a staged but unc
       READY_STATE_FILE: 'ready.json',
       ALTERNATE_READY_STATE_FILE: 'ready.next.json',
       candidateStateDirectory: () => cache,
-      readRejectedUpdate: () => null,
+      isUpdateRejected: () => selectedIsRejected,
+      macHandoffReady: () => liveOwner,
+      squirrel: installation,
+      macArchiveReady: (staged: { meta: { id: string } }, expected: { id: string }) =>
+        staged.meta.id === expected.id,
+      macNativePreparationMatches: () => true,
       stagedInstallerPath: path,
       preparedApplicationDirectory: directory,
       readFileSync,
@@ -459,11 +481,24 @@ test('cold-start selection follows the canonical handoff across a staged but unc
     exports.writeReadyState({ meta, archive, path: path(meta) }, id === 'D')
   }
   assert.equal(exports.readReadyState().meta.id, 'B')
+  selectedIsRejected = true
+  for (let attempt = 0; attempt < 4; attempt++) {
+    assert.equal(exports.readReadyState(), null)
+    assert.equal(exports.readRetainedMacPreparation()?.meta.id, 'B')
+  }
+  assert.equal(exports.readRetainedMacPreparation({ id: 'D' }), null)
+  installation.installationRequested = true
+  assert.equal(exports.readRetainedMacPreparation(), null)
+  installation.installationRequested = false
+  liveOwner = false
+  assert.equal(exports.readRetainedMacPreparation(), null)
+  assert.equal(exports.readReadyState(), null)
+  selectedIsRejected = false
   alternate = true
   assert.equal(exports.readReadyState().meta.id, 'D')
 })
 
-test('a failed successor download preserves the active DMG and ZIP through cache cleanup', async (t) => {
+test('a failed successor download preserves the rejected owner and its archive through cache cleanup', async (t) => {
   const cache = mkdtempSync(join(tmpdir(), 'update-successor-'))
   t.after(() => rmSync(cache, { recursive: true, force: true }))
   const dmg = (meta: { id: string }) => join(cache, `scholarseed-${meta.id}.dmg`)
@@ -494,8 +529,8 @@ test('a failed successor download preserves the active DMG and ZIP through cache
       MACOS_UPDATE_ZIP,
       samePreviewArtifact,
       macHandoffCommitted: () => true,
-      readReadyState: () => retained,
-      macPreparationReady: (meta: unknown) => meta === b,
+      readReadyState: () => null,
+      readRetainedMacPreparation: (meta: unknown) => (meta === b ? retained : null),
       getDownloadInfo: async () => d,
       preparedIdentity: (meta: { id: string }) => meta.id,
       updateCacheDir: () => cache,
@@ -597,6 +632,7 @@ test(
         macPrepared: null,
         activeReadyAlternate: undefined,
         readReadyState: () => null,
+        readRetainedMacPreparation: () => retained,
         macHandoffCommitted: () => false,
         getDownloadInfo: (
           id: string,
