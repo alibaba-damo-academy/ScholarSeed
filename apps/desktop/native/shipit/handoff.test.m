@@ -61,14 +61,51 @@ static void CheckRetryHousekeeping(NSString *root) {
   NSLog(@"[squirrel-retry-test] pending relaunch skips cleanup; idle retry preserves exact failed source/ack and removes orphan PASS");
 }
 
+static void CheckPreparationReceipts(NSString *root) {
+    NSURL *directory = [NSURL fileURLWithPath:[root stringByAppendingPathComponent:@"ack-contract"] isDirectory:YES];
+    NSURL *source = [directory URLByAppendingPathComponent:@"source.app"], *target = [directory URLByAppendingPathComponent:@"target.app"];
+    for (NSURL *url in @[source, target])
+        assert([NSFileManager.defaultManager createDirectoryAtURL:url withIntermediateDirectories:YES
+            attributes:@{NSFilePosixPermissions:@0700} error:NULL]);
+    NSString *digest = [@"a" stringByPaddingToLength:64 withString:@"a" startingAtIndex:0];
+    NSDictionary *binding = @{@"schema":@1, @"requestId":digest, @"sha512":[digest stringByAppendingString:digest],
+        @"candidate":@"fixture", @"size":@1};
+    NSURL *ack = [directory URLByAppendingPathComponent:@".scholarseed-prepare.plist"];
+    assert(SSReadinessPublishWitness(source, target, binding, digest, NULL));
+    NSDictionary *witness = [NSDictionary dictionaryWithContentsOfURL:ack];
+    assert(witness.count == 7 && [witness[@"preparation"] isEqual:digest]);
+    assert(SSReadinessReadBound(source, target, binding, NULL) == SSReadinessReady);
+    assert(SSReadinessRemoveForRequest(source, binding, NULL));
+    assert(SSReadinessReadBound(source, target, binding, NULL) == SSReadinessPending);
+
+    assert(SSReadinessPublishBound(source, target, binding, YES, 0, NULL));
+    assert([NSDictionary dictionaryWithContentsOfURL:ack].count == 6);
+    assert(SSReadinessReadBound(source, target, binding, NULL) == SSReadinessReady);
+    assert(SSReadinessRemove(source, NULL));
+    assert(SSReadinessPublishBound(source, target, binding, NO, EIO, NULL));
+    NSError *failure = nil;
+    assert(SSReadinessReadBound(source, target, binding, &failure) == SSReadinessFailed && failure.code == EIO);
+    assert(SSReadinessRemoveForRequest(source, binding, NULL));
+
+    assert(SSReadinessPublishBound(source, target, binding, NO, ECANCELED, NULL));
+    failure = nil;
+    assert(!SSReadinessRemoveForRequest(source, binding, &failure) && failure.code == ECANCELED);
+    NSMutableDictionary *next = [binding mutableCopy];
+    next[@"requestId"] = [@"b" stringByPaddingToLength:64 withString:@"b" startingAtIndex:0];
+    assert(SSReadinessRemoveForRequest(source, next, NULL));
+    assert(SSReadinessReadBound(source, target, binding, NULL) == SSReadinessPending);
+}
+
 int main(int argc, const char *argv[]) {
     @autoreleasepool {
-        assert(argc == 2);
+        assert(argc == 2 || (argc == 3 && strcmp(argv[2], "--preparation-receipts") == 0));
         NSString *root = @(argv[1]);
         Dl_info loaded;
         assert(dladdr((__bridge const void *)SQRLUpdater.class, &loaded));
         assert([@(loaded.dli_fname) hasPrefix:root]);
         assert(!NSBundle.mainBundle.bundleIdentifier); // never write a real application's cache
+        CheckPreparationReceipts(root);
+        if (argc == 3) return 0;
         CheckRetryHousekeeping(root);
         NSError *expected = [NSError errorWithDomain:@"fixture" code:42 userInfo:nil];
         __block NSError *received = nil;

@@ -99,6 +99,7 @@ const updaterCode = functions('./updater.ts', [
   'initialUpdateSnapshot',
   'readStagedRecord',
   'readRejectedUpdate',
+  'withRejectedRecordLock',
   'isUpdateRejected',
   'abandonMacPreparation',
   'qualifyMacRetry',
@@ -312,6 +313,8 @@ function harness(home: string, recordPath: string, channel: string, platform = '
     decideUpdateRecovery,
     rejections,
     readRecord,
+    writeJson,
+    REJECTED_STATE_LOCK: 'rejected.lock',
     rejectedUpdatePath: () => join(home, 'rejected.json'),
     MACOS_UPDATE_ZIP,
     readFileSync,
@@ -918,7 +921,8 @@ for (const next of [
           archive,
           at: Date.now(),
         })
-        writeJson(join(fixture.home, 'rejected.json'), [
+        const rejectionPath = join(fixture.home, 'rejected.json')
+        writeJson(rejectionPath, [
           { id: rejected.id, sha512: rejected.sha512, revision: 'install-conflict' },
         ])
         // Reopen the persisted handoff in a fresh Desktop main process context.
@@ -928,7 +932,8 @@ for (const next of [
         assert.equal(decision.preparationFinished, true)
         const snapshot = startup.snapshot()
         assert.equal(snapshot.phase, 'failed')
-        assert.equal(snapshot.errorFallback, 'activation_candidate_changed')
+        assert.equal(snapshot.errorFallback, 'activation_candidate_changed', snapshot.error)
+        assert.equal(rejections.load(rejectionPath, readRecord).imported, undefined)
         assert.equal(snapshot.candidate, undefined)
         assert.equal(abandoned, 1)
         assert.deepEqual(readFileSync(fixture.path), original)
@@ -1086,7 +1091,7 @@ for (const next of [
       }
       const installation = scope.squirrel as SquirrelInstallation | null
       assert.ok(installation)
-      installation.quitAndInstall()
+      installation.quitAndInstall(() => {})
       assert.equal(installs, 1)
       assert.equal(readSquirrelHandoff(fixture.path)?.state, 'installing')
       assert.deepEqual(readFileSync(restored.state), request)

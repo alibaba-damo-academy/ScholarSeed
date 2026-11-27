@@ -471,7 +471,14 @@ static napi_value BridgeAbandonPreparation(napi_env environment, napi_callback_i
             count != 1 || getuid() == 0 || getuid() != geteuid())
             return BridgeFail(environment, "ERR_TERMINAL_ARGUMENT", EINVAL);
         NSDictionary *config = BridgeConfig(environment, argument);
-        NSString *application = NSBundle.mainBundle.bundleURL.URLByResolvingSymlinksInPath.path;
+        // Match the POSIX paths captured by Desktop and the kernel process reader.
+        char appPath[PATH_MAX], executablePath[PATH_MAX];
+        NSBundle *bundle = NSBundle.mainBundle;
+        if (!bundle.bundleURL.isFileURL || !bundle.executableURL.isFileURL ||
+            !realpath(bundle.bundleURL.fileSystemRepresentation, appPath) ||
+            !realpath(bundle.executableURL.fileSystemRepresentation, executablePath))
+            return BridgeFail(environment, "ERR_TERMINAL_ARGUMENT", EINVAL);
+        NSString *application = @(appPath);
         if (![config[@"mode"] isEqual:@"abandon"] || ![config[@"target"] isEqual:application] ||
             ![[config[@"source"] stringByDeletingLastPathComponent].stringByDeletingLastPathComponent
                 isEqual:[config[@"state"] stringByDeletingLastPathComponent]])
@@ -494,10 +501,10 @@ static napi_value BridgeAbandonPreparation(napi_env environment, napi_callback_i
                 NSURL *state = [NSURL fileURLWithPath:config[@"state"]];
                 NSString *label = SSSuccessionStateLabel(request[@"bundleIdentifier"], state.path);
                 NSURL *source = request[@"updateBundleURL"], *target = request[@"targetBundleURL"];
-                SSProcessExemption desktop = [config[@"allowMissingCandidate"] boolValue]
-                    ? SSParkingDesktopExemption(application, NSBundle.mainBundle.executableURL.URLByResolvingSymlinksInPath.path,
-                        ^BOOL(pid_t pid, SSProcessIdentity *identity, BOOL *present) { return ObserveIdentity(pid, identity, present); },
-                        ^NSString *(pid_t pid) { return ObserveExecutable(pid); }) : (SSProcessExemption)nil;
+                SSProcessExemption desktop = SSParkingDesktopExemption(application,
+                    @(executablePath),
+                    ^BOOL(pid_t pid, SSProcessIdentity *identity, BOOL *present) { return ObserveIdentity(pid, identity, present); },
+                    ^NSString *(pid_t pid) { return ObserveExecutable(pid); });
                 abandoned = label && SSPreparationAbandon(source, target, config[@"binding"],
                     prepared,
                     ^SSPreparationActivity { return SSParkingActivity(config, nil, desktop); },

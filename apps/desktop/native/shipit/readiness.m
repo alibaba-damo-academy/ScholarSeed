@@ -216,7 +216,7 @@ static BOOL SSCanPublish(int directory, NSDictionary *next, NSString *previousDi
     return SSFail(error, ECANCELED);
 }
 static BOOL SSPublishBound(NSURL *source, NSURL *target, NSDictionary *binding, BOOL success, NSInteger code,
-    NSDictionary *expectedSource, NSDictionary *expectedTarget, NSString *previousDigest, NSError **error) {
+    NSDictionary *expectedSource, NSDictionary *expectedTarget, NSString *previousDigest, NSString *preparation, NSError **error) {
     if (binding && !SSBindingValid(binding)) return SSFail(error, EINVAL);
     int directory = -1;
     NSDictionary *src = SSCapture(source, &directory, expectedSource);
@@ -231,6 +231,25 @@ static BOOL SSPublishBound(NSURL *source, NSURL *target, NSDictionary *binding, 
     NSMutableDictionary *record = [@{@"schema":expectedSource ? @2 : @1, @"source":expectedSource ?: src,
         @"target":expectedTarget ?: dst, @"ready":@(success), @"code":@(code)} mutableCopy];
     if (binding) record[@"binding"] = binding;
+    if (preparation) {
+        record[@"preparation"] = preparation;
+        NSError *readError = nil;
+        NSDictionary *prior = SSObservationReadAt(directory, @(SSAckName), SSMaximumAckBytes, NO, NO, &readError);
+        if (prior) {
+            // The source lock covers both observation and publication. Preserve the inode pinned by Desktop.
+            // A legacy acknowledgement cannot identify a private copy. A rebuilt copy requires a new request.
+            id value = [NSPropertyListSerialization propertyListWithData:prior[@"data"] options:0 format:NULL error:NULL];
+            BOOL exact = [value isEqual:record] && SSObservationBoolean(value[@"ready"]) &&
+                SSObservationInteger(value[@"code"]) && SSObservationInteger(value[@"schema"]) &&
+                SSBindingValid(value[@"binding"]) && SSValidCapture(value[@"source"], NO) && SSValidCapture(value[@"target"], NO) &&
+                [prior[@"snapshot"][@"mode"] isEqual:@0644] && [src isEqual:SSCapture(source, NULL, nil)] &&
+                [dst isEqual:SSCapture(target, NULL, nil)];
+            int code = !exact ? ESTALE : fsync(directory) != 0 ? errno : 0;
+            close(directory);
+            return code ? SSFail(error, code) : YES;
+        }
+        if (readError.code != ENOENT) { close(directory); return SSFail(error, (int)readError.code ?: EIO); }
+    }
     NSData *data = [NSPropertyListSerialization dataWithPropertyList:record format:NSPropertyListBinaryFormat_v1_0 options:0 error:error];
     if (!data || data.length > SSMaximumAckBytes) { close(directory); return SSFail(error, EFBIG); }
     if (!SSRemoveNext(directory)) { int saved = errno; close(directory); return SSFail(error, saved); }
@@ -260,7 +279,11 @@ static BOOL SSPublishBound(NSURL *source, NSURL *target, NSDictionary *binding, 
     return ok ? YES : SSFail(error, saved ?: EIO);
 }
 BOOL SSReadinessPublishBound(NSURL *source, NSURL *target, NSDictionary *binding, BOOL success, NSInteger code, NSError **error) {
-    return SSPublishBound(source, target, binding, success, code, nil, nil, nil, error);
+    return SSPublishBound(source, target, binding, success, code, nil, nil, nil, nil, error);
+}
+BOOL SSReadinessPublishWitness(NSURL *source, NSURL *target, NSDictionary *binding, NSString *preparation, NSError **error) {
+    if (!SSBindingValid(binding) || !SSBindingHex(preparation, 64)) return SSFail(error, EINVAL);
+    return SSPublishBound(source, target, binding, YES, 0, nil, nil, nil, preparation, error);
 }
 BOOL SSReadinessPublishCancellation(NSURL *source, NSURL *target, NSDictionary *binding,
     NSDictionary *expectedSource, NSDictionary *expectedTarget, NSError **error) {
@@ -269,7 +292,7 @@ BOOL SSReadinessPublishCancellation(NSURL *source, NSURL *target, NSDictionary *
 BOOL SSReadinessRepublishCancellation(NSURL *source, NSURL *target, NSDictionary *binding,
     NSDictionary *expectedSource, NSDictionary *expectedTarget, NSString *previousDigest, NSError **error) {
     if (!SSBindingValid(binding) || !SSValidCapture(expectedSource, YES) || !SSValidCapture(expectedTarget, YES)) return SSFail(error, EINVAL);
-    return SSPublishBound(source, target, binding, NO, ECANCELED, expectedSource, expectedTarget, previousDigest, error);
+    return SSPublishBound(source, target, binding, NO, ECANCELED, expectedSource, expectedTarget, previousDigest, nil, error);
 }
 BOOL SSReadinessPublish(NSURL *source, NSURL *target, BOOL success, NSInteger code, NSError **error) {
     return SSReadinessPublishBound(source, target, nil, success, code, error);
@@ -288,6 +311,9 @@ static NSDictionary *SSReadinessObserveBound(NSURL *source, NSURL *target, NSDic
     BOOL ok = [record isKindOfClass:NSDictionary.class] && (scoped ? SSCancellation(record) : [record[@"schema"] isEqual:@1]) &&
         (!binding || (SSBindingValid(binding) && [binding isEqual:record[@"binding"]])) &&
         [record[@"ready"] isKindOfClass:NSNumber.class] && [record[@"code"] isKindOfClass:NSNumber.class];
+    if (ok && record[@"preparation"]) ok = !scoped && [record count] == 7 && SSBindingValid(record[@"binding"]) &&
+        SSObservationInteger(record[@"schema"]) && SSObservationBoolean(record[@"ready"]) && [record[@"ready"] boolValue] &&
+        SSObservationInteger(record[@"code"]) && [record[@"code"] isEqual:@0] && SSBindingHex(record[@"preparation"], 64);
     if (strict) ok = ok && [record count] == 6 && SSBindingValid(binding) &&
         SSObservationInteger(record[@"schema"]) && SSObservationBoolean(record[@"ready"]) && SSObservationInteger(record[@"code"]);
     if (!ok) { SSFail(error, EINVAL); return nil; }

@@ -11,7 +11,7 @@
 static const int SSWitnessTimeoutMS = 150;
 static const int SSWitnessBacklog = 4;
 static inline NSData *SSWitnessDigest(NSDictionary *scope) {
-    if (scope.count != 3 || !SSBindingValid(scope[@"binding"]) ||
+    if (scope.count != 4 || !SSBindingValid(scope[@"binding"]) || !SSBindingHex(scope[@"preparation"], 64) ||
         ![scope[@"source"] isKindOfClass:NSDictionary.class] ||
         ![scope[@"target"] isKindOfClass:NSDictionary.class]) return nil;
     NSData *bytes = [NSJSONSerialization dataWithJSONObject:scope options:NSJSONWritingSortedKeys error:NULL];

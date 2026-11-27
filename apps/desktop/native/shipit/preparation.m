@@ -927,16 +927,20 @@ BOOL SSPreparationValidate(NSURL *sourceURL, NSURL *targetURL, NSDictionary *bin
     return Fail(error, ESTALE);
 }
 NSString *const SSPreparationWitnessDirectory = @"/private/var/db/scholarseed-shipit";
-dispatch_block_t SSPreparationWatch(NSURL *source, NSURL *target, NSDictionary *binding, NSURL *candidate, NSString *socketDirectory, NSError **error) {
+static dispatch_block_t PublishWitness(NSURL *source, NSURL *target, NSDictionary *binding, NSURL *candidate, NSString *socketDirectory, NSError **error) {
     if (!SSBindingValid(binding)) { Fail(error, EINVAL); return nil; }
     if (!SSPreparationValidate(source, target, binding, candidate, error)) return nil;
     NSDictionary *record = [SSPreparationRecord copy];
     NSMutableDictionary *src = [record[@"source"] mutableCopy], *dst = [record[@"target"] mutableCopy];
     [src removeObjectForKey:@"contents"]; [dst removeObjectForKey:@"contents"];
-    NSDictionary *scope = @{@"binding":binding, @"source":src, @"target":dst};
-    return SSWitnessServe(socketDirectory, scope, [src[@"parent"][@"uid"] unsignedIntValue], ^BOOL{
-        for (NSString *key in @[@"source", @"target", @"directory", @"candidate"]) {
-            NSDictionary *expected = record[key];
+    NSDictionary *captures = [record dictionaryWithValuesForKeys:@[@"source", @"target", @"directory", @"candidate"]];
+    NSData *bytes = [NSJSONSerialization dataWithJSONObject:captures options:NSJSONWritingSortedKeys error:error];
+    if (!bytes) return nil;
+    NSString *preparation = SSObservationDigest(bytes);
+    NSDictionary *scope = @{@"binding":binding, @"source":src, @"target":dst, @"preparation":preparation};
+    dispatch_block_t stop = SSWitnessServe(socketDirectory, scope, [src[@"parent"][@"uid"] unsignedIntValue], ^BOOL{
+        for (NSString *key in captures) {
+            NSDictionary *expected = captures[key];
             if (![expected isEqual:Capture(expected[@"path"], ![key isEqual:@"directory"])]) return NO;
         }
         int directory = OpenDirectory(record[@"directory"][@"path"]);
@@ -946,6 +950,25 @@ dispatch_block_t SSPreparationWatch(NSURL *source, NSURL *target, NSDictionary *
             info.st_uid == geteuid() && !(info.st_mode & (S_IRWXG | S_IRWXO));
         return close(directory) == 0 && private;
     }, error);
+    if (stop && !SSReadinessPublishWitness(source, target, binding, preparation, error)) { stop(); return nil; }
+    return stop;
+}
+dispatch_block_t SSPreparationWatch(NSURL *source, NSURL *target, NSDictionary *binding, NSURL *candidate, NSString *socketDirectory, NSError **error) {
+    NSError *failure = nil;
+    dispatch_block_t stop = PublishWitness(source, target, binding, candidate, socketDirectory, &failure);
+    if (stop) return stop;
+    // Squirrel waits for a bound result. Persist failure before notification so an
+    // interruption can finish publishing it through ordinary ShipIt recovery.
+    NSInteger code = failure.code ?: EIO;
+    NSError *terminalError = nil;
+    if (!SSPreparationRecordFailure(source, target, binding, code, &terminalError) ||
+        !SSPreparationFinishFailure(source, target, binding, NO, nil, nil, &terminalError)) {
+        NSError *publicationError = nil;
+        if (!SSReadinessPublishBound(source, target, binding, NO, code, &publicationError))
+            NSLog(@"[shipit-preparation] event=witness-failure-publication-failed error=%@ journal=%@", publicationError, terminalError);
+    }
+    if (error) *error = failure ?: [NSError errorWithDomain:NSPOSIXErrorDomain code:code userInfo:nil];
+    return nil;
 }
 BOOL SSPreparationPrivilegedReady(NSDictionary *scope) {
     return SSWitnessQuery(SSPreparationWitnessDirectory, scope, 0);

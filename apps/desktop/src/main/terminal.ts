@@ -1,4 +1,5 @@
 import fingerprints from '../../native/shipit/fingerprint.cjs'
+import overlays from '../../native/shipit/overlays.cjs'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
@@ -774,8 +775,12 @@ export async function verifyRetirementCapability(application: string, uid: numbe
   const receipt = captureRecord(receiptPath, PRODUCT_BYTES, [0, uid])
   const helper = captureRecord(helperPath, 32 * 1024 * 1024, [0, uid])
   const value = object(JSON.parse(receipt.bytes.toString('utf8')))
+  try {
+    overlays.validateShipItInputs(value, true)
+  } catch {
+    reject('signature_refused')
+  }
   if (
-    value.schema !== 1 ||
     !HASH_PATTERN.test(String(object(value.overlays)['retirement.h'])) ||
     !HASH_PATTERN.test(String(value.executableDigest)) ||
     fingerprints.fingerprint(helperPath) !== value.executableDigest ||

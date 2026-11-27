@@ -913,8 +913,9 @@ export class SquirrelInstallation {
     this.mutateRecord = mutateRecord
     this.requiresPromotion = false
   }
-  quitAndInstall(): void {
+  quitAndInstall(assertAuthorized: () => void): void {
     if (!this.ready) throw new Error('Squirrel installation is not ready')
+    let checkingGrant = false
     try {
       this.mutateRecord((write) => {
         const handoff = readSquirrelHandoff(this.recordPath)
@@ -928,14 +929,17 @@ export class SquirrelInstallation {
           throw new Error('Squirrel request binding changed')
         if (!this.matchesPreparedCapture(handoff.nativeRequest))
           throw new SquirrelHandoffConflict('Squirrel prepared copy changed before installation')
+        // A live helper query can outlast the grant. Renew only before the first install write.
+        checkingGrant = true
+        assertAuthorized()
+        checkingGrant = false
         write({ ...handoff, state: 'installing', at: Date.now() })
       })
       this.diagnostic('quit-and-install')
       this.installRequested = true
       this.updater.quitAndInstall()
     } catch (error) {
-      // A changed copy has an unknown native outcome. Preserve its handoff for reconciliation.
-      if (!(error instanceof SquirrelHandoffConflict)) this.recordFailure()
+      if (!checkingGrant && !(error instanceof SquirrelHandoffConflict)) this.recordFailure()
       throw error
     }
   }

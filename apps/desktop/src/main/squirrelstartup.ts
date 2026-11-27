@@ -770,10 +770,16 @@ export async function bindSquirrelRequest(
         })
         conversion.child.stdin?.end(ack.bytes)
         const actual = JSON.parse((await conversion).stdout)
-        const expected = { schema: 1, ...nativeRequest, ready: true, code: 0 }
-        if (!isDeepStrictEqual(actual, expected))
+        const preparation = actual?.preparation
+        const scope = { ...nativeRequest, preparation }
+        const expected = { schema: 1, ...scope, ready: true, code: 0 }
+        if (
+          typeof preparation !== 'string' ||
+          !/^[a-f0-9]{64}$/.test(preparation) ||
+          !isDeepStrictEqual(actual, expected)
+        )
           throw new Error('Privileged Squirrel readiness does not match the native request')
-        const configuration = JSON.stringify(nativeRequest)
+        const configuration = JSON.stringify(scope)
         // The acknowledgement binds this helper's original request. Only its live
         // observation can establish the current state of the inaccessible private copy.
         privileged.retain(() => {

@@ -537,8 +537,18 @@ function rejectedUpdatePath(): string {
     : join(directory, REJECTED_STATE_FILE)
 }
 
-function readRejectedUpdate(path = rejectedUpdatePath()): rejections.State {
-  return rejections.load(path, readRecord)
+function readRejectedUpdate(path = rejectedUpdatePath(), lockHeld = false): rejections.State {
+  let snapshot = rejections.load(path, readRecord)
+  if (!snapshot.imported) return snapshot.state
+  // Only an unfamiliar legacy marker needs the writer. Re-read under the shared
+  // lock so a concurrent admission cannot be overwritten by the earlier snapshot.
+  const importLegacy = () => {
+    if (!lockHeld) snapshot = rejections.load(path, readRecord)
+    if (snapshot.imported) writeJson(rejections.historyPath(path), snapshot.imported)
+  }
+  if (lockHeld) importLegacy()
+  else withRejectedRecordLock(path, importLegacy)
+  return snapshot.state
 }
 
 function writeRejectedUpdates(
@@ -577,7 +587,7 @@ async function persistRejectedUpdate(
         acquired = true
         writeRejectedUpdates(
           path,
-          rejections.reject(readRejectedUpdate(path), candidate),
+          rejections.reject(rejections.load(path, readRecord).state, candidate),
           candidate
         )
         const validated = validatedPreviewCandidates.get(candidate.id)
@@ -659,29 +669,42 @@ export async function checkForUpdate(
   )
   if (policy && result.latest && !previewAllows(policy, version, config.buildNumber, result.latest))
     throw new Error('Server returned a preview candidate outside the selected range')
-  // A publication response alone cannot undo an activation rejection. Revalidate
-  // that same candidate online; this short-lived grant is never reused for installation.
-  const rejectedPath = rejectedUpdatePath()
-  const candidate = result.latest
-  const rejectionState = readRejectedUpdate(rejectedPath)
-  const rejected = candidate && rejections.rejectedRevision(rejectionState, candidate)
-  if (rejected && candidate) {
-    const assertValid = await authorizeActivation(
-      candidate,
-      log,
-      signal ?? new AbortController().signal
-    )
-    withRejectedRecordLock(rejectedPath, () => {
-      assertValid()
-      const current = readRejectedUpdate(rejectedPath)
-      const revisionNow = rejections.rejectedRevision(current, candidate)
-      if (revisionNow === undefined) return
-      if (revisionNow !== rejected)
-        throw new ActivationCandidateChanged('candidate rejection changed during revalidation')
-      writeRejectedUpdates(rejectedPath, rejections.admit(current, candidate))
-    })
-  }
+  await validateListedCandidate(result.latest, 'listing', log, signal)
   return policy ? { ...result, previewRevision: revision } : result
+}
+
+/** Publication and manual selection share rejection history. Installation obtains its own grant. */
+export async function validateListedCandidate(
+  candidate: LatestVersionMeta | null,
+  origin: 'listing' | 'selection',
+  log: LogSink,
+  signal?: AbortSignal
+): Promise<void> {
+  const rejectedPath = rejectedUpdatePath()
+  const rejectionState = readRejectedUpdate(rejectedPath)
+  if (!candidate) return
+  let rejected = rejections.rejectedRevision(rejectionState, candidate)
+  let assertValid: () => void
+  try {
+    if (!rejected && origin === 'selection') {
+      await validatePreviewCandidate(candidate, log, signal)
+      rejected = rejections.rejectedRevision(readRejectedUpdate(rejectedPath), candidate)
+    }
+    if (!rejected) return
+    assertValid = await authorizeActivation(candidate, log, signal ?? new AbortController().signal)
+  } catch (error) {
+    if (error instanceof ActivationCandidateChanged) await persistRejectedUpdate(candidate)
+    throw error
+  }
+  withRejectedRecordLock(rejectedPath, () => {
+    const current = readRejectedUpdate(rejectedPath, true)
+    const revisionNow = rejections.rejectedRevision(current, candidate)
+    assertValid()
+    if (revisionNow === undefined) return
+    if (revisionNow !== rejected)
+      throw new ActivationCandidateChanged('candidate rejection changed during revalidation')
+    writeRejectedUpdates(rejectedPath, rejections.admit(current, candidate))
+  })
 }
 
 // Local-lane builds carry no signing expectation (product.ts only mandates
@@ -2560,8 +2583,7 @@ export async function quitMacUpdate(log: LogSink, beforeCommit: () => void): Pro
       )
         throw new Error('Squirrel candidate changed before installation authorization')
       assertSquirrelInstallSpace(receipt.expandedBytes, squirrel.preparedCandidate())
-      guard()
-      squirrel.quitAndInstall()
+      squirrel.quitAndInstall(guard)
     }
   )
 }

@@ -583,9 +583,10 @@ test(
       async (t) => {
         let recheck: (() => boolean) | undefined
         let live = true
+        const preparation = 'd'.repeat(64)
         const observer = {
           probe(input: string) {
-            assert.deepEqual(JSON.parse(input), bound)
+            assert.deepEqual(JSON.parse(input), { ...bound, preparation })
             return live
           },
           retain(check: () => boolean) {
@@ -615,6 +616,11 @@ test(
           assert.equal(
             (await bindSquirrelRequest(directory, bundle, target, current, directory)).prepared,
             undefined
+          )
+          await assert.rejects(bind(), /does not match the native request/)
+          await writeFile(
+            readyAck,
+            JSON.stringify({ schema: 1, ...bound, ready: true, code: 0, preparation })
           )
           await bind()
           const currentProof = () => recheck?.()

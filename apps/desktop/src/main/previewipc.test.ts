@@ -96,7 +96,9 @@ function harness(preview = true) {
         if (id !== target.id) throw new Error('not listed')
         return target
       },
-      validatePreviewCandidate: async () => {
+      validateListedCandidate: async (selected: LatestVersionMeta, origin: string) => {
+        assert.equal(selected, target)
+        assert.equal(origin, 'selection')
         events.push('validate')
       },
       discardPreviewPreparation: () => {
@@ -180,7 +182,7 @@ test('unlisted IDs, release invocations, subframes and handoff reject without mu
 
 test('server withdrawal after selection consumes the target and leaves no prepared permission', async () => {
   const h = harness()
-  h.context.updater.validatePreviewCandidate = async () => {
+  h.context.updater.validateListedCandidate = async () => {
     throw new Error('withdrawn')
   }
   await assert.rejects(h.call(PREVIEW_UPDATE_IPC.select, h.target.id), /withdrawn/)

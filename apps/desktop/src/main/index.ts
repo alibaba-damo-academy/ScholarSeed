@@ -987,7 +987,7 @@ async function changePreviewPolicy(next: PreviewUpdatePolicy): Promise<PreviewUp
     await resetPreviewCandidates()
     if (next.target) {
       try {
-        await updater.validatePreviewCandidate(next.target, pushLog)
+        await updater.validateListedCandidate(next.target, 'selection', pushLog)
       } catch (error) {
         updater.writePreviewUpdatePolicy({ scope: next.scope }, pushLog)
         throw error

@@ -12,6 +12,8 @@ BOOL SSReadinessPublish(NSURL *source, NSURL *target, BOOL success, NSInteger co
 NSInteger SSReadinessRead(NSURL *source, NSURL *target, NSError **error);
 BOOL SSReadinessFailedRequest(NSURL *source, NSURL *target);
 BOOL SSReadinessPublishBound(NSURL *source, NSURL *target, NSDictionary *binding, BOOL success, NSInteger code, NSError **error);
+// A waiting helper may reuse only the original acknowledgement for this exact private copy.
+BOOL SSReadinessPublishWitness(NSURL *source, NSURL *target, NSDictionary *binding, NSString *preparation, NSError **error);
 // Cancellation requires preparation captures with path, parent, item and contents; all three
 // identities carry dev, ino and uid. Only these cancellations use acknowledgement schema 2.
 BOOL SSReadinessPublishCancellation(NSURL *source, NSURL *target, NSDictionary *binding,

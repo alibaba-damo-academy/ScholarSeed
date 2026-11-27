@@ -20,6 +20,7 @@ const source = ts.createSourceFile(
 )
 const names = new Set([
   'checkForUpdate',
+  'validateListedCandidate',
   'monotonicUpdateResult',
   'previewUpdatesEnabled',
   'previewSource',
