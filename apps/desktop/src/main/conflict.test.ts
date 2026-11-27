@@ -480,6 +480,7 @@ for (const outcome of [
   'conflict',
   'offline',
   'authorized',
+  'already-cleared',
   'replacement',
   'withdrawn',
   'raced',
@@ -504,6 +505,10 @@ for (const outcome of [
         has_update: outcome !== 'withdrawn',
         latest: outcome === 'withdrawn' ? null : outcome === 'replacement' ? next : candidate,
       }),
+      rmSync: (path: string, options?: Parameters<typeof rmSync>[1]) => {
+        if (outcome === 'already-cleared') rmSync(path)
+        rmSync(path, options)
+      },
       parseUpdateCheckResult: (v: unknown) => v,
       monotonicUpdateResult: (_v: unknown, _c: unknown, result: unknown) => result,
       authorizeActivation: async () => {
@@ -533,7 +538,10 @@ for (const outcome of [
         result.latest?.id,
         outcome === 'replacement' ? next.id : outcome === 'withdrawn' ? undefined : candidate.id
       )
-      assert.equal(existsSync(join(root, 'rejected.json')), outcome !== 'authorized')
+      assert.equal(
+        existsSync(join(root, 'rejected.json')),
+        outcome !== 'authorized' && outcome !== 'already-cleared'
+      )
     }
     assert.equal(authorizations, ['replacement', 'withdrawn'].includes(outcome) ? 0 : 1)
   })

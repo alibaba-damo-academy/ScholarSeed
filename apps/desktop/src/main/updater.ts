@@ -100,7 +100,7 @@ import {
   type SquirrelStartupStatus,
 } from './squirrelstartup.ts'
 import { retryMacCleanup } from './squirrelcleanup.ts'
-import { decideUpdateRecovery } from './recovery.ts'
+import { decideUpdateRecovery, type PreparationPublication } from './recovery.ts'
 import { repairNativePaths } from './repair.ts'
 import type { Qualification } from './restoration.ts'
 import { RotatingFileLog } from './logfile'
@@ -571,7 +571,7 @@ function readRejectedUpdate(path = rejectedUpdatePath()): rejections.State {
 function writeRejectedUpdates(path: string, state: rejections.State): void {
   if (Array.isArray(state)) {
     if (!state.length) {
-      rmSync(path)
+      rmSync(path, { force: true })
       return
     }
     // Keep a single ordinary rejection readable by older clients.
@@ -1925,9 +1925,8 @@ export function macPreparationRecoveryPending(): boolean {
   return process.platform === MACOS_PLATFORM && squirrel?.failedPreparation === true
 }
 
-interface MacPreparationHandoff {
+interface MacPreparationHandoff extends PreparationPublication {
   readonly startup?: MacStartupAdmission
-  publish(operation: () => void): boolean
 }
 
 /** Inspect the actual installation before staging can replace the selected payload. */
@@ -3210,9 +3209,15 @@ async function abandonMacPreparation(
   const allowMissingCandidate = downloaded && !!handoff.nativeRequest
   const { bundleId } = resolveDesktopConfig(log)
   const cache = systemCacheDir()
-  const request =
-    handoff.nativeRequest ??
-    (await bindSquirrelRequest(cache, bundleId, application, handoff).catch(() => undefined))
+  const bindRequest = (phase: 'before' | 'after') =>
+    bindSquirrelRequest(cache, bundleId, application, handoff).catch((error) => {
+      logUpdateLine(
+        log,
+        `[update] ShipIt request binding failed ${phase} cancellation: ${String(error)}\n`
+      )
+      return undefined
+    })
+  const request = handoff.nativeRequest ?? (await bindRequest('before'))
   if (
     !request ||
     !sameSquirrelBinding(handoff.binding, request.binding) ||
@@ -3270,9 +3275,7 @@ async function abandonMacPreparation(
 
   // Native cancellation can publish current snapshots after a mount device number changes.
   // Rebind only this request and require its exact cancellation receipt before reusing it.
-  const current = await bindSquirrelRequest(cache, bundleId, application, handoff).catch(
-    () => undefined
-  )
+  const current = await bindRequest('after')
   if (
     !current ||
     !sameDirectoryAcrossMounts(request.source, current.source) ||

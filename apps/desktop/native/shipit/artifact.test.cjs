@@ -5,7 +5,7 @@ const path = require('node:path')
 const os = require('node:os')
 const crypto = require('node:crypto')
 const { install, verify, EXECUTABLE, FRAMEWORK, EVIDENCE } = require('./artifact.cjs')
-const { SHIPIT_OVERLAYS, SQUIRREL_OVERLAYS } = require('./overlays.cjs')
+const { SHIPIT_OVERLAYS, SHIPIT_PATCH_ORDER, SHIPIT_RECEIPT_SCHEMA, SQUIRREL_OVERLAYS } = require('./overlays.cjs')
 const hash = value => crypto.createHash('sha256').update(value).digest('hex')
 
 async function fixture(t) {
@@ -31,6 +31,7 @@ async function fixture(t) {
     overlays: Object.fromEntries(SHIPIT_OVERLAYS.map(name => [name, hash(name)])),
   } }
   frozen.squirrel = { ...frozen.shipit, overlays: Object.fromEntries(SQUIRREL_OVERLAYS.map(name => [name, hash(name)])) }
+  Object.assign(frozen.shipit, { schema: SHIPIT_RECEIPT_SCHEMA, patchOrder: SHIPIT_PATCH_ORDER })
   return { root, app, target, frozen }
 }
 
@@ -39,6 +40,7 @@ test('stages exact executable, bounded evidence and licenses; catches post-pack 
   await install(fx.app, fx.frozen)
   await verify(fx.app, fx.frozen, false)
   const receipt = await fs.readFile(path.join(fx.app, EVIDENCE, 'build.json'), 'utf8')
+  assert.deepEqual(JSON.parse(receipt).patchOrder, SHIPIT_PATCH_ORDER)
   assert.ok(!receipt.includes(fx.root))
   await fs.writeFile(fx.target, 'changed')
   await assert.rejects(verify(fx.app, fx.frozen, false), /differs/)
@@ -73,6 +75,43 @@ test('rejects modified receipt and missing license', async t => {
   await fs.writeFile(receipt, original)
   await fs.unlink(path.join(fx.app, EVIDENCE, 'Squirrel-LICENSE'))
   await assert.rejects(verify(fx.app, fx.frozen, false), /ENOENT/)
+})
+
+test('packaging requires the frozen patch sequence even when all input hashes match', async t => {
+  const fx = await fixture(t)
+  for (const order of [undefined, [...SHIPIT_PATCH_ORDER].reverse()]) {
+    fx.frozen.shipit.patchOrder = order
+    await assert.rejects(install(fx.app, fx.frozen), /patch order/)
+    assert.equal(await fs.readFile(fx.target, 'utf8'), 'original')
+  }
+  fx.frozen.shipit.patchOrder = SHIPIT_PATCH_ORDER
+  await install(fx.app, fx.frozen)
+  const receipt = path.join(fx.app, EVIDENCE, 'build.json')
+  const packaged = JSON.parse(await fs.readFile(receipt, 'utf8'))
+  packaged.patchOrder.reverse()
+  await fs.writeFile(receipt, JSON.stringify(packaged))
+  await assert.rejects(verify(fx.app, fx.frozen, false), /evidence changed/)
+})
+
+test('legacy patch evidence can verify an existing package but cannot stage a new one', async t => {
+  const fx = await fixture(t)
+  fx.frozen.shipit.schema = 1
+  delete fx.frozen.shipit.patchOrder
+  await assert.rejects(install(fx.app, fx.frozen), /evidence/)
+  assert.equal(await fs.readFile(fx.target, 'utf8'), 'original')
+
+  const receipt = path.join(fx.app, EVIDENCE, 'build.json')
+  fx.frozen.shipit.schema = SHIPIT_RECEIPT_SCHEMA
+  fx.frozen.shipit.patchOrder = SHIPIT_PATCH_ORDER
+  await install(fx.app, fx.frozen)
+  const legacy = JSON.parse(await fs.readFile(receipt, 'utf8'))
+  delete legacy.patchOrder
+  legacy.schema = 1
+  await fs.writeFile(receipt, JSON.stringify(legacy))
+  await assert.rejects(verify(fx.app, fx.frozen, false), /evidence changed/)
+  fx.frozen.shipit.schema = 1
+  delete fx.frozen.shipit.patchOrder
+  await verify(fx.app, fx.frozen, false)
 })
 
 test('Windows has no ShipIt filesystem dependency', async () => {

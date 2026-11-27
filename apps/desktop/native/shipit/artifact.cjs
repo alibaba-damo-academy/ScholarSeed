@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { sha256 } = require('../../scripts/shared/digest.cjs')
 const { fingerprint } = require('./fingerprint.cjs')
-const { SHIPIT_OVERLAYS, SQUIRREL_OVERLAYS } = require('./overlays.cjs')
+const { SHIPIT_OVERLAYS, SHIPIT_PATCH_ORDER, SHIPIT_RECEIPT_SCHEMA, SQUIRREL_OVERLAYS } = require('./overlays.cjs')
 
 const EXECUTABLE = 'Contents/Frameworks/Squirrel.framework/Resources/ShipIt'
 const FRAMEWORK = 'Contents/Frameworks/Squirrel.framework/Versions/A/Squirrel'
@@ -11,8 +11,8 @@ const EVIDENCE = 'Contents/Resources/shipit'
 const RECEIPT = 'build.json'
 const HASH = /^[a-f0-9]{64}$/
 
-function binaryMetadata(value, arch, expectedOverlays) {
-  if (!value || value.schema !== 1 || !HASH.test(value.sha256) ||
+function binaryMetadata(value, arch, expectedOverlays, schema) {
+  if (!value || value.schema !== schema || !HASH.test(value.sha256) ||
       !HASH.test(value.executableDigest) || !HASH.test(value.patchSha256) ||
       !HASH.test(value.headerSha256) || !Array.isArray(value.licenses) || !value.licenses.length ||
       !Array.isArray(value.sources) || !value.sources.length ||
@@ -40,10 +40,18 @@ function binaryMetadata(value, arch, expectedOverlays) {
   }
 }
 
-function metadata(frozen) {
+function metadata(frozen, { allowLegacy = false } = {}) {
   const arch = frozen.arch === 'x86_64' ? 'x64' : frozen.arch
-  const helper = binaryMetadata(frozen.shipit, arch, SHIPIT_OVERLAYS)
-  const squirrel = binaryMetadata(frozen.squirrel, arch, SQUIRREL_OVERLAYS)
+  const legacy = allowLegacy && frozen.shipit?.schema === 1 && frozen.shipit.patchOrder === undefined
+  const helper = binaryMetadata(frozen.shipit, arch, SHIPIT_OVERLAYS, legacy ? 1 : SHIPIT_RECEIPT_SCHEMA)
+  if (!legacy) {
+    const order = frozen.shipit.patchOrder
+    if (!Array.isArray(order) || order.length !== SHIPIT_PATCH_ORDER.length ||
+        SHIPIT_PATCH_ORDER.some((patch, index) => order[index] !== patch))
+      throw new Error('missing or invalid frozen ShipIt patch order')
+    helper.patchOrder = order
+  }
+  const squirrel = binaryMetadata(frozen.squirrel, arch, SQUIRREL_OVERLAYS, 1)
   if (helper.electronVersion !== squirrel.electronVersion)
     throw new Error('ShipIt and Squirrel Electron versions differ')
   if (JSON.stringify(helper.licenses) !== JSON.stringify(squirrel.licenses))
@@ -87,7 +95,8 @@ async function install(application, frozen) {
 
 async function verify(application, frozen, signed) {
   if (frozen.platform !== 'darwin') return
-  const expected = metadata(frozen)
+  // Existing packaged schema-1 receipts can still be checked against their original freeze.
+  const expected = metadata(frozen, { allowLegacy: true })
   for (const [name, relative] of Object.entries(BINARIES)) {
     const value = name === 'shipit' ? expected : expected.squirrel
     const filename = path.join(application, relative)
