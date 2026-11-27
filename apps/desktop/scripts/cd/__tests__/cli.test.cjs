@@ -13,10 +13,19 @@ function fixture(t) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cli modules 中文 ')))
   t.after(() => fs.rmSync(root, { recursive: true, force: true }))
   const source = require.resolve('../cli.cjs'), realRequire = createRequire(source)
-  const calls = [], failure = { verify: false, help: false }
+  const calls = [], failure = { verify: false, help: false, lockCheckedImage: false }
   const module = { exports: {} }
   vm.runInNewContext(fs.readFileSync(source, 'utf8'), { module, process, console,
     __dirname: path.dirname(source), require(name) {
+      if (name === 'node:fs') return {
+        ...fs,
+        renameSync(from, to) {
+          if (failure.lockCheckedImage && calls.some(call => call.args[0] === 'history' && call.command === from)) {
+            throw Object.assign(new Error('executed image is still locked'), { code: 'EBUSY' })
+          }
+          return fs.renameSync(from, to)
+        },
+      }
       if (name === './compiler.cjs') return {
         async withCompiler(options, operation) {
           const temporary = fs.mkdtempSync(path.join(root, 'compile-'))
@@ -113,4 +122,14 @@ test('development verification waits while another build owns the fixed path', a
   assert.equal(await build, executable)
   assert.equal(fs.readFileSync(executable, 'utf8'), 'new build')
   assert.equal(f.calls.find(call => call.args[0] === 'history').command, candidate)
+})
+
+test('development publishes the verified CLI while Windows still holds the executed image', async t => {
+  const f = fixture(t)
+  f.failure.lockCheckedImage = true
+  const executable = cliExecutablePath(developmentBin(path.join(f.root, 'development')))
+  assert.equal(await f.prepareDevelopment('development', 'verified build'), executable)
+  assert.equal(fs.readFileSync(executable, 'utf8'), 'verified build')
+  const check = f.calls.find(call => call.args[0] === 'history')
+  assert.equal(fs.existsSync(check.command), false)
 })

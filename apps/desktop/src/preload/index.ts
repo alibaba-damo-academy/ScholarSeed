@@ -163,6 +163,7 @@ import { STARTUP_CHANNEL, STARTUP_RETRY_CHANNEL, type StartupSnapshot } from '..
 interface Boot {
   startup: StartupSnapshot
   apiBase: string
+  remoteServeWorkspace?: boolean
   platform: string
   systemVersion: string
   fullscreen: boolean
@@ -482,6 +483,7 @@ const bridge = {
     if (!startup?.apiBase) throw new Error('backend_not_ready')
     return startup.apiBase
   },
+  remoteServeWorkspace: boot.remoteServeWorkspace === true,
   platform: boot.platform,
   systemVersion: boot.systemVersion,
   fullscreen: boot.fullscreen,
