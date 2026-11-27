@@ -196,7 +196,9 @@ def guide_query(live, turn, text, attachments, token, *, auto):
         latest_user=bounded_task(effective, 6000),
         attachments=attachments,
         recent=recent_context,
-        guide_policy="Direct text or unresolved paper reference: no guides. On a bare continuation "
+        guide_policy="Simple direct answers or unresolved paper references: no guides. "
+        "Separate assessments of supplied items followed by a synthesis can use delegation "
+        "even for a text-only answer. On a bare continuation "
         "preserve previous guides. Single-paper verification: evidence and retrieval, "
         "dispatch only for an explicit research handoff. Explicit guides off: no guides.",
     )
