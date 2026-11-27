@@ -121,7 +121,15 @@ const checkCode = ts.transpileModule('(' + checkCallback.getText(source) + ')', 
 
 test('macOS restart rechecks a retained candidate without claiming a changed or inconclusive preparation', async () => {
   const selected = candidate('202610131000')
-  for (const outcome of ['withdrawn', 'retry', 'identity-changed', 'shutdown'] as const) {
+  for (const outcome of [
+    'withdrawn',
+    'retry',
+    'identity-changed',
+    'shutdown',
+    'conflict-ready',
+    'conflict-ineligible',
+    'conflict-unvalidated',
+  ] as const) {
     let status = outcome === 'withdrawn' ? 'ineligible' : 'probe-unavailable'
     let snapshot: UpdateSnapshot = {
       phase: 'ready',
@@ -149,6 +157,7 @@ test('macOS restart rechecks a retained candidate without claiming a changed or 
       updateHandoffBlocked,
       decideUpdateRecovery,
       macRestartFailure,
+      samePreviewArtifact,
       macShutdownReady: outcome === 'shutdown',
       macMaintenanceUncertain: false,
       updateInstallAbort: null,
@@ -165,7 +174,8 @@ test('macOS restart rechecks a retained candidate without claiming a changed or 
           assert.equal(expected, selected)
           return status
         },
-        macPreparationReady: () => false,
+        previewCandidateValidated: (expected: LatestVersionMeta) =>
+          expected === selected && outcome !== 'conflict-unvalidated',
         checkForUpdate: async () => {
           events.push('online')
           return { has_update: false, latest: null }
@@ -173,6 +183,10 @@ test('macOS restart rechecks a retained candidate without claiming a changed or 
       },
       updatePreparation: {
         running: false,
+        adopt: (expected: LatestVersionMeta) => {
+          assert.equal(expected, selected)
+          events.push('adopt')
+        },
         reset: async () => {
           events.push('reset')
         },
@@ -187,6 +201,33 @@ test('macOS restart rechecks a retained candidate without claiming a changed or 
     }
     runInNewContext(code, context)
     const refresh = runInNewContext(checkCode, context)
+    if (outcome.startsWith('conflict-')) {
+      await runInNewContext('recoverUpdateConflict', context)(selected)
+      assert.equal(snapshot.errorFallback, 'preparation_probe_unavailable')
+      assert.equal(snapshot.errorOrigin, 'preparation')
+      assert.equal(snapshot.candidate, selected)
+      assert.equal((await install(null, selected.id, false, selected.sha512)).ok, false)
+      assert.deepEqual(events, ['invalidate', 'reset', 'timer'])
+      if (outcome === 'conflict-ready') {
+        await runInNewContext('recoverUpdateConflict', context)()
+        assert.equal(snapshot.errorFallback, 'preparation_probe_unavailable')
+        assert.equal(snapshot.candidate, selected)
+      }
+      status = outcome === 'conflict-ineligible' ? 'ineligible' : 'ready'
+      await refresh(() => true)
+      if (outcome === 'conflict-ready') {
+        assert.equal(snapshot.phase, 'ready')
+        assert.equal(snapshot.candidate, selected)
+        assert.equal(events.includes('adopt'), true)
+      } else {
+        assert.equal(snapshot.phase, 'failed')
+        assert.equal(snapshot.candidate, undefined)
+        assert.equal(snapshot.errorFallback, 'activation_candidate_changed')
+        assert.equal(events.includes('adopt'), false)
+        assert.equal(events.includes('check'), true)
+      }
+      continue
+    }
     assert.equal((await install(null, selected.id, false, selected.sha512)).ok, false)
     if (outcome === 'withdrawn') {
       assert.equal(snapshot.errorFallback, 'activation_candidate_changed')
@@ -200,17 +241,19 @@ test('macOS restart rechecks a retained candidate without claiming a changed or 
       assert.equal(snapshot.errorFallback, 'preparation_probe_unavailable')
       assert.equal(snapshot.phase, 'failed')
       assert.equal(snapshot.candidate, selected)
-      await refresh()
+      await refresh(() => true)
       assert.equal(snapshot.errorFallback, 'preparation_probe_unavailable')
       status = outcome === 'retry' ? 'ready' : 'invalid'
-      await refresh()
+      await refresh(() => true)
       assert.equal(snapshot.phase, outcome === 'retry' ? 'ready' : 'failed')
       assert.equal(
         snapshot.errorFallback,
         outcome === 'retry' ? undefined : 'preparation_restart_required'
       )
       assert.equal(snapshot.candidate, selected)
-      assert.deepEqual(events, ['timer', 'timer', 'online', 'online'])
+      const expected = ['timer', 'timer', 'online']
+      if (outcome === 'retry') expected.push('adopt')
+      assert.deepEqual(events, [...expected, 'online'])
     }
   }
 })
@@ -490,6 +533,7 @@ for (const outcome of [
   'promoted-probe-unavailable',
   'promoted-ineligible',
   'retained-probe-unavailable',
+  'successor-rejected-probe-unavailable',
   'restored-view',
   'reauthorized-owner',
   'replaced-rejected-owner',
@@ -567,6 +611,7 @@ for (const outcome of [
       },
       macShutdownReady: false,
       retainedUpdateReady: () => ({ meta: active }),
+      updatePreparation: { adopt: (owner: LatestVersionMeta) => queue.adopt(owner) },
       updateInstallAbort: null,
       appQuitting: false,
       updateRestartRequested: false,
@@ -583,6 +628,7 @@ for (const outcome of [
         isUpdateRejected: (release: LatestVersionMeta) =>
           replacesRejected && samePreviewArtifact(release, first),
         updateCandidateEligible: eligible,
+        previewCandidateValidated: eligible,
         readRetainedMacPreparation: () => (receiptLost ? null : { meta: active }),
         macPreparationReady: (release: LatestVersionMeta) =>
           !receiptLost && samePreviewArtifact(release, active) && eligible(release),
@@ -611,6 +657,10 @@ for (const outcome of [
           if (outcome === 'receipt-lost') {
             receiptLost = true
             throw new Error('Active native receipt lost')
+          }
+          if (outcome === 'successor-rejected-probe-unavailable') {
+            probeUnavailable = true
+            return { ok: false, errorFallback: 'activation_candidate_changed' }
           }
           probeUnavailable =
             outcome === 'retained-probe-unavailable' || outcome === 'promoted-probe-unavailable'
@@ -658,6 +708,12 @@ for (const outcome of [
     }
     finish()
     await queue.settled()
+    if (outcome === 'successor-rejected-probe-unavailable') {
+      assert.equal(rechecked, first)
+      assert.equal(active, first)
+      assert.deepEqual(publications, [])
+      return
+    }
     if (revoked) {
       assert.equal(rechecked, next)
       assert.equal(active, next)
@@ -1577,6 +1633,7 @@ for (const failure of [
           failure === 'candidate-conflict' || grantChanged || finalTransport,
         macHandoffReady: () => !(failure === 'grant-conflict-submitted' && rejected),
         macPreparationReady: () => !rejected && readiness === 'ready',
+        previewCandidateValidated: () => !rejected,
         macRestartReadiness: () => (rejected && readiness === 'ready' ? 'ineligible' : readiness),
         macHandoffFailure: () => 'activation_recovery_required',
         readReadyState: () => ({ meta: selected }),
@@ -1760,7 +1817,7 @@ for (const failure of [
         assert.equal(snapshot.candidate, selected)
         assert.equal(events.includes('arm-probe'), true)
         readiness = 'ready'
-        await runInNewContext(checkCode, context)()
+        await runInNewContext(checkCode, context)(() => true)
         if (failure === 'grant-conflict-probe') {
           assert.equal(rejected, true)
           assert.equal(snapshot.errorFallback, 'activation_candidate_changed')

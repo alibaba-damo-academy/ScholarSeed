@@ -19,7 +19,7 @@ export class UpdateChecks {
   private revision = 0
   private pending: Promise<UpdateCheckResult> | null = null
 
-  constructor(private readonly check: () => Promise<UpdateCheckResult>) {}
+  constructor(private readonly check: (isCurrent: () => boolean) => Promise<UpdateCheckResult>) {}
 
   invalidate(): void {
     this.revision += 1
@@ -34,7 +34,7 @@ export class UpdateChecks {
     if (!this.pending) {
       const revision = this.revision
       const pending = Promise.resolve()
-        .then(this.check)
+        .then(() => this.check(() => revision === this.revision))
         .then((result) => ({ ...result, checkRevision: revision }))
         .finally(() => {
           if (this.pending === pending) this.pending = null

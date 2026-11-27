@@ -817,25 +817,37 @@ export async function checkForUpdate(
   const revision = previewRevision
   const url = new URL(buildUpdateCheckUrl(config, version, targetArchType, policy?.target))
   if (policy) appendPreviewContext(url, currentPreviewContext(log, policy))
-  let raw: unknown
-  try {
-    raw = await getJson(url.toString(), log, signal)
-  } finally {
-    // A failed poll also belongs to the scope that started it. The UI's error handler
-    // can compare the observed revision without doing another fallible disk read.
-    if (policy) readPreviewPolicy(log)
+  // A manual caller may join an older background check after already observing a new policy.
+  // Only the check that started the network requests knows which generation owns their errors.
+  const failCheck = (error: unknown): never => {
+    if (policy && (revision !== previewRevision || revision !== refreshPreviewPolicyRevision(log)))
+      throw new ActivationCandidateChanged('Preview policy changed during update check', {
+        policyChanged: true,
+        cause: error,
+      })
+    throw error
   }
-  const result = monotonicUpdateResult(
-    version,
-    config,
-    parseUpdateCheckResult(raw, config, targetArchType),
-    log
-  )
-  if (policy && result.latest && !previewAllows(policy, version, config.buildNumber, result.latest))
-    throw new Error('Server returned a preview candidate outside the selected range')
-  if (!policy || revision === previewRevision)
-    await validateListedCandidate(result.latest, 'listing', log, signal)
-  return policy ? { ...result, previewRevision: revision } : result
+  const raw = await getJson(url.toString(), log, signal).catch(failCheck)
+  if (policy) readPreviewPolicy(log)
+  try {
+    const result = monotonicUpdateResult(
+      version,
+      config,
+      parseUpdateCheckResult(raw, config, targetArchType),
+      log
+    )
+    if (
+      policy &&
+      result.latest &&
+      !previewAllows(policy, version, config.buildNumber, result.latest)
+    )
+      throw new Error('Server returned a preview candidate outside the selected range')
+    if (!policy || revision === previewRevision)
+      await validateListedCandidate(result.latest, 'listing', log, signal)
+    return policy ? { ...result, previewRevision: revision } : result
+  } catch (error) {
+    return failCheck(error)
+  }
 }
 
 /** Publication and manual selection share rejection history. Installation obtains its own grant. */
@@ -3103,26 +3115,33 @@ function dropStagedUpdate(staged: ReadyState, log: LogSink): void {
  * 时同样不动，让已经下载好的那一个继续有效。
  */
 /** Revoke only this updater's candidate records after its workers have stopped. */
-export function discardPreviewPreparation(log: LogSink, retained?: LatestVersionMeta): void {
-  if (!previewUpdatesEnabled(log)) return
-  if (macHandoffCommitted() && !(retained && readRetainedMacPreparation(retained)))
-    throw new Error('Update handoff already committed')
-  validatedPreviewCandidates.clear()
-  const writer = desktopDirectoryWriter(updateStateDirectory())
+export function discardPreviewPreparation(
+  log: LogSink,
+  retained: LatestVersionMeta | undefined,
+  expectedRevision: number
+): boolean {
+  if (!previewUpdatesEnabled(log)) return false
+  const writer = desktopDirectoryWriter(updateStateDirectory(), 'serialized-write')
   try {
+    if (expectedRevision !== refreshPreviewPolicyRevision(log)) return false
+    if (macHandoffCommitted() && !(retained && readRetainedMacPreparation(retained)))
+      throw new Error('Update handoff already committed')
+    validatedPreviewCandidates.clear()
     rmSync(join(candidateStateDirectory(), PREPARATION_STATE_FILE), { force: true })
     // Policy changes revoke selection. Native cancellation or promotion owns the retained payload.
     if (
       process.platform === MACOS_PLATFORM &&
       (retained || readSquirrelHandoff(squirrelHandoffPath()))
     )
-      return
-    const staged = readReadyState()
+      return true
+    // Cleanup needs the owned archive path; consulting eligibility could reacquire the policy writer.
+    const staged = readStagedRecord()
     if (staged) dropStagedUpdate(staged, log)
     else clearReadyState()
     // A cancelled download has no ready record yet. Its resumable payload must
     // also be reclaimed after the preparation worker has drained.
     pruneUpdateArtifacts(null, log)
+    return true
   } finally {
     writer.close()
   }

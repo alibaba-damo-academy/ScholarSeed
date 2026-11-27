@@ -19,7 +19,9 @@ import { runInNewContext } from 'node:vm'
 import type test from 'node:test'
 import ts from 'typescript'
 import type { LatestVersionMeta } from '../updates.ts'
-import type { discardPreviewPreparation } from './updater.ts'
+import type { discardPreviewPreparation, refreshPreviewPolicyRevision } from './updater.ts'
+import { readRecord } from './journal.ts'
+import { PREVIEW_STATE_FILE, PREVIEW_STATE_LIMIT, restorePreviewPolicy } from './preview.ts'
 import { reclaimMacComponentCache, type MacCacheNative } from './maccomponentcache.ts'
 import { planUpdatePrune, stagedInstallerName, updateArtifactKind } from './staging.ts'
 
@@ -44,6 +46,8 @@ export function updaterFunctions(names: string[]): string {
 
 const code = updaterFunctions([
   'discardPreviewPreparation',
+  'readPreviewPolicy',
+  'refreshPreviewPolicyRevision',
   'pruneUpdateArtifacts',
   'candidateStateDirectory',
   'updateCacheDir',
@@ -79,6 +83,8 @@ export function setupPreviewCache(
     file_size: 1,
   }
   let cleared = 0
+  let policyWriter = false
+  const policyReads: boolean[] = []
   const exports = {} as {
     cache: () => string
     cacheRoot: () => string
@@ -87,6 +93,7 @@ export function setupPreviewCache(
     state: () => string
     ready: () => string
     discardPreviewPreparation: typeof discardPreviewPreparation
+    refreshPreviewPolicyRevision: typeof refreshPreviewPolicyRevision
   }
   runInNewContext(
     code +
@@ -119,6 +126,18 @@ export function setupPreviewCache(
       mkdirSync,
       planUpdatePrune,
       previewUpdatesEnabled: () => preview,
+      PREVIEW_STATE_FILE,
+      PREVIEW_STATE_LIMIT,
+      restorePreviewPolicy,
+      previewSource: () => 'fixture',
+      resolveDesktopConfig: () => ({}),
+      previewPolicy: null,
+      previewRevision: 0,
+      previewLines: [],
+      readRecord: (...args: Parameters<typeof readRecord>) => {
+        policyReads.push(policyWriter)
+        return readRecord(...args)
+      },
       macHandoffCommitted: () => handoff,
       readRetainedMacPreparation: (expected: LatestVersionMeta) =>
         handoff && expected.id === retained.id && expected.sha512 === retained.sha512
@@ -133,9 +152,19 @@ export function setupPreviewCache(
       UPDATE_CACHE_DIRNAME: 'scholarseed-update',
       PREVIEW_CANDIDATE_DIRNAME: 'preview',
       READY_STATE_FILE: 'ready.json',
-      desktopDirectoryWriter: () => ({ close() {} }),
+      desktopDirectoryWriter: (directory: string, mode?: string) => {
+        if (mode !== 'serialized-write') return { close() {} }
+        assert.equal(directory, stateRoot)
+        assert.equal(policyWriter, false)
+        policyWriter = true
+        return {
+          close: () => {
+            policyWriter = false
+          },
+        }
+      },
       PREPARATION_STATE_FILE: 'preparation.json',
-      readReadyState: () => null,
+      readStagedRecord: () => null,
       clearReadyState: () => {
         cleared++
       },
@@ -158,8 +187,10 @@ export function setupPreviewCache(
     retained,
     ready: exports.ready(),
     cleared: () => cleared,
-    discard: (retained?: Parameters<typeof discardPreviewPreparation>[1]) =>
-      exports.discardPreviewPreparation(() => {}, retained),
+    policyReads,
+    observe: () => exports.refreshPreviewPolicyRevision(() => {}),
+    discard: (retained?: Parameters<typeof discardPreviewPreparation>[1], revision = 0) =>
+      exports.discardPreviewPreparation(() => {}, retained, revision),
     pruneInactive: exports.pruneInactive,
     ensureSpace: exports.ensureSpace,
   }
