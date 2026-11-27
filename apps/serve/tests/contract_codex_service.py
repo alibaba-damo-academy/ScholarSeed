@@ -628,9 +628,13 @@ class GuideRoutingTests(unittest.IsolatedAsyncioTestCase):
     resource_request = "Read the two project resources, assess each, and recommend one."
     resource_decisions = {
         "delegation": {"noul": 1},
-        "library": {"choice": "resources", "confidence": 1},
+        "library": {"choice": "resources", "confidence": 0.80},
     }
-    catalog_entry = "- scholarseed-product-operations: Product operations"
+    research_root = PRODUCT_OPERATIONS_ROOT.with_name("academic-research-guidance")
+
+    @staticmethod
+    def catalog_entry(root: Path) -> str:
+        return f"- {root.name}: Skill instructions (file: {root / 'SKILL.md'})"
 
     def setUp(self) -> None:
         self.live = SimpleNamespace(id="session", user_id="user", auto_history=[])
@@ -641,7 +645,11 @@ class GuideRoutingTests(unittest.IsolatedAsyncioTestCase):
         self, text, decisions, *, root=PRODUCT_OPERATIONS_ROOT, instructions="", auto=False
     ):
         turn = SimpleNamespace(client_user_message_id=str(len(self.live.auto_history)), items=())
-        self.live.skill_identity_by_name = AsyncMock(return_value={"path": str(root / "SKILL.md")})
+
+        async def skill_identity(name, *, force_reload):
+            return {"path": str(root.parent / name / "SKILL.md")}
+
+        self.live.skill_identity_by_name = skill_identity
         task_skill = {
             "role": "developer",
             "content": [
@@ -654,7 +662,15 @@ class GuideRoutingTests(unittest.IsolatedAsyncioTestCase):
             "content": [
                 {
                     "type": "input_text",
-                    "text": f"<skills_instructions>\n### Available skills\n{self.catalog_entry}\n</skills_instructions>",
+                    "text": "\n".join(
+                        (
+                            "<skills_instructions>",
+                            "### Available skills",
+                            self.catalog_entry(root),
+                            self.catalog_entry(root.parent / self.research_root.name),
+                            "</skills_instructions>",
+                        )
+                    ),
                 }
             ],
         }
@@ -711,7 +727,8 @@ class GuideRoutingTests(unittest.IsolatedAsyncioTestCase):
         ):
             self.assertIn(str(path), guidance)
             self.assertIn(path.read_text(encoding="utf-8"), guidance)
-        self.assertNotIn(self.catalog_entry, guidance)
+        self.assertNotIn(self.catalog_entry(PRODUCT_OPERATIONS_ROOT), guidance)
+        self.assertNotIn(self.catalog_entry(self.research_root), guidance)
         self.assertNotIn(manual_skill_instructions(), guidance)
 
         selected, next_guidance = await self.project_turn(
@@ -719,13 +736,53 @@ class GuideRoutingTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(selected, [])
         self.assertNotIn(str(references), next_guidance)
-        self.assertNotIn(self.catalog_entry, next_guidance)
+        self.assertNotIn(self.catalog_entry(PRODUCT_OPERATIONS_ROOT), next_guidance)
+        self.assertNotIn(self.catalog_entry(self.research_root), next_guidance)
         self.assertNotIn(manual_skill_instructions(), next_guidance)
+
+    async def test_uncertain_resource_choice_keeps_only_its_skill_discoverable(self) -> None:
+        references = PRODUCT_OPERATIONS_ROOT / "references"
+        resources = references / "scholarseed-cli" / "guides" / "resources.md"
+        for answer in ({"choice": "resources", "confidence": 0.79}, {"choice": "resources"}):
+            with self.subTest(answer=answer):
+                selected, guidance = await self.project_turn(
+                    self.resource_request,
+                    {**self.resource_decisions, "library": answer},
+                )
+                self.assertEqual(selected, ["delegation"])
+                self.assertIn((references / "delegation.md").read_text(encoding="utf-8"), guidance)
+                self.assertNotIn(resources.read_text(encoding="utf-8"), guidance)
+                self.assertIn(self.catalog_entry(PRODUCT_OPERATIONS_ROOT), guidance)
+                self.assertNotIn(self.catalog_entry(self.research_root), guidance)
+                self.assertNotIn(manual_skill_instructions(), guidance)
+
+    async def test_uncertain_evidence_keeps_only_the_research_skill_discoverable(self) -> None:
+        selected, guidance = await self.project_turn(
+            "Delegate separate assessments of both studies and compare their evidence.",
+            {"delegation": {"noul": 1}, "evidence": {"noul": 0.55}},
+        )
+        self.assertEqual(selected, ["delegation"])
+        evidence = self.research_root / "references" / "evidence.md"
+        self.assertNotIn(evidence.read_text(encoding="utf-8"), guidance)
+        self.assertIn(self.catalog_entry(self.research_root), guidance)
+        self.assertNotIn(self.catalog_entry(PRODUCT_OPERATIONS_ROOT), guidance)
+        self.assertNotIn(manual_skill_instructions(), guidance)
+
+    async def test_low_confidence_neither_does_not_add_a_discovery_candidate(self) -> None:
+        selected, guidance = await self.project_turn(
+            "Delegate two independent assessments of the supplied items.",
+            {"delegation": {"noul": 1}, "library": {"choice": "neither", "confidence": 0.79}},
+        )
+        self.assertEqual(selected, ["delegation"])
+        self.assertNotIn(self.catalog_entry(PRODUCT_OPERATIONS_ROOT), guidance)
+        self.assertNotIn(self.catalog_entry(self.research_root), guidance)
+        self.assertNotIn(manual_skill_instructions(), guidance)
 
     async def test_missing_selected_guide_keeps_available_guidance_and_discovery(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve() / PRODUCT_OPERATIONS_ROOT.name
             shutil.copytree(PRODUCT_OPERATIONS_ROOT, root)
+            shutil.copytree(self.research_root, root.parent / self.research_root.name)
             references = root / "references"
             (references / "scholarseed-cli" / "guides" / "resources.md").unlink()
             for auto, instructions in ((False, ""), (True, manual_skill_instructions())):
@@ -741,7 +798,10 @@ class GuideRoutingTests(unittest.IsolatedAsyncioTestCase):
                     self.assertIn(
                         (references / "delegation.md").read_text(encoding="utf-8"), guidance
                     )
-                    self.assertIn(self.catalog_entry, guidance)
+                    self.assertIn(self.catalog_entry(root), guidance)
+                    self.assertIn(
+                        self.catalog_entry(root.parent / self.research_root.name), guidance
+                    )
                     self.assertEqual(guidance.count(manual_skill_instructions()), 1)
 
 
