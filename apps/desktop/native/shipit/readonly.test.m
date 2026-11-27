@@ -95,6 +95,26 @@ static void Abandon(NSString *root, NSDictionary *binding) {
         @"abandonment commits terminal evidence without relaunching");
 }
 
+static NSDictionary *EarlierMount(NSDictionary *capture, unsigned int mask) {
+    NSMutableDictionary *result = [capture mutableCopy];
+    for (NSString *part in @[@"parent", @"item", @"contents"]) {
+        NSMutableDictionary *identity = [capture[part] mutableCopy];
+        if (!identity) continue;
+        identity[@"dev"] = @([identity[@"dev"] unsignedLongLongValue] ^ mask);
+        result[part] = identity;
+    }
+    return result;
+}
+static void SetEarlierTerminalMount(NSString *journal, unsigned int mask) {
+    NSDictionary *disk = Read(journal);
+    NSMutableDictionary *record = disk[@"record"], *failure = record[@"failure"], *publication = failure[@"publication"];
+    for (NSString *key in @[@"source", @"target", @"directory", @"candidate"]) {
+        record[key] = EarlierMount(record[key], mask);
+        publication[key] = record[key];
+    }
+    failure[@"target"] = publication[@"failureTarget"] = record[@"target"];
+    Write(journal, disk);
+}
 static void AbandonMissing(NSString *root, NSDictionary *binding, BOOL remounted) {
     NSString *cleanup = Directory([root stringByAppendingPathComponent:@"cleanup"]);
     NSString *preparation = Directory([root stringByAppendingPathComponent:@"preparation"]);
@@ -195,6 +215,41 @@ static void AbandonMissing(NSString *root, NSDictionary *binding, BOOL remounted
         Check(current && [current isEqual:cancelledJournal], @"reopened sessions never replace the cancelled journal on retry");
         SSPreparationClose(); SSCleanupClose();
         if (attempt == 0) assert(unlink(nextAck.fileSystemRepresentation) == 0);
+    }
+    if (remounted) {
+        NSString *ack = [source.path.stringByDeletingLastPathComponent stringByAppendingPathComponent:@".scholarseed-prepare.plist"];
+        NSMutableDictionary *earlier = [Read(ack) mutableCopy];
+        earlier[@"source"] = EarlierMount(earlier[@"source"], 1);
+        earlier[@"target"] = EarlierMount(earlier[@"target"], 1);
+        SetEarlierTerminalMount(journal, 1);
+        Write(ack, earlier);
+        NSData *previousReceipt = [NSData dataWithContentsOfFile:ack];
+        BOOL (^resume)(void) = ^BOOL {
+            assert(SSCleanupOpenMaintenanceDirectory(cleanup, NULL));
+            assert(SSPreparationOpenMaintenanceDirectory(preparation, NULL));
+            NSDictionary *(^verify)(NSError **) = ^NSDictionary *(NSError **failure) {
+                return SSPreparationAbandonSnapshot(preparation, source, target, binding, YES, failure);
+            };
+            BOOL result = SSPreparationAbandon(source, target, binding, verify(NULL), idle, verify, NULL);
+            assert(SSPreparationCloseChecked(NULL) && SSCleanupCloseChecked(NULL));
+            return result;
+        };
+        // Interrupt after the rebinding journal is durable but before receipt publication.
+        assert(symlink("fixture-missing", nextAck.fileSystemRepresentation) == 0);
+        Check(!resume() && Read(journal)[@"record"][@"failure"][@"previousReceipt"] != nil,
+            @"rebind durably remembers the exact previous cancellation");
+        assert(unlink(nextAck.fileSystemRepresentation) == 0);
+        SetEarlierTerminalMount(journal, 2);
+        NSMutableDictionary *different = [Read(ack) mutableCopy];
+        different[@"source"][@"contents"][@"ino"] = @0;
+        Write(ack, different);
+        Check(!resume(), @"a different prior scoped receipt cannot be replaced on another remount");
+        Write(ack, @{@"schema":@1, @"source":sourceIdentity, @"target":targetIdentity, @"ready":@YES, @"code":@0, @"binding":binding});
+        Check(!resume(), @"a changed predecessor cannot be downgraded to an ordinary readiness receipt");
+        assert([previousReceipt writeToFile:ack atomically:NO]);
+        Check(resume() && resume(), @"successive remounts recover the original scoped receipt and permit idempotent retries");
+        Check([Read(ack)[@"source"] isEqual:sourceIdentity] && [Read(ack)[@"target"] isEqual:targetIdentity],
+            @"the republished receipt identifies the current mount");
     }
     NSDictionary *record = Read(journal)[@"record"];
     Check([record[@"source"] isEqual:sourceIdentity] && [record[@"target"] isEqual:targetIdentity] &&

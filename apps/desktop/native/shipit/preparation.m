@@ -4,6 +4,7 @@
 #import "cleanup.h"
 #import "observation.h"
 #import "persistent.h"
+#import "witness.h"
 #import "retirement.h"
 #import "succession.h"
 #include <sys/stat.h>
@@ -231,6 +232,9 @@ static NSDictionary *TerminalPublication(NSDictionary *record) {
 static BOOL ValidTerminalRecord(NSDictionary *record) {
     id version = record[@"terminalVersion"], failure = record[@"failure"];
     id publication = [failure isKindOfClass:NSDictionary.class] ? failure[@"publication"] : nil;
+    id predecessor = [failure isKindOfClass:NSDictionary.class] ? failure[@"previousReceipt"] : nil;
+    if (predecessor && (!SSRetirementHash(predecessor) || !publication || !record[@"persistent"] ||
+        ![failure[@"code"] isEqual:@(ECANCELED)])) return NO;
     if (!version) return publication == nil;
     if (![version isKindOfClass:NSString.class] || ![version isEqual:SSPreparationTerminalVersion]) return NO;
     if (!publication) return YES;
@@ -922,6 +926,30 @@ BOOL SSPreparationValidate(NSURL *sourceURL, NSURL *targetURL, NSDictionary *bin
         CandidateOwnershipMatches(expected, current) ? @"yes" : @"no");
     return Fail(error, ESTALE);
 }
+NSString *const SSPreparationWitnessDirectory = @"/private/var/db/scholarseed-shipit";
+dispatch_block_t SSPreparationWatch(NSURL *source, NSURL *target, NSDictionary *binding, NSURL *candidate, NSString *socketDirectory, NSError **error) {
+    if (!SSBindingValid(binding)) { Fail(error, EINVAL); return nil; }
+    if (!SSPreparationValidate(source, target, binding, candidate, error)) return nil;
+    NSDictionary *record = [SSPreparationRecord copy];
+    NSMutableDictionary *src = [record[@"source"] mutableCopy], *dst = [record[@"target"] mutableCopy];
+    [src removeObjectForKey:@"contents"]; [dst removeObjectForKey:@"contents"];
+    NSDictionary *scope = @{@"binding":binding, @"source":src, @"target":dst};
+    return SSWitnessServe(socketDirectory, scope, [src[@"parent"][@"uid"] unsignedIntValue], ^BOOL{
+        for (NSString *key in @[@"source", @"target", @"directory", @"candidate"]) {
+            NSDictionary *expected = record[key];
+            if (![expected isEqual:Capture(expected[@"path"], ![key isEqual:@"directory"])]) return NO;
+        }
+        int directory = OpenDirectory(record[@"directory"][@"path"]);
+        if (directory < 0) return NO;
+        struct stat info;
+        BOOL private = fstat(directory, &info) == 0 && [Identity(info) isEqual:record[@"directory"][@"item"]] &&
+            info.st_uid == geteuid() && !(info.st_mode & (S_IRWXG | S_IRWXO));
+        return close(directory) == 0 && private;
+    }, error);
+}
+BOOL SSPreparationPrivilegedReady(NSDictionary *scope) {
+    return SSWitnessQuery(SSPreparationWitnessDirectory, scope, 0);
+}
 BOOL SSPreparationFileSecurityMatches(CFFileSecurityRef security) {
     uid_t owner;
     gid_t group;
@@ -1528,14 +1556,20 @@ static BOOL CancelMissingPreparation(NSURL *source, NSURL *target, NSDictionary 
         ![scope isEqual:snapshot[@"missingCandidate"]] || SSCleanupKnownRequest(source)) return Fail(error, ESTALE);
     NSDictionary *prior = SSPreparationRecord[@"failure"];
     if (prior && !BoundMissingCancellation(SSPreparationRecord)) return Fail(error, ESTALE);
+    NSString *previousDigest = prior[@"previousReceipt"];
     if (!prior || ![scope[@"directory"] isEqual:SSPreparationRecord[@"directory"]] ||
         ![scope[@"source"] isEqual:SSPreparationRecord[@"source"]] || ![scope[@"target"] isEqual:SSPreparationRecord[@"target"]]) {
+        // A later remount may interrupt a preceding rebind. Retain the digest of the actual
+        // receipt, checked against either the old publication or its already pinned predecessor.
+        if (prior && !SSReadinessCapturePredecessor(source, prior[@"publication"], prior[@"previousReceipt"],
+            &previousDigest, error)) return NO;
         // Fence the old request and publish its terminal evidence in one journal write.
         // There is no candidate to move, restore or delete.
         NSMutableDictionary *before = SSPreparationRecord;
         SSPreparationRecord = [before mutableCopy];
         for (NSString *key in @[@"source", @"target", @"directory"]) SSPreparationRecord[key] = scope[key];
         NSMutableDictionary *failure = [@{@"target":scope[@"target"], @"code":@(ECANCELED)} mutableCopy];
+        if (previousDigest) failure[@"previousReceipt"] = previousDigest;
         SSPreparationRecord[@"failure"] = failure;
         NSDictionary *publication = TerminalPublication(SSPreparationRecord);
         if (publication) failure[@"publication"] = publication;
@@ -1545,7 +1579,7 @@ static BOOL CancelMissingPreparation(NSURL *source, NSURL *target, NSDictionary 
         }
     }
     if (![scope isEqual:MissingPreparation(SSPreparationRecord, source, target, NO)]) return Fail(error, ESTALE);
-    return SSReadinessPublishCancellation(source, target, binding, scope[@"source"], scope[@"target"], error);
+    return SSReadinessRepublishCancellation(source, target, binding, scope[@"source"], scope[@"target"], previousDigest, error);
 }
 BOOL SSPreparationAbandonScopeMatches(NSDictionary *previous, NSDictionary *current) {
     if (!previous || !current) return NO;

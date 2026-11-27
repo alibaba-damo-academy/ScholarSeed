@@ -16,6 +16,10 @@ BOOL SSReadinessPublishBound(NSURL *source, NSURL *target, NSDictionary *binding
 // identities carry dev, ino and uid. Only these cancellations use acknowledgement schema 2.
 BOOL SSReadinessPublishCancellation(NSURL *source, NSURL *target, NSDictionary *binding,
     NSDictionary *expectedSource, NSDictionary *expectedTarget, NSError **error);
+// Preserve the exact prior receipt through a remount and a crash between journal and receipt publication.
+BOOL SSReadinessCapturePredecessor(NSURL *source, NSDictionary *publication, NSString *previousDigest, NSString **digest, NSError **error);
+BOOL SSReadinessRepublishCancellation(NSURL *source, NSURL *target, NSDictionary *binding,
+    NSDictionary *expectedSource, NSDictionary *expectedTarget, NSString *previousDigest, NSError **error);
 NSInteger SSReadinessReadBound(NSURL *source, NSURL *target, NSDictionary *binding, NSError **error);
 BOOL SSReadinessFailedRequestBound(NSURL *source, NSURL *target, NSDictionary *binding);
 NSDictionary *SSReadinessFailureSnapshot(NSURL *source, NSURL *target, NSDictionary *binding, NSInteger code, BOOL *missing, NSError **error);

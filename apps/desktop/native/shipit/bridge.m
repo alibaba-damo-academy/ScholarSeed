@@ -427,6 +427,16 @@ static napi_value BridgeOpen(napi_env environment, napi_callback_info info) {
 }
 
 #ifndef SS_TERMINAL_MAINTENANCE
+static napi_value BridgePrivilegedPreparation(napi_env environment, napi_callback_info info) {
+    @autoreleasepool {
+        size_t count = 1;
+        napi_value argument, result;
+        if (napi_get_cb_info(environment, info, &count, &argument, NULL, NULL) != napi_ok || count != 1)
+            return BridgeFail(environment, "ERR_TERMINAL_ARGUMENT", EINVAL);
+        BOOL ready = SSPreparationPrivilegedReady(BridgeArguments(environment, argument));
+        return napi_get_boolean(environment, ready, &result) == napi_ok ? result : BridgeFallback(environment, "ERR_TERMINAL_NATIVE");
+    }
+}
 static napi_value BridgeObservedLaunch(napi_env environment, napi_callback_info info) {
     @autoreleasepool {
         size_t count = 1;
@@ -484,9 +494,13 @@ static napi_value BridgeAbandonPreparation(napi_env environment, napi_callback_i
                 NSURL *state = [NSURL fileURLWithPath:config[@"state"]];
                 NSString *label = SSSuccessionStateLabel(request[@"bundleIdentifier"], state.path);
                 NSURL *source = request[@"updateBundleURL"], *target = request[@"targetBundleURL"];
+                SSProcessExemption desktop = [config[@"allowMissingCandidate"] boolValue]
+                    ? SSParkingDesktopExemption(application, NSBundle.mainBundle.executableURL.URLByResolvingSymlinksInPath.path,
+                        ^BOOL(pid_t pid, SSProcessIdentity *identity, BOOL *present) { return ObserveIdentity(pid, identity, present); },
+                        ^NSString *(pid_t pid) { return ObserveExecutable(pid); }) : (SSProcessExemption)nil;
                 abandoned = label && SSPreparationAbandon(source, target, config[@"binding"],
                     prepared,
-                    ^SSPreparationActivity { return SSParkingActivity(config, nil, nil); },
+                    ^SSPreparationActivity { return SSParkingActivity(config, nil, desktop); },
                     ^NSDictionary *(NSError **error) {
                         return SSParkingAbandonSnapshot(config, request, state, label, YES, error);
                     }, &failure);
@@ -514,6 +528,7 @@ static napi_value BridgeInitialize(napi_env environment, napi_value exports) {
         {.utf8name = "open", .method = BridgeOpen, .attributes = napi_default},
 #ifndef SS_TERMINAL_MAINTENANCE
         {.utf8name = "observedLaunch", .method = BridgeObservedLaunch, .attributes = napi_default},
+        {.utf8name = "privilegedPreparation", .method = BridgePrivilegedPreparation, .attributes = napi_default},
         {.utf8name = "abandonPreparation", .method = BridgeAbandonPreparation, .attributes = napi_default},
 #if SS_DESKTOP_UPDATE_SUCCESSORS
         {.utf8name = "prepareSuccessor", .method = SSPrepareSuccessor, .attributes = napi_default},

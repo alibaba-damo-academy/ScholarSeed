@@ -435,6 +435,8 @@ export class SquirrelInstallation {
   private installRequested = false
   private binding: SquirrelBinding | undefined
   private downloadedHandoff?: SquirrelHandoff
+  private privilegedPreparation?: () => boolean
+  private interactivePreparation = false
   private detached = false
   private stopWaiting?: () => void
   private pendingVerification?: { identity: SquirrelHandoff; request: SquirrelNativeRequest }
@@ -480,7 +482,8 @@ export class SquirrelInstallation {
     private readonly timeoutMs = HANDOFF_TIMEOUT_MS,
     private readonly bindNativeRequest?: (
       identity: SquirrelHandoff,
-      verifySource?: SquirrelSourceVerifier
+      verifySource?: SquirrelSourceVerifier,
+      retainPrivileged?: (probe: () => boolean) => void
     ) => Promise<SquirrelNativeRequest>,
     private mutateRecord: SquirrelRecordMutation = (operation) =>
       operation(squirrelRecordWriter((bytes) => writeRecord(recordPath, bytes))),
@@ -529,6 +532,12 @@ export class SquirrelInstallation {
   }
 
   private matchesPreparedCapture(request: SquirrelNativeRequest | undefined): boolean {
+    if (this.privilegedPreparation)
+      return (
+        !!request &&
+        isDeepStrictEqual(request, this.downloadedHandoff?.nativeRequest) &&
+        this.privilegedPreparation()
+      )
     const prepared = request?.prepared
     return (
       !!prepared &&
@@ -622,6 +631,7 @@ export class SquirrelInstallation {
     try {
       this.diagnostic('handoff-binding-request')
       const expected = this.pendingVerification?.request
+      let privileged: (() => boolean) | undefined
       const nativeRequest = await this.bindNativeRequest?.(
         identity,
         verifySource &&
@@ -630,7 +640,12 @@ export class SquirrelInstallation {
               throw new Error('Squirrel request changed before source verification retry')
             captured = request
             await verifySource(source, request)
-          })
+          }),
+        this.interactivePreparation && !this.requiresPromotion
+          ? (probe) => {
+              privileged = probe
+            }
+          : undefined
       )
       if (!isActive()) return
       if (this.detached) throw new Error('Squirrel handoff detached')
@@ -650,8 +665,9 @@ export class SquirrelInstallation {
           !sameSquirrelBinding(pending.binding, identity.binding)
         )
           throw new Error('Squirrel handoff changed during request binding')
-        // Historical handoffs can lack the private-copy capture. A new live preparation cannot.
-        if (squirrelPreparedDevice(nativeRequest.prepared) === undefined)
+        if (
+          privileged ? !privileged() : squirrelPreparedDevice(nativeRequest.prepared) === undefined
+        )
           throw new Error('Squirrel prepared copy is missing or changed')
         const downloadedHandoff: SquirrelHandoff = {
           ...identity,
@@ -661,6 +677,7 @@ export class SquirrelInstallation {
         }
         write(downloadedHandoff)
         this.downloadedHandoff = downloadedHandoff
+        this.privilegedPreparation = privileged
       })
       this.pendingVerification = undefined
       this.downloaded = true
@@ -689,6 +706,7 @@ export class SquirrelInstallation {
     verifySource?: SquirrelSourceVerifier
   ): Promise<void> {
     this.nativeFailed = false
+    this.interactivePreparation = allowInteraction
     identity = {
       ...identity,
       binding: {

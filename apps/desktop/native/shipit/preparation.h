@@ -29,6 +29,10 @@ NSURL *SSPreparationCopy(NSURL *source, NSURL *target, NSDictionary *binding, NS
 // operation, copy its original source once. The installer must verify the result.
 NSURL *SSPreparationRebuildCandidate(NSURL *source, NSURL *target, NSDictionary *binding, NSURL *candidate, NSError **error);
 BOOL SSPreparationValidate(NSURL *source, NSURL *target, NSDictionary *binding, NSURL *candidate, NSError **error);
+// A waiting helper exposes only a read-only check of its own prepared candidate.
+FOUNDATION_EXPORT NSString *const SSPreparationWitnessDirectory;
+dispatch_block_t SSPreparationWatch(NSURL *source, NSURL *target, NSDictionary *binding, NSURL *candidate, NSString *socketDirectory, NSError **error);
+BOOL SSPreparationPrivilegedReady(NSDictionary *scope);
 // A fresh file-security read may avoid rewriting already-normalized metadata.
 BOOL SSPreparationFileSecurityMatches(CFFileSecurityRef security);
 // Persist intent before any ownership mutation; an interrupted intent can only fail.

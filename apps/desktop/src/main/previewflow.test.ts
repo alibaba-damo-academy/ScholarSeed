@@ -156,6 +156,8 @@ function harness(channel = 'preview', stored?: unknown) {
       writes.push(value)
     },
     readRecord: (path: string) => {
+      if (path.endsWith('rejections.json'))
+        throw Object.assign(new Error('missing'), { code: 'ENOENT' })
       if (path.endsWith('rejected.json')) {
         assert.equal(
           path,
@@ -326,7 +328,17 @@ test('manifest negotiation logs one sanitized fallback for a confirmed full ZIP 
         ...expectedFailure[outcome],
       })
     } else {
-      await assert.rejects(result, outcome === 'revoked' ? /409/ : /aborted/i)
+      if (outcome === 'revoked') {
+        await assert.rejects(
+          result,
+          (error) =>
+            error instanceof ActivationCandidateChanged &&
+            error.cause instanceof UpdateTransportError &&
+            error.cause.status === 409
+        )
+      } else {
+        await assert.rejects(result, /aborted/i)
+      }
       assert.equal(h.requests.length, outcome === 'cancelled-retry' ? 2 : 1)
       assert.deepEqual(h.persisted, [])
     }
@@ -409,6 +421,8 @@ test('preview eligibility conflicts invalidate only the selected artifact before
   }
   const transportConflict = (error: unknown) =>
     error instanceof UpdateTransportError && error.status === 409
+  const candidateConflict = (error: unknown) =>
+    error instanceof ActivationCandidateChanged && transportConflict(error.cause)
   let grants = 0
   Object.assign(h.context, {
     resolveProductConfig: () => ({ updateActivationKeys: { fixture: 'key' } }),
@@ -418,15 +432,22 @@ test('preview eligibility conflicts invalidate only the selected artifact before
   })
   h.responder(async () => new Response(null, { status: 409 }))
   await assert.rejects(h.api.checkForUpdate(log), transportConflict)
+  await assert.rejects(h.api.getDownloadInfo(selected.id, log), transportConflict)
+  const outside = artifact('0.3.0')
   await assert.rejects(
-    h.api.getDownloadInfo(selected.id, log, undefined, selected, true),
+    h.api.getDownloadInfo(outside.id, log, undefined, outside),
     transportConflict
   )
   assert.equal(h.api.previewCandidateValidated(selected, log), true)
+  await assert.rejects(
+    h.api.getDownloadInfo(selected.id, log, undefined, selected, true),
+    candidateConflict
+  )
+  assert.equal(h.api.previewCandidateValidated(selected, log), false)
   for (let attempt = 0; attempt < 4; attempt++) {
     await assert.rejects(
       h.api.authorizeActivation(selected, log, new AbortController().signal),
-      (error) => error instanceof ActivationCandidateChanged && transportConflict(error.cause)
+      candidateConflict
     )
     assert.equal(h.api.previewCandidateValidated(selected, log), false)
   }

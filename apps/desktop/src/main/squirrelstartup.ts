@@ -674,7 +674,8 @@ export async function bindSquirrelRequest(
   application: string,
   handoff: SquirrelHandoff,
   applicationSupport?: string,
-  verifySource?: SquirrelSourceVerifier
+  verifySource?: SquirrelSourceVerifier,
+  privileged?: { probe(configuration: string): boolean; retain(check: () => boolean): void }
 ): Promise<SquirrelNativeRequest> {
   if (!/^[A-Za-z0-9.-]+$/.test(bundle)) throw new Error('Invalid Squirrel request bundle')
   const owner = join(realpathSync(cache), squirrelJobLabel(bundle, handoff.alternate))
@@ -686,7 +687,9 @@ export async function bindSquirrelRequest(
   )
     throw new Error('Unsafe Squirrel request directory')
   const statePath = join(owner, SHIPIT_STATE)
-  const bytes = readNativeRecord(statePath, PROBE_MAX_BYTES)
+  const owners = [0, process.getuid!()]
+  const original = privileged ? captureRecord(statePath, PROBE_MAX_BYTES, owners) : undefined
+  const bytes = original?.bytes ?? readNativeRecord(statePath, PROBE_MAX_BYTES)
   const conversion = run('/usr/bin/plutil', ['-convert', 'json', '-o', '-', '-'], {
     timeout: PROBE_TIMEOUT_MS,
     maxBuffer: PROBE_MAX_BYTES,
@@ -735,27 +738,66 @@ export async function bindSquirrelRequest(
     readNativeRecord(join(source, 'Contents', 'Info.plist'), PRODUCT_CONFIG_BYTES)
   )
   const version = await versionResult
-  const requestUnchanged = () => {
+  const scopeUnchanged = () => {
     const currentOwner = lstatSync(owner)
     return (
       currentOwner.dev === ownerInfo.dev &&
       currentOwner.ino === ownerInfo.ino &&
       currentOwner.uid === ownerInfo.uid &&
       currentOwner.mode === ownerInfo.mode &&
-      readNativeRecord(statePath, PROBE_MAX_BYTES).equals(bytes) &&
       squirrelCaptureMatches(nativeRequest.source, captureDirectory(source)) &&
       squirrelCaptureMatches(nativeRequest.target, captureDirectory(target))
     )
   }
+  const requestUnchanged = () =>
+    scopeUnchanged() && readNativeRecord(statePath, PROBE_MAX_BYTES).equals(bytes)
   if (version.stdout.trim() !== handoff.version || product.build_number !== handoff.buildNumber)
     throw new Error('Squirrel request candidate changed or differs')
   if (verifySource) {
     if (!requestUnchanged()) throw new Error('Squirrel request candidate changed or differs')
     await verifySource(source, nativeRequest)
   }
-  const prepared = applicationSupport
-    ? await readPreparedCandidate(applicationSupport, bundle, nativeRequest, handoff.alternate)
-    : undefined
+  let prepared: SquirrelNativeCapture | undefined
+  if (applicationSupport) {
+    const ackPath = join(dirname(source), TERMINAL_ACK)
+    if (process.getuid!() !== 0 && lstatSync(ackPath, { throwIfNoEntry: false })?.uid === 0) {
+      if (privileged && original && !handoff.alternate) {
+        const ack = captureRecord(ackPath, TERMINAL_ACK_LIMIT, [0])
+        const conversion = run('/usr/bin/plutil', ['-convert', 'json', '-o', '-', '-'], {
+          timeout: PROBE_TIMEOUT_MS,
+          maxBuffer: TERMINAL_ACK_LIMIT,
+          encoding: 'utf8',
+        })
+        conversion.child.stdin?.end(ack.bytes)
+        const actual = JSON.parse((await conversion).stdout)
+        const expected = { schema: 1, ...nativeRequest, ready: true, code: 0 }
+        if (!isDeepStrictEqual(actual, expected))
+          throw new Error('Privileged Squirrel readiness does not match the native request')
+        const configuration = JSON.stringify(nativeRequest)
+        // The acknowledgement binds this helper's original request. Only its live
+        // observation can establish the current state of the inaccessible private copy.
+        privileged.retain(() => {
+          try {
+            return (
+              privileged.probe(configuration) === true &&
+              sameRecord(ackPath, ack, TERMINAL_ACK_LIMIT, [0]) &&
+              sameRecord(statePath, original, PROBE_MAX_BYTES, owners) &&
+              scopeUnchanged()
+            )
+          } catch {
+            return false
+          }
+        })
+      }
+    } else {
+      prepared = await readPreparedCandidate(
+        applicationSupport,
+        bundle,
+        nativeRequest,
+        handoff.alternate
+      )
+    }
+  }
   if (!requestUnchanged()) {
     throw new Error(
       verifySource
