@@ -30,7 +30,9 @@ import {
   abandonedSquirrelRequest,
   decodeSquirrelHandoff,
   readSquirrelHandoff,
+  SQUIRREL_INTERACTION_HEADER,
   SquirrelSourceVerificationRetry,
+  SquirrelPreparationProbeRetry,
   SquirrelHandoffConflict,
   type SquirrelHandoff,
 } from './squirrel.ts'
@@ -111,12 +113,55 @@ test('successor consumes only a successful install and keeps its handle for disp
   assert.deepEqual(disposed, [19])
 })
 
+test('only the explicit successor port accepts the interaction marker and selects the interactive factory', () => {
+  const calls: boolean[] = []
+  const legacy = {
+    prepareSuccessor: () => assert.fail('the ordinary factory cannot elevate'),
+    installSuccessor() {},
+    disposeSuccessor() {},
+  }
+  const marker = { [SQUIRREL_INTERACTION_HEADER]: '1' }
+  const withoutFactory = new SuccessorUpdater(legacy, true, true)
+  withoutFactory.setFeedURL({ url: 'loopback', headers: marker })
+  assert.throws(() => withoutFactory.checkForUpdates(), /unavailable/)
+  for (const alternate of [false, true]) {
+    const bridge = {
+      ...legacy,
+      prepareInteractiveSuccessor(url: string, slot: boolean) {
+        assert.equal(url, 'loopback')
+        calls.push(slot)
+        return 42
+      },
+    }
+    assert.throws(
+      () =>
+        new SuccessorUpdater(bridge, alternate).setFeedURL({ url: 'loopback', headers: marker }),
+      /headers/
+    )
+    const port = new SuccessorUpdater(bridge, alternate, true)
+    assert.throws(() => port.setFeedURL({ url: 'loopback' }), /explicit/)
+    assert.throws(
+      () => port.setFeedURL({ url: 'loopback', headers: { ...marker, Other: '1' } }),
+      /explicit/
+    )
+    port.setFeedURL({ url: 'loopback', headers: marker })
+    port.checkForUpdates()
+  }
+  assert.deepEqual(calls, [false, true])
+})
+
 test('a successor only replaces the selected slot after its native receipt and an uncontested commit', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'update-successor-retirement-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   for (const outcome of [
     'promoted',
     'zip-promoted',
+    'zip-withdrawn-dmg',
+    'returned-to-line',
+    'interactive-successor',
+    'interactive-proof-lost',
+    'interactive-delayed',
+    'interactive-exhausted',
     'zip-verification-failed',
     'zip-clicked',
     'rotated',
@@ -144,24 +189,31 @@ test('a successor only replaces the selected slot after its native receipt and a
     const cache = join(root, outcome)
     mkdirSync(cache)
     const zip = outcome.startsWith('zip-')
-    const installer = ({ id }: { id: string }) => join(cache, id + (zip ? '.zip' : '.dmg'))
+    const installer = (meta: { id: string; artifact_kind?: string }) =>
+      join(cache, meta.id + (meta.artifact_kind === MACOS_UPDATE_ZIP ? '.zip' : '.dmg'))
     const workspace = (meta: { id: string }) => installer(meta) + '.prepared'
     const readyPath = (slot: boolean) => join(cache, slot ? 'ready.next.json' : 'ready.json')
-    const release = (id: string, build_number: string) => {
+    const release = (id: string, build_number: string, asZip = zip) => {
       const meta = {
         id,
         version: '1',
         build_number,
-        ...(zip ? { artifact_kind: MACOS_UPDATE_ZIP } : {}),
+        ...(asZip ? { artifact_kind: MACOS_UPDATE_ZIP } : {}),
       }
       return {
         meta,
         path: installer(meta),
-        archive: { path: zip ? installer(meta) : join(workspace(meta), 'application.zip') },
+        archive: { path: asZip ? installer(meta) : join(workspace(meta), 'application.zip') },
       }
     }
-    const current = release('B', '2')
-    const next = release('D', '4')
+    const interactive = outcome.startsWith('interactive-')
+    const withdrawn =
+      outcome === 'zip-withdrawn-dmg' || outcome === 'returned-to-line' || interactive
+    const current = release('B', '2', zip && !withdrawn)
+    const next =
+      outcome === 'zip-withdrawn-dmg'
+        ? release('B', '2')
+        : release('D', outcome === 'returned-to-line' ? '1' : '4')
     for (const item of outcome === 'download-failed' ? [current] : [current, next]) {
       writeFileSync(item.path, item.meta.id)
       mkdirSync(workspace(item.meta))
@@ -180,6 +232,7 @@ test('a successor only replaces the selected slot after its native receipt and a
     let canonical: { candidate: string; state: string; sourcePid: number; alternate?: boolean } =
       previous
     const events: string[] = []
+    let probeAttempts = 0
     const controller = new AbortController()
     const active = {
       detach() {
@@ -200,10 +253,21 @@ test('a successor only replaces the selected slot after its native receipt and a
         verifySource?: (source: string) => Promise<void>
       ) {
         assert.equal(archive, next.archive)
+        assert.equal(_interaction, interactive)
         assert.equal(!!identity.alternate, !alternate)
+        if (
+          (outcome === 'interactive-delayed' || outcome === 'interactive-exhausted') &&
+          ++probeAttempts > 1
+        ) {
+          if (outcome === 'interactive-exhausted')
+            throw new SquirrelPreparationProbeRetry('probe unavailable')
+          return
+        }
         const grant = await authorize()
         grant()
         events.push('native checked')
+        if (outcome === 'interactive-delayed' || outcome === 'interactive-exhausted')
+          throw new SquirrelPreparationProbeRetry('probe unavailable')
         assert.equal(!!verifySource, zip)
         if (verifySource) await verifySource('/native/standby')
         const sidecar = join(prepared.workspace, 'squirrel.pending.json')
@@ -238,14 +302,15 @@ test('a successor only replaces the selected slot after its native receipt and a
           throw new Error('refused')
         if (outcome === 'clicked' || outcome === 'zip-clicked') controller.abort()
       },
-      matches: () => true,
-      preparedCandidate: () => (outcome === 'missing-copy' ? undefined : { device: 1 }),
+      matches: () => outcome !== 'interactive-proof-lost',
+      preparedCandidate: () =>
+        interactive || outcome === 'missing-copy' ? undefined : { device: 1 },
       promoteTo(path: string, _mutation: unknown, prior: unknown, guard: Function) {
         assert.equal(path, '/canonical')
         assert.equal(previous, prior)
         if (outcome === 'changed-on-disk') throw new Error('different request')
         guard()
-        canonical = { ...previous, candidate: 'D', alternate: !alternate }
+        canonical = { ...previous, candidate: next.meta.id, alternate: !alternate }
         if (outcome === 'publication-uncertain') throw new Error('unconfirmed after write')
         events.push('commit')
       },
@@ -261,15 +326,26 @@ test('a successor only replaces the selected slot after its native receipt and a
       successorPreparing: false,
       activeReadyAlternate: alternate,
       activeSuccessorUpdater: undefined,
-      canPrepareMacUpdateWithoutInteraction: () => true,
+      canPrepareMacUpdateWithoutInteraction: () => !interactive,
       readRetainedMacPreparation: () => current,
-      isNewerRelease: () => true,
+      isNewerRelease: (from: { buildNumber: string }, to: { buildNumber: string }) =>
+        to.buildNumber > from.buildNumber,
+      app: { getVersion: () => '1' },
+      isUpdateRejected: (meta: unknown) => withdrawn && meta === current.meta,
+      previewCandidateAllowed: (meta: unknown) => meta === next.meta,
+      previewCandidateValidated: (meta: unknown) => meta === next.meta,
       squirrelHandoffPath: () => '/canonical',
       readSquirrelHandoff: (path: string) =>
         path === '/canonical' ? canonical : readSquirrelHandoff(path),
       macLaunchObserver: {
         prepareSuccessor: () => 11,
+        prepareInteractiveSuccessor: () => {
+          events.push('interactive factory')
+          return 12
+        },
+        privilegedPreparation: () => outcome !== 'interactive-proof-lost',
         disposeSuccessor: () => {
+          if (interactive) events.push('disposed standby')
           if (outcome === 'release-failed') throw new Error('unknown handle')
         },
       },
@@ -291,7 +367,8 @@ test('a successor only replaces the selected slot after its native receipt and a
       revalidateMacArchive: async () => next.archive,
       MACOS_UPDATE_ZIP,
       SquirrelSourceVerificationRetry,
-      resolveDesktopConfig: () => ({}),
+      SquirrelPreparationProbeRetry,
+      resolveDesktopConfig: () => ({ buildNumber: '0' }),
       verifyUpdateApplication: async (source: string, meta: unknown) => {
         assert.equal(source, '/native/standby')
         assert.equal(meta, next.meta)
@@ -300,7 +377,10 @@ test('a successor only replaces the selected slot after its native receipt and a
       },
       assertSquirrelPreparationSpace() {},
       newMacInstallation: (port: SuccessorUpdater) => {
-        port.setFeedURL({ url: 'local' })
+        port.setFeedURL({
+          url: 'local',
+          ...(interactive ? { headers: { [SQUIRREL_INTERACTION_HEADER]: '1' } } : {}),
+        })
         port.checkForUpdates()
         return pending
       },
@@ -363,9 +443,21 @@ test('a successor only replaces the selected slot after its native receipt and a
       () => {},
       () => {},
       controller.signal,
-      () => !controller.signal.aborted
+      () => !controller.signal.aborted,
+      interactive
     )
-    const selected = outcome === 'promoted' || outcome === 'rotated' || outcome === 'zip-promoted'
+    const selected =
+      outcome === 'promoted' ||
+      outcome === 'rotated' ||
+      outcome === 'zip-promoted' ||
+      (withdrawn && outcome !== 'interactive-proof-lost' && outcome !== 'interactive-exhausted')
+    if (interactive) {
+      assert.equal(events.filter((event) => event === 'interactive factory').length, 1)
+      assert.equal(events.filter((event) => event === 'native checked').length, 1)
+      assert.equal(events.filter((event) => event === 'disposed standby').length, selected ? 0 : 1)
+      if (outcome === 'interactive-delayed') assert.equal(probeAttempts, 2)
+      if (outcome === 'interactive-exhausted') assert.equal(probeAttempts, 3)
+    }
     assert.equal(events.includes('verified standby ZIP'), zip)
     assert.equal(result.ok, selected, outcome)
     assert.equal(events.includes('revoke D'), outcome === 'successor-conflict')
@@ -414,6 +506,43 @@ test('a successor only replaces the selected slot after its native receipt and a
       assert.deepEqual(JSON.parse(readFileSync(readyPath(!alternate), 'utf8')), other)
     for (const path of [current.path, current.archive.path, readyPath(alternate)])
       assert.ok(existsSync(path), outcome)
+  }
+})
+
+test('interactive successor refuses background work, unconfirmed withdrawal, unvalidated candidates and older hosts before staging', async () => {
+  for (const reason of ['background', 'not-withdrawn', 'unvalidated', 'legacy', 'no-probe']) {
+    const current = { id: 'withdrawn', version: '1', build_number: '2' }
+    const next = { id: 'next', version: '2', build_number: '3' }
+    const prepare = runInNewContext(
+      updaterFunctions(['prepareMacSuccessor']) + '\nprepareMacSuccessor',
+      {
+        exports: {},
+        squirrel: {},
+        successorPreparing: false,
+        readRetainedMacPreparation: () => ({ meta: current }),
+        canPrepareMacUpdateWithoutInteraction: () => false,
+        isNewerRelease: () => true,
+        macLaunchObserver: {
+          prepareSuccessor() {},
+          ...(reason === 'legacy' ? {} : { prepareInteractiveSuccessor() {} }),
+          ...(reason === 'no-probe' ? {} : { privilegedPreparation() {} }),
+        },
+        isUpdateRejected: (meta: unknown) => meta === current && reason !== 'not-withdrawn',
+        previewCandidateValidated: (meta: unknown) => meta === next && reason !== 'unvalidated',
+        previewCandidateAllowed: () => true,
+        stageUpdate: () => assert.fail('no authority to stage the successor'),
+      }
+    )
+    const result = await prepare(
+      next,
+      () => {},
+      () => {},
+      new AbortController().signal,
+      () => true,
+      reason !== 'background'
+    )
+    assert.equal(result.ok, false, reason)
+    assert.equal(result.errorFallback, 'preparation_failed', reason)
   }
 })
 
@@ -1482,6 +1611,7 @@ test('native installation authorization is fresh after shutdown and rechecks exa
     'backend',
     'disk',
     'conflict',
+    'recorded',
   ] as const) {
     const exports: Record<string, Function> = {}
     const events: string[] = []
@@ -1498,6 +1628,12 @@ test('native installation authorization is fresh after shutdown and rechecks exa
         ActivationCandidateChanged,
         persistRejectedUpdate: async () => {
           events.push('persist-rejection')
+        },
+        commitInstallableCandidate: (candidate: { id: string }, commit: () => void) => {
+          assert.equal(candidate.id, 'candidate')
+          events.push('admission')
+          if (failure === 'recorded') throw new ActivationCandidateChanged('already rejected')
+          commit()
         },
         retryUpdate,
         AbortController,
@@ -1548,9 +1684,10 @@ test('native installation authorization is fresh after shutdown and rechecks exa
     if (failure === 'conflict') {
       await assert.rejects(run(), ActivationCandidateChanged)
       assert.deepEqual(events, ['grant', 'persist-rejection'])
-    } else if (failure === 'backend' || failure === 'binding') {
+    } else if (failure === 'backend' || failure === 'binding' || failure === 'recorded') {
       await assert.rejects(run())
       assert.equal(events.includes('install'), false)
+      assert.equal(events.includes('persist-rejection'), false)
     } else {
       if (failure === 'disk') {
         await assert.rejects(run(), { code: 'ENOSPC' })
@@ -1558,10 +1695,11 @@ test('native installation authorization is fresh after shutdown and rechecks exa
         diskFull = false
       }
       await run()
-      assert.deepEqual(events.slice(-5), [
+      assert.deepEqual(events.slice(-6), [
         'shutdown-barrier',
         'binding',
         'disk-check',
+        'admission',
         'guard',
         'install',
       ])

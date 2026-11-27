@@ -52,13 +52,13 @@ static inline NSDictionary *SSObservationDirectorySnapshot(int directory, int lo
     return @{@"directory":SSObservationIdentity(held), @"lock":SSObservationIdentity(locked)};
 }
 
-static inline NSDictionary *SSObservationReadAt(int directory, NSString *name, NSUInteger limit, BOOL private, BOOL allowRoot, NSError **error) {
+static inline NSDictionary *SSObservationReadOwnedAt(int directory, NSString *name, NSUInteger limit, BOOL private, uid_t owner, BOOL allowRoot, NSError **error) {
     int descriptor = openat(directory, name.fileSystemRepresentation, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
     if (descriptor < 0) { SSObservationFail(error, errno); return nil; }
     struct stat before, after, named;
     mode_t prohibited = private ? (S_IRWXG | S_IRWXO) : (S_IWGRP | S_IWOTH);
     BOOL safe = fstat(descriptor, &before) == 0 && S_ISREG(before.st_mode) && before.st_nlink == 1 &&
-        (before.st_uid == geteuid() || (allowRoot && before.st_uid == 0)) && !(before.st_mode & prohibited) &&
+        (before.st_uid == owner || (allowRoot && before.st_uid == 0)) && !(before.st_mode & prohibited) &&
         before.st_size > 0 && (unsigned long long)before.st_size <= limit;
     NSMutableData *data = [NSMutableData data];
     unsigned char buffer[4096];
@@ -83,6 +83,10 @@ static inline NSDictionary *SSObservationReadAt(int directory, NSString *name, N
         @"mtime":@[@(before.st_mtimespec.tv_sec), @(before.st_mtimespec.tv_nsec)],
         @"ctime":@[@(before.st_ctimespec.tv_sec), @(before.st_ctimespec.tv_nsec)], @"sha256":SSObservationDigest(data)};
     return @{@"data":data, @"snapshot":snapshot};
+}
+
+static inline NSDictionary *SSObservationReadAt(int directory, NSString *name, NSUInteger limit, BOOL private, BOOL allowRoot, NSError **error) {
+    return SSObservationReadOwnedAt(directory, name, limit, private, geteuid(), allowRoot, error);
 }
 
 static inline BOOL SSObservationInteger(id value) {

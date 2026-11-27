@@ -504,6 +504,41 @@ test('a late eligibility conflict cannot invalidate approval under a newer polic
   assert.equal(h.api.previewCandidateValidated(selected, log), true)
 })
 
+test('a late activation POST conflict preserves admission under the current preview policy', async () => {
+  const h = harness()
+  const candidate = artifact()
+  h.reject({ id: candidate.id, revision: 'withdrawn' })
+  h.response({ ...candidate, download_url: 'https://cdn.example/package' })
+  let started!: () => void
+  let reject!: (error: unknown) => void
+  const posted = new Promise<void>((resolve) => {
+    started = resolve
+  })
+  Object.assign(h.context, {
+    resolveProductConfig: () => ({ updateActivationKeys: { fixture: 'key' } }),
+    logUpdateLine() {},
+    rmSync: () => h.reject(undefined),
+    requestActivationGrant: () =>
+      new Promise((_resolve, fail) => {
+        reject = fail
+        started()
+      }),
+  })
+  const old = h.api.validateListedCandidate(candidate, 'listing', log)
+  await posted
+  h.api.writePreviewUpdatePolicy({ scope: 'current-line' }, log)
+  Object.assign(h.context, {
+    requestActivationGrant: async () => ({ revision: 'current', assertValid() {} }),
+  })
+  await h.api.validateListedCandidate(candidate, 'listing', log)
+  reject(new ActivationCandidateChanged('old policy refused'))
+  await assert.rejects(old, /policy changed/)
+  assert.ok(h.api.previewCandidateValidated(candidate, log))
+  const requests = h.requests.length
+  await h.api.validateListedCandidate(candidate, 'listing', log)
+  assert.equal(h.requests.length, requests)
+})
+
 test('a delayed check cannot publish after scope changes', async () => {
   const h = harness()
   let finish!: (value: unknown) => void

@@ -1,3 +1,4 @@
+#import "readiness.h"
 #define SS_PREFLIGHT_EMBED 1
 #import "preflight.m"
 #import "succession.h"
@@ -427,6 +428,17 @@ static napi_value BridgeOpen(napi_env environment, napi_callback_info info) {
 }
 
 #ifndef SS_TERMINAL_MAINTENANCE
+static napi_value BridgeRootFailureReceipt(napi_env env, napi_callback_info info) {
+    size_t count = 2;
+    napi_value arguments[2], result;
+    double fd;
+    struct stat held;
+    BOOL safe = napi_get_cb_info(env, info, &count, arguments, NULL, NULL) == napi_ok && count == 1 &&
+        napi_get_value_double(env, arguments[0], &fd) == napi_ok && fd >= 0 && fd <= INT_MAX && fd == (int)fd &&
+        fstat((int)fd, &held) == 0 && S_ISREG(held.st_mode) && held.st_uid == 0 && held.st_nlink == 1 &&
+        (held.st_mode & ALLPERMS) == 0644 && SSReadinessFileHasNoACL((int)fd);
+    return napi_get_boolean(env, safe, &result) == napi_ok ? result : BridgeFallback(env, "ERR_TERMINAL_NATIVE");
+}
 static napi_value BridgePrivilegedPreparation(napi_env environment, napi_callback_info info) {
     @autoreleasepool {
         size_t count = 1;
@@ -535,10 +547,12 @@ static napi_value BridgeInitialize(napi_env environment, napi_value exports) {
         {.utf8name = "open", .method = BridgeOpen, .attributes = napi_default},
 #ifndef SS_TERMINAL_MAINTENANCE
         {.utf8name = "observedLaunch", .method = BridgeObservedLaunch, .attributes = napi_default},
+        {.utf8name = "rootFailureReceipt", .method = BridgeRootFailureReceipt, .attributes = napi_default},
         {.utf8name = "privilegedPreparation", .method = BridgePrivilegedPreparation, .attributes = napi_default},
         {.utf8name = "abandonPreparation", .method = BridgeAbandonPreparation, .attributes = napi_default},
 #if SS_DESKTOP_UPDATE_SUCCESSORS
         {.utf8name = "prepareSuccessor", .method = SSPrepareSuccessor, .attributes = napi_default},
+        {.utf8name = "prepareInteractiveSuccessor", .method = SSPrepareInteractiveSuccessor, .attributes = napi_default},
         {.utf8name = "installSuccessor", .method = SSInstallSuccessor, .attributes = napi_default},
         {.utf8name = "disposeSuccessor", .method = SSDisposeSuccessor, .attributes = napi_default},
 #endif

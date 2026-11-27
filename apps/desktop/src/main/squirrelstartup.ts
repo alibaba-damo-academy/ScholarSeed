@@ -17,6 +17,7 @@ import { isDeepStrictEqual, promisify } from 'node:util'
 import { setTimeout as delay } from 'node:timers/promises'
 import {
   captureDirectory,
+  observeSquirrelPreparedCopy,
   squirrelCaptureMatches,
   sameSquirrelBinding,
   squirrelJobLabel,
@@ -26,10 +27,12 @@ import {
   type SquirrelNativeRequest,
   type SquirrelSourceVerifier,
   type SquirrelNativeCapture,
+  type SquirrelPreparedCapture,
+  type SquirrelPrivilegedPreparation,
 } from './squirrel.ts'
 import { BUILD_NUMBER_PATTERN, isNewerRelease } from './version.ts'
 import { classifyMacosTrust, parseCodesignIdentity } from './codesign.ts'
-import { captureRecord, sameRecord } from './terminal.ts'
+import { captureRecord, sameRecord, type CapturedRecord } from './terminal.ts'
 
 export const SQUIRREL_INSTALLATION_WINDOW_MS = 10 * 60_000
 const NATIVE_SETTLE_TIMEOUT_MS = 5000
@@ -429,6 +432,59 @@ export async function inspectSquirrelIdle(
 export interface FinishedSquirrelRequest {
   request: SquirrelNativeRequest
   recheck(stateSha256?: string): boolean
+  ownerReleased?(rootFailureReceipt?: (descriptor: number) => boolean): boolean
+}
+
+// Only a root-owned denial can stand in for the root helper's private journal.
+async function ownerFailureScope(
+  ack: CapturedRecord,
+  state: CapturedRecord,
+  slot: string,
+  request: SquirrelNativeRequest
+): Promise<{ matches: () => boolean; candidate: string } | undefined> {
+  if (ack.snapshot.uid !== 0 || (ack.snapshot.mode & 0o7777) !== 0o644) return undefined
+  const conversion = run('/usr/bin/plutil', ['-convert', 'json', '-o', '-', '-'], {
+    timeout: PROBE_TIMEOUT_MS,
+    maxBuffer: TERMINAL_ACK_LIMIT,
+    encoding: 'utf8',
+  })
+  conversion.child.stdin?.end(ack.bytes)
+  const record = JSON.parse((await conversion).stdout)
+  const proof = record.ownerFailure
+  if (
+    !proof ||
+    typeof proof.candidate !== 'string' ||
+    !isAbsolute(proof.candidate) ||
+    resolve(proof.candidate) !== proof.candidate ||
+    basename(proof.candidate) !== basename(request.source.path)
+  )
+    return undefined
+  const original = JSON.parse(state.bytes.toString('utf8'))
+  if (
+    original.installationAuthorized !== false ||
+    original.launchAfterInstallation !== false ||
+    Object.keys(record).length !== 7 ||
+    record.schema !== 1 ||
+    record.ready !== false ||
+    !Number.isSafeInteger(record.code) ||
+    !record.code ||
+    record.code === osConstants.errno.ECANCELED ||
+    !sameSquirrelBinding(record.binding, request.binding) ||
+    !isDeepStrictEqual(record.source, request.source) ||
+    !isDeepStrictEqual(record.target, request.target)
+  )
+    return undefined
+  const scope = () => {
+    const { sha256, device, inode, uid, changed } = state.snapshot
+    const parent = captureDirectory(slot).item
+    return isDeepStrictEqual(proof, {
+      state: { sha256, device, inode, uid, changed, parent },
+      candidate: proof.candidate,
+      sourceContents: captureDirectory(join(request.source.path, 'Contents')).item,
+      targetContents: captureDirectory(join(request.target.path, 'Contents')).item,
+    })
+  }
+  return scope() ? { matches: scope, candidate: proof.candidate } : undefined
 }
 
 /** Qualify the current native request, then an earlier request if publication was interrupted. */
@@ -531,7 +587,49 @@ export async function inspectFinishedSquirrelRequest(
           return false
         }
       }
-      return recheck(state.snapshot.sha256) ? { request: nativeRequest, recheck } : null
+      if (!recheck(state.snapshot.sha256)) return null
+      const scope =
+        !installing && recoverFailure && ack
+          ? await ownerFailureScope(ack, state, owner, nativeRequest)
+          : undefined
+      const ownerReleased =
+        scope && ack
+          ? (rootFailureReceipt?: (descriptor: number) => boolean) => {
+              if (!rootFailureReceipt) return false
+              let descriptor: number | undefined
+              try {
+                descriptor = openSync(
+                  ackPath,
+                  constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW
+                )
+                const stat = fstatSync(descriptor, { bigint: true })
+                if (
+                  String(stat.dev) !== ack.snapshot.device ||
+                  String(stat.ino) !== ack.snapshot.inode ||
+                  String(stat.ctimeNs) !== ack.snapshot.changed ||
+                  !rootFailureReceipt(descriptor)
+                )
+                  return false
+                return (
+                  (sourcePid === process.pid || abandonedPreparation()) &&
+                  scope.matches() &&
+                  restoredHelpersAbsent(
+                    application,
+                    nativeRequest.source.path,
+                    uid,
+                    scope.candidate
+                  ) &&
+                  recheck(state.snapshot.sha256) &&
+                  scope.matches()
+                )
+              } catch {
+                return false
+              } finally {
+                if (descriptor !== undefined) closeSync(descriptor)
+              }
+            }
+          : undefined
+      return { request: nativeRequest, recheck, ownerReleased }
     } catch {
       return null
     }
@@ -586,10 +684,16 @@ export async function inspectRestoredSquirrelInstallation(
 
 // The async admission already inspected all processes. Bound the repeat scan under the
 // handoff lock; a slow or unavailable process inventory leaves the previous request intact.
-function restoredHelpersAbsent(application: string, source: string, uid: number): boolean {
+function restoredHelpersAbsent(
+  application: string,
+  source: string,
+  uid: number,
+  preparedCandidate?: string
+): boolean {
   try {
     const candidate = join(source, ...SHIPIT_EXECUTABLE)
     const helpers = [realpathSync.native(join(application, ...SHIPIT_EXECUTABLE)), candidate]
+    if (preparedCandidate) helpers.push(join(preparedCandidate, ...SHIPIT_EXECUTABLE))
     try {
       helpers.push(realpathSync.native(candidate))
     } catch (error) {
@@ -675,7 +779,10 @@ export async function bindSquirrelRequest(
   handoff: SquirrelHandoff,
   applicationSupport?: string,
   verifySource?: SquirrelSourceVerifier,
-  privileged?: { probe(configuration: string): boolean; retain(check: () => boolean): void }
+  privileged?: {
+    probe(configuration: string): boolean
+    retain(check: SquirrelPrivilegedPreparation): void
+  }
 ): Promise<SquirrelNativeRequest> {
   if (!/^[A-Za-z0-9.-]+$/.test(bundle)) throw new Error('Invalid Squirrel request bundle')
   const owner = join(realpathSync(cache), squirrelJobLabel(bundle, handoff.alternate))
@@ -757,11 +864,11 @@ export async function bindSquirrelRequest(
     if (!requestUnchanged()) throw new Error('Squirrel request candidate changed or differs')
     await verifySource(source, nativeRequest)
   }
-  let prepared: SquirrelNativeCapture | undefined
+  let prepared: SquirrelPreparedCapture | undefined
   if (applicationSupport) {
     const ackPath = join(dirname(source), TERMINAL_ACK)
     if (process.getuid!() !== 0 && lstatSync(ackPath, { throwIfNoEntry: false })?.uid === 0) {
-      if (privileged && original && !handoff.alternate) {
+      if (privileged && original) {
         const ack = captureRecord(ackPath, TERMINAL_ACK_LIMIT, [0])
         const conversion = run('/usr/bin/plutil', ['-convert', 'json', '-o', '-', '-'], {
           timeout: PROBE_TIMEOUT_MS,
@@ -783,13 +890,20 @@ export async function bindSquirrelRequest(
         // The acknowledgement binds this helper's original request. Only its live
         // observation can establish the current state of the inaccessible private copy.
         privileged.retain(() => {
+          let live = false
           try {
-            return (
-              privileged.probe(configuration) === true &&
-              sameRecord(ackPath, ack, TERMINAL_ACK_LIMIT, [0]) &&
-              sameRecord(statePath, original, PROBE_MAX_BYTES, owners) &&
-              scopeUnchanged()
+            live = privileged.probe(configuration) === true
+          } catch {
+            // The native query could not establish readiness on this attempt.
+          }
+          try {
+            if (
+              !sameRecord(ackPath, ack, TERMINAL_ACK_LIMIT, [0]) ||
+              !sameRecord(statePath, original, PROBE_MAX_BYTES, owners) ||
+              !scopeUnchanged()
             )
+              return false
+            return live || undefined
           } catch {
             return false
           }
@@ -819,7 +933,7 @@ async function readPreparedCandidate(
   bundle: string,
   request: SquirrelNativeRequest,
   alternate = false
-): Promise<SquirrelNativeCapture | undefined> {
+): Promise<SquirrelPreparedCapture | undefined> {
   try {
     const owner = join(realpathSync(support), squirrelJobLabel(bundle, alternate))
     const directory = join(owner, PREPARATION_DIRECTORY)
@@ -846,9 +960,8 @@ async function readPreparedCandidate(
       !squirrelCaptureMatches(record.target, request.target)
     )
       return undefined
-    const candidate = captureDirectory(realpathSync(record.candidate.path))
-    if (alternate && dirname(dirname(candidate.path)) !== directory) return undefined
-    return squirrelCaptureMatches(record.candidate, candidate) ? candidate : undefined
+    if (alternate && dirname(dirname(record.candidate.path)) !== directory) return undefined
+    return observeSquirrelPreparedCopy(record.candidate)
   } catch {
     return undefined
   }

@@ -204,7 +204,8 @@ test('latest-ready consent follows only completed promotions from the confirmed 
     window: {
       scholarseed: {
         getUpdateState: async () => current,
-        installUpdate: async (confirmedId: string, latest: boolean) => {
+        installUpdate: async (confirmedId: string, latest: boolean, digest: string) => {
+          assert.equal(digest, CANDIDATE.sha512)
           assert.equal(latest, true)
           calls.push(confirmedId)
           return { ok: true }
@@ -215,10 +216,20 @@ test('latest-ready consent follows only completed promotions from the confirmed 
   try {
     await runUpdateAction(first, key, true)
     assert.deepEqual(calls, [CANDIDATE.id])
-    current = { ...current, candidate: next, readyOrigin: CANDIDATE.id }
+    current = {
+      ...current,
+      candidate: next,
+      readyOrigin: { id: CANDIDATE.id, sha512: CANDIDATE.sha512 },
+    }
     await runUpdateAction(first, key, true)
     assert.deepEqual(calls, [CANDIDATE.id, CANDIDATE.id])
     current = { ...current, readyOrigin: undefined }
+    assert.equal(await runUpdateAction(first, key, true), 'candidate-changed')
+    current = {
+      ...current,
+      candidate: { ...CANDIDATE, sha512: 'b'.repeat(128) },
+      readyOrigin: undefined,
+    }
     assert.equal(await runUpdateAction(first, key, true), 'candidate-changed')
     assert.equal(calls.length, 2)
   } finally {

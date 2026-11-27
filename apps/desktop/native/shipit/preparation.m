@@ -220,26 +220,43 @@ static BOOL ValidRebuild(NSDictionary *record) {
       [candidate[@"path"] isEqual:[directory[@"path"] stringByAppendingPathComponent:[record[@"source"][@"path"] lastPathComponent]]]) :
       (record[@"ownership"] || record[@"failure"]));
 }
+static BOOL ValidWatchFailureState(id state) {
+    if (![state isKindOfClass:NSDictionary.class] || [state count] != 6 || !SSBindingHex(state[@"sha256"], 64) ||
+        !SSObservationInteger(state[@"uid"]) || !ValidIdentity(state[@"parent"]) ||
+        ![state[@"parent"][@"uid"] isEqual:state[@"uid"]]) return NO;
+    for (NSString *field in @[@"device", @"inode", @"changed"]) {
+        id value = state[field];
+        if (![value isKindOfClass:NSString.class] || ![value length] || [value length] > 20 ||
+            [value rangeOfCharacterFromSet:[[NSCharacterSet characterSetWithCharactersInString:@"0123456789"] invertedSet]].location != NSNotFound) return NO;
+    }
+    return YES;
+}
 static NSDictionary *TerminalPublication(NSDictionary *record) {
     NSDictionary *failure = record[@"failure"];
     if (![record[@"terminalVersion"] isEqual:SSPreparationTerminalVersion] || ![record[@"state"] isEqual:SSPreparationReady] || record[@"ownership"] ||
         ![failure isKindOfClass:NSDictionary.class] || !SSObservationInteger(failure[@"code"]) || !SSBindingValid(record[@"binding"]) ||
         !StrictCapture(record[@"source"], YES) || !StrictCapture(record[@"target"], YES) || !StrictCapture(failure[@"target"], YES) ||
         !StrictCapture(record[@"candidate"], YES) || !StrictCapture(record[@"directory"], NO)) return nil;
-    return @{@"schema":SSPreparationTerminalVersion, @"source":record[@"source"], @"target":record[@"target"], @"failureTarget":failure[@"target"],
-        @"binding":record[@"binding"], @"code":failure[@"code"], @"candidate":record[@"candidate"], @"directory":record[@"directory"]};
+    NSMutableDictionary *publication = [@{@"schema":SSPreparationTerminalVersion, @"source":record[@"source"], @"target":record[@"target"],
+        @"failureTarget":failure[@"target"], @"binding":record[@"binding"], @"code":failure[@"code"], @"candidate":record[@"candidate"],
+        @"directory":record[@"directory"]} mutableCopy];
+    if (failure[@"ownerState"]) publication[@"ownerState"] = failure[@"ownerState"];
+    return publication;
 }
 static BOOL ValidTerminalRecord(NSDictionary *record) {
     id version = record[@"terminalVersion"], failure = record[@"failure"];
     id publication = [failure isKindOfClass:NSDictionary.class] ? failure[@"publication"] : nil;
     id predecessor = [failure isKindOfClass:NSDictionary.class] ? failure[@"previousReceipt"] : nil;
+    if ([failure isKindOfClass:NSDictionary.class] && failure[@"ownerState"] &&
+        (!version || !ValidWatchFailureState(failure[@"ownerState"]) || failure[@"launched"] ||
+         ![failure[@"target"] isEqual:record[@"target"]] || [failure[@"code"] isEqual:@0] || [failure[@"code"] isEqual:@(ECANCELED)])) return NO;
     if (predecessor && (!SSRetirementHash(predecessor) || !publication || !record[@"persistent"] ||
         ![failure[@"code"] isEqual:@(ECANCELED)])) return NO;
     if (!version) return publication == nil;
     if (![version isKindOfClass:NSString.class] || ![version isEqual:SSPreparationTerminalVersion]) return NO;
     if (!publication) return YES;
     NSDictionary *expected = TerminalPublication(record);
-    return [publication isKindOfClass:NSDictionary.class] && [publication count] == SSPreparationPublicationFields &&
+    return [publication isKindOfClass:NSDictionary.class] && [publication count] == SSPreparationPublicationFields + (failure[@"ownerState"] ? 1 : 0) &&
         SSObservationInteger(publication[@"code"]) && SSBindingValid(publication[@"binding"]) &&
         StrictCapture(publication[@"source"], YES) && StrictCapture(publication[@"target"], YES) && StrictCapture(publication[@"failureTarget"], YES) &&
         StrictCapture(publication[@"candidate"], YES) && StrictCapture(publication[@"directory"], NO) && [publication isEqual:expected];
@@ -953,6 +970,40 @@ static dispatch_block_t PublishWitness(NSURL *source, NSURL *target, NSDictionar
     if (stop && !SSReadinessPublishWitness(source, target, binding, preparation, error)) { stop(); return nil; }
     return stop;
 }
+// The public request belongs to the publishing user even when launchd runs ShipIt as root.
+// Bind the denial to the original inode as well as its bytes so a copied request cannot reuse it.
+static NSDictionary *WatchFailureState(NSURL *source, NSURL *target, NSDictionary *binding) {
+    NSDictionary *src = SSPreparationRecord[@"source"];
+    if (![binding isEqual:SSPreparationRecord[@"binding"]] || ![Capture(source.path, YES) isEqual:src] ||
+        ![Capture(target.path, YES) isEqual:SSPreparationRecord[@"target"]] || SSPreparationRecord[@"ownership"] ||
+        [SSPreparationRecord[@"rebuild"] count] || SSCleanupKnownRequest(source) || !SSCleanupIdleMaintenanceSnapshot(NULL)) return nil;
+    NSString *slot = [src[@"path"] stringByDeletingLastPathComponent].stringByDeletingLastPathComponent;
+    int parent = OpenDirectory(slot);
+    if (parent < 0) return nil;
+    uid_t publisher = [src[@"parent"][@"uid"] unsignedIntValue];
+    struct stat directory;
+    NSDictionary *state = nil;
+    if (fstat(parent, &directory) == 0 && directory.st_uid == publisher && !(directory.st_mode & (S_IWGRP | S_IWOTH)))
+        state = SSObservationReadOwnedAt(parent, @"ShipItState.plist", SSSuccessionStateBytes, NO, publisher, NO, NULL);
+    if (close(parent) != 0 || !state) return nil;
+    id request = [NSJSONSerialization JSONObjectWithData:state[@"data"] options:0 error:NULL];
+    if (![request isKindOfClass:NSDictionary.class] || [request count] != SSSuccessionRequestFields ||
+        !SSSuccessionLabelMatches(request[@"bundleIdentifier"], slot.lastPathComponent) ||
+        ![binding isEqual:request[@"binding"]] || !SSObservationBoolean(request[@"useUpdateBundleName"]) ||
+        !SSObservationBoolean(request[@"installationAuthorized"]) || [request[@"installationAuthorized"] boolValue] ||
+        !SSObservationBoolean(request[@"launchAfterInstallation"]) || [request[@"launchAfterInstallation"] boolValue] ||
+        !SSSuccessionRollbackAbsent(slot.lastPathComponent, SSSuccessionRollbackKey, NULL)) return nil;
+    for (NSArray *pair in @[@[@"updateBundleURL", src], @[@"targetBundleURL", SSPreparationRecord[@"target"]]]) {
+        if (![request[pair[0]] isKindOfClass:NSString.class]) return nil;
+        NSURL *url = [NSURL URLWithString:request[pair[0]]];
+        if (!url.isFileURL || url.host.length || url.query || url.fragment || ![Capture(url.path, YES) isEqual:pair[1]]) return nil;
+    }
+    NSDictionary *snapshot = state[@"snapshot"], *identity = snapshot[@"identity"];
+    NSArray *ctime = snapshot[@"ctime"];
+    return @{@"sha256":snapshot[@"sha256"], @"device":[identity[@"dev"] stringValue], @"inode":[identity[@"ino"] stringValue],
+        @"uid":identity[@"uid"], @"changed":[NSString stringWithFormat:@"%@%09u", ctime[0], [ctime[1] unsignedIntValue]], @"parent":Identity(directory)};
+}
+static BOOL RecordFailure(NSURL *source, NSURL *target, NSDictionary *binding, NSInteger code, NSDictionary *ownerState, NSError **error);
 dispatch_block_t SSPreparationWatch(NSURL *source, NSURL *target, NSDictionary *binding, NSURL *candidate, NSString *socketDirectory, NSError **error) {
     NSError *failure = nil;
     dispatch_block_t stop = PublishWitness(source, target, binding, candidate, socketDirectory, &failure);
@@ -961,7 +1012,8 @@ dispatch_block_t SSPreparationWatch(NSURL *source, NSURL *target, NSDictionary *
     // interruption can finish publishing it through ordinary ShipIt recovery.
     NSInteger code = failure.code ?: EIO;
     NSError *terminalError = nil;
-    if (!SSPreparationRecordFailure(source, target, binding, code, &terminalError) ||
+    NSDictionary *state = code != ECANCELED ? WatchFailureState(source, target, binding) : nil;
+    if (!RecordFailure(source, target, binding, code, state, &terminalError) ||
         !SSPreparationFinishFailure(source, target, binding, NO, nil, nil, &terminalError)) {
         NSError *publicationError = nil;
         if (!SSReadinessPublishBound(source, target, binding, NO, code, &publicationError))
@@ -1434,7 +1486,7 @@ NSDictionary *SSPreparationRetrySnapshot(NSURL *source, NSURL *target, NSDiction
     NSURL *state, SSPreparationActivity (^activity)(void), NSError **error) {
     return FailureSnapshot(source, target, binding, state, activity, YES, error);
 }
-BOOL SSPreparationRecordFailure(NSURL *source, NSURL *actualTarget, NSDictionary *binding, NSInteger code, NSError **error) {
+static BOOL RecordFailure(NSURL *source, NSURL *actualTarget, NSDictionary *binding, NSInteger code, NSDictionary *ownerState, NSError **error) {
     if (SSPreparationCloseUncertain) return Fail(error, SSPreparationUncertaintyCode());
     if (SSPreparationReadOnly) return Fail(error, EROFS);
     if (SSPreparationRecord[@"failure"]) return Fail(error, EALREADY);
@@ -1452,13 +1504,18 @@ BOOL SSPreparationRecordFailure(NSURL *source, NSURL *actualTarget, NSDictionary
     // A failed signature/permission operation can have completed ownership first.
     // Persist that snapshot only with the terminal fence; this never admits install.
     SSPreparationRecord[@"candidate"] = candidate;
-    SSPreparationRecord[@"failure"] = @{@"target":actual, @"code":@(code)};
+    NSMutableDictionary *failure = [@{@"target":actual, @"code":@(code)} mutableCopy];
+    if (ownerState) failure[@"ownerState"] = ownerState;
+    SSPreparationRecord[@"failure"] = failure;
     [SSPreparationRecord removeObjectForKey:@"ownership"];
     if (Save(error)) return YES;
     SSPreparationRecord[@"candidate"] = previousCandidate;
     if (previousOwnership) SSPreparationRecord[@"ownership"] = previousOwnership;
     if (previous) SSPreparationRecord[@"failure"] = previous; else [SSPreparationRecord removeObjectForKey:@"failure"];
     return NO;
+}
+BOOL SSPreparationRecordFailure(NSURL *source, NSURL *actualTarget, NSDictionary *binding, NSInteger code, NSError **error) {
+    return RecordFailure(source, actualTarget, binding, code, nil, error);
 }
 SSPreparationFailure SSPreparationRecoverFailure(NSURL *source, NSURL *target, NSDictionary *binding, NSInteger *code, NSError **error) {
     if (SSPreparationCloseUncertain) { Fail(error, SSPreparationUncertaintyCode()); return SSPreparationFailureInvalid; }
@@ -1529,6 +1586,13 @@ BOOL SSPreparationFinishFailure(NSURL *source, NSURL *target, NSDictionary *bind
         failure[@"publication"] = publication;
         SSPreparationRecord[@"failure"] = failure;
         if (!Save(error)) { SSPreparationRecord[@"failure"] = before; return NO; }
+    }
+    NSDictionary *ownerState = SSPreparationRecord[@"failure"][@"ownerState"];
+    if (ownerState) {
+        if (authorized || !SSPreparationRecord[@"failure"][@"publication"] ||
+            ![ownerState isEqual:WatchFailureState(source, target, binding)]) return Fail(error, ESTALE);
+        return SSReadinessPublishOwnerFailure(source, target, binding, code, SSPreparationRecord[@"source"],
+            SSPreparationRecord[@"target"], SSPreparationRecord[@"candidate"][@"path"], ownerState, error);
     }
     if (!SSReadinessPublishBound(source, target, binding, NO, code, error)) return NO;
     if (!authorized || [SSPreparationRecord[@"failure"][@"launched"] boolValue]) return YES;

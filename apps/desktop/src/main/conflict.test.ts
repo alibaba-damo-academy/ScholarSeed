@@ -1,5 +1,6 @@
 import * as rejections from './rejections.ts'
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import {
   existsSync,
@@ -28,6 +29,7 @@ import type * as Updater from './updater.ts'
 
 interface RejectedFixtureExports {
   read: () => { id: string; revision: string } | null
+  commitInstallableCandidate: typeof Updater.commitInstallableCandidate
   discardRejectedUpdate: typeof Updater.discardRejectedUpdate
   checkForUpdate: typeof Updater.checkForUpdate
   validateListedCandidate: typeof Updater.validateListedCandidate
@@ -222,6 +224,7 @@ function diskHarness(t: test.TestContext) {
       'persistRejectedUpdate',
       'writeRejectedUpdates',
       'isUpdateRejected',
+      'commitInstallableCandidate',
       'readRejectedUpdate',
       'rejectedUpdatePath',
       'withRejectedRecordLock',
@@ -233,6 +236,71 @@ function diskHarness(t: test.TestContext) {
   writeFileSync(join(root, 'user-data'), 'keep')
   return { root, context, locked: () => locked }
 }
+
+test('final installation holds the shared rejection lock through the native command', async (t) => {
+  const { root, context, locked } = diskHarness(t)
+  const { commitInstallableCandidate, discardRejectedUpdate } = context.exports
+  let commits = 0
+  const commit = () => {
+    assert.equal(locked(), true)
+    commits++
+  }
+  commitInstallableCandidate(candidate, commit, () => {})
+  await discardRejectedUpdate(candidate, () => {})
+  const marker = join(root, 'rejected.json')
+  const before = readFileSync(marker)
+  let observed!: ActivationCandidateChanged
+  assert.throws(
+    () => commitInstallableCandidate(candidate, commit, () => {}),
+    (error) => {
+      assert.ok(error instanceof ActivationCandidateChanged)
+      observed = error
+      return true
+    }
+  )
+  await discardRejectedUpdate(candidate, () => {}, observed)
+  assert.deepEqual(readFileSync(marker), before)
+  commitInstallableCandidate({ ...candidate, sha512: 'b'.repeat(128) }, commit, () => {})
+  assert.equal(commits, 2)
+})
+
+test('a rejection lock release error after native commit preserves handoff ownership', (t) => {
+  const { context, locked } = diskHarness(t)
+  const writer = context.desktopDirectoryWriter
+  context.desktopDirectoryWriter = () => ({
+    ...writer(),
+    close() {
+      throw new Error('release failed')
+    },
+  })
+  const logs: string[] = []
+  context.exports.commitInstallableCandidate(
+    candidate,
+    () => assert.ok(locked()),
+    (s) => logs.push(s)
+  )
+  assert.match(logs.join(''), /after native handoff/)
+})
+
+test('a preview rejection waiting for the shared writer rechecks its policy before writing', async (t) => {
+  const { root, context } = diskHarness(t)
+  const writer = context.desktopDirectoryWriter
+  let current = true
+  context.desktopDirectoryWriter = () => {
+    if (current) throw Object.assign(new Error('locked'), { code: 'ERR_LEASE_BUSY' })
+    return writer()
+  }
+  const conflict = new ActivationCandidateChanged('preview refused', {
+    assertCurrent() {
+      if (!current) throw new Error('policy changed')
+    },
+  })
+  const pending = context.exports.discardRejectedUpdate(candidate, () => {}, conflict)
+  current = false
+  await assert.rejects(pending, /policy changed/)
+  assert.equal(existsSync(join(root, 'rejected.json')), false)
+  assert.equal(existsSync(join(root, 'ready.json')), true)
+})
 
 test('a new rejection saved while a grant is in flight survives the old grant', async (t) => {
   const { root, context, locked } = diskHarness(t)
@@ -356,6 +424,50 @@ test('a failed rejection write blocks recovery and leaves preparation untouched'
 })
 
 const nativeLibrary = process.env.SCHOLARSEED_LEASE_LIBRARY
+test(
+  'a second process cannot acquire the rejection writer during the installation command',
+  { skip: !nativeLibrary },
+  (t) => {
+    const { root, context } = diskHarness(t)
+    const native = createRequire(import.meta.url)(nativeLibrary!)
+    const coordinator = realpathSync.native(mkdtempSync(join(tmpdir(), 'commit-coordinator-')))
+    t.after(() => rmSync(coordinator, { recursive: true, force: true }))
+    context.desktopDirectoryWriter = () => acquireDirectoryWriter(native, coordinator, root)
+    function probe() {
+      const result = spawnSync(
+        process.execPath,
+        [
+          '-e',
+          `
+        const native = require(process.argv[1])
+        const pin = native.pin(process.argv[2], false)
+        try {
+          native.release(native.acquireAt(pin, 'rejected.lock', true))
+          process.stdout.write('available')
+        } catch (error) {
+          if (error.code !== 'ERR_LEASE_BUSY') throw error
+          process.stdout.write('busy')
+        } finally {
+          native.release(pin)
+        }
+      `,
+          nativeLibrary!,
+          root,
+        ],
+        { encoding: 'utf8', timeout: 5000 }
+      )
+      assert.equal(result.status, 0, result.stderr)
+      return result.stdout
+    }
+    context.exports.commitInstallableCandidate(
+      candidate,
+      () => assert.equal(probe(), 'busy'),
+      () => {}
+    )
+    assert.equal(probe(), 'available')
+  }
+)
+
 test(
   'rejection persists after a competing native writer clears the old record',
   { skip: !nativeLibrary },

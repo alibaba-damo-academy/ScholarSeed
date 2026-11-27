@@ -1510,7 +1510,7 @@ test('restart confirmation follows language, rejects stale releases and submits 
       ).updateFixture
       fixture.publish({
         candidate: { ...candidate!, id: 'promoted', build_number: '2' },
-        readyOrigin: candidate!.id,
+        readyOrigin: { id: candidate!.id, sha512: candidate!.sha512 },
         latestCandidate: undefined,
       })
     })

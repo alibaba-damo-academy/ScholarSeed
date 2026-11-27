@@ -34,7 +34,7 @@ import { retryUpdate } from './retry.ts'
 import { repairNativePaths } from './repair.ts'
 import {
   SquirrelInstallation,
-  captureDirectory,
+  capturePreparedDirectory,
   SquirrelHandoffConflict,
   SquirrelSourceVerificationRetry,
   squirrelRecordWriter,
@@ -165,6 +165,7 @@ const healthCode = ts.transpileModule(
 async function records(context: test.TestContext) {
   const home = realpathSync(await mkdtemp(join(tmpdir(), 'mac-startup-')))
   context.after(() => rm(home, { recursive: true, force: true }))
+  await mkdir(join(home, 'Contents'))
   const path = join(home, 'squirrel.json')
   const archive = join(home, 'application.zip')
   const bytes = Buffer.from('verified archive fixture')
@@ -189,7 +190,7 @@ async function records(context: test.TestContext) {
         parent: { dev: 1, ino: 2, uid: 501 },
         item: { dev: 1, ino: 3, uid: 501 },
       }
-      const prepared = captureDirectory(preparedFixturePath(home))
+      const prepared = capturePreparedDirectory(preparedFixturePath(home))
       return {
         source: capture,
         target: { ...capture, path: `${prepared.path}/target.app` },
@@ -739,7 +740,7 @@ for (const next of [
           return {
             ...restored.handoff.nativeRequest,
             binding: entry.binding,
-            prepared: captureDirectory(preparedFixturePath(fixture.home)),
+            prepared: capturePreparedDirectory(preparedFixturePath(fixture.home)),
           }
         },
         desktopDirectoryWriter: () => ({

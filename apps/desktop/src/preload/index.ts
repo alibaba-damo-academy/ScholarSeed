@@ -747,8 +747,17 @@ const bridge = {
   startUpdate(id: string): Promise<StartUpdateResult> {
     return ipcRenderer.invoke('scholarseed:update-start', id)
   },
-  installUpdate(confirmedId: string, followNativePromotion?: boolean): Promise<StartUpdateResult> {
-    return ipcRenderer.invoke('scholarseed:update-install', confirmedId, followNativePromotion)
+  installUpdate(
+    confirmedId: string,
+    followNativePromotion: boolean,
+    confirmedSha512: string
+  ): Promise<StartUpdateResult> {
+    return ipcRenderer.invoke(
+      'scholarseed:update-install',
+      confirmedId,
+      followNativePromotion,
+      confirmedSha512
+    )
   },
   cancelUpdate(): Promise<StartUpdateResult> {
     return ipcRenderer.invoke('scholarseed:update-cancel')

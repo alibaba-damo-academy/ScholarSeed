@@ -86,6 +86,8 @@ function harness(preview = true) {
     updater: {
       previewUpdatesEnabled: () => preview,
       macHandoffCommitted: () => false,
+      readRetainedMacPreparation: (): { meta: LatestVersionMeta } | null => null,
+      isUpdateRejected: (_candidate: LatestVersionMeta) => false,
       getPreviewUpdatePolicy: () => structuredClone(policy),
       writePreviewUpdatePolicy: (next: PreviewUpdatePolicy) => {
         events.push('persist')
@@ -101,8 +103,8 @@ function harness(preview = true) {
         assert.equal(origin, 'selection')
         events.push('validate')
       },
-      discardPreviewPreparation: () => {
-        events.push('discard')
+      discardPreviewPreparation: (_log: unknown, retained?: LatestVersionMeta) => {
+        events.push(retained ? 'retain:' + retained.id : 'discard')
       },
     },
     updateChecks: {
@@ -178,6 +180,27 @@ test('unlisted IDs, release invocations, subframes and handoff reject without mu
   const release = harness(false)
   await assert.rejects(release.call(PREVIEW_UPDATE_IPC.scope, 'current-version'), /unavailable/)
   assert.equal(release.events.length, 0)
+})
+
+test('a withdrawn downloaded owner allows an explicit preview change and keeps its archive', async () => {
+  const h = harness()
+  await h.call(PREVIEW_UPDATE_IPC.select, h.target.id)
+  await h.preparation.settled()
+  const updater = h.context.updater
+  updater.macHandoffCommitted = () => true
+  await assert.rejects(h.call(PREVIEW_UPDATE_IPC.cancel), /busy/)
+  updater.readRetainedMacPreparation = () => ({ meta: h.target })
+  await assert.rejects(h.call(PREVIEW_UPDATE_IPC.cancel), /busy/)
+  updater.isUpdateRejected = (candidate) => candidate === h.target
+  assert.equal((await h.call(PREVIEW_UPDATE_IPC.lines)).length, 1)
+  h.events.length = 0
+  await h.call(PREVIEW_UPDATE_IPC.cancel)
+  assert.equal(h.policy().target, undefined)
+  assert.ok(h.events.includes('retain:' + h.target.id))
+  assert.equal(h.events.includes('discard'), false)
+  assert.equal(h.snapshot().phase, 'idle')
+  await h.call(PREVIEW_UPDATE_IPC.select, h.target.id)
+  assert.equal(h.policy().target?.id, h.target.id)
 })
 
 test('server withdrawal after selection consumes the target and leaves no prepared permission', async () => {

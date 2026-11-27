@@ -6,12 +6,18 @@ typedef NS_ENUM(NSInteger, SSReadinessState) {
     SSReadinessReady = 1,
 };
 
+// Inspect the held descriptor. An unsupported or unreadable ACL cannot qualify a receipt.
+BOOL SSReadinessFileHasNoACL(int fd);
+
 // Scheduling acknowledgement only. Never grants permission to install or skip
 // ShipIt's private preparation journal, recovery checks or signature validation.
 BOOL SSReadinessPublish(NSURL *source, NSURL *target, BOOL success, NSInteger code, NSError **error);
 NSInteger SSReadinessRead(NSURL *source, NSURL *target, NSError **error);
 BOOL SSReadinessFailedRequest(NSURL *source, NSURL *target);
 BOOL SSReadinessPublishBound(NSURL *source, NSURL *target, NSDictionary *binding, BOOL success, NSInteger code, NSError **error);
+// Publish a denial qualified by the helper that owns the terminal preparation journal.
+BOOL SSReadinessPublishOwnerFailure(NSURL *source, NSURL *target, NSDictionary *binding, NSInteger code,
+    NSDictionary *sourceCapture, NSDictionary *targetCapture, NSString *candidate, NSDictionary *state, NSError **error);
 // A waiting helper may reuse only the original acknowledgement for this exact private copy.
 BOOL SSReadinessPublishWitness(NSURL *source, NSURL *target, NSDictionary *binding, NSString *preparation, NSError **error);
 // Cancellation requires preparation captures with path, parent, item and contents; all three
