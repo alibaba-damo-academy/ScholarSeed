@@ -1,4 +1,5 @@
 #import "preparation.h"
+#import "readiness.h"
 #import "witness.h"
 #include <assert.h>
 #include <signal.h>
@@ -27,17 +28,12 @@ static NSURL *Prepare(NSString *store, NSURL *source, NSURL *target) {
     return candidate;
 }
 
-static NSDictionary *Scope(NSString *store) {
-    NSData *bytes = [NSData dataWithContentsOfFile:[store stringByAppendingPathComponent:@"journal.plist"]];
-    NSDictionary *record = [NSPropertyListSerialization propertyListWithData:bytes
-        options:NSPropertyListImmutable format:NULL error:NULL][@"record"];
-    NSMutableDictionary *scope = [@{@"binding":Binding()} mutableCopy];
-    for (NSString *key in @[@"source", @"target"]) {
-        NSMutableDictionary *capture = [record[key] mutableCopy];
-        [capture removeObjectForKey:@"contents"];
-        scope[key] = capture;
-    }
-    return scope;
+static NSDictionary *Acknowledgement(NSURL *source) {
+    int parent = open(source.path.stringByDeletingLastPathComponent.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    Check(parent >= 0, "open original source parent");
+    NSDictionary *ack = SSObservationReadAt(parent, @".scholarseed-prepare.plist", 4096, NO, NO, NULL);
+    Check(close(parent) == 0 && ack != nil, "capture the published acknowledgement");
+    return ack;
 }
 
 int main(int argc, const char **argv) {
@@ -58,7 +54,6 @@ int main(int argc, const char **argv) {
             Check(write(STDOUT_FILENO, "R", 1) == 1, "signal ready");
             for (;;) pause();
         }
-        NSDictionary *scope = Scope(store);
         SSPreparationClose();
         char temporary[] = "/private/tmp/ss-wit-XXXXXX";
         Check(mkdtemp(temporary) != NULL, "create short isolated socket path");
@@ -69,6 +64,11 @@ int main(int argc, const char **argv) {
         NSPipe *ready = [NSPipe pipe];
         child.standardOutput = ready;
         Check([child launchAndReturnError:NULL] && [ready.fileHandleForReading readDataOfLength:1].length == 1, "child is listening");
+        NSDictionary *original = Acknowledgement(source);
+        NSDictionary *receipt = [NSPropertyListSerialization propertyListWithData:original[@"data"] options:0 format:NULL error:NULL];
+        NSDictionary *scope = [receipt dictionaryWithValuesForKeys:@[@"binding", @"source", @"target", @"preparation"]];
+        Check(SSBindingHex(scope[@"preparation"], 64) && SSReadinessReadBound(source, target, Binding(), NULL) == SSReadinessReady,
+            "framework accepts the helper's bound receipt");
         Check(SSWitnessQuery(directory, scope, geteuid()), "peer proves live scope");
         Check(!SSWitnessQuery(directory, scope, geteuid() == 0 ? 1 : 0), "wrong peer uid refused");
         Check(!SSWitnessServe(directory, scope, geteuid(), ^{return YES;}, NULL), "active endpoint cannot be reclaimed");
@@ -79,6 +79,9 @@ int main(int argc, const char **argv) {
             different[key] = value;
             Check(!SSWitnessQuery(directory, different, geteuid()), "response belongs to original source, target and binding");
         }
+        NSMutableDictionary *other = [scope mutableCopy];
+        other[@"preparation"] = [@"f" stringByPaddingToLength:64 withString:@"f" startingAtIndex:0];
+        Check(!SSWitnessQuery(directory, other, geteuid()), "another private preparation cannot answer the pinned receipt");
         NSString *private = candidate.path.stringByDeletingLastPathComponent;
         Check(chmod(private.fileSystemRepresentation, 0755) == 0 && !SSWitnessQuery(directory, scope, geteuid()),
             "new private-directory permissions invalidate proof");
@@ -98,16 +101,48 @@ int main(int argc, const char **argv) {
             !SSWitnessQuery(directory, scope, geteuid()), "orphan socket has no proof");
         candidate = Prepare(store, source, target);
         dispatch_block_t stop = SSPreparationWatch(source, target, Binding(), candidate, directory, NULL);
-        Check(stop != nil && SSWitnessQuery(directory, scope, geteuid()), "restarted helper reclaims stale socket");
+        Check(stop != nil && SSWitnessQuery(directory, scope, geteuid()) && [original isEqual:Acknowledgement(source)],
+            "restarted helper reclaims stale socket and preserves all pinned public receipt bytes and inode metadata");
         stop();
         Check(!SSWitnessQuery(directory, scope, geteuid()), "stopping withdraws proof");
         Check([@"keep" writeToFile:socketPath atomically:NO encoding:NSUTF8StringEncoding error:NULL] &&
-            !SSPreparationWatch(source, target, Binding(), candidate, directory, NULL) &&
+            !SSWitnessServe(directory, scope, geteuid(), ^{return YES;}, NULL) &&
             [@"keep" isEqual:[NSString stringWithContentsOfFile:socketPath encoding:NSUTF8StringEncoding error:NULL]], "unrelated entry preserved");
+        Check(unlink(socketPath.fileSystemRepresentation) == 0, "remove fixture file");
+        Check(rename(private.fileSystemRepresentation, [root stringByAppendingPathComponent:@"old-copy"].fileSystemRepresentation) == 0,
+            "preserve original private directory outside the preparation store");
+        candidate = SSPreparationCopy(source, target, Binding(), NULL);
+        NSError *failure = nil;
+        Check(candidate != nil && !SSPreparationWatch(source, target, Binding(), candidate, directory, &failure) && failure.code == ESTALE &&
+            !SSWitnessQuery(directory, scope, geteuid()), "a rebuilt copy cannot resume the old preparation");
+        SSPreparationClose();
+        NSURL *next = Bundle(root, @"next/source.app");
+        NSString *nextStore = [root stringByAppendingPathComponent:@"next-store"];
+        Check([NSFileManager.defaultManager createDirectoryAtPath:nextStore withIntermediateDirectories:NO
+            attributes:@{NSFilePosixPermissions:@0700} error:NULL], "create independent preparation store");
+        candidate = Prepare(nextStore, next, target);
         Check(chmod(directory.fileSystemRepresentation, 0700) == 0 &&
-            !SSPreparationWatch(source, target, Binding(), candidate, directory, NULL) &&
+            !SSPreparationWatch(next, target, Binding(), candidate, directory, &failure) && failure.code == EPERM &&
             stat(directory.fileSystemRepresentation, &info) == 0 && (info.st_mode & ALLPERMS) == 0700,
             "existing private namespace permissions preserved");
+        failure = nil;
+        Check(SSReadinessReadBound(next, target, Binding(), &failure) == SSReadinessFailed && failure.code == EPERM,
+            "framework observes the endpoint error without polling for a timeout");
+        NSInteger code = 0;
+        Check(SSPreparationRecoverFailure(next, target, Binding(), &code, NULL) == SSPreparationFailureRestored && code == EPERM,
+            "endpoint failure is durable in the original bound journal");
+        SSPreparationClose();
+        NSURL *legacy = Bundle(root, @"legacy/source.app");
+        NSString *legacyStore = [root stringByAppendingPathComponent:@"legacy-store"];
+        Check([NSFileManager.defaultManager createDirectoryAtPath:legacyStore withIntermediateDirectories:NO
+            attributes:@{NSFilePosixPermissions:@0700} error:NULL] && chmod(directory.fileSystemRepresentation, 0711) == 0,
+            "create legacy preparation fixture");
+        candidate = Prepare(legacyStore, legacy, target);
+        Check(SSReadinessPublishBound(legacy, target, Binding(), YES, 0, NULL) &&
+            SSReadinessReadBound(legacy, target, Binding(), NULL) == SSReadinessReady, "legacy scheduling receipt remains readable");
+        failure = nil;
+        Check(!SSPreparationWatch(legacy, target, Binding(), candidate, directory, &failure) && failure.code == ESTALE,
+            "a legacy success cannot attest an earlier private copy");
         SSPreparationClose();
         Check([NSFileManager.defaultManager removeItemAtPath:@(temporary) error:NULL], "remove isolated namespace");
         puts("live preparation, peer UID, request binding, private candidate, disconnect and crash recovery passed");

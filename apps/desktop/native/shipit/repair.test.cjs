@@ -3,7 +3,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
-const { execFileSync, spawn } = require('node:child_process')
+const { execFileSync, spawn, spawnSync } = require('node:child_process')
 const { once } = require('node:events')
 const test = require('node:test')
 
@@ -155,6 +155,68 @@ function fixture(context, bundleId = 'com.scholarseed.desktop') {
   }
   return { config, journalPath, state, preparation, journal, capture }
 }
+
+contract('Desktop can abandon an intact legacy request from inside its own app without allowing a missing copy', context => {
+  const bundleId = 'com.scholarseed.contract.abandon'
+  const { config, journalPath, journal, capture } = fixture(context, bundleId)
+  const { target } = config
+  const executable = path.join(target, 'Contents/MacOS/Desktop')
+  fs.mkdirSync(path.dirname(executable), { recursive: true })
+  fs.copyFileSync(process.execPath, executable)
+  execFileSync('/usr/bin/plutil', ['-convert', 'xml1', '-o', path.join(target, 'Contents/Info.plist'), '-'], {
+    input: JSON.stringify({ CFBundleIdentifier: bundleId, CFBundleExecutable: 'Desktop', CFBundlePackageType: 'APPL' }),
+  })
+  const { selection, ...abandon } = config
+  abandon.mode = 'abandon'
+  const publisher = spawnSync('/usr/bin/true')
+  assert.equal(publisher.status, 0)
+  abandon.publisher = publisher.pid
+  const record = journal.record
+  fs.mkdirSync(record.directory.path, { mode: 0o700 })
+  Object.assign(record, { source: capture(config.source), target: capture(target),
+    binding: config.binding, terminalVersion: '1', directory: capture(record.directory.path, false) })
+  fs.mkdirSync(path.join(record.candidate.path, 'Contents'), { recursive: true, mode: 0o700 })
+  record.candidate = capture(record.candidate.path)
+  delete record.failure
+  execFileSync('/usr/bin/plutil', ['-convert', 'binary1', '-o', journalPath, '-'], { input: JSON.stringify(journal) })
+  fs.chmodSync(journalPath, 0o600)
+  const moved = record.candidate.path + '.moved'
+  fs.renameSync(record.candidate.path, moved)
+  // Exercise the exported bridge with a real bundle and kernel-reported caller image.
+  const invoke = (missing) => execFileSync(executable, ['-e', `
+    const assert = require('node:assert/strict')
+    const repair = require(process.argv[1])
+    repair.processScope([], 0)
+    const abandon = () => repair.abandonPreparation(process.argv[2])
+    const { ESTALE, EBUSY } = require('node:os').constants.errno
+    if (process.argv[3] === 'missing') {
+      assert.throws(abandon, { code: 'ERR_TERMINAL_ABANDON', systemCode: ESTALE })
+    } else {
+      // A second launch of the same main executable must still block recovery.
+      const other = require('node:child_process').spawn(process.execPath,
+        ['-e', 'process.send(true); setTimeout(() => process.exit(1), 5000)'],
+        { stdio: ['ignore', 'ignore', 'inherit', 'ipc'] })
+      other.once('message', () => {
+        try {
+          repair.processScope([other.pid], 0)
+          assert.throws(abandon, { code: 'ERR_TERMINAL_ABANDON', systemCode: EBUSY })
+        } finally { other.kill() }
+      })
+      other.once('exit', (_code, signal) => {
+        assert.equal(signal, 'SIGTERM')
+        repair.processScope([], 0)
+        assert.equal(abandon(), true)
+      })
+    }
+  `, fixtureLibrary, JSON.stringify(abandon), missing ? 'missing' : 'intact'], { timeout: 15000 })
+  invoke(true)
+  fs.renameSync(moved, record.candidate.path)
+  invoke(false)
+  const ack = path.join(path.dirname(config.source), '.scholarseed-prepare.plist')
+  const cancelled = JSON.parse(execFileSync('/usr/bin/plutil', ['-convert', 'json', '-o', '-', ack]))
+  assert.equal(cancelled.code, os.constants.errno.ECANCELED)
+  assert.deepEqual(cancelled.binding, config.binding)
+})
 
 contract('retry needs terminal publication and an idle ShipIt while the restored app can run', async (context) => {
   const { config, journalPath, journal, capture } = fixture(context, 'com.scholarseed.contract.restored')

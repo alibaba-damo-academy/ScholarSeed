@@ -30,6 +30,7 @@ interface RejectedFixtureExports {
   read: () => { id: string; revision: string } | null
   discardRejectedUpdate: typeof Updater.discardRejectedUpdate
   checkForUpdate: typeof Updater.checkForUpdate
+  validateListedCandidate: typeof Updater.validateListedCandidate
   isUpdateRejected: typeof Updater.isUpdateRejected
 }
 
@@ -178,6 +179,8 @@ function diskHarness(t: test.TestContext) {
     writeJson,
     randomUUID,
     retryUpdate,
+    ActivationCandidateChanged,
+    AbortController,
     samePreviewArtifact,
     Buffer,
     process: { platform: 'darwin' },
@@ -215,6 +218,7 @@ function diskHarness(t: test.TestContext) {
   runInNewContext(
     functions([
       'discardRejectedUpdate',
+      'validateListedCandidate',
       'persistRejectedUpdate',
       'writeRejectedUpdates',
       'isUpdateRejected',
@@ -260,6 +264,7 @@ test('a new rejection saved while a grant is in flight survives the old grant', 
   const api = runInNewContext(
     functions([
       'checkForUpdate',
+      'validateListedCandidate',
       'writeRejectedUpdates',
       'readRejectedUpdate',
       'rejectedUpdatePath',
@@ -367,7 +372,7 @@ test(
     let pending: Promise<void>
     try {
       pending = context.exports.discardRejectedUpdate(candidate, () => {})
-      assert.equal(context.exports.read()?.revision, 'old')
+      assert.throws(context.exports.read, { code: 'ERR_LEASE_BUSY' })
       assert.equal(existsSync(join(root, 'ready.json')), true)
       rmSync(path)
     } finally {
@@ -442,6 +447,7 @@ test('rejected owner and successor survive restart and reauthorize independently
   runInNewContext(
     functions([
       'checkForUpdate',
+      'validateListedCandidate',
       'writeRejectedUpdates',
       'isUpdateRejected',
       'readRejectedUpdate',
@@ -529,6 +535,7 @@ for (const outcome of [
     runInNewContext(
       functions([
         'checkForUpdate',
+        'validateListedCandidate',
         'writeRejectedUpdates',
         'readRejectedUpdate',
         'rejectedUpdatePath',
@@ -690,6 +697,7 @@ for (const prior of ['incremental', 'large legacy file'] as const) {
       runInNewContext(
         functions([
           'checkForUpdate',
+          'validateListedCandidate',
           'writeRejectedUpdates',
           'readRejectedUpdate',
           'rejectedUpdatePath',
@@ -756,6 +764,7 @@ test('a legacy ID-only rejection never releases another digest on precise revali
   const check = runInNewContext(
     functions([
       'checkForUpdate',
+      'validateListedCandidate',
       'readRejectedUpdate',
       'rejectedUpdatePath',
       'writeRejectedUpdates',
@@ -775,6 +784,132 @@ test('a legacy ID-only rejection never releases another digest on precise revali
   assert.equal(context.exports.isUpdateRejected(candidate), false)
   assert.equal(context.exports.isUpdateRejected({ ...candidate, sha512: 'b'.repeat(128) }), true)
   assert.equal(context.exports.isUpdateRejected(unrelated), false)
+})
+
+test('manual selection saves a 409 before another selection can prepare the same artifact', async (t) => {
+  const { context } = diskHarness(t)
+  const select = () => context.exports.validateListedCandidate(candidate, 'selection', () => {})
+  let eligibility = 0
+  let grants = 0
+  Object.assign(context, {
+    validatePreviewCandidate: async () => {
+      eligibility++
+      throw new ActivationCandidateChanged('preview withdrawn')
+    },
+    authorizeActivation: async () => {
+      grants++
+      throw new Error('offline')
+    },
+  })
+  await assert.rejects(select, ActivationCandidateChanged)
+  assert.equal(context.exports.isUpdateRejected(candidate), true)
+  await assert.rejects(select, /offline/)
+  assert.equal(eligibility, 1)
+  assert.equal(grants, 1)
+  assert.equal(context.exports.isUpdateRejected(candidate), true)
+  Object.assign(context, { authorizeActivation: async () => () => {} })
+  await select()
+  assert.equal(context.exports.isUpdateRejected(candidate), false)
+})
+
+test('a 409 in an overlapping online revalidation fences out an earlier grant', async (t) => {
+  const { context } = diskHarness(t)
+  const check = () => context.exports.validateListedCandidate(candidate, 'listing', () => {})
+  await context.exports.discardRejectedUpdate(candidate, () => {})
+  const original = context.exports.read()!.revision
+  let grant!: (guard: () => void) => void
+  Object.assign(context, {
+    authorizeActivation: () =>
+      new Promise<() => void>((resolve) => {
+        grant = resolve
+      }),
+  })
+  const previous = check()
+  Object.assign(context, {
+    authorizeActivation: async () => {
+      throw new ActivationCandidateChanged('withdrawn again')
+    },
+  })
+  await assert.rejects(check, ActivationCandidateChanged)
+  assert.notEqual(context.exports.read()!.revision, original)
+  grant(() => {})
+  await assert.rejects(previous, /rejection changed/)
+  assert.equal(context.exports.isUpdateRejected(candidate), true)
+})
+
+test('each observed legacy rejection survives the next old writer without another modern mutation', (t) => {
+  const { root, context, locked } = diskHarness(t)
+  const path = join(root, 'rejected.json')
+  const other = { ...candidate, id: 'other' }
+  let imports = 0
+  let locks = 0
+  const writer = context.desktopDirectoryWriter
+  context.desktopDirectoryWriter = () => {
+    locks++
+    return writer()
+  }
+  const write = context.writeJson
+  context.writeJson = (target, value) => {
+    assert.equal(locked(), true)
+    assert.equal(target, rejections.historyPath(path))
+    imports++
+    write(target, value)
+  }
+  for (const item of [candidate, other]) {
+    writeJson(path, { id: item.id, revision: randomUUID() })
+    assert.equal(context.exports.isUpdateRejected(item), true)
+    assert.equal(context.exports.isUpdateRejected(candidate), true)
+  }
+  rmSync(path)
+  assert.equal(context.exports.isUpdateRejected(candidate), true)
+  assert.equal(context.exports.isUpdateRejected(other), true)
+  assert.equal(context.exports.isUpdateRejected({ ...candidate, id: 'unrelated' }), false)
+  assert.equal(imports, 2)
+  assert.equal(locks, 2)
+})
+
+test('a failed legacy import cannot publish an eligibility decision', (t) => {
+  const { root, context } = diskHarness(t)
+  writeJson(join(root, 'rejected.json'), { id: candidate.id, revision: 'old' })
+  const write = context.writeJson
+  context.writeJson = () => {
+    throw new Error('history unavailable')
+  }
+  assert.throws(
+    () => context.exports.isUpdateRejected({ ...candidate, id: 'other' }),
+    /history unavailable/
+  )
+  context.writeJson = write
+  assert.equal(context.exports.isUpdateRejected(candidate), true)
+})
+
+test('a concurrent grant and legacy replacement win over the unlocked import probe', async (t) => {
+  const { root, context, locked } = diskHarness(t)
+  const path = join(root, 'rejected.json')
+  const history = rejections.historyPath(path)
+  const other = { ...candidate, id: 'other' }
+  writeJson(path, { id: candidate.id, revision: 'legacy' })
+  Object.assign(context, { authorizeActivation: async () => () => assert.equal(locked(), true) })
+  await context.exports.validateListedCandidate(candidate, 'listing', () => {})
+  const admitted = readFileSync(history)
+  // Replay that completed grant and an old writer replacing its slot between
+  // the first reader's optimistic probe and its acquisition of the shared lock.
+  rmSync(history)
+  const writer = context.desktopDirectoryWriter
+  context.desktopDirectoryWriter = () => {
+    context.desktopDirectoryWriter = writer
+    writer().withRecordLock('rejected.lock', () => {
+      writeFileSync(history, admitted)
+      writeJson(path, { id: other.id, revision: 'replacement' })
+    })
+    return writer()
+  }
+  assert.equal(context.exports.isUpdateRejected(candidate), false)
+  assert.equal(context.exports.isUpdateRejected(other), true)
+  rmSync(path)
+  assert.equal(context.exports.isUpdateRejected(candidate), false)
+  assert.equal(context.exports.isUpdateRejected({ ...candidate, sha512: 'b'.repeat(128) }), true)
+  assert.equal(context.exports.isUpdateRejected(other), true)
 })
 
 test('mixed-version rejection writes and an interrupted compatibility write preserve history', async (t) => {

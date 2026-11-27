@@ -195,10 +195,22 @@ export function historyPath(path: string): string {
 // The old updater owns one {id, revision} slot. Its writes and removals must
 // never erase the modern updater's independent candidate history. The two
 // fingerprints recognize either side of an interrupted compatibility write.
-export function load(path: string, read: typeof readRecord): State {
+interface Snapshot {
+  state: State
+  imported?: { schema: 1; previous: string; projected: string; state: State }
+}
+
+function imported(state: State, identity: string): Snapshot {
+  return { state, imported: { schema: 1, previous: identity, projected: identity, state } }
+}
+
+export function load(path: string, read: typeof readRecord): Snapshot {
   const bytes = optionalBytes(historyPath(path), HISTORY_LIMIT, read)
   const legacy = legacyState(path, read)
-  if (!bytes) return legacy
+  if (!bytes)
+    return Array.isArray(legacy) && !legacy.length
+      ? { state: legacy }
+      : imported(legacy, fingerprint(legacy))
   const disk = JSON.parse(bytes.toString('utf8'))
   if (
     disk?.schema !== 1 ||
@@ -215,13 +227,15 @@ export function load(path: string, read: typeof readRecord): State {
     identity === disk.projected ||
     (Array.isArray(legacy) && !legacy.length)
   )
-    return state
+    return { state }
   // Another version published a rejection since the last compatibility write.
-  if (!Array.isArray(legacy)) return requireRevalidation(identity)
-  return legacy.reduce<State>(
-    (current, { id, revision, sha512 }) => addRejection(current, { id, revision, sha512 }),
-    state
-  )
+  const merged = Array.isArray(legacy)
+    ? legacy.reduce<State>(
+        (current, { id, revision, sha512 }) => addRejection(current, { id, revision, sha512 }),
+        state
+      )
+    : requireRevalidation(identity)
+  return imported(merged, identity)
 }
 
 export function publication(

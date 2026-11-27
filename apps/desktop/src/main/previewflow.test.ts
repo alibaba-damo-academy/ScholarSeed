@@ -31,6 +31,7 @@ type PreviewFixtureExports = Pick<
   | 'listPreviewUpdateLines'
   | 'previewCandidateValidated'
   | 'previewTarget'
+  | 'validateListedCandidate'
   | 'validatePreviewCandidate'
   | 'writePreviewUpdatePolicy'
 >
@@ -58,11 +59,14 @@ const names = new Set([
   'previewCandidateValidated',
   'monotonicUpdateResult',
   'checkForUpdate',
+  'validateListedCandidate',
   'packageDownloadUrl',
   'getJson',
   'getDownloadInfo',
   'logUpdateEvent',
   'readRejectedUpdate',
+  'writeRejectedUpdates',
+  'persistRejectedUpdate',
   'rejectedUpdatePath',
   'candidateStateDirectory',
   'authorizeActivation',
@@ -120,6 +124,7 @@ function harness(channel = 'preview', stored?: unknown) {
   let reads = 0
   let rejectedReads = 0
   let rejected: unknown
+  let history: unknown
   const context = {
     ...preview,
     process: { platform: 'darwin', pid: process.pid },
@@ -151,13 +156,24 @@ function harness(channel = 'preview', stored?: unknown) {
     app: { getVersion: () => '0.2.0' },
     updateStateDirectory: () => '/owned/updates',
     desktopDirectoryWriter: () => ({ close() {} }),
-    writeJson: (_path: string, value: unknown) => {
+    withRejectedRecordLock: (_path: string, operation: () => void) => operation(),
+    writeJson: (path: string, value: unknown) => {
+      if (path.endsWith('rejections.json')) {
+        history = value
+        return
+      }
+      if (path.endsWith('rejected.json')) {
+        rejected = value
+        return
+      }
       stored = value
       writes.push(value)
     },
     readRecord: (path: string) => {
-      if (path.endsWith('rejections.json'))
+      if (path.endsWith('rejections.json')) {
+        if (history !== undefined) return Buffer.from(JSON.stringify(history))
         throw Object.assign(new Error('missing'), { code: 'ENOENT' })
+      }
       if (path.endsWith('rejected.json')) {
         assert.equal(
           path,
@@ -217,9 +233,22 @@ test('candidate rejection records fail closed before an update response can rest
   }
   h.reject({ id: candidate.id, revision: 'revision' })
   await assert.rejects(h.api.checkForUpdate(log), /activation trust roots are not configured/)
-  assert.equal(h.rejectedReads(), 4)
+  assert.equal(h.rejectedReads(), 5)
   assert.equal(h.requests.length, 4)
   assert.equal(h.writes.length, 0)
+})
+
+test('a selection metadata 409 prevents the listing from restoring the artifact without a grant', async () => {
+  const h = harness()
+  const candidate = artifact()
+  h.response(new Response(null, { status: 409 }))
+  await assert.rejects(
+    h.api.validateListedCandidate(candidate, 'selection', log),
+    ActivationCandidateChanged
+  )
+  assert.equal(h.api.previewCandidateValidated(candidate, log), false)
+  h.response({ has_update: true, latest: candidate })
+  await assert.rejects(h.api.checkForUpdate(log), /activation trust roots are not configured/)
 })
 
 test('release request and cache behavior do not consume preview controls', async () => {

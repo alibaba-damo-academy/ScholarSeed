@@ -1530,7 +1530,10 @@ test('native installation authorization is fresh after shutdown and rechecks exa
             events.push('binding')
             return failure !== 'binding'
           },
-          quitAndInstall: () => events.push('install'),
+          quitAndInstall: (guard: () => void) => {
+            guard()
+            events.push('install')
+          },
         },
       }
     )

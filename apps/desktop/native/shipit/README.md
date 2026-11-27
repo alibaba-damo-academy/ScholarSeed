@@ -108,7 +108,11 @@ The small source-parent readiness acknowledgement is readable by the initiating
 user even when ShipIt runs privileged. For an interactive privileged update,
 Desktop pins that receipt and checks the running helper before publishing
 readiness, retrying or handing off. The helper verifies its original private
-copy and returns a digest bound to the request and both apps. The client
+copy and returns a response bound to the request, both apps, and the receipt's
+digest of the private directory and bundle identities. A restarted helper reuses the
+original receipt inode only for those same identities. A missing or replaced
+copy requires a fresh preparation. Endpoint setup failures publish the bound
+error through the preparation journal. The client
 checks the helper's kernel-reported UID. Only ShipIt selects the candidate,
 and installation requires a separate online grant. Squirrel waits
 asynchronously with a bound, reports errors without exiting, and preserves the
@@ -650,6 +654,8 @@ does not qualify for this path.
 
 When Desktop itself observes an abandoned preparation, the process check
 recognizes the installed caller and its same-user descendants inside that app.
+This applies to both a requested preparation and a downloaded handoff with its
+private copy intact. Cancellation of a missing copy has additional requirements.
 It verifies executable paths, process start times and parent identities up to
 the caller. A separate app instance, ShipIt or a process whose ancestry cannot
 be verified still blocks cancellation.
@@ -873,7 +879,8 @@ target and its processes can remain stopped:
 
 The target must already contain the ledger-capable helper. The tool verifies its
 Developer ID signature and sealed receipt, including the actual helper Mach-O
-fingerprint and retirement overlay. An older target must first be replaced by the
+fingerprint and the full set of frozen inputs for its receipt schema. An older
+target without the retirement overlay must first be replaced by the
 new signed CI package. No local signing or installer replacement is performed by
 recovery. If the launch context is absent, supply all three explicit original
 storage selections described above; the tool never guesses a profile.

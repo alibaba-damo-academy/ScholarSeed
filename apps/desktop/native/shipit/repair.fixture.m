@@ -65,12 +65,21 @@ static BOOL FixtureBoundTrust(NSDictionary *request, NSString *label, NSString *
         SSSuccessionLabelMatches(request[@"bundleIdentifier"], label) &&
         SSSuccessionRollbackAbsent(label, rollbackKey, error);
 }
+static BOOL FixtureVerifySuccession(NSDictionary *request, NSURL *state, NSString *label, NSString *rollbackKey, NSError **error) {
+    if (![request[@"bundleIdentifier"] isEqual:@"com.scholarseed.contract.abandon"])
+        return SSVerifySuccession(request, state, label, rollbackKey, error);
+    NSData *bytes = [NSData dataWithContentsOfURL:state options:0 error:error];
+    return bytes && [[NSJSONSerialization JSONObjectWithData:bytes options:0 error:error] isEqual:SSSuccessionRequest(request)] &&
+        [request[@"installationAuthorized"] isEqual:@NO] && [request[@"launchAfterInstallation"] isEqual:@NO] &&
+        SSSuccessionLabelMatches(request[@"bundleIdentifier"], label) && SSSuccessionRollbackAbsent(label, rollbackKey, error);
+}
 #define sysctl FixtureSysctl
 #define proc_pidinfo FixturePidInfo
 #define SSBridgeHolder SSRepairContractHolder
 #define SSSuccessorHandle SSFixtureSuccessorHandle
 #define NSClassFromString FixtureClassFromString
 #define SSVerifyBoundApplicationTrust FixtureBoundTrust
+#define SSVerifySuccession FixtureVerifySuccession
 #undef NAPI_MODULE
 #define NAPI_MODULE(modname, regfunc)
 #import "bridge.m"
@@ -80,6 +89,7 @@ static BOOL FixtureBoundTrust(NSDictionary *request, NSString *label, NSString *
 #undef SSSuccessorHandle
 #undef NSClassFromString
 #undef SSVerifyBoundApplicationTrust
+#undef SSVerifySuccession
 #undef NAPI_MODULE
 
 static napi_value FixtureProcessScope(napi_env environment, napi_callback_info info) {
