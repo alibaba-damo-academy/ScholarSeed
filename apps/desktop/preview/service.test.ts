@@ -110,7 +110,7 @@ import { PREVIEW_STORAGE_READ } from './directory.ts'
 import { PREVIEW_CATALOG } from './catalog.ts'
 import { PREVIEW_BROWSING } from './listing.ts'
 import { PREVIEW_CONTENT } from './content.ts'
-import { PREVIEW_FOLLOW_UP, PREVIEW_PROJECT_ID } from './constants.ts'
+import { PREVIEW_FOLLOW_UP, PREVIEW_PROJECT_ID, PREVIEW_SESSION_ID } from './constants.ts'
 import { PREVIEW_ARCHIVE } from './archive.ts'
 import { PREVIEW_BROWSER } from './browser.ts'
 import { PREVIEW_ROOTS_PATH } from './roots.ts'
@@ -6143,7 +6143,7 @@ test('catalog navigation seeds once, saves preferences and resets only the chose
   const runtime = await fixture()
   try {
     const initial = await runtime.request('/__preview/state?scene=conversation-stream')
-    assert.equal(initial.body.preferences.lastLocation.view, 'conversation')
+    assert.equal(initial.body.preferences.lastLocation.view, 'resource')
     assert.equal(initial.body.preferences.lastLocation.sessionId, 'preview-session')
     const projectSessions = await runtime.request(
       '/api/serve/sessions?scope=project&project_path=%2Fpreview%2Fworkspace%2Fdesign'
@@ -6958,27 +6958,59 @@ test('service diagnostics observe only real stream writes without private conten
   }
 })
 
-test('draft reference scene opens the populated assistant directly without changing ordinary conversation entry', async () => {
+test('project conversation entries restore the seeded task in the product workspace', async () => {
   const runtime = await fixture()
   try {
-    for (const [scene, view, open] of [
-      ['conversation-context-draft', 'resource', true],
-      ['conversation-stream', 'conversation', false],
-    ] as const) {
-      const instance = `entry-${scene}`
-      await runtime.request('/__preview/reset', instance, { scene, pageId: 'page-conversation' })
-      const state = await runtime.request('/__preview/state', instance)
-      assert.equal(state.body.preferences.lastLocation.view, view)
-      assert.equal(state.body.preferences.lastLocation.aiPanelOpen, open)
-      if (open) {
-        assert.equal(state.body.preferences.lastLocation.sessionId, 'preview-session')
+    const overviewScenes = new Set([
+      'conversation-editing',
+      'conversation-project-files',
+      'conversation-side-chat',
+      'schedules-created',
+      'schedules-clarification',
+    ])
+    const toolEntry = 'entry-page-conversation-conversation-tool'
+    for (const pageId of ['page-conversation', 'surface-approval', 'dialog-conversation-mode']) {
+      const page = PREVIEW_CATALOG.find((entry) => entry.id === pageId)!
+      for (const { id: scene } of page.scenarios) {
+        const instance = `entry-${pageId}-${scene}`
+        const state = await runtime.request('/__preview/reset', instance, { scene, pageId })
+        const draft = scene === 'conversation-context-draft'
+        assert.equal(state.status, 200, `${pageId}/${scene}`)
+        const { view, projectId, sessionProjectId, sessionId, aiPanelOpen, aiPanelCover } =
+          state.body.preferences.lastLocation
+        assert.deepEqual(
+          { view, projectId, sessionProjectId, sessionId, aiPanelOpen, aiPanelCover },
+          {
+            view: 'resource',
+            projectId: PREVIEW_PROJECT_ID,
+            sessionProjectId: PREVIEW_PROJECT_ID,
+            sessionId: PREVIEW_SESSION_ID,
+            aiPanelOpen: !overviewScenes.has(scene),
+            aiPanelCover: draft,
+          },
+          `${pageId}/${scene}`
+        )
+        if (!draft) continue
         const context = await runtime.request(
-          '/api/assistant/sessions/preview-session/context',
+          `/api/assistant/sessions/${PREVIEW_SESSION_ID}/context`,
           instance
         )
         assert.equal(context.body.refs.length, 9)
       }
     }
+    const disabled = { global: false, project: false }
+    for (const [route, body] of [
+      ['/api/serve/memory/libraries', { ok: true, enabled: disabled, groups: [] }],
+      ['/api/serve/perception/groups', { enabled: disabled, captureEnabled: false, groups: [] }],
+    ] as const) {
+      const response = await runtime.request(route, toolEntry)
+      assert.equal(response.status, 200, route)
+      assert.deepEqual(response.body, body)
+    }
+    const settings = await runtime.request('/api/serve/perception/settings', toolEntry)
+    assert.equal(settings.status, 200)
+    assert.equal(settings.body.enabled, false)
+    assert.ok(settings.body.delivery_scope)
   } finally {
     runtime.close()
   }

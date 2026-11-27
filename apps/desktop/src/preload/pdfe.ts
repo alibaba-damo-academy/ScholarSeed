@@ -14,6 +14,12 @@ if (process.isMainFrame) {
   const bridge: PdfeNativeBridge = {
     ...surface,
     openScenario: (target) => ipcRenderer.invoke(PDFE_CHANNEL.open, target),
+    onTargetChange: (callback) => {
+      const receive = (_event: unknown, target: Parameters<typeof callback>[0]): void =>
+        callback(target)
+      ipcRenderer.on(PDFE_CHANNEL.targetChanged, receive)
+      return () => ipcRenderer.removeListener(PDFE_CHANNEL.targetChanged, receive)
+    },
     reload: () => ipcRenderer.invoke(PDFE_CHANNEL.reload),
     hideControls: () => ipcRenderer.invoke(PDFE_CHANNEL.hide),
     showControls: () => ipcRenderer.invoke(PDFE_CHANNEL.show),
@@ -30,6 +36,7 @@ if (process.isMainFrame) {
       ipcRenderer.invoke(PDFE_CHANNEL.diagnosticEnvironment, generation, code),
     ...(boot.kind === 'controls'
       ? {
+          moveToolbar: (x, y) => ipcRenderer.invoke(PDFE_CHANNEL.moveToolbar, x, y),
           copyScene: (target, locale) => ipcRenderer.invoke(PDFE_CHANNEL.copyScene, target, locale),
           captureScreenshot: () => ipcRenderer.invoke(PDFE_CHANNEL.captureScreenshot),
           openFeedback: () => ipcRenderer.invoke(PDFE_CHANNEL.openFeedback),
