@@ -15,6 +15,10 @@ from service.inference.guides import GUIDES, documents
 from service.settings.catalog import DEEPRD_GATEWAY_BASE_URL, GATEWAY_MODEL_CATALOG
 
 logger = logging.getLogger(__name__)
+GUIDE_CONFIDENCE = 0.8
+GUIDE_REJECTION = 0.2
+EVEN_ODDS = 0.5
+ROUTED_SKILLS = frozenset(guide.skill for guide in GUIDES.values())
 GUIDE_PAIRS = {
     "library": ("resources", "imports"),
     "workspace": ("history", "plans"),
@@ -114,7 +118,9 @@ def bounded_task(text: str, limit: int) -> str:
 class GuideDecision:
     turn: str
     context: dict = field(default_factory=dict, kw_only=True)
-    guidance: str | None  # None restores skill discovery; an empty string means no guide.
+    guidance: str
+    discover_skills: bool = field(kw_only=True)
+    candidate_skills: frozenset[str] = field(default_factory=frozenset, kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -196,7 +202,9 @@ def guide_query(live, turn, text, attachments, token, *, auto):
         latest_user=bounded_task(effective, 6000),
         attachments=attachments,
         recent=recent_context,
-        guide_policy="Direct text or unresolved paper reference: no guides. On a bare continuation "
+        guide_policy="Simple direct answers or unresolved paper references: no guides. "
+        "Separate assessments of supplied items followed by a synthesis can use delegation "
+        "even for a text-only answer. On a bare continuation "
         "preserve previous guides. Single-paper verification: evidence and retrieval, "
         "dispatch only for an explicit research handoff. Explicit guides off: no guides.",
     )
@@ -248,36 +256,44 @@ async def decide(live, turn_input, accounts, *, auto=True, body=None, pending=No
                 status = "invalid_choice"
         model, effort = choice.split("@")
     labels = {}
+    candidate_skills = set()
     for key in QUESTIONS:
         answer = answers.get(key)
         if key in GUIDE_PAIRS:
             answer = answer if isinstance(answer, dict) else {}
             choice = answer.get("choice")
             confidence = answer.get("confidence")
-            valid = (
+            scored = type(confidence) in (float, int) and 0 <= confidence <= 1
+            confirmed = (
                 isinstance(choice, str)
                 and choice in QUESTIONS[key]["criteria"]
-                and type(confidence) in (float, int)
-                and 0.8 <= confidence <= 1
+                and scored
+                and confidence >= GUIDE_CONFIDENCE
             )
             for guide in GUIDE_PAIRS[key]:
-                labels[guide] = choice in (guide, "both") if valid else None
+                chosen = choice in (guide, "both")
+                labels[guide] = chosen if confirmed else None
+                if chosen and not confirmed and (scored or confidence is None):
+                    candidate_skills.add(GUIDES[guide].skill)
             continue
         probability = answer.get("noul") if isinstance(answer, dict) else None
         labels[key] = None
         if type(probability) in (float, int) and 0 <= probability <= 1:
-            if probability >= 0.8:
+            if probability >= GUIDE_CONFIDENCE:
                 labels[key] = True
-            elif probability <= 0.2:
+            elif probability <= GUIDE_REJECTION:
                 labels[key] = False
+            elif probability > EVEN_ODDS:
+                candidate_skills.add(GUIDES[key].skill)
     docs = await documents(labels, live.skill_identity_by_name)
-    use_discovery = not docs and not all(value is False for value in labels.values())
+    unavailable = any(value is True and key not in docs for key, value in labels.items())
+    use_discovery = unavailable or (not docs and None in labels.values())
     if use_discovery:
         logger.info(
             "guide_discovery_fallback session=%s turn=%s reason=%s",
             live.id,
             turn,
-            "guides_unavailable" if any(labels.values()) else "inconclusive",
+            "guides_unavailable" if unavailable else "inconclusive",
         )
     context = {
         "turn": turn,
@@ -300,10 +316,17 @@ async def decide(live, turn_input, accounts, *, auto=True, body=None, pending=No
         status,
         (time.monotonic() - start) * 1000,
     )
-    guidance = None if use_discovery else "\n\n".join(doc.block for doc in docs.values())
+    guidance = "\n\n".join(doc.block for doc in docs.values())
+    decision = dict(
+        turn=turn,
+        guidance=guidance,
+        discover_skills=use_discovery,
+        candidate_skills=frozenset(candidate_skills),
+        context=context,
+    )
     if auto:
-        return AutoRoute(turn=turn, model=model, effort=effort, guidance=guidance, context=context)
-    return GuideDecision(turn, guidance, context=context)
+        return AutoRoute(**decision, model=model, effort=effort)
+    return GuideDecision(**decision)
 
 
 async def request(client, headers, state, questions):
@@ -338,7 +361,7 @@ async def request(client, headers, state, questions):
         return {}, "", "unavailable"
 
 
-def guide_inventory(text):
+def guide_inventory(text, hidden_skills):
     if not text.lstrip().startswith("<skills_instructions>") or not text.rstrip().endswith(
         "</skills_instructions>"
     ):
@@ -349,9 +372,7 @@ def guide_inventory(text):
     for line in lines:
         if line.startswith("#"):
             in_catalog = line.strip() == "### Available skills"
-        if in_catalog and re.match(
-            r"^- (academic-research-guidance|scholarseed-product-operations): ", line
-        ):
+        if in_catalog and line.startswith("- ") and line[2:].partition(": ")[0] in hidden_skills:
             continue
         kept.append(line)
     return "".join(kept)
@@ -361,8 +382,9 @@ def project_guidance(payload, route: GuideDecision | None):
     # A resumed native thread can replay developer messages from an earlier mode.
     # Apply this turn's policy to privileged text only, leaving user history intact.
     manual = manual_skill_instructions()
-    guidance = route.guidance if route else None
-    discover = guidance is None
+    guidance = route.guidance if route else ""
+    discover = route is None or route.discover_skills
+    hidden_skills = ROUTED_SKILLS - route.candidate_skills if route else frozenset()
     has_manual = False
 
     def project_text(text):
@@ -370,7 +392,7 @@ def project_guidance(payload, route: GuideDecision | None):
         if discover:
             has_manual |= manual in text
             return text
-        return guide_inventory(text.replace(manual, ""))
+        return guide_inventory(text.replace(manual, ""), hidden_skills)
 
     payload = dict(payload)
     if isinstance(payload.get("instructions"), str):
@@ -399,7 +421,7 @@ def project_guidance(payload, route: GuideDecision | None):
                 projected = dict(item, content=parts)
         items.append(projected)
     if discover and not has_manual:
-        guidance = manual
+        guidance = f"{manual}\n\n{guidance}" if guidance else manual
     if guidance:
         items.insert(
             0, {"role": "developer", "content": [{"type": "input_text", "text": guidance}]}
