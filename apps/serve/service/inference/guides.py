@@ -46,11 +46,11 @@ GUIDES = {
     "delegation": Guide(
         PRODUCT,
         "delegation",
-        "Select when the user requests delegation. Without an explicit request, select only "
-        "for separate substantive analyses of multiple supplied items followed by a shared "
-        "conclusion or recommendation. Items can be in the message, attachments, or prior "
-        "context. Single-item analysis, dependent steps and mechanical batching alone do "
-        "not imply delegation. Exclude merely discussing delegation or asking to work alone.",
+        "The user asks to delegate, or asks for separate substantive analyses of multiple "
+        "supplied items followed by a shared conclusion or recommendation. Items can be in "
+        "the message, attachments, or prior context. The user need not mention agents. "
+        "Exclude single-item analysis, dependent steps, mechanical list operations, "
+        "discussion of delegation, and requests to work without subagents.",
     ),
     "execution": Guide(
         PRODUCT,
