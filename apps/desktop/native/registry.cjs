@@ -158,10 +158,6 @@ function canonicalPathDigest(canonical) {
   return createHash('sha256').update(process.platform === 'win32' ? canonical.toLowerCase() : canonical).digest('hex')
 }
 
-function downloadPoolLockName(canonical) {
-  return DOWNLOAD_POOL_PREFIX + canonicalPathDigest(canonical)
-}
-
 function referenced(coordinator, name) {
   if (name.startsWith(DOWNLOAD_POOL_PREFIX) && /^[0-9a-f]{64}$/.test(name.slice(DOWNLOAD_POOL_PREFIX.length))) return false
   const identity = DOMAIN_SLOT.exec(name)?.[1]
@@ -394,6 +390,6 @@ function bindRegistry(native, coordinator, pin) {
 }
 
 module.exports = {
-  canonicalPathDigest, downloadPoolLockName,
+  canonicalPathDigest,
   observeRegistry,
   withRegistryObserver, acquireSlot, bindRegistry, collectSlot, REGISTRY_DIRECTORY, removeLegacyCoordination }
