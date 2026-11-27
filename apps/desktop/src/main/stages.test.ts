@@ -1676,6 +1676,7 @@ test('native installation authorization is fresh after shutdown and rechecks exa
     'conflict',
     'superseded',
     'refusal-disk',
+    'refusal-lock',
     'recorded',
   ] as const) {
     const exports: Record<string, Function> = {}
@@ -1714,6 +1715,8 @@ test('native installation authorization is fresh after shutdown and rechecks exa
           events.push('persist-rejection')
           if (failure === 'refusal-disk')
             throw Object.assign(new Error('disk full during refusal'), { code: 'ENOSPC' })
+          if (failure === 'refusal-lock')
+            throw Object.assign(new Error('rejection lock still busy'), { code: 'EBUSY' })
           return failure === 'superseded' ? 'superseded' : 'recorded'
         },
         commitInstallableCandidate: (candidate: { id: string }, commit: () => void) => {
@@ -1736,7 +1739,7 @@ test('native installation authorization is fresh after shutdown and rechecks exa
           events.push('grant')
           if (
             failure === 'conflict' ||
-            failure === 'refusal-disk' ||
+            failure.startsWith('refusal-') ||
             (failure === 'superseded' && attempts === 1)
           )
             throw new ActivationCandidateChanged('withdrawn')
@@ -1771,7 +1774,7 @@ test('native installation authorization is fresh after shutdown and rechecks exa
           if (failure === 'backend') throw new Error('backend still active')
         }
       )
-    if (failure === 'superseded' || failure === 'refusal-disk') {
+    if (failure === 'superseded' || failure.startsWith('refusal-')) {
       await assert.rejects(run(), (error: unknown) => {
         assert.equal(
           exports.macHandoffFailure(error, candidate),

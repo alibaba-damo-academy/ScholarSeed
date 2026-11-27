@@ -3481,7 +3481,7 @@ async function checkMacRestartReadiness(
     errorFallback: retryProbe
       ? 'preparation_probe_unavailable'
       : updater.macHandoffCommitted()
-        ? macShutdownReady
+        ? macShutdownReady && status !== 'ineligible'
           ? 'activation_recovery_required'
           : 'preparation_restart_required'
         : 'preparation_failed',

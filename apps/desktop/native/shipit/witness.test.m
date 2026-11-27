@@ -219,12 +219,35 @@ int main(int argc, const char **argv) {
         NSData *watchedBytes = [NSJSONSerialization dataWithJSONObject:freshRequest options:0 error:NULL];
         Check([watchedBytes writeToFile:statePath atomically:YES] && chmod(directory.fileSystemRepresentation, 0711) == 0,
             "publish ungranted request with a working endpoint");
+        NSURL *oldSource = Bundle(root, @"old-source/source.app");
+        Check(SSCleanupCommit(oldSource, Bundle(root, @"old-stage/source.app"), Bundle(root, @"old-target/target.app"),
+            target, target, NULL), "commit the previous installation");
+        BOOL cleanupIdle = NO;
+        Check(!SSCleanupAllowsPreparation(&cleanupIdle), "an unconfirmed launch still blocks a new witness");
+        Check(SSCleanupMarkLaunched(oldSource, target) && !SSCleanupIdleMaintenanceSnapshot(NULL),
+            "keep deferred cleanup for a previously launched installation");
         candidate = SSPreparationCopy(watched, target, freshBinding, NULL);
         stop = SSPreparationWatch(watched, target, freshBinding, candidate, directory, NULL);
-        Check(stop != nil, "start the waiting helper with the original request");
+        Check(stop != nil && SSReadinessReadBound(watched, target, freshBinding, NULL) == SSReadinessReady,
+            "a fresh request becomes ready while an earlier installation still has deferred cleanup");
+        NSDictionary *watchedAck = [NSPropertyListSerialization propertyListWithData:Acknowledgement(watched)[@"data"] options:0 format:NULL error:NULL];
+        NSDictionary *watchedScope = [watchedAck dictionaryWithValuesForKeys:@[@"binding", @"source", @"target", @"preparation"]];
+        Check(SSWitnessQuery(directory, watchedScope, geteuid()) == SSPreparationProofReady,
+            "the helper independently proves the fresh candidate");
         stop();
         NSString *parked = [candidate.path stringByAppendingString:@".parked"];
         Check(rename(candidate.path.fileSystemRepresentation, parked.fileSystemRepresentation) == 0, "move the private copy");
+        Check(!SSPreparationRecordFailure(watched, target, freshBinding, ECANCELED, NULL),
+            "pending historical cleanup does not qualify a missing-copy cancellation");
+        Check(SSCleanupDrain(target) && SSCleanupIdleMaintenanceSnapshot(NULL) &&
+            !SSPreparationRecordFailure(watched, target, freshBinding, ECANCELED, NULL),
+            "draining history cannot retroactively qualify the original witness for cancellation");
+        Check(rename(parked.fileSystemRepresentation, candidate.path.fileSystemRepresentation) == 0,
+            "restore the same private copy for a new observation");
+        stop = SSPreparationWatch(watched, target, freshBinding, candidate, directory, NULL);
+        Check(stop != nil, "observe the same request with the completed cleanup journal");
+        stop();
+        Check(rename(candidate.path.fileSystemRepresentation, parked.fileSystemRepresentation) == 0, "move the witnessed copy");
         Bundle(candidate.path.stringByDeletingLastPathComponent, candidate.lastPathComponent);
         Check(!SSPreparationRecordFailure(watched, target, freshBinding, ECANCELED, NULL),
             "a replacement cannot yield terminal proof of absence");

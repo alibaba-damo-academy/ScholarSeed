@@ -1,7 +1,12 @@
 import { realpathSync } from 'node:fs'
 import { userInfo } from 'node:os'
 import { dirname, join } from 'node:path'
-import { beginDomains, ensureDirectories, type DomainNative } from '../../native/domains.cjs'
+import {
+  beginDomains,
+  ensureDirectories,
+  type DomainAccessMode,
+  type DomainNative,
+} from '../../native/domains.cjs'
 import { bindRegistry, downloadPoolLockName, REGISTRY_DIRECTORY } from '../../native/registry.cjs'
 import { uncertainRecordWriteCode, writeRecord, type QualifiedRecordWriter } from './journal.ts'
 
@@ -49,7 +54,11 @@ function acquireWriter(
   native: DomainNative,
   coordinator: string,
   roots: string[],
-  { maintenance = false, create = false, holdAdmission = false } = {}
+  {
+    mode = false,
+    create = false,
+    holdAdmission = false,
+  }: { mode?: DomainAccessMode; create?: boolean; holdAdmission?: boolean } = {}
 ) {
   assertDirectoryOwnership()
   const coordinate = native.pin(coordinator, true)
@@ -65,7 +74,7 @@ function acquireWriter(
   let domains: ReturnType<typeof beginDomains>
   try {
     if (create) ensureDirectories(native, coordinator, roots)
-    domains = beginDomains(native, coordinator, roots, maintenance)
+    domains = beginDomains(native, coordinator, roots, mode)
   } catch (error) {
     const code = (error as { code?: string }).code
     if (code === 'ERR_DOMAIN_RELEASE' || code === 'ERR_LEASE_RELEASE') {
@@ -87,7 +96,7 @@ function acquireWriter(
   try {
     domains.occupy()
     if (holdAdmission) domains.verifyReadBarriers()
-    else if (!maintenance) domains.admit()
+    else if (mode !== true) domains.admit()
   } catch (error) {
     try {
       close()
@@ -107,10 +116,11 @@ export function acquireDirectoryWriter(
   native: DomainNative,
   coordinator: string,
   root: string,
-  maintenance = false
+  mode: DomainAccessMode = false
 ): RecordWriter {
+  const maintenance = mode === true
   const { domains, close, isClosed, retain } = acquireWriter(native, coordinator, [root], {
-    maintenance,
+    mode,
     create: true,
   })
   return {
@@ -188,11 +198,12 @@ export function desktopDirectoryNative(): DomainNative {
 }
 
 /** Scope to the actual persistence directory, never a broad home lease. */
-export function desktopDirectoryWriter(root: string): RecordWriter {
+export function desktopDirectoryWriter(root: string, mode?: 'serialized-write'): RecordWriter {
   return acquireDirectoryWriter(
     desktopDirectoryNative(),
     join(userInfo().homedir, REGISTRY_DIRECTORY),
-    root
+    root,
+    mode
   )
 }
 

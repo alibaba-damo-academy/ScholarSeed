@@ -175,7 +175,7 @@ firmlink ancestors; ordinary realpath is insufficient. It is a snapshot, not a
 promise that a later namespace move cannot invalidate the topology.
 
 `domains.cjs` owns the shared two-phase protocol over existing pins. Its
-`beginDomains(native, coordinationPath, roots, maintenance, roles = {})` closes admission;
+`beginDomains(native, coordinationPath, roots, mode, roles = {})` closes admission;
 `roles` maps selected root paths to `private` or `project` and is retained during
 revalidation. Conflicting roles for one physical identity are rejected;
 `occupy()` acquires occupancy nonblockingly. A maintainer retains admission while
@@ -183,8 +183,12 @@ occupancy is busy so existing writers can drain without new arrivals. A writer
 must check actual data compatibility **before** calling `admit()` to release
 admission. This module does not supply that policy or authorize activation.
 
-Every selected root uses S for a writer or X for maintenance; all ancestors use
-IS or IX respectively. Each identity has two slots in each phase:
+An ordinary writer (`false`) takes S on selected roots and IS on their ancestors.
+Maintenance (`true`) takes X on selected roots and IX on their ancestors.
+The `serialized-write` mode takes IX on selected roots and IS on their ancestors.
+This excludes ordinary writers on the exact root while allowing writers on its
+ancestors and descendants. The caller retains ordinary writer permissions.
+Each identity has two slots in each phase.
 
 | Mode | Slot a | Slot b |
 | --- | --- | --- |

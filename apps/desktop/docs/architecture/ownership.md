@@ -403,6 +403,14 @@ Ordinary preparations capture the private app, its parent and its `Contents` dir
 
 普通准备记录私有应用、父目录和 `Contents` 的身份。用户手动准备且需要管理员权限时，Desktop 固定 root 写入的就绪回执和原始请求，由正在等待的 ShipIt 实时重验自己的私有副本。助手重启后，只有同一份私有准备才能复用原回执。进入就绪、重试和最终交接时均须复核。后端退出前若暂时无法探测，手动或定时检查会重新验证原请求。若助手明确否决，客户端会提示正常退出并重开。确认私有副本已消失时，助手复核父目录、源应用、目标应用及回滚状态后，可为原始未授权请求出具取消回执。同名替换仍需原生恢复。探测恢复后重新显示重启操作，须由用户再次确认。已失去资格的候选返回候选选择流程。探测端点创建失败后，ShipIt 可出具 root 持有的失败回执。Desktop 核对原始未授权请求、已恢复目录以及助手退出后，才允许重新准备。macOS 两个槽均由 Squirrel 协调访问所选 ShipIt 状态文件，核对原始未授权请求及就绪凭据。Desktop 同时持有交接锁与拒绝锁，检查授权、记录 `installing`，并在 Squirrel 写入原生授权前再次检查。此时过期会恢复 `downloaded` 并尝试一次续签。原生写入成功后才开始关闭应用窗口。
 
+Preview policy changes and native grant submission hold an exclusive writer slot on the updates directory. Earlier Desktop versions using the same lock registry take this slot in shared mode when writing the policy. A running 0.3.1 instance uses a separate registry and can change the shared file concurrently. See the [storage coordination contract](../../../../docs/architecture/persistence.md).
+
+写入预发策略或提交原生授权时，客户端独占更新目录的写入锁。使用同一锁注册表的旧版 Desktop 写策略时会申请这把锁的共享模式。运行中的 0.3.1 使用另一套注册表，仍可能同时改写共享策略文件。
+
+After the macOS backend exits, a final HTTP 409 keeps installation blocked if Desktop cannot persist the refusal, including when the rejection lock stays busy. If the user retries a transient failure and the original downloaded request still has a valid native receipt but the preview policy now excludes it, Desktop prompts the user to quit and reopen.
+
+macOS 后端退出后，若最终授权返回 HTTP 409，拒绝记录未能持久化（包括拒绝锁持续占用）时，安装保持阻断。若用户在暂时性故障后重试，原下载请求的原生回执仍有效、预发范围却已排除该候选，客户端会提示正常退出并重新打开。
+
 **required / gap**: macOS Squirrel and Windows Velopack share candidate-recovery semantics. Disk and state-machine contract tests do not replace authorization-conflict, exit/reopen, and successful-upgrade acceptance with formally signed packages on both platforms. Signing, notarization, native handoff, and runtime-exit boundaries are unchanged.
 
 <a id="启动控制通道与-tex-缓存"></a>
