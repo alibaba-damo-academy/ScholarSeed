@@ -440,7 +440,7 @@ class CodexRuntimeProvider:
                     )
                 if not reconfigure and error.safe_error == SANDBOX_POLICY_ERROR:
                     return CommandReceipt(
-                        command, CommandState.RESTART_REQUIRED, safe_error=SANDBOX_POLICY_ERROR
+                        command, CommandState.REJECTED, safe_error=error.safe_error
                     )
                 if error.safe_error not in {
                     RESOURCE_HOST_CONFIGURATION_CONFLICT,
