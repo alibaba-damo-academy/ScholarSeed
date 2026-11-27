@@ -22,6 +22,7 @@ import { reportBrowserFailure } from '../../../../browserdiagnostics'
 import { BrowserToolbar } from '../../components/business/BrowserToolbar'
 import {
   Alert,
+  Button,
   EmptyState,
   IconButton,
   Input,
@@ -122,6 +123,7 @@ export function Browser({
   const input = useRef<HTMLInputElement>(null)
   const suggestionsProbe = useRef<HTMLDivElement>(null)
   const feedbackId = useId()
+  const pageFailureId = useId()
   const moreControl = useRef<HTMLButtonElement>(null)
   const [menu] = useState(() =>
     window.scholarseed.menu ? createMenuPresenter(window.scholarseed.menu) : null
@@ -951,12 +953,19 @@ export function Browser({
     if (failure === BROWSER_ERROR.operationFailed || menuFailure)
       toast({ tone: 'error', title: t('errors.operation_failed') })
   }, [failure, menuFailure, t, toast])
-  const feedback = [
-    failure && failure !== BROWSER_ERROR.operationFailed ? t(ERROR_MESSAGES[failure]) : null,
-    active?.cdpStatus === BROWSER_CDP_STATUS.connected ? t('connected') : null,
+  const login = active?.downloadLogin
+  const failureText =
+    failure && failure !== BROWSER_ERROR.operationFailed ? t(ERROR_MESSAGES[failure]) : null
+  const status = [
+    active?.downloadControl || active?.cdpStatus === BROWSER_CDP_STATUS.connected
+      ? t('connected')
+      : null,
+    login ? t('download.login_group', { papers: login.papers }) : null,
+    !login && active?.downloadControl === 'interaction' ? t('download.interaction_required') : null,
     active?.cdpStatus === BROWSER_CDP_STATUS.conflict ? t('errors.devtools_conflict') : null,
   ].filter(Boolean)
-  const feedbackText = [...new Set(feedback)].join(' ')
+  const feedbackText = [...new Set([failureText, ...status].filter(Boolean))].join(' ')
+  const bannerText = pageFailure ? (login ? status.join(' ') : '') : feedbackText
   const unavailable = error === BROWSER_ERROR.desktopBridgeUnavailable
   const navigate = (target: string): void => {
     openingAddress.current = active ? null : { value: target, editRevision: editRevision.current }
@@ -1062,7 +1071,15 @@ export function Browser({
             className="min-w-0 truncate pl-[var(--space-8)] !font-[var(--fw-regular)] focus:text-clip"
             ref={input}
             aria-label={t('address')}
-            aria-describedby={feedbackText ? feedbackId : undefined}
+            aria-describedby={
+              pageFailure
+                ? bannerText
+                  ? `${pageFailureId} ${feedbackId}`
+                  : pageFailureId
+                : feedbackText
+                  ? feedbackId
+                  : undefined
+            }
             aria-invalid={Boolean(failure)}
             placeholder={t('addressPlaceholder')}
             value={address}
@@ -1193,14 +1210,52 @@ export function Browser({
           />
         </Tooltip>
       </BrowserToolbar>
-      {feedbackText && !pageFailure && (
+      {bannerText && (
         <Alert
           id={feedbackId}
           aria-atomic="true"
-          tone={failure || menuFailure ? 'error' : 'info'}
+          tone={(!pageFailure && failure) || menuFailure ? 'error' : 'info'}
+          layout={login ? 'stacked' : 'inline'}
           className="shrink-0"
+          action={
+            active &&
+            login && (
+              <div className="flex flex-wrap gap-[var(--vds-space-2)]">
+                <Button
+                  size="sm"
+                  variant="primary"
+                  disabled={pending || unavailable}
+                  onClick={() =>
+                    void dispatch({
+                      kind: 'download-login',
+                      tabId: active.tabId,
+                      promptId: login.id,
+                      choice: 'retry',
+                    })
+                  }
+                >
+                  {t('download.login_retry')}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={pending || unavailable}
+                  onClick={() =>
+                    void dispatch({
+                      kind: 'download-login',
+                      tabId: active.tabId,
+                      promptId: login.id,
+                      choice: 'skip',
+                    })
+                  }
+                >
+                  {t('download.login_skip')}
+                </Button>
+              </div>
+            )
+          }
         >
-          {feedbackText}
+          {bannerText}
         </Alert>
       )}
       <div
@@ -1363,10 +1418,12 @@ export function Browser({
             <EmptyState
               variant="panel"
               title={
-                <span id={feedbackId}>
+                <span id={pageFailureId}>
                   {failure === BROWSER_ERROR.navigationFailed
                     ? t('errors.navigation_failed')
-                    : feedbackText}
+                    : login
+                      ? failureText
+                      : feedbackText}
                 </span>
               }
               description={

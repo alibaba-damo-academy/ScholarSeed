@@ -19,9 +19,17 @@
     "completed": {"type": ["integer", "null"], "minimum": 0},
     "needs_user_action": {"type": "boolean"},
     "action": {"type": ["string", "null"]},
+    "browser_release": {"enum": ["released", "unconfirmed"]},
     "started_at": {"type": "string"},
     "updated_at": {"type": "string"},
     "elapsed_seconds": {"type": "integer", "minimum": 0}
+  },
+  "dependentSchemas": {
+    "browser_release": {
+      "properties": {"stage": {"const": "download"}},
+      "if": {"properties": {"browser_release": {"const": "released"}}},
+      "then": {"properties": {"status": {"enum": ["completed", "failed", "cancelled"]}}}
+    }
   },
   "additionalProperties": false
 }

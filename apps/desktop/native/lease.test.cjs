@@ -107,6 +107,120 @@ test('startup removes only the legacy coordination path', (t) => {
   assert.deepEqual(fs.readdirSync(account), [REGISTRY_DIRECTORY])
 })
 
+test('file handoff streams large files through admitted roots without overwriting destinations', (context) => {
+  const { home: source, sibling: destination, coordinator } = domainFixture(context)
+  const multiChunkSize = 4 * 1024 * 1024 + 1
+  const bytes = crypto.randomBytes(multiChunkSize)
+  fs.writeFileSync(path.join(source, 'paper'), bytes, { mode: 0o600 })
+  const domains = beginDomains(api, coordinator, [source, destination])
+  try {
+    assert.throws(() => domains.copy(source, destination, 'paper', bytes.length), /admitted writer/)
+    domains.occupy()
+    domains.admit()
+    domains.copy(source, destination, 'paper', bytes.length)
+    assert.deepEqual(fs.readFileSync(path.join(destination, 'paper')), bytes)
+    assert.throws(() => domains.copy(source, destination, 'paper', bytes.length), {
+      code: 'ERR_LEASE_EXISTS',
+    })
+    assert.deepEqual(fs.readFileSync(path.join(destination, 'paper')), bytes)
+  } finally {
+    domains.close()
+  }
+  assert.throws(() => domains.copy(source, destination, 'paper', bytes.length), /admitted writer/)
+})
+
+test('file handoff continues a batch after an individual size or destination refusal', (context) => {
+  const { home: source, sibling: destination, coordinator } = domainFixture(context)
+  for (const name of ['large', 'existing', 'next']) {
+    fs.writeFileSync(path.join(source, name), name, { mode: 0o600 })
+  }
+  fs.writeFileSync(path.join(destination, 'existing'), 'original', { mode: 0o600 })
+  const domains = beginDomains(api, coordinator, [source, destination])
+  try {
+    domains.occupy()
+    domains.admit()
+    assert.throws(() => domains.copy(source, destination, 'large', 1), { code: 'ERR_LEASE_SIZE' })
+    assert.equal(fs.existsSync(path.join(destination, 'large')), false)
+    assert.throws(() => domains.copy(source, destination, 'existing', 100), { code: 'ERR_LEASE_EXISTS' })
+    assert.equal(fs.readFileSync(path.join(destination, 'existing'), 'utf8'), 'original')
+    domains.copy(source, destination, 'next', 100)
+    assert.equal(fs.readFileSync(path.join(destination, 'next'), 'utf8'), 'next')
+  } finally {
+    domains.close()
+  }
+})
+
+test('file handoff refuses excessive files, linked sources, unselected and changed roots', (context) => {
+  for (const scenario of ['oversize', 'link', 'unselected', 'replacement']) {
+    const { home: source, sibling: destination, coordinator, child } = domainFixture(context)
+    const original = path.join(source, 'original')
+    fs.writeFileSync(original, 'original', { mode: 0o600 })
+    if (scenario === 'link') fs.linkSync(original, path.join(source, 'paper'))
+    else fs.renameSync(original, path.join(source, 'paper'))
+    const domains = beginDomains(api, coordinator, [source, destination])
+    try {
+      domains.occupy()
+      domains.admit()
+      if (scenario === 'replacement') {
+        if (process.platform === 'win32') {
+          assert.throws(() => fs.renameSync(destination, `${destination}-moved`))
+          assert.equal(fs.existsSync(`${destination}-moved`), false)
+          domains.copy(source, destination, 'paper', 100)
+          assert.equal(fs.readFileSync(path.join(destination, 'paper'), 'utf8'), 'original')
+          continue
+        }
+        fs.renameSync(destination, `${destination}-moved`)
+        fs.mkdirSync(destination)
+      }
+      const reasons = {
+        oversize: { code: 'ERR_LEASE_SIZE' },
+        link: { code: process.platform === 'win32' ? 'ERR_LEASE_DIRECTORY' : 'ERR_LEASE_FILE' },
+        replacement: { code: 'ERR_DOMAIN_CHANGED' },
+        unselected: /requires selected roots/,
+      }
+      assert.throws(
+        () => domains.copy(source, scenario === 'unselected' ? child : destination, 'paper', scenario === 'oversize' ? 1 : 100),
+        reasons[scenario]
+      )
+      assert.equal(fs.existsSync(path.join(destination, 'paper')), false)
+      assert.equal(fs.existsSync(path.join(child, 'paper')), false)
+      if (scenario === 'unselected' || scenario === 'replacement')
+        assert.throws(() => domains.copy(source, destination, 'paper', 100), /admitted writer/)
+      if (scenario === 'replacement')
+        assert.equal(fs.existsSync(path.join(`${destination}-moved`, 'paper')), false)
+    } finally {
+      domains.close()
+    }
+  }
+})
+
+test('file handoff rejects the same directory even through separate pins', (context) => {
+  const root = directory(context)
+  const first = api.pin(root, false)
+  const other = api.pin(root, false)
+  try {
+    for (const destination of [first, other])
+      assert.throws(() => api.copyAt(first, destination, 'paper', 8), { code: 'ERR_LEASE_ARGUMENT' })
+  } finally {
+    api.release(other)
+    api.release(first)
+  }
+})
+
+test('file handoff rejects byte budgets above the product limit before opening the source', (context) => {
+  const { home, sibling } = domainFixture(context)
+  const source = api.pin(home, false)
+  const destination = api.pin(sibling, false)
+  try {
+    assert.throws(() => api.copyAt(source, destination, 'paper', 512 * 1024 * 1024 + 1), {
+      code: 'ERR_LEASE_ARGUMENT',
+    })
+  } finally {
+    api.release(destination)
+    api.release(source)
+  }
+})
+
 test('macOS registry holds independent slot locks in this process and across processes', {
   skip: process.platform !== 'darwin',
 }, (t) => {

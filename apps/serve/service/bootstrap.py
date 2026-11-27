@@ -206,6 +206,7 @@ from service.literature.api.gate import FulltextGate
 from service.literature.api.hotpapers import register_hotpapers_bridge, register_hotpapers_routes
 from service.literature.api.insights import register_insight_routes
 from service.literature.api.papermeta import register_papermeta_routes
+from service.literature.api.precise import register_precise_l1_routes
 from service.literature.api.reading import register_reading_routes
 from service.literature.api.receipt import register_receipt_routes
 from service.literature.api.result import register_result_routes
@@ -332,6 +333,7 @@ from service.platform.domains import (
     ensure_directories,
     inspect_directories,
 )
+from service.platform.download import DownloadScopeSigner
 from service.platform.excerpts import ExcerptSourceKind
 from service.platform.guardian import from_environment as native_guardian
 from service.platform.local import local_listener
@@ -3878,6 +3880,15 @@ def _compose_app(
     resource_imports = ResourceImportJobService(
         content, ImportJobStore(RESOURCE_IMPORTS_DB), activities=activities
     )
+
+    def output_run_starts(
+        project_path: str, owner: str, session_ids: tuple[str, ...]
+    ) -> dict[str, float]:
+        project = content.project_for_path(project_path)
+        if project is None:
+            return {}
+        return schedule_store.starts_for_sessions(project.id, owner, session_ids)
+
     app = create_chat_app(
         workspace,
         settings=settings,
@@ -3892,6 +3903,7 @@ def _compose_app(
         runtime_discovery=runtime_discovery,
         notifications=changes,
         runtime_descriptors=runtime_descriptors,
+        output_run_starts=output_run_starts,
     )
 
     def memory_document_directory(owner: str, namespace: str) -> Path | None:
@@ -4691,10 +4703,18 @@ def _compose_app(
         return prepared.publish()
 
     task_router = register_task_routes(
-        app, app.state.session_service, activities=activities, prepare_inputs=task_inputs
+        app,
+        app.state.session_service,
+        activities=activities,
+        prepare_inputs=task_inputs,
+        download_scopes=DownloadScopeSigner(),
+        download_authorizer=app.state.fulltext_authorizer,
     )
     app.state.assistant_actions = AssistantActionService(
         assistant_invocations, activities=activities, model=direct_model
+    )
+    review_materials = ReviewMaterials(
+        literature_repository.database, app.state.assistant_actions, activities
     )
     review_router = register_literature_review_routes(
         app,
@@ -4702,9 +4722,14 @@ def _compose_app(
         app.state.fulltext_gate,
         activities=activities,
         reading_reuse=ReadingReuse(literature_repository, literature_analysis),
-        materials=ReviewMaterials(
-            literature_repository.database, app.state.assistant_actions, activities
-        ),
+        materials=review_materials,
+    )
+    precise_l1_router = register_precise_l1_routes(
+        app,
+        app.state.session_service,
+        app.state.fulltext_authorizer,
+        review_materials,
+        activities=activities,
     )
     citation_router = register_citation_bridge(
         app,
@@ -4846,6 +4871,7 @@ def _compose_app(
         bridge_router.include_router(card_router)
         bridge_router.include_router(result_router)
         bridge_router.include_router(acquire_router)
+        bridge_router.include_router(precise_l1_router)
         bridge_router.include_router(receipt_router)
         bridge_router.include_router(review_router)
         bridge_router.include_router(generation_router)

@@ -120,6 +120,12 @@
   "listening": "Local port {{port}} · Only authorized page tabs can be controlled",
   "disabled": "Automation disabled",
   "connected": "This page is controlled by an external program",
+  "download": {
+    "interaction_required": "The publisher needs your attention. Complete the prompt on this page.",
+    "login_group": "Pending on this platform: {{papers}}. Sign in through your institution on this page first.",
+    "login_retry": "Signed in, retry this group",
+    "login_skip": "Skip sign-in"
+  },
   "loading": "Loading page",
   "approval": {
     "title": "Request browser access",

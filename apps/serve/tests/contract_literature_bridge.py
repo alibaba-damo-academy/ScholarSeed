@@ -56,6 +56,8 @@ from service.platform.bridge import (
     ANNOTATIONS_OPERATION,
     BRIDGE_REQUESTS,
     FULLTEXT_AUTHORIZATION_MAX_REFS,
+    LITERATURE_L1_OPERATION,
+    LITERATURE_L1_ROUTE,
     LITERATURE_MAX_PAGE_RANGE,
     LITERATURE_REQUESTS,
     LITERATURE_RESULT_ROUTE,
@@ -63,6 +65,7 @@ from service.platform.bridge import (
     PDF_ROUTE_PREFIX,
     LiteratureAnnotations,
     LiteratureKnowledge,
+    LiteratureL1,
     LiteratureList,
     LiteratureRead,
 )
@@ -1096,6 +1099,7 @@ class LiteratureBridgeContracts(unittest.TestCase):
                 ANNOTATIONS_OPERATION,
                 "result",
                 "review",
+                LITERATURE_L1_OPERATION,
                 "acquire",
                 "import",
                 "receipt",
@@ -1117,6 +1121,10 @@ class LiteratureBridgeContracts(unittest.TestCase):
             (LiteratureRead, LITERATURE_ROUTE_PREFIX + "read"),
         )
         self.assertEqual(BRIDGE_REQUESTS[("literature", "result")].route, LITERATURE_RESULT_ROUTE)
+        l1_request = BRIDGE_REQUESTS[("literature", LITERATURE_L1_OPERATION)]
+        self.assertEqual(
+            (l1_request.request_type, l1_request.route), (LiteratureL1, LITERATURE_L1_ROUTE)
+        )
         self.assertEqual(BRIDGE_REQUESTS[("pdf", "read")].route, PDF_ROUTE_PREFIX + "read")
         self.assertEqual(
             BRIDGE_REQUESTS[("literature", ANNOTATIONS_OPERATION)].route,

@@ -4608,11 +4608,13 @@ export interface TaskDocument {
   literature_id: string
   attachment_id: string | null
 }
+export type TaskOutputSession = ServeSession & { scheduled_started_at?: number }
+
 export const getTaskFiles = (
   projectPath: string,
   cursor = ''
 ): Promise<{
-  entries: { session: ServeSession; files: FilesResp | null }[]
+  entries: { session: TaskOutputSession; files: FilesResp | null }[]
   next_cursor?: string | null
 } | null> =>
   getJson('/api/serve/task-files?' + new URLSearchParams({ project_path: projectPath, cursor }))

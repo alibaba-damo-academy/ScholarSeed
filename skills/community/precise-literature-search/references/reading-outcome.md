@@ -1,94 +1,86 @@
 # Reading scope and outcomes
 
-## Scope and completion
+## Scope
 
-Distinguish **full text acquired**, **some full-text evidence read**, and
-**the user's required reading scope completed**. Determine the scope from the
-request, confirmed intent and feedback, without another setting or confirmation.
-A targeted check may read relevant passages only; full reading requires all
-requested parts, not just the passages retrieved.
+Distinguish an acquired PDF, selected original passages, and complete reading.
+Every verified download is handled, but L1 mapping and source anchoring do
+not verify a scholarly claim or prove all pages were read. Captions or nearby
+text do not validate omitted tables, figures or formulas. An unreadable PDF or
+missing evidence must not be replaced with metadata or a different revision.
 
-Judge coverage from actual PDF tool responses or the directly read run-contained
-PDF, preserving authorization and source/revision binding. `next_offset=null`
-only exhausts the returned collection, which may be a subset or filtered windows;
-it does not prove whole-PDF reading. Account for `unavailable_pages`,
-`omitted_regions`, truncation and unknown coverage. Text or captions do not cover
-omitted figures, tables or formulas; different versions cannot fill each other's
-gaps. Metadata is not full-text evidence.
-
-Continue reading when required content is missing. If tool, parsing or budget
-limits prevent completion, deliver the available evidence as partial, naming the
-unread sections/pages, omitted content or unknown coverage and the reason. Do not
-claim completion or infer that unread content is absent from the paper.
-
-In `read_report.md`, record each paper's requested scope, actual pages/sections
-read, source version when available, and remaining gaps. Preserve material gaps
-in `paper_summary.md` and its interaction summary. The final report and chat must
-not upgrade any paper's completion, including archived rounds and mixed-completion
-batches. A completed targeted check is not a whole-paper read.
-
-`readable`/`unreadable` describe readability, not reading completion.
-`completion_outcome: full_text` describes a report using full-text evidence,
-not full-document coverage. Neither `state: ready`, `content_level: fulltext` nor
-passing the artifact validators establishes complete reading.
+During final synthesis, verify evidence needed for material claims. If a
+specific passage, exact number, table or figure is ambiguous or missing, inspect
+only the necessary page(s) in the same authorized PDF after confirming the
+recorded SHA-256 revision. If the exact source or content is unavailable, qualify
+or omit the claim and state the gap. If the user required complete reading,
+do not claim it based on these excerpts; state any remaining coverage limit.
 
 ## Manifest-bound outcomes
 
-The reader writes `reading-outcome.json` alongside the two non-empty Markdown
-reports. Read `state.json` for the run ID and search round. Record one entry
-for **every** `status: downloaded` manifest entry, including invalid/missing PDFs
-excluded before reading; do not include failed or skipped downloads. Use the
-actual parse/read outcome, not the PDF header or download status, to choose
-`readable` or `unreadable`. An unreadable entry requires its concrete reason.
+The batch writes one `reading-outcome.json` with schema version `1.0`,
+`evidence_mode: structured`, output language, run ID, search round and SHA-256 of the
+download manifest. It contains exactly one row per downloaded paper, including
+papers with no readable text, but no failed or skipped downloads. Each row records
+the manifest identity, authorized ref or local PDF path, source revision, L1 status, available
+parse coverage, and either page-anchored excerpts or an exclusion reason.
+`selected_excerpts` covers only the recorded passages. `readable` means usable,
+locatable PDF text exists; `completion_outcome: full_text` means the report
+uses full-text evidence, not that the PDFs were read end to end.
 
-`file_path` names the run-contained evidence the entry's verdict came from:
-`work-reading/<paper_id>.txt` for a managed full text read through the
-`scholarseed-cli` `pdf read` tool operation, or the manifest `file_path` for
-a run-contained PDF. A `readable` entry must point at a real, non-empty
-run-contained evidence file, and when the stage completes its paper must still
-be a product-acquired managed entry (or a run-verified PDF).
+For a readable managed full text, `file_path` remains null and `ref` must match
+the exact product-acquired `paper:` identity and revision. For a run-contained
+PDF use its manifest `file_path`; the file must still exist when reading ends.
 
-```json
-{
-  "schema_version": "1.0",
-  "run_id": "<current run ID>",
-  "search_round": 1,
-  "manifest_sha256": "<SHA-256 of the exact download manifest bytes>",
-  "papers": [
-    {"paper_id": "<manifest paper_id>", "file_path": "work-reading/<manifest paper_id>.txt",
-     "storage": "managed", "revision": "<manifest revision>",
-     "status": "readable", "reason": null},
-    {"paper_id": "<other manifest paper_id>", "file_path": "downloads/papers/example.pdf",
-     "status": "unreadable", "reason": "PDF parser could not recover any readable pages"}
-  ]
-}
-```
+## Structured notes and sentence citations
 
-Validate using `scholarseed-skill-python "$SKILL_DIR/scripts/validate_json.py" --contract reading-outcome --input <path>`. The host records
-`paths.reading_outcome` in run state. Report-review refinement archives this
-artifact with the manifest before clearing active paths. Never rewrite archived
-outcomes or infer missing outcomes from titles, metadata, or an empty
-summary. Missing outcomes must be completed before finishing; inspect
-their actual PDFs and explicitly restore auditable outcomes if necessary.
+Paper rows with `evidence_version: l1-context-v1` contain `l1_fields` with
+path, value, group, retained evidence IDs and unresolved source IDs. These are
+derived notes, not verified scholarly claims. Results and limitations receive
+separate field budgets so keyword-rich background cannot replace them.
+
+Each original excerpt has a stable `evidence_id`, original `source_id`,
+page numbers, text, truncation flag and before/after context. `attribution` is
+`own_work`, `related_work` or `unresolved`, based only on source cues. A
+results-labelled L1 field does not by itself establish own-work attribution.
+Never promote a related-work quotation into this paper's experiment, or turn
+unresolved attribution into confirmed authorship. Read the actual original
+context and preserve conditions, counterexamples and limitations.
+
+The report body cites original evidence with `[@N:e_ID]`, where N and the
+full evidence ID come from the supplied catalog. Use `[@N:e_ID!]` for key or
+high-risk claims in any section. Completion generates numbered links to
+a local evidence index rendered from the active and archived records and appends
+references. This uses the workbench's existing same-document anchors; no
+separate model-authored reading artifact is needed.
+
+The final-stage `inspect_argv` plus repeated `--source N:e_ID` arguments
+returns retained original text and context from the revision-bound record and
+records private inspection receipts in the existing stage lease. Only citations
+marked `!` require receipts, independent of section layout. All citations still
+undergo evidence-ID and revision validation. The author must mark answer-deciding
+conclusions, important numbers/comparisons, causal or cross-paper agreement
+claims, and claims with uncertain attribution, conflicts or missing conditions;
+the validator cannot infer importance or detect an unmarked key claim.
+
+Use the retained original and context first. Add `--pdf` only when they are
+insufficient to expand cited pages and nearby context from the hash-matched PDF.
+Input hashes remain checked in both modes. Receipts identify `recorded_original`
+or `pdf_pages` inspection and do not establish semantic support. Inspect necessary
+table/figure pixels when layout matters, and qualify or remove unsupported
+assertions. Missing pages or insufficient evidence never justify a successful
+full-text claim.
+
+核验按结论重要性和证据风险选择，不按摘要位置或固定数量选择。所有引用均检查证据身份与版本；
+决定答案方向的重要结论、数值比较、因果与跨论文一致性，以及归属不明、冲突或条件缺失的结论，
+必须标记 `!` 并核验。优先复用同版原文及上下文，不足才用 `--pdf` 补读相关页；依赖布局时另看
+表格或图像。回执只记录读取方式，不证明语义支持，程序也不能识别未标记的重要结论。
 
 ## No readable full text
 
-When all current and archived reading rounds have manifest-bound outcomes and
-none has a readable paper, still write both Markdown artifacts: explain the
-exclusions and evidence gap, with no per-paper full-text findings or fabricated
-interaction summaries. Offer the same finish/refine review. On finish, the
-shared final-report agent writes a limitations report in the user's language.
-Use `## No readable full text` in English or the exact Chinese heading accepted
-by the final-report validator in `scripts/run_state.py`. State that no full-text answer
-can be established, explain why, and identify appropriate next steps. The
-normal abstract-alert rules still apply, but never synthesize them as full-text
-evidence or fabricate numbered citations. End with a references heading in the
-user's language (`## References` in English or the exact Chinese heading
-accepted by the same validator) and an **empty** full-text reference section.
-
-`stage.py complete --stage final-report` checks the complete current/history outcomes, manifest hashes,
-paper coverage, explicit limitation heading and absence of numeric citations.
-It records `COMPLETED` with `completion_outcome: no_readable_fulltext`. It does
-not claim successful full-text synthesis. If any round has readable papers or
-unknown outcomes, normal numbered full-text references remain mandatory. The
-user's finish decision and authorization requirements are unchanged.
+When current and archived outcomes have no readable papers, the program still
+records and renders the evidence gap. Offer the same finish/refine review.
+On finish, write a limitations report with `## No readable full text` in English
+or the Chinese heading required by the validator. Explain why no full-text
+answer can be established. Apply the abstract-alert rules separately, never as
+full-text support. Do not use numbered citations; the program appends an empty
+references section. Existing legacy runs keep their original format.

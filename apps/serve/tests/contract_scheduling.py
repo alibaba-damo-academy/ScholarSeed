@@ -7,7 +7,7 @@ import threading
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -360,7 +360,7 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
             release.set()
         await asyncio.wait_for(closing, 2)
         store.finish.assert_called_once_with(
-            "project", "run", RunState.INTERRUPTED, "schedule_interrupted"
+            "project", "run", RunState.INTERRUPTED, "schedule_interrupted", None
         )
 
     def test_automatic_batches_overlap_but_each_deadline_is_claimed_once(self):
@@ -545,6 +545,76 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
             timezone="Asia/Shanghai",
             weekdays=[0],
         )
+
+    def test_legacy_run_retains_original_error_after_detail_migration(self):
+        database = self.store.database("project")
+        with transaction(database) as connection:
+            connection.execute(f"ALTER TABLE {RUN_TABLE} DROP COLUMN error_detail")
+            connection.execute(
+                f"INSERT INTO {RUN_TABLE} VALUES (?,?,?,?,?,?,?,?,?)",
+                (
+                    "old",
+                    "paper",
+                    "owner",
+                    "Paper",
+                    1,
+                    2,
+                    RunState.FAILED,
+                    None,
+                    "schedule_execution_failed",
+                ),
+            )
+        old = self.store.history("project", "owner", None, None, None, 10)[0]
+        self.assertNotIn("error_detail", old)
+        migrated = self.store.list("project", "owner")["runs"][0]
+        self.assertEqual(migrated, {**old, "error_detail": None})
+
+    async def test_history_retains_missing_reference_and_retry_succeeds_after_restore(self):
+        root = Path(self.temporary.name)
+        present, missing = root / "first.txt", root / "甲资料.txt"
+        present.touch()
+        schedule = self.schedule.model_copy(
+            update={
+                "execution": ScheduleExecution.model_validate(
+                    {
+                        "model_key": "configured",
+                        "references": [
+                            {"type": "file", "id": path.name, "title": path.name, "path": str(path)}
+                            for path in (present, missing)
+                        ],
+                    }
+                )
+            }
+        )
+        task = self.store.save("project", "paper", "owner", "actor", schedule, None, True)
+        self.store.content.project = lambda _: SimpleNamespace(id="project", root=str(root))
+        sessions = Mock(
+            open=AsyncMock(return_value=({"session_id": "session"}, 200)), rename=AsyncMock()
+        )
+        sessions._sessions = {"session": Mock()}
+        sessions.model.return_value = {"model_id": "configured"}
+        sessions.turn_admission.return_value = nullcontext()
+        sessions.register_local_paths.side_effect = (
+            lambda *args: SessionService.register_local_paths(sessions, *args)
+        )
+        turns = Mock(post=AsyncMock(return_value=({"status": "completed"}, 202)))
+        scheduler = Scheduler(
+            self.store,
+            ScheduledExecution(self.store, sessions, turns, Mock(), ToolchainReadiness()),
+        )
+
+        with self.assertLogs("service.scheduling.service", level="ERROR"):
+            await scheduler.perform(self.store.claim("project", "paper", now=task["next_at"]))
+        turns.post.assert_not_awaited()
+        missing.touch()
+        await scheduler.perform(self.store.claim("project", "paper", owner="owner"))
+        turns.post.assert_awaited_once()
+        rows = self.store.history("project", "owner", "paper", None, None, 10)
+        self.assertEqual(len(rows), 2)
+        failed = next(row for row in rows if row["status"] == RunState.FAILED)
+        self.assertEqual(failed["error"], "schedule_reference_unavailable")
+        self.assertEqual(failed["error_detail"], "local_file_not_found (甲资料.txt)")
+        self.assertTrue(any(row["status"] == RunState.COMPLETED for row in rows))
 
     async def test_run_requires_exact_saved_connection_even_with_another_model_available(self):
         personal = "personal-one:qwen3.8-max"
@@ -845,6 +915,13 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(history["task"])
         self.assertEqual(len(history["runs"]), 2)
         self.assertEqual(len(self.store.groups("project", "owner")), 1)
+        sessions = ("first-session", "second-session", "ordinary-session")
+        self.assertEqual(
+            self.store.starts_for_sessions("project", "owner", sessions),
+            {run["session_id"]: run["started_at"] for run in history["runs"]},
+        )
+        self.assertEqual(self.store.starts_for_sessions("project", "other", sessions), {})
+        self.assertEqual(self.store.starts_for_sessions("empty", "owner", sessions), {})
 
     def test_saved_plan_and_legacy_anchor_do_not_create_execution_entries(self):
         self.store.save("project", "task", "owner", "actor", self.schedule, None, True)
@@ -1157,7 +1234,7 @@ console.log('CROSS_LAYER_OK');
         with transaction(self.store.database("project")) as connection:
             for index in range(HISTORY_LIMIT + 5):
                 connection.execute(
-                    f"INSERT INTO {RUN_TABLE} VALUES (?,?,?,?,?,?,?,?,?)",
+                    f"INSERT INTO {RUN_TABLE} VALUES (?,?,?,?,?,?,?,?,?,NULL)",
                     (
                         f"run-{index}",
                         "one",
@@ -1194,7 +1271,7 @@ console.log('CROSS_LAYER_OK');
             ids = [f"{owner}-{index:03d}" for index in range(count)]
             with transaction(self.store.database("project")) as connection:
                 connection.executemany(
-                    f"INSERT INTO {RUN_TABLE} VALUES (?,?,?,?,?,?,?,?,?)",
+                    f"INSERT INTO {RUN_TABLE} VALUES (?,?,?,?,?,?,?,?,?,NULL)",
                     [
                         (key, "one", owner, "Task", 1, 2, RunState.COMPLETED, None, None)
                         for key in ids
@@ -1527,7 +1604,7 @@ class ExecutionContract(unittest.IsolatedAsyncioTestCase):
         with self.assertLogs("service.scheduling.service", level="ERROR"):
             await scheduler.perform({"project_id": "project", "run_id": "run"})
         store.finish.assert_called_once_with(
-            "project", "run", RunState.FAILED, "schedule_execution_failed"
+            "project", "run", RunState.FAILED, "schedule_execution_failed", None
         )
 
 

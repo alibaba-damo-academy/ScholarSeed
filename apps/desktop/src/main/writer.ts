@@ -1,7 +1,8 @@
+import { realpathSync } from 'node:fs'
 import { userInfo } from 'node:os'
 import { dirname, join } from 'node:path'
 import { beginDomains, ensureDirectories, type DomainNative } from '../../native/domains.cjs'
-import { REGISTRY_DIRECTORY } from '../../native/registry.cjs'
+import { bindRegistry, downloadPoolLockName, REGISTRY_DIRECTORY } from '../../native/registry.cjs'
 import { uncertainRecordWriteCode, writeRecord, type QualifiedRecordWriter } from './journal.ts'
 
 export interface DirectoryWriter {
@@ -19,6 +20,17 @@ export interface RecordWriter extends DirectoryMaintenance, QualifiedRecordWrite
   withRecordLock(name: string, operation: () => void): void
 }
 
+export interface FileHandoff extends DirectoryWriter {
+  copy(name: string, maxBytes: number): void
+}
+
+export interface DownloadPoolOwner extends DirectoryWriter {
+  readonly root: string
+  check(): void
+}
+
+const retainedPoolOwners = new Set<DownloadPoolOwner>()
+
 // An uncertain release must not become a fresh writer capability. Keep the
 // remaining native owners reachable and reject later admissions until exit.
 const retained: unknown[] = []
@@ -33,19 +45,18 @@ export function retainUncertainDirectoryOwnership(...owners: unknown[]): void {
   uncertain = true
 }
 
-export function acquireDirectoryWriter(
+function acquireWriter(
   native: DomainNative,
   coordinator: string,
-  root: string,
-  maintenance = false
-): RecordWriter {
-  if (uncertain) throw new Error('Desktop directory ownership requires process exit')
+  roots: string[],
+  { maintenance = false, create = false, holdAdmission = false } = {}
+) {
+  assertDirectoryOwnership()
   const coordinate = native.pin(coordinator, true)
   try {
     native.release(coordinate)
   } catch (error) {
-    retained.push(coordinate)
-    uncertain = true
+    retainUncertainDirectoryOwnership(coordinate)
     throw error
   }
   // Creation holds the existing parent's namespace qualification. In native
@@ -53,13 +64,12 @@ export function acquireDirectoryWriter(
   // data-root membership; this is not a replacement for that guardian.
   let domains: ReturnType<typeof beginDomains>
   try {
-    ensureDirectories(native, coordinator, [root])
-    domains = beginDomains(native, coordinator, [root], maintenance)
+    if (create) ensureDirectories(native, coordinator, roots)
+    domains = beginDomains(native, coordinator, roots, maintenance)
   } catch (error) {
     const code = (error as { code?: string }).code
     if (code === 'ERR_DOMAIN_RELEASE' || code === 'ERR_LEASE_RELEASE') {
-      uncertain = true
-      retained.push(error)
+      retainUncertainDirectoryOwnership(error)
     }
     throw error
   }
@@ -70,14 +80,14 @@ export function acquireDirectoryWriter(
     try {
       domains.close()
     } catch (error) {
-      retained.push(domains)
-      uncertain = true
+      retainUncertainDirectoryOwnership(domains)
       throw error
     }
   }
   try {
     domains.occupy()
-    if (!maintenance) domains.admit()
+    if (holdAdmission) domains.verifyReadBarriers()
+    else if (!maintenance) domains.admit()
   } catch (error) {
     try {
       close()
@@ -86,6 +96,23 @@ export function acquireDirectoryWriter(
     }
     throw error
   }
+  const retain = (...handles: unknown[]) => {
+    closed = true
+    retainUncertainDirectoryOwnership(...handles)
+  }
+  return { domains, close, isClosed: () => closed, retain }
+}
+
+export function acquireDirectoryWriter(
+  native: DomainNative,
+  coordinator: string,
+  root: string,
+  maintenance = false
+): RecordWriter {
+  const { domains, close, isClosed, retain } = acquireWriter(native, coordinator, [root], {
+    maintenance,
+    create: true,
+  })
   return {
     close,
     clearCache: (aliases) => domains.clearCache(root, aliases),
@@ -93,7 +120,7 @@ export function acquireDirectoryWriter(
     create: (name, bytes) => domains.create(root, name, bytes),
     replace: (name, bytes) => domains.replace(root, name, bytes),
     withRecordLock(name, operation) {
-      if (closed || maintenance) throw new Error('Record lock requires an admitted writer')
+      if (isClosed() || maintenance) throw new Error('Record lock requires an admitted writer')
       const pin = native.pin(root, false)
       let lock: unknown
       try {
@@ -101,25 +128,23 @@ export function acquireDirectoryWriter(
         operation()
       } catch (error) {
         if (uncertainRecordWriteCode(error)) {
-          closed = true
-          retainUncertainDirectoryOwnership(lock, pin, domains)
+          retain(lock, pin, domains)
         }
         throw error
       } finally {
-        if (!closed) {
+        if (!isClosed()) {
           try {
             if (lock !== undefined) native.release(lock)
             native.release(pin)
           } catch (error) {
-            closed = true
-            retainUncertainDirectoryOwnership(lock, pin, domains)
+            retain(lock, pin, domains)
             throw error
           }
         }
       }
     },
     consume(name, bytes, device, inode) {
-      if (closed || !maintenance || !native.consumeAt)
+      if (isClosed() || !maintenance || !native.consumeAt)
         throw new Error('Record consumption requires directory maintenance')
       domains.checkWritable()
       const pin = native.pin(root, false)
@@ -131,17 +156,15 @@ export function acquireDirectoryWriter(
             (error as NodeJS.ErrnoException).code ?? ''
           )
         ) {
-          closed = true
-          retainUncertainDirectoryOwnership(pin, domains)
+          retain(pin, domains)
         }
         throw error
       } finally {
-        if (!closed) {
+        if (!isClosed()) {
           try {
             native.release(pin)
           } catch (error) {
-            closed = true
-            retainUncertainDirectoryOwnership(pin, domains)
+            retain(pin, domains)
             throw error
           }
         }
@@ -180,5 +203,102 @@ export function desktopDirectoryMaintenance(root: string): RecordWriter {
     join(userInfo().homedir, REGISTRY_DIRECTORY),
     root,
     true
+  )
+}
+
+export function acquireDownloadPool(
+  native: DomainNative,
+  coordinator: string,
+  root: string
+): DownloadPoolOwner {
+  const qualified = acquireWriter(native, coordinator, [root], {
+    create: true,
+    holdAdmission: true,
+  })
+  let pin: unknown
+  let lock: unknown
+  let registry = native
+  let closed = false
+  const close = () => {
+    if (closed) return
+    closed = true
+    try {
+      qualified.close()
+      if (lock !== undefined) registry.release(lock)
+      if (pin !== undefined) native.release(pin)
+    } catch (error) {
+      retainUncertainDirectoryOwnership(qualified, pin, lock, error)
+      throw error
+    }
+  }
+  try {
+    const canonical = realpathSync.native(root)
+    pin = native.pin(coordinator, false)
+    registry = bindRegistry(native, coordinator, pin)
+    lock = registry.acquireAt(pin, downloadPoolLockName(canonical), true)
+    const check = () => {
+      if (closed) throw new Error('Download pool ownership has ended')
+      assertDirectoryOwnership()
+      qualified.domains.check()
+    }
+    check()
+    const owner = {
+      root: canonical,
+      check,
+      close() {
+        close()
+        retainedPoolOwners.delete(owner)
+      },
+    }
+    retainedPoolOwners.add(owner)
+    return owner
+  } catch (error) {
+    if (
+      ['ERR_LEASE_RELEASE', 'ERR_DOMAIN_RELEASE', 'ERR_LEASE_SYNC'].includes(
+        (error as NodeJS.ErrnoException).code ?? ''
+      )
+    )
+      retainUncertainDirectoryOwnership(qualified, pin, lock, error)
+    else {
+      try {
+        close()
+      } catch (releaseError) {
+        throw new AggregateError(
+          [error, releaseError],
+          'Download pool admission and cleanup failed'
+        )
+      }
+    }
+    throw error
+  }
+}
+
+export function desktopDownloadPool(root: string): DownloadPoolOwner {
+  return acquireDownloadPool(
+    desktopDirectoryNative(),
+    join(userInfo().homedir, REGISTRY_DIRECTORY),
+    root
+  )
+}
+
+/** Both roots must be existing, distinct private directories. Never creates a root. */
+export function acquireFileHandoff(
+  native: DomainNative,
+  coordinator: string,
+  source: string,
+  destination: string
+): FileHandoff {
+  if (source === destination) throw new Error('File handoff requires distinct roots')
+  if (typeof native.copyAt !== 'function') throw new Error('Native file handoff is unsupported')
+  const { domains, close } = acquireWriter(native, coordinator, [source, destination])
+  return { close, copy: (name, maxBytes) => domains.copy(source, destination, name, maxBytes) }
+}
+
+export function desktopFileHandoff(source: string, destination: string): FileHandoff {
+  return acquireFileHandoff(
+    desktopDirectoryNative(),
+    join(userInfo().homedir, REGISTRY_DIRECTORY),
+    source,
+    destination
   )
 }

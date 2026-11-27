@@ -5,6 +5,8 @@
   "required": ["schema_version", "run_id", "search_round", "manifest_sha256", "papers"],
   "properties": {
     "schema_version": {"const": "1.0"},
+    "evidence_mode": {"const": "structured"},
+    "language": {"enum": ["en", "zh"]},
     "run_id": {"type": "string", "minLength": 1},
     "search_round": {"type": "integer", "minimum": 1},
     "manifest_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
@@ -17,14 +19,138 @@
           "paper_id": {"type": "string", "minLength": 1},
           "file_path": {"type": ["string", "null"]},
           "storage": {"enum": ["managed", "run", null]},
+          "ref": {"type": ["string", "null"], "pattern": "^paper:.+$"},
           "revision": {"type": ["string", "null"]},
           "status": {"enum": ["readable", "unreadable"]},
           "reason": {"type": ["string", "null"]}
         },
-        "allOf": [{"if": {"properties": {"status": {"const": "unreadable"}}},
-                   "then": {"properties": {"reason": {"type": "string", "minLength": 1}}}},
-                  {"if": {"properties": {"status": {"const": "readable"}}},
-                   "then": {"properties": {"file_path": {"type": "string", "minLength": 1}}}}]
+        "if": {"properties": {"status": {"const": "unreadable"}}},
+        "then": {"properties": {"reason": {"type": "string", "minLength": 1}}}
+      }
+    }
+  },
+  "if": {"required": ["evidence_mode"]},
+  "then": {
+    "required": ["language"],
+    "properties": {
+      "papers": {
+        "items": {
+          "required": ["title", "revision", "coverage", "l1_status", "evidence"],
+          "properties": {"revision": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}},
+          "allOf": [{"$ref": "#/$defs/structured_fields"}, {
+            "if": {"required": ["storage"], "properties": {"storage": {"const": "managed"}}},
+            "then": {"required": ["ref"], "properties": {"ref": {"type": "string"}, "file_path": {"type": "null"}}},
+            "else": {"$ref": "#/$defs/readable_file"}
+          }],
+          "if": {"properties": {"status": {"const": "readable"}}},
+          "then": {"properties": {"coverage": {"const": "selected_excerpts"}, "evidence": {"minItems": 1}}},
+          "else": {"properties": {"coverage": {"const": "none"}, "evidence": {"maxItems": 0}}}
+        }
+      }
+    }
+  },
+  "else": {"properties": {"papers": {"items": {"$ref": "#/$defs/readable_file"}}}},
+  "$defs": {
+    "structured_fields": {
+      "properties": {
+        "title": {"type": "string", "minLength": 1},
+        "coverage": {"enum": ["none", "selected_excerpts"]},
+        "l1_status": {"enum": ["ready", "fallback"], "description": "Fallback is accepted only for older, unversioned structured excerpts; the L1 generator requires a ready asset."},
+        "evidence_version": {"const": "l1-context-v1", "description": "Present on source-anchored L1 evidence. Earlier structured outcomes contain unanchored excerpts and remain readable."},
+        "parse_coverage": {
+          "type": "object",
+          "required": ["total_pages", "unavailable_pages", "complete"],
+          "properties": {
+            "total_pages": {"type": ["integer", "null"], "minimum": 0},
+            "unavailable_pages": {"type": ["array", "null"], "items": {"type": "integer", "minimum": 1}},
+            "complete": {"type": ["boolean", "null"]}
+          }
+        },
+        "selection": {"$ref": "#/$defs/selection"},
+        "l1_fields": {"type": "array", "items": {"$ref": "#/$defs/note"}},
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["text", "pages", "truncated", "l1_mapped"],
+            "properties": {
+              "text": {"type": "string", "minLength": 1},
+              "pages": {"type": "array", "minItems": 1, "items": {"type": "integer", "minimum": 1}},
+              "truncated": {"type": "boolean"},
+              "l1_mapped": {"type": "boolean"}
+            },
+            "if": {"required": ["evidence_id"]},
+            "then": {"$ref": "#/$defs/contextual_evidence"}
+          }
+        }
+      },
+      "if": {"required": ["evidence_version"]},
+      "then": {
+        "required": ["l1_fields", "selection"],
+        "properties": {"l1_status": {"const": "ready"}, "evidence": {"items": {"$ref": "#/$defs/contextual_evidence"}}}
+      }
+    },
+    "readable_file": {
+      "if": {"properties": {"status": {"const": "readable"}}},
+      "then": {"properties": {"file_path": {"type": "string", "minLength": 1}}}
+    },
+    "selection": {
+      "type": "object",
+      "required": ["mode", "semantic_verification", "truncated", "omissions"],
+      "properties": {
+        "mode": {"const": "l1_mapped_first"},
+        "semantic_verification": {"const": false},
+        "truncated": {"type": "boolean"},
+        "omissions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["reason"],
+            "anyOf": [{"required": ["source_id"]}, {"required": ["path"]}],
+            "properties": {
+              "source_id": {"type": "string"},
+              "path": {"type": "string"},
+              "reason": {"type": "string"}
+            }
+          }
+        }
+      }
+    },
+    "note": {
+      "type": "object",
+      "required": ["group", "path", "value", "evidence_ids", "unresolved_source_ids"],
+      "properties": {
+        "group": {"enum": ["overview", "method", "results", "limitations"]},
+        "path": {"type": "string", "minLength": 1},
+        "value": {},
+        "evidence_ids": {"type": "array", "items": {"type": "string", "pattern": "^e_[0-9a-f]{24}$"}},
+        "unresolved_source_ids": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "contextual_evidence": {
+      "type": "object",
+      "required": ["evidence_id", "source_id", "attribution", "section_hint", "context"],
+      "properties": {
+        "evidence_id": {"type": "string", "pattern": "^e_[0-9a-f]{24}$"},
+        "source_id": {"type": "string", "minLength": 1},
+        "kind": {"type": "string"},
+        "attribution": {"enum": ["own_work", "related_work", "unresolved"]},
+        "attribution_basis": {"const": "source_cues_only_not_semantic_verification"},
+        "section_hint": {"type": "string"},
+        "context": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["source_id", "text", "pages", "relation", "truncated"],
+            "properties": {
+              "source_id": {"type": "string"},
+              "text": {"type": "string", "minLength": 1},
+              "pages": {"type": "array", "minItems": 1, "items": {"type": "integer", "minimum": 1}},
+              "relation": {"enum": ["before", "after"]},
+              "truncated": {"type": "boolean"}
+            }
+          }
+        }
       }
     }
   }

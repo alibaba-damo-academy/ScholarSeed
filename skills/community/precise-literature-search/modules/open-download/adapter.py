@@ -13,7 +13,6 @@ import sys
 from pathlib import Path
 from typing import Any
 
-
 SKILL_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SKILL_DIR / "scripts"))
 
@@ -26,9 +25,8 @@ from acquire_result import (  # noqa: E402
 )
 from download_access import download_access  # noqa: E402
 from io_utils import atomic_write_json, read_json, utc_now  # noqa: E402
-from post_open_gate import paper_arxiv_id  # noqa: E402
+from post_open_gate import paper_arxiv_id, verified_manifest_download  # noqa: E402
 from progress import update_progress  # noqa: E402
-
 
 MANAGED_STORAGE = "managed"
 PDF_CONTENT_TYPE = "application/pdf"
@@ -87,7 +85,13 @@ def entry_for(
     if paper is None:
         return "failed", "Selected paper ID was not present in metadata.", None, None, ""
     if not route_selected:
-        return "skipped", "The managed acquisition route was not selected by the user.", None, None, ""
+        return (
+            "skipped",
+            "The managed acquisition route was not selected by the user.",
+            None,
+            None,
+            "",
+        )
     if paper_id in acquired:
         record = acquired[paper_id]
         return (
@@ -165,6 +169,11 @@ def build_manifest(
                 "message": message,
             }
         )
+        if status == "downloaded" and not verified_manifest_download(results[-1], run_dir):
+            raise AcquireResultError(
+                f"Invalid managed ref or revision for {paper_id}; repeat the authorized "
+                "literature/acquire call and save the response verbatim"
+            )
         emit(f"[DOWNLOAD STATUS] managed {index}/{len(selected)} {title}: {status}")
         update_progress(
             run_dir,
@@ -177,7 +186,7 @@ def build_manifest(
         )
 
     warnings = [
-        "Full texts are held in product managed storage; the run directory keeps no PDF copies.",
+        "Full texts are held in product managed storage; the run keeps their references, not PDF copies.",
         "serve acquires by arXiv id or DOI; only papers it reported as failed may reach paper-dl.",
         "Entries come from the host-relayed bridge response; serve re-verifies them at delivery.",
     ]
@@ -187,8 +196,7 @@ def build_manifest(
             f"{failed_count} selected paper(s) could not be acquired; inspect per-paper messages."
         )
     not_acquired = sum(
-        item["status"] == "skipped" and item["message"] == NOT_ACQUIRED_MESSAGE
-        for item in results
+        item["status"] == "skipped" and item["message"] == NOT_ACQUIRED_MESSAGE for item in results
     )
     if not_acquired:
         warnings.append(

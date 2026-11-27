@@ -35,6 +35,7 @@ from service.literature.service.acquire import AcquirePaper, acquire_fulltexts  
 from service.literature.service.fulltexts import ManagedFulltexts  # noqa: E402
 from service.literature.service.receipt import issue_receipt  # noqa: E402
 from service.literature.service.result import (  # noqa: E402
+    STRUCTURED_READING_OUTCOME,
     AuthorizedFulltext,
     prepare_final_delivery,
 )
@@ -172,10 +173,15 @@ class LiteratureBindingContract(unittest.TestCase):
         root = Path(_HOME) / self.token
         run = root / self.context.workspace
         (run / "downloads").mkdir(parents=True)
-        paths = {"final_report": "final.md", "paper_summary": "summary.md", "report": "read.md"}
+        paths = {
+            "final_report": "final_report.md",
+            "paper_summary": "summary.md",
+            "report": STRUCTURED_READING_OUTCOME,
+        }
         (run / "state.json").write_text(json.dumps({"status": "COMPLETED", "paths": paths}))
-        for name in paths.values():
+        for name in (paths["final_report"], paths["paper_summary"]):
             (run / name).write_text("# Evidence\n")
+        (run / paths["report"]).write_text(json.dumps({"evidence_mode": "structured"}))
         manifest = {
             "papers": [
                 {
@@ -184,6 +190,7 @@ class LiteratureBindingContract(unittest.TestCase):
                     "storage": "managed",
                     "ref": "paper:" + self.token,
                     "revision": initial.papers[0].revision,
+                    "file_path": None,
                 }
             ]
         }
@@ -195,7 +202,10 @@ class LiteratureBindingContract(unittest.TestCase):
                 receipt.refs, {paper.paper_id: paper.revision for paper in receipt.papers}
             ),
         )
-        self.assertEqual(len(prepared.artifacts), 3)
+        self.assertEqual(
+            [(artifact.path, artifact.role) for artifact in prepared.artifacts],
+            [(f"{self.context.workspace}/final_report.md", "final")],
+        )
 
     def test_repeated_source_reuses_binding_without_network(self) -> None:
         initial = self.acquire()

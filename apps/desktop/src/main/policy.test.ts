@@ -625,15 +625,16 @@ persistedTest('policy revision observer fires for local and external revocation'
   withHome((home) => {
     const policy = openPolicy(home)
     const other = openPolicy(home)
-    let changes = 0
-    const unsubscribe = policy.onChange(() => {
-      changes += 1
-    })
+    const changes: boolean[] = []
+    const unsubscribe = policy.onChange((enabled) => changes.push(enabled))
     policy.set('https://example.com', 'read', 'allow')
-    assert.equal(changes, 1)
+    assert.deepEqual(changes, [true])
     other.revoke('https://example.com', 'read')
     assert.equal(policy.decision('https://example.com', 'read'), 'ask')
-    assert.equal(changes, 2)
+    assert.deepEqual(changes, [true, true])
+    other.setAgentBrowserUse(false)
+    assert.equal(policy.agentUseEnabled(), false)
+    assert.deepEqual(changes, [true, true, false])
     unsubscribe()
   })
 )

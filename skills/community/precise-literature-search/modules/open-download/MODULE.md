@@ -14,7 +14,7 @@ Read a confirmed `selection.json`; interactive selection is user-confirmed, whil
 
 ## Output
 
-Write `downloads/manifest.json` with one result per selected paper, honest skips/failures, and counts. Successful entries point at product managed storage (`storage: managed`, `ref`, `revision`, `file_path: null`); this module writes no run-directory PDF copies and keeps no `downloads/arxiv-files.json` identity index. Per-paper outcomes: listed in the record's `papers` → `downloaded`, with a message naming the acquisition identifier (`arXiv:<id>` or `doi:<doi>`); listed in the record's `failures` → `failed` with serve's code and reason; never mentioned in the record → terminal `skipped` ("The product did not acquire this paper: it is outside the granted subset, or it has no arXiv/DOI identifier serve can fetch. This is terminal — it is never routed to a downloader and no full text is claimed for it."); selected ID missing from metadata → `failed`; this route not selected by the user (`download_open` not true) → `skipped`. There is no "skipped because non-arXiv" class and this release produces no `not_attempted`. A failure for one paper does not prevent later papers from being recorded.
+Write `downloads/manifest.json` with one result per selected paper, honest skips/failures, and counts. Successful entries point at product managed storage (`storage: managed`, `ref`, `revision`, and a null `file_path`); Serve alone verifies the stored PDF bytes. Per-paper outcomes: listed in the record's `papers` → `downloaded`, with a message naming the acquisition identifier (`arXiv:<id>` or `doi:<doi>`); listed in the record's `failures` → `failed` with serve's code and reason; never mentioned in the record → terminal `skipped` ("The product did not acquire this paper: it is outside the granted subset, or it has no arXiv/DOI identifier serve can fetch. This is terminal — it is never routed to a downloader and no full text is claimed for it."); selected ID missing from metadata → `failed`; this route not selected by the user (`download_open` not true) → `skipped`. There is no "skipped because non-arXiv" class and this release produces no `not_attempted`. A failure for one paper does not prevent later papers from being recorded.
 
 User-visible progress events call this the managed acquisition batch (`[DOWNLOAD STATUS] managed …`); consolidated user-facing summaries keep the arXiv/non-arXiv labelling required by `references/workflow.md`. Outcomes come from the relayed record, never from the metadata OA flag.
 
@@ -36,7 +36,11 @@ Exit nonzero for missing confirmation, unsafe metadata paths, malformed top-leve
 
 ## Authorization and scope
 
-Full text reaches this module only as serve's relayed acquisition record, so every byte it records was fetched by serve under the user's full-text authorization for this turn, limited to the serve-derived `granted_refs` subset. The record is input, not proof: serve re-verifies every managed entry against its own managed-object map and the authorized subset at the delivery checkpoint (`checkpoint=final`) and refuses delivery with `literature_result_fulltext_unverified` on any mismatch. This module does not use API tokens, browser sessions, institutional access, publisher sites, or paid-access credentials, and it never requests sandbox escalation or any elevated permission. A terminal `skipped` paper — ungranted, or without an arXiv/DOI identifier serve can fetch — is never routed to a downloader: the paid/paper-dl route recovers only granted papers serve reported as failed.
+Managed full text reaches this module as Serve's relayed record, limited to the
+authorized `granted_refs` subset. There is no run-local managed PDF copy. Serve
+matches the exact ref and revision to its object map before L1 generation and
+again before final delivery. A terminal `skipped` paper is never sent to the
+paid fallback; that route only processes granted papers Serve reported as failed.
 
 ## Acceptance checklist
 
@@ -47,7 +51,7 @@ Full text reaches this module only as serve's relayed acquisition record, so eve
 - Never produce `not_attempted`, and never route a terminal `skipped` paper to a downloader or recovery plan.
 - Keep metadata access flags out of the classification; they only inform the recorded `access_type` evidence.
 - Never fetch, download or unpack full-text bytes inside the sandbox.
-- Record `storage: managed` with the serve-returned ref and revision; keep `file_path: null` and no run-directory PDF copy.
+- Record `storage: managed` with the Serve-returned ref and revision and a null `file_path`.
 - Report serve-side failures per paper without claiming batch success.
 - Never touch paid sources or credentials.
 - Pass contract and partial-failure tests.
