@@ -387,7 +387,7 @@ import { DiagnosticLog, isRendererDiagnostic } from './logfile'
 import { AsyncFileLog } from './logging'
 import { backgroundPreparationPolicy, UpdatePreparation } from './preparation.ts'
 import { nextUpdateCheckAt, UpdateChecks } from './checks.ts'
-import { decideUpdateRecovery } from './recovery.ts'
+import { decideUpdateRecovery, macRestartFailure } from './recovery.ts'
 import {
   IMPORT_PICKER_TARGET,
   IMPORT_PICKER_CHANNEL,
@@ -935,7 +935,7 @@ const updateChecks = new UpdateChecks(async () => {
   const result = await updater.checkForUpdate(pushLog)
   if (
     result.previewRevision !== undefined &&
-    updater.isCurrentPreviewResult(result) &&
+    updater.isCurrentPreviewResult(result, pushLog) &&
     !previewPolicyChanging &&
     !updateInstallAbort &&
     !updateRestartRequested &&
@@ -1026,11 +1026,12 @@ async function changePreviewPolicy(
     target = policy.target
     updateChecks.invalidate()
     await resetPreviewCandidates(retained)
-    if (revision !== updater.previewPolicyRevision()) throw new Error('Preview selection changed')
+    if (revision !== updater.refreshPreviewPolicyRevision(pushLog))
+      throw new Error('Preview selection changed')
     if (target) {
       try {
         await updater.validateListedCandidate(target, 'selection', pushLog)
-        if (revision !== updater.previewPolicyRevision())
+        if (revision !== updater.refreshPreviewPolicyRevision(pushLog))
           throw new Error('Preview selection changed')
       } catch (error) {
         updater.writePreviewUpdatePolicy({ cancel: true }, pushLog, revision)
@@ -1052,48 +1053,72 @@ async function changePreviewPolicy(
   return updater.getPreviewUpdatePolicy(pushLog)
 }
 
-let updateConflictRecovery: Promise<void> | undefined
+interface UpdateConflictRecovery {
+  confirmedOwner?: LatestVersionMeta | null
+  done: Promise<void>
+}
+let updateConflictRecovery: UpdateConflictRecovery | undefined
 
 /** Called only after the installation attempt has released its native/maintenance locks. */
 function recoverUpdateConflict(confirmedOwner?: LatestVersionMeta): Promise<void> {
-  updateConflictRecovery ??= reconcileUpdateConflict(confirmedOwner)
-    .catch((error) => {
-      pushLog(
-        `[update] conflict recovery failed: ${JSON.stringify(redactDiagnosticError(error))}\n`
-      )
-      publishUpdateSnapshot({
-        phase: 'failed',
-        currentVersion: app.getVersion(),
-        errorOrigin: 'install',
-        errorFallback: 'activation_recovery_required',
-      })
-    })
-    .finally(() => {
-      updateConflictRecovery = undefined
-    })
-  return updateConflictRecovery
+  if (updateConflictRecovery) {
+    const prior = updateConflictRecovery.confirmedOwner
+    if (confirmedOwner && prior !== null) {
+      // Conflicting reports require a fresh native observation after the worker drains.
+      updateConflictRecovery.confirmedOwner =
+        prior && !samePreviewArtifact(prior, confirmedOwner) ? null : confirmedOwner
+    }
+    return updateConflictRecovery.done
+  }
+  // Register the shared completion before synchronously fencing stale checks and publications.
+  let complete!: (result: Promise<void>) => void
+  const recovery: UpdateConflictRecovery = {
+    confirmedOwner,
+    done: new Promise<void>((resolve) => {
+      complete = resolve
+    }),
+  }
+  updateConflictRecovery = recovery
+  complete(reconcileUpdateConflict(recovery))
+  return recovery.done
 }
 
-async function reconcileUpdateConflict(confirmedOwner?: LatestVersionMeta): Promise<void> {
-  updateChecks.invalidate()
-  const committed = updater.macHandoffCommitted()
-  const owner =
-    confirmedOwner ?? (committed ? updater.readRetainedMacPreparation()?.meta : undefined)
-  let recoveryOwner: 'retained' | 'released' | null = 'released'
-  if (owner) recoveryOwner = 'retained'
-  else if (committed) recoveryOwner = null
-  const decision = decideUpdateRecovery({ owner: recoveryOwner, successorEligibility: 'rejected' })
-  publishUpdateSnapshot({
-    phase: 'failed',
-    currentVersion: app.getVersion(),
-    errorOrigin: decision.action === 'check' ? 'check' : 'install',
-    errorFallback: decision.errorFallback,
-  })
-  await updatePreparation.reset()
-  windowsPrepared = null
-  latestUpdateCandidate = null
-  lastPreparationDeferral = null
-  if (decision.action === 'check') {
+async function reconcileUpdateConflict(recovery: UpdateConflictRecovery): Promise<void> {
+  try {
+    updateChecks.invalidate()
+    publishUpdateSnapshot({
+      phase: 'failed',
+      currentVersion: app.getVersion(),
+      errorOrigin: 'install',
+      errorFallback: 'activation_pending',
+    })
+    await updatePreparation.reset()
+    windowsPrepared = null
+    latestUpdateCandidate = null
+    lastPreparationDeferral = null
+    const committed = updater.macHandoffCommitted()
+    let recoveryOwner: 'retained' | 'released' | null = 'released'
+    let owner: LatestVersionMeta | undefined
+    if (committed) {
+      const confirmed = recovery.confirmedOwner
+      if (confirmed) {
+        const readiness = updater.macRestartReadiness(confirmed)
+        if (readiness === 'ready' || readiness === 'ineligible') owner = confirmed
+      }
+      owner ??= updater.readRetainedMacPreparation()?.meta
+      recoveryOwner = owner ? 'retained' : null
+    }
+    const decision = decideUpdateRecovery({
+      owner: recoveryOwner,
+      successorEligibility: 'rejected',
+    })
+    publishUpdateSnapshot({
+      phase: 'failed',
+      currentVersion: app.getVersion(),
+      errorOrigin: decision.action === 'check' ? 'check' : 'install',
+      errorFallback: decision.errorFallback,
+    })
+    if (decision.action !== 'check') return
     // A rejected successor must not take away an independently installable previous release.
     if (
       owner &&
@@ -1109,6 +1134,16 @@ async function reconcileUpdateConflict(confirmedOwner?: LatestVersionMeta): Prom
       })
     }
     runBackgroundUpdateCheck()
+  } catch (error) {
+    pushLog(`[update] conflict recovery failed: ${JSON.stringify(redactDiagnosticError(error))}\n`)
+    publishUpdateSnapshot({
+      phase: 'failed',
+      currentVersion: app.getVersion(),
+      errorOrigin: 'install',
+      errorFallback: 'activation_recovery_required',
+    })
+  } finally {
+    updateConflictRecovery = undefined
   }
 }
 
@@ -1141,7 +1176,7 @@ function publishUpdateCheckResult(result: UpdateCheckResult): UpdateSnapshot {
   if (
     previewPolicyChanging ||
     !updateChecks.isCurrent(result) ||
-    !updater.isCurrentPreviewResult(result)
+    !updater.isCurrentPreviewResult(result, pushLog)
   )
     return currentUpdateSnapshot()
   if (!desktopWorkbenchReady()) {
@@ -3487,7 +3522,10 @@ async function checkMacRestartReadiness(
     await recoverUpdateConflict(candidate)
     return
   }
-  const retryProbe = status === 'probe-unavailable' && !macShutdownReady
+  const errorFallback = macRestartFailure(status, {
+    committed: updater.macHandoffCommitted(),
+    shutdown: macShutdownReady,
+  })
   publishUpdateSnapshot({
     ...snapshot,
     phase: 'failed',
@@ -3495,18 +3533,12 @@ async function checkMacRestartReadiness(
     percent: undefined,
     error: undefined,
     installStage: undefined,
-    errorFallback: retryProbe
-      ? 'preparation_probe_unavailable'
-      : updater.macHandoffCommitted()
-        ? macShutdownReady && status !== 'ineligible'
-          ? 'activation_recovery_required'
-          : 'preparation_restart_required'
-        : 'preparation_failed',
+    errorFallback,
     errorOrigin: macShutdownReady ? 'install' : 'preparation',
     readyOrigin: undefined,
     installation: undefined,
   })
-  if (retryProbe) armBackgroundUpdateCheck()
+  if (errorFallback === 'preparation_probe_unavailable') armBackgroundUpdateCheck()
 }
 
 async function finishMacUpdateHandoff(candidate: LatestVersionMeta): Promise<StartUpdateResult> {
@@ -4721,14 +4753,16 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
         installStage: undefined,
         installation: undefined,
       })
-    const policyRevision = updater.previewPolicyRevision()
+    let policyRevision: number | undefined
     try {
+      if (updater.previewUpdatesEnabled(pushLog))
+        policyRevision = updater.refreshPreviewPolicyRevision(pushLog)
       const result = await updateChecks.run()
       return publishUpdateCheckResult(result)
     } catch (error) {
       if (
         previewPolicyChanging ||
-        policyRevision !== updater.previewPolicyRevision() ||
+        (policyRevision !== undefined && policyRevision !== updater.previewPolicyRevision()) ||
         updateInstallAbort ||
         updateRestartRequested ||
         currentUpdateSnapshot().errorOrigin === 'install' ||
@@ -6053,7 +6087,7 @@ function runBackgroundUpdateCheck(): void {
             !preparationPolicy &&
             result.has_update &&
             updateChecks.isCurrent(result) &&
-            updater.isCurrentPreviewResult(result) &&
+            updater.isCurrentPreviewResult(result, pushLog) &&
             result.latest?.id === updatePreparation.candidate?.id &&
             loadRendererPreferences().autoDownloadUpdates
           )

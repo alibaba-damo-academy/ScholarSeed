@@ -205,6 +205,7 @@ async function harness(platform: 'win32' | 'darwin' = 'win32') {
         announcedKey = key
       },
       isCurrentPreviewResult: () => true,
+      previewUpdatesEnabled: () => false,
       previewPolicyRevision: () => 0,
       macHandoffCommitted: () => false,
       macPreparationRecoveryPending: () => false,
@@ -238,6 +239,25 @@ async function harness(platform: 'win32' | 'darwin' = 'win32') {
     timers,
   }
 }
+
+test('a manual preview check reports an unreadable policy without retrying the failed read', async () => {
+  const h = await harness()
+  h.context.updateSnapshot = { phase: 'idle', currentVersion: first.version }
+  let attempts = 0
+  Object.assign(h.context.updater, {
+    ActivationCandidateChanged,
+    previewUpdatesEnabled: () => true,
+    refreshPreviewPolicyRevision: () => {
+      attempts++
+      throw new Error('policy unavailable')
+    },
+  })
+  await h.invoke('check')
+  assert.equal(attempts, 1)
+  assert.equal(h.snapshot().phase, 'failed')
+  assert.equal(h.snapshot().errorOrigin, 'check')
+  assert.match(h.snapshot().error ?? '', /policy unavailable/)
+})
 
 test('periodic checks stay armed for failed preparation but stop after installation handoff', async () => {
   const h = await harness('darwin')

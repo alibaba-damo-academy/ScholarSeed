@@ -14,7 +14,7 @@ import { redactDiagnosticError } from './redaction.ts'
 import { retryUpdate, transientUpdateFailure, UpdateTransportError } from './retry.ts'
 import { capturePreparedDirectory, squirrelPreparedDevice } from './squirrel.ts'
 import { preparedIdentity } from './prepared.ts'
-import { decideUpdateRecovery } from './recovery.ts'
+import { decideUpdateRecovery, macRestartFailure } from './recovery.ts'
 import { samePreviewArtifact } from './preview.ts'
 import { InstallationProgress } from './installation.ts'
 import { updaterFunctions } from './previewcache.fixture.ts'
@@ -148,6 +148,7 @@ test('macOS restart rechecks a retained candidate without claiming a changed or 
       pushLog() {},
       updateHandoffBlocked,
       decideUpdateRecovery,
+      macRestartFailure,
       macShutdownReady: outcome === 'shutdown',
       macMaintenanceUncertain: false,
       updateInstallAbort: null,
@@ -355,6 +356,7 @@ for (const outcome of [
     })
     const worker = runInNewContext(preparationWorker, {
       decideUpdateRecovery,
+      macRestartFailure,
       samePreviewArtifact,
       redactDiagnosticError,
       app: { getVersion: () => '0.2.0' },
@@ -542,6 +544,7 @@ for (const outcome of [
     let nativeSignal: AbortSignal | undefined
     const context = {
       decideUpdateRecovery,
+      macRestartFailure,
       samePreviewArtifact,
       MACOS_PLATFORM: 'darwin',
       WINDOWS_PLATFORM: 'win32',
@@ -576,6 +579,7 @@ for (const outcome of [
         resolveDesktopConfig: () => ({ buildNumber: '202610120900' }),
         validatePreviewCandidate: async () => {},
         macHandoffReady: () => true,
+        macHandoffCommitted: () => true,
         isUpdateRejected: (release: LatestVersionMeta) =>
           replacesRejected && samePreviewArtifact(release, first),
         updateCandidateEligible: eligible,
@@ -777,6 +781,7 @@ for (const windows of [false, true]) {
       const window = { webContents: { session: { cookies: { flushStore: async () => {} } } } }
       const context = {
         macShutdownReady: false,
+        macRestartFailure,
         previewPolicyChanging: false,
         updateChecks: { isCurrent: () => true },
         updateHandoffBlocked,
@@ -1464,6 +1469,7 @@ for (const failure of [
       completeUpdateLaunch: false,
       armBackgroundUpdateCheck: () => events.push('arm-probe'),
       decideUpdateRecovery,
+      macRestartFailure,
       samePreviewArtifact,
       updateChecks: { invalidate: () => events.push('invalidate-check') },
       runBackgroundUpdateCheck: () => events.push('fresh-check'),
@@ -1669,6 +1675,7 @@ for (const failure of [
           ActivationPolicyChanged,
           macHandoffReady: () => true,
           preparedIdentity,
+          macRestartFailure,
           retryUpdate,
           transientUpdateFailure,
           commitWithActivation,

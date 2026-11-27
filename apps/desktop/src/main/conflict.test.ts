@@ -713,19 +713,9 @@ for (const outcome of [
     assert.equal(authorizations, ['replacement', 'withdrawn'].includes(outcome) ? 0 : 1)
   })
 
-test('concurrent conflict recoveries share a reset and block rechecking until the preparation releases its claim', async () => {
-  const prepared: string[] = []
-  const preparation = new UpdatePreparation(async ({ candidate }) => {
-    prepared.push(candidate.id)
-    return true
-  })
-  preparation.offer(candidate)
-  await preparation.settled()
-  assert.equal(preparation.claim(candidate), true)
-  let snapshot: UpdateSnapshot = { phase: 'ready', candidate, currentVersion: '0.2.0' }
-  let checks = 0
-  let invalidations = 0
-  const logs: string[] = []
+function conflictRecovery(
+  context: Record<string, unknown>
+): (owner?: LatestVersionMeta) => Promise<void> {
   const index = ts.createSourceFile(
     'index.ts',
     readFileSync(new URL('./index.ts', import.meta.url), 'utf8'),
@@ -739,9 +729,31 @@ test('concurrent conflict recoveries share a reset and block rechecking until th
     )
     .map((node) => node.getText(index))
     .join('\n')
+  return runInNewContext(
+    ts.transpileModule(recovery, { compilerOptions: { target: ts.ScriptTarget.ES2022 } })
+      .outputText + '\nrecoverUpdateConflict',
+    Object.assign(context, {
+      updateConflictRecovery: undefined,
+      decideUpdateRecovery,
+      samePreviewArtifact,
+    })
+  )
+}
+
+test('concurrent conflict recoveries share a reset and block rechecking until the preparation releases its claim', async () => {
+  const prepared: string[] = []
+  const preparation = new UpdatePreparation(async ({ candidate }) => {
+    prepared.push(candidate.id)
+    return true
+  })
+  preparation.offer(candidate)
+  await preparation.settled()
+  assert.equal(preparation.claim(candidate), true)
+  let snapshot: UpdateSnapshot = { phase: 'ready', candidate, currentVersion: '0.2.0' }
+  let checks = 0
+  let invalidations = 0
+  const logs: string[] = []
   const context = {
-    updateConflictRecovery: undefined,
-    decideUpdateRecovery,
     updateChecks: { invalidate: () => invalidations++ },
     redactDiagnosticError,
     pushLog: (line: string) => logs.push(line),
@@ -762,13 +774,7 @@ test('concurrent conflict recoveries share a reset and block rechecking until th
       assert.equal(preparation.latest, null)
     },
   }
-  runInNewContext(
-    ts.transpileModule(recovery, {
-      compilerOptions: { target: ts.ScriptTarget.ES2022 },
-    }).outputText,
-    context
-  )
-  const recover: () => Promise<void> = runInNewContext('recoverUpdateConflict', context)
+  const recover = conflictRecovery(context)
   const blocked = recover()
   assert.equal(recover(), blocked)
   await blocked
@@ -792,6 +798,84 @@ test('concurrent conflict recoveries share a reset and block rechecking until th
   preparation.offer({ ...candidate, id: 'available', build_number: '202610201636' })
   await preparation.settled()
   assert.deepEqual(prepared, [candidate.id, 'available'])
+})
+
+test('conflict recovery uses owner evidence supplied while preparation drains', async () => {
+  for (const evidence of [
+    'confirmed',
+    'unvalidated',
+    'ineligible',
+    'missing',
+    'conflicting',
+    'replaced',
+    'lost',
+    'released',
+  ] as const) {
+    let finish!: () => void
+    const reset = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    const snapshots: UpdateSnapshot[] = []
+    const adopted: LatestVersionMeta[] = []
+    let checks = 0
+    let invalidations = 0
+    let resets = 0
+    const replacement = { ...candidate, sha512: 'b'.repeat(128) }
+    const recover = conflictRecovery({
+      updateChecks: { invalidate: () => invalidations++ },
+      updatePreparation: {
+        reset() {
+          resets++
+          return reset
+        },
+        adopt: (owner: LatestVersionMeta) => adopted.push(owner),
+      },
+      app: { getVersion: () => '0.2.0' },
+      updater: {
+        macHandoffCommitted: () => evidence !== 'released',
+        macRestartReadiness: () => {
+          if (evidence === 'replaced' || evidence === 'lost') return 'invalid'
+          return evidence === 'ineligible' ? 'ineligible' : 'ready'
+        },
+        readRetainedMacPreparation: () => (evidence === 'replaced' ? { meta: replacement } : null),
+        macPreparationReady: () => evidence !== 'ineligible',
+        previewCandidateValidated: () => evidence !== 'unvalidated',
+      },
+      pushLog: () => {},
+      redactDiagnosticError,
+      publishUpdateSnapshot: (next: UpdateSnapshot) => snapshots.push(next),
+      runBackgroundUpdateCheck: () => {
+        checks++
+      },
+      windowsPrepared: null,
+      latestUpdateCandidate: null,
+      lastPreparationDeferral: null,
+    })
+    const recovery = recover()
+    assert.equal(invalidations, 1)
+    assert.equal(resets, 1)
+    assert.equal(checks, 0)
+    assert.equal(snapshots.at(-1)?.errorFallback, 'activation_pending')
+    if (evidence !== 'missing') assert.equal(recover(candidate), recovery)
+    if (evidence === 'conflicting' || evidence === 'released')
+      assert.equal(recover(replacement), recovery)
+    assert.equal(recover(), recovery)
+    finish()
+    await recovery
+    assert.equal(resets, 1)
+    const blocked = ['missing', 'conflicting', 'lost'].includes(evidence)
+    assert.equal(checks, blocked ? 0 : 1)
+    const expected =
+      evidence === 'confirmed' ? candidate : evidence === 'replaced' ? replacement : undefined
+    assert.deepEqual(adopted, expected ? [expected] : [])
+    const snapshot = snapshots.at(-1)
+    if (expected) assert.equal(snapshot?.candidate, expected)
+    else
+      assert.equal(
+        snapshot?.errorFallback,
+        blocked ? 'activation_recovery_required' : 'activation_candidate_changed'
+      )
+  }
 })
 
 test('a failed cold preparation cannot restore an unchecked disk candidate', () => {

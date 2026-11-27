@@ -106,28 +106,51 @@ BOOL SSReadinessFileHasNoACL(int fd) {
     acl_free(acl);
     return NO;
 }
+// A failed writer may clean up only the inode it still holds.
+static void SSDiscardHeldNext(int directory, int fd) {
+    struct stat held, named;
+    if (fstat(fd, &held) == 0 && S_ISREG(held.st_mode) && held.st_uid == geteuid() &&
+        fstatat(directory, SSNextAckName, &named, AT_SYMLINK_NOFOLLOW) == 0 &&
+        S_ISREG(named.st_mode) && [SSIdentity(held) isEqual:SSIdentity(named)]) unlinkat(directory, SSNextAckName, 0);
+}
+static int SSConfigureReceiptACL(acl_t acl, filesec_t security) {
+    acl_flagset_t flags;
+    mode_t mode = 0600;
+    errno = 0;
+    if (acl_get_flagset_np(acl, &flags) != 0) return errno ?: EIO;
+    errno = 0;
+    if (acl_add_flag_np(flags, ACL_FLAG_NO_INHERIT) != 0) return errno ?: EIO;
+    errno = 0;
+    if (filesec_set_property(security, FILESEC_MODE, &mode) != 0) return errno ?: EIO;
+    errno = 0;
+    if (filesec_set_property(security, FILESEC_ACL, &acl) != 0) return errno ?: EIO;
+    return 0;
+}
 // Suppress ACL inheritance at inode creation. Clearing an ACL after open would
 // leave a window for a writer to acquire a descriptor that survives chmod.
 static int SSOpenNext(int directory, NSString *parent, BOOL protected) {
     int flags = O_WRONLY | O_CREAT | O_EXCL | O_EXLOCK | O_NONBLOCK | O_CLOEXEC;
     if (!protected) return openat(directory, SSNextAckName, flags | O_NOFOLLOW, 0600);
-    acl_t acl = acl_init(0);
-    filesec_t security = filesec_init();
-    acl_flagset_t aclFlags;
-    mode_t mode = 0600;
-    BOOL configured = acl && security && acl_get_flagset_np(acl, &aclFlags) == 0 &&
-        acl_add_flag_np(aclFlags, ACL_FLAG_NO_INHERIT) == 0 && filesec_set_property(security, FILESEC_MODE, &mode) == 0 &&
-        filesec_set_property(security, FILESEC_ACL, &acl) == 0;
     NSString *path = [parent stringByAppendingPathComponent:@(SSNextAckName)];
-    int fd = configured ? openx_np(path.fileSystemRepresentation, flags | O_NOFOLLOW_ANY, security) : -1;
-    int saved = errno;
+    errno = 0;
+    acl_t acl = acl_init(0);
+    if (!acl) { if (!errno) errno = ENOMEM; return -1; }
+    errno = 0;
+    filesec_t security = filesec_init();
+    int saved = security ? SSConfigureReceiptACL(acl, security) : (errno ?: ENOMEM);
+    int fd = -1;
+    if (!saved) {
+        fd = openx_np(path.fileSystemRepresentation, flags | O_NOFOLLOW_ANY, security);
+        if (fd < 0) saved = errno ?: EIO;
+    }
     if (security) filesec_free(security);
-    if (acl) acl_free(acl);
+    acl_free(acl);
     if (fd < 0) { errno = saved; return -1; }
     struct stat held, named;
     if (fstat(fd, &held) == 0 && held.st_uid == geteuid() && S_ISREG(held.st_mode) && held.st_nlink == 1 &&
         fstatat(directory, SSNextAckName, &named, AT_SYMLINK_NOFOLLOW) == 0 &&
         [SSIdentity(held) isEqual:SSIdentity(named)] && SSReadinessFileHasNoACL(fd)) return fd;
+    SSDiscardHeldNext(directory, fd);
     close(fd); errno = ESTALE; return -1;
 }
 static BOOL SSReceiptACLMatches(int directory, NSDictionary *identity) {
@@ -332,11 +355,7 @@ static BOOL SSPublishBound(NSURL *source, NSURL *target, NSDictionary *binding, 
             fstatat(directory, SSAckName, &named, AT_SYMLINK_NOFOLLOW) == 0 && [SSIdentity(held) isEqual:SSIdentity(named)] && fsync(directory) == 0;
         saved = ok ? 0 : errno ?: ESTALE;
     }
-    if (!ok) {
-        struct stat owned, named;
-        if (fstat(fd, &owned) == 0 && fstatat(directory, SSNextAckName, &named, AT_SYMLINK_NOFOLLOW) == 0 &&
-            [SSIdentity(owned) isEqual:SSIdentity(named)] && S_ISREG(named.st_mode)) unlinkat(directory, SSNextAckName, 0);
-    }
+    if (!ok) SSDiscardHeldNext(directory, fd);
     close(fd); close(directory);
     return ok ? YES : SSFail(error, saved ?: EIO);
 }

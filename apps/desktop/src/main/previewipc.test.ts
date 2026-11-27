@@ -92,7 +92,7 @@ function harness(preview = true) {
       updateCandidateEligible: (meta: LatestVersionMeta) =>
         previewAllows(policy, '0.2.0', '202610190900', meta),
       getPreviewUpdatePolicy: () => structuredClone(policy),
-      previewPolicyRevision: () => revision,
+      refreshPreviewPolicyRevision: () => revision,
       writePreviewUpdatePolicy: (change: PreviewPolicyChange, _log: unknown, expected?: number) => {
         if (expected !== undefined && revision !== expected)
           throw new Error('Preview selection changed')

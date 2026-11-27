@@ -28,7 +28,7 @@ const names = new Set([
   'savePreviewPolicy',
   'getPreviewUpdatePolicy',
   'writePreviewUpdatePolicy',
-  'previewPolicyRevision',
+  'refreshPreviewPolicyRevision',
   'currentPreviewContext',
   'readRejectedUpdate',
   'rejectedUpdatePath',
@@ -136,8 +136,6 @@ test('Windows performs one Velopack check and never offers equal or older builds
     assert.deepEqual(h.records, [
       join('/owned/updates', 'preview.json'),
       join('/owned/updates', 'preview.json'),
-      join('/owned/updates', 'preview', 'rejections.json'),
-      join('/owned/updates', 'preview', 'rejected.json'),
     ])
     const query = h.urls[0].searchParams
     assert.equal(query.get('update_engine'), 'velopack')
