@@ -5151,7 +5151,8 @@ test('native docked resizing preserves project form and workbench search without
   expect((await divider.boundingBox()).x).toBe(frameBounds.x)
   await divider.press('ArrowLeft')
   await expect.poll(() => product.evaluate(() => innerWidth)).toBe(width - PDFE_DOCK_STEP)
-  expect(await product.evaluate(() => innerWidth) + await frameWidth()).toBe(total)
+  // The two renderer views apply their native layout notifications independently.
+  await expect.poll(async () => await product.evaluate(() => innerWidth) + await frameWidth()).toBe(total)
   await expect(name).toHaveValue('停靠调宽保留输入')
   await expect(search).toHaveValue('home')
   expect(await name.evaluate((node, original) => node === original, originalName)).toBe(true)
@@ -5180,7 +5181,8 @@ test('native docked resizing preserves project form and workbench search without
   const pointerEvents = []
   await controls.exposeFunction('observeDockPointer', event => pointerEvents.push(event))
   await divider.evaluate(node => {
-    for (const type of ['pointerdown', 'pointerup']) node.addEventListener(type, event => {
+    for (const type of ['pointerdown', 'pointermove', 'pointerup', 'lostpointercapture']) node.addEventListener(type, event => {
+      if (type === 'pointermove' && event.buttons !== 1) return
       void window.observeDockPointer({ type, screenX: event.screenX, width: node.parentElement.getBoundingClientRect().width })
     }, { capture: true })
   })
@@ -5190,8 +5192,13 @@ test('native docked resizing preserves project form and workbench search without
   await controls.mouse.move(handle.x - PDFE_DOCK_STEP, handle.y + handle.height / 2)
   await controls.mouse.up()
   await expect(divider).toHaveAttribute('data-dragging', 'false')
-  await expect.poll(() => pointerEvents.map(event => event.type)).toEqual(['pointerdown', 'pointerup'])
-  const resizedWidth = pdfeDockWidth(total, pointerEvents[0].width + pointerEvents[0].screenX - pointerEvents[1].screenX)
+  // Moving a native view can release pointer capture before pointerup reaches its renderer.
+  await expect.poll(() => pointerEvents.some(event => ['pointerup', 'lostpointercapture'].includes(event.type))).toBe(true)
+  expect(pointerEvents[0].type).toBe('pointerdown')
+  const endpoint = pointerEvents.find(event => event.type === 'pointerup')
+    ?? pointerEvents.filter(event => event.type === 'pointermove').at(-1)
+  expect(endpoint).toBeDefined()
+  const resizedWidth = pdfeDockWidth(total, pointerEvents[0].width + pointerEvents[0].screenX - endpoint.screenX)
   expect(resizedWidth).toBeGreaterThan(total - width)
   await expect.poll(() => product.evaluate(() => innerWidth)).toBe(total - resizedWidth)
   await expect.poll(frameWidth).toBe(resizedWidth)
