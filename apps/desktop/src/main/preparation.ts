@@ -132,7 +132,7 @@ export interface PreparationAttempt {
   verifySource?: boolean
 }
 
-type PreparationOutcome = boolean | 'archive-limit'
+type PreparationOutcome = boolean | 'archive-limit' | 'retryable-download'
 
 export interface PreparationCheckpoint {
   generation: number
@@ -162,6 +162,7 @@ export class UpdatePreparation {
   private paused = false
   private loaded = false
   private attemptedGeneration = -1
+  private retryableDownloadGeneration = -1
   private invalidatedGeneration = -1
   private observed: LatestVersionMeta | null = null
   private admission: PreparationAdmission = initialAdmission()
@@ -276,6 +277,17 @@ export class UpdatePreparation {
     return this.admission.archiveLimitArtifact !== undefined
       ? this.admission.archiveLimitArtifact === archiveLimitKey(candidate)
       : this.admission.archiveLimitCandidate === candidate.id
+  }
+  isRetryableDownload(candidate: LatestVersionMeta): boolean {
+    return (
+      !this.stopped &&
+      !this.committed &&
+      !this.completed &&
+      this.retryableDownloadGeneration === this.generation &&
+      this.invalidatedGeneration !== this.generation &&
+      !!this.desired &&
+      samePreviewArtifact(this.desired, candidate)
+    )
   }
   get nextBackgroundAt(): number {
     return this.decision(true).at ?? 0
@@ -482,6 +494,7 @@ export class UpdatePreparation {
     generation: number
   ): void {
     const ready = outcome === true
+    this.retryableDownloadGeneration = outcome === 'retryable-download' ? generation : -1
     if (!this.policy) {
       if (ready && this.checkpoint(candidate, generation, candidate.id))
         this.completed = candidate.id

@@ -34,6 +34,7 @@ type PreviewFixtureExports = Pick<
   | 'commitInstallableCandidate'
   | 'authorizeActivation'
   | 'checkForUpdate'
+  | 'discardRejectedUpdate'
   | 'getDownloadInfo'
   | 'getPreviewUpdatePolicy'
   | 'isUpdateRejected'
@@ -90,6 +91,7 @@ const names = new Set([
   'publishUnrecordedRejections',
   'readAdmissionRejections',
   'persistRejectedUpdate',
+  'discardRejectedUpdate',
   'rejectedUpdatePath',
   'candidateStateDirectory',
   'authorizeActivation',

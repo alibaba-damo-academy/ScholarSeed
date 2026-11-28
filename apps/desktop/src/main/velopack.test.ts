@@ -5,7 +5,8 @@ import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import { applicationResources } from './resources.ts'
-import type { prepareWindowsVelopack } from './velopack.ts'
+import { transientUpdateFailure, UpdateTransportError } from './retry.ts'
+import type { downloadVelopackAsset, prepareWindowsVelopack } from './velopack.ts'
 import updateTimeouts from '../../updater/handoff/timeouts.json' with { type: 'json' }
 
 const source = readFileSync(new URL('./velopack.ts', import.meta.url), 'utf8')
@@ -69,6 +70,7 @@ function startup(
     '../../runtime/components.cjs': {},
     './nupkg.ts': {},
     './redaction.ts': { redactDiagnosticError: (error: unknown) => error },
+    './retry.ts': { UpdateTransportError },
     '../../updater/handoff/timeouts.json': updateTimeouts,
     ...overrides,
   }
@@ -91,8 +93,36 @@ function startup(
     calls,
     initialize: exports.initializeWindowsVelopack as () => void,
     prepare: exports.prepareWindowsVelopack as typeof prepareWindowsVelopack,
+    download: exports.downloadVelopackAsset as typeof downloadVelopackAsset,
   }
 }
+
+test('Velopack asset HTTP errors keep their status and diagnostic for download retry', async () => {
+  for (const status of [503, 404, 204]) {
+    const { download } = startup('win32', false, {}, async () => new Response(null, { status }))
+    const asset = {
+      FileName: 'full.nupkg',
+      Version: '0.2.0',
+      Type: 'Full' as const,
+      Size: 1,
+      SHA256: 'f'.repeat(64),
+    }
+    await assert.rejects(
+      download(
+        new URL('https://updates.example/'),
+        asset,
+        'packages',
+        new AbortController().signal
+      ),
+      (error: Error) => {
+        assert.equal(error.message, `Velopack asset request failed (${status})`)
+        assert.equal(error instanceof UpdateTransportError, status !== 204)
+        assert.equal(transientUpdateFailure(error), status === 503)
+        return true
+      }
+    )
+  }
+})
 
 test('Velopack startup uses the installed current identity instead of the engine component', () => {
   const result = startup('win32', true)

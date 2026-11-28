@@ -15,6 +15,7 @@ import { copyFile, mkdir, mkdtemp, open, readFile, rm, writeFile, rename } from 
 import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { redactDiagnosticError } from './redaction.ts'
+import { UpdateTransportError } from './retry.ts'
 import updateTimeouts from '../../updater/handoff/timeouts.json' with { type: 'json' }
 import {
   prepareWindowsToolGroup,
@@ -191,7 +192,9 @@ export async function downloadVelopackAsset(
     httpStatus = response.status
     if (!response.ok || !response.body || new URL(response.url).protocol !== 'https:') {
       await response.body?.cancel().catch(() => {})
-      throw new Error(`Velopack asset request failed (${response.status})`)
+      const message = `Velopack asset request failed (${response.status})`
+      if (!response.ok) throw new UpdateTransportError(response.status, message)
+      throw new Error(message)
     }
     stage = 'file-open'
     const file = await open(destination, 'wx').catch(async (error: unknown) => {

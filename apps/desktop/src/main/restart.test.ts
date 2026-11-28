@@ -1266,6 +1266,7 @@ for (const windows of [false, true]) {
         previewPolicyChanging: false,
         updateChecks: { isCurrent: () => true },
         sameUpdateArtifactIdentity,
+        samePreviewArtifact,
         updateHandoffBlocked,
         updateDebugArguments: () => [],
         preparationPolicy: undefined,
@@ -1330,6 +1331,7 @@ for (const windows of [false, true]) {
         updater: {
           ActivationCandidateChanged,
           isCurrentPreviewResult: () => true,
+          updateCandidateEligible: () => true,
           commitInstallableCandidate: (_value: LatestVersionMeta, commit: () => void) => commit(),
           NO_STAGED_UPDATE: 'no staged update',
           macHandoffCommitted: () => false,

@@ -10,9 +10,11 @@ import { decideUpdateRecovery, type PreparationPublication } from './recovery.ts
 import { ActivationCandidateChanged } from './update-authorization.ts'
 import { BackendMaintenanceRejected } from './backend-control.ts'
 import { installationFailure } from './family.ts'
+import { verifyPackageAsset } from './nupkg.ts'
 import { WindowsHandoffCancelled, WindowsHandoffExitUnconfirmed } from './transfer.ts'
 import { backgroundPreparationPolicy, UpdatePreparation } from './preparation.ts'
 import type { PreparationCheckpoint } from './preparation.ts'
+import type { PrepareWindowsVelopackOptions } from './velopack.ts'
 import { nextUpdateCheckAt, UpdateChecks } from './checks.ts'
 import { readRecord, writeJson } from './journal.ts'
 import * as rejections from './rejections.ts'
@@ -231,6 +233,7 @@ async function harness(platform: 'win32' | 'darwin' = 'win32') {
     MACOS_PLATFORM: 'darwin',
     WINDOWS_PLATFORM: 'win32',
     updateStartupVerification: undefined as UpdateSnapshot['startupVerification'],
+    transientUpdateFailure,
     latest: first,
     process: { platform },
     previewPolicyChanging: false,
@@ -2159,7 +2162,14 @@ async function windowsPreviewRecovery(
   const higher = { ...owner, id: 'higher', version: '0.2.1', sha512: 'c'.repeat(128) }
   const newest = { ...higher, id: 'newest', version: '0.2.2', sha512: 'd'.repeat(128) }
   const refused = new Set<string>()
-  const server = { latest: owner, offline: false, refusals: 0 }
+  const server = {
+    latest: owner,
+    offline: false,
+    refusals: 0,
+    refused,
+    beforeDetailResponse: undefined as
+      ((candidate: LatestVersionMeta) => Promise<Response | void>) | undefined,
+  }
   const config = { ...service.context.resolveDesktopConfig(), expectedWindowsPublisher: 'CN=Test' }
   Object.assign(service.context, {
     process: { platform: 'win32', pid: process.pid },
@@ -2184,6 +2194,10 @@ async function windowsPreviewRecovery(
     if (refused.has(meta.id)) {
       server.refusals++
       return new Response(null, { status: 409 })
+    }
+    if (server.beforeDetailResponse) {
+      const response = await server.beforeDetailResponse(meta)
+      if (response) return response
     }
     return { ...meta, download_url: 'https://cdn.example/package' }
   })
@@ -2271,6 +2285,241 @@ async function windowsPreviewRecovery(
   }
 }
 
+function useWindowsPreparationWorker({
+  runtime,
+  service,
+  owner,
+}: Awaited<ReturnType<typeof windowsPreviewRecovery>>) {
+  Object.assign(runtime.updater, { resolveDesktopConfig: service.context.resolveDesktopConfig })
+  runtime.updatePreparation = new UpdatePreparation(
+    runInNewContext(workerSource('updatePreparation'), runtime),
+    undefined,
+    runtime.preparationPolicy
+  )
+  runtime.updatePreparation.adopt(owner)
+}
+
+async function installRetainedWindows(
+  recovery: Awaited<ReturnType<typeof windowsPreviewRecovery>>
+) {
+  const { h, service, runtime, receipt, owner } = recovery
+  const events: string[] = []
+  const window = { webContents: { session: { cookies: { flushStore: async () => {} } } } }
+  Object.assign(runtime, {
+    aliveMainWindow: () => window,
+    assertWindowsInstallationIdle: () => {},
+    backendUpdateControl: () => ({ prepareUpdate: async () => 'generation' }),
+    windowsUpdateMaintenanceActive: false,
+    updateInstallBlockingSince: null,
+    preferenceQuiescence: { prepare: async () => {} },
+    refreshInflight: null,
+    clearBackendRestart: () => {},
+    drainManagedBackend: async () => ({ clean: true }),
+    requireCleanBackendStop: ({ clean }: { clean: boolean }) => assert.ok(clean),
+    appQuitting: false,
+    retryUpdate,
+  })
+  Object.assign(runtime.app, { quit: () => events.push('quit') })
+  Object.assign(service.context, {
+    logUpdateLine: () => {},
+    requestActivationGrant: async (_url: string, _keys: unknown, selected: LatestVersionMeta) => {
+      assert.ok(samePreviewArtifact(selected, owner))
+      events.push('authorize')
+      return { revision: 'current', assertValid: () => events.push('grant') }
+    },
+  })
+  Object.assign(receipt.update, {
+    lock: async () => {
+      events.push('lock')
+    },
+    verify: async () => {
+      events.push('verify')
+    },
+    apply: async (authorize: () => Promise<() => void>, admit: (commit: () => void) => void) => {
+      const guard = await authorize()
+      admit(() => {
+        guard()
+        events.push('commit')
+      })
+    },
+  })
+  const installation = (await h.invoke('install', owner.id, false, owner.sha512)) as { ok: boolean }
+  assert.equal(installation.ok, true)
+  assert.deepEqual(events, ['lock', 'verify', 'verify', 'authorize', 'grant', 'commit', 'quit'])
+}
+
+for (const change of [
+  'repeated successor 409',
+  'withdrawn before click',
+  'excluded before click',
+  'withdrawn during manual preparation',
+  'withdrawn during automatic preparation',
+  'newer offer during refusal',
+  'readmitted during refusal',
+] as const) {
+  test(`a Windows prepared package survives its successor becoming ineligible: ${change}`, async (t) => {
+    const recovery = await windowsPreviewRecovery(t)
+    const { h, service, server, runtime, receipt, owner, higher, newest, attempts, refuse, log } =
+      recovery
+    Object.assign(service.context, {
+      readStagedRecord: () => null,
+      readPreparationCheckpoint: () => null,
+    })
+    Object.assign(runtime.updater, {
+      discardRejectedUpdate: async (
+        ...args: Parameters<typeof service.api.discardRejectedUpdate>
+      ) => {
+        await service.api.discardRejectedUpdate(...args)
+        if (change === 'newer offer during refusal') {
+          server.latest = newest
+          await h.invoke('check')
+        } else if (change === 'readmitted during refusal') {
+          // A peer committed a later admission for this exact artifact.
+          const path = runInNewContext('rejectedUpdatePath()', service.context) as string
+          const current = rejections.load(path, readRecord).state
+          const { history, marker } = rejections.publication(
+            path,
+            rejections.admit(current, higher),
+            undefined,
+            readRecord
+          )
+          writeJson(rejections.historyPath(path), history)
+          if (marker) writeJson(path, marker)
+          else rmSync(path, { force: true })
+          server.refused.delete(higher.id)
+        }
+      },
+    })
+    useWindowsPreparationWorker(recovery)
+    server.latest = higher
+    await h.invoke('check')
+    assert.equal(h.snapshot().latestCandidate?.id, higher.id)
+    if (change === 'excluded before click')
+      service.api.writePreviewUpdatePolicy({ scope: 'current-version' }, log)
+    else if (change === 'repeated successor 409' || change === 'withdrawn before click')
+      await refuse(higher)
+    else server.refused.add(higher.id)
+
+    if (change === 'repeated successor 409') {
+      for (let check = 0; check < 2; check++) {
+        await h.invoke('check')
+        assert.equal(h.snapshot().latestCandidate, undefined)
+      }
+    }
+    if (change === 'withdrawn during automatic preparation') {
+      runtime.loadRendererPreferences = () => ({ autoDownloadUpdates: true })
+      await h.invoke('check')
+      await runtime.updatePreparation.settled()
+      await new Promise<void>((resolve) => setImmediate(resolve))
+    } else {
+      const start = (await h.invoke('start', higher.id)) as { ok: boolean }
+      assert.equal(start.ok, false)
+    }
+    const offers: Partial<Record<typeof change, LatestVersionMeta>> = {
+      'newer offer during refusal': newest,
+      'readmitted during refusal': higher,
+    }
+    const offered = offers[change]
+    assert.equal(runtime.updatePreparation.latest?.id, offered?.id)
+    assert.equal(h.snapshot().phase, 'ready')
+    assert.equal(h.snapshot().candidate?.id, owner.id)
+    assert.equal(h.snapshot().latestCandidate?.id, offered?.id)
+    assert.equal(runtime.windowsPrepared, receipt)
+    assert.equal(attempts.close, 0)
+    if (change === 'withdrawn during manual preparation') {
+      await installRetainedWindows(recovery)
+      return
+    }
+    await h.invoke('install', owner.id, false, owner.sha512)
+    assert.equal(attempts.lock, 1)
+  })
+}
+
+for (const change of [
+  'peer refusal',
+  'unreadable rejection history',
+  'unavailable detail',
+] as const) {
+  test(`a late Windows successor detail response rechecks admission before closing the ready receipt: ${change}`, async (t) => {
+    const recovery = await windowsPreviewRecovery(t)
+    const { h, service, server, runtime, receipt, owner, higher, attempts, refuse } = recovery
+    useWindowsPreparationWorker(recovery)
+    server.latest = higher
+    await h.invoke('check')
+
+    let entered!: () => void
+    let finish!: () => void
+    const requested = new Promise<void>((resolve) => {
+      entered = resolve
+    })
+    const response = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    server.beforeDetailResponse = async (meta) => {
+      assert.ok(samePreviewArtifact(meta, higher))
+      if (change !== 'unavailable detail') server.beforeDetailResponse = undefined
+      entered()
+      await response
+      if (change === 'unavailable detail') return new Response(null, { status: 503 })
+    }
+    const start = h.invoke('start', higher.id)
+    let interrupted = false
+    try {
+      await requested
+      if (change === 'peer refusal') await refuse(higher)
+      else if (change === 'unreadable rejection history') {
+        const path = runInNewContext('rejectedUpdatePath()', service.context) as string
+        Object.assign(service.context, {
+          readRecord: (...args: Parameters<typeof readRecord>) => {
+            if (!interrupted && args[0] === rejections.historyPath(path)) {
+              interrupted = true
+              throw Object.assign(new Error('rejection history temporarily unavailable'), {
+                code: 'EIO',
+              })
+            }
+            return readRecord(...args)
+          },
+        })
+      }
+    } finally {
+      finish()
+    }
+    assert.equal(((await start) as { ok: boolean }).ok, false)
+    server.beforeDetailResponse = undefined
+    assert.equal(attempts.close, 0)
+    assert.equal(interrupted, change === 'unreadable rejection history')
+    assert.equal(service.api.isUpdateRejected(higher), change === 'peer refusal')
+    assert.equal(h.snapshot().phase, 'ready')
+    assert.equal(h.snapshot().candidate?.id, owner.id)
+    assert.equal(
+      h.snapshot().latestCandidate?.id,
+      change === 'peer refusal' ? undefined : higher.id
+    )
+    assert.equal(runtime.windowsPrepared, receipt)
+    await installRetainedWindows(recovery)
+  })
+}
+
+test('a Windows successor cannot reuse the prepared package after its helper exit is uncertain', async (t) => {
+  const recovery = await windowsPreviewRecovery(t)
+  const { h, server, receipt, owner, higher, attempts } = recovery
+  useWindowsPreparationWorker(recovery)
+  server.latest = higher
+  await h.invoke('check')
+  receipt.update.close = async () => {
+    attempts.close++
+    throw new WindowsHandoffExitUnconfirmed()
+  }
+  const start = (await h.invoke('start', higher.id)) as { ok: boolean }
+  assert.equal(start.ok, false)
+  assert.equal(attempts.close, 1)
+  assert.equal(h.snapshot().phase, 'failed')
+  assert.equal(h.snapshot().errorFallback, 'activation_recovery_required')
+  const install = (await h.invoke('install', owner.id, false, owner.sha512)) as { ok: boolean }
+  assert.equal(install.ok, false)
+  assert.equal(attempts.lock, 0)
+})
+
 for (const failure of ['repeated owner 409', 'unrelated 409', 'offline listing'] as const) {
   test(`a failed Windows preview check reconciles only the refused package: ${failure}`, async (t) => {
     const { h, server, runtime, receipt, owner, middle, attempts, refuse } =
@@ -2321,6 +2570,118 @@ for (const listing of ['older eligible offer', 'higher offer excluded', 'newer l
     const result = await h.invoke('start', expected.id)
     assert.equal((result as { ok: boolean }).ok, true)
     assert.deepEqual(attempts.prepared, [expected.id])
+  })
+}
+
+for (const [outcome, failure, retryDownload] of [
+  ['manual retry', 'ECONNRESET', true],
+  ['offline check before retry', 'ECONNRESET', true],
+  ['file I/O failure', 'EIO', true],
+  ['server unavailable', 503, true],
+  ['package missing', 404, false],
+  ['digest mismatch', 'digest', false],
+  ['package exceeds signed size', 'oversize', false],
+  ['storage full', 'ENOSPC', false],
+  ['withdrawn', 'ECONNRESET', false],
+  ['outside scope', 'ECONNRESET', false],
+] as const) {
+  test(`a failed Windows download keeps its retry ahead of an older listing: ${outcome}`, async (t) => {
+    const { h, runtime, service, server, owner, middle, higher, receipt, refuse, log } =
+      await windowsPreviewRecovery(t)
+    const downloads: string[] = []
+    Object.assign(runtime.updater, { resolveDesktopConfig: service.context.resolveDesktopConfig })
+    Object.assign(runtime, {
+      resolveProductConfig: () => ({ updateBaseUrl: 'https://updates.example' }),
+      UPDATE_PATH_PREFIX: '/api/v1/updates',
+      storageNative: {},
+      join,
+      desktopHome: () => runtime.desktopStorage().userData,
+      LOGS_DIRNAME: 'logs',
+      NATIVE_UPDATE_LOG_FILE: 'native-update.log',
+      publishUpdateProgress: () => {},
+      runBackgroundUpdateCheck: () => {},
+      prepareWindowsVelopack: async (options: PrepareWindowsVelopackOptions) => {
+        downloads.push(options.candidate.id)
+        options.onStage?.('full-download')
+        if (downloads.length === 1) {
+          if (failure === 'digest') {
+            const size = options.candidate.file_size
+            options.onFullDownload?.({
+              stage: 'digest',
+              result: 'failed',
+              expectedBytes: size,
+              receivedBytes: size,
+              writtenBytes: size,
+            })
+            const path = join(runtime.desktopStorage().userData, 'corrupt.nupkg')
+            writeFileSync(path, Buffer.alloc(size))
+            await verifyPackageAsset(path, {
+              FileName: 'corrupt.nupkg',
+              Version: higher.version,
+              Type: 'Full',
+              Size: size,
+              SHA256: 'f'.repeat(64),
+            })
+            assert.fail('the package digest should differ')
+          }
+          if (typeof failure === 'number') throw new UpdateTransportError(failure)
+          if (failure === 'oversize') throw new Error('Velopack asset exceeds signed size')
+          throw Object.assign(new Error(failure), { code: failure })
+        }
+        return receipt.update
+      },
+    })
+    const queue = new UpdatePreparation(
+      runInNewContext(workerSource('updatePreparation'), runtime),
+      undefined,
+      runtime.preparationPolicy
+    )
+    runtime.updatePreparation = queue
+    queue.adopt(owner)
+    server.latest = higher
+    await h.invoke('check')
+    await service.api.validatePreviewCandidate(higher, log)
+    await refuse(owner)
+    server.latest = middle
+    await h.invoke('check')
+    assert.equal(((await h.invoke('start', higher.id)) as { ok: boolean }).ok, false)
+    assert.equal(
+      h.snapshot().errorFallback,
+      outcome === 'digest mismatch'
+        ? 'preparation_failed'
+        : outcome === 'storage full'
+          ? 'storage_exhausted'
+          : 'download_failed'
+    )
+    assert.equal(h.snapshot().candidate?.id, higher.id)
+    const retryAt = queue.nextBackgroundAt
+    assert.ok(retryAt > Date.now())
+    if (outcome === 'withdrawn') await refuse(higher)
+    if (outcome === 'outside scope')
+      service.api.writePreviewUpdatePolicy({ scope: 'current-version' }, log)
+    if (outcome === 'offline check before retry') {
+      server.offline = true
+      await h.invoke('check')
+      server.offline = false
+    }
+    runtime.loadRendererPreferences = () => ({ autoDownloadUpdates: retryDownload })
+    const expected = retryDownload ? higher : middle
+    for (let check = 0; check < 2; check++) {
+      await h.invoke('check')
+      await queue.settled()
+      assert.equal(h.snapshot().candidate?.id, expected.id)
+      if (retryDownload) {
+        assert.equal(h.snapshot().errorFallback, 'download_failed')
+        assert.equal(h.snapshot().errorOrigin, 'download')
+        assert.equal(queue.nextBackgroundAt, retryAt)
+      }
+    }
+    assert.deepEqual(downloads, [higher.id])
+    assert.equal(((await h.invoke('start', expected.id)) as { ok: boolean }).ok, true)
+    assert.equal(h.snapshot().phase, 'ready')
+    assert.equal(runtime.windowsPrepared?.candidate.id, expected.id)
+    assert.deepEqual(downloads, [higher.id, expected.id])
+    assert.equal(queue.isRetryableDownload(higher), false)
   })
 }
 
@@ -2375,5 +2736,84 @@ for (const stage of ['manual preparation in progress', 'automatic preparation re
     assert.equal(h.snapshot().candidate?.id, higher.id)
     assert.equal(runtime.windowsPrepared?.candidate.id, higher.id)
     assert.deepEqual(attempts.prepared, [higher.id])
+  })
+}
+
+test('a failed Windows listing keeps the selected target after an offline check', async (t) => {
+  const { h, service, server, owner, higher, attempts, log } = await windowsPreviewRecovery(t)
+  server.latest = higher
+  await h.invoke('check')
+  server.offline = true
+  service.api.writePreviewUpdatePolicy({ scope: 'current-line', target: higher }, log)
+  assert.equal(service.api.isUpdateRejected(owner), false)
+  await h.invoke('check')
+  assert.equal(attempts.close, 1)
+  assert.notEqual(h.snapshot().phase, 'ready')
+  await h.invoke('install', owner.id, false, owner.sha512)
+  assert.equal(attempts.lock, 0)
+  assert.equal(h.snapshot().candidate?.id, higher.id)
+})
+
+test('a failed Windows listing retires a prepared next version when the scope narrows', async (t) => {
+  const { h, service, server, runtime, middle, higher, attempts, refuse, log } =
+    await windowsPreviewRecovery(t)
+  server.latest = higher
+  await h.invoke('check')
+  assert.equal(((await h.invoke('start', higher.id)) as { ok: boolean }).ok, true)
+  assert.equal(runtime.windowsPrepared?.candidate.id, higher.id)
+  service.api.writePreviewUpdatePolicy({ scope: 'current-version' }, log)
+  assert.equal(service.api.isUpdateRejected(higher), false)
+  await refuse(middle)
+  server.latest = middle
+  for (let check = 0; check < 2; check++) {
+    await h.invoke('check')
+    assert.equal(runtime.windowsPrepared, null)
+    assert.notEqual(h.snapshot().phase, 'ready')
+  }
+  assert.equal(server.refusals, 3)
+  assert.equal(attempts.close, 1)
+  await h.invoke('install', higher.id, false, higher.sha512)
+  assert.equal(attempts.lock, 0)
+})
+
+for (const reason of ['withdrawn', 'outside current policy', 'unreadable'] as const) {
+  test(`Windows rechecks the displayed package before claiming its helper: ${reason}`, async (t) => {
+    const { h, service, server, runtime, receipt, owner, higher, attempts, refuse, log } =
+      await windowsPreviewRecovery(t)
+    server.latest = higher
+    await h.invoke('check')
+    const confirm = () => h.invoke('install', owner.id, false, owner.sha512)
+    if (reason === 'withdrawn') await refuse(owner)
+    else if (reason === 'outside current policy') {
+      service.api.writePreviewUpdatePolicy({ scope: 'current-line', target: higher }, log)
+    } else {
+      let interrupted = false
+      Object.assign(service.context, {
+        readRecord: (path: string, limit: number) => {
+          if (!interrupted && path.endsWith('rejected.json')) {
+            interrupted = true
+            throw Object.assign(new Error('interrupted observation'), { code: 'EINTR' })
+          }
+          return readRecord(path, limit)
+        },
+      })
+      const result = await confirm()
+      assert.equal(attempts.lock, 0)
+      assert.equal(attempts.close, 0)
+      assert.equal(interrupted, true)
+      assert.equal((result as { errorFallback: string }).errorFallback, 'activation_unavailable')
+      assert.equal(runtime.windowsPrepared, receipt)
+      assert.equal(h.snapshot().phase, 'ready')
+      await confirm()
+      assert.equal(attempts.lock, 1)
+      return
+    }
+    const [first, duplicate] = await Promise.all([confirm(), confirm()])
+    for (const result of [first, duplicate]) assert.equal((result as { ok: boolean }).ok, false)
+    assert.equal(attempts.lock, 0)
+    assert.equal(attempts.close, 1)
+    assert.equal(runtime.windowsPrepared, null)
+    assert.equal(h.snapshot().candidate?.id, higher.id)
+    assert.equal(((await h.invoke('start', higher.id)) as { ok: boolean }).ok, true)
   })
 }
