@@ -1266,6 +1266,7 @@ for (const outcome of [
       let handoff: typeof requested | null = requested
       let current: typeof staged | null = staged
       let eligible = true
+      let writable: boolean | undefined = true
       let fault = ''
       const read = <T>(source: string, value: T): T => {
         if (fault === source) throw Object.assign(new Error(source), { code: 'EINTR' })
@@ -1297,6 +1298,8 @@ for (const outcome of [
           desktopHome: () => directory,
           squirrelHandoffPath: () => record,
           macHandoffCommitted: () => owner.committed,
+          canPrepareMacUpdateWithoutInteraction: () => writable,
+          logUpdateLine: () => {},
           readSquirrelHandoff: () => read('handoff', handoff),
           readStagedRecord: (strict: boolean) => {
             assert.equal(strict, true)
@@ -1316,14 +1319,14 @@ for (const outcome of [
         }
       )
       const observe = () => inspect(() => {}, 'observe', meta)
-      const retry = () =>
+      const retry = (allowInteraction = true) =>
         resume(
           meta.id,
           () => {},
           () => {},
           new AbortController().signal,
           undefined,
-          true,
+          allowInteraction,
           staged
         )
       for (fault of ['handoff', 'staged', 'eligibility']) {
@@ -1349,14 +1352,21 @@ for (const outcome of [
       assert.equal((await retry()).errorFallback, 'preparation_probe_unavailable')
       assert.equal(await inspect(() => {}, 'observe', { ...meta, sha512: '0'.repeat(128) }), null)
       eligible = true
-      const resumed = await observe()
+      const resumed = await inspect(() => {}, 'verify', meta)
       assert.equal(resumed.verification, staged)
       assert.equal(
         resumed.publish(() => assert.fail('must not stage on a retained handle')),
         false
       )
       assert.deepEqual(readSquirrelHandoff(record), requested)
-      assert.equal((await retry()).ok, true)
+      writable = false
+      assert.equal((await retry(false)).errorFallback, 'preparation_failed')
+      writable = undefined
+      assert.equal((await retry(false)).errorFallback, 'preparation_probe_unavailable')
+      assert.deepEqual(readSquirrelHandoff(record), requested)
+      writable = true
+      assert.equal((await retry(false)).ok, true)
+      assert.equal(await inspect(() => {}, 'verify', meta), null)
     }
     if (outcome.startsWith('ready')) {
       if (outcome === 'ready DMG') await prepare()

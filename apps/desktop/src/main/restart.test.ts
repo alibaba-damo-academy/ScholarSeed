@@ -67,6 +67,7 @@ function visit(node: ts.Node): void {
     ts.isFunctionDeclaration(node) &&
     [
       'installationBlocksUpdateCheck',
+      'backgroundMacSource',
       'publishUpdateCheckResult',
       'installWindowsPreparedUpdate',
       'recoverUpdateConflict',
@@ -95,7 +96,7 @@ function visit(node: ts.Node): void {
   ts.forEachChild(node, visit)
 }
 visit(source)
-assert.equal(declarations.length, 11)
+assert.equal(declarations.length, 12)
 const code = ts.transpileModule(declarations.join('\n'), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText
@@ -267,6 +268,7 @@ test('a revoked pending source can resume only its original preparation after re
     }
     const context = {
       ipcMain: { handle() {} },
+      loadRendererPreferences: () => ({ autoDownloadUpdates: false }),
       process: { platform: 'darwin' },
       MACOS_PLATFORM: 'darwin',
       completeUpdateLaunch: false,
@@ -595,6 +597,8 @@ for (const outcome of [
   'verification-resumed',
   'verification-interrupted',
   'verification-unreadable',
+  'verification-terminal',
+  'verification-offline',
   'manual-blocked',
   'background-blocked',
   'native-active',
@@ -657,7 +661,9 @@ for (const outcome of [
         isUpdateRejected: () => outcome === 'candidate-rejected',
         logUpdateEvent: (_log: unknown, entry: (typeof events)[number]) => events.push(entry),
         resolveDesktopConfig: () => ({ buildNumber: '202610120900' }),
-        validatePreviewCandidate: async () => {},
+        validatePreviewCandidate: async () => {
+          if (outcome === 'verification-offline') throw new Error('temporarily offline')
+        },
         previewCandidateValidated: () => true,
         previewPolicyRevision: () => 1,
         stageUpdate: async () => {
@@ -665,7 +671,9 @@ for (const outcome of [
           return { ok: true, ready: { meta: release } }
         },
         observeRetainedMacPreparation: () => null,
-        inspectMacPreparationHandoff: async () => {
+        inspectMacPreparationHandoff: async (_log: unknown, mode: string) => {
+          if (outcome === 'verification-terminal')
+            return mode === 'verify' ? null : { publish: () => true }
           if (outcome.endsWith('-blocked')) return null
           if (outcome === 'native-active') return 'pending'
           if (outcome === 'verification-unreadable') return 'probe-unavailable'
@@ -682,6 +690,10 @@ for (const outcome of [
           allowInteraction: boolean,
           verification?: { meta: LatestVersionMeta }
         ) => {
+          if (outcome === 'verification-terminal') {
+            request = { id, allowInteraction }
+            return { ok: false, errorFallback: 'preparation_failed' }
+          }
           if (outcome.startsWith('verification-')) {
             assert.equal(verification?.meta, release)
             assert.equal(staged, 0)
@@ -712,9 +724,26 @@ for (const outcome of [
       candidate: release,
       generation: 1,
       origin: manual ? 'manual' : 'background',
+      verifySource: outcome.startsWith('verification-'),
       isCurrent: () => current,
       signal: new AbortController().signal,
     })
+    if (outcome === 'verification-offline') {
+      assert.equal(await pending, false)
+      assert.equal(staged, 0)
+      assert.equal(request, undefined)
+      assert.equal(snapshots.at(-1)?.errorOrigin, 'preparation')
+      assert.equal(snapshots.at(-1)?.errorFallback, 'preparation_failed')
+      assert.match(snapshots.at(-1)?.error ?? '', /temporarily offline/)
+      return
+    }
+    if (outcome === 'verification-terminal') {
+      assert.equal(await pending, false)
+      assert.equal(staged, 0)
+      assert.equal(request, undefined)
+      assert.equal(snapshots.at(-1)?.errorFallback, 'activation_recovery_required')
+      return
+    }
     if (outcome === 'candidate-rejected') {
       assert.equal(await pending, false)
       assert.deepEqual(

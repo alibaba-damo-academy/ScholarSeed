@@ -504,14 +504,14 @@ export async function validatePreviewCandidate(
   if (revision !== refreshPreviewPolicyRevision(log)) throw new ActivationPolicyChanged()
   if (!samePreviewArtifact(candidate, fresh))
     throw new Error('Preview candidate changed during validation')
-  validatedPreviewCandidates.set(candidate.id, structuredClone(fresh))
+  validatedPreviewCandidates.set(rejections.artifactKey(candidate), structuredClone(fresh))
 }
 
 export function previewCandidateValidated(candidate: LatestVersionMeta, log: LogSink): boolean {
   if (!previewUpdatesEnabled(log)) return true
   if (!previewCandidateAllowed(candidate, log)) return false
   if (unpublishedRejections.has(rejectedUpdatePath(), candidate)) return false
-  const validated = validatedPreviewCandidates.get(candidate.id)
+  const validated = validatedPreviewCandidates.get(rejections.artifactKey(candidate))
   return !!validated && samePreviewArtifact(validated, candidate)
 }
 
@@ -710,9 +710,7 @@ function publishUnrecordedRejections(path: string, candidate: LatestVersionMeta)
     const current = readRejectedUpdate(path, true)
     const recorded = () => {
       published()
-      const validated = validatedPreviewCandidates.get(candidate.id)
-      if (validated && samePreviewArtifact(validated, candidate))
-        validatedPreviewCandidates.delete(candidate.id)
+      validatedPreviewCandidates.delete(rejections.artifactKey(candidate))
     }
     if (rejections.rejectedRevision(current, candidate) === revision) recorded()
     else
@@ -1105,9 +1103,7 @@ export async function getDownloadInfo(
           const current = observePreviewRefusal(isCurrent)
           if (revision !== previewRevision) throw new ActivationPolicyChanged()
           if (current === false) throw error
-          const validated = validatedPreviewCandidates.get(id)
-          if (current && validated && samePreviewArtifact(validated, selected))
-            validatedPreviewCandidates.delete(id)
+          if (current) validatedPreviewCandidates.delete(rejections.artifactKey(selected))
           throw new ActivationCandidateChanged('Preview candidate eligibility changed', {
             cause: error,
             isCurrent,
@@ -2263,6 +2259,10 @@ export function macSourceVerificationPending(
   )
 }
 
+export function canResumeMacSourceInBackground(candidate: LatestVersionMeta): boolean | undefined {
+  return macSourceVerificationPending(candidate) && canPrepareMacUpdateWithoutInteraction()
+}
+
 export function observeMacSourceVerification(
   candidate: LatestVersionMeta,
   log: LogSink
@@ -2284,7 +2284,7 @@ export function observeMacSourceVerification(
 /** Inspect the actual installation before staging can replace the selected payload. */
 export async function inspectMacPreparationHandoff(
   log: LogSink,
-  mode: 'prepare' | 'observe' | 'preserve',
+  mode: 'prepare' | 'observe' | 'preserve' | 'verify',
   candidate?: LatestVersionMeta
 ): Promise<MacPreparationHandoff | 'pending' | 'probe-unavailable' | null> {
   const home = desktopHome()
@@ -2296,6 +2296,7 @@ export async function inspectMacPreparationHandoff(
     if (!verification || verification === 'probe-unavailable') return verification
     return { verification, publish: () => false }
   }
+  if (mode === 'verify') return null
   try {
     const prior = readSquirrelHandoff(path)
     if (!prior) forgetMacCancellation(path)
@@ -3694,14 +3695,16 @@ export async function stageUpdate(
   return { ok: true, ready }
 }
 
-function canPrepareMacUpdateWithoutInteraction(): boolean {
+function canPrepareMacUpdateWithoutInteraction(): boolean | undefined {
   try {
     const application = realpathSync(resolve(dirname(process.execPath), '..', '..'))
     accessSync(application, fsConstants.W_OK)
     accessSync(dirname(application), fsConstants.W_OK)
     return true
-  } catch {
-    return false
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    if (code === 'EACCES' || code === 'EPERM') return false
+    return retryableSquirrelCopyObservation(error) ? undefined : false
   }
 }
 
@@ -4031,9 +4034,14 @@ export async function prepareMacUpdate(
     !squirrel?.canRetrySourceVerification(staged.archive, handoffIdentity)
   )
     return { ok: false, errorFallback: 'activation_recovery_required' }
-  if (!retryingVerification && !allowInteraction && !canPrepareMacUpdateWithoutInteraction()) {
-    logUpdateLine(log, '[update] macOS native preparation needs an explicit user action\n')
-    return { ok: false, errorFallback: 'preparation_failed' }
+  if (!allowInteraction && (!retryingVerification || verification)) {
+    const writable = canPrepareMacUpdateWithoutInteraction()
+    if (writable === undefined && verification)
+      return { ok: false, errorFallback: 'preparation_probe_unavailable' }
+    if (!writable) {
+      logUpdateLine(log, '[update] macOS native preparation needs an explicit user action\n')
+      return { ok: false, errorFallback: 'preparation_failed' }
+    }
   }
   const prepared = macPrepared
   if (!prepared?.receipt.matches(staged.meta, staged.archive))

@@ -745,9 +745,24 @@ test('final authorization preserves a ready DMG or ZIP after both are published 
     )
     assert.equal(grants.at(-1), selected)
   }
+  assert.ok(h.api.previewCandidateValidated(dmg, log))
+  assert.ok(h.api.previewCandidateValidated(zip, log))
+  assert.equal(
+    h.api.previewCandidateValidated({ ...dmg, file_size: dmg.file_size + 1 }, log),
+    false
+  )
   h.responder(async () => ({ ...zip, download_url: 'https://cdn.example/fixed' }))
   await assert.rejects(h.api.authorizeActivation(dmg, log, new AbortController().signal), /changed/)
   assert.equal(grants.length, 2)
+  h.responder(async () => new Response(null, { status: 409 }))
+  await assert.rejects(h.api.validatePreviewCandidate(zip, log), ActivationCandidateChanged)
+  assert.ok(h.api.previewCandidateValidated(dmg, log))
+  assert.equal(h.api.previewCandidateValidated(zip, log), false)
+  h.responder(async () => ({ ...zip, download_url: 'https://cdn.example/fixed' }))
+  await h.api.validatePreviewCandidate(zip, log)
+  h.api.writePreviewUpdatePolicy({ scope: 'current-line' }, log)
+  assert.equal(h.api.previewCandidateValidated(dmg, log), false)
+  assert.equal(h.api.previewCandidateValidated(zip, log), false)
 })
 
 function finalPreviewHandoff(t: test.TestContext) {
@@ -799,6 +814,60 @@ function finalPreviewHandoff(t: test.TestContext) {
     installs: () => installs,
   }
 }
+
+test('a staged DMG can restart while the ordinary check reauthorizes its rejected sibling ZIP', async (t) => {
+  const h = finalPreviewHandoff(t)
+  const dmg = h.candidate
+  const zip: LatestVersionMeta = {
+    ...dmg,
+    artifact_kind: MACOS_UPDATE_ZIP,
+    sha512: 'b'.repeat(128),
+  }
+  writeJson(h.rejectedPath, { id: zip.id, sha512: zip.sha512, revision: 'zip-only' })
+  h.responder(async () => {
+    const url = h.requests.at(-1)!
+    if (url.pathname.endsWith('/check')) return { has_update: true, latest: zip }
+    const selected = url.searchParams.get('update_format') === MACOS_UPDATE_ZIP ? zip : dmg
+    return { ...selected, download_url: 'https://cdn.example/package' }
+  })
+  let issued!: () => void
+  let release!: () => void
+  const requested = new Promise<void>((resolve) => {
+    issued = resolve
+  })
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const grants: string[] = []
+  Object.assign(h.context, {
+    requestActivationGrant: async (_url: string, _keys: unknown, selected: LatestVersionMeta) => {
+      grants.push(selected.sha512)
+      if (selected.sha512 === zip.sha512) {
+        issued()
+        await pending
+        throw new ActivationCandidateChanged('ZIP was refused')
+      }
+      return { revision: 'fresh-dmg', assertValid() {} }
+    },
+  })
+  await h.api.validatePreviewCandidate(dmg, log)
+  const check = h.api.checkForUpdate(log, undefined, () => dmg)
+  await requested
+  try {
+    assert.ok(h.api.previewCandidateValidated(dmg, log))
+    assert.ok(h.api.updateCandidateEligible(dmg, log))
+    await h.confirm()
+    assert.equal(h.installs(), 1)
+  } finally {
+    release()
+    await check
+  }
+  assert.deepEqual(grants, [zip.sha512, dmg.sha512])
+  assert.ok(h.api.isUpdateRejected(zip))
+  assert.equal(h.api.previewCandidateValidated(zip, log), false)
+  assert.equal(h.api.isUpdateRejected(dmg), false)
+  assert.ok(h.api.previewCandidateValidated(dmg, log))
+})
 
 for (const endpoint of ['metadata GET', 'activation POST'] as const) {
   test(`a final ${endpoint} 409 survives a connection reset while discarding its body`, async (t) => {

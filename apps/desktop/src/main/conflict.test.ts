@@ -227,7 +227,7 @@ function diskHarness(t: test.TestContext) {
       close() {},
     }),
     PREPARATION_STATE_FILE: 'preparation.json',
-    validatedPreviewCandidates: new Map([[candidate.id, candidate]]),
+    validatedPreviewCandidates: new Map([[rejections.artifactKey(candidate), candidate]]),
     readStagedRecord: () => ({ meta: candidate }),
     dropStagedUpdate: () => rmSync(join(root, 'ready.json')),
     readPreparationCheckpoint: () => ({ desiredRelease: candidate }),
@@ -356,7 +356,7 @@ test('a preview rejection waiting for the shared writer rechecks its policy befo
   assert.equal(existsSync(join(root, 'rejected.json')), false)
   assert.equal(existsSync(join(root, 'ready.json')), true)
   assert.equal(existsSync(join(root, 'preparation.json')), true)
-  assert.equal(context.validatedPreviewCandidates.get(candidate.id), candidate)
+  assert.equal(context.validatedPreviewCandidates.get(rejections.artifactKey(candidate)), candidate)
 })
 
 test('unreadable policy or an unconfirmed writer release keeps conflict recovery fenced', async (t) => {
@@ -634,7 +634,7 @@ test('revocation persists before cleanup and survives a new process with unrelat
   await context.exports.discardRejectedUpdate(candidate, () => {})
   assert.equal(existsSync(join(root, 'ready.json')), false)
   assert.equal(existsSync(join(root, 'preparation.json')), false)
-  assert.equal(context.validatedPreviewCandidates.has(candidate.id), false)
+  assert.equal(context.validatedPreviewCandidates.has(rejections.artifactKey(candidate)), false)
   assert.equal(readFileSync(join(root, 'user-data'), 'utf8'), 'keep')
   const restarted = { ...context, exports: {} as Record<string, () => { id: string }> }
   runInNewContext(

@@ -130,7 +130,7 @@ function matches(record: Rejection, candidate: Artifact): boolean {
   )
 }
 
-function artifactKey(candidate: Artifact): string {
+export function artifactKey(candidate: Artifact): string {
   return createHash('sha256')
     .update(JSON.stringify([candidate.id, candidate.sha512.toLowerCase()]))
     .digest('hex')

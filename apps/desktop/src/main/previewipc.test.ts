@@ -173,6 +173,8 @@ function previewPoll(
     UpdateChecks,
     MACOS_PLATFORM: 'darwin',
     process: { platform: 'darwin' },
+    completeUpdateLaunch: undefined,
+    macShutdownReady: false,
   })
   Object.assign(h.context.updater, { checkForUpdate, isCurrentPreviewResult: () => true })
   const script = ts.transpileModule(registration.getText(source), {
@@ -349,8 +351,6 @@ for (const boundary of ['native recovery', 'handoff observation'] as const) {
       })
     let inspections = 0
     Object.assign(h.context, {
-      completeUpdateLaunch: undefined,
-      macShutdownReady: false,
       decideUpdateRecovery,
     })
     Object.assign(h.context.updater, {

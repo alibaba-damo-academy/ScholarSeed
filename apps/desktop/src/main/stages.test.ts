@@ -32,6 +32,7 @@ import {
   abandonedSquirrelRequest,
   decodeSquirrelHandoff,
   readSquirrelHandoff,
+  retryableSquirrelCopyObservation,
   retryableSquirrelObservation,
   SQUIRREL_INTERACTION_HEADER,
   SquirrelInstallation,
@@ -1624,6 +1625,7 @@ test('an unwritable installation needs explicit preparation before native side e
 test('silent preparation checks the canonical application and its containing directory', () => {
   const writes: string[] = []
   let denied: string | undefined
+  let code = 'EACCES'
   const writable = runInNewContext(
     updaterFunctions(['canPrepareMacUpdateWithoutInteraction']) +
       '\ncanPrepareMacUpdateWithoutInteraction',
@@ -1632,6 +1634,7 @@ test('silent preparation checks the canonical application and its containing dir
       fsConstants: { W_OK: 2 },
       dirname,
       resolve,
+      retryableSquirrelCopyObservation,
       realpathSync: (path: string) => {
         assert.equal(path, '/Alias.app')
         return '/Applications/ScholarSeed.app'
@@ -1639,7 +1642,7 @@ test('silent preparation checks the canonical application and its containing dir
       accessSync: (path: string, mode: number) => {
         assert.equal(mode, 2)
         writes.push(path)
-        if (path === denied) throw new Error('Permission denied')
+        if (path === denied) throw Object.assign(new Error('Access check failed'), { code })
       },
     }
   )
@@ -1647,8 +1650,12 @@ test('silent preparation checks the canonical application and its containing dir
   assert.deepEqual(writes, ['/Applications/ScholarSeed.app', '/Applications'])
   for (const path of writes.slice()) {
     denied = path
-    assert.equal(writable(), false)
+    for (code of ['EACCES', 'EPERM']) assert.equal(writable(), false)
+    code = 'EINTR'
+    assert.equal(writable(), undefined)
   }
+  denied = undefined
+  assert.equal(writable(), true)
 })
 
 test('failed final authorization consumes no launch context and cannot report handoff success', async () => {
