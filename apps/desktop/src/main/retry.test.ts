@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import test from 'node:test'
 import { retryUpdate, transientUpdateFailure, UpdateTransportError } from './retry.ts'
@@ -9,9 +11,15 @@ import { ActivationCandidateChanged } from './update-authorization.ts'
 import { backgroundPreparationPolicy, UpdatePreparation } from './preparation.ts'
 import type { PreparationCheckpoint } from './preparation.ts'
 import { nextUpdateCheckAt, UpdateChecks } from './checks.ts'
+import { writeJson } from './journal.ts'
 import { previewAllows, samePreviewArtifact } from './preview.ts'
 import { isNewerRelease } from './version.ts'
-import { updateCandidateKey, updateHandoffAction, updateHandoffBlocked } from '../updates.ts'
+import {
+  MACOS_UPDATE_ZIP,
+  updateCandidateKey,
+  updateHandoffAction,
+  updateHandoffBlocked,
+} from '../updates.ts'
 import type { LatestVersionMeta, UpdateSnapshot } from '../updates.ts'
 
 const source = ts.createSourceFile(
@@ -804,6 +812,118 @@ test('automatic preparation schedules only the noninteractive pending source aft
   }
 })
 
+for (const fault of ['checkpoint unavailable', 'offline check during backoff'] as const) {
+  test(`automatic verification of the requested source resumes after ${fault}`, async (t) => {
+    const h = await harness('darwin')
+    const { context } = h
+    const directory = mkdtempSync(join(tmpdir(), 'scholarseed-source-retry-'))
+    t.after(() => rmSync(directory, { recursive: true, force: true }))
+    const checkpointRoot = join(directory, 'state')
+    const checkpointPath = join(checkpointRoot, 'preparation.json')
+    const held = { ...first, sha512: 'a'.repeat(128) }
+    const policy = { ...context.preparationPolicy, retryBaseMs: 15_000, retryJitter: 0 }
+    let now = Date.now()
+    let nextTick: (() => void) | undefined
+    let writes = 0
+    let verifications = 0
+    let offline = fault === 'offline check during backoff'
+    Object.assign(context, {
+      completeUpdateLaunch: false,
+      Date: { now: () => now },
+      UPDATE_CHECK_JITTER: 0,
+      updateHandoffAction,
+      nextPeriodicUpdateCheckAt: now + context.ACTIVE_UPDATE_CHECK_INTERVAL_MS,
+      clearTimeout: () => {
+        nextTick = undefined
+      },
+      setTimeout: (callback: () => void, delay: number) => {
+        h.timers.push(delay)
+        nextTick = callback
+        return { unref() {} }
+      },
+      updateSnapshot: {
+        phase: 'failed',
+        candidate: held,
+        currentVersion: first.version,
+        errorOrigin: 'preparation',
+        errorFallback: 'preparation_failed',
+      },
+    })
+    Object.assign(context.updater, {
+      ActivationCandidateChanged,
+      macHandoffCommitted: () => true,
+      macPreparationReady: () => false,
+      canResumeMacSourceInBackground: (meta: LatestVersionMeta) => samePreviewArtifact(meta, held),
+      observeMacSourceVerification: (meta: LatestVersionMeta) =>
+        samePreviewArtifact(meta, held) ? { meta: held } : null,
+      readReadyState: () => null,
+      readPreparationCheckpoint: () => null,
+      writePreparationCheckpoint: (checkpoint: PreparationCheckpoint) => {
+        writes++
+        writeJson(checkpointPath, checkpoint)
+      },
+      checkForUpdate: async () => {
+        if (offline) throw new Error('offline')
+        return { has_update: true, latest: newer }
+      },
+    })
+    const queue = new UpdatePreparation(
+      async ({ candidate, origin, verifySource }) => {
+        assert.equal(candidate, held)
+        if (origin === 'manual') return false
+        assert.equal(verifySource, true)
+        verifications++
+        return true
+      },
+      runInNewContext(workerSource('updatePreparation', 1), context),
+      policy,
+      () => now,
+      () => 0,
+      () => queueMicrotask(h.schedule)
+    )
+    Object.assign(context, {
+      updatePreparation: queue,
+      updateChecks: new UpdateChecks(runInNewContext(workerSource('updateChecks'), context)),
+    })
+    if (fault === 'checkpoint unavailable') writeFileSync(checkpointRoot, '')
+    else {
+      assert.ok(queue.request(held))
+      await queue.settled()
+    }
+    await h.invoke('check')
+    assert.equal(h.snapshot().errorOrigin, offline ? 'check' : 'preparation')
+    assert.ok(h.snapshot().error?.includes(offline ? 'offline' : checkpointRoot))
+    assert.equal(verifications, 0)
+    h.schedule()
+    const tick = async () => {
+      assert.ok(nextTick, 'the bound request must retain a scheduled retry')
+      const delay = h.timers.at(-1)!
+      assert.ok(delay > 0, 'a failed checkpoint must not cause a zero-delay loop')
+      now += delay
+      nextTick()
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      await queue.settled()
+    }
+    if (fault === 'checkpoint unavailable') {
+      const before = writes
+      assert.equal(h.timers.at(-1), policy.retryBaseMs)
+      await h.invoke('check')
+      assert.equal(writes, before)
+      await tick()
+      assert.ok(writes > before)
+      assert.equal(verifications, 0)
+      assert.equal(h.timers.at(-1), 2 * policy.retryBaseMs)
+      rmSync(checkpointRoot)
+    } else {
+      assert.equal(h.timers.at(-1), policy.retryBaseMs)
+      offline = false
+    }
+    await tick()
+    assert.equal(verifications, 1)
+    assert.equal(JSON.parse(readFileSync(checkpointPath, 'utf8')).preparedRelease, held.id)
+  })
+}
+
 test('a temporarily unreadable downloaded owner keeps a periodic check without preparing a successor', async () => {
   const h = await harness('darwin')
   const { context } = h
@@ -1349,6 +1469,169 @@ test('transient exhaustion stops after three attempts rather than extending inde
   assert.equal(calls, 3)
 })
 
+for (const boundary of [
+  'manual',
+  'automatic',
+  'checkpoint failure',
+  'stale policy',
+  'stale empty result',
+  'running worker',
+  'install',
+  'different receipt',
+] as const) {
+  test(`a Windows preview check retires the excluded offer behind its prepared package: ${boundary}`, async () => {
+    const h = await harness('win32')
+    const { context } = h
+    const ready = { ...first, id: 'prepared', channel: 'preview', sha512: 'a'.repeat(128) }
+    const current = { ...ready, ...newer, sha512: 'c'.repeat(128) }
+    const excluded = { ...current, id: 'next-version', version: '0.2.1', sha512: 'd'.repeat(128) }
+    let revision = 1
+    let changeAgain = false
+    let failCheckpoint = false
+    let offline = false
+    let automatic = false
+    let finishWorker: (() => void) | undefined
+    const prepared: LatestVersionMeta[] = []
+    let listed = excluded
+    const receipt = {
+      candidate: ready,
+      update: { close: () => assert.fail('closed a retained helper') },
+    }
+    Object.assign(context, {
+      windowsPrepared: receipt,
+      updateSnapshot: { phase: 'ready', currentVersion: first.version, candidate: ready },
+      loadRendererPreferences: () => ({ autoDownloadUpdates: automatic }),
+    })
+    const allowed = (candidate: LatestVersionMeta) =>
+      previewAllows(
+        { scope: revision === 2 ? 'current-version' : 'current-line' },
+        first.version,
+        '202610152000',
+        candidate
+      )
+    Object.assign(context.updater, {
+      ActivationCandidateChanged,
+      readPreparationCheckpoint: () => null,
+      writePreparationCheckpoint: () => {
+        if (failCheckpoint) {
+          failCheckpoint = false
+          throw Object.assign(new Error('checkpoint temporarily unavailable'), { code: 'EIO' })
+        }
+      },
+      checkForUpdate: async () => {
+        if (offline) throw new Error('listing temporarily unavailable')
+        return { previewRevision: revision, has_update: true, latest: listed }
+      },
+      previewUpdatesEnabled: () => true,
+      previewPolicyRevision: () => revision,
+      refreshPreviewPolicyRevision: () => revision,
+      isCurrentPreviewResult: (result: { previewRevision: number }) =>
+        result.previewRevision === revision,
+      previewCandidateAllowed: allowed,
+      updateCandidateEligible: (candidate: LatestVersionMeta) => {
+        const eligible = allowed(candidate)
+        if (!eligible && changeAgain) {
+          revision++
+          changeAgain = false
+        }
+        return eligible
+      },
+    })
+    const queue = new UpdatePreparation(
+      async ({ candidate }) => {
+        prepared.push(candidate)
+        if (boundary === 'running worker')
+          await new Promise<void>((resolve) => {
+            finishWorker = resolve
+          })
+        context.updateSnapshot = { phase: 'ready', currentVersion: first.version, candidate }
+        return true
+      },
+      runInNewContext(workerSource('updatePreparation', 1), context),
+      context.preparationPolicy
+    )
+    queue.adopt(ready)
+    const checks = new UpdateChecks(runInNewContext(workerSource('updateChecks'), context))
+    Object.assign(context, {
+      updatePreparation: queue,
+      updateChecks: checks,
+    })
+    await h.invoke('check')
+    assert.equal(h.snapshot().latestCandidate, excluded)
+    assert.equal(queue.latest, excluded)
+    revision++
+    listed = current
+    changeAgain = boundary === 'stale policy'
+    failCheckpoint = boundary === 'checkpoint failure'
+    automatic = boundary === 'automatic'
+    if (boundary === 'stale empty result') {
+      let finish!: () => void
+      const entered = new Promise<void>((resolve) => {
+        Object.assign(context.updater, {
+          checkForUpdate: async () => {
+            resolve()
+            await new Promise<void>((resume) => {
+              finish = resume
+            })
+            return { previewRevision: revision, has_update: false, latest: null }
+          },
+        })
+      })
+      const pending = h.invoke('check')
+      await entered
+      checks.invalidate()
+      finish()
+      await pending
+      assert.equal(h.snapshot().candidate, ready)
+      assert.equal(h.snapshot().latestCandidate, excluded)
+      assert.equal(queue.latest, excluded)
+      return
+    }
+    if (boundary === 'running worker') assert.ok(queue.request(excluded))
+    if (boundary === 'install') context.updateInstallationInProgress = true
+    if (boundary === 'different receipt') receipt.candidate = { ...ready, sha512: 'f'.repeat(128) }
+    await h.invoke('check')
+    if (boundary === 'running worker') {
+      assert.equal(queue.latest, excluded)
+      assert.equal(queue.running, true)
+      finishWorker!()
+      await queue.settled()
+      assert.deepEqual(prepared, [excluded])
+      return
+    }
+    if (boundary === 'stale policy' || boundary === 'install' || boundary === 'different receipt') {
+      assert.equal(changeAgain, false)
+      assert.equal(queue.latest, excluded)
+      assert.deepEqual(prepared, [])
+      return
+    }
+    if (boundary === 'checkpoint failure') {
+      assert.equal(failCheckpoint, false)
+      assert.equal(queue.latest, excluded)
+      assert.equal(h.snapshot().phase, 'failed')
+      assert.equal(h.snapshot().latestCandidate, undefined)
+      offline = true
+      await h.invoke('check')
+      assert.equal(h.snapshot().errorOrigin, 'check')
+      offline = false
+      await h.invoke('check')
+    }
+    if (boundary === 'automatic') {
+      await queue.settled()
+      assert.deepEqual(prepared, [current])
+      assert.equal(queue.latest, current)
+      return
+    }
+    assert.equal(h.snapshot().phase, 'ready')
+    assert.equal(h.snapshot().candidate, ready)
+    assert.equal(h.snapshot().latestCandidate, current)
+    assert.equal(queue.latest, current)
+    assert.deepEqual(prepared, [])
+    assert.equal(((await h.invoke('start', current.id)) as { ok: boolean }).ok, true)
+    assert.deepEqual(prepared, [current])
+  })
+}
+
 for (const mode of [
   'manual',
   'automatic',
@@ -1589,3 +1872,94 @@ for (const mode of [
     assert.deepEqual(prepared, [inScope])
   })
 }
+
+test('manual source verification keeps the requested ZIP when a same-release DMG is queued', async () => {
+  const h = await harness('darwin')
+  const { context } = h
+  const dmg = {
+    ...first,
+    product_id: 'scholarseed',
+    bundle_id: 'org.scholarseed.desktop',
+    team_id: 'TESTTEAM',
+    channel: 'preview',
+    arch_type: 'darwin-arm64',
+    file_size: 20,
+    sha512: 'd'.repeat(128),
+  }
+  const zip: LatestVersionMeta = {
+    ...dmg,
+    artifact_kind: MACOS_UPDATE_ZIP,
+    file_size: 10,
+    sha512: 'a'.repeat(128),
+  }
+  const attempts: { candidate: LatestVersionMeta; origin: string; verifySource?: boolean }[] = []
+  let held = false
+  let now = Date.now()
+  const queue = new UpdatePreparation(
+    async ({ candidate, origin, verifySource }) => {
+      attempts.push({ candidate, origin, verifySource })
+      if (attempts.length === 1) {
+        // A normal listing arrives while the original download still owns the worker.
+        h.check(dmg)
+        held = true
+        return false
+      }
+      if (origin === 'background') return false
+      if (!verifySource || !samePreviewArtifact(candidate, zip)) return false
+      context.updateSnapshot = { phase: 'ready', currentVersion: first.version, candidate }
+      return true
+    },
+    undefined,
+    context.preparationPolicy,
+    () => now
+  )
+  Object.assign(context, {
+    completeUpdateLaunch: false,
+    updatePreparation: queue,
+    loadRendererPreferences: () => ({ autoDownloadUpdates: true }),
+  })
+  Object.assign(context.updater, {
+    macHandoffCommitted: () => held,
+    macSourceVerificationPending: (candidate: LatestVersionMeta) =>
+      held && samePreviewArtifact(candidate, zip),
+    canResumeMacSourceInBackground: (candidate: LatestVersionMeta) =>
+      held && samePreviewArtifact(candidate, zip),
+    observeMacSourceVerification: () => ({ meta: zip }),
+    checkForUpdate: async () => ({ has_update: true, latest: dmg }),
+  })
+  context.updateSnapshot = { phase: 'downloading', currentVersion: first.version, candidate: zip }
+  queue.request(zip)
+  await queue.settled()
+  context.updateSnapshot = {
+    phase: 'failed',
+    currentVersion: first.version,
+    candidate: zip,
+    errorOrigin: 'preparation',
+    errorFallback: 'install_notarization_indeterminate',
+  }
+  const checks = new UpdateChecks(runInNewContext(workerSource('updateChecks'), context))
+  Object.assign(context, { updateChecks: checks })
+  now += context.preparationPolicy.retryMaxMs
+  await checks.run()
+  await queue.settled()
+  assert.equal(queue.nextBackgroundAt > now, true)
+  assert.equal(queue.latest, dmg)
+  context.updateSnapshot = { ...h.snapshot(), latestCandidate: newer }
+  assert.equal(((await h.invoke('start', newer.id)) as { ok: boolean }).ok, false)
+  const [firstClick, secondClick] = await Promise.all([
+    h.invoke('start', zip.id),
+    h.invoke('start', zip.id),
+  ])
+  assert.equal((firstClick as { ok: boolean }).ok, true)
+  assert.equal((secondClick as { ok: boolean }).ok, true)
+  assert.deepEqual(
+    attempts.map(({ origin, candidate, verifySource }) => [origin, candidate, !!verifySource]),
+    [
+      ['manual', zip, false],
+      ['background', zip, true],
+      ['manual', zip, true],
+    ]
+  )
+  assert.equal(h.snapshot().candidate, zip)
+  assert.equal(queue.latest, dmg)
+})

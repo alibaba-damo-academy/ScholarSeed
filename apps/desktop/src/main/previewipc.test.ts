@@ -172,6 +172,7 @@ function previewPoll(
   Object.assign(h.context, {
     UpdateChecks,
     MACOS_PLATFORM: 'darwin',
+    WINDOWS_PLATFORM: 'win32',
     process: { platform: 'darwin' },
     completeUpdateLaunch: undefined,
     macShutdownReady: false,
