@@ -253,6 +253,87 @@ const checkCode = ts.transpileModule('(' + checkCallback.getText(source) + ')', 
   compilerOptions: { target: ts.ScriptTarget.ES2022 },
 }).outputText
 
+test('a revoked pending source can resume only its original preparation after readmission', async () => {
+  const held = candidate('202610131000')
+  for (const outcome of ['readmitted', 'still revoked', 'replaced', 'install'] as const) {
+    let eligible = false
+    let checks = 0
+    let snapshot: UpdateSnapshot = {
+      phase: 'failed',
+      currentVersion: '0.2.0',
+      candidate: held,
+      errorOrigin: outcome === 'install' ? 'install' : 'preparation',
+      errorFallback: 'preparation_failed',
+    }
+    const context = {
+      ipcMain: { handle() {} },
+      process: { platform: 'darwin' },
+      MACOS_PLATFORM: 'darwin',
+      completeUpdateLaunch: false,
+      macShutdownReady: false,
+      macMaintenanceUncertain: false,
+      updateInstallAbort: null,
+      updateRestartRequested: false,
+      updateInstallationInProgress: false,
+      previewPolicyChanging: false,
+      pushLog() {},
+      app: { getVersion: () => '0.2.0' },
+      updateChecks: { invalidate() {} },
+      updatePreparation: { running: false, reset: async () => {} },
+      windowsPrepared: null,
+      latestUpdateCandidate: null,
+      lastPreparationDeferral: null,
+      armBackgroundUpdateCheck() {},
+      runBackgroundUpdateCheck() {},
+      decideUpdateRecovery,
+      updateHandoffAction,
+      updateHandoffBlocked,
+      redactDiagnosticError: String,
+      currentUpdateSnapshot: () => snapshot,
+      publishUpdateSnapshot: (next: UpdateSnapshot) => {
+        snapshot = next
+      },
+      updater: {
+        macHandoffCommitted: () => true,
+        macRestartReadiness: () => 'invalid',
+        readRetainedMacPreparation: () => null,
+        macPreparationRecoveryPending: () => false,
+        observeMacSourceVerification: (candidate: LatestVersionMeta) => {
+          assert.equal(candidate, held)
+          if (outcome === 'replaced') return null
+          return eligible ? { meta: held } : 'ineligible'
+        },
+        macSourceVerificationPending: (candidate: LatestVersionMeta) =>
+          candidate === held && outcome !== 'install',
+        checkForUpdate: async () => {
+          checks++
+          if (checks === 2 && outcome === 'readmitted') eligible = true
+          return { has_update: true, latest: held }
+        },
+      },
+    }
+    runInNewContext(code, context)
+    const refresh = runInNewContext(checkCode, context)
+    await runInNewContext('recoverUpdateConflict', context)()
+    if (outcome === 'install' || outcome === 'replaced') {
+      assert.equal(snapshot.errorFallback, 'activation_recovery_required')
+      assert.equal(snapshot.candidate, undefined)
+      continue
+    }
+    assert.equal(snapshot.errorFallback, 'preparation_probe_unavailable')
+    assert.equal(snapshot.candidate, held)
+    await refresh(() => true)
+    assert.equal(updateHandoffAction(snapshot.errorFallback), 'check')
+    await refresh(() => true)
+    assert.equal(snapshot.phase, outcome === 'readmitted' ? 'available' : 'failed')
+    assert.equal(snapshot.candidate, held)
+    assert.equal(
+      updateHandoffAction(snapshot.errorFallback),
+      outcome === 'readmitted' ? undefined : 'check'
+    )
+  }
+})
+
 test('macOS restart rechecks a retained candidate without claiming a changed or inconclusive preparation', async () => {
   const selected = candidate('202610131000')
   for (const outcome of [
@@ -583,7 +664,7 @@ for (const outcome of [
           staged++
           return { ok: true, ready: { meta: release } }
         },
-        readRetainedMacPreparation: () => null,
+        observeRetainedMacPreparation: () => null,
         inspectMacPreparationHandoff: async () => {
           if (outcome.endsWith('-blocked')) return null
           if (outcome === 'native-active') return 'pending'
@@ -844,7 +925,7 @@ for (const outcome of [
         previewCandidateValidated: (meta: LatestVersionMeta) =>
           validated.has(meta.id) && eligible(meta),
         previewPolicyRevision: () => revision,
-        readRetainedMacPreparation: () => (receiptLost ? null : { meta: active }),
+        observeRetainedMacPreparation: () => (receiptLost ? null : { meta: active }),
         macPreparationReady: (release: LatestVersionMeta) =>
           !receiptLost && samePreviewArtifact(release, active) && eligible(release),
         macRestartReadiness: (release: LatestVersionMeta) => {

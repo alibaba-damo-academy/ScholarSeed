@@ -429,6 +429,52 @@ test('a failed preview poll observes a peer revision before its error is reporte
   assert.notEqual(h.api.previewPolicyRevision(), before)
 })
 
+test('a refused listing leaves a different retained preview available for its own validation', async () => {
+  const h = harness()
+  const peer = harness()
+  Object.assign(peer.context, h.storage)
+  const retained = artifact()
+  const listed = artifact('0.2.2')
+  const info = (meta: LatestVersionMeta) => ({
+    ...meta,
+    download_url: 'https://cdn.example/package',
+  })
+  h.response(info(retained))
+  await h.api.validatePreviewCandidate(retained, log)
+  peer.api.writePreviewUpdatePolicy({ scope: 'current-line' }, log)
+  h.reject({ id: listed.id, revision: 'withdrawn' })
+  let denied = 0
+  Object.assign(h.context, {
+    resolveProductConfig: () => ({ updateActivationKeys: { fixture: 'key' } }),
+    requestActivationGrant: async () => {
+      denied++
+      throw new ActivationCandidateChanged('successor authorization refused')
+    },
+  })
+  h.responder(async () => {
+    const path = h.requests.at(-1)!.pathname
+    if (path.endsWith('/check')) return { has_update: true, latest: listed }
+    return info(path.includes(listed.id) ? listed : retained)
+  })
+  const result = await h.api.checkForUpdate(log, undefined, () => retained)
+  assert.equal(result.has_update, false)
+  assert.equal(result.latest, null)
+  assert.equal(h.api.isCurrentPreviewResult(result, log), true)
+  assert.equal(h.api.isUpdateRejected(listed), true)
+  assert.equal(h.api.previewCandidateValidated(retained, log), false)
+  await h.api.validateListedCandidate(retained, 'selection', log)
+  assert.equal(h.api.previewCandidateValidated(retained, log), true)
+  await assert.rejects(
+    h.api.checkForUpdate(log, undefined, () => listed),
+    /authorization refused/
+  )
+  await assert.rejects(
+    h.api.checkForUpdate(log, undefined, () => artifact('0.3.0')),
+    /authorization refused/
+  )
+  assert.equal(denied, 3)
+})
+
 test('a listing authorization failure belongs to the check that started it', async () => {
   for (const policy of ['unchanged', 'changed', 'unreadable'] as const) {
     const h = harness()
