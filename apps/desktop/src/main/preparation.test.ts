@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { LatestVersionMeta } from '../updates.ts'
@@ -123,6 +123,52 @@ test('retiring a queued successor preserves the prepared checkpoint and a runnin
   assert.equal(queue.request(replacement), true)
   await queue.settled()
   assert.equal(queue.candidate, replacement)
+})
+
+test('retiring a prepared package preserves the pending offer until it is requested', async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), 'scholarseed-retired-package-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const file = join(directory, 'preparation.json')
+  const readCheckpoint = () => JSON.parse(readFileSync(file, 'utf8')) as PreparationCheckpoint
+  const ready = release('202610140001')
+  const queued = release('202610140002')
+  const attempts: LatestVersionMeta[] = []
+  let now = 1000
+  const queue = new UpdatePreparation(
+    async ({ candidate }) => {
+      attempts.push(candidate)
+      return true
+    },
+    {
+      load: () => (existsSync(file) ? readCheckpoint() : null),
+      save: (value) => writeFileSync(file, JSON.stringify(value)),
+      failed: (error) => assert.fail(String(error)),
+    },
+    TEST_POLICY,
+    () => now
+  )
+  queue.adopt(ready)
+  queue.observe(queued)
+  assert.equal(queue.claim(ready), true)
+  const claimed = readCheckpoint()
+  assert.equal(queue.retirePrepared(queued), false)
+  assert.deepEqual(readCheckpoint(), claimed)
+  queue.release()
+
+  now += TEST_POLICY.coalesceMs
+  assert.equal(queue.retirePrepared(queued), true)
+  const retired = readCheckpoint()
+  assert.deepEqual(retired.desiredRelease, queued)
+  assert.equal(retired.preparedRelease, null)
+  assert.deepEqual(retired.admission?.pending, { candidate: queued, since: 1000 })
+  assert.equal(queue.running, false)
+  assert.deepEqual(attempts, [])
+
+  assert.equal(queue.request(queued), true)
+  assert.equal(queue.retirePrepared(null), false)
+  await queue.settled()
+  assert.deepEqual(attempts, [queued])
+  assert.equal(readCheckpoint().preparedRelease, queued.id)
 })
 
 test('a same-build ZIP replaces the queued DMG for both manual and scheduled retry', async () => {
