@@ -44,6 +44,13 @@ export function retryableSquirrelObservation(error: unknown): boolean {
   return RETRYABLE_OBSERVATION_CODES.has((error as NodeJS.ErrnoException | null)?.code ?? '')
 }
 
+export function retryableSquirrelCopyObservation(error: unknown): boolean {
+  return (
+    (error as NodeJS.ErrnoException | null)?.code !== 'ENOENT' &&
+    retryableSquirrelObservation(error)
+  )
+}
+
 export class SquirrelHandoffConflict extends Error {}
 export function validSquirrelBundleId(bundle: string): boolean {
   return typeof bundle === 'string' && /^[A-Za-z0-9.-]+$/.test(bundle)
@@ -169,8 +176,7 @@ function ordinaryPreparationProof(
   try {
     return matchingPreparedCopy(prepared) !== undefined
   } catch (error) {
-    if ((error as NodeJS.ErrnoException | null)?.code === 'ENOENT') return false
-    return retryableSquirrelObservation(error) ? undefined : false
+    return retryableSquirrelCopyObservation(error) ? undefined : false
   }
 }
 
@@ -728,11 +734,13 @@ export class SquirrelInstallation {
     onReady?: () => void
   ): Promise<void> {
     let captured: SquirrelNativeRequest | undefined
+    let observingRequest = false
     try {
       this.diagnostic('handoff-binding-request')
       const pending = this.pendingVerification
       let privileged = pending?.privileged
       // Preserve the original ACK, state and helper scope across an inconclusive probe.
+      observingRequest = true
       const nativeRequest = pending?.privileged
         ? pending.bound
         : await this.bindNativeRequest?.(
@@ -742,7 +750,9 @@ export class SquirrelInstallation {
                 if (pending?.source && !isDeepStrictEqual(request, pending.source))
                   throw new Error('Squirrel request changed before source verification retry')
                 captured = request
+                observingRequest = false
                 await verifySource(source, request)
+                observingRequest = true
               }),
             this.interactivePreparation
               ? (probe) => {
@@ -750,6 +760,7 @@ export class SquirrelInstallation {
                 }
               : undefined
           )
+      observingRequest = false
       if (!isActive()) return
       if (this.detached) throw new Error('Squirrel handoff detached')
       if (
@@ -804,6 +815,15 @@ export class SquirrelInstallation {
     } catch (error) {
       if (!isActive()) return
       if (this.detached) throw new Error('Squirrel handoff detached')
+      if (
+        observingRequest &&
+        this.pendingVerification?.bound?.prepared?.contents &&
+        !this.nativeFailed &&
+        retryableSquirrelCopyObservation(error)
+      )
+        error = new SquirrelPreparationProbeRetry('Squirrel request could not be rechecked', {
+          cause: error,
+        })
       if (error instanceof SquirrelPreparationProbeRetry && !this.nativeFailed) {
         this.diagnostic('handoff-preparation-probe-retry')
       } else if (

@@ -21,8 +21,8 @@ static inline int SSObservationOpenDirectory(NSString *path) {
 }
 
 static inline BOOL SSObservationFail(NSError **error, int code) {
-    errno = code;
     if (error) *error = [NSError errorWithDomain:NSPOSIXErrorDomain code:code userInfo:nil];
+    errno = code;
     return NO;
 }
 
@@ -57,28 +57,34 @@ static inline NSDictionary *SSObservationReadOwnedAt(int directory, NSString *na
     if (descriptor < 0) { SSObservationFail(error, errno); return nil; }
     struct stat before, after, named;
     mode_t prohibited = private ? (S_IRWXG | S_IRWXO) : (S_IWGRP | S_IWOTH);
-    BOOL safe = fstat(descriptor, &before) == 0 && S_ISREG(before.st_mode) && before.st_nlink == 1 &&
-        (before.st_uid == owner || (allowRoot && before.st_uid == 0)) && !(before.st_mode & prohibited) &&
-        before.st_size > 0 && (unsigned long long)before.st_size <= limit;
+    int failure = 0;
+    if (fstat(descriptor, &before) != 0) failure = errno;
+    else if (!S_ISREG(before.st_mode) || before.st_nlink != 1 ||
+        (before.st_uid != owner && !(allowRoot && before.st_uid == 0)) || (before.st_mode & prohibited) ||
+        before.st_size <= 0 || (unsigned long long)before.st_size > limit) failure = EPERM;
     NSMutableData *data = [NSMutableData data];
     unsigned char buffer[4096];
-    int saved = EPERM;
-    while (safe && data.length <= limit) {
+    while (!failure && data.length <= limit) {
         ssize_t count = read(descriptor, buffer, MIN(sizeof(buffer), limit + 1 - data.length));
         if (count < 0 && errno == EINTR) continue;
-        if (count < 0) { safe = NO; saved = errno; break; }
+        if (count < 0) { failure = errno; break; }
         if (count == 0) break;
         [data appendBytes:buffer length:(NSUInteger)count];
     }
-    safe = safe && data.length == (NSUInteger)before.st_size && data.length <= limit &&
-        fstat(descriptor, &after) == 0 && fstatat(directory, name.fileSystemRepresentation, &named, AT_SYMLINK_NOFOLLOW) == 0 &&
-        [SSObservationIdentity(before) isEqual:SSObservationIdentity(after)] &&
-        [SSObservationIdentity(before) isEqual:SSObservationIdentity(named)] &&
-        before.st_size == after.st_size && before.st_mode == after.st_mode && before.st_nlink == after.st_nlink &&
-        before.st_mtimespec.tv_sec == after.st_mtimespec.tv_sec && before.st_mtimespec.tv_nsec == after.st_mtimespec.tv_nsec &&
-        before.st_ctimespec.tv_sec == after.st_ctimespec.tv_sec && before.st_ctimespec.tv_nsec == after.st_ctimespec.tv_nsec;
-    if (close(descriptor) != 0 && safe) { safe = NO; saved = errno; }
-    if (!safe) { SSObservationFail(error, saved); return nil; }
+    if (!failure) {
+        if (data.length != (NSUInteger)before.st_size || data.length > limit) failure = EPERM;
+        else if (fstat(descriptor, &after) != 0) failure = errno;
+        else if (fstatat(directory, name.fileSystemRepresentation, &named, AT_SYMLINK_NOFOLLOW) != 0) {
+            // A name lost after open is a changed observation, not an initially absent record.
+            failure = errno == ENOENT ? ESTALE : errno;
+        } else if (![SSObservationIdentity(before) isEqual:SSObservationIdentity(after)] ||
+            ![SSObservationIdentity(before) isEqual:SSObservationIdentity(named)] ||
+            before.st_size != after.st_size || before.st_mode != after.st_mode || before.st_nlink != after.st_nlink ||
+            before.st_mtimespec.tv_sec != after.st_mtimespec.tv_sec || before.st_mtimespec.tv_nsec != after.st_mtimespec.tv_nsec ||
+            before.st_ctimespec.tv_sec != after.st_ctimespec.tv_sec || before.st_ctimespec.tv_nsec != after.st_ctimespec.tv_nsec) failure = EPERM;
+    }
+    if (close(descriptor) != 0 && !failure) failure = errno;
+    if (failure) { SSObservationFail(error, failure); return nil; }
     NSDictionary *snapshot = @{@"identity":SSObservationIdentity(before), @"size":@(data.length), @"mode":@(before.st_mode & 07777),
         @"mtime":@[@(before.st_mtimespec.tv_sec), @(before.st_mtimespec.tv_nsec)],
         @"ctime":@[@(before.st_ctimespec.tv_sec), @(before.st_ctimespec.tv_nsec)], @"sha256":SSObservationDigest(data)};

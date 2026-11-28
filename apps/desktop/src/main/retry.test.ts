@@ -37,6 +37,7 @@ function visit(node: ts.Node): void {
       'publishUpdateCheckResult',
       'armBackgroundUpdateCheck',
       'runBackgroundUpdateCheck',
+      'recheckMacPreviewCandidate',
     ].includes(node.name?.text ?? '')
   )
     declarations.push(node.getText(source))
@@ -50,7 +51,7 @@ function visit(node: ts.Node): void {
   ts.forEachChild(node, visit)
 }
 visit(source)
-assert.equal(declarations.length, 10)
+assert.equal(declarations.length, 11)
 const code = ts.transpileModule(declarations.join('\n'), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText
@@ -732,6 +733,8 @@ test('a transient successor failure after a rejected native owner can be retried
     canPrepareMacSuccessor: () => true,
     macRestartReadiness: restartReadiness,
     macPreparationReady: (candidate: LatestVersionMeta) => restartReadiness(candidate) === 'ready',
+    previewCandidateValidated: (candidate: LatestVersionMeta) =>
+      candidate.id === newer.id && online,
     isUpdateRejected: (candidate: LatestVersionMeta) => candidate.id === first.id,
     updateCandidateEligible: (candidate: LatestVersionMeta) => candidate.id !== first.id,
     validatePreviewCandidate: async (candidate: LatestVersionMeta) => {

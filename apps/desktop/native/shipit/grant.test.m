@@ -146,16 +146,25 @@ static void CheckSlots(NSString *root, SQRLShipItRequest *request) {
   assert(![SQRLUpdater ss_commitPrimary:request.binding admit:refuse error:&grantError] && admissions == 1 && grantError.code == ECANCELED);
   assert(![NSFileManager.defaultManager fileExistsAtPath:draft.path] && ![NSFileManager.defaultManager fileExistsAtPath:nextState.path]);
   assert(SSReadinessPublishBound(request.updateBundleURL, request.targetBundleURL, request.binding, NO, EIO, NULL));
-  assert(![SQRLUpdater ss_commitPrimary:request.binding admit:accept error:&grantError] && admissions == 1 && grantError.code == EIO);
+  assert(![SQRLUpdater ss_commitPrimary:request.binding admit:accept error:&grantError] && admissions == 1 &&
+         [grantError.domain isEqual:@"SSReadinessPreparation"] && grantError.code == EIO);
   assert(SSReadinessPublishBound(request.updateBundleURL, request.targetBundleURL, request.binding, YES, 0, NULL));
   assert(![[[SQRLShipItRequest readUsingURL:[RACSignal return:primaryState]] first] installationAuthorized]);
   // A replacement recorded during admission must remain selected and ungranted.
   NSData *originalRequest = [NSData dataWithContentsOfURL:primaryState];
+  // A missing original after admission still prevents publication.
+  NSURL *heldState = [primaryState.URLByDeletingLastPathComponent URLByAppendingPathComponent:@"held-state"];
+  assert(![SQRLUpdater ss_commitPrimary:request.binding admit:^BOOL{
+    assert(rename(primaryState.fileSystemRepresentation, heldState.fileSystemRepresentation) == 0);
+    return YES;
+  } error:&grantError] && [grantError.domain isEqual:NSPOSIXErrorDomain] && grantError.code == ENOENT);
+  assert([originalRequest isEqual:[NSData dataWithContentsOfURL:heldState]] && ![NSFileManager.defaultManager fileExistsAtPath:primaryState.path]);
+  assert(rename(heldState.fileSystemRepresentation, primaryState.fileSystemRepresentation) == 0);
   NSData *replacement = [NSJSONSerialization dataWithJSONObject:@{@"replacement":@YES} options:0 error:NULL];
   assert(![SQRLUpdater ss_commitPrimary:request.binding admit:^BOOL{
     assert([replacement writeToURL:primaryState atomically:YES]);
     return YES;
-  } error:NULL]);
+  } error:&grantError] && [grantError.domain isEqual:NSPOSIXErrorDomain] && grantError.code == ESTALE);
   assert([replacement isEqual:[NSData dataWithContentsOfURL:primaryState]]);
   assert([originalRequest writeToURL:primaryState atomically:YES] && chmod(primaryState.fileSystemRepresentation, 0640) == 0);
   assert([SQRLUpdater ss_commitPrimary:request.binding admit:accept error:NULL] && admissions == 2);

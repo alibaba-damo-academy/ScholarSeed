@@ -11,6 +11,23 @@
 
 static BOOL FailACLSetup, FailACLRead, SilentACLRead, FailDirectoryFlush;
 static int SetupError;
+static struct stat FaultIdentity;
+static NSUInteger StatCallsUntilFailure;
+static BOOL FailNamedStat;
+static int FixtureStatResult(int result, const struct stat *value, BOOL named) {
+    if (result == 0 && StatCallsUntilFailure && named == FailNamedStat &&
+        value->st_dev == FaultIdentity.st_dev && value->st_ino == FaultIdentity.st_ino && --StatCallsUntilFailure == 0) {
+        errno = EIO;
+        return -1;
+    }
+    return result;
+}
+static int FixtureFstat(int fd, struct stat *value) {
+    return FixtureStatResult(fstat(fd, value), value, NO);
+}
+static int FixtureFstatat(int directory, const char *name, struct stat *value, int flags) {
+    return FixtureStatResult(fstatat(directory, name, value, flags), value, YES);
+}
 static int FixtureSetProperty(filesec_t security, filesec_property_t property, const void *value) {
     if (FailACLSetup && property == FILESEC_ACL) {
         if (SetupError) errno = SetupError;
@@ -33,7 +50,11 @@ static int FixtureFsync(int fd) {
 #define filesec_set_property FixtureSetProperty
 #define acl_get_fd_np FixtureGetACL
 #define fsync FixtureFsync
+#define fstat(fd, value) FixtureFstat(fd, value)
+#define fstatat FixtureFstatat
 #import "readiness.m"
+#undef fstatat
+#undef fstat
 #undef fsync
 #undef filesec_set_property
 #undef acl_get_fd_np
@@ -92,6 +113,15 @@ static NSDictionary *PreparationCapture(NSURL *bundle) {
     return @{@"path":path, @"parent":DirectoryIdentity(path.stringByDeletingLastPathComponent),
         @"item":DirectoryIdentity(path), @"contents":DirectoryIdentity([path stringByAppendingPathComponent:@"Contents"])};
 }
+static void CheckStatInterruption(NSURL *source, NSURL *target, NSDictionary *binding, NSString *path, BOOL named, NSUInteger occurrence) {
+    assert(stat(path.fileSystemRepresentation, &FaultIdentity) == 0);
+    FailNamedStat = named;
+    StatCallsUntilFailure = occurrence;
+    NSError *error = nil;
+    assert(SSReadinessReadBound(source, target, binding, &error) == SSReadinessFailed);
+    assert(StatCallsUntilFailure == 0 && [error.domain isEqual:NSPOSIXErrorDomain] && error.code == EIO);
+    assert(SSReadinessReadBound(source, target, binding, NULL) == SSReadinessReady);
+}
 // Another publisher/remover must not pass a terminal check until the current
 // writer has finished renaming, syncing, and releasing the source parent.
 static void CheckBusyParent(NSURL *source, NSURL *target, NSDictionary *binding, NSDictionary *src, NSDictionary *dst) {
@@ -129,6 +159,13 @@ static void CheckCancellation(NSString *root, NSURL *source, NSURL *target, NSSt
     NSDictionary *binding = @{@"schema":@1, @"requestId":[@"a" stringByPaddingToLength:64 withString:@"a" startingAtIndex:0],
         @"sha512":[@"b" stringByPaddingToLength:128 withString:@"b" startingAtIndex:0], @"candidate":@"fixture", @"size":@1};
     assert(SSReadinessPublishBound(source, target, binding, YES, 0, NULL));
+    CheckStatInterruption(source, target, binding, ack, NO, 1);
+    CheckStatInterruption(source, target, binding, ack, NO, 2);
+    CheckStatInterruption(source, target, binding, ack, YES, 1);
+    for (NSURL *bundle in @[source, target]) {
+        CheckStatInterruption(source, target, binding, bundle.path, YES, 1);
+        CheckStatInterruption(source, target, binding, bundle.path, YES, 2);
+    }
     NSData *prior = [NSData dataWithContentsOfFile:ack];
     NSError *error = nil;
     NSMutableDictionary *partial = [src mutableCopy];
