@@ -304,10 +304,13 @@ export class UpdatePreparation {
     return this.decision(true).at ?? 0
   }
 
-  /** Remove an ineligible successor without interrupting a worker or retiring the native owner. */
+  /** Remove an ineligible queued or attempted successor while keeping the native owner. */
   discardSuccessor(candidate: LatestVersionMeta, retained: LatestVersionMeta): boolean {
+    const desired =
+      this.desired && samePreviewArtifact(this.desired, candidate) ? null : this.desired
+    const observed = this.observed === candidate ? null : this.observed
     if (
-      this.observed !== candidate ||
+      (this.desired === desired && this.observed === observed) ||
       this.worker ||
       this.committed ||
       this.stopped ||
@@ -315,8 +318,6 @@ export class UpdatePreparation {
       !this.flushTerminal()
     )
       return false
-    const desired =
-      this.desired && samePreviewArtifact(this.desired, candidate) ? null : this.desired
     const completed = desired ? this.completed : null
     const pending = this.pendingObservation
       ? this.pendingObservation.pending
@@ -330,7 +331,7 @@ export class UpdatePreparation {
       return false
     this.desired = desired
     this.completed = completed
-    this.observed = null
+    this.observed = observed
     this.pendingObservation = null
     return true
   }
