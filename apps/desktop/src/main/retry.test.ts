@@ -2322,7 +2322,8 @@ async function windowsPreviewRecovery(
 function configureWindowsPreparationWorker(
   { runtime, service, owner }: Awaited<ReturnType<typeof windowsPreviewRecovery>>,
   prepare?: (options: PrepareWindowsVelopackOptions) => Promise<unknown>,
-  persistence?: PreparationPersistence
+  persistence?: PreparationPersistence,
+  now = Date.now
 ) {
   Object.assign(runtime.updater, { resolveDesktopConfig: service.context.resolveDesktopConfig })
   if (prepare)
@@ -2341,7 +2342,8 @@ function configureWindowsPreparationWorker(
   runtime.updatePreparation = new UpdatePreparation(
     runInNewContext(workerSource('updatePreparation'), runtime),
     persistence,
-    runtime.preparationPolicy
+    runtime.preparationPolicy,
+    now
   )
   runtime.updatePreparation.adopt(owner)
   return runtime.updatePreparation
@@ -2426,6 +2428,14 @@ for (const [channel, action] of [
   [
     'preview',
     'owner metadata stays unavailable after a policy rewrite and a withdrawal races its successor with a queued offer',
+  ],
+  [
+    'preview',
+    'owner metadata stays unavailable after a policy rewrite and both successors are withdrawn',
+  ],
+  [
+    'preview',
+    'owner metadata stays unavailable after a policy rewrite and the queued offer is withdrawn during receipt revalidation',
   ],
 ] as const) {
   test(`a failed Windows receipt is rechecked in place: ${channel} ${action}`, async (t) => {
@@ -2588,11 +2598,27 @@ for (const [channel, action] of [
             await installRetainedWindows(recovery)
             return
           }
-          if (action.includes('races its successor')) {
-            const queuedOffer = action.endsWith('with a queued offer')
+          const withdrawDuringRevalidation = action.endsWith(
+            'withdrawn during receipt revalidation'
+          )
+          const bothWithdrawn =
+            action.endsWith('both successors are withdrawn') || withdrawDuringRevalidation
+          if (action.includes('races its successor') || bothWithdrawn) {
+            const queuedOffer = action.endsWith('with a queued offer') || bothWithdrawn
             const ownerUnavailable = action.includes('stays unavailable')
             const ownerDetail = ownerUnavailable ? server.beforeDetailResponse : undefined
+            let finishEarlierDetail: (() => void) | undefined
+            t.after(() => finishEarlierDetail?.())
             server.beforeDetailResponse = async (candidate) => {
+              if (withdrawDuringRevalidation && candidate.id === owner.id) {
+                if (server.latest.id === recovery.newest.id) {
+                  await new Promise<void>((resolve) => {
+                    finishEarlierDetail = resolve
+                  })
+                  return new Response(null, { status: 404 })
+                }
+                if (!server.refused.has(recovery.newest.id)) await recovery.refuse(recovery.newest)
+              }
               if (candidate.id !== higher.id) return ownerDetail?.(candidate)
               if (queuedOffer) {
                 server.latest = recovery.newest
@@ -2600,13 +2626,19 @@ for (const [channel, action] of [
                 assert.equal(h.snapshot().latestCandidate?.id, recovery.newest.id)
               }
               await recovery.refuse(higher)
+              if (bothWithdrawn && !withdrawDuringRevalidation)
+                await recovery.refuse(recovery.newest)
             }
             assert.equal(((await h.invoke('start', higher.id)) as { ok: boolean }).ok, false)
             assert.equal(service.api.isUpdateRejected(higher), true)
             assert.equal(runtime.windowsPrepared, receipt)
             assert.equal(attempts.close, 0)
             assert.deepEqual(attempts.prepared, [])
-            server.beforeDetailResponse = ownerDetail
+            if (withdrawDuringRevalidation) {
+              await new Promise<void>((resolve) => setImmediate(resolve))
+              assert.ok(finishEarlierDetail)
+              assert.equal(service.api.isUpdateRejected(recovery.newest), false)
+            } else server.beforeDetailResponse = ownerDetail
             if (queuedOffer && !ownerUnavailable) {
               server.latest = higher
               await h.invoke('check')
@@ -2615,13 +2647,20 @@ for (const [channel, action] of [
               assert.equal(h.snapshot().latestCandidate?.id, recovery.newest.id)
             }
             server.latest = recovery.middle
+            const eligibleOffer = bothWithdrawn ? recovery.middle : recovery.newest
             for (let check = 0; check < 2; check++) {
               await h.invoke('check')
+              finishEarlierDetail?.()
               assert.equal(runtime.windowsPrepared, receipt)
               assert.equal(attempts.close, 0)
               if (ownerUnavailable) {
                 assert.equal(h.snapshot().phase, 'available')
-                assert.equal(h.snapshot().candidate?.id, recovery.newest.id)
+                assert.equal(h.snapshot().candidate?.id, eligibleOffer.id)
+                if (bothWithdrawn) {
+                  assert.equal(service.api.isUpdateRejected(recovery.newest), true)
+                  assert.equal(runtime.updatePreparation.latest?.id, eligibleOffer.id)
+                  assert.equal(h.snapshot().latestCandidate, undefined)
+                }
               } else {
                 assert.equal(h.snapshot().phase, 'ready')
                 assert.equal(h.snapshot().candidate?.id, owner.id)
@@ -2642,10 +2681,10 @@ for (const [channel, action] of [
                 false
               )
               assert.equal(
-                ((await h.invoke('start', recovery.newest.id)) as { ok: boolean }).ok,
+                ((await h.invoke('start', eligibleOffer.id)) as { ok: boolean }).ok,
                 true
               )
-              assert.deepEqual(attempts.prepared, [recovery.newest.id])
+              assert.deepEqual(attempts.prepared, [eligibleOffer.id])
               assert.equal(attempts.close, 1)
             } else await installRetainedWindows(recovery)
             return
@@ -2969,9 +3008,10 @@ for (const listing of ['older eligible offer', 'higher offer excluded', 'newer l
   })
 }
 
-async function failedWindowsDownloadWithSuccessor(t: test.TestContext) {
+async function failedWindowsDownloadWithSuccessor(t: test.TestContext, now = Date.now) {
   const recovery = await windowsPreviewRecovery(t)
   const { h, server, higher, newest, receipt } = recovery
+  const backgroundCheck: () => void = runInNewContext('runBackgroundUpdateCheck', recovery.runtime)
   const checkpoint = join(recovery.runtime.desktopStorage().userData, 'preparation.json')
   let entered!: () => void
   let resume!: () => void
@@ -3000,7 +3040,8 @@ async function failedWindowsDownloadWithSuccessor(t: test.TestContext) {
       failed: (error) => {
         throw error
       },
-    }
+    },
+    now
   )
   server.latest = higher
   await h.invoke('check')
@@ -3017,8 +3058,8 @@ async function failedWindowsDownloadWithSuccessor(t: test.TestContext) {
   assert.equal(h.snapshot().errorFallback, 'download_failed')
   assert.equal(queue.isRetryableDownload(higher), true)
   const retryAt = queue.nextBackgroundAt
-  assert.ok(retryAt > Date.now())
-  return { ...recovery, checkpoint, queue, downloads, retryAt }
+  assert.ok(retryAt > now())
+  return { ...recovery, backgroundCheck, checkpoint, queue, downloads, retryAt }
 }
 
 for (const successor of [
@@ -3110,6 +3151,47 @@ test('a failed Windows download withdrawn by repeated listings yields its downlo
   assert.equal(((await h.invoke('start', displayed.id)) as { ok: boolean }).ok, true)
   assert.equal(runtime.windowsPrepared?.candidate.id, newest.id)
   assert.deepEqual(downloads, [higher.id, newest.id])
+})
+
+test('automatic Windows preparation starts an eligible successor after the withdrawn download backoff', async (t) => {
+  let now = Date.now()
+  const { h, server, higher, newest, runtime, refuse, queue, downloads, retryAt, backgroundCheck } =
+    await failedWindowsDownloadWithSuccessor(t, () => now)
+  server.latest = higher
+  await refuse(higher)
+  runtime.loadRendererPreferences = () => ({ autoDownloadUpdates: true })
+  await h.invoke('check')
+  assert.equal(h.snapshot().phase, 'available')
+  assert.equal(h.snapshot().candidate?.id, newest.id)
+  assert.equal(queue.nextBackgroundAt, retryAt)
+  assert.deepEqual(downloads, [higher.id])
+
+  let tick: (() => void) | undefined
+  now = retryAt - 1
+  Object.assign(runtime, {
+    Date: { now: () => now },
+    UPDATE_CHECK_JITTER: 0,
+    PERIODIC_UPDATE_CHECK_INTERVAL_MS: 30 * 60_000,
+    nextPeriodicUpdateCheckAt: retryAt,
+    runBackgroundUpdateCheck: backgroundCheck,
+    setTimeout: (callback: () => void, delay: number) => {
+      h.timers.push(delay)
+      tick = callback
+      return { unref() {} }
+    },
+  })
+  h.schedule()
+  assert.equal(h.timers.at(-1), 1)
+  assert.ok(tick)
+  const refusals = server.refusals
+  now = retryAt
+  tick()
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  await queue.settled()
+  assert.ok(server.refusals > refusals)
+  assert.deepEqual(downloads, [higher.id, newest.id])
+  assert.equal(h.snapshot().phase, 'ready')
+  assert.equal(runtime.windowsPrepared?.candidate.id, newest.id)
 })
 
 for (const failure of ['digest', 'size'] as const) {

@@ -1109,12 +1109,24 @@ async function reconcileWindowsPreparation(
   }
 
   const excluded = successor && !allowedSuccessor ? successor : null
+  const attempted = updatePreparation.candidate
+  const excludedAttempt =
+    attempted &&
+    !samePreviewArtifact(attempted, owner) &&
+    (!successor || !samePreviewArtifact(attempted, successor)) &&
+    !updater.updateCandidateEligible(attempted, pushLog)
+      ? attempted
+      : null
+  if (!current()) return result
   if (excluded) {
     latestUpdateCandidate = null
     if (snapshot.latestCandidate) publishUpdateSnapshot(snapshot)
-    if (!updatePreparation.discardSuccessor(excluded, owner))
+  }
+  for (const withdrawn of [excluded, excludedAttempt]) {
+    if (!withdrawn) continue
+    if (!updatePreparation.discardSuccessor(withdrawn, owner))
       return result && { ...result, has_update: false, latest: null }
-    if (result?.latest && samePreviewArtifact(result.latest, excluded))
+    if (result?.latest && samePreviewArtifact(result.latest, withdrawn))
       result = { ...result, has_update: false, latest: null }
   }
   if (
@@ -1160,7 +1172,21 @@ async function reconcileWindowsPreparation(
             current()
           ) {
             const latest = result?.latest
-            const waiting = updatePreparation.latest
+            let waiting = updatePreparation.latest
+            if (
+              waiting &&
+              !samePreviewArtifact(waiting, owner) &&
+              !updater.updateCandidateEligible(waiting, pushLog)
+            ) {
+              // The queue may have been withdrawn while the owner's detail was pending.
+              if (!current()) return result
+              if (!updatePreparation.discardSuccessor(waiting, owner)) throw error
+              if (latestUpdateCandidate && samePreviewArtifact(latestUpdateCandidate, waiting)) {
+                latestUpdateCandidate = null
+                if (state.latestCandidate) publishUpdateSnapshot(state)
+              }
+              waiting = null
+            }
             const offers = [latest]
             if (waiting && (!latest || !samePreviewArtifact(waiting, latest))) {
               if (!latest || aheadOfListing(waiting)) offers.unshift(waiting)
@@ -1317,17 +1343,31 @@ const updateChecks = new UpdateChecks(async (isActive) => {
       !(error instanceof updater.ActivationCandidateChanged && error.evidence?.policyChanged) &&
       isActive()
     ) {
-      if (windowsPrepared) await reconcileWindowsPreparation(null, isActive)
-      else if (error instanceof updater.ActivationCandidateChanged) {
-        const revision = updater.previewUpdatesEnabled(pushLog)
+      const refused = error instanceof updater.ActivationCandidateChanged
+      const revision =
+        refused && updater.previewUpdatesEnabled(pushLog)
           ? updater.previewPolicyRevision()
           : undefined
-        await reconcileWindowsPreparation(
-          null,
-          () =>
-            isActive() &&
-            (revision === undefined || updater.refreshPreviewPolicyRevision(pushLog) === revision)
+      const current = () =>
+        isActive() &&
+        (revision === undefined || updater.refreshPreviewPolicyRevision(pushLog) === revision)
+      if (windowsPrepared || refused) await reconcileWindowsPreparation(null, current)
+      if (refused) {
+        const snapshot = currentUpdateSnapshot()
+        const queued = updatePreparation.latest
+        // A refused listing can leave a separate offer eligible for the normal background scheduler.
+        if (
+          !windowsPrepared &&
+          !updatePreparation.running &&
+          queued &&
+          snapshot.candidate &&
+          samePreviewArtifact(queued, snapshot.candidate) &&
+          ((!updatePreparation.candidate && snapshot.phase === 'available') ||
+            (snapshot.phase === 'failed' && updatePreparation.isRetryableDownload(queued))) &&
+          updater.updateCandidateEligible(queued, pushLog, 'observe') &&
+          current()
         )
+          return { has_update: true, latest: queued, previewRevision: revision }
       }
     }
     throw error
@@ -5666,37 +5706,12 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
         return currentUpdateSnapshot()
       }
       const current = currentUpdateSnapshot()
-      let checkError = error
-      // A failed listing can name the retired download while its independent successor is available.
-      if (
-        process.platform === WINDOWS_PLATFORM &&
-        !windowsPrepared &&
-        error instanceof updater.ActivationCandidateChanged &&
-        current.phase === 'available' &&
-        current.candidate &&
-        updatePreparation.latest &&
-        samePreviewArtifact(current.candidate, updatePreparation.latest) &&
-        !updatePreparation.candidate
-      ) {
-        try {
-          if (updater.updateCandidateEligible(current.candidate, pushLog, 'observe'))
-            return publishUpdateSnapshot({
-              ...current,
-              checkedAt: Date.now(),
-              error: undefined,
-              errorOrigin: undefined,
-              errorFallback: undefined,
-            })
-        } catch (observationError) {
-          checkError = observationError
-        }
-      }
       if (
         process.platform === WINDOWS_PLATFORM &&
         !windowsPrepared &&
         current.phase === 'failed' &&
         current.candidate &&
-        ((checkError instanceof updater.ActivationCandidateChanged &&
+        ((error instanceof updater.ActivationCandidateChanged &&
           current.errorOrigin === 'download' &&
           updatePreparation.isRetryableDownload(current.candidate)) ||
           updatePreparation.isInvalidPackage(current.candidate))
@@ -5707,10 +5722,9 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
         phase: current.candidate ? current.phase : 'failed',
         currentVersion: app.getVersion(),
         checkedAt: Date.now(),
-        error:
-          checkError instanceof updater.ActivationCandidateChanged ? undefined : String(checkError),
+        error: error instanceof updater.ActivationCandidateChanged ? undefined : String(error),
         errorFallback:
-          checkError instanceof updater.ActivationCandidateChanged
+          error instanceof updater.ActivationCandidateChanged
             ? 'activation_candidate_changed'
             : undefined,
         errorOrigin: 'check',
