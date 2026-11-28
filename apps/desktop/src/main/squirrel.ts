@@ -155,7 +155,7 @@ export function squirrelPreparedDevice(
   return observeSquirrelPreparedCopy(prepared)?.item.dev
 }
 
-export function capturePreparedDirectory(path: string): SquirrelPreparedCapture {
+export function capturePreparedDirectory(path: string): Required<SquirrelPreparedCapture> {
   const bundle = captureDirectory(path)
   const contents = captureDirectory(posix.join(path, 'Contents'))
   if (!sameDirectoryIdentity(bundle.item, contents.parent))
@@ -955,6 +955,8 @@ export class SquirrelInstallation {
         )
           throw new Error('Squirrel handoff changed before promotion')
         const proof = this.matchesPreparedCapture(successor.nativeRequest)
+        if (proof === undefined)
+          throw new SquirrelPreparationProbeRetry('Successor preparation probe unavailable')
         if (proof === false && this.privilegedPreparation)
           throw new SquirrelPreparationChanged('Privileged successor preparation changed')
         if (!proof) throw new Error('Squirrel successor preparation changed before promotion')

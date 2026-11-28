@@ -96,6 +96,7 @@ import {
   inspectCancelledSquirrelPreparation,
   inspectRestoredSquirrelInstallation,
   inspectLegacySquirrelPublisher,
+  retryableSquirrelObservation,
   squirrelNativeRequestAbsent,
   verifySquirrelReplacement,
   squirrelLaunchSuperseded,
@@ -1677,9 +1678,14 @@ export function macRestartReadiness(meta: LatestVersionMeta): MacRestartReadines
   try {
     return updateCandidateEligible(meta, () => {}) ? 'ready' : 'ineligible'
   } catch (error) {
-    // A concurrent rejection writer can delay eligibility after the native proof succeeds.
+    // Keep the proven preparation while a rejection writer or transient I/O delays eligibility.
     const code = (error as NodeJS.ErrnoException | null)?.code
-    if (code === 'ERR_LEASE_BUSY' || code === 'ERR_RECORD_CHANGED') return 'probe-unavailable'
+    if (
+      code === 'ERR_LEASE_BUSY' ||
+      code === 'ERR_RECORD_CHANGED' ||
+      retryableSquirrelObservation(error)
+    )
+      return 'probe-unavailable'
     return 'invalid'
   }
 }
@@ -2417,8 +2423,17 @@ export function readRetainedMacPreparation(expected?: LatestVersionMeta): ReadyS
 }
 
 /** An online admission cannot override the preview scope selected for this installation. */
-export function updateCandidateEligible(candidate: LatestVersionMeta, log: LogSink): boolean {
-  return previewCandidateAllowed(candidate, log) && !isUpdateRejected(candidate)
+export function updateCandidateEligible(
+  candidate: LatestVersionMeta,
+  log: LogSink,
+  mode: 'reconcile' | 'observe' = 'reconcile'
+): boolean {
+  if (!previewCandidateAllowed(candidate, log)) return false
+  if (mode === 'reconcile') return !isUpdateRejected(candidate)
+  // Guards under the handoff lock may observe legacy and pending denials, but cannot
+  // acquire their writer to migrate them. Final installation takes the rejection lock first.
+  const { state } = rejections.load(rejectedUpdatePath(), readRecord)
+  return rejections.rejectedRevision(state, candidate) === undefined
 }
 
 export function canPrepareMacSuccessor(): boolean {
@@ -2459,9 +2474,9 @@ export async function prepareMacSuccessor(
       nextRelease
     ) === true
   const canReplace = () => {
-    if (!updateCandidateEligible(candidate, log)) return false
+    if (!updateCandidateEligible(candidate, log, 'observe')) return false
     if (!interactive && newer) return true
-    if (updateCandidateEligible(retained.meta, log)) return false
+    if (updateCandidateEligible(retained.meta, log, 'observe')) return false
     if (
       interactive &&
       !(
@@ -2595,43 +2610,54 @@ export async function prepareMacSuccessor(
       undefined,
       (error) => interactive && error instanceof SquirrelPreparationProbeRetry
     )
-    checkSelection()
-    const proof = pending.preparationProof(archive, identity)
-    if (interactive && proof === false)
-      throw new SquirrelPreparationChanged('Privileged successor preparation changed')
-    if (
-      (!interactive && squirrelPreparedDevice(pending.preparedCandidate()) === undefined) ||
-      proof !== true
-    )
-      throw new Error('Successor native readiness was revoked')
-    // A crash before the handoff CAS still selects the previous ready file. After it,
-    // startup resolves both the native state and the staged payload from the new slot.
-    pending.promoteTo(
-      canonical,
-      mutateMacRecord(canonical),
-      previous,
-      () => {
+    // Recheck and promote the same standby. A temporary loss of witness connectivity
+    // must not dispose the prepared slot or issue another native request.
+    return await retryUpdate(
+      async () => {
         checkSelection()
-        readyWriteAttempted = true
-        writeReadyState(ready, alternate)
+        const proof = standby.preparationProof(archive, identity)
+        if (proof === undefined)
+          throw new SquirrelPreparationProbeRetry('Successor preparation probe unavailable')
+        if (interactive && proof === false)
+          throw new SquirrelPreparationChanged('Privileged successor preparation changed')
+        if (
+          (!interactive && squirrelPreparedDevice(standby.preparedCandidate()) === undefined) ||
+          proof !== true
+        )
+          throw new Error('Successor native readiness was revoked')
+        // A crash before the handoff CAS still selects the previous ready file. After it,
+        // startup resolves both the native state and the staged payload from the new slot.
+        standby.promoteTo(
+          canonical,
+          mutateMacRecord(canonical),
+          previous,
+          () => {
+            checkSelection()
+            readyWriteAttempted = true
+            writeReadyState(ready, alternate)
+          },
+          () => captureRecord(canonical, TERMINAL_RECORD_LIMITS.handoff, [process.getuid!()]).bytes
+        )
+        const oldPort = activeSuccessorUpdater
+        squirrel = standby
+        macPrepared = prepared
+        activeReadyAlternate = alternate
+        activeSuccessorUpdater = port
+        promoted = true
+        active.detach()
+        disposePort(oldPort)
+        logUpdateEvent(log, {
+          phase: 'macos-install',
+          event: 'successor-selected',
+          updateId: candidate.id,
+          result: 'ok',
+        })
+        return { ok: true, mode: 'auto' } as const
       },
-      () => captureRecord(canonical, TERMINAL_RECORD_LIMITS.handoff, [process.getuid!()]).bytes
+      signal,
+      undefined,
+      (error) => interactive && error instanceof SquirrelPreparationProbeRetry
     )
-    const oldPort = activeSuccessorUpdater
-    squirrel = pending
-    macPrepared = prepared
-    activeReadyAlternate = alternate
-    activeSuccessorUpdater = port
-    promoted = true
-    active.detach()
-    disposePort(oldPort)
-    logUpdateEvent(log, {
-      phase: 'macos-install',
-      event: 'successor-selected',
-      updateId: candidate.id,
-      result: 'ok',
-    })
-    return { ok: true, mode: 'auto' }
   } catch (error) {
     logUpdateLine(log, `[update] successor preparation failed: ${String(error)}\n`)
     if (error instanceof SquirrelPreparationChanged)
@@ -3606,15 +3632,22 @@ async function abandonMacPreparation(
     !sameDirectoryAcrossMounts(request.target, current.target)
   )
     return null
+  // A temporarily inconclusive first observation can recover on the same mount.
+  // Keep checking the original claim unless a captured device actually changed.
+  const remounted = (['source', 'target'] as const).some(
+    (scope) =>
+      request[scope].parent.dev !== current[scope].parent.dev ||
+      request[scope].item.dev !== current[scope].item.dev
+  )
   const outcome = await inspectFinishedSquirrelRequest(
     cache,
     bundleId,
     application,
-    { ...handoff, nativeRequest: current },
+    remounted ? { ...handoff, nativeRequest: current } : handoff,
     'cancellation'
   )
   if (!outcome) return null
-  return { outcome, rebound: true }
+  return { outcome, rebound: remounted }
 }
 
 function qualifyMacRetry(

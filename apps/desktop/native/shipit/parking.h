@@ -8,11 +8,15 @@ static const NSUInteger SSParkingArguments = 3;
 static NSString * const SSParkingHelperPath = @"Contents/Frameworks/Squirrel.framework/Resources/ShipIt";
 
 // The installed Desktop and its children can keep running during abandonment.
-// Recheck every edge to this caller, including process identity and executable.
+// Both paths must be canonical. Recheck every edge to this caller, including
+// process identity and executable. A mismatch keeps all activity checks in force.
 static inline SSProcessExemption SSParkingDesktopExemption(NSString *target, NSString *executable,
     SSProcessIdentityRead readIdentity, SSProcessImageRead readImage) {
   NSString *macOS = [target stringByAppendingPathComponent:@"Contents/MacOS"];
-  if (!executable.length || ![executable.stringByDeletingLastPathComponent isEqual:macOS]) return nil;
+  if (!executable.length || ![executable.stringByDeletingLastPathComponent isEqual:macOS]) {
+    NSLog(@"[shipit-parking] event=desktop-exemption-unavailable target=%@ executable=%@", target, executable);
+    return nil;
+  }
   NSString *contents = [target stringByAppendingPathComponent:@"Contents/"];
   pid_t desktop = getpid();
   uid_t owner = getuid();

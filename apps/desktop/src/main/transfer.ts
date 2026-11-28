@@ -98,7 +98,7 @@ export function transferRequest(options: TransferOptions, root: string) {
 export interface WindowsTransfer {
   readonly principalSid: string | undefined
   readonly runtimeReady: boolean | undefined
-  /** Acquire a fresh grant after native preparation, immediately before commit. */
+  /** Apply requires a fresh grant and an admission callback that invokes commit synchronously, once, under its lock. */
   start(authorize?: HandoffAuthorization, admit?: HandoffAdmission): Promise<void>
   /** Only releases a handoff that has not been committed. */
   close(): Promise<void>
@@ -389,7 +389,10 @@ export async function prepareWindowsTransfer(options: TransferOptions): Promise<
       await commitWithActivation(authorize ?? (async () => () => {}), (guard) => {
         let admissionOpen = true
         const commit = () => {
-          if (!admissionOpen) return
+          if (!admissionOpen) {
+            options.log?.('[update] ignored duplicate or late Windows handoff commit\n')
+            return
+          }
           admissionOpen = false
           options.signal?.throwIfAborted()
           if (closed || committed) throw new Error('Windows handoff is no longer available')
@@ -407,6 +410,12 @@ export async function prepareWindowsTransfer(options: TransferOptions): Promise<
         try {
           if (admit) admit(commit)
           else commit()
+          if (!committedCommand)
+            throw new Error(
+              admissionOpen
+                ? 'Windows handoff admission did not commit synchronously'
+                : 'Windows handoff admission suppressed a rejected commit'
+            )
         } catch (error) {
           if (!committedCommand) throw error
           // The coordinator already owns activation even if admission cleanup failed.
@@ -414,8 +423,6 @@ export async function prepareWindowsTransfer(options: TransferOptions): Promise<
         } finally {
           admissionOpen = false
         }
-        if (!committedCommand)
-          throw new Error('Windows handoff admission did not commit synchronously')
       })
       let acknowledgement: ReturnType<typeof setTimeout> | undefined
       try {

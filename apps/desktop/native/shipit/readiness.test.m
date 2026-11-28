@@ -9,7 +9,7 @@
 #include <stdlib.h>
 #include <sys/wait.h>
 
-static BOOL FailACLSetup, FailACLRead;
+static BOOL FailACLSetup, FailACLRead, SilentACLRead, FailDirectoryFlush;
 static int SetupError;
 static int FixtureSetProperty(filesec_t security, filesec_property_t property, const void *value) {
     if (FailACLSetup && property == FILESEC_ACL) {
@@ -22,11 +22,19 @@ static int FixtureSetProperty(filesec_t security, filesec_property_t property, c
 }
 static acl_t FixtureGetACL(int fd, acl_type_t type) {
     if (FailACLRead) { errno = EIO; return NULL; }
+    if (SilentACLRead) return NULL;
     return acl_get_fd_np(fd, type);
+}
+static int FixtureFsync(int fd) {
+    struct stat info;
+    if (FailDirectoryFlush && fstat(fd, &info) == 0 && S_ISDIR(info.st_mode)) { errno = EIO; return -1; }
+    return fsync(fd);
 }
 #define filesec_set_property FixtureSetProperty
 #define acl_get_fd_np FixtureGetACL
+#define fsync FixtureFsync
 #import "readiness.m"
+#undef fsync
 #undef filesec_set_property
 #undef acl_get_fd_np
 
@@ -40,15 +48,24 @@ static void CheckProtectedDraft(NSString *parent) {
     FailACLSetup = YES;
     for (NSNumber *code in @[@0, @(ENOTSUP)]) {
         SetupError = code.intValue;
-        assert(SSOpenNext(directory, parent, YES) < 0 && errno == (SetupError ?: EIO));
+        assert(SSOpenNext(directory, YES) < 0 && errno == (SetupError ?: EIO));
         assert(fstatat(directory, SSNextAckName, &info, AT_SYMLINK_NOFOLLOW) < 0 && errno == ENOENT);
     }
     FailACLSetup = NO;
     FailACLRead = YES;
-    assert(SSOpenNext(directory, parent, YES) < 0 && errno == ESTALE);
+    assert(SSOpenNext(directory, YES) < 0 && errno == ESTALE);
     assert(fstatat(directory, SSNextAckName, &info, AT_SYMLINK_NOFOLLOW) < 0 && errno == ENOENT);
     FailACLRead = NO;
-    int draft = SSOpenNext(directory, parent, YES);
+    SilentACLRead = YES;
+    errno = ENOENT;
+    assert(!SSReadinessFileHasNoACL(directory));
+    SilentACLRead = NO;
+    NSString *moved = [parent stringByAppendingString:@".held"];
+    assert(rename(parent.fileSystemRepresentation, moved.fileSystemRepresentation) == 0);
+    assert(mkdir(parent.fileSystemRepresentation, 0700) == 0);
+    int draft = SSOpenNext(directory, YES);
+    assert(access([parent stringByAppendingPathComponent:@(SSNextAckName)].fileSystemRepresentation, F_OK) != 0 && errno == ENOENT);
+    assert(rmdir(parent.fileSystemRepresentation) == 0 && rename(moved.fileSystemRepresentation, parent.fileSystemRepresentation) == 0);
     int other = openat(directory, "other-draft", O_CREAT | O_EXCL | O_RDWR, 0600);
     assert(draft >= 0 && other >= 0);
     SSDiscardHeldNext(directory, other);
@@ -152,6 +169,25 @@ static void CheckCancellation(NSString *root, NSURL *source, NSURL *target, NSSt
     assert(SSReadinessFailureSnapshot(source, target, binding, ECANCELED, &missing, NULL) && !missing);
     assert(SSReadinessPublishCancellation(source, target, binding, src, dst, NULL));
     NSData *cancelled = [NSData dataWithContentsOfFile:ack];
+    NSDictionary *publication = @{@"binding":binding, @"source":src, @"target":dst};
+    NSString *digest = nil;
+    assert(SSReadinessCapturePredecessor(source, publication, nil, &digest, NULL) && [digest isEqual:SSObservationDigest(cancelled)]);
+    assert(!SSReadinessCapturePredecessor(source, @{}, nil, &digest, &error) && error.code == ESTALE && !digest);
+    NSMutableDictionary *previous = [NSPropertyListSerialization propertyListWithData:cancelled options:NSPropertyListMutableContainers format:NULL error:NULL];
+    for (NSString *app in @[@"source", @"target"])
+        for (NSString *part in @[@"parent", @"item", @"contents"]) previous[app][part][@"dev"] = @0;
+    NSData *oldBytes = [NSPropertyListSerialization dataWithPropertyList:previous format:NSPropertyListBinaryFormat_v1_0 options:0 error:NULL];
+    assert([oldBytes writeToFile:ack atomically:NO]);
+    assert(!SSReadinessRepublishCancellation(source, target, binding, src, dst, nil, &error));
+    assert(!SSReadinessRepublishCancellation(source, target, binding, src, dst, SSObservationDigest(cancelled), &error) && error.code == ESTALE);
+    assert(SSReadinessCapturePredecessor(source, previous, nil, &digest, NULL) && [digest isEqual:SSObservationDigest(oldBytes)]);
+    FailDirectoryFlush = YES;
+    assert(!SSReadinessRepublishCancellation(source, target, binding, src, dst, digest, &error) && error.code == EIO);
+    assert([error.domain isEqual:NSPOSIXErrorDomain] && error.localizedFailureReason.length);
+    FailDirectoryFlush = NO;
+    assert(SSReadinessReadBound(source, target, binding, &error) == SSReadinessFailed && error.code == ECANCELED);
+    assert(SSReadinessRepublishCancellation(source, target, binding, src, dst, digest, NULL));
+    cancelled = [NSData dataWithContentsOfFile:ack];
     NSMutableDictionary *next = [binding mutableCopy];
     next[@"requestId"] = [@"c" stringByPaddingToLength:64 withString:@"c" startingAtIndex:0];
     for (NSDictionary *invalid in @[@{@"ready":@YES}, @{@"code":@0}, @{@"binding":@{}}, @{@"source":partial}]) {
@@ -162,7 +198,8 @@ static void CheckCancellation(NSString *root, NSURL *source, NSURL *target, NSSt
         assert(SSReadinessReadBound(source, target, binding, &error) == SSReadinessFailed && error.code == EINVAL);
         assert(!SSReadinessFailedRequestBound(source, target, binding));
         assert(!SSReadinessPublishBound(source, target, binding, YES, 0, &error) && error.code == EINVAL);
-        assert(!SSReadinessRemoveForRequest(source, next, &error));
+        assert(!SSReadinessRemoveForRequest(source, next, &error) && error.code == ESTALE);
+        assert([[NSData dataWithContentsOfFile:ack] isEqual:wire]);
     }
     assert([cancelled writeToFile:ack atomically:NO]);
 
@@ -194,10 +231,24 @@ static void CheckCancellation(NSString *root, NSURL *source, NSURL *target, NSSt
     assert(SSReadinessPublishBound(source, target, binding, NO, ECANCELED, NULL)); // Existing schema 1.
     assert(SSReadinessFailureSnapshot(source, target, binding, ECANCELED, &missing, NULL));
     assert(!SSReadinessPublishBound(source, target, binding, YES, 0, &error) && error.code == ECANCELED);
+    assert(!SSReadinessRemoveForRequest(source, binding, &error) && error.code == ECANCELED);
+    assert(SSReadinessRemove(source, NULL));
+    assert(SSReadinessPublishBound(source, target, binding, NO, ECANCELED, NULL));
     assert(SSReadinessRemoveForRequest(source, next, NULL));
     assert(SSReadinessPublishBound(source, target, next, YES, 0, NULL));
     assert(SSReadinessReadBound(source, target, next, NULL) == SSReadinessReady);
     assert(SSReadinessRemove(source, NULL));
+    NSDictionary *requestState = @{@"sha256":SSObservationDigest([NSData data])};
+    assert(SSReadinessPublishOwnerFailure(source, target, binding, EIO, src, dst, source.path, requestState, NULL));
+    struct stat first, repeated;
+    assert(lstat(ack.fileSystemRepresentation, &first) == 0);
+    assert(SSReadinessPublishOwnerFailure(source, target, binding, EIO, src, dst, source.path, requestState, NULL));
+    assert(lstat(ack.fileSystemRepresentation, &repeated) == 0 && first.st_ino == repeated.st_ino);
+    FailACLRead = YES;
+    assert(!SSReadinessPublishOwnerFailure(source, target, binding, EIO, src, dst, source.path, requestState, &error));
+    FailACLRead = NO;
+    assert(lstat(ack.fileSystemRepresentation, &repeated) == 0 && first.st_ino == repeated.st_ino);
+    assert(SSReadinessRemoveForRequest(source, next, NULL));
 }
 int main(int argc, const char **argv) {
     @autoreleasepool {

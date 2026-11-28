@@ -11,18 +11,18 @@ const EVIDENCE = 'Contents/Resources/shipit'
 const RECEIPT = 'build.json'
 const HASH = /^[a-f0-9]{64}$/
 
-function binaryMetadata(value, arch, inputs) {
+function binaryMetadata(binary, value, arch, inputs) {
   if (!value || !HASH.test(value.sha256) ||
       !HASH.test(value.executableDigest) || !HASH.test(value.patchSha256) ||
       !HASH.test(value.headerSha256) || !Array.isArray(value.licenses) || !value.licenses.length ||
       !Array.isArray(value.sources) || !value.sources.length ||
       value.arch !== arch)
-    throw new Error('missing or invalid frozen ShipIt evidence')
+    throw new Error(`missing or invalid frozen ${binary} evidence`)
   const names = new Set()
   const licenses = value.licenses.map(license => {
     const name = path.basename(license.path)
     if (!/^[A-Za-z0-9._-]+$/.test(name) || names.has(name) || !HASH.test(license.sha256))
-      throw new Error('invalid ShipIt license inventory')
+      throw new Error(`invalid ${binary} license inventory`)
     names.add(name)
     return { name, sha256: license.sha256 }
   })
@@ -38,8 +38,8 @@ function binaryMetadata(value, arch, inputs) {
 
 function metadata(frozen, { allowLegacy = false } = {}) {
   const arch = frozen.arch === 'x86_64' ? 'x64' : frozen.arch
-  const helper = binaryMetadata(frozen.shipit, arch, validateShipItInputs(frozen.shipit, allowLegacy))
-  const squirrel = binaryMetadata(frozen.squirrel, arch, validateSquirrelInputs(frozen.squirrel, helper, allowLegacy))
+  const helper = binaryMetadata('ShipIt', frozen.shipit, arch, validateShipItInputs(frozen.shipit, allowLegacy))
+  const squirrel = binaryMetadata('Squirrel', frozen.squirrel, arch, validateSquirrelInputs(frozen.squirrel, helper, allowLegacy))
   if (helper.electronVersion !== squirrel.electronVersion)
     throw new Error('ShipIt and Squirrel Electron versions differ')
   if (JSON.stringify(helper.licenses) !== JSON.stringify(squirrel.licenses))

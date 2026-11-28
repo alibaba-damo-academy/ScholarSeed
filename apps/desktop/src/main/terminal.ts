@@ -134,8 +134,8 @@ type InspectionErrorCode = (typeof INSPECTION_ERROR_CODES)[number]
 export class RecoveryInspectionError extends Error {
   readonly code: InspectionErrorCode
 
-  constructor(code: InspectionErrorCode) {
-    super(code)
+  constructor(code: InspectionErrorCode, options?: ErrorOptions) {
+    super(code, options)
     this.name = 'RecoveryInspectionError'
     this.code = code
   }
@@ -777,11 +777,10 @@ export async function verifyRetirementCapability(application: string, uid: numbe
   const value = object(JSON.parse(receipt.bytes.toString('utf8')))
   try {
     overlays.validateShipItInputs(value, true)
-  } catch {
-    reject('signature_refused')
+  } catch (cause) {
+    throw new RecoveryInspectionError('signature_refused', { cause })
   }
   if (
-    !HASH_PATTERN.test(String(object(value.overlays)['retirement.h'])) ||
     !HASH_PATTERN.test(String(value.executableDigest)) ||
     fingerprints.fingerprint(helperPath) !== value.executableDigest ||
     !sameRecord(receiptPath, receipt, PRODUCT_BYTES, [0, uid]) ||

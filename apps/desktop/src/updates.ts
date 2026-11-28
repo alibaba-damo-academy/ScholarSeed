@@ -70,7 +70,17 @@ export interface UpdateCheckResult {
   checkRevision?: number
 }
 
-export interface UpdateInstallConfirmation extends Pick<LatestVersionMeta, 'id' | 'sha512'> {
+/** Restart consent binds a release ID and payload digest; preview selection also checks product metadata. */
+export type UpdateArtifactIdentity = Pick<LatestVersionMeta, 'id' | 'sha512'>
+
+export function sameUpdateArtifactIdentity(
+  left?: UpdateArtifactIdentity,
+  right?: UpdateArtifactIdentity
+): boolean {
+  return !!left && !!right && left.id === right.id && left.sha512 === right.sha512
+}
+
+export interface UpdateInstallConfirmation extends UpdateArtifactIdentity {
   followNativePromotion: boolean
 }
 
@@ -155,45 +165,45 @@ export function isUpdatePreflightFailure(value: unknown): value is UpdatePreflig
  * Main-process failure classification for localized update messages. Keep
  * native diagnostics in logs and pass only the classification to the renderer.
  */
-export type UpdateInstallFallback =
-  | UpdatePreflightFailure
-  | 'download_failed'
-  | 'storage_exhausted'
-  | 'install_failed'
-  | 'install_verification_failed'
-  | 'install_verify_unavailable'
-  | 'install_archive_limit'
-  | 'install_disk_space'
-  | 'install_signature_untrusted'
-  | 'install_notarization_indeterminate'
-  | 'install_in_use'
-  | 'install_occupancy_unknown'
-  | 'preparation_connection_closed'
-  | 'launcher_maintenance_required'
-  | 'preparation_failed'
-  | 'preparation_probe_unavailable'
-  | 'preparation_restart_required'
-  | 'activation_unavailable'
-  | 'activation_candidate_changed'
-  | 'activation_pending'
-  | 'activation_recovery_required'
-  | 'preparation_unverified'
-  | 'activation_authorization_required'
+const HANDOFF_ACTIONS = {
+  [UPDATE_PREFLIGHT_FAILURE.storageFull]: undefined,
+  [UPDATE_PREFLIGHT_FAILURE.importStoreUnavailable]: undefined,
+  download_failed: undefined,
+  storage_exhausted: undefined,
+  install_failed: undefined,
+  install_verification_failed: undefined,
+  install_verify_unavailable: undefined,
+  install_archive_limit: undefined,
+  install_disk_space: undefined,
+  install_signature_untrusted: undefined,
+  install_notarization_indeterminate: undefined,
+  install_in_use: undefined,
+  install_occupancy_unknown: undefined,
+  preparation_connection_closed: undefined,
+  launcher_maintenance_required: undefined,
+  preparation_failed: undefined,
+  preparation_probe_unavailable: 'check',
+  preparation_restart_required: 'none',
+  activation_unavailable: undefined,
+  activation_candidate_changed: undefined,
+  activation_pending: 'none',
+  activation_recovery_required: 'none',
+  preparation_unverified: undefined,
+  activation_authorization_required: undefined,
+} as const satisfies Record<string, UpdateHandoffAction | undefined>
 
-/** Only an unavailable preparation probe can be retried by the user's check action. */
+export type UpdateHandoffAction = 'check' | 'none'
+export type UpdateInstallFallback = keyof typeof HANDOFF_ACTIONS
+
 export function updateHandoffAction(
-  fallback: UpdateSnapshot['errorFallback']
-): 'check' | 'none' | undefined {
-  switch (fallback) {
-    case 'preparation_probe_unavailable':
-      return 'check'
-    case 'activation_pending':
-    case 'activation_recovery_required':
-    case 'preparation_restart_required':
-      return 'none'
-  }
+  fallback: UpdateInstallFallback | undefined
+): UpdateHandoffAction | undefined {
+  return fallback !== undefined && Object.hasOwn(HANDOFF_ACTIONS, fallback)
+    ? HANDOFF_ACTIONS[fallback]
+    : undefined
 }
 
+/** An unresolved native handoff blocks policy changes, replacement and installation, even when a readiness check can retry. */
 export function updateHandoffBlocked(fallback: UpdateSnapshot['errorFallback']): boolean {
   return updateHandoffAction(fallback) !== undefined
 }
@@ -227,7 +237,7 @@ export interface UpdateSnapshot {
   candidate?: LatestVersionMeta
   latestCandidate?: LatestVersionMeta
   /** First ready candidate in an uninterrupted chain of native macOS promotions. */
-  readyOrigin?: Pick<LatestVersionMeta, 'id' | 'sha512'>
+  readyOrigin?: UpdateArtifactIdentity
   nextBackgroundPreparationAt?: number
   percent?: number
   receivedBytes?: number

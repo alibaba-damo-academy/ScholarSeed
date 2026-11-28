@@ -75,6 +75,7 @@ function acquireWriter(
   roots: string[],
   { mode = false, create = false }: { mode?: DomainAccessMode; create?: boolean } = {}
 ) {
+  const maintenance = mode === true
   let domains: ReturnType<typeof beginDomains>
   try {
     prepareWriterRoots(native, coordinator, roots, create)
@@ -95,7 +96,7 @@ function acquireWriter(
   }
   try {
     domains.occupy()
-    if (mode !== true) domains.admit()
+    if (!maintenance) domains.admit()
   } catch (error) {
     try {
       close()
@@ -108,7 +109,7 @@ function acquireWriter(
     closed = true
     retainUncertainDirectoryOwnership(...handles)
   }
-  return { domains, close, isClosed: () => closed, retain }
+  return { domains, maintenance, close, isClosed: () => closed, retain }
 }
 
 export function acquireDirectoryWriter(
@@ -117,11 +118,15 @@ export function acquireDirectoryWriter(
   root: string,
   mode: DomainAccessMode = false
 ): RecordWriter {
-  const maintenance = mode === true
-  const { domains, close, isClosed, retain } = acquireWriter(native, coordinator, [root], {
-    mode,
-    create: true,
-  })
+  const { domains, maintenance, close, isClosed, retain } = acquireWriter(
+    native,
+    coordinator,
+    [root],
+    {
+      mode,
+      create: true,
+    }
+  )
   return {
     close,
     clearCache: (aliases) => domains.clearCache(root, aliases),

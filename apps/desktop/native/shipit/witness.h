@@ -6,6 +6,7 @@
 #include <sys/file.h>
 #include <sys/socket.h>
 #include <sys/un.h>
+#include <time.h>
 
 // A client receives a bound observation from a waiting helper. The helper never reads
 // commands, paths or authorization data from a connection.
@@ -36,9 +37,30 @@ static inline int SSWitnessSocket(void) {
     return fd;
 }
 
-static inline BOOL SSWitnessPoll(int fd, short events) {
+static inline uint64_t SSWitnessDeadline(void) {
+    return clock_gettime_nsec_np(CLOCK_UPTIME_RAW) + SSWitnessTimeoutMS * (uint64_t)NSEC_PER_MSEC;
+}
+static inline BOOL SSWitnessPoll(int fd, short events, uint64_t deadline) {
     struct pollfd descriptor = {.fd = fd, .events = events};
-    return poll(&descriptor, 1, SSWitnessTimeoutMS) == 1 && (descriptor.revents & events);
+    for (;;) {
+        uint64_t now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+        if (now >= deadline) return NO;
+        int milliseconds = (int)((deadline - now + NSEC_PER_MSEC - 1) / NSEC_PER_MSEC);
+        int result = poll(&descriptor, 1, milliseconds);
+        if (result < 0 && errno == EINTR) continue;
+        return result == 1 && (descriptor.revents & events);
+    }
+}
+static inline BOOL SSWitnessTransfer(int fd, short events, size_t size, uint64_t deadline,
+    ssize_t (^transfer)(size_t, size_t)) {
+    size_t offset = 0;
+    while (offset < size && SSWitnessPoll(fd, events, deadline)) {
+        ssize_t count = transfer(offset, size - offset);
+        if (count < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)) continue;
+        if (count <= 0) return NO;
+        offset += (size_t)count;
+    }
+    return offset == size;
 }
 
 // Keep the original ready digest for older clients. A denial uses a different
@@ -53,17 +75,21 @@ static inline SSPreparationProof SSWitnessQuery(NSString *directory, NSDictionar
     if (!expected || !SSWitnessAddress(directory, scope, &address)) return SSPreparationProofUnavailable;
     int fd = SSWitnessSocket();
     if (fd < 0) return SSPreparationProofUnavailable;
+    uint64_t deadline = SSWitnessDeadline();
     int connected = connect(fd, (const struct sockaddr *)&address, sizeof(address));
     int error = 0;
     socklen_t length = sizeof(error);
-    BOOL reachable = connected == 0 || (errno == EINPROGRESS && SSWitnessPoll(fd, POLLOUT) &&
+    BOOL reachable = connected == 0 || (errno == EINPROGRESS && SSWitnessPoll(fd, POLLOUT, deadline) &&
         getsockopt(fd, SOL_SOCKET, SO_ERROR, &error, &length) == 0 && !error);
     uid_t uid;
     gid_t gid;
     unsigned char bytes[CC_SHA256_DIGEST_LENGTH * 2];
+    unsigned char *buffer = bytes;
     SSPreparationProof proof = SSPreparationProofUnavailable;
     if (reachable && getpeereid(fd, &uid, &gid) == 0 && uid == helperUID &&
-        SSWitnessPoll(fd, POLLIN) && recv(fd, bytes, sizeof(bytes), 0) == sizeof(bytes)) {
+        SSWitnessTransfer(fd, POLLIN, sizeof(bytes), deadline, ^ssize_t(size_t offset, size_t remaining) {
+            return recv(fd, buffer + offset, remaining, MSG_DONTWAIT);
+        })) {
         NSData *response = [NSData dataWithBytes:bytes length:sizeof(bytes)];
         if ([response isEqualToData:expected]) proof = SSPreparationProofReady;
         else if ([response isEqualToData:SSWitnessDenial(expected)]) proof = SSPreparationProofInvalid;
@@ -139,7 +165,9 @@ static inline dispatch_block_t SSWitnessServe(NSString *directory, NSDictionary 
             SSPreparationProof proof = verify();
             NSData *reply = proof == SSPreparationProofReady ? response :
                 proof == SSPreparationProofInvalid ? denial : nil;
-            if (reply) (void)send(client, reply.bytes, reply.length, MSG_DONTWAIT);
+            if (reply) SSWitnessTransfer(client, POLLOUT, reply.length, SSWitnessDeadline(), ^ssize_t(size_t offset, size_t remaining) {
+                return send(client, (const unsigned char *)reply.bytes + offset, remaining, MSG_DONTWAIT);
+            });
         }
         close(client);
     });

@@ -1014,7 +1014,8 @@ static NSDictionary *WatchRequestState(NSURL *source, NSURL *target, NSDictionar
     NSDictionary *state = nil;
     if (fstat(parent, &directory) == 0 && directory.st_uid == publisher && !(directory.st_mode & (S_IWGRP | S_IWOTH)))
         state = SSObservationReadOwnedAt(parent, @"ShipItState.plist", SSSuccessionStateBytes, NO, publisher, NO, NULL);
-    if (close(parent) != 0 || !state) return nil;
+    if (close(parent) != 0) { UncertainIO(NULL, errno); return nil; }
+    if (!state) return nil;
     id request = [NSJSONSerialization JSONObjectWithData:state[@"data"] options:0 error:NULL];
     if (![request isKindOfClass:NSDictionary.class] || [request count] != SSSuccessionRequestFields ||
         !SSSuccessionLabelMatches(request[@"bundleIdentifier"], slot.lastPathComponent) ||
@@ -1039,6 +1040,7 @@ static NSDictionary *WatchFailureState(NSURL *source, NSURL *target, NSDictionar
 }
 static BOOL RecordFailure(NSURL *source, NSURL *target, NSDictionary *binding, NSInteger code, NSDictionary *ownerState, NSError **error);
 dispatch_block_t SSPreparationWatch(NSURL *source, NSURL *target, NSDictionary *binding, NSURL *candidate, NSString *socketDirectory, NSError **error) {
+    SSPreparationWitnessState = nil;
     NSError *failure = nil;
     BOOL cleanupIdle = NO;
     NSDictionary *original = WatchRequestState(source, target, binding, &cleanupIdle);

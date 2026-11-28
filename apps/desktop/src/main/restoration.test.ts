@@ -1226,7 +1226,12 @@ macosTest(
       }
       for (const changed of invalid) {
         writeFileSync(receipt, JSON.stringify(changed))
-        await assert.rejects(verify(), /signature_refused/)
+        await assert.rejects(verify(), (error: Error) => {
+          assert.equal(error.message, 'signature_refused')
+          if (changed.executableDigest === valid.executableDigest)
+            assert.ok(error.cause instanceof Error)
+          return true
+        })
       }
     }
   }

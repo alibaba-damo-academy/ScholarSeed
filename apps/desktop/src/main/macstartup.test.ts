@@ -517,9 +517,13 @@ async function restoredRecord(home: string, bytes: string) {
   }
 }
 
-for (const remounted of [false, true]) {
+for (const [remounted, delayed] of [
+  [false, false],
+  [false, true],
+  [true, false],
+]) {
   test(
-    `an interrupted install claim recovers a missing private copy, remounted=${remounted}`,
+    `an interrupted install claim recovers a missing private copy, remounted=${remounted}, delayed=${delayed}`,
     { skip: MACOS_CONTEXT_FIXTURE_SKIP },
     async (context) => {
       const { home, path, states } = await records(context)
@@ -562,8 +566,18 @@ for (const remounted of [false, true]) {
       let cancellations = 0
       let qualified = false
       let allowQualification = true
+      let delayCancellationInspection = delayed
       const startup = harness(home, path, 'release')
       const services = {
+        inspectFinishedSquirrelRequest: (
+          ...args: Parameters<typeof inspectFinishedSquirrelRequest>
+        ) => {
+          if (args[4] === 'cancellation' && delayCancellationInspection) {
+            delayCancellationInspection = false
+            return Promise.resolve(null)
+          }
+          return inspectFinishedSquirrelRequest(...args)
+        },
         repairNativePaths,
         abandonedSquirrelRequest,
         squirrelNativeRequestAbsent,
@@ -630,6 +644,7 @@ for (const remounted of [false, true]) {
       writeFileSync(path, claim)
       const decision = await startup.admit()
       assert.equal(decision.admission, 'failed', String(decision.cause ?? ''))
+      assert.equal(delayCancellationInspection, false)
       assert.equal(!!decision.reboundPreparation, remounted)
       assert.equal(cancellations, 1)
       const observation = await startup.updaterScope.exports.inspectMacPreparationHandoff(

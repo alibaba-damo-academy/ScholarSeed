@@ -71,24 +71,21 @@ _Static_assert(DIRECTORY_IDENTITY_BYTES >= SSPersistentIdentityBytes,
 
 // A lease may report a missing field as unsupported only when the volume
 // confirms it cannot supply every absent attribute. Malformed data stays fatal.
-static bool check_volume_identity_attributes(file_handle descriptor, attrgroup_t missing, bool *unsupported, int *probe_error) {
+static int check_volume_identity_attributes(file_handle descriptor, attrgroup_t missing, bool *unsupported) {
   struct attrlist request = {.bitmapcount = ATTR_BIT_MAP_COUNT, .volattr = ATTR_VOL_INFO | ATTR_VOL_ATTRIBUTES};
   struct { uint32_t length; vol_attributes_attr_t fields; } volume = {0};
   // A failed capability query, including ENOTSUP, cannot establish that the
   // volume lacks the missing object fields. Only a complete report can.
-  if (fgetattrlist(descriptor, &request, &volume, sizeof(volume), 0)) {
-    *probe_error = SSPersistentVolumeError(errno);
-    return false;
-  }
+  if (fgetattrlist(descriptor, &request, &volume, sizeof(volume), 0))
+    return SSPersistentVolumeError(errno);
   if (volume.length != sizeof(volume)) {
     // An omitted report has no syscall error. A partial report is malformed.
-    *probe_error = volume.length == sizeof(volume.length) ? 0 : EIO;
-    return false;
+    return volume.length == sizeof(volume.length) ? ENODATA : EIO;
   }
   // Native support is a subset of valid support. Even an inconsistent report
   // advertising a missing field in only one set cannot authorize a fallback.
   *unsupported = !((volume.fields.validattr.commonattr | volume.fields.nativeattr.commonattr) & missing);
-  return true;
+  return 0;
 }
 
 static bool persistent_file_identity(file_handle volume_handle, const struct stat *info,
@@ -98,8 +95,8 @@ static bool persistent_file_identity(file_handle volume_handle, const struct sta
   int code = SSReadPersistentIdentity(volume_handle, info, identity, DIRECTORY_IDENTITY_BYTES, NULL, &missing);
   if (!code) return true;
   bool unsupported = code == ENOTSUP;
-  int probe_error;
-  if (missing && !check_volume_identity_attributes(volume_handle, missing, &unsupported, &probe_error)) {
+  int probe_error = missing ? check_volume_identity_attributes(volume_handle, missing, &unsupported) : 0;
+  if (probe_error) {
     failure(error, "ERR_LEASE_NATIVE", (uint32_t)probe_error);
     error->identity_system = (uint32_t)code;
   } else {

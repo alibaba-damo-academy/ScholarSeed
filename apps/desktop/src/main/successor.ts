@@ -69,6 +69,7 @@ export class SuccessorUpdater
     try {
       this.bridge.commitSuccessor(this.handle, JSON.stringify(binding), admit)
     } catch (error) {
+      // The admission callback can dispose the handle synchronously.
       if (this.handle !== undefined) this.detached = false
       throw error
     }

@@ -7,6 +7,7 @@ import test from 'node:test'
 import ts from 'typescript'
 import { StartupState, STARTUP_PHASE } from '../startup.ts'
 import { backgroundPreparationPolicy, UpdatePreparation } from './preparation.ts'
+import { retryableSquirrelObservation } from './squirrelstartup.ts'
 import { BackendMaintenanceRejected } from './backend-control.ts'
 import { installationFailure } from './family.ts'
 import { updateInstallFailure } from './failure.ts'
@@ -30,6 +31,7 @@ import {
 import { WindowsHandoffCancelled, WindowsHandoffExitUnconfirmed } from './transfer.ts'
 import {
   updateHandoffAction,
+  sameUpdateArtifactIdentity,
   updateHandoffBlocked,
   type LatestVersionMeta,
   type UpdateSnapshot,
@@ -98,6 +100,7 @@ test('restart readiness classifies eligibility only after proving the original n
       macArchiveReady: (record: typeof staged, expected: LatestVersionMeta) =>
         record === staged && samePreviewArtifact(expected, selected),
       squirrel: { preparationProof: () => proof },
+      retryableSquirrelObservation,
       updateCandidateEligible: () => {
         if (eligibilityError) throw eligibilityError
         return eligible
@@ -119,6 +122,10 @@ test('restart readiness classifies eligibility only after proving the original n
   })
   assert.equal(readiness(selected), 'probe-unavailable')
   assert.equal(readiness({ ...selected, sha512: 'different' }), 'invalid')
+  eligibilityError = Object.assign(new Error('I/O interrupted'), { code: 'EINTR' })
+  assert.equal(readiness(selected), 'probe-unavailable')
+  eligibilityError = new SyntaxError('Invalid rejection record')
+  assert.equal(readiness(selected), 'invalid')
   eligibilityError = Object.assign(new Error('uncertain writer release'), {
     code: 'ERR_DOMAIN_RELEASE',
   })
@@ -173,6 +180,7 @@ test('macOS restart rechecks a retained candidate without claiming a changed or 
       requireDesktopWorkbench() {},
       pushLog() {},
       updateHandoffAction,
+      sameUpdateArtifactIdentity,
       updateHandoffBlocked,
       decideUpdateRecovery,
       macRestartFailure,
@@ -859,6 +867,7 @@ for (const windows of [false, true]) {
         macRestartFailure,
         previewPolicyChanging: false,
         updateChecks: { isCurrent: () => true },
+        sameUpdateArtifactIdentity,
         updateHandoffBlocked,
         updateDebugArguments: () => [],
         preparationPolicy: undefined,
@@ -1497,6 +1506,7 @@ for (const failure of [
   'offline',
   'shutdown',
   'final-transport',
+  'substituted-digest',
   'final-transport-lost-copy',
   'final-transport-lost-probe',
   'grant-probe-unavailable',
@@ -1560,6 +1570,7 @@ for (const failure of [
         bundleId: 'com.scholarseed.desktop',
         buildNumber: '202610130001',
       }),
+      sameUpdateArtifactIdentity,
       updateHandoffBlocked,
       updateHandoffAction,
       persistUpdateLaunch: () => {
@@ -1689,7 +1700,12 @@ for (const failure of [
           events.push('native-ready')
           await prepareLaunch(selected)
           await commitWithActivation(
-            () => authorize(selected),
+            () =>
+              authorize(
+                failure === 'substituted-digest'
+                  ? { ...selected, sha512: 'b'.repeat(128) }
+                  : selected
+              ),
             (guard) => {
               guard()
               events.push('commit')
@@ -1905,6 +1921,13 @@ for (const failure of [
       for (let attempt = 0; attempt < 3; attempt++)
         assert.equal((await install(null, selected.id, false, selected.sha512)).ok, false)
       assert.deepEqual(events, afterConflict)
+      return
+    }
+    if (failure === 'substituted-digest') {
+      assert.equal(result.ok, false)
+      assert.ok(events.includes('resume'))
+      assert.ok(!events.includes('authorize'))
+      assert.ok(!events.includes('commit'))
       return
     }
     if (failure === 'shutdown') {

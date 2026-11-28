@@ -19,7 +19,7 @@ export class UpdateChecks {
   private revision = 0
   private pending: Promise<UpdateCheckResult> | null = null
 
-  constructor(private readonly check: (isCurrent: () => boolean) => Promise<UpdateCheckResult>) {}
+  constructor(private readonly check: (isActive: () => boolean) => Promise<UpdateCheckResult>) {}
 
   get currentRevision(): number {
     return this.revision

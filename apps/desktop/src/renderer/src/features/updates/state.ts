@@ -21,11 +21,14 @@ import { primaryLanguageSubtag } from '../../../../locale.ts'
 import {
   isUpdatePreflightFailure,
   UPDATE_PREFLIGHT_FAILURE,
+  sameUpdateArtifactIdentity,
   updateCandidateKey,
   updateHandoffAction,
   updateHandoffBlocked,
   type LatestVersionMeta,
+  type UpdateArtifactIdentity,
   type UpdateErrorOrigin,
+  type UpdateHandoffAction,
   type UpdateInstallFallback,
   type UpdateSnapshot,
 } from '../../../../updates.ts'
@@ -110,7 +113,7 @@ export function useLatestUpdateAttempt(state: UpdateSnapshot | null) {
 }
 
 /** 当前相位下用户能发起的那一个动作。 */
-export type UpdateAction = 'check' | 'download' | 'install' | 'none'
+export type UpdateAction = UpdateHandoffAction | 'download' | 'install'
 
 /** An active native handoff blocks new requests while the existing installation continues. */
 export function updateDisplayPhase(state: UpdateSnapshot | null): UpdateSnapshot['phase'] {
@@ -166,28 +169,24 @@ export function updateRestartLabelKey(
   return platform === 'darwin' ? 'update.restartUpdate' : nonMacLabelKey
 }
 
-type ArtifactIdentity = NonNullable<UpdateSnapshot['readyOrigin']>
-
-function sameArtifact(left?: ArtifactIdentity, right?: ArtifactIdentity): boolean {
-  return !!left && !!right && left.id === right.id && left.sha512 === right.sha512
-}
-
 function confirmedRestartArtifact(
   requested: UpdateSnapshot | null,
   current: UpdateSnapshot | null,
   followNativePromotion: boolean
-): ArtifactIdentity | undefined {
+): UpdateArtifactIdentity | undefined {
   const confirmed = requested?.candidate
   const ready = current?.candidate
   if (updateActionOf(current) !== 'install' || !confirmed || !ready) return
   const sameRelease = confirmed.id === ready.id
   if (
     sameRelease &&
-    (!sameArtifact(confirmed, ready) || updateCandidateKey(confirmed) !== updateCandidateKey(ready))
+    (!sameUpdateArtifactIdentity(confirmed, ready) ||
+      updateCandidateKey(confirmed) !== updateCandidateKey(ready))
   )
     return
   const origin = requested?.readyOrigin ?? confirmed
-  if (followNativePromotion && sameArtifact(origin, current?.readyOrigin)) return origin
+  if (followNativePromotion && sameUpdateArtifactIdentity(origin, current?.readyOrigin))
+    return origin
   if (sameRelease) return confirmed
 }
 
@@ -229,7 +228,8 @@ export async function runUpdateAction(
     })
     if (!result.ok) {
       const after = await window.scholarseed.getUpdateState()
-      if (!sameArtifact(after.candidate, current.candidate)) return 'candidate-changed'
+      if (!sameUpdateArtifactIdentity(after.candidate, current.candidate))
+        return 'candidate-changed'
       // The update UI localizes the refusal from the snapshot. Returning here preserves that
       // specific message when the same refusal repeats.
       if (

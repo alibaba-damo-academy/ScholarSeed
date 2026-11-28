@@ -55,8 +55,11 @@ test('stages exact executable, bounded evidence and licenses; catches post-pack 
 test('rejects changed input and architecture before replacing Electron helper', async t => {
   const fx = await fixture(t)
   fx.frozen.shipit.arch = 'x64'
-  await assert.rejects(install(fx.app, fx.frozen), /evidence/)
-  fx.frozen.shipit.arch = 'arm64'
+  await assert.rejects(install(fx.app, fx.frozen), /frozen ShipIt evidence/)
+  fx.frozen.shipit.arch = fx.frozen.arch
+  fx.frozen.squirrel.arch = 'x64'
+  await assert.rejects(install(fx.app, fx.frozen), /frozen Squirrel evidence/)
+  fx.frozen.squirrel.arch = fx.frozen.arch
   await fs.writeFile(fx.frozen.shipit.executable, 'changed')
   await assert.rejects(install(fx.app, fx.frozen), /changed before/)
   assert.equal(await fs.readFile(fx.target, 'utf8'), 'original')

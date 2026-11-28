@@ -265,8 +265,11 @@ the relative operation; subsequent path revalidation must detect that move.
 
 `ERR_LEASE_MISSING` is emitted only for a missing component during a directory
 open; permissions, reparse points, invalid types and other errors are not absence.
-`systemCode` retains the OS diagnostic. An uncertain directory cleanup or child
-close reports `ERR_LEASE_RELEASE`; it must not be handled as a missing path.
+`systemCode` retains the OS diagnostic. If a Darwin persistent-identity check
+also fails to query volume capabilities, `identitySystemCode` retains the
+original identity errno and `systemCode` describes the capability failure.
+An omitted capability report uses `ENODATA`. An uncertain directory cleanup or
+child close reports `ERR_LEASE_RELEASE`; it must not be handled as a missing path.
 
 `createDirectory(native, coordinator, parentPath, name)` holds IS admission and
 occupancy on the parent's complete lineage, revalidates bindings, calls the
