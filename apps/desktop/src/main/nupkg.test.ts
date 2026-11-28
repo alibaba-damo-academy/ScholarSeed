@@ -264,6 +264,40 @@ test('default personal and global cache paths fit full and actual delta extracti
   })
 })
 
+test('a truncated full package copy is invalid while a rebuilt package may use different compression', async () =>
+  fixture(async (directory) => {
+    const archive = join(directory, 'app.nupkg')
+    const data = Buffer.alloc(2048, 'a')
+    const contents = { [member.path]: data }
+    const full = zipSync(contents, { level: 0 })
+    const value = manifest()
+    value.assets[0].Size = full.length
+    value.assets[0].SHA256 = createHash('sha256').update(full).digest('hex')
+    value.files = [
+      { ...member, size: data.length, sha256: createHash('sha256').update(data).digest('hex') },
+    ]
+    const signed = verifyPackageEnvelope(envelope(value), keys, identity)
+    const size = signed.assets[0].Size
+    await writeFile(archive, full)
+    await verifyPackageInventory(archive, signed, [], undefined, size)
+    const altered = zipSync({ [member.path]: Buffer.alloc(data.length, 'b') }, { level: 0 })
+    assert.equal(altered.length, size)
+    await writeFile(archive, altered)
+    await assert.rejects(
+      verifyPackageInventory(archive, signed, [], undefined, size),
+      /package member digest differs/
+    )
+    await writeFile(archive, full.subarray(0, size - 10))
+    await assert.rejects(
+      verifyPackageInventory(archive, signed, [], undefined, size),
+      PackageValidationError
+    )
+    const rebuilt = zipSync(contents)
+    assert.notEqual(rebuilt.length, size)
+    await writeFile(archive, rebuilt)
+    await verifyPackageInventory(archive, signed, [])
+  }))
+
 test('flat runtime executables share signed inventory and application path checks', async () => {
   await fixture(async (directory) => {
     const paths = ['python/python.exe', 'texlive/bin/windows/xelatex.exe', 'powershell/pwsh.exe']
@@ -342,5 +376,9 @@ test('exact runtime metadata is read from verified package with signed size and 
     assert.deepEqual(await readPackageMember(path, signed, name, 1024), runtime)
     await assert.rejects(readPackageMember(path, signed, name, 1), /oversized/)
     await writeFile(path, zipSync({ [name]: Buffer.alloc(runtime.length) }))
-    await assert.rejects(readPackageMember(path, signed, name, 1024), /digest/)
+    await assert.rejects(readPackageMember(path, signed, name, 1024), (error) => {
+      assert.ok(error instanceof PackageValidationError)
+      assert.match(error.message, /package metadata digest differs/)
+      return true
+    })
   }))
