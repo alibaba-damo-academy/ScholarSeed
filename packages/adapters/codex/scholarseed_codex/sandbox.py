@@ -45,12 +45,18 @@ from scholarseed_runtime.contract.sandbox import (
     SandboxResources,
 )
 
+if sys.platform == "win32":
+    import winreg
+
 RESTRICTED_SANDBOX_POLICIES = frozenset({"workspace-write", "read-only"})
 SANDBOX_MODE = "elevated"
 SANDBOX_ARGUMENT = CodexRuntimeLaunchArgument(
     option="-c", value=f'windows.sandbox="{SANDBOX_MODE}"'
 )
 OFFLINE_MXC_ENV = "SCHOLARSEED_WINDOWS_MXC_OFFLINE"
+WINDOWS_11_FIRST_BUILD = 22000
+WINDOWS_WORKSTATION_PRODUCT = 1
+REGISTERED_CORE_KEY = r"SOFTWARE\OpenAI\Codex\WindowsSandboxService\RegisteredCore"
 OFFLINE_MXC_ARGUMENT = CodexRuntimeLaunchArgument(option="-c", value='windows.sandbox="mxc"')
 OFFLINE_NETWORK_CONFIG = "features.network_proxy.enabled=false"
 OFFLINE_NETWORK_ARGUMENT = CodexRuntimeLaunchArgument(option="-c", value=OFFLINE_NETWORK_CONFIG)
@@ -117,8 +123,40 @@ def is_confirmed_sandbox_setup_failure(error: AppServerError) -> bool:
     )
 
 
+def _has_registered_core() -> bool:
+    if sys.platform != "win32":
+        return False
+    try:
+        with winreg.OpenKey(
+            winreg.HKEY_LOCAL_MACHINE,
+            REGISTERED_CORE_KEY,
+            access=winreg.KEY_QUERY_VALUE | winreg.KEY_WOW64_64KEY,
+        ):
+            return True
+    except FileNotFoundError:
+        return False
+    except OSError as error:
+        LOGGER.warning(
+            "windows_registered_core_check_failed winerror=%s", getattr(error, "winerror", None)
+        )
+        return False
+
+
 def windows_offline_mxc() -> bool:
-    return sys.platform == WINDOWS_PLATFORM and os.environ.get(OFFLINE_MXC_ENV) == "1"
+    if sys.platform != WINDOWS_PLATFORM:
+        return False
+    override = os.environ.get(OFFLINE_MXC_ENV)
+    if override is not None:
+        return override == "1"
+    get_windows_version = getattr(sys, "getwindowsversion", None)
+    if get_windows_version is None:
+        return False
+    version = get_windows_version()
+    return (
+        version.product_type == WINDOWS_WORKSTATION_PRODUCT
+        and version.build >= WINDOWS_11_FIRST_BUILD
+        and _has_registered_core()
+    )
 
 
 def windows_sandbox_arguments(sandbox: str) -> tuple[CodexRuntimeLaunchArgument, ...]:
