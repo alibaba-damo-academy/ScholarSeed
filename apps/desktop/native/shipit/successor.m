@@ -19,13 +19,14 @@
 static const NSUInteger SSGrantRequestLimit = 64 * 1024;
 static const char *SSGrantDraft = ".scholarseed-grant-next";
 
-static BOOL SSGrantFileUnchanged(int directory, const char *name, const struct stat *original) {
+static BOOL SSGrantFileUnchanged(int directory, const char *name, const struct stat *original, NSError **error) {
   struct stat current;
-  return fstatat(directory, name, &current, AT_SYMLINK_NOFOLLOW) == 0 &&
-    original->st_dev == current.st_dev && original->st_ino == current.st_ino &&
+  if (fstatat(directory, name, &current, AT_SYMLINK_NOFOLLOW) != 0) return SSObservationFail(error, errno);
+  BOOL same = original->st_dev == current.st_dev && original->st_ino == current.st_ino &&
     original->st_size == current.st_size && original->st_mode == current.st_mode && current.st_nlink == 1 &&
     original->st_ctimespec.tv_sec == current.st_ctimespec.tv_sec && original->st_ctimespec.tv_nsec == current.st_ctimespec.tv_nsec &&
     original->st_mtimespec.tv_sec == current.st_mtimespec.tv_sec && original->st_mtimespec.tv_nsec == current.st_mtimespec.tv_nsec;
+  return same || SSObservationFail(error, ESTALE);
 }
 
 // A crashed coordinator can leave only this one draft. Reclaim it while holding
@@ -41,8 +42,8 @@ static BOOL SSRemoveGrantDraft(int directory, NSError **error) {
   if (fstat(fd, &held) != 0) code = errno;
   else if (!S_ISREG(held.st_mode) || held.st_dev != named.st_dev || held.st_ino != named.st_ino ||
       held.st_uid != geteuid() || held.st_nlink != 1 ||
-      (held.st_mode & (S_IWGRP | S_IWOTH)) || held.st_size < 0 || held.st_size > (off_t)SSGrantRequestLimit ||
-      !SSGrantFileUnchanged(directory, SSGrantDraft, &held)) code = ESTALE;
+      (held.st_mode & (S_IWGRP | S_IWOTH)) || held.st_size < 0 || held.st_size > (off_t)SSGrantRequestLimit) code = ESTALE;
+  else if (!SSGrantFileUnchanged(directory, SSGrantDraft, &held, NULL)) code = errno;
   else if (unlinkat(directory, SSGrantDraft, 0) != 0) code = errno;
   if (close(fd) != 0 && !code) code = errno;
   return !code || SSObservationFail(error, code);
@@ -63,8 +64,8 @@ static BOOL SSPublishGrant(NSURL *url, NSDictionary *expected, NSData *bytes, BO
     if (source < 0 || fstat(source, &original) != 0) return SSObservationFail(error, errno);
     NSDictionary *observed = SSObservationReadAt(directory, name, SSGrantRequestLimit, NO, NO, error);
     if (!observed) return NO;
-    if (![expected isEqual:[NSJSONSerialization JSONObjectWithData:observed[@"data"] options:0 error:error]] ||
-        !SSGrantFileUnchanged(directory, name.fileSystemRepresentation, &original)) return SSObservationFail(error, ESTALE);
+    if (![expected isEqual:[NSJSONSerialization JSONObjectWithData:observed[@"data"] options:0 error:error]]) return SSObservationFail(error, ESTALE);
+    if (!SSGrantFileUnchanged(directory, name.fileSystemRepresentation, &original, error)) return NO;
     if (!SSRemoveGrantDraft(directory, error)) return NO;
     draft = openat(directory, SSGrantDraft, O_CREAT | O_EXCL | O_EXLOCK | O_NONBLOCK | O_NOFOLLOW | O_WRONLY | O_CLOEXEC, 0600);
     if (draft < 0) return SSObservationFail(error, errno);
@@ -77,15 +78,15 @@ static BOOL SSPublishGrant(NSURL *url, NSDictionary *expected, NSData *bytes, BO
     // Preserve the existing request's permissions, ACL and ownership.
     if (fcopyfile(source, draft, NULL, COPYFILE_SECURITY) != 0 || fsync(draft) != 0 || fstat(draft, &staged) != 0)
       return SSObservationFail(error, errno);
-    if (!SSGrantFileUnchanged(directory, name.fileSystemRepresentation, &original) ||
-        !SSGrantFileUnchanged(directory, SSGrantDraft, &staged)) return SSObservationFail(error, ESTALE);
+    if (!SSGrantFileUnchanged(directory, name.fileSystemRepresentation, &original, error) ||
+        !SSGrantFileUnchanged(directory, SSGrantDraft, &staged, error)) return NO;
     NSError *admissionError = nil;
     if (!admit(&admissionError)) {
       if (error) *error = admissionError ?: [NSError errorWithDomain:NSPOSIXErrorDomain code:ECANCELED userInfo:nil];
       return NO;
     }
-    if (!SSGrantFileUnchanged(directory, name.fileSystemRepresentation, &original) ||
-        !SSGrantFileUnchanged(directory, SSGrantDraft, &staged)) return SSObservationFail(error, ESTALE);
+    if (!SSGrantFileUnchanged(directory, name.fileSystemRepresentation, &original, error) ||
+        !SSGrantFileUnchanged(directory, SSGrantDraft, &staged, error)) return NO;
     if (renameat(directory, SSGrantDraft, directory, name.fileSystemRepresentation) != 0)
       return SSObservationFail(error, errno);
     published = YES;
@@ -93,7 +94,7 @@ static BOOL SSPublishGrant(NSURL *url, NSDictionary *expected, NSData *bytes, BO
     return YES;
   } @finally {
     if (draft >= 0) {
-      if (!published && fstat(draft, &staged) == 0 && SSGrantFileUnchanged(directory, SSGrantDraft, &staged))
+      if (!published && fstat(draft, &staged) == 0 && SSGrantFileUnchanged(directory, SSGrantDraft, &staged, NULL))
         unlinkat(directory, SSGrantDraft, 0);
       close(draft);
     }

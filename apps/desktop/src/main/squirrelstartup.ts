@@ -20,6 +20,7 @@ import {
   capturePreparedDirectory,
   observeSquirrelPreparedCopy,
   validSquirrelNativeRequest,
+  retryableSquirrelCopyObservation,
   retryableSquirrelObservation,
   squirrelCaptureMatches,
   sameSquirrelBinding,
@@ -984,7 +985,9 @@ async function readPreparedCandidate(
     return ordinaryCopyCheck === 'before-publication'
       ? candidate
       : observeSquirrelPreparedCopy(candidate)
-  } catch {
+  } catch (error) {
+    if (ordinaryCopyCheck === 'before-publication' && retryableSquirrelCopyObservation(error))
+      throw error
     return undefined
   }
 }

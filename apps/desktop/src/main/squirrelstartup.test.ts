@@ -29,6 +29,7 @@ import {
 } from './squirrelstartup.ts'
 import {
   captureDirectory,
+  capturePreparedDirectory,
   readSquirrelHandoff,
   SquirrelInstallation,
   SquirrelPreparationProbeRetry,
@@ -606,82 +607,148 @@ test(
     assert.deepEqual(ready.prepared?.contents, native.candidate.contents)
     assert.equal(squirrelPreparedDevice(captureDirectory(prepared)), undefined)
     const contents = join(prepared, 'Contents')
-    await t.test(
-      'ordinary publication rebinds the same native journal after an interrupted observation',
-      async (t) => {
-        const record = join(directory, 'handoff.json')
-        const path = join(directory, 'source.zip')
-        const bytes = Buffer.from('bound archive')
-        await writeFile(path, bytes)
-        const archive = {
-          path,
-          size: bytes.length,
-          sha512: createHash('sha512').update(bytes).digest('hex'),
-        }
-        const originalState = readFileSync(state)
-        const originalJournal = readFileSync(journal)
-        let checks = 0
-        const port = Object.assign(new EventEmitter(), {
-          setFeedURL() {},
-          checkForUpdates() {
-            checks++
-            const binding = readSquirrelHandoff(record)!.binding
-            writeFileSync(
-              state,
-              JSON.stringify({ ...JSON.parse(originalState.toString()), binding })
-            )
-            writeFileSync(journal, JSON.stringify({ schema: '1', record: { ...native, binding } }))
-            port.emit('update-downloaded')
-          },
-        })
-        const installation = new SquirrelInstallation(
-          port,
-          record,
-          () => {},
-          undefined,
-          (handoff, verify) =>
-            bindSquirrelRequest(
-              directory,
-              bundle,
-              target,
-              handoff,
-              directory,
-              verify,
-              undefined,
-              'before-publication'
-            )
-        )
-        const originalLstat = fs.lstatSync
-        let interrupted = false
-        const read = t.mock.method(fs, 'lstatSync', (file: fs.PathLike, ...options: unknown[]) => {
-          if (!interrupted && file === contents) {
-            interrupted = true
-            throw Object.assign(new Error('interrupted'), { code: 'EINTR' })
+    for (const outcome of [
+      'ready',
+      'rebound',
+      'missing journal',
+      'missing copy',
+      'source verification failed',
+      'unbound',
+    ] as const)
+      await t.test(
+        `ordinary publication preserves only its bound request across interrupted reads: ${outcome}`,
+        async (t) => {
+          const record = join(directory, `handoff-${outcome}.json`)
+          const path = join(directory, 'source.zip')
+          const bytes = Buffer.from('bound archive')
+          await writeFile(path, bytes)
+          const archive = {
+            path,
+            size: bytes.length,
+            sha512: createHash('sha512').update(bytes).digest('hex'),
           }
-          return Reflect.apply(originalLstat, fs, [file, ...options])
-        })
-        syncBuiltinESMExports()
-        t.after(() => {
-          read.mock.restore()
+          const originalState = readFileSync(state)
+          const originalJournal = readFileSync(journal)
+          let checks = 0
+          const port = Object.assign(new EventEmitter(), {
+            setFeedURL() {},
+            checkForUpdates() {
+              checks++
+              const binding = readSquirrelHandoff(record)!.binding
+              writeFileSync(
+                state,
+                JSON.stringify({ ...JSON.parse(originalState.toString()), binding })
+              )
+              writeFileSync(
+                journal,
+                JSON.stringify({ schema: '1', record: { ...native, binding } })
+              )
+              port.emit('update-downloaded')
+            },
+          })
+          const installation = new SquirrelInstallation(
+            port,
+            record,
+            () => {},
+            undefined,
+            (handoff, verify) =>
+              bindSquirrelRequest(
+                directory,
+                bundle,
+                target,
+                handoff,
+                directory,
+                verify,
+                undefined,
+                'before-publication'
+              )
+          )
+          const originalLstat = fs.lstatSync
+          let interruptPath: string | undefined = outcome === 'unbound' ? owner : contents
+          let interruptions = 0
+          const read = t.mock.method(
+            fs,
+            'lstatSync',
+            (file: fs.PathLike, ...options: unknown[]) => {
+              if (file === interruptPath) {
+                interruptPath = undefined
+                interruptions++
+                throw Object.assign(new Error('interrupted'), { code: 'EINTR' })
+              }
+              return Reflect.apply(originalLstat, fs, [file, ...options])
+            }
+          )
           syncBuiltinESMExports()
-          writeFileSync(state, originalState)
-          writeFileSync(journal, originalJournal)
-        })
-        const prepare = () =>
-          installation.prepare(archive, { ...current, state: 'requested' }, async () => () => {})
-        await assert.rejects(prepare(), SquirrelPreparationProbeRetry)
-        assert.equal(readSquirrelHandoff(record)?.state, 'requested')
-        assert.equal(installation.ready, false)
-        await prepare()
-        assert.equal(interrupted, true)
-        assert.equal(checks, 1)
-        const downloaded = readSquirrelHandoff(record)!
-        assert.equal(downloaded.state, 'downloaded')
-        assert.deepEqual(downloaded.nativeRequest?.prepared, native.candidate)
-        assert.equal(installation.ready, true)
-        assert.equal(installation.installationRequested, false)
-      }
-    )
+          t.after(() => {
+            read.mock.restore()
+            syncBuiltinESMExports()
+            writeFileSync(state, originalState)
+            writeFileSync(journal, originalJournal)
+          })
+          let refuseSource = false
+          const prepare = () =>
+            installation.prepare(
+              archive,
+              { ...current, state: 'requested' },
+              async () => () => {},
+              false,
+              undefined,
+              outcome === 'source verification failed'
+                ? async () => {
+                    if (refuseSource)
+                      throw Object.assign(new Error('source verification failed'), { code: 'EIO' })
+                  }
+                : undefined
+            )
+          if (outcome === 'unbound') {
+            await assert.rejects(
+              prepare(),
+              (error) => !(error instanceof SquirrelPreparationProbeRetry)
+            )
+            assert.equal(interruptions, 1)
+            assert.equal(readSquirrelHandoff(record)?.state, 'failed')
+            assert.equal(installation.canRetrySourceVerification(archive, current), false)
+            assert.equal(checks, 1)
+            return
+          }
+          await assert.rejects(prepare(), SquirrelPreparationProbeRetry)
+          const requested = readFileSync(record)
+          for (const unavailable of [owner, dirname(state)]) {
+            interruptPath = unavailable
+            await assert.rejects(prepare(), SquirrelPreparationProbeRetry)
+            assert.deepEqual(readFileSync(record), requested)
+            assert.equal(installation.canRetrySourceVerification(archive, current), true)
+            assert.equal(installation.ready, false)
+          }
+          if (outcome === 'rebound') {
+            const next = JSON.parse(readFileSync(journal, 'utf8'))
+            next.record.candidate = capturePreparedDirectory(source)
+            writeFileSync(journal, JSON.stringify(next))
+          } else if (outcome === 'missing journal') fs.unlinkSync(journal)
+          else if (outcome === 'missing copy') {
+            await rename(contents, contents + '.saved')
+            t.after(() => rename(contents + '.saved', contents))
+          } else if (outcome === 'source verification failed') refuseSource = true
+          if (outcome === 'ready') {
+            await prepare()
+            const downloaded = readSquirrelHandoff(record)!
+            assert.equal(downloaded.state, 'downloaded')
+            assert.deepEqual(downloaded.nativeRequest?.prepared, native.candidate)
+            assert.equal(installation.ready, true)
+          } else {
+            await assert.rejects(
+              prepare(),
+              /request changed|missing or changed|source verification failed/
+            )
+            assert.equal(readSquirrelHandoff(record)?.state, 'failed')
+            assert.equal(installation.canRetrySourceVerification(archive, current), false)
+            await assert.rejects(prepare(), /already consumed/)
+          }
+          assert.equal(interruptions, 3)
+          assert.equal(checks, 1)
+          assert.equal(installation.installationRequested, false)
+        }
+      )
     await rename(contents, contents + '.original')
     await mkdir(contents)
     assert.equal(squirrelPreparedDevice(ready.prepared), undefined)

@@ -1651,7 +1651,7 @@ const updatePreparation = new UpdatePreparation(
       ready: LatestVersionMeta,
       readyOrigin?: UpdateSnapshot['readyOrigin']
     ): Promise<boolean> => {
-      const status = updater.macRestartReadiness(ready)
+      const status = recheckMacPreviewCandidate(ready)
       if (status !== 'ready') {
         record('finish', status)
         if (status === 'ineligible') return recheckConflict(ready)
@@ -1679,7 +1679,7 @@ const updatePreparation = new UpdatePreparation(
       active: LatestVersionMeta,
       reason?: StartUpdateResult['errorFallback']
     ): Promise<false | 'archive-limit'> => {
-      const status = updater.macRestartReadiness(active)
+      const status = recheckMacPreviewCandidate(active)
       if (status === 'probe-unavailable') {
         await checkMacRestartReadiness(active, status)
         return false
@@ -1713,20 +1713,31 @@ const updatePreparation = new UpdatePreparation(
       }
       await updater.validatePreviewCandidate(candidate, pushLog, signal)
       if (!isCurrent()) return false
-      if (
-        activeCandidate &&
-        snapshot.phase !== 'ready' &&
-        updater.macPreparationReady(activeCandidate)
-      ) {
-        if (samePreviewArtifact(activeCandidate, candidate)) return publishMacReady(activeCandidate)
-        publishUpdateSnapshot({
-          ...currentUpdateSnapshot(),
-          phase: 'ready',
-          candidate: activeCandidate,
-          error: undefined,
-          errorOrigin: undefined,
-          errorFallback: undefined,
-        })
+      if (activeCandidate) {
+        const current = currentUpdateSnapshot()
+        const status = recheckMacPreviewCandidate(activeCandidate)
+        if (current.phase !== 'ready' && status === 'ready') {
+          if (!retainedCandidate) return publishMacReady(activeCandidate)
+          publishUpdateSnapshot({
+            ...current,
+            phase: 'ready',
+            candidate: activeCandidate,
+            error: undefined,
+            errorOrigin: undefined,
+            errorFallback: undefined,
+          })
+        } else if (current.phase === 'ready' && status !== 'ready') {
+          if (status !== 'ineligible') {
+            await checkMacRestartReadiness(activeCandidate, status)
+            return false
+          }
+          if (!retainedCandidate) return recheckConflict(activeCandidate)
+          publishUpdateSnapshot({
+            currentVersion: current.currentVersion,
+            phase: 'available',
+            candidate,
+          })
+        }
       }
       if (retainedCandidate) {
         const canPromote = (): boolean => {
@@ -1743,7 +1754,9 @@ const updatePreparation = new UpdatePreparation(
               current.candidate &&
               samePreviewArtifact(current.candidate, retainedCandidate)) ||
               (current.phase !== 'ready' &&
-                !updater.updateCandidateEligible(retainedCandidate, pushLog, 'observe')))
+                !updateHandoffBlocked(current.errorFallback) &&
+                (!updater.updateCandidateEligible(retainedCandidate, pushLog, 'observe') ||
+                  !updater.previewCandidateValidated(retainedCandidate, pushLog))))
           )
         }
         const replacement = await updater.prepareMacSuccessor(
@@ -1769,7 +1782,10 @@ const updatePreparation = new UpdatePreparation(
           samePreviewArtifact(previous.candidate, retainedCandidate)
         ) {
           try {
-            if (updater.updateCandidateEligible(retainedCandidate, pushLog, 'observe'))
+            if (
+              updater.updateCandidateEligible(retainedCandidate, pushLog, 'observe') &&
+              updater.previewCandidateValidated(retainedCandidate, pushLog)
+            )
               readyOrigin = previous.readyOrigin ?? {
                 id: retainedCandidate.id,
                 sha512: retainedCandidate.sha512,
@@ -3607,6 +3623,21 @@ async function checkMacRestartReadiness(
     }
   }
   if (status === 'ineligible' && !macShutdownReady) {
+    // A stale restart confirmation must not abort a different candidate already being prepared.
+    const successor = updatePreparation.candidate
+    if (
+      snapshot.phase === 'ready' &&
+      updatePreparation.running &&
+      successor &&
+      !samePreviewArtifact(successor, candidate)
+    ) {
+      publishUpdateSnapshot({
+        phase: 'preparing',
+        currentVersion: snapshot.currentVersion,
+        candidate: successor,
+      })
+      return
+    }
     await recoverUpdateConflict(candidate)
     return
   }
@@ -4967,7 +4998,9 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
       )
         return { ok: false, error: updater.NO_STAGED_UPDATE }
       if (process.platform === MACOS_PLATFORM) {
-        const status = updater.macRestartReadiness(candidate)
+        const status = macShutdownReady
+          ? updater.macRestartReadiness(candidate)
+          : recheckMacPreviewCandidate(candidate)
         if (status !== 'ready') {
           await checkMacRestartReadiness(candidate, status)
           return { ok: false, error: updater.NO_STAGED_UPDATE }
@@ -4975,12 +5008,19 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
       }
       if (process.platform === MACOS_PLATFORM && macShutdownReady && updater.macHandoffReady())
         return finishMacUpdateHandoff(candidate)
+      let claimReadiness: MacRestartReadiness | undefined
       const liveReceipt =
         process.platform === MACOS_PLATFORM
-          ? () => updater.macPreparationReady(candidate)
+          ? () => {
+              claimReadiness = recheckMacPreviewCandidate(candidate)
+              return claimReadiness === 'ready'
+            }
           : undefined
-      if (!updatePreparation.claim(candidate, liveReceipt))
+      if (!updatePreparation.claim(candidate, liveReceipt)) {
+        if (claimReadiness && claimReadiness !== 'ready')
+          await checkMacRestartReadiness(candidate, claimReadiness)
         return { ok: false, error: updater.NO_STAGED_UPDATE }
+      }
       if (process.platform === WINDOWS_PLATFORM) return installWindowsPreparedUpdate()
       const controller = new AbortController()
       updateInstallAbort = controller

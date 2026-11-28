@@ -572,6 +572,8 @@ for (const outcome of [
         logUpdateEvent: (_log: unknown, entry: (typeof events)[number]) => events.push(entry),
         resolveDesktopConfig: () => ({ buildNumber: '202610120900' }),
         validatePreviewCandidate: async () => {},
+        previewCandidateValidated: () => true,
+        previewPolicyRevision: () => 1,
         stageUpdate: async () => {
           staged++
           return { ok: true, ready: { meta: release } }
@@ -682,6 +684,14 @@ for (const outcome of [
   'successor-rejected-probe-unavailable',
   'restored-view',
   'reauthorized-owner',
+  'new-policy-promoted',
+  'new-policy-failed',
+  'previously-ready-before-new-policy',
+  'policy-changed-during-promotion',
+  'policy-changed-during-failure',
+  'stale-restart-while-successor-prepares',
+  'policy-changed-at-restart-claim',
+  'only-successor-revalidated-before-promotion',
   'replaced-rejected-owner',
   'replaced-rejected-format',
   'readmitted-outside-policy',
@@ -691,7 +701,7 @@ for (const outcome of [
   'archive-limit',
   'restart-active',
 ] as const) {
-  test(`macOS prepares a successor while the active release remains restartable: ${outcome}`, async () => {
+  test(`macOS prepares a successor while the active release remains restartable: ${outcome}`, async (t) => {
     const first = candidate('202610131000'),
       next =
         outcome === 'replaced-rejected-format'
@@ -713,20 +723,34 @@ for (const outcome of [
     const eligible = (meta: LatestVersionMeta) =>
       !(ineligibleOwner && samePreviewArtifact(meta, first)) &&
       !(revoked && samePreviewArtifact(meta, next))
-    const recovering = ineligibleOwner || outcome === 'reauthorized-owner'
+    const previouslyReady = outcome === 'previously-ready-before-new-policy'
+    const newPolicy =
+      outcome === 'new-policy-promoted' || outcome === 'new-policy-failed' || previouslyReady
+    const peerChangesDuringPreparation =
+      outcome === 'policy-changed-during-promotion' || outcome === 'policy-changed-during-failure'
+    const recovering = ineligibleOwner || newPolicy || outcome === 'reauthorized-owner'
+    let revision = 1
+    const validated = new Set<string>([first.id])
+    const changePolicy = () => {
+      revision++
+      validated.clear()
+    }
+    if (newPolicy || outcome === 'reauthorized-owner') changePolicy()
     const chosen = outcome === 'reauthorized-owner' ? first : next
-    let snapshot: UpdateSnapshot = recovering
-      ? {
-          phase: 'failed',
-          currentVersion: '0.2.0',
-          errorOrigin: 'check',
-          errorFallback: 'activation_candidate_changed',
-        }
-      : outcome === 'restored-view'
-        ? { phase: 'available', currentVersion: '0.2.0', candidate: next }
-        : { phase: 'ready', currentVersion: '0.2.0', candidate: first }
+    let snapshot: UpdateSnapshot =
+      recovering && !previouslyReady
+        ? {
+            phase: 'failed',
+            currentVersion: '0.2.0',
+            errorOrigin: 'check',
+            errorFallback: 'activation_candidate_changed',
+          }
+        : outcome === 'restored-view'
+          ? { phase: 'available', currentVersion: '0.2.0', candidate: next }
+          : { phase: 'ready', currentVersion: '0.2.0', candidate: first }
     if (unreadableOrigin) snapshot.readyOrigin = { id: 'earlier', sha512: 'c'.repeat(128) }
     const publications: string[] = []
+    const readyPublications: string[] = []
     const events: { event: string; result?: string; diagnostic?: { message: string } }[] = []
     let began!: () => void, finish!: () => void
     const started = new Promise<void>((resolve) => {
@@ -741,6 +765,8 @@ for (const outcome of [
       decideUpdateRecovery,
       macRestartFailure,
       samePreviewArtifact,
+      updateHandoffBlocked,
+      retryableSquirrelObservation,
       MACOS_PLATFORM: 'darwin',
       WINDOWS_PLATFORM: 'win32',
       process: { platform: 'darwin' },
@@ -751,6 +777,7 @@ for (const outcome of [
       publishUpdateSnapshot: (value: UpdateSnapshot, hidden?: string) => {
         snapshot = value
         publications.push(hidden ?? value.candidate!.id)
+        if (value.phase === 'ready') readyPublications.push(value.candidate!.id)
       },
       publishUpdateProgress: () => assert.fail('background progress replaced the restart action'),
       requireDesktopWorkbench: () => {},
@@ -773,7 +800,9 @@ for (const outcome of [
         ActivationCandidateChanged,
         logUpdateEvent: (_log: unknown, event: (typeof events)[number]) => events.push(event),
         resolveDesktopConfig: () => ({ buildNumber: '202610120900' }),
-        validatePreviewCandidate: async () => {},
+        validatePreviewCandidate: async (meta: LatestVersionMeta) => {
+          validated.add(meta.id)
+        },
         macHandoffReady: () => true,
         macHandoffCommitted: () => true,
         isUpdateRejected: (release: LatestVersionMeta) =>
@@ -785,8 +814,9 @@ for (const outcome of [
             })
           return eligible(meta)
         },
-        previewCandidateValidated: eligible,
-        previewPolicyRevision: () => 0,
+        previewCandidateValidated: (meta: LatestVersionMeta) =>
+          validated.has(meta.id) && eligible(meta),
+        previewPolicyRevision: () => revision,
         readRetainedMacPreparation: () => (receiptLost ? null : { meta: active }),
         macPreparationReady: (release: LatestVersionMeta) =>
           !receiptLost && samePreviewArtifact(release, active) && eligible(release),
@@ -811,6 +841,11 @@ for (const outcome of [
           progress({ phase: 'downloading' })
           began()
           await waiting
+          if (peerChangesDuringPreparation) changePolicy()
+          if (outcome === 'only-successor-revalidated-before-promotion') {
+            changePolicy()
+            validated.add(next.id)
+          }
           if (outcome === 'exception')
             throw new Error('Transfer failed for https://updates.test/private')
           if (outcome === 'receipt-lost') {
@@ -823,7 +858,13 @@ for (const outcome of [
           }
           probeUnavailable =
             outcome === 'retained-probe-unavailable' || outcome === 'promoted-probe-unavailable'
-          if (outcome === 'retained-probe-unavailable' || outcome === 'failed' || !canPromote())
+          if (
+            outcome === 'retained-probe-unavailable' ||
+            outcome === 'failed' ||
+            outcome === 'new-policy-failed' ||
+            outcome === 'policy-changed-during-failure' ||
+            !canPromote()
+          )
             return { ok: false }
           if (outcome === 'archive-limit')
             return { ok: false, errorFallback: 'install_archive_limit' }
@@ -852,9 +893,52 @@ for (const outcome of [
       return
     }
     await started
-    assert.equal(snapshot.phase, ineligibleOwner ? 'failed' : 'ready')
-    assert.equal(snapshot.candidate?.id, ineligibleOwner ? undefined : first.id)
+    if (previouslyReady) {
+      assert.equal(snapshot.phase, 'available')
+      assert.equal(snapshot.candidate, next)
+    } else {
+      assert.equal(snapshot.phase, ineligibleOwner || newPolicy ? 'failed' : 'ready')
+      assert.equal(snapshot.candidate?.id, ineligibleOwner || newPolicy ? undefined : first.id)
+    }
+    if (newPolicy) assert.deepEqual([...validated], [next.id])
     assert.equal(promotionAllowed!(), true)
+    const staleRestart =
+      outcome === 'stale-restart-while-successor-prepares' ||
+      outcome === 'policy-changed-at-restart-claim'
+    if (staleRestart) {
+      if (outcome === 'stale-restart-while-successor-prepares') changePolicy()
+      const claim = t.mock.method(
+        queue,
+        'claim',
+        (_owner: LatestVersionMeta, liveReceipt: () => boolean) => {
+          changePolicy()
+          assert.equal(liveReceipt(), false)
+          return false
+        }
+      )
+      let install!: (
+        _event: unknown,
+        id: string,
+        follow: boolean,
+        digest: string
+      ) => Promise<{ ok: boolean }>
+      runInNewContext(code, {
+        ...context,
+        sameUpdateArtifactIdentity,
+        updatePreparation: queue,
+        ipcMain: {
+          handle: (_name: string, handler: typeof install) => {
+            install = handler
+          },
+        },
+      })
+      assert.equal((await install(null, first.id, false, first.sha512)).ok, false)
+      assert.equal(claim.mock.callCount(), outcome === 'policy-changed-at-restart-claim' ? 1 : 0)
+      assert.equal(nativeSignal!.aborted, false)
+      assert.notEqual(snapshot.phase, 'ready')
+      assert.equal(promotionAllowed!(), true)
+      validated.add(next.id)
+    }
     if (outcome === 'restart-active') {
       assert.equal(
         queue.claim(next, () => false),
@@ -869,6 +953,32 @@ for (const outcome of [
     }
     finish()
     await queue.settled()
+    if (staleRestart || outcome === 'only-successor-revalidated-before-promotion') {
+      assert.deepEqual(readyPublications, [next.id])
+      assert.equal(snapshot.readyOrigin, undefined)
+      return
+    }
+    if (newPolicy || peerChangesDuringPreparation) {
+      if (outcome === 'new-policy-promoted' || previouslyReady) {
+        assert.deepEqual(readyPublications, [next.id])
+        assert.equal(snapshot.readyOrigin, undefined)
+        assert.equal(active, next)
+      } else if (outcome === 'policy-changed-during-promotion') {
+        assert.deepEqual(readyPublications, [])
+        assert.equal(rechecked, next)
+      } else {
+        assert.deepEqual(readyPublications, [])
+        assert.equal(snapshot.phase, 'failed')
+        assert.equal(snapshot.candidate, next)
+        assert.equal(active, first)
+        await queue.reset()
+        assert.ok(queue.request(first))
+        await queue.settled()
+        assert.deepEqual(readyPublications, [first.id])
+        assert.equal(snapshot.candidate, first)
+      }
+      return
+    }
     if (outcome === 'promoted-origin-unavailable') {
       assert.equal(snapshot.phase, 'ready')
       assert.equal(snapshot.candidate, next)
@@ -1087,6 +1197,8 @@ for (const windows of [false, true]) {
           macHandoffReady: () => nativeReady,
           macPreparationReady: () => nativeReady,
           macRestartReadiness: () => (nativeReady ? 'ready' : 'invalid'),
+          previewCandidateValidated: () => true,
+          previewPolicyRevision: () => 1,
           checkForUpdate: async () => {
             checks++
             return { has_update: true, latest: newer }

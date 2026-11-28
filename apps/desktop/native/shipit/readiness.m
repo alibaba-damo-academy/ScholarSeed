@@ -97,8 +97,14 @@ static NSDictionary *SSCapture(NSURL *url, int *parentFD, NSDictionary *expected
         if (bundle >= 0 && close(bundle) != 0 && failure == 0) failure = errno;
         if (failure) { close(fd); errno = failure; return nil; }
     }
-    if (parentFD) *parentFD = fd; else close(fd);
+    if (parentFD) *parentFD = fd;
+    else if (close(fd) != 0) return nil;
     return capture;
+}
+static BOOL SSRecaptureMatches(NSURL *url, NSDictionary *initial, NSDictionary *expected, NSError **error) {
+    NSDictionary *current = SSCapture(url, NULL, expected);
+    if (!current) return SSFail(error, errno);
+    return [initial isEqual:current] || SSFail(error, ESTALE);
 }
 BOOL SSReadinessFileHasNoACL(int fd) {
     errno = 0;
@@ -411,7 +417,8 @@ BOOL SSReadinessPublish(NSURL *source, NSURL *target, BOOL success, NSInteger co
 static NSDictionary *SSReadinessObserveBound(NSURL *source, NSURL *target, NSDictionary *binding, BOOL strict, BOOL *pending, NSError **error) {
     if (pending) *pending = NO;
     int directory = -1;
-    NSDictionary *src = SSCapture(source, &directory, nil), *dst = SSCapture(target, NULL, nil);
+    NSDictionary *src = SSCapture(source, &directory, nil);
+    NSDictionary *dst = src ? SSCapture(target, NULL, nil) : nil;
     if (!src || !dst) { int saved = errno; if (directory >= 0) close(directory); SSFail(error, saved); return nil; }
     NSDictionary *observation = SSObservationReadAt(directory, @(SSAckName), SSMaximumAckBytes, NO, YES, error);
     int saved = errno;
@@ -434,11 +441,11 @@ static NSDictionary *SSReadinessObserveBound(NSURL *source, NSURL *target, NSDic
         SSObservationInteger(record[@"schema"]) && SSObservationBoolean(record[@"ready"]) && SSObservationInteger(record[@"code"]);
     if (!ok) { SSFail(error, EINVAL); return nil; }
     if (!(scoped ? SSBaseMatches(record[@"source"], src) && SSBaseMatches(record[@"target"], dst) :
-          [record[@"source"] isEqual:src] && [record[@"target"] isEqual:dst]) ||
-        ![src isEqual:SSCapture(source, NULL, scoped ? record[@"source"] : nil)] ||
-        ![dst isEqual:SSCapture(target, NULL, scoped ? record[@"target"] : nil)]) {
+          [record[@"source"] isEqual:src] && [record[@"target"] isEqual:dst])) {
         SSFail(error, ESTALE); return nil;
     }
+    if (!SSRecaptureMatches(source, src, scoped ? record[@"source"] : nil, error) ||
+        !SSRecaptureMatches(target, dst, scoped ? record[@"target"] : nil, error)) return nil;
     return @{@"record":record, @"snapshot":observation[@"snapshot"]};
 }
 NSDictionary *SSReadinessFailureSnapshot(NSURL *source, NSURL *target, NSDictionary *binding, NSInteger code, BOOL *missing, NSError **error) {
