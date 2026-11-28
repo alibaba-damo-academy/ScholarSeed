@@ -54,6 +54,7 @@ type PreviewFixtureExports = Pick<
   | 'macHandoffFailure'
   | 'validateListedCandidate'
   | 'validatePreviewCandidate'
+  | 'updateCandidateEligible'
   | 'writePreviewUpdatePolicy'
 >
 
@@ -81,6 +82,7 @@ const names = new Set([
   'listPreviewUpdateLines',
   'previewTarget',
   'validatePreviewCandidate',
+  'updateCandidateEligible',
   'previewCandidateValidated',
   'monotonicUpdateResult',
   'checkForUpdate',
@@ -91,6 +93,8 @@ const names = new Set([
   'logUpdateEvent',
   'readRejectedUpdate',
   'writeRejectedUpdates',
+  'publishUnrecordedRejections',
+  'readAdmissionRejections',
   'persistRejectedUpdate',
   'rejectedUpdatePath',
   'candidateStateDirectory',
@@ -207,6 +211,7 @@ function harness(channel = 'preview', stored?: unknown) {
     previewRevision: 0,
     previewLines: [],
     validatedPreviewCandidates: new Map(),
+    unpublishedRejections: new rejections.UnpublishedRejections(),
     rejections,
     resolveDesktopConfig: () => config,
     resolveProductConfig: () => ({ updateActivationKeys: {} }),
@@ -739,7 +744,14 @@ function finalPreviewHandoff(t: test.TestContext) {
   })
   h.response({ ...candidate, download_url: 'https://cdn.example/package' })
   const confirm = () => h.api.quitMacUpdate(candidate, log, () => {})
-  return { ...h, candidate, confirm, grants: () => grants, installs: () => installs }
+  return {
+    ...h,
+    rejectedPath: join(directory, 'preview', 'rejected.json'),
+    candidate,
+    confirm,
+    grants: () => grants,
+    installs: () => installs,
+  }
 }
 
 for (const endpoint of ['metadata GET', 'activation POST'] as const) {
@@ -818,7 +830,22 @@ for (const endpoint of ['metadata GET', 'activation POST'] as const) {
       })
       assert.equal(refusals, 1)
       assert.equal(h.installs(), 0)
-      assert.equal(h.api.isUpdateRejected(h.candidate), policy === 'unchanged')
+      assert.equal(h.api.isUpdateRejected(h.candidate), policy !== 'superseded')
+      assert.equal(
+        rejections.rejectedRevision(
+          rejections.load(h.rejectedPath, readRecord).state,
+          h.candidate
+        ) !== undefined,
+        policy === 'unchanged'
+      )
+      if (policy === 'unreadable') {
+        interrupt = false
+        h.api.writePreviewUpdatePolicy({ scope: 'current-version' }, log)
+        await h.api.validateListedCandidate(h.candidate, 'listing', log)
+        assert.equal(h.api.isUpdateRejected(h.candidate), false)
+        assert.equal(refusals, 1)
+        assert.equal(h.installs(), 0)
+      }
       if (policy === 'unchanged') {
         await assert.rejects(h.confirm(), /Squirrel installation unavailable/)
         assert.equal(refusals, 1)
@@ -980,6 +1007,102 @@ test('source identity changes durably consume consent and corrupt policy can be 
   assert.equal(broken.api.getPreviewUpdatePolicy(log).scope, 'current-line')
 })
 
+test('a refusal interrupted before its first durable write still needs a fresh activation grant', async () => {
+  const h = harness()
+  const candidate = artifact()
+  const info = { ...candidate, download_url: 'https://cdn.example/package' }
+  let refused = true
+  let full = true
+  let grants = 0
+  let commits = 0
+  const write = h.storage.writeJson
+  Object.assign(h.context, {
+    resolveProductConfig: () => ({ updateActivationKeys: { fixture: 'key' } }),
+    logUpdateLine() {},
+    writeJson: (path: string, value: unknown) => {
+      if (full && path.endsWith('/rejections.pending.json'))
+        throw Object.assign(new Error('volume full'), { code: 'ENOSPC' })
+      write(path, value)
+    },
+    requestActivationGrant: async () => {
+      grants++
+      return { revision: 'admitted', assertValid() {} }
+    },
+  })
+  h.responder(async () => (refused ? new Response('withdrawn', { status: 409 }) : info))
+  await assert.rejects(h.api.validateListedCandidate(candidate, 'selection', log), /volume full/)
+  assert.equal(h.api.isUpdateRejected(candidate), true)
+  assert.equal(h.api.updateCandidateEligible(candidate, log, 'observe'), false)
+  assert.equal(h.api.isUpdateRejected({ ...candidate, sha512: 'c'.repeat(128) }), false)
+  assert.throws(() => h.api.commitInstallableCandidate(candidate, () => commits++, log))
+  refused = false
+  await h.api.validatePreviewCandidate(candidate, log)
+  assert.equal(h.api.previewCandidateValidated(candidate, log), false)
+  assert.equal(h.api.isUpdateRejected(candidate), true)
+  assert.throws(() => h.api.commitInstallableCandidate(candidate, () => commits++, log))
+  assert.equal(commits, 0)
+  full = false
+  await h.api.validateListedCandidate(candidate, 'listing', log)
+  assert.equal(grants, 1)
+  assert.equal(h.api.isUpdateRejected(candidate), false)
+  h.api.commitInstallableCandidate(candidate, () => commits++, log)
+  assert.equal(commits, 1)
+})
+
+test('a delayed grant cannot clear a newer refusal awaiting its first durable write', async () => {
+  const h = harness()
+  const candidate = artifact()
+  h.reject({ id: candidate.id, sha512: candidate.sha512, revision: 'initial' })
+  let start!: () => void
+  const posted = new Promise<void>((resolve) => {
+    start = resolve
+  })
+  let resume!: () => void
+  const delayed = new Promise<void>((resolve) => {
+    resume = resolve
+  })
+  let refused = false
+  let full = false
+  let grants = 0
+  h.responder(async () =>
+    refused
+      ? new Response(null, { status: 409 })
+      : { ...candidate, download_url: 'https://cdn.example/package' }
+  )
+  Object.assign(h.context, {
+    resolveProductConfig: () => ({ updateActivationKeys: { fixture: 'key' } }),
+    logUpdateLine() {},
+    requestActivationGrant: async () => {
+      if (++grants === 1) {
+        start()
+        await delayed
+      }
+      return { revision: 'admitted', assertValid() {} }
+    },
+    writeJson: (path: string, value: unknown) => {
+      if (full && path.endsWith('/rejections.pending.json'))
+        throw Object.assign(new Error('volume full'), { code: 'ENOSPC' })
+      h.storage.writeJson(path, value)
+    },
+  })
+  const old = h.api.validateListedCandidate(candidate, 'listing', log)
+  await posted
+  refused = full = true
+  await assert.rejects(h.api.validateListedCandidate(candidate, 'selection', log), /volume full/)
+  refused = full = false
+  resume()
+  await assert.rejects(old, /candidate rejection changed during revalidation/)
+  assert.equal(grants, 1)
+  assert.equal(h.api.isUpdateRejected(candidate), true)
+  assert.throws(
+    () => h.api.commitInstallableCandidate(candidate, () => assert.fail('obsolete grant'), log),
+    ActivationCandidateChanged
+  )
+  await h.api.validateListedCandidate(candidate, 'listing', log)
+  assert.equal(grants, 2)
+  assert.equal(h.api.isUpdateRejected(candidate), false)
+})
+
 test('profiles share policy generations across cancellation, ABA, old denials and final installation', async () => {
   const active = harness()
   const peer = harness()
@@ -1104,4 +1227,52 @@ test('a different installed source consumes a fixed target once and both sources
     assert.equal(policy.target, undefined)
   }
   assert.equal(previous.writes.length, writes)
+})
+
+test('a peer grant survives a pending refusal published before directory sync failed', async () => {
+  const active = harness()
+  const peer = harness()
+  const candidate = artifact()
+  let grants = 0
+  Object.assign(peer.context, {
+    ...active.storage,
+    resolveProductConfig: () => ({ updateActivationKeys: { fixture: 'key' } }),
+    logUpdateLine() {},
+    requestActivationGrant: async () => {
+      grants++
+      return { revision: 'granted', assertValid() {} }
+    },
+  })
+  let interrupted = false
+  const writeWithSyncFailure: typeof writeJson = (path, value, observe) => {
+    active.storage.writeJson(path, value)
+    if (!interrupted && path.endsWith('/rejections.pending.json')) {
+      interrupted = true
+      const error = Object.assign(new Error('directory sync after rename'), { code: 'EIO' })
+      observe?.({
+        operation: 'sync-directory',
+        result: 'failed',
+        elapsedMs: 1,
+        published: true,
+        error,
+      })
+      throw error
+    }
+  }
+  active.context.writeJson = writeWithSyncFailure
+  active.responder(async () => new Response('withdrawn', { status: 409 }))
+  await assert.rejects(active.api.validateListedCandidate(candidate, 'selection', log), {
+    code: 'EIO',
+  })
+  assert.equal(peer.api.isUpdateRejected(candidate), true)
+
+  peer.response({ ...candidate, download_url: 'https://cdn.example/package' })
+  await peer.api.validateListedCandidate(candidate, 'listing', log)
+  assert.equal(grants, 1)
+  assert.equal(peer.api.isUpdateRejected(candidate), false)
+
+  let commits = 0
+  active.api.commitInstallableCandidate(candidate, () => commits++, log)
+  assert.equal(commits, 1)
+  assert.equal(peer.api.isUpdateRejected(candidate), false)
 })

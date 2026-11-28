@@ -387,6 +387,7 @@ test('a successor only replaces the selected slot after its native receipt and a
       app: { getVersion: () => '1' },
       isUpdateRejected: (meta: unknown) => ownerRejected && meta === current.meta,
       rejectedUpdatePath: () => join(cache, 'rejected.json'),
+      unpublishedRejections: new rejections.UnpublishedRejections(),
       rejections: {
         load: () => ({ state: ownerRejected }),
         rejectedRevision: (rejected: boolean, meta: unknown) =>
@@ -609,6 +610,7 @@ test('interactive successor refuses background work, unconfirmed withdrawal, unv
         },
         isUpdateRejected: (meta: unknown) => meta === current && reason !== 'not-withdrawn',
         rejectedUpdatePath: () => '/rejected.json',
+        unpublishedRejections: new rejections.UnpublishedRejections(),
         readRecord() {},
         rejections: {
           load: () => ({ state: {} }),
@@ -1314,6 +1316,7 @@ for (const journal of ['legacy', 'pending'] as const)
           rmSync,
           dirname,
           rejections,
+          unpublishedRejections: new rejections.UnpublishedRejections(),
           SERIALIZED_WRITE,
           REJECTED_STATE_LOCK: 'rejected.lock',
           previewUpdatesEnabled: () => true,
@@ -1347,6 +1350,7 @@ for (const journal of ['legacy', 'pending'] as const)
             'revokeMacCandidate',
             'discardRejectedUpdate',
             'persistRejectedUpdate',
+            'publishUnrecordedRejections',
           ]),
           current.environment
         )
@@ -1900,6 +1904,7 @@ test('native installation authorization is fresh after shutdown and rechecks exa
       ]),
       {
         exports,
+        unpublishedRejections: new rejections.UnpublishedRejections(),
         commitWithActivation,
         ActivationCandidateChanged,
         ActivationPolicyChanged,

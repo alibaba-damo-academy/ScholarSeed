@@ -89,7 +89,12 @@ test('checks resample blocked preparation without downloading or abandoning the 
     errorOrigin: 'preparation',
     errorFallback: 'activation_recovery_required',
   }
-  let inspection: 'pending' | null | PreparationPublication = 'pending'
+  let inspection:
+    | 'pending'
+    | 'probe-unavailable'
+    | null
+    | (PreparationPublication & { verification?: { meta: LatestVersionMeta } }) = 'pending'
+  let retryingSource = false
   let reads = 0
   const run = runInNewContext(workerSource('updateChecks'), {
     decideUpdateRecovery,
@@ -110,12 +115,20 @@ test('checks resample blocked preparation without downloading or abandoning the 
     publishUpdateSnapshot: (next: UpdateSnapshot) => {
       snapshot = next
     },
+    checkMacRestartReadiness: () =>
+      assert.fail('an unbound source verification has no restart receipt'),
     app: { getVersion: () => '0.4.0' },
     updater: {
       checkForUpdate: async () => ({ has_update: true, latest: newer }),
       macPreparationRecoveryPending: () => false,
-      inspectMacPreparationHandoff: async (_log: unknown, mode: string) => {
+      macSourceVerificationPending: () => retryingSource,
+      inspectMacPreparationHandoff: async (
+        _log: unknown,
+        mode: string,
+        candidate?: LatestVersionMeta
+      ) => {
         assert.equal(mode, 'observe')
+        if (retryingSource) assert.equal(candidate, first)
         reads++
         return inspection
       },
@@ -130,6 +143,24 @@ test('checks resample blocked preparation without downloading or abandoning the 
   await run(() => true)
   assert.equal(snapshot.phase, 'idle')
   snapshot = {
+    phase: 'failed',
+    currentVersion: '0.4.0',
+    candidate: first,
+    errorOrigin: 'preparation',
+    errorFallback: 'preparation_probe_unavailable',
+  }
+  retryingSource = true
+  inspection = 'probe-unavailable'
+  await run(() => true)
+  assert.equal(snapshot.errorFallback, 'preparation_probe_unavailable')
+  inspection = null
+  await run(() => true)
+  assert.equal(snapshot.errorFallback, 'activation_recovery_required')
+  inspection = { verification: { meta: first }, publish: () => assert.fail('check must not stage') }
+  await run(() => true)
+  assert.equal(snapshot.phase, 'available')
+  assert.equal(snapshot.candidate, first)
+  snapshot = {
     ...snapshot,
     phase: 'failed',
     errorOrigin: 'install',
@@ -137,7 +168,7 @@ test('checks resample blocked preparation without downloading or abandoning the 
   }
   await run(() => true)
   assert.equal(snapshot.errorFallback, 'activation_recovery_required')
-  assert.equal(reads, 3)
+  assert.equal(reads, 6)
 })
 
 async function harness(platform: 'win32' | 'darwin' = 'win32') {
@@ -211,6 +242,7 @@ async function harness(platform: 'win32' | 'darwin' = 'win32') {
       previewUpdatesEnabled: () => false,
       previewPolicyRevision: () => 0,
       macHandoffCommitted: () => false,
+      macSourceVerificationPending: () => false,
       macPreparationRecoveryPending: () => false,
       canPrepareMacSuccessor: () => false,
       macPreparationReady: () => true,
@@ -274,6 +306,14 @@ for (const outcome of [
   'refreshed snapshot',
   'paused auto download',
   'other',
+  'other auto download',
+  'other auto download while offline',
+  'other while offline',
+  'other after offline',
+  'other after policy read interruption',
+  'other after withdrawal',
+  'same build second format',
+  'post-validation interruption',
   'different native owner',
   'native observation unavailable',
   'native identity changed',
@@ -289,6 +329,21 @@ for (const outcome of [
     let nativeChecks = 0
     let generation = 2
     let recoveries = 0
+    let interrupted = false
+    const otherListed = outcome.startsWith('other') || outcome === 'different native owner'
+    const autoDownloadOther = outcome.startsWith('other auto download')
+    const offlineOnce =
+      outcome === 'offline' ||
+      outcome === 'other while offline' ||
+      outcome === 'other after offline' ||
+      outcome === 'other auto download while offline'
+    const listed = otherListed
+      ? newer
+      : outcome === 'same build second format'
+        ? { ...first, artifact_kind: 'macos-zip' as const, sha512: 'e'.repeat(128) }
+        : first
+    if (otherListed)
+      context.loadRendererPreferences = () => ({ autoDownloadUpdates: autoDownloadOther })
     let finish!: () => void
     const barrier = new Promise<void>((resolve) => {
       finish = resolve
@@ -339,12 +394,22 @@ for (const outcome of [
       previewUpdatesEnabled: () => true,
       refreshPreviewPolicyRevision: () => generation,
       previewPolicyRevision: () => generation,
-      isCurrentPreviewResult: (result: { previewRevision: number }) =>
-        result.previewRevision === generation,
+      isCurrentPreviewResult: (result: { previewRevision: number }) => {
+        if (
+          (outcome === 'post-validation interruption' ||
+            outcome === 'other after policy read interruption') &&
+          validated &&
+          !interrupted
+        ) {
+          interrupted = true
+          throw Object.assign(new Error('shared policy read interrupted'), { code: 'EINTR' })
+        }
+        return result.previewRevision === generation
+      },
       macHandoffCommitted: () => true,
       canPrepareMacSuccessor: () => true,
-      readRetainedMacPreparation: (expected: LatestVersionMeta) =>
-        !outcome.startsWith('native ') && samePreviewArtifact(expected, first)
+      readRetainedMacPreparation: (expected?: LatestVersionMeta) =>
+        !outcome.startsWith('native ') && (!expected || samePreviewArtifact(expected, first))
           ? { meta: first }
           : null,
       updateCandidateEligible: () => !rejected,
@@ -357,12 +422,7 @@ for (const outcome of [
       checkForUpdate: async () => ({
         previewRevision: generation,
         has_update: outcome !== 'none',
-        latest:
-          outcome === 'none'
-            ? undefined
-            : outcome === 'other' || outcome === 'different native owner'
-              ? newer
-              : first,
+        latest: outcome === 'none' ? undefined : listed,
       }),
       validateListedCandidate: async (candidate: LatestVersionMeta, origin: string) => {
         assert.equal(candidate, first)
@@ -376,9 +436,9 @@ for (const outcome of [
           if (outcome === 'peer changed while offline') throw new Error('offline on old policy')
           return
         }
-        if (validations === 1 && outcome === 'offline') throw new Error('offline')
+        if (validations === 1 && offlineOnce) throw new Error('offline')
         if (outcome === 'newer selected while offline') throw new Error('old request failed')
-        if (outcome === 'withdrawn') {
+        if (outcome === 'withdrawn' || outcome === 'other after withdrawal') {
           rejected = true
           throw new ActivationCandidateChanged('refused', { recorded: true })
         }
@@ -388,7 +448,7 @@ for (const outcome of [
     const firstCheck = h.invoke('check')
     const joined = h.invoke('check')
     await new Promise<void>((resolve) => setImmediate(resolve))
-    if (outcome === 'other' || outcome === 'none' || outcome === 'different native owner') {
+    if (outcome === 'different native owner') {
       await Promise.all([firstCheck, joined])
       assert.equal(validations, 0)
       return
@@ -418,7 +478,7 @@ for (const outcome of [
       assert.equal(h.snapshot().error, undefined)
       return
     }
-    if (outcome === 'withdrawn') {
+    if (outcome === 'withdrawn' || outcome === 'other after withdrawal') {
       assert.notEqual(h.snapshot().phase, 'ready')
       assert.equal(h.snapshot().errorFallback, 'activation_candidate_changed')
       assert.equal(recoveries, 1)
@@ -435,6 +495,28 @@ for (const outcome of [
       assert.notEqual(h.snapshot().phase, 'ready')
       assert.match(h.snapshot().error ?? '', /offline/)
     }
+    if (outcome === 'other while offline') {
+      assert.equal(h.snapshot().phase, 'available')
+      assert.equal(h.snapshot().candidate, newer)
+      await h.invoke('start', newer.id)
+      assert.equal(h.counts().prepares, 2)
+      return
+    }
+    if (outcome === 'other after offline' || outcome === 'other after policy read interruption') {
+      assert.equal(h.snapshot().phase, 'available')
+      assert.equal(h.snapshot().candidate, newer)
+    }
+    if (autoDownloadOther) {
+      await context.updatePreparation.settled()
+      assert.equal(context.updatePreparation.candidate, newer)
+      assert.equal(h.counts().prepares, 2)
+      return
+    }
+    if (outcome === 'post-validation interruption') {
+      assert.equal(interrupted, true)
+      assert.equal(h.snapshot().phase, 'failed')
+      assert.equal(h.snapshot().readyOrigin, undefined)
+    }
     if (outcome.startsWith('peer changed')) {
       assert.notEqual(h.snapshot().phase, 'ready')
       assert.equal(h.snapshot().candidate, first)
@@ -443,8 +525,11 @@ for (const outcome of [
     await h.invoke('check')
     assert.equal(h.snapshot().phase, 'ready')
     assert.equal(h.snapshot().candidate, first)
+    if (otherListed) assert.equal(h.snapshot().latestCandidate, newer)
+    if (outcome === 'same build second format')
+      assert.equal(h.snapshot().latestCandidate, undefined)
     assert.equal(h.snapshot().readyOrigin, undefined)
-    assert.equal(validations, outcome === 'offline' || outcome.startsWith('peer changed') ? 2 : 1)
+    assert.equal(validations, offlineOnce || outcome.startsWith('peer changed') ? 2 : 1)
     assert.ok(nativeChecks >= 1)
     assert.equal(h.counts().prepares, 1)
   })

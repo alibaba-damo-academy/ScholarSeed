@@ -22,6 +22,7 @@ const source = ts.createSourceFile(
 const names = new Set([
   'checkForUpdate',
   'validateListedCandidate',
+  'readAdmissionRejections',
   'monotonicUpdateResult',
   'previewUpdatesEnabled',
   'previewSource',
@@ -84,6 +85,7 @@ function harness(latest = current, platform = 'win32', forceOffer = false) {
     retryableSquirrelObservation,
     MACOS_PLATFORM: 'darwin',
     rejections,
+    unpublishedRejections: new rejections.UnpublishedRejections(),
     isPreviewUpdateChannel,
     structuredClone,
     URL,

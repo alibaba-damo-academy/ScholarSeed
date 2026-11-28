@@ -109,6 +109,8 @@ const updaterCode = functions('./updater.ts', [
   'prepareMacUpdate',
   'macHandoffCommitted',
   'macPreparationRecoveryPending',
+  'macSourceVerificationPending',
+  'observeMacSourceVerification',
   'recoverMacPreparation',
   'inspectMacPreparationHandoff',
   'macHandoffReplacement',
@@ -315,6 +317,7 @@ function harness(home: string, recordPath: string, channel: string, platform = '
     readReadyState: () => null,
     decideUpdateRecovery,
     rejections,
+    unpublishedRejections: new rejections.UnpublishedRejections(),
     readRecord,
     writeJson,
     REJECTED_STATE_LOCK: 'rejected.lock',
@@ -651,7 +654,7 @@ for (const [remounted, delayed] of [
         () => {},
         'observe'
       )
-      assert.ok(observation && observation !== 'pending')
+      assert.ok(observation && typeof observation === 'object')
       allowQualification = false
       assert.equal(
         observation.publish(() => assert.fail('unqualified replacement')),
@@ -1008,7 +1011,7 @@ for (const next of [
           assert.equal(await inspect('observe'), null)
           assert.equal(abandoned, 0)
           const handoff = await inspect('prepare')
-          assert.ok(handoff && handoff !== 'pending' && handoff.startup)
+          assert.ok(handoff && typeof handoff === 'object' && handoff.startup)
           decision = handoff.startup
           allowQualification = false
           assert.equal(
@@ -1018,7 +1021,7 @@ for (const next of [
           assert.equal(await inspect('observe'), null)
           allowQualification = true
           const observed = await inspect('observe')
-          assert.ok(observed && observed !== 'pending')
+          assert.ok(observed && typeof observed === 'object')
           assert.equal(
             observed.publish(() => assert.equal(qualified, true)),
             true
@@ -1047,7 +1050,7 @@ for (const next of [
             assert.equal(abandoned, before + 1)
             allowQualification = true
             const fresh = await inspect('prepare')
-            assert.ok(fresh && fresh !== 'pending' && fresh.startup?.preparationFinished)
+            assert.ok(fresh && typeof fresh === 'object' && fresh.startup?.preparationFinished)
             decision = fresh.startup
 
             const beforeRemoval = abandoned
@@ -1082,7 +1085,9 @@ for (const next of [
               unavailable.mock.restore()
             }
             const restored = await inspect('prepare')
-            assert.ok(restored && restored !== 'pending' && restored.startup?.preparationFinished)
+            assert.ok(
+              restored && typeof restored === 'object' && restored.startup?.preparationFinished
+            )
             decision = restored.startup
           }
         )
@@ -1143,7 +1148,7 @@ for (const next of [
             legacyCopyIntact = true
             try {
               const retry = await scope.exports.inspectMacPreparationHandoff(() => {}, 'prepare')
-              assert.ok(retry && retry !== 'pending' && retry.startup?.preparationFinished)
+              assert.ok(retry && typeof retry === 'object' && retry.startup?.preparationFinished)
               assert.equal(abandoned, before + 1)
               assert.equal(
                 retry.publish(() => assert.equal(qualified, true)),
@@ -1369,7 +1374,7 @@ test(
       null
     )
     const recovered = await inspect()
-    assert.ok(recovered && recovered !== 'pending')
+    assert.ok(recovered && typeof recovered === 'object')
     assert.equal(recovered.startup?.admission, 'failed')
     let written = false
     assert.ok(
@@ -1387,7 +1392,7 @@ test(
     )
     rmSync(fixture.path)
     const fresh = await inspect()
-    assert.ok(fresh && fresh !== 'pending')
+    assert.ok(fresh && typeof fresh === 'object')
     writeFileSync(fixture.path, fixture.states.downloaded, { mode: 0o600 })
     assert.equal(
       fresh.publish(() => assert.fail('new handoff appeared while staging')),

@@ -21,6 +21,7 @@ import { installationFailure } from './family.ts'
 import { updateInstallFailure } from './failure.ts'
 import { redactDiagnosticError } from './redaction.ts'
 import { retryUpdate, transientUpdateFailure, UpdateTransportError } from './retry.ts'
+import * as rejections from './rejections.ts'
 import {
   capturePreparedDirectory,
   retryableSquirrelObservation,
@@ -313,6 +314,7 @@ test('macOS restart rechecks a retained candidate without claiming a changed or 
           if (policyRead && outcome === 'conflict-previous-generation') revision = 2
           return status
         },
+        macSourceVerificationPending: () => false,
         previewCandidateValidated: (expected: LatestVersionMeta) => {
           policyRead = true
           return expected === selected && outcome !== 'conflict-unvalidated' && revision === 1
@@ -509,6 +511,9 @@ const preparationWorker = ts.transpileModule(
 for (const outcome of [
   'ready',
   'manual-ready',
+  'verification-resumed',
+  'verification-interrupted',
+  'verification-unreadable',
   'manual-blocked',
   'background-blocked',
   'native-active',
@@ -579,25 +584,34 @@ for (const outcome of [
           return { ok: true, ready: { meta: release } }
         },
         readRetainedMacPreparation: () => null,
-        inspectMacPreparationHandoff: async () =>
-          outcome.endsWith('-blocked')
-            ? null
-            : outcome === 'native-active'
-              ? 'pending'
-              : { publish: () => true },
+        inspectMacPreparationHandoff: async () => {
+          if (outcome.endsWith('-blocked')) return null
+          if (outcome === 'native-active') return 'pending'
+          if (outcome === 'verification-unreadable') return 'probe-unavailable'
+          if (outcome.startsWith('verification-'))
+            return { verification: { meta: release }, publish: () => assert.fail('must not stage') }
+          return { publish: () => true }
+        },
         prepareMacUpdate: async (
           id: string,
           _progress: unknown,
           _log: unknown,
           _signal: AbortSignal,
           _startup: unknown,
-          allowInteraction: boolean
+          allowInteraction: boolean,
+          verification?: { meta: LatestVersionMeta }
         ) => {
+          if (outcome.startsWith('verification-')) {
+            assert.equal(verification?.meta, release)
+            assert.equal(staged, 0)
+          }
           request = { id, allowInteraction }
           nativeStarted()
           await nativeGate
           if (outcome === 'private-copy-changed')
             return { ok: false, errorFallback: 'preparation_restart_required' }
+          if (outcome === 'verification-interrupted')
+            return { ok: false, errorFallback: 'preparation_failed' }
           if (outcome === 'storage-exhausted')
             return { ok: false, errorFallback: 'storage_exhausted' }
           return { ok: true }
@@ -632,6 +646,13 @@ for (const outcome of [
       assert.equal(staged, 0)
       return
     }
+    if (outcome === 'verification-unreadable') {
+      assert.equal(await pending, false)
+      assert.equal(snapshots.at(-1)?.errorFallback, 'preparation_probe_unavailable')
+      assert.equal(request, undefined)
+      assert.equal(staged, 0)
+      return
+    }
     if (outcome.endsWith('-blocked') || outcome === 'native-active') {
       assert.equal(await pending, false)
       assert.equal(staged, 0)
@@ -648,7 +669,8 @@ for (const outcome of [
     current = outcome !== 'candidate-replaced'
     ready = outcome !== 'missing-receipt' && outcome !== 'storage-exhausted'
     finishNative()
-    const expectedReady = outcome === 'ready' || outcome === 'manual-ready'
+    const expectedReady =
+      outcome === 'ready' || outcome === 'manual-ready' || outcome === 'verification-resumed'
     assert.equal(await pending, expectedReady)
     const phases = snapshots.map((snapshot) => snapshot.phase)
     assert.equal(phases.includes('ready'), expectedReady)
@@ -656,9 +678,14 @@ for (const outcome of [
       phases.includes('failed'),
       outcome === 'missing-receipt' ||
         outcome === 'storage-exhausted' ||
+        outcome === 'verification-interrupted' ||
         outcome === 'probe-unavailable' ||
         outcome === 'private-copy-changed'
     )
+    if (outcome === 'verification-interrupted') {
+      assert.equal(snapshots.at(-1)?.errorFallback, 'preparation_failed')
+      assert.equal(snapshots.at(-1)?.candidate, release)
+    }
     if (outcome === 'probe-unavailable') {
       assert.equal(snapshots.at(-1)?.candidate, release)
       assert.equal(snapshots.at(-1)?.errorFallback, 'preparation_probe_unavailable')
@@ -1574,12 +1601,16 @@ for (const failure of [
     }
     if (failure === 'conflict-superseded' || failure === 'guard-policy-changed') {
       const disk = runInNewContext(
-        updaterFunctions(['discardRejectedUpdate', 'persistRejectedUpdate']) +
-          '\ndiscardRejectedUpdate',
+        updaterFunctions([
+          'discardRejectedUpdate',
+          'persistRejectedUpdate',
+          'publishUnrecordedRejections',
+        ]) + '\ndiscardRejectedUpdate',
         {
           exports: {},
           retryUpdate,
           rejectedUpdatePath: () => 'rejected.json',
+          unpublishedRejections: new rejections.UnpublishedRejections(),
           withRejectedRecordLock: (_path: string, inspect: () => void) => {
             assert.equal(failure, 'conflict-superseded')
             events.push('policy-recheck')
@@ -1928,6 +1959,7 @@ for (const failure of [
         checkForUpdate: async () => ({ has_update: false, latest: null }),
         macHandoffCommitted: () => failure === 'candidate-conflict' || grantChanged || finalHandoff,
         macHandoffReady: () => !(failure === 'grant-conflict-submitted' && rejected),
+        macSourceVerificationPending: () => false,
         macPreparationReady: () => !rejected && readiness === 'ready',
         previewCandidateValidated: () => !rejected,
         previewPolicyRevision: () => 0,

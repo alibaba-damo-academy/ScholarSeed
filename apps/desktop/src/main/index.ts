@@ -918,12 +918,16 @@ const updateChecks = new UpdateChecks(async (isActive) => {
     updateHandoffBlocked(blocked.errorFallback) &&
     canObserveHandoff()
   ) {
-    if (updateHandoffAction(blocked.errorFallback) === 'check' && blocked.candidate) {
+    if (
+      updateHandoffAction(blocked.errorFallback) === 'check' &&
+      blocked.candidate &&
+      !updater.macSourceVerificationPending(blocked.candidate)
+    ) {
       await checkMacRestartReadiness(blocked.candidate)
     } else {
       if (updater.macPreparationRecoveryPending()) await updater.recoverMacPreparation(pushLog)
       const handoff = canObserveHandoff()
-        ? await updater.inspectMacPreparationHandoff(pushLog, 'observe')
+        ? await updater.inspectMacPreparationHandoff(pushLog, 'observe', blocked.candidate)
         : undefined
       if (handoff !== undefined && canObserveHandoff()) {
         const decision = decideUpdateRecovery({
@@ -931,7 +935,12 @@ const updateChecks = new UpdateChecks(async (isActive) => {
           successorEligibility: 'unrejected',
         })
         if (decision.action === 'prepare') {
-          publishUpdateSnapshot({ phase: 'idle', currentVersion: app.getVersion() })
+          const verified = decision.handoff.verification
+          publishUpdateSnapshot(
+            verified
+              ? { phase: 'available', currentVersion: app.getVersion(), candidate: verified.meta }
+              : { phase: 'idle', currentVersion: app.getVersion() }
+          )
         } else if (
           blocked.errorFallback !== 'preparation_restart_required' &&
           blocked.errorFallback !== decision.errorFallback
@@ -957,23 +966,32 @@ const updateChecks = new UpdateChecks(async (isActive) => {
     const candidate = snapshot.candidate
     const committed = updater.macHandoffCommitted()
     const listed = result.has_update ? result.latest : undefined
-    if (
+    const available = snapshot.phase === 'available' && !snapshot.errorOrigin
+    const retained =
       committed &&
-      listed &&
       !macShutdownReady &&
       !updatePreparation.running &&
-      snapshot.errorOrigin !== 'install' &&
-      (!candidate || samePreviewArtifact(candidate, listed)) &&
-      updater.updateCandidateEligible(listed, pushLog) &&
-      !updater.previewCandidateValidated(listed, pushLog) &&
-      ((snapshot.phase === 'ready' && candidate) || updater.readRetainedMacPreparation(listed))
+      snapshot.errorOrigin !== 'install'
+        ? snapshot.phase === 'ready' && candidate
+          ? candidate
+          : updater.readRetainedMacPreparation(available ? undefined : candidate)?.meta
+        : undefined
+    const owner =
+      retained && updater.updateCandidateEligible(retained, pushLog) ? retained : undefined
+    const validated = owner && updater.previewCandidateValidated(owner, pushLog)
+    if (
+      owner &&
+      (!validated || available || (snapshot.phase === 'failed' && snapshot.errorOrigin === 'check'))
     ) {
-      // A peer can retain this release in a new policy generation. Its old confirmation expires.
-      publishUpdateSnapshot({
-        phase: 'checking',
-        currentVersion: snapshot.currentVersion,
-        candidate: listed,
-      })
+      // The retained receipt may differ from the listing. Restoring it never transfers its old confirmation.
+      const offered =
+        available && candidate && !samePreviewArtifact(candidate, owner) ? candidate : undefined
+      if (!offered)
+        publishUpdateSnapshot({
+          phase: 'checking',
+          currentVersion: snapshot.currentVersion,
+          candidate: owner,
+        })
       const ownsCheck = () => {
         const current = currentUpdateSnapshot()
         return (
@@ -983,7 +1001,7 @@ const updateChecks = new UpdateChecks(async (isActive) => {
           current.errorOrigin !== 'install' &&
           !updateHandoffBlocked(current.errorFallback) &&
           current.candidate &&
-          samePreviewArtifact(current.candidate, listed)
+          samePreviewArtifact(current.candidate, offered ?? owner)
         )
       }
       const assertCurrentPolicy = () => {
@@ -996,38 +1014,42 @@ const updateChecks = new UpdateChecks(async (isActive) => {
           )
       }
       try {
-        await updater
-          .validateListedCandidate(listed, 'selection', pushLog)
-          .catch((error: unknown) => {
-            if (ownsCheck() && !(error instanceof updater.ActivationCandidateChanged))
-              assertCurrentPolicy()
-            throw error
-          })
+        if (!validated)
+          await updater
+            .validateListedCandidate(owner, 'selection', pushLog)
+            .catch((error: unknown) => {
+              if (ownsCheck() && !(error instanceof updater.ActivationCandidateChanged))
+                assertCurrentPolicy()
+              throw error
+            })
         if (!ownsCheck()) return result
         assertCurrentPolicy()
-        const status = recheckMacPreviewCandidate(listed)
+        const status = recheckMacPreviewCandidate(owner)
         if (status === 'ready') {
-          updatePreparation.adopt(listed)
+          updatePreparation.adopt(owner)
           publishUpdateSnapshot({
             phase: 'ready',
             currentVersion: snapshot.currentVersion,
-            candidate: listed,
+            candidate: owner,
             percent: 100,
           })
-        } else await checkMacRestartReadiness(listed, status)
+        } else await checkMacRestartReadiness(owner, status)
       } catch (error) {
         if (!ownsCheck()) return result
         const changed = error instanceof updater.ActivationCandidateChanged
-        if (changed && !error.evidence?.policyChanged) await recoverUpdateConflict(listed)
-        else
+        if (changed && !error.evidence?.policyChanged) await recoverUpdateConflict(owner)
+        else {
           publishUpdateSnapshot({
             phase: 'failed',
             currentVersion: snapshot.currentVersion,
-            candidate: listed,
+            candidate: owner,
             errorOrigin: 'check',
             error: changed ? undefined : String(error),
             errorFallback: changed ? 'activation_candidate_changed' : undefined,
           })
+          // The list still belongs to the caller. A failed owner recheck does not veto a different release.
+          if (!changed && listed && !samePreviewArtifact(owner, listed)) return result
+        }
         throw error
       }
       return result
@@ -1037,7 +1059,7 @@ const updateChecks = new UpdateChecks(async (isActive) => {
       snapshot.phase === 'ready' &&
       candidate &&
       !updatePreparation.running &&
-      !updater.updateCandidateEligible(candidate, pushLog) &&
+      (retained === candidate ? !owner : !updater.updateCandidateEligible(candidate, pushLog)) &&
       updater.readRetainedMacPreparation(candidate)
     const obsolete =
       !committed &&
@@ -1972,16 +1994,20 @@ const updatePreparation = new UpdatePreparation(
         })
         return false
       }
-      if (!preparationPolicy) updater.supersedeStagedUpdate(candidate, pushLog)
-      publishUpdateSnapshot({ phase: 'downloading', currentVersion: app.getVersion(), candidate })
-      const staged = await updater.stageUpdate(
-        candidate,
-        progress,
-        pushLog,
-        signal,
-        undefined,
-        decision.handoff
-      )
+      if (!decision.handoff.verification) {
+        if (!preparationPolicy) updater.supersedeStagedUpdate(candidate, pushLog)
+        publishUpdateSnapshot({ phase: 'downloading', currentVersion: app.getVersion(), candidate })
+      }
+      const staged = decision.handoff.verification
+        ? { ok: true as const, ready: decision.handoff.verification }
+        : await updater.stageUpdate(
+            candidate,
+            progress,
+            pushLog,
+            signal,
+            undefined,
+            decision.handoff
+          )
       if (!isCurrent()) {
         record('finish', 'interrupted')
         return false
@@ -2009,7 +2035,8 @@ const updatePreparation = new UpdatePreparation(
         pushLog,
         signal,
         decision.handoff.startup,
-        attempt.origin === 'manual'
+        attempt.origin === 'manual',
+        decision.handoff.verification
       )
       if (!isCurrent()) {
         record('finish', 'interrupted')
