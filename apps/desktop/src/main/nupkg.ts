@@ -1,6 +1,7 @@
 // Authentication and path policy for Velopack packages; independent of Electron.
 import { createHash, createPublicKey, verify } from 'node:crypto'
 import { createReadStream } from 'node:fs'
+import { stat } from 'node:fs/promises'
 import { win32 } from 'node:path'
 import { openPromise, type Entry, type ZipFile } from 'yauzl'
 import type { LatestVersionMeta } from '../updates.ts'
@@ -407,8 +408,12 @@ export async function verifyPackageInventory(
   path: string,
   manifest: PackageManifest,
   roots: string[],
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  expectedCopySize?: number
 ): Promise<void> {
+  // A full SDK copy preserves the signed asset length; a delta rebuild can recompress its members.
+  if (expectedCopySize !== undefined && (await stat(path)).size !== expectedCopySize)
+    fail('copied full package size differs from signed asset')
   const expected = new Map(manifest.files.map((file) => [file.path, file]))
   await walkPackage(
     path,

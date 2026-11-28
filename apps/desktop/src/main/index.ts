@@ -916,7 +916,7 @@ function backgroundMacSource(snapshot: UpdateSnapshot): boolean | undefined {
 async function reconcileWindowsPreparation(
   result: UpdateCheckResult | null,
   isActive: () => boolean,
-  restoreReceipt?: 'retry' | 'revalidated'
+  restoreReceipt?: 'retry' | 'withdrawn-offer' | 'revalidated'
 ): Promise<UpdateCheckResult | null> {
   const snapshot = currentUpdateSnapshot()
   const receipt = windowsPrepared
@@ -977,7 +977,22 @@ async function reconcileWindowsPreparation(
     // A fresh lower listing may replace a package whose verification definitively failed.
     const invalidPackage = !distinctOffer && desired && updatePreparation.isInvalidPackage(desired)
     if (eligible && !invalidPackage) {
-      if (!result) return null
+      if (!result) {
+        if (
+          retry &&
+          !updater.updateCandidateEligible(retry, pushLog) &&
+          current() &&
+          updatePreparation.retirePrepared(queued)
+        ) {
+          latestUpdateCandidate = queued
+          publishUpdateSnapshot({
+            phase: 'available',
+            currentVersion: snapshot.currentVersion,
+            candidate: queued,
+          })
+        }
+        return null
+      }
       if (!distinctOffer && snapshot.phase === 'failed' && !retry) return null
       if (!distinctOffer && snapshot.phase === 'failed' && snapshot.errorOrigin === 'check')
         publishUpdateSnapshot({
@@ -1017,13 +1032,11 @@ async function reconcileWindowsPreparation(
   const owner = receipt.candidate
   if (!samePreviewArtifact(owner, candidate)) {
     if (
-      snapshot.phase !== 'available' ||
-      !queued ||
-      !samePreviewArtifact(queued, candidate) ||
+      (snapshot.phase !== 'available' && !(snapshot.phase === 'failed' && observationError)) ||
       !advancesArtifact(owner, candidate)
     )
       return null
-    // The newer offer can be visible while the original package still owns the receipt.
+    // A checkpoint failure can leave the displayed offer behind the queue and ahead of the receipt.
     if (updater.updateCandidateEligible(candidate, pushLog))
       return aheadOfListing(candidate) ? result : null
     if (!current()) return result
@@ -1035,7 +1048,7 @@ async function reconcileWindowsPreparation(
       errorOrigin: 'check',
       errorFallback: 'activation_candidate_changed',
     })
-    return reconcileWindowsPreparation(result, isActive, 'retry')
+    return reconcileWindowsPreparation(result, isActive, 'withdrawn-offer')
   }
   if (!(snapshot.phase === 'ready' || (snapshot.phase === 'failed' && observationError)))
     return null
@@ -1131,11 +1144,10 @@ async function reconcileWindowsPreparation(
         await updater.validatePreviewCandidate(owner, pushLog)
       } catch (error) {
         if (!(error instanceof updater.ActivationCandidateChanged)) {
-          // A failed detail request for the held package does not invalidate a newer listing.
+          // A failed owner detail must not hide a newer, independently eligible offer.
           const state = currentUpdateSnapshot()
           if (
-            result?.has_update &&
-            result.latest &&
+            (result?.has_update || (!result && restoreReceipt === 'withdrawn-offer')) &&
             windowsPrepared === receipt &&
             !updatePreparation.running &&
             !previewPolicyChanging &&
@@ -1145,11 +1157,32 @@ async function reconcileWindowsPreparation(
             !updateHandoffBlocked(state.errorFallback) &&
             state.candidate &&
             samePreviewArtifact(state.candidate, owner) &&
-            advancesArtifact(owner, result.latest) &&
-            updater.updateCandidateEligible(result.latest, pushLog) &&
             current()
-          )
-            return result
+          ) {
+            const latest = result?.latest
+            const waiting = updatePreparation.latest
+            const offers = [latest]
+            if (waiting && (!latest || !samePreviewArtifact(waiting, latest))) {
+              if (!latest || aheadOfListing(waiting)) offers.unshift(waiting)
+              else offers.push(waiting)
+            }
+            const offer = offers.find(
+              (entry) =>
+                entry &&
+                advancesArtifact(owner, entry) &&
+                updater.updateCandidateEligible(entry, pushLog)
+            )
+            if (offer && current()) {
+              if (result) return { ...result, has_update: true, latest: offer }
+              latestUpdateCandidate = offer
+              publishUpdateSnapshot({
+                phase: 'available',
+                currentVersion: state.currentVersion,
+                candidate: offer,
+              })
+              return null
+            }
+          }
           throw error
         }
         if (error.evidence?.policyChanged) throw error
@@ -1162,6 +1195,7 @@ async function reconcileWindowsPreparation(
         'revalidated'
       )
     }
+    latestUpdateCandidate = allowedSuccessor
     publishUpdateSnapshot({
       phase: 'ready',
       currentVersion: snapshot.currentVersion,
@@ -2624,14 +2658,17 @@ const updatePreparation = new UpdatePreparation(
       return publishMacReady(staged.ready.meta)
     } catch (error) {
       const failureStage = preparation.windowsStage
-      const packageVerificationFailed =
-        failureStage === 'full-download-digest' || failureStage === 'package-verification'
+      const readingPackage =
+        failureStage === 'full-download-digest' ||
+        failureStage === 'package-verification' ||
+        failureStage === 'runtime-manifest'
       record('finish', isCurrent() ? 'failed' : 'interrupted', {
-        stage: packageVerificationFailed
-          ? 'package-verification'
-          : windows
-            ? failureStage
-            : undefined,
+        stage:
+          failureStage === 'full-download-digest'
+            ? 'package-verification'
+            : windows
+              ? failureStage
+              : undefined,
         diagnostic: redactDiagnosticError(error),
       })
       if (isCurrent()) {
@@ -2674,12 +2711,11 @@ const updatePreparation = new UpdatePreparation(
           : undefined
         const retryableDownload =
           windows &&
-          (errorOrigin === 'download' || packageVerificationFailed) &&
+          (errorOrigin === 'download' || readingPackage) &&
           (transientUpdateFailure(error) || (error as NodeJS.ErrnoException)?.code === 'EIO')
         if (windows) {
           // A failed read cannot establish that the signed digest differs.
-          if (packageVerificationFailed)
-            errorOrigin = retryableDownload ? 'download' : 'preparation'
+          if (readingPackage) errorOrigin = retryableDownload ? 'download' : 'preparation'
           fallback = errorOrigin === 'download' ? 'download_failed' : 'preparation_failed'
           if ((error as NodeJS.ErrnoException)?.code === 'ENOSPC') fallback = 'storage_exhausted'
         }
@@ -2695,7 +2731,7 @@ const updatePreparation = new UpdatePreparation(
         if (fallback === 'download_failed' && retryableDownload) return 'retryable-download'
         if (
           windows &&
-          (failureStage === 'full-download' || packageVerificationFailed) &&
+          (failureStage === 'full-download' || readingPackage) &&
           error instanceof PackageValidationError
         )
           return 'invalid-package'
@@ -5630,12 +5666,37 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
         return currentUpdateSnapshot()
       }
       const current = currentUpdateSnapshot()
+      let checkError = error
+      // A failed listing can name the retired download while its independent successor is available.
+      if (
+        process.platform === WINDOWS_PLATFORM &&
+        !windowsPrepared &&
+        error instanceof updater.ActivationCandidateChanged &&
+        current.phase === 'available' &&
+        current.candidate &&
+        updatePreparation.latest &&
+        samePreviewArtifact(current.candidate, updatePreparation.latest) &&
+        !updatePreparation.candidate
+      ) {
+        try {
+          if (updater.updateCandidateEligible(current.candidate, pushLog, 'observe'))
+            return publishUpdateSnapshot({
+              ...current,
+              checkedAt: Date.now(),
+              error: undefined,
+              errorOrigin: undefined,
+              errorFallback: undefined,
+            })
+        } catch (observationError) {
+          checkError = observationError
+        }
+      }
       if (
         process.platform === WINDOWS_PLATFORM &&
         !windowsPrepared &&
         current.phase === 'failed' &&
         current.candidate &&
-        ((error instanceof updater.ActivationCandidateChanged &&
+        ((checkError instanceof updater.ActivationCandidateChanged &&
           current.errorOrigin === 'download' &&
           updatePreparation.isRetryableDownload(current.candidate)) ||
           updatePreparation.isInvalidPackage(current.candidate))
@@ -5646,9 +5707,10 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
         phase: current.candidate ? current.phase : 'failed',
         currentVersion: app.getVersion(),
         checkedAt: Date.now(),
-        error: error instanceof updater.ActivationCandidateChanged ? undefined : String(error),
+        error:
+          checkError instanceof updater.ActivationCandidateChanged ? undefined : String(checkError),
         errorFallback:
-          error instanceof updater.ActivationCandidateChanged
+          checkError instanceof updater.ActivationCandidateChanged
             ? 'activation_candidate_changed'
             : undefined,
         errorOrigin: 'check',

@@ -319,8 +319,8 @@ export async function prepareWindowsVelopack(
     let verified = false
     let handedOff = false
     let transfer: WindowsTransfer | null = null
-    const verifyPrepared = async (verificationSignal?: AbortSignal) => {
-      await verifyPackageInventory(packagePath, manifest, [], verificationSignal)
+    const verifyPrepared = async (verificationSignal?: AbortSignal, expectedCopySize?: number) => {
+      await verifyPackageInventory(packagePath, manifest, [], verificationSignal, expectedCopySize)
       verified = true
     }
     options.onStage?.('package-cache')
@@ -392,7 +392,7 @@ export async function prepareWindowsVelopack(
         )
         options.onStage?.('package-verification')
         await manager.downloadUpdateAsync({ ...target, BaseRelease: undefined, DeltasToTarget: [] })
-        await verifyPrepared(signal)
+        await verifyPrepared(signal, full.Size)
       }
       options.onStage?.('release-receipt')
       await writeReceipt(receipt, envelope)

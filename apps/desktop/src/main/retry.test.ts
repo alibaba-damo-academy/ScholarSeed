@@ -2319,7 +2319,7 @@ async function windowsPreviewRecovery(
   }
 }
 
-function useWindowsPreparationWorker(
+function configureWindowsPreparationWorker(
   { runtime, service, owner }: Awaited<ReturnType<typeof windowsPreviewRecovery>>,
   prepare?: (options: PrepareWindowsVelopackOptions) => Promise<unknown>,
   persistence?: PreparationPersistence
@@ -2414,6 +2414,19 @@ for (const [channel, action] of [
   ['preview', 'owner metadata temporarily unavailable after a policy rewrite'],
   ['preview', 'owner metadata changed after a policy rewrite'],
   ['preview', 'owner metadata changed after a policy rewrite and a withdrawal races its successor'],
+  ['preview', 'owner metadata changed after a policy rewrite and the successor checkpoint fails'],
+  [
+    'preview',
+    'owner metadata changed after a policy rewrite and the successor checkpoint fails before an interrupted observation',
+  ],
+  [
+    'preview',
+    'owner metadata changed after a policy rewrite and a withdrawal races its successor with a queued offer',
+  ],
+  [
+    'preview',
+    'owner metadata stays unavailable after a policy rewrite and a withdrawal races its successor with a queued offer',
+  ],
 ] as const) {
   test(`a failed Windows receipt is rechecked in place: ${channel} ${action}`, async (t) => {
     const recovery = await windowsPreviewRecovery(t, undefined, channel)
@@ -2425,10 +2438,16 @@ for (const [channel, action] of [
     await service.api.validatePreviewCandidate(owner, recovery.log)
     assert.equal(ownerDetails(), channel === 'preview' ? 1 : 0)
     let failOffer = true
+    let failStartCheckpoint = false
+    let interruptSuccessorObservation = false
     let failObservation = false
     Object.assign(runtime.updater, {
       readPreparationCheckpoint: () => null,
       writePreparationCheckpoint: (checkpoint: PreparationCheckpoint) => {
+        if (failStartCheckpoint && checkpoint.admission?.inFlight?.candidateId === higher.id) {
+          failStartCheckpoint = false
+          throw Object.assign(new Error('in-flight checkpoint unavailable'), { code: 'EIO' })
+        }
         if (failOffer && checkpoint.admission?.pending?.candidate.id === higher.id) {
           failOffer = false
           failObservation = true
@@ -2441,6 +2460,10 @@ for (const [channel, action] of [
         log: () => void,
         mode?: 'observe'
       ) => {
+        if (interruptSuccessorObservation && samePreviewArtifact(candidate, higher)) {
+          interruptSuccessorObservation = false
+          throw Object.assign(new Error('offer observation interrupted'), { code: 'EINTR' })
+        }
         if (failObservation && samePreviewArtifact(candidate, owner)) {
           failObservation = false
           throw Object.assign(new Error('eligibility record unavailable'), { code: 'EIO' })
@@ -2449,7 +2472,7 @@ for (const [channel, action] of [
       },
     })
     runtime.preparationPolicy = backgroundPreparationPolicy('win32')!
-    useWindowsPreparationWorker(
+    configureWindowsPreparationWorker(
       recovery,
       async ({ candidate }) => {
         attempts.prepared.push(candidate.id)
@@ -2530,24 +2553,101 @@ for (const [channel, action] of [
             assert.equal(runtime.windowsPrepared, receipt)
             assert.equal(attempts.close, 0)
           }
+          if (action.includes('successor checkpoint fails')) {
+            failStartCheckpoint = true
+            assert.equal(((await h.invoke('start', higher.id)) as { ok: boolean }).ok, false)
+            assert.equal(h.snapshot().phase, 'failed')
+            assert.equal(h.snapshot().candidate?.id, higher.id)
+            assert.equal(runtime.windowsPrepared, receipt)
+            assert.deepEqual(attempts.prepared, [])
+            server.beforeDetailResponse = undefined
+            if (action.endsWith('interrupted observation')) {
+              interruptSuccessorObservation = true
+              server.latest = recovery.middle
+              await h.invoke('check')
+              assert.equal(interruptSuccessorObservation, false)
+              assert.equal(h.snapshot().phase, 'failed')
+              assert.equal(h.snapshot().candidate?.id, higher.id)
+              assert.equal(runtime.windowsPrepared, receipt)
+              assert.equal(attempts.close, 0)
+              assert.equal(service.api.isUpdateRejected(higher), false)
+              server.latest = higher
+            }
+            await recovery.refuse(higher)
+            const denials = server.refusals
+            for (let check = 0; check < 2; check++) {
+              await h.invoke('check')
+              assert.equal(h.snapshot().phase, 'ready')
+              assert.equal(h.snapshot().candidate?.id, owner.id)
+              assert.equal(h.snapshot().latestCandidate, undefined)
+              assert.equal(runtime.windowsPrepared, receipt)
+            }
+            assert.equal(server.refusals - denials, 2)
+            assert.equal(service.api.previewCandidateValidated(owner, recovery.log), true)
+            assert.equal(attempts.close, 0)
+            await installRetainedWindows(recovery)
+            return
+          }
           if (action.includes('races its successor')) {
+            const queuedOffer = action.endsWith('with a queued offer')
+            const ownerUnavailable = action.includes('stays unavailable')
+            const ownerDetail = ownerUnavailable ? server.beforeDetailResponse : undefined
             server.beforeDetailResponse = async (candidate) => {
-              if (candidate.id === higher.id) await recovery.refuse(higher)
+              if (candidate.id !== higher.id) return ownerDetail?.(candidate)
+              if (queuedOffer) {
+                server.latest = recovery.newest
+                await h.invoke('check')
+                assert.equal(h.snapshot().latestCandidate?.id, recovery.newest.id)
+              }
+              await recovery.refuse(higher)
             }
             assert.equal(((await h.invoke('start', higher.id)) as { ok: boolean }).ok, false)
             assert.equal(service.api.isUpdateRejected(higher), true)
             assert.equal(runtime.windowsPrepared, receipt)
             assert.equal(attempts.close, 0)
             assert.deepEqual(attempts.prepared, [])
-            server.beforeDetailResponse = undefined
+            server.beforeDetailResponse = ownerDetail
+            if (queuedOffer && !ownerUnavailable) {
+              server.latest = higher
+              await h.invoke('check')
+              assert.equal(h.snapshot().phase, 'ready')
+              assert.equal(h.snapshot().candidate?.id, owner.id)
+              assert.equal(h.snapshot().latestCandidate?.id, recovery.newest.id)
+            }
             server.latest = recovery.middle
-            await h.invoke('check')
-            assert.equal(runtime.windowsPrepared, receipt)
-            assert.equal(attempts.close, 0)
-            assert.equal(h.snapshot().phase, 'ready')
-            assert.equal(h.snapshot().candidate?.id, owner.id)
-            assert.equal(h.snapshot().latestCandidate?.id, recovery.middle.id)
-            await installRetainedWindows(recovery)
+            for (let check = 0; check < 2; check++) {
+              await h.invoke('check')
+              assert.equal(runtime.windowsPrepared, receipt)
+              assert.equal(attempts.close, 0)
+              if (ownerUnavailable) {
+                assert.equal(h.snapshot().phase, 'available')
+                assert.equal(h.snapshot().candidate?.id, recovery.newest.id)
+              } else {
+                assert.equal(h.snapshot().phase, 'ready')
+                assert.equal(h.snapshot().candidate?.id, owner.id)
+                assert.equal(
+                  h.snapshot().latestCandidate?.id,
+                  queuedOffer ? recovery.newest.id : recovery.middle.id
+                )
+              }
+            }
+            assert.equal(
+              service.api.previewCandidateValidated(owner, recovery.log),
+              !ownerUnavailable
+            )
+            if (queuedOffer) {
+              assert.equal(
+                ((await h.invoke('install', higher.id, false, higher.sha512)) as { ok: boolean })
+                  .ok,
+                false
+              )
+              assert.equal(
+                ((await h.invoke('start', recovery.newest.id)) as { ok: boolean }).ok,
+                true
+              )
+              assert.deepEqual(attempts.prepared, [recovery.newest.id])
+              assert.equal(attempts.close, 1)
+            } else await installRetainedWindows(recovery)
             return
           }
           assert.equal(((await h.invoke('start', higher.id)) as { ok: boolean }).ok, true)
@@ -2617,16 +2717,19 @@ test('disabling automatic Windows downloads pauses an active package and leaves 
     started = resolve
   })
   const downloads: string[] = []
-  const queue = useWindowsPreparationWorker(recovery, async ({ candidate, signal, onStage }) => {
-    downloads.push(candidate.id)
-    onStage?.('full-download')
-    assert.ok(signal)
-    started(signal)
-    await new Promise<void>((resolve) =>
-      signal.addEventListener('abort', () => resolve(), { once: true })
-    )
-    throw signal.reason
-  })
+  const queue = configureWindowsPreparationWorker(
+    recovery,
+    async ({ candidate, signal, onStage }) => {
+      downloads.push(candidate.id)
+      onStage?.('full-download')
+      assert.ok(signal)
+      started(signal)
+      await new Promise<void>((resolve) =>
+        signal.addEventListener('abort', () => resolve(), { once: true })
+      )
+      throw signal.reason
+    }
+  )
   runtime.loadRendererPreferences = () => ({ autoDownloadUpdates: true })
   server.latest = higher
   await h.invoke('check')
@@ -2683,7 +2786,7 @@ for (const change of [
         }
       },
     })
-    useWindowsPreparationWorker(recovery)
+    configureWindowsPreparationWorker(recovery)
     server.latest = higher
     await h.invoke('check')
     assert.equal(h.snapshot().latestCandidate?.id, higher.id)
@@ -2736,7 +2839,7 @@ for (const change of [
   test(`a late Windows successor detail response rechecks admission before closing the ready receipt: ${change}`, async (t) => {
     const recovery = await windowsPreviewRecovery(t)
     const { h, service, server, runtime, receipt, owner, higher, attempts, refuse } = recovery
-    useWindowsPreparationWorker(recovery)
+    configureWindowsPreparationWorker(recovery)
     server.latest = higher
     await h.invoke('check')
 
@@ -2796,7 +2899,7 @@ for (const change of [
 test('a Windows successor cannot reuse the prepared package after its helper exit is uncertain', async (t) => {
   const recovery = await windowsPreviewRecovery(t)
   const { h, server, receipt, owner, higher, attempts } = recovery
-  useWindowsPreparationWorker(recovery)
+  configureWindowsPreparationWorker(recovery)
   server.latest = higher
   await h.invoke('check')
   receipt.update.close = async () => {
@@ -2866,26 +2969,22 @@ for (const listing of ['older eligible offer', 'higher offer excluded', 'newer l
   })
 }
 
-for (const successor of [
-  'eligible',
-  'withdrawn',
-  'withdrawn after another check',
-  'repeated listing refusal',
-  'offline listing with eligible successor',
-] as const) {
-  test(`a failed Windows download reconciles its queued successor independently: ${successor}`, async (t) => {
-    const recovery = await windowsPreviewRecovery(t)
-    const { h, server, higher, middle, newest, runtime, receipt, refuse } = recovery
-    let entered!: () => void
-    let resume!: () => void
-    const downloading = new Promise<void>((resolve) => {
-      entered = resolve
-    })
-    const completion = new Promise<void>((resolve) => {
-      resume = resolve
-    })
-    const downloads: string[] = []
-    const queue = useWindowsPreparationWorker(recovery, async (options) => {
+async function failedWindowsDownloadWithSuccessor(t: test.TestContext) {
+  const recovery = await windowsPreviewRecovery(t)
+  const { h, server, higher, newest, receipt } = recovery
+  const checkpoint = join(recovery.runtime.desktopStorage().userData, 'preparation.json')
+  let entered!: () => void
+  let resume!: () => void
+  const downloading = new Promise<void>((resolve) => {
+    entered = resolve
+  })
+  const completion = new Promise<void>((resolve) => {
+    resume = resolve
+  })
+  const downloads: string[] = []
+  const queue = configureWindowsPreparationWorker(
+    recovery,
+    async (options) => {
       downloads.push(options.candidate.id)
       if (downloads.length === 1) {
         options.onStage?.('full-download')
@@ -2894,23 +2993,44 @@ for (const successor of [
         throw Object.assign(new Error('connection reset'), { code: 'ECONNRESET' })
       }
       return receipt.update
-    })
-    server.latest = higher
-    await h.invoke('check')
-    const attempt = h.invoke('start', higher.id)
-    await downloading
-    server.latest = newest
-    try {
-      await h.invoke('check')
-      assert.equal(queue.latest?.id, newest.id)
-    } finally {
-      resume()
-      await attempt
+    },
+    {
+      load: () => null,
+      save: (value) => writeJson(checkpoint, value),
+      failed: (error) => {
+        throw error
+      },
     }
-    assert.equal(h.snapshot().errorFallback, 'download_failed')
-    assert.equal(queue.isRetryableDownload(higher), true)
-    const retryAt = queue.nextBackgroundAt
-    assert.ok(retryAt > Date.now())
+  )
+  server.latest = higher
+  await h.invoke('check')
+  const attempt = h.invoke('start', higher.id)
+  await downloading
+  server.latest = newest
+  try {
+    await h.invoke('check')
+    assert.equal(queue.latest?.id, newest.id)
+  } finally {
+    resume()
+    await attempt
+  }
+  assert.equal(h.snapshot().errorFallback, 'download_failed')
+  assert.equal(queue.isRetryableDownload(higher), true)
+  const retryAt = queue.nextBackgroundAt
+  assert.ok(retryAt > Date.now())
+  return { ...recovery, checkpoint, queue, downloads, retryAt }
+}
+
+for (const successor of [
+  'eligible',
+  'withdrawn',
+  'withdrawn after another check',
+  'repeated listing refusal',
+  'offline listing with eligible successor',
+] as const) {
+  test(`a failed Windows download reconciles its queued successor independently: ${successor}`, async (t) => {
+    const { h, server, higher, middle, newest, runtime, refuse, queue, downloads, retryAt } =
+      await failedWindowsDownloadWithSuccessor(t)
     server.latest = middle
     const offline = successor === 'offline listing with eligible successor'
     const refusedListing = successor === 'repeated listing refusal'
@@ -2939,13 +3059,66 @@ for (const successor of [
   })
 }
 
+test('a failed Windows download withdrawn by repeated listings yields its download action to the eligible successor', async (t) => {
+  const recovery = await failedWindowsDownloadWithSuccessor(t)
+  const { h, server, higher, middle, newest, runtime, refuse, queue, downloads, retryAt } = recovery
+  const check = () => h.invoke('check')
+  server.latest = middle
+  await refuse(middle)
+  await check()
+  assert.equal(h.snapshot().candidate?.id, higher.id)
+  assert.equal(queue.latest?.id, newest.id)
+  assert.equal(queue.isRetryableDownload(higher), true)
+
+  server.latest = higher
+  await refuse(higher)
+  let unreadable = true
+  Object.assign(runtime.updater, {
+    updateCandidateEligible: (
+      ...args: Parameters<typeof recovery.service.api.updateCandidateEligible>
+    ) => {
+      if (unreadable && args[0].id === higher.id) {
+        unreadable = false
+        throw Object.assign(new Error('rejection history unavailable'), { code: 'EIO' })
+      }
+      return recovery.service.api.updateCandidateEligible(...args)
+    },
+  })
+  await check()
+  assert.equal(unreadable, false)
+  assert.equal(h.snapshot().candidate?.id, higher.id)
+  assert.equal(queue.isRetryableDownload(higher), true)
+  assert.equal(queue.latest?.id, newest.id)
+  const refusals = server.refusals
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await check()
+    assert.equal(h.snapshot().phase, 'available')
+    assert.equal(h.snapshot().candidate?.id, newest.id)
+    assert.equal(h.snapshot().latestCandidate, undefined)
+    assert.equal(h.snapshot().errorFallback, undefined)
+    assert.equal(queue.isRetryableDownload(higher), false)
+    assert.equal(queue.nextBackgroundAt, retryAt)
+  }
+  assert.equal(server.refusals - refusals, 2)
+  const saved: PreparationCheckpoint = JSON.parse(readFileSync(recovery.checkpoint, 'utf8'))
+  assert.equal(saved.desiredRelease.id, newest.id)
+  assert.equal(saved.preparedRelease, null)
+  assert.equal(saved.admission?.retry.at, retryAt)
+  assert.deepEqual(downloads, [higher.id])
+  const displayed = h.snapshot().candidate
+  assert.ok(displayed)
+  assert.equal(((await h.invoke('start', displayed.id)) as { ok: boolean }).ok, true)
+  assert.equal(runtime.windowsPrepared?.candidate.id, newest.id)
+  assert.deepEqual(downloads, [higher.id, newest.id])
+})
+
 for (const failure of ['digest', 'size'] as const) {
   test(`a release check offers a valid lower Windows build after a confirmed package mismatch: ${failure}`, async (t) => {
     const recovery = await windowsPreviewRecovery(t, undefined, 'release')
     const { h, runtime, server, higher, middle, receipt } = recovery
     const downloads: string[] = []
     const fallback = failure === 'digest' ? 'preparation_failed' : 'download_failed'
-    useWindowsPreparationWorker(recovery, async (options) => {
+    configureWindowsPreparationWorker(recovery, async (options) => {
       downloads.push(options.candidate.id)
       if (options.candidate.id === higher.id) {
         options.onStage?.('full-download')
@@ -3001,7 +3174,7 @@ test('a release check replaces a failed Windows package withdrawn by peer instal
   const recovery = await windowsPreviewRecovery(t, undefined, 'release')
   const { h, service, server, higher, middle, receipt, log } = recovery
   const downloads: string[] = []
-  useWindowsPreparationWorker(recovery, async (options) => {
+  configureWindowsPreparationWorker(recovery, async (options) => {
     downloads.push(options.candidate.id)
     options.onStage?.('full-download')
     if (options.candidate.id === higher.id) throw new UpdateTransportError(404)
@@ -3058,6 +3231,9 @@ for (const [outcome, failure, retryDownload, stage] of [
   ['cached package read interrupted after SDK copy', 'EIO', true, 'package-verification'],
   ['cached package busy after SDK copy', 'EBUSY', true, 'package-verification'],
   ['cached package member digest differs', 'package-digest', false, 'package-verification'],
+  ['runtime metadata read interrupted', 'EIO', true, 'runtime-manifest'],
+  ['runtime metadata temporarily busy', 'EBUSY', true, 'runtime-manifest'],
+  ['runtime metadata digest differs', 'package-digest', false, 'runtime-manifest'],
   ['server unavailable', 503, true],
   ['package missing', 404, false],
   ['digest mismatch', 'digest', false, 'digest'],
@@ -3071,7 +3247,7 @@ for (const [outcome, failure, retryDownload, stage] of [
     const recovery = await windowsPreviewRecovery(t)
     const { h, runtime, service, server, owner, middle, higher, receipt, refuse, log } = recovery
     const downloads: string[] = []
-    const queue = useWindowsPreparationWorker(recovery, async (options) => {
+    const queue = configureWindowsPreparationWorker(recovery, async (options) => {
       downloads.push(options.candidate.id)
       options.onStage?.('full-download')
       if (downloads.length === 1) {
@@ -3096,7 +3272,7 @@ for (const [outcome, failure, retryDownload, stage] of [
           })
           assert.fail('the package digest should differ')
         }
-        if (stage === 'package-verification') {
+        if (stage === 'package-verification' || stage === 'runtime-manifest') {
           const size = options.candidate.file_size
           options.onFullDownload?.({
             stage: 'digest',
@@ -3342,7 +3518,7 @@ for (const change of [
         if (change === 'cleanup unconfirmed') throw new Error('helper exit unconfirmed')
       },
     }
-    const queue = useWindowsPreparationWorker(recovery, async ({ candidate }) => {
+    const queue = configureWindowsPreparationWorker(recovery, async ({ candidate }) => {
       if (candidate.id === higher.id) {
         opened()
         await remaining

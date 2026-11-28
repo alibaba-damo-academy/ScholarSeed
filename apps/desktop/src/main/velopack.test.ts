@@ -326,6 +326,7 @@ test('Windows preparation reports cleanup separately and preserves the original 
 test('Windows preparation retries the release receipt after a transient cache-hit rename failure', async () => {
   const events: string[] = []
   const signals: (AbortSignal | undefined)[] = []
+  const copySizes: (number | undefined)[] = []
   const external = new AbortController()
   const manifest = { assets: [{ Type: 'Full', FileName: 'full.nupkg', Size: 2 }], app_id: 'test' }
   const { prepare } = startup(
@@ -384,9 +385,11 @@ test('Windows preparation retries the release receipt after a transient cache-hi
           _filename: string,
           _manifest: unknown,
           _roots: unknown,
-          signal?: AbortSignal
+          signal?: AbortSignal,
+          copySize?: number
         ) => {
           signals.push(signal)
+          copySizes.push(copySize)
           events.push('verify-cache')
         },
         readPackageMember: async () => Buffer.from('{}'),
@@ -440,4 +443,5 @@ test('Windows preparation retries the release receipt after a transient cache-hi
   const install = new AbortController()
   await result.verify(install.signal)
   assert.equal(signals[3], install.signal)
+  assert.deepEqual(copySizes, [undefined, manifest.assets[0].Size, undefined, undefined])
 })
