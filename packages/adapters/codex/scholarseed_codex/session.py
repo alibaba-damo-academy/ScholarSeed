@@ -80,7 +80,7 @@ from scholarseed_codex.protocol.state import (
     AppServerError,
     CodexActivationStage,
 )
-from scholarseed_codex.sandbox import windows_offline_mxc, windows_sandbox_arguments
+from scholarseed_codex.sandbox import OFFLINE_MXC_ARGUMENT, windows_sandbox_arguments
 from scholarseed_codex.skill import session_skill_config, session_skill_inventory
 from scholarseed_codex.thread import CODEX_THREAD_RESTORE_FAILED, CodexThreadSession
 from scholarseed_codex.utils import json_value
@@ -458,7 +458,8 @@ class CodexRuntimeSession:
         executable = configured_codex_executable()
         validate_model_connection(request.model)
         runtime_home = self._host_pool.prepare_home()
-        self._offline_mxc = windows_offline_mxc()
+        launch_arguments = windows_sandbox_arguments(CODEX_DEFAULT_SANDBOX_MODE)
+        self._offline_mxc = OFFLINE_MXC_ARGUMENT in launch_arguments
         permission_policy = codex_permission_policy(
             request.permission.mode, offline_mxc=self._offline_mxc
         )
@@ -471,7 +472,6 @@ class CodexRuntimeSession:
             read_only_roots=request.permission.read_only_roots,
             offline_mxc=self._offline_mxc,
         )
-        launch_arguments = windows_sandbox_arguments(CODEX_DEFAULT_SANDBOX_MODE)
         process_environment, launch_arguments = managed_codex_launch(
             runtime_home,
             dict(launch_environment or {}),
