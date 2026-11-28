@@ -129,6 +129,7 @@ export interface PreparationAttempt {
   signal: AbortSignal
   isCurrent: () => boolean
   origin: PreparationOrigin
+  verifySource?: boolean
 }
 
 type PreparationOutcome = boolean | 'archive-limit'
@@ -167,6 +168,7 @@ export class UpdatePreparation {
   private terminal: PreparationCheckpoint | null = null
   private pendingObservation: { pending: PreparationAdmission['pending'] } | null = null
   private origin: PreparationOrigin = 'manual'
+  private sourceVerificationGeneration = -1
 
   constructor(
     private readonly prepare: (attempt: PreparationAttempt) => Promise<PreparationOutcome>,
@@ -349,19 +351,19 @@ export class UpdatePreparation {
     return true
   }
 
-  decision(enabled: boolean): PreparationDecision {
+  decision(enabled: boolean, candidate = this.observed): PreparationDecision {
     if (!enabled) return { reason: PREPARATION_REASONS.disabled }
     if (!this.load() || !this.flushTerminal() || !this.flushObservation())
       return { reason: PREPARATION_REASONS.persistence }
     if (this.stopped) return { reason: PREPARATION_REASONS.stopped }
     if (this.committed) return { reason: PREPARATION_REASONS.committed }
     if (this.worker) return { reason: PREPARATION_REASONS.running }
-    if (!this.observed) return { reason: PREPARATION_REASONS.absent }
-    if (this.isArchiveLimited(this.observed)) return { reason: PREPARATION_REASONS.archiveLimit }
+    if (!candidate) return { reason: PREPARATION_REASONS.absent }
+    if (this.isArchiveLimited(candidate)) return { reason: PREPARATION_REASONS.archiveLimit }
     if (
-      this.completed === this.observed.id &&
+      this.completed === candidate.id &&
       this.desired &&
-      samePreviewArtifact(this.desired, this.observed)
+      samePreviewArtifact(this.desired, candidate)
     )
       return { reason: PREPARATION_REASONS.ready }
     let decision: PreparationDecision = { reason: PREPARATION_REASONS.eligible, at: this.now() }
@@ -401,6 +403,21 @@ export class UpdatePreparation {
     return this.offer(candidate, 'background')
   }
 
+  /** Resume only the bound native source, even when a newer offer is waiting. */
+  backgroundSource(candidate: LatestVersionMeta): boolean {
+    if (this.decision(true, candidate).reason !== PREPARATION_REASONS.eligible) return false
+    const generation = this.generation + 1
+    if (!this.begin(candidate, generation, true)) return false
+    this.paused = false
+    this.desired = candidate
+    this.completed = null
+    this.origin = 'background'
+    this.sourceVerificationGeneration = generation
+    this.generation = generation
+    this.start()
+    return this.running
+  }
+
   private delay(count: number, recovery = false): number {
     if (!this.policy) return 0
     const first = recovery ? this.policy.recoveryBaseMs : this.policy.retryBaseMs
@@ -414,14 +431,17 @@ export class UpdatePreparation {
     )
   }
 
-  private begin(candidate: LatestVersionMeta, generation: number): boolean {
+  private begin(candidate: LatestVersionMeta, generation: number, verifySource = false): boolean {
     if (!this.load() || !this.flushTerminal() || !this.flushObservation()) return false
     if (this.isArchiveLimited(candidate)) return false
     const admission = this.policy
       ? {
           ...this.admission,
           pending:
-            this.admission.pending?.candidate.id === candidate.id ? null : this.admission.pending,
+            this.admission.pending?.candidate.id === candidate.id &&
+            (!verifySource || samePreviewArtifact(this.admission.pending.candidate, candidate))
+              ? null
+              : this.admission.pending,
           inFlight: { candidateId: candidate.id, generation, startedAt: this.now() },
         }
       : this.admission
@@ -746,6 +766,7 @@ export class UpdatePreparation {
           signal: controller.signal,
           isCurrent,
           origin: this.origin,
+          verifySource: generation === this.sourceVerificationGeneration,
         })
       } finally {
         if (this.controller === controller) this.controller = null
