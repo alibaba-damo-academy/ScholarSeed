@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { mkdtemp, open, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import * as path from 'node:path'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
+import { verifyPackageAsset } from './nupkg.ts'
 import { applicationResources } from './resources.ts'
 import { transientUpdateFailure, UpdateTransportError } from './retry.ts'
 import type { downloadVelopackAsset, prepareWindowsVelopack } from './velopack.ts'
@@ -122,6 +126,49 @@ test('Velopack asset HTTP errors keep their status and diagnostic for download r
       }
     )
   }
+})
+
+test('a filesystem error reading a fully downloaded asset reaches the worker with its digest stage', async (t) => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'velopack-read-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const bytes = Buffer.from('valid package bytes')
+  const asset = {
+    FileName: 'full.nupkg',
+    Version: '0.2.0',
+    Type: 'Full' as const,
+    Size: bytes.length,
+    SHA256: createHash('sha256').update(bytes).digest('hex'),
+  }
+  const failure = Object.assign(new Error('read interrupted'), { code: 'EIO' })
+  const { download } = startup(
+    'win32',
+    false,
+    {
+      'node:fs/promises': { open },
+      './nupkg.ts': {
+        verifyPackageAsset: async () => {
+          throw failure
+        },
+      },
+    },
+    async (url) => Object.defineProperty(new Response(bytes), 'url', { value: url.href })
+  )
+  const failures: string[] = []
+  await assert.rejects(
+    download(
+      new URL('https://updates.example/'),
+      asset,
+      directory,
+      new AbortController().signal,
+      undefined,
+      (event) => {
+        if (event.result === 'failed') failures.push(event.stage)
+      }
+    ),
+    (error) => error === failure
+  )
+  assert.deepEqual(failures, ['digest'])
+  await verifyPackageAsset(path.join(directory, asset.FileName), asset)
 })
 
 test('Velopack startup uses the installed current identity instead of the engine component', () => {
