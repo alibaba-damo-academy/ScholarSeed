@@ -1667,26 +1667,15 @@ function macNativePreparationProof(staged: ReadyState): boolean | undefined {
 
 export function macRestartReadiness(meta: LatestVersionMeta): MacRestartReadiness {
   try {
-    const staged = readStagedRecord()
+    const staged = readStagedRecord(true)
     if (!staged || !macArchiveReady(staged, meta)) return 'invalid'
     const proof = macNativePreparationProof(staged)
     if (proof === undefined) return 'probe-unavailable'
     if (!proof) return 'invalid'
-  } catch {
-    return 'invalid'
-  }
-  try {
     return updateCandidateEligible(meta, () => {}) ? 'ready' : 'ineligible'
   } catch (error) {
-    // Keep the proven preparation while a rejection writer or transient I/O delays eligibility.
-    const code = (error as NodeJS.ErrnoException | null)?.code
-    if (
-      code === 'ERR_LEASE_BUSY' ||
-      code === 'ERR_RECORD_CHANGED' ||
-      retryableSquirrelObservation(error)
-    )
-      return 'probe-unavailable'
-    return 'invalid'
+    // A failed observation cannot establish that the retained preparation has changed.
+    return retryableSquirrelObservation(error) ? 'probe-unavailable' : 'invalid'
   }
 }
 
@@ -2837,7 +2826,10 @@ export function macHandoffFailure(error: unknown, candidate: LatestVersionMeta) 
   const retryable =
     error instanceof ActivationCandidateChanged
       ? policyChanged
-      : diskFull || error instanceof ActivationExpired || transientUpdateFailure(error)
+      : diskFull ||
+        error instanceof SquirrelPreparationProbeRetry ||
+        error instanceof ActivationExpired ||
+        transientUpdateFailure(error)
   if (!retryable || !macHandoffReady()) return 'activation_recovery_required'
   const readiness = macRestartReadiness(candidate)
   if (readiness === 'ready') return diskFull ? 'install_disk_space' : 'activation_unavailable'
@@ -2845,10 +2837,19 @@ export function macHandoffFailure(error: unknown, candidate: LatestVersionMeta) 
   return macRestartFailure(readiness, { committed: true, shutdown: true })
 }
 
-export async function quitMacUpdate(log: LogSink, beforeCommit: () => void): Promise<void> {
-  const staged = readReadyState()
+export async function quitMacUpdate(
+  expected: LatestVersionMeta,
+  log: LogSink,
+  beforeCommit: () => void
+): Promise<void> {
+  const staged = readReadyState('handoff')
   const receipt = macPrepared?.receipt
-  if (!squirrel?.ready || !staged?.archive || !receipt?.matches(staged.meta, staged.archive))
+  if (
+    !squirrel?.ready ||
+    !staged?.archive ||
+    preparedIdentity(staged.meta) !== preparedIdentity(expected) ||
+    !receipt?.matches(staged.meta, staged.archive)
+  )
     throw new Error('Squirrel installation unavailable')
   const signal = new AbortController().signal
   await commitWithActivation(
@@ -3017,7 +3018,7 @@ function selectedReadyAlternate(): boolean {
  * 暂存包必须还在磁盘上且大小与发布元数据一致 —— 系统会清理 temp 目录，用户也可能
  * 手删，少了这道校验就会报一个假的「已就绪」，等用户点重启才失败。
  */
-function readStagedRecord(): ReadyState | null {
+function readStagedRecord(propagateReadErrors = false): ReadyState | null {
   try {
     const value = JSON.parse(
       readFileSync(readyStatePath(selectedReadyAlternate()), 'utf8')
@@ -3029,7 +3030,7 @@ function readStagedRecord(): ReadyState | null {
       return null
     if (value.path !== stagedInstallerPath(meta)) return null
     if (typeof meta.file_size !== 'number' || meta.file_size <= 0) return null
-    if (!existsSync(value.path) || statSync(value.path).size !== meta.file_size) return null
+    if (statSync(value.path).size !== meta.file_size) return null
     if (process.platform === MACOS_PLATFORM) {
       const archive = value.archive
       const expectedArchive = zip
@@ -3048,16 +3049,26 @@ function readStagedRecord(): ReadyState | null {
         return null
     }
     return value
-  } catch {
+  } catch (error) {
+    if (propagateReadErrors && (error as NodeJS.ErrnoException | null)?.code !== 'ENOENT')
+      throw error
     return null
   }
 }
 
-export function readReadyState(): ReadyState | null {
-  const staged = readStagedRecord()
+export function readReadyState(purpose?: 'handoff'): ReadyState | null {
   try {
+    const staged = readStagedRecord(purpose === 'handoff')
     return staged && !isUpdateRejected(staged.meta) ? staged : null
-  } catch {
+  } catch (error) {
+    // Only a read before native admission can leave this downloaded request retryable.
+    if (purpose === 'handoff') {
+      if (retryableSquirrelObservation(error))
+        throw new SquirrelPreparationProbeRetry('Final update eligibility could not be read', {
+          cause: error,
+        })
+      throw error
+    }
     return null
   }
 }
@@ -3992,12 +4003,18 @@ export async function prepareMacUpdate(
             ])
           )
             throw new SquirrelHandoffConflict('Squirrel handoff changed before publication')
-          const current = readReadyState()
+          const current = readStagedRecord()
           if (!current || !macArchiveReady(current, staged.meta))
             throw new Error('Staged artifact changed before native preparation')
           if (!allowInteraction && !canPrepareMacUpdateWithoutInteraction())
             throw new Error('Mac native preparation requires user interaction')
+          // The handoff writer cannot migrate a legacy or interrupted rejection on this directory.
+          const eligible = updateCandidateEligible(staged.meta, log, 'observe')
           guard()
+          if (!eligible)
+            throw new ActivationCandidateChanged('Candidate was rejected before preparation', {
+              recorded: true,
+            })
         }
       },
       allowInteraction,

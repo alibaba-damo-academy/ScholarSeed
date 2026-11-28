@@ -8,12 +8,13 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   rmSync,
   rmdirSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
-import { syncBuiltinESMExports } from 'node:module'
+import { createRequire, syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { runInNewContext } from 'node:vm'
 import test from 'node:test'
@@ -48,8 +49,13 @@ import { retryUpdate, transientUpdateFailure, UpdateTransportError } from './ret
 import { basename, dirname, join, resolve } from 'node:path'
 import { SuccessorUpdater } from './successor.ts'
 import { readRecord, writeJson } from './journal.ts'
-import { MACOS_UPDATE_ZIP } from '../updates.ts'
+import { MACOS_UPDATE_ZIP, type LatestVersionMeta } from '../updates.ts'
 import { updaterFunctions } from './previewcache.fixture.ts'
+import { retryableSquirrelObservation } from './squirrelstartup.ts'
+import { SERIALIZED_WRITE } from '../../native/domains.cjs'
+import { REGISTRY_DIRECTORY } from '../../native/registry.cjs'
+import * as rejections from './rejections.ts'
+import { acquireDirectoryWriter } from './writer.ts'
 
 const source = readFileSync(new URL('./updater.ts', import.meta.url), 'utf8')
 const parsed = ts.createSourceFile('updater.ts', source, ts.ScriptTarget.Latest, true)
@@ -1056,7 +1062,8 @@ function fixture(
   failHelper: boolean | Error = false,
   failFinalGrant = false,
   writable = true,
-  zip: boolean | ((installation: InstallationProgress) => Promise<void>) = false
+  zip: boolean | ((installation: InstallationProgress) => Promise<void>) = false,
+  withHandoffLock: (guard: () => void) => void = (guard) => guard()
 ) {
   const events: string[] = []
   const nativeSpaceChecks: boolean[] = []
@@ -1121,7 +1128,7 @@ function fixture(
         events.push('helper')
         const guard = await authorize()
         if (handoff.current && !mayReplace?.(handoff.current)) throw new Error('handoff exists')
-        guard()
+        withHandoffLock(guard)
         committed = true
       }
       if (failHelper) throw failHelper instanceof Error ? failHelper : new Error('native refused')
@@ -1141,6 +1148,7 @@ function fixture(
       id: 'candidate',
       version: '0.3.1',
       build_number: '202611100001',
+      sha512: 'a'.repeat(128),
       ...(zip ? { artifact_kind: MACOS_UPDATE_ZIP } : {}),
     },
     archive: {},
@@ -1243,6 +1251,106 @@ function fixture(
     )
   return { prepare, install, events, progress, nativeSpaceChecks, handoff, environment }
 }
+
+for (const journal of ['legacy', 'pending'] as const)
+  for (const withdrawn of ['other', 'candidate'] as const)
+    test(
+      `primary preparation observes ${journal} revocation of ${withdrawn} under the native handoff lock`,
+      { skip: !process.env.SCHOLARSEED_LEASE_LIBRARY },
+      async (t) => {
+        const native = createRequire(import.meta.url)(process.env.SCHOLARSEED_LEASE_LIBRARY!)
+        const home = realpathSync.native(mkdtempSync(join(tmpdir(), 'primary-preparation-')))
+        t.after(() => rmSync(home, { recursive: true, force: true }))
+        const registry = join(home, REGISTRY_DIRECTORY)
+        const updates = join(home, 'updates')
+        const rejected = join(updates, 'preview', 'rejected.json')
+        const history = rejections.historyPath(rejected)
+        const pending = rejections.pendingPath(rejected)
+        const writer = (directory: string, mode?: typeof SERIALIZED_WRITE) =>
+          acquireDirectoryWriter(native, registry, directory, mode)
+        const current = fixture(false, false, true, false, (guard) => {
+          const handoff = writer(updates)
+          try {
+            handoff.withRecordLock('squirrel-handoff.lock', guard)
+          } finally {
+            handoff.close()
+            assert.equal(existsSync(history), false)
+            assert.equal(existsSync(pending), journal === 'pending')
+          }
+        })
+        const staged = current.environment.readStagedRecord().meta
+        const denied = { ...staged, id: withdrawn } as LatestVersionMeta
+        Object.assign(current.environment, {
+          readRecord,
+          writeJson,
+          rmSync,
+          dirname,
+          rejections,
+          SERIALIZED_WRITE,
+          REJECTED_STATE_LOCK: 'rejected.lock',
+          previewUpdatesEnabled: () => true,
+          previewCandidateAllowed: () => true,
+          updateStateDirectory: () => updates,
+          rejectedUpdatePath: () => rejected,
+          desktopDirectoryWriter: writer,
+          authorizeActivation: async () => {
+            // The other publication arrives after the initial ready check, while the grant is in flight.
+            if (journal === 'legacy')
+              writeJson(rejected, { id: withdrawn, revision: crypto.randomUUID() })
+            else {
+              const publication = rejections.publication(
+                rejected,
+                rejections.reject([], denied),
+                denied,
+                readRecord
+              )
+              writeJson(pending, { ...publication.history, marker: publication.marker })
+            }
+            return () => {}
+          },
+        })
+        runInNewContext(
+          updaterFunctions([
+            'readReadyState',
+            'isUpdateRejected',
+            'readRejectedUpdate',
+            'withRejectedRecordLock',
+            'updateCandidateEligible',
+            'revokeMacCandidate',
+            'discardRejectedUpdate',
+            'persistRejectedUpdate',
+          ]),
+          current.environment
+        )
+        const result = await current.prepare()
+        assert.equal(result.ok, withdrawn === 'other', result.error)
+        assert.equal(current.events.includes('ready'), withdrawn === 'other')
+        if (withdrawn === 'candidate') {
+          assert.equal(result.errorFallback, 'activation_candidate_changed')
+          assert.equal(existsSync(history), false)
+          assert.equal(existsSync(pending), journal === 'pending')
+        }
+      }
+    )
+
+test('a changed preview grant retains its policy conflict during primary preparation', async () => {
+  const current = fixture()
+  const conflict = new ActivationPolicyChanged()
+  Object.assign(current.environment, {
+    updateCandidateEligible: () => false,
+    authorizeActivation: async () => () => {
+      throw conflict
+    },
+    discardRejectedUpdate: (_meta: unknown, _log: unknown, error: ActivationCandidateChanged) => {
+      assert.equal(error, conflict)
+      assert.equal(error.evidence?.recorded, undefined)
+    },
+  })
+  runInNewContext(updaterFunctions(['revokeMacCandidate']), current.environment)
+  const result = await current.prepare()
+  assert.equal(result.errorFallback, 'activation_candidate_changed')
+  assert.equal(current.events.includes('ready'), false)
+})
 
 test('an older Squirrel framework stops primary preparation before starting a native request', async () => {
   const current = fixture()
@@ -1720,10 +1828,20 @@ test('native installation authorization is fresh after shutdown and rechecks exa
     'refusal-disk',
     'refusal-lock',
     'recorded',
+    'read-interrupted',
+    'read-changed',
+    'rejected-before-grant',
+    'different-artifact',
   ] as const) {
     const exports: Record<string, Function> = {}
     const events: string[] = []
     let attempts = 0
+    let readError =
+      failure === 'read-interrupted'
+        ? 'EINTR'
+        : failure === 'read-changed'
+          ? 'ERR_RECORD_CHANGED'
+          : undefined
     let diskFull = failure === 'disk'
     let eligible = true
     let privateCopyPresent = true
@@ -1737,6 +1855,7 @@ test('native installation authorization is fresh after shutdown and rechecks exa
     runInNewContext(
       updaterFunctions([
         'quitMacUpdate',
+        'readReadyState',
         'macHandoffFailure',
         'macRestartReadiness',
         'macArchiveReady',
@@ -1749,6 +1868,8 @@ test('native installation authorization is fresh after shutdown and rechecks exa
         ActivationPolicyChanged,
         ActivationExpired,
         transientUpdateFailure,
+        retryableSquirrelObservation,
+        SquirrelPreparationProbeRetry,
         macRestartFailure,
         macHandoffReady: () => true,
         preparedIdentity,
@@ -1776,7 +1897,14 @@ test('native installation authorization is fresh after shutdown and rechecks exa
           events.push('disk-check')
           if (diskFull) throw Object.assign(new Error('disk full'), { code: 'ENOSPC' })
         },
-        readReadyState: () => ({ meta: candidate, archive }),
+        isUpdateRejected: () => {
+          if (readError) {
+            const code = readError
+            readError = undefined
+            throw Object.assign(new Error('temporary rejection read'), { code })
+          }
+          return failure === 'rejected-before-grant'
+        },
         authorizeActivation: async () => {
           attempts++
           events.push('grant')
@@ -1811,13 +1939,37 @@ test('native installation authorization is fresh after shutdown and rechecks exa
     )
     const run = () =>
       exports.quitMacUpdate(
+        failure === 'different-artifact' ? { ...candidate, sha512: 'b'.repeat(128) } : candidate,
         () => {},
         () => {
           events.push('shutdown-barrier')
           if (failure === 'backend') throw new Error('backend still active')
         }
       )
-    if (failure === 'superseded' || failure.startsWith('refusal-')) {
+    if (failure === 'read-interrupted' || failure === 'read-changed') {
+      await assert.rejects(run(), (error: unknown) => {
+        assert.equal(exports.macHandoffFailure(error, candidate), 'activation_unavailable')
+        assert.equal(
+          (error as Error & { cause?: NodeJS.ErrnoException }).cause?.code,
+          failure === 'read-interrupted' ? 'EINTR' : 'ERR_RECORD_CHANGED'
+        )
+        eligible = false
+        assert.equal(exports.macHandoffFailure(error, candidate), 'activation_recovery_required')
+        eligible = true
+        privateCopyPresent = false
+        assert.equal(exports.macHandoffFailure(error, candidate), 'activation_recovery_required')
+        privateCopyPresent = true
+        return true
+      })
+      assert.equal(attempts, 0)
+      assert.deepEqual(events, [])
+      await run()
+      assert.equal(attempts, 1)
+      assert.equal(events.at(-1), 'install')
+    } else if (failure === 'rejected-before-grant' || failure === 'different-artifact') {
+      await assert.rejects(run())
+      assert.deepEqual(events, [])
+    } else if (failure === 'superseded' || failure.startsWith('refusal-')) {
       await assert.rejects(run(), (error: unknown) => {
         assert.equal(
           exports.macHandoffFailure(error, candidate),
