@@ -1044,33 +1044,26 @@ const updateChecks = new UpdateChecks(async (isActive) => {
     }
     // An ineligible offer can remain on screen after a failed read or checkpoint.
     // Use the native receipt to identify the retained preparation in that state.
+    const observationError =
+      snapshot.errorOrigin === 'check' || snapshot.errorOrigin === 'preparation'
     const display =
       canInspect &&
-      (snapshot.phase === 'available' ||
-        (snapshot.phase === 'failed' &&
-          (snapshot.errorOrigin === 'check' || snapshot.errorOrigin === 'preparation')))
+      (snapshot.phase === 'available' || (snapshot.phase === 'failed' && observationError))
         ? candidate
         : undefined
-    // A failed queue checkpoint can hide the still-live Velopack package behind a preparation error.
-    const windowsQueue =
+    // A completed install attempt may leave a ready package with a retryable diagnostic.
+    // Identify its helper independently of the queued offer and of either artifact's eligibility.
+    const windowsReceipt =
       process.platform === WINDOWS_PLATFORM &&
       !updatePreparation.running &&
-      snapshot.errorOrigin !== 'install' &&
-      (snapshot.phase === 'ready' ||
-        (snapshot.phase === 'failed' &&
-          (snapshot.errorOrigin === 'preparation' || snapshot.errorOrigin === 'check')))
-        ? updatePreparation.latest
-        : null
+      (snapshot.phase === 'ready' || (snapshot.phase === 'failed' && observationError))
+        ? windowsPrepared?.candidate
+        : undefined
     const windowsOwner =
-      windowsQueue &&
-      candidate &&
-      windowsPrepared &&
-      samePreviewArtifact(windowsPrepared.candidate, candidate) &&
-      !samePreviewArtifact(windowsQueue, candidate) &&
-      !eligible(windowsQueue) &&
-      eligible(candidate)
+      windowsReceipt && candidate && samePreviewArtifact(windowsReceipt, candidate)
         ? candidate
         : undefined
+    const revokedWindowsOwner = windowsOwner && !eligible(windowsOwner) ? windowsOwner : undefined
     const queued = canInspect || windowsOwner ? updatePreparation.latest : null
     const excludedOffer = display && !eligible(display) ? display : undefined
     const excludedQueued = queued && !eligible(queued) ? queued : undefined
@@ -1083,18 +1076,18 @@ const updateChecks = new UpdateChecks(async (isActive) => {
       retained && !owner && (snapshot.phase === 'ready' || excludedOffer || excludedQueued)
         ? (receipt ?? updater.readRetainedMacPreparation(retained))
         : null
-    if (excludedOffer || excludedQueued) {
+    if (excludedOffer || excludedQueued || revokedWindowsOwner) {
       if (!isActive() || !updater.isCurrentPreviewResult(result, pushLog)) return result
       const latest = result.latest
       if (
         latest &&
-        [excludedOffer, excludedQueued].some(
+        [excludedOffer, excludedQueued, revokedWindowsOwner].some(
           (excluded) => excluded && samePreviewArtifact(latest, excluded)
         )
       )
         result = { ...result, has_update: false, latest: null }
-      const queueOwner = owner ?? windowsOwner
-      if (!queueOwner && !ineligibleOwner) return result
+      const queueOwner = owner ?? (revokedWindowsOwner ? undefined : windowsOwner)
+      if (!queueOwner && !ineligibleOwner && !revokedWindowsOwner) return result
       if (excludedQueued) latestUpdateCandidate = null
       if (owner && excludedOffer)
         publishUpdateSnapshot({
@@ -1111,16 +1104,21 @@ const updateChecks = new UpdateChecks(async (isActive) => {
         // The checkpoint owner reports the failure. Retry this observation before scheduling new work.
         return { ...result, has_update: false, latest: null }
       }
-      if (windowsOwner) {
-        if (snapshot.phase === 'failed')
-          publishUpdateSnapshot({
-            phase: 'ready',
-            currentVersion: snapshot.currentVersion,
-            candidate: windowsOwner,
-            percent: 100,
-          })
-        return result
-      }
+    }
+    if (
+      windowsOwner &&
+      !revokedWindowsOwner &&
+      (excludedQueued || (result.has_update && observationError))
+    ) {
+      if (!isActive() || !updater.isCurrentPreviewResult(result, pushLog)) return result
+      if (observationError)
+        publishUpdateSnapshot({
+          phase: 'ready',
+          currentVersion: snapshot.currentVersion,
+          candidate: windowsOwner,
+          percent: 100,
+        })
+      return result
     }
     const listed = result.has_update ? result.latest : undefined
     // An independently observed owner may qualify cleanup without displacing another valid offer.
@@ -1219,8 +1217,11 @@ const updateChecks = new UpdateChecks(async (isActive) => {
                 { version: candidate.version, buildNumber: candidate.build_number },
                 { version: result.latest.version, buildNumber: result.latest.build_number }
               ) !== true))))
-    if (ineligibleOwner || obsolete) {
-      if (ineligibleOwner && (!isActive() || !updater.isCurrentPreviewResult(result, pushLog)))
+    if (revokedWindowsOwner || ineligibleOwner || obsolete) {
+      if (
+        (revokedWindowsOwner || ineligibleOwner) &&
+        (!isActive() || !updater.isCurrentPreviewResult(result, pushLog))
+      )
         return result
       previewPolicyChanging = true
       try {
@@ -1574,13 +1575,19 @@ function publishUpdateCheckResult(result: UpdateCheckResult): UpdateSnapshot {
           resumable: false,
         }
       } else if (current.phase !== 'ready' && !updatePreparation.running) {
-        const sameFailure =
-          current.phase === 'failed' &&
-          current.candidate &&
-          samePreviewArtifact(current.candidate, latest)
-        next = sameFailure
-          ? { ...current, candidate: latest }
-          : { phase: 'available', currentVersion: current.currentVersion, candidate: latest }
+        // Keep a failed checkpoint attached to its held package until eligibility can be read again.
+        const failedCandidate = current.phase === 'failed' ? current.candidate : undefined
+        const failedWindowsCheckpoint =
+          process.platform === WINDOWS_PLATFORM &&
+          ready &&
+          failedCandidate &&
+          current.errorFallback === 'preparation_failed' &&
+          windowsPrepared &&
+          samePreviewArtifact(failedCandidate, windowsPrepared.candidate)
+        if (failedCandidate && samePreviewArtifact(failedCandidate, latest))
+          next = { ...current, candidate: latest }
+        else if (!failedWindowsCheckpoint)
+          next = { phase: 'available', currentVersion: current.currentVersion, candidate: latest }
       }
       return publishUpdateSnapshot({
         ...next,
@@ -2311,11 +2318,30 @@ const updatePreparation = new UpdatePreparation(
     save: updater.writePreparationCheckpoint,
     failed: (error) => {
       pushLog(`[update] preparation checkpoint failed: ${String(error)}\n`)
+      const snapshot = currentUpdateSnapshot()
       const retained = preparationPolicy ? retainedUpdateReady() : null
+      // Persisting a successor does not close the ready Velopack helper or invalidate its package.
+      let windowsReady = false
+      if (
+        process.platform === WINDOWS_PLATFORM &&
+        snapshot.phase === 'ready' &&
+        windowsPrepared &&
+        snapshot.candidate &&
+        samePreviewArtifact(windowsPrepared.candidate, snapshot.candidate)
+      ) {
+        try {
+          windowsReady = updater.updateCandidateEligible(snapshot.candidate, pushLog, 'observe')
+        } catch (observationError) {
+          pushLog(
+            `[update] prepared package eligibility unavailable: ${String(observationError)}\n`
+          )
+        }
+        if (windowsReady && snapshot.errorOrigin === 'install') return
+      }
       publishUpdateSnapshot({
-        ...currentUpdateSnapshot(),
-        phase: retained ? 'ready' : 'failed',
-        candidate: retained?.meta ?? currentUpdateSnapshot().candidate,
+        ...snapshot,
+        phase: retained || windowsReady ? 'ready' : 'failed',
+        candidate: retained?.meta ?? snapshot.candidate,
         error: process.platform === WINDOWS_PLATFORM ? undefined : String(error),
         errorFallback: process.platform === WINDOWS_PLATFORM ? 'preparation_failed' : undefined,
         errorOrigin: 'preparation',
