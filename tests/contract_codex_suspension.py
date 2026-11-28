@@ -33,6 +33,7 @@ from scholarseed_runtime.contract.incident import (
 )
 from scholarseed_runtime.contract.resource import ResourceEvidence
 from scholarseed_runtime.contract.session import (
+    RUNTIME_ACTIVITY_CHANGED,
     RUNTIME_SUSPEND_BUSY,
     RUNTIME_SUSPEND_STALE,
     RuntimeActivitySnapshot,
@@ -354,6 +355,7 @@ def session_fixture(native: SuspensionNative) -> CodexRuntimeSession:
     session._admission_lock = asyncio.Lock()
     session._active_operations = 0
     session._activity_revision = TEST_REVISION
+    session._actor_observation_revision = 0
     session._suspend_receipt = None
     session._suspend_task = None
     session._released_evidence = None
@@ -412,6 +414,47 @@ class CodexSuspensionContracts(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(context.exception.safe_error, RUNTIME_SUSPEND_STALE)
         self.assertTrue(all(generation == TEST_GENERATION for generation, _ in native.calls))
         self.assertIs((await session.suspend_status(ticket)).state, SuspendState.COMMITTING)
+
+    async def test_activity_change_before_release_aborts_and_allows_a_fresh_ticket(self) -> None:
+        native = SuspensionNative()
+        session = session_fixture(native)
+        ticket = await session.prepare_suspend(TEST_REVISION)
+        snapshot = session.activity.return_value
+        session.activity.return_value = replace(
+            snapshot, revision=TEST_REVISION + 1, watermark=TEST_WATERMARK + 1
+        )
+
+        receipt = await session.commit_suspend(ticket, TEST_WATERMARK)
+
+        self.assertIs(receipt.state, SuspendState.ABORTED)
+        self.assertTrue(receipt.finished)
+        self.assertEqual(receipt.safe_error, RUNTIME_ACTIVITY_CHANGED)
+        self.assertEqual(await session.suspend_status(ticket), receipt)
+        self.assertEqual(native.calls, [])
+        self.assertIsNotNone(native.lease)
+        fresh = await session.prepare_suspend(TEST_REVISION + 1)
+        self.assertNotEqual(fresh.ticket_id, ticket.ticket_id)
+        self.assertEqual(fresh.watermark, TEST_WATERMARK + 1)
+        self.assertIs(
+            (await session.commit_suspend(fresh, fresh.watermark)).state, SuspendState.RELEASED
+        )
+
+    async def test_precommit_observation_of_replaced_process_fails_closed(self) -> None:
+        native = SuspensionNative()
+        session = session_fixture(native)
+        ticket = await session.prepare_suspend(TEST_REVISION)
+        snapshot = session.activity.return_value
+
+        async def observe_replacement():
+            native.host.process_generation = TEST_CHANGED_GENERATION
+            return replace(snapshot, blockers=(RUNTIME_ACTIVITY_CHANGED,))
+
+        session.activity.side_effect = observe_replacement
+        with self.assertRaises(AppServerError) as context:
+            await session.commit_suspend(ticket, TEST_WATERMARK)
+        self.assertEqual(context.exception.safe_error, RUNTIME_SUSPEND_STALE)
+        self.assertEqual(native.calls, [])
+        self.assertIs((await session.suspend_status(ticket)).state, SuspendState.PREPARED)
 
     async def test_released_evidence_survives_native_lease_detachment(self) -> None:
         native = SuspensionNative()

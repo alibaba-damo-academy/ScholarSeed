@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import unittest
+from dataclasses import replace
+from unittest.mock import patch
 
 from scholarseed_runtime.contract import RuntimeEventKind
 from scholarseed_runtime.contract.session import (
+    RUNTIME_ACTIVITY_CHANGED,
     RuntimeActivitySnapshot,
     SuspendReceipt,
     SuspendState,
@@ -86,6 +89,32 @@ class RuntimeSuspensionContract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(checkpoints, [1])
         self.assertEqual(session.commits, [1])
         self.assertFalse(session.detached)
+
+    async def test_confirmed_precommit_abort_keeps_driver_for_fresh_checkpoint(self) -> None:
+        session = SuspensionSession(watermark=0)
+        checkpoints = []
+
+        async def observe(event):
+            return None
+
+        async def checkpoint(watermark):
+            checkpoints.append(watermark)
+
+        driver = await self.create_driver(session, observe)
+        aborted = SuspendReceipt(
+            session.ticket, SuspendState.ABORTED, RUNTIME_ACTIVITY_CHANGED, finished=True
+        )
+        with patch.object(session, "commit_suspend", return_value=aborted):
+            self.assertIsNone(await driver.suspend(checkpoint))
+
+        self.assertFalse(driver.suspending)
+        self.assertFalse(session.detached)
+        session.ticket = replace(session.ticket, ticket_id="next-ticket", watermark=1)
+        await session.queue.put(session.event(1, RuntimeEventKind.SESSION_OPENED, ""))
+        receipt = await asyncio.wait_for(driver.suspend(checkpoint), 1)
+        self.assertEqual(receipt.ticket, session.ticket)
+        self.assertIs(receipt.state, SuspendState.RELEASED)
+        self.assertEqual(checkpoints, [0, 1])
 
     async def test_failed_checkpoint_reopens_admission_without_release(self) -> None:
         session = SuspensionSession(watermark=0)

@@ -7,6 +7,7 @@ import ctypes
 import hashlib
 import json
 import logging
+import os
 import sys
 import time
 import uuid
@@ -49,6 +50,10 @@ SANDBOX_MODE = "elevated"
 SANDBOX_ARGUMENT = CodexRuntimeLaunchArgument(
     option="-c", value=f'windows.sandbox="{SANDBOX_MODE}"'
 )
+OFFLINE_MXC_ENV = "SCHOLARSEED_WINDOWS_MXC_OFFLINE"
+OFFLINE_MXC_ARGUMENT = CodexRuntimeLaunchArgument(option="-c", value='windows.sandbox="mxc"')
+OFFLINE_NETWORK_CONFIG = "features.network_proxy.enabled=false"
+OFFLINE_NETWORK_ARGUMENT = CodexRuntimeLaunchArgument(option="-c", value=OFFLINE_NETWORK_CONFIG)
 SANDBOX_READONLY_PROFILE = ":read-only"
 SANDBOX_READONLY_ARGUMENT = CodexRuntimeLaunchArgument(
     option="-c", value=f'default_permissions="{SANDBOX_READONLY_PROFILE}"'
@@ -112,8 +117,14 @@ def is_confirmed_sandbox_setup_failure(error: AppServerError) -> bool:
     )
 
 
+def windows_offline_mxc() -> bool:
+    return sys.platform == WINDOWS_PLATFORM and os.environ.get(OFFLINE_MXC_ENV) == "1"
+
+
 def windows_sandbox_arguments(sandbox: str) -> tuple[CodexRuntimeLaunchArgument, ...]:
     if sys.platform == WINDOWS_PLATFORM and sandbox in RESTRICTED_SANDBOX_POLICIES:
+        if windows_offline_mxc():
+            return (OFFLINE_MXC_ARGUMENT, OFFLINE_NETWORK_ARGUMENT)
         return (SANDBOX_ARGUMENT,)
     return ()
 
@@ -170,6 +181,7 @@ class WindowsSandboxBootstrap:
         executable: Path | None = None,
     ) -> None:
         self.enabled = SANDBOX_ARGUMENT in arguments
+        self.execution_check_required = self.enabled or OFFLINE_MXC_ARGUMENT in arguments
         self._setup_lock = setup_lock if setup_lock is not None else asyncio.Lock()
         self._generation = 0
         self._resources = resources
@@ -184,11 +196,13 @@ class WindowsSandboxBootstrap:
 
     def initialization_cwd(self, fallback: Path) -> Path:
         return (
-            _system_directory() if self.enabled and sys.platform == WINDOWS_PLATFORM else fallback
+            _system_directory()
+            if self.execution_check_required and sys.platform == WINDOWS_PLATFORM
+            else fallback
         )
 
     async def verify_initialization_permissions(self, request: NativeRequest, cwd: Path) -> None:
-        if not self.enabled:
+        if not self.execution_check_required:
             return
         profiles = await request(SANDBOX_PERMISSION_METHOD, {"cwd": str(cwd)})
         if not any(
@@ -201,7 +215,7 @@ class WindowsSandboxBootstrap:
 
     async def ensure_execution_ready(self, request: NativeRequest) -> None:
         """Materialize the shared runner without any Thread's writable policy."""
-        if not self.enabled or sys.platform != WINDOWS_PLATFORM:
+        if not self.execution_check_required or sys.platform != WINDOWS_PLATFORM:
             return
         directory = _system_directory()
         native_policy = {"type": "readOnly", "networkAccess": False}
@@ -297,7 +311,7 @@ class WindowsSandboxBootstrap:
     async def ensure_thread_execution_ready(
         self, request: NativeRequest, cwd: Path, policy: dict[str, Any]
     ) -> None:
-        if not self.enabled or sys.platform != WINDOWS_PLATFORM:
+        if not self.execution_check_required or sys.platform != WINDOWS_PLATFORM:
             return
         directory = _system_directory()
         native_policy = {"type": "readOnly", "networkAccess": False}
@@ -308,7 +322,8 @@ class WindowsSandboxBootstrap:
         # Official credential rebuilding replaces its explicit directory ACL.
         # Re-establish host-owned private maintenance before each attachment,
         # while the caller holds the shared startup mutex. Never replay a turn.
-        await self._prepare_private_storage()
+        if self.enabled:
+            await self._prepare_private_storage()
         await self._check_execution(
             request, directory, execution_cwd, native_policy, probe="thread"
         )
@@ -501,6 +516,8 @@ class WindowsSandboxBootstrap:
             ) from error
 
     async def _prepare_probe_storage(self, kind: str, entry: int) -> None:
+        if not self.enabled:
+            return
         started_at = time.monotonic()
         try:
             await self._prepare_private_storage()

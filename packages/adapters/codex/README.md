@@ -170,6 +170,10 @@ Preparing runtime and discovery-isolation directories assigns private creation p
   Failure, rejection, disconnection, or timeout does not fall back to an unsandboxed or weaker backend. Waiters are released only after cleanup under the coordination lock completes, but actual Windows evidence is still needed for the external elevated helper's terminal state and exit of the entire process family.
   This does not establish that Windows initialization ran on macOS, in control without that parameter, or in an explicitly full-permission session.
   Do not infer readiness from private marker files or relax network, file-root, or local bridge permissions to reduce approvals; passing setup does not prove that the bridge, PDF, and model turn are all usable.
+
+Windows hosts can explicitly select the native offline MXC sandbox with `SCHOLARSEED_WINDOWS_MXC_OFFLINE=1`. Commands retain their workspace and protected-file policy and have no network access or approval-based escape from the sandbox. The app server connects to the configured model endpoint from the host process. Startup and thread attachment still probe execution with the selected sandbox.
+
+Windows 宿主可用 `SCHOLARSEED_WINDOWS_MXC_OFFLINE=1` 显式启用原生离线 MXC 沙箱。命令保留工作区和受保护文件的权限，禁用网络访问以及通过审批离开沙箱执行。App Server 通过宿主进程连接已配置的模型端点。启动和会话接入仍会在所选沙箱内检查实际执行。
   The Provider can inject a fixed `sandbox_resources` host port. Only approved elevated Windows versions wait for it before creating or resuming each Thread, preparing tool metadata for the actual cwd.
   This port does not allocate native workspace capability. It runs for both an already-ready Host and a new process generation, and cannot be hot-swapped within one Provider; do not portray persistent tool access as a session-temporary permission.
   Port failure does not close sibling Hosts that share the process; cancellation must wait for the host-native operation to reach a terminal state. Official artifacts and discovery isolation are not modified.
