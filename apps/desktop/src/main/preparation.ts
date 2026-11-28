@@ -626,14 +626,37 @@ export class UpdatePreparation {
     this.generation += 1
     this.controller?.abort()
     await this.settled()
+    this.clear(null)
+  }
+
+  /** Release a retired native receipt without cancelling a worker or completing its successor. */
+  retirePrepared(keep: LatestVersionMeta | null): boolean {
+    if (this.worker || this.committed || this.stopped || (keep && keep !== this.observed))
+      return false
+    this.generation += 1
+    this.clear(keep)
+    return true
+  }
+
+  private clear(retained: LatestVersionMeta | null): void {
+    // A revoked native owner can leave a separate pending offer. It keeps its retry
+    // budget and observation time, but never inherits the retired owner's completion.
+    const pending = this.pendingObservation?.pending ?? this.admission.pending
     this.desired = null
     this.observed = null
     this.completed = null
     this.terminal = null
     this.pendingObservation = null
-    this.admission = initialAdmission()
+    this.admission = retained
+      ? {
+          ...this.admission,
+          inFlight: null,
+          pending: pending && samePreviewArtifact(pending.candidate, retained) ? pending : null,
+        }
+      : initialAdmission()
     this.loaded = true
     this.paused = false
+    if (retained) this.observe(retained)
     this.changed?.()
   }
 

@@ -910,6 +910,158 @@ function backgroundMacSource(snapshot: UpdateSnapshot): boolean | undefined {
   return updater.canResumeMacSourceInBackground(snapshot.candidate)
 }
 
+// A listing may fail after a peer's refusal was persisted. Retire only the exact local
+// Velopack receipt; a different observed release may still be eligible for preparation.
+async function reconcileWindowsPreparation(
+  result: UpdateCheckResult | null,
+  isActive: () => boolean
+): Promise<UpdateCheckResult | null> {
+  const snapshot = currentUpdateSnapshot()
+  const receipt = windowsPrepared
+  const observationError =
+    snapshot.errorOrigin === 'check' || snapshot.errorOrigin === 'preparation'
+  const current = () => isActive() && (!result || updater.isCurrentPreviewResult(result, pushLog))
+  const candidate = snapshot.candidate
+  if (
+    !candidate ||
+    previewPolicyChanging ||
+    updateInstallAbort ||
+    updateRestartRequested ||
+    updateInstallationInProgress ||
+    updateHandoffBlocked(snapshot.errorFallback) ||
+    !current()
+  )
+    return null
+
+  const queued = updatePreparation.latest
+  const listed = result?.latest
+  const aheadOfListing = (artifact: LatestVersionMeta) =>
+    listed &&
+    isNewerRelease(
+      { version: listed.version, buildNumber: listed.build_number },
+      { version: artifact.version, buildNumber: artifact.build_number }
+    ) === true
+  if (updatePreparation.running) {
+    // A delayed listing cannot cancel an eligible download that is already in progress.
+    const preparing = updatePreparation.candidate
+    if (
+      result &&
+      preparing &&
+      aheadOfListing(preparing) &&
+      updater.updateCandidateEligible(preparing, pushLog) &&
+      current()
+    )
+      return result
+    return null
+  }
+  const newerOffer = queued && aheadOfListing(queued)
+  if (!receipt) {
+    // Once the old helper is retired, its surviving offer becomes the primary candidate.
+    // A later check can advance it, subject to the same ordering as the preparation queue.
+    if (
+      result?.has_update &&
+      newerOffer &&
+      snapshot.phase === 'available' &&
+      samePreviewArtifact(queued, candidate)
+    ) {
+      const eligible = updater.updateCandidateEligible(queued, pushLog)
+      if (!current()) return result
+      if (eligible) return { ...result, latest: queued }
+      if (updatePreparation.retirePrepared(null)) {
+        latestUpdateCandidate = null
+        publishUpdateSnapshot({ phase: 'idle', currentVersion: snapshot.currentVersion })
+      }
+      return result
+    }
+    return null
+  }
+  const owner = receipt.candidate
+  if (
+    !samePreviewArtifact(owner, candidate) ||
+    !(snapshot.phase === 'ready' || (snapshot.phase === 'failed' && observationError))
+  )
+    return null
+  const eligible = result
+    ? updater.updateCandidateEligible(owner, pushLog)
+    : !updater.isUpdateRejected(owner)
+  if (!result && eligible) return null
+  if (!current()) return result
+  if (!eligible) {
+    latestUpdateCandidate = null
+    publishUpdateSnapshot({
+      phase: 'failed',
+      currentVersion: snapshot.currentVersion,
+      candidate: owner,
+      errorOrigin: 'check',
+      errorFallback: 'activation_candidate_changed',
+    })
+  }
+  const successor = queued && !samePreviewArtifact(queued, owner) ? queued : null
+  const allowedSuccessor =
+    successor && updater.updateCandidateEligible(successor, pushLog) ? successor : null
+  if (!current()) return result
+
+  if (!eligible) {
+    // A successful empty preview listing cancels selection. A refused listing
+    // cannot cancel an independently eligible offer.
+    const keep =
+      !result || result.has_update || result.previewRevision === undefined ? allowedSuccessor : null
+    previewPolicyChanging = true
+    try {
+      if (!updatePreparation.retirePrepared(keep)) return result
+      windowsPrepared = null
+      lastPreparationDeferral = null
+      publishUpdateSnapshot(
+        keep
+          ? { phase: 'available', currentVersion: snapshot.currentVersion, candidate: keep }
+          : { phase: 'idle', currentVersion: snapshot.currentVersion }
+      )
+      await receipt.update.close()
+    } catch (error) {
+      if (!windowsPrepared)
+        publishUpdateSnapshot({
+          phase: 'failed',
+          currentVersion: snapshot.currentVersion,
+          errorOrigin: 'install',
+          errorFallback: 'activation_recovery_required',
+        })
+      throw error
+    } finally {
+      previewPolicyChanging = false
+    }
+    if (!result || !current()) return result
+    if (
+      listed &&
+      (samePreviewArtifact(listed, owner) ||
+        (successor && !allowedSuccessor && samePreviewArtifact(listed, successor)))
+    )
+      return { ...result, has_update: !!keep, latest: keep }
+    if (keep && (!listed || newerOffer)) return { ...result, has_update: true, latest: keep }
+    return result
+  }
+
+  if (!result) return null
+  const excluded = successor && !allowedSuccessor ? successor : null
+  if (excluded) {
+    latestUpdateCandidate = null
+    if (snapshot.latestCandidate) publishUpdateSnapshot(snapshot)
+    if (!updatePreparation.discardSuccessor(excluded, owner))
+      return { ...result, has_update: false, latest: null }
+    if (result.latest && samePreviewArtifact(result.latest, excluded))
+      result = { ...result, has_update: false, latest: null }
+  }
+  if (observationError && (excluded || result.has_update || result.previewRevision === undefined)) {
+    publishUpdateSnapshot({
+      phase: 'ready',
+      currentVersion: snapshot.currentVersion,
+      candidate: owner,
+      percent: 100,
+    })
+    return result
+  }
+  return excluded || aheadOfListing(owner) ? result : null
+}
+
 // Once native preparation owns a candidate, only its exact receipt can activate.
 const updateChecks = new UpdateChecks(async (isActive) => {
   const blocked = currentUpdateSnapshot()
@@ -979,6 +1131,15 @@ const updateChecks = new UpdateChecks(async (isActive) => {
         ? updater.readRetainedMacPreparation()?.meta
         : undefined
     )
+  } catch (error) {
+    if (
+      process.platform === WINDOWS_PLATFORM &&
+      error instanceof updater.ActivationCandidateChanged &&
+      !error.evidence?.policyChanged &&
+      isActive()
+    )
+      await reconcileWindowsPreparation(null, isActive)
+    throw error
   } finally {
     // Listing can lift the denial in this check. Observe the original request after that decision.
     if (pendingSource && canObserveHandoff()) {
@@ -1008,6 +1169,10 @@ const updateChecks = new UpdateChecks(async (isActive) => {
         })
       }
     }
+  }
+  if (process.platform === WINDOWS_PLATFORM) {
+    const reconciled = await reconcileWindowsPreparation(result, isActive)
+    if (reconciled) return reconciled
   }
   if (
     isActive() &&
@@ -1051,20 +1216,7 @@ const updateChecks = new UpdateChecks(async (isActive) => {
       (snapshot.phase === 'available' || (snapshot.phase === 'failed' && observationError))
         ? candidate
         : undefined
-    // A completed install attempt may leave a ready package with a retryable diagnostic.
-    // Identify its helper independently of the queued offer and of either artifact's eligibility.
-    const windowsReceipt =
-      process.platform === WINDOWS_PLATFORM &&
-      !updatePreparation.running &&
-      (snapshot.phase === 'ready' || (snapshot.phase === 'failed' && observationError))
-        ? windowsPrepared?.candidate
-        : undefined
-    const windowsOwner =
-      windowsReceipt && candidate && samePreviewArtifact(windowsReceipt, candidate)
-        ? candidate
-        : undefined
-    const revokedWindowsOwner = windowsOwner && !eligible(windowsOwner) ? windowsOwner : undefined
-    const queued = canInspect || windowsOwner ? updatePreparation.latest : null
+    const queued = canInspect ? updatePreparation.latest : null
     const excludedOffer = display && !eligible(display) ? display : undefined
     const excludedQueued = queued && !eligible(queued) ? queued : undefined
     const ready = canInspect && snapshot.phase === 'ready' ? candidate : undefined
@@ -1076,18 +1228,17 @@ const updateChecks = new UpdateChecks(async (isActive) => {
       retained && !owner && (snapshot.phase === 'ready' || excludedOffer || excludedQueued)
         ? (receipt ?? updater.readRetainedMacPreparation(retained))
         : null
-    if (excludedOffer || excludedQueued || revokedWindowsOwner) {
+    if (excludedOffer || excludedQueued) {
       if (!isActive() || !updater.isCurrentPreviewResult(result, pushLog)) return result
       const latest = result.latest
       if (
         latest &&
-        [excludedOffer, excludedQueued, revokedWindowsOwner].some(
+        [excludedOffer, excludedQueued].some(
           (excluded) => excluded && samePreviewArtifact(latest, excluded)
         )
       )
         result = { ...result, has_update: false, latest: null }
-      const queueOwner = owner ?? (revokedWindowsOwner ? undefined : windowsOwner)
-      if (!queueOwner && !ineligibleOwner && !revokedWindowsOwner) return result
+      if (!owner && !ineligibleOwner) return result
       if (excludedQueued) latestUpdateCandidate = null
       if (owner && excludedOffer)
         publishUpdateSnapshot({
@@ -1096,29 +1247,10 @@ const updateChecks = new UpdateChecks(async (isActive) => {
           candidate: owner,
         })
       else if (excludedQueued && snapshot.latestCandidate) publishUpdateSnapshot(snapshot)
-      if (
-        queueOwner &&
-        excludedQueued &&
-        !updatePreparation.discardSuccessor(excludedQueued, queueOwner)
-      ) {
+      if (owner && excludedQueued && !updatePreparation.discardSuccessor(excludedQueued, owner)) {
         // The checkpoint owner reports the failure. Retry this observation before scheduling new work.
         return { ...result, has_update: false, latest: null }
       }
-    }
-    if (
-      windowsOwner &&
-      !revokedWindowsOwner &&
-      (excludedQueued || (result.has_update && observationError))
-    ) {
-      if (!isActive() || !updater.isCurrentPreviewResult(result, pushLog)) return result
-      if (observationError)
-        publishUpdateSnapshot({
-          phase: 'ready',
-          currentVersion: snapshot.currentVersion,
-          candidate: windowsOwner,
-          percent: 100,
-        })
-      return result
     }
     const listed = result.has_update ? result.latest : undefined
     // An independently observed owner may qualify cleanup without displacing another valid offer.
@@ -1217,11 +1349,8 @@ const updateChecks = new UpdateChecks(async (isActive) => {
                 { version: candidate.version, buildNumber: candidate.build_number },
                 { version: result.latest.version, buildNumber: result.latest.build_number }
               ) !== true))))
-    if (revokedWindowsOwner || ineligibleOwner || obsolete) {
-      if (
-        (revokedWindowsOwner || ineligibleOwner) &&
-        (!isActive() || !updater.isCurrentPreviewResult(result, pushLog))
-      )
+    if (ineligibleOwner || obsolete) {
+      if (ineligibleOwner && (!isActive() || !updater.isCurrentPreviewResult(result, pushLog)))
         return result
       previewPolicyChanging = true
       try {
