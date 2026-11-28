@@ -578,6 +578,10 @@ that its rollback store and cleanup journal are idle. It binds the denial to the
 original ungranted request bytes, inode, change time, slot and both bundles'
 physical identities, including Contents. Reopening the same journal preserves
 the published receipt. ShipIt disables ACL inheritance when it creates the receipt.
+For protected receipts, ShipIt addresses the locked parent directory through
+`/.vol/<volume-id>/<directory-id>` so a concurrent directory rename cannot
+redirect the write. Protected publication fails on volumes that do not support
+this macOS object-ID lookup.
 Desktop pins the inode and checks through its open descriptor that it is a
 root-owned, single-link file with mode 0644 and no extended ACL. It then
 rechecks the request, directories and absence of ShipIt under the handoff lock.

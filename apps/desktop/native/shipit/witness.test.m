@@ -11,6 +11,25 @@ static void Check(BOOL valid, const char *message) {
     assert(valid);
 }
 
+static void CheckStreamFragments(void) {
+    int stream[2];
+    Check(socketpair(AF_UNIX, SOCK_STREAM, 0, stream) == 0, "open witness fixture stream");
+    int writer = stream[0], reader = stream[1];
+    NSData *digest = [SSObservationDigest([NSData data]) dataUsingEncoding:NSASCIIStringEncoding];
+    NSMutableData *received = [NSMutableData dataWithLength:digest.length];
+    Check(SSWitnessTransfer(writer, POLLOUT, digest.length, SSWitnessDeadline(), ^ssize_t(size_t offset, size_t remaining) {
+        return send(writer, (const unsigned char *)digest.bytes + offset, MIN(7u, remaining), MSG_DONTWAIT);
+    }), "write the digest in fragments");
+    Check(SSWitnessTransfer(reader, POLLIN, received.length, SSWitnessDeadline(), ^ssize_t(size_t offset, size_t remaining) {
+        return recv(reader, (unsigned char *)received.mutableBytes + offset, MIN(3u, remaining), MSG_DONTWAIT);
+    }) && [received isEqual:digest], "read all digest fragments");
+    Check(send(writer, digest.bytes, 1, 0) == 1 && close(writer) == 0, "close a partial response");
+    Check(!SSWitnessTransfer(reader, POLLIN, received.length, SSWitnessDeadline(), ^ssize_t(size_t offset, size_t remaining) {
+        return recv(reader, (unsigned char *)received.mutableBytes + offset, remaining, MSG_DONTWAIT);
+    }), "EOF cannot complete a partial witness digest");
+    Check(close(reader) == 0, "close fixture stream");
+}
+
 static NSURL *Bundle(NSString *root, NSString *name) {
     NSString *path = [root stringByAppendingPathComponent:name];
     Check([NSFileManager.defaultManager createDirectoryAtPath:[path stringByAppendingPathComponent:@"Contents"]
@@ -56,6 +75,7 @@ static NSDictionary *Acknowledgement(NSURL *source) {
 int main(int argc, const char **argv) {
     @autoreleasepool {
         Check(argc == 2 || argc == 3, "fixture arguments");
+        if (argc == 2) CheckStreamFragments();
         NSString *input = @(argv[1]);
         char parent[PATH_MAX];
         Check(realpath(input.stringByDeletingLastPathComponent.fileSystemRepresentation, parent) != NULL, "canonical fixture parent");

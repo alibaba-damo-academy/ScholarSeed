@@ -1,4 +1,4 @@
-import { PREVIEW_UPDATE_SCOPES } from '../updates.ts'
+import { PREVIEW_UPDATE_SCOPES, sameUpdateArtifactIdentity } from '../updates.ts'
 import type { LatestVersionMeta, PreviewUpdatePolicy, PreviewUpdateScope } from '../updates.ts'
 import { isNewerRelease } from './version.ts'
 
@@ -35,10 +35,9 @@ export function previewScope(value: unknown): PreviewUpdateScope {
 /** Exact immutable artifact identity, excluding administrator-authored release notes. */
 export function samePreviewArtifact(left: LatestVersionMeta, right: LatestVersionMeta): boolean {
   return (
-    left.id === right.id &&
+    sameUpdateArtifactIdentity(left, right) &&
     left.version === right.version &&
     left.build_number === right.build_number &&
-    left.sha512 === right.sha512 &&
     left.artifact_kind === right.artifact_kind &&
     left.file_size === right.file_size &&
     left.channel === right.channel &&

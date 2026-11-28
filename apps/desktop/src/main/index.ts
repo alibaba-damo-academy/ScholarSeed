@@ -356,6 +356,7 @@ import {
   LOCAL_LANE_UPDATE_REASON,
   UNSUPPORTED_UPDATE_ARCH,
   UPDATE_HEALTH_CHANNEL,
+  sameUpdateArtifactIdentity,
   updateCandidateKey,
   updateHandoffBlocked,
   updateHandoffAction,
@@ -897,10 +898,10 @@ function currentUpdateSnapshot(): UpdateSnapshot {
 }
 
 // Once native preparation owns a candidate, only its exact receipt can activate.
-const updateChecks = new UpdateChecks(async (isCurrent) => {
+const updateChecks = new UpdateChecks(async (isActive) => {
   const blocked = currentUpdateSnapshot()
   const canObserveHandoff = () =>
-    isCurrent() &&
+    isActive() &&
     currentUpdateSnapshot() === blocked &&
     !completeUpdateLaunch &&
     !macShutdownReady &&
@@ -941,7 +942,7 @@ const updateChecks = new UpdateChecks(async (isCurrent) => {
   }
   const result = await updater.checkForUpdate(pushLog)
   if (
-    isCurrent() &&
+    isActive() &&
     result.previewRevision !== undefined &&
     updater.isCurrentPreviewResult(result, pushLog) &&
     !previewPolicyChanging &&
@@ -978,7 +979,7 @@ const updateChecks = new UpdateChecks(async (isCurrent) => {
         await resetPreviewCandidates(
           result.previewRevision,
           ineligibleOwner ? ineligibleOwner.meta : undefined,
-          isCurrent
+          isActive
         )
       } finally {
         previewPolicyChanging = false
@@ -1021,19 +1022,33 @@ async function resetPreviewCandidates(
   retained?: LatestVersionMeta,
   isCurrent?: () => boolean
 ): Promise<void> {
+  const prepared = windowsPrepared
   await updatePreparation.reset()
   if (isCurrent && !isCurrent()) return
-  if (windowsPrepared) {
-    if (policyRevision !== updater.refreshPreviewPolicyRevision(pushLog)) return
-    const prepared = windowsPrepared
-    await prepared.update.close()
-    if (windowsPrepared === prepared) windowsPrepared = null
-    if (isCurrent && !isCurrent()) return
+  if (prepared) await prepared.update.close()
+  if (windowsPrepared !== prepared) return
+  windowsPrepared = null
+  let discarded = false
+  try {
+    if (
+      (!isCurrent || isCurrent()) &&
+      (!prepared || policyRevision === updater.refreshPreviewPolicyRevision(pushLog))
+    )
+      discarded = updater.discardPreviewPreparation(pushLog, retained, policyRevision)
+  } finally {
+    // Shared cleanup belongs to its policy revision. A closed local receipt can no longer install.
+    const snapshot = currentUpdateSnapshot()
+    const retiredReady =
+      prepared &&
+      snapshot.phase === 'ready' &&
+      snapshot.candidate &&
+      samePreviewArtifact(prepared.candidate, snapshot.candidate)
+    if (discarded || retiredReady) {
+      latestUpdateCandidate = null
+      lastPreparationDeferral = null
+      publishUpdateSnapshot({ phase: 'idle', currentVersion: app.getVersion() })
+    }
   }
-  if (!updater.discardPreviewPreparation(pushLog, retained, policyRevision)) return
-  latestUpdateCandidate = null
-  lastPreparationDeferral = null
-  publishUpdateSnapshot({ phase: 'idle', currentVersion: app.getVersion() })
 }
 
 async function changePreviewPolicy(
@@ -1728,7 +1743,7 @@ const updatePreparation = new UpdatePreparation(
               current.candidate &&
               samePreviewArtifact(current.candidate, retainedCandidate)) ||
               (current.phase !== 'ready' &&
-                !updater.updateCandidateEligible(retainedCandidate, pushLog)))
+                !updater.updateCandidateEligible(retainedCandidate, pushLog, 'observe')))
           )
         }
         const replacement = await updater.prepareMacSuccessor(
@@ -4912,19 +4927,19 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
       }
       const candidate = snapshot.candidate
       if (!candidate) return { ok: false, error: updater.NO_STAGED_UPDATE }
-      const expectedId = candidate.id
+      const expected = { id: candidate.id, sha512: candidate.sha512 }
+      const confirmed = { id: confirmedId, sha512: confirmedSha512 }
       // Only an explicit latest-ready confirmation can follow a native promotion
       // between the renderer's final read and this synchronous restart claim.
       if (
-        !(confirmedId === expectedId && confirmedSha512 === candidate.sha512) &&
-        !(
-          followNativePromotion === true &&
-          process.platform === MACOS_PLATFORM &&
-          typeof confirmedId === 'string' &&
-          typeof confirmedSha512 === 'string' &&
-          snapshot.readyOrigin?.id === confirmedId &&
-          snapshot.readyOrigin.sha512 === confirmedSha512
-        )
+        typeof confirmedId !== 'string' ||
+        typeof confirmedSha512 !== 'string' ||
+        (!sameUpdateArtifactIdentity(confirmed, expected) &&
+          !(
+            followNativePromotion === true &&
+            process.platform === MACOS_PLATFORM &&
+            sameUpdateArtifactIdentity(confirmed, snapshot.readyOrigin)
+          ))
       )
         return { ok: false, error: updater.NO_STAGED_UPDATE }
       if (process.platform === MACOS_PLATFORM) {
@@ -4967,7 +4982,8 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
         if (process.platform === MACOS_PLATFORM)
           maintenance = backendUpdateControl(maintenanceBackend)
         const authorize = async (candidate: LatestVersionMeta): Promise<() => void> => {
-          if (candidate.id !== expectedId) throw new Error('prepared update identity changed')
+          if (!sameUpdateArtifactIdentity(candidate, expected))
+            throw new Error('prepared update identity changed')
           controller.signal.throwIfAborted()
           if (desktopHandoff.isBusy()) controller.abort()
           controller.signal.throwIfAborted()

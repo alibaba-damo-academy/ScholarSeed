@@ -220,6 +220,7 @@ for (const outcome of [
   'admission-without-commit',
   'late-commit',
   'double-commit',
+  'suppressed-refusal',
   'admission-failed-after-commit',
   'commit-write-failed-with-admission-error',
   'cancelled',
@@ -367,6 +368,7 @@ for (const outcome of [
         return () => {
           assert.ok(admitted)
           guardCalls++
+          if (outcome === 'suppressed-refusal') throw new Error('grant refused')
           if (outcome === 'expired' || (outcome === 'renew' && requests === 1))
             throw new ActivationExpired()
         }
@@ -380,6 +382,11 @@ for (const outcome of [
         }
         admitted = true
         try {
+          if (outcome === 'suppressed-refusal') {
+            assert.throws(commit, /grant refused/)
+            commit()
+            return
+          }
           commit()
           if (outcome === 'double-commit') commit()
           if (
@@ -449,6 +456,10 @@ for (const outcome of [
           lateCommit()
         }
         assert.equal(guardCalls, 0)
+      } else if (outcome === 'suppressed-refusal') {
+        await assert.rejects(pending, /suppressed a rejected commit/)
+        assert.ok(logs.some((message) => message.includes('duplicate or late')))
+        assert.equal(guardCalls, 1)
       } else if (outcome === 'cleanup-before-commit' || outcome === 'closed-command-pipe') {
         await assert.rejects(pending, /before commit/)
         assert.equal(guardCalls, 0)

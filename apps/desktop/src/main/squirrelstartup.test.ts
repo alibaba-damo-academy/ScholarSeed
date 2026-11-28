@@ -183,14 +183,14 @@ const evidence = {
 
 // Only the fixture inode's owner is modeled. File contents, stable stat observations,
 // plist conversion, directory captures and process inventory use the ordinary OS calls.
-function modelRootOwnedFile(t: TestContext, path: string): () => void {
+function modelFileOwner(t: TestContext, path: string, uid = 0): () => void {
   const inode = lstatSync(path, { bigint: true })
   const mocks = (['fstatSync', 'lstatSync'] as const).map((name) => {
     const original = fs[name]
     return t.mock.method(fs, name, (...args: unknown[]) => {
       const stat = Reflect.apply(original, fs, args)
       if (stat && BigInt(stat.dev) === inode.dev && BigInt(stat.ino) === inode.ino)
-        stat.uid = typeof stat.uid === 'bigint' ? 0n : 0
+        stat.uid = typeof stat.uid === 'bigint' ? BigInt(uid) : uid
       return stat
     })
   })
@@ -642,7 +642,7 @@ test(
         assert.equal(recheck, undefined)
         if (process.getuid!() === 0)
           t.mock.method(process as { getuid(): number }, 'getuid', () => 501)
-        const restoreOwner = modelRootOwnedFile(t, readyAck)
+        const restoreOwner = modelFileOwner(t, readyAck)
         try {
           assert.equal(
             (await bindSquirrelRequest(directory, bundle, target, current, directory)).prepared,
@@ -663,6 +663,10 @@ test(
           live = new Error('helper query unavailable')
           assert.equal(currentProof(), undefined)
           await rename(state, state + '.prior')
+          assert.equal(currentProof(), undefined)
+          live = 'invalid'
+          assert.equal(currentProof(), false)
+          live = true
           await copyFile(state + '.prior', state)
           assert.equal(currentProof(), false)
           live = true
@@ -687,7 +691,7 @@ test(
         await writeFile(ack, receipt(bound))
         if (process.getuid!() === 0)
           t.mock.method(process as { getuid(): number }, 'getuid', () => 501)
-        const restoreOwner = modelRootOwnedFile(t, ack)
+        const restoreOwner = modelFileOwner(t, ack)
         let proof: SquirrelPrivilegedPreparation | undefined
         const bind = () =>
           bindSquirrelRequest(directory, bundle, target, next, directory, undefined, {
@@ -839,6 +843,18 @@ test(
       target: { ...native.target, contents: captureDirectory(join(application, 'Contents')).item },
     }
     const read = () => readSquirrelFailure(request.updateBundleURL, application, native)
+    const foreignUid = process.getuid!() + 1
+    const restoreContentsOwner = modelFileOwner(t, join(source, 'Contents'), foreignUid)
+    try {
+      const foreignSource = {
+        ...scoped.source,
+        contents: { ...scoped.source.contents, uid: foreignUid },
+      }
+      await writeFile(ackPath, JSON.stringify({ ...scoped, source: foreignSource }))
+      assert.equal(await read(), false)
+    } finally {
+      restoreContentsOwner()
+    }
     for (const malformed of [
       { ...scoped, extra: true },
       { ...scoped, schema: 3 },
@@ -938,7 +954,7 @@ test(
               ? `${process.getuid!()} ${process.execPath}\n${activeHelper}`
               : Reflect.apply(originalRun, childProcess, [file, ...args])
         )
-        const restoreOwner = modelRootOwnedFile(t, ackPath)
+        const restoreOwner = modelFileOwner(t, ackPath)
         try {
           for (const entry of [sameSession, reopened]) {
             const outcome = await recover(entry)

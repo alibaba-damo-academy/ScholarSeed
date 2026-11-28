@@ -101,6 +101,7 @@ static NSDictionary *SSCapture(NSURL *url, int *parentFD, NSDictionary *expected
     return capture;
 }
 BOOL SSReadinessFileHasNoACL(int fd) {
+    errno = 0;
     acl_t acl = acl_get_fd_np(fd, ACL_TYPE_EXTENDED);
     if (!acl) return errno == ENOENT;
     acl_free(acl);
@@ -128,10 +129,15 @@ static int SSConfigureReceiptACL(acl_t acl, filesec_t security) {
 }
 // Suppress ACL inheritance at inode creation. Clearing an ACL after open would
 // leave a window for a writer to acquire a descriptor that survives chmod.
-static int SSOpenNext(int directory, NSString *parent, BOOL protected) {
+static int SSOpenNext(int directory, BOOL protected) {
     int flags = O_WRONLY | O_CREAT | O_EXCL | O_EXLOCK | O_NONBLOCK | O_CLOEXEC;
     if (!protected) return openat(directory, SSNextAckName, flags | O_NOFOLLOW, 0600);
-    NSString *path = [parent stringByAppendingPathComponent:@(SSNextAckName)];
+    // openx_np takes a path. Address the locked directory by its volume and
+    // object ID so a rename of the source parent cannot redirect creation.
+    struct stat parent;
+    if (fstat(directory, &parent) != 0) return -1;
+    NSString *path = [NSString stringWithFormat:@"/.vol/%u/%llu/%s",
+        (unsigned)parent.st_dev, (unsigned long long)parent.st_ino, SSNextAckName];
     errno = 0;
     acl_t acl = acl_init(0);
     if (!acl) { if (!errno) errno = ENOMEM; return -1; }
@@ -218,6 +224,8 @@ static BOOL SSRemove(NSURL *source, NSDictionary *nextBinding, NSError **error) 
     if (record[@"ownerFailure"] && (!nextBinding || [nextBinding isEqual:record[@"binding"]])) {
         close(directory); return SSFail(error, ECANCELED);
     }
+    // Legacy helpers remove the schema 1 notification after termination; their
+    // private journal retains the failure. Schema 2 pins the missing-copy fence here too.
     if (cancelled && ((!nextBinding && scoped) || [nextBinding isEqual:record[@"binding"]])) {
         close(directory); return SSFail(error, ECANCELED);
     }
@@ -333,7 +341,7 @@ static BOOL SSPublishBound(NSURL *source, NSURL *target, NSDictionary *binding, 
     NSData *data = [NSPropertyListSerialization dataWithPropertyList:record format:NSPropertyListBinaryFormat_v1_0 options:0 error:error];
     if (!data || data.length > SSMaximumAckBytes) { close(directory); return SSFail(error, EFBIG); }
     if (!SSRemoveNext(directory)) { int saved = errno; close(directory); return SSFail(error, saved); }
-    int fd = SSOpenNext(directory, [src[@"path"] stringByDeletingLastPathComponent], geteuid() == 0 || ownerFailure);
+    int fd = SSOpenNext(directory, geteuid() == 0 || ownerFailure);
     if (fd < 0) { int saved = errno; close(directory); return SSFail(error, saved); }
     const uint8_t *bytes = data.bytes; NSUInteger left = data.length;
     while (left) {
@@ -349,15 +357,29 @@ static BOOL SSPublishBound(NSURL *source, NSURL *target, NSDictionary *binding, 
     // The named next inode is still exclusively held here, including against legacy writers.
     NSError *fenceError = nil;
     if (ok && !SSCanPublish(directory, record, previousDigest, &fenceError)) { ok = NO; saved = (int)fenceError.code ?: EIO; }
+    BOOL published = NO;
     if (ok) {
         struct stat held, named;
-        ok = fstat(fd, &held) == 0 && fstatat(directory, SSNextAckName, &named, AT_SYMLINK_NOFOLLOW) == 0 &&
-            [SSIdentity(held) isEqual:SSIdentity(named)] && renameat(directory, SSNextAckName, directory, SSAckName) == 0 &&
-            fstatat(directory, SSAckName, &named, AT_SYMLINK_NOFOLLOW) == 0 && [SSIdentity(held) isEqual:SSIdentity(named)] && fsync(directory) == 0;
-        saved = ok ? 0 : errno ?: ESTALE;
+        saved = 0;
+        if (fstat(fd, &held) != 0 || fstatat(directory, SSNextAckName, &named, AT_SYMLINK_NOFOLLOW) != 0) saved = errno;
+        else if (![SSIdentity(held) isEqual:SSIdentity(named)]) saved = ESTALE;
+        else if (renameat(directory, SSNextAckName, directory, SSAckName) != 0) saved = errno;
+        else {
+            published = YES;
+            if (fstatat(directory, SSAckName, &named, AT_SYMLINK_NOFOLLOW) != 0) saved = errno;
+            else if (![SSIdentity(held) isEqual:SSIdentity(named)]) saved = ESTALE;
+            else if (fsync(directory) != 0) saved = errno;
+            if (saved) NSLog(@"[shipit-readiness] event=published-receipt-unconfirmed errno=%d", saved);
+        }
+        ok = !saved;
     }
-    if (!ok) SSDiscardHeldNext(directory, fd);
+    if (!ok && !published) SSDiscardHeldNext(directory, fd);
     close(fd); close(directory);
+    if (!ok && published) {
+        if (error) *error = [NSError errorWithDomain:NSPOSIXErrorDomain code:saved ?: EIO
+            userInfo:@{NSLocalizedFailureReasonErrorKey:@"The renamed readiness receipt could not be confirmed."}];
+        return NO;
+    }
     return ok ? YES : SSFail(error, saved ?: EIO);
 }
 BOOL SSReadinessPublishBound(NSURL *source, NSURL *target, NSDictionary *binding, BOOL success, NSInteger code, NSError **error) {

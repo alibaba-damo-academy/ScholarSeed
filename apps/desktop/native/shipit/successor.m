@@ -17,6 +17,7 @@
 @end
 
 static const NSUInteger SSGrantRequestLimit = 64 * 1024;
+static const char *SSGrantDraft = ".scholarseed-grant-next";
 
 static BOOL SSGrantFileUnchanged(int directory, const char *name, const struct stat *original) {
   struct stat current;
@@ -27,14 +28,34 @@ static BOOL SSGrantFileUnchanged(int directory, const char *name, const struct s
     original->st_mtimespec.tv_sec == current.st_mtimespec.tv_sec && original->st_mtimespec.tv_nsec == current.st_mtimespec.tv_nsec;
 }
 
+// A crashed coordinator can leave only this one draft. Reclaim it while holding
+// its inode lock and the same coordination claim used for publication.
+static BOOL SSRemoveGrantDraft(int directory, NSError **error) {
+  struct stat named;
+  if (fstatat(directory, SSGrantDraft, &named, AT_SYMLINK_NOFOLLOW) != 0) return errno == ENOENT || SSObservationFail(error, errno);
+  if (!S_ISREG(named.st_mode)) return SSObservationFail(error, ESTALE);
+  int fd = openat(directory, SSGrantDraft, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_EXLOCK | O_CLOEXEC);
+  if (fd < 0) return errno == ENOENT || SSObservationFail(error, errno);
+  struct stat held;
+  int code = 0;
+  if (fstat(fd, &held) != 0) code = errno;
+  else if (!S_ISREG(held.st_mode) || held.st_dev != named.st_dev || held.st_ino != named.st_ino ||
+      held.st_uid != geteuid() || held.st_nlink != 1 ||
+      (held.st_mode & (S_IWGRP | S_IWOTH)) || held.st_size < 0 || held.st_size > (off_t)SSGrantRequestLimit ||
+      !SSGrantFileUnchanged(directory, SSGrantDraft, &held)) code = ESTALE;
+  else if (unlinkat(directory, SSGrantDraft, 0) != 0) code = errno;
+  if (close(fd) != 0 && !code) code = errno;
+  return !code || SSObservationFail(error, code);
+}
+
 // The coordinator serializes Squirrel writers for this slot. Stage and flush all
 // bytes before calling Desktop, so admission only authorizes the final rename.
-static BOOL SSPublishGrant(NSURL *url, NSDictionary *expected, NSData *bytes, BOOL (^admit)(void), NSError **error) {
+static BOOL SSPublishGrant(NSURL *url, NSDictionary *expected, NSData *bytes, BOOL (^admit)(NSError **), NSError **error) {
+  if (bytes.length > SSGrantRequestLimit) return SSObservationFail(error, EFBIG);
   NSString *name = url.lastPathComponent;
   int directory = SSObservationOpenDirectory(url.URLByDeletingLastPathComponent.path);
   if (directory < 0) return SSObservationFail(error, errno);
   int source = -1, draft = -1;
-  NSString *temporary = [@".scholarseed-grant-" stringByAppendingString:NSUUID.UUID.UUIDString];
   BOOL published = NO;
   struct stat original, staged;
   @try {
@@ -44,7 +65,8 @@ static BOOL SSPublishGrant(NSURL *url, NSDictionary *expected, NSData *bytes, BO
     if (!observed) return NO;
     if (![expected isEqual:[NSJSONSerialization JSONObjectWithData:observed[@"data"] options:0 error:error]] ||
         !SSGrantFileUnchanged(directory, name.fileSystemRepresentation, &original)) return SSObservationFail(error, ESTALE);
-    draft = openat(directory, temporary.fileSystemRepresentation, O_CREAT | O_EXCL | O_NOFOLLOW | O_WRONLY | O_CLOEXEC, 0600);
+    if (!SSRemoveGrantDraft(directory, error)) return NO;
+    draft = openat(directory, SSGrantDraft, O_CREAT | O_EXCL | O_EXLOCK | O_NONBLOCK | O_NOFOLLOW | O_WRONLY | O_CLOEXEC, 0600);
     if (draft < 0) return SSObservationFail(error, errno);
     for (NSUInteger offset = 0; offset < bytes.length;) {
       ssize_t count = write(draft, (const unsigned char *)bytes.bytes + offset, bytes.length - offset);
@@ -56,19 +78,23 @@ static BOOL SSPublishGrant(NSURL *url, NSDictionary *expected, NSData *bytes, BO
     if (fcopyfile(source, draft, NULL, COPYFILE_SECURITY) != 0 || fsync(draft) != 0 || fstat(draft, &staged) != 0)
       return SSObservationFail(error, errno);
     if (!SSGrantFileUnchanged(directory, name.fileSystemRepresentation, &original) ||
-        !SSGrantFileUnchanged(directory, temporary.fileSystemRepresentation, &staged)) return SSObservationFail(error, ESTALE);
-    if (!admit()) return SSObservationFail(error, ECANCELED);
+        !SSGrantFileUnchanged(directory, SSGrantDraft, &staged)) return SSObservationFail(error, ESTALE);
+    NSError *admissionError = nil;
+    if (!admit(&admissionError)) {
+      if (error) *error = admissionError ?: [NSError errorWithDomain:NSPOSIXErrorDomain code:ECANCELED userInfo:nil];
+      return NO;
+    }
     if (!SSGrantFileUnchanged(directory, name.fileSystemRepresentation, &original) ||
-        !SSGrantFileUnchanged(directory, temporary.fileSystemRepresentation, &staged)) return SSObservationFail(error, ESTALE);
-    if (renameat(directory, temporary.fileSystemRepresentation, directory, name.fileSystemRepresentation) != 0)
+        !SSGrantFileUnchanged(directory, SSGrantDraft, &staged)) return SSObservationFail(error, ESTALE);
+    if (renameat(directory, SSGrantDraft, directory, name.fileSystemRepresentation) != 0)
       return SSObservationFail(error, errno);
     published = YES;
     if (fsync(directory) != 0) NSLog(@"[squirrel-grant] directory flush after committed grant failed: %d", errno);
     return YES;
   } @finally {
     if (draft >= 0) {
-      if (!published && fstat(draft, &staged) == 0 && SSGrantFileUnchanged(directory, temporary.fileSystemRepresentation, &staged))
-        unlinkat(directory, temporary.fileSystemRepresentation, 0);
+      if (!published && fstat(draft, &staged) == 0 && SSGrantFileUnchanged(directory, SSGrantDraft, &staged))
+        unlinkat(directory, SSGrantDraft, 0);
       close(draft);
     }
     if (source >= 0) close(source);
@@ -104,10 +130,11 @@ static BOOL SSCommitGrant(SQRLUpdater *updater, NSDictionary *binding, BOOL (^ad
       failure = [NSError errorWithDomain:NSPOSIXErrorDomain code:ESTALE userInfo:nil];
       return;
     }
-    written = SSPublishGrant(url, expected, bytes, ^BOOL {
-      return updater.scholarseedRequest == prepared &&
-        SSReadinessReadBound(prepared.updateBundleURL, prepared.targetBundleURL, binding, &failure) == SSReadinessReady &&
-        admit();
+    written = SSPublishGrant(url, expected, bytes, ^BOOL(NSError **readinessError) {
+      if (updater.scholarseedRequest != prepared) return SSObservationFail(readinessError, ESTALE);
+      if (SSReadinessReadBound(prepared.updateBundleURL, prepared.targetBundleURL, binding, readinessError) != SSReadinessReady)
+        return *readinessError ? NO : SSObservationFail(readinessError, ESTALE);
+      return admit();
     }, &failure);
   }];
   if (!written && error && failure) *error = failure;

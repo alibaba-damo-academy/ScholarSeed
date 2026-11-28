@@ -156,6 +156,11 @@ static bool persistent_identity_contract(void) {
     fprintf(stderr, "persistent identity [valid identity]: expected canonical spelling\n");
     failures++;
   }
+  if (SSPersistentVolumeError(0) != EIO ||
+      SSPersistentIdentity(fd, &info, identity, sizeof(expected) - 1, NULL) != EOVERFLOW) {
+    fprintf(stderr, "persistent identity: missing errno or insufficient capacity was not reported\n");
+    failures++;
+  }
 
   const char *native = "ERR_LEASE_NATIVE", *unsupported = "ERR_LEASE_UNSUPPORTED";
   const struct { const char *name; int error; const char *code; uint32_t system; } uuid_failures[] = {
@@ -194,7 +199,7 @@ static bool persistent_identity_contract(void) {
   failures += identity_rejection("volume query no data error", fd, &info, native, ENODATA, EINVAL);
   fixture.capability_error = 0;
   fixture.capabilities.length = sizeof(uint32_t);
-  failures += identity_rejection("omitted volume report", fd, &info, native, 0, EINVAL);
+  failures += identity_rejection("omitted volume report", fd, &info, native, ENODATA, EINVAL);
   fixture.capabilities.length++;
   failures += identity_rejection("truncated volume report", fd, &info, native, EIO, EINVAL);
   fixture.capabilities.length = sizeof(fixture.capabilities);
@@ -229,6 +234,26 @@ static bool persistent_identity_contract(void) {
     failures += identity_rejection(malformed[i].name, fd, &info, native, EINVAL, 0);
   }
   volume_fixture = NULL;
+  struct statfs mount;
+  if (fstat(fd, &info) || fstatfs(fd, &mount)) {
+    perror("persistent identity smoke: inspect volume");
+    failures++;
+  } else if (!strcmp(mount.f_fstypename, "apfs")) {
+    if (!persistent_file_identity(fd, &info, identity, &error) ||
+        strncmp(identity, SS_PERSISTENT_IDENTITY_PREFIX, sizeof(SS_PERSISTENT_IDENTITY_PREFIX) - 1)) {
+      fprintf(stderr, "persistent identity smoke: no APFS directory identity\n");
+      failures++;
+    }
+    const attrgroup_t fields[] = {ATTR_CMN_FILEID, ATTR_CMN_CRTIME};
+    for (size_t i = 0; i < sizeof(fields) / sizeof(fields[0]); i++) {
+      bool absent = false;
+      int code = check_volume_identity_attributes(fd, fields[i], &absent);
+      if (code || absent) {
+        fprintf(stderr, "persistent identity smoke: APFS common attribute 0x%x unavailable (%d)\n", fields[i], code);
+        failures++;
+      }
+    }
+  }
   if (close(fd)) { perror("persistent identity cleanup: close"); return false; }
   printf("persistent identity contract: %u failed\n", failures);
   return failures == 0;

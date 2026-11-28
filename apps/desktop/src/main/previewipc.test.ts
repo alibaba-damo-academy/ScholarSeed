@@ -12,7 +12,7 @@ import type {
   UpdateSnapshot,
 } from '../updates.ts'
 import type { PreviewPolicyChange } from './updater.ts'
-import { previewAllows, previewScope } from './preview.ts'
+import { previewAllows, previewScope, samePreviewArtifact } from './preview.ts'
 import { UpdatePreparation } from './preparation.ts'
 import { UpdateChecks } from './checks.ts'
 import { decideUpdateRecovery } from './recovery.ts'
@@ -77,6 +77,7 @@ function harness(preview = true) {
     updateHandoffBlocked,
     updateHandoffAction,
     previewScope,
+    samePreviewArtifact,
     updatePreparation: preparation,
     ipcMain: {
       handle: (channel: string, handler: Parameters<IpcMain['handle']>[1]) =>
@@ -253,6 +254,40 @@ for (const boundary of ['reset', 'close'] as const) {
     assert.equal(checks.isCurrent(await old), false)
     assert.equal(h.snapshot().candidate, h.target)
     assert.equal(h.events.includes('discard'), false)
+  })
+}
+
+for (const replaced of [false, true]) {
+  test(`a peer policy write during reset releases only the original Windows receipt, replaced=${replaced}`, async () => {
+    const h = harness()
+    const ready = { phase: 'ready' as const, currentVersion: '0.2.0', candidate: h.target }
+    const original = {
+      candidate: h.target,
+      update: {
+        close: async () => {
+          h.events.push('close-original')
+        },
+      },
+    }
+    const replacement = {
+      candidate: candidate('0.4.0'),
+      update: { close: () => assert.fail('closed the new receipt') },
+    }
+    Object.assign(h.context, { windowsPrepared: original })
+    h.context.publishUpdateSnapshot(ready)
+    h.preparation.reset = async () => {
+      h.context.updater.writePreviewUpdatePolicy({ scope: 'current-version' }, () => {})
+      if (replaced) {
+        Object.assign(h.context, { windowsPrepared: replacement })
+        h.context.publishUpdateSnapshot({ ...ready, candidate: replacement.candidate })
+      }
+    }
+    await runInNewContext('resetPreviewCandidates(0)', h.context)
+    assert.ok(h.events.includes('close-original'))
+    assert.equal(h.events.includes('discard'), false)
+    assert.equal(h.context.windowsPrepared, replaced ? replacement : null)
+    assert.equal(h.snapshot().phase, replaced ? 'ready' : 'idle')
+    assert.equal(h.snapshot().candidate, replaced ? replacement.candidate : undefined)
   })
 }
 

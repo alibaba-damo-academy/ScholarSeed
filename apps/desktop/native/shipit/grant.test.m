@@ -128,6 +128,7 @@ static void CheckSlots(NSString *root, SQRLShipItRequest *request) {
   assert([[request writeUsingURL:[RACSignal return:primaryState]] waitUntilCompleted:NULL]);
   [primary setValue:request forKey:@"scholarseedRequest"];
   SSRememberPrimaryUpdater(primary);
+  // Registering the standby must leave the original primary able to reach admission.
   SSRememberPrimaryUpdater(next);
   __block NSUInteger admissions = 0;
   BOOL (^accept)(void) = ^BOOL{ admissions++; return YES; };
@@ -136,7 +137,17 @@ static void CheckSlots(NSString *root, SQRLShipItRequest *request) {
   stale[@"requestId"] = [@"f" stringByPaddingToLength:64 withString:@"f" startingAtIndex:0];
   assert(chmod(primaryState.fileSystemRepresentation, 0640) == 0);
   assert(![SQRLUpdater ss_commitPrimary:stale admit:accept error:NULL] && admissions == 0);
-  assert(![SQRLUpdater ss_commitPrimary:request.binding admit:refuse error:NULL] && admissions == 1);
+  NSURL *draft = [primaryState.URLByDeletingLastPathComponent URLByAppendingPathComponent:@".scholarseed-grant-next"];
+  int active = open(draft.fileSystemRepresentation, O_CREAT | O_EXCL | O_WRONLY | O_EXLOCK, 0600);
+  assert(active >= 0);
+  NSError *grantError = nil;
+  assert(![SQRLUpdater ss_commitPrimary:request.binding admit:accept error:&grantError] && admissions == 0 && grantError.code == EWOULDBLOCK);
+  assert(close(active) == 0);
+  assert(![SQRLUpdater ss_commitPrimary:request.binding admit:refuse error:&grantError] && admissions == 1 && grantError.code == ECANCELED);
+  assert(![NSFileManager.defaultManager fileExistsAtPath:draft.path] && ![NSFileManager.defaultManager fileExistsAtPath:nextState.path]);
+  assert(SSReadinessPublishBound(request.updateBundleURL, request.targetBundleURL, request.binding, NO, EIO, NULL));
+  assert(![SQRLUpdater ss_commitPrimary:request.binding admit:accept error:&grantError] && admissions == 1 && grantError.code == EIO);
+  assert(SSReadinessPublishBound(request.updateBundleURL, request.targetBundleURL, request.binding, YES, 0, NULL));
   assert(![[[SQRLShipItRequest readUsingURL:[RACSignal return:primaryState]] first] installationAuthorized]);
   // A replacement recorded during admission must remain selected and ungranted.
   NSData *originalRequest = [NSData dataWithContentsOfURL:primaryState];

@@ -4,6 +4,7 @@ import { I18nextProvider } from 'react-i18next'
 import { createLocalization } from '../../../localization/engine'
 import { resources } from '../../../localization/resources'
 import {
+  sameUpdateArtifactIdentity,
   updateCandidateKey,
   type StartUpdateResult,
   type UpdateInstallConfirmation,
@@ -70,7 +71,16 @@ Object.assign(window, {
       publish({ ...snapshot, phase: 'downloading', percent: 40, errorFallback: undefined })
       return { ok: true }
     },
-    installUpdate: async ({ id }: UpdateInstallConfirmation) => {
+    installUpdate: async (confirmation: UpdateInstallConfirmation) => {
+      if (
+        !sameUpdateArtifactIdentity(confirmation, snapshot.candidate) &&
+        !(
+          confirmation.followNativePromotion &&
+          sameUpdateArtifactIdentity(confirmation, snapshot.readyOrigin)
+        )
+      )
+        throw new Error('Install confirmation does not match the prepared artifact')
+      const { id } = confirmation
       recordAction(`install:${id}`)
       publish({ ...snapshot, phase: 'installing', errorFallback: undefined })
       return { ok: true }

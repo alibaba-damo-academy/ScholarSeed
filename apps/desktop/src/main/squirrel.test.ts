@@ -31,6 +31,7 @@ import {
   capturePreparedDirectory,
   squirrelCaptureMatches,
   SquirrelInstallation,
+  SquirrelPreparationProbeRetry,
   SquirrelSourceVerificationRetry,
   discardOnTerminalSquirrelFailure,
   readSquirrelHandoff,
@@ -465,6 +466,12 @@ test('an interactive standby requires its own live root witness before promotion
   assert.equal(successor.matches(archive, candidate), true)
   const mutate = (operation: (write: (value: SquirrelHandoff) => void) => void) =>
     operation((value) => writeJson(record, value))
+  live = undefined
+  assert.throws(
+    () => successor.promoteTo(record, mutate, original, () => assert.fail()),
+    SquirrelPreparationProbeRetry
+  )
+  assert.deepEqual(readSquirrelHandoff(record), original)
   live = false
   assert.throws(() => successor.promoteTo(record, mutate, original, () => {}), /changed/)
   assert.deepEqual(readSquirrelHandoff(record), original)

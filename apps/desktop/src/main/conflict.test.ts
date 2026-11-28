@@ -248,6 +248,41 @@ function diskHarness(t: test.TestContext) {
   return { root, context, locked: () => locked }
 }
 
+test('handoff selection observes legacy denials without taking the rejection writer', (t) => {
+  const { root, context } = diskHarness(t)
+  const path = join(root, 'rejected.json')
+  writeJson(path, { id: candidate.id, revision: randomUUID() })
+  const writer = context.desktopDirectoryWriter
+  Object.assign(context, {
+    previewCandidateAllowed: () => true,
+    desktopDirectoryWriter: () => assert.fail('rejection writer acquired under the handoff lock'),
+  })
+  const eligible = runInNewContext(
+    functions(['updateCandidateEligible']) + '\nupdateCandidateEligible',
+    context
+  )
+  assert.equal(
+    eligible(candidate, () => {}, 'observe'),
+    false
+  )
+  assert.equal(
+    eligible({ ...candidate, id: 'next' }, () => {}, 'observe'),
+    true
+  )
+  assert.equal(existsSync(rejections.historyPath(path)), false)
+  context.desktopDirectoryWriter = writer
+  assert.throws(
+    () =>
+      context.exports.commitInstallableCandidate(
+        candidate,
+        () => assert.fail(),
+        () => {}
+      ),
+    ActivationCandidateChanged
+  )
+  assert.equal(existsSync(rejections.historyPath(path)), true)
+})
+
 test('final installation holds the shared rejection lock through the native command', async (t) => {
   const { root, context, locked } = diskHarness(t)
   const { commitInstallableCandidate, discardRejectedUpdate } = context.exports

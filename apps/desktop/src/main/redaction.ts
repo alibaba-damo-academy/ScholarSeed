@@ -27,6 +27,8 @@ export function redactDiagnosticError(error: unknown): unknown {
       if (typeof field === 'string') result[key] = text(field)
       else if (typeof field === 'number' && Number.isFinite(field)) result[key] = field
     }
+    if (Number.isSafeInteger(value.identitySystemCode))
+      result.identitySystemCode = value.identitySystemCode
     // Preserve inner native failures before spending the remaining budget on stacks.
     if (depth < DIAGNOSTIC_CAUSE_DEPTH) {
       if (value.cause !== undefined) result.cause = capture(value.cause, depth + 1)

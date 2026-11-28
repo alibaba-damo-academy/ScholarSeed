@@ -84,6 +84,24 @@ test('successor rejects feed headers and releases a failed native disposal only 
   assert.throws(() => updater.commit(slotBinding, () => {}), /unavailable/)
 })
 
+test('a failed native grant cannot reopen a successor disposed during admission', () => {
+  let preparations = 0
+  const bridge = {
+    prepareSuccessor: () => ++preparations,
+    commitSuccessor(_handle: number, _binding: string, admit: () => void) {
+      admit()
+      throw new Error('grant refused')
+    },
+    disposeSuccessor() {},
+  }
+  const port = new SuccessorUpdater(bridge, false)
+  port.setFeedURL({ url: 'local' })
+  port.checkForUpdates()
+  assert.throws(() => port.commit(slotBinding, () => port.dispose()), /grant refused/)
+  assert.throws(() => port.checkForUpdates(), /unavailable/)
+  assert.equal(preparations, 1)
+})
+
 test('successor consumes only a successful install and keeps its handle for disposal', () => {
   const installations: number[] = []
   const disposed: number[] = []
@@ -177,6 +195,8 @@ test('a successor only replaces the selected slot after its native receipt and a
     'interactive-successor',
     'interactive-proof-lost',
     'interactive-delayed',
+    'interactive-recheck-delayed',
+    'interactive-promotion-delayed',
     'interactive-exhausted',
     'zip-verification-failed',
     'zip-clicked',
@@ -251,6 +271,7 @@ test('a successor only replaces the selected slot after its native receipt and a
       previous
     const events: string[] = []
     let probeAttempts = 0
+    let promotionChecks = 0
     const controller = new AbortController()
     const active = {
       detach() {
@@ -320,13 +341,18 @@ test('a successor only replaces the selected slot after its native receipt and a
           throw new Error('refused')
         if (outcome === 'clicked' || outcome === 'zip-clicked') controller.abort()
       },
-      preparationProof: () => outcome !== 'interactive-proof-lost',
+      preparationProof: () => {
+        if (outcome === 'interactive-recheck-delayed' && ++promotionChecks === 1) return undefined
+        return outcome !== 'interactive-proof-lost'
+      },
       preparedCandidate: () =>
         interactive || outcome === 'missing-copy' ? undefined : { device: 1 },
       promoteTo(path: string, _mutation: unknown, prior: unknown, guard: Function) {
         assert.equal(path, '/canonical')
         assert.equal(previous, prior)
         if (outcome === 'changed-on-disk') throw new Error('different request')
+        if (outcome === 'interactive-promotion-delayed' && ++promotionChecks === 1)
+          throw new SquirrelPreparationProbeRetry('temporarily unavailable')
         guard()
         canonical = { ...previous, candidate: next.meta.id, alternate: !alternate }
         if (outcome === 'publication-uncertain') throw new Error('unconfirmed after write')
@@ -350,6 +376,12 @@ test('a successor only replaces the selected slot after its native receipt and a
         to.buildNumber > from.buildNumber,
       app: { getVersion: () => '1' },
       isUpdateRejected: (meta: unknown) => ownerRejected && meta === current.meta,
+      rejectedUpdatePath: () => join(cache, 'rejected.json'),
+      rejections: {
+        load: () => ({ state: ownerRejected }),
+        rejectedRevision: (rejected: boolean, meta: unknown) =>
+          rejected && meta === current.meta ? 'revision' : undefined,
+      },
       previewCandidateAllowed: (meta: unknown) => meta === next.meta || !readmitted,
       previewCandidateValidated: (meta: unknown) => meta === next.meta,
       squirrelHandoffPath: () => '/canonical',
@@ -478,6 +510,8 @@ test('a successor only replaces the selected slot after its native receipt and a
       assert.equal(events.filter((event) => event === 'native checked').length, 1)
       assert.equal(events.filter((event) => event === 'disposed standby').length, selected ? 0 : 1)
       if (outcome === 'interactive-delayed') assert.equal(probeAttempts, 2)
+      if (outcome === 'interactive-recheck-delayed' || outcome === 'interactive-promotion-delayed')
+        assert.equal(promotionChecks, 2)
       if (outcome === 'interactive-exhausted') assert.equal(probeAttempts, 3)
     }
     assert.equal(events.includes('verified standby ZIP'), zip)
@@ -562,6 +596,13 @@ test('interactive successor refuses background work, unconfirmed withdrawal, unv
           ...(reason === 'no-probe' ? {} : { privilegedPreparation() {} }),
         },
         isUpdateRejected: (meta: unknown) => meta === current && reason !== 'not-withdrawn',
+        rejectedUpdatePath: () => '/rejected.json',
+        readRecord() {},
+        rejections: {
+          load: () => ({ state: {} }),
+          rejectedRevision: (_state: unknown, meta: unknown) =>
+            meta === current && reason !== 'not-withdrawn' ? 'revision' : undefined,
+        },
         previewCandidateValidated: (meta: unknown) => meta === next && reason !== 'unvalidated',
         previewCandidateAllowed: () => true,
         stageUpdate: () => assert.fail('no authority to stage the successor'),

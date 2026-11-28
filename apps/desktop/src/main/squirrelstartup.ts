@@ -17,6 +17,7 @@ import { isDeepStrictEqual, promisify } from 'node:util'
 import { setTimeout as delay } from 'node:timers/promises'
 import {
   captureDirectory,
+  capturePreparedDirectory,
   observeSquirrelPreparedCopy,
   squirrelCaptureMatches,
   sameSquirrelBinding,
@@ -40,11 +41,28 @@ const NATIVE_SETTLE_TIMEOUT_MS = 5000
 const NATIVE_SETTLE_INTERVAL_MS = 100
 const PROBE_TIMEOUT_MS = 2000
 const LOCKED_PROCESS_PROBE_TIMEOUT_MS = 250
+const RETRYABLE_OBSERVATION_CODES = new Set([
+  'EACCES',
+  'EAGAIN',
+  'EBUSY',
+  'EINTR',
+  'EIO',
+  'EMFILE',
+  'ENFILE',
+  'ENOENT',
+  'EPERM',
+  'ESTALE',
+  'ETIMEDOUT',
+])
 const PROBE_MAX_BYTES = 1024 * 1024
 const SHIPIT_NAME = 'ShipIt'
 const SHIPIT_EXECUTABLE = ['Contents', 'Frameworks', 'Squirrel.framework', 'Resources', SHIPIT_NAME]
 const SHIPIT_STATE = 'ShipItState.plist'
 const PREPARATION_DIRECTORY = 'CandidatePreparation'
+
+export function retryableSquirrelObservation(error: unknown): boolean {
+  return RETRYABLE_OBSERVATION_CODES.has((error as NodeJS.ErrnoException | null)?.code ?? '')
+}
 
 export function squirrelNativeRequestAbsent(
   cache: string,
@@ -912,8 +930,10 @@ export async function bindSquirrelRequest(
             )
               return false
             return live
-          } catch {
-            return false
+          } catch (error) {
+            // A failed read does not invalidate the pinned records. A negative helper
+            // verdict or an observed structural/identity violation remains definitive.
+            return live !== false && retryableSquirrelObservation(error) ? undefined : false
           }
         })
       }
@@ -998,18 +1018,8 @@ async function readFailure(
     const parent = realpathSync(dirname(path))
     const sourcePath = join(parent, basename(path))
     const targetPath = realpathSync(application)
-    const identity = (value: string) => {
-      const info = lstatSync(value)
-      if (!info.isDirectory()) throw new Error('Invalid native acknowledgement identity')
-      return { dev: info.dev, ino: info.ino, uid: info.uid }
-    }
-    const capture = (value: string) => ({
-      path: value,
-      parent: identity(dirname(value)),
-      item: identity(value),
-    })
-    const expectedSource = capture(sourcePath)
-    const expectedTarget = capture(targetPath)
+    const expectedSource = captureDirectory(sourcePath)
+    const expectedTarget = captureDirectory(targetPath)
     const parentInfo = lstatSync(parent)
     if (
       (parentInfo.mode & UNSAFE_WRITE_MODE) !== 0 ||
@@ -1067,7 +1077,7 @@ async function readFailure(
     // Missing-copy cancellations bind both Contents directories. Retain that exact
     // scope for the synchronous handoff recheck after the async plist inspection.
     const captureWithContents = (path: string) => {
-      const scope = { ...capture(path), contents: identity(join(path, 'Contents')) }
+      const scope = capturePreparedDirectory(path)
       for (const part of [scope.parent, scope.item, scope.contents]) {
         if (!Object.values(part).every(Number.isSafeInteger))
           throw new Error('Unrepresentable native cancellation identity')
@@ -1098,8 +1108,8 @@ async function readFailure(
         : matches(record.target, expectedTarget)) &&
       matches(record.source, expected.source) &&
       matches(record.target, expected.target) &&
-      same(expectedSource, capture(sourcePath)) &&
-      same(expectedTarget, capture(targetPath)) &&
+      same(expectedSource, captureDirectory(sourcePath)) &&
+      same(expectedTarget, captureDirectory(targetPath)) &&
       (!cancellationScope || cancellationScope())
     if (valid && cancellationScope) retainCancellationScope?.(cancellationScope)
     return valid
