@@ -776,7 +776,13 @@ export class SquirrelInstallation {
         )
       if (this.nativeFailed) throw new Error('Squirrel native readiness revoked')
       this.mutateRecord((write) => {
-        const requested = readSquirrelHandoff(this.recordPath)
+        let requested: SquirrelHandoff | null
+        try {
+          requested = readSquirrelHandoff(this.recordPath)
+        } catch (error) {
+          // Only a previously bound request may retry this read before publication.
+          throw pending?.bound ? SquirrelPreparationProbeRetry.fromObservation(error) : error
+        }
         if (
           requested?.state !== 'requested' ||
           requested.sourcePid !== process.pid ||

@@ -262,6 +262,194 @@ test('a manual preview check reports an unreadable policy without retrying the f
   assert.match(h.snapshot().error ?? '', /policy unavailable/)
 })
 
+for (const outcome of [
+  'ready',
+  'offline',
+  'withdrawn',
+  'invalidated',
+  'newer selected while offline',
+  'peer changed',
+  'peer changed after validation',
+  'peer changed while offline',
+  'refreshed snapshot',
+  'paused auto download',
+  'other',
+  'different native owner',
+  'native observation unavailable',
+  'native identity changed',
+  'none',
+] as const) {
+  test(`ordinary preview checks revalidate the retained macOS receipt: ${outcome}`, async () => {
+    const h = await harness('darwin')
+    const context = h.context
+    context.updateSnapshot.readyOrigin = { id: 'older', sha512: 'a'.repeat(128) }
+    let validated = false
+    let rejected = false
+    let validations = 0
+    let nativeChecks = 0
+    let generation = 2
+    let recoveries = 0
+    let finish!: () => void
+    const barrier = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    const checks = new UpdateChecks(runInNewContext(workerSource('updateChecks'), context))
+    if (outcome === 'different native owner') {
+      context.updateSnapshot = {
+        phase: 'available',
+        currentVersion: first.version,
+        candidate: newer,
+        errorOrigin: 'check',
+      }
+    }
+    Object.assign(context, {
+      completeUpdateLaunch: false,
+      updateChecks: checks,
+      checkMacRestartReadiness: async (held: LatestVersionMeta, status: string) => {
+        assert.equal(held, first)
+        assert.equal(
+          status,
+          outcome === 'native observation unavailable' ? 'probe-unavailable' : 'invalid'
+        )
+        context.updateSnapshot = {
+          phase: 'failed',
+          currentVersion: first.version,
+          candidate: held,
+          errorOrigin: 'preparation',
+          errorFallback:
+            status === 'probe-unavailable'
+              ? 'preparation_probe_unavailable'
+              : 'preparation_restart_required',
+        }
+      },
+      recoverUpdateConflict: async (owner: LatestVersionMeta) => {
+        assert.equal(owner, first)
+        recoveries++
+        checks.invalidate()
+        context.updateSnapshot = {
+          phase: 'failed',
+          currentVersion: first.version,
+          errorOrigin: 'check',
+          errorFallback: 'activation_candidate_changed',
+        }
+      },
+    })
+    Object.assign(context.updater, {
+      ActivationCandidateChanged,
+      previewUpdatesEnabled: () => true,
+      refreshPreviewPolicyRevision: () => generation,
+      previewPolicyRevision: () => generation,
+      isCurrentPreviewResult: (result: { previewRevision: number }) =>
+        result.previewRevision === generation,
+      macHandoffCommitted: () => true,
+      canPrepareMacSuccessor: () => true,
+      readRetainedMacPreparation: (expected: LatestVersionMeta) =>
+        !outcome.startsWith('native ') && samePreviewArtifact(expected, first)
+          ? { meta: first }
+          : null,
+      updateCandidateEligible: () => !rejected,
+      previewCandidateValidated: () => validated,
+      macRestartReadiness: () => {
+        nativeChecks++
+        if (outcome === 'native observation unavailable') return 'probe-unavailable'
+        return outcome === 'native identity changed' ? 'invalid' : 'ready'
+      },
+      checkForUpdate: async () => ({
+        previewRevision: generation,
+        has_update: outcome !== 'none',
+        latest:
+          outcome === 'none'
+            ? undefined
+            : outcome === 'other' || outcome === 'different native owner'
+              ? newer
+              : first,
+      }),
+      validateListedCandidate: async (candidate: LatestVersionMeta, origin: string) => {
+        assert.equal(candidate, first)
+        assert.equal(origin, 'selection')
+        validations++
+        await barrier
+        if (validations === 1 && outcome.startsWith('peer changed')) {
+          generation++
+          if (outcome === 'peer changed')
+            throw new ActivationCandidateChanged('newer policy', { policyChanged: true })
+          if (outcome === 'peer changed while offline') throw new Error('offline on old policy')
+          return
+        }
+        if (validations === 1 && outcome === 'offline') throw new Error('offline')
+        if (outcome === 'newer selected while offline') throw new Error('old request failed')
+        if (outcome === 'withdrawn') {
+          rejected = true
+          throw new ActivationCandidateChanged('refused', { recorded: true })
+        }
+        validated = true
+      },
+    })
+    const firstCheck = h.invoke('check')
+    const joined = h.invoke('check')
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    if (outcome === 'other' || outcome === 'none' || outcome === 'different native owner') {
+      await Promise.all([firstCheck, joined])
+      assert.equal(validations, 0)
+      return
+    }
+    assert.equal(validations, 1, outcome)
+    assert.notEqual(h.snapshot().phase, 'ready')
+    assert.equal(h.snapshot().readyOrigin, undefined)
+    if (outcome === 'invalidated' || outcome === 'newer selected while offline') {
+      if (outcome === 'invalidated') checks.invalidate()
+      context.updateSnapshot = {
+        phase: 'available',
+        currentVersion: first.version,
+        candidate: newer,
+      }
+    }
+    if (outcome === 'refreshed snapshot')
+      context.updateSnapshot = { ...context.updateSnapshot, checkedAt: Date.now() }
+    if (outcome === 'paused auto download') {
+      context.loadRendererPreferences = () => ({ autoDownloadUpdates: false })
+      context.updateSnapshot = { ...context.updateSnapshot, phase: 'available' }
+    }
+    finish()
+    await Promise.all([firstCheck, joined])
+    if (outcome === 'invalidated' || outcome === 'newer selected while offline') {
+      assert.equal(h.snapshot().candidate, newer)
+      assert.equal(h.snapshot().phase, 'available')
+      assert.equal(h.snapshot().error, undefined)
+      return
+    }
+    if (outcome === 'withdrawn') {
+      assert.notEqual(h.snapshot().phase, 'ready')
+      assert.equal(h.snapshot().errorFallback, 'activation_candidate_changed')
+      assert.equal(recoveries, 1)
+      return
+    }
+    if (outcome.startsWith('native ')) {
+      assert.equal(h.snapshot().phase, 'failed')
+      assert.equal(h.snapshot().errorOrigin, 'preparation')
+      assert.equal(h.snapshot().readyOrigin, undefined)
+      assert.equal(validations, 1)
+      return
+    }
+    if (outcome === 'offline') {
+      assert.notEqual(h.snapshot().phase, 'ready')
+      assert.match(h.snapshot().error ?? '', /offline/)
+    }
+    if (outcome.startsWith('peer changed')) {
+      assert.notEqual(h.snapshot().phase, 'ready')
+      assert.equal(h.snapshot().candidate, first)
+      assert.equal(h.snapshot().error, undefined)
+    }
+    await h.invoke('check')
+    assert.equal(h.snapshot().phase, 'ready')
+    assert.equal(h.snapshot().candidate, first)
+    assert.equal(h.snapshot().readyOrigin, undefined)
+    assert.equal(validations, outcome === 'offline' || outcome.startsWith('peer changed') ? 2 : 1)
+    assert.ok(nativeChecks >= 1)
+    assert.equal(h.counts().prepares, 1)
+  })
+}
+
 test('a manual check joining an older policy discards its failure and remains retryable', async () => {
   for (const state of ['idle', 'ready', 'newer-snapshot'] as const) {
     const h = await harness()

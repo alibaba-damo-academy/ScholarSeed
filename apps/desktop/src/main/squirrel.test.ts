@@ -1159,7 +1159,15 @@ test('an unconfirmed restoration after a final policy read error keeps installat
   assert.equal(updater.quits, 0)
 })
 
-for (const outcome of ['ready DMG', 'ready ZIP', 'missing', 'replaced', 'rebound'] as const) {
+for (const outcome of [
+  'ready DMG',
+  'ready ZIP',
+  'missing',
+  'replaced',
+  'rebound',
+  'publication error',
+  'release error',
+] as const) {
   test(`the first ordinary preparation notification pins the interrupted copy: ${outcome}`, async (t) => {
     const { archive, record, directory } = await fixture(t)
     const bundle = preparedFixturePath(directory)
@@ -1171,6 +1179,8 @@ for (const outcome of ['ready DMG', 'ready ZIP', 'missing', 'replaced', 'rebound
     let grants = 0
     let verifications = 0
     let interrupted = false
+    let failWriter = false
+    const writerError = Object.assign(new Error(outcome), { code: 'EIO' })
     const owner = new SquirrelInstallation(
       updater,
       record,
@@ -1183,7 +1193,25 @@ for (const outcome of ['ready DMG', 'ready ZIP', 'missing', 'replaced', 'rebound
         const current =
           outcome === 'rebound' && binds > 1 ? capturePreparedDirectory(bundle) : prepared
         return { ...request, prepared: current }
-      }
+      },
+      outcome === 'publication error' || outcome === 'release error'
+        ? (operation) => {
+            try {
+              operation((handoff) => {
+                writeJson(record, handoff)
+                if (failWriter && outcome === 'publication error') {
+                  failWriter = false
+                  throw writerError
+                }
+              })
+            } finally {
+              if (failWriter && outcome === 'release error') {
+                failWriter = false
+                throw writerError
+              }
+            }
+          }
+        : undefined
     )
     const lstat = fs.lstatSync
     const read = t.mock.method(fs, 'lstatSync', (file: fs.PathLike, ...options: unknown[]) => {
@@ -1233,6 +1261,15 @@ for (const outcome of ['ready DMG', 'ready ZIP', 'missing', 'replaced', 'rebound
       assert.deepEqual(downloaded.nativeRequest?.prepared, prepared)
       assert.equal(owner.matches(archive, identity), true)
       assert.equal(verifications, outcome === 'ready ZIP' ? 2 : 0)
+    } else if (outcome === 'publication error' || outcome === 'release error') {
+      failWriter = true
+      // A failed unlock must supersede even a retryable observation inside its callback.
+      if (outcome === 'release error') interrupted = false
+      await assert.rejects(prepare(), (error) => error === writerError)
+      assert.equal(readSquirrelHandoff(record)?.state, 'failed')
+      assert.equal(owner.canRetrySourceVerification(archive, identity), false)
+      await assert.rejects(prepare(), /already consumed/)
+      assert.throws(() => owner.quitAndInstall(validGrant), /not ready/)
     } else {
       const contents = join(directory, 'Contents')
       await rename(contents, contents + '.original')
