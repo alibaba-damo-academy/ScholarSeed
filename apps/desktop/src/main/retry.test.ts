@@ -9,7 +9,7 @@ import { ActivationCandidateChanged } from './update-authorization.ts'
 import { backgroundPreparationPolicy, UpdatePreparation } from './preparation.ts'
 import type { PreparationCheckpoint } from './preparation.ts'
 import { nextUpdateCheckAt, UpdateChecks } from './checks.ts'
-import { samePreviewArtifact } from './preview.ts'
+import { previewAllows, samePreviewArtifact } from './preview.ts'
 import { isNewerRelease } from './version.ts'
 import { updateCandidateKey, updateHandoffAction, updateHandoffBlocked } from '../updates.ts'
 import type { LatestVersionMeta, UpdateSnapshot } from '../updates.ts'
@@ -122,6 +122,11 @@ test('checks resample blocked preparation without downloading or abandoning the 
       checkForUpdate: async () => ({ has_update: true, latest: newer }),
       macPreparationRecoveryPending: () => false,
       macSourceVerificationPending: () => retryingSource,
+      observeMacSourceVerification: (candidate: LatestVersionMeta) => {
+        assert.equal(candidate, first)
+        reads++
+        return typeof inspection === 'object' ? (inspection?.verification ?? null) : inspection
+      },
       inspectMacPreparationHandoff: async (
         _log: unknown,
         mode: string,
@@ -317,6 +322,7 @@ for (const outcome of [
   'different native owner',
   'native observation unavailable',
   'native identity changed',
+  'refused listing',
   'none',
 ] as const) {
   test(`ordinary preview checks revalidate the retained macOS receipt: ${outcome}`, async () => {
@@ -419,11 +425,21 @@ for (const outcome of [
         if (outcome === 'native observation unavailable') return 'probe-unavailable'
         return outcome === 'native identity changed' ? 'invalid' : 'ready'
       },
-      checkForUpdate: async () => ({
-        previewRevision: generation,
-        has_update: outcome !== 'none',
-        latest: outcome === 'none' ? undefined : listed,
-      }),
+      checkForUpdate: async (
+        _log: unknown,
+        _signal?: AbortSignal,
+        readRetainedCandidate?: () => LatestVersionMeta | undefined
+      ) => {
+        if (outcome === 'refused listing') {
+          assert.equal(readRetainedCandidate?.(), first)
+          return { previewRevision: generation, has_update: false, latest: null }
+        }
+        return {
+          previewRevision: generation,
+          has_update: outcome !== 'none',
+          latest: outcome === 'none' ? null : listed,
+        }
+      },
       validateListedCandidate: async (candidate: LatestVersionMeta, origin: string) => {
         assert.equal(candidate, first)
         assert.equal(origin, 'selection')
@@ -979,77 +995,89 @@ test('the shell publishes, returns and restores the acknowledged announcement', 
   assert.equal(h.snapshot().announcedKey, key)
 })
 
-test('a transient successor failure after a rejected native owner can be retried from the workbench', async () => {
-  const h = await harness('darwin')
-  const { context } = h
-  let online = false
-  let promoted = false
-  let validations = 0
-  const owner = { meta: first }
-  function restartReadiness(candidate: LatestVersionMeta) {
-    if (promoted && candidate.id === newer.id) return 'ready'
-    if (!promoted && candidate.id === first.id) return 'ineligible'
-    return 'invalid'
-  }
-  Object.assign(context, {
-    decideUpdateRecovery,
-    appQuitting: false,
-    redactDiagnosticError: String,
-    runBackgroundUpdateCheck: () => {},
+for (const interrupted of ['details', 'owner observation'] as const)
+  test(`a successor can retry a transient ${interrupted} failure after a rejected native owner`, async () => {
+    const h = await harness('darwin')
+    const { context } = h
+    let online = false
+    let promoted = false
+    let validations = 0
+    let primaryInspections = 0
+    const owner = { meta: first }
+    function restartReadiness(candidate: LatestVersionMeta) {
+      if (promoted && candidate.id === newer.id) return 'ready'
+      if (!promoted && candidate.id === first.id) return 'ineligible'
+      return 'invalid'
+    }
+    Object.assign(context, {
+      decideUpdateRecovery,
+      appQuitting: false,
+      completeUpdateLaunch: false,
+      redactDiagnosticError: String,
+      runBackgroundUpdateCheck: () => {},
+    })
+    Object.assign(context.updater, {
+      ActivationCandidateChanged,
+      resolveDesktopConfig: () => ({ buildNumber: '202610150001' }),
+      macHandoffCommitted: () => true,
+      macHandoffReady: () => true,
+      readRetainedMacPreparation: () =>
+        interrupted === 'owner observation' && !online ? null : owner,
+      observeRetainedMacPreparation: () =>
+        interrupted === 'owner observation' && !online ? undefined : owner,
+      inspectMacPreparationHandoff: async () => {
+        primaryInspections++
+        return null
+      },
+      canPrepareMacSuccessor: () => true,
+      macRestartReadiness: restartReadiness,
+      macPreparationReady: (candidate: LatestVersionMeta) =>
+        restartReadiness(candidate) === 'ready',
+      previewCandidateValidated: (candidate: LatestVersionMeta) =>
+        candidate.id === newer.id && online,
+      isUpdateRejected: (candidate: LatestVersionMeta) => candidate.id === first.id,
+      updateCandidateEligible: (candidate: LatestVersionMeta) => candidate.id !== first.id,
+      validatePreviewCandidate: async (candidate: LatestVersionMeta) => {
+        assert.equal(candidate.id, newer.id)
+        validations++
+        if (interrupted === 'details' && !online) throw new UpdateTransportError(503)
+      },
+      prepareMacSuccessor: async (
+        _candidate: LatestVersionMeta,
+        _progress: unknown,
+        _log: unknown,
+        _signal: AbortSignal,
+        canPromote: () => boolean
+      ) => {
+        assert.equal(canPromote(), true)
+        promoted = true
+        return { ok: true, mode: 'auto' }
+      },
+    })
+    context.updatePreparation = new UpdatePreparation(
+      runInNewContext(workerSource('updatePreparation'), context),
+      undefined,
+      context.preparationPolicy
+    )
+    context.updateSnapshot = {
+      phase: 'failed',
+      currentVersion: first.version,
+      errorOrigin: 'check',
+      errorFallback: 'activation_candidate_changed',
+    }
+    context.loadRendererPreferences = () => ({ autoDownloadUpdates: false })
+    h.check(newer)
+    assert.equal(((await h.invoke('start', newer.id)) as { ok: boolean }).ok, false)
+    assert.equal(primaryInspections, 0)
+    assert.equal(promoted, false)
+    assert.equal(updateHandoffBlocked(h.snapshot().errorFallback), false)
+    online = true
+    assert.equal(((await h.invoke('start', newer.id)) as { ok: boolean }).ok, true)
+    assert.equal(validations, interrupted === 'details' ? 2 : 1)
+    assert.equal(primaryInspections, 0)
+    assert.equal(h.snapshot().phase, 'ready')
+    assert.equal(h.snapshot().candidate?.id, newer.id)
   })
-  Object.assign(context.updater, {
-    ActivationCandidateChanged,
-    resolveDesktopConfig: () => ({ buildNumber: '202610150001' }),
-    macHandoffCommitted: () => true,
-    macHandoffReady: () => true,
-    readRetainedMacPreparation: () => owner,
-    canPrepareMacSuccessor: () => true,
-    macRestartReadiness: restartReadiness,
-    macPreparationReady: (candidate: LatestVersionMeta) => restartReadiness(candidate) === 'ready',
-    previewCandidateValidated: (candidate: LatestVersionMeta) =>
-      candidate.id === newer.id && online,
-    isUpdateRejected: (candidate: LatestVersionMeta) => candidate.id === first.id,
-    updateCandidateEligible: (candidate: LatestVersionMeta) => candidate.id !== first.id,
-    validatePreviewCandidate: async (candidate: LatestVersionMeta) => {
-      assert.equal(candidate.id, newer.id)
-      validations++
-      if (!online) throw new UpdateTransportError(503)
-    },
-    prepareMacSuccessor: async (
-      _candidate: LatestVersionMeta,
-      _progress: unknown,
-      _log: unknown,
-      _signal: AbortSignal,
-      canPromote: () => boolean
-    ) => {
-      assert.equal(canPromote(), true)
-      promoted = true
-      return { ok: true, mode: 'auto' }
-    },
-  })
-  context.updatePreparation = new UpdatePreparation(
-    runInNewContext(workerSource('updatePreparation'), context),
-    undefined,
-    context.preparationPolicy
-  )
-  context.updateSnapshot = {
-    phase: 'failed',
-    currentVersion: first.version,
-    errorOrigin: 'check',
-    errorFallback: 'activation_candidate_changed',
-  }
-  context.loadRendererPreferences = () => ({ autoDownloadUpdates: false })
-  h.check(newer)
-  assert.equal(((await h.invoke('start', newer.id)) as { ok: boolean }).ok, false)
-  assert.equal(validations, 1)
-  assert.equal(updateHandoffBlocked(h.snapshot().errorFallback), false)
-  online = true
-  h.check(newer)
-  assert.equal(((await h.invoke('start', newer.id)) as { ok: boolean }).ok, true)
-  assert.equal(validations, 2)
-  assert.equal(h.snapshot().phase, 'ready')
-  assert.equal(h.snapshot().candidate?.id, newer.id)
-})
 
 test('manual preparation rejects a ready snapshot for a different artifact of the requested build', async () => {
   const h = await harness('darwin')
@@ -1173,3 +1201,167 @@ test('transient exhaustion stops after three attempts rather than extending inde
   )
   assert.equal(calls, 3)
 })
+
+for (const mode of [
+  'manual',
+  'automatic',
+  'already offered',
+  'policy changes again',
+  'withdrawn',
+  'withdrawn after listing',
+  'interrupted after withdrawal',
+] as const) {
+  test(`a current preview check retires only an ineligible queued successor: ${mode}`, async () => {
+    const h = await harness('darwin')
+    const { context } = h
+    const ready = { ...first, channel: 'preview', sha512: 'b'.repeat(128) }
+    const inScope = { ...ready, ...newer, sha512: 'c'.repeat(128) }
+    const oldListing = {
+      ...inScope,
+      id: 'other-version',
+      version: '0.2.1',
+      sha512: 'd'.repeat(128),
+    }
+    let revision = 1
+    let narrowed = false
+    let withdrawn = false
+    let interruptPolicy = false
+    let changeAgain = false
+    let offline = false
+    let listed: LatestVersionMeta | null = oldListing
+    let validated = true
+    let validations = 0
+    const prepared: LatestVersionMeta[] = []
+    let finish!: () => void
+    const barrier = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    context.updatePreparation = new UpdatePreparation(
+      async ({ candidate }) => {
+        prepared.push(candidate)
+        await barrier
+        context.updateSnapshot = { phase: 'ready', currentVersion: ready.version, candidate }
+        return true
+      },
+      undefined,
+      context.preparationPolicy
+    )
+    context.updatePreparation.adopt(ready)
+    const allowed = (candidate: LatestVersionMeta) =>
+      previewAllows(
+        { scope: narrowed ? 'current-version' : 'current-line' },
+        ready.version,
+        '202610152000',
+        candidate
+      )
+    context.updateSnapshot = { phase: 'ready', currentVersion: ready.version, candidate: ready }
+    context.loadRendererPreferences = () => ({
+      autoDownloadUpdates: mode === 'automatic' && narrowed,
+    })
+    Object.assign(context, {
+      updateChecks: new UpdateChecks(runInNewContext(workerSource('updateChecks'), context)),
+    })
+    Object.assign(context.updater, {
+      ActivationCandidateChanged,
+      checkForUpdate: async () => ({
+        previewRevision: revision,
+        has_update: !!listed,
+        latest: listed,
+      }),
+      previewUpdatesEnabled: () => true,
+      isCurrentPreviewResult: (result: { previewRevision: number }) =>
+        result.previewRevision === revision,
+      refreshPreviewPolicyRevision: () => revision,
+      previewPolicyRevision: () => revision,
+      macHandoffCommitted: () => true,
+      canPrepareMacSuccessor: () => true,
+      readRetainedMacPreparation: (expected?: LatestVersionMeta) =>
+        !expected || samePreviewArtifact(expected, ready) ? { meta: ready } : null,
+      updateCandidateEligible: (candidate: LatestVersionMeta) => {
+        const eligible = allowed(candidate) && !(withdrawn && candidate === oldListing)
+        if (changeAgain && !eligible) {
+          revision++
+          narrowed = false
+          changeAgain = false
+        }
+        return eligible
+      },
+      previewCandidateAllowed: allowed,
+      previewCandidateValidated: () => {
+        if (interruptPolicy) {
+          interruptPolicy = false
+          throw Object.assign(new Error('policy read interrupted'), { code: 'EINTR' })
+        }
+        return validated
+      },
+      validateListedCandidate: async (candidate: LatestVersionMeta) => {
+        assert.equal(candidate, ready)
+        validations++
+        if (offline) throw new Error('owner metadata offline')
+        validated = true
+      },
+      macRestartReadiness: () => 'ready',
+    })
+    await h.invoke('check')
+    assert.equal(h.snapshot().latestCandidate, oldListing)
+    listed = inScope
+    await h.invoke('check')
+    assert.equal(h.snapshot().latestCandidate, oldListing)
+
+    if (mode === 'interrupted after withdrawal') {
+      withdrawn = true
+      interruptPolicy = true
+      Object.assign(context, { UPDATE_CHECK_JITTER: 0 })
+      runInNewContext('runBackgroundUpdateCheck()', context)
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      assert.equal(interruptPolicy, false)
+      assert.equal(context.updatePreparation.latest, null)
+      await h.invoke('check')
+      assert.equal(h.snapshot().candidate, ready)
+      assert.equal(h.snapshot().latestCandidate, inScope)
+      return
+    }
+    if (mode === 'withdrawn' || mode === 'withdrawn after listing') {
+      withdrawn = true
+      listed = mode === 'withdrawn' ? null : oldListing
+      await h.invoke('check')
+      assert.equal(validations, 0)
+      assert.equal(h.snapshot().candidate, ready)
+      assert.equal(h.snapshot().latestCandidate, undefined)
+      assert.equal(context.updatePreparation.latest, null)
+      return
+    }
+    if (mode === 'already offered') {
+      revision++
+      validated = false
+      offline = true
+      listed = oldListing
+      await h.invoke('check')
+      assert.equal(h.snapshot().phase, 'available')
+      assert.equal(h.snapshot().candidate, oldListing)
+      offline = false
+      listed = inScope
+    }
+    revision++
+    narrowed = true
+    changeAgain = mode === 'policy changes again'
+    validated = false
+    await h.invoke('check')
+    if (mode === 'policy changes again') {
+      assert.equal(changeAgain, false)
+      assert.equal(h.snapshot().latestCandidate, oldListing)
+      assert.equal(context.updatePreparation.latest, oldListing)
+      return
+    }
+    assert.equal(validations, mode === 'already offered' ? 2 : 1)
+    assert.equal(h.snapshot().candidate, ready)
+    assert.equal(h.snapshot().latestCandidate, inScope)
+    assert.equal(context.updatePreparation.latest, inScope)
+    const start = mode !== 'automatic' ? h.invoke('start', inScope.id) : undefined
+    finish()
+    if (start) assert.equal(((await start) as { ok: boolean }).ok, true)
+    await context.updatePreparation.settled()
+    assert.equal(context.updatePreparation.candidate, inScope)
+    assert.deepEqual(prepared, [inScope])
+  })
+}

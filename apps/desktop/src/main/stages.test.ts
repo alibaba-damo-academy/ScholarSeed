@@ -746,6 +746,7 @@ test('a failed successor download preserves the rejected owner and its archive t
   const b = { id: 'B' },
     d = { id: 'D', file_size: 1, sha512: 'verified' }
   const retained = { meta: b, path: dmg(b) }
+  let proof: boolean | undefined
   for (const meta of [b, { id: 'obsolete' }]) {
     mkdirSync(directory(meta))
     writeFileSync(dmg(meta), meta.id)
@@ -770,7 +771,9 @@ test('a failed successor download preserves the rejected owner and its archive t
       samePreviewArtifact,
       macHandoffCommitted: () => true,
       readReadyState: () => null,
-      readRetainedMacPreparation: (meta: unknown) => (meta === b ? retained : null),
+      readRetainedMacPreparation: (meta: unknown) => (meta === b && proof ? retained : null),
+      observeRetainedMacPreparation: (meta: unknown) =>
+        proof === undefined ? undefined : meta === b && proof ? retained : null,
       getDownloadInfo: async () => d,
       ActivationCandidateChanged,
       preparedIdentity: (meta: { id: string }) => meta.id,
@@ -796,7 +799,13 @@ test('a failed successor download preserves the rejected owner and its archive t
       downloadResumable: () => false,
     }
   )
-  const result = await exports.stageUpdate(d, noop, noop, new AbortController().signal, retained)
+  const stage = () => exports.stageUpdate(d, noop, noop, new AbortController().signal, retained)
+  assert.equal((await stage()).errorFallback, 'preparation_failed')
+  proof = false
+  assert.equal((await stage()).errorFallback, 'activation_recovery_required')
+  assert.equal(existsSync(directory({ id: 'obsolete' })), true)
+  proof = true
+  const result = await stage()
   assert.equal(result.ok, false)
   assert.match(result.error, /SHA-512/)
   assert.equal(readFileSync(dmg(b), 'utf8'), 'B')
@@ -874,7 +883,7 @@ test(
         macPrepared: null,
         activeReadyAlternate: undefined,
         readReadyState: () => null,
-        readRetainedMacPreparation: () => retained,
+        observeRetainedMacPreparation: () => retained,
         macHandoffCommitted: () => false,
         getDownloadInfo: (
           id: string,

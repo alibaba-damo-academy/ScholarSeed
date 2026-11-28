@@ -81,6 +81,50 @@ const TEST_POLICY = {
   retryJitter: 0,
 }
 
+test('retiring a queued successor preserves the prepared checkpoint and a running attempt', async () => {
+  const ready = release('202610140001')
+  const replacement = release('202610140002')
+  const queued = release('202610140003')
+  const gate = deferred()
+  const saved: PreparationCheckpoint[] = []
+  const queue = new UpdatePreparation(
+    async ({ candidate }) => {
+      if (candidate !== queued) return true
+      await gate.promise
+      return false
+    },
+    {
+      load: () => null,
+      save: (value) => saved.push(value),
+      failed: (error) => {
+        throw error
+      },
+    },
+    TEST_POLICY
+  )
+  queue.offer(ready)
+  await queue.settled()
+  const prepared = saved.at(-1)!
+  queue.observe(queued)
+  assert.equal(saved.at(-1)?.admission?.pending?.candidate, queued)
+  assert.equal(queue.discardSuccessor(queued, ready), true)
+  assert.equal(queue.candidate, ready)
+  assert.equal(queue.latest, null)
+  assert.equal(saved.at(-1)?.preparedRelease, ready.id)
+  assert.equal(saved.at(-1)?.generation, prepared.generation)
+  assert.deepEqual(saved.at(-1)?.admission, prepared.admission)
+
+  assert.equal(queue.request(queued), true)
+  assert.equal(queue.discardSuccessor(queued, ready), false)
+  gate.resolve()
+  await queue.settled()
+  assert.equal(queue.discardSuccessor(queued, ready), true)
+  assert.equal(saved.at(-1)?.preparedRelease, null)
+  assert.equal(queue.request(replacement), true)
+  await queue.settled()
+  assert.equal(queue.candidate, replacement)
+})
+
 test('a same-build ZIP replaces the queued DMG for both manual and scheduled retry', async () => {
   const dmg = release('202611240001')
   const zip: LatestVersionMeta = {

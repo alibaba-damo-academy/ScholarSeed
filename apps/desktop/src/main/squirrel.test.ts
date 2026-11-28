@@ -1260,6 +1260,7 @@ for (const outcome of [
         id: identity.candidate,
         version: identity.version,
         build_number: identity.buildNumber,
+        sha512: archive.sha512,
       }
       const staged = { meta, archive }
       let handoff: typeof requested | null = requested
@@ -1304,7 +1305,11 @@ for (const outcome of [
           macArchiveReady: () => true,
           updateCandidateEligible: () => read('eligibility', eligible),
           macPrepared: {
-            receipt: { archive, matches: (candidate: typeof meta) => candidate === meta },
+            receipt: {
+              archive,
+              matches: (candidate: typeof meta) =>
+                candidate.id === meta.id && candidate.sha512 === meta.sha512,
+            },
           },
           forgetMacCancellation: () => {},
           retryableSquirrelCopyObservation,
@@ -1340,8 +1345,9 @@ for (const outcome of [
       assert.equal(await observe(), null)
       current = staged
       eligible = false
-      assert.equal(await observe(), null)
-      assert.equal((await retry()).errorFallback, 'activation_recovery_required')
+      assert.equal(await observe(), 'probe-unavailable')
+      assert.equal((await retry()).errorFallback, 'preparation_probe_unavailable')
+      assert.equal(await inspect(() => {}, 'observe', { ...meta, sha512: '0'.repeat(128) }), null)
       eligible = true
       const resumed = await observe()
       assert.equal(resumed.verification, staged)

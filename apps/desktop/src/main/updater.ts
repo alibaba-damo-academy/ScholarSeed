@@ -881,7 +881,8 @@ export function writePreparationCheckpoint(value: PreparationCheckpoint): void {
 
 export async function checkForUpdate(
   log: LogSink,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  readRetainedCandidate?: () => LatestVersionMeta | undefined
 ): Promise<UpdateCheckResult> {
   const targetArchType = archType()
   if (!targetArchType)
@@ -918,8 +919,28 @@ export async function checkForUpdate(
       !previewAllows(policy, version, config.buildNumber, result.latest)
     )
       throw new Error('Server returned a preview candidate outside the selected range')
-    if (!policy || revision === previewRevision)
-      await validateListedCandidate(result.latest, 'listing', log, signal)
+    if (!policy || revision === previewRevision) {
+      try {
+        await validateListedCandidate(result.latest, 'listing', log, signal)
+      } catch (error) {
+        const listed = result.latest
+        const retained =
+          policy && listed && !signal?.aborted ? readRetainedCandidate?.() : undefined
+        if (
+          !retained ||
+          !listed ||
+          samePreviewArtifact(retained, listed) ||
+          !updateCandidateEligible(retained, log) ||
+          revision !== previewRevision
+        )
+          throw error
+        // Withhold the failed offer. The caller still verifies the retained receipt in this generation.
+        log(
+          `[update] listed preview unavailable during retained preparation check: ${String(error)}\n`
+        )
+        return { has_update: false, latest: null, previewRevision: revision }
+      }
+    }
     return policy ? { ...result, previewRevision: revision } : result
   } catch (error) {
     return failCheck(error)
@@ -2242,20 +2263,18 @@ export function macSourceVerificationPending(
   )
 }
 
-function observeMacSourceVerification(
-  path: string,
+export function observeMacSourceVerification(
   candidate: LatestVersionMeta,
   log: LogSink
-): ReadyState | 'probe-unavailable' | null {
+): ReadyState | 'probe-unavailable' | 'ineligible' | null {
+  if (!macSourceVerificationPending(candidate)) return null
   // Only these reads precede rebinding the original request. Publication and unlock failures stay terminal.
   try {
-    if (!macSourceVerificationPending(candidate, readSquirrelHandoff(path))) return null
+    if (!macSourceVerificationPending(candidate, readSquirrelHandoff(squirrelHandoffPath())))
+      return null
     const staged = readStagedRecord(true)
-    return staged &&
-      macArchiveReady(staged, candidate) &&
-      updateCandidateEligible(candidate, log, 'observe')
-      ? staged
-      : null
+    if (!staged || !macArchiveReady(staged, candidate)) return null
+    return updateCandidateEligible(candidate, log, 'observe') ? staged : 'ineligible'
   } catch (error) {
     log(`[update] macOS source verification handoff unavailable: ${String(error)}\n`)
     return retryableSquirrelCopyObservation(error) ? 'probe-unavailable' : null
@@ -2271,7 +2290,9 @@ export async function inspectMacPreparationHandoff(
   const home = desktopHome()
   const path = squirrelHandoffPath(home)
   if (candidate && macHandoffCommitted() && macSourceVerificationPending(candidate)) {
-    const verification = observeMacSourceVerification(path, candidate, log)
+    const verification = observeMacSourceVerification(candidate, log)
+    // A withdrawn request can only be checked again. It may resume after a fresh admission.
+    if (verification === 'ineligible') return 'probe-unavailable'
     if (!verification || verification === 'probe-unavailable') return verification
     return { verification, publish: () => false }
   }
@@ -2508,7 +2529,7 @@ export function onActiveMacUpdateFailure(listener: () => void): void {
 }
 
 /** A temporary observation failure leaves the downloaded owner unconfirmed. */
-function observeRetainedMacPreparation(
+export function observeRetainedMacPreparation(
   expected?: LatestVersionMeta
 ): ReadyState | null | undefined {
   if (!macHandoffReady()) return null
@@ -3384,8 +3405,17 @@ export async function stageUpdate(
 ): Promise<StageUpdateResult> {
   const previousPreparation = macPrepared
   let previousReady: ReadyState | null = null
-  if (retained) previousReady = readRetainedMacPreparation(retained.meta)
-  else if (process.platform === MACOS_PLATFORM) previousReady = readReadyState()
+  if (retained) {
+    const observed = observeRetainedMacPreparation(retained.meta)
+    if (observed === undefined)
+      return {
+        ok: false,
+        errorFallback: 'preparation_failed',
+        errorOrigin: 'preparation',
+        resumable: false,
+      }
+    previousReady = observed
+  } else if (process.platform === MACOS_PLATFORM) previousReady = readReadyState()
   if (!retained && previousReady && macArchiveReady(previousReady, candidate))
     return { ok: true, ready: previousReady }
   try {
@@ -3973,9 +4003,9 @@ export async function prepareMacUpdate(
 ): Promise<StartUpdateResult> {
   if (process.platform !== MACOS_PLATFORM) return { ok: false, error: NO_STAGED_UPDATE }
   const staged = verification
-    ? observeMacSourceVerification(squirrelHandoffPath(), verification.meta, log)
+    ? observeMacSourceVerification(verification.meta, log)
     : readReadyState()
-  if (staged === 'probe-unavailable')
+  if (staged === 'probe-unavailable' || staged === 'ineligible')
     return { ok: false, errorFallback: 'preparation_probe_unavailable' }
   if (verification && (!staged || !macHandoffCommitted()))
     return { ok: false, errorFallback: 'activation_recovery_required' }

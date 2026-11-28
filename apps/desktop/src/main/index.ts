@@ -912,18 +912,16 @@ const updateChecks = new UpdateChecks(async (isActive) => {
     !updateRestartRequested &&
     !updateInstallationInProgress &&
     !macMaintenanceUncertain
+  let pendingSource: LatestVersionMeta | undefined
   if (
     process.platform === MACOS_PLATFORM &&
     blocked.errorOrigin === 'preparation' &&
     updateHandoffBlocked(blocked.errorFallback) &&
     canObserveHandoff()
   ) {
-    if (
-      updateHandoffAction(blocked.errorFallback) === 'check' &&
-      blocked.candidate &&
-      !updater.macSourceVerificationPending(blocked.candidate)
-    ) {
-      await checkMacRestartReadiness(blocked.candidate)
+    if (updateHandoffAction(blocked.errorFallback) === 'check' && blocked.candidate) {
+      if (updater.macSourceVerificationPending(blocked.candidate)) pendingSource = blocked.candidate
+      else await checkMacRestartReadiness(blocked.candidate)
     } else {
       if (updater.macPreparationRecoveryPending()) await updater.recoverMacPreparation(pushLog)
       const handoff = canObserveHandoff()
@@ -950,7 +948,29 @@ const updateChecks = new UpdateChecks(async (isActive) => {
       }
     }
   }
-  const result = await updater.checkForUpdate(pushLog)
+  let result: UpdateCheckResult
+  try {
+    result = await updater.checkForUpdate(pushLog, undefined, () =>
+      canObserveHandoff() &&
+      blocked.errorOrigin !== 'install' &&
+      !updateHandoffBlocked(blocked.errorFallback)
+        ? updater.readRetainedMacPreparation()?.meta
+        : undefined
+    )
+  } finally {
+    // Listing can lift the denial in this check. Observe the original request after that decision.
+    if (pendingSource && canObserveHandoff()) {
+      const observed = updater.observeMacSourceVerification(pendingSource, pushLog)
+      if (observed === null)
+        publishUpdateSnapshot({ ...blocked, errorFallback: 'activation_recovery_required' })
+      else if (typeof observed === 'object')
+        publishUpdateSnapshot({
+          phase: 'available',
+          currentVersion: app.getVersion(),
+          candidate: observed.meta,
+        })
+    }
+  }
   if (
     isActive() &&
     result.previewRevision !== undefined &&
@@ -962,10 +982,10 @@ const updateChecks = new UpdateChecks(async (isActive) => {
     !macMaintenanceUncertain &&
     !updateHandoffBlocked(currentUpdateSnapshot().errorFallback)
   ) {
+    const policyRevision = result.previewRevision
     const snapshot = currentUpdateSnapshot()
     const candidate = snapshot.candidate
     const committed = updater.macHandoffCommitted()
-    const listed = result.has_update ? result.latest : undefined
     const available = snapshot.phase === 'available' && !snapshot.errorOrigin
     const retained =
       committed &&
@@ -978,6 +998,24 @@ const updateChecks = new UpdateChecks(async (isActive) => {
         : undefined
     const owner =
       retained && updater.updateCandidateEligible(retained, pushLog) ? retained : undefined
+    const queued = owner && updatePreparation.latest
+    let discarded: LatestVersionMeta | undefined
+    if (
+      owner &&
+      queued &&
+      !samePreviewArtifact(queued, owner) &&
+      !updater.updateCandidateEligible(queued, pushLog)
+    ) {
+      if (!isActive() || !updater.isCurrentPreviewResult(result, pushLog)) return result
+      if (result.latest && samePreviewArtifact(result.latest, queued))
+        result = { ...result, has_update: false, latest: null }
+      if (updatePreparation.discardSuccessor(queued, owner)) {
+        latestUpdateCandidate = null
+        discarded = queued
+        if (snapshot.latestCandidate) publishUpdateSnapshot(snapshot)
+      }
+    }
+    const listed = result.has_update ? result.latest : undefined
     const validated = owner && updater.previewCandidateValidated(owner, pushLog)
     if (
       owner &&
@@ -985,7 +1023,12 @@ const updateChecks = new UpdateChecks(async (isActive) => {
     ) {
       // The retained receipt may differ from the listing. Restoring it never transfers its old confirmation.
       const offered =
-        available && candidate && !samePreviewArtifact(candidate, owner) ? candidate : undefined
+        available &&
+        candidate &&
+        !samePreviewArtifact(candidate, owner) &&
+        (!discarded || !samePreviewArtifact(candidate, discarded))
+          ? candidate
+          : undefined
       if (!offered)
         publishUpdateSnapshot({
           phase: 'checking',
@@ -1076,7 +1119,7 @@ const updateChecks = new UpdateChecks(async (isActive) => {
       previewPolicyChanging = true
       try {
         await resetPreviewCandidates(
-          result.previewRevision,
+          policyRevision,
           ineligibleOwner ? ineligibleOwner.meta : undefined,
           isActive
         )
@@ -1243,6 +1286,18 @@ async function reconcileUpdateConflict(recovery: UpdateConflictRecovery): Promis
       if (!owner || readiness === 'invalid') {
         owner = updater.readRetainedMacPreparation()?.meta
         readiness = owner && updater.macRestartReadiness(owner)
+      }
+      const pending =
+        recovery.confirmedOwner === undefined ? previous.candidate : recovery.confirmedOwner
+      if (
+        !owner &&
+        pending &&
+        previous.errorOrigin !== 'install' &&
+        !macShutdownReady &&
+        updater.observeMacSourceVerification(pending, pushLog)
+      ) {
+        owner = pending
+        readiness = 'probe-unavailable'
       }
       if (owner && readiness === 'ready') {
         readiness = recheckMacPreviewCandidate(owner)
@@ -1725,8 +1780,23 @@ const updatePreparation = new UpdatePreparation(
     const snapshot = currentUpdateSnapshot()
     let activeCandidate: LatestVersionMeta | undefined
     if (process.platform === MACOS_PLATFORM) {
-      activeCandidate =
-        snapshot.phase === 'ready' ? snapshot.candidate : updater.readRetainedMacPreparation()?.meta
+      if (snapshot.phase === 'ready') activeCandidate = snapshot.candidate
+      else {
+        const retained = updater.observeRetainedMacPreparation()
+        if (retained === undefined) {
+          // The downloaded owner may still occupy the primary slot. Retry this selection before staging.
+          record('finish', 'probe-unavailable')
+          publishUpdateSnapshot({
+            phase: 'failed',
+            currentVersion: app.getVersion(),
+            candidate,
+            errorOrigin: 'preparation',
+            errorFallback: 'preparation_failed',
+          })
+          return false
+        }
+        activeCandidate = retained?.meta
+      }
     }
     const retainedCandidate =
       activeCandidate && !samePreviewArtifact(activeCandidate, candidate)
