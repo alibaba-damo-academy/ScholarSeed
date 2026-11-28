@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runInNewContext } from 'node:vm'
@@ -8,14 +8,19 @@ import { retryUpdate, transientUpdateFailure, UpdateTransportError } from './ret
 import ts from 'typescript'
 import { decideUpdateRecovery, type PreparationPublication } from './recovery.ts'
 import { ActivationCandidateChanged } from './update-authorization.ts'
+import { BackendMaintenanceRejected } from './backend-control.ts'
+import { installationFailure } from './family.ts'
+import { WindowsHandoffCancelled, WindowsHandoffExitUnconfirmed } from './transfer.ts'
 import { backgroundPreparationPolicy, UpdatePreparation } from './preparation.ts'
 import type { PreparationCheckpoint } from './preparation.ts'
 import { nextUpdateCheckAt, UpdateChecks } from './checks.ts'
-import { writeJson } from './journal.ts'
+import { readRecord, writeJson } from './journal.ts'
+import * as rejections from './rejections.ts'
 import { previewAllows, samePreviewArtifact } from './preview.ts'
 import { isNewerRelease } from './version.ts'
 import {
   MACOS_UPDATE_ZIP,
+  sameUpdateArtifactIdentity,
   updateCandidateKey,
   updateHandoffAction,
   updateHandoffBlocked,
@@ -32,6 +37,7 @@ const declarations: string[] = []
 const handlers = [
   'scholarseed:update-check',
   'scholarseed:update-start',
+  'scholarseed:update-install',
   'scholarseed:update-announce-ack',
 ]
 function visit(node: ts.Node): void {
@@ -42,6 +48,8 @@ function visit(node: ts.Node): void {
       'withAnnouncedKey',
       'currentUpdateSnapshot',
       'installationBlocksUpdateCheck',
+      'installWindowsPreparedUpdate',
+      'setUpdateInstallationInProgress',
       'publishUpdateCheckResult',
       'armBackgroundUpdateCheck',
       'backgroundMacSource',
@@ -62,7 +70,7 @@ function visit(node: ts.Node): void {
   ts.forEachChild(node, visit)
 }
 visit(source)
-assert.equal(declarations.length, 14)
+assert.equal(declarations.length, 17)
 const code = ts.transpileModule(declarations.join('\n'), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText
@@ -1473,13 +1481,18 @@ for (const boundary of [
   'manual',
   'automatic',
   'checkpoint failure',
+  'offered package readmitted after checkpoint failure',
+  'initial offer checkpoint failure',
+  'initial offer checkpoint and eligibility read failure',
   'stale policy',
   'stale empty result',
   'running worker',
   'install',
   'different receipt',
+  'prepared package withdrawn by a peer',
+  'prepared package retained after install failure',
 ] as const) {
-  test(`a Windows preview check retires the excluded offer behind its prepared package: ${boundary}`, async () => {
+  test(`a Windows preview check retires the excluded offer behind its prepared package: ${boundary}`, async (t) => {
     const h = await harness('win32')
     const { context } = h
     const ready = { ...first, id: 'prepared', channel: 'preview', sha512: 'a'.repeat(128) }
@@ -1488,17 +1501,44 @@ for (const boundary of [
     let revision = 1
     let changeAgain = false
     let failCheckpoint = false
+    const readmitted = boundary === 'offered package readmitted after checkpoint failure'
+    const failedObservation = boundary === 'initial offer checkpoint and eligibility read failure'
+    const firstOffer = boundary === 'initial offer checkpoint failure' || failedObservation
+    let interrupted = false
+    let checkpointPath: string | undefined
+    let failedWrites = 0
+    if (firstOffer || readmitted) {
+      const directory = mkdtempSync(join(tmpdir(), 'scholarseed-windows-offer-'))
+      t.after(() => rmSync(directory, { recursive: true, force: true }))
+      checkpointPath = join(directory, 'preparation.json')
+    }
     let offline = false
     let automatic = false
     let finishWorker: (() => void) | undefined
     const prepared: LatestVersionMeta[] = []
     let listed = excluded
+    const withdrawn = boundary === 'prepared package withdrawn by a peer'
+    const failedInstall = boundary === 'prepared package retained after install failure'
+    let rejectionPath: string | undefined
+    let installationAttempts = 0
+    let helperCloses = 0
     const receipt = {
       candidate: ready,
-      update: { close: () => assert.fail('closed a retained helper') },
+      update: {
+        lock: async () => {
+          installationAttempts++
+        },
+        verify: async () => {},
+        apply: () => assert.fail('an occupied installation must not commit'),
+        close: async () => {
+          if (!withdrawn && !failedInstall) assert.fail('closed a retained helper')
+          helperCloses++
+        },
+      },
     }
-    Object.assign(context, {
+    const runtime = Object.assign(context, {
       windowsPrepared: receipt,
+      sameUpdateArtifactIdentity,
       updateSnapshot: { phase: 'ready', currentVersion: first.version, candidate: ready },
       loadRendererPreferences: () => ({ autoDownloadUpdates: automatic }),
     })
@@ -1509,14 +1549,33 @@ for (const boundary of [
         '202610152000',
         candidate
       )
+    const rejected = (candidate: LatestVersionMeta) =>
+      rejectionPath !== undefined &&
+      rejections.rejectedRevision(rejections.load(rejectionPath, readRecord).state, candidate) !==
+        undefined
     Object.assign(context.updater, {
       ActivationCandidateChanged,
       readPreparationCheckpoint: () => null,
-      writePreparationCheckpoint: () => {
+      writePreparationCheckpoint: (checkpoint: PreparationCheckpoint) => {
         if (failCheckpoint) {
           failCheckpoint = false
+          if (checkpointPath) {
+            // Preserve the old record while the operating system refuses the atomic replacement.
+            const previous = checkpointPath + '.saved'
+            renameSync(checkpointPath, previous)
+            try {
+              mkdirSync(checkpointPath)
+              writeJson(checkpointPath, checkpoint, ({ result }) => {
+                if (result === 'failed') failedWrites++
+              })
+            } finally {
+              rmSync(checkpointPath, { recursive: true, force: true })
+              renameSync(previous, checkpointPath)
+            }
+          }
           throw Object.assign(new Error('checkpoint temporarily unavailable'), { code: 'EIO' })
         }
+        if (checkpointPath) writeJson(checkpointPath, checkpoint)
       },
       checkForUpdate: async () => {
         if (offline) throw new Error('listing temporarily unavailable')
@@ -1528,8 +1587,22 @@ for (const boundary of [
       isCurrentPreviewResult: (result: { previewRevision: number }) =>
         result.previewRevision === revision,
       previewCandidateAllowed: allowed,
-      updateCandidateEligible: (candidate: LatestVersionMeta) => {
-        const eligible = allowed(candidate)
+      discardPreviewPreparation: (_log: unknown, _retained: unknown, expectedRevision: number) =>
+        expectedRevision === revision,
+      updateCandidateEligible: (candidate: LatestVersionMeta, _log: unknown, mode?: string) => {
+        if (
+          failedObservation &&
+          failedWrites &&
+          !interrupted &&
+          candidate === ready &&
+          mode === 'observe'
+        ) {
+          interrupted = true
+          throw Object.assign(new Error('package eligibility temporarily unavailable'), {
+            code: 'EIO',
+          })
+        }
+        const eligible = allowed(candidate) && !rejected(candidate)
         if (!eligible && changeAgain) {
           revision++
           changeAgain = false
@@ -1556,9 +1629,83 @@ for (const boundary of [
       updatePreparation: queue,
       updateChecks: checks,
     })
+    failCheckpoint = firstOffer
     await h.invoke('check')
+    if (checkpointPath) {
+      if (readmitted) {
+        revision++
+        listed = current
+        failCheckpoint = true
+        await h.invoke('check')
+        // The peer widens the scope before the failed retirement is retried.
+        revision++
+        listed = excluded
+      }
+      assert.equal(failedWrites, 1)
+      assert.equal(interrupted, failedObservation)
+      assert.equal(h.snapshot().phase, failedObservation ? 'failed' : 'ready')
+      assert.equal(h.snapshot().candidate, ready)
+      assert.equal(h.snapshot().errorFallback, 'preparation_failed')
+      if (failedObservation) {
+        const install = await h.invoke('install', ready.id, false, ready.sha512)
+        assert.equal((install as { ok: boolean }).ok, false)
+        assert.equal(installationAttempts, 0)
+      }
+      for (let check = 0; check < 2; check++) {
+        await h.invoke('check')
+        assert.equal(h.snapshot().phase, 'ready')
+        assert.equal(h.snapshot().candidate, ready)
+        assert.equal(h.snapshot().latestCandidate, excluded)
+        assert.equal(h.snapshot().errorFallback, undefined)
+        assert.equal(h.snapshot().errorOrigin, undefined)
+        assert.equal(runtime.windowsPrepared, receipt)
+        assert.equal(queue.latest, excluded)
+        assert.deepEqual(prepared, [])
+      }
+      assert.equal(queue.claim(ready), true)
+      queue.release()
+      assert.equal(((await h.invoke('start', excluded.id)) as { ok: boolean }).ok, true)
+      assert.deepEqual(prepared, [excluded])
+      return
+    }
     assert.equal(h.snapshot().latestCandidate, excluded)
     assert.equal(queue.latest, excluded)
+    if (withdrawn) {
+      const directory = mkdtempSync(join(tmpdir(), 'scholarseed-windows-rejection-'))
+      t.after(() => rmSync(directory, { recursive: true, force: true }))
+      rejectionPath = join(directory, 'rejected.json')
+      const state = rejections.reject([], ready)
+      const { history, marker } = rejections.publication(rejectionPath, state, ready, readRecord)
+      assert.ok(marker)
+      writeJson(rejectionPath, marker)
+      writeJson(rejections.historyPath(rejectionPath), history)
+      assert.equal(rejections.load(rejectionPath, readRecord).imported, undefined)
+    }
+    if (failedInstall) {
+      Object.assign(context, {
+        AbortController,
+        BackendMaintenanceRejected,
+        WindowsHandoffCancelled,
+        WindowsHandoffExitUnconfirmed,
+        installationFailure,
+        redactDiagnosticError: String,
+        backend: null,
+        desktopStorage: () => ({ userData: 'profile' }),
+        updateDebugArguments: () => [],
+        desktopHandoff: { isBusy: () => false },
+        assertWindowsInstallationIdle: () => {
+          throw Object.assign(new Error('installation in use'), {
+            code: 'ERR_UPDATE_INSTALLATION_IN_USE',
+          })
+        },
+      })
+      const result = await h.invoke('install', ready.id, false, ready.sha512)
+      assert.equal((result as { errorFallback: string }).errorFallback, 'install_in_use')
+      assert.equal(context.updateInstallAbort, null)
+      assert.equal(context.updateInstallationInProgress, false)
+      assert.equal(installationAttempts, 1)
+      assert.equal(helperCloses, 1)
+    }
     revision++
     listed = current
     changeAgain = boundary === 'stale policy'
@@ -1608,13 +1755,17 @@ for (const boundary of [
     if (boundary === 'checkpoint failure') {
       assert.equal(failCheckpoint, false)
       assert.equal(queue.latest, excluded)
-      assert.equal(h.snapshot().phase, 'failed')
+      assert.equal(h.snapshot().phase, 'ready')
+      assert.equal(h.snapshot().candidate, ready)
+      assert.equal(h.snapshot().errorFallback, 'preparation_failed')
       assert.equal(h.snapshot().latestCandidate, undefined)
       offline = true
       await h.invoke('check')
       assert.equal(h.snapshot().errorOrigin, 'check')
       offline = false
       await h.invoke('check')
+      assert.equal(h.snapshot().errorOrigin, undefined)
+      assert.equal(h.snapshot().error, undefined)
     }
     if (boundary === 'automatic') {
       await queue.settled()
@@ -1622,13 +1773,30 @@ for (const boundary of [
       assert.equal(queue.latest, current)
       return
     }
-    assert.equal(h.snapshot().phase, 'ready')
-    assert.equal(h.snapshot().candidate, ready)
-    assert.equal(h.snapshot().latestCandidate, current)
+    if (withdrawn) {
+      assert.equal(helperCloses, 1)
+      assert.equal(runtime.windowsPrepared, null)
+      if (h.snapshot().phase === 'ready')
+        assert.equal(sameUpdateArtifactIdentity(h.snapshot().candidate, ready), false)
+      assert.equal(h.snapshot().latestCandidate ?? h.snapshot().candidate, current)
+      const restart = await h.invoke('install', ready.id, false, ready.sha512)
+      assert.equal((restart as { ok: boolean }).ok, false)
+    } else {
+      assert.equal(h.snapshot().phase, 'ready')
+      assert.equal(h.snapshot().candidate, ready)
+      assert.equal(h.snapshot().latestCandidate, current)
+    }
+    if (failedInstall) {
+      assert.equal(helperCloses, 1)
+      assert.equal(runtime.windowsPrepared, receipt)
+      assert.equal(h.snapshot().errorOrigin, 'install')
+      assert.equal(h.snapshot().errorFallback, 'install_in_use')
+    }
     assert.equal(queue.latest, current)
     assert.deepEqual(prepared, [])
     assert.equal(((await h.invoke('start', current.id)) as { ok: boolean }).ok, true)
     assert.deepEqual(prepared, [current])
+    assert.equal(installationAttempts, failedInstall ? 1 : 0)
   })
 }
 
