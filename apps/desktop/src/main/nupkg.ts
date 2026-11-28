@@ -61,8 +61,10 @@ export interface PackageIdentity {
   app_id: string
 }
 export type PackageKeys = Readonly<Record<string, string>>
+export class PackageValidationError extends Error {}
+
 function fail(message: string): never {
-  throw new Error(`Velopack: ${message}`)
+  throw new PackageValidationError(`Velopack: ${message}`)
 }
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) fail('invalid release object')

@@ -33,6 +33,7 @@ import { RUNTIME_MANIFEST_LIMIT } from '../../runtime/components.cjs'
 import type { LatestVersionMeta } from '../updates.ts'
 import type { HandoffAdmission, HandoffAuthorization } from './update-authorization.ts'
 import {
+  PackageValidationError,
   VELOPACK_POLICY,
   assertNewerPackage,
   updateCacheDirectory,
@@ -207,7 +208,8 @@ export async function downloadVelopackAsset(
       for await (const chunk of response.body) {
         signal.throwIfAborted()
         receivedBytes += chunk.length
-        if (receivedBytes > asset.Size) throw new Error('Velopack asset exceeds signed size')
+        if (receivedBytes > asset.Size)
+          throw new PackageValidationError('Velopack asset exceeds signed size')
         stage = 'file-write'
         let offset = 0
         while (offset < chunk.length) {
