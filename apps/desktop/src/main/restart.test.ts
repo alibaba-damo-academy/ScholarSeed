@@ -16,7 +16,6 @@ import test from 'node:test'
 import ts from 'typescript'
 import { StartupState, STARTUP_PHASE } from '../startup.ts'
 import { backgroundPreparationPolicy, UpdatePreparation } from './preparation.ts'
-import { retryableSquirrelObservation } from './squirrelstartup.ts'
 import { BackendMaintenanceRejected } from './backend-control.ts'
 import { installationFailure } from './family.ts'
 import { updateInstallFailure } from './failure.ts'
@@ -24,6 +23,7 @@ import { redactDiagnosticError } from './redaction.ts'
 import { retryUpdate, transientUpdateFailure, UpdateTransportError } from './retry.ts'
 import {
   capturePreparedDirectory,
+  retryableSquirrelObservation,
   readSquirrelHandoff,
   SquirrelPreparationProbeRetry,
   squirrelPreparedDevice,
@@ -70,6 +70,7 @@ function visit(node: ts.Node): void {
       'installWindowsPreparedUpdate',
       'recoverUpdateConflict',
       'reconcileUpdateConflict',
+      'recheckMacPreviewCandidate',
       'recoverWindowsInstallationBackend',
       'finishMacUpdateHandoff',
       'checkMacRestartReadiness',
@@ -93,7 +94,7 @@ function visit(node: ts.Node): void {
   ts.forEachChild(node, visit)
 }
 visit(source)
-assert.equal(declarations.length, 10)
+assert.equal(declarations.length, 11)
 const code = ts.transpileModule(declarations.join('\n'), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText
@@ -487,12 +488,14 @@ const preparationDeclaration = source.statements
   .find((declaration) => declaration.name.getText(source) === 'updatePreparation')
 const preparationConstructor = preparationDeclaration?.initializer
 assert.ok(preparationConstructor && ts.isNewExpression(preparationConstructor))
-const restartReadiness = declarations.find((text) =>
-  text.startsWith('async function checkMacRestartReadiness(')
+const restartReadiness = declarations.filter(
+  (text) =>
+    text.startsWith('async function checkMacRestartReadiness(') ||
+    text.startsWith('function recheckMacPreviewCandidate(')
 )
-assert.ok(restartReadiness)
+assert.equal(restartReadiness.length, 2)
 const preparationWorker = ts.transpileModule(
-  `${restartReadiness}\n(${preparationConstructor.arguments?.[0].getText(source)})`,
+  `${restartReadiness.join('\n')}\n(${preparationConstructor.arguments?.[0].getText(source)})`,
   { compilerOptions: { target: ts.ScriptTarget.ES2022 } }
 ).outputText
 
@@ -1645,6 +1648,7 @@ for (const failure of [
   'shutdown',
   'final-transport',
   'final-rejection-read',
+  'final-witness-unavailable',
   'substituted-digest',
   'final-transport-lost-copy',
   'final-transport-lost-probe',
@@ -1661,7 +1665,9 @@ for (const failure of [
   'resume-failed',
 ] as const) {
   const finalTransport = failure.startsWith('final-transport')
-  const finalHandoff = finalTransport || failure === 'final-rejection-read'
+  const finalObservation =
+    failure === 'final-rejection-read' || failure === 'final-witness-unavailable'
+  const finalHandoff = finalTransport || finalObservation
   const grantChanged = failure.startsWith('grant-')
   const conflictDuringGrant = failure.startsWith('grant-conflict-')
   test(`macOS resumes maintenance without consuming handoff: ${failure}`, async (t) => {
@@ -1895,6 +1901,7 @@ for (const failure of [
       const staged = { meta: selected, archive: {} }
       let grants = 0
       let interruptRejectionRead = failure === 'final-rejection-read'
+      let interruptWitness = failure === 'final-witness-unavailable'
       const native = runInNewContext(
         updaterFunctions([
           'macHandoffFailure',
@@ -1937,13 +1944,20 @@ for (const failure of [
           squirrel: {
             ready: true,
             preparedCandidate: () => prepared,
-            matches: () => squirrelPreparedDevice(prepared) !== undefined,
-            preparationProof: () =>
-              grants > 0 && failure === 'final-transport-lost-probe'
-                ? undefined
-                : squirrelPreparedDevice(prepared) !== undefined,
+            matches() {
+              return this.preparationProof() === true
+            },
+            preparationProof() {
+              if (grants && interruptWitness) {
+                interruptWitness = false
+                events.push('final-witness-unavailable')
+                return undefined
+              }
+              if (grants && failure === 'final-transport-lost-probe') return undefined
+              return squirrelPreparedDevice(prepared) !== undefined
+            },
             quitAndInstall: (guard: () => void) => {
-              assert.equal(failure, 'final-rejection-read')
+              assert.ok(finalObservation)
               guard()
               events.push('native-quit')
             },
@@ -1955,11 +1969,13 @@ for (const failure of [
           },
           authorizeActivation: async (meta: LatestVersionMeta) => {
             assert.equal(meta, selected)
-            if (failure === 'final-rejection-read') {
-              events.push('final-grant')
-              return () => events.push('check-final-grant')
+            grants++
+            if (finalObservation) {
+              const issued = grants
+              events.push('final-grant-' + issued)
+              return () => events.push('check-final-grant-' + issued)
             }
-            if (++grants === 1 && failure === 'final-transport-lost-copy')
+            if (grants === 1 && failure === 'final-transport-lost-copy')
               renameSync(path, path + '.moved')
             events.push('offline-final-grant')
             throw new UpdateTransportError(503)
@@ -2045,21 +2061,31 @@ for (const failure of [
       }
       return
     }
-    if (failure === 'final-rejection-read') {
+    if (finalObservation) {
       assert.equal(result.ok, false)
       assert.equal(result.errorFallback, 'activation_unavailable')
       assert.equal(snapshot.phase, 'ready')
       assert.equal(snapshot.errorFallback, 'activation_unavailable')
       assert.equal(snapshot.candidate, selected)
       assert.equal(context.backend, null)
-      assert.ok(events.indexOf('final-rejection-read-interrupted') > events.indexOf('drain'))
-      assert.equal(events.includes('final-grant'), false)
-      assert.equal(events.includes('native-quit'), false)
+      const afterShutdown = events.slice(events.indexOf('drain') + 1)
+      const finalEvents = afterShutdown.filter(
+        (event) => event.startsWith('final-') || event === 'native-quit'
+      )
+      assert.deepEqual(
+        finalEvents,
+        failure === 'final-rejection-read'
+          ? ['final-rejection-read-interrupted']
+          : ['final-grant-1', 'final-witness-unavailable']
+      )
+      const nextGrant = failure === 'final-rejection-read' ? 1 : 2
       const beforeRetry = events.length
+      assert.equal((await install(null, selected.id, false, '0'.repeat(128))).ok, false)
+      assert.equal(events.length, beforeRetry)
       assert.equal((await install(null, selected.id, false, selected.sha512)).ok, true)
       assert.deepEqual(events.slice(beforeRetry), [
-        'final-grant',
-        'check-final-grant',
+        'final-grant-' + nextGrant,
+        'check-final-grant-' + nextGrant,
         'native-quit',
       ])
       assert.equal(events.filter((event) => event === 'drain').length, 1)

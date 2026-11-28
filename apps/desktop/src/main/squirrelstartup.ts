@@ -19,6 +19,7 @@ import {
   captureDirectory,
   capturePreparedDirectory,
   observeSquirrelPreparedCopy,
+  retryableSquirrelObservation,
   squirrelCaptureMatches,
   sameSquirrelBinding,
   squirrelJobLabel,
@@ -41,30 +42,11 @@ const NATIVE_SETTLE_TIMEOUT_MS = 5000
 const NATIVE_SETTLE_INTERVAL_MS = 100
 const PROBE_TIMEOUT_MS = 2000
 const LOCKED_PROCESS_PROBE_TIMEOUT_MS = 250
-const RETRYABLE_OBSERVATION_CODES = new Set([
-  'EACCES',
-  'EAGAIN',
-  'EBUSY',
-  'EINTR',
-  'EIO',
-  'EMFILE',
-  'ENFILE',
-  'ENOENT',
-  'EPERM',
-  'ERR_LEASE_BUSY',
-  'ERR_RECORD_CHANGED',
-  'ESTALE',
-  'ETIMEDOUT',
-])
 const PROBE_MAX_BYTES = 1024 * 1024
 const SHIPIT_NAME = 'ShipIt'
 const SHIPIT_EXECUTABLE = ['Contents', 'Frameworks', 'Squirrel.framework', 'Resources', SHIPIT_NAME]
 const SHIPIT_STATE = 'ShipItState.plist'
 const PREPARATION_DIRECTORY = 'CandidatePreparation'
-
-export function retryableSquirrelObservation(error: unknown): boolean {
-  return RETRYABLE_OBSERVATION_CODES.has((error as NodeJS.ErrnoException | null)?.code ?? '')
-}
 
 export function squirrelNativeRequestAbsent(
   cache: string,

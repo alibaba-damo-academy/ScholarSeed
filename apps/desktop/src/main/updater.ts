@@ -80,6 +80,7 @@ import {
   type SquirrelRecordMutation,
   squirrelRecordWriter,
   squirrelPreparedDevice,
+  retryableSquirrelObservation,
   type SquirrelNativeCapture,
   type SquirrelNativeRequest,
   type SquirrelLaunchCleanup,
@@ -96,7 +97,6 @@ import {
   inspectCancelledSquirrelPreparation,
   inspectRestoredSquirrelInstallation,
   inspectLegacySquirrelPublisher,
-  retryableSquirrelObservation,
   squirrelNativeRequestAbsent,
   verifySquirrelReplacement,
   squirrelLaunchSuperseded,
@@ -625,8 +625,17 @@ function rejectedUpdatePath(): string {
     : join(directory, REJECTED_STATE_FILE)
 }
 
-function readRejectedUpdate(path = rejectedUpdatePath(), lockHeld = false): rejections.State {
-  let snapshot = rejections.load(path, readRecord)
+function readRejectedUpdate(
+  path = rejectedUpdatePath(),
+  lockHeld = false,
+  finalMacGrant = false
+): rejections.State {
+  let snapshot: ReturnType<typeof rejections.load>
+  try {
+    snapshot = rejections.load(path, readRecord)
+  } catch (error) {
+    throw finalMacGrant ? SquirrelPreparationProbeRetry.fromObservation(error) : error
+  }
   if (!snapshot.imported) return snapshot.state
   // Reconcile legacy writes and interrupted revocations under the writer lock.
   // A concurrent admission must not be overwritten by an optimistic snapshot.
@@ -700,7 +709,8 @@ export function commitInstallableCandidate(
   try {
     withRejectedRecordLock(path, (policyWriter) => {
       entered = true
-      if (rejections.rejectedRevision(readRejectedUpdate(path, true), candidate) !== undefined)
+      const rejected = readRejectedUpdate(path, true, process.platform === MACOS_PLATFORM)
+      if (rejections.rejectedRevision(rejected, candidate) !== undefined)
         throw new ActivationCandidateChanged('candidate was rejected before installation', {
           recorded: true,
         })
@@ -2873,16 +2883,21 @@ export async function quitMacUpdate(
     },
     (guard) => {
       beforeCommit()
-      if (
-        !squirrel?.matches(staged.archive!, {
+      const installation = squirrel
+      if (!installation) throw new Error('Squirrel installation unavailable')
+      try {
+        const proof = installation.preparationProof(staged.archive!, {
           candidate: staged.meta.id,
           version: staged.meta.version,
           buildNumber: staged.meta.build_number,
         })
-      )
-        throw new Error('Squirrel candidate changed before installation authorization')
-      assertSquirrelInstallSpace(receipt.expandedBytes, squirrel.preparedCandidate())
-      const installation = squirrel
+        if (proof === undefined)
+          throw new SquirrelPreparationProbeRetry('Squirrel preparation probe unavailable')
+        if (!proof) throw new Error('Squirrel candidate changed before installation authorization')
+        assertSquirrelInstallSpace(receipt.expandedBytes, installation.preparedCandidate())
+      } catch (error) {
+        throw SquirrelPreparationProbeRetry.fromObservation(error)
+      }
       commitInstallableCandidate(
         staged.meta,
         (writer) =>
