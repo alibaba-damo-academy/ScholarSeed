@@ -979,19 +979,26 @@ class CodexRuntimeSession:
                     self._commit_release(ticket, generation, retry=True)
                 )
             if self._suspend_task is None:
+                generation = self._native.host.process_generation
                 snapshot = await self.activity()
-                if (
-                    not snapshot.idle
-                    or snapshot.generation != ticket.generation
-                    or snapshot.revision != ticket.revision
-                ):
+                same_generation = (
+                    snapshot.generation == ticket.generation
+                    and self._native.host.process_generation == generation
+                )
+                if not snapshot.idle or not same_generation or snapshot.revision != ticket.revision:
+                    if same_generation and (snapshot.complete or snapshot.execution_tree_transient):
+                        # The release has not started, so admission can reopen.
+                        receipt = SuspendReceipt(
+                            ticket, SuspendState.ABORTED, RUNTIME_ACTIVITY_CHANGED, finished=True
+                        )
+                        self._suspend_receipt = receipt
+                        return receipt
                     raise AppServerError(RUNTIME_SUSPEND_STALE, safe_error=RUNTIME_SUSPEND_STALE)
                 if persisted_watermark < ticket.watermark:
                     raise AppServerError(
                         RUNTIME_SUSPEND_UNPERSISTED, safe_error=RUNTIME_SUSPEND_UNPERSISTED
                     )
                 self._suspend_receipt = SuspendReceipt(ticket, SuspendState.COMMITTING)
-                generation = self._native.host.process_generation
                 self._suspend_generation = generation
                 self._suspend_task = asyncio.create_task(self._commit_release(ticket, generation))
             task = self._suspend_task

@@ -29,6 +29,7 @@ from scholarseed_runtime.contract.content import validate_content
 from scholarseed_runtime.contract.history import MessagePhase
 from scholarseed_runtime.contract.incident import RUNTIME_TURN_NOT_SUBMITTED
 from scholarseed_runtime.contract.session import (
+    RUNTIME_ACTIVITY_CHANGED,
     RUNTIME_CONFIRMATION_UNSUPPORTED,
     RUNTIME_SUSPEND_STALE,
     RUNTIME_THREAD_REPLACEMENT_BUSY,
@@ -341,7 +342,7 @@ class RuntimeDriver:
             raise consumer_error
 
     async def suspend(self, checkpoint: Callable[[int], Awaitable[None]]) -> SuspendReceipt | None:
-        """Return None if the activity snapshot expired before a ticket was issued."""
+        """Return None if activity changed before any native release was attempted."""
         if self._terminals or self._closed or self._consumer is None:
             raise RuntimeDriverError("runtime driver is not idle")
         ticket = self._suspend_ticket
@@ -377,6 +378,14 @@ class RuntimeDriver:
                 receipt = await self._session.commit_suspend(ticket, self._projected_sequence)
             if receipt.state is not SuspendState.RELEASED:
                 raise
+        if (
+            receipt.ticket == ticket
+            and receipt.state is SuspendState.ABORTED
+            and receipt.finished
+            and receipt.safe_error == RUNTIME_ACTIVITY_CHANGED
+        ):
+            self._suspend_ticket = None
+            return None
         if receipt.state is not SuspendState.RELEASED:
             raise RuntimeDriverError("runtime did not confirm lease release")
         self._closed = True
