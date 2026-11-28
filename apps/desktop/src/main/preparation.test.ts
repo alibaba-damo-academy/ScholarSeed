@@ -133,7 +133,7 @@ test('a same-build ZIP replaces the queued DMG for both manual and scheduled ret
     file_size: 2,
     sha512: 'b'.repeat(128),
   }
-  for (const origin of ['manual', 'background'] as const) {
+  for (const requested of [dmg, zip, null]) {
     let now = 1000
     const attempts: LatestVersionMeta[] = []
     const queue = new UpdatePreparation(
@@ -149,7 +149,7 @@ test('a same-build ZIP replaces the queued DMG for both manual and scheduled ret
     await queue.settled()
     queue.observe(zip)
     now += TEST_POLICY.retryMaxMs
-    assert.equal(origin === 'manual' ? queue.request(zip) : queue.background(true), true)
+    assert.equal(requested ? queue.request(requested) : queue.background(true), true)
     await queue.settled()
     assert.deepEqual(queue.latest, zip)
     assert.deepEqual(attempts, [dmg, zip])

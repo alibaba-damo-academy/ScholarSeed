@@ -404,14 +404,42 @@ export class UpdatePreparation {
   }
 
   /** Resume only the bound native source, even when a newer offer is waiting. */
-  backgroundSource(candidate: LatestVersionMeta): boolean {
-    if (this.decision(true, candidate).reason !== PREPARATION_REASONS.eligible) return false
+  resumeSource(candidate: LatestVersionMeta, origin: PreparationOrigin): boolean {
+    if (this.stopped || this.committed) return false
+    if (this.worker)
+      return (
+        origin === 'manual' &&
+        !this.paused &&
+        this.invalidatedGeneration !== this.generation &&
+        this.sourceVerificationGeneration === this.generation &&
+        !!this.desired &&
+        samePreviewArtifact(this.desired, candidate)
+      )
+    if (
+      origin === 'background' &&
+      this.decision(true, candidate).reason !== PREPARATION_REASONS.eligible
+    )
+      return false
     const generation = this.generation + 1
-    if (!this.begin(candidate, generation, true)) return false
+    if (!this.begin(candidate, generation, true)) {
+      if (origin === 'background' && this.policy) {
+        // The checkpoint is unavailable. Keep the retry deadline in memory until it can be saved.
+        const failures = this.admission.retry.failures + 1
+        this.admission = {
+          ...this.admission,
+          retry: {
+            failures,
+            at: Math.max(this.admission.retry.at, this.now() + this.delay(failures)),
+          },
+        }
+        this.changed?.()
+      }
+      return false
+    }
     this.paused = false
     this.desired = candidate
     this.completed = null
-    this.origin = 'background'
+    this.origin = origin
     this.sourceVerificationGeneration = generation
     this.generation = generation
     this.start()

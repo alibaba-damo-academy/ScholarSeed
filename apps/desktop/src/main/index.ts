@@ -901,13 +901,7 @@ function currentUpdateSnapshot(): UpdateSnapshot {
 function backgroundMacSource(snapshot: UpdateSnapshot): boolean | undefined {
   if (
     !snapshot.candidate ||
-    (snapshot.phase !== 'available' &&
-      !(
-        snapshot.phase === 'failed' &&
-        snapshot.errorOrigin === 'preparation' &&
-        (snapshot.errorFallback === 'preparation_failed' ||
-          snapshot.errorFallback === 'install_notarization_indeterminate')
-      )) ||
+    (snapshot.phase !== 'available' && snapshot.phase !== 'failed') ||
     snapshot.errorOrigin === 'install' ||
     updateHandoffBlocked(snapshot.errorFallback) ||
     !loadRendererPreferences().autoDownloadUpdates
@@ -1004,7 +998,7 @@ const updateChecks = new UpdateChecks(async (isActive) => {
             candidate: observed.meta,
           })
         if (backgroundMacSource(currentUpdateSnapshot()))
-          updatePreparation.backgroundSource(observed.meta)
+          updatePreparation.resumeSource(observed.meta, 'background')
       } else if (blocked.errorFallback !== 'preparation_probe_unavailable') {
         publishUpdateSnapshot({
           ...blocked,
@@ -1057,7 +1051,27 @@ const updateChecks = new UpdateChecks(async (isActive) => {
           (snapshot.errorOrigin === 'check' || snapshot.errorOrigin === 'preparation')))
         ? candidate
         : undefined
-    const queued = canInspect ? updatePreparation.latest : null
+    // A failed queue checkpoint can hide the still-live Velopack package behind a preparation error.
+    const windowsQueue =
+      process.platform === WINDOWS_PLATFORM &&
+      !updatePreparation.running &&
+      snapshot.errorOrigin !== 'install' &&
+      (snapshot.phase === 'ready' ||
+        (snapshot.phase === 'failed' &&
+          (snapshot.errorOrigin === 'preparation' || snapshot.errorOrigin === 'check')))
+        ? updatePreparation.latest
+        : null
+    const windowsOwner =
+      windowsQueue &&
+      candidate &&
+      windowsPrepared &&
+      samePreviewArtifact(windowsPrepared.candidate, candidate) &&
+      !samePreviewArtifact(windowsQueue, candidate) &&
+      !eligible(windowsQueue) &&
+      eligible(candidate)
+        ? candidate
+        : undefined
+    const queued = canInspect || windowsOwner ? updatePreparation.latest : null
     const excludedOffer = display && !eligible(display) ? display : undefined
     const excludedQueued = queued && !eligible(queued) ? queued : undefined
     const ready = canInspect && snapshot.phase === 'ready' ? candidate : undefined
@@ -1079,7 +1093,8 @@ const updateChecks = new UpdateChecks(async (isActive) => {
         )
       )
         result = { ...result, has_update: false, latest: null }
-      if (!owner && !ineligibleOwner) return result
+      const queueOwner = owner ?? windowsOwner
+      if (!queueOwner && !ineligibleOwner) return result
       if (excludedQueued) latestUpdateCandidate = null
       if (owner && excludedOffer)
         publishUpdateSnapshot({
@@ -1088,9 +1103,23 @@ const updateChecks = new UpdateChecks(async (isActive) => {
           candidate: owner,
         })
       else if (excludedQueued && snapshot.latestCandidate) publishUpdateSnapshot(snapshot)
-      if (owner && excludedQueued && !updatePreparation.discardSuccessor(excludedQueued, owner)) {
+      if (
+        queueOwner &&
+        excludedQueued &&
+        !updatePreparation.discardSuccessor(excludedQueued, queueOwner)
+      ) {
         // The checkpoint owner reports the failure. Retry this observation before scheduling new work.
         return { ...result, has_update: false, latest: null }
+      }
+      if (windowsOwner) {
+        if (snapshot.phase === 'failed')
+          publishUpdateSnapshot({
+            phase: 'ready',
+            currentVersion: snapshot.currentVersion,
+            candidate: windowsOwner,
+            percent: 100,
+          })
+        return result
       }
     }
     const listed = result.has_update ? result.latest : undefined
@@ -5180,16 +5209,19 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
   ipcMain.handle('scholarseed:update-start', async (_e, id: string): Promise<StartUpdateResult> => {
     requireDesktopWorkbench()
     const snapshot = currentUpdateSnapshot()
+    const source = snapshot.candidate
+    const verifySource =
+      !!source &&
+      process.platform === MACOS_PLATFORM &&
+      updater.macHandoffCommitted() &&
+      updater.macSourceVerificationPending(source)
     const requestedCandidate =
-      snapshot.latestCandidate?.id === id
-        ? snapshot.latestCandidate
-        : snapshot.candidate?.id === id
-          ? snapshot.candidate
-          : null
+      !verifySource && snapshot.latestCandidate?.id === id ? snapshot.latestCandidate : source
     if (
       previewPolicyChanging ||
       updateHandoffBlocked(snapshot.errorFallback) ||
       !requestedCandidate ||
+      requestedCandidate.id !== id ||
       !['available', 'failed', 'ready'].includes(snapshot.phase) ||
       (snapshot.phase === 'ready' && requestedCandidate.id === snapshot.candidate?.id) ||
       (snapshot.phase === 'ready' &&
@@ -5201,7 +5233,10 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
     ) {
       return { ok: false, error: 'update candidate is no longer active' }
     }
-    if (!updatePreparation.request(requestedCandidate)) return { ok: false }
+    const accepted = verifySource
+      ? updatePreparation.resumeSource(requestedCandidate, 'manual')
+      : updatePreparation.request(requestedCandidate)
+    if (!accepted) return { ok: false }
     await updatePreparation.settled()
     const prepared = currentUpdateSnapshot()
     const result: StartUpdateResult = {
