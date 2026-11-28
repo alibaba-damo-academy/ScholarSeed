@@ -32,7 +32,9 @@ import {
   abandonedSquirrelRequest,
   decodeSquirrelHandoff,
   readSquirrelHandoff,
+  retryableSquirrelObservation,
   SQUIRREL_INTERACTION_HEADER,
+  SquirrelInstallation,
   SquirrelSourceVerificationRetry,
   SquirrelPreparationProbeRetry,
   SquirrelPreparationChanged,
@@ -51,7 +53,6 @@ import { SuccessorUpdater } from './successor.ts'
 import { readRecord, writeJson } from './journal.ts'
 import { MACOS_UPDATE_ZIP, type LatestVersionMeta } from '../updates.ts'
 import { updaterFunctions } from './previewcache.fixture.ts'
-import { retryableSquirrelObservation } from './squirrelstartup.ts'
 import { SERIALIZED_WRITE } from '../../native/domains.cjs'
 import { REGISTRY_DIRECTORY } from '../../native/registry.cjs'
 import * as rejections from './rejections.ts'
@@ -1830,6 +1831,11 @@ test('native installation authorization is fresh after shutdown and rechecks exa
     'recorded',
     'read-interrupted',
     'read-changed',
+    'final-proof-unavailable',
+    'final-handoff-read',
+    'final-volume-read',
+    'final-locked-read',
+    'native-uncertain',
     'rejected-before-grant',
     'different-artifact',
   ] as const) {
@@ -1845,6 +1851,7 @@ test('native installation authorization is fresh after shutdown and rechecks exa
     let diskFull = failure === 'disk'
     let eligible = true
     let privateCopyPresent = true
+    let pendingObservation = failure.startsWith('final-')
     const candidate = {
       id: 'candidate',
       version: '0.3.1',
@@ -1860,6 +1867,8 @@ test('native installation authorization is fresh after shutdown and rechecks exa
         'macRestartReadiness',
         'macArchiveReady',
         'macNativePreparationProof',
+        'commitInstallableCandidate',
+        'readRejectedUpdate',
       ]),
       {
         exports,
@@ -1883,10 +1892,26 @@ test('native installation authorization is fresh after shutdown and rechecks exa
             throw Object.assign(new Error('rejection lock still busy'), { code: 'EBUSY' })
           return failure === 'superseded' ? 'superseded' : 'recorded'
         },
-        commitInstallableCandidate: (candidate: { id: string }, commit: () => void) => {
-          assert.equal(candidate.id, 'candidate')
+        process: { platform: 'darwin' },
+        MACOS_PLATFORM: 'darwin',
+        rejectedUpdatePath: () => '/fixture/rejected.json',
+        readRecord,
+        rejections: {
+          load: () => {
+            if (pendingObservation && failure === 'final-locked-read') {
+              pendingObservation = false
+              throw Object.assign(new Error('rejection record changed'), {
+                code: 'ERR_RECORD_CHANGED',
+              })
+            }
+            return {
+              state: failure === 'recorded' ? [{ id: candidate.id, revision: 'revoked' }] : [],
+            }
+          },
+          rejectedRevision: rejections.rejectedRevision,
+        },
+        withRejectedRecordLock: (_path: string, commit: () => void) => {
           events.push('admission')
-          if (failure === 'recorded') throw new ActivationCandidateChanged('already rejected')
           commit()
         },
         retryUpdate,
@@ -1896,6 +1921,10 @@ test('native installation authorization is fresh after shutdown and rechecks exa
           assert.equal(expanded, 100)
           events.push('disk-check')
           if (diskFull) throw Object.assign(new Error('disk full'), { code: 'ENOSPC' })
+          if (pendingObservation && failure === 'final-volume-read') {
+            pendingObservation = false
+            throw Object.assign(new Error('interrupted stat'), { code: 'EINTR' })
+          }
         },
         isUpdateRejected: () => {
           if (readError) {
@@ -1922,16 +1951,26 @@ test('native installation authorization is fresh after shutdown and rechecks exa
         },
         squirrel: {
           ready: true,
-          preparationProof: () => privateCopyPresent,
           preparedCandidate: () => undefined,
-          matches: (selected: unknown, identity: { candidate: string }) => {
+          matches: SquirrelInstallation.prototype.matches,
+          preparationProof: (selected: unknown, identity: { candidate: string }) => {
             assert.equal(selected, archive)
             assert.equal(identity.candidate, 'candidate')
-            events.push('binding')
-            return failure !== 'binding'
+            if (events.at(-1) === 'shutdown-barrier') events.push('binding')
+            if (pendingObservation && failure === 'final-proof-unavailable') {
+              pendingObservation = false
+              return undefined
+            }
+            if (pendingObservation && failure === 'final-handoff-read') {
+              pendingObservation = false
+              throw Object.assign(new Error('handoff I/O'), { code: 'EIO' })
+            }
+            return privateCopyPresent && failure !== 'binding'
           },
           quitAndInstall: (guard: () => void) => {
             guard()
+            if (failure === 'native-uncertain')
+              throw Object.assign(new Error('native grant result unknown'), { code: 'EIO' })
             events.push('install')
           },
         },
@@ -1946,7 +1985,27 @@ test('native installation authorization is fresh after shutdown and rechecks exa
           if (failure === 'backend') throw new Error('backend still active')
         }
       )
-    if (failure === 'read-interrupted' || failure === 'read-changed') {
+    if (failure.startsWith('final-')) {
+      await assert.rejects(run(), (error: unknown) => {
+        assert.ok(error instanceof SquirrelPreparationProbeRetry)
+        assert.equal(exports.macHandoffFailure(error, candidate), 'activation_unavailable')
+        eligible = false
+        assert.equal(exports.macHandoffFailure(error, candidate), 'activation_recovery_required')
+        eligible = true
+        return true
+      })
+      assert.equal(attempts, 1)
+      assert.equal(events.includes('install'), false)
+      await run()
+      assert.equal(attempts, 2)
+      assert.equal(events.at(-1), 'install')
+    } else if (failure === 'native-uncertain') {
+      await assert.rejects(run(), (error: unknown) => {
+        assert.equal((error as NodeJS.ErrnoException).code, 'EIO')
+        assert.equal(exports.macHandoffFailure(error, candidate), 'activation_recovery_required')
+        return true
+      })
+    } else if (failure === 'read-interrupted' || failure === 'read-changed') {
       await assert.rejects(run(), (error: unknown) => {
         assert.equal(exports.macHandoffFailure(error, candidate), 'activation_unavailable')
         assert.equal(

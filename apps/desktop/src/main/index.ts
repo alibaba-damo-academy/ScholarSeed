@@ -389,7 +389,8 @@ import { DiagnosticLog, isRendererDiagnostic } from './logfile'
 import { AsyncFileLog } from './logging'
 import { backgroundPreparationPolicy, UpdatePreparation } from './preparation.ts'
 import { nextUpdateCheckAt, UpdateChecks } from './checks.ts'
-import { decideUpdateRecovery, macRestartFailure } from './recovery.ts'
+import { decideUpdateRecovery, macRestartFailure, type MacRestartReadiness } from './recovery.ts'
+import { retryableSquirrelObservation } from './squirrel.ts'
 import {
   IMPORT_PICKER_TARGET,
   IMPORT_PICKER_CHANNEL,
@@ -1145,9 +1146,8 @@ async function reconcileUpdateConflict(recovery: UpdateConflictRecovery): Promis
         owner = updater.readRetainedMacPreparation()?.meta
         readiness = owner && updater.macRestartReadiness(owner)
       }
-      if (owner && readiness === 'ready' && updater.previewCandidateValidated(owner, pushLog)) {
-        // Preview validation reads shared policy. Recheck the native owner and revocation after it.
-        readiness = updater.macRestartReadiness(owner)
+      if (owner && readiness === 'ready') {
+        readiness = recheckMacPreviewCandidate(owner)
         if (readiness === 'ready') {
           updatePreparation.adopt(owner)
           publishUpdateSnapshot({
@@ -3557,6 +3557,22 @@ function requireDesktopWorkbench(): void {
   }
 }
 
+function recheckMacPreviewCandidate(candidate: LatestVersionMeta): MacRestartReadiness {
+  let validated: boolean
+  try {
+    validated = updater.previewCandidateValidated(candidate, pushLog)
+  } catch (error) {
+    if (retryableSquirrelObservation(error)) return 'probe-unavailable'
+    pushLog(
+      `[update] preview recovery validation failed: ${JSON.stringify(redactDiagnosticError(error))}\n`
+    )
+    return 'invalid'
+  }
+  // Shared policy can change while it is read. Verify the native owner and revocation again.
+  const readiness = updater.macRestartReadiness(candidate)
+  return readiness === 'ready' && !validated ? 'ineligible' : readiness
+}
+
 /** Rechecking a delayed probe only restores readiness. Restart requires a fresh confirmation. */
 async function checkMacRestartReadiness(
   candidate: LatestVersionMeta,
@@ -3570,11 +3586,7 @@ async function checkMacRestartReadiness(
       !samePreviewArtifact(snapshot.candidate, candidate)
     )
       return
-    if (!updater.previewCandidateValidated(candidate, pushLog)) {
-      await recoverUpdateConflict(candidate)
-      return
-    }
-    status = updater.macRestartReadiness(candidate)
+    status = recheckMacPreviewCandidate(candidate)
     if (status === 'ready') {
       updatePreparation.adopt(candidate)
       publishUpdateSnapshot({

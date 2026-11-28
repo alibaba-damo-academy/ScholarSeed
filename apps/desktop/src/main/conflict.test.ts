@@ -26,13 +26,13 @@ import test from 'node:test'
 import ts from 'typescript'
 import { ActivationCandidateChanged } from './update-authorization.ts'
 import { retryUpdate } from './retry.ts'
-import { retryableSquirrelObservation } from './squirrelstartup.ts'
-import { decideUpdateRecovery } from './recovery.ts'
+import { retryableSquirrelObservation } from './squirrel.ts'
+import { decideUpdateRecovery, macRestartFailure } from './recovery.ts'
 import { redactDiagnosticError } from './redaction.ts'
 import { samePreviewArtifact } from './preview.ts'
 import { UpdatePreparation } from './preparation.ts'
 import { acquireDirectoryWriter } from './writer.ts'
-import type { LatestVersionMeta, UpdateSnapshot } from '../updates.ts'
+import { updateHandoffAction, type LatestVersionMeta, type UpdateSnapshot } from '../updates.ts'
 import type * as Updater from './updater.ts'
 
 interface RejectedFixtureExports {
@@ -812,7 +812,12 @@ function conflictRecovery(
   const recovery = index.statements
     .filter(ts.isFunctionDeclaration)
     .filter((node) =>
-      ['recoverUpdateConflict', 'reconcileUpdateConflict'].includes(node.name?.text ?? '')
+      [
+        'recoverUpdateConflict',
+        'reconcileUpdateConflict',
+        'checkMacRestartReadiness',
+        'recheckMacPreviewCandidate',
+      ].includes(node.name?.text ?? '')
     )
     .map((node) => node.getText(index))
     .join('\n')
@@ -822,6 +827,8 @@ function conflictRecovery(
     Object.assign(context, {
       updateConflictRecovery: undefined,
       decideUpdateRecovery,
+      macRestartFailure,
+      retryableSquirrelObservation,
       samePreviewArtifact,
     })
   )
@@ -1000,6 +1007,94 @@ test('conflict recovery uses owner evidence supplied while preparation drains', 
       )
   }
 })
+
+for (const outcome of ['ready', 'withdrawn', 'native-changed', 'unsafe-policy'] as const) {
+  test(`conflict recovery rechecks the retained candidate after an interrupted preview policy read: ${outcome}`, async () => {
+    const rejected = { ...candidate, id: 'rejected-successor' }
+    let snapshot: UpdateSnapshot = {
+      phase: 'ready',
+      currentVersion: '0.2.0',
+      candidate,
+      latestCandidate: rejected,
+    }
+    let timers = 0
+    let searches = 0
+    let interrupted = true
+    let nativeChanged = false
+    let policyWithdrawn = false
+    const adopted: LatestVersionMeta[] = []
+    const context = {
+      app: { getVersion: () => '0.2.0' },
+      macShutdownReady: false,
+      updateChecks: { invalidate() {} },
+      updatePreparation: {
+        reset: async () => {},
+        adopt: (owner: LatestVersionMeta) => adopted.push(owner),
+      },
+      currentUpdateSnapshot: () => snapshot,
+      publishUpdateSnapshot: (next: UpdateSnapshot) => {
+        snapshot = next
+      },
+      armBackgroundUpdateCheck: () => timers++,
+      runBackgroundUpdateCheck: () => searches++,
+      pushLog() {},
+      redactDiagnosticError,
+      updater: {
+        macHandoffCommitted: () => true,
+        macRestartReadiness: (owner: LatestVersionMeta) => {
+          assert.equal(owner, candidate)
+          return nativeChanged ? 'invalid' : policyWithdrawn ? 'ineligible' : 'ready'
+        },
+        previewCandidateValidated: (owner: LatestVersionMeta) => {
+          assert.equal(owner, candidate)
+          if (interrupted)
+            throw Object.assign(new Error('Policy read interrupted'), { code: 'EINTR' })
+          if (outcome === 'unsafe-policy')
+            throw Object.assign(new Error('Uncertain writer release'), {
+              code: 'ERR_DOMAIN_RELEASE',
+            })
+          if (outcome === 'native-changed') nativeChanged = true
+          if (outcome === 'withdrawn') policyWithdrawn = true
+          return !policyWithdrawn
+        },
+      },
+    }
+    const recover = conflictRecovery(context)
+    const recheck = runInNewContext('checkMacRestartReadiness', context)
+    await recover(candidate)
+    const assertPending = () => {
+      assert.equal(snapshot.candidate, candidate)
+      assert.equal(snapshot.phase, 'failed')
+      assert.equal(snapshot.errorOrigin, 'preparation')
+      assert.equal(updateHandoffAction(snapshot.errorFallback), 'check')
+      assert.deepEqual(adopted, [])
+      assert.equal(searches, 0)
+    }
+    assertPending()
+    assert.equal(timers, 1)
+    await recheck(candidate)
+    assertPending()
+    assert.equal(timers, 2)
+    interrupted = false
+    await recheck(candidate)
+    assert.equal(timers, 2)
+    if (outcome === 'ready') {
+      assert.equal(snapshot.phase, 'ready')
+      assert.equal(snapshot.candidate, candidate)
+      assert.equal(snapshot.errorFallback, undefined)
+      assert.equal(snapshot.readyOrigin, undefined)
+      assert.deepEqual(adopted, [candidate])
+    } else {
+      assert.equal(snapshot.phase, 'failed')
+      assert.deepEqual(adopted, [])
+      if (outcome === 'withdrawn') {
+        assert.equal(snapshot.errorFallback, 'activation_candidate_changed')
+        assert.equal(snapshot.candidate, undefined)
+      } else assert.equal(updateHandoffAction(snapshot.errorFallback), 'none')
+    }
+    assert.equal(searches, outcome === 'withdrawn' ? 1 : 0)
+  })
+}
 
 test('a failed cold preparation cannot restore an unchecked disk candidate', () => {
   const index = ts.createSourceFile(
