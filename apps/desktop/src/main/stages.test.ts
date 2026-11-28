@@ -24,7 +24,7 @@ import { assertSquirrelArchiveSize, UpdateArchiveLimitError } from './archive.ts
 import { assertDownloadSpace, downloadWithProgress } from './download.ts'
 import { preparedIdentity, PreparedArchive, PublishedZipDigestMismatch } from './prepared.ts'
 import { componentStep, macComponentDiagnostic } from './maccomponentfailure.ts'
-import { samePreviewArtifact } from './preview.ts'
+import { PreviewPolicyReadError, samePreviewArtifact } from './preview.ts'
 import { macRestartFailure } from './recovery.ts'
 import { planUpdatePrune, stagedInstallerName, updateArtifactKind } from './staging.ts'
 import { InstallationProgress } from './installation.ts'
@@ -204,6 +204,9 @@ test('a successor only replaces the selected slot after its native receipt and a
     'interactive-delayed',
     'interactive-recheck-delayed',
     'interactive-promotion-delayed',
+    'ordinary-delayed',
+    'ordinary-recheck-delayed',
+    'ordinary-promotion-delayed',
     'interactive-exhausted',
     'zip-verification-failed',
     'zip-clicked',
@@ -250,6 +253,9 @@ test('a successor only replaces the selected slot after its native receipt and a
       }
     }
     const interactive = outcome.startsWith('interactive-')
+    const delayedBinding = outcome === 'interactive-delayed' || outcome === 'ordinary-delayed'
+    const delayedRecheck = outcome.endsWith('-recheck-delayed')
+    const delayedPromotion = outcome.endsWith('-promotion-delayed')
     const readmitted = outcome.endsWith('readmitted-after-line-change')
     const withdrawn =
       outcome === 'zip-withdrawn-dmg' || outcome === 'returned-to-line' || interactive || readmitted
@@ -301,10 +307,7 @@ test('a successor only replaces the selected slot after its native receipt and a
         assert.equal(archive, next.archive)
         assert.equal(_interaction, interactive)
         assert.equal(!!identity.alternate, !alternate)
-        if (
-          (outcome === 'interactive-delayed' || outcome === 'interactive-exhausted') &&
-          ++probeAttempts > 1
-        ) {
+        if ((delayedBinding || outcome === 'interactive-exhausted') && ++probeAttempts > 1) {
           if (outcome === 'interactive-exhausted')
             throw new SquirrelPreparationProbeRetry('probe unavailable')
           return
@@ -312,7 +315,7 @@ test('a successor only replaces the selected slot after its native receipt and a
         const grant = await authorize()
         grant()
         events.push('native checked')
-        if (outcome === 'interactive-delayed' || outcome === 'interactive-exhausted')
+        if (delayedBinding || outcome === 'interactive-exhausted')
           throw new SquirrelPreparationProbeRetry('probe unavailable')
         assert.equal(!!verifySource, zip)
         if (verifySource) await verifySource('/native/standby')
@@ -349,7 +352,7 @@ test('a successor only replaces the selected slot after its native receipt and a
         if (outcome === 'clicked' || outcome === 'zip-clicked') controller.abort()
       },
       preparationProof: () => {
-        if (outcome === 'interactive-recheck-delayed' && ++promotionChecks === 1) return undefined
+        if (delayedRecheck && ++promotionChecks === 1) return undefined
         return outcome !== 'interactive-proof-lost'
       },
       preparedCandidate: () =>
@@ -358,7 +361,7 @@ test('a successor only replaces the selected slot after its native receipt and a
         assert.equal(path, '/canonical')
         assert.equal(previous, prior)
         if (outcome === 'changed-on-disk') throw new Error('different request')
-        if (outcome === 'interactive-promotion-delayed' && ++promotionChecks === 1)
+        if (delayedPromotion && ++promotionChecks === 1)
           throw new SquirrelPreparationProbeRetry('temporarily unavailable')
         guard()
         canonical = { ...previous, candidate: next.meta.id, alternate: !alternate }
@@ -511,16 +514,18 @@ test('a successor only replaces the selected slot after its native receipt and a
       outcome === 'promoted' ||
       outcome === 'rotated' ||
       outcome === 'zip-promoted' ||
+      outcome.startsWith('ordinary-') ||
       (withdrawn && outcome !== 'interactive-proof-lost' && outcome !== 'interactive-exhausted')
     if (interactive) {
       assert.equal(events.filter((event) => event === 'interactive factory').length, 1)
       assert.equal(events.filter((event) => event === 'native checked').length, 1)
       assert.equal(events.filter((event) => event === 'disposed standby').length, selected ? 0 : 1)
-      if (outcome === 'interactive-delayed') assert.equal(probeAttempts, 2)
-      if (outcome === 'interactive-recheck-delayed' || outcome === 'interactive-promotion-delayed')
-        assert.equal(promotionChecks, 2)
       if (outcome === 'interactive-exhausted') assert.equal(probeAttempts, 3)
     }
+    if (delayedBinding) assert.equal(probeAttempts, 2)
+    if (delayedRecheck || delayedPromotion) assert.equal(promotionChecks, 2)
+    if (outcome.startsWith('ordinary-'))
+      assert.equal(events.filter((event) => event === 'native checked').length, 1)
     assert.equal(events.includes('verified standby ZIP'), zip)
     assert.equal(result.ok, selected, outcome)
     assert.equal(events.includes('revoke D'), outcome === 'successor-conflict')
@@ -634,6 +639,8 @@ test('cold-start selection follows the canonical handoff across a staged but unc
   let alternate = false
   let selectedIsRejected = false
   let liveOwner = true
+  let nativeProof: boolean | undefined = true
+  let readError: Error | undefined
   const installation = { installationRequested: false }
   const exports: Record<string, Function> = {}
   const path = (meta: { id: string; artifact_kind?: string }) =>
@@ -644,6 +651,8 @@ test('cold-start selection follows the canonical handoff across a staged but unc
       'readReadyState',
       'readStagedRecord',
       'readRetainedMacPreparation',
+      'observeRetainedMacPreparation',
+      'canPrepareMacSuccessor',
       'readyStatePath',
       'selectedReadyAlternate',
       'writeReadyState',
@@ -664,12 +673,17 @@ test('cold-start selection follows the canonical handoff across a staged but unc
       isUpdateRejected: () => selectedIsRejected,
       macHandoffReady: () => liveOwner && !installation.installationRequested,
       squirrel: installation,
+      macLaunchObserver: { supportsInstallAdmission: () => true, prepareSuccessor() {} },
+      retryableSquirrelObservation,
       macArchiveReady: (staged: { meta: { id: string } }, expected: { id: string }) =>
         staged.meta.id === expected.id,
-      macNativePreparationProof: () => true,
+      macNativePreparationProof: () => nativeProof,
       stagedInstallerPath: path,
       preparedApplicationDirectory: directory,
-      readFileSync,
+      readFileSync: (path: string) => {
+        if (readError) throw readError
+        return readFileSync(path, 'utf8')
+      },
       existsSync,
       statSync,
     }
@@ -698,7 +712,20 @@ test('cold-start selection follows the canonical handoff across a staged but unc
     assert.equal(exports.readRetainedMacPreparation()?.meta.id, 'B')
   }
   assert.equal(exports.readRetainedMacPreparation({ id: 'D' }), null)
+  assert.equal(exports.canPrepareMacSuccessor(), true)
+  nativeProof = undefined
+  assert.equal(exports.canPrepareMacSuccessor(), undefined)
+  assert.equal(exports.readRetainedMacPreparation(), null)
+  nativeProof = false
+  assert.equal(exports.canPrepareMacSuccessor(), false)
+  nativeProof = true
+  readError = Object.assign(new Error('staged record read interrupted'), { code: 'EINTR' })
+  assert.equal(exports.canPrepareMacSuccessor(), undefined)
+  readError = new SyntaxError('invalid staged record')
+  assert.equal(exports.canPrepareMacSuccessor(), false)
+  readError = undefined
   installation.installationRequested = true
+  assert.equal(exports.canPrepareMacSuccessor(), false)
   assert.equal(exports.readRetainedMacPreparation(), null)
   installation.installationRequested = false
   liveOwner = false
@@ -1835,6 +1862,7 @@ test('native installation authorization is fresh after shutdown and rechecks exa
     'final-handoff-read',
     'final-volume-read',
     'final-locked-read',
+    'native-before-admission',
     'native-uncertain',
     'rejected-before-grant',
     'different-artifact',
@@ -1882,6 +1910,7 @@ test('native installation authorization is fresh after shutdown and rechecks exa
         macRestartFailure,
         macHandoffReady: () => true,
         preparedIdentity,
+        PreviewPolicyReadError,
         readStagedRecord: () => ({ meta: candidate, archive }),
         updateCandidateEligible: () => eligible,
         persistRejectedUpdate: async () => {
@@ -1968,6 +1997,10 @@ test('native installation authorization is fresh after shutdown and rechecks exa
             return privateCopyPresent && failure !== 'binding'
           },
           quitAndInstall: (guard: () => void) => {
+            if (failure === 'native-before-admission' && attempts === 1)
+              throw Object.assign(new Error('native read interrupted before admission'), {
+                code: 'ERR_UPDATE_GRANT_UNAVAILABLE',
+              })
             guard()
             if (failure === 'native-uncertain')
               throw Object.assign(new Error('native grant result unknown'), { code: 'EIO' })
@@ -1999,6 +2032,19 @@ test('native installation authorization is fresh after shutdown and rechecks exa
       await run()
       assert.equal(attempts, 2)
       assert.equal(events.at(-1), 'install')
+    } else if (failure === 'native-before-admission') {
+      await assert.rejects(run(), (error: unknown) => {
+        assert.equal(exports.macHandoffFailure(error, candidate), 'activation_unavailable')
+        privateCopyPresent = false
+        assert.equal(exports.macHandoffFailure(error, candidate), 'activation_recovery_required')
+        privateCopyPresent = true
+        return true
+      })
+      assert.equal(attempts, 1)
+      assert.ok(!events.includes('guard') && !events.includes('install'))
+      await run()
+      assert.equal(attempts, 2)
+      assert.deepEqual(events.slice(-2), ['guard', 'install'])
     } else if (failure === 'native-uncertain') {
       await assert.rejects(run(), (error: unknown) => {
         assert.equal((error as NodeJS.ErrnoException).code, 'EIO')

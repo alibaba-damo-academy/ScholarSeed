@@ -367,6 +367,68 @@ test('periodic checks stay armed for failed preparation but stop after installat
   assert.equal(h.timers.length, 1)
 })
 
+test('a temporarily unreadable downloaded owner keeps a periodic check without preparing a successor', async () => {
+  const h = await harness('darwin')
+  const { context } = h
+  const interval = context.ACTIVE_UPDATE_CHECK_INTERVAL_MS
+  let now = Date.now()
+  let proof: boolean | undefined = true
+  let nextTick: (() => void) | undefined
+  let checks = 0
+  Object.assign(context, {
+    Date: { now: () => now },
+    nextPeriodicUpdateCheckAt: now - 1,
+    UPDATE_CHECK_JITTER: 0,
+    completeUpdateLaunch: undefined,
+    updateChecks: new UpdateChecks(async () => {
+      checks++
+      return { has_update: true, latest: newer }
+    }),
+    clearTimeout: () => {
+      nextTick = undefined
+    },
+    setTimeout: (callback: () => void, delay: number) => {
+      h.timers.push(delay)
+      nextTick = callback
+      return { unref() {} }
+    },
+  })
+  Object.assign(context.updater, {
+    macHandoffCommitted: () => true,
+    canPrepareMacSuccessor: () => proof,
+  })
+  h.schedule()
+  assert.ok(nextTick)
+  proof = undefined
+  h.schedule()
+  assert.equal(h.timers.at(-1), interval)
+  assert.ok(nextTick)
+  h.check(newer)
+  assert.equal(h.snapshot().latestCandidate, undefined)
+  const before = h.counts().prepares
+  now += interval
+  nextTick()
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  assert.equal(checks, 1)
+  assert.equal(h.counts().prepares, before)
+  assert.equal(h.timers.at(-1), interval)
+  assert.ok(nextTick)
+  proof = true
+  now += interval
+  nextTick()
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  await context.updatePreparation.settled()
+  assert.equal(checks, 2)
+  assert.equal(h.counts().prepares, before + 1)
+  proof = false
+  h.schedule()
+  assert.equal(nextTick, undefined)
+  proof = undefined
+  context.macShutdownReady = true
+  h.schedule()
+  assert.equal(nextTick, undefined)
+})
+
 test('an invalidated background poll cannot replace a newer macOS startup decision after recovery', async () => {
   const h = await harness('darwin')
   const checks = new UpdateChecks(async () => ({ has_update: false, latest: null }))

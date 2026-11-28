@@ -499,6 +499,19 @@ static napi_value BridgeCommitGrant(napi_env env, napi_callback_info info, BOOL 
             napi_throw_error(env, "ENOSPC", error.localizedDescription.UTF8String);
             return NULL;
         }
+        if (!committed && !admissionStarted && [error.domain isEqual:NSPOSIXErrorDomain]) {
+            // A bound refusal uses the preparation domain. ESTALE also reports changed identity.
+            switch (error.code) {
+                case EINTR:
+                case EAGAIN:
+                case EBUSY:
+                case EIO:
+                case EMFILE:
+                case ENFILE:
+                case ETIMEDOUT:
+                    return BridgeFail(env, "ERR_UPDATE_GRANT_UNAVAILABLE", (int)error.code);
+            }
+        }
         if (!committed) return SSSuccessorError(env, error.localizedDescription.UTF8String ?: "Installation grant did not commit");
         return receiver;
     }

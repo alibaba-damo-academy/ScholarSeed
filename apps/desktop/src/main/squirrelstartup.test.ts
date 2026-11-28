@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
 import childProcess, { spawn, execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { syncBuiltinESMExports } from 'node:module'
-import { once } from 'node:events'
+import { EventEmitter, once } from 'node:events'
 import { mkdtemp, mkdir, chmod, copyFile, symlink, writeFile, rm, rename } from 'node:fs/promises'
 import { constants as osConstants, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -28,6 +29,9 @@ import {
 } from './squirrelstartup.ts'
 import {
   captureDirectory,
+  readSquirrelHandoff,
+  SquirrelInstallation,
+  SquirrelPreparationProbeRetry,
   squirrelPreparedDevice,
   type SquirrelHandoff,
   type SquirrelPrivilegedPreparation,
@@ -602,6 +606,82 @@ test(
     assert.deepEqual(ready.prepared?.contents, native.candidate.contents)
     assert.equal(squirrelPreparedDevice(captureDirectory(prepared)), undefined)
     const contents = join(prepared, 'Contents')
+    await t.test(
+      'ordinary publication rebinds the same native journal after an interrupted observation',
+      async (t) => {
+        const record = join(directory, 'handoff.json')
+        const path = join(directory, 'source.zip')
+        const bytes = Buffer.from('bound archive')
+        await writeFile(path, bytes)
+        const archive = {
+          path,
+          size: bytes.length,
+          sha512: createHash('sha512').update(bytes).digest('hex'),
+        }
+        const originalState = readFileSync(state)
+        const originalJournal = readFileSync(journal)
+        let checks = 0
+        const port = Object.assign(new EventEmitter(), {
+          setFeedURL() {},
+          checkForUpdates() {
+            checks++
+            const binding = readSquirrelHandoff(record)!.binding
+            writeFileSync(
+              state,
+              JSON.stringify({ ...JSON.parse(originalState.toString()), binding })
+            )
+            writeFileSync(journal, JSON.stringify({ schema: '1', record: { ...native, binding } }))
+            port.emit('update-downloaded')
+          },
+        })
+        const installation = new SquirrelInstallation(
+          port,
+          record,
+          () => {},
+          undefined,
+          (handoff, verify) =>
+            bindSquirrelRequest(
+              directory,
+              bundle,
+              target,
+              handoff,
+              directory,
+              verify,
+              undefined,
+              'before-publication'
+            )
+        )
+        const originalLstat = fs.lstatSync
+        let interrupted = false
+        const read = t.mock.method(fs, 'lstatSync', (file: fs.PathLike, ...options: unknown[]) => {
+          if (!interrupted && file === contents) {
+            interrupted = true
+            throw Object.assign(new Error('interrupted'), { code: 'EINTR' })
+          }
+          return Reflect.apply(originalLstat, fs, [file, ...options])
+        })
+        syncBuiltinESMExports()
+        t.after(() => {
+          read.mock.restore()
+          syncBuiltinESMExports()
+          writeFileSync(state, originalState)
+          writeFileSync(journal, originalJournal)
+        })
+        const prepare = () =>
+          installation.prepare(archive, { ...current, state: 'requested' }, async () => () => {})
+        await assert.rejects(prepare(), SquirrelPreparationProbeRetry)
+        assert.equal(readSquirrelHandoff(record)?.state, 'requested')
+        assert.equal(installation.ready, false)
+        await prepare()
+        assert.equal(interrupted, true)
+        assert.equal(checks, 1)
+        const downloaded = readSquirrelHandoff(record)!
+        assert.equal(downloaded.state, 'downloaded')
+        assert.deepEqual(downloaded.nativeRequest?.prepared, native.candidate)
+        assert.equal(installation.ready, true)
+        assert.equal(installation.installationRequested, false)
+      }
+    )
     await rename(contents, contents + '.original')
     await mkdir(contents)
     assert.equal(squirrelPreparedDevice(ready.prepared), undefined)

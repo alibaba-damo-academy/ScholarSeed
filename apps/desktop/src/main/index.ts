@@ -3569,8 +3569,14 @@ function recheckMacPreviewCandidate(candidate: LatestVersionMeta): MacRestartRea
     return 'invalid'
   }
   // Shared policy can change while it is read. Verify the native owner and revocation again.
+  const validatedRevision = updater.previewPolicyRevision()
   const readiness = updater.macRestartReadiness(candidate)
-  return readiness === 'ready' && !validated ? 'ineligible' : readiness
+  if (
+    readiness === 'ready' &&
+    (!validated || validatedRevision !== updater.previewPolicyRevision())
+  )
+    return 'ineligible'
+  return readiness
 }
 
 /** Rechecking a delayed probe only restores readiness. Restart requires a fresh confirmation. */
@@ -6102,30 +6108,42 @@ function armBackgroundUpdateCheck(): void {
   if (backgroundUpdateTimer) clearTimeout(backgroundUpdateTimer)
   backgroundUpdateTimer = null
   if (!backgroundUpdateTimerStarted || backgroundUpdateTimerStopped) return
-  if (currentUpdateSnapshot().candidate)
+  const snapshot = currentUpdateSnapshot()
+  const now = Date.now()
+  if (snapshot.candidate)
     nextPeriodicUpdateCheckAt = Math.min(
       nextPeriodicUpdateCheckAt,
-      Date.now() + ACTIVE_UPDATE_CHECK_INTERVAL_MS
+      now + ACTIVE_UPDATE_CHECK_INTERVAL_MS
     )
-  const recoveringPreparation =
-    !macShutdownReady &&
-    (currentUpdateSnapshot().errorFallback === 'preparation_probe_unavailable' ||
-      updater.macPreparationRecoveryPending())
-  const blocked =
+  if (
     updateInstallAbort ||
     updateInstallationInProgress ||
     updateRestartRequested ||
-    macMaintenanceUncertain ||
-    (updater.macHandoffCommitted() && !recoveringPreparation && !updater.canPrepareMacSuccessor())
-  if (blocked) return
+    macMaintenanceUncertain
+  )
+    return
+  let recoveringPreparation =
+    !macShutdownReady &&
+    (snapshot.errorFallback === 'preparation_probe_unavailable' ||
+      updater.macPreparationRecoveryPending())
+  if (updater.macHandoffCommitted() && !recoveringPreparation) {
+    const successor = updater.canPrepareMacSuccessor()
+    if (successor === false) return
+    if (successor === undefined) {
+      if (macShutdownReady || updateHandoffBlocked(snapshot.errorFallback)) return
+      // Only schedule another observation. Preparation and installation still require positive proof.
+      recoveringPreparation = true
+      if (updateCheckRetryAt <= now) updateCheckRetryAt = now + ACTIVE_UPDATE_CHECK_INTERVAL_MS
+    }
+  }
   const decision =
     preparationPolicy && !recoveringPreparation
       ? updatePreparation.decision(loadRendererPreferences().autoDownloadUpdates)
       : undefined
   const at = nextUpdateCheckAt({
-    now: Date.now(),
+    now,
     periodicAt: nextPeriodicUpdateCheckAt,
-    preparationAt: currentUpdateSnapshot().errorOrigin === 'install' ? undefined : decision?.at,
+    preparationAt: snapshot.errorOrigin === 'install' ? undefined : decision?.at,
     retryAt: updateCheckRetryAt,
   })
   backgroundUpdateTimer = setTimeout(

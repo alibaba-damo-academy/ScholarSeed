@@ -28,9 +28,16 @@
     if ([candidate isEqual:@"exception-after-admission"]) admit();
     @throw [NSException exceptionWithName:NSInternalInconsistencyException reason:@"grant fixture exception" userInfo:nil];
   }
-  if ([candidate isEqual:@"disk-full-before-admission"] || [candidate isEqual:@"disk-full-after-admission"]) {
-    if ([candidate isEqual:@"disk-full-after-admission"] && !admit()) return NO;
-    if (error) *error = [NSError errorWithDomain:NSPOSIXErrorDomain code:ENOSPC userInfo:nil];
+  NSDictionary *failures = @{
+    @"disk-full-before-admission":@(ENOSPC), @"disk-full-after-admission":@(ENOSPC),
+    @"interrupted-before-admission":@(EINTR), @"interrupted-after-admission":@(EINTR),
+    @"changed-before-admission":@(ESTALE), @"denied-before-admission":@(EINTR),
+  };
+  NSNumber *failure = failures[candidate];
+  if (failure) {
+    if ([candidate hasSuffix:@"-after-admission"] && !admit()) return NO;
+    NSString *domain = [candidate isEqual:@"denied-before-admission"] ? @"SSReadinessPreparation" : NSPOSIXErrorDomain;
+    if (error) *error = [NSError errorWithDomain:domain code:failure.integerValue userInfo:nil];
     return NO;
   }
   return admit();

@@ -358,15 +358,22 @@ contract('interactive successor requires its own framework selector and stays un
   }
 })
 
-contract('only disk pressure before grant admission can retry the original request', () => {
+contract('the grant bridge distinguishes interruptions before admission from refusals and uncertain publication', () => {
   let admissions = 0
   const commit = (candidate) => repair.commitPrimary(JSON.stringify({
     schema: 1, requestId: 'a'.repeat(64), sha512: 'b'.repeat(128), size: 1, candidate,
   }), () => { admissions++ })
   assert.throws(() => commit('disk-full-before-admission'), { code: 'ENOSPC' })
+  assert.throws(() => commit('interrupted-before-admission'), {
+    code: 'ERR_UPDATE_GRANT_UNAVAILABLE', systemCode: os.constants.errno.EINTR,
+  })
+  for (const candidate of ['changed-before-admission', 'denied-before-admission']) {
+    assert.throws(() => commit(candidate), { code: 'ERR_UPDATE_SUCCESSOR' })
+  }
   assert.equal(admissions, 0)
   assert.throws(() => commit('disk-full-after-admission'), { code: 'ERR_UPDATE_SUCCESSOR' })
-  assert.equal(admissions, 1)
+  assert.throws(() => commit('interrupted-after-admission'), { code: 'ERR_UPDATE_SUCCESSOR' })
+  assert.equal(admissions, 2)
 })
 
 contract('framework grant exceptions reach JavaScript and preserve pending admission errors', () => {

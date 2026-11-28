@@ -9,6 +9,7 @@ import type { checkForUpdate } from './updater.ts'
 import { isNewerRelease } from './version.ts'
 import { buildUpdateCheckUrl, parseUpdateCheckResult } from './release.ts'
 import * as preview from './preview.ts'
+import { retryableSquirrelObservation } from './squirrel.ts'
 import { isPreviewUpdateChannel } from '../updates.ts'
 
 // Run the production check orchestration against the service's version ordering.
@@ -80,6 +81,8 @@ function harness(latest = current, platform = 'win32', forceOffer = false) {
   const records: string[] = []
   const context = {
     ...preview,
+    retryableSquirrelObservation,
+    MACOS_PLATFORM: 'darwin',
     rejections,
     isPreviewUpdateChannel,
     structuredClone,
