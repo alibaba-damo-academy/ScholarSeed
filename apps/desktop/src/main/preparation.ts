@@ -642,9 +642,14 @@ export class UpdatePreparation {
     this.clear(null)
   }
 
-  /** Release a retired native receipt without cancelling a worker or completing its successor. */
-  retirePrepared(keep: LatestVersionMeta | null): boolean {
-    if (this.worker || this.committed || this.stopped || (keep && keep !== this.observed))
+  /** An active worker may retire only its own receipt. Its successor still needs preparation. */
+  retirePrepared(keep: LatestVersionMeta | null, finishing?: AbortSignal): boolean {
+    if (
+      (this.worker && (!finishing || finishing.aborted || finishing !== this.controller?.signal)) ||
+      this.committed ||
+      this.stopped ||
+      (keep && keep !== this.observed)
+    )
       return false
     this.generation += 1
     this.clear(keep)
