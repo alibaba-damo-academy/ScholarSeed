@@ -907,6 +907,7 @@ test('conflict recovery uses owner evidence supplied while preparation drains', 
     'offline-after-shutdown',
     'probe-lost-before-publication',
     'revoked-before-publication',
+    'policy-generation-changed-before-publication',
     'replaced',
     'lost',
     'released',
@@ -922,6 +923,7 @@ test('conflict recovery uses owner evidence supplied while preparation drains', 
     let resets = 0
     let timers = 0
     let validated = false
+    let revision = 1
     const replacement = { ...candidate, sha512: 'b'.repeat(128) }
     const recover = conflictRecovery({
       updateChecks: { invalidate: () => invalidations++ },
@@ -939,6 +941,7 @@ test('conflict recovery uses owner evidence supplied while preparation drains', 
       updater: {
         macHandoffCommitted: () => evidence !== 'released',
         macRestartReadiness: (owner: LatestVersionMeta) => {
+          if (validated && evidence === 'policy-generation-changed-before-publication') revision = 2
           if (validated && evidence === 'probe-lost-before-publication') return 'probe-unavailable'
           if (validated && evidence === 'revoked-before-publication') return 'ineligible'
           if (evidence === 'replaced' && owner === replacement) return 'ready'
@@ -950,8 +953,9 @@ test('conflict recovery uses owner evidence supplied while preparation drains', 
         macPreparationReady: () => evidence !== 'ineligible',
         previewCandidateValidated: () => {
           validated = true
-          return evidence !== 'unvalidated'
+          return evidence !== 'unvalidated' && revision === 1
         },
+        previewPolicyRevision: () => revision,
       },
       pushLog: () => {},
       redactDiagnosticError,
@@ -1057,6 +1061,7 @@ for (const outcome of ['ready', 'withdrawn', 'native-changed', 'unsafe-policy'] 
           if (outcome === 'withdrawn') policyWithdrawn = true
           return !policyWithdrawn
         },
+        previewPolicyRevision: () => 0,
       },
     }
     const recover = conflictRecovery(context)

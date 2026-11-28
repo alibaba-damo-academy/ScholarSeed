@@ -174,6 +174,15 @@ export class ActivationPolicyChanged extends ActivationCandidateChanged {
   }
 }
 
+export async function discardUpdateErrorBody(response: Response): Promise<void> {
+  try {
+    await response.body?.cancel()
+  } catch (error) {
+    // A disconnect during cleanup cannot invalidate the refusal received in the headers.
+    if (response.status !== ActivationCandidateChanged.httpStatus) throw error
+  }
+}
+
 export async function requestActivationGrant(
   url: string,
   keys: ActivationKeys,
@@ -197,7 +206,7 @@ export async function requestActivationGrant(
     signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
   })
   if (!response.ok) {
-    await response.body?.cancel()
+    await discardUpdateErrorBody(response)
     if (response.status === ActivationCandidateChanged.httpStatus)
       throw new ActivationCandidateChanged('update release changed before handoff')
     throw new UpdateTransportError(response.status)

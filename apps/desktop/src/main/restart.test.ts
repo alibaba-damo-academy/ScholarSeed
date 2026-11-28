@@ -30,7 +30,7 @@ import {
 } from './squirrel.ts'
 import { preparedIdentity } from './prepared.ts'
 import { decideUpdateRecovery, macRestartFailure } from './recovery.ts'
-import { samePreviewArtifact } from './preview.ts'
+import { PreviewPolicyReadError, samePreviewArtifact } from './preview.ts'
 import { InstallationProgress } from './installation.ts'
 import { updaterFunctions } from './previewcache.fixture.ts'
 import { PreferenceQuiescence } from '../quiescence.ts'
@@ -262,8 +262,11 @@ test('macOS restart rechecks a retained candidate without claiming a changed or 
     'conflict-ready',
     'conflict-ineligible',
     'conflict-unvalidated',
+    'conflict-previous-generation',
   ] as const) {
     let status = outcome === 'withdrawn' ? 'ineligible' : 'probe-unavailable'
+    let revision = 1
+    let policyRead = false
     let snapshot: UpdateSnapshot = {
       phase: 'ready',
       currentVersion: '0.2.0',
@@ -307,10 +310,14 @@ test('macOS restart rechecks a retained candidate without claiming a changed or 
         macHandoffCommitted: () => true,
         macRestartReadiness: (expected: LatestVersionMeta) => {
           assert.equal(expected, selected)
+          if (policyRead && outcome === 'conflict-previous-generation') revision = 2
           return status
         },
-        previewCandidateValidated: (expected: LatestVersionMeta) =>
-          expected === selected && outcome !== 'conflict-unvalidated',
+        previewCandidateValidated: (expected: LatestVersionMeta) => {
+          policyRead = true
+          return expected === selected && outcome !== 'conflict-unvalidated' && revision === 1
+        },
+        previewPolicyRevision: () => revision,
         checkForUpdate: async () => {
           events.push('online')
           return { has_update: false, latest: null }
@@ -779,6 +786,7 @@ for (const outcome of [
           return eligible(meta)
         },
         previewCandidateValidated: eligible,
+        previewPolicyRevision: () => 0,
         readRetainedMacPreparation: () => (receiptLost ? null : { meta: active }),
         macPreparationReady: (release: LatestVersionMeta) =>
           !receiptLost && samePreviewArtifact(release, active) && eligible(release),
@@ -1810,6 +1818,7 @@ for (const failure of [
         macHandoffReady: () => !(failure === 'grant-conflict-submitted' && rejected),
         macPreparationReady: () => !rejected && readiness === 'ready',
         previewCandidateValidated: () => !rejected,
+        previewPolicyRevision: () => 0,
         macRestartReadiness: () => (rejected && readiness === 'ready' ? 'ineligible' : readiness),
         macHandoffFailure: () => 'activation_recovery_required',
         readReadyState: () => ({ meta: selected }),
@@ -1922,6 +1931,7 @@ for (const failure of [
           retryableSquirrelObservation,
           macHandoffReady: () => true,
           preparedIdentity,
+          PreviewPolicyReadError,
           macRestartFailure,
           retryUpdate,
           transientUpdateFailure,

@@ -22,8 +22,16 @@ import {
 import { isNewerRelease } from './version.ts'
 import type { LatestVersionMeta, PreviewUpdatePolicy } from '../updates.ts'
 import type * as Updater from './updater.ts'
-import { retryUpdate, UpdateTransportError } from './retry.ts'
-import { ActivationCandidateChanged, ActivationPolicyChanged } from './update-authorization.ts'
+import { retryUpdate, transientUpdateFailure, UpdateTransportError } from './retry.ts'
+import {
+  ActivationCandidateChanged,
+  ActivationExpired,
+  ActivationPolicyChanged,
+  commitWithActivation,
+  discardUpdateErrorBody,
+  requestActivationGrant,
+} from './update-authorization.ts'
+import { retryableSquirrelObservation, SquirrelPreparationProbeRetry } from './squirrel.ts'
 import { macComponentDiagnostic } from './maccomponentfailure.ts'
 import { acquireDirectoryWriter } from './writer.ts'
 import { readRecord, writeJson } from './journal.ts'
@@ -37,10 +45,13 @@ type PreviewFixtureExports = Pick<
   | 'checkForUpdate'
   | 'getDownloadInfo'
   | 'getPreviewUpdatePolicy'
+  | 'isUpdateRejected'
   | 'isCurrentPreviewResult'
   | 'listPreviewUpdateLines'
   | 'previewCandidateValidated'
   | 'previewPolicyRevision'
+  | 'quitMacUpdate'
+  | 'macHandoffFailure'
   | 'validateListedCandidate'
   | 'validatePreviewCandidate'
   | 'writePreviewUpdatePolicy'
@@ -62,6 +73,7 @@ const names = new Set([
   'getPreviewUpdatePolicy',
   'writePreviewUpdatePolicy',
   'previewCandidateAllowed',
+  'observePreviewRefusal',
   'previewPolicyRevision',
   'refreshPreviewPolicyRevision',
   'isCurrentPreviewResult',
@@ -84,6 +96,10 @@ const names = new Set([
   'candidateStateDirectory',
   'authorizeActivation',
   'commitInstallableCandidate',
+  'isUpdateRejected',
+  'quitMacUpdate',
+  'macHandoffFailure',
+  'readReadyState',
 ])
 const constants = new Set([
   'PREVIEW_CANDIDATE_DIRNAME',
@@ -151,7 +167,7 @@ function harness(channel = 'preview', stored?: unknown) {
       files.set(path, Buffer.from(`${JSON.stringify(value)}\n`))
       if (path === policyPath) writes.push(value)
     },
-    readRecord(path: string, limit: number) {
+    readRecord(path: string, limit: number): Buffer {
       if (path === policyPath) reads++
       if (path === rejectedPath) rejectedReads++
       const bytes = files.get(path)
@@ -204,6 +220,12 @@ function harness(channel = 'preview', stored?: unknown) {
     retryUpdate,
     ActivationCandidateChanged,
     ActivationPolicyChanged,
+    ActivationExpired,
+    commitWithActivation,
+    discardUpdateErrorBody,
+    transientUpdateFailure,
+    SquirrelPreparationProbeRetry,
+    retryableSquirrelObservation,
     UpdateTransportError,
     macComponentDiagnostic,
     persistUpdateLog: (line: string) => persisted.push(line),
@@ -675,6 +697,155 @@ test('final authorization preserves a ready DMG or ZIP after both are published 
   h.responder(async () => ({ ...zip, download_url: 'https://cdn.example/fixed' }))
   await assert.rejects(h.api.authorizeActivation(dmg, log, new AbortController().signal), /changed/)
   assert.equal(grants.length, 2)
+})
+
+function finalPreviewHandoff(t: test.TestContext) {
+  const h = harness()
+  const directory = realpathSync.native(mkdtempSync(join(tmpdir(), 'final-preview-grant-')))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const candidate = artifact()
+  const staged = {
+    meta: candidate,
+    archive: { size: candidate.file_size, sha512: candidate.sha512 },
+  }
+  let grants = 0
+  let installs = 0
+  Object.assign(h.context, {
+    updateStateDirectory: () => directory,
+    readRecord,
+    writeJson,
+    rmSync,
+    readStagedRecord: () => staged,
+    preparedIdentity: (meta: LatestVersionMeta) => meta.sha512,
+    macPrepared: { receipt: { matches: () => true } },
+    squirrel: {
+      ready: true,
+      preparationProof: () => true,
+      preparedCandidate: () => undefined,
+      quitAndInstall(guard: () => void) {
+        guard()
+        installs++
+      },
+    },
+    macHandoffReady: () => true,
+    macRestartReadiness: () => 'ready',
+    assertSquirrelInstallSpace() {},
+    logUpdateLine() {},
+    resolveProductConfig: () => ({ updateActivationKeys: { fixture: 'key' } }),
+    requestActivationGrant: async () => {
+      grants++
+      return { revision: 'online', assertValid() {} }
+    },
+  })
+  h.response({ ...candidate, download_url: 'https://cdn.example/package' })
+  const confirm = () => h.api.quitMacUpdate(candidate, log, () => {})
+  return { ...h, candidate, confirm, grants: () => grants, installs: () => installs }
+}
+
+for (const endpoint of ['metadata GET', 'activation POST'] as const) {
+  test(`a final ${endpoint} 409 survives a connection reset while discarding its body`, async (t) => {
+    const h = finalPreviewHandoff(t)
+    let responses = 0
+    let cancellations = 0
+    const conflict = () => {
+      if (responses++ > 0) return new Response(null, { status: 503 })
+      return new Response(
+        new ReadableStream({
+          cancel() {
+            cancellations++
+            throw Object.assign(new Error('connection reset after response headers'), {
+              code: 'ECONNRESET',
+            })
+          },
+        }),
+        { status: 409 }
+      )
+    }
+    if (endpoint === 'metadata GET') h.responder(async () => conflict())
+    else {
+      Object.assign(h.context, { requestActivationGrant })
+      t.mock.method(globalThis, 'fetch', async () => conflict())
+    }
+    await assert.rejects(h.confirm(), ActivationCandidateChanged)
+    assert.equal(responses, 1)
+    assert.equal(cancellations, 1)
+    assert.equal(h.installs(), 0)
+    assert.ok(h.api.isUpdateRejected(h.candidate))
+  })
+
+  test(`a final ${endpoint} 409 survives an interrupted preview policy read`, async (t) => {
+    for (const policy of ['unchanged', 'unreadable', 'superseded'] as const) {
+      const h = finalPreviewHandoff(t)
+      let refusals = 0
+      let interrupt = false
+      h.context.readRecord = (path, limit) => {
+        if (interrupt && path.endsWith(preview.PREVIEW_STATE_FILE)) {
+          interrupt = policy === 'unreadable'
+          throw Object.assign(new Error('preview policy read busy'), { code: 'EBUSY' })
+        }
+        return readRecord(path, limit)
+      }
+      const lock = h.context.withRejectedRecordLock
+      h.context.withRejectedRecordLock = (path, operation) => {
+        h.context.withRejectedRecordLock = lock
+        if (policy === 'superseded')
+          h.api.writePreviewUpdatePolicy({ scope: 'current-version' }, log)
+        lock(path, operation)
+      }
+      const refuse = () => {
+        if (refusals++ > 0) throw new UpdateTransportError(503)
+        interrupt = true
+      }
+      if (endpoint === 'metadata GET') {
+        h.responder(async () => {
+          refuse()
+          return new Response(null, { status: 409 })
+        })
+      } else {
+        Object.assign(h.context, {
+          requestActivationGrant: async () => {
+            refuse()
+            throw new ActivationCandidateChanged('activation refused')
+          },
+        })
+      }
+      await assert.rejects(h.confirm(), (error) => {
+        assert.ok(error instanceof ActivationCandidateChanged)
+        if (policy === 'superseded') assert.ok(error instanceof ActivationPolicyChanged)
+        else
+          assert.equal(h.api.macHandoffFailure(error, h.candidate), 'activation_recovery_required')
+        return true
+      })
+      assert.equal(refusals, 1)
+      assert.equal(h.installs(), 0)
+      assert.equal(h.api.isUpdateRejected(h.candidate), policy === 'unchanged')
+      if (policy === 'unchanged') {
+        await assert.rejects(h.confirm(), /Squirrel installation unavailable/)
+        assert.equal(refusals, 1)
+        assert.equal(h.installs(), 0)
+      }
+    }
+  })
+}
+
+test('a final preview policy read interrupted before authorization permits a freshly authorized retry', async (t) => {
+  const h = finalPreviewHandoff(t)
+  h.context.readRecord = (path, limit) => {
+    if (path.endsWith(preview.PREVIEW_STATE_FILE)) {
+      h.context.readRecord = readRecord
+      throw Object.assign(new Error('interrupted preview policy read'), { code: 'EINTR' })
+    }
+    return readRecord(path, limit)
+  }
+  await assert.rejects(h.confirm(), (error) => {
+    assert.equal(h.api.macHandoffFailure(error, h.candidate), 'activation_unavailable')
+    return true
+  })
+  assert.equal(h.grants(), 0)
+  assert.equal(h.installs(), 0)
+  await h.confirm()
+  assert.equal(h.grants(), 1)
+  assert.equal(h.installs(), 1)
 })
 
 test('preview eligibility conflicts invalidate only the selected artifact before activation', async () => {

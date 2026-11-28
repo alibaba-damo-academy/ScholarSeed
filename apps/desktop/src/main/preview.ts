@@ -7,6 +7,16 @@ export const PREVIEW_STATE_FILE = 'preview.json'
 export const PREVIEW_STATE_LIMIT = 64 * 1024
 export const PREVIEW_STATE_SCHEMA = 1
 
+/** Preserve the read error for callers that can revalidate an existing preparation. */
+export class PreviewPolicyReadError extends Error {
+  readonly code?: string
+
+  constructor(cause: unknown) {
+    super('Could not read preview update policy', { cause })
+    this.code = (cause as NodeJS.ErrnoException | null)?.code
+  }
+}
+
 export interface PreviewContext {
   version: string
   build_number?: string

@@ -27,8 +27,13 @@ import type {
 } from './updater.ts'
 import { readRecord, writeJson } from './journal.ts'
 import { preparedIdentity } from './prepared.ts'
-import { readSquirrelHandoff } from './squirrel.ts'
-import { PREVIEW_STATE_FILE, PREVIEW_STATE_LIMIT, restorePreviewPolicy } from './preview.ts'
+import { readSquirrelHandoff, retryableSquirrelObservation } from './squirrel.ts'
+import {
+  PREVIEW_STATE_FILE,
+  PREVIEW_STATE_LIMIT,
+  PreviewPolicyReadError,
+  restorePreviewPolicy,
+} from './preview.ts'
 import { reclaimMacComponentCache, type MacCacheNative } from './maccomponentcache.ts'
 import { planUpdatePrune, stagedInstallerName, updateArtifactKind } from './staging.ts'
 
@@ -65,6 +70,7 @@ const code = updaterFunctions([
   'ensureMacUpdateSpace',
   'readyStatePath',
   'readRetainedMacPreparation',
+  'observeRetainedMacPreparation',
   'readStagedRecord',
   'macArchiveReady',
   'stagedInstallerPath',
@@ -141,6 +147,7 @@ export function setupPreviewCache(
       previewUpdatesEnabled: () => preview,
       PREVIEW_STATE_FILE,
       PREVIEW_STATE_LIMIT,
+      PreviewPolicyReadError,
       restorePreviewPolicy,
       previewSource: () => 'fixture',
       resolveDesktopConfig: () => ({}),
@@ -154,6 +161,7 @@ export function setupPreviewCache(
       macHandoffCommitted: () => handoff,
       macHandoffReady: () => handoff,
       macNativePreparationProof: () => handoff,
+      retryableSquirrelObservation,
       macPrepared: { receipt: { matches: () => handoff } },
       preparedIdentity,
       selectedReadyAlternate: () => false,

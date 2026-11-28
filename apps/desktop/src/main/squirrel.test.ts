@@ -1159,6 +1159,96 @@ test('an unconfirmed restoration after a final policy read error keeps installat
   assert.equal(updater.quits, 0)
 })
 
+for (const outcome of ['ready DMG', 'ready ZIP', 'missing', 'replaced', 'rebound'] as const) {
+  test(`the first ordinary preparation notification pins the interrupted copy: ${outcome}`, async (t) => {
+    const { archive, record, directory } = await fixture(t)
+    const bundle = preparedFixturePath(directory)
+    const source = captureDirectory(bundle)
+    const prepared = capturePreparedDirectory(bundle)
+    const updater = new Updater()
+    updater.check = () => updater.emit('update-downloaded')
+    let binds = 0
+    let grants = 0
+    let verifications = 0
+    let interrupted = false
+    const owner = new SquirrelInstallation(
+      updater,
+      record,
+      () => {},
+      undefined,
+      async (handoff, verify) => {
+        binds++
+        const request = { source, target: source, binding: handoff.binding }
+        await verify?.(source.path, request)
+        const current =
+          outcome === 'rebound' && binds > 1 ? capturePreparedDirectory(bundle) : prepared
+        return { ...request, prepared: current }
+      }
+    )
+    const lstat = fs.lstatSync
+    const read = t.mock.method(fs, 'lstatSync', (file: fs.PathLike, ...options: unknown[]) => {
+      if (!interrupted && file === prepared.path + '/Contents') {
+        interrupted = true
+        throw Object.assign(new Error('interrupted ordinary preparation read'), { code: 'EINTR' })
+      }
+      return Reflect.apply(lstat, fs, [file, ...options])
+    })
+    syncBuiltinESMExports()
+    t.after(() => {
+      read.mock.restore()
+      syncBuiltinESMExports()
+    })
+    const prepare = () =>
+      owner.prepare(
+        archive,
+        identity,
+        async () => {
+          grants++
+          return validGrant
+        },
+        false,
+        undefined,
+        outcome === 'ready ZIP'
+          ? async () => {
+              verifications++
+            }
+          : undefined
+      )
+    await assert.rejects(prepare(), SquirrelPreparationProbeRetry)
+    const requested = readSquirrelHandoff(record)!
+    assert.equal(interrupted, true)
+    assert.equal(requested.state, 'requested')
+    assert.equal(owner.failedPreparation, false)
+    assert.equal(owner.canRetrySourceVerification(archive, identity), true)
+    assert.throws(() => owner.quitAndInstall(validGrant), /not ready/)
+    await assert.rejects(
+      owner.prepare(archive, { ...identity, candidate: 'other' }, async () => validGrant),
+      /already consumed/
+    )
+    if (outcome.startsWith('ready')) {
+      await prepare()
+      const downloaded = readSquirrelHandoff(record)!
+      assert.equal(downloaded.state, 'downloaded')
+      assert.deepEqual(downloaded.binding, requested.binding)
+      assert.deepEqual(downloaded.nativeRequest?.prepared, prepared)
+      assert.equal(owner.matches(archive, identity), true)
+      assert.equal(verifications, outcome === 'ready ZIP' ? 2 : 0)
+    } else {
+      const contents = join(directory, 'Contents')
+      await rename(contents, contents + '.original')
+      if (outcome !== 'missing') await mkdir(contents)
+      await assert.rejects(prepare(), /missing or changed|request changed/)
+      assert.equal(readSquirrelHandoff(record)?.state, 'failed')
+      assert.equal(owner.canRetrySourceVerification(archive, identity), false)
+      assert.throws(() => owner.quitAndInstall(validGrant), /not ready/)
+    }
+    assert.equal(binds, 2)
+    assert.equal(grants, 1)
+    assert.equal(updater.checks, 1)
+    assert.equal(updater.quits, 0)
+  })
+}
+
 test('a one-time interruption reading an ordinary prepared copy allows a readiness recheck', async (t) => {
   const { archive, record, directory } = await fixture(t)
   const prepared = capturePreparedDirectory(preparedFixturePath(directory))

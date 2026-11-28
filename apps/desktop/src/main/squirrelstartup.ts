@@ -19,6 +19,7 @@ import {
   captureDirectory,
   capturePreparedDirectory,
   observeSquirrelPreparedCopy,
+  validSquirrelNativeRequest,
   retryableSquirrelObservation,
   squirrelCaptureMatches,
   sameSquirrelBinding,
@@ -790,7 +791,8 @@ export async function bindSquirrelRequest(
   privileged?: {
     probe: SquirrelPrivilegedProbe
     retain(check: SquirrelPrivilegedPreparation): void
-  }
+  },
+  ordinaryCopyCheck: 'observe' | 'before-publication' = 'observe'
 ): Promise<SquirrelNativeRequest> {
   if (!/^[A-Za-z0-9.-]+$/.test(bundle)) throw new Error('Invalid Squirrel request bundle')
   const owner = join(realpathSync(cache), squirrelJobLabel(bundle, handoff.alternate))
@@ -926,7 +928,8 @@ export async function bindSquirrelRequest(
         applicationSupport,
         bundle,
         nativeRequest,
-        handoff.alternate
+        handoff.alternate,
+        ordinaryCopyCheck
       )
     }
   }
@@ -944,7 +947,8 @@ async function readPreparedCandidate(
   support: string,
   bundle: string,
   request: SquirrelNativeRequest,
-  alternate = false
+  alternate: boolean | undefined,
+  ordinaryCopyCheck: 'observe' | 'before-publication'
 ): Promise<SquirrelPreparedCapture | undefined> {
   try {
     const owner = join(realpathSync(support), squirrelJobLabel(bundle, alternate))
@@ -972,8 +976,14 @@ async function readPreparedCandidate(
       !squirrelCaptureMatches(record.target, request.target)
     )
       return undefined
-    if (alternate && dirname(dirname(record.candidate.path)) !== directory) return undefined
-    return observeSquirrelPreparedCopy(record.candidate)
+    const candidate = record.candidate
+    if (!candidate?.contents || !validSquirrelNativeRequest({ ...request, prepared: candidate }))
+      return undefined
+    if (alternate && dirname(dirname(candidate.path)) !== directory) return undefined
+    // Publication pins the journal's identities and observes the copy under the handoff lock.
+    return ordinaryCopyCheck === 'before-publication'
+      ? candidate
+      : observeSquirrelPreparedCopy(candidate)
   } catch {
     return undefined
   }
