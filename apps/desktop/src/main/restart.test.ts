@@ -1,5 +1,14 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runInNewContext } from 'node:vm'
@@ -13,7 +22,12 @@ import { installationFailure } from './family.ts'
 import { updateInstallFailure } from './failure.ts'
 import { redactDiagnosticError } from './redaction.ts'
 import { retryUpdate, transientUpdateFailure, UpdateTransportError } from './retry.ts'
-import { capturePreparedDirectory, squirrelPreparedDevice } from './squirrel.ts'
+import {
+  capturePreparedDirectory,
+  readSquirrelHandoff,
+  SquirrelPreparationProbeRetry,
+  squirrelPreparedDevice,
+} from './squirrel.ts'
 import { preparedIdentity } from './prepared.ts'
 import { decideUpdateRecovery, macRestartFailure } from './recovery.ts'
 import { samePreviewArtifact } from './preview.ts'
@@ -30,6 +44,7 @@ import {
 } from './update-authorization.ts'
 import { WindowsHandoffCancelled, WindowsHandoffExitUnconfirmed } from './transfer.ts'
 import {
+  MACOS_UPDATE_ZIP,
   updateHandoffAction,
   sameUpdateArtifactIdentity,
   updateHandoffBlocked,
@@ -89,6 +104,7 @@ test('restart readiness classifies eligibility only after proving the original n
   const selected = candidate('202610131000')
   const staged = { meta: selected, archive: { path: 'selected' } }
   let proof: boolean | undefined = true
+  let handoffError: Error | undefined
   let eligible = false
   let eligibilityError: Error | undefined
   const readiness = runInNewContext(
@@ -99,7 +115,12 @@ test('restart readiness classifies eligibility only after proving the original n
       readStagedRecord: () => staged,
       macArchiveReady: (record: typeof staged, expected: LatestVersionMeta) =>
         record === staged && samePreviewArtifact(expected, selected),
-      squirrel: { preparationProof: () => proof },
+      squirrel: {
+        preparationProof: () => {
+          if (handoffError) throw handoffError
+          return proof
+        },
+      },
       retryableSquirrelObservation,
       updateCandidateEligible: () => {
         if (eligibilityError) throw eligibilityError
@@ -117,6 +138,14 @@ test('restart readiness classifies eligibility only after proving the original n
   assert.equal(readiness(selected), 'invalid')
   proof = true
   assert.equal(readiness(selected), 'ready')
+  for (const code of ['EIO', 'EINTR', 'ERR_RECORD_CHANGED']) {
+    handoffError = Object.assign(new Error('handoff read interrupted'), { code })
+    assert.equal(readiness(selected), 'probe-unavailable')
+  }
+  handoffError = new SyntaxError('Invalid Squirrel handoff')
+  assert.equal(readiness(selected), 'invalid')
+  handoffError = undefined
+  assert.equal(readiness(selected), 'ready')
   eligibilityError = Object.assign(new Error('rejection record replaced'), {
     code: 'ERR_RECORD_CHANGED',
   })
@@ -130,6 +159,84 @@ test('restart readiness classifies eligibility only after proving the original n
     code: 'ERR_DOMAIN_RELEASE',
   })
   assert.equal(readiness(selected), 'invalid')
+})
+
+test('restart distinguishes an unreadable staged slot or archive from a missing or invalid one', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'restart-readiness-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const meta = { ...candidate('202610131000'), artifact_kind: MACOS_UPDATE_ZIP }
+  const handoff = join(root, 'squirrel.json')
+  const record = join(root, 'ready.next.json')
+  const payload = join(root, 'release.zip')
+  const archive = { path: payload, size: meta.file_size, sha512: meta.sha512 }
+  writeFileSync(payload, 'a')
+  writeFileSync(record, JSON.stringify({ meta, path: payload, archive }))
+  writeFileSync(
+    handoff,
+    JSON.stringify({
+      alternate: true,
+      state: 'downloaded',
+      candidate: meta.id,
+      version: meta.version,
+      buildNumber: meta.build_number,
+      at: 1,
+    })
+  )
+  let interrupted: string | undefined
+  const observe = (path: string) => {
+    if (path === interrupted)
+      throw Object.assign(new Error('temporary read failure'), { code: 'EIO' })
+  }
+  const readiness = runInNewContext(
+    updaterFunctions([
+      'macRestartReadiness',
+      'readStagedRecord',
+      'selectedReadyAlternate',
+      'readyStatePath',
+    ]) + '\nmacRestartReadiness',
+    {
+      exports: {},
+      process: { platform: 'darwin' },
+      MACOS_PLATFORM: 'darwin',
+      MACOS_UPDATE_ZIP,
+      activeReadyAlternate: undefined,
+      join,
+      squirrelHandoffPath: () => handoff,
+      readSquirrelHandoff: (path: string) => {
+        observe(path)
+        return readSquirrelHandoff(path)
+      },
+      READY_STATE_FILE: 'ready.json',
+      ALTERNATE_READY_STATE_FILE: 'ready.next.json',
+      candidateStateDirectory: () => root,
+      stagedInstallerPath: () => payload,
+      readFileSync: (path: string) => {
+        observe(path)
+        return readFileSync(path, 'utf8')
+      },
+      statSync: (path: string) => {
+        observe(path)
+        return statSync(path)
+      },
+      macArchiveReady: () => true,
+      macNativePreparationProof: () => true,
+      updateCandidateEligible: () => true,
+      retryableSquirrelObservation,
+    }
+  )
+  for (const path of [handoff, record, payload]) {
+    interrupted = path
+    assert.equal(readiness(meta), 'probe-unavailable')
+    interrupted = undefined
+    assert.equal(readiness(meta), 'ready')
+  }
+  renameSync(payload, payload + '.moved')
+  assert.equal(readiness(meta), 'invalid')
+  renameSync(payload + '.moved', payload)
+  writeFileSync(record, '{')
+  assert.equal(readiness(meta), 'invalid')
+  rmSync(record)
+  assert.equal(readiness(meta), 'invalid')
 })
 
 const updateCheckDeclaration = source.statements
@@ -557,6 +664,8 @@ for (const outcome of [
 
 for (const outcome of [
   'promoted',
+  'promoted-origin-unavailable',
+  'promoted-origin-unavailable-and-revoked',
   'promoted-probe-unavailable',
   'promoted-ineligible',
   'retained-probe-unavailable',
@@ -584,6 +693,10 @@ for (const outcome of [
     let scheduled = 0
     let revoked = false
     let rechecked: LatestVersionMeta | undefined
+    let successorReadinessChecks = 0
+    const unreadableOrigin =
+      outcome === 'promoted-origin-unavailable' ||
+      outcome === 'promoted-origin-unavailable-and-revoked'
     const replacesRejected =
       outcome === 'replaced-rejected-owner' || outcome === 'replaced-rejected-format'
     const ineligibleOwner = replacesRejected || outcome === 'readmitted-outside-policy'
@@ -602,6 +715,7 @@ for (const outcome of [
       : outcome === 'restored-view'
         ? { phase: 'available', currentVersion: '0.2.0', candidate: next }
         : { phase: 'ready', currentVersion: '0.2.0', candidate: first }
+    if (unreadableOrigin) snapshot.readyOrigin = { id: 'earlier', sha512: 'c'.repeat(128) }
     const publications: string[] = []
     const events: { event: string; result?: string; diagnostic?: { message: string } }[] = []
     let began!: () => void, finish!: () => void
@@ -654,12 +768,19 @@ for (const outcome of [
         macHandoffCommitted: () => true,
         isUpdateRejected: (release: LatestVersionMeta) =>
           replacesRejected && samePreviewArtifact(release, first),
-        updateCandidateEligible: eligible,
+        updateCandidateEligible: (meta: LatestVersionMeta) => {
+          if (unreadableOrigin && active === next && meta === first)
+            throw Object.assign(new Error('Rejection record replaced during observation'), {
+              code: 'ERR_RECORD_CHANGED',
+            })
+          return eligible(meta)
+        },
         previewCandidateValidated: eligible,
         readRetainedMacPreparation: () => (receiptLost ? null : { meta: active }),
         macPreparationReady: (release: LatestVersionMeta) =>
           !receiptLost && samePreviewArtifact(release, active) && eligible(release),
         macRestartReadiness: (release: LatestVersionMeta) => {
+          if (release === next) successorReadinessChecks++
           if (receiptLost || !samePreviewArtifact(release, active)) return 'invalid'
           if (probeUnavailable) return 'probe-unavailable'
           return eligible(release) ? 'ready' : 'ineligible'
@@ -696,7 +817,9 @@ for (const outcome of [
           if (outcome === 'archive-limit')
             return { ok: false, errorFallback: 'install_archive_limit' }
           active = next
-          revoked = outcome === 'promoted-ineligible'
+          revoked =
+            outcome === 'promoted-ineligible' ||
+            outcome === 'promoted-origin-unavailable-and-revoked'
           return { ok: true, mode: 'auto' }
         },
       },
@@ -735,6 +858,21 @@ for (const outcome of [
     }
     finish()
     await queue.settled()
+    if (outcome === 'promoted-origin-unavailable') {
+      assert.equal(snapshot.phase, 'ready')
+      assert.equal(snapshot.candidate, next)
+      assert.ok(successorReadinessChecks > 0)
+      assert.equal(snapshot.readyOrigin, undefined)
+      assert.equal(
+        queue.claim(first, () => active === first),
+        false
+      )
+      assert.equal(
+        queue.claim(next, () => active === next),
+        true
+      )
+      return
+    }
     if (outcome === 'successor-rejected-probe-unavailable') {
       assert.equal(rechecked, first)
       assert.equal(active, first)
@@ -1506,6 +1644,7 @@ for (const failure of [
   'offline',
   'shutdown',
   'final-transport',
+  'final-rejection-read',
   'substituted-digest',
   'final-transport-lost-copy',
   'final-transport-lost-probe',
@@ -1522,10 +1661,11 @@ for (const failure of [
   'resume-failed',
 ] as const) {
   const finalTransport = failure.startsWith('final-transport')
+  const finalHandoff = finalTransport || failure === 'final-rejection-read'
   const grantChanged = failure.startsWith('grant-')
   const conflictDuringGrant = failure.startsWith('grant-conflict-')
   test(`macOS resumes maintenance without consuming handoff: ${failure}`, async (t) => {
-    if (finalTransport && process.platform !== 'darwin') return t.skip('macOS copy identity')
+    if (finalHandoff && process.platform !== 'darwin') return t.skip('macOS copy identity')
     const selected = candidate('202610131000')
     let snapshot: UpdateSnapshot = { phase: 'ready', currentVersion: '0.2.0', candidate: selected }
     const preparation = new UpdatePreparation(async () => true)
@@ -1660,15 +1800,18 @@ for (const failure of [
           updateEvents.push({ ...event }),
         NO_STAGED_UPDATE: 'none',
         checkForUpdate: async () => ({ has_update: false, latest: null }),
-        macHandoffCommitted: () =>
-          failure === 'candidate-conflict' || grantChanged || finalTransport,
+        macHandoffCommitted: () => failure === 'candidate-conflict' || grantChanged || finalHandoff,
         macHandoffReady: () => !(failure === 'grant-conflict-submitted' && rejected),
         macPreparationReady: () => !rejected && readiness === 'ready',
         previewCandidateValidated: () => !rejected,
         macRestartReadiness: () => (rejected && readiness === 'ready' ? 'ineligible' : readiness),
         macHandoffFailure: () => 'activation_recovery_required',
         readReadyState: () => ({ meta: selected }),
-        quitMacUpdate: async (_log: unknown, beforeCommit: () => void) => {
+        quitMacUpdate: async (
+          _candidate: LatestVersionMeta,
+          _log: unknown,
+          beforeCommit: () => void
+        ) => {
           beforeCommit()
           events.push('quit')
         },
@@ -1680,7 +1823,7 @@ for (const failure of [
             if (conflictDuringGrant) throw new ActivationCandidateChanged('changed')
             return () => {}
           }
-          if (failure === 'none' || failure === 'shutdown' || finalTransport) return () => {}
+          if (failure === 'none' || failure === 'shutdown' || finalHandoff) return () => {}
           if (failure === 'candidate-conflict') throw new ActivationCandidateChanged('changed')
           if (failure === 'cancelled') context.updateInstallAbort?.abort()
           if (failure === 'expired')
@@ -1743,7 +1886,7 @@ for (const failure of [
         }
       )
     }
-    if (finalTransport) {
+    if (finalHandoff) {
       const directory = realpathSync(mkdtempSync(join(tmpdir(), 'mac-handoff-retry-')))
       t.after(() => rmSync(directory, { recursive: true, force: true }))
       const path = join(directory, 'Prepared.app')
@@ -1751,6 +1894,7 @@ for (const failure of [
       const prepared = capturePreparedDirectory(path)
       const staged = { meta: selected, archive: {} }
       let grants = 0
+      let interruptRejectionRead = failure === 'final-rejection-read'
       const native = runInNewContext(
         updaterFunctions([
           'macHandoffFailure',
@@ -1758,6 +1902,7 @@ for (const failure of [
           'macArchiveReady',
           'macNativePreparationProof',
           'macRestartReadiness',
+          'readReadyState',
           'quitMacUpdate',
         ]) + '\n({ macHandoffFailure, quitMacUpdate })',
         {
@@ -1766,26 +1911,54 @@ for (const failure of [
           ActivationExpired,
           ActivationCandidateChanged,
           ActivationPolicyChanged,
+          SquirrelPreparationProbeRetry,
+          retryableSquirrelObservation,
           macHandoffReady: () => true,
           preparedIdentity,
           macRestartFailure,
           retryUpdate,
           transientUpdateFailure,
           commitWithActivation,
-          readReadyState: () => staged,
           readStagedRecord: () => staged,
+          isUpdateRejected: (meta: LatestVersionMeta) => {
+            assert.equal(meta, selected)
+            assert.equal(context.backend, null)
+            if (interruptRejectionRead) {
+              interruptRejectionRead = false
+              events.push('final-rejection-read-interrupted')
+              throw Object.assign(new Error('Interrupted reading rejection state'), {
+                code: 'EINTR',
+              })
+            }
+            return false
+          },
           updateCandidateEligible: () => true,
           macPrepared: { receipt: { matches: () => true } },
           squirrel: {
             ready: true,
+            preparedCandidate: () => prepared,
             matches: () => squirrelPreparedDevice(prepared) !== undefined,
             preparationProof: () =>
               grants > 0 && failure === 'final-transport-lost-probe'
                 ? undefined
                 : squirrelPreparedDevice(prepared) !== undefined,
-            quitAndInstall: () => assert.fail('offline authorization cannot install'),
+            quitAndInstall: (guard: () => void) => {
+              assert.equal(failure, 'final-rejection-read')
+              guard()
+              events.push('native-quit')
+            },
           },
-          authorizeActivation: async () => {
+          assertSquirrelInstallSpace() {},
+          commitInstallableCandidate: (meta: LatestVersionMeta, commit: () => void) => {
+            assert.equal(meta, selected)
+            commit()
+          },
+          authorizeActivation: async (meta: LatestVersionMeta) => {
+            assert.equal(meta, selected)
+            if (failure === 'final-rejection-read') {
+              events.push('final-grant')
+              return () => events.push('check-final-grant')
+            }
             if (++grants === 1 && failure === 'final-transport-lost-copy')
               renameSync(path, path + '.moved')
             events.push('offline-final-grant')
@@ -1870,6 +2043,26 @@ for (const failure of [
         assert.equal(events.filter((event) => event === 'drain').length, 1)
         assert.equal(events.filter((event) => event === 'quit').length, 1)
       }
+      return
+    }
+    if (failure === 'final-rejection-read') {
+      assert.equal(result.ok, false)
+      assert.equal(result.errorFallback, 'activation_unavailable')
+      assert.equal(snapshot.phase, 'ready')
+      assert.equal(snapshot.errorFallback, 'activation_unavailable')
+      assert.equal(snapshot.candidate, selected)
+      assert.equal(context.backend, null)
+      assert.ok(events.indexOf('final-rejection-read-interrupted') > events.indexOf('drain'))
+      assert.equal(events.includes('final-grant'), false)
+      assert.equal(events.includes('native-quit'), false)
+      const beforeRetry = events.length
+      assert.equal((await install(null, selected.id, false, selected.sha512)).ok, true)
+      assert.deepEqual(events.slice(beforeRetry), [
+        'final-grant',
+        'check-final-grant',
+        'native-quit',
+      ])
+      assert.equal(events.filter((event) => event === 'drain').length, 1)
       return
     }
     if (finalTransport) {

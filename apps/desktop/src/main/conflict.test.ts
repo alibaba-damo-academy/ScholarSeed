@@ -26,6 +26,7 @@ import test from 'node:test'
 import ts from 'typescript'
 import { ActivationCandidateChanged } from './update-authorization.ts'
 import { retryUpdate } from './retry.ts'
+import { retryableSquirrelObservation } from './squirrelstartup.ts'
 import { decideUpdateRecovery } from './recovery.ts'
 import { redactDiagnosticError } from './redaction.ts'
 import { samePreviewArtifact } from './preview.ts'
@@ -191,6 +192,7 @@ function diskHarness(t: test.TestContext) {
     writeJson,
     randomUUID,
     retryUpdate,
+    retryableSquirrelObservation,
     ActivationCandidateChanged,
     AbortController,
     samePreviewArtifact,

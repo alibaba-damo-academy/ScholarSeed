@@ -798,6 +798,8 @@ for (const next of [
         id: next === 'same' ? restored.handoff.candidate : 'newer-candidate',
         version: next === 'same' ? restored.handoff.version : '0.3.3',
         build_number: next === 'same' ? restored.handoff.buildNumber : '202611030003',
+        file_size: archive.size,
+        sha512: archive.sha512,
       }
       let checks = 0
       let installs = 0
@@ -897,6 +899,8 @@ for (const next of [
         SQUIRREL_HANDOFF_LOCK: 'fixture',
         macPrepared: { receipt: { matches: () => true, revalidate: async () => archive } },
         readReadyState: () => ({ archive, meta }),
+        preparedApplicationDirectory: () => fixture.home,
+        updateCandidateEligible: () => true,
         macArchiveReady: () => true,
         macPreparationReady: squirrelReady,
         macRestartReadiness: () => (squirrelReady() ? 'ready' : 'invalid'),
@@ -946,8 +950,9 @@ for (const next of [
       function squirrelReady(): boolean {
         return (startup.updaterScope.squirrel as SquirrelInstallation | null)?.ready ?? false
       }
-      const prepare = () =>
-        scope.exports.prepareMacUpdate(
+      const prepare = () => {
+        writeJson(join(fixture.home, 'ready.json'), { archive, meta, path: archivePath })
+        return scope.exports.prepareMacUpdate(
           meta.id,
           () => {},
           () => {},
@@ -955,6 +960,7 @@ for (const next of [
           decision,
           true
         )
+      }
       rmSync(restored.acknowledgement)
       assert.match((await prepare()).error ?? '', /Squirrel handoff already exists/)
       assert.deepEqual(readFileSync(fixture.path), original)

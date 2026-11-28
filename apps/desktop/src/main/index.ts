@@ -1762,20 +1762,26 @@ const updatePreparation = new UpdatePreparation(
           return retainMacReadyAfterFailure(retainedCandidate, replacement.errorFallback)
         }
         const previous = currentUpdateSnapshot()
-        const continued =
+        let readyOrigin: UpdateSnapshot['readyOrigin']
+        if (
           previous.phase === 'ready' &&
           previous.candidate &&
-          samePreviewArtifact(previous.candidate, retainedCandidate) &&
-          updater.updateCandidateEligible(retainedCandidate, pushLog)
-        return publishMacReady(
-          candidate,
-          continued
-            ? (previous.readyOrigin ?? {
+          samePreviewArtifact(previous.candidate, retainedCandidate)
+        ) {
+          try {
+            if (updater.updateCandidateEligible(retainedCandidate, pushLog, 'observe'))
+              readyOrigin = previous.readyOrigin ?? {
                 id: retainedCandidate.id,
                 sha512: retainedCandidate.sha512,
-              })
-            : undefined
-        )
+              }
+          } catch (error) {
+            // Promotion already committed. Require fresh confirmation for the successor.
+            record('successor-confirmation', 'unavailable', {
+              diagnostic: redactDiagnosticError(error),
+            })
+          }
+        }
+        return publishMacReady(candidate, readyOrigin)
       }
       if (windows) {
         await windowsPrepared?.update.close()
@@ -3616,7 +3622,7 @@ async function finishMacUpdateHandoff(candidate: LatestVersionMeta): Promise<Sta
     errorFallback: undefined,
   })
   try {
-    await updater.quitMacUpdate(pushLog, () => {
+    await updater.quitMacUpdate(candidate, pushLog, () => {
       if (!macShutdownReady || backend !== null || desktopHandoff.isBusy())
         throw new Error('Workbench changed before Mac installation authorization')
     })
