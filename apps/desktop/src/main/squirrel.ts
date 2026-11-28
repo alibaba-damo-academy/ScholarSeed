@@ -331,6 +331,23 @@ function unstartedSquirrelRequest(handoff: SquirrelHandoff): boolean {
   )
 }
 
+function sameRequestedHandoff(
+  requested: SquirrelHandoff | null,
+  identity: SquirrelHandoff
+): requested is SquirrelHandoff {
+  return (
+    !!requested &&
+    unstartedSquirrelRequest(requested) &&
+    requested.sourcePid === process.pid &&
+    requested.at === identity.at &&
+    requested.alternate === identity.alternate &&
+    requested.candidate === identity.candidate &&
+    requested.version === identity.version &&
+    requested.buildNumber === identity.buildNumber &&
+    sameSquirrelBinding(requested.binding, identity.binding)
+  )
+}
+
 export function abandonedSquirrelRequest(
   handoff: SquirrelHandoff,
   legacyPublisherAbsent?: () => boolean
@@ -672,7 +689,8 @@ export class SquirrelInstallation {
 
   canRetrySourceVerification(
     archive: SquirrelArchive,
-    identity: Pick<SquirrelHandoff, 'candidate' | 'version' | 'buildNumber'>
+    identity: Pick<SquirrelHandoff, 'candidate' | 'version' | 'buildNumber'>,
+    requested?: SquirrelHandoff | null
   ): boolean {
     const pending = this.pendingVerification?.identity
     return (
@@ -683,7 +701,8 @@ export class SquirrelInstallation {
       pending.version === identity.version &&
       pending.buildNumber === identity.buildNumber &&
       pending.binding.size === archive.size &&
-      pending.binding.sha512 === archive.sha512.toLowerCase()
+      pending.binding.sha512 === archive.sha512.toLowerCase() &&
+      (requested === undefined || sameRequestedHandoff(requested, pending))
     )
   }
 
@@ -783,11 +802,7 @@ export class SquirrelInstallation {
           // Only a previously bound request may retry this read before publication.
           throw pending?.bound ? SquirrelPreparationProbeRetry.fromObservation(error) : error
         }
-        if (
-          requested?.state !== 'requested' ||
-          requested.sourcePid !== process.pid ||
-          !sameSquirrelBinding(requested.binding, identity.binding)
-        )
+        if (!sameRequestedHandoff(requested, identity))
           throw new Error('Squirrel handoff changed during request binding')
         const proof = privileged ? privileged() : ordinaryPreparationProof(nativeRequest.prepared)
         if (proof === undefined) {

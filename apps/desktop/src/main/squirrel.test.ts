@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto'
 import fs, { readFileSync } from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
 import { runInNewContext } from 'node:vm'
+import { InstallationProgress } from './installation.ts'
 import { preparedFixturePath } from '../test-helpers/squirrel.ts'
 import {
   mkdtemp,
@@ -31,6 +32,7 @@ import { writeJson, writeRecord } from './journal.ts'
 import {
   captureDirectory,
   capturePreparedDirectory,
+  retryableSquirrelCopyObservation,
   retryableSquirrelObservation,
   squirrelCaptureMatches,
   SquirrelInstallation,
@@ -1253,8 +1255,105 @@ for (const outcome of [
       owner.prepare(archive, { ...identity, candidate: 'other' }, async () => validGrant),
       /already consumed/
     )
+    if (outcome === 'ready ZIP') {
+      const meta = {
+        id: identity.candidate,
+        version: identity.version,
+        build_number: identity.buildNumber,
+      }
+      const staged = { meta, archive }
+      let handoff: typeof requested | null = requested
+      let current: typeof staged | null = staged
+      let eligible = true
+      let fault = ''
+      const read = <T>(source: string, value: T): T => {
+        if (fault === source) throw Object.assign(new Error(source), { code: 'EINTR' })
+        return value
+      }
+      const { inspectMacPreparationHandoff: inspect, prepareMacUpdate: resume } = runInNewContext(
+        updaterFunctions([
+          'inspectMacPreparationHandoff',
+          'macSourceVerificationPending',
+          'observeMacSourceVerification',
+          'prepareMacUpdate',
+        ]) + '\n({ inspectMacPreparationHandoff, prepareMacUpdate })',
+        {
+          exports: {},
+          process: { platform: 'darwin' },
+          MACOS_PLATFORM: 'darwin',
+          squirrel: owner,
+          macLaunchObserver: { supportsInstallAdmission: () => true },
+          updateLog: undefined,
+          InstallationProgress,
+          app: { getVersion: () => identity.version },
+          logUpdateEvent: () => {},
+          macPreparationReady: () => owner.matches(archive, identity),
+          macRestartReadiness: () => (owner.matches(archive, identity) ? 'ready' : 'invalid'),
+          macZipSourceVerifier: () => async () => {
+            verifications++
+          },
+          authorizeActivation: () => assert.fail('verification must reuse its preparing grant'),
+          desktopHome: () => directory,
+          squirrelHandoffPath: () => record,
+          macHandoffCommitted: () => owner.committed,
+          readSquirrelHandoff: () => read('handoff', handoff),
+          readStagedRecord: (strict: boolean) => {
+            assert.equal(strict, true)
+            return read('staged', current)
+          },
+          macArchiveReady: () => true,
+          updateCandidateEligible: () => read('eligibility', eligible),
+          macPrepared: {
+            receipt: { archive, matches: (candidate: typeof meta) => candidate === meta },
+          },
+          forgetMacCancellation: () => {},
+          retryableSquirrelCopyObservation,
+        }
+      )
+      const observe = () => inspect(() => {}, 'observe', meta)
+      const retry = () =>
+        resume(
+          meta.id,
+          () => {},
+          () => {},
+          new AbortController().signal,
+          undefined,
+          true,
+          staged
+        )
+      for (fault of ['handoff', 'staged', 'eligibility']) {
+        assert.equal(await observe(), 'probe-unavailable')
+        assert.equal((await retry()).errorFallback, 'preparation_probe_unavailable')
+      }
+      fault = ''
+      handoff = null
+      assert.equal(await observe(), null)
+      handoff = { ...requested, binding: { ...requested.binding!, requestId: 'f'.repeat(64) } }
+      assert.equal(await observe(), null)
+      assert.equal((await retry()).errorFallback, 'activation_recovery_required')
+      handoff = { ...requested, sourcePid: process.pid + 1 }
+      assert.equal(await observe(), null)
+      handoff = { ...requested, state: 'downloaded' }
+      assert.equal(await observe(), null)
+      handoff = requested
+      current = null
+      assert.equal(await observe(), null)
+      current = staged
+      eligible = false
+      assert.equal(await observe(), null)
+      assert.equal((await retry()).errorFallback, 'activation_recovery_required')
+      eligible = true
+      const resumed = await observe()
+      assert.equal(resumed.verification, staged)
+      assert.equal(
+        resumed.publish(() => assert.fail('must not stage on a retained handle')),
+        false
+      )
+      assert.deepEqual(readSquirrelHandoff(record), requested)
+      assert.equal((await retry()).ok, true)
+    }
     if (outcome.startsWith('ready')) {
-      await prepare()
+      if (outcome === 'ready DMG') await prepare()
       const downloaded = readSquirrelHandoff(record)!
       assert.equal(downloaded.state, 'downloaded')
       assert.deepEqual(downloaded.binding, requested.binding)

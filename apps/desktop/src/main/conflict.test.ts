@@ -52,6 +52,8 @@ const source = ts.createSourceFile(
   true
 )
 function functions(names: string[]): string {
+  if (names.includes('validateListedCandidate'))
+    names = [...names, 'readAdmissionRejections', 'publishUnrecordedRejections']
   return ts.transpileModule(
     source.statements
       .filter((node) => ts.isFunctionDeclaration(node) && names.includes(node.name?.text ?? ''))
@@ -208,6 +210,7 @@ function diskHarness(t: test.TestContext) {
     candidateStateDirectory: () => root,
     REJECTED_STATE_FILE: 'rejected.json',
     rejections,
+    unpublishedRejections: new rejections.UnpublishedRejections(),
     REJECTED_STATE_LOCK: 'rejected.lock',
     SERIALIZED_WRITE,
     desktopDirectoryWriter: () => ({
@@ -1654,8 +1657,6 @@ test('a release ID exceeding the old reader limit publishes a bounded denial', a
 })
 
 test('corrupt and oversized legacy rejections never become an authorization record', async (t) => {
-  const { root, context } = diskHarness(t)
-  const path = join(root, 'rejected.json')
   for (const bytes of [
     'x'.repeat(rejections.MAX_BYTES + 1),
     JSON.stringify({ schema: 2, revision: 'scope', allowed: [], id: candidate.id }),
@@ -1667,10 +1668,13 @@ test('corrupt and oversized legacy rejections never become an authorization reco
     }),
     JSON.stringify([{ id: 'a'.repeat(rejections.MAX_BYTES) }]),
   ]) {
+    const { root, context } = diskHarness(t)
+    const path = join(root, 'rejected.json')
     writeFileSync(path, bytes)
     assert.throws(() => context.exports.isUpdateRejected(candidate))
     await assert.rejects(context.exports.discardRejectedUpdate(candidate, () => {}))
     assert.equal(readFileSync(path, 'utf8'), bytes)
+    assert.equal(context.exports.isUpdateRejected(candidate), true)
   }
 })
 

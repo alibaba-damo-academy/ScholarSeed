@@ -17,12 +17,13 @@ export function macRestartFailure(
 type RecoveryOwner = PreparationPublication | 'retained' | 'released'
 type SuccessorEligibility = 'rejected' | 'unrejected'
 type RecoveryInput<T extends RecoveryOwner, E extends SuccessorEligibility> = {
-  owner: T | 'pending' | null
+  owner: T | 'pending' | 'probe-unavailable' | null
   successorEligibility: E
 }
 type Hold = {
   action: 'hold'
-  errorFallback: 'activation_recovery_required' | 'activation_pending'
+  errorFallback:
+    'activation_recovery_required' | 'activation_pending' | 'preparation_probe_unavailable'
 }
 type Check = { action: 'check'; errorFallback: 'activation_candidate_changed' }
 type Prepare<T extends RecoveryOwner> = T extends PreparationPublication
@@ -40,6 +41,8 @@ export function decideUpdateRecovery({
 }: RecoveryInput<RecoveryOwner, SuccessorEligibility>): Hold | Check | Prepare<RecoveryOwner> {
   if (owner === null) return { action: 'hold', errorFallback: 'activation_recovery_required' }
   if (owner === 'pending') return { action: 'hold', errorFallback: 'activation_pending' }
+  if (owner === 'probe-unavailable')
+    return { action: 'hold', errorFallback: 'preparation_probe_unavailable' }
   if (successorEligibility === 'rejected')
     return { action: 'check', errorFallback: 'activation_candidate_changed' }
   if (owner === 'released' || owner === 'retained') return { action: 'prepare' }

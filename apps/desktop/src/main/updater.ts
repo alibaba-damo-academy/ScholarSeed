@@ -82,6 +82,7 @@ import {
   squirrelRecordWriter,
   squirrelPreparedDevice,
   retryableSquirrelObservation,
+  retryableSquirrelCopyObservation,
   type SquirrelNativeCapture,
   type SquirrelNativeRequest,
   type SquirrelLaunchCleanup,
@@ -284,6 +285,7 @@ let previewPolicy: {
 let previewRevision = 0
 let previewLines: PreviewUpdateLine[] = []
 const validatedPreviewCandidates = new Map<string, LatestVersionMeta>()
+const unpublishedRejections = new rejections.UnpublishedRejections()
 
 export function previewUpdatesEnabled(log: LogSink): boolean {
   return isPreviewUpdateChannel(resolveDesktopConfig(log).channel)
@@ -508,6 +510,7 @@ export async function validatePreviewCandidate(
 export function previewCandidateValidated(candidate: LatestVersionMeta, log: LogSink): boolean {
   if (!previewUpdatesEnabled(log)) return true
   if (!previewCandidateAllowed(candidate, log)) return false
+  if (unpublishedRejections.has(rejectedUpdatePath(), candidate)) return false
   const validated = validatedPreviewCandidates.get(candidate.id)
   return !!validated && samePreviewArtifact(validated, candidate)
 }
@@ -670,14 +673,19 @@ function readRejectedUpdate(
 function writeRejectedUpdates(
   path: string,
   state: rejections.State,
-  rejected?: LatestVersionMeta
+  rejected?: LatestVersionMeta,
+  published?: () => void
 ): void {
   const { history, marker } = rejections.publication(path, state, rejected, readRecord)
   if (rejected) {
     if (!marker) throw new Error('Missing compatibility marker for revoked update')
     // A single-file intent retains all revocations if an older client replaces its
     // slot after a crash. Publish the old reader's denial before committing history.
-    writeJson(rejections.pendingPath(path), { ...history, marker })
+    writeJson(rejections.pendingPath(path), { ...history, marker }, (event) => {
+      // A peer can replay the intent following the rename, even if directory sync then fails.
+      if (event.published && event.result === 'failed') published?.()
+    })
+    published?.()
     writeJson(path, marker)
     writeJson(rejections.historyPath(path), history)
     rmSync(rejections.pendingPath(path), { force: true })
@@ -690,7 +698,43 @@ function writeRejectedUpdates(
 }
 
 export function isUpdateRejected(candidate: LatestVersionMeta): boolean {
-  return rejections.rejectedRevision(readRejectedUpdate(), candidate) !== undefined
+  const path = rejectedUpdatePath()
+  return (
+    unpublishedRejections.has(path, candidate) ||
+    rejections.rejectedRevision(readRejectedUpdate(path), candidate) !== undefined
+  )
+}
+
+function publishUnrecordedRejections(path: string, candidate: LatestVersionMeta): void {
+  unpublishedRejections.publish(path, candidate, (revision, published) => {
+    const current = readRejectedUpdate(path, true)
+    const recorded = () => {
+      published()
+      const validated = validatedPreviewCandidates.get(candidate.id)
+      if (validated && samePreviewArtifact(validated, candidate))
+        validatedPreviewCandidates.delete(candidate.id)
+    }
+    if (rejections.rejectedRevision(current, candidate) === revision) recorded()
+    else
+      writeRejectedUpdates(
+        path,
+        rejections.reject(current, candidate, revision),
+        candidate,
+        recorded
+      )
+  })
+}
+
+function readAdmissionRejections(
+  path: string,
+  candidate: LatestVersionMeta,
+  locked = false
+): rejections.State {
+  if (unpublishedRejections.has(path, candidate)) {
+    if (locked) publishUnrecordedRejections(path, candidate)
+    else withRejectedRecordLock(path, () => publishUnrecordedRejections(path, candidate))
+  }
+  return readRejectedUpdate(path, locked)
 }
 
 function withRejectedRecordLock(path: string, mutate: (policyWriter?: RecordWriter) => void): void {
@@ -724,6 +768,16 @@ export function commitInstallableCandidate(
   try {
     withRejectedRecordLock(path, (policyWriter) => {
       entered = true
+      if (unpublishedRejections.has(path, candidate)) {
+        try {
+          publishUnrecordedRejections(path, candidate)
+        } catch (cause) {
+          throw new ActivationCandidateChanged(
+            'Candidate rejection could not be recorded before installation',
+            { cause }
+          )
+        }
+      }
       const rejected = readRejectedUpdate(path, true, process.platform === MACOS_PLATFORM)
       if (rejections.rejectedRevision(rejected, candidate) !== undefined)
         throw new ActivationCandidateChanged('candidate was rejected before installation', {
@@ -751,25 +805,20 @@ async function persistRejectedUpdate(
   if (conflict?.evidence?.policyChanged) return 'superseded'
   if (conflict?.evidence?.recorded) return 'recorded'
   const path = rejectedUpdatePath()
-  let superseded = false
+  const claim = unpublishedRejections.add(path, candidate, conflict?.evidence?.isCurrent)
   const failed = await retryUpdate(async () => {
     let acquired = false
     try {
       withRejectedRecordLock(path, () => {
         acquired = true
-        // A newer policy owns this candidate. Its state and preparation must survive the old 409.
-        if (conflict?.evidence?.isCurrent?.() === false) {
-          superseded = true
-          return
-        }
-        writeRejectedUpdates(
-          path,
-          rejections.reject(readRejectedUpdate(path, true), candidate),
-          candidate
+        const previouslyPublished = claim.disposition === 'recorded'
+        if (!claim.disposition) publishUnrecordedRejections(path, candidate)
+        if (claim.disposition !== 'recorded') return
+        if (
+          previouslyPublished &&
+          rejections.rejectedRevision(readRejectedUpdate(path, true), candidate) !== claim.revision
         )
-        const validated = validatedPreviewCandidates.get(candidate.id)
-        if (validated && samePreviewArtifact(validated, candidate))
-          validatedPreviewCandidates.delete(candidate.id)
+          return
         cleanup?.()
       })
     } catch (error) {
@@ -783,7 +832,7 @@ async function persistRejectedUpdate(
     }
   })
   if (failed) throw failed.error
-  return superseded ? 'superseded' : 'recorded'
+  return claim.disposition === 'superseded' ? 'superseded' : 'recorded'
 }
 
 /** Persist revocation before cleanup so a crash cannot restore installation readiness. */
@@ -886,12 +935,18 @@ export async function validateListedCandidate(
 ): Promise<void> {
   if (!candidate) return
   const rejectedPath = rejectedUpdatePath()
-  let rejected = rejections.rejectedRevision(readRejectedUpdate(rejectedPath), candidate)
+  let rejected = rejections.rejectedRevision(
+    readAdmissionRejections(rejectedPath, candidate),
+    candidate
+  )
   let assertValid: () => void
   try {
     if (!rejected && origin === 'selection') {
       await validatePreviewCandidate(candidate, log, signal)
-      rejected = rejections.rejectedRevision(readRejectedUpdate(rejectedPath), candidate)
+      rejected = rejections.rejectedRevision(
+        readAdmissionRejections(rejectedPath, candidate),
+        candidate
+      )
     }
     if (!rejected) return
     assertValid = await authorizeActivation(candidate, log, signal ?? new AbortController().signal)
@@ -904,7 +959,7 @@ export async function validateListedCandidate(
     throw error
   }
   withRejectedRecordLock(rejectedPath, () => {
-    const current = readRejectedUpdate(rejectedPath, true)
+    const current = readAdmissionRejections(rejectedPath, candidate, true)
     const revisionNow = rejections.rejectedRevision(current, candidate)
     assertValid()
     if (revisionNow === undefined) return
@@ -2168,6 +2223,43 @@ export function macPreparationRecoveryPending(): boolean {
 
 interface MacPreparationHandoff extends PreparationPublication {
   readonly startup?: MacStartupAdmission
+  readonly verification?: ReadyState
+}
+
+export function macSourceVerificationPending(
+  candidate: LatestVersionMeta,
+  requested?: SquirrelHandoff | null
+): boolean {
+  const receipt = macPrepared?.receipt
+  return (
+    !!receipt &&
+    receipt.matches(candidate, receipt.archive) &&
+    !!squirrel?.canRetrySourceVerification(
+      receipt.archive,
+      { candidate: candidate.id, version: candidate.version, buildNumber: candidate.build_number },
+      requested
+    )
+  )
+}
+
+function observeMacSourceVerification(
+  path: string,
+  candidate: LatestVersionMeta,
+  log: LogSink
+): ReadyState | 'probe-unavailable' | null {
+  // Only these reads precede rebinding the original request. Publication and unlock failures stay terminal.
+  try {
+    if (!macSourceVerificationPending(candidate, readSquirrelHandoff(path))) return null
+    const staged = readStagedRecord(true)
+    return staged &&
+      macArchiveReady(staged, candidate) &&
+      updateCandidateEligible(candidate, log, 'observe')
+      ? staged
+      : null
+  } catch (error) {
+    log(`[update] macOS source verification handoff unavailable: ${String(error)}\n`)
+    return retryableSquirrelCopyObservation(error) ? 'probe-unavailable' : null
+  }
 }
 
 /** Inspect the actual installation before staging can replace the selected payload. */
@@ -2175,25 +2267,17 @@ export async function inspectMacPreparationHandoff(
   log: LogSink,
   mode: 'prepare' | 'observe' | 'preserve',
   candidate?: LatestVersionMeta
-): Promise<MacPreparationHandoff | 'pending' | null> {
+): Promise<MacPreparationHandoff | 'pending' | 'probe-unavailable' | null> {
   const home = desktopHome()
   const path = squirrelHandoffPath(home)
+  if (candidate && macHandoffCommitted() && macSourceVerificationPending(candidate)) {
+    const verification = observeMacSourceVerification(path, candidate, log)
+    if (!verification || verification === 'probe-unavailable') return verification
+    return { verification, publish: () => false }
+  }
   try {
     const prior = readSquirrelHandoff(path)
     if (!prior) forgetMacCancellation(path)
-    const staged = macHandoffCommitted() ? readReadyState() : null
-    // Verification resumes on the original handle and never stages another artifact.
-    if (
-      staged?.archive &&
-      candidate &&
-      macArchiveReady(staged, candidate) &&
-      squirrel?.canRetrySourceVerification(staged.archive, {
-        candidate: candidate.id,
-        version: candidate.version,
-        buildNumber: candidate.build_number,
-      })
-    )
-      return { publish: () => false }
     if (squirrel?.installationRequested) return 'pending'
     if (macHandoffCommitted() || (prior && mode === 'preserve')) return null
     const startup = prior
@@ -2454,7 +2538,9 @@ export function updateCandidateEligible(
   if (mode === 'reconcile') return !isUpdateRejected(candidate)
   // Guards under the handoff lock may observe legacy and pending denials, but cannot
   // acquire their writer to migrate them. Final installation takes the rejection lock first.
-  const { state } = rejections.load(rejectedUpdatePath(), readRecord)
+  const path = rejectedUpdatePath()
+  if (unpublishedRejections.has(path, candidate)) return false
+  const { state } = rejections.load(path, readRecord)
   return rejections.rejectedRevision(state, candidate) === undefined
 }
 
@@ -3882,10 +3968,17 @@ export async function prepareMacUpdate(
   log: LogSink,
   signal: AbortSignal,
   startup?: MacStartupAdmission,
-  allowInteraction = false
+  allowInteraction = false,
+  verification?: ReadyState
 ): Promise<StartUpdateResult> {
   if (process.platform !== MACOS_PLATFORM) return { ok: false, error: NO_STAGED_UPDATE }
-  const staged = readReadyState()
+  const staged = verification
+    ? observeMacSourceVerification(squirrelHandoffPath(), verification.meta, log)
+    : readReadyState()
+  if (staged === 'probe-unavailable')
+    return { ok: false, errorFallback: 'preparation_probe_unavailable' }
+  if (verification && (!staged || !macHandoffCommitted()))
+    return { ok: false, errorFallback: 'activation_recovery_required' }
   if (!staged?.archive || staged.meta.id !== expectedId)
     return { ok: false, error: NO_STAGED_UPDATE }
   if (signal.aborted) return { ok: false, cancelled: true }

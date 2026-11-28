@@ -141,12 +141,67 @@ export function rejectedRevision(state: State, candidate: Artifact): string | un
   return state.allowed.includes(artifactKey(candidate)) ? undefined : state.revision
 }
 
-export function reject(state: State, candidate: LatestVersionMeta): State {
+export function reject(state: State, candidate: LatestVersionMeta, revision = randomUUID()): State {
   return addRejection(state, {
     id: candidate.id,
     sha512: candidate.sha512.toLowerCase(),
-    revision: randomUUID(),
+    revision,
   })
+}
+
+interface UnpublishedRejection {
+  revision: ReturnType<typeof randomUUID>
+  isCurrent?: () => boolean | undefined
+  disposition?: 'recorded' | 'superseded'
+}
+
+export class UnpublishedRejections {
+  private readonly claims = new Map<string, Set<UnpublishedRejection>>()
+
+  private key(path: string, candidate: Artifact): string {
+    return JSON.stringify([path, candidate.id, candidate.sha512.toLowerCase()])
+  }
+
+  has(path: string, candidate: Artifact): boolean {
+    return this.claims.size > 0 && this.claims.has(this.key(path, candidate))
+  }
+
+  add(
+    path: string,
+    candidate: Artifact,
+    isCurrent?: () => boolean | undefined
+  ): UnpublishedRejection {
+    const key = this.key(path, candidate)
+    const claims = this.claims.get(key) ?? new Set<UnpublishedRejection>()
+    const claim = { revision: randomUUID(), isCurrent }
+    claims.add(claim)
+    this.claims.set(key, claims)
+    return claim
+  }
+
+  /** The caller holds the shared rejection writer throughout observation and publication. */
+  publish(
+    path: string,
+    candidate: Artifact,
+    write: (revision: UnpublishedRejection['revision'], published: () => void) => void
+  ): void {
+    const key = this.key(path, candidate)
+    const claims = this.claims.get(key)
+    if (!claims) return
+    const finish = (claim: UnpublishedRejection, disposition: 'recorded' | 'superseded') => {
+      claim.disposition = disposition
+      claims.delete(claim)
+      if (!claims.size) this.claims.delete(key)
+    }
+    for (const claim of claims) {
+      if (claim.isCurrent?.() === false) finish(claim, 'superseded')
+      else {
+        // A refusal accepted under the writer outlives a later policy change or failed write.
+        claim.isCurrent = undefined
+        write(claim.revision, () => finish(claim, 'recorded'))
+      }
+    }
+  }
 }
 
 function addRejection(state: State, record: Rejection): State {
