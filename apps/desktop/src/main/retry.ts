@@ -18,8 +18,8 @@ const TRANSIENT_HTTP = new Set([408, 429, 500, 502, 503, 504])
 
 export class UpdateTransportError extends Error {
   readonly status: number
-  constructor(status: number) {
-    super(`update transport HTTP ${status}`)
+  constructor(status: number, message = `update transport HTTP ${status}`) {
+    super(message)
     this.status = status
   }
 }

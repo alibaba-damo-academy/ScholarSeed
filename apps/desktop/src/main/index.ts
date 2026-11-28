@@ -1,6 +1,6 @@
 import { sourceBaseline } from './source.ts'
 import { UPDATE_PATH_PREFIX } from './release.ts'
-import { retryUpdate } from './retry.ts'
+import { retryUpdate, transientUpdateFailure } from './retry.ts'
 import { listenForSetupExit, setupExitPipe } from './overinstall.ts'
 import { ADOPTION_STAGE, reportAdoptionFailure, type AdoptionStage } from './adoption.ts'
 import {
@@ -957,16 +957,28 @@ async function reconcileWindowsPreparation(
   const newerOffer = queued && aheadOfListing(queued)
   if (!receipt) {
     // Once the old helper is retired, its surviving offer becomes the primary candidate.
-    // A later check can advance it, subject to the same ordering as the preparation queue.
+    // A download failure retains its retry budget and offer until it is superseded or withdrawn.
     if (
       result?.has_update &&
       newerOffer &&
-      snapshot.phase === 'available' &&
+      (snapshot.phase === 'available' ||
+        (snapshot.phase === 'failed' &&
+          snapshot.errorOrigin !== 'install' &&
+          updatePreparation.isRetryableDownload(candidate))) &&
       samePreviewArtifact(queued, candidate)
     ) {
       const eligible = updater.updateCandidateEligible(queued, pushLog)
       if (!current()) return result
-      if (eligible) return { ...result, latest: queued }
+      if (eligible) {
+        if (snapshot.phase === 'failed' && snapshot.errorOrigin === 'check')
+          publishUpdateSnapshot({
+            ...snapshot,
+            error: undefined,
+            errorOrigin: 'download',
+            errorFallback: 'download_failed',
+          })
+        return { ...result, latest: queued }
+      }
       if (updatePreparation.retirePrepared(null)) {
         latestUpdateCandidate = null
         publishUpdateSnapshot({ phase: 'idle', currentVersion: snapshot.currentVersion })
@@ -981,10 +993,7 @@ async function reconcileWindowsPreparation(
     !(snapshot.phase === 'ready' || (snapshot.phase === 'failed' && observationError))
   )
     return null
-  const eligible = result
-    ? updater.updateCandidateEligible(owner, pushLog)
-    : !updater.isUpdateRejected(owner)
-  if (!result && eligible) return null
+  const eligible = updater.updateCandidateEligible(owner, pushLog)
   if (!current()) return result
   if (!eligible) {
     latestUpdateCandidate = null
@@ -1040,16 +1049,16 @@ async function reconcileWindowsPreparation(
     return result
   }
 
-  if (!result) return null
   const excluded = successor && !allowedSuccessor ? successor : null
   if (excluded) {
     latestUpdateCandidate = null
     if (snapshot.latestCandidate) publishUpdateSnapshot(snapshot)
     if (!updatePreparation.discardSuccessor(excluded, owner))
-      return { ...result, has_update: false, latest: null }
-    if (result.latest && samePreviewArtifact(result.latest, excluded))
+      return result && { ...result, has_update: false, latest: null }
+    if (result?.latest && samePreviewArtifact(result.latest, excluded))
       result = { ...result, has_update: false, latest: null }
   }
+  if (!result) return null
   if (observationError && (excluded || result.has_update || result.previewRevision === undefined)) {
     publishUpdateSnapshot({
       phase: 'ready',
@@ -1134,8 +1143,7 @@ const updateChecks = new UpdateChecks(async (isActive) => {
   } catch (error) {
     if (
       process.platform === WINDOWS_PLATFORM &&
-      error instanceof updater.ActivationCandidateChanged &&
-      !error.evidence?.policyChanged &&
+      !(error instanceof updater.ActivationCandidateChanged && error.evidence?.policyChanged) &&
       isActive()
     )
       await reconcileWindowsPreparation(null, isActive)
@@ -2020,6 +2028,15 @@ const updatePreparation = new UpdatePreparation(
     })
     const windows = process.platform === WINDOWS_PLATFORM
     const snapshot = currentUpdateSnapshot()
+    const retainedWindows =
+      windows &&
+      snapshot.phase === 'ready' &&
+      snapshot.candidate &&
+      windowsPrepared &&
+      samePreviewArtifact(snapshot.candidate, windowsPrepared.candidate) &&
+      !samePreviewArtifact(candidate, snapshot.candidate)
+        ? windowsPrepared
+        : null
     let activeCandidate: LatestVersionMeta | undefined
     if (!attempt.verifySource && process.platform === MACOS_PLATFORM) {
       if (snapshot.phase === 'ready') activeCandidate = snapshot.candidate
@@ -2044,7 +2061,12 @@ const updatePreparation = new UpdatePreparation(
       activeCandidate && !samePreviewArtifact(activeCandidate, candidate)
         ? activeCandidate
         : undefined
-    let windowsStage: WindowsPreparationStage | 'preview-candidate' = 'preview-candidate'
+    let windowsStage: WindowsPreparationStage | 'preview-candidate' | 'receipt-close' =
+      'preview-candidate'
+    const hasRetainedWindowsReceipt = () =>
+      retainedWindows !== null &&
+      windowsPrepared === retainedWindows &&
+      windowsStage === 'preview-candidate'
     let errorOrigin: 'download' | 'preparation' =
       windows || attempt.verifySource ? 'preparation' : 'download'
     const progress = (next: UpdateProgress): void => {
@@ -2052,6 +2074,22 @@ const updatePreparation = new UpdatePreparation(
       if (isCurrent()) publishUpdateProgress(next)
     }
     const recheckConflict = (owner = activeCandidate): false => {
+      if (hasRetainedWindowsReceipt()) {
+        // Until the successor replaces the helper, its refusal belongs only to that offer.
+        // Re-read the queue and both permissions after this worker releases its generation.
+        void updatePreparation
+          .settled()
+          .then(() =>
+            reconcileWindowsPreparation(
+              null,
+              () => isCurrent() && windowsPrepared === retainedWindows
+            )
+          )
+          .catch((error: unknown) =>
+            pushLog(`[update] Windows successor reconciliation failed: ${String(error)}\n`)
+          )
+        return false
+      }
       // Reset drains this worker. Schedule it after returning instead of awaiting our own job.
       queueMicrotask(() => {
         if (isCurrent()) void recoverUpdateConflict(owner)
@@ -2211,6 +2249,13 @@ const updatePreparation = new UpdatePreparation(
         return publishMacReady(candidate, readyOrigin)
       }
       if (windows) {
+        if (retainedWindows) {
+          if (windowsPrepared !== retainedWindows) return false
+          // A detail response can outlive a peer's refusal of this precise artifact.
+          if (!updater.updateCandidateEligible(candidate, pushLog, 'observe'))
+            return recheckConflict()
+        }
+        windowsStage = 'receipt-close'
         await windowsPrepared?.update.close()
         if (!isCurrent()) return false
         windowsPrepared = null
@@ -2390,6 +2435,19 @@ const updatePreparation = new UpdatePreparation(
         diagnostic: redactDiagnosticError(error),
       })
       if (isCurrent()) {
+        if (
+          windowsStage === 'receipt-close' &&
+          retainedWindows &&
+          windowsPrepared === retainedWindows
+        ) {
+          publishUpdateSnapshot({
+            phase: 'failed',
+            currentVersion: snapshot.currentVersion,
+            errorOrigin: 'install',
+            errorFallback: 'activation_recovery_required',
+          })
+          return false
+        }
         if (error instanceof updater.ActivationCandidateChanged) {
           try {
             await updater.discardRejectedUpdate(candidate, pushLog, error)
@@ -2406,6 +2464,7 @@ const updatePreparation = new UpdatePreparation(
           }
           return recheckConflict()
         }
+        if (hasRetainedWindowsReceipt()) return recheckConflict()
         if (retainedCandidate) return retainMacReadyAfterFailure(retainedCandidate)
         const retained = preparationPolicy && !attempt.verifySource ? retainedUpdateReady() : null
         let fallback: UpdateSnapshot['errorFallback'] = attempt.verifySource
@@ -2424,6 +2483,11 @@ const updatePreparation = new UpdatePreparation(
           errorOrigin,
           resumable: windows ? false : undefined,
         })
+        if (
+          fallback === 'download_failed' &&
+          (transientUpdateFailure(error) || (error as NodeJS.ErrnoException)?.code === 'EIO')
+        )
+          return 'retryable-download'
       }
       return false
     }
@@ -5446,6 +5510,29 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
           ))
       )
         return { ok: false, error: updater.NO_STAGED_UPDATE }
+      if (process.platform === WINDOWS_PLATFORM) {
+        const receipt = windowsPrepared
+        if (!receipt || !samePreviewArtifact(receipt.candidate, candidate))
+          return { ok: false, error: updater.NO_STAGED_UPDATE }
+        try {
+          // A peer can withdraw this package while the user's confirmation is open.
+          if (!updater.updateCandidateEligible(candidate, pushLog)) {
+            await reconcileWindowsPreparation(null, () => windowsPrepared === receipt)
+            return { ok: false, errorFallback: 'activation_candidate_changed' }
+          }
+        } catch (error) {
+          pushLog(
+            `[update] Windows installation eligibility unavailable: ${JSON.stringify(redactDiagnosticError(error))}\n`
+          )
+          return {
+            ok: false,
+            errorFallback:
+              currentUpdateSnapshot().errorFallback === 'activation_recovery_required'
+                ? 'activation_recovery_required'
+                : 'activation_unavailable',
+          }
+        }
+      }
       if (process.platform === MACOS_PLATFORM) {
         const status = macShutdownReady
           ? updater.macRestartReadiness(candidate)
