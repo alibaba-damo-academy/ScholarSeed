@@ -609,11 +609,15 @@ test(
     const contents = join(prepared, 'Contents')
     for (const outcome of [
       'ready',
+      'ready ZIP',
       'rebound',
       'missing journal',
+      'missing handoff',
+      'replaced handoff',
       'missing copy',
       'source verification failed',
       'unbound',
+      'unbound handoff',
     ] as const)
       await t.test(
         `ordinary publication preserves only its bound request across interrupted reads: ${outcome}`,
@@ -643,6 +647,7 @@ test(
                 journal,
                 JSON.stringify({ schema: '1', record: { ...native, binding } })
               )
+              if (outcome === 'unbound handoff') interruptPath = record
               port.emit('update-downloaded')
             },
           })
@@ -664,6 +669,7 @@ test(
               )
           )
           const originalLstat = fs.lstatSync
+          const originalOpen = fs.openSync
           let interruptPath: string | undefined = outcome === 'unbound' ? owner : contents
           let interruptions = 0
           const read = t.mock.method(
@@ -678,9 +684,18 @@ test(
               return Reflect.apply(originalLstat, fs, [file, ...options])
             }
           )
+          const open = t.mock.method(fs, 'openSync', (file: fs.PathLike, ...options: unknown[]) => {
+            if (file === record && file === interruptPath && options[0] === fs.constants.O_RDONLY) {
+              interruptPath = undefined
+              interruptions++
+              throw Object.assign(new Error('interrupted handoff read'), { code: 'EINTR' })
+            }
+            return Reflect.apply(originalOpen, fs, [file, ...options])
+          })
           syncBuiltinESMExports()
           t.after(() => {
             read.mock.restore()
+            open.mock.restore()
             syncBuiltinESMExports()
             writeFileSync(state, originalState)
             writeFileSync(journal, originalJournal)
@@ -693,14 +708,14 @@ test(
               async () => () => {},
               false,
               undefined,
-              outcome === 'source verification failed'
+              outcome === 'source verification failed' || outcome === 'ready ZIP'
                 ? async () => {
                     if (refuseSource)
                       throw Object.assign(new Error('source verification failed'), { code: 'EIO' })
                   }
                 : undefined
             )
-          if (outcome === 'unbound') {
+          if (outcome === 'unbound' || outcome === 'unbound handoff') {
             await assert.rejects(
               prepare(),
               (error) => !(error instanceof SquirrelPreparationProbeRetry)
@@ -713,7 +728,7 @@ test(
           }
           await assert.rejects(prepare(), SquirrelPreparationProbeRetry)
           const requested = readFileSync(record)
-          for (const unavailable of [owner, dirname(state)]) {
+          for (const unavailable of [owner, dirname(state), record]) {
             interruptPath = unavailable
             await assert.rejects(prepare(), SquirrelPreparationProbeRetry)
             assert.deepEqual(readFileSync(record), requested)
@@ -725,11 +740,16 @@ test(
             next.record.candidate = capturePreparedDirectory(source)
             writeFileSync(journal, JSON.stringify(next))
           } else if (outcome === 'missing journal') fs.unlinkSync(journal)
-          else if (outcome === 'missing copy') {
+          else if (outcome === 'missing handoff') fs.unlinkSync(record)
+          else if (outcome === 'replaced handoff') {
+            const changed = JSON.parse(requested.toString())
+            changed.binding.requestId = 'f'.repeat(64)
+            writeFileSync(record, JSON.stringify(changed))
+          } else if (outcome === 'missing copy') {
             await rename(contents, contents + '.saved')
             t.after(() => rename(contents + '.saved', contents))
           } else if (outcome === 'source verification failed') refuseSource = true
-          if (outcome === 'ready') {
+          if (outcome === 'ready' || outcome === 'ready ZIP') {
             await prepare()
             const downloaded = readSquirrelHandoff(record)!
             assert.equal(downloaded.state, 'downloaded')
@@ -738,13 +758,18 @@ test(
           } else {
             await assert.rejects(
               prepare(),
-              /request changed|missing or changed|source verification failed/
+              /request changed|missing or changed|source verification failed|handoff changed/
             )
-            assert.equal(readSquirrelHandoff(record)?.state, 'failed')
+            if (outcome === 'missing handoff') assert.equal(readSquirrelHandoff(record), null)
+            else if (outcome === 'replaced handoff') {
+              const replacement = readSquirrelHandoff(record)
+              assert.equal(replacement?.state, 'requested')
+              assert.equal(replacement.binding?.requestId, 'f'.repeat(64))
+            } else assert.equal(readSquirrelHandoff(record)?.state, 'failed')
             assert.equal(installation.canRetrySourceVerification(archive, current), false)
             await assert.rejects(prepare(), /already consumed/)
           }
-          assert.equal(interruptions, 3)
+          assert.equal(interruptions, 4)
           assert.equal(checks, 1)
           assert.equal(installation.installationRequested, false)
         }

@@ -956,6 +956,82 @@ const updateChecks = new UpdateChecks(async (isActive) => {
     const snapshot = currentUpdateSnapshot()
     const candidate = snapshot.candidate
     const committed = updater.macHandoffCommitted()
+    const listed = result.has_update ? result.latest : undefined
+    if (
+      committed &&
+      listed &&
+      !macShutdownReady &&
+      !updatePreparation.running &&
+      snapshot.errorOrigin !== 'install' &&
+      (!candidate || samePreviewArtifact(candidate, listed)) &&
+      updater.updateCandidateEligible(listed, pushLog) &&
+      !updater.previewCandidateValidated(listed, pushLog) &&
+      ((snapshot.phase === 'ready' && candidate) || updater.readRetainedMacPreparation(listed))
+    ) {
+      // A peer can retain this release in a new policy generation. Its old confirmation expires.
+      publishUpdateSnapshot({
+        phase: 'checking',
+        currentVersion: snapshot.currentVersion,
+        candidate: listed,
+      })
+      const ownsCheck = () => {
+        const current = currentUpdateSnapshot()
+        return (
+          isActive() &&
+          !updatePreparation.running &&
+          (current.phase === 'checking' || current.phase === 'available') &&
+          current.errorOrigin !== 'install' &&
+          !updateHandoffBlocked(current.errorFallback) &&
+          current.candidate &&
+          samePreviewArtifact(current.candidate, listed)
+        )
+      }
+      const assertCurrentPolicy = () => {
+        if (!updater.isCurrentPreviewResult(result, pushLog))
+          throw new updater.ActivationCandidateChanged(
+            'Preview policy changed during revalidation',
+            {
+              policyChanged: true,
+            }
+          )
+      }
+      try {
+        await updater
+          .validateListedCandidate(listed, 'selection', pushLog)
+          .catch((error: unknown) => {
+            if (ownsCheck() && !(error instanceof updater.ActivationCandidateChanged))
+              assertCurrentPolicy()
+            throw error
+          })
+        if (!ownsCheck()) return result
+        assertCurrentPolicy()
+        const status = recheckMacPreviewCandidate(listed)
+        if (status === 'ready') {
+          updatePreparation.adopt(listed)
+          publishUpdateSnapshot({
+            phase: 'ready',
+            currentVersion: snapshot.currentVersion,
+            candidate: listed,
+            percent: 100,
+          })
+        } else await checkMacRestartReadiness(listed, status)
+      } catch (error) {
+        if (!ownsCheck()) return result
+        const changed = error instanceof updater.ActivationCandidateChanged
+        if (changed && !error.evidence?.policyChanged) await recoverUpdateConflict(listed)
+        else
+          publishUpdateSnapshot({
+            phase: 'failed',
+            currentVersion: snapshot.currentVersion,
+            candidate: listed,
+            errorOrigin: 'check',
+            error: changed ? undefined : String(error),
+            errorFallback: changed ? 'activation_candidate_changed' : undefined,
+          })
+        throw error
+      }
+      return result
+    }
     const ineligibleOwner =
       committed &&
       snapshot.phase === 'ready' &&
