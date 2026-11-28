@@ -7,7 +7,7 @@ import * as path from 'node:path'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
-import { verifyPackageAsset } from './nupkg.ts'
+import { PackageValidationError, verifyPackageAsset } from './nupkg.ts'
 import { applicationResources } from './resources.ts'
 import { transientUpdateFailure, UpdateTransportError } from './retry.ts'
 import type { downloadVelopackAsset, prepareWindowsVelopack } from './velopack.ts'
@@ -126,6 +126,54 @@ test('Velopack asset HTTP errors keep their status and diagnostic for download r
       }
     )
   }
+})
+
+test('a full download that exceeds the signed size reports an invalid package', async (t) => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'velopack-size-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const bytes = Buffer.from('package')
+  const asset = {
+    FileName: 'full.nupkg',
+    Version: '0.2.0',
+    Type: 'Full' as const,
+    Size: bytes.length,
+    SHA256: createHash('sha256').update(bytes).digest('hex'),
+  }
+  const { download } = startup(
+    'win32',
+    false,
+    { 'node:fs/promises': { open }, './nupkg.ts': { PackageValidationError, verifyPackageAsset } },
+    async (url) => {
+      const body = new ReadableStream({
+        start(controller) {
+          controller.enqueue(bytes)
+          controller.enqueue(Buffer.from('!'))
+          controller.close()
+        },
+      })
+      return Object.defineProperty(new Response(body), 'url', { value: url.href })
+    }
+  )
+  const failures: string[] = []
+  await assert.rejects(
+    download(
+      new URL('https://updates.example/'),
+      asset,
+      directory,
+      new AbortController().signal,
+      undefined,
+      (event) => {
+        if (event.result === 'failed') {
+          failures.push(event.stage)
+          assert.equal(event.receivedBytes, asset.Size + 1)
+          assert.equal(event.writtenBytes, asset.Size)
+        }
+      }
+    ),
+    PackageValidationError
+  )
+  assert.deepEqual(failures, ['response-body'])
+  assert.deepEqual(readFileSync(path.join(directory, asset.FileName)), bytes)
 })
 
 test('a filesystem error reading a fully downloaded asset reaches the worker with its digest stage', async (t) => {

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { zipSync, strToU8 } from 'fflate'
 import {
+  PackageValidationError,
   readPackageMember,
   parsePackageKeys,
   updateCacheDirectory,
@@ -207,7 +208,11 @@ test('raw asset verification rejects modified transport bytes before native SDK 
     const asset = { ...manifest().assets[0], Size: bytes.length, SHA256: member.sha256 }
     await verifyPackageAsset(path, asset)
     await writeFile(path, strToU8('bad'))
-    await assert.rejects(verifyPackageAsset(path, asset), /digest/)
+    await assert.rejects(verifyPackageAsset(path, asset), (error) => {
+      assert.ok(error instanceof PackageValidationError)
+      assert.match(error.message, /asset digest differs/)
+      return true
+    })
   }))
 
 test('package cache belongs to the explicit installation', () => {
@@ -269,9 +274,15 @@ test('flat runtime executables share signed inventory and application path check
     const contents = Object.fromEntries(files.map((file) => [file.path, bytes]))
     await writeFile(archive, zipSync(contents))
     await verifyPackageInventory(archive, value, [])
-    contents[files[0].path] = strToU8('tampered runtime')
+    const changed = bytes.slice()
+    changed[0] ^= 1
+    contents[files[0].path] = changed
     await writeFile(archive, zipSync(contents))
-    await assert.rejects(verifyPackageInventory(archive, value, []), /member/)
+    await assert.rejects(verifyPackageInventory(archive, value, []), (error) => {
+      assert.ok(error instanceof PackageValidationError)
+      assert.match(error.message, /package member digest differs/)
+      return true
+    })
     assert.throws(
       () => verifyApplicationPaths(value, ['C:/' + 'a/'.repeat(130)]),
       /compatibility limit/

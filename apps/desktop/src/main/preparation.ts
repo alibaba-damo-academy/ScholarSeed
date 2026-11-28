@@ -2,7 +2,10 @@ import type { LatestVersionMeta } from '../updates.ts'
 import { isNewerRelease } from './version.ts'
 import { samePreviewArtifact } from './preview.ts'
 
-function advancesArtifact(current: LatestVersionMeta, candidate: LatestVersionMeta): boolean {
+export function advancesArtifact(
+  current: LatestVersionMeta,
+  candidate: LatestVersionMeta
+): boolean {
   if (
     current.id === candidate.id &&
     current.version === candidate.version &&
@@ -132,7 +135,8 @@ export interface PreparationAttempt {
   verifySource?: boolean
 }
 
-type PreparationOutcome = boolean | 'archive-limit' | 'retryable-download'
+type PreparationFailure = 'retryable-download' | 'invalid-package'
+type PreparationOutcome = boolean | 'archive-limit' | PreparationFailure
 
 export interface PreparationCheckpoint {
   generation: number
@@ -162,7 +166,7 @@ export class UpdatePreparation {
   private paused = false
   private loaded = false
   private attemptedGeneration = -1
-  private retryableDownloadGeneration = -1
+  private failure?: { generation: number; outcome: PreparationFailure }
   private invalidatedGeneration = -1
   private observed: LatestVersionMeta | null = null
   private admission: PreparationAdmission = initialAdmission()
@@ -278,16 +282,23 @@ export class UpdatePreparation {
       ? this.admission.archiveLimitArtifact === archiveLimitKey(candidate)
       : this.admission.archiveLimitCandidate === candidate.id
   }
-  isRetryableDownload(candidate: LatestVersionMeta): boolean {
+  private failedWith(candidate: LatestVersionMeta, outcome: PreparationFailure): boolean {
     return (
       !this.stopped &&
       !this.committed &&
       !this.completed &&
-      this.retryableDownloadGeneration === this.generation &&
+      this.failure?.generation === this.generation &&
+      this.failure.outcome === outcome &&
       this.invalidatedGeneration !== this.generation &&
       !!this.desired &&
       samePreviewArtifact(this.desired, candidate)
     )
+  }
+  isRetryableDownload(candidate: LatestVersionMeta): boolean {
+    return this.failedWith(candidate, 'retryable-download')
+  }
+  isInvalidPackage(candidate: LatestVersionMeta): boolean {
+    return this.failedWith(candidate, 'invalid-package')
   }
   get nextBackgroundAt(): number {
     return this.decision(true).at ?? 0
@@ -494,7 +505,10 @@ export class UpdatePreparation {
     generation: number
   ): void {
     const ready = outcome === true
-    this.retryableDownloadGeneration = outcome === 'retryable-download' ? generation : -1
+    this.failure =
+      outcome === 'retryable-download' || outcome === 'invalid-package'
+        ? { generation, outcome }
+        : undefined
     if (!this.policy) {
       if (ready && this.checkpoint(candidate, generation, candidate.id))
         this.completed = candidate.id
