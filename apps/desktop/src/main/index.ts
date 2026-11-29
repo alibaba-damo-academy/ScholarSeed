@@ -1364,21 +1364,23 @@ const updateChecks = new UpdateChecks(async (isActive) => {
         ) {
           const owner = windowsPrepared?.candidate
           const matchesOffer = samePreviewArtifact(queued, snapshot.candidate)
-          const checkpointFailed =
+          const observationFailed =
             snapshot.phase === 'failed' &&
-            snapshot.errorOrigin === 'preparation' &&
-            snapshot.errorFallback === 'preparation_failed'
+            (snapshot.errorOrigin === 'check' || snapshot.errorOrigin === 'preparation')
           const displayedOffer =
-            matchesOffer && (snapshot.phase === 'available' || checkpointFailed)
-          const retainedReady =
-            owner && snapshot.phase === 'ready' && samePreviewArtifact(owner, snapshot.candidate)
+            matchesOffer && (snapshot.phase === 'available' || observationFailed)
+          const displayedOwner =
+            owner &&
+            samePreviewArtifact(owner, snapshot.candidate) &&
+            (snapshot.phase === 'ready' || observationFailed)
           const canSchedule = owner
-            ? advancesArtifact(owner, queued) && (retainedReady || displayedOffer)
+            ? advancesArtifact(owner, queued) && (displayedOwner || displayedOffer)
             : (displayedOffer && !updatePreparation.candidate) ||
               (matchesOffer &&
                 snapshot.phase === 'failed' &&
                 updatePreparation.isRetryableDownload(queued))
-          // The shared scheduler rechecks the checkpoint before it starts preparing this offer.
+          // An unrelated check can change the visible error while the queue still owns the offer.
+          // The shared scheduler rechecks the checkpoint before it starts preparing it.
           if (
             canSchedule &&
             updater.updateCandidateEligible(queued, pushLog, 'observe') &&
