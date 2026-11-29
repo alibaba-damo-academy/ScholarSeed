@@ -33,6 +33,7 @@
 #include <uuid/uuid.h>
 #include <unistd.h>
 #include "darwin-permissions.h"
+#include "shipit/persistent.h"
 #define PATH_UNITS 4096
 #endif
 
@@ -56,6 +57,7 @@ struct directory {
 static void failure(struct directory_error *error, const char *code, uint32_t system) {
   error->code = code;
   error->system = system;
+  error->identity_system = 0;
   error->native_status = 0;
   error->permission_reason = NULL;
   error->permission_mask = 0;
@@ -64,31 +66,43 @@ static void failure(struct directory_error *error, const char *code, uint32_t sy
 }
 
 #ifndef _WIN32
+_Static_assert(DIRECTORY_IDENTITY_BYTES >= SSPersistentIdentityBytes,
+               "Directory identity buffer must fit a Darwin persistent identity");
+
+// A lease may report a missing field as unsupported only when the volume
+// confirms it cannot supply every absent attribute. Malformed data stays fatal.
+static int check_volume_identity_attributes(file_handle descriptor, attrgroup_t missing, bool *unsupported) {
+  struct attrlist request = {.bitmapcount = ATTR_BIT_MAP_COUNT, .volattr = ATTR_VOL_INFO | ATTR_VOL_ATTRIBUTES};
+  struct { uint32_t length; vol_attributes_attr_t fields; } volume = {0};
+  // A failed capability query, including ENOTSUP, cannot establish that the
+  // volume lacks the missing object fields. Only a complete report can.
+  if (fgetattrlist(descriptor, &request, &volume, sizeof(volume), 0))
+    return SSPersistentVolumeError(errno);
+  if (volume.length != sizeof(volume)) {
+    // An omitted report has no syscall error. A partial report is malformed.
+    return volume.length == sizeof(volume.length) ? ENODATA : EIO;
+  }
+  // Native support is a subset of valid support. Even an inconsistent report
+  // advertising a missing field in only one set cannot authorize a fallback.
+  *unsupported = !((volume.fields.validattr.commonattr | volume.fields.nativeattr.commonattr) & missing);
+  return 0;
+}
+
 static bool persistent_file_identity(file_handle volume_handle, const struct stat *info,
                                      char identity[DIRECTORY_IDENTITY_BYTES],
                                      struct directory_error *error) {
-  struct attrlist attributes = { .bitmapcount = ATTR_BIT_MAP_COUNT,
-    .volattr = ATTR_VOL_INFO | ATTR_VOL_UUID };
-  struct { uint32_t length; uuid_t uuid; } volume = {0};
-  if (fgetattrlist(volume_handle, &attributes, &volume, sizeof(volume), 0)) {
-    failure(error, "ERR_LEASE_NATIVE", (uint32_t)errno);
-    return false;
+  attrgroup_t missing = 0;
+  int code = SSReadPersistentIdentity(volume_handle, info, identity, DIRECTORY_IDENTITY_BYTES, NULL, &missing);
+  if (!code) return true;
+  bool unsupported = code == ENOTSUP;
+  int probe_error = missing ? check_volume_identity_attributes(volume_handle, missing, &unsupported) : 0;
+  if (probe_error) {
+    failure(error, "ERR_LEASE_NATIVE", (uint32_t)probe_error);
+    error->identity_system = (uint32_t)code;
+  } else {
+    failure(error, unsupported ? "ERR_LEASE_UNSUPPORTED" : "ERR_LEASE_NATIVE", unsupported ? 0 : (uint32_t)code);
   }
-  if (volume.length != sizeof(volume) || uuid_is_null(volume.uuid) ||
-      !info->st_ino || info->st_birthtimespec.tv_sec <= 0 ||
-      info->st_birthtimespec.tv_nsec < 0 || info->st_birthtimespec.tv_nsec >= 1000000000) {
-    failure(error, "ERR_LEASE_UNSUPPORTED", 0);
-    return false;
-  }
-  char uuid[33];
-  for (size_t i = 0; i < sizeof(volume.uuid); i++)
-    snprintf(uuid + i * 2, 3, "%02x", volume.uuid[i]);
-  /* st_dev is a mount/session identity. Do not persist it across boots.
-     Birth time also fences reuse of an inode on the same persistent volume. */
-  snprintf(identity, DIRECTORY_IDENTITY_BYTES, "darwin:%s:%016" PRIx64 ":%016" PRIx64 ":%08" PRIx32,
-           uuid, (uint64_t)info->st_ino, (uint64_t)info->st_birthtimespec.tv_sec,
-           (uint32_t)info->st_birthtimespec.tv_nsec);
-  return true;
+  return false;
 }
 
 bool directory_persistent_identity(struct directory *directory,

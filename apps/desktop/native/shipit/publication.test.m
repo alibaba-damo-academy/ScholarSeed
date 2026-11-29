@@ -5,6 +5,7 @@
 #import "cleanup.h"
 #import "observation.h"
 #include <sys/stat.h>
+#include <sys/mount.h>
 #include <sys/file.h>
 #include <sys/wait.h>
 #include <fcntl.h>
@@ -21,17 +22,20 @@
 static int PublicationClose(int descriptor);
 static int PublicationOpenAt(int directory, const char *name, int flags, ...);
 static int PublicationSync(int descriptor);
+static int PublicationStatFS(int descriptor, struct statfs *volume);
 static ssize_t PublicationWrite(int descriptor, const void *bytes, size_t length);
 static char *PublicationRealpath(const char *path, char *resolved);
 #define close PublicationClose
 #define openat PublicationOpenAt
 #define fsync PublicationSync
+#define fstatfs(fd, volume) PublicationStatFS(fd, volume)
 #define write PublicationWrite
 #define realpath PublicationRealpath
 #import "preparation.m"
 #undef close
 #undef openat
 #undef fsync
+#undef fstatfs
 #undef write
 #undef realpath
 
@@ -44,6 +48,12 @@ typedef NS_ENUM(NSUInteger, PublicationFault) {
   PublicationWriteClose,
   PublicationCandidateCapture,
   PublicationCandidateOpen,
+  PublicationNonlocalVolume,
+  PublicationVolumeIO,
+  PublicationVolumeClose,
+  PublicationAncestorClose,
+  PublicationAncestorCleanupClose,
+  PublicationUnsupportedThenIO,
 };
 static PublicationFault Fault;
 static BOOL Armed, Fired, Counting;
@@ -51,8 +61,40 @@ static NSUInteger Matches, MatchToFail, Passed;
 static NSDictionary *ClosingIdentity;
 static BOOL WriteFailed, SuppressWriteClose;
 static NSUInteger PriorDirectoryCount;
+static int PersistentDescriptor = -1;
+static BOOL VolumeObserved;
+static int CleanupDescriptor = -1;
+static BOOL CleanupCloseFailed;
+
+static int PublicationStatFS(int descriptor, struct statfs *volume) {
+  if (Armed && !Fired && Fault == PublicationVolumeIO) { Fired = YES; errno = EIO; return -1; }
+  int result = fstatfs(descriptor, volume);
+  if (result == 0 && Armed && !Fired) {
+    if (Fault == PublicationUnsupportedThenIO) {
+      if (!VolumeObserved) volume->f_flags &= ~MNT_LOCAL;
+      else {
+        struct stat info;
+        assert(fstat(descriptor, &info) == 0);
+        if ([Identity(info) isEqual:SSPreparationRecord[@"target"][@"contents"]]) {
+          Fired = YES; errno = EIO; return -1;
+        }
+      }
+    }
+    VolumeObserved = YES;
+    if (Fault == PublicationVolumeClose) PersistentDescriptor = descriptor;
+    if (Fault == PublicationNonlocalVolume) { Fired = YES; volume->f_flags &= ~MNT_LOCAL; }
+  }
+  return result;
+}
 
 static int PublicationOpenAt(int directory, const char *name, int flags, ...) {
+  if (Armed && !Fired && (Fault == PublicationAncestorClose || Fault == PublicationAncestorCleanupClose) &&
+      VolumeObserved && (flags & O_DIRECTORY)) {
+    int next = openat(directory, name, flags);
+    PersistentDescriptor = directory;
+    if (Fault == PublicationAncestorCleanupClose) CleanupDescriptor = next;
+    return next;
+  }
   if (Armed && !Fired && Fault == PublicationCandidateOpen && directory == SSPreparationFD &&
       (flags & O_DIRECTORY) && !strncmp(name, SSPreparationPrefix.UTF8String, SSPreparationPrefix.length)) {
     Fired = YES; errno = EMFILE; return -1;
@@ -65,6 +107,13 @@ static int PublicationOpenAt(int directory, const char *name, int flags, ...) {
   return openat(directory, name, flags, mode);
 }
 static int PublicationClose(int descriptor) {
+  if (Armed && Fired && Fault == PublicationAncestorCleanupClose && descriptor >= 0 && descriptor == CleanupDescriptor && !CleanupCloseFailed) {
+    assert(close(descriptor) == 0);
+    CleanupCloseFailed = YES; errno = EIO; return -1;
+  }
+  if (Armed && !Fired && descriptor >= 0 && descriptor == PersistentDescriptor) {
+    Fired = YES; errno = EBADF; return -1;
+  }
   int saved = errno;
   struct stat info;
   BOOL observed = fstat(descriptor, &info) == 0;
@@ -108,6 +157,67 @@ static NSData *Bytes(NSString *path) {
 }
 static NSDictionary *DiskJournal(NSString *path) {
   return [NSPropertyListSerialization propertyListWithData:Bytes(path) options:0 format:NULL error:NULL];
+}
+static void CheckPersistentMetadata(void) {
+  int fd = open(".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+  struct stat valid;
+  assert(fd >= 0 && fstat(fd, &valid) == 0);
+  char identity[SSPersistentIdentityBytes];
+  const char *operation = NULL;
+  Check(SSPersistentIdentity(-1, &valid, identity, sizeof(identity), &operation) == EBADF &&
+        !strcmp(operation, "fgetattrlist"), @"volume query returns its positive system error");
+  struct stat info = valid;
+  info.st_ino = 0;
+  Check(SSPersistentIdentity(fd, &info, identity, sizeof(identity), NULL) == EINVAL,
+        @"a missing inode is invalid object evidence");
+  info = valid;
+  info.st_birthtimespec.tv_sec = 0;
+  Check(SSPersistentIdentity(fd, &info, identity, sizeof(identity), NULL) == EINVAL,
+        @"a missing creation time is invalid object evidence");
+  info = valid;
+  for (NSNumber *nsec in @[@(-1), @(1000000000)]) {
+    info.st_birthtimespec.tv_nsec = nsec.longValue;
+    Check(SSPersistentIdentity(fd, &info, identity, sizeof(identity), NULL) == EINVAL,
+          @"out-of-range creation time is invalid object evidence");
+  }
+  assert(close(fd) == 0);
+}
+static void CheckPersistentCapture(NSString *root, PublicationFault fault) {
+  Armed = NO; Fired = NO; VolumeObserved = NO; CleanupCloseFailed = NO;
+  PersistentDescriptor = -1; CleanupDescriptor = -1;
+  NSURL *source = FixtureBundle([root stringByAppendingPathComponent:@"source/New.app"]);
+  NSURL *target = FixtureBundle([root stringByAppendingPathComponent:@"target/Old.app"]);
+  NSString *store = [root stringByAppendingPathComponent:@"store"];
+  assert(mkdir(store.fileSystemRepresentation, S_IRWXU) == 0 && SSPreparationOpenDirectory(store, NULL));
+  NSDictionary *binding = FixtureBinding(@"e");
+  NSError *error = nil;
+  Fault = fault; Armed = YES;
+  NSURL *candidate = SSPreparationCopy(source, target, binding, &error);
+  Armed = NO;
+  NSDictionary *record = DiskJournal([store stringByAppendingPathComponent:SSPreparationJournal])[@"record"];
+  Check(Fired && !record[@"persistent"], @"incomplete persistent identities are never published");
+  if (fault == PublicationNonlocalVolume) {
+    Check(candidate && !error && [record[@"state"] isEqual:SSPreparationReady] &&
+          SSPreparationValidate(source, target, binding, candidate, NULL), @"nonlocal volumes keep ordinary preparation");
+  } else {
+    BOOL closeFault = fault == PublicationVolumeClose || fault == PublicationAncestorClose || fault == PublicationAncestorCleanupClose;
+    int code = closeFault ? EBADF : EIO;
+    Check(!candidate && [error.domain isEqual:NSPOSIXErrorDomain] && error.code == code,
+          @"required identity capture propagates its I/O error");
+    Check([record[@"state"] isEqual:SSPreparationCopying] && !record[@"candidate"],
+          @"failed identity capture leaves the owned directory recorded for recovery");
+    NSString *path = [record[@"directory"][@"path"] stringByAppendingPathComponent:source.lastPathComponent];
+    Check(![NSFileManager.defaultManager fileExistsAtPath:path], @"identity failure precedes copying the staged bundle");
+    if (closeFault) {
+      if (fault == PublicationAncestorCleanupClose) Check(CleanupCloseFailed, @"cleanup close also failed after the ancestor close");
+      Check(SSPreparationUncertaintyCode() == code && !SSPreparationCloseChecked(NULL),
+            @"persistent descriptor close failure retains the writer lock");
+      return;
+    }
+    Check(SSPreparationCopy(source, target, binding, NULL) != nil,
+          @"a fresh attempt can recover after the transient volume error");
+  }
+  Check(SSPreparationCloseChecked(NULL), @"healthy writer closes after persistent capture");
 }
 static NSSet *CandidateDirectories(NSString *store) {
   NSArray *names = [NSFileManager.defaultManager contentsOfDirectoryAtPath:store error:NULL];
@@ -264,6 +374,7 @@ int main(int argc, const char **argv) {
   fputs("[shipit-publication-fault] stage=main-enter\n", stderr); fflush(stderr);
   @autoreleasepool {
     assert(argc == 2 && geteuid() != 0);
+    CheckPersistentMetadata();
     NSUInteger failures = 0;
     for (NSUInteger fault = PublicationChildClose; fault <= PublicationWriteClose; fault++) {
       NSString *root = [@(argv[1]) stringByAppendingPathComponent:[NSString stringWithFormat:@"case-%lu", (unsigned long)fault]];
@@ -295,6 +406,15 @@ int main(int argc, const char **argv) {
     }
     assert(failures == 0);
     NSLog(@"[shipit-publication-fault] initial and rebuild directory publication passed");
+    for (NSNumber *fault in @[@(PublicationNonlocalVolume), @(PublicationVolumeIO), @(PublicationVolumeClose),
+                              @(PublicationAncestorClose), @(PublicationAncestorCleanupClose), @(PublicationUnsupportedThenIO)]) {
+      NSString *root = [@(argv[1]) stringByAppendingPathComponent:[NSString stringWithFormat:@"persistent-%@", fault]];
+      pid_t child = fork(); assert(child >= 0);
+      if (child == 0) { CheckPersistentCapture(root, fault.unsignedIntegerValue); _exit(0); }
+      int status = 0; assert(waitpid(child, &status, 0) == child);
+      assert(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+    }
+    NSLog(@"[shipit-publication-fault] persistent identity capture cases passed");
   }
   return 0;
 }

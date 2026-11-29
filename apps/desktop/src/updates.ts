@@ -70,6 +70,28 @@ export interface UpdateCheckResult {
   checkRevision?: number
 }
 
+/** Restart consent binds a release ID and payload digest; preview selection also checks product metadata. */
+export type UpdateArtifactIdentity = Pick<LatestVersionMeta, 'id' | 'sha512'>
+const SHA512_HEX = /^[a-f0-9]{128}$/i
+
+export function sameUpdateArtifactIdentity(
+  left?: UpdateArtifactIdentity,
+  right?: UpdateArtifactIdentity
+): boolean {
+  if (!left || !right || left.id !== right.id) return false
+  return (
+    left.sha512 === right.sha512 ||
+    (typeof left.sha512 === 'string' &&
+      typeof right.sha512 === 'string' &&
+      SHA512_HEX.test(left.sha512) &&
+      left.sha512.toLowerCase() === right.sha512.toLowerCase())
+  )
+}
+
+export interface UpdateInstallConfirmation extends UpdateArtifactIdentity {
+  followNativePromotion: boolean
+}
+
 export interface DownloadInfo extends LatestVersionMeta {
   download_url: string
   /** Ephemeral transport details, validated against the selected ZIP before use. */
@@ -151,32 +173,48 @@ export function isUpdatePreflightFailure(value: unknown): value is UpdatePreflig
  * Main-process failure classification for localized update messages. Keep
  * native diagnostics in logs and pass only the classification to the renderer.
  */
-export type UpdateInstallFallback =
-  | UpdatePreflightFailure
-  | 'download_failed'
-  | 'storage_exhausted'
-  | 'install_failed'
-  | 'install_verification_failed'
-  | 'install_verify_unavailable'
-  | 'install_archive_limit'
-  | 'install_disk_space'
-  | 'install_signature_untrusted'
-  | 'install_notarization_indeterminate'
-  | 'install_in_use'
-  | 'install_occupancy_unknown'
-  | 'preparation_connection_closed'
-  | 'launcher_maintenance_required'
-  | 'preparation_failed'
-  | 'activation_unavailable'
-  | 'activation_candidate_changed'
-  | 'activation_pending'
-  | 'activation_recovery_required'
-  | 'preparation_unverified'
-  | 'activation_authorization_required'
+// Register every fallback here. An undefined action explicitly allows normal update actions.
+const INSTALL_FALLBACK_HANDOFF_ACTIONS = {
+  [UPDATE_PREFLIGHT_FAILURE.storageFull]: undefined,
+  [UPDATE_PREFLIGHT_FAILURE.importStoreUnavailable]: undefined,
+  download_failed: undefined,
+  storage_exhausted: undefined,
+  install_failed: undefined,
+  install_verification_failed: undefined,
+  install_verify_unavailable: undefined,
+  install_archive_limit: undefined,
+  install_disk_space: undefined,
+  install_signature_untrusted: undefined,
+  install_notarization_indeterminate: undefined,
+  install_in_use: undefined,
+  install_occupancy_unknown: undefined,
+  preparation_connection_closed: undefined,
+  launcher_maintenance_required: undefined,
+  preparation_failed: undefined,
+  preparation_probe_unavailable: 'check',
+  preparation_restart_required: 'none',
+  activation_unavailable: undefined,
+  activation_candidate_changed: undefined,
+  activation_pending: 'none',
+  activation_recovery_required: 'none',
+  preparation_unverified: undefined,
+  activation_authorization_required: undefined,
+} as const satisfies Record<string, UpdateHandoffAction | undefined>
 
-/** A previous native request still owns activation until its outcome has been established. */
+export type UpdateHandoffAction = 'check' | 'none'
+export type UpdateInstallFallback = keyof typeof INSTALL_FALLBACK_HANDOFF_ACTIONS
+
+export function updateHandoffAction(
+  fallback: UpdateInstallFallback | undefined
+): UpdateHandoffAction | undefined {
+  if (fallback === undefined) return undefined
+  if (!Object.hasOwn(INSTALL_FALLBACK_HANDOFF_ACTIONS, fallback)) return 'none'
+  return INSTALL_FALLBACK_HANDOFF_ACTIONS[fallback]
+}
+
+/** An unresolved native handoff blocks policy changes, replacement and installation, even when a readiness check can retry. */
 export function updateHandoffBlocked(fallback: UpdateSnapshot['errorFallback']): boolean {
-  return fallback === 'activation_pending' || fallback === 'activation_recovery_required'
+  return updateHandoffAction(fallback) !== undefined
 }
 
 /**
@@ -208,7 +246,7 @@ export interface UpdateSnapshot {
   candidate?: LatestVersionMeta
   latestCandidate?: LatestVersionMeta
   /** First ready candidate in an uninterrupted chain of native macOS promotions. */
-  readyOrigin?: string
+  readyOrigin?: UpdateArtifactIdentity
   nextBackgroundPreparationAt?: number
   percent?: number
   receivedBytes?: number

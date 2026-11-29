@@ -3,7 +3,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
-const { execFileSync, spawn } = require('node:child_process')
+const { execFileSync, spawn, spawnSync } = require('node:child_process')
 const { once } = require('node:events')
 const test = require('node:test')
 
@@ -156,6 +156,68 @@ function fixture(context, bundleId = 'com.scholarseed.desktop') {
   return { config, journalPath, state, preparation, journal, capture }
 }
 
+contract('Desktop can abandon an intact legacy request from inside its own app without allowing a missing copy', context => {
+  const bundleId = 'com.scholarseed.contract.abandon'
+  const { config, journalPath, journal, capture } = fixture(context, bundleId)
+  const { target } = config
+  const executable = path.join(target, 'Contents/MacOS/Desktop')
+  fs.mkdirSync(path.dirname(executable), { recursive: true })
+  fs.copyFileSync(process.execPath, executable)
+  execFileSync('/usr/bin/plutil', ['-convert', 'xml1', '-o', path.join(target, 'Contents/Info.plist'), '-'], {
+    input: JSON.stringify({ CFBundleIdentifier: bundleId, CFBundleExecutable: 'Desktop', CFBundlePackageType: 'APPL' }),
+  })
+  const { selection: _selection, ...abandon } = config
+  abandon.mode = 'abandon'
+  const publisher = spawnSync('/usr/bin/true')
+  assert.equal(publisher.status, 0)
+  abandon.publisher = publisher.pid
+  const record = journal.record
+  fs.mkdirSync(record.directory.path, { mode: 0o700 })
+  Object.assign(record, { source: capture(config.source), target: capture(target),
+    binding: config.binding, terminalVersion: '1', directory: capture(record.directory.path, false) })
+  fs.mkdirSync(path.join(record.candidate.path, 'Contents'), { recursive: true, mode: 0o700 })
+  record.candidate = capture(record.candidate.path)
+  delete record.failure
+  execFileSync('/usr/bin/plutil', ['-convert', 'binary1', '-o', journalPath, '-'], { input: JSON.stringify(journal) })
+  fs.chmodSync(journalPath, 0o600)
+  const moved = record.candidate.path + '.moved'
+  fs.renameSync(record.candidate.path, moved)
+  // Exercise the exported bridge with a real bundle and kernel-reported caller image.
+  const invoke = (missing) => execFileSync(executable, ['-e', `
+    const assert = require('node:assert/strict')
+    const repair = require(process.argv[1])
+    repair.processScope([], 0)
+    const abandon = () => repair.abandonPreparation(process.argv[2])
+    const { ESTALE, EBUSY } = require('node:os').constants.errno
+    if (process.argv[3] === 'missing') {
+      assert.throws(abandon, { code: 'ERR_TERMINAL_ABANDON', systemCode: ESTALE })
+    } else {
+      // A second launch of the same main executable must still block recovery.
+      const other = require('node:child_process').spawn(process.execPath,
+        ['-e', 'process.send(true); setTimeout(() => process.exit(1), 5000)'],
+        { stdio: ['ignore', 'ignore', 'inherit', 'ipc'] })
+      other.once('message', () => {
+        try {
+          repair.processScope([other.pid], 0)
+          assert.throws(abandon, { code: 'ERR_TERMINAL_ABANDON', systemCode: EBUSY })
+        } finally { other.kill() }
+      })
+      other.once('exit', (_code, signal) => {
+        assert.equal(signal, 'SIGTERM')
+        repair.processScope([], 0)
+        assert.equal(abandon(), true)
+      })
+    }
+  `, fixtureLibrary, JSON.stringify(abandon), missing ? 'missing' : 'intact'], { timeout: 15000 })
+  invoke(true)
+  fs.renameSync(moved, record.candidate.path)
+  invoke(false)
+  const ack = path.join(path.dirname(config.source), '.scholarseed-prepare.plist')
+  const cancelled = JSON.parse(execFileSync('/usr/bin/plutil', ['-convert', 'json', '-o', '-', ack]))
+  assert.equal(cancelled.code, os.constants.errno.ECANCELED)
+  assert.deepEqual(cancelled.binding, config.binding)
+})
+
 contract('retry needs terminal publication and an idle ShipIt while the restored app can run', async (context) => {
   const { config, journalPath, journal, capture } = fixture(context, 'com.scholarseed.contract.restored')
   const { selection: _selection, ...retry } = { ...config, mode: 'retry' }
@@ -246,9 +308,13 @@ contract('retry needs terminal publication and an idle ShipIt while the restored
 
 contract('shipped repair library exposes no process-scope or fault-injection controls', (context) => {
   assert.deepEqual(Object.getOwnPropertyNames(production), [
-    'open', 'observedLaunch', 'abandonPreparation', 'prepareSuccessor', 'installSuccessor', 'disposeSuccessor',
+    'open', 'observedLaunch', 'rootFailureReceipt', 'privilegedPreparation', 'abandonPreparation', 'supportsInstallAdmission', 'commitPrimary', 'commitSuccessor', 'prepareSuccessor', 'prepareInteractiveSuccessor', 'installSuccessor', 'disposeSuccessor',
   ])
   assert.throws(() => production.abandonPreparation('{}'), { code: 'ERR_TERMINAL_ARGUMENT' })
+  assert.equal(production.privilegedPreparation('{}'), false)
+  assert.equal(production.supportsInstallAdmission(), false)
+  assert.equal(production.rootFailureReceipt(-1), false)
+  assert.equal(production.rootFailureReceipt(1.5), false)
   assert.notEqual(fs.realpathSync(library), fs.realpathSync(fixtureLibrary))
   assert.notEqual(path.dirname(fs.realpathSync(library)), path.dirname(fs.realpathSync(fixtureLibrary)))
   const current = fixture(context)
@@ -256,6 +322,95 @@ contract('shipped repair library exposes no process-scope or fault-injection con
     assert.throws(() => qualify({ ...current.config, ...extra }, production),
       (error) => error.code === 'ERR_TERMINAL_ARGUMENT')
   }
+})
+
+contract('interactive successor requires its own framework selector and stays unready until completion', () => {
+  const url = `http://127.0.0.1:1/${'a'.repeat(64)}/feed`
+  const callback = () => assert.fail('Unexpected completion')
+  const legacy = process.env.SCHOLARSEED_FIXTURE_LEGACY_SUCCESSOR
+  try {
+    process.env.SCHOLARSEED_FIXTURE_LEGACY_SUCCESSOR = '1'
+    assert.equal(repair.supportsInstallAdmission(), false)
+    assert.throws(() => repair.prepareInteractiveSuccessor(url, true, callback), {
+      code: 'ERR_UPDATE_SUCCESSOR', message: 'The running Squirrel framework does not support another update candidate',
+    })
+    delete process.env.SCHOLARSEED_FIXTURE_LEGACY_SUCCESSOR
+    assert.equal(repair.supportsInstallAdmission(), true)
+    const binding = JSON.stringify({ schema: 1, requestId: 'a'.repeat(64), sha512: 'b'.repeat(128), size: 1, candidate: 'contract' })
+    const expired = new Error('grant expired')
+    assert.throws(() => repair.commitPrimary(binding, () => { throw expired }), (error) => error === expired)
+    let granted = 0
+    repair.commitPrimary(binding, () => granted++)
+    assert.equal(granted, 1)
+    for (const alternate of [false, true]) {
+      const handle = repair.prepareInteractiveSuccessor(url, alternate, callback)
+      try {
+        assert.throws(() => repair.installSuccessor(handle), {
+          code: 'ERR_UPDATE_SUCCESSOR', message: 'Update candidate is not ready',
+        })
+      } finally {
+        repair.disposeSuccessor(handle)
+      }
+    }
+  } finally {
+    if (legacy === undefined) delete process.env.SCHOLARSEED_FIXTURE_LEGACY_SUCCESSOR
+    else process.env.SCHOLARSEED_FIXTURE_LEGACY_SUCCESSOR = legacy
+  }
+})
+
+contract('the grant bridge distinguishes interruptions before admission from refusals and uncertain publication', () => {
+  let admissions = 0
+  const commit = (candidate) => repair.commitPrimary(JSON.stringify({
+    schema: 1, requestId: 'a'.repeat(64), sha512: 'b'.repeat(128), size: 1, candidate,
+  }), () => { admissions++ })
+  assert.throws(() => commit('disk-full-before-admission'), { code: 'ENOSPC' })
+  assert.throws(() => commit('interrupted-before-admission'), {
+    code: 'ERR_UPDATE_GRANT_UNAVAILABLE', systemCode: os.constants.errno.EINTR,
+  })
+  for (const candidate of ['changed-before-admission', 'denied-before-admission']) {
+    assert.throws(() => commit(candidate), { code: 'ERR_UPDATE_SUCCESSOR' })
+  }
+  assert.equal(admissions, 0)
+  assert.throws(() => commit('disk-full-after-admission'), { code: 'ERR_UPDATE_SUCCESSOR' })
+  assert.throws(() => commit('interrupted-after-admission'), { code: 'ERR_UPDATE_SUCCESSOR' })
+  assert.equal(admissions, 2)
+})
+
+contract('framework grant exceptions reach JavaScript and preserve pending admission errors', () => {
+  const commit = (candidate, admit) => repair.commitPrimary(JSON.stringify({
+    schema: 1, requestId: 'a'.repeat(64), sha512: 'b'.repeat(128), size: 1, candidate,
+  }), admit)
+  let admissions = 0
+  const failure = { code: 'ERR_UPDATE_SUCCESSOR', message: 'grant fixture exception' }
+  assert.throws(() => commit('exception-before-admission', () => admissions++), failure)
+  assert.equal(admissions, 0)
+  assert.throws(() => commit('exception-after-admission', () => admissions++), failure)
+  assert.equal(admissions, 1)
+  const expired = new Error('grant expired')
+  assert.throws(() => commit('exception-after-admission', () => { throw expired }), error => error === expired)
+})
+
+contract('abandon accepts both JSON booleans and rejects malformed missing-copy options', async (context) => {
+  const { config } = fixture(context)
+  const publisher = spawn('/usr/bin/true')
+  await once(publisher, 'exit')
+  const { selection: _selection, ...abandon } = {
+    ...config,
+    mode: 'abandon',
+    publisher: publisher.pid,
+    target: path.dirname(fs.realpathSync(process.execPath)),
+    state: path.join(path.dirname(config.state), 'missing-state.plist'),
+  }
+  for (const allowMissingCandidate of [undefined, false, true]) {
+    assert.throws(() => production.abandonPreparation(JSON.stringify({ ...abandon, allowMissingCandidate })),
+      { code: 'ERR_TERMINAL_ABANDON', systemCode: os.constants.errno.ENOENT })
+  }
+  for (const allowMissingCandidate of [0, 1, 'false', null]) {
+    assert.throws(() => production.abandonPreparation(JSON.stringify({ ...abandon, allowMissingCandidate })),
+      { code: 'ERR_TERMINAL_ARGUMENT' })
+  }
+  assert.throws(() => qualify({ ...config, allowMissingCandidate: false }, production),
+    { code: 'ERR_TERMINAL_ARGUMENT' })
 })
 
 contract('update handles reject unknown requests and an unavailable Electron framework', () => {
@@ -269,6 +424,7 @@ contract('update handles reject unknown requests and an unavailable Electron fra
   assert.throws(() => production.prepareSuccessor(url, 'next', () => {}), refused)
   assert.throws(() => production.prepareSuccessor(url, true, null), refused)
   assert.throws(() => production.prepareSuccessor(url, true, () => assert.fail()), refused)
+  assert.throws(() => production.prepareInteractiveSuccessor(url, true, () => assert.fail()), refused)
   assert.throws(() => repair.prepareSuccessor(url, false, () => assert.fail()), {
     code: 'ERR_UPDATE_SUCCESSOR', message: 'Native update operation failed',
   })

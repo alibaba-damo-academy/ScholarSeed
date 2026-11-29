@@ -6,6 +6,7 @@ const { spawnSync } = require('node:child_process')
 const { test } = require('node:test')
 const { verifyAdmission } = require('../shipit.cjs')
 const { assertAbi, validateNativeLog, buildSquirrel } = require('../squirrel.cjs')
+const { SQUIRREL_RECEIPT_SCHEMA } = require('../../../native/shipit/overlays.cjs')
 
 const build = process.env.SHIPIT_TEST_BUILD
 const electron = process.env.SHIPIT_TEST_ELECTRON
@@ -57,6 +58,9 @@ test('pinned Squirrel dylib compiles, retains exports, and exercises real RAC an
 }, async () => {
   const result = await buildSquirrel({ directory: squirrelOutput, electronDist, sourceCache, arch: process.arch })
   assert.equal(result.arch, process.arch)
+  assert.equal(result.schema, SQUIRREL_RECEIPT_SCHEMA)
+  assert.deepEqual(result.patchOrder, ['handoff.patch', 'readiness.patch', 'binding.patch',
+    'transfer.patch', 'interaction.patch', 'successor.patch'])
   assert.ok(result.abi.originalExports.length > 0)
   assertAbi(result.abi.originalExports, result.abi.replacementExports)
   assert.equal(fs.statSync(result.executable).isFile(), true)

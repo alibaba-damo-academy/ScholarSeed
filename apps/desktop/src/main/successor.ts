@@ -1,5 +1,9 @@
 import { EventEmitter } from 'node:events'
-import type { SquirrelUpdater } from './squirrel.ts'
+import {
+  SQUIRREL_INTERACTION_HEADER,
+  type SquirrelBinding,
+  type SquirrelUpdater,
+} from './squirrel.ts'
 
 export interface SuccessorBridge {
   prepareSuccessor(
@@ -7,7 +11,9 @@ export interface SuccessorBridge {
     alternate: boolean,
     callback: (error: string | null) => void
   ): number
-  installSuccessor(handle: number): void
+  prepareInteractiveSuccessor?: SuccessorBridge['prepareSuccessor']
+  commitSuccessor?(handle: number, binding: string, admit: () => void): void
+  supportsInstallAdmission?(): boolean
   disposeSuccessor(handle: number): void
 }
 
@@ -22,13 +28,21 @@ export class SuccessorUpdater
 
   constructor(
     private readonly bridge: SuccessorBridge,
-    private readonly alternate: boolean
+    private readonly alternate: boolean,
+    private readonly interactive = false
   ) {
     super()
   }
 
   setFeedURL({ url, headers }: Parameters<SquirrelUpdater['setFeedURL']>[0]): void {
-    if (headers !== undefined)
+    if (this.interactive) {
+      if (
+        !headers ||
+        Object.keys(headers).length !== 1 ||
+        headers[SQUIRREL_INTERACTION_HEADER] !== '1'
+      )
+        throw new Error('Interactive successor requires explicit preparation')
+    } else if (headers !== undefined)
       throw new Error('Successor preparation does not support feed headers')
     this.url = url
   }
@@ -36,21 +50,26 @@ export class SuccessorUpdater
   checkForUpdates(): void {
     if (!this.url || this.detached || this.handle !== undefined)
       throw new Error('Successor preparation unavailable')
-    this.handle = this.bridge.prepareSuccessor(this.url, this.alternate, (error) => {
+    const prepare = this.interactive
+      ? this.bridge.prepareInteractiveSuccessor
+      : this.bridge.prepareSuccessor
+    if (!prepare) throw new Error('Successor preparation unavailable')
+    this.handle = prepare.call(this.bridge, this.url, this.alternate, (error) => {
       if (this.detached) return
       if (error !== null) this.emit('error', new Error(error))
       else this.emit('update-downloaded')
     })
   }
 
-  quitAndInstall(): void {
-    if (this.detached || this.handle === undefined)
+  commit(binding: SquirrelBinding, admit: () => void): void {
+    if (this.detached || this.handle === undefined || !this.bridge.commitSuccessor)
       throw new Error('Successor installation unavailable')
-    // AppKit can synchronously notify quit listeners. Keep the handle for disposal.
+    // The synchronous native admission consumes this handle only on successful submission.
     this.detached = true
     try {
-      this.bridge.installSuccessor(this.handle)
+      this.bridge.commitSuccessor(this.handle, JSON.stringify(binding), admit)
     } catch (error) {
+      // The admission callback can dispose the handle synchronously.
       if (this.handle !== undefined) this.detached = false
       throw error
     }
