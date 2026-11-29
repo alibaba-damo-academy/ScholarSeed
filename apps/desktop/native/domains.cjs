@@ -153,8 +153,9 @@ function checkFamilies(native, coordinator, location, plan, owned = {}) {
  * Open existing, native-validated roots and close admission over their complete
  * ancestry. Ordinary writers take S on roots and IS on ancestors. Serialized
  * writers take IX on roots and IS on ancestors, with ordinary writer rights.
- * Maintenance takes X on roots and IX on ancestors. Two slots implement the matrix: IX/IX is
- * serialized, while unrelated writers remain compatible with maintenance.
+ * Maintenance takes X on roots and IX on ancestors. The two slots deliberately
+ * make IX conflict with both S and IX. A serialized writer excludes all other
+ * writers on the same root, while unrelated writers can proceed during maintenance.
  *
  * Call occupy(), check actual data compatibility while admission is still held,
  * then admit() for a writer. Maintenance keeps admission until close(), including

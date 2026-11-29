@@ -15,7 +15,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import type test from 'node:test'
 import ts from 'typescript'
@@ -58,6 +58,10 @@ export function updaterFunctions(names: string[]): string {
 
 const code = updaterFunctions([
   'discardPreviewPreparation',
+  'dropStagedUpdate',
+  'removeStaleInstaller',
+  'preparedApplicationDirectory',
+  'clearReadyState',
   'readPreviewPolicy',
   'refreshPreviewPolicyRevision',
   'pruneUpdateArtifacts',
@@ -120,6 +124,7 @@ export function setupPreviewCache(
     {
       exports,
       AbortController,
+      basename,
       dirname,
       join,
       createHash,
@@ -140,7 +145,10 @@ export function setupPreviewCache(
       existsSync,
       removeUpdateArtifact: async (path: string) => rmSync(path, { recursive: true, force: true }),
       readdirSync,
-      rmSync,
+      rmSync: (...args: Parameters<typeof rmSync>) => {
+        if (args[0] === exports.ready()) cleared++
+        rmSync(...args)
+      },
       rmdirSync,
       mkdirSync,
       planUpdatePrune,
@@ -163,6 +171,8 @@ export function setupPreviewCache(
       macNativePreparationProof: () => handoff,
       retryableSquirrelObservation,
       macPrepared: { receipt: { matches: () => handoff } },
+      macPreparationEpoch: 0,
+      activeReadyAlternate: undefined,
       preparedIdentity,
       selectedReadyAlternate: () => false,
       MACOS_UPDATE_ZIP,
@@ -189,9 +199,6 @@ export function setupPreviewCache(
         }
       },
       PREPARATION_STATE_FILE: 'preparation.json',
-      clearReadyState: () => {
-        cleared++
-      },
     }
   )
   const cache = exports.cache(),
@@ -202,7 +209,7 @@ export function setupPreviewCache(
   writeFileSync(join(cache, 'user-notes.txt'), 'keep')
   writeFileSync(join(cache, 'install-owned.sh'), 'keep')
   writeFileSync(join(state, 'preparation.json'), '{}')
-  if (handoff) {
+  const stage = () => {
     const path = join(
       cache,
       stagedInstallerName(retained.version, retained.build_number, 'darwin', true)
@@ -214,13 +221,16 @@ export function setupPreviewCache(
       meta: retained,
       archive: { path, size: retained.file_size, sha512: retained.sha512 },
     } satisfies NonNullable<ReturnType<typeof readRetainedMacPreparation>>)
+    return path
   }
+  if (handoff) stage()
   return {
     root,
     cacheRoot: exports.cacheRoot(),
     cache,
     state,
     partial,
+    stage,
     retained,
     readRetained: exports.readRetainedMacPreparation,
     ready: exports.ready(),

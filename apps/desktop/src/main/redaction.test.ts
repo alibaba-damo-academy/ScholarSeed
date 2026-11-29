@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { PreviewPolicyReadError } from './preview.ts'
 import { redactDiagnosticError, redactUpdateLog } from './redaction.ts'
 
 test('startup error evidence preserves native codes and bounded causes without private properties', () => {
@@ -46,6 +47,15 @@ test('directory identity diagnostics preserve the native errno alongside the vol
     JSON.stringify(redactDiagnosticError({ identitySystemCode: 'private' })),
     /private/
   )
+})
+
+test('preview policy diagnostics identify the read failure and preserve its error code', () => {
+  const cause = Object.assign(new Error('read interrupted'), { code: 'EINTR' })
+  const error = new PreviewPolicyReadError(cause)
+  const diagnostic = redactDiagnosticError(error) as { name: string; code: string }
+  assert.equal(diagnostic.name, 'PreviewPolicyReadError')
+  assert.equal(diagnostic.code, 'EINTR')
+  assert.equal(error.cause, cause)
 })
 
 test('update diagnostic output removes transport secrets and user home identities', () => {

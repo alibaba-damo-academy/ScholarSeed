@@ -259,6 +259,7 @@ void SSRememberPrimaryUpdater(id updater) {
 
 @implementation SQRLUpdater (SSSuccessorFactory)
 + (BOOL)ss_commitPrimary:(NSDictionary *)binding admit:(BOOL (^)(void))admit error:(NSError **)error {
+  if (!admit) return SSObservationFail(error, ESTALE);
   SQRLUpdater *updater;
   @synchronized (SQRLUpdater.class) { updater = SSPrimaryUpdater; }
   return SSCommitGrant(updater, binding, ^BOOL {

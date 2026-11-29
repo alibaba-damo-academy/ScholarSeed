@@ -2110,7 +2110,14 @@ export async function macStartupAdmission(
       const cache = systemCacheDir()
       const application = realpathSync(resolve(dirname(process.execPath), '..', '..'))
       const finished = () =>
-        inspectFinishedSquirrelRequest(cache, config.bundleId, application, handoff, 'failure')
+        inspectFinishedSquirrelRequest(
+          cache,
+          config.bundleId,
+          application,
+          handoff,
+          'failure',
+          (line) => logUpdateLine(log, line)
+        )
       const confirmed = (outcome: FinishedSquirrelRequest | null, rebound = false): boolean => {
         if (!outcome) return false
         if (recoverPreparation && !rebound && outcome.recheck()) return true
@@ -2425,7 +2432,14 @@ async function macHandoffReplacement(
     : null
   if (cancelled?.recheck())
     return () => (cancelled.recheck() ? { replacement: cancelled.request } : undefined)
-  let terminal = await inspectFinishedSquirrelRequest(cache, bundle, application, prior, 'failure')
+  let terminal = await inspectFinishedSquirrelRequest(
+    cache,
+    bundle,
+    application,
+    prior,
+    'failure',
+    (line) => logUpdateLine(log, line)
+  )
   if (
     !terminal &&
     reboundPreparation &&
@@ -2488,7 +2502,8 @@ export async function recoverMacPreparation(log: LogSink): Promise<MacStartupAdm
     resolveDesktopConfig(log).bundleId,
     realpathSync(resolve(dirname(process.execPath), '..', '..')),
     handoff,
-    'failure'
+    'failure',
+    (line) => logUpdateLine(log, line)
   )
   if (!outcome || !sameSquirrelBinding(handoff.binding, outcome.request.binding)) return null
   const path = squirrelHandoffPath(home)
@@ -2599,7 +2614,13 @@ export async function prepareMacSuccessor(
     return { ok: false, errorFallback: 'preparation_failed' }
   }
 
-  const interactive = !canPrepareMacUpdateWithoutInteraction()
+  const writable =
+    canPrepareMacUpdateWithoutInteraction() ?? canPrepareMacUpdateWithoutInteraction()
+  if (writable === undefined) {
+    logUpdateLine(log, '[update] macOS successor installation writability is unavailable\n')
+    return { ok: false, errorFallback: 'preparation_failed' }
+  }
+  const interactive = !writable
   const nextRelease = { version: candidate.version, buildNumber: candidate.build_number }
   const newer =
     isNewerRelease(
@@ -3790,7 +3811,8 @@ async function abandonMacPreparation(
     bundleId,
     application,
     handoff,
-    handoff.state === 'installing' ? 'cancellation' : 'failure'
+    handoff.state === 'installing' ? 'cancellation' : 'failure',
+    (line) => logUpdateLine(log, line)
   )
   if (finished) return { outcome: finished, rebound: false }
   if (!allowMissingCandidate) return null
@@ -4181,8 +4203,12 @@ export async function prepareMacUpdate(
           const current = readStagedRecord()
           if (!current || !macArchiveReady(current, staged.meta))
             throw new Error('Staged artifact changed before native preparation')
-          if (!allowInteraction && !canPrepareMacUpdateWithoutInteraction())
-            throw new Error('Mac native preparation requires user interaction')
+          if (!allowInteraction) {
+            const writable = canPrepareMacUpdateWithoutInteraction()
+            if (writable === undefined)
+              throw new SquirrelPreparationProbeRetry('Mac installation writability is unavailable')
+            if (!writable) throw new Error('Mac native preparation requires user interaction')
+          }
           // The handoff writer cannot migrate a legacy or interrupted rejection on this directory.
           const eligible = updateCandidateEligible(staged.meta, log, 'observe')
           guard()
@@ -4221,6 +4247,8 @@ export async function prepareMacUpdate(
       return await revokeMacCandidate(staged.meta, log, error)
     if (error instanceof PreparedArtifactChangedError) macPrepared = null
     if (cancelled) return { ok: false, cancelled: true }
+    if (!macHandoffCommitted() && error instanceof SquirrelPreparationProbeRetry)
+      return { ok: false, errorFallback: 'preparation_probe_unavailable' }
     if (error instanceof SquirrelSourceVerificationRetry)
       return { ok: false, errorFallback: 'install_notarization_indeterminate' }
     if (error instanceof UpdateVerifyError)
