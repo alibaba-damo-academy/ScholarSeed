@@ -320,6 +320,7 @@ function harness(home: string, recordPath: string, channel: string, platform = '
     decideUpdateRecovery,
     rejections,
     unpublishedRejections: new rejections.UnpublishedRejections(),
+    previewCandidateAllowed: () => true,
     readRecord,
     writeJson,
     REJECTED_STATE_LOCK: 'rejected.lock',

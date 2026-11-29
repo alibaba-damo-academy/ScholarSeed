@@ -8,6 +8,7 @@ typedef NS_ENUM(NSInteger, SSReadinessState) {
 
 // Inspect the held descriptor. An unsupported or unreadable ACL cannot qualify a receipt.
 BOOL SSReadinessFileHasNoACL(int fd);
+int SSReadinessOpenPrivateDraft(int directory, const char *name);
 
 // Scheduling acknowledgement only. Never grants permission to install or skip
 // ShipIt's private preparation journal, recovery checks or signature validation.

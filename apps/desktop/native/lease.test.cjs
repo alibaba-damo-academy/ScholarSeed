@@ -1722,6 +1722,21 @@ test('serialized writers exclude same-root writers and maintenance while sibling
       withOccupancy(fx.sibling, requested)
     })
   }
+  for (const [writerRoot, maintenanceRoot] of [[fx.home, fx.child], [fx.child, fx.home]]) {
+    withOccupancy(writerRoot, SERIALIZED_WRITE, () => {
+      assert.throws(() => withOccupancy(maintenanceRoot, true), { code: 'ERR_LEASE_BUSY' })
+      withOccupancy(maintenanceRoot, SERIALIZED_WRITE)
+    })
+    withOccupancy(maintenanceRoot, true, () => {
+      assert.throws(() => withOccupancy(writerRoot, SERIALIZED_WRITE), { code: 'ERR_LEASE_BUSY' })
+    })
+  }
+})
+
+test('domain admission rejects unsupported mode values', (t) => {
+  const fx = domainFixture(t)
+  for (const mode of ['exclusive', 'shared', null])
+    assert.throws(() => beginDomains(api, fx.coordinator, [fx.home], mode), TypeError)
 })
 
 test('serialized admission retains ordinary writer permissions', (t) => {

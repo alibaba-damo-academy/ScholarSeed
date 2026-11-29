@@ -14,12 +14,16 @@ static int SetupError;
 static struct stat FaultIdentity;
 static NSUInteger StatCallsUntilFailure;
 static BOOL FailNamedStat;
-static int FixtureStatResult(int result, const struct stat *value, BOOL named) {
+static struct stat RootReceipt;
+static BOOL ModelRootReceipt;
+static int FixtureStatResult(int result, struct stat *value, BOOL named) {
     if (result == 0 && StatCallsUntilFailure && named == FailNamedStat &&
         value->st_dev == FaultIdentity.st_dev && value->st_ino == FaultIdentity.st_ino && --StatCallsUntilFailure == 0) {
         errno = EIO;
         return -1;
     }
+    if (result == 0 && ModelRootReceipt && value->st_dev == RootReceipt.st_dev && value->st_ino == RootReceipt.st_ino)
+        value->st_uid = 0;
     return result;
 }
 static int FixtureFstat(int fd, struct stat *value) {
@@ -89,9 +93,9 @@ static void CheckProtectedDraft(NSString *parent) {
     assert(rmdir(parent.fileSystemRepresentation) == 0 && rename(moved.fileSystemRepresentation, parent.fileSystemRepresentation) == 0);
     int other = openat(directory, "other-draft", O_CREAT | O_EXCL | O_RDWR, 0600);
     assert(draft >= 0 && other >= 0);
-    SSDiscardHeldNext(directory, other);
+    SSDiscardHeldDraft(directory, other, SSNextAckName);
     assert(fstatat(directory, SSNextAckName, &info, AT_SYMLINK_NOFOLLOW) == 0);
-    SSDiscardHeldNext(directory, draft);
+    SSDiscardHeldDraft(directory, draft, SSNextAckName);
     assert(close(other) == 0 && close(draft) == 0 && close(directory) == 0);
     NSLog(@"[readiness-test] protected draft ACL errors and inode-bound cleanup PASS");
 }
@@ -281,6 +285,14 @@ static void CheckCancellation(NSString *root, NSURL *source, NSURL *target, NSSt
     assert(lstat(ack.fileSystemRepresentation, &first) == 0);
     assert(SSReadinessPublishOwnerFailure(source, target, binding, EIO, src, dst, source.path, requestState, NULL));
     assert(lstat(ack.fileSystemRepresentation, &repeated) == 0 && first.st_ino == repeated.st_ino);
+    if (geteuid() != 0) {
+        RootReceipt = first;
+        ModelRootReceipt = YES;
+        assert(SSReadinessPublishOwnerFailure(source, target, binding, EIO, src, dst, source.path, requestState, NULL));
+        assert(!SSReadinessPublishBound(source, target, binding, YES, 0, &error) && error.code == EPERM);
+        assert(lstat(ack.fileSystemRepresentation, &repeated) == 0 && first.st_ino == repeated.st_ino);
+        ModelRootReceipt = NO;
+    }
     FailACLRead = YES;
     assert(!SSReadinessPublishOwnerFailure(source, target, binding, EIO, src, dst, source.path, requestState, &error));
     FailACLRead = NO;
@@ -321,6 +333,10 @@ int main(int argc, const char **argv) {
         assert([@"malformed" writeToFile:ack atomically:NO encoding:NSUTF8StringEncoding error:NULL]);
         assert(SSReadinessRead(source, target, &error) == SSReadinessFailed);
         assert(!SSReadinessRemove(source, &error));
+        NSString *digest = nil;
+        assert(!SSReadinessCapturePredecessor(source, @{}, nil, &digest, &error) && error.code == EINVAL && !digest);
+        assert(!SSReadinessPublish(source, target, YES, 0, &error) && error.code == EINVAL);
+        assert([[NSString stringWithContentsOfFile:ack encoding:NSUTF8StringEncoding error:NULL] isEqual:@"malformed"]);
         assert(unlink(ack.UTF8String) == 0);
         NSString *external = [root stringByAppendingPathComponent:@"external"];
         assert([@"untouched" writeToFile:external atomically:NO encoding:NSUTF8StringEncoding error:NULL]);

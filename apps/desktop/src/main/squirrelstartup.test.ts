@@ -32,6 +32,7 @@ import {
   capturePreparedDirectory,
   readSquirrelHandoff,
   SquirrelInstallation,
+  SquirrelPreparationChanged,
   SquirrelPreparationProbeRetry,
   squirrelPreparedDevice,
   type SquirrelHandoff,
@@ -819,6 +820,19 @@ test(
           assert.equal(
             (await bindSquirrelRequest(directory, bundle, target, current, directory)).prepared,
             undefined
+          )
+          await assert.rejects(
+            bindSquirrelRequest(
+              directory,
+              bundle,
+              target,
+              current,
+              directory,
+              undefined,
+              undefined,
+              'before-publication'
+            ),
+            SquirrelPreparationChanged
           )
           await assert.rejects(bind(), /does not match the native request/)
           await writeFile(

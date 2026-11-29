@@ -43,7 +43,7 @@ test(
       family.close()
       rmSync(root, { recursive: true, force: true })
     })
-    const h = harness()
+    const h = harness('preview', undefined, { directory: updates, readRecord, writeJson, rmSync })
     const peer = () =>
       execFileSync(
         process.execPath,
@@ -78,14 +78,12 @@ test(
     Object.assign(h.context, {
       dirname,
       REJECTED_STATE_LOCK: 'rejected.lock',
-      updateStateDirectory: () => updates,
       desktopDirectoryWriter: (path: string, mode?: typeof SERIALIZED_WRITE) =>
         acquireDirectoryWriter(native, registry, path, mode),
-      readRecord,
       writeJson: (path: string, value: unknown) => {
         assert.equal(peer(), 'busy')
         checked++
-        writeJson(path, value)
+        h.storage.writeJson(path, value)
       },
     })
     runInNewContext(updaterFunctions(['withRejectedRecordLock']), h.context)
@@ -142,6 +140,15 @@ test('rejection fixture reads and writes through the updater path after the stat
     assert.equal(h.api.updateCandidateEligible(candidate, log, 'observe'), false)
     assert.equal(h.rejectedReads(), 1)
   }
+})
+
+test('preview policy observations follow the configured state directory', () => {
+  const h = harness()
+  h.context.updateStateDirectory = () => '/owned/profile-updates'
+  h.api.writePreviewUpdatePolicy({ scope: 'current-line' }, log)
+  assert.equal(h.api.getPreviewUpdatePolicy(log).scope, 'current-line')
+  assert.ok(h.reads() > 0)
+  assert.equal(h.writes.length, 1)
 })
 
 test('an already-aborted listing does not call the HTTP responder', async () => {
@@ -578,24 +585,26 @@ test('final authorization preserves a ready DMG or ZIP after both are published 
 })
 
 function finalPreviewHandoff(t: test.TestContext) {
-  const h = harness()
   const directory = realpathSync.native(mkdtempSync(join(tmpdir(), 'final-preview-grant-')))
   t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const h = harness('preview', undefined, { directory, readRecord, writeJson, rmSync })
   const candidate = artifact()
   const staged = {
+    at: 1,
+    path: join(directory, 'fixture.dmg'),
     meta: candidate,
-    archive: { size: candidate.file_size, sha512: candidate.sha512 },
+    archive: {
+      path: join(directory, 'fixture.zip'),
+      size: candidate.file_size,
+      sha512: candidate.sha512,
+    },
   }
   let grants = 0
   let installs = 0
-  Object.assign(h.context, {
-    updateStateDirectory: () => directory,
-    readRecord,
-    writeJson,
-    rmSync,
+  const handoff = h.configureHandoff({
     readStagedRecord: () => staged,
-    preparedIdentity: (meta: LatestVersionMeta) => meta.sha512,
-    macPrepared: { receipt: { matches: () => true } },
+    preparedIdentity: (meta) => `${meta.id}:${meta.sha512}`,
+    macPrepared: { receipt: { expandedBytes: candidate.file_size, matches: () => true } },
     squirrel: {
       ready: true,
       preparationProof: () => true,
@@ -608,18 +617,24 @@ function finalPreviewHandoff(t: test.TestContext) {
     macHandoffReady: () => true,
     macRestartReadiness: () => 'ready',
     assertSquirrelInstallSpace() {},
-    logUpdateLine() {},
-    resolveProductConfig: () => ({ updateActivationKeys: { fixture: 'key' } }),
+    mutateMacRecord: () => assert.fail('fixture native installation unexpectedly wrote a record'),
+  })
+  Object.assign(h.context, {
+    resolveProductConfig: () => ({
+      updateActivationKeys: { fixture: 'key' },
+      updateBaseUrl: 'https://updates.example',
+    }),
     requestActivationGrant: async () => {
       grants++
       return { revision: 'online', assertValid() {} }
     },
   })
   h.response({ ...candidate, download_url: 'https://cdn.example/package' })
-  const confirm = () => h.api.quitMacUpdate(candidate, log, () => {})
+  const confirm = () => handoff.quitMacUpdate(candidate, log, () => {})
   return {
     ...h,
-    rejectedPath: join(directory, 'preview', 'rejected.json'),
+    handoff,
+    rejectedPath: h.api.rejectedUpdatePath(),
     candidate,
     confirm,
     grants: () => grants,
@@ -679,6 +694,8 @@ test('a staged DMG can restart while the ordinary check reauthorizes its rejecte
   assert.equal(h.api.previewCandidateValidated(zip, log), false)
   assert.equal(h.api.isUpdateRejected(dmg), false)
   assert.ok(h.api.previewCandidateValidated(dmg, log))
+  assert.ok(h.reads() > 0)
+  assert.ok(h.rejectedReads() > 0)
 })
 
 for (const endpoint of ['metadata GET', 'activation POST'] as const) {
@@ -722,7 +739,7 @@ for (const endpoint of ['metadata GET', 'activation POST'] as const) {
           interrupt = policy === 'unreadable'
           throw Object.assign(new Error('preview policy read busy'), { code: 'EBUSY' })
         }
-        return readRecord(path, limit)
+        return h.storage.readRecord(path, limit)
       }
       const lock = h.context.withRejectedRecordLock
       h.context.withRejectedRecordLock = (path, operation) => {
@@ -752,7 +769,10 @@ for (const endpoint of ['metadata GET', 'activation POST'] as const) {
         assert.ok(error instanceof ActivationCandidateChanged)
         if (policy === 'superseded') assert.ok(error instanceof ActivationPolicyChanged)
         else
-          assert.equal(h.api.macHandoffFailure(error, h.candidate), 'activation_recovery_required')
+          assert.equal(
+            h.handoff.macHandoffFailure(error, h.candidate),
+            'activation_recovery_required'
+          )
         return true
       })
       assert.equal(refusals, 1)
@@ -786,13 +806,13 @@ test('a final preview policy read interrupted before authorization permits a fre
   const h = finalPreviewHandoff(t)
   h.context.readRecord = (path, limit) => {
     if (path.endsWith(preview.PREVIEW_STATE_FILE)) {
-      h.context.readRecord = readRecord
+      h.context.readRecord = h.storage.readRecord
       throw Object.assign(new Error('interrupted preview policy read'), { code: 'EINTR' })
     }
-    return readRecord(path, limit)
+    return h.storage.readRecord(path, limit)
   }
   await assert.rejects(h.confirm(), (error) => {
-    assert.equal(h.api.macHandoffFailure(error, h.candidate), 'activation_unavailable')
+    assert.equal(h.handoff.macHandoffFailure(error, h.candidate), 'activation_unavailable')
     return true
   })
   assert.equal(h.grants(), 0)

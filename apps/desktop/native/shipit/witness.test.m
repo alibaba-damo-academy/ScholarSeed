@@ -1,13 +1,55 @@
 #import "preparation.h"
 #import "cleanup.h"
 #import "readiness.h"
+#include <errno.h>
+#include <sys/file.h>
+
+static BOOL RejectNextWitnessUnlock;
+static int FixtureFlock(int descriptor, int operation) {
+    if (operation == LOCK_UN && RejectNextWitnessUnlock) {
+        RejectNextWitnessUnlock = NO;
+        errno = EIO;
+        return -1;
+    }
+    return flock(descriptor, operation);
+}
+
+#define flock FixtureFlock
 #import "witness.h"
+#undef flock
 #import <objc/runtime.h>
 #include <assert.h>
+#include <dlfcn.h>
 #include <signal.h>
+#include <stdarg.h>
+#include <string.h>
+
+static NSTask *WaitingChild;
+static NSUInteger RequestReadsUntilFailure;
+
+int openat(int directory, const char *name, int flags, ...) {
+    int (*openRelative)(int, const char *, int, ...) = dlsym(RTLD_NEXT, "openat");
+    assert(openRelative);
+    if (!strcmp(name, "ShipItState.plist") && RequestReadsUntilFailure && --RequestReadsUntilFailure == 0) {
+        errno = EMFILE;
+        return -1;
+    }
+    if (!(flags & O_CREAT)) return openRelative(directory, name, flags);
+    va_list arguments;
+    va_start(arguments, flags);
+    int mode = va_arg(arguments, int);
+    va_end(arguments);
+    return openRelative(directory, name, flags, mode);
+}
 
 static void Check(BOOL valid, const char *message) {
-    if (!valid) fprintf(stderr, "FAIL %s\n", message);
+    if (!valid) {
+        fprintf(stderr, "FAIL %s\n", message);
+        if (WaitingChild.running) {
+            kill(WaitingChild.processIdentifier, SIGKILL);
+            [WaitingChild waitUntilExit];
+        }
+    }
     assert(valid);
 }
 
@@ -112,7 +154,9 @@ int main(int argc, const char **argv) {
         child.arguments = @[root, directory];
         NSPipe *ready = [NSPipe pipe];
         child.standardOutput = ready;
-        Check([child launchAndReturnError:NULL] && [ready.fileHandleForReading readDataOfLength:1].length == 1, "child is listening");
+        Check([child launchAndReturnError:NULL], "launch waiting helper");
+        WaitingChild = child;
+        Check([ready.fileHandleForReading readDataOfLength:1].length == 1, "child is listening");
         NSDictionary *original = Acknowledgement(source);
         NSDictionary *receipt = [NSPropertyListSerialization propertyListWithData:original[@"data"] options:0 format:NULL error:NULL];
         NSDictionary *scope = [receipt dictionaryWithValuesForKeys:@[@"binding", @"source", @"target", @"preparation"]];
@@ -121,6 +165,19 @@ int main(int argc, const char **argv) {
         Check(SSWitnessQuery(directory, scope, geteuid()) == SSPreparationProofReady, "peer proves live scope");
         Check(SSWitnessQuery(directory, scope, geteuid() == 0 ? 1 : 0) == SSPreparationProofUnavailable, "wrong peer uid refused");
         Check(!SSWitnessServe(directory, scope, geteuid(), ^{return SSPreparationProofReady;}, NULL), "active endpoint cannot be reclaimed");
+        NSString *unlockDirectory = [@(temporary) stringByAppendingPathComponent:@"u"];
+        NSString *unlockSocket = [unlockDirectory stringByAppendingPathComponent:Binding()[@"requestId"]];
+        RejectNextWitnessUnlock = YES;
+        NSError *unlockError = nil;
+        Check(!SSWitnessServe(unlockDirectory, scope, geteuid(), ^{return SSPreparationProofReady;}, &unlockError) &&
+            unlockError.code == EIO && !RejectNextWitnessUnlock, "failed unlock stops witness initialization");
+        struct stat failedEndpoint;
+        Check(lstat(unlockSocket.fileSystemRepresentation, &failedEndpoint) == -1 && errno == ENOENT,
+            "failed unlock removes the newly bound socket");
+        dispatch_block_t stopAfterUnlockFailure = SSWitnessServe(unlockDirectory, scope, geteuid(), ^{return SSPreparationProofReady;}, NULL);
+        Check(stopAfterUnlockFailure != nil, "failed unlock releases directory and allows a fresh witness");
+        stopAfterUnlockFailure();
+        Check(rmdir(unlockDirectory.fileSystemRepresentation) == 0, "remove isolated unlock fixture");
         for (NSString *key in @[@"source", @"target", @"binding"]) {
             NSMutableDictionary *different = [scope mutableCopy], *value = [scope[key] mutableCopy];
             if ([key isEqual:@"binding"]) value[@"candidate"] = @"other";
@@ -146,6 +203,7 @@ int main(int argc, const char **argv) {
             SSWitnessQuery(directory, scope, geteuid()) == SSPreparationProofReady, "restore original candidate identity");
         Check(kill(child.processIdentifier, SIGKILL) == 0, "interrupt waiting helper");
         [child waitUntilExit];
+        WaitingChild = nil;
         NSString *socketPath = [directory stringByAppendingPathComponent:Binding()[@"requestId"]];
         struct stat info;
         Check(lstat(socketPath.fileSystemRepresentation, &info) == 0 && S_ISSOCK(info.st_mode) &&
@@ -332,6 +390,16 @@ int main(int argc, const char **argv) {
             attributes:@{NSFilePosixPermissions:@0700} error:NULL] && chmod(directory.fileSystemRepresentation, 0711) == 0,
             "create legacy preparation fixture");
         candidate = Prepare(legacyStore, legacy, target);
+        for (NSUInteger read = 1; read <= 2; read++) {
+            RequestReadsUntilFailure = read;
+            failure = nil;
+            Check(!SSPreparationWatch(legacy, target, Binding(), candidate, directory, &failure) &&
+                RequestReadsUntilFailure == 0 && [failure.domain isEqual:NSPOSIXErrorDomain] && failure.code == EMFILE,
+                "a temporary request read retains the system error");
+            Check(SSReadinessReadBound(legacy, target, Binding(), NULL) == SSReadinessPending &&
+                SSPreparationRecoverFailure(legacy, target, Binding(), NULL, NULL) == SSPreparationFailureNone,
+                "a temporary observation leaves neither a terminal journal nor an acknowledgement");
+        }
         Check(SSReadinessPublishBound(legacy, target, Binding(), YES, 0, NULL) &&
             SSReadinessReadBound(legacy, target, Binding(), NULL) == SSReadinessReady, "legacy scheduling receipt remains readable");
         failure = nil;

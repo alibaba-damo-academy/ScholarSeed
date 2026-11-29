@@ -140,6 +140,7 @@ function harness(preview = true) {
     },
     app: { getVersion: () => '0.2.0' },
     pushLog: () => {},
+    redactDiagnosticError: String,
     armBackgroundUpdateCheck: () => {},
     runBackgroundUpdateCheck: () => {
       events.push('check')
@@ -455,6 +456,8 @@ test('server withdrawal after selection consumes the target and leaves no prepar
 
 test('a late manual-selection failure preserves the replacement policy', async () => {
   const h = harness()
+  const diagnostics: string[] = []
+  Object.assign(h.context, { pushLog: (line: string) => diagnostics.push(line) })
   let refuse!: (error: Error) => void
   let validating!: () => void
   const started = new Promise<void>((resolve) => {
@@ -469,8 +472,10 @@ test('a late manual-selection failure preserves the replacement policy', async (
   const selecting = h.call(PREVIEW_UPDATE_IPC.select, h.target.id)
   await started
   h.context.updater.writePreviewUpdatePolicy({ scope: 'current-version' }, undefined)
-  refuse(new Error('withdrawn'))
-  await assert.rejects(selecting, /selection changed/i)
+  const withdrawal = new Error('withdrawn')
+  refuse(withdrawal)
+  await assert.rejects(selecting, (error) => error === withdrawal)
   assert.deepEqual(h.policy(), { scope: 'current-version' })
   assert.equal(h.preparation.candidate, null)
+  assert.match(diagnostics.join(''), /rollback failed.*selection changed/i)
 })

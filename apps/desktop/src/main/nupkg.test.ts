@@ -288,10 +288,12 @@ test('a truncated full package copy is invalid while a rebuilt package may use d
       /package member digest differs/
     )
     await writeFile(archive, full.subarray(0, size - 10))
-    await assert.rejects(
-      verifyPackageInventory(archive, signed, [], undefined, size),
-      PackageValidationError
-    )
+    await assert.rejects(verifyPackageInventory(archive, signed, [], undefined, size), {
+      message: 'Velopack: copied full package size differs from signed asset',
+    })
+    await assert.rejects(verifyPackageInventory(directory, signed, [], undefined, size), {
+      message: 'Velopack: copied full package is not an identifiable regular file',
+    })
     const rebuilt = zipSync(contents)
     assert.notEqual(rebuilt.length, size)
     await writeFile(archive, rebuilt)

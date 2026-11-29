@@ -8,7 +8,7 @@ const { setTimeout: delay } = require('node:timers/promises')
 const { sha256 } = require('../shared/digest.cjs')
 const { fingerprint } = require('../../native/shipit/fingerprint.cjs')
 const { ensureArtifact } = require('../../../../scripts/shared/artifacts.cjs')
-const { SHIPIT_OVERLAYS, SHIPIT_PATCH_ORDER, SHIPIT_RECEIPT_SCHEMA } = require('../../native/shipit/overlays.cjs')
+const { SHIPIT_OVERLAYS, SHIPIT_PATCH_ORDER, SHIPIT_RECEIPT_SCHEMA, stageNativeOverlays } = require('../../native/shipit/overlays.cjs')
 const { SUPPORT_UNITS } = require('../../native/shipit/compilation.cjs')
 
 const OWNER = path.resolve(__dirname, '../../native/shipit')
@@ -445,19 +445,10 @@ async function buildShipIt({ directory, electronDist, arch, sourceCache }) {
   const headers = path.join(directory, 'headers')
   copyHeaders(path.join(dependencies.reactive, 'ReactiveObjC'), path.join(headers, 'ReactiveObjC'))
   copyHeaders(path.join(dependencies.mantle, 'Mantle'), path.join(headers, 'Mantle'))
-  // The first patch and its header are frozen separately in patchSha256 and headerSha256.
-  const patch = path.join(directory, 'timing.patch')
-  const header = path.join(directory, 'timing.h')
-  fs.copyFileSync(path.join(OWNER, 'timing.patch'), patch)
-  fs.copyFileSync(path.join(OWNER, 'timing.h'), header)
-  const overlays = {}
-  for (const name of SHIPIT_OVERLAYS) {
-    const filename = path.join(directory, name)
-    fs.copyFileSync(path.join(OWNER, name), filename)
-    overlays[name] = await sha256(filename)
-  }
-  for (const patchName of SHIPIT_PATCH_ORDER)
-    command('/usr/bin/patch', ['--batch', '--fuzz=0', '-p1', '-i', path.join(directory, patchName)], directory, dependencies.squirrel)
+  const { patchSha256, headerSha256, overlays, patchOrder } = await stageNativeOverlays(
+    directory, dependencies.squirrel, command,
+    { binary: 'ShipIt', overlays: SHIPIT_OVERLAYS, patchOrder: SHIPIT_PATCH_ORDER, header: 'timing.h' }
+  )
   const executable = path.join(directory, 'ShipIt')
   const compiler = [
     'clang', '-arch', ARCHITECTURES[arch], `-mmacosx-version-min=${MINIMUM_MACOS_VERSION}`,
@@ -494,8 +485,7 @@ async function buildShipIt({ directory, electronDist, arch, sourceCache }) {
       name, commit, sha256: createHash('sha256').update(JSON.stringify(files)).digest('hex'),
     })),
     sourceManifestSha256: createHash('sha256').update(manifestBytes).digest('hex'),
-    patchSha256: await sha256(patch), headerSha256: await sha256(header), licenses,
-    overlays, patchOrder: SHIPIT_PATCH_ORDER,
+    patchSha256, headerSha256, licenses, overlays, patchOrder,
     compiler: command('/usr/bin/xcrun', ['clang', '--version'], directory),
     sdk: command('/usr/bin/xcrun', ['--show-sdk-version'], directory),
   }

@@ -88,6 +88,7 @@ export function readRecord(
   onVerified?: (stamp: string) => void
 ): Buffer {
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) throw new RangeError('Invalid record limit')
+  if (onVerified && !strictLeaf) throw new TypeError('Verified record stamp requires a strict read')
   const expected = strictLeaf ? recordVersion(path) : undefined
   // Windows verifies the opened file against the named regular leaf. POSIX also refuses link traversal at open.
   const flags =

@@ -72,12 +72,20 @@ export interface UpdateCheckResult {
 
 /** Restart consent binds a release ID and payload digest; preview selection also checks product metadata. */
 export type UpdateArtifactIdentity = Pick<LatestVersionMeta, 'id' | 'sha512'>
+const SHA512_HEX = /^[a-f0-9]{128}$/i
 
 export function sameUpdateArtifactIdentity(
   left?: UpdateArtifactIdentity,
   right?: UpdateArtifactIdentity
 ): boolean {
-  return !!left && !!right && left.id === right.id && left.sha512 === right.sha512
+  if (!left || !right || left.id !== right.id) return false
+  return (
+    left.sha512 === right.sha512 ||
+    (typeof left.sha512 === 'string' &&
+      typeof right.sha512 === 'string' &&
+      SHA512_HEX.test(left.sha512) &&
+      left.sha512.toLowerCase() === right.sha512.toLowerCase())
+  )
 }
 
 export interface UpdateInstallConfirmation extends UpdateArtifactIdentity {
@@ -165,7 +173,8 @@ export function isUpdatePreflightFailure(value: unknown): value is UpdatePreflig
  * Main-process failure classification for localized update messages. Keep
  * native diagnostics in logs and pass only the classification to the renderer.
  */
-const HANDOFF_ACTIONS = {
+// Register every fallback here. An undefined action explicitly allows normal update actions.
+const INSTALL_FALLBACK_HANDOFF_ACTIONS = {
   [UPDATE_PREFLIGHT_FAILURE.storageFull]: undefined,
   [UPDATE_PREFLIGHT_FAILURE.importStoreUnavailable]: undefined,
   download_failed: undefined,
@@ -193,14 +202,14 @@ const HANDOFF_ACTIONS = {
 } as const satisfies Record<string, UpdateHandoffAction | undefined>
 
 export type UpdateHandoffAction = 'check' | 'none'
-export type UpdateInstallFallback = keyof typeof HANDOFF_ACTIONS
+export type UpdateInstallFallback = keyof typeof INSTALL_FALLBACK_HANDOFF_ACTIONS
 
 export function updateHandoffAction(
   fallback: UpdateInstallFallback | undefined
 ): UpdateHandoffAction | undefined {
-  return fallback !== undefined && Object.hasOwn(HANDOFF_ACTIONS, fallback)
-    ? HANDOFF_ACTIONS[fallback]
-    : undefined
+  if (fallback === undefined) return undefined
+  if (!Object.hasOwn(INSTALL_FALLBACK_HANDOFF_ACTIONS, fallback)) return 'none'
+  return INSTALL_FALLBACK_HANDOFF_ACTIONS[fallback]
 }
 
 /** An unresolved native handoff blocks policy changes, replacement and installation, even when a readiness check can retry. */

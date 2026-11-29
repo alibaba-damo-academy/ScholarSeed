@@ -1235,6 +1235,11 @@ function fixture(
     readReadyState: () => staged,
     readStagedRecord: () => staged,
     updateCandidateEligible: () => true,
+    previewCandidateAllowed: () => true,
+    rejectedUpdatePath: () => '/unused-rejections.json',
+    unpublishedRejections: new rejections.UnpublishedRejections(),
+    readRecord,
+    rejections: { load: () => ({ state: [] }), rejectedRevision: rejections.rejectedRevision },
     preparedIdentity: (meta: { id: string }) => meta.id,
     authorizeActivation: authorize,
     canPrepareMacUpdateWithoutInteraction: () => writable,
@@ -1252,6 +1257,7 @@ function fixture(
     updateLog: undefined,
     discardOnTerminalSquirrelFailure: () => {},
     ActivationCandidateChanged,
+    ActivationPolicyChanged,
     SquirrelPreparationChanged,
     SquirrelPreparationProbeRetry,
     SquirrelHandoffConflict,
@@ -1312,7 +1318,7 @@ function fixture(
   return { prepare, install, events, progress, nativeSpaceChecks, handoff, environment }
 }
 
-for (const journal of ['legacy', 'pending'] as const)
+for (const journal of ['legacy', 'pending', 'memory', 'superseded'] as const)
   for (const withdrawn of ['other', 'candidate'] as const)
     test(
       `primary preparation observes ${journal} revocation of ${withdrawn} under the native handoff lock`,
@@ -1326,6 +1332,7 @@ for (const journal of ['legacy', 'pending'] as const)
         const rejected = join(updates, 'preview', 'rejected.json')
         const history = rejections.historyPath(rejected)
         const pending = rejections.pendingPath(rejected)
+        const unpublishedRejections = new rejections.UnpublishedRejections()
         const writer = (directory: string, mode?: typeof SERIALIZED_WRITE) =>
           acquireDirectoryWriter(native, registry, directory, mode)
         const current = fixture(false, false, true, false, (guard) => {
@@ -1346,7 +1353,8 @@ for (const journal of ['legacy', 'pending'] as const)
           rmSync,
           dirname,
           rejections,
-          unpublishedRejections: new rejections.UnpublishedRejections(),
+          unpublishedRejections,
+          validatedPreviewCandidates: new Map(),
           SERIALIZED_WRITE,
           REJECTED_STATE_LOCK: 'rejected.lock',
           previewUpdatesEnabled: () => true,
@@ -1358,7 +1366,7 @@ for (const journal of ['legacy', 'pending'] as const)
             // The other publication arrives after the initial ready check, while the grant is in flight.
             if (journal === 'legacy')
               writeJson(rejected, { id: withdrawn, revision: crypto.randomUUID() })
-            else {
+            else if (journal === 'pending') {
               const publication = rejections.publication(
                 rejected,
                 rejections.reject([], denied),
@@ -1366,7 +1374,7 @@ for (const journal of ['legacy', 'pending'] as const)
                 readRecord
               )
               writeJson(pending, { ...publication.history, marker: publication.marker })
-            }
+            } else unpublishedRejections.add(rejected, denied, () => journal === 'memory')
             return () => {}
           },
         })
@@ -1379,6 +1387,8 @@ for (const journal of ['legacy', 'pending'] as const)
             'updateCandidateEligible',
             'revokeMacCandidate',
             'discardRejectedUpdate',
+            'readAdmissionRejections',
+            'writeRejectedUpdates',
             'persistRejectedUpdate',
             'publishUnrecordedRejections',
           ]),
@@ -1389,8 +1399,9 @@ for (const journal of ['legacy', 'pending'] as const)
         assert.equal(current.events.includes('ready'), withdrawn === 'other')
         if (withdrawn === 'candidate') {
           assert.equal(result.errorFallback, 'activation_candidate_changed')
-          assert.equal(existsSync(history), false)
+          assert.equal(existsSync(history), journal === 'memory')
           assert.equal(existsSync(pending), journal === 'pending')
+          assert.equal(unpublishedRejections.has(rejected, denied), false)
         }
       }
     )
@@ -1411,6 +1422,20 @@ test('a changed preview grant retains its policy conflict during primary prepara
   runInNewContext(updaterFunctions(['revokeMacCandidate']), current.environment)
   const result = await current.prepare()
   assert.equal(result.errorFallback, 'activation_candidate_changed')
+  assert.equal(current.events.includes('ready'), false)
+})
+
+test('a primary preparation excluded by scope does not record an artifact refusal', async () => {
+  const current = fixture()
+  Object.assign(current.environment, {
+    previewCandidateAllowed: () => false,
+    discardRejectedUpdate: (_meta: unknown, _log: unknown, error: ActivationCandidateChanged) => {
+      assert.equal(error.evidence?.policyChanged, true)
+      assert.equal(error.evidence?.recorded, undefined)
+    },
+  })
+  runInNewContext(updaterFunctions(['revokeMacCandidate']), current.environment)
+  assert.equal((await current.prepare()).errorFallback, 'activation_candidate_changed')
   assert.equal(current.events.includes('ready'), false)
 })
 

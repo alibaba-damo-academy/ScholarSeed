@@ -146,12 +146,11 @@ static inline dispatch_block_t SSWitnessServe(NSString *directory, NSDictionary 
     }
     dispatch_queue_t queue = dispatch_queue_create("org.scholarseed.shipit.readiness", DISPATCH_QUEUE_SERIAL);
     dispatch_source_t server = nil;
-    if (!fchmodat(owner, name.UTF8String, 0622, AT_SYMLINK_NOFOLLOW) && !listen(fd, SSWitnessBacklog))
+    if (!fchmodat(owner, name.UTF8String, 0622, AT_SYMLINK_NOFOLLOW) && !listen(fd, SSWitnessBacklog) && !flock(owner, LOCK_UN))
         server = dispatch_source_create(DISPATCH_SOURCE_TYPE_READ, fd, 0, queue);
     if (!server) {
         int code = errno ?: EIO; unlinkat(owner, name.UTF8String, 0); close(owner); close(fd); SSObservationFail(error, code); return nil;
     }
-    flock(owner, LOCK_UN);
     __block BOOL active = YES;
     dispatch_source_set_event_handler(server, ^{
         int client = accept(fd, NULL, NULL);

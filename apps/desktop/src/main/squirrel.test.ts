@@ -2001,6 +2001,25 @@ test(
   }
 )
 
+test('an unknown native outcome after admission cannot roll back or quit on the handoff', async (t) => {
+  const { archive, record } = await fixture(t)
+  const updater = new Updater()
+  updater.check = () => updater.emit('update-downloaded')
+  const owner = new InstallationFixture(updater, record, () => {})
+  await owner.prepare(archive, identity, async () => validGrant)
+  updater.grant.commit = (_binding, admit) => {
+    admit()
+    assert.equal(readSquirrelHandoff(record)?.state, 'installing')
+    throw new Error('native publication outcome is unknown')
+  }
+  assert.throws(() => owner.quitAndInstall(validGrant), /publication outcome is unknown/)
+  assert.equal(updater.quits, 0)
+  assert.equal(readSquirrelHandoff(record)?.state, 'installing')
+  assert.equal(owner.ready, false)
+  assert.equal(owner.installationRequested, false)
+  assert.throws(() => owner.quitAndInstall(validGrant), /not ready/)
+})
+
 test('native quit failure after a possible grant stays unresolved and cannot regain restart authority', async (t) => {
   const { archive, record } = await fixture(t)
   const updater = new Updater()

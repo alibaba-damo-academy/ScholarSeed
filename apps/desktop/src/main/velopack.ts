@@ -209,7 +209,7 @@ export async function downloadVelopackAsset(
         signal.throwIfAborted()
         receivedBytes += chunk.length
         if (receivedBytes > asset.Size)
-          throw new PackageValidationError('Velopack asset exceeds signed size')
+          throw new PackageValidationError('asset exceeds signed size')
         stage = 'file-write'
         let offset = 0
         while (offset < chunk.length) {

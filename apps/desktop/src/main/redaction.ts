@@ -22,13 +22,21 @@ export function redactDiagnosticError(error: unknown): unknown {
     if (typeof error !== 'object' || error === null) return text(error)
     const value = error as Record<string, unknown>
     const result: Record<string, unknown> = {}
-    for (const key of ['name', 'code', 'systemCode', 'path', 'message', 'detail']) {
+    for (const key of [
+      'name',
+      'code',
+      'systemCode',
+      'identitySystemCode',
+      'path',
+      'message',
+      'detail',
+    ]) {
       const field = value[key]
-      if (typeof field === 'string') result[key] = text(field)
+      if (key === 'identitySystemCode') {
+        if (Number.isSafeInteger(field)) result[key] = field
+      } else if (typeof field === 'string') result[key] = text(field)
       else if (typeof field === 'number' && Number.isFinite(field)) result[key] = field
     }
-    if (Number.isSafeInteger(value.identitySystemCode))
-      result.identitySystemCode = value.identitySystemCode
     // Preserve inner native failures before spending the remaining budget on stacks.
     if (depth < DIAGNOSTIC_CAUSE_DEPTH) {
       if (value.cause !== undefined) result.cause = capture(value.cause, depth + 1)

@@ -1700,7 +1700,13 @@ async function changePreviewPolicy(
         if (revision !== updater.refreshPreviewPolicyRevision(pushLog))
           throw new Error('Preview selection changed')
       } catch (error) {
-        updater.writePreviewUpdatePolicy({ cancel: true }, pushLog, revision)
+        try {
+          updater.writePreviewUpdatePolicy({ cancel: true }, pushLog, revision)
+        } catch (rollbackError) {
+          pushLog(
+            `[update] preview selection rollback failed: ${JSON.stringify(redactDiagnosticError(rollbackError))}\n`
+          )
+        }
         throw error
       }
     }
@@ -1760,6 +1766,7 @@ async function reconcileUpdateConflict(recovery: UpdateConflictRecovery): Promis
       errorFallback: 'activation_pending',
     })
     await updatePreparation.reset()
+    await windowsPrepared?.update.close()
     windowsPrepared = null
     latestUpdateCandidate = null
     lastPreparationDeferral = null
@@ -2232,7 +2239,11 @@ async function installWindowsPreparedUpdate(): Promise<StartUpdateResult> {
       if (!recoveryFailed) {
         if (preferencesRequested) preferenceQuiescence.resume()
         updatePreparation.release()
-        if (candidateChanged) await recoverUpdateConflict()
+        if (candidateChanged) {
+          // The installation failure already confirmed that its coordinator closed.
+          if (windowsPrepared === receipt) windowsPrepared = null
+          await recoverUpdateConflict()
+        }
       }
       publishUpdateSnapshot(currentUpdateSnapshot())
     }
@@ -2722,13 +2733,10 @@ const updatePreparation = new UpdatePreparation(
         failureStage === 'full-download-digest' ||
         failureStage === 'package-verification' ||
         failureStage === 'runtime-manifest'
+      const diagnosticStage =
+        failureStage === 'full-download-digest' ? 'package-verification' : failureStage
       record('finish', isCurrent() ? 'failed' : 'interrupted', {
-        stage:
-          failureStage === 'full-download-digest'
-            ? 'package-verification'
-            : windows
-              ? failureStage
-              : undefined,
+        stage: windows ? diagnosticStage : undefined,
         diagnostic: redactDiagnosticError(error),
       })
       if (isCurrent()) {
@@ -5708,30 +5716,31 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
       const result = await updateChecks.run()
       return publishUpdateCheckResult(result)
     } catch (error) {
+      const current = currentUpdateSnapshot()
       if (
         previewPolicyChanging ||
         updateInstallAbort ||
         updateRestartRequested ||
-        currentUpdateSnapshot().errorOrigin === 'install' ||
-        updateHandoffBlocked(currentUpdateSnapshot().errorFallback)
+        current.errorOrigin === 'install' ||
+        updateHandoffBlocked(current.errorFallback)
       )
-        return currentUpdateSnapshot()
+        return current
+      const candidateChanged = error instanceof updater.ActivationCandidateChanged
       if (
         checkRevision !== updateChecks.currentRevision ||
         (policyRevision !== undefined && policyRevision !== updater.previewPolicyRevision()) ||
-        (error instanceof updater.ActivationCandidateChanged && error.evidence?.policyChanged)
+        (candidateChanged && error.evidence?.policyChanged)
       ) {
-        if (checking && currentUpdateSnapshot() === checking)
+        if (checking && current === checking)
           return publishUpdateSnapshot({ phase: 'idle', currentVersion: app.getVersion() })
-        return currentUpdateSnapshot()
+        return current
       }
-      const current = currentUpdateSnapshot()
       if (
         process.platform === WINDOWS_PLATFORM &&
         !windowsPrepared &&
         current.phase === 'failed' &&
         current.candidate &&
-        ((error instanceof updater.ActivationCandidateChanged &&
+        ((candidateChanged &&
           current.errorOrigin === 'download' &&
           updatePreparation.isRetryableDownload(current.candidate)) ||
           updatePreparation.isInvalidPackage(current.candidate))
@@ -5742,11 +5751,8 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
         phase: current.candidate ? current.phase : 'failed',
         currentVersion: app.getVersion(),
         checkedAt: Date.now(),
-        error: error instanceof updater.ActivationCandidateChanged ? undefined : String(error),
-        errorFallback:
-          error instanceof updater.ActivationCandidateChanged
-            ? 'activation_candidate_changed'
-            : undefined,
+        error: candidateChanged ? undefined : String(error),
+        errorFallback: candidateChanged ? 'activation_candidate_changed' : undefined,
         errorOrigin: 'check',
       })
     }

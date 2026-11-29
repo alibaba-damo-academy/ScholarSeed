@@ -71,7 +71,7 @@ Object.assign(window, {
       publish({ ...snapshot, phase: 'downloading', percent: 40, errorFallback: undefined })
       return { ok: true }
     },
-    installUpdate: async (confirmation: UpdateInstallConfirmation) => {
+    installUpdate: async (confirmation: UpdateInstallConfirmation): Promise<StartUpdateResult> => {
       if (
         !sameUpdateArtifactIdentity(confirmation, snapshot.candidate) &&
         !(
@@ -79,7 +79,7 @@ Object.assign(window, {
           sameUpdateArtifactIdentity(confirmation, snapshot.readyOrigin)
         )
       )
-        throw new Error('Install confirmation does not match the prepared artifact')
+        return { ok: false, error: 'no staged update to install' }
       const { id } = confirmation
       recordAction(`install:${id}`)
       publish({ ...snapshot, phase: 'installing', errorFallback: undefined })

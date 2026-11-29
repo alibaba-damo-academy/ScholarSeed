@@ -4,7 +4,7 @@ const path = require('node:path')
 const { createHash } = require('node:crypto')
 const { spawnSync } = require('node:child_process')
 const { sha256 } = require('../shared/digest.cjs')
-const { SQUIRREL_OVERLAYS, SQUIRREL_PATCH_ORDER, SQUIRREL_RECEIPT_SCHEMA } = require('../../native/shipit/overlays.cjs')
+const { SQUIRREL_OVERLAYS, SQUIRREL_PATCH_ORDER, SQUIRREL_RECEIPT_SCHEMA, stageNativeOverlays } = require('../../native/shipit/overlays.cjs')
 const { fingerprint } = require('../../native/shipit/fingerprint.cjs')
 const { command, validateTarget, copyHeaders, fetchSource } = require('./shipit.cjs')
 
@@ -84,18 +84,10 @@ async function buildSquirrel({ directory, electronDist, arch, sourceCache }) {
   const headers = path.join(directory, 'headers')
   copyHeaders(path.join(dependencies.reactive, 'ReactiveObjC'), path.join(headers, 'ReactiveObjC'))
   copyHeaders(path.join(dependencies.mantle, 'Mantle'), path.join(headers, 'Mantle'))
-  const patch = path.join(directory, 'handoff.patch')
-  const header = path.join(directory, 'handoff.h')
-  fs.copyFileSync(path.join(OWNER, 'handoff.patch'), patch)
-  fs.copyFileSync(path.join(OWNER, 'handoff.h'), header)
-  const overlays = {}
-  for (const name of SQUIRREL_OVERLAYS) {
-    const filename = path.join(directory, name)
-    fs.copyFileSync(path.join(OWNER, name), filename)
-    overlays[name] = await sha256(filename)
-  }
-  for (const name of SQUIRREL_PATCH_ORDER)
-    command('/usr/bin/patch', ['--batch', '--fuzz=0', '-p1', '-i', path.join(directory, name)], directory, dependencies.squirrel)
+  const { patchSha256, headerSha256, overlays, patchOrder } = await stageNativeOverlays(
+    directory, dependencies.squirrel, command,
+    { binary: 'Squirrel', overlays: SQUIRREL_OVERLAYS, patchOrder: SQUIRREL_PATCH_ORDER, header: 'handoff.h' }
+  )
   const executable = path.join(directory, 'Squirrel.dylib')
   const common = [
     'clang', '-arch', ARCHITECTURES[arch], `-mmacosx-version-min=${MINIMUM_MACOS_VERSION}`,
@@ -158,8 +150,7 @@ async function buildSquirrel({ directory, electronDist, arch, sourceCache }) {
       name, commit, sha256: createHash('sha256').update(JSON.stringify(files)).digest('hex'),
     })),
     sourceManifestSha256: createHash('sha256').update(manifestBytes).digest('hex'),
-    patchSha256: await sha256(patch), headerSha256: await sha256(header), licenses,
-    overlays, patchOrder: SQUIRREL_PATCH_ORDER,
+    patchSha256, headerSha256, licenses, overlays, patchOrder,
     compiler: command('/usr/bin/xcrun', ['clang', '--version'], directory),
     sdk: command('/usr/bin/xcrun', ['--show-sdk-version'], directory), abi,
   }

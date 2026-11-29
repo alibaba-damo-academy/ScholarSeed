@@ -118,8 +118,22 @@ test('receipt inputs retain the validated snapshot and require an identified hel
   assert.equal(receipt.squirrel.overlays['interaction.patch'], hash('interaction.patch'))
   for (const inputs of [SHIPIT_OVERLAYS, SHIPIT_PATCH_ORDER, SQUIRREL_OVERLAYS, SQUIRREL_PATCH_ORDER])
     assert.ok(Object.isFrozen(inputs))
-  for (const helper of [null, { schema: 1 }, { schema: 1, overlays: null }])
+  for (const helper of [null, { schema: 1 }, ...[null, [], 'bad', 42].map(overlays => ({ schema: 1, overlays }))])
     assert.throws(() => validateSquirrelInputs(frozen.squirrel, helper, true), /frozen ShipIt evidence/)
+})
+
+test('malformed overlay evidence identifies the affected binary', async t => {
+  const { frozen } = await fixture(t)
+  for (const [key, binary] of [['shipit', 'ShipIt'], ['squirrel', 'Squirrel']]) {
+    const original = frozen[key]
+    for (const overlays of [undefined, [], 'bad', 42]) {
+      frozen[key] = { ...original, overlays }
+      assert.throws(() => metadata(frozen), new RegExp(`frozen ${binary} overlays`))
+    }
+    frozen[key] = original
+  }
+  frozen.shipit = { ...frozen.shipit, schema: 1, overlays: true }
+  assert.throws(() => metadata(frozen, { allowLegacy: true }), /frozen ShipIt overlays/)
 })
 
 const successor = ['successor.h', 'successor.m', 'successor.patch']
