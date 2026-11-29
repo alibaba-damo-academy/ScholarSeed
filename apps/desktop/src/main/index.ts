@@ -1352,22 +1352,40 @@ const updateChecks = new UpdateChecks(async (isActive) => {
         isActive() &&
         (revision === undefined || updater.refreshPreviewPolicyRevision(pushLog) === revision)
       if (windowsPrepared || refused) await reconcileWindowsPreparation(null, current)
-      if (refused) {
+      if (refused && !updatePreparation.running && !installationBlocksUpdateCheck()) {
         const snapshot = currentUpdateSnapshot()
         const queued = updatePreparation.latest
-        // A refused listing can leave a separate offer eligible for the normal background scheduler.
         if (
-          !windowsPrepared &&
-          !updatePreparation.running &&
           queued &&
           snapshot.candidate &&
-          samePreviewArtifact(queued, snapshot.candidate) &&
-          ((!updatePreparation.candidate && snapshot.phase === 'available') ||
-            (snapshot.phase === 'failed' && updatePreparation.isRetryableDownload(queued))) &&
-          updater.updateCandidateEligible(queued, pushLog, 'observe') &&
-          current()
-        )
-          return { has_update: true, latest: queued, previewRevision: revision }
+          !previewPolicyChanging &&
+          snapshot.errorOrigin !== 'install' &&
+          !updateHandoffBlocked(snapshot.errorFallback)
+        ) {
+          const owner = windowsPrepared?.candidate
+          const matchesOffer = samePreviewArtifact(queued, snapshot.candidate)
+          const checkpointFailed =
+            snapshot.phase === 'failed' &&
+            snapshot.errorOrigin === 'preparation' &&
+            snapshot.errorFallback === 'preparation_failed'
+          const displayedOffer =
+            matchesOffer && (snapshot.phase === 'available' || checkpointFailed)
+          const retainedReady =
+            owner && snapshot.phase === 'ready' && samePreviewArtifact(owner, snapshot.candidate)
+          const canSchedule = owner
+            ? advancesArtifact(owner, queued) && (retainedReady || displayedOffer)
+            : (displayedOffer && !updatePreparation.candidate) ||
+              (matchesOffer &&
+                snapshot.phase === 'failed' &&
+                updatePreparation.isRetryableDownload(queued))
+          // The shared scheduler rechecks the checkpoint before it starts preparing this offer.
+          if (
+            canSchedule &&
+            updater.updateCandidateEligible(queued, pushLog, 'observe') &&
+            current()
+          )
+            return { has_update: true, latest: queued, previewRevision: revision }
+        }
       }
     }
     throw error
