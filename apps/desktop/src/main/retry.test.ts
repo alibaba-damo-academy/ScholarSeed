@@ -3225,95 +3225,158 @@ test('automatic Windows preparation starts an eligible successor after the withd
   assert.equal(runtime.windowsPrepared?.candidate.id, newest.id)
 })
 
-test('automatic Windows preparation starts a queued successor while a valid receipt survives repeated refusals', async (t) => {
-  const recovery = await windowsPreviewRecovery(t)
-  const { h, server, higher, newest, runtime, refuse, receipt, attempts } = recovery
-  const backgroundCheck: () => void = runInNewContext('runBackgroundUpdateCheck', runtime)
-  let now = Date.now()
-  runtime.preparationPolicy = { ...runtime.preparationPolicy, coalesceMs: 1000 }
-  const queue = configureWindowsPreparationWorker(
-    recovery,
-    async ({ candidate }) => {
-      attempts.prepared.push(candidate.id)
-      return receipt.update
-    },
-    undefined,
-    () => now
-  )
-  server.latest = higher
-  await h.invoke('check')
-  server.latest = newest
-  await h.invoke('check')
-  server.latest = higher
-  await refuse(higher)
-  runtime.loadRendererPreferences = () => ({ autoDownloadUpdates: true })
-  await h.invoke('check')
-  assert.equal(h.snapshot().phase, 'ready')
-  assert.equal(h.snapshot().latestCandidate?.id, newest.id)
-  assert.equal(runtime.windowsPrepared, receipt)
-  assert.equal(attempts.close, 0)
-  assert.deepEqual(attempts.prepared, [])
-
-  const prepareAt = queue.nextBackgroundAt
-  assert.ok(prepareAt > now)
-  const tick = scheduleWindowsBackground(recovery, backgroundCheck, () => now, prepareAt)
-  const refusals = server.refusals
-  await tick((delay) => {
-    now += delay
-  })
-  await queue.settled()
-  assert.ok(server.refusals > refusals)
-  assert.deepEqual(attempts.prepared, [newest.id])
-  assert.equal(attempts.close, 1)
-  assert.equal(h.snapshot().phase, 'ready')
-  assert.equal(runtime.windowsPrepared?.candidate.id, newest.id)
-})
-
-test('automatic Windows preparation resumes a queued successor after its checkpoint becomes writable', async (t) => {
-  let checkpointUnavailable = false
-  let failedWrites = 0
-  let now = Date.now()
-  const recovery = await failedWindowsDownloadWithSuccessor(
-    t,
-    () => now,
-    () => {
-      if (!checkpointUnavailable) return
-      failedWrites++
-      throw Object.assign(new Error('preparation checkpoint is temporarily unavailable'), {
-        code: 'EIO',
-      })
+for (const receiptState of ['ready', 'temporarily unreadable'] as const) {
+  test(`automatic Windows preparation starts a queued successor while a valid receipt survives repeated refusals: ${receiptState}`, async (t) => {
+    const recovery = await windowsPreviewRecovery(t)
+    const { h, server, owner, higher, newest, runtime, service, refuse, receipt, attempts } =
+      recovery
+    const backgroundCheck: () => void = runInNewContext('runBackgroundUpdateCheck', runtime)
+    const checkpoint = join(runtime.desktopStorage().userData, 'preparation.json')
+    let now = Date.now()
+    let checkpointUnavailable = false
+    let failedWrites = 0
+    let eligibilityUnavailable = false
+    let failedObservations = 0
+    Object.assign(runtime.updater, {
+      readPreparationCheckpoint: () => null,
+      writePreparationCheckpoint: (value: PreparationCheckpoint) => {
+        if (checkpointUnavailable && value.admission?.pending?.candidate.id === newest.id) {
+          failedWrites++
+          if (failedWrites === 1) eligibilityUnavailable = true
+          throw Object.assign(new Error('pending offer checkpoint unavailable'), { code: 'EIO' })
+        }
+        writeJson(checkpoint, value)
+      },
+      updateCandidateEligible: (
+        candidate: LatestVersionMeta,
+        log: () => void,
+        mode?: 'observe'
+      ) => {
+        if (eligibilityUnavailable && mode === 'observe' && samePreviewArtifact(owner, candidate)) {
+          eligibilityUnavailable = false
+          failedObservations++
+          throw Object.assign(new Error('receipt eligibility temporarily unavailable'), {
+            code: 'EIO',
+          })
+        }
+        return service.api.updateCandidateEligible(candidate, log, mode)
+      },
+    })
+    runtime.preparationPolicy = { ...runtime.preparationPolicy, coalesceMs: 1000 }
+    const queue = configureWindowsPreparationWorker(
+      recovery,
+      async ({ candidate }) => {
+        attempts.prepared.push(candidate.id)
+        return receipt.update
+      },
+      runInNewContext(workerSource('updatePreparation', 1), runtime),
+      () => now
+    )
+    server.latest = higher
+    await h.invoke('check')
+    server.latest = newest
+    checkpointUnavailable = receiptState === 'temporarily unreadable'
+    await h.invoke('check')
+    checkpointUnavailable = false
+    if (receiptState === 'temporarily unreadable') {
+      assert.ok(failedWrites > 0)
+      assert.equal(failedObservations, 1)
+      assert.equal(h.snapshot().phase, 'failed')
+      assert.equal(h.snapshot().errorFallback, 'preparation_failed')
+      assert.equal(h.snapshot().candidate?.id, owner.id)
     }
-  )
-  const { h, server, higher, newest, runtime, refuse, queue, downloads, retryAt, backgroundCheck } =
-    recovery
-  server.latest = higher
-  await refuse(higher)
-  runtime.loadRendererPreferences = () => ({ autoDownloadUpdates: true })
-  assert.equal(runtime.windowsPrepared, null)
-  now = retryAt - 1
-  const tick = scheduleWindowsBackground(recovery, backgroundCheck, () => now, retryAt)
-  checkpointUnavailable = true
-  const refusals = server.refusals
-  const advanceClock = (delay: number) => {
-    now += delay
-  }
-  await tick(advanceClock)
-  await queue.settled()
-  assert.ok(failedWrites > 0)
-  assert.equal(server.refusals, refusals + 1)
-  assert.equal(queue.latest?.id, newest.id)
-  assert.deepEqual(downloads, [higher.id])
-  assert.equal(h.snapshot().phase, 'failed')
-  assert.equal(h.snapshot().candidate?.id, newest.id)
+    server.latest = higher
+    await refuse(higher)
+    runtime.loadRendererPreferences = () => ({ autoDownloadUpdates: true })
+    if (receiptState === 'ready') {
+      await h.invoke('check')
+      assert.equal(h.snapshot().phase, 'ready')
+    }
+    assert.equal(h.snapshot().latestCandidate?.id, newest.id)
+    assert.equal(runtime.windowsPrepared, receipt)
+    assert.equal(attempts.close, 0)
+    assert.deepEqual(attempts.prepared, [])
 
-  checkpointUnavailable = false
-  await tick(advanceClock)
-  await queue.settled()
-  assert.ok(server.refusals > refusals + 1)
-  assert.deepEqual(downloads, [higher.id, newest.id])
-  assert.equal(h.snapshot().phase, 'ready')
-  assert.equal(h.snapshot().candidate?.id, newest.id)
-})
+    const prepareAt = queue.nextBackgroundAt
+    assert.ok(prepareAt > now)
+    const tick = scheduleWindowsBackground(recovery, backgroundCheck, () => now, prepareAt)
+    const refusals = server.refusals
+    await tick((delay) => {
+      now += delay
+    })
+    await queue.settled()
+    assert.ok(server.refusals > refusals)
+    assert.deepEqual(attempts.prepared, [newest.id])
+    assert.equal(attempts.close, 1)
+    assert.equal(h.snapshot().phase, 'ready')
+    assert.equal(runtime.windowsPrepared?.candidate.id, newest.id)
+  })
+}
+
+for (const listing of ['repeated refusal', 'offline manual check'] as const) {
+  test(`automatic Windows preparation resumes a queued successor after its checkpoint becomes writable: ${listing}`, async (t) => {
+    let checkpointUnavailable = false
+    let failedWrites = 0
+    let now = Date.now()
+    const recovery = await failedWindowsDownloadWithSuccessor(
+      t,
+      () => now,
+      () => {
+        if (!checkpointUnavailable) return
+        failedWrites++
+        throw Object.assign(new Error('preparation checkpoint is temporarily unavailable'), {
+          code: 'EIO',
+        })
+      }
+    )
+    const {
+      h,
+      server,
+      higher,
+      newest,
+      runtime,
+      refuse,
+      queue,
+      downloads,
+      retryAt,
+      backgroundCheck,
+    } = recovery
+    server.latest = higher
+    await refuse(higher)
+    runtime.loadRendererPreferences = () => ({ autoDownloadUpdates: true })
+    assert.equal(runtime.windowsPrepared, null)
+    now = retryAt - 1
+    const tick = scheduleWindowsBackground(recovery, backgroundCheck, () => now, retryAt)
+    checkpointUnavailable = true
+    const refusals = server.refusals
+    const advanceClock = (delay: number) => {
+      now += delay
+    }
+    await tick(advanceClock)
+    await queue.settled()
+    assert.ok(failedWrites > 0)
+    assert.equal(server.refusals, refusals + 1)
+    assert.equal(queue.latest?.id, newest.id)
+    assert.deepEqual(downloads, [higher.id])
+    assert.equal(h.snapshot().phase, 'failed')
+    assert.equal(h.snapshot().candidate?.id, newest.id)
+
+    checkpointUnavailable = false
+    if (listing === 'offline manual check') {
+      server.offline = true
+      await h.invoke('check')
+      server.offline = false
+      assert.equal(h.snapshot().candidate?.id, newest.id)
+      assert.deepEqual(downloads, [higher.id])
+    }
+    await tick(advanceClock)
+    await queue.settled()
+    assert.ok(server.refusals > refusals + 1)
+    assert.deepEqual(downloads, [higher.id, newest.id])
+    assert.equal(h.snapshot().phase, 'ready')
+    assert.equal(h.snapshot().candidate?.id, newest.id)
+  })
+}
 
 for (const failure of ['digest', 'size'] as const) {
   test(`a release check offers a valid lower Windows build after a confirmed package mismatch: ${failure}`, async (t) => {
