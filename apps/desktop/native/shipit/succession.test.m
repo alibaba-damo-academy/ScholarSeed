@@ -191,7 +191,7 @@ int main(int argc, const char **argv) {
     TrustRefusals();
     PublishedConflict();
     for (NSString *name in @[@"cleanup-history-auto", @"cleanup-history-repair", @"cleanup-awaiting-launch", @"cleanup-pending", @"cleanup-race",
-        @"machine", @"repair-resume", @"source-live", @"candidate-live", @"source-link", @"candidate-link", @"signature", @"target-race", @"journal-race", @"ownership", @"archive-link", @"archive-corrupt", @"save", @"same-binding", @"different-target", @"new-protocol", @"partial-archive"]) {
+        @"machine", @"repair-resume", @"source-live", @"candidate-live", @"source-link", @"candidate-link", @"signature", @"target-race", @"journal-race", @"ownership", @"archive-link", @"archive-corrupt", @"save", @"same-binding", @"different-target", @"new-protocol", @"unversioned-persistent", @"partial-archive"]) {
       NSString *fixture = Directory([Root stringByAppendingPathComponent:name]);
       NSString *store = Directory([fixture stringByAppendingPathComponent:@"preparation"]);
       NSString *cleanup = Directory([fixture stringByAppendingPathComponent:@"cleanup"]);
@@ -218,7 +218,11 @@ int main(int argc, const char **argv) {
       assert(SSPreparationRecordFailure(source, target, binding, ETIMEDOUT, NULL));
       SSPreparationClose();
       NSMutableDictionary *journal = [NSPropertyListSerialization propertyListWithData:Bytes(store) options:NSPropertyListMutableContainers format:NULL error:NULL];
-      if (![name isEqual:@"new-protocol"]) [journal[@"record"] removeObjectForKey:@"terminalVersion"];
+      if (![name isEqual:@"new-protocol"]) {
+        [journal[@"record"] removeObjectForKey:@"terminalVersion"];
+        if ([name isEqual:@"unversioned-persistent"]) journal[@"record"][@"persistent"] = journal[@"record"][@"persistent"] ?: @{};
+        else [journal[@"record"] removeObjectForKey:@"persistent"];
+      }
       if ([name isEqual:@"ownership"]) journal[@"record"][@"ownership"] = @YES;
       Write(store, journal);
       NSString *oldDirectory = candidate.path.stringByDeletingLastPathComponent;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { LatestVersionMeta } from '../updates.ts'
@@ -66,7 +66,10 @@ test('archive limits block the same candidate across backoff and restart but all
   fresh.observe(candidate)
   assert.equal(fresh.background(true), false)
   assert.equal(fresh.request(candidate), false)
+  assert.equal(fresh.resumeSource(candidate, 'background'), false)
+  assert.equal(fresh.resumeSource(candidate, 'manual'), false)
   fresh.observe(newer)
+  assert.deepEqual(fresh.decision(true), { reason: 'eligible', at: now })
   assert.equal(fresh.background(true), true)
   await fresh.settled()
   assert.deepEqual(attempts, [candidate.id, newer.id])
@@ -81,6 +84,209 @@ const TEST_POLICY = {
   retryJitter: 0,
 }
 
+test('retiring a queued successor preserves the prepared checkpoint and a running attempt', async () => {
+  const ready = release('202610140001')
+  const replacement = release('202610140002')
+  const queued = release('202610140003')
+  const gate = deferred()
+  const saved: PreparationCheckpoint[] = []
+  const queue = new UpdatePreparation(
+    async ({ candidate }) => {
+      if (candidate !== queued) return true
+      await gate.promise
+      return false
+    },
+    {
+      load: () => null,
+      save: (value) => saved.push(value),
+      failed: (error) => {
+        throw error
+      },
+    },
+    TEST_POLICY
+  )
+  queue.offer(ready)
+  await queue.settled()
+  const prepared = saved.at(-1)!
+  queue.observe(queued)
+  assert.equal(saved.at(-1)?.admission?.pending?.candidate, queued)
+  assert.equal(queue.discardSuccessor({ ...queued, sha512: 'b'.repeat(128) }, ready), false)
+  assert.equal(queue.discardSuccessor(structuredClone(queued), ready), true)
+  assert.equal(queue.candidate, ready)
+  assert.equal(queue.latest, null)
+  assert.equal(saved.at(-1)?.preparedRelease, ready.id)
+  assert.equal(saved.at(-1)?.generation, prepared.generation)
+  assert.deepEqual(saved.at(-1)?.admission, prepared.admission)
+
+  assert.equal(queue.request(queued), true)
+  assert.equal(queue.discardSuccessor(queued, ready), false)
+  gate.resolve()
+  await queue.settled()
+  assert.equal(queue.discardSuccessor(queued, ready), true)
+  assert.equal(saved.at(-1)?.preparedRelease, null)
+  assert.equal(queue.request(replacement), true)
+  await queue.settled()
+  assert.equal(queue.candidate, replacement)
+})
+
+test('retiring a prepared package preserves the pending offer until it is requested', async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), 'scholarseed-retired-package-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const file = join(directory, 'preparation.json')
+  const readCheckpoint = () => JSON.parse(readFileSync(file, 'utf8')) as PreparationCheckpoint
+  const ready = release('202610140001')
+  const queued = release('202610140002')
+  const attempts: LatestVersionMeta[] = []
+  let now = 1000
+  const queue = new UpdatePreparation(
+    async ({ candidate }) => {
+      attempts.push(candidate)
+      return true
+    },
+    {
+      load: () => (existsSync(file) ? readCheckpoint() : null),
+      save: (value) => writeFileSync(file, JSON.stringify(value)),
+      failed: (error) => assert.fail(String(error)),
+    },
+    TEST_POLICY,
+    () => now
+  )
+  queue.adopt(ready)
+  queue.observe(queued)
+  assert.equal(queue.claim(ready), true)
+  const claimed = readCheckpoint()
+  assert.equal(queue.retirePrepared(queued), false)
+  assert.deepEqual(readCheckpoint(), claimed)
+  queue.release()
+
+  now += TEST_POLICY.coalesceMs
+  assert.equal(queue.retirePrepared({ ...queued, sha512: 'b'.repeat(128) }), false)
+  assert.equal(queue.retirePrepared(structuredClone(queued)), true)
+  const retired = readCheckpoint()
+  assert.deepEqual(retired.desiredRelease, queued)
+  assert.equal(retired.preparedRelease, null)
+  assert.deepEqual(retired.admission?.pending, { candidate: queued, since: 1000 })
+  assert.equal(queue.running, false)
+  assert.deepEqual(attempts, [])
+
+  assert.equal(queue.request(queued), true)
+  assert.equal(queue.retirePrepared(null), false)
+  await queue.settled()
+  assert.deepEqual(attempts, [queued])
+  assert.equal(readCheckpoint().preparedRelease, queued.id)
+})
+
+test('discarding a paused successor clears its saved attempt before restart', async () => {
+  const owner = release('202610140001')
+  const successor = release('202610140002')
+  let saved: PreparationCheckpoint | null = null
+  const persistence = {
+    load: () => saved,
+    save: (value: PreparationCheckpoint) => {
+      saved = value
+    },
+    failed: (error: unknown) => assert.fail(String(error)),
+  }
+  const createQueue = () =>
+    new UpdatePreparation(
+      async () => true,
+      persistence,
+      TEST_POLICY,
+      () => 1000
+    )
+  const queue = createQueue()
+  queue.adopt(owner)
+  await queue.pause()
+  assert.equal(queue.offer(successor), true)
+  assert.equal(queue.running, false)
+  assert.equal(persistence.load()?.admission?.inFlight?.candidateId, successor.id)
+  assert.equal(queue.discardSuccessor(successor, owner), true)
+  assert.equal(queue.latest, null)
+  assert.equal(persistence.load()?.admission?.inFlight, null)
+  const reopened = createQueue()
+  reopened.observe(owner)
+  assert.deepEqual(reopened.decision(true), { reason: 'eligible', at: 1000 })
+})
+
+for (const state of ['prepared', 'paused attempt'] as const) {
+  test(`retirement without a successor durably clears ${state} state`, async () => {
+    const owner = release('202610140001')
+    const replacement = release('202610140002')
+    let saved: PreparationCheckpoint | null = null
+    let writable = true
+    const persistence = {
+      load: () => saved,
+      save: (value: PreparationCheckpoint) => {
+        if (!writable) throw new Error('checkpoint unavailable')
+        saved = value
+      },
+      failed: (error: unknown) => assert.match(String(error), /checkpoint unavailable/),
+    }
+    const createQueue = () =>
+      new UpdatePreparation(
+        async () => true,
+        persistence,
+        TEST_POLICY,
+        () => 1000
+      )
+    const queue = createQueue()
+    if (state === 'prepared') {
+      queue.adopt(owner)
+      assert.equal(persistence.load()?.preparedRelease, owner.id)
+    } else {
+      await queue.pause()
+      assert.equal(queue.offer(owner), true)
+      assert.equal(persistence.load()?.admission?.inFlight?.candidateId, owner.id)
+    }
+    writable = false
+    assert.equal(queue.retirePrepared(null), false)
+    assert.equal(queue.candidate, owner)
+    writable = true
+    assert.equal(queue.retirePrepared(null), true)
+    assert.equal(queue.candidate, null)
+    assert.equal(persistence.load()?.preparedRelease, null)
+    assert.equal(persistence.load()?.admission?.inFlight, null)
+    const reopened = createQueue()
+    reopened.observe(replacement)
+    assert.deepEqual(reopened.decision(true), { reason: 'eligible', at: 1000 })
+  })
+}
+
+test('a source checkpoint outage defers only that source and leaves download retry budget intact', async () => {
+  const owner = release('202610140001')
+  const successor = release('202610140002')
+  let saved: PreparationCheckpoint | null = null
+  let now = 1000
+  let writable = false
+  const persistence = {
+    load: () => saved,
+    save: (value: PreparationCheckpoint) => {
+      if (!writable && value.admission?.inFlight?.candidateId === owner.id)
+        throw new Error('checkpoint unavailable')
+      saved = value
+    },
+    failed: (error: unknown) => assert.match(String(error), /checkpoint unavailable/),
+  }
+  const queue = new UpdatePreparation(
+    async () => false,
+    persistence,
+    TEST_POLICY,
+    () => now
+  )
+  queue.observe(successor)
+  assert.equal(queue.resumeSource(owner, 'background'), false)
+  assert.deepEqual(queue.decision(true, owner), { reason: 'checkpoint-unavailable', at: 1100 })
+  assert.deepEqual(queue.decision(true, successor), { reason: 'eligible', at: 1000 })
+  now = 1100
+  assert.equal(queue.resumeSource(owner, 'background'), false)
+  assert.deepEqual(queue.decision(true, owner), { reason: 'checkpoint-unavailable', at: 1300 })
+  writable = true
+  now = 1300
+  assert.equal(queue.resumeSource(owner, 'background'), true)
+  await queue.settled()
+  assert.deepEqual(persistence.load()?.admission?.retry, { failures: 1, at: 1400 })
+})
+
 test('a same-build ZIP replaces the queued DMG for both manual and scheduled retry', async () => {
   const dmg = release('202611240001')
   const zip: LatestVersionMeta = {
@@ -89,7 +295,7 @@ test('a same-build ZIP replaces the queued DMG for both manual and scheduled ret
     file_size: 2,
     sha512: 'b'.repeat(128),
   }
-  for (const origin of ['manual', 'background'] as const) {
+  for (const requested of [dmg, zip, null]) {
     let now = 1000
     const attempts: LatestVersionMeta[] = []
     const queue = new UpdatePreparation(
@@ -105,7 +311,7 @@ test('a same-build ZIP replaces the queued DMG for both manual and scheduled ret
     await queue.settled()
     queue.observe(zip)
     now += TEST_POLICY.retryMaxMs
-    assert.equal(origin === 'manual' ? queue.request(zip) : queue.background(true), true)
+    assert.equal(requested ? queue.request(requested) : queue.background(true), true)
     await queue.settled()
     assert.deepEqual(queue.latest, zip)
     assert.deepEqual(attempts, [dmg, zip])

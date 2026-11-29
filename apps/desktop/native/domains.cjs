@@ -3,6 +3,12 @@
 const path = require('node:path')
 const { bindRegistry } = require('./registry.cjs')
 const barriers = require('./barriers.cjs')
+const SERIALIZED_WRITE = 'serialized-write'
+const DOMAIN_LOCKS = new Map([
+  [false, { root: 'shared', ancestor: 'intent' }],
+  [SERIALIZED_WRITE, { root: 'maintainIntent', ancestor: 'intent' }],
+  [true, { root: 'exclusive', ancestor: 'maintainIntent' }],
+])
 const MODES = Object.freeze({
   intent: { a: false },
   shared: { a: false, b: false },
@@ -145,9 +151,11 @@ function checkFamilies(native, coordinator, location, plan, owned = {}) {
 
 /**
  * Open existing, native-validated roots and close admission over their complete
- * ancestry. Writer: S on roots, IS on ancestors. Maintenance: X on roots, IX on
- * ancestors. Two slots implement a conservative compatibility matrix: IX/IX is
- * serialized, while unrelated writers remain compatible with maintenance.
+ * ancestry. Ordinary writers take S on roots and IS on ancestors. Serialized
+ * writers take IX on roots and IS on ancestors, with ordinary writer rights.
+ * Maintenance takes X on roots and IX on ancestors. The two slots deliberately
+ * make IX conflict with both S and IX. A serialized writer excludes all other
+ * writers on the same root, while unrelated writers can proceed during maintenance.
  *
  * Call occupy(), check actual data compatibility while admission is still held,
  * then admit() for a writer. Maintenance keeps admission until close(), including
@@ -156,9 +164,11 @@ function checkFamilies(native, coordinator, location, plan, owned = {}) {
  * locks until process exit. The admission-a anchor is permanent; idle sibling
  * slots may be reclaimed only under the native reclamation protocol.
  */
-function beginDomains(native, coordinatorPath, roots, maintenance = false, roles = {}) {
-  if (!Array.isArray(roots) || !roots.length || typeof maintenance !== 'boolean')
-    throw new TypeError('domains require nonempty roots and an explicit maintenance mode')
+function beginDomains(native, coordinatorPath, roots, mode = false, roles = {}) {
+  const maintenance = mode === true
+  const locks = DOMAIN_LOCKS.get(mode)
+  if (!Array.isArray(roots) || !roots.length || !locks)
+    throw new TypeError('domains require nonempty roots and a supported access mode')
   if (!roles || typeof roles !== 'object' || Array.isArray(roles) || Object.keys(roles).some(root => !roots.includes(root)))
     throw new TypeError('directory roles require selected roots')
   const pins = []
@@ -203,16 +213,7 @@ function beginDomains(native, coordinatorPath, roots, maintenance = false, roles
     }
     const plan = [...new Set([...ancestors, ...selected])]
       .sort()
-      .map((identity) => [
-        identity,
-        selected.has(identity)
-          ? maintenance
-            ? 'exclusive'
-            : 'shared'
-          : maintenance
-            ? 'maintainIntent'
-            : 'intent',
-      ])
+      .map((identity) => [identity, selected.has(identity) ? locks.root : locks.ancestor])
     admission = acquire(native, coordinator, plan, 'admission')
     revalidate(native, bindings)
     const failedOccupancy = (error) => {
@@ -637,4 +638,4 @@ function ensureDirectories(native, coordinatorPath, roots, roles = {}) {
   }
 }
 
-module.exports = { beginDomains, createDirectory, ensureDirectories }
+module.exports = { SERIALIZED_WRITE, beginDomains, createDirectory, ensureDirectories }

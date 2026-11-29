@@ -2,8 +2,8 @@ diff --git a/Squirrel/SQRLUpdater.m b/Squirrel/SQRLUpdater.m
 --- a/Squirrel/SQRLUpdater.m
 +++ b/Squirrel/SQRLUpdater.m
 @@ -28,0 +29,2 @@
-+static NSString * const SSUpdateInteractionHeader = @"X-ScholarSeed-Update-Interaction";
-+static NSString * const SSUpdateInteractionAllowed = @"1";
++#import "successor.h"
++
 @@ -60,0 +63 @@
 +- (RACSignal *)launchShipItWithRequiredPrivilege:(BOOL)privileged;
 @@ -359 +362 @@

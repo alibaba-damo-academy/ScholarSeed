@@ -9,6 +9,9 @@ BOOL SSCleanupOpenMaintenanceDirectory(NSString *directory, NSError **error);
 NSDictionary *SSCleanupReadOnlySnapshot(NSError **error);
 NSDictionary *SSCleanupMaintenanceSnapshot(NSError **error);
 NSDictionary *SSCleanupIdleMaintenanceSnapshot(NSError **error);
+// idle is a required output and is NO on failure. A successful snapshot may
+// permit preparation while deferred deletion from a confirmed launch remains.
+BOOL SSCleanupAllowsPreparation(BOOL *idle);
 BOOL SSCleanupCommit(NSURL *source, NSURL *stage, NSURL *previous, NSURL *target, NSURL *originalTarget, NSError **error);
 BOOL SSCleanupKnowsRollback(NSURL *previous, NSURL *target);
 BOOL SSCleanupReconcilesRollback(NSURL *previous, NSURL *target);

@@ -33,6 +33,8 @@ struct directory_records {
 struct directory_error {
   const char *code;
   uint32_t system;
+  /* Original identity errno when system reports a subsequent volume probe failure. */
+  uint32_t identity_system;
   /* Raw NTSTATUS before Win32 mapping; 0 when unavailable. Several NTSTATUS values
      collapse to one Win32 code, so occupancy and permission loss stay separable. */
   int32_t native_status;

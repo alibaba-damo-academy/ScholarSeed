@@ -1,3 +1,5 @@
+import * as rejections from './rejections.ts'
+import { preparedFixturePath } from '../test-helpers/squirrel.ts'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
@@ -11,6 +13,7 @@ import {
   realpathSync,
   renameSync,
   rmSync,
+  statSync,
   statfsSync,
   writeFileSync,
 } from 'node:fs'
@@ -19,15 +22,21 @@ import { constants as osConstants, tmpdir, userInfo } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
+import { isDeepStrictEqual } from 'node:util'
 import { pathToFileURL } from 'node:url'
 import ts from 'typescript'
 import { assertUpdateSpace } from './download.ts'
 import { InstallationProgress } from './installation.ts'
+import { readRecord, writeJson } from './journal.ts'
+import { decideUpdateRecovery } from './recovery.ts'
 import { ActivationCandidateChanged } from './update-authorization.ts'
 import { retryUpdate } from './retry.ts'
 import { repairNativePaths } from './repair.ts'
 import {
   SquirrelInstallation,
+  capturePreparedDirectory,
+  SquirrelPreparationChanged,
+  SquirrelPreparationProbeRetry,
   SquirrelHandoffConflict,
   SquirrelSourceVerificationRetry,
   squirrelRecordWriter,
@@ -86,9 +95,14 @@ const updaterCode = functions('./updater.ts', [
   'packageDownloadUrl',
   'confirmOrphanedRelease',
   'macStartupAdmission',
+  'forgetMacCancellation',
   'readAdmittedMacHandoff',
   'completeMacStartupAdmission',
   'initialUpdateSnapshot',
+  'readStagedRecord',
+  'readRejectedUpdate',
+  'withRejectedRecordLock',
+  'isUpdateRejected',
   'abandonMacPreparation',
   'qualifyMacRetry',
   'revalidateMacArchive',
@@ -96,9 +110,13 @@ const updaterCode = functions('./updater.ts', [
   'prepareMacUpdate',
   'macHandoffCommitted',
   'macPreparationRecoveryPending',
+  'macSourceVerificationPending',
+  'observeMacSourceVerification',
   'recoverMacPreparation',
   'inspectMacPreparationHandoff',
   'macHandoffReplacement',
+  'sameDirectoryAcrossMounts',
+  'mutateMacRecord',
   'previewUpdatesEnabled',
 ])
 const bootstrapCode = functions('./index.ts', ['currentUpdateSnapshot', 'bootstrap'])
@@ -151,6 +169,7 @@ const healthCode = ts.transpileModule(
 async function records(context: test.TestContext) {
   const home = realpathSync(await mkdtemp(join(tmpdir(), 'mac-startup-')))
   context.after(() => rm(home, { recursive: true, force: true }))
+  await mkdir(join(home, 'Contents'))
   const path = join(home, 'squirrel.json')
   const archive = join(home, 'application.zip')
   const bytes = Buffer.from('verified archive fixture')
@@ -162,7 +181,6 @@ async function records(context: test.TestContext) {
       requested = readFileSync(path, 'utf8')
       native.emit('update-downloaded')
     },
-    quitAndInstall: () => undefined,
   })
   const installation = new SquirrelInstallation(
     native,
@@ -175,9 +193,11 @@ async function records(context: test.TestContext) {
         parent: { dev: 1, ino: 2, uid: 501 },
         item: { dev: 1, ino: 3, uid: 501 },
       }
+      const prepared = capturePreparedDirectory(preparedFixturePath(home))
       return {
         source: capture,
-        target: { ...capture, path: join(home, 'target.app') },
+        target: { ...capture, path: `${prepared.path}/target.app` },
+        prepared,
         binding: handoff.binding,
       }
     }
@@ -218,6 +238,7 @@ function harness(home: string, recordPath: string, channel: string, platform = '
     getPath: () => home,
     on: () => undefined,
     exit: () => actions.push('exit'),
+    quit: () => actions.push('quit'),
     whenReady: async () => undefined,
     setAsDefaultProtocolClient: () => true,
     isDefaultProtocolClient: () => true,
@@ -258,13 +279,17 @@ function harness(home: string, recordPath: string, channel: string, platform = '
     MACOS_PLATFORM: 'darwin',
     app,
     readSquirrelHandoff,
+    SquirrelPreparationChanged,
+    SquirrelPreparationProbeRetry,
     SquirrelHandoffConflict,
     activeMacFailure: undefined,
     decodeSquirrelHandoff,
     captureRecord,
     sameRecord,
     sameSquirrelBinding,
-    logUpdateLine: () => undefined,
+    retainedMacCancellation: undefined,
+    isDeepStrictEqual,
+    logUpdateLine: (log: (line: string) => void, line: string) => log(line),
     TERMINAL_RECORD_LIMITS,
     realpathSync: (path: string) => path,
     squirrelHandoffPath: () => recordPath,
@@ -292,6 +317,21 @@ function harness(home: string, recordPath: string, channel: string, platform = '
     isPreviewUpdateChannel,
     squirrel: null as { committed: boolean } | null,
     readReadyState: () => null,
+    decideUpdateRecovery,
+    rejections,
+    unpublishedRejections: new rejections.UnpublishedRejections(),
+    previewCandidateAllowed: () => true,
+    readRecord,
+    writeJson,
+    REJECTED_STATE_LOCK: 'rejected.lock',
+    rejectedUpdatePath: () => join(home, 'rejected.json'),
+    MACOS_UPDATE_ZIP,
+    readFileSync,
+    existsSync,
+    statSync,
+    selectedReadyAlternate: () => false,
+    readyStatePath: () => join(home, 'ready.json'),
+    stagedInstallerPath: () => join(home, 'application.zip'),
     logUpdateEvent: () => undefined,
     desktopDirectoryMaintenance: (directory: string) => {
       assert.equal(directory, dirname(recordPath))
@@ -320,6 +360,7 @@ function harness(home: string, recordPath: string, channel: string, platform = '
     exports: {} as { bootstrap: () => Promise<void>; health: (event: unknown) => Promise<boolean> },
     app,
     process: { platform, env: {} },
+    attachedServeUrl: '',
     WINDOWS_PLATFORM: 'win32',
     updater: {
       ...exports,
@@ -482,6 +523,170 @@ async function restoredRecord(home: string, bytes: string) {
   }
 }
 
+for (const [remounted, delayed] of [
+  [false, false],
+  [false, true],
+  [true, false],
+]) {
+  test(
+    `an interrupted install claim recovers a missing private copy, remounted=${remounted}, delayed=${delayed}`,
+    { skip: MACOS_CONTEXT_FIXTURE_SKIP },
+    async (context) => {
+      const { home, path, states } = await records(context)
+      const { handoff, state, acknowledgement } = await restoredRecord(home, states.downloaded)
+      const { source, target } = handoff.nativeRequest
+      const contents = join(source.path, 'Contents')
+      mkdirSync(join(contents, 'Resources'), { recursive: true })
+      writeFileSync(
+        join(contents, 'Resources', 'product.json'),
+        JSON.stringify({ build_number: handoff.buildNumber })
+      )
+      writeFileSync(
+        join(contents, 'Info.plist'),
+        JSON.stringify({ CFBundleShortVersionString: handoff.version })
+      )
+      const candidate = join(home, 'private', 'Candidate.app')
+      mkdirSync(join(candidate, 'Contents'), { recursive: true })
+      const nativeRequest = {
+        ...handoff.nativeRequest,
+        prepared: capturePreparedDirectory(candidate),
+      }
+      rmSync(remounted ? dirname(candidate) : candidate, { recursive: true })
+      if (remounted) {
+        for (const capture of [nativeRequest.source, nativeRequest.target]) {
+          capture.parent.dev++
+          capture.item.dev++
+        }
+      }
+      const publisher = spawn('/usr/bin/true')
+      await once(publisher, 'exit')
+      const claim = JSON.stringify({ ...handoff, nativeRequest, sourcePid: publisher.pid })
+      writeFileSync(path, claim)
+      rmSync(acknowledgement)
+      const granted = readFileSync(state)
+      const ungranted = JSON.stringify({
+        ...JSON.parse(granted.toString()),
+        installationAuthorized: false,
+        launchAfterInstallation: false,
+      })
+      let cancellations = 0
+      let qualified = false
+      let allowQualification = true
+      let delayCancellationInspection = delayed
+      const startup = harness(home, path, 'release')
+      const services = {
+        inspectFinishedSquirrelRequest: (
+          ...args: Parameters<typeof inspectFinishedSquirrelRequest>
+        ) => {
+          if (args[4] === 'cancellation' && delayCancellationInspection) {
+            delayCancellationInspection = false
+            return Promise.resolve(null)
+          }
+          return inspectFinishedSquirrelRequest(...args)
+        },
+        repairNativePaths,
+        abandonedSquirrelRequest,
+        squirrelNativeRequestAbsent,
+        squirrelRecordWriter,
+        SQUIRREL_HANDOFF_LOCK: 'fixture',
+        desktopDirectoryWriter: () => ({
+          withRecordLock: (_name: string, run: () => void) => run(),
+          close: () => {},
+        }),
+        macLaunchObserver: {
+          abandonPreparation: (configuration: string) => {
+            const options = JSON.parse(configuration)
+            assert.deepEqual(options.binding, handoff.binding)
+            assert.equal(options.publisher, publisher.pid)
+            if (!options.allowMissingCandidate || readFileSync(state, 'utf8') !== ungranted)
+              return false
+            cancellations++
+            const receipt = JSON.stringify({
+              schema: 2,
+              binding: handoff.binding,
+              source: capturePreparedDirectory(source.path),
+              target: capturePreparedDirectory(target.path),
+              ready: false,
+              code: osConstants.errno.ECANCELED,
+            })
+            if (existsSync(acknowledgement))
+              return readFileSync(acknowledgement, 'utf8') === receipt
+            writeFileSync(acknowledgement, receipt, { mode: 0o600 })
+            return true
+          },
+          open: () => {
+            if (!allowQualification || !cancellations)
+              throw new Error('Native qualification unavailable')
+            qualified = true
+            return {
+              observe: () =>
+                JSON.stringify({
+                  proof: {
+                    kind: 'terminal-failure-observation',
+                    bundleIdentifier: 'fixture',
+                    state: {
+                      sha256: createHash('sha256').update(readFileSync(state)).digest('hex'),
+                    },
+                  },
+                }),
+              close: () => {
+                qualified = false
+              },
+            }
+          },
+        },
+      }
+      Object.assign(startup.updaterScope, services)
+      assert.equal((await startup.admit()).admission, 'exit')
+      assert.equal(cancellations, 0)
+      assert.equal(existsSync(acknowledgement), false)
+      writeFileSync(state, ungranted)
+      writeFileSync(
+        path,
+        JSON.stringify({ ...handoff, nativeRequest: undefined, sourcePid: publisher.pid })
+      )
+      assert.equal((await startup.admit()).admission, 'exit')
+      assert.equal(cancellations, 0)
+      writeFileSync(path, claim)
+      const decision = await startup.admit()
+      assert.equal(decision.admission, 'failed', String(decision.cause ?? ''))
+      assert.equal(delayCancellationInspection, false)
+      assert.equal(!!decision.reboundPreparation, remounted)
+      assert.equal(cancellations, 1)
+      const observation = await startup.updaterScope.exports.inspectMacPreparationHandoff(
+        () => {},
+        'observe'
+      )
+      assert.ok(observation && typeof observation === 'object')
+      allowQualification = false
+      assert.equal(
+        observation.publish(() => assert.fail('unqualified replacement')),
+        false
+      )
+      allowQualification = true
+      assert.equal(
+        observation.publish(() => assert.equal(qualified, true)),
+        true
+      )
+      assert.equal(qualified, false)
+      assert.equal(cancellations, 1)
+      if (remounted) {
+        const reopened = harness(home, path, 'release')
+        Object.assign(reopened.updaterScope, services)
+        assert.equal(reopened.updaterScope.retainedMacCancellation, undefined)
+        allowQualification = false
+        assert.equal((await reopened.admit()).admission, 'exit')
+        assert.equal(reopened.updaterScope.retainedMacCancellation, undefined)
+        allowQualification = true
+        const replay = await reopened.admit()
+        assert.equal(replay.admission, 'failed')
+        assert.ok(replay.reboundPreparation)
+      }
+      assert.equal(readFileSync(path, 'utf8'), claim)
+    }
+  )
+}
+
 for (const next of [
   'same',
   'newer',
@@ -491,6 +696,7 @@ for (const next of [
   'before-native-grant',
   'abandoned-before-native-grant',
   'abandoned-downloaded',
+  'abandoned-after-device-change',
   'late-native-failure',
 ] as const) {
   test(
@@ -499,14 +705,17 @@ for (const next of [
       skip: MACOS_CONTEXT_FIXTURE_SKIP,
     },
     async (context) => {
-      const { fixture, startup } = await sourceRecovery(context)
+      const source = await sourceRecovery(context)
+      const { fixture } = source
+      let startup = source.startup
       const restored = await restoredRecord(fixture.home, fixture.states.downloaded)
-      const abandonment =
-        next === 'abandoned-before-native-grant' || next === 'abandoned-downloaded'
+      const deviceChanged = next === 'abandoned-after-device-change'
+      const abandonedDownload = next === 'abandoned-downloaded' || deviceChanged
+      const abandonment = next === 'abandoned-before-native-grant' || abandonedDownload
       const failedPreparation =
         next === 'after-preparation-failure' ||
         next === 'without-cached-acknowledgement' ||
-        next === 'abandoned-downloaded' ||
+        abandonedDownload ||
         next === 'late-native-failure'
       if (
         failedPreparation ||
@@ -536,6 +745,35 @@ for (const next of [
             sourcePid: publisher.pid,
           })
         )
+        if (deviceChanged) {
+          const { nativeRequest } = restored.handoff
+          const oldCapture = (capture: typeof nativeRequest.source) => ({
+            ...capture,
+            parent: { ...capture.parent, dev: capture.parent.dev + 2 },
+            item: { ...capture.item, dev: capture.item.dev + 2 },
+          })
+          writeFileSync(
+            fixture.path,
+            JSON.stringify({
+              ...readSquirrelHandoff(fixture.path),
+              nativeRequest: {
+                ...nativeRequest,
+                source: oldCapture(nativeRequest.source),
+                target: oldCapture(nativeRequest.target),
+              },
+            })
+          )
+          const contents = join(nativeRequest.source.path, 'Contents')
+          mkdirSync(join(contents, 'Resources'), { recursive: true })
+          writeFileSync(
+            join(contents, 'Resources', 'product.json'),
+            JSON.stringify({ build_number: restored.handoff.buildNumber })
+          )
+          writeFileSync(
+            join(contents, 'Info.plist'),
+            JSON.stringify({ CFBundleShortVersionString: restored.handoff.version })
+          )
+        }
       } else {
         writeFileSync(fixture.path, JSON.stringify(restored.handoff))
       }
@@ -566,13 +804,18 @@ for (const next of [
         id: next === 'same' ? restored.handoff.candidate : 'newer-candidate',
         version: next === 'same' ? restored.handoff.version : '0.3.3',
         build_number: next === 'same' ? restored.handoff.buildNumber : '202611030003',
+        file_size: archive.size,
+        sha512: archive.sha512,
       }
       let checks = 0
       let installs = 0
       let beforeWrite: (() => void) | undefined
       let published = false
       let abandoned = 0
+      let rebound = 0
+      let legacyCopyIntact = false
       let allowAbandonment = false
+      let allowQualification = true
       let qualified = false
       let interrupted: SquirrelHandoff | undefined
       let interrupt = false
@@ -589,11 +832,8 @@ for (const next of [
           }
           autoUpdater.emit('update-downloaded')
         },
-        quitAndInstall: () => {
-          installs++
-        },
       })
-      const scope = Object.assign(startup.updaterScope, {
+      const services = {
         InstallationProgress,
         ActivationCandidateChanged,
         retryUpdate,
@@ -606,6 +846,15 @@ for (const next of [
         squirrelNativeRequestAbsent,
         repairNativePaths,
         macLaunchObserver: {
+          supportsInstallAdmission: () => true,
+          commitPrimary(binding: string, admit: () => void) {
+            const selected = readSquirrelHandoff(fixture.path)!
+            assert.equal(selected.state, 'downloaded')
+            assert.deepEqual(JSON.parse(binding), selected.binding)
+            admit()
+            assert.equal(readSquirrelHandoff(fixture.path)?.state, 'installing')
+            installs++
+          },
           abandonPreparation: (configuration: string) => {
             if (!allowAbandonment) return false
             assert.equal(abandonment, true)
@@ -613,6 +862,14 @@ for (const next of [
             assert.equal(request.mode, 'abandon')
             assert.equal(request.publisher, readSquirrelHandoff(fixture.path)?.sourcePid)
             assert.deepEqual(request.binding, restored.handoff.binding)
+            const legacyDownload =
+              abandonedDownload && !readSquirrelHandoff(fixture.path)?.nativeRequest
+            if (legacyDownload) {
+              assert.equal(request.allowMissingCandidate, undefined)
+              if (!legacyCopyIntact) return false
+            } else {
+              assert.equal(request.allowMissingCandidate, true)
+            }
             abandoned++
             published = true
             writeFileSync(restored.acknowledgement, cancelledAck, { mode: 0o600 })
@@ -622,7 +879,8 @@ for (const next of [
             const config = JSON.parse(configuration)
             assert.equal(config.mode, 'retry')
             assert.deepEqual(config.binding, restored.handoff.binding)
-            if (!published) throw new Error('Native terminal publication missing')
+            if (!published || !allowQualification)
+              throw new Error('Native terminal publication missing')
             assert.equal(qualified, false)
             qualified = true
             return {
@@ -647,15 +905,28 @@ for (const next of [
         SQUIRREL_HANDOFF_LOCK: 'fixture',
         macPrepared: { receipt: { matches: () => true, revalidate: async () => archive } },
         readReadyState: () => ({ archive, meta }),
+        preparedApplicationDirectory: () => fixture.home,
+        updateCandidateEligible: () => true,
         macArchiveReady: () => true,
         macPreparationReady: squirrelReady,
+        macRestartReadiness: () => (squirrelReady() ? 'ready' : 'invalid'),
         macHandoffReady: squirrelReady,
         bindSquirrelRequest: async (
-          _cache: string,
-          _bundle: string,
-          _app: string,
+          cache: string,
+          bundle: string,
+          application: string,
           entry: SquirrelHandoff
-        ) => ({ ...restored.handoff.nativeRequest, binding: entry.binding }),
+        ) => {
+          if (deviceChanged && entry.state === 'downloaded') {
+            rebound++
+            return bindSquirrelRequest(cache, bundle, application, entry)
+          }
+          return {
+            ...restored.handoff.nativeRequest,
+            binding: entry.binding,
+            prepared: capturePreparedDirectory(preparedFixturePath(fixture.home)),
+          }
+        },
         desktopDirectoryWriter: () => ({
           withRecordLock: (_name: string, operation: () => void) => {
             beforeWrite?.()
@@ -680,12 +951,14 @@ for (const next of [
         PreparedArtifactChangedError: class extends Error {},
         UpdateVerifyError: class extends Error {},
         UpdateArchiveLimitError: class extends Error {},
-      })
+      }
+      let scope = Object.assign(startup.updaterScope, services)
       function squirrelReady(): boolean {
         return (startup.updaterScope.squirrel as SquirrelInstallation | null)?.ready ?? false
       }
-      const prepare = () =>
-        scope.exports.prepareMacUpdate(
+      const prepare = () => {
+        writeJson(join(fixture.home, 'ready.json'), { archive, meta, path: archivePath })
+        return scope.exports.prepareMacUpdate(
           meta.id,
           () => {},
           () => {},
@@ -693,6 +966,7 @@ for (const next of [
           decision,
           true
         )
+      }
       rmSync(restored.acknowledgement)
       assert.match((await prepare()).error ?? '', /Squirrel handoff already exists/)
       assert.deepEqual(readFileSync(fixture.path), original)
@@ -734,15 +1008,188 @@ for (const next of [
         rmSync(restored.acknowledgement)
         published = false
         allowAbandonment = true
-        decision = await startup.admit()
+        if (deviceChanged) {
+          const inspect = (mode: 'observe' | 'prepare') =>
+            scope.exports.inspectMacPreparationHandoff(() => {}, mode)
+          assert.equal(await inspect('observe'), null)
+          assert.equal(abandoned, 0)
+          const handoff = await inspect('prepare')
+          assert.ok(handoff && typeof handoff === 'object' && handoff.startup)
+          decision = handoff.startup
+          allowQualification = false
+          assert.equal(
+            handoff.publish(() => assert.fail('unqualified staging')),
+            false
+          )
+          assert.equal(await inspect('observe'), null)
+          allowQualification = true
+          const observed = await inspect('observe')
+          assert.ok(observed && typeof observed === 'object')
+          assert.equal(
+            observed.publish(() => assert.equal(qualified, true)),
+            true
+          )
+          assert.equal(qualified, false)
+        } else {
+          decision = await startup.admit()
+        }
         assert.equal(decision.admission, 'failed', String(decision.cause ?? ''))
         assert.equal(abandoned, 1)
-        assert.equal(decision.preparationFinished, next === 'abandoned-downloaded')
+        assert.equal(decision.preparationFinished, abandonedDownload)
+        assert.equal(rebound, deviceChanged ? 1 : 0)
+        assert.deepEqual(readFileSync(fixture.path), original)
       }
-      if (next === 'newer' || next === 'abandoned-downloaded') {
+      if (deviceChanged) {
+        await context.test(
+          'only a preparation attempt can refresh an unqualified cancellation',
+          async () => {
+            const inspect = (mode: 'observe' | 'prepare') =>
+              scope.exports.inspectMacPreparationHandoff(() => {}, mode)
+            const before = abandoned
+            allowQualification = false
+            assert.equal(await inspect('observe'), null)
+            assert.equal(abandoned, before)
+            assert.equal(await inspect('prepare'), null)
+            assert.equal(abandoned, before + 1)
+            allowQualification = true
+            const fresh = await inspect('prepare')
+            assert.ok(fresh && typeof fresh === 'object' && fresh.startup?.preparationFinished)
+            decision = fresh.startup
+
+            const beforeRemoval = abandoned
+            const parked = fixture.path + '.parked'
+            renameSync(fixture.path, parked)
+            try {
+              assert.ok(await inspect('observe'))
+              assert.equal(scope.retainedMacCancellation, undefined)
+            } finally {
+              renameSync(parked, fixture.path)
+            }
+            assert.equal(await inspect('observe'), null)
+            assert.equal(abandoned, beforeRemoval)
+            const unavailable = context.mock.method(scope, 'bindSquirrelRequest', async () => {
+              throw new Error('EIO reading cancellation state')
+            })
+            try {
+              const messages: string[] = []
+              assert.equal(
+                await scope.exports.inspectMacPreparationHandoff(
+                  (line) => messages.push(line),
+                  'prepare'
+                ),
+                null
+              )
+              assert.match(
+                messages.join(''),
+                /after cancellation: .*EIO reading cancellation state/
+              )
+              assert.deepEqual(readFileSync(fixture.path), original)
+            } finally {
+              unavailable.mock.restore()
+            }
+            const restored = await inspect('prepare')
+            assert.ok(
+              restored && typeof restored === 'object' && restored.startup?.preparationFinished
+            )
+            decision = restored.startup
+          }
+        )
+      }
+      if (next === 'abandoned-downloaded') {
+        const rejected = {
+          id: restored.handoff.candidate,
+          version: restored.handoff.version,
+          build_number: restored.handoff.buildNumber,
+          artifact_kind: MACOS_UPDATE_ZIP,
+          file_size: archive.size,
+          sha512: archive.sha512,
+        }
+        writeJson(join(fixture.home, 'ready.json'), {
+          meta: rejected,
+          path: archivePath,
+          archive,
+          at: Date.now(),
+        })
+        const rejectionPath = join(fixture.home, 'rejected.json')
+        writeJson(rejectionPath, [
+          { id: rejected.id, sha512: rejected.sha512, revision: 'install-conflict' },
+        ])
+        // Reopen the persisted handoff in a fresh Desktop main process context.
+        startup = harness(fixture.home, fixture.path, 'release')
+        scope = Object.assign(startup.updaterScope, services)
+        decision = await startup.admit()
+        assert.equal(decision.preparationFinished, true)
+        const snapshot = startup.snapshot()
+        assert.equal(snapshot.phase, 'failed')
+        assert.equal(snapshot.errorFallback, 'activation_candidate_changed', snapshot.error)
+        assert.equal(rejections.load(rejectionPath, readRecord).imported, undefined)
+        assert.equal(snapshot.candidate, undefined)
+        assert.equal(abandoned, 1)
+        assert.deepEqual(readFileSync(fixture.path), original)
+      }
+      if (deviceChanged) {
+        allowQualification = false
+        const before = rebound
+        assert.match((await prepare()).error ?? '', /Squirrel handoff already exists/)
+        assert.equal(checks, 0)
+        assert.equal(rebound, before)
+        assert.deepEqual(readFileSync(fixture.path), original)
+        allowQualification = true
+
+        await context.test(
+          'a legacy downloaded handoff can only cancel an intact native preparation',
+          async () => {
+            const legacy = decodeSquirrelHandoff(original)
+            delete legacy.nativeRequest
+            const bytes = Buffer.from(JSON.stringify(legacy))
+            writeFileSync(fixture.path, bytes)
+            const before = abandoned
+            const result = await startup.admit()
+            assert.equal(abandoned, before)
+            assert.equal(result.preparationFinished, false)
+            assert.deepEqual(readFileSync(fixture.path), bytes)
+            legacyCopyIntact = true
+            try {
+              const retry = await scope.exports.inspectMacPreparationHandoff(() => {}, 'prepare')
+              assert.ok(retry && typeof retry === 'object' && retry.startup?.preparationFinished)
+              assert.equal(abandoned, before + 1)
+              assert.equal(
+                retry.publish(() => assert.equal(qualified, true)),
+                true
+              )
+              assert.deepEqual(readFileSync(fixture.path), bytes)
+            } finally {
+              legacyCopyIntact = false
+            }
+          }
+        )
+        for (const side of ['source', 'target'] as const) {
+          for (const entry of ['parent', 'item'] as const) {
+            for (const field of ['ino', 'uid'] as const) {
+              await context.test(
+                `a changed ${side} ${entry} ${field} refuses rebinding`,
+                async () => {
+                  const stale = decodeSquirrelHandoff(original)
+                  stale.nativeRequest![side][entry][field]++
+                  const bytes = Buffer.from(JSON.stringify(stale))
+                  writeFileSync(fixture.path, bytes)
+                  const result = await startup.admit()
+                  assert.equal(result.preparationFinished, false)
+                  assert.equal(result.reboundPreparation, undefined)
+                  assert.deepEqual(readFileSync(fixture.path), bytes)
+                }
+              )
+            }
+          }
+        }
+        writeFileSync(fixture.path, original)
+        decision = await startup.admit()
+      }
+      if (next === 'newer' || abandonedDownload) {
         interrupt = true
         assert.equal((await prepare()).ok, false)
         assert.ok(interrupted)
+        if (deviceChanged) assert.equal(scope.retainedMacCancellation, undefined)
         assert.deepEqual(interrupted.previousFailure, restored.handoff.nativeRequest)
         writeFileSync(fixture.path, JSON.stringify(interrupted))
         scope.squirrel = null
@@ -806,17 +1253,36 @@ for (const next of [
       }
       const result = await prepare()
       assert.equal(result.ok, true, diagnostics.join(''))
-      assert.equal(checks, next === 'newer' || next === 'abandoned-downloaded' ? 2 : 1)
+      assert.equal(checks, next === 'newer' || abandonedDownload ? 2 : 1)
       const prepared = readSquirrelHandoff(fixture.path)
       assert.equal(prepared?.state, 'downloaded')
       assert.equal(prepared?.candidate, meta.id)
       assert.equal(prepared?.buildNumber, meta.build_number)
       assert.notEqual(prepared?.binding?.requestId, restored.handoff.binding?.requestId)
       assert.equal(prepared?.previousFailure, undefined)
+      if (next === 'abandoned-downloaded') {
+        await context.test(
+          'repeated preparations after restart reuse the recovered request',
+          async () => {
+            const ready = readFileSync(fixture.path)
+            const nativeChecks = checks
+            for (let attempt = 0; attempt < 3; attempt++) {
+              assert.equal((await prepare()).ok, true)
+              assert.deepEqual(readFileSync(fixture.path), ready)
+            }
+            assert.equal(checks, nativeChecks)
+            assert.equal(abandoned, 1)
+            assert.equal(installs, 0)
+            assert.deepEqual(readFileSync(restored.acknowledgement), cancelledAck)
+            assert.deepEqual(readFileSync(archivePath), bytes)
+          }
+        )
+      }
       const installation = scope.squirrel as SquirrelInstallation | null
       assert.ok(installation)
-      installation.quitAndInstall()
+      installation.quitAndInstall(() => {})
       assert.equal(installs, 1)
+      assert.equal(startup.actions.at(-1), 'quit')
       assert.equal(readSquirrelHandoff(fixture.path)?.state, 'installing')
       assert.deepEqual(readFileSync(restored.state), request)
       if (next === 'without-cached-acknowledgement') {
@@ -911,7 +1377,7 @@ test(
       null
     )
     const recovered = await inspect()
-    assert.ok(recovered && recovered !== 'pending')
+    assert.ok(recovered && typeof recovered === 'object')
     assert.equal(recovered.startup?.admission, 'failed')
     let written = false
     assert.ok(
@@ -929,7 +1395,7 @@ test(
     )
     rmSync(fixture.path)
     const fresh = await inspect()
-    assert.ok(fresh && fresh !== 'pending')
+    assert.ok(fresh && typeof fresh === 'object')
     writeFileSync(fixture.path, fixture.states.downloaded, { mode: 0o600 })
     assert.equal(
       fresh.publish(() => assert.fail('new handoff appeared while staging')),
@@ -1443,3 +1909,72 @@ for (const channel of ['release', 'preview']) {
     })
   }
 }
+
+test('publication qualifies a cached cancellation of the exact handoff', async (context) => {
+  const fixture = await records(context)
+  const restored = await restoredRecord(fixture.home, fixture.states.downloaded)
+  const prior: SquirrelHandoff = { ...restored.handoff, state: 'downloaded' }
+  const { updaterScope } = harness(fixture.home, fixture.path, 'release')
+  Object.assign(updaterScope, {
+    abandonedSquirrelRequest,
+    squirrelPublisherExited: () => true,
+    inspectFinishedSquirrelRequest: async () => null,
+    qualifyMacRetry: () => ({ close() {} }),
+  })
+  const replacement = runInNewContext('macHandoffReplacement', updaterScope)
+  const original = restored.handoff.nativeRequest
+  const rebound = structuredClone(original)
+  rebound.source.item.dev++
+  const claim = async (
+    handoff = prior,
+    request = rebound,
+    mismatch?: 'path' | 'snapshot' | 'receipt'
+  ) => {
+    writeFileSync(fixture.path, JSON.stringify(handoff))
+    const record = captureRecord(fixture.path, TERMINAL_RECORD_LIMITS.handoff, [userInfo().uid])
+    const outcome = { request, recheck: () => true }
+    Object.assign(updaterScope, {
+      retainedMacCancellation: {
+        path: mismatch === 'path' ? fixture.home : fixture.path,
+        snapshot:
+          mismatch === 'snapshot' ? { ...record.snapshot, inode: 'other' } : record.snapshot,
+        outcome: mismatch === 'receipt' ? { ...outcome } : outcome,
+      },
+    })
+    const qualify = await replacement(record, () => {}, false, outcome)
+    return qualify()
+  }
+  assert.equal((await claim())?.replacement, rebound)
+  const installing = { ...prior, state: 'installing' as const }
+  assert.equal((await claim(installing))?.replacement, rebound)
+  assert.equal(await claim({ ...installing, nativeRequest: undefined }), undefined)
+  for (const state of ['requested', 'failed'] as const)
+    assert.equal(await claim({ ...prior, state }), undefined)
+  assert.equal(
+    await claim(prior, { ...rebound, binding: { ...rebound.binding!, candidate: 'other' } }),
+    undefined
+  )
+  assert.equal(
+    await claim(prior, { ...rebound, binding: { ...rebound.binding!, requestId: 'f'.repeat(64) } }),
+    undefined
+  )
+  assert.equal(
+    await claim(prior, { ...rebound, target: { ...rebound.target, path: fixture.home } }),
+    undefined
+  )
+  const substitute = structuredClone(rebound)
+  substitute.source.item.ino++
+  assert.equal(await claim(prior, substitute), undefined)
+  assert.equal(await claim(installing, substitute), undefined)
+  const legacy = { ...prior, nativeRequest: undefined }
+  assert.equal((await claim(legacy))?.replacement, rebound)
+  for (const mismatch of ['path', 'snapshot', 'receipt'] as const)
+    assert.equal(await claim(legacy, rebound, mismatch), undefined)
+  assert.equal(
+    await claim(legacy, {
+      ...rebound,
+      source: { ...rebound.source, path: join(fixture.home, 'other.ShipIt/update/source.app') },
+    }),
+    undefined
+  )
+})

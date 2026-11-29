@@ -1,3 +1,4 @@
+import * as rejections from './rejections.ts'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
@@ -8,6 +9,7 @@ import type { checkForUpdate } from './updater.ts'
 import { isNewerRelease } from './version.ts'
 import { buildUpdateCheckUrl, parseUpdateCheckResult } from './release.ts'
 import * as preview from './preview.ts'
+import { retryableSquirrelObservation } from './squirrel.ts'
 import { isPreviewUpdateChannel } from '../updates.ts'
 
 // Run the production check orchestration against the service's version ordering.
@@ -19,21 +21,22 @@ const source = ts.createSourceFile(
 )
 const names = new Set([
   'checkForUpdate',
+  'validateListedCandidate',
+  'readAdmissionRejections',
   'monotonicUpdateResult',
   'previewUpdatesEnabled',
   'previewSource',
+  'readPreviewPolicy',
+  'savePreviewPolicy',
   'getPreviewUpdatePolicy',
   'writePreviewUpdatePolicy',
+  'refreshPreviewPolicyRevision',
   'currentPreviewContext',
   'readRejectedUpdate',
   'rejectedUpdatePath',
   'candidateStateDirectory',
 ])
-const constants = new Set([
-  'PREVIEW_CANDIDATE_DIRNAME',
-  'REJECTED_STATE_FILE',
-  'REJECTED_STATE_LIMIT',
-])
+const constants = new Set(['PREVIEW_CANDIDATE_DIRNAME', 'REJECTED_STATE_FILE'])
 const declarations = source.statements.filter(
   (node) =>
     (ts.isFunctionDeclaration(node) && names.has(node.name?.text ?? '')) ||
@@ -79,6 +82,10 @@ function harness(latest = current, platform = 'win32', forceOffer = false) {
   const records: string[] = []
   const context = {
     ...preview,
+    retryableSquirrelObservation,
+    MACOS_PLATFORM: 'darwin',
+    rejections,
+    unpublishedRejections: new rejections.UnpublishedRejections(),
     isPreviewUpdateChannel,
     structuredClone,
     URL,
@@ -133,7 +140,7 @@ test('Windows performs one Velopack check and never offers equal or older builds
     assert.equal(h.urls.length, 1)
     assert.deepEqual(h.records, [
       join('/owned/updates', 'preview.json'),
-      join('/owned/updates', 'preview', 'rejected.json'),
+      join('/owned/updates', 'preview.json'),
     ])
     const query = h.urls[0].searchParams
     assert.equal(query.get('update_engine'), 'velopack')

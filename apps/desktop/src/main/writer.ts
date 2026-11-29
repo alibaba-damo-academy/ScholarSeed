@@ -1,6 +1,11 @@
 import { userInfo } from 'node:os'
 import { dirname, join } from 'node:path'
-import { beginDomains, ensureDirectories, type DomainNative } from '../../native/domains.cjs'
+import {
+  beginDomains,
+  ensureDirectories,
+  type DomainAccessMode,
+  type DomainNative,
+} from '../../native/domains.cjs'
 import { REGISTRY_DIRECTORY } from '../../native/registry.cjs'
 import { uncertainRecordWriteCode, writeRecord, type QualifiedRecordWriter } from './journal.ts'
 
@@ -68,12 +73,13 @@ function acquireWriter(
   native: DomainNative,
   coordinator: string,
   roots: string[],
-  { maintenance = false, create = false } = {}
+  { mode = false, create = false }: { mode?: DomainAccessMode; create?: boolean } = {}
 ) {
+  const maintenance = mode === true
   let domains: ReturnType<typeof beginDomains>
   try {
     prepareWriterRoots(native, coordinator, roots, create)
-    domains = beginDomains(native, coordinator, roots, maintenance)
+    domains = beginDomains(native, coordinator, roots, mode)
   } catch (error) {
     checkAdmissionFailure(error)
   }
@@ -103,19 +109,24 @@ function acquireWriter(
     closed = true
     retainUncertainDirectoryOwnership(...handles)
   }
-  return { domains, close, isClosed: () => closed, retain }
+  return { domains, maintenance, close, isClosed: () => closed, retain }
 }
 
 export function acquireDirectoryWriter(
   native: DomainNative,
   coordinator: string,
   root: string,
-  maintenance = false
+  mode: DomainAccessMode = false
 ): RecordWriter {
-  const { domains, close, isClosed, retain } = acquireWriter(native, coordinator, [root], {
-    maintenance,
-    create: true,
-  })
+  const { domains, maintenance, close, isClosed, retain } = acquireWriter(
+    native,
+    coordinator,
+    [root],
+    {
+      mode,
+      create: true,
+    }
+  )
   return {
     close,
     clearCache: (aliases) => domains.clearCache(root, aliases),
@@ -191,11 +202,15 @@ export function desktopDirectoryNative(): DomainNative {
 }
 
 /** Scope to the actual persistence directory, never a broad home lease. */
-export function desktopDirectoryWriter(root: string): RecordWriter {
+export function desktopDirectoryWriter(
+  root: string,
+  mode?: Exclude<DomainAccessMode, boolean>
+): RecordWriter {
   return acquireDirectoryWriter(
     desktopDirectoryNative(),
     join(userInfo().homedir, REGISTRY_DIRECTORY),
-    root
+    root,
+    mode
   )
 }
 

@@ -10,6 +10,7 @@ const policy = require('../../native/toolchain.json')
 const cache = require('../cd/cache.cjs')
 const { ensurePrivateDirectory } = require('./build-state.cjs')
 const { LIBRARIES } = require('../../native/libraries.cjs')
+const { SHIPIT_OVERLAYS } = require('../../native/shipit/overlays.cjs')
 const { SUPPORT_UNITS, REPAIR_FLAGS } = require('../../native/shipit/compilation.cjs')
 
 const NATIVE = path.resolve(__dirname, '../../native')
@@ -114,11 +115,12 @@ function nativeSourceFiles(platform) {
       ? ['darwin-permissions.h', 'notarization.c', 'notarization.test.cjs', 'notarization.fixture.json']
       : []),
     ...(platform === 'darwin' ? [
-      'shipit/bridge.m', 'shipit/preflight.m', 'shipit/preparation.m', 'shipit/preparation.h',
-      'shipit/cleanup.m', 'shipit/cleanup.h', 'shipit/readiness.m', 'shipit/readiness.h',
-      'shipit/binding.h', 'shipit/observation.h', 'shipit/succession.h',
-      'shipit/parking.h', 'shipit/successor.h', 'shipit/successorbridge.h',
-      'shipit/compilation.cjs',
+      // admission.patch includes admission.h in SQRLInstaller and ShipIt-main; repair.node does not import it.
+      ...SHIPIT_OVERLAYS
+        .filter(name => !name.endsWith('.patch') && name !== 'admission.h')
+        .map(name => `shipit/${name}`),
+      'shipit/bridge.m', 'shipit/preflight.m', 'shipit/parking.h', 'shipit/successor.h',
+      'shipit/successorbridge.h', 'shipit/overlays.cjs', 'shipit/compilation.cjs',
       'shipit/repair.test.cjs', 'shipit/repair.fixture.m', 'shipit/preflight.test.m',
     ] : []),
     'startup.h',

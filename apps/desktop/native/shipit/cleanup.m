@@ -210,7 +210,7 @@ BOOL SSCleanupOpenExistingDirectory(NSString *directory, NSError **error) {
 BOOL SSCleanupOpenMaintenanceDirectory(NSString *directory, NSError **error) {
     return SSCleanupOpenDirectoryMode(directory, SSCleanupOpenMaintenance, error);
 }
-static NSDictionary *SSCleanupSnapshot(BOOL requireIdle, NSError **error) {
+static NSDictionary *SSCleanupSnapshot(BOOL *idle, NSError **error) {
     if (SSCloseUncertain || SSDirectoryFD < 0 || SSLockFD < 0) { SSFail(error, EBADF); return nil; }
     NSDictionary *qualified = SSObservationDirectorySnapshot(SSDirectoryFD, SSLockFD, SSLock, SSObservedDirectory, error);
     if (!qualified) return nil;
@@ -222,7 +222,7 @@ static NSDictionary *SSCleanupSnapshot(BOOL requireIdle, NSError **error) {
         current = @{@"state":@"absent"};
     }
     if (SSReadOnly && ![current isEqual:SSReadOnlyJournal]) { SSFail(error, ESTALE); return nil; }
-    if (requireIdle) {
+    if (idle) {
         NSArray *records = @[];
         if (observation) {
             id journal = [NSPropertyListSerialization propertyListWithData:observation[@"data"] options:0 format:NULL error:NULL];
@@ -232,26 +232,37 @@ static NSDictionary *SSCleanupSnapshot(BOOL requireIdle, NSError **error) {
         }
         // Qualify the observed bytes against the loaded journal while retaining the full snapshot for rechecks.
         if (![records isEqual:SSRecords]) { SSFail(error, ESTALE); return nil; }
+        BOOL drained = YES;
         for (NSDictionary *record in records) {
             id launched = record[@"launched"];
-            if (!SSObservationBoolean(launched) || ![launched boolValue] || [record[@"items"] count]) {
+            if (!SSObservationBoolean(launched) || ![launched boolValue]) {
                 SSFail(error, EBUSY); return nil;
             }
+            if ([record[@"items"] count]) drained = NO;
         }
+        *idle = drained;
     }
     return @{@"qualification":qualified, @"journal":current, @"recordCount":@(SSRecords.count)};
 }
 NSDictionary *SSCleanupReadOnlySnapshot(NSError **error) {
     if (!SSReadOnly || SSMaintenance) { SSFail(error, EBADF); return nil; }
-    return SSCleanupSnapshot(NO, error);
+    return SSCleanupSnapshot(NULL, error);
 }
 NSDictionary *SSCleanupMaintenanceSnapshot(NSError **error) {
     if (SSReadOnly && !SSMaintenance) { SSFail(error, EBADF); return nil; }
-    return SSCleanupSnapshot(NO, error);
+    return SSCleanupSnapshot(NULL, error);
 }
 NSDictionary *SSCleanupIdleMaintenanceSnapshot(NSError **error) {
     if (SSReadOnly && !SSMaintenance) { SSFail(error, EBADF); return nil; }
-    return SSCleanupSnapshot(YES, error);
+    BOOL idle = NO;
+    NSDictionary *snapshot = SSCleanupSnapshot(&idle, error);
+    if (snapshot && !idle) { SSFail(error, EBUSY); return nil; }
+    return snapshot;
+}
+BOOL SSCleanupAllowsPreparation(BOOL *idle) {
+    if (!idle) { errno = EINVAL; return NO; }
+    *idle = NO;
+    return (!SSReadOnly || SSMaintenance) && SSCleanupSnapshot(idle, NULL) != nil;
 }
 BOOL SSCleanupClearRollback(NSString *label, NSString *key) {
     if (SSReadOnly) { errno = EROFS; return NO; }

@@ -1295,6 +1295,53 @@ test('update manual entry preserves release notes, download, failure and confirm
   }, '/components/update.render.fixture.html')
 })
 
+test('a failed preparation that requires reopening explains how to recover', async () => {
+  await withFixture(async (page) => {
+    await page.evaluate(() =>
+      Reflect.get(window, 'updateFixture').publish({
+        phase: 'failed',
+        errorOrigin: 'preparation',
+        errorFallback: 'preparation_restart_required',
+      })
+    )
+    await page.getByTestId('activity-update').click()
+    const panel = page.getByTestId('update-panel')
+    await expect(panel.getByTestId('update-panel-error')).toContainText('正常退出并重新打开书深')
+    await expect(panel.getByTestId('update-panel-action')).toHaveCount(0)
+    await expect(page.getByTestId('update-actions')).toBeEmpty()
+  }, '/components/update.render.fixture.html')
+})
+
+test('a delayed readiness check offers a recheck and requires a new restart confirmation', async () => {
+  await withFixture(async (page) => {
+    await page.evaluate(() => {
+      const fixture = (
+        window as unknown as { updateFixture: { publish(next: Record<string, unknown>): void } }
+      ).updateFixture
+      fixture.publish({
+        phase: 'failed',
+        errorOrigin: 'preparation',
+        errorFallback: 'preparation_probe_unavailable',
+      })
+      window.scholarseed.checkUpdate = async () => {
+        fixture.publish({ phase: 'ready', errorFallback: undefined, errorOrigin: undefined })
+        return window.scholarseed.getUpdateState()
+      }
+    })
+    await page.getByTestId('activity-update').click()
+    const panel = page.getByTestId('update-panel')
+    const action = panel.getByTestId('update-panel-action')
+    await expect(panel).toContainText('更新已下载。请再次检查')
+    await expect(action).toHaveText('检查更新')
+    await action.click()
+    await expect(action).toHaveText('重启客户端')
+    await expect(page.getByTestId('update-restart-confirm')).toHaveCount(0)
+    await action.click()
+    await expect(page.getByTestId('update-restart-confirm')).toBeVisible()
+    await expect(page.getByTestId('update-actions')).toHaveText('')
+  }, '/components/update.render.fixture.html')
+})
+
 test('update background preparation stays quiet and the manual panel shows indeterminate work', async () => {
   await withFixture(async (page) => {
     const dialog = page.getByRole('dialog', { name: '更新内容' })
@@ -1510,7 +1557,7 @@ test('restart confirmation follows language, rejects stale releases and submits 
       ).updateFixture
       fixture.publish({
         candidate: { ...candidate!, id: 'promoted', build_number: '2' },
-        readyOrigin: candidate!.id,
+        readyOrigin: { id: candidate!.id, sha512: candidate!.sha512 },
         latestCandidate: undefined,
       })
     })
