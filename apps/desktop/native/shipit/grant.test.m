@@ -138,9 +138,14 @@ static void CheckSlots(NSString *root, SQRLShipItRequest *request) {
   assert(chmod(primaryState.fileSystemRepresentation, 0640) == 0);
   assert(![SQRLUpdater ss_commitPrimary:stale admit:accept error:NULL] && admissions == 0);
   NSURL *draft = [primaryState.URLByDeletingLastPathComponent URLByAppendingPathComponent:@".scholarseed-grant-next"];
+  NSError *grantError = nil;
+  NSData *ungranted = [NSData dataWithContentsOfURL:primaryState];
+  assert(![SQRLUpdater ss_commitPrimary:request.binding admit:nil error:&grantError] &&
+         [grantError.domain isEqual:NSPOSIXErrorDomain] && grantError.code == ESTALE);
+  assert([ungranted isEqual:[NSData dataWithContentsOfURL:primaryState]] &&
+         ![NSFileManager.defaultManager fileExistsAtPath:draft.path]);
   int active = open(draft.fileSystemRepresentation, O_CREAT | O_EXCL | O_WRONLY | O_EXLOCK, 0600);
   assert(active >= 0);
-  NSError *grantError = nil;
   assert(![SQRLUpdater ss_commitPrimary:request.binding admit:accept error:&grantError] && admissions == 0 && grantError.code == EWOULDBLOCK);
   assert(close(active) == 0);
   assert(![SQRLUpdater ss_commitPrimary:request.binding admit:refuse error:&grantError] && admissions == 1 && grantError.code == ECANCELED);

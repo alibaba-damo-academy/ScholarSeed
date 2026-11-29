@@ -34,6 +34,26 @@ test('preview cancellation removes partial payload without ready state and prese
   assert.equal(existsSync(join(h.cache, 'install-owned.sh')), true)
 })
 
+test('preview cancellation clears an unclaimed ready record and its prepared application', (t) => {
+  const h = setup(t)
+  const payload = h.stage()
+  const prepared = `${payload}.prepared`
+  const mount = join(h.cache, 'mount-active')
+  mkdirSync(prepared)
+  mkdirSync(mount)
+  writeFileSync(join(prepared, 'application.zip'), 'prepared archive')
+  writeFileSync(join(mount, 'in-use'), 'keep')
+  assert.equal(h.readRetained(), null)
+
+  assert.equal(h.discard(), true)
+  assert.equal(h.cleared(), 1)
+  assert.equal(existsSync(h.ready), false)
+  assert.equal(existsSync(payload), false)
+  assert.equal(existsSync(prepared), false)
+  assert.equal(existsSync(h.partial), true)
+  assert.equal(readFileSync(join(mount, 'in-use'), 'utf8'), 'keep')
+})
+
 test('release cleanup is unchanged and committed handoff cannot be revoked', (t) => {
   const release = setup(t, false)
   release.discard()

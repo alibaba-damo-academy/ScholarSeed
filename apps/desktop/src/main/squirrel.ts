@@ -1108,18 +1108,17 @@ export class SquirrelInstallation {
         grant.commit(handoff.binding, () => {
           // Native owns the coordinated state file. Check the private copy and the
           // grant here, after any wait for coordination, while holding both Desktop locks.
+          let proof: boolean | undefined
           try {
-            const proof = this.matchesPreparedCapture(handoff.nativeRequest)
-            if (proof === undefined)
-              throw new SquirrelPreparationProbeRetry('Squirrel preparation probe unavailable')
-            if (!proof)
-              throw new SquirrelHandoffConflict(
-                'Squirrel prepared copy changed before installation'
-              )
-            assertAuthorized()
+            proof = this.matchesPreparedCapture(handoff.nativeRequest)
+            if (proof) assertAuthorized()
           } catch (error) {
             throw SquirrelPreparationProbeRetry.fromObservation(error)
           }
+          if (proof === undefined)
+            throw new SquirrelPreparationProbeRetry('Squirrel preparation probe unavailable')
+          if (!proof)
+            throw new SquirrelHandoffConflict('Squirrel prepared copy changed before installation')
           claiming = true
           write({ ...handoff, state: 'installing', at: Date.now() })
           try {

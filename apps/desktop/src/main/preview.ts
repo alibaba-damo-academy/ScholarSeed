@@ -13,6 +13,7 @@ export class PreviewPolicyReadError extends Error {
 
   constructor(cause: unknown) {
     super('Could not read preview update policy', { cause })
+    this.name = 'PreviewPolicyReadError'
     this.code = (cause as NodeJS.ErrnoException | null)?.code
   }
 }

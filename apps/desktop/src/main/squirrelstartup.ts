@@ -114,6 +114,7 @@ const SHIPIT_REQUEST_FLAGS = [
 ]
 const TERMINAL_ACK = '.scholarseed-prepare.plist'
 const TERMINAL_ACK_LIMIT = 4096
+const ROOT_FAILURE_RECEIPT_FIELDS = 7
 const UNSAFE_WRITE_MODE = 0o022
 const PRODUCT_CONFIG_BYTES = 64 * 1024
 const SIGNATURE_TIMEOUT_MS = 30_000
@@ -445,7 +446,8 @@ async function ownerFailureScope(
   ack: CapturedRecord,
   state: CapturedRecord,
   slot: string,
-  request: SquirrelNativeRequest
+  request: SquirrelNativeRequest,
+  log?: (line: string) => void
 ): Promise<{ matches: () => boolean; candidate: string } | undefined> {
   if (ack.snapshot.uid !== 0 || (ack.snapshot.mode & 0o7777) !== 0o644) return undefined
   const conversion = run('/usr/bin/plutil', ['-convert', 'json', '-o', '-', '-'], {
@@ -468,7 +470,6 @@ async function ownerFailureScope(
   if (
     original.installationAuthorized !== false ||
     original.launchAfterInstallation !== false ||
-    Object.keys(record).length !== 7 ||
     record.schema !== 1 ||
     record.ready !== false ||
     !Number.isSafeInteger(record.code) ||
@@ -479,6 +480,10 @@ async function ownerFailureScope(
     !isDeepStrictEqual(record.target, request.target)
   )
     return undefined
+  if (Object.keys(record).length !== ROOT_FAILURE_RECEIPT_FIELDS) {
+    log?.('[update] unexpected root ShipIt failure receipt field count\n')
+    return undefined
+  }
   const scope = () => {
     const { sha256, device, inode, uid, changed } = state.snapshot
     const parent = captureDirectory(slot).item
@@ -498,7 +503,8 @@ export async function inspectFinishedSquirrelRequest(
   bundle: string,
   application: string,
   handoff: SquirrelHandoff,
-  mode: 'handoff' | 'failure' | 'cancellation' = 'handoff'
+  mode: 'handoff' | 'failure' | 'cancellation' = 'handoff',
+  log?: (line: string) => void
 ): Promise<FinishedSquirrelRequest | null> {
   const { sourcePid } = handoff
   const owner = join(cache, squirrelJobLabel(bundle, handoff.alternate))
@@ -600,7 +606,7 @@ export async function inspectFinishedSquirrelRequest(
       if (!recheck(state.snapshot.sha256)) return null
       const scope =
         !installing && recoverFailure && ack
-          ? await ownerFailureScope(ack, state, owner, nativeRequest)
+          ? await ownerFailureScope(ack, state, owner, nativeRequest, log)
           : undefined
       const ownerReleased =
         scope && ack

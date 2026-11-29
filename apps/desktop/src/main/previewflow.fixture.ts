@@ -51,7 +51,7 @@ type PreviewFixtureExports = Pick<
   | 'validatePreviewCandidate'
   | 'updateCandidateEligible'
   | 'writePreviewUpdatePolicy'
->
+> & { rejectedUpdatePath: () => string }
 
 // Execute the real updater functions with controlled HTTP/storage boundaries.
 // These are protocol integration tests, not signed installation acceptance.
@@ -137,6 +137,7 @@ export function artifact(version = '0.2.1', channel = 'preview'): LatestVersionM
 }
 export function previewFlow(channel = 'preview', stored?: unknown) {
   const requests: URL[] = []
+  const requestOptions: (RequestInit | undefined)[] = []
   const persisted: string[] = []
   const writes: unknown[] = []
   let response: unknown = { has_update: false, latest: null }
@@ -154,11 +155,7 @@ export function previewFlow(channel = 'preview', stored?: unknown) {
   let reads = 0
   let rejectedReads = 0
   const policyPath = join('/owned/updates', preview.PREVIEW_STATE_FILE)
-  const rejectedPath = join(
-    '/owned/updates',
-    channel === 'preview' ? 'preview' : '',
-    'rejected.json'
-  )
+  const exports = {} as PreviewFixtureExports
   const files = new Map<string, Buffer>()
   const missing = (path: string) => Object.assign(new Error(`Missing ${path}`), { code: 'ENOENT' })
   if (stored !== undefined) files.set(policyPath, Buffer.from(`${JSON.stringify(stored)}\n`))
@@ -169,7 +166,7 @@ export function previewFlow(channel = 'preview', stored?: unknown) {
     },
     readRecord(path: string, limit: number): Buffer {
       if (path === policyPath) reads++
-      if (path === rejectedPath) rejectedReads++
+      if (path === exports.rejectedUpdatePath()) rejectedReads++
       const bytes = files.get(path)
       if (!bytes) throw missing(path)
       if (bytes.length > limit)
@@ -202,7 +199,7 @@ export function previewFlow(channel = 'preview', stored?: unknown) {
     buildUpdateCheckUrl,
     appendMacUpdateFormat,
     UPDATE_PATH_PREFIX,
-    exports: {} as PreviewFixtureExports,
+    exports,
     previewPolicy: null as PreviewUpdatePolicy | null,
     previewRevision: 0,
     previewLines: [],
@@ -230,22 +227,39 @@ export function previewFlow(channel = 'preview', stored?: unknown) {
     UpdateTransportError,
     macComponentDiagnostic,
     persistUpdateLog: (line: string) => persisted.push(line),
-    fetch: async (url: string): Promise<Response> => {
+    fetch: async (url: string, init?: RequestInit): Promise<Response> => {
       requests.push(new URL(url))
-      const value = responder ? await responder() : response
-      return value instanceof Response ? value : Response.json(value)
+      requestOptions.push(init)
+      const signal = init?.signal
+      signal?.throwIfAborted()
+      let onAbort: (() => void) | undefined
+      try {
+        const value = await new Promise<unknown>((resolve, reject) => {
+          if (signal) {
+            onAbort = () => reject(signal.reason)
+            signal.addEventListener('abort', onAbort, { once: true })
+          }
+          if (responder) void responder().then(resolve, reject)
+          else resolve(response)
+        })
+        signal?.throwIfAborted()
+        return value instanceof Response ? value : Response.json(value)
+      } finally {
+        if (onAbort) signal?.removeEventListener('abort', onAbort)
+      }
     },
   }
-  runInNewContext(code, context)
+  runInNewContext(`${code}\nexports.rejectedUpdatePath = rejectedUpdatePath;`, context)
   return {
     context,
     storage,
     requests,
+    requestOptions,
     persisted,
     writes,
     reads: () => reads,
     rejectedReads: () => rejectedReads,
-    reject: (value: unknown) => context.writeJson(rejectedPath, value),
+    reject: (value: unknown) => context.writeJson(exports.rejectedUpdatePath(), value),
     api: context.exports,
     response: (value: unknown) => {
       response = value

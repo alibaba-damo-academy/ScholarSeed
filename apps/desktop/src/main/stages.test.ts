@@ -206,6 +206,7 @@ test('a successor only replaces the selected slot after its native receipt and a
     'interactive-recheck-delayed',
     'interactive-promotion-delayed',
     'ordinary-delayed',
+    'ordinary-writability-delayed',
     'ordinary-recheck-delayed',
     'ordinary-promotion-delayed',
     'interactive-exhausted',
@@ -374,6 +375,7 @@ test('a successor only replaces the selected slot after its native receipt and a
       },
     }
     const exports: Record<string, Function> = {}
+    let writabilityChecks = 0
     const environment = {
       exports,
       squirrel: active,
@@ -381,7 +383,10 @@ test('a successor only replaces the selected slot after its native receipt and a
       successorPreparing: false,
       activeReadyAlternate: alternate,
       activeSuccessorUpdater: undefined,
-      canPrepareMacUpdateWithoutInteraction: () => !interactive,
+      canPrepareMacUpdateWithoutInteraction: () =>
+        ++writabilityChecks === 1 && outcome === 'ordinary-writability-delayed'
+          ? undefined
+          : !interactive,
       readRetainedMacPreparation: () => current,
       isNewerRelease: (from: { buildNumber: string }, to: { buildNumber: string }) =>
         to.buildNumber > from.buildNumber,
@@ -512,6 +517,7 @@ test('a successor only replaces the selected slot after its native receipt and a
       () => !controller.signal.aborted,
       interactive
     )
+    assert.equal(writabilityChecks, outcome === 'ordinary-writability-delayed' ? 2 : 1)
     const selected =
       outcome === 'promoted' ||
       outcome === 'rotated' ||
@@ -584,12 +590,17 @@ test('a successor only replaces the selected slot after its native receipt and a
 test('interactive successor refuses background work, unconfirmed withdrawal, unvalidated candidates and older hosts before staging', async () => {
   for (const reason of [
     'background',
+    'background probe unavailable',
+    'manual probe unavailable',
     'not-withdrawn',
     'unvalidated',
     'legacy',
     'no-probe',
     'no-grant',
   ]) {
+    const probeUnavailable = reason.endsWith('probe unavailable')
+    let probes = 0
+    const logs: string[] = []
     const current = { id: 'withdrawn', version: '1', build_number: '2' }
     const next = { id: 'next', version: '2', build_number: '3' }
     const prepare = runInNewContext(
@@ -600,9 +611,12 @@ test('interactive successor refuses background work, unconfirmed withdrawal, unv
         squirrel: {},
         successorPreparing: false,
         readRetainedMacPreparation: () => ({ meta: current }),
-        canPrepareMacUpdateWithoutInteraction: () => false,
+        canPrepareMacUpdateWithoutInteraction: () => {
+          probes++
+          return probeUnavailable ? undefined : false
+        },
         isNewerRelease: () => true,
-        logUpdateLine() {},
+        logUpdateLine: (_log: unknown, line: string) => logs.push(line),
         macLaunchObserver: {
           supportsInstallAdmission: () => reason !== 'no-grant',
           prepareSuccessor() {},
@@ -629,10 +643,15 @@ test('interactive successor refuses background work, unconfirmed withdrawal, unv
       () => {},
       new AbortController().signal,
       () => true,
-      reason !== 'background'
+      !reason.startsWith('background')
     )
     assert.equal(result.ok, false, reason)
     assert.equal(result.errorFallback, 'preparation_failed', reason)
+    assert.equal(probes, probeUnavailable ? 2 : reason === 'no-grant' ? 0 : 1, reason)
+    assert.equal(
+      logs.some((line) => line.includes('writability is unavailable')),
+      probeUnavailable
+    )
   }
 })
 
@@ -1234,6 +1253,7 @@ function fixture(
     discardOnTerminalSquirrelFailure: () => {},
     ActivationCandidateChanged,
     SquirrelPreparationChanged,
+    SquirrelPreparationProbeRetry,
     SquirrelHandoffConflict,
     PreparedArtifactChangedError: class extends Error {},
     UpdateVerifyError,
@@ -1620,6 +1640,38 @@ test('an unwritable installation needs explicit preparation before native side e
   assert.equal((await current.prepare(true)).ok, true)
   assert.ok(current.events.includes('helper'))
   assert.equal(current.events.includes('quiesce-and-context'), false)
+})
+
+test('the primary publication checks writability again before committing the native request', async () => {
+  for (const writable of [undefined, false]) {
+    const current = fixture()
+    const owner = current.environment.squirrel
+    let probes = 0
+    Object.assign(current.environment, {
+      canPrepareMacUpdateWithoutInteraction: () => (++probes === 2 ? writable : true),
+    })
+
+    const refused = await current.prepare()
+    assert.equal(refused.ok, false)
+    if (writable === undefined) {
+      assert.equal(refused.errorFallback, 'preparation_probe_unavailable')
+    } else {
+      assert.match(refused.error, /requires user interaction/)
+    }
+    assert.equal(current.environment.macHandoffCommitted(), false)
+    assert.deepEqual(current.events, ['revalidate', 'helper', 'grant'])
+    assert.equal((await current.install()).ok, false)
+
+    Object.assign(current.environment, { squirrel: owner })
+    assert.equal((await current.prepare()).ok, true)
+    assert.deepEqual(current.events.slice(3), [
+      'revalidate',
+      'helper',
+      'grant',
+      'grant-guard',
+      'ready',
+    ])
+  }
 })
 
 test('silent preparation checks the canonical application and its containing directory', () => {

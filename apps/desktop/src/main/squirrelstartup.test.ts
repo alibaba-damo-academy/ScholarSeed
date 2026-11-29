@@ -1077,8 +1077,8 @@ test(
     await writeFile(ackPath, JSON.stringify({ ...ack, code: osConstants.errno.EIO }))
     assert.equal(await inspect(), null)
     assert.equal(await cancellation(), null)
-    const recover = (entry: SquirrelHandoff) =>
-      inspectFinishedSquirrelRequest(cache, bundle, application, entry, 'failure')
+    const recover = (entry: SquirrelHandoff, log?: (line: string) => void) =>
+      inspectFinishedSquirrelRequest(cache, bundle, application, entry, 'failure', log)
     const earlier = {
       ...native,
       binding: { ...native.binding!, requestId: 'e'.repeat(64) },
@@ -1128,6 +1128,15 @@ test(
         )
         const restoreOwner = modelFileOwner(t, ackPath)
         try {
+          const diagnostics: string[] = []
+          await writeFile(ackPath, JSON.stringify({ ...denial, unexpected: true }))
+          const invalid = await recover(sameSession, (line) => diagnostics.push(line))
+          assert.equal(invalid?.recheck(), true)
+          assert.equal(invalid?.ownerReleased, undefined)
+          assert.deepEqual(diagnostics, [
+            '[update] unexpected root ShipIt failure receipt field count\n',
+          ])
+          await writeFile(ackPath, JSON.stringify(denial))
           for (const entry of [sameSession, reopened]) {
             const outcome = await recover(entry)
             assert.equal(

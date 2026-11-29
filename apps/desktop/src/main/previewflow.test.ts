@@ -133,6 +133,53 @@ test('candidate rejection records fail closed before an update response can rest
   assert.equal(h.writes.length, 0)
 })
 
+test('rejection fixture reads and writes through the updater path after the state directory changes', () => {
+  for (const channel of ['release', 'preview']) {
+    const h = harness(channel)
+    const candidate = artifact('0.2.1', channel)
+    h.context.updateStateDirectory = () => '/owned/profile-updates'
+    h.reject({ id: candidate.id, revision: 'withdrawn' })
+    assert.equal(h.api.updateCandidateEligible(candidate, log, 'observe'), false)
+    assert.equal(h.rejectedReads(), 1)
+  }
+})
+
+test('an already-aborted listing does not call the HTTP responder', async () => {
+  const h = harness()
+  const controller = new AbortController()
+  controller.abort()
+  h.responder(async () => assert.fail('an aborted request reached the responder'))
+  await assert.rejects(h.api.checkForUpdate(log, controller.signal), { name: 'AbortError' })
+  assert.equal(h.requestOptions.length, 1)
+  assert.equal(h.requestOptions[0]?.signal?.reason, controller.signal.reason)
+})
+
+for (const abortBy of ['caller', 'timeout'] as const) {
+  test(`an in-flight update listing observes ${abortBy} cancellation`, async () => {
+    const h = harness()
+    const caller = new AbortController()
+    const timeout = new AbortController()
+    Object.assign(h.context, {
+      AbortSignal: {
+        any: AbortSignal.any,
+        timeout: (duration: number) => {
+          assert.equal(duration, h.context.REQUEST_TIMEOUT_MS)
+          return timeout.signal
+        },
+      },
+    })
+    h.responder(() => new Promise(() => {}))
+    const request = h.api.checkForUpdate(log, caller.signal)
+    assert.equal(h.requestOptions[0]?.redirect, 'follow')
+    const source = abortBy === 'caller' ? caller : timeout
+    source.abort(
+      new DOMException('request stopped', abortBy === 'caller' ? 'AbortError' : 'TimeoutError')
+    )
+    await assert.rejects(request, (error) => error === source.signal.reason)
+    assert.equal(h.requestOptions[0]?.signal?.reason, source.signal.reason)
+  })
+}
+
 test('an empty update listing does not open or lock rejection history', async () => {
   for (const channel of ['release', 'preview']) {
     const h = harness(channel)
