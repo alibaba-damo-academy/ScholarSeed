@@ -1,9 +1,10 @@
 // Authentication and path policy for Velopack packages; independent of Electron.
 import { createHash, createPublicKey, verify } from 'node:crypto'
-import { createReadStream } from 'node:fs'
-import { stat } from 'node:fs/promises'
+import { close, constants, createReadStream, fstat, open } from 'node:fs'
+import { lstat } from 'node:fs/promises'
 import { win32 } from 'node:path'
-import { openPromise, type Entry, type ZipFile } from 'yauzl'
+import { promisify } from 'node:util'
+import { fromFdPromise, openPromise, type Entry, type ZipFile } from 'yauzl'
 import type { LatestVersionMeta } from '../updates.ts'
 
 export const VELOPACK_POLICY = Object.freeze({
@@ -62,10 +63,14 @@ export interface PackageIdentity {
   app_id: string
 }
 export type PackageKeys = Readonly<Record<string, string>>
-export class PackageValidationError extends Error {}
+export class PackageValidationError extends Error {
+  constructor(message: string) {
+    super(`Velopack: ${message}`)
+  }
+}
 
 function fail(message: string): never {
-  throw new PackageValidationError(`Velopack: ${message}`)
+  throw new PackageValidationError(message)
 }
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) fail('invalid release object')
@@ -327,17 +332,48 @@ async function nextEntry(zip: ZipFile): Promise<Entry | null> {
     zip.readEntry()
   })
 }
+const ZIP_OPTIONS = {
+  lazyEntries: true,
+  autoClose: false,
+  strictFileNames: true,
+  validateEntrySizes: true,
+}
+const openDescriptor = promisify(open)
+const statDescriptor = promisify(fstat)
+const closeDescriptor = promisify(close)
+
+async function openSizedPackage(path: string, expectedSize: number): Promise<ZipFile> {
+  const leaf = await lstat(path, { bigint: true })
+  if (!leaf.isFile() || !leaf.ino) fail('copied full package is not an identifiable regular file')
+  const flags =
+    process.platform === 'win32'
+      ? constants.O_RDONLY
+      : constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
+  const descriptor = await openDescriptor(path, flags)
+  try {
+    const opened = await statDescriptor(descriptor, { bigint: true })
+    if (!opened.isFile() || opened.dev !== leaf.dev || opened.ino !== leaf.ino)
+      fail('copied full package changed while opening')
+    if (Number(opened.size) !== expectedSize)
+      fail('copied full package size differs from signed asset')
+    // yauzl takes ownership on success and reads the same file that supplied the size.
+    return await fromFdPromise(descriptor, ZIP_OPTIONS)
+  } catch (error) {
+    await closeDescriptor(descriptor)
+    throw error
+  }
+}
+
 async function walkPackage(
   path: string,
   visit: (zip: ZipFile, entry: Entry, name: string, directory: boolean) => Promise<void>,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  expectedCopySize?: number
 ): Promise<void> {
-  const zip = await openPromise(path, {
-    lazyEntries: true,
-    autoClose: false,
-    strictFileNames: true,
-    validateEntrySizes: true,
-  })
+  const zip =
+    expectedCopySize === undefined
+      ? await openPromise(path, ZIP_OPTIONS)
+      : await openSizedPackage(path, expectedCopySize)
   const seen = new Set<string>()
   const files = new Set<string>()
   const parents = new Set<string>()
@@ -411,9 +447,6 @@ export async function verifyPackageInventory(
   signal?: AbortSignal,
   expectedCopySize?: number
 ): Promise<void> {
-  // A full SDK copy preserves the signed asset length; a delta rebuild can recompress its members.
-  if (expectedCopySize !== undefined && (await stat(path)).size !== expectedCopySize)
-    fail('copied full package size differs from signed asset')
   const expected = new Map(manifest.files.map((file) => [file.path, file]))
   await walkPackage(
     path,
@@ -433,7 +466,9 @@ export async function verifyPackageInventory(
         fail(`package member digest differs: ${name}`)
       expected.delete(name)
     },
-    signal
+    signal,
+    // A full SDK copy preserves the signed asset length; a delta rebuild can recompress its members.
+    expectedCopySize
   )
   if (expected.size) fail('package is missing signed members')
 }

@@ -110,7 +110,8 @@ test('retiring a queued successor preserves the prepared checkpoint and a runnin
   const prepared = saved.at(-1)!
   queue.observe(queued)
   assert.equal(saved.at(-1)?.admission?.pending?.candidate, queued)
-  assert.equal(queue.discardSuccessor(queued, ready), true)
+  assert.equal(queue.discardSuccessor({ ...queued, sha512: 'b'.repeat(128) }, ready), false)
+  assert.equal(queue.discardSuccessor(structuredClone(queued), ready), true)
   assert.equal(queue.candidate, ready)
   assert.equal(queue.latest, null)
   assert.equal(saved.at(-1)?.preparedRelease, ready.id)
@@ -159,7 +160,8 @@ test('retiring a prepared package preserves the pending offer until it is reques
   queue.release()
 
   now += TEST_POLICY.coalesceMs
-  assert.equal(queue.retirePrepared(queued), true)
+  assert.equal(queue.retirePrepared({ ...queued, sha512: 'b'.repeat(128) }), false)
+  assert.equal(queue.retirePrepared(structuredClone(queued)), true)
   const retired = readCheckpoint()
   assert.deepEqual(retired.desiredRelease, queued)
   assert.equal(retired.preparedRelease, null)
@@ -172,6 +174,117 @@ test('retiring a prepared package preserves the pending offer until it is reques
   await queue.settled()
   assert.deepEqual(attempts, [queued])
   assert.equal(readCheckpoint().preparedRelease, queued.id)
+})
+
+test('discarding a paused successor clears its saved attempt before restart', async () => {
+  const owner = release('202610140001')
+  const successor = release('202610140002')
+  let saved: PreparationCheckpoint | null = null
+  const persistence = {
+    load: () => saved,
+    save: (value: PreparationCheckpoint) => {
+      saved = value
+    },
+    failed: (error: unknown) => assert.fail(String(error)),
+  }
+  const createQueue = () =>
+    new UpdatePreparation(
+      async () => true,
+      persistence,
+      TEST_POLICY,
+      () => 1000
+    )
+  const queue = createQueue()
+  queue.adopt(owner)
+  await queue.pause()
+  assert.equal(queue.offer(successor), true)
+  assert.equal(queue.running, false)
+  assert.equal(persistence.load()?.admission?.inFlight?.candidateId, successor.id)
+  assert.equal(queue.discardSuccessor(successor, owner), true)
+  assert.equal(queue.latest, null)
+  assert.equal(persistence.load()?.admission?.inFlight, null)
+  const reopened = createQueue()
+  reopened.observe(owner)
+  assert.deepEqual(reopened.decision(true), { reason: 'eligible', at: 1000 })
+})
+
+for (const state of ['prepared', 'paused attempt'] as const) {
+  test(`retirement without a successor durably clears ${state} state`, async () => {
+    const owner = release('202610140001')
+    const replacement = release('202610140002')
+    let saved: PreparationCheckpoint | null = null
+    let writable = true
+    const persistence = {
+      load: () => saved,
+      save: (value: PreparationCheckpoint) => {
+        if (!writable) throw new Error('checkpoint unavailable')
+        saved = value
+      },
+      failed: (error: unknown) => assert.match(String(error), /checkpoint unavailable/),
+    }
+    const createQueue = () =>
+      new UpdatePreparation(
+        async () => true,
+        persistence,
+        TEST_POLICY,
+        () => 1000
+      )
+    const queue = createQueue()
+    if (state === 'prepared') {
+      queue.adopt(owner)
+      assert.equal(persistence.load()?.preparedRelease, owner.id)
+    } else {
+      await queue.pause()
+      assert.equal(queue.offer(owner), true)
+      assert.equal(persistence.load()?.admission?.inFlight?.candidateId, owner.id)
+    }
+    writable = false
+    assert.equal(queue.retirePrepared(null), false)
+    assert.equal(queue.candidate, owner)
+    writable = true
+    assert.equal(queue.retirePrepared(null), true)
+    assert.equal(queue.candidate, null)
+    assert.equal(persistence.load()?.preparedRelease, null)
+    assert.equal(persistence.load()?.admission?.inFlight, null)
+    const reopened = createQueue()
+    reopened.observe(replacement)
+    assert.deepEqual(reopened.decision(true), { reason: 'eligible', at: 1000 })
+  })
+}
+
+test('a source checkpoint outage defers only that source and leaves download retry budget intact', async () => {
+  const owner = release('202610140001')
+  const successor = release('202610140002')
+  let saved: PreparationCheckpoint | null = null
+  let now = 1000
+  let writable = false
+  const persistence = {
+    load: () => saved,
+    save: (value: PreparationCheckpoint) => {
+      if (!writable && value.admission?.inFlight?.candidateId === owner.id)
+        throw new Error('checkpoint unavailable')
+      saved = value
+    },
+    failed: (error: unknown) => assert.match(String(error), /checkpoint unavailable/),
+  }
+  const queue = new UpdatePreparation(
+    async () => false,
+    persistence,
+    TEST_POLICY,
+    () => now
+  )
+  queue.observe(successor)
+  assert.equal(queue.resumeSource(owner, 'background'), false)
+  assert.deepEqual(queue.decision(true, owner), { reason: 'checkpoint-unavailable', at: 1100 })
+  assert.deepEqual(queue.decision(true, successor), { reason: 'eligible', at: 1000 })
+  now = 1100
+  assert.equal(queue.resumeSource(owner, 'background'), false)
+  assert.deepEqual(queue.decision(true, owner), { reason: 'checkpoint-unavailable', at: 1300 })
+  writable = true
+  now = 1300
+  assert.equal(queue.resumeSource(owner, 'background'), true)
+  await queue.settled()
+  assert.deepEqual(persistence.load()?.admission?.retry, { failures: 1, at: 1400 })
 })
 
 test('a same-build ZIP replaces the queued DMG for both manual and scheduled retry', async () => {

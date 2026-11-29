@@ -1,13 +1,22 @@
+import type { UpdateInstallFallback } from '../updates.ts'
+
 export interface PreparationPublication {
   publish(operation: () => void): boolean
 }
 
 export type MacRestartReadiness = 'ready' | 'ineligible' | 'probe-unavailable' | 'invalid'
+type MacRestartFallback = Extract<
+  UpdateInstallFallback,
+  | 'preparation_probe_unavailable'
+  | 'preparation_failed'
+  | 'preparation_restart_required'
+  | 'activation_recovery_required'
+>
 
 export function macRestartFailure(
   status: Exclude<MacRestartReadiness, 'ready'>,
   { committed, shutdown }: { committed: boolean; shutdown: boolean }
-) {
+): MacRestartFallback {
   if (status === 'probe-unavailable' && !shutdown) return 'preparation_probe_unavailable'
   if (!committed) return 'preparation_failed'
   if (!shutdown || status === 'ineligible') return 'preparation_restart_required'
@@ -22,10 +31,15 @@ type RecoveryInput<T extends RecoveryOwner, E extends SuccessorEligibility> = {
 }
 type Hold = {
   action: 'hold'
-  errorFallback:
+  errorFallback: Extract<
+    UpdateInstallFallback,
     'activation_recovery_required' | 'activation_pending' | 'preparation_probe_unavailable'
+  >
 }
-type Check = { action: 'check'; errorFallback: 'activation_candidate_changed' }
+type Check = {
+  action: 'check'
+  errorFallback: Extract<UpdateInstallFallback, 'activation_candidate_changed'>
+}
 type Prepare<T extends RecoveryOwner> = T extends PreparationPublication
   ? { action: 'prepare'; handoff: T }
   : { action: 'prepare' }

@@ -22,6 +22,8 @@ import {
   validSquirrelNativeRequest,
   retryableSquirrelCopyObservation,
   retryableSquirrelObservation,
+  squirrelBundleContentsPath,
+  SquirrelPreparationChanged,
   squirrelCaptureMatches,
   sameSquirrelBinding,
   squirrelJobLabel,
@@ -115,6 +117,8 @@ const SHIPIT_REQUEST_FLAGS = [
 const TERMINAL_ACK = '.scholarseed-prepare.plist'
 const TERMINAL_ACK_LIMIT = 4096
 const ROOT_FAILURE_RECEIPT_FIELDS = 7
+// SSReadinessRepublishCancellation publishes this six-field schema-2 ACK.
+const CANCELLATION_ACK_FIELDS = 6
 const UNSAFE_WRITE_MODE = 0o022
 const PRODUCT_CONFIG_BYTES = 64 * 1024
 const SIGNATURE_TIMEOUT_MS = 30_000
@@ -303,10 +307,10 @@ export async function inspectSquirrelIdle(
     const target = await realpath(application)
     if (target !== application) return false
     const replacement = captureDirectory(target)
-    const contents = captureDirectory(join(target, 'Contents'))
+    const contents = captureDirectory(squirrelBundleContentsPath(target))
     const replacementStable = () =>
       isDeepStrictEqual(replacement, captureDirectory(target)) &&
-      isDeepStrictEqual(contents, captureDirectory(join(target, 'Contents')))
+      isDeepStrictEqual(contents, captureDirectory(squirrelBundleContentsPath(target)))
     if (!handoff && orphanedLaunch && orphanedLaunch.alternate === undefined) {
       const slots = [false, true].map((slot) => {
         const owner = join(cache, squirrelJobLabel(bundle, slot))
@@ -490,8 +494,8 @@ async function ownerFailureScope(
     return isDeepStrictEqual(proof, {
       state: { sha256, device, inode, uid, changed, parent },
       candidate: proof.candidate,
-      sourceContents: captureDirectory(join(request.source.path, 'Contents')).item,
-      targetContents: captureDirectory(join(request.target.path, 'Contents')).item,
+      sourceContents: captureDirectory(squirrelBundleContentsPath(request.source.path)).item,
+      targetContents: captureDirectory(squirrelBundleContentsPath(request.target.path)).item,
     })
   }
   return scope() ? { matches: scope, candidate: proof.candidate } : undefined
@@ -680,7 +684,7 @@ export async function inspectRestoredSquirrelInstallation(
       ? legacyPublisherAbsent?.() === true
       : squirrelPublisherExited(handoff.sourcePid)
   if (!publisherAbsent()) return null
-  const contents = captureDirectory(join(application, 'Contents'))
+  const contents = captureDirectory(squirrelBundleContentsPath(application))
   const proof = await inspectFinishedSquirrelRequest(cache, bundle, application, handoff)
   if (!proof) return null
   const recheck = () => {
@@ -859,7 +863,7 @@ export async function bindSquirrelRequest(
     }
   )
   versionResult.child.stdin?.end(
-    readNativeRecord(join(source, 'Contents', 'Info.plist'), PRODUCT_CONFIG_BYTES)
+    readNativeRecord(squirrelBundleContentsPath(source, 'Info.plist'), PRODUCT_CONFIG_BYTES)
   )
   const version = await versionResult
   const scopeUnchanged = () => {
@@ -885,6 +889,10 @@ export async function bindSquirrelRequest(
   if (applicationSupport) {
     const ackPath = join(dirname(source), TERMINAL_ACK)
     if (process.getuid!() !== 0 && lstatSync(ackPath, { throwIfNoEntry: false })?.uid === 0) {
+      if (ordinaryCopyCheck === 'before-publication' && (!privileged || !original))
+        throw new SquirrelPreparationChanged(
+          'Privileged Squirrel readiness requires its bound live probe'
+        )
       if (privileged && original) {
         const ack = captureRecord(ackPath, TERMINAL_ACK_LIMIT, [0])
         const conversion = run('/usr/bin/plutil', ['-convert', 'json', '-o', '-', '-'], {
@@ -1096,7 +1104,7 @@ async function readFailure(
     const valid =
       ((record.schema === 1 && !('contents' in record.source) && !('contents' in record.target)) ||
         (record.schema === 2 &&
-          Object.keys(record).length === 6 &&
+          Object.keys(record).length === CANCELLATION_ACK_FIELDS &&
           record.code === osConstants.errno.ECANCELED)) &&
       record.ready === false &&
       Number.isSafeInteger(record.code) &&

@@ -6,7 +6,7 @@ const { createRequire } = require('node:module')
 const { runInNewContext } = require('node:vm')
 const { execFileSync, spawnSync } = require('node:child_process')
 const { test } = require('node:test')
-const { SHIPIT_OVERLAYS, SHIPIT_PATCH_ORDER } = require('../../../native/shipit/overlays.cjs')
+const { SHIPIT_OVERLAYS, SHIPIT_PATCH_ORDER, stageNativeOverlays } = require('../../../native/shipit/overlays.cjs')
 const { validateTarget, verifyAdmission, command } = require('../shipit.cjs')
 
 function fixtureModules(originalRequire, spawn, volumeCalls, faults = {}) {
@@ -93,7 +93,7 @@ test('ShipIt applies the timing patch first and every frozen patch in manifest o
     module: loaded, __dirname: path.dirname(filename), process: { platform: 'darwin', arch: 'arm64', env: {} },
     require(name) {
       if (name === '../../native/shipit/overlays.cjs') return {
-        SHIPIT_OVERLAYS: overlays, SHIPIT_PATCH_ORDER: ['timing.patch', extra, ...expected],
+        SHIPIT_OVERLAYS: overlays, SHIPIT_PATCH_ORDER: ['timing.patch', extra, ...expected], stageNativeOverlays,
       }
       if (name === 'node:child_process') return {
         spawnSync(executable, args, options) {

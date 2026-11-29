@@ -2614,6 +2614,7 @@ export async function prepareMacSuccessor(
     return { ok: false, errorFallback: 'preparation_failed' }
   }
 
+  // Retry an inconclusive filesystem observation once. A confirmed denial still selects the interactive path.
   const writable =
     canPrepareMacUpdateWithoutInteraction() ?? canPrepareMacUpdateWithoutInteraction()
   if (writable === undefined) {
@@ -4078,6 +4079,7 @@ export async function prepareMacUpdate(
         toVersion: `${staged.meta.version}-${staged.meta.build_number}`,
       })
   )
+  let pendingRefusal: ActivationCandidateChanged | undefined
   try {
     installation.step('package')
     // A verification retry uses the already byte-bound native extraction.
@@ -4209,10 +4211,26 @@ export async function prepareMacUpdate(
               throw new SquirrelPreparationProbeRetry('Mac installation writability is unavailable')
             if (!writable) throw new Error('Mac native preparation requires user interaction')
           }
-          // The handoff writer cannot migrate a legacy or interrupted rejection on this directory.
-          const eligible = updateCandidateEligible(staged.meta, log, 'observe')
+          // Observe under the handoff lock and publish existing in-memory claims only after release.
+          const allowed = previewCandidateAllowed(staged.meta, log)
+          const rejectedPath = allowed ? rejectedUpdatePath() : undefined
+          const pending = rejectedPath && unpublishedRejections.has(rejectedPath, staged.meta)
+          const recorded =
+            rejectedPath &&
+            !pending &&
+            rejections.rejectedRevision(
+              rejections.load(rejectedPath, readRecord).state,
+              staged.meta
+            ) !== undefined
           guard()
-          if (!eligible)
+          if (!allowed) throw new ActivationPolicyChanged()
+          if (pending) {
+            pendingRefusal = new ActivationCandidateChanged(
+              'Candidate rejection is awaiting publication'
+            )
+            throw pendingRefusal
+          }
+          if (recorded)
             throw new ActivationCandidateChanged('Candidate was rejected before preparation', {
               recorded: true,
             })
@@ -4244,7 +4262,7 @@ export async function prepareMacUpdate(
     if (error instanceof SquirrelHandoffConflict)
       return { ok: false, error: String(error), errorFallback: 'activation_recovery_required' }
     if (error instanceof ActivationCandidateChanged)
-      return await revokeMacCandidate(staged.meta, log, error)
+      return await revokeMacCandidate(staged.meta, log, error, error === pendingRefusal)
     if (error instanceof PreparedArtifactChangedError) macPrepared = null
     if (cancelled) return { ok: false, cancelled: true }
     if (!macHandoffCommitted() && error instanceof SquirrelPreparationProbeRetry)
@@ -4278,10 +4296,12 @@ export async function prepareMacUpdate(
 async function revokeMacCandidate(
   candidate: LatestVersionMeta,
   log: LogSink,
-  conflict: ActivationCandidateChanged
+  conflict: ActivationCandidateChanged,
+  publishPending = false
 ): Promise<StartUpdateResult> {
   try {
-    await discardRejectedUpdate(candidate, log, conflict)
+    if (publishPending) readAdmissionRejections(rejectedUpdatePath(), candidate)
+    else await discardRejectedUpdate(candidate, log, conflict)
     return { ok: false, errorFallback: 'activation_candidate_changed' }
   } catch (error) {
     log(`[update] candidate revocation failed: ${String(error)}\n`)

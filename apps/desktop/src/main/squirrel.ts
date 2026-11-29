@@ -196,9 +196,13 @@ export function squirrelPreparedDevice(
   return observeSquirrelPreparedCopy(prepared)?.item.dev
 }
 
+export function squirrelBundleContentsPath(path: string, ...parts: string[]): string {
+  return posix.join(path, 'Contents', ...parts)
+}
+
 export function capturePreparedDirectory(path: string): Required<SquirrelPreparedCapture> {
   const bundle = captureDirectory(path)
-  const contents = captureDirectory(posix.join(path, 'Contents'))
+  const contents = captureDirectory(squirrelBundleContentsPath(path))
   if (!sameDirectoryIdentity(bundle.item, contents.parent))
     throw new Error('Squirrel prepared bundle changed during capture')
   return { ...bundle, contents: contents.item }

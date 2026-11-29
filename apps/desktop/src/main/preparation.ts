@@ -174,6 +174,7 @@ export class UpdatePreparation {
   private pendingObservation: { pending: PreparationAdmission['pending'] } | null = null
   private origin: PreparationOrigin = 'manual'
   private sourceVerificationGeneration = -1
+  private sourceCheckpointRetry?: { candidate: LatestVersionMeta; at: number; failures: number }
 
   constructor(
     private readonly prepare: (attempt: PreparationAttempt) => Promise<PreparationOutcome>,
@@ -308,7 +309,8 @@ export class UpdatePreparation {
   discardSuccessor(candidate: LatestVersionMeta, retained: LatestVersionMeta): boolean {
     const desired =
       this.desired && samePreviewArtifact(this.desired, candidate) ? null : this.desired
-    const observed = this.observed === candidate ? null : this.observed
+    const observed =
+      this.observed && samePreviewArtifact(this.observed, candidate) ? null : this.observed
     if (
       (this.desired === desired && this.observed === observed) ||
       this.worker ||
@@ -322,10 +324,12 @@ export class UpdatePreparation {
     const pending = this.pendingObservation
       ? this.pendingObservation.pending
       : this.admission.pending
+    const inFlight = this.admission.inFlight
     if (
       !this.checkpoint(desired ?? retained, this.generation, completed, {
         ...this.admission,
         pending: pending && samePreviewArtifact(pending.candidate, candidate) ? null : pending,
+        inFlight: !desired && this.desired?.id === inFlight?.candidateId ? null : inFlight,
       })
     )
       return false
@@ -377,8 +381,14 @@ export class UpdatePreparation {
 
   decision(enabled: boolean, candidate = this.observed): PreparationDecision {
     if (!enabled) return { reason: PREPARATION_REASONS.disabled }
+    const now = this.now()
+    const retry = this.sourceCheckpointRetry
+    const delayedCheckpoint =
+      candidate && retry && retry.at > now && samePreviewArtifact(retry.candidate, candidate)
+        ? { reason: PREPARATION_REASONS.persistence, at: retry.at }
+        : undefined
     if (!this.load() || !this.flushTerminal() || !this.flushObservation())
-      return { reason: PREPARATION_REASONS.persistence }
+      return delayedCheckpoint ?? { reason: PREPARATION_REASONS.persistence }
     if (this.stopped) return { reason: PREPARATION_REASONS.stopped }
     if (this.committed) return { reason: PREPARATION_REASONS.committed }
     if (this.worker) return { reason: PREPARATION_REASONS.running }
@@ -390,12 +400,13 @@ export class UpdatePreparation {
       samePreviewArtifact(this.desired, candidate)
     )
       return { reason: PREPARATION_REASONS.ready }
-    let decision: PreparationDecision = { reason: PREPARATION_REASONS.eligible, at: this.now() }
+    let decision: PreparationDecision = { reason: PREPARATION_REASONS.eligible, at: now }
     if (this.policy) {
       const gates: PreparationDecision[] = [
         { reason: PREPARATION_REASONS.retry, at: this.admission.retry.at },
         { reason: PREPARATION_REASONS.recovery, at: this.admission.recovery.at },
       ]
+      if (delayedCheckpoint) gates.push(delayedCheckpoint)
       if (this.completed) {
         if (this.admission.pending)
           gates.push({
@@ -447,19 +458,16 @@ export class UpdatePreparation {
     const generation = this.generation + 1
     if (!this.begin(candidate, generation, true)) {
       if (origin === 'background' && this.policy) {
-        // The checkpoint is unavailable. Keep the retry deadline in memory until it can be saved.
-        const failures = this.admission.retry.failures + 1
-        this.admission = {
-          ...this.admission,
-          retry: {
-            failures,
-            at: Math.max(this.admission.retry.at, this.now() + this.delay(failures)),
-          },
-        }
+        // A failed write did not start a preparation attempt or consume its retry budget.
+        const prior = this.sourceCheckpointRetry
+        const failures =
+          prior && samePreviewArtifact(prior.candidate, candidate) ? prior.failures + 1 : 1
+        this.sourceCheckpointRetry = { candidate, failures, at: this.now() + this.delay(failures) }
         this.changed?.()
       }
       return false
     }
+    this.sourceCheckpointRetry = undefined
     this.paused = false
     this.desired = candidate
     this.completed = null
@@ -659,15 +667,24 @@ export class UpdatePreparation {
 
   /** An active worker may retire only its own receipt. Its successor still needs preparation. */
   retirePrepared(keep: LatestVersionMeta | null, finishing?: AbortSignal): boolean {
+    const observed = this.observed
     if (
       (this.worker && (!finishing || finishing.aborted || finishing !== this.controller?.signal)) ||
       this.committed ||
       this.stopped ||
-      (keep && keep !== this.observed)
+      (keep && (!observed || !samePreviewArtifact(keep, observed)))
+    )
+      return false
+    // Keep the last identity for the checkpoint schema while clearing preparation state.
+    const retired = this.desired ?? observed
+    if (
+      !keep &&
+      retired &&
+      !this.checkpoint(retired, this.generation + 1, null, initialAdmission())
     )
       return false
     this.generation += 1
-    this.clear(keep)
+    this.clear(keep ? observed : null)
     return true
   }
 
@@ -680,6 +697,7 @@ export class UpdatePreparation {
     this.completed = null
     this.terminal = null
     this.pendingObservation = null
+    this.sourceCheckpointRetry = undefined
     this.admission = retained
       ? {
           ...this.admission,

@@ -64,6 +64,10 @@ test('bounded record reads preserve bytes and reject oversized or non-file input
   assert.throws(() => readRecord(root, 1024))
   assert.throws(() => readRecord(file, -1), RangeError)
   assert.throws(() => readRecord(file, Infinity), RangeError)
+  assert.throws(() => readRecord(file, bytes.length, false, () => assert.fail()), {
+    name: 'TypeError',
+    message: 'Verified record stamp requires a strict read',
+  })
   assert.deepEqual(readFileSync(file), bytes)
   fs.writeFileSync(file, '')
   assert.equal(readRecord(file, 0).length, 0)

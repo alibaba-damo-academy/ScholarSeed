@@ -24,6 +24,7 @@ static BOOL SSGrantFileUnchanged(int directory, const char *name, const struct s
   if (fstatat(directory, name, &current, AT_SYMLINK_NOFOLLOW) != 0) return SSObservationFail(error, errno);
   BOOL same = original->st_dev == current.st_dev && original->st_ino == current.st_ino &&
     original->st_size == current.st_size && original->st_mode == current.st_mode && current.st_nlink == 1 &&
+    original->st_uid == current.st_uid && original->st_gid == current.st_gid &&
     original->st_ctimespec.tv_sec == current.st_ctimespec.tv_sec && original->st_ctimespec.tv_nsec == current.st_ctimespec.tv_nsec &&
     original->st_mtimespec.tv_sec == current.st_mtimespec.tv_sec && original->st_mtimespec.tv_nsec == current.st_mtimespec.tv_nsec;
   return same || SSObservationFail(error, ESTALE);
@@ -62,12 +63,13 @@ static BOOL SSPublishGrant(NSURL *url, NSDictionary *expected, NSData *bytes, BO
   @try {
     source = openat(directory, name.fileSystemRepresentation, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
     if (source < 0 || fstat(source, &original) != 0) return SSObservationFail(error, errno);
+    if (!SSReadinessFileHasNoACL(source)) return SSObservationFail(error, errno ?: EPERM);
     NSDictionary *observed = SSObservationReadAt(directory, name, SSGrantRequestLimit, NO, NO, error);
     if (!observed) return NO;
     if (![expected isEqual:[NSJSONSerialization JSONObjectWithData:observed[@"data"] options:0 error:error]]) return SSObservationFail(error, ESTALE);
     if (!SSGrantFileUnchanged(directory, name.fileSystemRepresentation, &original, error)) return NO;
     if (!SSRemoveGrantDraft(directory, error)) return NO;
-    draft = openat(directory, SSGrantDraft, O_CREAT | O_EXCL | O_EXLOCK | O_NONBLOCK | O_NOFOLLOW | O_WRONLY | O_CLOEXEC, 0600);
+    draft = SSReadinessOpenPrivateDraft(directory, SSGrantDraft);
     if (draft < 0) return SSObservationFail(error, errno);
     for (NSUInteger offset = 0; offset < bytes.length;) {
       ssize_t count = write(draft, (const unsigned char *)bytes.bytes + offset, bytes.length - offset);
@@ -75,9 +77,13 @@ static BOOL SSPublishGrant(NSURL *url, NSDictionary *expected, NSData *bytes, BO
       if (count <= 0) return SSObservationFail(error, count ? errno : EIO);
       offset += (NSUInteger)count;
     }
-    // Preserve the existing request's permissions, ACL and ownership.
-    if (fcopyfile(source, draft, NULL, COPYFILE_SECURITY) != 0 || fsync(draft) != 0 || fstat(draft, &staged) != 0)
+    // Keep the qualified request's mode and ownership on a draft created without ACL inheritance.
+    if (fcopyfile(source, draft, NULL, COPYFILE_STAT) != 0)
       return SSObservationFail(error, errno);
+    if (!SSReadinessFileHasNoACL(draft)) return SSObservationFail(error, errno ?: EPERM);
+    if (fsync(draft) != 0 || fstat(draft, &staged) != 0) return SSObservationFail(error, errno);
+    if (staged.st_uid != original.st_uid || staged.st_gid != original.st_gid || staged.st_mode != original.st_mode)
+      return SSObservationFail(error, ESTALE);
     if (!SSGrantFileUnchanged(directory, name.fileSystemRepresentation, &original, error) ||
         !SSGrantFileUnchanged(directory, SSGrantDraft, &staged, error)) return NO;
     NSError *admissionError = nil;

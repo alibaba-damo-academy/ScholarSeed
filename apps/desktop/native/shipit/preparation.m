@@ -957,9 +957,18 @@ static SSPreparationProof WitnessLookupFailure(int code) {
         default: return SSPreparationProofUnavailable;
     }
 }
-static NSDictionary *WatchRequestState(NSURL *source, NSURL *target, NSDictionary *binding, BOOL *cleanupIdle);
+static BOOL WatchObservationUnavailable(NSError *error) {
+    if (SSPreparationCloseUncertain) return YES;
+    if (![error.domain isEqual:NSPOSIXErrorDomain]) return NO;
+    switch (error.code) {
+        case EINTR: case EAGAIN: case EBUSY: case EIO: case EMFILE: case ENFILE: case ETIMEDOUT:
+            return YES;
+        default: return NO;
+    }
+}
+static NSDictionary *WatchRequestState(NSURL *source, NSURL *target, NSDictionary *binding, BOOL *cleanupIdle, NSError **error);
 static dispatch_block_t PublishWitness(NSURL *source, NSURL *target, NSDictionary *binding, NSURL *candidate,
-    NSString *socketDirectory, NSDictionary *original, BOOL *cleanupIdle, NSError **error) {
+    NSString *socketDirectory, NSDictionary *original, BOOL *cleanupIdle, BOOL *observationUnavailable, NSError **error) {
     if (!original) { Fail(error, ESTALE); return nil; }
     if (!SSBindingValid(binding)) { Fail(error, EINVAL); return nil; }
     if (!SSPreparationValidate(source, target, binding, candidate, error)) return nil;
@@ -991,8 +1000,14 @@ static dispatch_block_t PublishWitness(NSURL *source, NSURL *target, NSDictionar
     }, error);
     if (stop) {
         BOOL stillIdle = NO;
-        if (![original isEqual:WatchRequestState(source, target, binding, &stillIdle)]) {
-            stop(); Fail(error, ESTALE); return nil;
+        NSError *observationError = nil;
+        NSDictionary *observed = WatchRequestState(source, target, binding, &stillIdle, &observationError);
+        if (![original isEqual:observed]) {
+            stop();
+            *observationUnavailable = !observed && WatchObservationUnavailable(observationError);
+            if (*observationUnavailable && error) *error = observationError;
+            else Fail(error, ESTALE);
+            return nil;
         }
         if (!stillIdle) *cleanupIdle = NO;
     }
@@ -1001,32 +1016,53 @@ static dispatch_block_t PublishWitness(NSURL *source, NSURL *target, NSDictionar
 }
 // The public request belongs to the publishing user even when launchd runs ShipIt as root.
 // Bind the denial to the original inode as well as its bytes so a copied request cannot reuse it.
-static NSDictionary *WatchRequestState(NSURL *source, NSURL *target, NSDictionary *binding, BOOL *cleanupIdle) {
+static NSDictionary *WatchRequestState(NSURL *source, NSURL *target, NSDictionary *binding, BOOL *cleanupIdle, NSError **error) {
     NSDictionary *src = SSPreparationRecord[@"source"];
-    if (![binding isEqual:SSPreparationRecord[@"binding"]] || ![Capture(source.path, YES) isEqual:src] ||
-        ![Capture(target.path, YES) isEqual:SSPreparationRecord[@"target"]] || SSPreparationRecord[@"ownership"] ||
-        [SSPreparationRecord[@"rebuild"] count] || SSCleanupKnownRequest(source) || !SSCleanupAllowsPreparation(cleanupIdle)) return nil;
+    NSDictionary *dst = SSPreparationRecord[@"target"];
+    if (!source.isFileURL || !target.isFileURL || !src || !dst ||
+        ![binding isEqual:SSPreparationRecord[@"binding"]] || SSPreparationRecord[@"ownership"] ||
+        [SSPreparationRecord[@"rebuild"] count] || SSCleanupKnownRequest(source) || !SSCleanupAllowsPreparation(cleanupIdle)) {
+        Fail(error, ESTALE); return nil;
+    }
+    for (NSArray *pair in @[@[source.path, src], @[target.path, dst]]) {
+        NSDictionary *observed = Capture(pair[0], YES);
+        int lookupCode = observed ? ESTALE : errno ?: EIO;
+        if (![observed isEqual:pair[1]]) {
+            Fail(error, lookupCode); return nil;
+        }
+    }
     NSString *slot = [src[@"path"] stringByDeletingLastPathComponent].stringByDeletingLastPathComponent;
     int parent = OpenDirectory(slot);
-    if (parent < 0) return nil;
+    if (parent < 0) { Fail(error, errno ?: EIO); return nil; }
     uid_t publisher = [src[@"parent"][@"uid"] unsignedIntValue];
     struct stat directory;
     NSDictionary *state = nil;
-    if (fstat(parent, &directory) == 0 && directory.st_uid == publisher && !(directory.st_mode & (S_IWGRP | S_IWOTH)))
-        state = SSObservationReadOwnedAt(parent, @"ShipItState.plist", SSSuccessionStateBytes, NO, publisher, NO, NULL);
-    if (close(parent) != 0) { UncertainIO(NULL, errno); return nil; }
-    if (!state) return nil;
+    int code = 0;
+    if (fstat(parent, &directory) != 0) code = errno;
+    else if (directory.st_uid != publisher || (directory.st_mode & (S_IWGRP | S_IWOTH))) code = ESTALE;
+    else {
+        NSError *readError = nil;
+        state = SSObservationReadOwnedAt(parent, @"ShipItState.plist", SSSuccessionStateBytes, NO, publisher, NO, &readError);
+        if (!state) code = (int)readError.code ?: EIO;
+    }
+    if (close(parent) != 0) { UncertainIO(error, errno); return nil; }
+    if (!state) { Fail(error, code ?: EIO); return nil; }
     id request = [NSJSONSerialization JSONObjectWithData:state[@"data"] options:0 error:NULL];
     if (![request isKindOfClass:NSDictionary.class] || [request count] != SSSuccessionRequestFields ||
         !SSSuccessionLabelMatches(request[@"bundleIdentifier"], slot.lastPathComponent) ||
         ![binding isEqual:request[@"binding"]] || !SSObservationBoolean(request[@"useUpdateBundleName"]) ||
         !SSObservationBoolean(request[@"installationAuthorized"]) || [request[@"installationAuthorized"] boolValue] ||
         !SSObservationBoolean(request[@"launchAfterInstallation"]) || [request[@"launchAfterInstallation"] boolValue] ||
-        !SSSuccessionRollbackAbsent(slot.lastPathComponent, SSSuccessionRollbackKey, NULL)) return nil;
-    for (NSArray *pair in @[@[@"updateBundleURL", src], @[@"targetBundleURL", SSPreparationRecord[@"target"]]]) {
-        if (![request[pair[0]] isKindOfClass:NSString.class]) return nil;
+        !SSSuccessionRollbackAbsent(slot.lastPathComponent, SSSuccessionRollbackKey, NULL)) { Fail(error, ESTALE); return nil; }
+    for (NSArray *pair in @[@[@"updateBundleURL", src], @[@"targetBundleURL", dst]]) {
+        if (![request[pair[0]] isKindOfClass:NSString.class]) { Fail(error, ESTALE); return nil; }
         NSURL *url = [NSURL URLWithString:request[pair[0]]];
-        if (!url.isFileURL || url.host.length || url.query || url.fragment || ![Capture(url.path, YES) isEqual:pair[1]]) return nil;
+        if (!url.isFileURL || url.host.length || url.query || url.fragment) { Fail(error, ESTALE); return nil; }
+        NSDictionary *observed = Capture(url.path, YES);
+        int lookupCode = observed ? ESTALE : errno ?: EIO;
+        if (![observed isEqual:pair[1]]) {
+            Fail(error, lookupCode); return nil;
+        }
     }
     NSDictionary *snapshot = state[@"snapshot"], *identity = snapshot[@"identity"];
     NSArray *ctime = snapshot[@"ctime"];
@@ -1035,19 +1071,29 @@ static NSDictionary *WatchRequestState(NSURL *source, NSURL *target, NSDictionar
 }
 static NSDictionary *WatchFailureState(NSURL *source, NSURL *target, NSDictionary *binding) {
     BOOL cleanupIdle = NO;
-    NSDictionary *state = WatchRequestState(source, target, binding, &cleanupIdle);
+    NSDictionary *state = WatchRequestState(source, target, binding, &cleanupIdle, NULL);
     return cleanupIdle ? state : nil;
 }
 static BOOL RecordFailure(NSURL *source, NSURL *target, NSDictionary *binding, NSInteger code, NSDictionary *ownerState, NSError **error);
 dispatch_block_t SSPreparationWatch(NSURL *source, NSURL *target, NSDictionary *binding, NSURL *candidate, NSString *socketDirectory, NSError **error) {
     SSPreparationWitnessState = nil;
+    if (SSPreparationCloseUncertain) { Fail(error, SSPreparationUncertaintyCode()); return nil; }
     NSError *failure = nil;
     BOOL cleanupIdle = NO;
-    NSDictionary *original = WatchRequestState(source, target, binding, &cleanupIdle);
-    dispatch_block_t stop = PublishWitness(source, target, binding, candidate, socketDirectory, original, &cleanupIdle, &failure);
+    NSDictionary *original = WatchRequestState(source, target, binding, &cleanupIdle, &failure);
+    if (!original && WatchObservationUnavailable(failure)) {
+        if (error) *error = failure;
+        return nil;
+    }
+    BOOL observationUnavailable = NO;
+    dispatch_block_t stop = PublishWitness(source, target, binding, candidate, socketDirectory, original, &cleanupIdle, &observationUnavailable, &failure);
     // Only an idle cleanup journal can qualify the original observation for a later denial.
     NSDictionary *failureState = cleanupIdle ? original : nil;
     if (stop) { SSPreparationWitnessState = failureState; return stop; }
+    if (observationUnavailable) {
+        if (error) *error = failure;
+        return nil;
+    }
     // Squirrel waits for a bound result. Persist failure before notification so an
     // interruption can finish publishing it through ordinary ShipIt recovery.
     NSInteger code = [failure.domain isEqual:NSPOSIXErrorDomain] && failure.code > 0 && failure.code <= INT_MAX

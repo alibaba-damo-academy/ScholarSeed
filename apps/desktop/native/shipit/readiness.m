@@ -114,11 +114,11 @@ BOOL SSReadinessFileHasNoACL(int fd) {
     return NO;
 }
 // A failed writer may clean up only the inode it still holds.
-static void SSDiscardHeldNext(int directory, int fd) {
+static void SSDiscardHeldDraft(int directory, int fd, const char *name) {
     struct stat held, named;
     if (fstat(fd, &held) == 0 && S_ISREG(held.st_mode) && held.st_uid == geteuid() &&
-        fstatat(directory, SSNextAckName, &named, AT_SYMLINK_NOFOLLOW) == 0 &&
-        S_ISREG(named.st_mode) && [SSIdentity(held) isEqual:SSIdentity(named)]) unlinkat(directory, SSNextAckName, 0);
+        fstatat(directory, name, &named, AT_SYMLINK_NOFOLLOW) == 0 &&
+        S_ISREG(named.st_mode) && [SSIdentity(held) isEqual:SSIdentity(named)]) unlinkat(directory, name, 0);
 }
 static int SSConfigureReceiptACL(acl_t acl, filesec_t security) {
     acl_flagset_t flags;
@@ -135,15 +135,14 @@ static int SSConfigureReceiptACL(acl_t acl, filesec_t security) {
 }
 // Suppress ACL inheritance at inode creation. Clearing an ACL after open would
 // leave a window for a writer to acquire a descriptor that survives chmod.
-static int SSOpenNext(int directory, BOOL protected) {
+int SSReadinessOpenPrivateDraft(int directory, const char *name) {
     int flags = O_WRONLY | O_CREAT | O_EXCL | O_EXLOCK | O_NONBLOCK | O_CLOEXEC;
-    if (!protected) return openat(directory, SSNextAckName, flags | O_NOFOLLOW, 0600);
     // openx_np takes a path. Address the locked directory by its volume and
     // object ID so a rename of the source parent cannot redirect creation.
     struct stat parent;
     if (fstat(directory, &parent) != 0) return -1;
     NSString *path = [NSString stringWithFormat:@"/.vol/%u/%llu/%s",
-        (unsigned)parent.st_dev, (unsigned long long)parent.st_ino, SSNextAckName];
+        (unsigned)parent.st_dev, (unsigned long long)parent.st_ino, name];
     errno = 0;
     acl_t acl = acl_init(0);
     if (!acl) { if (!errno) errno = ENOMEM; return -1; }
@@ -160,10 +159,14 @@ static int SSOpenNext(int directory, BOOL protected) {
     if (fd < 0) { errno = saved; return -1; }
     struct stat held, named;
     if (fstat(fd, &held) == 0 && held.st_uid == geteuid() && S_ISREG(held.st_mode) && held.st_nlink == 1 &&
-        fstatat(directory, SSNextAckName, &named, AT_SYMLINK_NOFOLLOW) == 0 &&
+        fstatat(directory, name, &named, AT_SYMLINK_NOFOLLOW) == 0 &&
         [SSIdentity(held) isEqual:SSIdentity(named)] && SSReadinessFileHasNoACL(fd)) return fd;
-    SSDiscardHeldNext(directory, fd);
+    SSDiscardHeldDraft(directory, fd, name);
     close(fd); errno = ESTALE; return -1;
+}
+static int SSOpenNext(int directory, BOOL protected) {
+    if (protected) return SSReadinessOpenPrivateDraft(directory, SSNextAckName);
+    return openat(directory, SSNextAckName, O_WRONLY | O_CREAT | O_EXCL | O_EXLOCK | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW, 0600);
 }
 static BOOL SSReceiptACLMatches(int directory, NSDictionary *identity) {
     int fd = openat(directory, SSAckName, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
@@ -258,7 +261,8 @@ BOOL SSReadinessCapturePredecessor(NSURL *source, NSDictionary *publication, NSS
     if (close(directory) != 0) return SSFail(error, errno);
     if (!observation) return failure.code == ENOENT ? YES : SSFail(error, (int)failure.code ?: EIO);
     id prior = [NSPropertyListSerialization propertyListWithData:observation[@"data"] options:0 format:NULL error:NULL];
-    if (![prior isKindOfClass:NSDictionary.class] || ![prior[@"schema"] isEqual:@2])
+    if (![prior isKindOfClass:NSDictionary.class]) return SSFail(error, EINVAL);
+    if (![prior[@"schema"] isEqual:@2])
         return previousDigest ? SSFail(error, ESTALE) : YES;
     NSString *hash = observation[@"snapshot"][@"sha256"];
     if (!SSCancellation(prior) || ![prior[@"binding"] isEqual:publication[@"binding"]] ||
@@ -277,12 +281,15 @@ static BOOL SSCanPublish(int directory, NSDictionary *next, NSString *previousDi
     NSDictionary *observation = SSObservationReadAt(directory, @(SSAckName), SSMaximumAckBytes, NO, YES, error);
     if (!observation) return NO;
     id prior = [NSPropertyListSerialization propertyListWithData:observation[@"data"] options:0 format:NULL error:NULL];
+    if (![prior isKindOfClass:NSDictionary.class]) return SSFail(error, EINVAL);
+    if (geteuid() != 0 && [observation[@"snapshot"][@"identity"][@"uid"] isEqual:@0])
+        return SSFail(error, EPERM);
     if (previousDigest && ![observation[@"snapshot"][@"sha256"] isEqual:previousDigest] && ![prior isEqual:next])
         return SSFail(error, ESTALE);
-    if ([prior isKindOfClass:NSDictionary.class] && prior[@"ownerFailure"] &&
+    if (prior[@"ownerFailure"] &&
         (!next[@"binding"] || [prior[@"binding"] isEqual:next[@"binding"]]) && ![prior isEqual:next]) return SSFail(error, ECANCELED);
     if (!SSCancellation(prior)) {
-        if ([prior isKindOfClass:NSDictionary.class] && [prior[@"schema"] isEqual:@2]) return SSFail(error, EINVAL);
+        if ([prior[@"schema"] isEqual:@2]) return SSFail(error, EINVAL);
         return YES;
     }
     BOOL scoped = [prior[@"schema"] isEqual:@2];
@@ -316,7 +323,7 @@ static BOOL SSPublishBound(NSURL *source, NSURL *target, NSDictionary *binding, 
     if (binding) record[@"binding"] = binding;
     if (ownerFailure) {
         record[@"ownerFailure"] = ownerFailure;
-        NSDictionary *prior = SSObservationReadAt(directory, @(SSAckName), SSMaximumAckBytes, NO, NO, NULL);
+        NSDictionary *prior = SSObservationReadAt(directory, @(SSAckName), SSMaximumAckBytes, NO, YES, NULL);
         if ([prior[@"snapshot"][@"mode"] isEqual:@0644] && SSReceiptACLMatches(directory, prior[@"snapshot"][@"identity"]) &&
             [[NSPropertyListSerialization propertyListWithData:prior[@"data"] options:0 format:NULL error:NULL] isEqual:record] &&
             [src isEqual:SSCapture(source, NULL, expectedSource)] && [dst isEqual:SSCapture(target, NULL, expectedTarget)]) {
@@ -328,16 +335,18 @@ static BOOL SSPublishBound(NSURL *source, NSURL *target, NSDictionary *binding, 
     if (preparation) {
         record[@"preparation"] = preparation;
         NSError *readError = nil;
-        NSDictionary *prior = SSObservationReadAt(directory, @(SSAckName), SSMaximumAckBytes, NO, NO, &readError);
+        NSDictionary *prior = SSObservationReadAt(directory, @(SSAckName), SSMaximumAckBytes, NO, YES, &readError);
         if (prior) {
             // The source lock covers both observation and publication. Preserve the inode pinned by Desktop.
             // A legacy acknowledgement cannot identify a private copy. A rebuilt copy requires a new request.
             id value = [NSPropertyListSerialization propertyListWithData:prior[@"data"] options:0 format:NULL error:NULL];
+            NSDictionary *identity = prior[@"snapshot"][@"identity"];
             BOOL exact = [value isEqual:record] && SSObservationBoolean(value[@"ready"]) &&
                 SSObservationInteger(value[@"code"]) && SSObservationInteger(value[@"schema"]) &&
                 SSBindingValid(value[@"binding"]) && SSValidCapture(value[@"source"], NO) && SSValidCapture(value[@"target"], NO) &&
                 [prior[@"snapshot"][@"mode"] isEqual:@0644] && [src isEqual:SSCapture(source, NULL, nil)] &&
-                [dst isEqual:SSCapture(target, NULL, nil)];
+                [dst isEqual:SSCapture(target, NULL, nil)] &&
+                (![identity[@"uid"] isEqual:@0] || SSReceiptACLMatches(directory, identity));
             int code = !exact ? ESTALE : fsync(directory) != 0 ? errno : 0;
             close(directory);
             return code ? SSFail(error, code) : YES;
@@ -379,7 +388,7 @@ static BOOL SSPublishBound(NSURL *source, NSURL *target, NSDictionary *binding, 
         }
         ok = !saved;
     }
-    if (!ok && !published) SSDiscardHeldNext(directory, fd);
+    if (!ok && !published) SSDiscardHeldDraft(directory, fd, SSNextAckName);
     close(fd); close(directory);
     if (!ok && published) {
         if (error) *error = [NSError errorWithDomain:NSPOSIXErrorDomain code:saved ?: EIO

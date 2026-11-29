@@ -254,6 +254,67 @@ const checkCode = ts.transpileModule('(' + checkCallback.getText(source) + ')', 
   compilerOptions: { target: ts.ScriptTarget.ES2022 },
 }).outputText
 
+for (const exit of ['confirmed', 'unconfirmed'] as const) {
+  test(`Windows conflict recovery waits for an existing receipt to close: ${exit}`, async () => {
+    const owner = candidate('202610131000')
+    let snapshot: UpdateSnapshot = { phase: 'ready', currentVersion: '0.2.0', candidate: owner }
+    const events: string[] = []
+    let finishClose!: () => void
+    const closing = new Promise<void>((resolve) => {
+      finishClose = resolve
+    })
+    const receipt = {
+      candidate: owner,
+      update: {
+        close: async () => {
+          events.push('close')
+          await closing
+          if (exit === 'unconfirmed') throw new Error('coordinator exit unavailable')
+        },
+      },
+    }
+    const context = {
+      ipcMain: { handle() {} },
+      updater: { macHandoffCommitted: () => false },
+      app: { getVersion: () => '0.2.0' },
+      updateChecks: { invalidate: () => events.push('invalidate') },
+      updatePreparation: { reset: async () => events.push('reset') },
+      windowsPrepared: receipt,
+      latestUpdateCandidate: owner,
+      lastPreparationDeferral: null,
+      currentUpdateSnapshot: () => snapshot,
+      publishUpdateSnapshot: (next: UpdateSnapshot) => {
+        snapshot = next
+      },
+      runBackgroundUpdateCheck: () => events.push('check'),
+      pushLog: () => {},
+      decideUpdateRecovery,
+      redactDiagnosticError,
+    }
+    runInNewContext(code, context)
+    const recover: () => Promise<void> = runInNewContext('recoverUpdateConflict', context)
+    const recovery = recover()
+    try {
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      assert.deepEqual(events, ['invalidate', 'reset', 'close'])
+      assert.equal(context.windowsPrepared, receipt)
+      assert.equal(snapshot.errorFallback, 'activation_pending')
+    } finally {
+      finishClose()
+    }
+    await recovery
+    if (exit === 'confirmed') {
+      assert.deepEqual(events, ['invalidate', 'reset', 'close', 'check'])
+      assert.equal(context.windowsPrepared, null)
+      assert.equal(snapshot.errorFallback, 'activation_candidate_changed')
+    } else {
+      assert.deepEqual(events, ['invalidate', 'reset', 'close'])
+      assert.equal(context.windowsPrepared, receipt)
+      assert.equal(snapshot.errorFallback, 'activation_recovery_required')
+    }
+  })
+}
+
 test('a revoked pending source can resume only its original preparation after readmission', async () => {
   const held = candidate('202610131000')
   for (const outcome of ['readmitted', 'still revoked', 'replaced', 'install'] as const) {
