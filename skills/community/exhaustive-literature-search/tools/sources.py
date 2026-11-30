@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 import time
 import urllib.parse
+import uuid
 import xml.etree.ElementTree as ET
 
 import paperhub
@@ -361,7 +362,7 @@ def parse_envelope(journal):
     last = attempts[-1] if attempts else {}
     error_code = journal.get("error_code") or last.get("error_code")
     http_status = last.get("status")
-    if http_status is not None and http_status >= 400:
+    if not journal.get("error_code") and http_status is not None and http_status >= 400:
         error_code = "http_" + str(http_status)
     status = "success" if successful else "error"
     if papers and (gaps or not successful or final.get("missing_ids") or error_code):
@@ -425,7 +426,7 @@ def _openalex_free_quota(query, raw_dir, batch_id, deadline, attempts):
     if not transport.credential("openalex"):
         return None, None
     quota_spec = {"source": "openalex", "method": "GET", "url": "https://api.openalex.org/rate-limit"}
-    quota_id = "quota-" + hashlib.sha256(batch_id.encode()).hexdigest()[:32]
+    quota_id = "quota-" + hashlib.sha256((batch_id + ":" + uuid.uuid4().hex).encode()).hexdigest()[:32]
     journal, path = transport.capture({"source": "openalex", "mode": "quota"}, quota_spec,
                                       raw_dir, quota_id, request_key(quota_spec), deadline, max_attempts=1)
     try:
@@ -453,18 +454,12 @@ def _openalex_free_quota(query, raw_dir, batch_id, deadline, attempts):
 def fetch(query, raw_dir, batch_id, deadline, max_attempts=2):
     query = normalize_query(query)
     spec = request_spec(query)
-    path = str(Path(raw_dir) / (transport.safe_batch_id(batch_id) + ".json"))
-    if query["source"] == "openalex" and not Path(path).exists():
-        error, quota_path = _openalex_free_quota(query, raw_dir, batch_id, deadline, max_attempts)
-        if error:
-            transport.atomic_json(path, {"format_version": 1, "batch_id": batch_id,
-                                         "source": "openalex", "query": query,
-                                         "request_key": request_key(spec), "request": spec,
-                                         "created_at_epoch": time.time(), "attempts": [],
-                                         "complete": True, "error_code": error,
-                                         "quota_raw_path": quota_path})
+    def verify_quota(remaining_attempts):
+        return _openalex_free_quota(query, raw_dir, batch_id, deadline, remaining_attempts)
+
+    preflight = verify_quota if query["source"] == "openalex" else None
     journal, path = transport.capture(query, spec, raw_dir, batch_id, request_key(spec), deadline,
-                                     max_attempts=max_attempts)
+                                     max_attempts=max_attempts, before_requests=preflight)
     parsed = parse_envelope(journal)
     parsed["raw_path"] = path
     parsed["request_key"] = journal["request_key"]

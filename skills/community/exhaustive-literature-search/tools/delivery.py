@@ -72,6 +72,28 @@ def _receipt_identity(receipt):
     return run_id, segment
 
 
+def _read_segment_receipt(path, run_id, segment):
+    try:
+        receipt = _read_json(path)
+    except FileNotFoundError:
+        return None
+    if not isinstance(receipt, dict) or _receipt_identity(receipt) != (run_id, segment):
+        raise ValueError("delivery receipt does not match its run and segment")
+    if receipt.get("phase") not in ("checkpoint", "finished"):
+        raise ValueError("invalid delivery receipt phase")
+    if type(receipt.get("delivered")) is not bool:
+        raise ValueError("delivery receipt requires a boolean delivered flag")
+    if receipt["delivered"]:
+        artifacts = receipt.get("artifacts")
+        if (type(receipt.get("exported_revision")) is not int or receipt["exported_revision"] < 0
+                or not isinstance(artifacts, dict) or not artifacts
+                or not all(isinstance(item, str) and item for item in artifacts.values())):
+            raise ValueError("delivered receipt requires valid artifact paths and exported_revision")
+    if receipt["phase"] == "finished":
+        _receipt_times(receipt, receipt.get("ended_at_epoch"))
+    return receipt
+
+
 def _window(snapshot):
     budget = snapshot["budget"]
     seconds = float(budget.get("delivery_window_seconds", 120))
@@ -155,7 +177,7 @@ def _publish_bounded(session, snapshot, deadline):
         source.unlink(missing_ok=True)
 
 
-def _write_receipt(session, receipt, deadline=None):
+def _write_receipt(session, receipt, deadline=None, *, replace_prior=None):
     """Publish machine delivery independently of a model's final message."""
     directory = _directory(session)
     run_id, segment = _receipt_identity(receipt)
@@ -164,10 +186,18 @@ def _write_receipt(session, receipt, deadline=None):
         if current["run_id"] != run_id or segment > current["budget"]["segment_id"]:
             raise ValueError("delivery receipt does not belong to an existing segment of this run")
         per_segment = _segment_receipt(directory, segment)
-        previous = _read_json(per_segment) if per_segment.exists() else {}
-        if previous.get("run_id") == run_id and previous.get("phase") == "finished":
+        try:
+            previous = _read_segment_receipt(per_segment, run_id, segment)
+        except ValueError as exc:
+            quarantine = per_segment.with_suffix(".invalid-" + uuid.uuid4().hex + ".json")
+            os.replace(per_segment, quarantine)
+            receipt["quarantined_receipt"] = str(quarantine)
+            receipt.setdefault("errors", []).append({**_error(exc), "operation": "quarantine_receipt"})
+            previous = None
+        if previous and previous.get("phase") == "finished":
             if receipt.get("phase") != "finished" or (
-                    previous.get("export_succeeded") and not receipt.get("export_succeeded")):
+                    previous.get("export_succeeded") and not receipt.get("export_succeeded")
+                    and previous != replace_prior):
                 return previous
         state._atomic_json_write(str(per_segment), receipt)
         with state.delivery_state(session, deadline=deadline) as current:
@@ -268,7 +298,7 @@ def _pending(snapshot, session):
     return result
 
 
-def _timing(receipt, ended_at):
+def _receipt_times(receipt, ended_at):
     if not isinstance(receipt, dict) or receipt.get("phase") != "finished":
         raise ValueError("record_completion requires a finished receipt")
     times = {field: receipt.get(field) for field in (
@@ -277,6 +307,11 @@ def _timing(receipt, ended_at):
     for field, value in times.items():
         if type(value) not in (int, float) or not math.isfinite(value):
             raise ValueError("record_completion requires a finite " + field)
+    return times
+
+
+def _timing(receipt, ended_at):
+    times = _receipt_times(receipt, ended_at)
     started = times["started_at_epoch"]
     stopped = times["research_stopped_at_epoch"]
     receipt.update(ended_at_epoch=ended_at,
@@ -289,13 +324,18 @@ def _timing(receipt, ended_at):
 
 def record_completion(session, receipt, ended_at=None, cleanup=None):
     """Include host cleanup in timing, without changing any exported snapshot."""
+    return _record_completion(session, receipt, ended_at, cleanup)
+
+
+def _record_completion(session, receipt, ended_at=None, cleanup=None, *, replace_prior=None):
     receipt = _timing(copy.deepcopy(receipt), time.time() if ended_at is None else ended_at)
     _receipt_identity(receipt)
     if cleanup is not None:
         receipt["cleanup"] = _clean(cleanup)
     try:
         receipt["receipt_persisted"] = True
-        preserved = _write_receipt(session, receipt, deadline=time.time() + RECEIPT_LOCK_TIMEOUT)
+        preserved = _write_receipt(session, receipt, deadline=time.time() + RECEIPT_LOCK_TIMEOUT,
+                                   replace_prior=replace_prior)
         if preserved is not None:
             return preserved
         # Include the completed publication in the returned timing. If that
@@ -303,7 +343,8 @@ def record_completion(session, receipt, ended_at=None, cleanup=None):
         # misleading in-window status on disk.
         receipt = _timing(receipt, max(receipt["ended_at_epoch"], time.time()))
         if receipt["delivery_window_exceeded"]:
-            _write_receipt(session, receipt, deadline=time.time() + RECEIPT_LOCK_TIMEOUT)
+            _write_receipt(session, receipt, deadline=time.time() + RECEIPT_LOCK_TIMEOUT,
+                           replace_prior=replace_prior)
         receipt["receipt_persisted"] = True
     except (OSError, ValueError, TimeoutError) as exc:
         receipt["receipt_persisted"] = False
@@ -321,16 +362,24 @@ def finish(session, reason="budget_limit", segment_id=None, details=None):
     prior_path = _segment_receipt(directory, segment)
     # Looking up an already finished delivery is a read operation, not a new
     # delivery attempt with a fresh clock. Preserve its original completion.
-    prior = _read_json(prior_path) if prior_path.exists() else {}
-    if (prior.get("phase") == "finished" and prior.get("delivered")
+    errors = []
+    replace_prior = None
+    try:
+        prior = _read_segment_receipt(prior_path, initial["run_id"], segment)
+    except ValueError as exc:
+        prior = None
+        errors.append({**_error(exc), "operation": "read_prior_receipt"})
+    if (prior and prior.get("phase") == "finished" and prior.get("delivered")
             and (not untimed or prior.get("frozen_revision") is not None)):
         try:
             verified = _latest(session, initial["run_id"], segment_id=segment,
-                               max_revision=prior.get("exported_revision"))
-            if verified["revision"] == prior.get("exported_revision"):
+                               max_revision=prior["exported_revision"], allow_missing=True)
+            if (verified and verified["revision"] == prior["exported_revision"]
+                    and verified["artifacts"] == prior["artifacts"]):
                 return {**prior, "superseded_segment": segment != initial["budget"]["segment_id"]}
-        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
-            pass
+            replace_prior = prior
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+            errors.append({**_error(exc), "operation": "verify_prior_export"})
     if segment != initial["budget"]["segment_id"]:
         raise state.SupersededSegmentError("old delivery coordinator cannot freeze a resumed segment")
     if reason == "budget_limit" and untimed:
@@ -346,7 +395,7 @@ def finish(session, reason="budget_limit", segment_id=None, details=None):
     current_delivery = initial.get("delivery") or {}
     if current_delivery.get("phase") == "frozen":
         deadline = min(deadline, current_delivery.get("delivery_deadline_epoch", deadline))
-    errors, frozen, exported, fallback = [], None, None, None
+    frozen, exported, fallback = None, None, None
     fresh = False
     # A coordinator that woke too late may locate a previous complete export,
     # but cannot pretend to have a fresh delivery window.
@@ -382,41 +431,63 @@ def finish(session, reason="budget_limit", segment_id=None, details=None):
         raise
     except (OSError, ValueError, TypeError, KeyError, RuntimeError) as exc:
         errors.append(_error(exc))
-    if untimed and frozen is None and current_delivery.get("phase") != "frozen":
-        return {"phase": "finish_failed", "delivered": False, "segment_id": segment, "errors": errors,
-                "status_note": "Freeze failed. Retry finish; the last complete checkpoint remains available."}
+    if frozen is None and current_delivery.get("phase") != "frozen":
+        current = _control(session)
+        if current["run_id"] != initial["run_id"] or current["budget"]["segment_id"] != segment:
+            raise state.SupersededSegmentError("delivery segment was superseded")
+        if current.get("delivery", {}).get("phase") != "frozen":
+            return {"phase": "finish_failed", "delivered": False, "segment_id": segment, "errors": errors,
+                    "retryable": time.time() < deadline,
+                    "status_note": "Research was not frozen; the last complete checkpoint remains available."}
+        initial = current
+        deadline = min(deadline, current["delivery"]["delivery_deadline_epoch"])
     snapshot = frozen or initial
     if not fresh:
-        if fallback is None and time.time() + .02 < deadline:
+        now = time.time()
+        within_window = now + .02 < deadline
+        already_frozen = snapshot.get("delivery", {}).get("phase") == "frozen"
+        if fallback is None and (within_window or already_frozen):
             try:
+                lookup_deadline = min(deadline - .02, now + 2) if within_window else now + 2
                 fallback = _latest(session, snapshot["run_id"], segment_id=segment,
-                                   max_revision=snapshot["revision"], deadline=min(deadline - .02, time.time() + 2))
+                                   max_revision=snapshot["revision"], deadline=lookup_deadline)
             except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError) as exc:
                 errors.append(_error(exc))
         exported = fallback
     delivery = snapshot.get("delivery") or {}
     stopped = delivery.get("research_stopped_at_epoch", min(time.time(), state.research_deadline(snapshot["budget"])))
+    frozen_revision = snapshot["revision"] if delivery.get("phase") == "frozen" else None
+    recovered_frozen = bool(not fresh and exported and exported.get("revision") == frozen_revision)
+    diagnostics = {}
+    for field, read in (("current_persisted_counts", lambda: state.snapshot_counts(snapshot)),
+                        ("pending", lambda: _pending(snapshot, session))):
+        try:
+            diagnostics[field] = read()
+        except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+            diagnostics[field] = None
+            errors.append({**_error(exc), "operation": field})
     receipt = {**(exported or {}), "phase": "finished", "session_dir": session,
                "run_id": snapshot["run_id"], "segment_id": segment,
                "delivered": bool(exported and exported.get("artifacts")),
                "export_succeeded": fresh, "fallback": bool(exported and not fresh),
-               "frozen_revision": (snapshot["revision"] if snapshot.get("delivery", {}).get("phase") == "frozen" else None),
+               "frozen_revision": frozen_revision,
                "exported_revision": exported.get("revision") if exported else None,
                "artifacts": (exported or {}).get("artifacts", {}),
                "counts": (exported or {}).get("counts"),
-               "current_persisted_counts": state.snapshot_counts(snapshot),
+               **diagnostics,
                "stop_reason": snapshot.get("stop_reason") or reason,
                "stop_details": delivery.get("stop_details", _clean(details)),
-               "pending": _pending(snapshot, session), "errors": errors,
+               "errors": errors,
                "started_at_epoch": snapshot["budget"]["started_at_epoch"],
                "research_deadline_epoch": snapshot["budget"]["deadline_epoch"],
                "research_stopped_at_epoch": stopped,
                "delivery_deadline_epoch": deadline,
-               "unincorporated_revision": snapshot["revision"] if not fresh else None,
+               "unincorporated_revision": snapshot["revision"] if not fresh and not recovered_frozen else None,
                "status_note": ("Frozen snapshot delivered." if fresh else
+                               "Previously verified frozen snapshot recovered." if recovered_frozen else
                                "Latest verified complete export returned; newer persisted work was not included." if exported else
                                "No verified complete export could be delivered.")}
-    return record_completion(session, receipt)
+    return _record_completion(session, receipt, replace_prior=replace_prior)
 
 
 def _state_stamp(session):
@@ -455,15 +526,14 @@ def status(session):
         segment = snapshot["budget"]["segment_id"]
         run_id = snapshot["run_id"]
         revision = snapshot["revision"]
+        receipt_error = None
         try:
-            receipt = _read_json(_segment_receipt(directory, segment))
-        except FileNotFoundError:
-            receipt = None
-        if receipt is not None and (not isinstance(receipt, dict) or _receipt_identity(receipt) != (run_id, segment)):
-            raise ValueError("current delivery receipt does not match the active run and segment")
+            receipt = _read_segment_receipt(_segment_receipt(directory, segment), run_id, segment)
+        except (OSError, ValueError) as exc:
+            receipt, receipt_error = None, _error(exc)
     latest = _latest(session, run_id, segment_id=segment, max_revision=revision, allow_missing=True)
     watcher = _watcher(directory)
-    return {"segment_id": segment, "latest": latest, "delivery": receipt, "watcher": watcher,
+    return {"segment_id": segment, "latest": latest, "delivery": receipt, "receipt_error": receipt_error, "watcher": watcher,
             "watcher_heartbeat_recent": _recent_watcher(watcher, segment)}
 
 
@@ -477,6 +547,7 @@ def watch(session, segment_id, nonce):
         while True:
             now = time.time()
             heartbeat_due = now - heartbeat_at >= WATCHER_HEARTBEAT_INTERVAL
+            operation, finish_result = "watch", None
             try:
                 stamp = _state_stamp(session)
                 if (snapshot is None or stamp != last_stamp or heartbeat_due
@@ -490,22 +561,27 @@ def watch(session, segment_id, nonce):
                 if heartbeat_due and not should_finish:
                     _write_heartbeat(directory, snapshot, nonce, now)
                     heartbeat_at = now
+                if should_finish:
+                    operation = "finish"
+                    finish_result = finish(session, reason=snapshot.get("stop_reason") or "budget_limit",
+                                           segment_id=segment_id)
+                    if finish_result.get("retryable"):
+                        raise OSError("research freeze did not persist")
+                    if finish_result.get("receipt_persisted") is False:
+                        raise OSError("completion receipt could not be persisted")
+                    return finish_result
             except state.SupersededSegmentError:
                 return {"superseded_segment": True}
             except (OSError, json.JSONDecodeError) as exc:
-                _record_error(session, "watch", exc)
+                _record_error(session, operation, exc)
                 consecutive_failures += 1
                 if consecutive_failures >= WATCHER_RETRY_LIMIT:
-                    return {"phase": "watch_failed", "delivered": False, "supervised": False,
-                            "segment_id": segment_id, "errors": [_error(exc)]}
+                    errors = [*(finish_result or {}).get("errors", []), _error(exc)]
+                    return {"phase": operation + "_failed", "delivered": False, "supervised": False,
+                            "segment_id": segment_id, "errors": errors}
                 time.sleep(WATCHER_POLL_INTERVAL)
                 continue
             consecutive_failures = 0
-            if should_finish:
-                try:
-                    return finish(session, reason=snapshot.get("stop_reason") or "budget_limit", segment_id=segment_id)
-                except state.SupersededSegmentError:
-                    return {"superseded_segment": True}
             if snapshot["revision"] != checked_revision or time.time() - checked_at >= CHECKPOINT_INTERVAL:
                 checkpoint(session)
                 checked_revision = snapshot["revision"]
