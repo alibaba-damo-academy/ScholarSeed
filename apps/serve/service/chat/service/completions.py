@@ -43,6 +43,8 @@ from scholarseed_runtime.contract.model import ModelCredential, ModelThinking, M
 from service.chat.service.namespaces import NAMESPACE_TOOL_TYPE, NamespaceTools
 from service.chat.service.provenance import ProvenanceStream, response_provenance
 from service.chat.service.rejections import (
+    MODEL_REQUEST_WRITE_TIMEOUT_CODE,
+    MODEL_REQUEST_WRITE_TIMEOUT_MESSAGE,
     PRODUCT_PROVIDER_REJECTIONS,
     RATE_LIMIT_CODE,
     TRANSIENT_PROVIDER_CODES,
@@ -1941,6 +1943,18 @@ class CompletionBridge:
                 metrics["tool_count"],
                 metrics["max_message_bytes"],
             )
+            if diagnostics["category"] == TransportFailureCategory.WRITE_TIMEOUT.value:
+                # The model service may have received the request. A local 400 ends
+                # Codex's automatic replay, while the product still allows manual retry.
+                return JSONResponse(
+                    {
+                        "error": {
+                            "code": MODEL_REQUEST_WRITE_TIMEOUT_CODE,
+                            "message": MODEL_REQUEST_WRITE_TIMEOUT_MESSAGE,
+                        }
+                    },
+                    status_code=HTTPStatus.BAD_REQUEST,
+                )
             if isinstance(exc, httpx.TransportError) and retryable_pre_response_failure(
                 exc, diagnostics["category"]
             ):

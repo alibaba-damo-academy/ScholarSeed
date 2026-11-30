@@ -24,6 +24,7 @@ const RECOVERABLE_FAILURE_KINDS: ReadonlySet<string> = new Set([
   'overloaded',
   'rate_limit',
   'timeout',
+  'request_write_timeout',
   'connection',
   'unknown',
 ])
@@ -58,6 +59,7 @@ const FAILURE_KIND_BY_CODE: Readonly<Partial<Record<string, ProviderFailureKind>
   server_is_overloaded: 'overloaded',
   service_unavailable: 'unavailable',
   timeout: 'timeout',
+  model_request_write_timeout: 'request_write_timeout',
   connection_error: 'connection',
 }
 
@@ -120,6 +122,10 @@ const FAILURE_TEXT = {
   rate_limit: { messageKey: 'failure.rateLimit.message', actionKey: 'failure.rateLimit.action' },
   auth: { messageKey: 'failure.auth.message', actionKey: 'failure.auth.action' },
   timeout: { messageKey: 'failure.timeout.message', actionKey: 'failure.timeout.action' },
+  request_write_timeout: {
+    messageKey: 'failure.requestWriteTimeout.message',
+    actionKey: 'failure.requestWriteTimeout.action',
+  },
   connection: { messageKey: 'failure.connection.message', actionKey: 'failure.connection.action' },
   unavailable: {
     messageKey: 'failure.unavailable.message',
@@ -274,6 +280,7 @@ const LEGACY_FAILURE_MESSAGES = {
   auth: '模型服务认证失败。',
   unavailable: '模型服务暂时不可用。',
   timeout: '',
+  request_write_timeout: '',
   connection: '',
   overloaded: '上游模型服务返回过载。',
   request: '当前请求未被模型服务接受。',
