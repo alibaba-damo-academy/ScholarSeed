@@ -76,6 +76,13 @@ class CaptureTests(unittest.TestCase):
                          "arxiv:math.gt/0301001")
         self.assertEqual(state._aliases({"arxiv_id": "math.GT/0301001v2"}), ["arxiv:math.gt/0301001"])
 
+    def test_arxiv_legacy_ids_do_not_use_condensed_matter_metadata_subclasses(self):
+        query = sources.normalize_query({"source": "arxiv", "mode": "papers", "ids": ["cond-mat/0201001"]})
+        self.assertEqual(parse_qs(urlsplit(sources.request_spec(query)["url"]).query)["id_list"], ["cond-mat/0201001"])
+        invalid = sources.normalize_query({"source": "arxiv", "mode": "papers", "ids": ["cond-mat.stat-mech/0201001"]})
+        with self.assertRaisesRegex(ValueError, "invalid arXiv identifier"):
+            sources.request_spec(invalid)
+
     def test_literature_locators_recognize_europe_pmc_article_routes(self):
         for url in ("https://europepmc.org/articles/PMC123456",
                     "https://europepmc.org/article/PMC/123456"):
@@ -635,6 +642,35 @@ class CaptureTests(unittest.TestCase):
         quota.assert_called_once()
         request.assert_not_called()
         self.assertTrue(all(item["error_code"] == "free_quota_unverified" for item in results))
+
+    def test_quota_deadline_reaches_the_parent_result_without_a_search_request(self):
+        query = {"source": "openalex", "query": "fixture"}
+        raw_dir = self.session / "raw"
+        real_capture = transport.capture
+        fixtures = {
+            "before-attempt": {"error_code": "budget_limit", "attempts": []},
+            "while-pacing": {"attempts": [{"status": None, "error_code": "budget_limit"}]},
+            "unverified": {"attempts": [{"status": 503}]},
+        }
+        for batch_id, quota_journal in fixtures.items():
+            with self.subTest(batch_id=batch_id):
+                quota_path = str(raw_dir / f"quota-{batch_id}.json")
+                def capture(item, spec, directory, capture_id, request_id, deadline, **options):
+                    if item.get("mode") == "quota":
+                        transport.atomic_json(quota_path, quota_journal)
+                        return quota_journal, quota_path
+                    return real_capture(item, spec, directory, capture_id, request_id, deadline, **options)
+                with (patch.dict(os.environ, {transport.OPENALEX_CREDENTIAL: "offline-fixture"}),
+                      patch.object(transport, "capture", side_effect=capture),
+                      patch.object(transport, "_paced_request") as request):
+                    result = sources.fetch(query, raw_dir, batch_id, time.time() + 8)
+                request.assert_not_called()
+                expected = "free_quota_unverified" if batch_id == "unverified" else "budget_limit"
+                self.assertEqual(result["error_code"], expected)
+                self.assertEqual(result["status"], "error" if batch_id == "unverified" else expected)
+                saved = json.loads(Path(result["raw_path"]).read_bytes())
+                self.assertEqual(saved["quota_raw_path"], quota_path)
+                self.assertEqual(saved["attempts"], [])
 
     def test_quota_denial_after_interruption_is_not_shadowed_by_previous_http_error(self):
         query = {"source": "openalex", "query": "fixture"}

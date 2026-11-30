@@ -14,12 +14,6 @@ from scoring import blocking_conditions  # noqa: E402
 import state as search_state  # noqa: E402
 
 
-def _concepts(args, query):
-    if args.concepts:
-        return [item.strip() for item in args.concepts.split(",") if item.strip()]
-    return list(dict.fromkeys(re.findall(r"[a-zA-Z][a-zA-Z-]{3,}", query.lower())))
-
-
 def _citation_order(paper):
     count = paper.get("citation_count")
     if type(count) is int:
@@ -455,7 +449,7 @@ def main():
         parser.error("pool must be a paper list or title-keyed object")
 
     query = args.query if args.query is not None else state.get("query", "")
-    concepts = None if not args.concepts else _concepts(args, query)
+    concepts = [item.strip() for item in args.concepts.split(",") if item.strip()] if args.concepts else None
     if args.provenance_audit:
         view = build_provenance_audit(
             papers,

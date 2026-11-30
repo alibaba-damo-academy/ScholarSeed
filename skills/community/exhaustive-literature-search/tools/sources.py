@@ -462,8 +462,12 @@ def _openalex_free_quota(query, raw_dir, batch_id, deadline, attempts):
     quota_id = "quota-" + hashlib.sha256((batch_id + ":" + uuid.uuid4().hex).encode()).hexdigest()[:32]
     journal, path = transport.capture({"source": "openalex", "mode": "quota"}, quota_spec,
                                       raw_dir, quota_id, request_key(quota_spec), deadline, max_attempts=1)
+    if journal.get("error_code") == "budget_limit":
+        return "budget_limit", path
     try:
         last = journal["attempts"][-1]
+        if last.get("error_code") == "budget_limit":
+            return "budget_limit", path
         if last.get("status") != 200 or last.get("body_truncated"):
             return "free_quota_unverified", path
         limits = json.loads(last["body"])["rate_limit"]
