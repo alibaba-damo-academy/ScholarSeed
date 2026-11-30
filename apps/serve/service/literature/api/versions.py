@@ -33,6 +33,7 @@ from service.literature.service.arxiv import (
 from service.literature.service.attachment import LiteratureAttachmentContent
 from service.literature.service.comparison import content_changes
 from service.literature.service.overview import generate_preview
+from service.literature.service.positions import position_preview
 from service.paths import SERVICE_LITERATURE_FILES_DIR
 from service.platform.activity import Activities, ActivityDomain, MaintenanceActive
 from service.platform.citations import PDF_INDEX_STATE
@@ -219,7 +220,7 @@ def register_version_routes(
     @app.get(f"{base}/{{source_id}}/{{target_id}}/preview")
     def compare(item_id: str, source_id: str, target_id: str) -> dict[str, Any]:
         _, previous, updated, _ = comparison_files(item_id, source_id, target_id)
-        return content_changes(*comparison_text(previous, updated))
+        return {**content_changes(*comparison_text(previous, updated))}
 
     @app.get(f"{base}/{{source_id}}/{{target_id}}/saved-preview")
     def saved_preview(
@@ -230,13 +231,13 @@ def register_version_routes(
         language: Annotated[str, Query(pattern=VERSION_PREVIEW_LANGUAGE_PATTERN)] = "en",
     ) -> dict[str, Any] | None:
         owner = request_owner_id(request)
-        repository, _, _, revisions = comparison_files(item_id, source_id, target_id)
+        repository, previous, updated, revisions = comparison_files(item_id, source_id, target_id)
         if not revisions:
             return None
         key = VersionPreviewKey(
             owner, source_id, target_id, language, revisions["original"], revisions["updated"]
         )
-        return repository.version_preview(key)
+        return position_preview(repository.version_preview(key), previous, updated)
 
     @app.post(f"{base}/{{source_id}}/{{target_id}}/preview")
     async def preview_version(
@@ -260,7 +261,7 @@ def register_version_routes(
             key = VersionPreviewKey(*pair, revisions["original"], revisions["updated"])
             saved = await run_in_threadpool(repository.version_preview, key)
             if saved is not None and not body.regenerate:
-                return saved
+                return await run_in_threadpool(position_preview, saved, previous_pdf, updated_pdf)
             previous, updated = await run_in_threadpool(comparison_text, previous_pdf, updated_pdf)
             local = await run_in_threadpool(content_changes, previous, updated)
             generated = None
@@ -283,6 +284,7 @@ def register_version_routes(
                     raise HTTPException(502, detail={"code": "LITERATURE_VERSION_PREVIEW_FAILED"})
                 return local
             result = {**local, **(generated or {}), "revisions": revisions, "saved": True}
+            result = await run_in_threadpool(position_preview, result, previous_pdf, updated_pdf)
             return await run_in_threadpool(
                 repository.save_version_preview, key, result, regenerate=body.regenerate
             )

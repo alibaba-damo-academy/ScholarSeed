@@ -445,7 +445,7 @@ static NSArray *ObserveProcesses(void) {
 
 #endif
 
-static BOOL ObserveIdentity(pid_t process, SSProcessIdentity *identity, BOOL *present) {
+static SSProcessIdentityRead const ObserveIdentity = ^BOOL(pid_t process, SSProcessIdentity *identity, BOOL *present) {
     int query[] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, process};
     struct kinfo_proc current = {0};
     size_t bytes = sizeof(current);
@@ -457,16 +457,16 @@ static BOOL ObserveIdentity(pid_t process, SSProcessIdentity *identity, BOOL *pr
     if (!ValidProcess(*identity) || identity->process != process) { errno = EIO; return NO; }
     *present = YES;
     return YES;
-}
+};
 
-static NSString *ObserveExecutable(pid_t process) {
+static SSProcessImageRead const ObserveExecutable = ^NSString *(pid_t process) {
     char path[PROC_PIDPATHINFO_MAXSIZE] = {0};
     int bytes = proc_pidpath(process, path, sizeof(path));
     if (bytes <= 0 || (NSUInteger)bytes >= sizeof(path) || strnlen(path, sizeof(path)) >= sizeof(path)) return nil;
     NSString *image = [NSString stringWithUTF8String:path];
     if (!image) errno = EILSEQ;
     return image;
-}
+};
 
 // Read the public region iterator through its end, not the private vnode-only
 // iterator: the latter also returns EINVAL for an inaccessible vnode mid-scan.
@@ -533,8 +533,7 @@ static NSArray *ObserveMappings(pid_t process) {
 static SSPreparationActivity InspectActivityPolicy(NSURL *source, NSURL *target, SSProcessExemption exemption) {
     return ObserveActivityPolicy(getuid(), getpid(), source, target, ^NSArray * { return ObserveProcesses(); },
         ^BOOL(SSProcessIdentity expected, NSString **path, BOOL *exited) {
-            return ObserveImage(expected, ^BOOL(pid_t process, SSProcessIdentity *identity, BOOL *present) { return ObserveIdentity(process, identity, present); },
-                ^NSString *(pid_t process) { return ObserveExecutable(process); }, path, exited);
+            return ObserveImage(expected, ObserveIdentity, ObserveExecutable, path, exited);
         }, ^NSString *(NSString *path) {
         char canonical[PATH_MAX];
         return realpath(path.fileSystemRepresentation, canonical) ? @(canonical) : nil;
@@ -542,8 +541,7 @@ static SSPreparationActivity InspectActivityPolicy(NSURL *source, NSURL *target,
         if (diagnostic) LogInventoryDifference(diagnostic, started);
         UnavailableActivity(operation, code);
     }, exemption, ^SSPreparationActivity(SSProcessIdentity expected, NSArray *prefixes, BOOL *live) {
-        SSPreparationActivity result = ObserveMappedActivity(expected, prefixes,
-            ^BOOL(pid_t process, SSProcessIdentity *identity, BOOL *present) { return ObserveIdentity(process, identity, present); },
+        SSPreparationActivity result = ObserveMappedActivity(expected, prefixes, ObserveIdentity,
             ^NSArray *(pid_t process) { return ObserveMappings(process); }, live);
         if (result == SSPreparationActivityUnknown)
             NSLog(@"[shipit-preflight] event=mapped-evidence-unavailable pid=%d errno=%d", expected.process, errno);

@@ -164,6 +164,8 @@ declare module 'i18next' {
             "installFailed": "更新安装失败，请重试。",
             "launcherMaintenanceRequired": "已安装的启动器需要升级。请正常退出书深，从官方渠道下载最新安装器并安装到原目录，然后重新打开。应用内更新不能替换此启动器。",
             "preparationConnectionClosed": "更新准备连接已断开，请重试准备。",
+            "preparationRestartRequired": "书深无法确认已准备的更新。请正常退出并重新打开书深，核对上次更新后再准备。",
+            "preparationProbeUnavailable": "更新已下载。请再次检查是否已准备好安装。",
             "preparationFailed": "无法准备更新，请重试准备。",
             "preflightStorageFull": "磁盘空间不足，无法检查本地导入任务。请释放磁盘空间后重试更新。",
             "preflightImportStoreUnavailable": "书深无法检查本地导入任务数据库。请检查磁盘剩余空间和数据目录写入权限，再重试更新。若仍失败，请重启书深。",

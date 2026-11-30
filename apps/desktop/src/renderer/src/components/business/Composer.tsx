@@ -41,6 +41,7 @@ import type {
 } from '../../api'
 import {
   MODEL_SELECTION_UNCONFIRMED,
+  admitSessionWorkspace,
   confirmUnknownTurn,
   deleteQueuedMessage,
   getMode,
@@ -2129,9 +2130,7 @@ export function Composer({
       }
       const runtimeRoot = opened.runtime_workdir || opened.workdir
       if (runtimeRoot) {
-        const authorized = await window.scholarseed
-          .addAuthorizedRoot('session', runtimeRoot)
-          .catch(() => false)
+        const authorized = await admitSessionWorkspace(runtimeRoot)
         if (!authorized) {
           restoreDraft()
           set({

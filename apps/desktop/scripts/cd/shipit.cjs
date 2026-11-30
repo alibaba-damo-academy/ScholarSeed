@@ -8,7 +8,7 @@ const { setTimeout: delay } = require('node:timers/promises')
 const { sha256 } = require('../shared/digest.cjs')
 const { fingerprint } = require('../../native/shipit/fingerprint.cjs')
 const { ensureArtifact } = require('../../../../scripts/shared/artifacts.cjs')
-const { SHIPIT_OVERLAYS } = require('../../native/shipit/overlays.cjs')
+const { SHIPIT_OVERLAYS, SHIPIT_PATCH_ORDER, SHIPIT_RECEIPT_SCHEMA, stageNativeOverlays } = require('../../native/shipit/overlays.cjs')
 const { SUPPORT_UNITS } = require('../../native/shipit/compilation.cjs')
 
 const OWNER = path.resolve(__dirname, '../../native/shipit')
@@ -37,7 +37,9 @@ const VOLUME_COMMAND_TIMEOUT_MS = 60_000
 const PREPARATION_VOLUME_SIZE = '16m'
 const PREPARATION_CONTRACTS = {
   preparation: { units: SUPPORT_UNITS, separateVolume: true },
-  readiness: { units: ['readiness.m'] },
+  // readiness.test.m imports readiness.m to exercise its ACL system calls under injected failures.
+  readiness: { units: [] },
+  witness: { units: SUPPORT_UNITS },
   terminal: { units: SUPPORT_UNITS },
   publication: { units: ['cleanup.m', 'readiness.m'] },
   readonly: { units: SUPPORT_UNITS, flags: ['-DCFPreferencesSetValue=SSReadOnlyPreferenceSet', '-DCFPreferencesSynchronize=SSReadOnlyPreferenceSync'] },
@@ -443,22 +445,10 @@ async function buildShipIt({ directory, electronDist, arch, sourceCache }) {
   const headers = path.join(directory, 'headers')
   copyHeaders(path.join(dependencies.reactive, 'ReactiveObjC'), path.join(headers, 'ReactiveObjC'))
   copyHeaders(path.join(dependencies.mantle, 'Mantle'), path.join(headers, 'Mantle'))
-  const patch = path.join(directory, 'timing.patch')
-  const header = path.join(directory, 'timing.h')
-  fs.copyFileSync(path.join(OWNER, 'timing.patch'), patch)
-  fs.copyFileSync(path.join(OWNER, 'timing.h'), header)
-  command('/usr/bin/patch', ['--batch', '--fuzz=0', '-p1', '-i', patch], directory, dependencies.squirrel)
-  const overlays = {}
-  for (const name of SHIPIT_OVERLAYS) {
-    const filename = path.join(directory, name)
-    fs.copyFileSync(path.join(OWNER, name), filename)
-    overlays[name] = await sha256(filename)
-  }
-  command('/usr/bin/patch', ['--batch', '--fuzz=0', '-p1', '-i', path.join(directory, 'cleanup.patch')], directory, dependencies.squirrel)
-  command('/usr/bin/patch', ['--batch', '--fuzz=0', '-p1', '-i', path.join(directory, 'preparation.patch')], directory, dependencies.squirrel)
-  command('/usr/bin/patch', ['--batch', '--fuzz=0', '-p1', '-i', path.join(directory, 'admission.patch')], directory, dependencies.squirrel)
-  for (const name of ['binding.patch', 'authorization.patch', 'recovery.patch', 'metadata.patch'])
-    command('/usr/bin/patch', ['--batch', '--fuzz=0', '-p1', '-i', path.join(directory, name)], directory, dependencies.squirrel)
+  const { patchSha256, headerSha256, overlays, patchOrder } = await stageNativeOverlays(
+    directory, dependencies.squirrel, command,
+    { binary: 'ShipIt', overlays: SHIPIT_OVERLAYS, patchOrder: SHIPIT_PATCH_ORDER, header: 'timing.h' }
+  )
   const executable = path.join(directory, 'ShipIt')
   const compiler = [
     'clang', '-arch', ARCHITECTURES[arch], `-mmacosx-version-min=${MINIMUM_MACOS_VERSION}`,
@@ -489,14 +479,13 @@ async function buildShipIt({ directory, electronDist, arch, sourceCache }) {
     licenses.push({ name: source.name, path: filename, sha256: await sha256(filename) })
   }
   const metadata = {
-    schema: 1, electronVersion: version, arch, executable,
+    schema: SHIPIT_RECEIPT_SCHEMA, electronVersion: version, arch, executable,
     sha256: await sha256(executable), executableDigest: fingerprint(executable),
     sources: manifest.sources.map(({ name, commit, files }) => ({
       name, commit, sha256: createHash('sha256').update(JSON.stringify(files)).digest('hex'),
     })),
     sourceManifestSha256: createHash('sha256').update(manifestBytes).digest('hex'),
-    patchSha256: await sha256(patch), headerSha256: await sha256(header), licenses,
-    overlays,
+    patchSha256, headerSha256, licenses, overlays, patchOrder,
     compiler: command('/usr/bin/xcrun', ['clang', '--version'], directory),
     sdk: command('/usr/bin/xcrun', ['--show-sdk-version'], directory),
   }

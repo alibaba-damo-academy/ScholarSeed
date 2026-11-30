@@ -70,6 +70,29 @@ for (const result of ['denied', 'rejected'] as const)
     })
   })
 
+test('attached remote sessions recover through Serve without granting a local OS path', async (context) => {
+  const requests: string[] = []
+  useTestRequests(context, async (input) => {
+    const url = String(input)
+    requests.push(url)
+    return Response.json(
+      url.endsWith('/open')
+        ? { ...OPENED, last_turn_status: 'completed', runtime_workdir: '/srv/isolation/project' }
+        : HISTORY
+    )
+  })
+  window.scholarseed.remoteServeWorkspace = true
+  const localGrant = context.mock.fn(async () => false)
+  window.scholarseed.addAuthorizedRoot = localGrant
+  const result = await prepareStartupSession(SESSION_ID, new AbortController().signal)
+  assert.equal(result?.opened.session_id, SESSION_ID)
+  assert.equal(localGrant.mock.callCount(), 0)
+  assert.deepEqual(requests, [
+    '/api/serve/sessions/open',
+    `/api/serve/history/${SESSION_ID}?compact_activity=true`,
+  ])
+})
+
 for (const [running, lastTurnStatus, expectedStatus] of [
   [false, 'failed', 'failed'],
   [false, 'interrupted', 'abandon'],

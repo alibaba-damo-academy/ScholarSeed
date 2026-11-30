@@ -1,3 +1,4 @@
+import { SERIALIZED_WRITE } from '../../native/domains.cjs'
 import { retryUpdate, transientUpdateFailure, UpdateTransportError } from './retry.ts'
 import { assertDownloadSpace, assertUpdateSpace, downloadWithProgress } from './download.ts'
 import { rebuildMacUpdateZip } from './maccomponents.ts'
@@ -15,6 +16,7 @@ import {
   desktopDirectoryMaintenance,
   desktopDirectoryNative,
   desktopDirectoryWriter,
+  type RecordWriter,
 } from './writer'
 import { SuccessorUpdater, type SuccessorBridge } from './successor.ts'
 import {
@@ -28,9 +30,13 @@ import {
 
 import { app, autoUpdater, shell } from 'electron'
 import { createHash, randomUUID } from 'crypto'
+import * as rejections from './rejections.ts'
+import { isDeepStrictEqual } from 'node:util'
 import {
   ActivationCandidateChanged,
+  discardUpdateErrorBody,
   ActivationExpired,
+  ActivationPolicyChanged,
   requestActivationGrant,
   commitWithActivation,
 } from './update-authorization.ts'
@@ -59,6 +65,9 @@ import {
   SquirrelInstallation,
   SquirrelHandoffConflict,
   SquirrelSourceVerificationRetry,
+  SquirrelPreparationProbeRetry,
+  SquirrelPreparationChanged,
+  type SquirrelPrivilegedProbe,
   discardOnTerminalSquirrelFailure,
   readSquirrelHandoff,
   decodeSquirrelHandoff,
@@ -69,9 +78,11 @@ import {
   sameSquirrelBinding,
   type SquirrelArchive,
   type SquirrelHandoff,
-  type SquirrelUpdater,
   type SquirrelRecordMutation,
   squirrelRecordWriter,
+  squirrelPreparedDevice,
+  retryableSquirrelObservation,
+  retryableSquirrelCopyObservation,
   type SquirrelNativeCapture,
   type SquirrelNativeRequest,
   type SquirrelLaunchCleanup,
@@ -88,15 +99,21 @@ import {
   inspectCancelledSquirrelPreparation,
   inspectRestoredSquirrelInstallation,
   inspectLegacySquirrelPublisher,
-  squirrelPreparedDevice,
   squirrelNativeRequestAbsent,
   verifySquirrelReplacement,
   squirrelLaunchSuperseded,
   squirrelAdmission,
+  type FinishedSquirrelRequest,
   type SquirrelAdmission,
   type SquirrelStartupStatus,
 } from './squirrelstartup.ts'
 import { retryMacCleanup } from './squirrelcleanup.ts'
+import {
+  decideUpdateRecovery,
+  macRestartFailure,
+  type MacRestartReadiness,
+  type PreparationPublication,
+} from './recovery.ts'
 import { repairNativePaths } from './repair.ts'
 import type { Qualification } from './restoration.ts'
 import { RotatingFileLog } from './logfile'
@@ -110,6 +127,7 @@ import {
   previewScope,
   restorePreviewPolicy,
   samePreviewArtifact,
+  PreviewPolicyReadError,
   PREVIEW_STATE_FILE,
   PREVIEW_STATE_LIMIT,
   PREVIEW_STATE_SCHEMA,
@@ -198,6 +216,9 @@ const macLaunchObserver =
   process.platform === MACOS_PLATFORM
     ? (require('./repair.node') as SuccessorBridge & {
         observedLaunch(configuration: string): boolean
+        commitPrimary?(binding: string, admit: () => void): void
+        rootFailureReceipt?(descriptor: number): boolean
+        privilegedPreparation?: SquirrelPrivilegedProbe
         abandonPreparation(configuration: string): boolean
         open(configuration: string): Qualification
       })
@@ -255,10 +276,16 @@ export function resolveDesktopConfig(log: LogSink): DesktopUpdateConfig {
   }
 }
 
-let previewPolicy: PreviewUpdatePolicy | null = null
+let previewPolicy: {
+  policy: PreviewUpdatePolicy
+  bytes: string | null
+  source: string
+  migrate: boolean
+} | null = null
 let previewRevision = 0
 let previewLines: PreviewUpdateLine[] = []
 const validatedPreviewCandidates = new Map<string, LatestVersionMeta>()
+const unpublishedRejections = new rejections.UnpublishedRejections()
 
 export function previewUpdatesEnabled(log: LogSink): boolean {
   return isPreviewUpdateChannel(resolveDesktopConfig(log).channel)
@@ -275,73 +302,142 @@ function previewSource(log: LogSink): string {
   ])
 }
 
-export function getPreviewUpdatePolicy(log: LogSink): PreviewUpdatePolicy {
-  if (!previewUpdatesEnabled(log)) throw new Error('Preview update controls are unavailable')
-  if (!previewPolicy) {
-    const config = resolveDesktopConfig(log)
-    const path = join(updateStateDirectory(), PREVIEW_STATE_FILE)
-    try {
-      const record = JSON.parse(readRecord(path, PREVIEW_STATE_LIMIT).toString('utf8'))
-      const source = previewSource(log)
-      previewPolicy = restorePreviewPolicy(
-        record,
-        source,
-        (candidate) =>
-          parseUpdateCheckResult({ has_update: true, latest: candidate }, config, archType() || '')
-            .latest!
-      )
-      if (record.source !== source) {
-        const restored = previewPolicy
-        // Consume old source consent durably, so reinstalling it cannot revive the target.
-        previewPolicy = null
-        writePreviewUpdatePolicy(restored, log)
-      }
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-      previewPolicy = { scope: 'current-line' }
+// Observation never takes the writer lock. Final installation, revalidation and 409
+// persistence also call this while holding the shared native rejection lock.
+function readPreviewPolicy(log: LogSink): { policy: PreviewUpdatePolicy; migrate: boolean } {
+  const path = join(updateStateDirectory(), PREVIEW_STATE_FILE)
+  const source = previewSource(log)
+  let bytes: string | null = null
+  try {
+    bytes = readRecord(path, PREVIEW_STATE_LIMIT).toString('utf8')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      if (process.platform === MACOS_PLATFORM && retryableSquirrelObservation(error))
+        throw new PreviewPolicyReadError(error)
+      throw error
     }
   }
-  if (!previewPolicy) throw new Error('Preview policy could not be restored')
-  return structuredClone(previewPolicy)
+  if (previewPolicy?.bytes === bytes && previewPolicy.source === source) return previewPolicy
+  let policy: PreviewUpdatePolicy = { scope: 'current-line' }
+  let migrate = false
+  if (bytes !== null) {
+    const record = JSON.parse(bytes)
+    const config = resolveDesktopConfig(log)
+    policy = restorePreviewPolicy(
+      record,
+      source,
+      (candidate) =>
+        parseUpdateCheckResult({ has_update: true, latest: candidate }, config, archType() || '')
+          .latest!
+    )
+    // Legacy records remain readable and get a fresh generation before an online request.
+    migrate =
+      (record.source !== source && record.target !== undefined) ||
+      typeof record.generation !== 'string' ||
+      !record.generation
+  }
+  if (previewPolicy) {
+    previewRevision += 1
+    previewLines = []
+    validatedPreviewCandidates.clear()
+  }
+  previewPolicy = { policy, bytes, source, migrate }
+  return previewPolicy
+}
+
+function savePreviewPolicy(policy: PreviewUpdatePolicy, log: LogSink): void {
+  const record = {
+    ...policy,
+    schema: PREVIEW_STATE_SCHEMA,
+    source: previewSource(log),
+    generation: randomUUID(),
+  }
+  const directory = updateStateDirectory()
+  // The caller holds the serialized update-directory writer through this publication.
+  writeJson(join(directory, PREVIEW_STATE_FILE), record)
+  // Read through the same boundary as a peer (including the writer's JSON encoding).
+  readPreviewPolicy(log)
+}
+
+export function getPreviewUpdatePolicy(log: LogSink): PreviewUpdatePolicy {
+  if (!previewUpdatesEnabled(log)) throw new Error('Preview update controls are unavailable')
+  let current = readPreviewPolicy(log)
+  if (current.migrate) {
+    withRejectedRecordLock(rejectedUpdatePath(), () => {
+      current = readPreviewPolicy(log)
+      if (current.migrate) savePreviewPolicy(current.policy, log)
+    })
+  }
+  return structuredClone(current.policy)
 }
 
 export function previewPolicyRevision(): number {
   return previewRevision
 }
 
-export function writePreviewUpdatePolicy(policy: PreviewUpdatePolicy, log: LogSink): void {
+// Preview callers crossing an asynchronous boundary must also observe changes made by other clients.
+export function refreshPreviewPolicyRevision(log: LogSink): number {
+  readPreviewPolicy(log)
+  return previewRevision
+}
+
+export type PreviewPolicyChange = PreviewUpdatePolicy | { targetId: unknown } | { cancel: true }
+
+export function writePreviewUpdatePolicy(
+  change: PreviewPolicyChange,
+  log: LogSink,
+  expectedRevision?: number
+): { policy: PreviewUpdatePolicy; revision: number } {
   if (!previewUpdatesEnabled(log)) throw new Error('Preview update controls are unavailable')
-  previewScope(policy.scope)
-  const writer = desktopDirectoryWriter(updateStateDirectory())
-  try {
-    writeJson(join(updateStateDirectory(), PREVIEW_STATE_FILE), {
-      ...policy,
-      schema: PREVIEW_STATE_SCHEMA,
-      source: previewSource(log),
-    })
-    previewPolicy = structuredClone(policy)
-    previewRevision += 1
-    previewLines = []
-    validatedPreviewCandidates.clear()
-  } finally {
-    writer.close()
-  }
+  let policy!: PreviewUpdatePolicy
+  withRejectedRecordLock(rejectedUpdatePath(), () => {
+    if (expectedRevision !== undefined && expectedRevision !== refreshPreviewPolicyRevision(log))
+      throw new Error('Preview policy changed before selection was restored')
+    if ('scope' in change) {
+      previewScope(change.scope)
+      policy = change
+    } else {
+      // Refreshing the shared policy also invalidates listings from an older generation.
+      policy = { scope: readPreviewPolicy(log).policy.scope }
+      if ('targetId' in change) policy.target = previewTarget(change.targetId)
+    }
+    savePreviewPolicy(policy, log)
+  })
+  return { policy, revision: previewRevision }
 }
 
 export function previewCandidateAllowed(candidate: LatestVersionMeta, log: LogSink): boolean {
   if (!previewUpdatesEnabled(log)) return true
   const config = resolveDesktopConfig(log)
-  return previewAllows(getPreviewUpdatePolicy(log), app.getVersion(), config.buildNumber, candidate)
+  return previewAllows(
+    readPreviewPolicy(log).policy,
+    app.getVersion(),
+    config.buildNumber,
+    candidate
+  )
 }
 
-export function isCurrentPreviewResult(result: UpdateCheckResult): boolean {
-  return result.previewRevision === undefined || result.previewRevision === previewRevision
+/** An unreadable policy cannot supersede a 409. Its writer will recheck the same generation. */
+function observePreviewRefusal(isCurrent: () => boolean): boolean | undefined {
+  try {
+    return isCurrent()
+  } catch {
+    return undefined
+  }
 }
 
-function currentPreviewContext(log: LogSink): PreviewContext {
+export function isCurrentPreviewResult(result: UpdateCheckResult, log: LogSink): boolean {
+  return (
+    result.previewRevision === undefined ||
+    (result.previewRevision === previewRevision &&
+      result.previewRevision === refreshPreviewPolicyRevision(log))
+  )
+}
+
+function currentPreviewContext(log: LogSink, policy = getPreviewUpdatePolicy(log)): PreviewContext {
   const config = resolveDesktopConfig(log)
   return previewContext(
-    getPreviewUpdatePolicy(log),
+    policy,
     app.getVersion(),
     config.buildNumber,
     archType() === 'windows-amd64' && config.releaseLane === 'distribution' ? 'velopack' : undefined
@@ -359,7 +455,8 @@ export async function listPreviewUpdateLines(log: LogSink): Promise<PreviewUpdat
   url.searchParams.delete('target_id')
   url.searchParams.delete('target_line')
   const raw = (await getJson(url.toString(), log)) as { lines?: unknown }
-  if (revision !== previewRevision) throw new Error('Preview policy changed during discovery')
+  if (revision !== refreshPreviewPolicyRevision(log))
+    throw new Error('Preview policy changed during discovery')
   if (!Array.isArray(raw?.lines) || raw.lines.length > 100) throw new Error('Invalid preview lines')
   const seen = new Set<string>()
   previewLines = raw.lines.map((item) => {
@@ -385,8 +482,7 @@ export async function listPreviewUpdateLines(log: LogSink): Promise<PreviewUpdat
   return structuredClone(previewLines)
 }
 
-export function previewTarget(id: unknown, log: LogSink): LatestVersionMeta {
-  getPreviewUpdatePolicy(log)
+function previewTarget(id: unknown): LatestVersionMeta {
   if (typeof id !== 'string') throw new Error('Invalid preview target')
   const line = previewLines.find((entry) => entry.latest.id === id)
   if (!line) throw new Error('Preview target is no longer listed')
@@ -400,23 +496,23 @@ export async function validatePreviewCandidate(
   signal?: AbortSignal
 ): Promise<void> {
   if (!previewUpdatesEnabled(log)) return
-  if (!previewCandidateAllowed(candidate, log))
-    throw new Error('Preview candidate is outside the selected range')
+  const policy = getPreviewUpdatePolicy(log)
+  if (!previewAllows(policy, app.getVersion(), resolveDesktopConfig(log).buildNumber, candidate))
+    throw new ActivationPolicyChanged()
   const revision = previewRevision
   const fresh = await getDownloadInfo(candidate.id, log, signal, candidate)
-  if (revision !== previewRevision || !samePreviewArtifact(candidate, fresh))
+  if (revision !== refreshPreviewPolicyRevision(log)) throw new ActivationPolicyChanged()
+  if (!samePreviewArtifact(candidate, fresh))
     throw new Error('Preview candidate changed during validation')
-  validatedPreviewCandidates.set(candidate.id, structuredClone(fresh))
+  validatedPreviewCandidates.set(rejections.artifactKey(candidate), structuredClone(fresh))
 }
 
 export function previewCandidateValidated(candidate: LatestVersionMeta, log: LogSink): boolean {
   if (!previewUpdatesEnabled(log)) return true
-  const validated = validatedPreviewCandidates.get(candidate.id)
-  return (
-    !!validated &&
-    samePreviewArtifact(validated, candidate) &&
-    previewCandidateAllowed(candidate, log)
-  )
+  if (!previewCandidateAllowed(candidate, log)) return false
+  if (unpublishedRejections.has(rejectedUpdatePath(), candidate)) return false
+  const validated = validatedPreviewCandidates.get(rejections.artifactKey(candidate))
+  return !!validated && samePreviewArtifact(validated, candidate)
 }
 
 export function archType(platform = process.platform, arch = process.arch): string | null {
@@ -455,7 +551,7 @@ async function getJson(
       redirect,
     })
     if (!response.ok) {
-      await response.body?.cancel()
+      await discardUpdateErrorBody(response)
       throw new UpdateTransportError(response.status)
     }
     return await response.json()
@@ -483,24 +579,39 @@ export async function authorizeActivation(
     ) !== true
   )
     throw new Error('prepared update is not newer than the running release')
-  await validatePreviewCandidate(candidate, log, signal)
-  const revision = previewRevision
   const context = previewUpdatesEnabled(log) ? currentPreviewContext(log) : undefined
-  const grant = await requestActivationGrant(
-    `${product.updateBaseUrl}${UPDATE_PATH_PREFIX}/authorize-activation`,
-    product.updateActivationKeys,
-    candidate,
-    signal,
-    REQUEST_TIMEOUT_MS,
-    context
-  )
+  const revision = previewRevision
+  const isCurrent = () =>
+    !context || (previewCandidateAllowed(candidate, log) && revision === previewRevision)
+  const assertCurrent = () => {
+    if (!isCurrent()) throw new ActivationPolicyChanged()
+  }
+  await validatePreviewCandidate(candidate, log, signal)
+  assertCurrent()
+  let grant: Awaited<ReturnType<typeof requestActivationGrant>>
+  try {
+    grant = await requestActivationGrant(
+      `${product.updateBaseUrl}${UPDATE_PATH_PREFIX}/authorize-activation`,
+      product.updateActivationKeys,
+      candidate,
+      signal,
+      REQUEST_TIMEOUT_MS,
+      context
+    )
+  } catch (error) {
+    if (context && error instanceof ActivationCandidateChanged) {
+      signal.throwIfAborted()
+      if (observePreviewRefusal(isCurrent) === false) throw new ActivationPolicyChanged()
+      throw new ActivationCandidateChanged(error.message, { cause: error, isCurrent })
+    }
+    throw error
+  }
   logUpdateLine(
     log,
     `[update] activation authorized candidate=${candidate.id} revision=${grant.revision}\n`
   )
   return () => {
-    if (context && (revision !== previewRevision || !previewCandidateAllowed(candidate, log)))
-      throw new Error('Preview policy changed before activation')
+    assertCurrent()
     grant.assertValid()
   }
 }
@@ -523,7 +634,6 @@ function candidateStateDirectory(): string {
 const PREPARATION_STATE_FILE = 'preparation.json'
 const REJECTED_STATE_FILE = 'rejected.json'
 const REJECTED_STATE_LOCK = 'rejected.lock'
-const REJECTED_STATE_LIMIT = 4096
 
 function rejectedUpdatePath(): string {
   const directory = updateStateDirectory()
@@ -533,40 +643,185 @@ function rejectedUpdatePath(): string {
     : join(directory, REJECTED_STATE_FILE)
 }
 
-function readRejectedUpdate(path = rejectedUpdatePath()): { id: string; revision: string } | null {
+function readRejectedUpdate(
+  path = rejectedUpdatePath(),
+  lockHeld = false,
+  finalMacGrant = false
+): rejections.State {
+  let snapshot: ReturnType<typeof rejections.load>
   try {
-    const record = JSON.parse(readRecord(path, REJECTED_STATE_LIMIT).toString('utf8'))
-    if (
-      typeof record.id !== 'string' ||
-      !record.id ||
-      typeof record.revision !== 'string' ||
-      !record.revision
-    )
-      throw new Error('Invalid rejected update record')
-    return record
+    snapshot = rejections.load(path, readRecord)
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
-    throw error
+    throw finalMacGrant ? SquirrelPreparationProbeRetry.fromObservation(error) : error
   }
+  if (!snapshot.imported) return snapshot.state
+  // Reconcile legacy writes and interrupted revocations under the writer lock.
+  // A concurrent admission must not be overwritten by an optimistic snapshot.
+  const importLegacy = () => {
+    if (!lockHeld) snapshot = rejections.load(path, readRecord)
+    if (snapshot.imported) {
+      if (snapshot.restoreMarker) writeJson(path, snapshot.restoreMarker)
+      writeJson(rejections.historyPath(path), snapshot.imported)
+      if (snapshot.pending) rmSync(rejections.pendingPath(path), { force: true })
+    }
+  }
+  if (lockHeld) importLegacy()
+  else withRejectedRecordLock(path, importLegacy)
+  return snapshot.state
 }
 
-function withRejectedRecordLock(path: string, mutate: () => void): void {
+function writeRejectedUpdates(
+  path: string,
+  state: rejections.State,
+  rejected?: LatestVersionMeta,
+  published?: () => void
+): void {
+  const { history, marker } = rejections.publication(path, state, rejected, readRecord)
+  if (rejected) {
+    if (!marker) throw new Error('Missing compatibility marker for revoked update')
+    // A single-file intent retains all revocations if an older client replaces its
+    // slot after a crash. Publish the old reader's denial before committing history.
+    writeJson(rejections.pendingPath(path), { ...history, marker }, (event) => {
+      // A peer can replay the intent following the rename, even if directory sync then fails.
+      if (event.published && event.result === 'failed') published?.()
+    })
+    published?.()
+    writeJson(path, marker)
+    writeJson(rejections.historyPath(path), history)
+    rmSync(rejections.pendingPath(path), { force: true })
+    return
+  }
+  // A grant is durable before the conservative compatibility marker is relaxed.
+  writeJson(rejections.historyPath(path), history)
+  if (marker) writeJson(path, marker)
+  else rmSync(path, { force: true })
+}
+
+export function isUpdateRejected(candidate: LatestVersionMeta): boolean {
+  const path = rejectedUpdatePath()
+  return (
+    unpublishedRejections.has(path, candidate) ||
+    rejections.rejectedRevision(readRejectedUpdate(path), candidate) !== undefined
+  )
+}
+
+function publishUnrecordedRejections(path: string, candidate: LatestVersionMeta): void {
+  unpublishedRejections.publish(path, candidate, (revision, published) => {
+    const current = readRejectedUpdate(path, true)
+    const recorded = () => {
+      published()
+      validatedPreviewCandidates.delete(rejections.artifactKey(candidate))
+    }
+    if (rejections.rejectedRevision(current, candidate) === revision) recorded()
+    else
+      writeRejectedUpdates(
+        path,
+        rejections.reject(current, candidate, revision),
+        candidate,
+        recorded
+      )
+  })
+}
+
+function readAdmissionRejections(
+  path: string,
+  candidate: LatestVersionMeta,
+  locked = false
+): rejections.State {
+  if (unpublishedRejections.has(path, candidate)) {
+    if (locked) publishUnrecordedRejections(path, candidate)
+    else withRejectedRecordLock(path, () => publishUnrecordedRejections(path, candidate))
+  }
+  return readRejectedUpdate(path, locked)
+}
+
+function withRejectedRecordLock(path: string, mutate: (policyWriter?: RecordWriter) => void): void {
   const writer = desktopDirectoryWriter(dirname(path))
   try {
-    writer.withRecordLock(REJECTED_STATE_LOCK, mutate)
+    writer.withRecordLock(REJECTED_STATE_LOCK, () => {
+      if (!previewUpdatesEnabled(() => {})) return mutate()
+      // Older policy writers hold shared occupancy on updates itself. They
+      // do not take the rejection lock inside its preview subdirectory.
+      const policyWriter = desktopDirectoryWriter(updateStateDirectory(), SERIALIZED_WRITE)
+      try {
+        mutate(policyWriter)
+      } finally {
+        policyWriter.close()
+      }
+    })
   } finally {
     writer.close()
   }
 }
 
-async function persistRejectedUpdate(candidate: LatestVersionMeta): Promise<void> {
+/** Share the rejection writer's linearization point with the irreversible native command. */
+export function commitInstallableCandidate(
+  candidate: LatestVersionMeta,
+  commit: (policyWriter?: RecordWriter) => void,
+  log: LogSink
+): void {
   const path = rejectedUpdatePath()
-  await retryUpdate(async () => {
+  let entered = false
+  let committed = false
+  try {
+    withRejectedRecordLock(path, (policyWriter) => {
+      entered = true
+      if (unpublishedRejections.has(path, candidate)) {
+        try {
+          publishUnrecordedRejections(path, candidate)
+        } catch (cause) {
+          throw new ActivationCandidateChanged(
+            'Candidate rejection could not be recorded before installation',
+            { cause }
+          )
+        }
+      }
+      const rejected = readRejectedUpdate(path, true, process.platform === MACOS_PLATFORM)
+      if (rejections.rejectedRevision(rejected, candidate) !== undefined)
+        throw new ActivationCandidateChanged('candidate was rejected before installation', {
+          recorded: true,
+        })
+      commit(policyWriter)
+      committed = true
+    })
+  } catch (error) {
+    if (!entered && (error as NodeJS.ErrnoException).code === 'ERR_LEASE_BUSY')
+      throw Object.assign(new Error('Update rejection record is busy', { cause: error }), {
+        code: 'EBUSY',
+      })
+    if (!committed) throw error
+    // The native owner already has the command. Its acknowledgement and recovery still apply.
+    log(`[update] rejection lock release failed after native handoff: ${String(error)}\n`)
+  }
+}
+
+async function persistRejectedUpdate(
+  candidate: LatestVersionMeta,
+  cleanup?: () => void,
+  conflict?: ActivationCandidateChanged
+): Promise<'recorded' | 'superseded'> {
+  if (conflict?.evidence?.policyChanged) return 'superseded'
+  if (conflict?.evidence?.recorded) return 'recorded'
+  const path = rejectedUpdatePath()
+  const claim = unpublishedRejections.add(path, candidate, conflict?.evidence?.isCurrent)
+  const failed = await retryUpdate(async () => {
+    let acquired = false
     try {
-      withRejectedRecordLock(path, () =>
-        writeJson(path, { id: candidate.id, revision: randomUUID() })
-      )
+      withRejectedRecordLock(path, () => {
+        acquired = true
+        const previouslyPublished = claim.disposition === 'recorded'
+        if (!claim.disposition) publishUnrecordedRejections(path, candidate)
+        if (claim.disposition !== 'recorded') return
+        if (
+          previouslyPublished &&
+          rejections.rejectedRevision(readRejectedUpdate(path, true), candidate) !== claim.revision
+        )
+          return
+        cleanup?.()
+      })
     } catch (error) {
+      // Once mutation starts, a write or release failure can have an uncertain outcome.
+      if (acquired) return { error }
       if ((error as NodeJS.ErrnoException).code === 'ERR_LEASE_BUSY')
         throw Object.assign(new Error('Update rejection record is busy', { cause: error }), {
           code: 'EBUSY',
@@ -574,21 +829,33 @@ async function persistRejectedUpdate(candidate: LatestVersionMeta): Promise<void
       throw error
     }
   })
-  validatedPreviewCandidates.delete(candidate.id)
+  if (failed) throw failed.error
+  return claim.disposition === 'superseded' ? 'superseded' : 'recorded'
 }
 
 /** Persist revocation before cleanup so a crash cannot restore installation readiness. */
 export async function discardRejectedUpdate(
   candidate: LatestVersionMeta,
-  log: LogSink
+  log: LogSink,
+  conflict?: ActivationCandidateChanged
 ): Promise<void> {
-  await persistRejectedUpdate(candidate)
-  const staged = readReadyState()
-  if (staged?.meta.id === candidate.id) dropStagedUpdate(staged, log)
-  const checkpoint = readPreparationCheckpoint()
-  if (checkpoint?.desiredRelease.id === candidate.id)
-    rmSync(join(candidateStateDirectory(), PREPARATION_STATE_FILE), { force: true })
-  logUpdateEvent(log, { phase: 'activation', event: 'candidate-revoked', updateId: candidate.id })
+  const disposition = await persistRejectedUpdate(
+    candidate,
+    () => {
+      // Native recovery may still need this archive to identify the owner of the prepared request.
+      const nativeOwner =
+        process.platform === MACOS_PLATFORM &&
+        (macHandoffCommitted() || readSquirrelHandoff(squirrelHandoffPath()) !== null)
+      const staged = nativeOwner ? null : readStagedRecord()
+      if (staged && samePreviewArtifact(staged.meta, candidate)) dropStagedUpdate(staged, log)
+      const checkpoint = readPreparationCheckpoint()
+      if (checkpoint && samePreviewArtifact(checkpoint.desiredRelease, candidate))
+        rmSync(join(candidateStateDirectory(), PREPARATION_STATE_FILE), { force: true })
+    },
+    conflict
+  )
+  if (disposition === 'recorded')
+    logUpdateEvent(log, { phase: 'activation', event: 'candidate-revoked', updateId: candidate.id })
 }
 
 export function readPreparationCheckpoint(): PreparationCheckpoint | null {
@@ -612,7 +879,8 @@ export function writePreparationCheckpoint(value: PreparationCheckpoint): void {
 
 export async function checkForUpdate(
   log: LogSink,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  readRetainedCandidate?: () => LatestVersionMeta | undefined
 ): Promise<UpdateCheckResult> {
   const targetArchType = archType()
   if (!targetArchType)
@@ -623,34 +891,103 @@ export async function checkForUpdate(
   const policy = previewUpdatesEnabled(log) ? getPreviewUpdatePolicy(log) : null
   const revision = previewRevision
   const url = new URL(buildUpdateCheckUrl(config, version, targetArchType, policy?.target))
-  if (policy) appendPreviewContext(url, currentPreviewContext(log))
-  const raw = await getJson(url.toString(), log, signal)
-  const result = monotonicUpdateResult(
-    version,
-    config,
-    parseUpdateCheckResult(raw, config, targetArchType),
-    log
-  )
-  if (policy && result.latest && !previewAllows(policy, version, config.buildNumber, result.latest))
-    throw new Error('Server returned a preview candidate outside the selected range')
-  // A publication response alone cannot undo an activation rejection. Revalidate
-  // that same candidate online; this short-lived grant is never reused for installation.
-  const rejectedPath = rejectedUpdatePath()
-  const rejected = readRejectedUpdate(rejectedPath)
-  if (result.latest && rejected?.id === result.latest.id) {
-    const assertValid = await authorizeActivation(
-      result.latest,
-      log,
-      signal ?? new AbortController().signal
-    )
-    withRejectedRecordLock(rejectedPath, () => {
-      assertValid()
-      if (readRejectedUpdate(rejectedPath)?.revision !== rejected.revision)
-        throw new ActivationCandidateChanged('candidate rejection changed during revalidation')
-      rmSync(rejectedPath)
-    })
+  if (policy) appendPreviewContext(url, currentPreviewContext(log, policy))
+  // A manual caller may join an older background check after already observing a new policy.
+  // Only the check that started the network requests knows which generation owns their errors.
+  const failCheck = (error: unknown): never => {
+    if (policy && (revision !== previewRevision || revision !== refreshPreviewPolicyRevision(log)))
+      throw new ActivationCandidateChanged('Preview policy changed during update check', {
+        policyChanged: true,
+        cause: error,
+      })
+    throw error
   }
-  return policy ? { ...result, previewRevision: revision } : result
+  const raw = await getJson(url.toString(), log, signal).catch(failCheck)
+  if (policy) readPreviewPolicy(log)
+  try {
+    const result = monotonicUpdateResult(
+      version,
+      config,
+      parseUpdateCheckResult(raw, config, targetArchType),
+      log
+    )
+    if (
+      policy &&
+      result.latest &&
+      !previewAllows(policy, version, config.buildNumber, result.latest)
+    )
+      throw new Error('Server returned a preview candidate outside the selected range')
+    if (!policy || revision === previewRevision) {
+      try {
+        await validateListedCandidate(result.latest, 'listing', log, signal)
+      } catch (error) {
+        const listed = result.latest
+        const retained =
+          policy && listed && !signal?.aborted ? readRetainedCandidate?.() : undefined
+        if (
+          !retained ||
+          !listed ||
+          samePreviewArtifact(retained, listed) ||
+          !updateCandidateEligible(retained, log) ||
+          revision !== previewRevision
+        )
+          throw error
+        // Withhold the failed offer. The caller still verifies the retained receipt in this generation.
+        log(
+          `[update] listed preview unavailable during retained preparation check: ${String(error)}\n`
+        )
+        return { has_update: false, latest: null, previewRevision: revision }
+      }
+    }
+    return policy ? { ...result, previewRevision: revision } : result
+  } catch (error) {
+    return failCheck(error)
+  }
+}
+
+/** Publication and manual selection share rejection history. Installation obtains its own grant. */
+export async function validateListedCandidate(
+  candidate: LatestVersionMeta | null,
+  origin: 'listing' | 'selection',
+  log: LogSink,
+  signal?: AbortSignal
+): Promise<void> {
+  if (!candidate) return
+  const rejectedPath = rejectedUpdatePath()
+  let rejected = rejections.rejectedRevision(
+    readAdmissionRejections(rejectedPath, candidate),
+    candidate
+  )
+  let assertValid: () => void
+  try {
+    if (!rejected && origin === 'selection') {
+      await validatePreviewCandidate(candidate, log, signal)
+      rejected = rejections.rejectedRevision(
+        readAdmissionRejections(rejectedPath, candidate),
+        candidate
+      )
+    }
+    if (!rejected) return
+    assertValid = await authorizeActivation(candidate, log, signal ?? new AbortController().signal)
+  } catch (error) {
+    if (
+      error instanceof ActivationCandidateChanged &&
+      (await persistRejectedUpdate(candidate, undefined, error)) === 'superseded'
+    )
+      throw new ActivationPolicyChanged()
+    throw error
+  }
+  withRejectedRecordLock(rejectedPath, () => {
+    const current = readAdmissionRejections(rejectedPath, candidate, true)
+    const revisionNow = rejections.rejectedRevision(current, candidate)
+    assertValid()
+    if (revisionNow === undefined) return
+    if (revisionNow !== rejected)
+      throw new ActivationCandidateChanged('candidate rejection changed during revalidation', {
+        recorded: true,
+      })
+    writeRejectedUpdates(rejectedPath, rejections.admit(current, candidate))
+  })
 }
 
 // Local-lane builds carry no signing expectation (product.ts only mandates
@@ -743,13 +1080,38 @@ export async function getDownloadInfo(
   const config = resolveDesktopConfig(log)
   const preview = previewUpdatesEnabled(log)
   const url = packageDownloadUrl(config, id)
-  const target = selected ?? (preview ? getPreviewUpdatePolicy(log).target : undefined)
+  const policy = preview ? getPreviewUpdatePolicy(log) : undefined
+  const target = selected ?? policy?.target
   let requestComponents = appendMacUpdateFormat(url, config, targetArchType, target, forDownload)
   let manifestFallback: ReturnType<typeof macComponentDiagnostic> | undefined
-  if (preview) appendPreviewContext(url, currentPreviewContext(log))
+  if (policy) appendPreviewContext(url, currentPreviewContext(log, policy))
   const revision = previewRevision
   const raw = await retryUpdate(
-    () => getJson(url.toString(), log, signal),
+    async () => {
+      try {
+        return await getJson(url.toString(), log, signal)
+      } catch (error) {
+        signal?.throwIfAborted()
+        if (
+          preview &&
+          selected?.id === id &&
+          error instanceof UpdateTransportError &&
+          error.status === ActivationCandidateChanged.httpStatus
+        ) {
+          const isCurrent = () =>
+            previewCandidateAllowed(selected, log) && revision === previewRevision
+          const current = observePreviewRefusal(isCurrent)
+          if (revision !== previewRevision) throw new ActivationPolicyChanged()
+          if (current === false) throw error
+          if (current) validatedPreviewCandidates.delete(rejections.artifactKey(selected))
+          throw new ActivationCandidateChanged('Preview candidate eligibility changed', {
+            cause: error,
+            isCurrent,
+          })
+        }
+        throw error
+      }
+    },
     signal,
     (_attempt, error) => {
       // Optional storage metadata may time out even when the selected full ZIP is available.
@@ -761,8 +1123,11 @@ export async function getDownloadInfo(
     }
   )
   const info = parseDownloadInfo(raw, config, targetArchType, id, requestComponents)
-  if (preview && (revision !== previewRevision || !previewCandidateAllowed(info, log)))
-    throw new Error('Preview download is outside the selected range')
+  if (preview) {
+    const allowed = previewCandidateAllowed(info, log)
+    if (revision !== previewRevision) throw new ActivationPolicyChanged()
+    if (!allowed) throw new Error('Preview download is outside the selected range')
+  }
   signal?.throwIfAborted()
   if (manifestFallback)
     logUpdateEvent(log, {
@@ -1390,25 +1755,31 @@ function macArchiveReady(ready: ReadyState, meta: LatestVersionMeta): boolean {
   )
 }
 
-function macNativePreparationMatches(staged: ReadyState): boolean {
-  return (
-    !!staged.archive &&
-    squirrel?.matches(staged.archive, {
-      candidate: staged.meta.id,
-      version: staged.meta.version,
-      buildNumber: staged.meta.build_number,
-    }) === true
-  )
+function macNativePreparationProof(staged: ReadyState): boolean | undefined {
+  if (!squirrel || !staged.archive) return false
+  return squirrel.preparationProof(staged.archive, {
+    candidate: staged.meta.id,
+    version: staged.meta.version,
+    buildNumber: staged.meta.build_number,
+  })
+}
+
+export function macRestartReadiness(meta: LatestVersionMeta): MacRestartReadiness {
+  try {
+    const staged = readStagedRecord(true)
+    if (!staged || !macArchiveReady(staged, meta)) return 'invalid'
+    const proof = macNativePreparationProof(staged)
+    if (proof === undefined) return 'probe-unavailable'
+    if (!proof) return 'invalid'
+    return updateCandidateEligible(meta, () => {}) ? 'ready' : 'ineligible'
+  } catch (error) {
+    // A failed observation cannot establish that the retained preparation has changed.
+    return retryableSquirrelObservation(error) ? 'probe-unavailable' : 'invalid'
+  }
 }
 
 export function macPreparationReady(meta: LatestVersionMeta): boolean {
-  const ready = readReadyState()
-  try {
-    return !!ready && macArchiveReady(ready, meta) && macNativePreparationMatches(ready)
-  } catch {
-    // A changed or unreadable handoff cannot release the native readiness gate.
-    return false
-  }
+  return macRestartReadiness(meta) === 'ready'
 }
 
 async function ensureMacUpdateSpace(
@@ -1531,10 +1902,21 @@ function squirrelHandoffPath(home = desktopHome()): string {
   return squirrelHandoffRecordPath(home)
 }
 
+// The TS handoff keeps its original device IDs until replacement. Read-only polls
+// can reuse the native cancellation receipt while this exact handoff still exists.
+let retainedMacCancellation:
+  | { path: string; snapshot: CapturedRecord['snapshot']; outcome: FinishedSquirrelRequest }
+  | undefined
+
+function forgetMacCancellation(path: string): void {
+  if (retainedMacCancellation?.path === path) retainedMacCancellation = undefined
+}
+
 export interface MacStartupAdmission {
   readonly admission: SquirrelAdmission
   readonly status?: SquirrelStartupStatus
   readonly preparationFinished?: boolean
+  readonly reboundPreparation?: FinishedSquirrelRequest
   readonly cause?: unknown
   readonly evidence?: {
     readonly home: string
@@ -1587,6 +1969,14 @@ export async function macStartupAdmission(
     const record = liveHandoff
       ? captureRecord(path, TERMINAL_RECORD_LIMITS.handoff, [process.getuid!()])
       : null
+    if (
+      retainedMacCancellation &&
+      (retainedMacCancellation.path !== path ||
+        !record ||
+        !isDeepStrictEqual(retainedMacCancellation.snapshot, record.snapshot))
+    )
+      retainedMacCancellation = undefined
+    const retained = retainedMacCancellation
     if (
       record &&
       JSON.stringify(decodeSquirrelHandoff(record.bytes)) !== JSON.stringify(liveHandoff)
@@ -1715,14 +2105,22 @@ export async function macStartupAdmission(
     const recoverPreparation =
       !expected && !!handoff && (handoff.state === 'requested' || handoff.state === 'downloaded')
     let preparationFinished = false
+    let reboundPreparation: FinishedSquirrelRequest | undefined
     if (handoff && (recoverInstallation || recoverPreparation)) {
       const cache = systemCacheDir()
       const application = realpathSync(resolve(dirname(process.execPath), '..', '..'))
       const finished = () =>
-        inspectFinishedSquirrelRequest(cache, config.bundleId, application, handoff, true)
-      const confirmed = (outcome: Awaited<ReturnType<typeof finished>>): boolean => {
+        inspectFinishedSquirrelRequest(
+          cache,
+          config.bundleId,
+          application,
+          handoff,
+          'failure',
+          (line) => logUpdateLine(log, line)
+        )
+      const confirmed = (outcome: FinishedSquirrelRequest | null, rebound = false): boolean => {
         if (!outcome) return false
-        if (recoverPreparation && outcome.recheck()) return true
+        if (recoverPreparation && !rebound && outcome.recheck()) return true
         const qualification = qualifyMacRetry(outcome.request, outcome.recheck, log)
         if (!qualification) return false
         qualification.close()
@@ -1730,12 +2128,20 @@ export async function macStartupAdmission(
       }
       let terminal = confirmed(await finished())
       if (
-        allowAbandonment &&
         !terminal &&
         record &&
-        (await abandonMacPreparation(path, record, handoff, application, log))
+        retained &&
+        retained === retainedMacCancellation &&
+        sameRecord(path, record, TERMINAL_RECORD_LIMITS.handoff, [process.getuid!()]) &&
+        retained.outcome.recheck()
       ) {
-        terminal = confirmed(await finished())
+        terminal = confirmed(retained.outcome, true)
+        if (terminal) reboundPreparation = retained.outcome
+      }
+      if (!terminal && allowAbandonment && record) {
+        const abandoned = await abandonMacPreparation(path, record, handoff, application, log)
+        terminal = !!abandoned && confirmed(abandoned.outcome, abandoned.rebound)
+        if (terminal && abandoned?.rebound) reboundPreparation = abandoned.outcome
       }
       if (terminal && recoverInstallation) status = 'failed'
       preparationFinished = recoverPreparation && terminal
@@ -1743,10 +2149,15 @@ export async function macStartupAdmission(
     const admission = squirrelAdmission(current, handoff, status)
     if (JSON.stringify(readSquirrelHandoff(path)) !== JSON.stringify(liveHandoff))
       throw new Error('Mac handoff changed during startup admission')
+    if (reboundPreparation && record) {
+      if (!sameRecord(path, record, TERMINAL_RECORD_LIMITS.handoff, [process.getuid!()]))
+        throw new Error('Mac handoff replaced during cancellation admission')
+      retainedMacCancellation = { path, snapshot: record.snapshot, outcome: reboundPreparation }
+    }
     log(
       `[update] startup admission=${admission} status=${status} candidate=${handoff!.candidate}\n`
     )
-    return { ...admitted(admission), status, preparationFinished }
+    return { ...admitted(admission), status, preparationFinished, reboundPreparation }
   } catch (error) {
     log(`[update] startup admission=exit evidence unavailable: ${String(error)}\n`)
     return { admission: 'exit', status: 'unconfirmed', cause: error }
@@ -1809,6 +2220,7 @@ export async function completeMacStartupAdmission(
     // Persist the verified handoff before retiring it. Backend and renderer can
     // fail before readiness acknowledges the launch context.
     launch?.retainAdmittedHandoff(record.bytes)
+    forgetMacCancellation(path)
     maintenance.consume(basename(path), record.bytes, record.snapshot.device, record.snapshot.inode)
   } finally {
     maintenance.close()
@@ -1833,34 +2245,68 @@ export function macPreparationRecoveryPending(): boolean {
   return process.platform === MACOS_PLATFORM && squirrel?.failedPreparation === true
 }
 
-interface MacPreparationHandoff {
+interface MacPreparationHandoff extends PreparationPublication {
   readonly startup?: MacStartupAdmission
-  publish(operation: () => void): boolean
+  readonly verification?: ReadyState
+}
+
+export function macSourceVerificationPending(
+  candidate: LatestVersionMeta,
+  requested?: SquirrelHandoff | null
+): boolean {
+  const receipt = macPrepared?.receipt
+  return (
+    !!receipt &&
+    receipt.matches(candidate, receipt.archive) &&
+    !!squirrel?.canRetrySourceVerification(
+      receipt.archive,
+      { candidate: candidate.id, version: candidate.version, buildNumber: candidate.build_number },
+      requested
+    )
+  )
+}
+
+export function canResumeMacSourceInBackground(candidate: LatestVersionMeta): boolean | undefined {
+  return macSourceVerificationPending(candidate) && canPrepareMacUpdateWithoutInteraction()
+}
+
+export function observeMacSourceVerification(
+  candidate: LatestVersionMeta,
+  log: LogSink
+): ReadyState | 'probe-unavailable' | 'ineligible' | null {
+  if (!macSourceVerificationPending(candidate)) return null
+  // Only these reads precede rebinding the original request. Publication and unlock failures stay terminal.
+  try {
+    if (!macSourceVerificationPending(candidate, readSquirrelHandoff(squirrelHandoffPath())))
+      return null
+    const staged = readStagedRecord(true)
+    if (!staged || !macArchiveReady(staged, candidate)) return null
+    return updateCandidateEligible(candidate, log, 'observe') ? staged : 'ineligible'
+  } catch (error) {
+    log(`[update] macOS source verification handoff unavailable: ${String(error)}\n`)
+    return retryableSquirrelCopyObservation(error) ? 'probe-unavailable' : null
+  }
 }
 
 /** Inspect the actual installation before staging can replace the selected payload. */
 export async function inspectMacPreparationHandoff(
   log: LogSink,
-  mode: 'prepare' | 'observe' | 'preserve',
+  mode: 'prepare' | 'observe' | 'preserve' | 'verify',
   candidate?: LatestVersionMeta
-): Promise<MacPreparationHandoff | 'pending' | null> {
+): Promise<MacPreparationHandoff | 'pending' | 'probe-unavailable' | null> {
   const home = desktopHome()
   const path = squirrelHandoffPath(home)
+  if (candidate && macHandoffCommitted() && macSourceVerificationPending(candidate)) {
+    const verification = observeMacSourceVerification(candidate, log)
+    // A withdrawn request can only be checked again. It may resume after a fresh admission.
+    if (verification === 'ineligible') return 'probe-unavailable'
+    if (!verification || verification === 'probe-unavailable') return verification
+    return { verification, publish: () => false }
+  }
+  if (mode === 'verify') return null
   try {
     const prior = readSquirrelHandoff(path)
-    const staged = macHandoffCommitted() ? readReadyState() : null
-    // Verification resumes on the original handle and never stages another artifact.
-    if (
-      staged?.archive &&
-      candidate &&
-      macArchiveReady(staged, candidate) &&
-      squirrel?.canRetrySourceVerification(staged.archive, {
-        candidate: candidate.id,
-        version: candidate.version,
-        buildNumber: candidate.build_number,
-      })
-    )
-      return { publish: () => false }
+    if (!prior) forgetMacCancellation(path)
     if (squirrel?.installationRequested) return 'pending'
     if (macHandoffCommitted() || (prior && mode === 'preserve')) return null
     const startup = prior
@@ -1876,7 +2322,9 @@ export async function inspectMacPreparationHandoff(
     )
       return null
     // Admission has already attempted any eligible abandonment. Publication only observes.
-    const qualify = record ? await macHandoffReplacement(record, log, false) : undefined
+    const qualify = record
+      ? await macHandoffReplacement(record, log, false, startup?.reboundPreparation)
+      : undefined
     const unchanged = (): boolean => {
       try {
         return (
@@ -1934,11 +2382,26 @@ export async function inspectMacPreparationHandoff(
   }
 }
 
+// A remount can change device numbers while preserving both directory identities.
+function sameDirectoryAcrossMounts(
+  before: SquirrelNativeCapture,
+  after: SquirrelNativeCapture
+): boolean {
+  return (
+    before.path === after.path &&
+    before.parent.ino === after.parent.ino &&
+    before.parent.uid === after.parent.uid &&
+    before.item.ino === after.item.ino &&
+    before.item.uid === after.item.uid
+  )
+}
+
 /** Native evidence is observed before the lock and rechecked inside every publication. */
 async function macHandoffReplacement(
   record: CapturedRecord,
   log: LogSink,
-  allowAbandonment = true
+  allowAbandonment: boolean,
+  reboundPreparation?: FinishedSquirrelRequest
 ): Promise<
   () => { replacement: true | SquirrelNativeRequest; qualification?: Qualification } | undefined
 > {
@@ -1969,16 +2432,53 @@ async function macHandoffReplacement(
     : null
   if (cancelled?.recheck())
     return () => (cancelled.recheck() ? { replacement: cancelled.request } : undefined)
-  const finished = () => inspectFinishedSquirrelRequest(cache, bundle, application, prior, true)
-  let terminal = await finished()
-  if (
-    allowAbandonment &&
-    !terminal &&
-    (await abandonMacPreparation(squirrelHandoffPath(), record, prior, application, log))
+  let terminal = await inspectFinishedSquirrelRequest(
+    cache,
+    bundle,
+    application,
+    prior,
+    'failure',
+    (line) => logUpdateLine(log, line)
   )
-    terminal = await finished()
+  if (
+    !terminal &&
+    reboundPreparation &&
+    prior.sourcePid &&
+    (prior.state === 'downloaded' || (prior.state === 'installing' && prior.nativeRequest))
+  ) {
+    const { request } = reboundPreparation
+    const retained = retainedMacCancellation
+    if (
+      retained?.outcome === reboundPreparation &&
+      retained.path === squirrelHandoffPath() &&
+      isDeepStrictEqual(retained.snapshot, record.snapshot) &&
+      squirrelPublisherExited(prior.sourcePid) &&
+      request.binding?.candidate === prior.candidate &&
+      sameSquirrelBinding(prior.binding, request.binding) &&
+      request.target.path === application &&
+      dirname(dirname(request.source.path)) ===
+        join(cache, squirrelJobLabel(bundle, prior.alternate)) &&
+      (!prior.nativeRequest ||
+        (sameDirectoryAcrossMounts(prior.nativeRequest.source, request.source) &&
+          sameDirectoryAcrossMounts(prior.nativeRequest.target, request.target))) &&
+      reboundPreparation.recheck()
+    )
+      terminal = reboundPreparation
+  }
+  if (!terminal && allowAbandonment) {
+    const abandoned = await abandonMacPreparation(
+      squirrelHandoffPath(),
+      record,
+      prior,
+      application,
+      log
+    )
+    terminal = abandoned?.outcome ?? null
+  }
   return () => {
     if (!terminal) return undefined
+    if (terminal.ownerReleased?.(macLaunchObserver?.rootFailureReceipt))
+      return { replacement: terminal.request }
     const qualification = qualifyMacRetry(terminal.request, terminal.recheck, log)
     return qualification ? { replacement: terminal.request, qualification } : undefined
   }
@@ -2002,7 +2502,8 @@ export async function recoverMacPreparation(log: LogSink): Promise<MacStartupAdm
     resolveDesktopConfig(log).bundleId,
     realpathSync(resolve(dirname(process.execPath), '..', '..')),
     handoff,
-    true
+    'failure',
+    (line) => logUpdateLine(log, line)
   )
   if (!outcome || !sameSquirrelBinding(handoff.binding, outcome.request.binding)) return null
   const path = squirrelHandoffPath(home)
@@ -2016,6 +2517,10 @@ export async function recoverMacPreparation(log: LogSink): Promise<MacStartupAdm
         !sameRecord(path, record, TERMINAL_RECORD_LIMITS.handoff, [process.getuid!()])
       )
         return
+      if (outcome.ownerReleased?.(macLaunchObserver?.rootFailureReceipt)) {
+        qualified = true
+        return
+      }
       const qualification = qualifyMacRetry(outcome.request, outcome.recheck, log)
       if (!qualification) return
       qualification.close()
@@ -2025,6 +2530,7 @@ export async function recoverMacPreparation(log: LogSink): Promise<MacStartupAdm
     writer.close()
   }
   if (!qualified || !installation.releaseFailedPreparation(handoff)) return null
+  forgetMacCancellation(path)
   squirrel = null
   logUpdateLine(log, '[update] terminal native preparation recovered in this session\n')
   return startup
@@ -2038,10 +2544,52 @@ export function onActiveMacUpdateFailure(listener: () => void): void {
   activeMacFailure = listener
 }
 
-export function canPrepareMacSuccessor(): boolean {
-  if (!macHandoffReady() || !macLaunchObserver?.prepareSuccessor) return false
-  const ready = readReadyState()
-  return !!ready && macPreparationReady(ready.meta)
+/** A temporary observation failure leaves the downloaded owner unconfirmed. */
+export function observeRetainedMacPreparation(
+  expected?: LatestVersionMeta
+): ReadyState | null | undefined {
+  if (!macHandoffReady()) return null
+  try {
+    const staged = readStagedRecord(true)
+    if (!staged || !macArchiveReady(staged, expected ?? staged.meta)) return null
+    const proof = macNativePreparationProof(staged)
+    if (proof === undefined) return undefined
+    return proof ? staged : null
+  } catch (error) {
+    return retryableSquirrelObservation(error) ? undefined : null
+  }
+}
+
+/** Prove ownership of a prepared request independently of its current online eligibility. */
+export function readRetainedMacPreparation(expected?: LatestVersionMeta): ReadyState | null {
+  return observeRetainedMacPreparation(expected) ?? null
+}
+
+/** An online admission cannot override the preview scope selected for this installation. */
+export function updateCandidateEligible(
+  candidate: LatestVersionMeta,
+  log: LogSink,
+  mode: 'reconcile' | 'observe' = 'reconcile'
+): boolean {
+  if (!previewCandidateAllowed(candidate, log)) return false
+  if (mode === 'reconcile') return !isUpdateRejected(candidate)
+  // Guards under the handoff lock may observe legacy and pending denials, but cannot
+  // acquire their writer to migrate them. Final installation takes the rejection lock first.
+  const path = rejectedUpdatePath()
+  if (unpublishedRejections.has(path, candidate)) return false
+  const { state } = rejections.load(path, readRecord)
+  return rejections.rejectedRevision(state, candidate) === undefined
+}
+
+export function canPrepareMacSuccessor(): boolean | undefined {
+  if (
+    macLaunchObserver?.supportsInstallAdmission?.() !== true ||
+    !macLaunchObserver.prepareSuccessor
+  )
+    return false
+  const owner = observeRetainedMacPreparation()
+  if (owner === undefined) return undefined
+  return owner !== null
 }
 
 /** Keep the currently installable request selected until the successor has its own native receipt. */
@@ -2050,24 +2598,61 @@ export async function prepareMacSuccessor(
   onProgress: (progress: UpdateProgress) => void,
   log: LogSink,
   signal: AbortSignal,
-  canPromote: () => boolean
+  canPromote: () => boolean,
+  manual = false
 ): Promise<StartUpdateResult> {
   const active = squirrel
-  const retained = readReadyState()
-  if (
-    successorPreparing ||
-    !active ||
-    !retained ||
-    !macLaunchObserver?.prepareSuccessor ||
-    !macPreparationReady(retained.meta) ||
-    !canPrepareMacUpdateWithoutInteraction() ||
-    isNewerRelease(
-      { version: retained.meta.version, buildNumber: retained.meta.build_number },
-      { version: candidate.version, buildNumber: candidate.build_number }
-    ) !== true
-  )
+  const retained = readRetainedMacPreparation()
+  if (successorPreparing || !active || !retained || !macLaunchObserver?.prepareSuccessor)
     return { ok: false, errorFallback: 'preparation_failed' }
 
+  if (macLaunchObserver.supportsInstallAdmission?.() !== true) {
+    logUpdateLine(
+      log,
+      '[update] macOS native installation admission unavailable for the successor slot\n'
+    )
+    return { ok: false, errorFallback: 'preparation_failed' }
+  }
+
+  // Retry an inconclusive filesystem observation once. A confirmed denial still selects the interactive path.
+  const writable =
+    canPrepareMacUpdateWithoutInteraction() ?? canPrepareMacUpdateWithoutInteraction()
+  if (writable === undefined) {
+    logUpdateLine(log, '[update] macOS successor installation writability is unavailable\n')
+    return { ok: false, errorFallback: 'preparation_failed' }
+  }
+  const interactive = !writable
+  const nextRelease = { version: candidate.version, buildNumber: candidate.build_number }
+  const newer =
+    isNewerRelease(
+      { version: retained.meta.version, buildNumber: retained.meta.build_number },
+      nextRelease
+    ) === true
+  const canReplace = () => {
+    if (!updateCandidateEligible(candidate, log, 'observe')) return false
+    if (!interactive && newer) return true
+    if (updateCandidateEligible(retained.meta, log, 'observe')) return false
+    if (
+      interactive &&
+      !(
+        manual &&
+        macLaunchObserver.prepareInteractiveSuccessor &&
+        macLaunchObserver.privilegedPreparation &&
+        previewCandidateValidated(candidate, log)
+      )
+    )
+      return false
+    // Re-admitting the old artifact online does not put it back inside a newly selected line.
+    return (
+      newer ||
+      (stagedInstallerPath(candidate) !== retained.path &&
+        isNewerRelease(
+          { version: app.getVersion(), buildNumber: resolveDesktopConfig(log).buildNumber },
+          nextRelease
+        ) === true)
+    )
+  }
+  if (!canReplace()) return { ok: false, errorFallback: 'preparation_failed' }
   const canonical = squirrelHandoffPath()
   const previous = readSquirrelHandoff(canonical)
   if (!previous || previous.state !== 'downloaded' || previous.candidate !== retained.meta.id)
@@ -2077,14 +2662,15 @@ export async function prepareMacSuccessor(
     signal.throwIfAborted()
     if (
       !canPromote() ||
+      !canReplace() ||
       squirrel !== active ||
       canonical !== squirrelHandoffPath() ||
-      !macPreparationReady(retained.meta)
+      !readRetainedMacPreparation(retained.meta)
     )
       throw new Error('Active macOS installation changed during successor preparation')
   }
   successorPreparing = true
-  const port = new SuccessorUpdater(macLaunchObserver, alternate)
+  const port = new SuccessorUpdater(macLaunchObserver, alternate, interactive)
   let discardStaged: (() => void) | undefined
   let readyWriteAttempted = false
   let portReleaseFailed = false
@@ -2140,80 +2726,96 @@ export async function prepareMacSuccessor(
     await assertSquirrelPreparationSpace(
       archive,
       prepared.receipt.expandedBytes,
-      false,
+      interactive,
       ready.path,
       signal
     )
     checkSelection()
-    pending = newMacInstallation(
+    const standby = newMacInstallation(
       port,
       join(workspace, SUCCESSOR_HANDOFF_FILE),
       candidate,
       log,
       true
     )
+    pending = standby
     signal.addEventListener('abort', cancel, { once: true })
-    await pending.prepare(
-      archive,
-      {
-        candidate: candidate.id,
-        buildNumber: candidate.build_number,
-        version: candidate.version,
-        state: 'requested',
-        at: Date.now(),
-        ...(alternate ? { alternate: true } : {}),
-      },
-      async () => {
-        const grant = await retryUpdate(() => authorizeActivation(candidate, log, signal), signal)
-        return () => {
-          checkSelection()
-          grant()
-        }
-      },
-      false,
-      undefined,
-      macZipSourceVerifier(candidate, progress, log)
-    )
-    checkSelection()
-    if (
-      squirrelPreparedDevice(pending.preparedCandidate()) === undefined ||
-      !pending.matches(archive, {
-        candidate: candidate.id,
-        buildNumber: candidate.build_number,
-        version: candidate.version,
-      })
-    )
-      throw new Error('Successor native readiness was revoked')
-    // A crash before the handoff CAS still selects the previous ready file. After it,
-    // startup resolves both the native state and the staged payload from the new slot.
-    pending.promoteTo(
-      canonical,
-      mutateMacRecord(canonical),
-      previous,
+    const identity: SquirrelHandoff = {
+      candidate: candidate.id,
+      buildNumber: candidate.build_number,
+      version: candidate.version,
+      state: 'requested',
+      at: Date.now(),
+      ...(alternate ? { alternate: true } : {}),
+    }
+    const authorize = async () => {
+      const grant = await retryUpdate(() => authorizeActivation(candidate, log, signal), signal)
+      return () => {
+        checkSelection()
+        grant()
+      }
+    }
+    const verifySource = macZipSourceVerifier(candidate, progress, log)
+    await retryUpdate(
       () => {
         checkSelection()
-        readyWriteAttempted = true
-        writeReadyState(ready, alternate)
+        return standby.prepare(archive, identity, authorize, interactive, undefined, verifySource)
       },
-      () => captureRecord(canonical, TERMINAL_RECORD_LIMITS.handoff, [process.getuid!()]).bytes
+      signal,
+      undefined,
+      (error) => error instanceof SquirrelPreparationProbeRetry
     )
-    const oldPort = activeSuccessorUpdater
-    squirrel = pending
-    macPrepared = prepared
-    activeReadyAlternate = alternate
-    activeSuccessorUpdater = port
-    promoted = true
-    active.detach()
-    disposePort(oldPort)
-    logUpdateEvent(log, {
-      phase: 'macos-install',
-      event: 'successor-selected',
-      updateId: candidate.id,
-      result: 'ok',
-    })
-    return { ok: true, mode: 'auto' }
+    // Recheck and promote the same standby. A temporary loss of witness connectivity
+    // must not dispose the prepared slot or issue another native request.
+    return await retryUpdate(
+      async () => {
+        checkSelection()
+        const proof = standby.preparationProof(archive, identity)
+        if (proof === undefined)
+          throw new SquirrelPreparationProbeRetry('Successor preparation probe unavailable')
+        if (interactive && proof === false)
+          throw new SquirrelPreparationChanged('Privileged successor preparation changed')
+        if ((!interactive && !standby.preparedCandidate()) || proof !== true)
+          throw new Error('Successor native readiness was revoked')
+        // A crash before the handoff CAS still selects the previous ready file. After it,
+        // startup resolves both the native state and the staged payload from the new slot.
+        standby.promoteTo(
+          canonical,
+          mutateMacRecord(canonical),
+          previous,
+          () => {
+            checkSelection()
+            readyWriteAttempted = true
+            writeReadyState(ready, alternate)
+          },
+          () => captureRecord(canonical, TERMINAL_RECORD_LIMITS.handoff, [process.getuid!()]).bytes
+        )
+        const oldPort = activeSuccessorUpdater
+        squirrel = standby
+        macPrepared = prepared
+        activeReadyAlternate = alternate
+        activeSuccessorUpdater = port
+        promoted = true
+        active.detach()
+        disposePort(oldPort)
+        logUpdateEvent(log, {
+          phase: 'macos-install',
+          event: 'successor-selected',
+          updateId: candidate.id,
+          result: 'ok',
+        })
+        return { ok: true, mode: 'auto' } as const
+      },
+      signal,
+      undefined,
+      (error) => error instanceof SquirrelPreparationProbeRetry
+    )
   } catch (error) {
     logUpdateLine(log, `[update] successor preparation failed: ${String(error)}\n`)
+    if (error instanceof SquirrelPreparationChanged)
+      return { ok: false, errorFallback: 'preparation_restart_required' }
+    if (error instanceof ActivationCandidateChanged)
+      return await revokeMacCandidate(candidate, log, error)
     if (signal.aborted) return { ok: false, cancelled: true }
     if (error instanceof SquirrelSourceVerificationRetry)
       return { ok: false, errorFallback: 'install_notarization_indeterminate' }
@@ -2284,7 +2886,6 @@ function discardUnselectedSuccessor(
     selected.binding?.requestId !== previous.binding?.requestId ||
     selected.sourcePid !== process.pid ||
     previous.sourcePid !== process.pid ||
-    ready.meta.id === selected.candidate ||
     ready.path !== stagedInstallerPath(ready.meta) ||
     workspace !== preparedApplicationDirectory(ready.meta) ||
     ready.archive?.path !==
@@ -2381,19 +2982,39 @@ export function startMacDeferredCleanup(log: LogSink): void {
   })
 }
 
-export function macHandoffRetryable(error: unknown): boolean {
-  return (
-    macHandoffReady() &&
-    (error instanceof ActivationExpired ||
-      (error as NodeJS.ErrnoException | undefined)?.code === 'ENOSPC' ||
-      transientUpdateFailure(error))
-  )
+export function macHandoffFailure(error: unknown, candidate: LatestVersionMeta) {
+  const policyChanged = error instanceof ActivationPolicyChanged
+  const code = (error as NodeJS.ErrnoException | undefined)?.code
+  const diskFull = code === 'ENOSPC'
+  // An unrecorded refusal stays blocked even if its storage error is transient.
+  const retryable =
+    error instanceof ActivationCandidateChanged
+      ? policyChanged
+      : diskFull ||
+        code === 'ERR_UPDATE_GRANT_UNAVAILABLE' ||
+        error instanceof SquirrelPreparationProbeRetry ||
+        error instanceof ActivationExpired ||
+        transientUpdateFailure(error)
+  if (!retryable || !macHandoffReady()) return 'activation_recovery_required'
+  const readiness = macRestartReadiness(candidate)
+  if (readiness === 'ready') return diskFull ? 'install_disk_space' : 'activation_unavailable'
+  if (readiness === 'ineligible' && !policyChanged) return 'activation_recovery_required'
+  return macRestartFailure(readiness, { committed: true, shutdown: true })
 }
 
-export async function quitMacUpdate(log: LogSink, beforeCommit: () => void): Promise<void> {
-  const staged = readReadyState()
+export async function quitMacUpdate(
+  expected: LatestVersionMeta,
+  log: LogSink,
+  beforeCommit: () => void
+): Promise<void> {
+  const staged = readReadyState('handoff')
   const receipt = macPrepared?.receipt
-  if (!squirrel?.ready || !staged?.archive || !receipt?.matches(staged.meta, staged.archive))
+  if (
+    !squirrel?.ready ||
+    !staged?.archive ||
+    preparedIdentity(staged.meta) !== preparedIdentity(expected) ||
+    !receipt?.matches(staged.meta, staged.archive)
+  )
     throw new Error('Squirrel installation unavailable')
   const signal = new AbortController().signal
   await commitWithActivation(
@@ -2401,23 +3022,48 @@ export async function quitMacUpdate(log: LogSink, beforeCommit: () => void): Pro
       try {
         return await retryUpdate(() => authorizeActivation(staged.meta, log, signal), signal)
       } catch (error) {
-        if (error instanceof ActivationCandidateChanged) await persistRejectedUpdate(staged.meta)
+        if (error instanceof ActivationCandidateChanged) {
+          let disposition: Awaited<ReturnType<typeof persistRejectedUpdate>>
+          try {
+            disposition = await persistRejectedUpdate(staged.meta, undefined, error)
+          } catch (failure) {
+            throw new ActivationCandidateChanged('Cannot persist final installation refusal', {
+              cause: failure,
+            })
+          }
+          if (disposition === 'superseded') throw new ActivationPolicyChanged()
+        } else if (error instanceof PreviewPolicyReadError) {
+          throw SquirrelPreparationProbeRetry.fromObservation(error)
+        }
         throw error
       }
     },
     (guard) => {
       beforeCommit()
-      if (
-        !squirrel?.matches(staged.archive!, {
+      const installation = squirrel
+      if (!installation) throw new Error('Squirrel installation unavailable')
+      try {
+        const proof = installation.preparationProof(staged.archive!, {
           candidate: staged.meta.id,
           version: staged.meta.version,
           buildNumber: staged.meta.build_number,
         })
+        if (proof === undefined)
+          throw new SquirrelPreparationProbeRetry('Squirrel preparation probe unavailable')
+        if (!proof) throw new Error('Squirrel candidate changed before installation authorization')
+        assertSquirrelInstallSpace(receipt.expandedBytes, installation.preparedCandidate())
+      } catch (error) {
+        throw SquirrelPreparationProbeRetry.fromObservation(error)
+      }
+      commitInstallableCandidate(
+        staged.meta,
+        (writer) =>
+          installation.quitAndInstall(
+            guard,
+            writer && ((path) => mutateMacRecord(path, undefined, writer))
+          ),
+        log
       )
-        throw new Error('Squirrel candidate changed before installation authorization')
-      assertSquirrelInstallSpace(receipt.expandedBytes, squirrel.preparedCandidate())
-      guard()
-      squirrel.quitAndInstall()
     }
   )
 }
@@ -2544,20 +3190,19 @@ function selectedReadyAlternate(): boolean {
  * 暂存包必须还在磁盘上且大小与发布元数据一致 —— 系统会清理 temp 目录，用户也可能
  * 手删，少了这道校验就会报一个假的「已就绪」，等用户点重启才失败。
  */
-export function readReadyState(): ReadyState | null {
+function readStagedRecord(propagateReadErrors = false): ReadyState | null {
   try {
     const value = JSON.parse(
       readFileSync(readyStatePath(selectedReadyAlternate()), 'utf8')
     ) as ReadyState
     const meta = value.meta
-    if (meta && readRejectedUpdate()?.id === meta.id) return null
     if (typeof value.path !== 'string' || !meta || typeof meta.sha512 !== 'string') return null
     const zip = meta.artifact_kind === MACOS_UPDATE_ZIP
     if (meta.artifact_kind !== undefined && (process.platform !== MACOS_PLATFORM || !zip))
       return null
     if (value.path !== stagedInstallerPath(meta)) return null
     if (typeof meta.file_size !== 'number' || meta.file_size <= 0) return null
-    if (!existsSync(value.path) || statSync(value.path).size !== meta.file_size) return null
+    if (statSync(value.path).size !== meta.file_size) return null
     if (process.platform === MACOS_PLATFORM) {
       const archive = value.archive
       const expectedArchive = zip
@@ -2576,7 +3221,26 @@ export function readReadyState(): ReadyState | null {
         return null
     }
     return value
-  } catch {
+  } catch (error) {
+    if (propagateReadErrors && (error as NodeJS.ErrnoException | null)?.code !== 'ENOENT')
+      throw error
+    return null
+  }
+}
+
+export function readReadyState(purpose?: 'handoff'): ReadyState | null {
+  try {
+    const staged = readStagedRecord(purpose === 'handoff')
+    return staged && !isUpdateRejected(staged.meta) ? staged : null
+  } catch (error) {
+    // Only a read before native admission can leave this downloaded request retryable.
+    if (purpose === 'handoff') {
+      if (retryableSquirrelObservation(error))
+        throw new SquirrelPreparationProbeRetry('Final update eligibility could not be read', {
+          cause: error,
+        })
+      throw error
+    }
     return null
   }
 }
@@ -2671,19 +3335,33 @@ function dropStagedUpdate(staged: ReadyState, log: LogSink): void {
  * 时同样不动，让已经下载好的那一个继续有效。
  */
 /** Revoke only this updater's candidate records after its workers have stopped. */
-export function discardPreviewPreparation(log: LogSink): void {
-  if (!previewUpdatesEnabled(log)) return
-  if (macHandoffCommitted()) throw new Error('Update handoff already committed')
-  validatedPreviewCandidates.clear()
-  const writer = desktopDirectoryWriter(updateStateDirectory())
+export function discardPreviewPreparation(
+  log: LogSink,
+  retained: LatestVersionMeta | undefined,
+  expectedRevision: number
+): boolean {
+  if (!previewUpdatesEnabled(log)) return false
+  const writer = desktopDirectoryWriter(updateStateDirectory(), SERIALIZED_WRITE)
   try {
-    const staged = readReadyState()
+    if (expectedRevision !== refreshPreviewPolicyRevision(log)) return false
+    if (macHandoffCommitted() && !(retained && readRetainedMacPreparation(retained)))
+      throw new Error('Update handoff already committed')
+    validatedPreviewCandidates.clear()
+    rmSync(join(candidateStateDirectory(), PREPARATION_STATE_FILE), { force: true })
+    // Policy changes revoke selection. Native cancellation or promotion owns the retained payload.
+    if (
+      process.platform === MACOS_PLATFORM &&
+      (retained || readSquirrelHandoff(squirrelHandoffPath()))
+    )
+      return true
+    // Cleanup needs the owned archive path; consulting eligibility could reacquire the policy writer.
+    const staged = readStagedRecord()
     if (staged) dropStagedUpdate(staged, log)
     else clearReadyState()
-    rmSync(join(candidateStateDirectory(), PREPARATION_STATE_FILE), { force: true })
     // A cancelled download has no ready record yet. Its resumable payload must
     // also be reclaimed after the preparation worker has drained.
     pruneUpdateArtifacts(null, log)
+    return true
   } finally {
     writer.close()
   }
@@ -2713,7 +3391,7 @@ async function discardPreparedApplications(
   active?: ReadyState
 ): Promise<void> {
   if (process.platform !== MACOS_PLATFORM) return
-  if (macHandoffCommitted() && !(active && macPreparationReady(active.meta)))
+  if (macHandoffCommitted() && !(active && readRetainedMacPreparation(active.meta)))
     throw new Error('Squirrel handoff requires recovery')
   for (const entry of readdirSync(updateCacheDir(), { withFileTypes: true })) {
     if (!entry.isDirectory() || updateArtifactKind(entry.name) !== 'prepared') continue
@@ -2749,12 +3427,23 @@ export async function stageUpdate(
   handoff?: MacPreparationHandoff
 ): Promise<StageUpdateResult> {
   const previousPreparation = macPrepared
-  const previousReady = process.platform === MACOS_PLATFORM ? readReadyState() : null
-  if (previousReady && macArchiveReady(previousReady, candidate))
+  let previousReady: ReadyState | null = null
+  if (retained) {
+    const observed = observeRetainedMacPreparation(retained.meta)
+    if (observed === undefined)
+      return {
+        ok: false,
+        errorFallback: 'preparation_failed',
+        errorOrigin: 'preparation',
+        resumable: false,
+      }
+    previousReady = observed
+  } else if (process.platform === MACOS_PLATFORM) previousReady = readReadyState()
+  if (!retained && previousReady && macArchiveReady(previousReady, candidate))
     return { ok: true, ready: previousReady }
   try {
     // Only the preparation owner calls this after its previous worker has drained.
-    if (macHandoffCommitted() && !(retained && macPreparationReady(retained.meta)))
+    if (retained ? !previousReady : macHandoffCommitted())
       return {
         ok: false,
         errorFallback: 'activation_recovery_required',
@@ -2775,6 +3464,7 @@ export async function stageUpdate(
     if (retained && stagedInstallerPath(info) === retained.path)
       throw new Error('Successor release identity changed')
   } catch (error) {
+    if (error instanceof ActivationCandidateChanged) throw error
     return {
       ok: false,
       error: `${DOWNLOAD_METADATA_FAILED}: ${String(error)}`,
@@ -2901,6 +3591,7 @@ export async function stageUpdate(
       }
     }
   } catch (error) {
+    if (error instanceof ActivationCandidateChanged) throw error
     // 下载失败保留部分文件，「重试下载」才是真的从断点继续而不是从头再来。
     return {
       ok: false,
@@ -3026,14 +3717,16 @@ export async function stageUpdate(
   return { ok: true, ready }
 }
 
-function canPrepareMacUpdateWithoutInteraction(): boolean {
+function canPrepareMacUpdateWithoutInteraction(): boolean | undefined {
   try {
     const application = realpathSync(resolve(dirname(process.execPath), '..', '..'))
     accessSync(application, fsConstants.W_OK)
     accessSync(dirname(application), fsConstants.W_OK)
     return true
-  } catch {
-    return false
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    if (code === 'EACCES' || code === 'EPERM') return false
+    return retryableSquirrelCopyObservation(error) ? undefined : false
   }
 }
 
@@ -3043,21 +3736,32 @@ async function abandonMacPreparation(
   handoff: SquirrelHandoff,
   application: string,
   log: LogSink
-): Promise<boolean> {
+): Promise<{ outcome: FinishedSquirrelRequest; rebound: boolean } | null> {
   const publisher = handoff.sourcePid
   if (!macLaunchObserver?.abandonPreparation || !publisher || !squirrelPublisherExited(publisher))
-    return false
+    return null
+  const downloaded = handoff.state === 'downloaded'
+  // Desktop may have recorded installing before the atomic native grant. Native
+  // abandonment checks the ungranted request under both maintenance locks.
+  const allowMissingCandidate =
+    !!handoff.nativeRequest && (downloaded || handoff.state === 'installing')
   const { bundleId } = resolveDesktopConfig(log)
   const cache = systemCacheDir()
-  const request =
-    handoff.nativeRequest ??
-    (await bindSquirrelRequest(cache, bundleId, application, handoff).catch(() => undefined))
+  const bindRequest = (phase: 'before' | 'after') =>
+    bindSquirrelRequest(cache, bundleId, application, handoff).catch((error) => {
+      logUpdateLine(
+        log,
+        `[update] ShipIt request binding failed ${phase} cancellation: ${String(error)}\n`
+      )
+      return undefined
+    })
+  const request = handoff.nativeRequest ?? (await bindRequest('before'))
   if (
     !request ||
     !sameSquirrelBinding(handoff.binding, request.binding) ||
     request.target.path !== application
   )
-    return false
+    return null
   const { nativeState, cleanup, preparation } = repairNativePaths(
     {
       bundleId,
@@ -3082,6 +3786,7 @@ async function abandonMacPreparation(
           target: request.target.path,
           binding: request.binding,
           publisher,
+          ...(allowMissingCandidate ? { allowMissingCandidate: true } : {}),
         })
       )
     })
@@ -3091,8 +3796,53 @@ async function abandonMacPreparation(
   } finally {
     writer.close()
   }
-  if (abandoned) log('[update] unauthorized native preparation abandoned\n')
-  return abandoned
+  if (!abandoned) return null
+  log('[update] unauthorized native preparation abandoned\n')
+  if (downloaded && !handoff.nativeRequest) {
+    // Native abandonment required the complete preparation. Pin its pre-cancellation
+    // directories when checking the receipt and require native qualification for reuse.
+    const outcome = await inspectFinishedSquirrelRequest(cache, bundleId, application, {
+      ...handoff,
+      nativeRequest: request,
+    })
+    return outcome ? { outcome, rebound: true } : null
+  }
+  const finished = await inspectFinishedSquirrelRequest(
+    cache,
+    bundleId,
+    application,
+    handoff,
+    handoff.state === 'installing' ? 'cancellation' : 'failure',
+    (line) => logUpdateLine(log, line)
+  )
+  if (finished) return { outcome: finished, rebound: false }
+  if (!allowMissingCandidate) return null
+
+  // Native cancellation can publish current snapshots after a mount device number changes.
+  // Rebind only this request and require its exact cancellation receipt before reusing it.
+  const current = await bindRequest('after')
+  if (
+    !current ||
+    !sameDirectoryAcrossMounts(request.source, current.source) ||
+    !sameDirectoryAcrossMounts(request.target, current.target)
+  )
+    return null
+  // A temporarily inconclusive first observation can recover on the same mount.
+  // Keep checking the original claim unless a captured device actually changed.
+  const remounted = (['source', 'target'] as const).some(
+    (scope) =>
+      request[scope].parent.dev !== current[scope].parent.dev ||
+      request[scope].item.dev !== current[scope].item.dev
+  )
+  const outcome = await inspectFinishedSquirrelRequest(
+    cache,
+    bundleId,
+    application,
+    remounted ? { ...handoff, nativeRequest: current } : handoff,
+    'cancellation'
+  )
+  if (!outcome) return null
+  return { outcome, rebound: remounted }
 }
 
 function qualifyMacRetry(
@@ -3144,21 +3894,36 @@ function qualifyMacRetry(
   return undefined
 }
 
-function mutateMacRecord(path: string): SquirrelRecordMutation {
+function mutateMacRecord(
+  path: string,
+  releaseQualification?: () => void,
+  policyWriter?: RecordWriter
+): SquirrelRecordMutation {
   return (operation) => {
-    const writer = desktopDirectoryWriter(dirname(path))
+    if (policyWriter && path !== squirrelHandoffPath())
+      throw new Error('Preview writer requires the selected installation handoff')
+    const writer = policyWriter ?? desktopDirectoryWriter(dirname(path))
     try {
       writer.withRecordLock(SQUIRREL_HANDOFF_LOCK, () =>
-        operation(squirrelRecordWriter((bytes) => writer.replace(basename(path), bytes)))
+        operation(
+          squirrelRecordWriter((bytes) => {
+            forgetMacCancellation(path)
+            writer.replace(basename(path), bytes)
+          })
+        )
       )
     } finally {
-      writer.close()
+      try {
+        releaseQualification?.()
+      } finally {
+        if (!policyWriter) writer.close()
+      }
     }
   }
 }
 
 function newMacInstallation(
-  port: SquirrelUpdater,
+  port: SuccessorUpdater,
   path: string,
   meta: LatestVersionMeta,
   log: LogSink,
@@ -3181,17 +3946,23 @@ function newMacInstallation(
       }
     },
     undefined,
-    (identity, verifySource) =>
+    (identity, verifySource, retainPrivileged) =>
       bindSquirrelRequest(
         systemCacheDir(),
         resolveDesktopConfig(log).bundleId,
         resolve(dirname(process.execPath), '..', '..'),
         identity,
         app.getPath('appData'),
-        verifySource
+        verifySource,
+        retainPrivileged && macLaunchObserver?.privilegedPreparation
+          ? { probe: macLaunchObserver.privilegedPreparation, retain: retainPrivileged }
+          : undefined,
+        'before-publication'
       ),
     mutateMacRecord(path),
-    standby
+    standby,
+    undefined,
+    { commit: (binding, admit) => port.commit(binding, admit), quit: () => app.quit() }
   )
   return instance
 }
@@ -3253,13 +4024,27 @@ export async function prepareMacUpdate(
   log: LogSink,
   signal: AbortSignal,
   startup?: MacStartupAdmission,
-  allowInteraction = false
+  allowInteraction = false,
+  verification?: ReadyState
 ): Promise<StartUpdateResult> {
   if (process.platform !== MACOS_PLATFORM) return { ok: false, error: NO_STAGED_UPDATE }
-  const staged = readReadyState()
+  const staged = verification
+    ? observeMacSourceVerification(verification.meta, log)
+    : readReadyState()
+  if (staged === 'probe-unavailable' || staged === 'ineligible')
+    return { ok: false, errorFallback: 'preparation_probe_unavailable' }
+  if (verification && (!staged || !macHandoffCommitted()))
+    return { ok: false, errorFallback: 'activation_recovery_required' }
   if (!staged?.archive || staged.meta.id !== expectedId)
     return { ok: false, error: NO_STAGED_UPDATE }
   if (signal.aborted) return { ok: false, cancelled: true }
+  if (macLaunchObserver?.supportsInstallAdmission?.() !== true) {
+    logUpdateLine(
+      log,
+      '[update] macOS native installation admission unavailable for the primary slot\n'
+    )
+    return { ok: false, errorFallback: 'preparation_failed' }
+  }
   if (macPreparationReady(staged.meta)) return { ok: true, mode: 'auto' }
   const handoffIdentity = {
     version: staged.meta.version,
@@ -3272,9 +4057,14 @@ export async function prepareMacUpdate(
     !squirrel?.canRetrySourceVerification(staged.archive, handoffIdentity)
   )
     return { ok: false, errorFallback: 'activation_recovery_required' }
-  if (!retryingVerification && !allowInteraction && !canPrepareMacUpdateWithoutInteraction()) {
-    logUpdateLine(log, '[update] macOS native preparation needs an explicit user action\n')
-    return { ok: false, errorFallback: 'preparation_failed' }
+  if (!allowInteraction && (!retryingVerification || verification)) {
+    const writable = canPrepareMacUpdateWithoutInteraction()
+    if (writable === undefined && verification)
+      return { ok: false, errorFallback: 'preparation_probe_unavailable' }
+    if (!writable) {
+      logUpdateLine(log, '[update] macOS native preparation needs an explicit user action\n')
+      return { ok: false, errorFallback: 'preparation_failed' }
+    }
   }
   const prepared = macPrepared
   if (!prepared?.receipt.matches(staged.meta, staged.archive))
@@ -3289,6 +4079,7 @@ export async function prepareMacUpdate(
         toVersion: `${staged.meta.version}-${staged.meta.build_number}`,
       })
   )
+  let pendingRefusal: ActivationCandidateChanged | undefined
   try {
     installation.step('package')
     // A verification retry uses the already byte-bound native extraction.
@@ -3338,31 +4129,24 @@ export async function prepareMacUpdate(
         if (event === 'native-error') activeMacFailure?.()
       },
       undefined,
-      (identity, verifySource) =>
+      (identity, verifySource, retainPrivileged) =>
         bindSquirrelRequest(
           systemCacheDir(),
           resolveDesktopConfig(log).bundleId,
           resolve(dirname(process.execPath), '..', '..'),
           identity,
           app.getPath('appData'),
-          verifySource
+          verifySource,
+          retainPrivileged && macLaunchObserver?.privilegedPreparation
+            ? { probe: macLaunchObserver.privilegedPreparation, retain: retainPrivileged }
+            : undefined,
+          'before-publication'
         ),
-      (operation) => {
-        const path = squirrelHandoffPath()
-        const writer = desktopDirectoryWriter(dirname(path))
-        try {
-          writer.withRecordLock(SQUIRREL_HANDOFF_LOCK, () =>
-            operation(squirrelRecordWriter((bytes) => writer.replace(basename(path), bytes)))
-          )
-        } finally {
-          try {
-            retryQualification?.close()
-          } finally {
-            retryQualification = undefined
-            writer.close()
-          }
-        }
-      },
+      mutateMacRecord(squirrelHandoffPath(), () => {
+        const qualification = retryQualification
+        retryQualification = undefined
+        qualification?.close()
+      }),
       false,
       () => {
         const evidence = startup?.evidence
@@ -3380,6 +4164,14 @@ export async function prepareMacUpdate(
         if (!claim || claim.replacement === true) return claim?.replacement ?? false
         const { source, target, binding } = claim.replacement
         return { source, target, binding }
+      },
+      {
+        commit(binding, admit) {
+          if (!macLaunchObserver?.commitPrimary)
+            throw new Error('Primary Squirrel installation admission unavailable')
+          macLaunchObserver.commitPrimary(JSON.stringify(binding), admit)
+        },
+        quit: () => app.quit(),
       }
     )
     if (!retryingVerification) installation.step('helper')
@@ -3394,7 +4186,13 @@ export async function prepareMacUpdate(
         const guard = await retryUpdate(() => authorizeActivation(staged.meta, log, signal), signal)
         // Take the native observation after the network request, then recheck its
         // file identities together with the old handoff under the record lock.
-        if (failureRecord) qualifyReplacement = await macHandoffReplacement(failureRecord, log)
+        if (failureRecord)
+          qualifyReplacement = await macHandoffReplacement(
+            failureRecord,
+            log,
+            true,
+            startup?.reboundPreparation
+          )
         return () => {
           signal.throwIfAborted()
           if (
@@ -3404,20 +4202,51 @@ export async function prepareMacUpdate(
             ])
           )
             throw new SquirrelHandoffConflict('Squirrel handoff changed before publication')
-          const current = readReadyState()
+          const current = readStagedRecord()
           if (!current || !macArchiveReady(current, staged.meta))
             throw new Error('Staged artifact changed before native preparation')
-          if (!allowInteraction && !canPrepareMacUpdateWithoutInteraction())
-            throw new Error('Mac native preparation requires user interaction')
+          if (!allowInteraction) {
+            const writable = canPrepareMacUpdateWithoutInteraction()
+            if (writable === undefined)
+              throw new SquirrelPreparationProbeRetry('Mac installation writability is unavailable')
+            if (!writable) throw new Error('Mac native preparation requires user interaction')
+          }
+          // Observe under the handoff lock and publish existing in-memory claims only after release.
+          const allowed = previewCandidateAllowed(staged.meta, log)
+          const rejectedPath = allowed ? rejectedUpdatePath() : undefined
+          const pending = rejectedPath && unpublishedRejections.has(rejectedPath, staged.meta)
+          const recorded =
+            rejectedPath &&
+            !pending &&
+            rejections.rejectedRevision(
+              rejections.load(rejectedPath, readRecord).state,
+              staged.meta
+            ) !== undefined
           guard()
+          if (!allowed) throw new ActivationPolicyChanged()
+          if (pending) {
+            pendingRefusal = new ActivationCandidateChanged(
+              'Candidate rejection is awaiting publication'
+            )
+            throw pendingRefusal
+          }
+          if (recorded)
+            throw new ActivationCandidateChanged('Candidate was rejected before preparation', {
+              recorded: true,
+            })
         }
       },
       allowInteraction,
       undefined,
       macZipSourceVerifier(staged.meta, installation, log)
     )
-    if (!macPreparationReady(staged.meta))
-      throw new Error('Mac update native readiness is required')
+    const readiness = macRestartReadiness(staged.meta)
+    if (readiness === 'invalid') throw new SquirrelPreparationChanged('Mac prepared copy changed')
+    if (readiness === 'probe-unavailable') {
+      installation.finish('failed')
+      return { ok: false, errorFallback: 'preparation_probe_unavailable' }
+    }
+    if (readiness !== 'ready') throw new Error('Mac update native readiness is required')
     installation.finish('handoff')
     return { ok: true, mode: 'auto' }
   } catch (error) {
@@ -3428,12 +4257,16 @@ export async function prepareMacUpdate(
         squirrel?.canRetrySourceVerification(staged.archive, handoffIdentity))
     installation.finish(cancelled ? 'cancelled' : 'failed')
     persistUpdateLog(`[update] native preparation failed: ${String(error)}\n`)
+    if (error instanceof SquirrelPreparationChanged)
+      return { ok: false, errorFallback: 'preparation_restart_required' }
     if (error instanceof SquirrelHandoffConflict)
       return { ok: false, error: String(error), errorFallback: 'activation_recovery_required' }
     if (error instanceof ActivationCandidateChanged)
-      return await revokeMacCandidate(staged.meta, log)
+      return await revokeMacCandidate(staged.meta, log, error, error === pendingRefusal)
     if (error instanceof PreparedArtifactChangedError) macPrepared = null
     if (cancelled) return { ok: false, cancelled: true }
+    if (!macHandoffCommitted() && error instanceof SquirrelPreparationProbeRetry)
+      return { ok: false, errorFallback: 'preparation_probe_unavailable' }
     if (error instanceof SquirrelSourceVerificationRetry)
       return { ok: false, errorFallback: 'install_notarization_indeterminate' }
     if (error instanceof UpdateVerifyError)
@@ -3441,7 +4274,12 @@ export async function prepareMacUpdate(
     if (error instanceof UpdateArchiveLimitError)
       return { ok: false, errorFallback: 'install_archive_limit' }
     if (macHandoffCommitted() && !macHandoffReady())
-      return { ok: false, errorFallback: 'activation_recovery_required' }
+      return {
+        ok: false,
+        errorFallback: squirrel?.canRetrySourceVerification(staged.archive, handoffIdentity)
+          ? 'preparation_failed'
+          : 'activation_recovery_required',
+      }
     if ((error as NodeJS.ErrnoException | undefined)?.code === 'ENOSPC')
       return { ok: false, errorFallback: 'storage_exhausted' }
     return { ok: false, error: String(error) }
@@ -3457,10 +4295,13 @@ export async function prepareMacUpdate(
 
 async function revokeMacCandidate(
   candidate: LatestVersionMeta,
-  log: LogSink
+  log: LogSink,
+  conflict: ActivationCandidateChanged,
+  publishPending = false
 ): Promise<StartUpdateResult> {
   try {
-    await discardRejectedUpdate(candidate, log)
+    if (publishPending) readAdmissionRejections(rejectedUpdatePath(), candidate)
+    else await discardRejectedUpdate(candidate, log, conflict)
     return { ok: false, errorFallback: 'activation_candidate_changed' }
   } catch (error) {
     log(`[update] candidate revocation failed: ${String(error)}\n`)
@@ -3513,7 +4354,7 @@ export async function installStagedUpdate(
     installation.finish(signal?.aborted && macHandoffReady() ? 'cancelled' : 'failed')
     persistUpdateLog(`[update] installation failed: ${String(error)}\n`)
     if (error instanceof ActivationCandidateChanged)
-      return await revokeMacCandidate(staged.meta, log)
+      return await revokeMacCandidate(staged.meta, log, error)
     if (!macHandoffReady()) return { ok: false, errorFallback: 'activation_recovery_required' }
     if (signal?.aborted) return { ok: false, cancelled: true }
     return { ok: false, error: String(error) }
@@ -3530,7 +4371,27 @@ export async function installStagedUpdate(
 export function initialUpdateSnapshot(log: LogSink, startup?: MacStartupAdmission): UpdateSnapshot {
   if (process.platform === MACOS_PLATFORM && app.isPackaged) {
     try {
-      readAdmittedMacHandoff(log, startup)
+      const handoff = readAdmittedMacHandoff(log, startup)
+      if (handoff && startup?.admission === 'failed' && startup.preparationFinished) {
+        // A confirmed cancellation releases the native handoff, not a prior online rejection.
+        const staged = readStagedRecord()
+        const matches =
+          staged?.meta.id === handoff.candidate &&
+          staged.meta.version === handoff.version &&
+          staged.meta.build_number === handoff.buildNumber
+        const recovery = decideUpdateRecovery({
+          owner: 'released',
+          successorEligibility:
+            matches && isUpdateRejected(staged.meta) ? 'rejected' : 'unrejected',
+        })
+        if (recovery.action === 'check')
+          return {
+            phase: 'failed',
+            currentVersion: app.getVersion(),
+            errorOrigin: 'check',
+            errorFallback: recovery.errorFallback,
+          }
+      }
       if (startup?.admission === 'failed' && !startup.preparationFinished)
         return {
           phase: 'failed',

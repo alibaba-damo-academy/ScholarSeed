@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { sha256 } = require('../../scripts/shared/digest.cjs')
 const { fingerprint } = require('./fingerprint.cjs')
-const { SHIPIT_OVERLAYS, SQUIRREL_OVERLAYS } = require('./overlays.cjs')
+const { validateSquirrelInputs, validateShipItInputs } = require('./overlays.cjs')
 
 const EXECUTABLE = 'Contents/Frameworks/Squirrel.framework/Resources/ShipIt'
 const FRAMEWORK = 'Contents/Frameworks/Squirrel.framework/Versions/A/Squirrel'
@@ -11,22 +11,18 @@ const EVIDENCE = 'Contents/Resources/shipit'
 const RECEIPT = 'build.json'
 const HASH = /^[a-f0-9]{64}$/
 
-function binaryMetadata(value, arch, expectedOverlays) {
-  if (!value || value.schema !== 1 || !HASH.test(value.sha256) ||
+function binaryMetadata(binary, value, arch, inputs) {
+  if (!value || !HASH.test(value.sha256) ||
       !HASH.test(value.executableDigest) || !HASH.test(value.patchSha256) ||
       !HASH.test(value.headerSha256) || !Array.isArray(value.licenses) || !value.licenses.length ||
       !Array.isArray(value.sources) || !value.sources.length ||
       value.arch !== arch)
-    throw new Error('missing or invalid frozen ShipIt evidence')
-  const overlays = value.overlays
-  if (!overlays || Object.keys(overlays).length !== expectedOverlays.length ||
-      expectedOverlays.some(name => !HASH.test(overlays[name])))
-    throw new Error('missing or invalid frozen native overlays')
+    throw new Error(`missing or invalid frozen ${binary} evidence`)
   const names = new Set()
   const licenses = value.licenses.map(license => {
     const name = path.basename(license.path)
     if (!/^[A-Za-z0-9._-]+$/.test(name) || names.has(name) || !HASH.test(license.sha256))
-      throw new Error('invalid ShipIt license inventory')
+      throw new Error(`invalid ${binary} license inventory`)
     names.add(name)
     return { name, sha256: license.sha256 }
   })
@@ -36,14 +32,14 @@ function binaryMetadata(value, arch, expectedOverlays) {
     sources: value.sources, patchSha256: value.patchSha256, headerSha256: value.headerSha256,
     sourceManifestSha256: value.sourceManifestSha256,
     ...(value.abi ? { abi: value.abi } : {}),
-    licenses, overlays,
+    licenses, ...inputs,
   }
 }
 
-function metadata(frozen) {
+function metadata(frozen, { allowLegacy = false } = {}) {
   const arch = frozen.arch === 'x86_64' ? 'x64' : frozen.arch
-  const helper = binaryMetadata(frozen.shipit, arch, SHIPIT_OVERLAYS)
-  const squirrel = binaryMetadata(frozen.squirrel, arch, SQUIRREL_OVERLAYS)
+  const helper = binaryMetadata('ShipIt', frozen.shipit, arch, validateShipItInputs(frozen.shipit, allowLegacy))
+  const squirrel = binaryMetadata('Squirrel', frozen.squirrel, arch, validateSquirrelInputs(frozen.squirrel, helper, allowLegacy))
   if (helper.electronVersion !== squirrel.electronVersion)
     throw new Error('ShipIt and Squirrel Electron versions differ')
   if (JSON.stringify(helper.licenses) !== JSON.stringify(squirrel.licenses))
@@ -87,7 +83,8 @@ async function install(application, frozen) {
 
 async function verify(application, frozen, signed) {
   if (frozen.platform !== 'darwin') return
-  const expected = metadata(frozen)
+  // Offline re-verification uses the original external build context as the reference.
+  const expected = metadata(frozen, { allowLegacy: true })
   for (const [name, relative] of Object.entries(BINARIES)) {
     const value = name === 'shipit' ? expected : expected.squirrel
     const filename = path.join(application, relative)
