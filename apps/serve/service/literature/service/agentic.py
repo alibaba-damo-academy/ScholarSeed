@@ -20,7 +20,6 @@ from service.literature.service.result import (
     SEARCH_FILE_BYTES,
     SEARCH_MAX_PAPERS,
     SEARCH_SHORT,
-    SEARCH_STATUS_PAPERS,
     SEARCH_TEXT,
     AuthorizationSource,
     SearchPaper,
@@ -36,6 +35,7 @@ AGENTIC_OPEN_ACCESS = frozenset(("open", "yes", "true"))
 AGENTIC_CLOSED_ACCESS = frozenset(("closed", "no", "false", "paywalled"))
 AGENTIC_SOURCE_DEFAULT = "paperhub"
 AGENTIC_METADATA_TOO_LARGE = "agentic_search_metadata_too_large"
+AGENTIC_RANKED_PREVIEW_PAPERS = 20
 EXHAUSTIVE_RETRIEVAL_SKILL = "exhaustive-literature-search"
 
 
@@ -72,6 +72,16 @@ def _access(value: Any) -> Literal["yes", "no", "unknown"]:
     return "unknown"
 
 
+def _search_summary(metadata: dict[str, Any]) -> dict[str, Any]:
+    summary = metadata.get("search_summary")
+    return summary if isinstance(summary, dict) else {}
+
+
+def _has_ranked_scores(summary: dict[str, Any]) -> bool:
+    """Only the exhaustive producer declares final 0–100 scores and ranked file order."""
+    return summary.get("retrieval_skill") == EXHAUSTIVE_RETRIEVAL_SKILL
+
+
 def project_agentic_papers(metadata: object, *, complete: bool = False) -> list[SearchPaper]:
     """Validate the agentic-search `metadata.json` contract without inventing identities."""
 
@@ -82,6 +92,7 @@ def project_agentic_papers(metadata: object, *, complete: bool = False) -> list[
         raise ValueError("agentic_search_metadata_invalid")
     if len(raw_papers) > SEARCH_MAX_PAPERS:
         raise ValueError(AGENTIC_METADATA_TOO_LARGE)
+    ranked = _has_ranked_scores(_search_summary(metadata))
     paper_type = SearchPaperDetail if complete else SearchPaper
     text_limit = None if complete else SEARCH_TEXT
     short_limit = None if complete else SEARCH_SHORT
@@ -117,7 +128,9 @@ def project_agentic_papers(metadata: object, *, complete: bool = False) -> list[
                 abstract=_text(raw.get("abstract"), text_limit) or None,
                 reasons=[reason] if reason else [],
                 tier=_count(raw.get("tier")) or None,
-                relevance_score=search_relevance_score(raw.get("relevance_score")),
+                relevance_score=(
+                    search_relevance_score(raw.get("relevance_score")) if ranked else None
+                ),
                 citation_count=_count(raw.get("citation_count")),
                 access=_access(raw.get("access")),
                 sources=[_text(raw.get("source"), short_limit) or AGENTIC_SOURCE_DEFAULT],
@@ -136,9 +149,8 @@ def prepare_agentic_search(workdir: Path, metadata_path: str) -> PreparedAgentic
         raise ValueError(AGENTIC_METADATA_TOO_LARGE) from error
     metadata = json.loads(raw)
     papers = project_agentic_papers(metadata)
-    summary = metadata.get("search_summary") if isinstance(metadata, dict) else None
-    summary = summary if isinstance(summary, dict) else {}
-    ranked = summary.get("retrieval_skill") == EXHAUSTIVE_RETRIEVAL_SKILL
+    summary = _search_summary(metadata)
+    ranked = _has_ranked_scores(summary)
     candidate_report_path = scoped_relative(scoped_parent(metadata_path), AGENTIC_REPORT_FILE)
     try:
         report = read_scoped_file(workdir, candidate_report_path, SEARCH_FILE_BYTES)
@@ -167,7 +179,7 @@ def prepare_agentic_search(workdir: Path, metadata_path: str) -> PreparedAgentic
         candidates=len(papers),
         deduplicated=_count(summary.get("pool_size")),
         retained=len(papers),
-        papers=papers[:SEARCH_STATUS_PAPERS] if ranked else papers,
+        papers=papers[:AGENTIC_RANKED_PREVIEW_PAPERS] if ranked else papers,
         warnings=[],
         origin=AGENTIC_SEARCH_ORIGIN,
     )

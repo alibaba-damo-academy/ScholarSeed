@@ -22,6 +22,7 @@ import paperhub
 import pipeline
 import pool_inspect
 import scheduler
+import scoring
 import search_policy
 import search_round
 import state
@@ -118,6 +119,24 @@ class ResearchModeTests(unittest.TestCase):
             metrics = pipeline.metrics(session)
         self.assertEqual(metrics["search_wall_seconds"], 2)
 
+    def test_status_and_metrics_reuse_the_scheduled_queue(self):
+        session = self.session("quick")
+        for action in (lambda: pipeline.status(session, full=True), lambda: pipeline.metrics(session)):
+            with patch.object(scoring, "queue_snapshot", wraps=scoring.queue_snapshot) as queue:
+                result = action()
+            queue.assert_called_once()
+            self.assertEqual(result["queue"], result["schedule"]["queue"])
+
+    def test_dispatch_rejects_the_segment_only_gpt_fallback_flag(self):
+        argv = ["pipeline", "dispatch", "--session", "unused", "--gpt-fallback"]
+        error = io.StringIO()
+        with (patch.object(sys, "argv", argv), patch.object(pipeline, "dispatch") as dispatch,
+              redirect_stderr(error), self.assertRaises(SystemExit) as raised):
+            pipeline.main()
+        dispatch.assert_not_called()
+        self.assertEqual(raised.exception.code, 2)
+        self.assertIn("--gpt-fallback requires enable", error.getvalue())
+
     def test_pool_lookup_preserves_first_occurrence_and_legacy_title_probes(self):
         papers = [{"paper_id": "p1", "title": "Paper one", "found_by": "title:Paper one"},
                   {"paper_id": "p2", "title": "Paper two"}]
@@ -145,10 +164,12 @@ class ResearchModeTests(unittest.TestCase):
 
     def test_pool_ranking_updates_similarity_once_per_new_pick(self):
         papers = [{"title": title} for title in ("alpha first", "alpha second", "beta third", "gamma fourth")]
-        with patch.object(pool_inspect, "compute_similarity", wraps=pool_inspect.compute_similarity) as compare:
+        with (patch.object(pool_inspect, "compute_similarity", wraps=pool_inspect.compute_similarity) as compare,
+              patch.object(pool_inspect, "similarity_words", wraps=pool_inspect.similarity_words) as tokenize):
             ranked = pool_inspect._rank(papers, ["alpha"], 3, .25)
         self.assertEqual([paper["title"] for paper in ranked], ["alpha first", "alpha second", "beta third"])
         self.assertEqual(compare.call_count, 5)
+        self.assertEqual(tokenize.call_count, len(papers))
 
     def test_pool_ranks_whole_ascii_concepts_and_keeps_multilingual_matches(self):
         papers = [{"title": "Maintain HTML"},
@@ -227,6 +248,16 @@ class ResearchModeTests(unittest.TestCase):
         self.assertNotIn("cleanup", completed)
         self.assertTrue(any(error.get("operation") == "cleanup" for error in completed["errors"]))
         json.dumps(completed, allow_nan=False)
+
+    def test_delivery_sanitizes_structured_stop_and_cleanup_metadata(self):
+        session = self.session("quick")
+        finished = delivery.finish(session, reason="user_stop", details={"diagnostic": {"api_key": "fixture"}})
+        cleanup = {"jobs": ({"authorization": "fixture", "ended": True},)}
+        completed = delivery.record_completion(session, finished, cleanup=cleanup)
+        self.assertTrue(completed["receipt_persisted"])
+        stored = delivery.status(session)["delivery"]
+        self.assertEqual(stored["stop_details"], {"diagnostic": {"api_key": transport.REDACTED}})
+        self.assertEqual(stored["cleanup"], {"jobs": [{"authorization": transport.REDACTED, "ended": True}]})
 
     def test_timed_out_export_worker_leaves_no_owned_staging(self):
         session = self.session("quick")

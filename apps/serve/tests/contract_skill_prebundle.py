@@ -892,13 +892,14 @@ def main() -> int:
         exhaustive = "exhaustive-literature-search"
         manifest = target / exhaustive / "SKILL.md"
         package_path = manifest.parent / ".scholarseed-package.json"
+        version_path = COMMUNITY_SKILLS_ROOT / exhaustive / "VERSION"
         package = json.loads(package_path.read_bytes()) if package_path.is_file() else {}
         check(
             "compiled exhaustive search has a manifest and matching package identity",
             manifest.is_file()
+            and version_path.is_file()
             and package.get("name") == exhaustive
-            and package.get("version")
-            == (REPO_ROOT / "skills/community" / exhaustive / "VERSION").read_text().strip(),
+            and package.get("version") == version_path.read_text(encoding="utf-8").strip(),
         )
         catalog = SkillCatalog(bundled_root=target, user_root=Path(temporary) / "user")
         authenticated_user = "signed-in-fixture"

@@ -11,6 +11,7 @@ import uuid
 
 import handoff
 import jev_scoring
+import scheduler
 import scoring
 import state
 from transport import redact
@@ -156,14 +157,14 @@ def _discovery_startup(value, schedule):
 
 
 def _status(value, full=False, known_context=None):
-    import scheduler
+    schedule = scheduler.decide(value)
     result = {"run_id": value["run_id"], "segment_id": value["budget"]["segment_id"],
             "revision": value["revision"], "query": value["original_query"],
             "scope": value["scope"], "scope_version": value["scope_version"],
             "rubric": scoring.RUBRIC, "rubric_version": value["rubric_version"],
             "counts": state.snapshot_counts(value), "budget": value["budget"],
             "stop_reason": value.get("stop_reason"), "context": value.get("pipeline"),
-            "queue": scoring.queue_snapshot(value), "schedule": scheduler.decide(value),
+            "queue": schedule["queue"], "schedule": schedule,
             "recovery": {"inbox": "pipeline.py inbox --session RUN",
                          "review": "pipeline.py review --session RUN --batch-id B --review-id R --input decisions.json",
                          "followup": "pipeline.py followup --session RUN --batch-id B --paper-ids P...",
@@ -518,6 +519,7 @@ def metrics(session):
                 review_latencies.append(latency)
                 if choice == "approve":
                     approval_latencies.append(latency)
+    schedule = scheduler.decide(value)
     return {"segment_id": segment, "research_elapsed_seconds": elapsed,
             "preparation_to_first_search_seconds": None if first_search is None else first_search - start,
             "search_wall_seconds": _union_seconds(search_spans),
@@ -528,8 +530,8 @@ def metrics(session):
             "return_to_disposition_seconds": review_latencies,
             "return_to_commit_seconds": approval_latencies, "semantic_review_dispositions": audit_counts,
             "programmatic_validation_dispositions": validation_counts,
-            "current_counts": state.snapshot_counts(value), "queue": scoring.queue_snapshot(value),
-            "schedule": _status(value, full=True)["schedule"], "timing_observation_errors": errors,
+            "current_counts": state.snapshot_counts(value), "queue": schedule["queue"],
+            "schedule": schedule, "timing_observation_errors": errors,
             "semantic_quality_verified_by_metrics": False}
 
 
@@ -575,6 +577,8 @@ def main():
         parser.error("--yield-policy and --yield-threshold require enable")
     if args.scoring_backend is not None and args.action != "enable":
         parser.error("--scoring-backend requires enable")
+    if args.gpt_fallback and args.action != "enable":
+        parser.error("--gpt-fallback requires enable; use the gpt-fallback action to dispatch review")
     papers_per_request = (
         jev_scoring.DEFAULT_PAPERS_PER_REQUEST if args.jev_papers_per_request is None else args.jev_papers_per_request
     )

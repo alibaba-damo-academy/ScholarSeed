@@ -8,19 +8,9 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import state
-from transport import atomic_json, redact, safe_batch_id
+from transport import atomic_json, redact, redact_json, safe_batch_id
 
 RAW_IMPORT_LOCK_TIMEOUT = 1.0
-
-
-def scrub(value):
-    if isinstance(value, str):
-        return redact(value)
-    if isinstance(value, list):
-        return [scrub(v) for v in value]
-    if isinstance(value, dict):
-        return {str(k): scrub(v) for k, v in value.items()}
-    return value
 
 
 def _import_segment(envelope, expected_segment_id, recovering):
@@ -57,8 +47,9 @@ def import_envelope(session_dir, envelope, expected_segment_id=None, *, recoveri
     parse_status = envelope.get('parse_status', 'partial')
     if parse_status not in ('complete', 'partial', 'unparsed'):
         raise ValueError('parse_status must be complete, partial or unparsed')
+    captured = {**envelope, 'segment_id': captured_segment}
     try:
-        saved = scrub(envelope)
+        saved = redact_json(captured)
     except RecursionError:
         raise ValueError("external response JSON is nested too deeply") from None
     saved['segment_id'] = captured_segment
@@ -72,8 +63,15 @@ def import_envelope(session_dir, envelope, expected_segment_id=None, *, recoveri
         except FileNotFoundError:
             atomic_json(raw_path, saved)
         else:
-            if not isinstance(previous, dict) or {**previous, 'segment_id': previous.get('segment_id', 1)} != saved:
+            if not isinstance(previous, dict):
                 raise ValueError('batch_id already has a different raw response or captured segment; use a new ID')
+            previous.setdefault('segment_id', 1)
+            normalized_previous = saved if previous == saved else redact_json(previous)
+            if previous != captured and previous != saved and (recovering or normalized_previous != saved):
+                raise ValueError('batch_id already has a different raw response or captured segment; use a new ID')
+            if normalized_previous != previous and batch_id not in snapshot.get('batches', {}):
+                raise ValueError('uncommitted archived response needs redaction; submit the sanitized input with a new batch ID')
+            saved = previous
     # Retain the raw return even when its research segment has closed.
     state.ensure_active(state._read_state_file(session_dir), segment_id=segment_id)
     papers = saved.get('papers', [])

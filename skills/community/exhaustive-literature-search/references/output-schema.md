@@ -72,6 +72,8 @@ Save the complete tool response, not just selected hits, in this envelope:
 
 Import with `external_import.py --session RUN --input envelope.json`. Sources are `native_web`, `user_supplied` or `fulltext`. Every recognizable paper hit must be included regardless of relevance. Unknown metadata is empty/null, not invented. Use `parse_status:"complete"` only when all recognizable returned papers have been extracted; otherwise preserve `partial` or `unparsed`. A raw return alone is not an imported candidate set. The envelope is saved before the state commit and supports replay.
 
+Keep saved journals immutable. If an uncommitted older journal requires credential redaction, leave the archive untouched and re-import a sanitized envelope under a new batch ID.
+
 For `native_web`, use `source_binding.py --input envelope.json` to inspect observed result indices, then `--select N [N...]` to obtain records with source_block, observed title and observed URL. A record containing only `source_block:N` also imports these fields directly from that block. Optional title, URL, DOI or arXiv ID must agree with the same block; another result's URL or an identifier mentioned in the body cannot substitute for its main locator. Preserve the original complete raw_response, not text reconstructed from the proposed papers.
 
 Supported raw formats are captured search text with `Title (https://main-url)` result headers and 80-hyphen result separators, a tool-return `{"content":[{"type":"text","text":"..."}]}` container, or an array of those content blocks. The original JSON stays in the raw journal. Bindings include its hash, JSON pointer, source-block index, exact text offsets and the complete source block. Unknown formats remain pending and can receive supported evidence later.
@@ -186,7 +188,7 @@ State summaries and evaluation history distinguish `raw_n/raw_R` (formally judge
 
 `metadata.json` uses the agentic-search `search_summary` and `papers` structure. The summary sets `retrieval_skill` to `exhaustive-literature-search` so covered consumers can distinguish score ranking from tiered retrieval. The confirmed papers follow the same ordering as CSV, with the original numeric `relevance_score` on the 0–100 scale. Each entry includes the citation, selection reason, saved candidate abstract, and bibliographic fields. `date` carries the source date when available, and `publication_date` carries an explicitly recorded publication date. Missing abstracts are empty strings. A snapshot with zero confirmed papers exports an empty `papers` array.
 
-If ScholarSeed returns `agentic_search_metadata_too_large`, the result exceeds the card's file or row limit. Deliver the unchanged verified file artifacts instead of truncating the export for a card.
+Only metadata with this retrieval marker supplies final 0–100 scores to ScholarSeed. Tiered agentic-search metadata may contain internal ranking signals that are not comparable and are not displayed as final scores. If ScholarSeed returns `agentic_search_metadata_too_large`, deliver the unchanged verified file artifacts instead of truncating the export for a card.
 
 The schema identifier versions the saved format independently of the skill's invocation name. In untimed extreme mode, research `deadline_epoch` and `total_seconds` are JSON `null`. The schedule reports `null` for unbounded remaining time. An active untimed segment has no delivery deadline until closure sets it from the stop time and delivery window.
 

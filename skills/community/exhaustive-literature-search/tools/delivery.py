@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import state
 import finalize
 import search_policy
-from transport import redact
+from transport import redact, redact_json
 
 CHECKPOINT_INTERVAL = 30.0
 CHECKPOINT_CANDIDATES = 100
@@ -108,16 +108,6 @@ def _maximum_deadline(snapshot):
     if state.is_unlimited(budget):
         return budget["delivery_deadline_epoch"]
     return state.research_deadline(budget) + _window(snapshot)
-
-
-def _clean(value):
-    if isinstance(value, str):
-        return redact(value)
-    if isinstance(value, dict):
-        return {str(k): _clean(v) for k, v in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_clean(v) for v in value]
-    return value
 
 
 def _error(exc):
@@ -339,7 +329,7 @@ def _record_completion(session, receipt, ended_at=None, cleanup=None, *, replace
     _receipt_identity(receipt)
     if cleanup is not None:
         try:
-            cleaned = _clean(cleanup)
+            cleaned = redact_json(cleanup)
             json.dumps(cleaned, allow_nan=False)
         except (TypeError, ValueError, RecursionError) as exc:
             receipt.setdefault("errors", []).append({**_error(exc), "operation": "cleanup"})
@@ -417,7 +407,7 @@ def finish(session, reason="budget_limit", segment_id=None, details=None):
             raise TimeoutError("delivery window expired before coordinator completed")
         with state.file_lock(str(directory / (".finish-" + str(segment) + ".lock")), deadline=deadline):
             frozen = state.freeze_for_delivery(session, reason=reason, deadline=deadline,
-                                               expected_segment_id=segment, details=_clean(details))
+                                               expected_segment_id=segment, details=redact_json(details))
             delivery = frozen["delivery"]
             deadline = min(deadline, delivery["delivery_deadline_epoch"])
             # Reserve a little of the same delivery window for the receipt.
@@ -489,7 +479,7 @@ def finish(session, reason="budget_limit", segment_id=None, details=None):
                "counts": (exported or {}).get("counts"),
                **diagnostics,
                "stop_reason": snapshot.get("stop_reason") or reason,
-               "stop_details": delivery.get("stop_details", _clean(details)),
+               "stop_details": delivery.get("stop_details", redact_json(details)),
                "errors": errors,
                "started_at_epoch": snapshot["budget"]["started_at_epoch"],
                "research_deadline_epoch": snapshot["budget"]["deadline_epoch"],

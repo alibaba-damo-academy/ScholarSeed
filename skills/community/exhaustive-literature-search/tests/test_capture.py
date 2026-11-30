@@ -434,6 +434,38 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual(result["added"], 1)
         self.assertEqual(path.read_bytes(), original)
 
+    def test_external_import_sanitizes_structured_fields_before_journaling(self):
+        envelope = self.envelope(request={"filters": {"api_key": "fixture", "year": 2025},
+                                          "headers": {"Authorization": "fixture"}})
+        imported = external_import.import_envelope(self.session, envelope)
+        self.assertEqual(imported["added"], 1)
+        path = self.session / "raw-external/external.json"
+        saved = path.read_bytes()
+        self.assertEqual(json.loads(saved)["request"],
+                         {"filters": {"api_key": transport.REDACTED, "year": 2025},
+                          "headers": {"Authorization": transport.REDACTED}})
+        state_path = Path(state.state_path(self.session))
+        original_state = state_path.read_bytes()
+        with patch.object(state, "_checkpoint") as checkpoint:
+            self.assertTrue(external_import.import_envelope(self.session, envelope)["duplicate"])
+        checkpoint.assert_not_called()
+        self.assertEqual(state_path.read_bytes(), original_state)
+        self.assertEqual(path.read_bytes(), saved)
+
+    def test_uncommitted_legacy_journal_that_needs_redaction_stays_read_only(self):
+        path = self.session / "raw-external/external.json"
+        legacy = self.envelope(request={"api_key": "legacy-placeholder"})
+        transport.atomic_json(path, legacy)
+        original = path.read_bytes()
+        recovered = external_import.recover(self.session)["operations"][0]
+        self.assertIn("needs redaction", recovered["error"])
+        self.assertNotIn("external", state.read_state(self.session)["batches"])
+        self.assertEqual(path.read_bytes(), original)
+        imported = external_import.import_envelope(self.session, {**legacy, "batch_id": "replacement"})
+        self.assertEqual(imported["added"], 1)
+        batches = state.read_state(self.session)["batches"]
+        self.assertEqual(batches["replacement"]["provenance"]["request"]["api_key"], transport.REDACTED)
+
     def test_concurrent_capture_waits_for_one_finished_journal(self):
         entered, release, second_started = Event(), Event(), Event()
 
@@ -504,6 +536,20 @@ class CaptureTests(unittest.TestCase):
         self.assertTrue(reply["body_truncated"])
         self.assertEqual(reply["error_code"], "response_read_error")
 
+    def test_bounded_incomplete_response_keeps_the_safe_prefix(self):
+        marker = "offline-marker-value"
+        prefix = b"Readable fixture content: "
+        response = MagicMock(code=200, headers={}, _sock=None, fp=None, raw=None)
+        response.read1.side_effect = [prefix, IncompleteRead(marker.encode("utf-8"))]
+        with (patch.dict(os.environ, {transport.DECISION_CREDENTIAL: marker}),
+              patch.object(transport, "MAX_BODY_BYTES", len(prefix) + 9),
+              patch.object(transport.urllib.request, "build_opener") as opener):
+            opener.return_value.open.return_value = response
+            journal, _ = self.capture()
+        reply, = journal["attempts"]
+        self.assertEqual(reply["body"], prefix.decode("utf-8") + transport.REDACTED)
+        self.assertTrue(reply["body_truncated"])
+
     def test_json_redaction_reuses_spellings_without_removing_abstract_positions(self):
         environment = dict.fromkeys(transport.KEY_NAMES, "")
         environment[transport.DECISION_CREDENTIAL] = "fixture key/encoded"
@@ -514,7 +560,8 @@ class CaptureTests(unittest.TestCase):
         }
         with (patch.dict(os.environ, environment),
               patch.object(transport.urllib.parse, "quote", wraps=transport.urllib.parse.quote) as encode):
-            result = transport.redact_json(document)
+            result = json.loads(transport._redact_body(
+                json.dumps(document), "application/json", preserve_word_indices=True))
         encode.assert_called_once()
         self.assertEqual(result, {
             "abstract_inverted_index": {"authorization": [1]},
