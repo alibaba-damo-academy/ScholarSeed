@@ -11,7 +11,7 @@ import {
 } from './classes'
 import { cx } from './utils'
 import type { LocalizationMetadata } from './metadata'
-import type { LabelVariant } from './Label'
+import { RequiredMark, type LabelVariant } from './Label'
 
 export type TextareaSize = ComponentSize
 
@@ -110,6 +110,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
             {...(labelSource ? { 'data-i18n-text': labelSource } : {})}
           >
             {label}
+            {props.required && <RequiredMark className="ml-[var(--space-1)]" />}
           </span>
         ) : null}
         {control}

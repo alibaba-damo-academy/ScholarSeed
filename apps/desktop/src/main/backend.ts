@@ -10,7 +10,6 @@ import {
 import {
   assertDirectoryOwnership,
   desktopDirectoryMaintenance,
-  desktopDownloadPool,
   desktopFileHandoff,
   desktopDirectoryWriter,
   type DirectoryWriter,
@@ -90,7 +89,7 @@ import {
   SCHOLARSEED_HOME_ENV,
   SCHOLARSEED_DEFAULT_WORKSPACE_ENV,
   desktopStorage,
-  downloadPoolRoot,
+  legacyDownloadPoolRoot,
   desktopHome,
 } from './storage'
 import {
@@ -1269,18 +1268,7 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
           reveal: (tabId, sessionId) => options.downloadReveal?.(tabId, sessionId),
           log,
           handoff: desktopFileHandoff,
-          claimPool: () => {
-            const storage = desktopStorage()
-            const root = downloadPoolRoot(storage, true)
-            const owner = desktopDownloadPool(root)
-            return {
-              ...owner,
-              check() {
-                owner.check()
-                if (downloadPoolRoot(storage) !== root) throw new Error('Download profile changed')
-              },
-            }
-          },
+          legacyRoot: legacyDownloadPoolRoot(),
         })
       } catch (error) {
         persist(`[shell] download browser unavailable: ${String(error)}\n`)

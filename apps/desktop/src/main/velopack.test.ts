@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { mkdtemp, open, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import * as path from 'node:path'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
+import { PackageValidationError, verifyPackageAsset } from './nupkg.ts'
 import { applicationResources } from './resources.ts'
-import type { prepareWindowsVelopack } from './velopack.ts'
+import { transientUpdateFailure, UpdateTransportError } from './retry.ts'
+import type { downloadVelopackAsset, prepareWindowsVelopack } from './velopack.ts'
 import updateTimeouts from '../../updater/handoff/timeouts.json' with { type: 'json' }
 
 const source = readFileSync(new URL('./velopack.ts', import.meta.url), 'utf8')
@@ -69,6 +74,7 @@ function startup(
     '../../runtime/components.cjs': {},
     './nupkg.ts': {},
     './redaction.ts': { redactDiagnosticError: (error: unknown) => error },
+    './retry.ts': { UpdateTransportError },
     '../../updater/handoff/timeouts.json': updateTimeouts,
     ...overrides,
   }
@@ -91,8 +97,127 @@ function startup(
     calls,
     initialize: exports.initializeWindowsVelopack as () => void,
     prepare: exports.prepareWindowsVelopack as typeof prepareWindowsVelopack,
+    download: exports.downloadVelopackAsset as typeof downloadVelopackAsset,
   }
 }
+
+test('Velopack asset HTTP errors keep their status and diagnostic for download retry', async () => {
+  for (const status of [503, 404, 204]) {
+    const { download } = startup('win32', false, {}, async () => new Response(null, { status }))
+    const asset = {
+      FileName: 'full.nupkg',
+      Version: '0.2.0',
+      Type: 'Full' as const,
+      Size: 1,
+      SHA256: 'f'.repeat(64),
+    }
+    await assert.rejects(
+      download(
+        new URL('https://updates.example/'),
+        asset,
+        'packages',
+        new AbortController().signal
+      ),
+      (error: Error) => {
+        assert.equal(error.message, `Velopack asset request failed (${status})`)
+        assert.equal(error instanceof UpdateTransportError, status !== 204)
+        assert.equal(transientUpdateFailure(error), status === 503)
+        return true
+      }
+    )
+  }
+})
+
+test('a full download that exceeds the signed size reports an invalid package', async (t) => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'velopack-size-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const bytes = Buffer.from('package')
+  const asset = {
+    FileName: 'full.nupkg',
+    Version: '0.2.0',
+    Type: 'Full' as const,
+    Size: bytes.length,
+    SHA256: createHash('sha256').update(bytes).digest('hex'),
+  }
+  const { download } = startup(
+    'win32',
+    false,
+    { 'node:fs/promises': { open }, './nupkg.ts': { PackageValidationError, verifyPackageAsset } },
+    async (url) => {
+      const body = new ReadableStream({
+        start(controller) {
+          controller.enqueue(bytes)
+          controller.enqueue(Buffer.from('!'))
+          controller.close()
+        },
+      })
+      return Object.defineProperty(new Response(body), 'url', { value: url.href })
+    }
+  )
+  const failures: string[] = []
+  await assert.rejects(
+    download(
+      new URL('https://updates.example/'),
+      asset,
+      directory,
+      new AbortController().signal,
+      undefined,
+      (event) => {
+        if (event.result === 'failed') {
+          failures.push(event.stage)
+          assert.equal(event.receivedBytes, asset.Size + 1)
+          assert.equal(event.writtenBytes, asset.Size)
+        }
+      }
+    ),
+    PackageValidationError
+  )
+  assert.deepEqual(failures, ['response-body'])
+  assert.deepEqual(readFileSync(path.join(directory, asset.FileName)), bytes)
+})
+
+test('a filesystem error reading a fully downloaded asset reaches the worker with its digest stage', async (t) => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'velopack-read-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const bytes = Buffer.from('valid package bytes')
+  const asset = {
+    FileName: 'full.nupkg',
+    Version: '0.2.0',
+    Type: 'Full' as const,
+    Size: bytes.length,
+    SHA256: createHash('sha256').update(bytes).digest('hex'),
+  }
+  const failure = Object.assign(new Error('read interrupted'), { code: 'EIO' })
+  const { download } = startup(
+    'win32',
+    false,
+    {
+      'node:fs/promises': { open },
+      './nupkg.ts': {
+        verifyPackageAsset: async () => {
+          throw failure
+        },
+      },
+    },
+    async (url) => Object.defineProperty(new Response(bytes), 'url', { value: url.href })
+  )
+  const failures: string[] = []
+  await assert.rejects(
+    download(
+      new URL('https://updates.example/'),
+      asset,
+      directory,
+      new AbortController().signal,
+      undefined,
+      (event) => {
+        if (event.result === 'failed') failures.push(event.stage)
+      }
+    ),
+    (error) => error === failure
+  )
+  assert.deepEqual(failures, ['digest'])
+  await verifyPackageAsset(path.join(directory, asset.FileName), asset)
+})
 
 test('Velopack startup uses the installed current identity instead of the engine component', () => {
   const result = startup('win32', true)
@@ -201,6 +326,7 @@ test('Windows preparation reports cleanup separately and preserves the original 
 test('Windows preparation retries the release receipt after a transient cache-hit rename failure', async () => {
   const events: string[] = []
   const signals: (AbortSignal | undefined)[] = []
+  const copySizes: (number | undefined)[] = []
   const external = new AbortController()
   const manifest = { assets: [{ Type: 'Full', FileName: 'full.nupkg', Size: 2 }], app_id: 'test' }
   const { prepare } = startup(
@@ -259,9 +385,11 @@ test('Windows preparation retries the release receipt after a transient cache-hi
           _filename: string,
           _manifest: unknown,
           _roots: unknown,
-          signal?: AbortSignal
+          signal?: AbortSignal,
+          copySize?: number
         ) => {
           signals.push(signal)
+          copySizes.push(copySize)
           events.push('verify-cache')
         },
         readPackageMember: async () => Buffer.from('{}'),
@@ -315,4 +443,5 @@ test('Windows preparation retries the release receipt after a transient cache-hi
   const install = new AbortController()
   await result.verify(install.signal)
   assert.equal(signals[3], install.signal)
+  assert.deepEqual(copySizes, [undefined, manifest.assets[0].Size, undefined, undefined])
 })

@@ -138,7 +138,13 @@ export type PdfFocusTarget =
   | {
       kind: 'passage'
       page: number
-      segments: readonly { page: number; text: string }[]
+      segments: readonly {
+        page: number
+        text: string
+        line_start?: number
+        line_end?: number
+        quads?: readonly number[][]
+      }[]
       onLocate: (sequence: number, page: number, location: PdfPassageLocation) => void
     }
   | { kind: 'reading'; page: number; text: string; quads?: number[][] }
@@ -223,7 +229,13 @@ export function PdfPage({
   const renderSequence = useRef(0)
   const renderSettled = useRef<Promise<unknown>>(Promise.resolve())
   const [readingMatches, setReadingMatches] = useState<number[][]>([])
-  const [passageMatch, setPassageMatch] = useState<{ sequence: number; bounds?: Rectangle }>()
+  const [passageMatch, setPassageMatch] = useState<{
+    sequence: number
+    bounds?: Rectangle
+    lineStart?: number
+    lineEnd?: number
+    locator: 'lines' | 'text'
+  }>()
   const [links, setLinks] = useState<PdfInternalLink[]>([])
   const [externalLinks, setExternalLinks] = useState<ExternalPdfLink[]>([])
   const [linkTarget, setLinkTarget] = useState<PdfLinkTarget | null>(null)
@@ -507,9 +519,15 @@ export function PdfPage({
     if (!ready || !text.current || focus?.kind !== 'passage') return
     const segment = focus.segments.find((item) => item.page === page.pageNumber)
     if (!segment) return
-    const quads = searchQuads(text.current, segment.text, matchPassageText)
+    const quads =
+      segment.quads !== undefined
+        ? segment.quads.map((quad) => ({ quad }))
+        : searchQuads(text.current, segment.text, matchPassageText)
     setPassageMatch({
       sequence: focus.sequence,
+      lineStart: segment.line_start,
+      lineEnd: segment.line_end,
+      locator: segment.quads !== undefined ? 'lines' : 'text',
       bounds: enclosingRectangle(
         quads.map(({ quad: [left, top, right, bottom] }) => ({ left, top, right, bottom }))
       ),
@@ -969,6 +987,9 @@ export function PdfPage({
             {passageBounds ? (
               <span
                 data-testid="pdf-passage-outline"
+                data-pdf-passage-locator={passageMatch?.locator}
+                data-pdf-line-start={passageMatch?.lineStart}
+                data-pdf-line-end={passageMatch?.lineEnd}
                 className="pointer-events-none absolute border-[length:var(--border-width-2)] border-dashed border-[var(--notice-border-default)] opacity-0"
                 style={{
                   left: `${passageBounds.left * 100}%`,

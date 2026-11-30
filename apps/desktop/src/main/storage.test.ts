@@ -701,13 +701,10 @@ test('default Chromium profile retains existing lane data without moving or copy
   }
 })
 
-test('download pools follow both Chromium storage and its canonical home partition', () => {
+test('older download records follow Chromium storage and its canonical home partition', () => {
   const fx = fixture()
   try {
-    const pool = fx.mod.downloadPoolRoot as (
-      storage: Readonly<StorageSelection>,
-      allowMissing?: boolean
-    ) => string
+    const pool = fx.mod.legacyDownloadPoolRoot as (storage: Readonly<StorageSelection>) => string
     fx.setEnv(fx.documents)
     const first = fx.select('local')
     const expected = pool(first)
@@ -721,9 +718,8 @@ test('download pools follow both Chromium storage and its canonical home partiti
     const freshHome = join(fx.documents, 'new', 'home')
     fx.setEnv(freshHome)
     const fresh = fx.select('local')
-    const planned = pool(fresh, true)
+    const planned = pool(fresh)
     assert.equal(existsSync(freshHome), false)
-    assert.throws(() => pool(fresh), { code: 'ENOENT' })
     mkdirSync(freshHome, { recursive: true })
     assert.equal(pool(fresh), planned)
     if (process.platform === 'darwin') {

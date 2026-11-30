@@ -5483,7 +5483,7 @@ class SessionCatalogStore:
         return self.hil(product_request_id)
 
     def update_pending_hil_decision(
-        self, product_request_id: str, decision: dict[str, Any]
+        self, product_request_id: str, decision: dict[str, Any], *, only_if_empty: bool = False
     ) -> bool:
         encoded = json.dumps(decision, ensure_ascii=False, separators=(",", ":"))
         with closing(self._connect()) as connection, connection:
@@ -5492,8 +5492,14 @@ class SessionCatalogStore:
                 f"""
                 UPDATE {SESSION_HIL_TABLE} SET decision = '', decision_ref = ?
                 WHERE product_request_id = ? AND status = ?
+                  AND (NOT ? OR (decision_ref IS NULL AND COALESCE(decision, '') = ''))
                 """,
-                (_store_body(connection, encoded), product_request_id, HilStatus.PENDING.value),
+                (
+                    _store_body(connection, encoded),
+                    product_request_id,
+                    HilStatus.PENDING.value,
+                    only_if_empty,
+                ),
             )
         return cursor.rowcount == 1
 

@@ -281,6 +281,10 @@ do not assume `npm run desktop -- --say ...` implements argument forwarding. Roo
 | `--drive <dir>` | Continuously reads `<dir>/cmd.jsonl` to drive the real UI and writes `<dir>/ack.jsonl`; subsequent actions must be determined by observations, not a fixed script presented as dynamic acceptance |
 | `--attach <url>` / `SCHOLARSEED_SERVE_URL` | Attaches to an already-running Serve instead of starting a managed backend; the CLI writes the URL to the environment, and the main process reads it and probes health. A non-Vite path requires that Serve to host the matching renderer; proving only that remote healthz exists is insufficient |
 
+Set `SCHOLARSEED_SERVE_WORKSPACE=remote` alongside an explicit Serve attachment when the backend owns a separate filesystem.
+Serve authorizes session workspaces and executes tasks over its API. Desktop keeps remote paths out of the native file authorization list.
+Local attachments retain desktop-local workspace authorization by default.
+
 [shoot.ts](../../apps/desktop/src/main/shoot.ts) writes development screenshots to this Worktree's
 `tmp/test_snapshot/desktop/`; packaged mode instead uses `scholarseed-desktop-snapshot/` in Electron's temporary directory.
 The `shot` action in [drive.ts](../../apps/desktop/src/main/drive.ts)

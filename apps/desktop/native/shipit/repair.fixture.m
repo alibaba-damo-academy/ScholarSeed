@@ -19,8 +19,41 @@
 - (void)ss_disposeSuccessor {}
 @end
 
+@interface SSFixtureInteractiveSuccessor : SSFixtureSuccessor
+@end
+@implementation SSFixtureInteractiveSuccessor
++ (BOOL)ss_commitPrimary:(NSDictionary *)binding admit:(BOOL (^)(void))admit error:(NSError **)error {
+  NSString *candidate = binding[@"candidate"];
+  if ([candidate isEqual:@"exception-before-admission"] || [candidate isEqual:@"exception-after-admission"]) {
+    if ([candidate isEqual:@"exception-after-admission"]) admit();
+    @throw [NSException exceptionWithName:NSInternalInconsistencyException reason:@"grant fixture exception" userInfo:nil];
+  }
+  NSDictionary *failures = @{
+    @"disk-full-before-admission":@(ENOSPC), @"disk-full-after-admission":@(ENOSPC),
+    @"interrupted-before-admission":@(EINTR), @"interrupted-after-admission":@(EINTR),
+    @"changed-before-admission":@(ESTALE), @"denied-before-admission":@(EINTR),
+  };
+  NSNumber *failure = failures[candidate];
+  if (failure) {
+    if ([candidate hasSuffix:@"-after-admission"] && !admit()) return NO;
+    NSString *domain = [candidate isEqual:@"denied-before-admission"] ? @"SSReadinessPreparation" : NSPOSIXErrorDomain;
+    if (error) *error = [NSError errorWithDomain:domain code:failure.integerValue userInfo:nil];
+    return NO;
+  }
+  return admit();
+}
+- (BOOL)ss_commitSuccessor:(NSDictionary *)binding admit:(BOOL (^)(void))admit error:(NSError **)error {
+  return admit();
+}
++ (id<SSSuccessor>)ss_prepareInteractiveSuccessor:(NSURL *)feed alternate:(BOOL)alternate completion:(void (^)(NSError *))completion {
+  // The legacy fixture throws on the primary slot. Distinguish actual selector dispatch.
+  return [self new];
+}
+@end
+
 static Class FixtureClassFromString(NSString *name) {
-  return [name isEqualToString:@"SQRLUpdater"] ? SSFixtureSuccessor.class : NSClassFromString(name);
+  if (![name isEqualToString:@"SQRLUpdater"] && ![name isEqualToString:@"SSSuccessorUpdater"]) return NSClassFromString(name);
+  return getenv("SCHOLARSEED_FIXTURE_LEGACY_SUCCESSOR") ? SSFixtureSuccessor.class : SSFixtureInteractiveSuccessor.class;
 }
 
 static NSArray<NSNumber *> *SSFixtureChildren;
@@ -65,12 +98,21 @@ static BOOL FixtureBoundTrust(NSDictionary *request, NSString *label, NSString *
         SSSuccessionLabelMatches(request[@"bundleIdentifier"], label) &&
         SSSuccessionRollbackAbsent(label, rollbackKey, error);
 }
+static BOOL FixtureVerifySuccession(NSDictionary *request, NSURL *state, NSString *label, NSString *rollbackKey, NSError **error) {
+    if (![request[@"bundleIdentifier"] isEqual:@"com.scholarseed.contract.abandon"])
+        return SSVerifySuccession(request, state, label, rollbackKey, error);
+    NSData *bytes = [NSData dataWithContentsOfURL:state options:0 error:error];
+    return bytes && [[NSJSONSerialization JSONObjectWithData:bytes options:0 error:error] isEqual:SSSuccessionRequest(request)] &&
+        [request[@"installationAuthorized"] isEqual:@NO] && [request[@"launchAfterInstallation"] isEqual:@NO] &&
+        SSSuccessionLabelMatches(request[@"bundleIdentifier"], label) && SSSuccessionRollbackAbsent(label, rollbackKey, error);
+}
 #define sysctl FixtureSysctl
 #define proc_pidinfo FixturePidInfo
 #define SSBridgeHolder SSRepairContractHolder
 #define SSSuccessorHandle SSFixtureSuccessorHandle
 #define NSClassFromString FixtureClassFromString
 #define SSVerifyBoundApplicationTrust FixtureBoundTrust
+#define SSVerifySuccession FixtureVerifySuccession
 #undef NAPI_MODULE
 #define NAPI_MODULE(modname, regfunc)
 #import "bridge.m"
@@ -80,6 +122,7 @@ static BOOL FixtureBoundTrust(NSDictionary *request, NSString *label, NSString *
 #undef SSSuccessorHandle
 #undef NSClassFromString
 #undef SSVerifyBoundApplicationTrust
+#undef SSVerifySuccession
 #undef NAPI_MODULE
 
 static napi_value FixtureProcessScope(napi_env environment, napi_callback_info info) {

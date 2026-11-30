@@ -86,11 +86,6 @@ When changing main, packaging scripts, Runtime assembly, the filesystem, or subp
 
 - Window-close confirmation requests and system actions are owned by `src/main/tray.ts` and passed through the IPC contract in `src/window.ts` to compose the shared UI in `src/renderer/src/shell/Close.tsx`; do not reintroduce a fixed-size data URL HTML dialog. See `docs/architecture/ownership.md` for the platform matrix. Focused check: `node --experimental-transform-types --test src/main/tray.test.ts src/main/menu.test.ts`. Real close acceptance: after building, run `npx playwright test e2e/close.spec.ts --project=smoke`; do not use `--drive` / headless startup that bypasses close logic to prove close behavior.
 
-```bash
-# Run from the repository root
-pnpm ops ci check docs desktop
-pnpm ops ci test --scope desktop
-pnpm ops ci check types desktop
-```
+Select checks using the [local test selection rules](docs/quality/testing.md#local-test-selection). Run the full Desktop suite only when the user explicitly requests it for the current task.
 
-When specifications, source, or gates change, run the root command `pnpm ops ci check docs desktop --write` to update generated inventories, then run the checks above. This command does not change the baseline; update the baseline only in a separate, explicitly reviewed debt-reduction change, and never use it to conceal newly added debt.
+When a change affects a generated inventory, update it with `pnpm ops ci check docs desktop --write` and verify it with `pnpm ops ci check docs desktop` from the repository root. Update the baseline only in a separate, explicitly reviewed debt-reduction change, and never use it to conceal newly added debt.

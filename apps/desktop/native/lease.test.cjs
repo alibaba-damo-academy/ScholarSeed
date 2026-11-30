@@ -13,7 +13,7 @@ const { verifyAsarClosure } = require('../scripts/cd/closure.cjs')
 const policy = require('./toolchain.json')
 const { DatabaseSync } = require('node:sqlite')
 const { LIBRARIES, BUNDLED_LIBRARIES } = require('./libraries.cjs')
-const { beginDomains, createDirectory, ensureDirectories } = require('./domains.cjs')
+const { SERIALIZED_WRITE, beginDomains, createDirectory, ensureDirectories } = require('./domains.cjs')
 const { bindRegistry, REGISTRY_DIRECTORY, removeLegacyCoordination } = require('./registry.cjs')
 const texlive = require('../runtime/texlive.cjs')
 
@@ -1313,9 +1313,9 @@ test('lineage comes from retained ancestor handles and rejects invalid leases', 
   api.release(parent)
 })
 
-function domainFixture(t) {
+function domainFixture(t, coordinatorName = 'coordination') {
   const root = directory(t)
-  const coordinator = path.join(root, 'coordination')
+  const coordinator = path.join(root, coordinatorName)
   const home = path.join(root, 'home')
   const child = path.join(home, 'profile')
   const sibling = path.join(root, 'other-home')
@@ -1696,6 +1696,63 @@ test('ordinary writers may overlap; maintenance is conservatively serialized', (
   const second = beginDomains(api, fx.coordinator, [fx.sibling], true)
   second.occupy()
   second.close()
+})
+
+test('serialized writers exclude same-root writers and maintenance while siblings can proceed', (t) => {
+  const fx = domainFixture(t, REGISTRY_DIRECTORY)
+  function withOccupancy(root, mode, action) {
+    const domains = beginDomains(api, fx.coordinator, [root], mode)
+    try {
+      domains.occupy()
+      if (mode !== true) domains.admit()
+      action?.()
+    } finally {
+      domains.close()
+    }
+  }
+  for (const [held, requested] of [
+    [SERIALIZED_WRITE, SERIALIZED_WRITE],
+    [SERIALIZED_WRITE, false],
+    [false, SERIALIZED_WRITE],
+    [SERIALIZED_WRITE, true],
+    [true, SERIALIZED_WRITE],
+  ]) {
+    withOccupancy(fx.home, held, () => {
+      assert.throws(() => withOccupancy(fx.home, requested), { code: 'ERR_LEASE_BUSY' })
+      withOccupancy(fx.sibling, requested)
+    })
+  }
+  for (const [writerRoot, maintenanceRoot] of [[fx.home, fx.child], [fx.child, fx.home]]) {
+    withOccupancy(writerRoot, SERIALIZED_WRITE, () => {
+      assert.throws(() => withOccupancy(maintenanceRoot, true), { code: 'ERR_LEASE_BUSY' })
+      withOccupancy(maintenanceRoot, SERIALIZED_WRITE)
+    })
+    withOccupancy(maintenanceRoot, true, () => {
+      assert.throws(() => withOccupancy(writerRoot, SERIALIZED_WRITE), { code: 'ERR_LEASE_BUSY' })
+    })
+  }
+})
+
+test('domain admission rejects unsupported mode values', (t) => {
+  const fx = domainFixture(t)
+  for (const mode of ['exclusive', 'shared', null])
+    assert.throws(() => beginDomains(api, fx.coordinator, [fx.home], mode), TypeError)
+})
+
+test('serialized admission retains ordinary writer permissions', (t) => {
+  const fx = domainFixture(t, REGISTRY_DIRECTORY)
+  const domains = beginDomains(api, fx.coordinator, [fx.home], SERIALIZED_WRITE)
+  try {
+    domains.occupy()
+    assert.throws(() => domains.clearCache(fx.home), /requires exclusive/)
+    assert.throws(() => domains.reserveMutation('owner'), /requires exclusive/)
+    domains.admit()
+    domains.create(fx.home, 'record', Buffer.from('before'))
+    domains.replace(fx.home, 'record', Buffer.from('after'))
+    assert.equal(fs.readFileSync(path.join(fx.home, 'record'), 'utf8'), 'after')
+  } finally {
+    domains.close()
+  }
 })
 
 for (const boundary of ['begin', 'occupy', 'admit']) {

@@ -127,6 +127,7 @@ function Fixture(): React.JSX.Element {
   const [suggestionOpen, setSuggestionOpen] = useState(false)
   const [suggestionPinned, setSuggestionPinned] = useState(false)
   const recordingEnabled = !new URLSearchParams(window.location.search).has('withoutRecorder')
+  const conversationFeedback = new URLSearchParams(window.location.search).has('conversation')
   if (new URLSearchParams(window.location.search).has('recovery'))
     return <FeedbackRecovery title="Service unavailable" detail="Backend startup failed" />
   return (
@@ -159,12 +160,14 @@ function Fixture(): React.JSX.Element {
       )}
       {feedbackOpen && (
         <Feedback
-          autoScreenshot={SCREENSHOT}
+          autoScreenshot={conversationFeedback ? undefined : SCREENSHOT}
           phone=""
-          sessionId={null}
+          sessionId={conversationFeedback ? 'original-session' : null}
+          interactionId={conversationFeedback ? 'feedback-draft' : undefined}
+          initialDescription={conversationFeedback ? 'The previous response stopped.' : undefined}
           onClose={() => setFeedbackOpen(false)}
           onRecord={
-            recordingEnabled
+            recordingEnabled && !conversationFeedback
               ? () => {
                   setFeedbackOpen(false)
                   setRecordingRequested(true)

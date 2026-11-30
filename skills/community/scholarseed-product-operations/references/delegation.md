@@ -7,6 +7,17 @@ delegation. The task Skill defines roles, dependencies and completion criteria;
 the platform supplies execution and history. Preserve its checkpoints, source
 permissions and recovery rules. Delegation alone needs no extra confirmation.
 
+When the user provides several items that each need independent analysis and asks
+for a combined conclusion, this guide selects delegation. Use the supplied
+material and start one subagent per item within the available capacity, even
+when the user did not specify a method. Respect any method the user did specify.
+Give each child its item's input, the common question and any evaluation criteria.
+Only the coordinator assigns items. A child that inherits this guide analyzes
+its assigned item itself and returns only its findings and supporting evidence. Dispatch
+all ready assignments up to the limit before waiting. Once the results are in,
+compare them in the main conversation and give the requested cross-item conclusion
+or recommendation. Identify any missing result that limits the conclusion.
+
 ## Choose useful branches
 
 Prefer separate substantive outputs whose inputs are already available: writing

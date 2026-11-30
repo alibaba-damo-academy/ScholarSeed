@@ -2,6 +2,7 @@ export const PREVIEW_DEV_PORT = 5175
 export const PREVIEW_ORIGIN = `http://127.0.0.1:${PREVIEW_DEV_PORT}`
 export const PREVIEW_CACHE_DIRECTORY = 'node_modules/.vite-scholarseed-preview'
 export const PREVIEW_PROJECT_ID = 'preview-project'
+export const PREVIEW_SESSION_ID = 'preview-session'
 export const PREVIEW_SCHEDULE_RECOVERY = '/__preview/schedules/recover'
 export const PREVIEW_FOLLOW_UP = {
   path: '/api/serve/settings/follow-up',

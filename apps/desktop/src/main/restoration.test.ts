@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { createRequire } from 'node:module'
 import {
   mkdirSync,
   mkdtempSync,
@@ -18,7 +19,8 @@ import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import test from 'node:test'
 import fingerprints from '../../native/shipit/fingerprint.cjs'
-import { retirementOperation } from './terminal.ts'
+import overlays from '../../native/shipit/overlays.cjs'
+import { retirementOperation, verifyRetirementCapability } from './terminal.ts'
 import {
   applyTerminalRecovery,
   TerminalRestorationError,
@@ -39,6 +41,49 @@ import { updateLaunchContextPath } from './relaunch.ts'
 import { squirrelHandoffRecordPath } from './squirrel.ts'
 
 const macosTest = process.platform === 'darwin' ? test : test.skip
+const { metadata } = createRequire(import.meta.url)('../../native/shipit/artifact.cjs')
+
+function retirementReceipt(
+  helper: string,
+  schema = overlays.SHIPIT_RECEIPT_SCHEMA,
+  absentInputs: readonly string[] = []
+) {
+  const digest = createHash('sha256').update(readFileSync(helper)).digest('hex')
+  const hashes = (names: readonly string[]) =>
+    Object.fromEntries(
+      names.filter((name) => !absentInputs.includes(name)).map((name) => [name, digest])
+    )
+  const helperInputs = schema === 3 ? overlays.SHIPIT_OVERLAYS : overlays.LEGACY_SHIPIT_OVERLAYS
+  const binary = {
+    schema: 1,
+    arch: process.arch,
+    electronVersion: '44.3.0',
+    sha256: digest,
+    executableDigest: fingerprints.fingerprint(helper),
+    patchSha256: digest,
+    headerSha256: digest,
+    sources: [{ name: 'squirrel', commit: 'a'.repeat(40) }],
+    licenses: [{ path: 'LICENSE', sha256: digest }],
+  }
+  return metadata(
+    {
+      arch: process.arch,
+      shipit: {
+        ...binary,
+        schema,
+        overlays: hashes(helperInputs),
+        ...(schema === 1
+          ? {}
+          : {
+              patchOrder:
+                schema === 2 ? overlays.LEGACY_SHIPIT_PATCH_ORDER : overlays.SHIPIT_PATCH_ORDER,
+            }),
+      },
+      squirrel: { ...binary, overlays: hashes(overlays.SQUIRREL_OVERLAYS) },
+    },
+    { allowLegacy: true }
+  )
+}
 
 function fixture(context: test.TestContext) {
   const root = mkdtempSync(join(realpathSync(tmpdir()), 'terminal-restoration-'))
@@ -340,15 +385,7 @@ function orphanFixture(
     bytes.writeUInt32LE(128, 112)
     bytes.writeUInt32LE(16, 116)
     writeFileSync(helper, bytes, { mode: 0o700 })
-    writeFileSync(
-      receipt,
-      JSON.stringify({
-        schema: 1,
-        executableDigest: fingerprints.fingerprint(helper),
-        overlays: { 'retirement.h': 'a'.repeat(64) },
-      }),
-      { mode: 0o600 }
-    )
+    writeFileSync(receipt, JSON.stringify(retirementReceipt(helper)), { mode: 0o600 })
     writeFileSync(
       join(current.options.application, 'Contents/Resources/product.json'),
       JSON.stringify({ ...policy, build_number: '202611091703' }),
@@ -1155,6 +1192,50 @@ for (const legacy of [false, true])
       assert.deepEqual(readFileSync(current.handoff), original)
     }
   )
+
+macosTest(
+  'retirement checks the packaged helper formats and rejects mismatched inventories, order or fingerprint',
+  async (context) => {
+    const current = orphanFixture(context, true)
+    const { application } = current.options
+    const receipt = join(application, 'Contents/Resources/shipit/build.json')
+    const helper = join(application, 'Contents/Frameworks/Squirrel.framework/Resources/ShipIt')
+    const verify = () => verifyRetirementCapability(application, process.getuid!())
+    const successor = ['successor.h', 'successor.m', 'successor.patch']
+    for (const [schema, absentInputs] of [
+      [1, ['persistent.h', 'metadata.patch', 'interaction.patch', ...successor]],
+      [1, ['persistent.h', ...successor]],
+      [1, ['persistent.h']],
+      [1, []],
+      [2, []],
+      [3, []],
+    ] as const) {
+      const valid = retirementReceipt(helper, schema, absentInputs)
+      writeFileSync(receipt, JSON.stringify(valid))
+      await verify()
+      const invalid = [
+        { ...valid, schema: 4 },
+        { ...valid, executableDigest: '0'.repeat(64) },
+        { ...valid, overlays: { ...valid.overlays, 'retirement.h': 'invalid' } },
+        { ...valid, patchOrder: [...overlays.SHIPIT_PATCH_ORDER].reverse() },
+      ]
+      if (schema === 3) {
+        const missing = { ...valid.overlays }
+        delete missing['witness.h']
+        invalid.push({ ...valid, overlays: missing })
+      }
+      for (const changed of invalid) {
+        writeFileSync(receipt, JSON.stringify(changed))
+        await assert.rejects(verify(), (error: Error) => {
+          assert.equal(error.message, 'signature_refused')
+          if (changed.executableDigest === valid.executableDigest)
+            assert.ok(error.cause instanceof Error)
+          return true
+        })
+      }
+    }
+  }
+)
 
 macosTest(
   'retirement refuses a helper without sealed ledger capability before native mutation',
