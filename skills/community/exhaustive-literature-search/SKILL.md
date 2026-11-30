@@ -2,12 +2,12 @@
 name: exhaustive-literature-search
 description: High-recall academic literature collection with evidence-based eligibility, 0–100 relevance ranking, durable results and optional marginal-yield stopping. Use for explicit exhaustive, comprehensive or systematic paper-search requests.
 description_zh: 针对明确要求穷尽、全面或系统检索的文献任务，按证据判断纳入资格，以 0–100 相关性分数排序，并保留检索与筛选记录。
-version: "2026.11.27+6"
+version: "2026.11.27+7"
 ---
 
 # Exhaustive literature search
 
-Build a broad collection with confirmed, possible, unreviewed and excluded records. Use **quick** for 5 research minutes, **standard** for 15 minutes by default, or **deep** for 30 minutes. Use **extreme** when explicitly requested. It has no preset research deadline and ends when the yield probe passes, executable search routes are exhausted, or the user stops. Timed modes end at the first applicable stop or the research cap. An explicit research time overrides the preset. A hard total deadline includes both research and delivery. Delivery allows up to 2 additional minutes for file publication, response and cleanup. Explicit continuation adds a 15-minute research segment unless another duration is supplied.
+Build a broad collection with confirmed, possible, unreviewed and excluded records. Use **quick** for 5 research minutes, **standard** for 15 minutes by default, or **deep** for 30 minutes. Use **extreme** when explicitly requested, which has no preset research deadline and ends when the yield probe passes, executable search routes are exhausted, or the user stops. Timed modes end at the first applicable stop or the research cap. An explicit research time overrides the preset. A hard total deadline includes both research and delivery. Delivery allows up to 2 additional minutes for file publication, response and cleanup. Explicit continuation adds a 15-minute research segment unless another duration is supplied.
 
 A hundred confirmed, scored papers is a performance target for sufficiently large accessible topics, not a quota, stopping condition, output limit or guarantee. Report research, delivery and total time separately; delivery after minute 15 is not complete delivery within 15 minutes. Preserve the original question and its AND/OR/NOT logic. Missing evidence stays unknown; high topical similarity does not satisfy a hard condition.
 
