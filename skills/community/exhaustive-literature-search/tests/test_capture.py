@@ -89,6 +89,17 @@ class CaptureTests(unittest.TestCase):
             with self.subTest(url=url):
                 self.assertEqual(finalize.paper_list._article_locator(url), "pmc:PMC123456")
 
+    def test_openalex_publication_provenance_ignores_incomplete_older_observations(self):
+        record = {"title": "Fixture article", "authors": ["Author"], "openalex_id": "W123",
+                  "type": "preprint", "identity_locations": ["https://arxiv.org/abs/2401.00001"]}
+        paper = {**record, "observations": [None, {"provenance": {"source": "openalex"}},
+                                           {"provenance": {"source": "openalex"}, "record": record}]}
+        paper_list = finalize.paper_list
+        aliases = set(state._aliases(record))
+        self.assertEqual(list(paper_list._openalex_aliases(
+            paper, aliases, state.source_binding.title_key(paper["title"]), expanded_pmc=True)), ["arxiv:2401.00001"])
+        self.assertTrue(paper_list._openalex_type(paper, {"preprint"}))
+
     def test_legacy_doctor_probe_journal_is_not_recovered_as_search_evidence(self):
         body = ('<feed xmlns="http://www.w3.org/2005/Atom"><entry>'
                 '<id>https://arxiv.org/abs/1706.03762</id><title>Diagnostic example</title></entry></feed>')
