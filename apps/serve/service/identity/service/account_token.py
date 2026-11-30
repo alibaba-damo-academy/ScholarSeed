@@ -76,16 +76,24 @@ class AccountTokenHolder:
         self._tokens: Dict[str, str] = {}
         self._revoked: set[str] = set()
         self._revision = 0
+        self._account_revisions: dict[str, int] = {}
+        self._cleared_at = 0
 
     @property
     def revision(self) -> int:
         return self._revision
 
     def remember_if_unchanged(self, user_id: str, credential: str, expected_revision: int) -> bool:
-        if expected_revision != self._revision:
+        owner = str(user_id or "").strip()
+        changed_at = max(self._cleared_at, self._account_revisions.get(owner, 0))
+        if not changed_at <= expected_revision <= self._revision:
             return False
-        self.remember(user_id, credential)
-        return self.current(user_id) == credential
+        self.remember(owner, credential)
+        return self.current(owner) == credential
+
+    def _advance_account(self, owner: str) -> None:
+        self._revision += 1
+        self._account_revisions[owner] = self._revision
 
     def forget_if_current(self, user_id: str, expected_credential: str) -> CredentialCleanup:
         owner = str(user_id or "").strip()
@@ -98,7 +106,7 @@ class AccountTokenHolder:
         if not expected or current != expected:
             return CredentialCleanup.STALE
         del self._tokens[owner]
-        self._revision += 1
+        self._advance_account(owner)
         return CredentialCleanup.MATCHED
 
     def remember(self, user_id: str, credential: str) -> None:
@@ -117,7 +125,7 @@ class AccountTokenHolder:
             return
         if self._tokens.get(owner) != token:
             self._tokens[owner] = token
-            self._revision += 1
+            self._advance_account(owner)
 
     def current(self, user_id: str) -> str:
         """当前已知的 access token；未登录 / 无记录返回空串。"""
@@ -130,18 +138,21 @@ class AccountTokenHolder:
     def forget(self, user_id: str) -> None:
         """登出时清掉（本地不再持有该用户凭据）。"""
 
-        token = self._tokens.pop(str(user_id or "").strip(), None)
+        owner = str(user_id or "").strip()
+        token = self._tokens.pop(owner, None)
         logger.info("account_token_forgotten token_present=%s", bool(token))
         if token:
             self._revoked.add(sha256(token.encode()).hexdigest())
-            self._revision += 1
+            self._advance_account(owner)
 
     def clear_all(self) -> None:
         """运行期切到免鉴权模式时全量失效（proposal 18：切换不迁移凭据）。"""
 
         logger.info("account_tokens_cleared entry_count=%d", len(self._tokens))
         self._tokens.clear()
+        self._account_revisions.clear()
         self._revision += 1
+        self._cleared_at = self._revision
 
 
 __all__ = [

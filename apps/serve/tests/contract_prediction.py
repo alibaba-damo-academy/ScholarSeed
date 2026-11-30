@@ -45,9 +45,13 @@ def fixture():
         project_path=Path("project"),
         runtime_workdir=Path("project/session"),
         cli_context=None,
+        observation_context=None,
         running=False,
         turn_active=False,
         current_task=None,
+        resource_task=None,
+        lifecycle_lock=asyncio.Lock(),
+        catalog=SimpleNamespace(queued_messages=Mock(return_value=())),
         active_product_turn_id="",
         terminating=False,
         terminated=False,
@@ -105,6 +109,23 @@ def test_busy_and_changed_sources_do_not_publish_suggestions():
             await service.predict_message("session", "turn", SessionPrincipal("owner"))
         assert live.prediction_result is None
         assert live.prediction_task is None
+
+    asyncio.run(run())
+
+
+def test_prediction_yields_to_queued_messages_and_resource_admission():
+    async def run():
+        service, live, _record, control = fixture()
+        principal = SessionPrincipal("owner")
+        live.catalog.queued_messages.return_value = (object(),)
+        with pytest.raises(ValueError, match=PREDICTION_SOURCE_UNAVAILABLE):
+            await service.predict_message("session", "turn", principal)
+        live.catalog.queued_messages.return_value = ()
+        live.resource_task = asyncio.get_running_loop().create_future()
+        with pytest.raises(ValueError, match=PREDICTION_SOURCE_UNAVAILABLE):
+            await service.predict_message("session", "turn", principal)
+        control.assert_not_awaited()
+        live.resource_task.cancel()
 
     asyncio.run(run())
 
@@ -213,6 +234,7 @@ def test_main_submission_drains_prediction_started_after_preparation(cleanup_fai
 def main():
     test_prediction_uses_neutral_control_and_caches_only_its_source()
     test_busy_and_changed_sources_do_not_publish_suggestions()
+    test_prediction_yields_to_queued_messages_and_resource_admission()
     test_prediction_cancellation_waits_for_runtime_cleanup()
     test_auxiliary_model_context_never_relabels_the_main_turn()
     test_main_submission_drains_prediction_started_after_preparation(cleanup_fails=False)

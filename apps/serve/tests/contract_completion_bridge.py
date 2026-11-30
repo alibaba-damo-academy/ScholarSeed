@@ -3438,6 +3438,58 @@ def test_anonymous_session_falls_back_to_caller_key() -> None:
     check("token_provider 抛异常也不能打断模型调用", upstream.bearer() == "dgw_test")
 
 
+def test_logout_fences_active_account_model_turn_across_relogin() -> None:
+    holder = AccountTokenHolder()
+    holder.remember("original", "old.account.token")
+    turn = "original-turn"
+    bridge = CompletionBridge("http://127.0.0.1:8123")
+    registration = bridge.register(
+        endpoint=CHAT_ENDPOINT,
+        api_key="",
+        token_provider=holder.current,
+        owner_id="original",
+        session_id="session",
+        turn_id_provider=lambda _session: turn,
+    )
+    app = FastAPI()
+    mount_completion_bridge(app, bridge)
+    url = f"{MODEL_BRIDGE_ROUTE_PREFIX}{registration.bridge_id}/v1/responses"
+    sent = []
+
+    async def upstream(request):
+        sent.append(request.headers["Authorization"])
+        return httpx.Response(200, json={"choices": [{"message": {"content": "done"}}]})
+
+    with (
+        TestClient(app) as client,
+        patch.object(
+            bridge,
+            "_client",
+            return_value=(
+                httpx.AsyncClient(
+                    transport=httpx.MockTransport(upstream),
+                ),
+                False,
+            ),
+        ),
+    ):
+        holder.forget("original")
+        bridge.pause_account_turns("original")
+        holder.remember("original", "new.account.token")
+        holder.remember("other", "other.account.token")
+        bridge.rebind_owner("session", "other")
+        payload = {"model": "example", "input": "continue", "stream": False}
+        stopped = client.post(url, json=payload)
+        assert stopped.status_code == 400, stopped.text
+        assert stopped.json()["error"]["code"] == "model_account_session_ended"
+        assert not sent
+        turn = "continued-turn"
+        bridge.rebind_owner("session", "original")
+        continued = client.post(url, json=payload)
+        assert continued.status_code == 200, continued.text
+        assert sent == ["Bearer new.account.token"]
+
+
 def test_credential_diagnostics_exclude_secrets() -> None:
     credential = "diagnostic.secret.credential"
     with patch("service.chat.service.completions.logger.info") as diagnostic:
@@ -3992,6 +4044,7 @@ def main() -> int:
     test_managed_responses_transport_is_stable_before_reasoning_selection()
     test_codex_provider_registers_the_turn_hook()
     test_switching_accounts_moves_a_warm_session_to_the_new_token()
+    test_logout_fences_active_account_model_turn_across_relogin()
     test_anonymous_session_falls_back_to_caller_key()
     test_local_credentials_are_not_stored_as_account_tokens()
     test_registrations_are_bounded()

@@ -699,7 +699,7 @@ export type ConvItem = TurnOwned &
         failure?: {
           kind: TurnFailureKind
           fallback: 'frame' | 'runtime' | 'raw'
-          authentication?: 'account' | 'model'
+          authentication?: 'account' | 'model' | 'signed_out'
           automaticRetryAttempts?: number
         }
         title: string
