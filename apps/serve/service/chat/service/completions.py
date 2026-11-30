@@ -97,6 +97,7 @@ MODEL_CATALOG_UNAVAILABLE = "model_catalog_unavailable"
 LOOPBACK_HOSTS = frozenset(("127.0.0.1", "::1", "localhost", "testclient"))
 UPSTREAM_CONNECT_TIMEOUT_SECONDS = 15.0
 UPSTREAM_READ_TIMEOUT_SECONDS = 600.0
+UPSTREAM_WRITE_TIMEOUT_SECONDS = 60.0
 CHAT_COMPLETIONS_SUFFIX = "/chat/completions"
 SSE_MEDIA_TYPE = "text/event-stream"
 JSON_ENCODING = "utf-8"
@@ -771,7 +772,7 @@ class CompletionBridge:
             timeout=httpx.Timeout(
                 connect=UPSTREAM_CONNECT_TIMEOUT_SECONDS,
                 read=UPSTREAM_READ_TIMEOUT_SECONDS,
-                write=UPSTREAM_CONNECT_TIMEOUT_SECONDS,
+                write=UPSTREAM_WRITE_TIMEOUT_SECONDS,
                 pool=UPSTREAM_CONNECT_TIMEOUT_SECONDS,
             ),
             limits=httpx.Limits(keepalive_expiry=UPSTREAM_KEEPALIVE_EXPIRY_SECONDS),
@@ -1978,7 +1979,7 @@ class CompletionBridge:
             metrics = _chat_request_metrics(chat_request)
             logger.warning(
                 "model_bridge_upstream_transport_failed session_id=%s model=%s wire=%s "
-                "endpoint=%s elapsed_ms=%.1f failure_type=%s category=%s "
+                "endpoint=%s elapsed_ms=%.1f failure_type=%s category=%s write_timeout_seconds=%.1f "
                 "cause_chain=%s root_type=%s errno=%s errno_name=%s errno_text=%s "
                 "native_tools=%s request_bytes=%d messages_bytes=%d message_count=%d "
                 "tool_count=%d max_message_bytes=%d",
@@ -1989,6 +1990,7 @@ class CompletionBridge:
                 (time.perf_counter() - send_started_at) * 1000,
                 diagnostics["failure_type"],
                 diagnostics["category"],
+                UPSTREAM_WRITE_TIMEOUT_SECONDS,
                 diagnostics["cause_chain"],
                 diagnostics["root_type"],
                 diagnostics["errno"],
@@ -2002,18 +2004,12 @@ class CompletionBridge:
                 metrics["max_message_bytes"],
             )
             if diagnostics["category"] == TransportFailureCategory.WRITE_TIMEOUT.value:
-                # The model service may have received the request. A local 400 ends
-                # Codex's automatic replay, while the product still allows manual retry.
-                return JSONResponse(
-                    {
-                        "error": {
-                            "code": MODEL_REQUEST_WRITE_TIMEOUT_CODE,
-                            "message": MODEL_REQUEST_WRITE_TIMEOUT_MESSAGE,
-                        }
-                    },
-                    status_code=HTTPStatus.BAD_REQUEST,
-                )
-            if isinstance(exc, httpx.TransportError) and retryable_pre_response_failure(
+                # Leave retries to Codex and retain the specific timeout classification.
+                error_payload = {
+                    "code": MODEL_REQUEST_WRITE_TIMEOUT_CODE,
+                    "message": MODEL_REQUEST_WRITE_TIMEOUT_MESSAGE,
+                }
+            elif isinstance(exc, httpx.TransportError) and retryable_pre_response_failure(
                 exc, diagnostics["category"]
             ):
                 error_payload = {

@@ -206,6 +206,7 @@
     "retrying": "Agent connection interrupted. Recovering…",
     "retryingCount": "Agent connection interrupted. Recovering ({{attempt}}/{{maximum}})…",
     "providerRetrying": "The model service is retrying",
+    "providerRetryingCount": "Reconnecting {{attempt}}/{{maximum}}",
     "providerRecovered": "The model service is responding again",
     "recovered": "Agent connection restored",
     "recoveryFailed": "Agent recovery failed. Check runtime sign-in, version, and network before retrying.",

@@ -605,6 +605,31 @@ test('answered HIL restores working until a live activity or answer arrives', ()
   assert.equal(hasVisibleTurnProgress(activityRows(history, outcomes)), false)
 })
 
+test('provider retry owns the working feedback for its active turn', () => {
+  const turnId = 'active-turn'
+  const notice = {
+    kind: 'status',
+    turnId,
+    tone: 'inference',
+    text: { key: 'runtime.providerRetryingCount', attempt: 1, maximum: 5 },
+  } as const
+  const visible = (item: ConvItem, active = turnId) =>
+    hasVisibleTurnProgress(activityRows([item]), active)
+
+  assert.equal(workingIndicatorVisible(true, false, 0, visible(notice)), false)
+  assert.equal(visible({ ...notice, text: { key: 'runtime.providerRetrying' } }), true)
+  assert.equal(visible(notice, 'another-turn'), false)
+  assert.equal(
+    workingIndicatorVisible(
+      true,
+      false,
+      0,
+      visible({ ...notice, text: { key: 'runtime.providerRecovered' } })
+    ),
+    true
+  )
+})
+
 test('compaction owns working feedback only while the active turn is compacting', () => {
   const event = {
     v: 2 as const,

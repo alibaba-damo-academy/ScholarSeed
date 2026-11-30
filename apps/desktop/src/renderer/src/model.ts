@@ -613,7 +613,11 @@ export type RuntimeStatusMessage = (
         | 'runtime.transportRetrying'
         | 'runtime.transportRecovered'
     }
-  | { key: 'runtime.retryingCount' | 'resume.retrying'; attempt: number; maximum: number }
+  | {
+      key: 'runtime.retryingCount' | 'runtime.providerRetryingCount' | 'resume.retrying'
+      attempt: number
+      maximum: number
+    }
 ) & { reason?: string | ApplicationRequestFailure }
 
 export type ConvItem = TurnOwned &
