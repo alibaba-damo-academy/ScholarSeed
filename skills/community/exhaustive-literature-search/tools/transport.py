@@ -41,7 +41,7 @@ def redact(value):
                   r'\1\2[REDACTED]', text)
 
 
-def _redact_json(value, *, word_index=False):
+def redact_json(value, *, word_index=False):
     if isinstance(value, dict):
         result = {}
         for key, item in value.items():
@@ -49,10 +49,10 @@ def _redact_json(value, *, word_index=False):
             # OpenAlex abstract index keys are words and their values are integer positions.
             # generate by onesec-code-guardian skill
             result[redact(key)] = ("[REDACTED]" if key.casefold() in SECRET_FIELDS and not positions else
-                                   _redact_json(item, word_index=key == "abstract_inverted_index"))
+                                   redact_json(item, word_index=key == "abstract_inverted_index"))
         return result
     if isinstance(value, list):
-        return [_redact_json(item) for item in value]
+        return [redact_json(item) for item in value]
     return redact(value) if isinstance(value, str) else value
 
 
@@ -61,7 +61,7 @@ def _redact_body(text, content_type):
     if mime == "application/json" or mime.endswith("+json") or text.lstrip().startswith(("{", "[")):
         try:
             value = json.loads(text)
-            redacted = _redact_json(value)
+            redacted = redact_json(value)
             return text if redacted == value else json.dumps(redacted, separators=(",", ":"))
         except (ValueError, RecursionError):
             # Preserve malformed responses as text for diagnostics.

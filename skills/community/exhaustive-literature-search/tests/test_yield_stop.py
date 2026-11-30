@@ -8,7 +8,6 @@ from unittest.mock import patch
 from xml.etree import ElementTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-import delivery
 import jev_pipeline
 import pipeline
 import scheduler
@@ -183,8 +182,9 @@ class YieldStopTests(unittest.TestCase):
         self.assertEqual(yield_stop.configuration("stop", 0)["threshold"], 0.0)
         with self.assertRaises(ValueError):
             jev_pipeline.enqueue(self.session, {"yield_probe": True, "queries": [{"source": "arxiv", "query": "test"}]})
-        with self.assertRaisesRegex(ValueError, "probe_required"):
-            jev_pipeline._run(self.session, [{"source": "arxiv", "query": "test"}], "", 1, 8, probe=True)
+        with (patch.object(jev_pipeline.jev_scoring, "configured_client"),
+              self.assertRaisesRegex(ValueError, "probe_required")):
+            jev_pipeline.run(self.session, {"yield_probe": True, "queries": [{"source": "arxiv", "query": "test"}]})
         self.setup_plateau()
         query = {"source": "arxiv", "mode": "keyword", "query": "Alpha beta", "limit": 10}
         state.register_source_plan(self.session, "earlier", {"queries": [query], "batch_ids": []},
