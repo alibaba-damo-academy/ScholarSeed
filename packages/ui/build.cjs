@@ -38,6 +38,12 @@ const options = {
   define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env.DEV': 'false', 'window.open': 'denyUINavigation' },
   inject: [path.join(__dirname, 'navigation.ts')], metafile: true,
   loader: { '.woff2': 'file', '.woff': 'file', '.ttf': 'file', '.svg': 'file', '.png': 'dataurl', '.webp': 'dataurl', '.gif': 'dataurl' },
+  plugins: [{ name: 'inline-svg-assets', setup(builder) {
+    builder.onLoad({ filter: /\.svg$/ }, async args => {
+      if (args.suffix !== '?raw') return undefined
+      return { contents: await fs.readFile(args.path, 'utf8'), loader: 'text' }
+    })
+  } }],
 }
 
 async function inventory(directory, relative = '') {
@@ -108,7 +114,7 @@ async function buildOfficialUI(output) {
   const result = await build({ ...options, jsx: 'automatic', tsconfigRaw: { compilerOptions: { jsx: 'react-jsx' } }, entryPoints: { ui: 'runtime.tsx' }, outdir: output,
     define: { ...options.define, 'import.meta.url': '__scholarseedUIBase' },
     banner: { js: 'var __scholarseedUIBase = document.currentScript?.src || document.baseURI;' },
-    plugins: [{ name: 'official-ui-styles', setup(builder) {
+    plugins: [...options.plugins, { name: 'official-ui-styles', setup(builder) {
       builder.onResolve({ filter: /^mermaid$/ }, () => ({ path: path.join(__dirname, 'diagram.ts') }))
       builder.onResolve({ filter: /(?:^|\/)export(?:\.ts)?$/ }, args => {
         const resolved = path.resolve(args.resolveDir, args.path)

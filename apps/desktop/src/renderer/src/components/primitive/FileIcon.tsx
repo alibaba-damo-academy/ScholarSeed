@@ -1,4 +1,4 @@
-import React, { type HTMLAttributes, type ComponentType } from 'react'
+import React, { useId, type HTMLAttributes, type ComponentType } from 'react'
 import {
   BookOpenText,
   File,
@@ -13,18 +13,19 @@ import {
   Presentation,
   type LucideIcon,
 } from 'lucide-react'
-import excel from '../../assets/fileIcon/fill-file-excel-l.svg'
-import pdf from '../../assets/fileIcon/fill-file-pdf-l.svg'
-import zip from '../../assets/fileIcon/fill-file-zip-l.svg'
-import text from '../../assets/fileIcon/fill-file-text-l.svg'
-import html from '../../assets/fileIcon/fill-file-html-l.svg'
-import image from '../../assets/fileIcon/fill-file-image-l.svg'
-import tsx from '../../assets/fileIcon/fill-file-tsx-l.svg'
-import ppt from '../../assets/fileIcon/fill-file-ppt-l.svg'
-import word from '../../assets/fileIcon/fill-file-word-l.svg'
-import mov from '../../assets/fileIcon/fill-file-mov-l.svg'
-import music from '../../assets/fileIcon/fill-file-music-l.svg'
-import folder from '../../assets/fileIcon/fill-file-folder-l.svg'
+import excel from '../../assets/fileIcon/fill-file-excel-l.svg?raw'
+import pdf from '../../assets/fileIcon/fill-file-pdf-l.svg?raw'
+import zip from '../../assets/fileIcon/fill-file-zip-l.svg?raw'
+import text from '../../assets/fileIcon/fill-file-text-l.svg?raw'
+import html from '../../assets/fileIcon/fill-file-html-l.svg?raw'
+import image from '../../assets/fileIcon/fill-file-image-l.svg?raw'
+import tsx from '../../assets/fileIcon/fill-file-tsx-l.svg?raw'
+import ppt from '../../assets/fileIcon/fill-file-ppt-l.svg?raw'
+import word from '../../assets/fileIcon/fill-file-word-l.svg?raw'
+import mov from '../../assets/fileIcon/fill-file-mov-l.svg?raw'
+import music from '../../assets/fileIcon/fill-file-music-l.svg?raw'
+import folder from '../../assets/fileIcon/fill-file-folder-l.svg?raw'
+import unknown from '../../assets/fileIcon/fill-file-unknow-l.svg?raw'
 import { fileIconKind, type FileIconKind } from './utils'
 
 export const FILE_FALLBACK_ICON_CLASS_NAME = '!size-3/4 text-[var(--icon-outline-default)]'
@@ -34,7 +35,7 @@ interface FileIconProps extends HTMLAttributes<HTMLSpanElement> {
   strokeWidth?: number | string
 }
 
-const FILE_ICON_ASSETS: Record<FileIconKind | 'folder', string> = {
+const FILE_ICON_ASSETS: Record<FileIconKind | 'folder' | 'unknown', string> = {
   excel,
   pdf,
   zip,
@@ -47,6 +48,7 @@ const FILE_ICON_ASSETS: Record<FileIconKind | 'folder', string> = {
   mov,
   music,
   folder,
+  unknown,
 }
 
 const FILE_OUTLINE_ICONS = {
@@ -72,15 +74,18 @@ function assetIcon(kind: keyof typeof FILE_ICON_ASSETS): ComponentType<FileIconP
     style,
     ...props
   }) {
+    const id = useId()
+    // Only repository-owned SVG imports enter this markup. Namespace clip IDs
+    // so repeated icons remain independent when a sibling is hidden or removed.
+    const markup = FILE_ICON_ASSETS[kind].replaceAll('master_svg', `file-icon-${id}`)
     return (
       <span
         aria-hidden="true"
         {...props}
-        className={`inline-flex size-[var(--icon-8)] shrink-0 items-center justify-center align-middle ${className}`}
+        className={`inline-flex size-[var(--icon-8)] shrink-0 items-center justify-center align-middle [&>svg]:size-full ${className}`}
         style={size === undefined ? style : { width: size, height: size, ...style }}
-      >
-        <img alt="" className="size-full object-contain" src={FILE_ICON_ASSETS[kind]} />
-      </span>
+        dangerouslySetInnerHTML={{ __html: markup }}
+      />
     )
   }
 }
@@ -112,8 +117,12 @@ function DocumentIcon({
   )
 }
 
-export function hasFileFormatAsset(name: string, kind: 'file' | 'dir' = 'file'): boolean {
-  return kind === 'dir' || Boolean(fileIconKind(name))
+export function hasFileFormatAsset(
+  name: string,
+  kind: 'file' | 'dir' = 'file',
+  source?: 'literature'
+): boolean {
+  return kind === 'dir' || source !== 'literature' || Boolean(fileIconKind(name))
 }
 
 function LiteratureIcon(props: FileIconProps): React.JSX.Element {
@@ -128,7 +137,7 @@ export function fileIconForName(
   if (kind === 'dir') return FILE_ICON_COMPONENTS.folder
   const matched = fileIconKind(name)
   if (matched) return FILE_ICON_COMPONENTS[matched]
-  return source === 'literature' ? LiteratureIcon : DocumentIcon
+  return source === 'literature' ? LiteratureIcon : FILE_ICON_COMPONENTS.unknown
 }
 
 export function FileFormatIcon({

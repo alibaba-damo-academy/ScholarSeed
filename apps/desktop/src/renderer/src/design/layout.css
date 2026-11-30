@@ -482,6 +482,8 @@
   --pdf-page-number-width: var(--control-height-sm);
   --office-search-status-min-width: calc(var(--space-10) + var(--space-4));
   --markdown-slash-menu-width: 244px;
+  --markdown-language-width: 240px;
+  --markdown-language-max-height: var(--markdown-slash-menu-max-height);
   --markdown-slash-menu-max-height: 426px;
   --markdown-slash-menu-item-height: calc(var(--space-8) + var(--space-half));
   --markdown-slash-menu-group-gap: calc(var(--space-1) + var(--space-half) / 2);
