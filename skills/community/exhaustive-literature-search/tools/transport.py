@@ -28,6 +28,7 @@ SECRET_FIELDS = {"api_key", "access_token", "authorization"}
 MAX_BODY_BYTES = 24 * 1024 * 1024
 INTERVALS = {"paperhub": 0.4, "openalex": 0.2, "arxiv": 3.1}
 RETRYABLE = {429, 500, 502, 503, 504}
+CAPTURE_IO_ERROR = "capture_io_error"
 
 
 def redact(value):
@@ -216,64 +217,120 @@ def _open_once(spec, deadline):
     return result
 
 
-def capture(query, spec, raw_dir, batch_id, request_key, deadline, max_attempts=2):
-    """Save one immutable operation journal, including every retry response."""
+def _journal_lock(path, deadline):
+    return file_lock(str(path) + ".lock", deadline=deadline)
+
+
+def _read_journal(path):
+    with path.open(encoding="utf-8") as stream:
+        journal = json.load(stream)
+    if (not isinstance(journal, dict) or not isinstance(journal.get("attempts"), list)
+            or not all(isinstance(reply, dict) for reply in journal["attempts"])
+            or type(journal.get("complete", False)) is not bool):
+        raise ValueError("invalid raw capture journal")
+    return journal
+
+
+def _needs_request(journal, max_attempts):
+    attempts = journal["attempts"]
+    if not attempts:
+        return True
+    last = attempts[-1]
+    return ((max_attempts is None or len(attempts) < max_attempts)
+            and last.get("errno") not in {1, 13}
+            and (last.get("status") in RETRYABLE or last.get("error_code") == "transport_error"))
+
+
+def _complete_journal(path, journal):
+    if journal.get("error_code") == CAPTURE_IO_ERROR:
+        journal.pop("error_code")
+    journal["complete"] = True
+    atomic_json(path, journal)
+
+
+def recover_journal(path, deadline):
+    """Return saved evidence; finalize a terminal reply without requesting again."""
+    path = Path(path)
+    with _journal_lock(path, deadline):
+        journal = _read_journal(path)
+        if not journal.get("complete") and not _needs_request(journal, journal.get("max_attempts")):
+            _complete_journal(path, journal)
+        return journal
+
+
+def capture(query, spec, raw_dir, batch_id, request_key, deadline, max_attempts=2, *, before_requests=None):
+    """Serialize each batch; keep saved replies across interrupted attempts."""
     safe_batch_id(batch_id)
     validate_endpoint(spec["source"], spec["url"])
     if not math.isfinite(deadline):
         raise ValueError("deadline must be finite")
-    raw_dir = Path(raw_dir)
-    raw_dir.mkdir(parents=True, exist_ok=True)
-    path = raw_dir / (batch_id + ".json")
-    if path.exists():
-        with path.open(encoding="utf-8") as stream:
-            previous = json.load(stream)
-        if previous.get("request_key") != request_key:
+    path = Path(raw_dir) / (batch_id + ".json")
+    with _journal_lock(path, deadline):
+        try:
+            journal = _read_journal(path)
+        except FileNotFoundError:
+            journal = {"format_version": 1, "batch_id": batch_id, "source": spec["source"],
+                       "query": query, "request_key": request_key, "request": spec,
+                       "created_at_epoch": time.time(), "attempts": [], "complete": False}
+        if journal.get("request_key") != request_key or journal.get("batch_id") != batch_id:
             raise ValueError("batch_id already belongs to a different request")
-        return previous, str(path)
-    journal = {"format_version": 1, "batch_id": batch_id, "source": spec["source"],
-               "query": query, "request_key": request_key, "request": spec,
-               "created_at_epoch": time.time(), "attempts": [], "complete": False}
-    atomic_json(path, journal)
-    if spec["source"] == "paperhub" and not credential("paperhub"):
-        journal.update(complete=True, error_code="auth_missing")
-        atomic_json(path, journal)
-        return journal, str(path)
-    if spec["source"] == "openalex" and query.get("cursor") not in (None, "*") and not credential("openalex"):
-        journal.update(complete=True, error_code="cursor_requires_key")
-        atomic_json(path, journal)
-        return journal, str(path)
-    for attempt in range(max(1, min(3, int(max_attempts)))):
-        pace_path = raw_dir / (".pace-" + spec["source"])
-        lock = file_lock(str(pace_path) + ".lock", deadline=deadline)
-        try:
-            lock.__enter__()
-        except TimeoutError:
-            journal.update(complete=True, error_code="budget_limit")
-            atomic_json(path, journal)
+        if journal.get("complete"):
             return journal, str(path)
+        journal["max_attempts"] = max(1, min(3, int(journal.get("max_attempts", max_attempts))))
+        atomic_json(path, journal)
         try:
-            response = _paced_request(pace_path, spec, deadline, attempt)
-        finally:
-            lock.__exit__(None, None, None)
+            _capture_remaining(path, journal, query, spec, deadline, before_requests)
+            _complete_journal(path, journal)
+        except OSError:
+            journal.update(complete=False, error_code=CAPTURE_IO_ERROR)
+            journal.setdefault("interruptions", []).append({"error_code": CAPTURE_IO_ERROR, "at_epoch": time.time()})
+            atomic_json(path, journal)
+            raise
+        return journal, str(path)
+
+
+def _capture_remaining(path, journal, query, spec, deadline, before_requests):
+    limit = journal["max_attempts"]
+    if not _needs_request(journal, limit):
+        return
+    if time.time() >= deadline:
+        journal["error_code"] = "budget_limit"
+        return
+    if spec["source"] == "paperhub" and not credential("paperhub"):
+        journal["error_code"] = "auth_missing"
+        return
+    if spec["source"] == "openalex" and query.get("cursor") not in (None, "*") and not credential("openalex"):
+        journal["error_code"] = "cursor_requires_key"
+        return
+    if before_requests is not None:
+        error, quota_path = before_requests(limit - len(journal["attempts"]))
+        if quota_path is not None:
+            journal["quota_raw_path"] = quota_path
+        if error:
+            journal["error_code"] = error
+            return
+    pace_path = path.parent / (".pace-" + spec["source"])
+    while _needs_request(journal, limit):
+        attempt = len(journal["attempts"])
+        if attempt:
+            last = journal["attempts"][-1]
+            try:
+                delay = min(10.0, max(0.0, float(last.get("headers", {}).get("Retry-After", attempt))))
+            except (ValueError, TypeError):
+                delay = attempt
+            if deadline - time.time() <= delay:
+                journal["error_code"] = "budget_limit"
+                return
+            time.sleep(delay)
+        try:
+            with file_lock(str(pace_path) + ".lock", deadline=deadline):
+                response = _paced_request(pace_path, spec, deadline, attempt)
+        except TimeoutError:
+            journal["error_code"] = "budget_limit"
+            return
         journal["attempts"].append(response)
         # The raw body is durable before source parsing or pool/cursor mutation.
         atomic_json(path, journal)
-        permission_denied = response.get("errno") in {1, 13}
-        retry = not permission_denied and (response.get("status") in RETRYABLE or response.get("error_code") == "transport_error")
-        if not retry or attempt + 1 >= max_attempts:
-            break
-        try:
-            delay = min(10.0, max(0.0, float(response.get("headers", {}).get("Retry-After", 1 + attempt))))
-        except (ValueError, TypeError):
-            delay = 1 + attempt
-        if deadline - time.time() <= delay:
-            journal["error_code"] = "budget_limit"
-            break
-        time.sleep(delay)
-    journal["complete"] = True
-    atomic_json(path, journal)
-    return journal, str(path)
 
 
 def _paced_request(pace_path, spec, deadline, attempt):

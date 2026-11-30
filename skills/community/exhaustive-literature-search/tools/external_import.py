@@ -4,11 +4,14 @@ import argparse
 import json
 from pathlib import Path
 import sys
+import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import state
 import source_binding
 from transport import atomic_json, redact, safe_batch_id
+
+RAW_IMPORT_LOCK_TIMEOUT = 1.0
 
 
 def scrub(value):
@@ -21,12 +24,29 @@ def scrub(value):
     return value
 
 
-def import_envelope(session_dir, envelope, expected_segment_id=None):
+def _import_segment(envelope, expected_segment_id, recovering):
+    default = 1 if recovering or expected_segment_id is None else expected_segment_id
+    captured = envelope.get('segment_id', default)
+    if type(captured) is not int or captured < 1:
+        raise ValueError('external response segment_id must be a positive integer')
+    if expected_segment_id is None:
+        return captured, captured
+    if type(expected_segment_id) is not int or expected_segment_id < 1:
+        raise ValueError('expected segment_id must be a positive integer')
+    if captured != expected_segment_id and not (recovering and captured < expected_segment_id):
+        raise ValueError('external response segment_id does not match the requested segment')
+    return captured, expected_segment_id
+
+
+def import_envelope(session_dir, envelope, expected_segment_id=None, *, recovering=False):
     snapshot = state._read_state_file(session_dir)
     if snapshot is None:
         raise ValueError('session is not initialized')
     if not isinstance(envelope, dict):
         raise ValueError('external response envelope must be an object')
+    captured_segment, segment_id = _import_segment(envelope, expected_segment_id, recovering)
+    if captured_segment > snapshot['budget']['segment_id']:
+        raise ValueError('external response belongs to a future segment')
     batch_id = safe_batch_id(envelope.get('batch_id'))
     source = envelope.get('source')
     if source not in ('native_web', 'user_supplied', 'fulltext'):
@@ -39,15 +59,17 @@ def import_envelope(session_dir, envelope, expected_segment_id=None):
     if parse_status not in ('complete', 'partial', 'unparsed'):
         raise ValueError('parse_status must be complete, partial or unparsed')
     saved = scrub(envelope)
+    saved['segment_id'] = captured_segment
     raw_path = Path(session_dir).resolve() / 'raw-external' / (batch_id + '.json')
-    if raw_path.exists():
-        previous = json.loads(raw_path.read_text(encoding='utf-8'))
-        if previous != saved:
-            raise ValueError('batch_id already has a different raw response; use a new ID')
-    else:
-        atomic_json(raw_path, saved)
+    with state.file_lock(str(raw_path) + '.lock', deadline=time.time() + RAW_IMPORT_LOCK_TIMEOUT):
+        try:
+            previous = json.loads(raw_path.read_text(encoding='utf-8'))
+        except FileNotFoundError:
+            atomic_json(raw_path, saved)
+        else:
+            if not isinstance(previous, dict) or {**previous, 'segment_id': previous.get('segment_id', 1)} != saved:
+                raise ValueError('batch_id already has a different raw response or captured segment; use a new ID')
     # Retain the raw return even when its research segment has closed.
-    segment_id = expected_segment_id if expected_segment_id is not None else envelope.get('segment_id', 1)
     state.ensure_active(state._read_state_file(session_dir), segment_id=segment_id)
     papers = saved.get('papers', [])
     if source == 'native_web':
@@ -75,7 +97,8 @@ def recover(session_dir):
     for path in sorted((Path(session_dir) / 'raw-external').glob('*.json')):
         try:
             results.append({'raw_path': str(path), **import_envelope(
-                session_dir, json.loads(path.read_text(encoding='utf-8')), expected_segment_id=segment_id)})
+                session_dir, json.loads(path.read_text(encoding='utf-8')), expected_segment_id=segment_id,
+                recovering=True)})
         except (ValueError, OSError, TypeError) as exc:
             results.append({'raw_path': str(path), 'error': redact(str(exc))})
     return {'operations': results}

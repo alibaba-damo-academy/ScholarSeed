@@ -331,9 +331,15 @@ class ResearchModeTests(unittest.TestCase):
         stopped = state.stop_run(session, reason="user_stop")
         pointer = Path(session) / "delivery.json"
         previous_pointer = pointer.read_bytes()
-        run_id = state.read_state(session)["run_id"]
-        receipt = {"run_id": run_id, "phase": "finished", "segment_id": 1,
-                   "export_succeeded": True, "frozen_revision": stopped["frozen_revision"]}
+        frozen = state.read_state(session)
+        receipt = {"run_id": frozen["run_id"], "phase": "finished", "segment_id": 1,
+                   "export_succeeded": True, "frozen_revision": stopped["frozen_revision"],
+                   "delivered": True, "exported_revision": stopped["frozen_revision"],
+                   "artifacts": {"metadata.json": "fixture"},
+                   "started_at_epoch": frozen["budget"]["started_at_epoch"],
+                   "research_stopped_at_epoch": frozen["delivery"]["research_stopped_at_epoch"],
+                   "delivery_deadline_epoch": frozen["delivery"]["delivery_deadline_epoch"],
+                   "ended_at_epoch": time.time()}
         atomic_write = state._atomic_json_write
 
         def resume_at_history_write(path, value, *args, **kwargs):
@@ -400,6 +406,119 @@ class ResearchModeTests(unittest.TestCase):
         self.assertEqual(status["latest"]["revision"], checkpoint["exported_revision"])
         self.assertEqual(status["latest"]["artifacts"], checkpoint["artifacts"])
         self.assertTrue(status["latest"]["recovered"])
+
+    def test_damaged_checkpoint_receipt_does_not_block_stop_or_status(self):
+        session = self.session("extreme")
+        receipt_path = Path(session) / "delivery/receipt-segment-1.json"
+        bad_receipt = b"{"
+        receipt_path.write_bytes(bad_receipt)
+        status = delivery.status(session)
+        self.assertIsNone(status["delivery"])
+        self.assertIsNotNone(status["latest"])
+        self.assertEqual(status["receipt_error"]["type"], "JSONDecodeError")
+        finished = delivery.finish(session, reason="user_stop")
+        self.assertTrue(finished["delivered"])
+        self.assertTrue(finished["receipt_persisted"])
+        self.assertEqual(state.read_state(session)["stop_reason"], "user_stop")
+        self.assertEqual(delivery.status(session)["delivery"]["phase"], "finished")
+        self.assertEqual(Path(finished["quarantined_receipt"]).read_bytes(), bad_receipt)
+
+    def test_watcher_retries_transient_finish_io_without_reopening_research(self):
+        session = self.session("extreme")
+        state.stop_run(session, reason="user_stop")
+        finish = delivery.finish
+        retries = []
+
+        def delayed_finish(*args, **kwargs):
+            retries.append(True)
+            if len(retries) == 1:
+                raise PermissionError("fixture")
+            return finish(*args, **kwargs)
+
+        with (patch.object(delivery, "finish", side_effect=delayed_finish),
+              patch.object(delivery.time, "sleep")):
+            result = delivery.watch(session, 1, "fixture")
+        self.assertEqual(len(retries), 2)
+        self.assertTrue(result["delivered"])
+        self.assertEqual(result["stop_reason"], "user_stop")
+
+    def test_watcher_retries_timed_freeze_instead_of_acknowledging_unfrozen_state(self):
+        session = self.session("quick", started_at_epoch=time.time() - 301)
+        freeze = state.freeze_for_delivery
+        calls = []
+
+        def delayed_freeze(*args, **kwargs):
+            calls.append(True)
+            if len(calls) == 1:
+                raise PermissionError("fixture")
+            return freeze(*args, **kwargs)
+
+        with (patch.object(state, "freeze_for_delivery", side_effect=delayed_freeze),
+              patch.object(delivery.time, "sleep")):
+            result = delivery.watch(session, 1, "fixture")
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(result["delivered"])
+        self.assertEqual(state.read_state(session)["delivery"]["phase"], "frozen")
+
+    def test_damaged_finished_receipt_recovers_verified_export_after_deadline(self):
+        now = time.time()
+        session = self.session("extreme", started_at_epoch=now - 300)
+        frozen = state.freeze_for_delivery(session, reason="user_stop", now=now - 200)
+        verified = delivery._publish_bounded(session, frozen, time.time() + 5)
+        path = Path(session) / "delivery/receipt-segment-1.json"
+        path.write_text("{", encoding="utf-8")
+        with patch.object(delivery, "_publish_bounded") as publish:
+            recovered = delivery.finish(session, reason="user_stop")
+        publish.assert_not_called()
+        self.assertTrue(recovered["delivered"])
+        self.assertTrue(recovered["fallback"])
+        self.assertTrue(recovered["delivery_window_exceeded"])
+        self.assertEqual(recovered["exported_revision"], verified["revision"])
+        self.assertIsNone(recovered["unincorporated_revision"])
+        self.assertEqual(recovered["delivery_deadline_epoch"], frozen["delivery"]["delivery_deadline_epoch"])
+
+    def test_damaged_receipt_does_not_allow_budget_limit_before_deadline(self):
+        session = self.session("quick")
+        path = Path(session) / "delivery/receipt-segment-1.json"
+        path.write_text("{", encoding="utf-8")
+        with self.assertRaises(ValueError):
+            delivery.finish(session, reason="budget_limit")
+        self.assertEqual(path.read_text(encoding="utf-8"), "{")
+        self.assertIsNone(state.read_state(session)["stop_reason"])
+
+    def test_structurally_invalid_finished_receipt_is_not_returned_as_success(self):
+        session = self.session("extreme")
+        prior = delivery.finish(session, reason="user_stop")
+        prior.pop("delivery_deadline_epoch")
+        path = Path(session) / "delivery/receipt-segment-1.json"
+        state._atomic_json_write(path, prior)
+        self.assertIn("delivery_deadline_epoch", delivery.status(session)["receipt_error"]["message"])
+        repaired = delivery.finish(session, reason="user_stop")
+        self.assertTrue(repaired["delivered"])
+        self.assertIn("delivery_deadline_epoch", repaired)
+        self.assertEqual(json.loads(Path(repaired["quarantined_receipt"]).read_text(encoding="utf-8")), prior)
+
+    def test_verified_fallback_supersedes_a_known_broken_success_after_deadline(self):
+        now = time.time()
+        session = self.session("extreme", started_at_epoch=now - 300)
+        checkpoint = delivery.status(session)["delivery"]
+        frozen = state.freeze_for_delivery(session, reason="user_stop", now=now - 200)
+        exported = delivery._publish_bounded(session, frozen, time.time() + 5)
+        prior = {**exported, "phase": "finished", "export_succeeded": True, "delivered": True,
+                 "frozen_revision": frozen["revision"], "exported_revision": exported["revision"],
+                 "started_at_epoch": frozen["budget"]["started_at_epoch"],
+                 "research_stopped_at_epoch": frozen["delivery"]["research_stopped_at_epoch"],
+                 "delivery_deadline_epoch": frozen["delivery"]["delivery_deadline_epoch"],
+                 "ended_at_epoch": frozen["delivery"]["research_stopped_at_epoch"]}
+        delivery._write_receipt(session, prior)
+        Path(exported["artifacts"]["report.md"]).write_text("Damaged fixture", encoding="utf-8")
+        result = delivery.finish(session, reason="user_stop")
+        self.assertTrue(result["delivered"])
+        self.assertTrue(result["fallback"])
+        self.assertTrue(result["delivery_window_exceeded"])
+        self.assertEqual(result["exported_revision"], checkpoint["exported_revision"])
+        self.assertEqual(result["artifacts"], checkpoint["artifacts"])
+        self.assertEqual(delivery.status(session)["delivery"]["exported_revision"], result["exported_revision"])
 
     def test_completion_requires_finished_receipt_with_measured_timing(self):
         session = self.session("extreme")

@@ -14,6 +14,7 @@ import transport
 import scheduler
 
 UNTIMED_CAPTURE_SECONDS = 60.0
+RECOVERY_LOCK_TIMEOUT = .2
 
 
 def _load_plan(path):
@@ -101,10 +102,13 @@ def recover(session):
     results, problems = [], []
     for path in sorted((Path(session) / "raw").glob("*.json")):
         try:
-            with path.open(encoding="utf-8") as stream:
-                journal = json.load(stream)
+            journal = transport.recover_journal(path, deadline=time.time() + RECOVERY_LOCK_TIMEOUT)
             batch_id = transport.safe_batch_id(journal["batch_id"])
             if batch_id in committed or journal.get("query", {}).get("mode") == "quota":
+                continue
+            if not journal.get("complete"):
+                problems.append({"raw_path": str(path.resolve()), "error_type": "capture_incomplete",
+                                 "batch_id": batch_id, "retryable": True})
                 continue
             parsed = sources.parse_envelope(journal)
             parsed.update(raw_path=str(path.resolve()), request_key=journal["request_key"],
