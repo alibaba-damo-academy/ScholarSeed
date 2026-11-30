@@ -32,6 +32,7 @@ const authenticationEvent = {
 }
 
 for (const [code, kind] of [
+  ['model_request_write_timeout', 'request_write_timeout'],
   ['timeout', 'timeout'],
   ['connection_error', 'connection'],
 ] as const) {

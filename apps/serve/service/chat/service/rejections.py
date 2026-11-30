@@ -99,12 +99,16 @@ TRANSIENT_PROVIDER_FAILURE_CODE = "service_unavailable"
 TRANSIENT_PROVIDER_FAILURE_MESSAGE = "The model provider is temporarily unavailable."
 TRANSPORT_TIMEOUT_CODE = "timeout"
 TRANSPORT_CONNECTION_CODE = "connection_error"
+MODEL_REQUEST_WRITE_TIMEOUT_CODE = "model_request_write_timeout"
+MODEL_REQUEST_WRITE_TIMEOUT_MESSAGE = (
+    "Sending the request timed out. The model service may have received it."
+)
 TRANSPORT_FAILURE_CODES = {
+    TransportFailureCategory.WRITE_TIMEOUT: MODEL_REQUEST_WRITE_TIMEOUT_CODE,
     **dict.fromkeys(
         (
             TransportFailureCategory.CONNECT_TIMEOUT,
             TransportFailureCategory.READ_TIMEOUT,
-            TransportFailureCategory.WRITE_TIMEOUT,
             TransportFailureCategory.POOL_TIMEOUT,
         ),
         TRANSPORT_TIMEOUT_CODE,
@@ -127,6 +131,7 @@ TRANSPORT_FAILURE_CODES = {
     ),
 }
 TRANSPORT_FAILURE_MESSAGES = {
+    MODEL_REQUEST_WRITE_TIMEOUT_CODE: MODEL_REQUEST_WRITE_TIMEOUT_MESSAGE,
     TRANSPORT_TIMEOUT_CODE: "The model response timed out.",
     TRANSPORT_CONNECTION_CODE: "The model connection was interrupted.",
 }

@@ -580,6 +580,7 @@ export type TurnFailureKind =
   | 'model_config'
   | 'unavailable'
   | 'timeout'
+  | 'request_write_timeout'
   | 'connection'
   | 'overloaded'
   | 'content_policy'
