@@ -69,8 +69,10 @@ def main():
             result = probe(source, Path(args.output_dir) / "raw", deadline)
             report["probes"][source] = result
             ok = ok and result["ok"]
+    report = transport.redact_json(report)
+    if args.live:
         transport.atomic_json(Path(args.output_dir) / "doctor-report.json", report)
-    print(transport.redact(json.dumps(report, ensure_ascii=False, indent=2)))
+    print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0 if ok else 1
 
 

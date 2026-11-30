@@ -343,8 +343,8 @@ def assign_batch(session_dir, batch_id, paper_ids=None, limit=30, now=None, mana
             import scheduler
             decision = scheduler.guard(value, "dispatch", now=active_now, scorer=scorer or "gpt")
         queue = queue_snapshot(value, active_now)
-        if queue["running_count"] >= 3:
-            raise ValueError("at most 3 scoring batches may be active")
+        if queue["running_count"] >= CAPACITY["max_running"]:
+            raise ValueError(f"at most {CAPACITY['max_running']} scoring batches may be active")
         busy = set(queue["reserved_ids"])
         evidence_blocks = state.jev_evidence_blocks(value) if scorer == "jev" else {}
         if gpt_fallback:

@@ -202,6 +202,16 @@ def _lock(session_dir, deadline=None):
         yield
 
 
+@contextmanager
+def delivery_state(session_dir, deadline=None):
+    """Fence receipt reads and active-pointer publication against segment changes."""
+    with _lock(session_dir, deadline=deadline):
+        value = _read_state_file(session_dir)
+        if value is None:
+            raise ValueError("state not initialized")
+        yield value
+
+
 def _persist(session_dir, value, before_replace=None):
     value["revision"] = value.get("revision", 0) + 1
     value["updated_at"] = _now_text()

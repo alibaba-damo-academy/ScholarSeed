@@ -597,6 +597,10 @@ def _read_export(root, export_id, run_id, session_dir, preview_limit=20, locatio
     return _receipt(results, manifest, target, session_dir, preview_limit, deadline=deadline)
 
 
+class NoVerifiedExportError(ValueError):
+    pass
+
+
 def _scan_exports(root, run_id, session_dir, preview_limit=20, deadline=None, segment_id=None, max_revision=None):
     _check_deadline(deadline)
     candidates = []
@@ -625,7 +629,7 @@ def _scan_exports(root, run_id, session_dir, preview_limit=20, deadline=None, se
             continue
     if legacy:
         return legacy
-    raise ValueError("no complete verified export for this run")
+    raise NoVerifiedExportError("no complete verified export for this run")
 
 
 def read_latest(session_dir, output_dir=None, preview_limit=20, run_id=None,

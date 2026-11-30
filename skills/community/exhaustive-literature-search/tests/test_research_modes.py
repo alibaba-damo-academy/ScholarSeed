@@ -1,9 +1,11 @@
 """Offline tests of research presets, untimed work and explicit delivery."""
+from contextlib import redirect_stdout
 import io
 import json
 import math
 import os
 from pathlib import Path
+from types import SimpleNamespace
 import sys
 import tempfile
 import time
@@ -13,6 +15,7 @@ from urllib.error import HTTPError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import delivery
+import doctor
 import jev_pipeline
 import jev_scoring
 import paperhub
@@ -284,18 +287,17 @@ class ResearchModeTests(unittest.TestCase):
                     "papers": [{"title": "A fixture paper", "arxiv_id": "2601.00001",
                                 "abstract": "The paper matches the fixture."}]}
 
-        class FixtureOpener:
-            def open(self, request, timeout):
-                assert timeout == 15
-                assert request.full_url == DECISION_ENDPOINT
-                assert request.get_header("Authorization") == "Bearer account-fixture"
-                body = json.loads(request.data)
-                assert body["model"] == DECISION_MODEL
-                return fixture_jev_response(body, DECISION_MODEL)
+        def respond(request, timeout):
+            self.assertEqual(timeout, 15)
+            self.assertEqual(request.full_url, DECISION_ENDPOINT)
+            self.assertEqual(request.get_header("Authorization"), "Bearer account-fixture")
+            body = json.loads(request.data)
+            self.assertEqual(body["model"], DECISION_MODEL)
+            return fixture_jev_response(body, DECISION_MODEL)
 
         with (patch.dict(os.environ, PRODUCT_ENV, clear=True),
               patch.object(search_round.sources, "fetch", side_effect=fetch),
-              patch.object(jev_scoring, "build_opener", return_value=FixtureOpener())):
+              patch.object(jev_scoring, "build_opener", return_value=SimpleNamespace(open=respond))):
             result = jev_pipeline.run(session, {"queries": [{"source": "arxiv", "query": "fixture"}]})
         self.assertEqual(result["counts"]["relevant"], 1)
         self.assertEqual(result["stop_reason"], "plan_drained")
@@ -323,3 +325,182 @@ class ResearchModeTests(unittest.TestCase):
         self.assertTrue(receipt["delivered"])
         self.assertEqual(receipt["stop_reason"], "user_stop")
         self.assertEqual(delivery.finish(session)["frozen_revision"], receipt["frozen_revision"])
+
+    def test_late_receipt_cannot_publish_as_current_after_resume(self):
+        session = self.session("extreme")
+        stopped = state.stop_run(session, reason="user_stop")
+        pointer = Path(session) / "delivery.json"
+        previous_pointer = pointer.read_bytes()
+        run_id = state.read_state(session)["run_id"]
+        receipt = {"run_id": run_id, "phase": "finished", "segment_id": 1,
+                   "export_succeeded": True, "frozen_revision": stopped["frozen_revision"]}
+        atomic_write = state._atomic_json_write
+
+        def resume_at_history_write(path, value, *args, **kwargs):
+            if Path(path).name == "receipt-segment-1.json":
+                state.resume_state(session)
+            return atomic_write(path, value, *args, **kwargs)
+
+        with (patch.object(state, "_checkpoint"),
+              patch.object(state, "_atomic_json_write", side_effect=resume_at_history_write)):
+            delivery._write_receipt(session, receipt)
+        self.assertEqual(pointer.read_bytes(), previous_pointer)
+        self.assertEqual(state.read_state(session)["budget"]["segment_id"], 2)
+        late_failure = dict(receipt, export_succeeded=False)
+        self.assertEqual(delivery._write_receipt(session, late_failure), receipt)
+        history = delivery._read_json(Path(session) / "delivery/receipt-segment-1.json")
+        self.assertEqual(history, receipt)
+
+    def test_status_does_not_present_previous_receipt_or_heartbeat_as_current(self):
+        session = self.session("extreme")
+        receipt = delivery.finish(session, reason="user_stop")
+        self.assertTrue(receipt["delivered"])
+        with patch.object(state, "_checkpoint"):
+            state.resume_state(session)
+        self.assertEqual(delivery._read_json(Path(session) / "delivery.json")["segment_id"], 1)
+        state._atomic_json_write(Path(session) / "delivery/watcher.json", {
+            "segment_id": 1, "heartbeat_at_epoch": time.time()})
+        status = delivery.status(session)
+        self.assertEqual(status["segment_id"], 2)
+        self.assertIsNone(status["delivery"])
+        self.assertIsNone(status["latest"])
+        self.assertFalse(status["watcher_heartbeat_recent"])
+
+    def test_late_checkpoint_does_not_label_new_segment_export_as_old(self):
+        session = self.session("extreme")
+        history_path = Path(session) / "delivery/receipt-segment-1.json"
+        previous = history_path.read_bytes()
+        publish = delivery._publish_bounded
+
+        def publish_newer_first(path, snapshot, deadline):
+            state.stop_run(path, reason="user_stop")
+            state.resume_state(path)
+            publish(path, state.read_state(path), deadline)
+            exported = publish(path, snapshot, deadline)
+            self.assertEqual(exported["segment_id"], 2)
+            self.assertEqual(exported["publication_status"], "superseded")
+            return exported
+
+        with (patch.object(state, "_checkpoint"),
+              patch.object(delivery, "_publish_bounded", side_effect=publish_newer_first)):
+            self.assertIsNone(delivery.checkpoint(session, force=True))
+        self.assertEqual(history_path.read_bytes(), previous)
+        status = delivery.status(session)
+        self.assertEqual(status["segment_id"], 2)
+        self.assertIsNone(status["delivery"])
+        self.assertEqual(status["latest"]["segment_id"], 2)
+
+    def test_status_distinguishes_verified_recovery_from_finished_receipt(self):
+        session = self.session("extreme")
+        checkpoint = delivery.checkpoint(session, force=True)
+        finished = delivery.finish(session, reason="user_stop")
+        Path(finished["artifacts"]["report.md"]).write_text("Corrupted fixture", encoding="utf-8")
+        status = delivery.status(session)
+        self.assertEqual(status["delivery"]["exported_revision"], finished["exported_revision"])
+        self.assertEqual(status["latest"]["revision"], checkpoint["exported_revision"])
+        self.assertEqual(status["latest"]["artifacts"], checkpoint["artifacts"])
+        self.assertTrue(status["latest"]["recovered"])
+
+    def test_completion_requires_finished_receipt_with_measured_timing(self):
+        session = self.session("extreme")
+        checkpoint = delivery.checkpoint(session, force=True)
+        self.assertIsNone(checkpoint["delivery_deadline_epoch"])
+        with self.assertRaisesRegex(ValueError, "finished receipt"):
+            delivery.record_completion(session, checkpoint)
+        finished = delivery.finish(session, reason="user_stop")
+        incomplete = dict(finished, delivery_deadline_epoch=None)
+        with self.assertRaisesRegex(ValueError, "delivery_deadline_epoch"):
+            delivery.record_completion(session, incomplete)
+        with self.assertRaisesRegex(ValueError, "positive segment_id"):
+            delivery.record_completion(session, dict(finished, segment_id=None))
+        wrong_run = delivery.record_completion(session, dict(finished, run_id="another-run"))
+        self.assertFalse(wrong_run["receipt_persisted"])
+        self.assertEqual(delivery.status(session)["delivery"]["run_id"], finished["run_id"])
+        late = delivery.record_completion(session, finished, ended_at=finished["delivery_deadline_epoch"] + 1)
+        self.assertTrue(late["delivery_window_exceeded"])
+
+    def test_watch_recovers_transient_failures_then_refreshes_without_mtime_change(self):
+        session = self.session("extreme")
+        active = state.read_state(session)
+        stopped = dict(active, stop_reason="user_stop")
+        with (patch.object(delivery, "_control", side_effect=[PermissionError("busy"), active, active, stopped]),
+              patch.object(delivery, "_state_stamp", return_value=42),
+              patch.object(delivery, "_write_heartbeat", side_effect=[PermissionError("busy"), None]),
+              patch.object(delivery, "_record_error") as report,
+              patch.object(delivery, "checkpoint"),
+              patch.object(delivery, "finish", return_value={"delivered": True}) as finish,
+              patch.object(delivery.time, "sleep"),
+              patch.object(delivery, "WATCHER_HEARTBEAT_INTERVAL", 0)):
+            self.assertTrue(delivery.watch(session, 1, "watch-test")["delivered"])
+        finish.assert_called_once_with(session, reason="user_stop", segment_id=1)
+        self.assertEqual(report.call_count, 2)
+
+    def test_watch_persistent_read_failure_is_bounded(self):
+        session = self.session("extreme")
+        with (patch.object(delivery, "_control", side_effect=PermissionError("busy")) as control,
+              patch.object(delivery.time, "sleep"),
+              patch.object(delivery, "WATCHER_RETRY_LIMIT", 2)):
+            result = delivery.watch(session, 1, "watch-test")
+        self.assertEqual(result["phase"], "watch_failed")
+        self.assertFalse(result["supervised"])
+        self.assertEqual(control.call_count, 2)
+        self.assertEqual(delivery._read_json(Path(session) / "delivery/last-error.json")["operation"], "watch")
+
+    def test_start_rejects_stale_or_other_segment_heartbeat(self):
+        session = self.session("extreme")
+        directory = Path(session) / "delivery"
+        for segment, age in ((1, 60), (2, 0)):
+            with self.subTest(segment=segment, age=age):
+                state._atomic_json_write(directory / "watcher.json", {
+                    "segment_id": segment, "heartbeat_at_epoch": time.time() - age})
+                with state.file_lock(str(directory / ".watcher-1.lock")):
+                    self.assertFalse(delivery.start(session)["supervised"])
+
+    def test_old_watcher_cannot_overwrite_resumed_segment_heartbeat(self):
+        session = self.session("extreme")
+        publish = delivery._write_heartbeat
+
+        def resume_before_publish(directory, snapshot, nonce, now):
+            state.stop_run(session, reason="user_stop")
+            state.resume_state(session)
+            publish(directory, state.read_state(session), "new-watcher", now)
+            publish(directory, snapshot, nonce, now)
+
+        with patch.object(delivery, "_write_heartbeat", side_effect=resume_before_publish):
+            self.assertEqual(delivery.watch(session, 1, "old-watcher"), {"superseded_segment": True})
+        status = delivery.status(session)
+        self.assertEqual(status["watcher"]["nonce"], "new-watcher")
+        self.assertTrue(status["watcher_heartbeat_recent"])
+
+    def test_doctor_persists_the_same_sanitized_report_it_prints(self):
+        session = self.session("extreme")
+        output = io.StringIO()
+        report_path = Path(session) / "doctor-report.json"
+        fixture_token = "fixture-diagnostic-value"
+        with (patch.dict(os.environ, {DECISION_CREDENTIAL: fixture_token}),
+              patch.object(sys, "argv", ["doctor", "--live", "--source", "paperhub", "--output-dir", session]),
+              patch.object(doctor, "probe", return_value={"ok": True, "error_detail": fixture_token}),
+              redirect_stdout(output)):
+            self.assertEqual(doctor.main(), 0)
+        printed = json.loads(output.getvalue())
+        self.assertEqual(json.loads(report_path.read_text()), printed)
+        self.assertEqual(printed["probes"]["paperhub"]["error_detail"], "[REDACTED]")
+
+    def test_export_error_tails_redact_whole_diagnostic(self):
+        session = self.session("extreme")
+        fixture_token = "fixture-sensitive-looking-value"
+        with patch.dict(os.environ, {DECISION_CREDENTIAL: fixture_token}):
+            for runner, limit, error in (
+                (lambda: delivery._latest(session, state.read_state(session)["run_id"]), 1500, ValueError),
+                (lambda: delivery._publish_bounded(session, state.read_state(session), time.time() + 5), 2000, RuntimeError),
+            ):
+                with self.subTest(limit=limit):
+                    output = SimpleNamespace(returncode=1, stderr=fixture_token + "x" * (limit - 8))
+                    with patch.object(delivery.subprocess, "run", return_value=output):
+                        with self.assertRaises(error) as raised:
+                            runner()
+                    self.assertNotIn(fixture_token[-8:], str(raised.exception))
+
+
+if __name__ == "__main__":
+    unittest.main()

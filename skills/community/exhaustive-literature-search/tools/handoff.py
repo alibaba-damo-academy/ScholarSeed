@@ -81,11 +81,13 @@ def prepare(bundle, model, effort, *, mode="inline", bundle_path=None,
             path = Path(view_path).resolve(strict=True)
             if _encoded(json.loads(path.read_text(encoding="utf-8"))) != body:
                 raise ValueError("scoring view file differs from this assignment's deterministic view")
+            content = "deterministic scoring view"
         else:
             body = original  # Legacy file callers retain the full representation.
+            content = "complete assignment"
         permissions["read_paths"] = [str(path)]
         prompt = (preamble + "You are explicitly allowed to use the host's read-only file tool "
-                  "to read the complete assignment at this exact path: " + json.dumps(str(path)) +
+                  f"to read the {content} at this exact path: " + json.dumps(str(path)) +
                   ". Read it before scoring; if unavailable, return a handoff failure instead of guessing. "
                   "No other tool or file access is requested.\n"
                   f"Expected canonical input SHA256: {hashlib.sha256(body).hexdigest()}.\n")

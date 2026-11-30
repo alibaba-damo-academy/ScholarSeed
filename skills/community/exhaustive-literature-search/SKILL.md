@@ -2,7 +2,7 @@
 name: exhaustive-literature-search
 description: High-recall academic literature collection with evidence-based eligibility, 0–100 relevance ranking, durable results and optional marginal-yield stopping. Use for explicit exhaustive, comprehensive or systematic paper-search requests.
 description_zh: 针对明确要求穷尽、全面或系统检索的文献任务，按证据判断纳入资格，以 0–100 相关性分数排序，并保留检索与筛选记录。
-version: "2026.11.27+7"
+version: "2026.11.27+8"
 ---
 
 # Exhaustive literature search
@@ -43,9 +43,9 @@ Monitor counts, pending work and any remaining research time. Report first usabl
 
 Use `delivery.py finish` on an earlier stop, and `delivery.py status` to locate delivery. Initialization and candidate commits generate full checkpoints; a receive that commits judgments requests an immediate checkpoint, and the watcher also updates changed state periodically. Each successful generation contains `results.json`, `papers.csv`, `report.md`, `metadata.json` and a checksum manifest from one snapshot. An export failure preserves committed state and the previous complete generation; it is not a successful update. At the research deadline, the coordinator handles the frozen final export. If that fails, it returns a verified complete version from the same budget segment, with its time/revision and unfinished work. A zero-candidate report is valid when its actual stop or preparation failure is disclosed. Missing or unwritable artifacts are delivery failures, not success.
 
-Give the user `report.md` and `papers.csv` as the confirmed paper list. The exporter filters identifiable non-paper materials, such as search-strategy attachments and blank templates, and deduplicates offline. It uses the confirmed journal version when its only unresolved matches are corroborated suspected preprints. Unresolved identities, conflicting judgments and unusable citations otherwise stay outside the list and preview. Use `delivery.json` for paths, `counts.deliverable_confirmed`, timing and stop reason. Include up to 20 preview entries with scores, reasons and links. Link `results.json` for the full candidate audit, including excluded materials, suspected versions and pending work. Disclose a fallback's revision and whether its receipt has `curated_paper_list: true`; older audit-only exports need to be labeled as such.
+Give the user `report.md` and `papers.csv` as the confirmed paper list. The exporter filters identifiable non-paper materials, such as search-strategy attachments and blank templates, and deduplicates offline. It uses the confirmed journal version when its only unresolved matches are corroborated suspected preprints. Unresolved identities, conflicting judgments and unusable citations otherwise stay outside the list and preview. In `delivery.py status`, take paths, counts and preview from the verified `latest` generation, and the segment's timing and stop reason from `delivery`. If `latest` is missing, do not claim delivery. If its revision is older than `delivery.exported_revision`, disclose the verified recovery; if it is newer or there is no receipt, distinguish a verified snapshot from completed delivery. Include up to 20 preview entries with scores, reasons and links. Link `results.json` for the full candidate audit, including excluded materials, suspected versions and pending work. Disclose a fallback's revision and whether it has `curated_paper_list: true`; older audit-only exports need to be labeled as such.
 
-Use the `metadata.json` in the verified generation identified by `delivery.json`. It contains the same confirmed list with abstracts, bibliography and the original relevance scores.
+Use the `metadata.json` in that same verified generation. It contains the same confirmed list with abstracts, bibliography and the original relevance scores.
 
 - **Standalone conversation:** When the verified metadata is non-empty and within the product limits (1,000 papers and 8 MiB), publish once in the active conversation turn:
   `scholarseed-cli literature result --json '{"run":"SESSION_RELATIVE_EXPORT_DIR","checkpoint":"metadata","skill":"exhaustive-literature-search"}'`.
