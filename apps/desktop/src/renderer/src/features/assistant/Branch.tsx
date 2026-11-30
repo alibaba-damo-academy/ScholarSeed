@@ -73,14 +73,14 @@ export function ForkOriginDivider({
       data-testid="fork-origin-divider"
       data-source-session-id={origin.source_session_id}
       data-source-product-seq={origin.source_product_seq}
-      className="my-[var(--vds-space-4)] min-w-0"
+      className="my-[var(--space-4)] min-w-0"
     >
-      <div className="flex min-w-0 items-center gap-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[color:var(--vds-text-tertiary)]">
+      <div className="flex min-w-0 items-center gap-[var(--space-4)] text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[color:var(--text-tertiary)]">
         <div className="min-w-0 flex-1">
           <Divider />
         </div>
-        <div className="flex min-w-0 max-w-3/4 items-center gap-[var(--vds-space-2)]">
-          <GitBranch aria-hidden="true" className="size-[var(--vds-icon-8)] shrink-0" />
+        <div className="flex min-w-0 max-w-3/4 items-center gap-[var(--space-2)]">
+          <GitBranch aria-hidden="true" className="size-[var(--icon-8)] shrink-0" />
           <span className="shrink-0">{t('fork.label')}</span>
           <Button
             size="sm"
@@ -95,8 +95,8 @@ export function ForkOriginDivider({
               tooltipPortalled
               className={
                 origin.status === 'available' && !failed
-                  ? 'text-[color:var(--vds-brand-text-primary)]'
-                  : 'text-[color:var(--vds-text-tertiary)]'
+                  ? 'text-[color:var(--brand-text-primary)]'
+                  : 'text-[color:var(--text-tertiary)]'
               }
             >
               {title}
@@ -111,7 +111,7 @@ export function ForkOriginDivider({
         <p
           role="status"
           data-testid="fork-origin-reason"
-          className="m-0 text-center text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[color:var(--vds-text-tertiary)]"
+          className="m-0 text-center text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[color:var(--text-tertiary)]"
         >
           {reason}
         </p>

@@ -19,6 +19,78 @@ interface AccountRenderTestWindow extends Window {
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
+test(
+  'system appearance reports the applied theme and updates while the menu stays open',
+  { timeout: 60_000 },
+  async () => {
+    const server = await servers.create({
+      cacheKey: 'account',
+      configFile: false,
+      root: ROOT,
+      plugins: [react()],
+      server: { host: '127.0.0.1', port: 0 },
+    })
+    await server.listen()
+    const browser = await chromium.launch({ headless: true })
+    try {
+      const page = await browser.newPage()
+      await page.goto(
+        new URL('/components/business/account.render.fixture.html', server.resolvedUrls!.local[0])
+          .href
+      )
+      await page.evaluate(() => {
+        document.documentElement.dataset.theme = 'light'
+        ;(window as unknown as AccountRenderTestWindow).setAccountView((view) => ({
+          ...view,
+          theme: 'system',
+          availableActions: [...view.availableActions, 'account.appearance'],
+        }))
+      })
+      const appearance = page.getByTestId('account-menu-appearance')
+      await expect(appearance).toHaveText('外观系统（浅色）')
+      await page.evaluate(() => {
+        document.documentElement.dataset.theme = 'dark'
+      })
+      await expect(appearance).toHaveText('外观系统（深色）')
+      await page.evaluate(() =>
+        (window as unknown as AccountRenderTestWindow).setAccountView((view) => ({
+          ...view,
+          locale: 'en',
+        }))
+      )
+      await expect(appearance).toHaveText('AppearanceSystem (Dark)')
+      await page.evaluate(() => {
+        document.documentElement.dataset.theme = 'light'
+      })
+      await expect(appearance).toHaveText('AppearanceSystem (Light)')
+      await appearance.focus()
+      await page.keyboard.press('ArrowRight')
+      await expect(
+        page.getByRole('menuitemradio', { name: 'System', exact: true })
+      ).toHaveAttribute('aria-checked', 'true')
+      await page.keyboard.press('Escape')
+      for (const theme of ['light', 'dark'] as const) {
+        await page.evaluate(
+          (theme) =>
+            (window as unknown as AccountRenderTestWindow).setAccountView((view) => ({
+              ...view,
+              theme,
+            })),
+          theme
+        )
+        await expect(appearance).toHaveText(`Appearance${theme === 'light' ? 'Light' : 'Dark'}`)
+      }
+      assert.deepEqual(
+        await page.evaluate(() => (window as unknown as AccountRenderTestWindow).accountActions),
+        []
+      )
+    } finally {
+      await browser.close()
+      await server.close()
+    }
+  }
+)
+
 function isBusinessRequest(request: Pick<Request, 'resourceType' | 'url'>): boolean {
   const resourceType = request.resourceType()
   if (resourceType === 'xhr' || resourceType === 'fetch') return true

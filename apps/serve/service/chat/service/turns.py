@@ -74,6 +74,7 @@ from service.chat.constants import (
     USER_MESSAGE_ORIGIN_STEER,
     USER_MESSAGE_ORIGIN_TURN,
     FollowUpMode,
+    TurnSource,
 )
 from service.chat.persistence.catalog import (
     QUEUE_PURPOSE_AUTHORIZATION,
@@ -187,6 +188,11 @@ SESSION_MODEL_SWITCH_FAILED = "session_model_switch_failed"
 ASSISTANT_CONTEXT_UNAVAILABLE = "assistant_context_unavailable"
 ASSISTANT_CONTEXT_REVISION_INVALID = "assistant_context_revision_invalid"
 QUEUED_ASSISTANT_SNAPSHOT_ID = "assistant_snapshot_id"
+QUEUED_TURN_SOURCE = "queued_turn_source"
+SCHEDULED_EXECUTION_CONTEXT = (
+    "For this turn only, you are executing an existing scheduled task. Carry out its instructions now. "
+    "Do not offer to set up the same task again. Create or change a schedule only if the task explicitly asks."
+)
 ASSISTANT_CONTEXT_CLIENT_ID_REQUIRED = "assistant_context_client_id_required"
 ASSISTANT_CONTEXT_FINALIZE_FAILED = "assistant_context_finalize_failed"
 QUEUED_RECONCILE_APPLIED = "applied"
@@ -300,6 +306,8 @@ class TurnService:
         self._resource_resume_tasks: set[asyncio.Task[None]] = set()
         self._closed = False
         self._logger = logger
+        self._memory_prepare = None
+        self._memory_tasks: dict[str, set[asyncio.Task]] = {}
         self._prepare = prepare
         self._context_source = context_source
         self._deliveries = deliveries
@@ -314,9 +322,37 @@ class TurnService:
         if self.recovery is not None:
             self.recovery.bind_completion(self._complete_recovered_context)
         self._titles: SessionTitles | None = None
+        self._memory_sync: Callable[[str, str], None] | None = None
+
+    def bind_memory_sync(self, callback: Callable[[str, str], None]) -> None:
+        self._memory_sync = callback
+
+    def _synchronize_memory(self, live: LiveSession) -> None:
+        if self._memory_sync is not None:
+            try:
+                self._memory_sync(live.id, live.user_id)
+            except Exception:
+                self._logger.exception("memory_sync_failed session_id=%s", live.id)
 
     def bind_titles(self, titles: SessionTitles) -> None:
         self._titles = titles
+
+    def bind_memory_prepare(self, prepare) -> None:
+        self._memory_prepare = prepare
+
+    async def cancel_memory_preparation(self, session_id: str) -> bool:
+        live = self._sessions.get(session_id)
+        if live is None:
+            return False
+        async with live.lifecycle_lock:
+            tasks = tuple(self._memory_tasks.get(session_id, ()))
+            if not tasks:
+                return False
+            live.interrupt_generation += 1
+            for task in tasks:
+                task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        return True
 
     def bind_context_source(self, source: AssistantTurnContextSource) -> None:
         """在应用组合阶段绑定唯一的产品上下文来源。"""
@@ -330,6 +366,8 @@ class TurnService:
         for (active, _turn_id), callback in self._resource_resume_callbacks.items():
             active.remove_done_callback(callback)
         self._resource_resume_callbacks.clear()
+        for session_id in tuple(self._memory_tasks):
+            await self.cancel_memory_preparation(session_id)
         if self._titles is not None:
             await self._titles.aclose()
         if self.recovery is not None:
@@ -446,7 +484,12 @@ class TurnService:
         expected_model_id: str = "",
         prepared_activity: bool = False,
         display_text: str | None = None,
+        source: TurnSource = TurnSource.CHAT,
     ) -> tuple[dict[str, Any], int]:
+        if QUEUED_TURN_SOURCE in body:
+            return {"ok": False, "error": TURN_INPUT_INVALID}, HTTP_BAD_REQUEST
+        if source is not TurnSource.CHAT:
+            body = {**body, QUEUED_TURN_SOURCE: source.value}
         if purpose not in {QUEUE_PURPOSE_TURN, QUEUE_PURPOSE_AUTHORIZATION}:
             raise ValueError("unsupported turn purpose")
         try:
@@ -520,9 +563,43 @@ class TurnService:
                         "error": safe_error,
                         "preparation_error": True,
                     }, HTTP_CONFLICT
+            memory_generation = None
+            if (
+                self._memory_prepare is not None
+                and purpose == QUEUE_PURPOSE_TURN
+                and CONTINUE_TURN_ID not in body
+                and RECOVERY_SOURCE not in body
+                and live.catalog.queued_message(
+                    live.id, str(body.get("client_user_message_id") or "")
+                )
+                is None
+            ):
+                memory_generation = live.interrupt_generation
+                prepare_memory = self._memory_prepare
+                memory_task = self._activities.spawn(
+                    ActivityDomain.MODEL,
+                    lambda: prepare_memory(live.id, body, live.user_id, live.model_id),
+                )
+                preparations = self._memory_tasks.setdefault(live.id, set())
+                preparations.add(memory_task)
+                try:
+                    await memory_task
+                except asyncio.CancelledError:
+                    current_task = asyncio.current_task()
+                    if current_task is not None and current_task.cancelling():
+                        raise
+                    return {"ok": False, "error": TURN_INTERRUPTING}, HTTP_CONFLICT
+                except Exception:
+                    self._logger.error("memory_prepare_failed", exc_info=True)
+                finally:
+                    preparations.discard(memory_task)
+                    if not preparations:
+                        self._memory_tasks.pop(live.id, None)
             task: asyncio.Task[TurnResult] | None = None
             steer_message_id = ""
             async with live.lifecycle_lock:
+                if memory_generation is not None and live.interrupt_generation != memory_generation:
+                    return {"ok": False, "error": TURN_INTERRUPTING}, HTTP_CONFLICT
                 record = live.catalog.get(live.id)
                 if record is not None and record.archived:
                     return {"ok": False, "error": SESSION_ARCHIVED_ERROR}, HTTP_CONFLICT
@@ -2432,6 +2509,8 @@ class TurnService:
                     )
                 references.append(reference)
             items.append(InputItem(kind=kind, text=text, path=path, name=name))
+        if items and body.get(QUEUED_TURN_SOURCE) == TurnSource.SCHEDULED_EXECUTION:
+            items.insert(0, InputItem(InputKind.TEXT, text=SCHEDULED_EXECUTION_CONTEXT))
         supplied_client_id = str(body.get("client_user_message_id") or "").strip()
         if body.get("assistant_context_revision") is not None and not supplied_client_id:
             raise ValueError(ASSISTANT_CONTEXT_CLIENT_ID_REQUIRED)
@@ -2522,6 +2601,7 @@ class TurnService:
                 return await self._execute_turn(live, turn_input)
             finally:
                 if live.turn_activity is activity:
+                    live.close_cli_context()
                     live.turn_activity = None
 
     async def _execute_turn(
@@ -2871,6 +2951,7 @@ class TurnService:
                 self.resume_pending_settlement(live)
             await live.release_product_turn(turn_input.client_user_message_id)
             if should_drain:
+                self._synchronize_memory(live)
                 asyncio.create_task(self._drain_next(live))
 
     async def _settle_pending_turn(
@@ -2961,7 +3042,7 @@ class TurnService:
                     )
                     last_activity = current_activity
                 if activity.execution_tree_idle and not has_pending_hil:
-                    if await live.settle_product_turn(pending.event):
+                    if await live.settle_product_turn(pending.event, execution_tree_idle=True):
                         return pending
             if activity_complete or has_pending_hil:
                 activity_deadline = proof_deadline = None
@@ -3185,6 +3266,7 @@ class TurnService:
             live.current_task = None
             await live.release_product_turn(pending.client_turn_id)
             if should_drain:
+                self._synchronize_memory(live)
                 asyncio.create_task(self._drain_next(live))
 
     @staticmethod

@@ -42,7 +42,7 @@ export function Library({ tabId }: { tabId?: string }): React.JSX.Element {
       const style = getComputedStyle(toolbarViewport)
       const width = toolbarViewport.clientWidth
       setCompactNavigation(
-        width < parseFloat(style.getPropertyValue('--vds-library-toolbar-tabs-min-width'))
+        width < parseFloat(style.getPropertyValue('--library-toolbar-tabs-min-width'))
       )
     }
     const observer = new ResizeObserver(measure)
@@ -79,7 +79,7 @@ export function Library({ tabId }: { tabId?: string }): React.JSX.Element {
       <span
         aria-hidden="true"
         data-testid="project-library-explorer-divider"
-        className="h-[var(--vds-space-4)] w-[var(--vds-border-width-1)] bg-[var(--vds-divider-default)]"
+        className="h-[var(--space-4)] w-[var(--border-width-1)] bg-[var(--divider-default)]"
       />
       <LibraryAction
         data-testid="project-library-explorer"
@@ -96,28 +96,22 @@ export function Library({ tabId }: { tabId?: string }): React.JSX.Element {
     <Tabs
       value={category}
       onValueChange={selectCategory}
-      className="!flex h-full min-h-0 flex-col !gap-0"
+      className="!flex h-full min-h-0 flex-col !gap-0 bg-[var(--bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--bg-page)]"
       data-testid="project-library-content"
     >
       <div
         ref={setToolbarViewport}
         data-testid="project-library-toolbar-actions"
-        className="flex min-h-[var(--vds-library-toolbar-height)] w-full min-w-0 shrink-0 items-center gap-[var(--vds-space-1)] border-b border-[var(--vds-divider-default)] bg-transparent px-[var(--vds-library-toolbar-padding-inline)] py-[var(--vds-space-2)]"
+        className="flex min-h-[var(--library-toolbar-height)] w-full min-w-0 shrink-0 items-center gap-[var(--space-1)] border-b border-[var(--divider-default)] bg-transparent px-[var(--library-toolbar-padding-inline)] py-[var(--space-2)]"
       >
-        <div className="flex min-w-0 flex-1 items-center gap-[var(--vds-space-1)]">
+        <div className="flex min-w-0 flex-1 items-center gap-[var(--space-1)]">
           <div data-ob={PROJECT_GUIDE_ANCHORS.categories} className="flex shrink-0 items-center">
             {compactNavigation && (
               <Select value={category} onValueChange={selectCategory} size="md">
                 <SelectTrigger
+                  variant="toolbar"
                   aria-label={t('fileCategory')}
-                  title={t(
-                    category === 'materials'
-                      ? 'materials'
-                      : category === 'literature'
-                        ? 'papers'
-                        : 'outputs'
-                  )}
-                  className="!h-[var(--vds-control-height-md)] !min-h-0 !min-w-0 !w-auto max-w-[var(--vds-library-toolbar-category-width)] !gap-[var(--vds-space-1)] ![padding:0_var(--vds-space-2)]"
+                  className="!h-[var(--control-height-md)] !min-h-0 !min-w-0 !w-auto max-w-[var(--library-toolbar-category-width)] !gap-[var(--space-1)] ![padding:0_var(--space-2)]"
                 >
                   <SelectValue />
                 </SelectTrigger>

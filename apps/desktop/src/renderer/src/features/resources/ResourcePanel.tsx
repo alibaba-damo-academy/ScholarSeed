@@ -65,9 +65,9 @@ const RESOURCE_TREE_INDENT_STEP = 20
 const RESOURCE_TREE_SEARCH_VISIBLE = false
 
 const RESOURCE_TREE_ROW_CLASS =
-  "relative group/tree-row flex items-center gap-[var(--vds-space-1)] h-[var(--vds-control-height-standard)] min-w-0 mb-[var(--vds-space-1)] pr-[var(--vds-resource-tree-row-padding-right)] rounded-[var(--vds-radius-4)] [font-family:'PingFang_SC','Microsoft_YaHei',sans-serif] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-secondary)] cursor-pointer [transition:var(--vds-resource-tree-row-transition)] [&>svg]:flex-[0_0_auto] [&>svg]:h-[var(--vds-icon-8)] [&>svg]:w-[var(--vds-icon-8)] [&>svg]:[stroke-width:1.8] hover:bg-[var(--vds-bg-gray-hover)] hover:text-[var(--vds-text-primary)] [&.is-selected]:bg-[var(--vds-bg-gray-hover)] [&.is-selected]:text-[var(--vds-brand-text-primary)] [&.is-selected]:font-[var(--vds-fw-medium)] [&.is-selected_.vds-tree-name]:text-[var(--vds-brand-text-primary)] [&.is-selected_.vds-tree-name]:font-[var(--vds-fw-medium)] [&.is-selected_.vds-tree-count]:text-[var(--vds-brand-text-primary)] [&.is-selected_.vds-tree-count]:font-[var(--vds-fw-medium)] [&.is-linked_.vds-tree-icon]:text-[var(--vds-brand-bg-default)] [&.is-linked_.vds-tree-name]:underline [&.is-linked_.vds-tree-name]:decoration-dotted [&.is-linked_.vds-tree-name]:decoration-[var(--vds-text-tertiary)] [&.is-linked_.vds-tree-name]:underline-offset-[3px] hover:[&_.vds-tree-count]:opacity-0 focus-within:[&_.vds-tree-count]:opacity-0 has-[[aria-pressed=true]]:[&_.vds-tree-count]:opacity-0"
+  "relative group/tree-row flex items-center gap-[var(--space-1)] h-[var(--control-height-standard)] min-w-0 mb-[var(--space-1)] pr-[var(--resource-tree-row-padding-right)] rounded-[var(--radius-4)] [font-family:'PingFang_SC','Microsoft_YaHei',sans-serif] text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] leading-[var(--lh-body-lv2)] text-[var(--text-secondary)] cursor-pointer [transition:var(--resource-tree-row-transition)] [&>svg]:flex-[0_0_auto] [&>svg]:h-[var(--icon-8)] [&>svg]:w-[var(--icon-8)] [&>svg]:[stroke-width:1.8] hover:bg-[var(--bg-gray-hover)] hover:text-[var(--text-primary)] [&.is-selected]:bg-[var(--bg-gray-hover)] [&.is-selected]:text-[var(--brand-text-primary)] [&.is-selected]:font-[var(--fw-medium)] [&.is-selected_.vds-tree-name]:text-[var(--brand-text-primary)] [&.is-selected_.vds-tree-name]:font-[var(--fw-medium)] [&.is-selected_.vds-tree-count]:text-[var(--brand-text-primary)] [&.is-selected_.vds-tree-count]:font-[var(--fw-medium)] [&.is-linked_.vds-tree-icon]:text-[var(--brand-bg-default)] [&.is-linked_.vds-tree-name]:underline [&.is-linked_.vds-tree-name]:decoration-dotted [&.is-linked_.vds-tree-name]:decoration-[var(--text-tertiary)] [&.is-linked_.vds-tree-name]:underline-offset-[3px] hover:[&_.vds-tree-count]:opacity-0 focus-within:[&_.vds-tree-count]:opacity-0 has-[[aria-pressed=true]]:[&_.vds-tree-count]:opacity-0"
 const RESOURCE_TREE_EMPTY_CLASS =
-  'py-[calc(var(--vds-space-3)+var(--vds-space-half))] px-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-resource-tree-empty-line-height)] text-[var(--vds-text-tertiary)]'
+  'py-[calc(var(--space-3)+var(--space-half))] px-[var(--space-1)] text-[length:var(--font-body-lv1)] leading-[var(--resource-tree-empty-line-height)] text-[var(--text-tertiary)]'
 
 const RESOURCE_MATCH_LABEL: Record<
   ResourceSearchHit['matched'],
@@ -107,11 +107,11 @@ export function NameEditor({
     if (error) ref.current?.focus()
   }, [error])
   return (
-    <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-[var(--vds-space-1)] [&>.vds-field]:min-w-0">
+    <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-[var(--space-1)] [&>.vds-field]:min-w-0">
       <Input
         ref={ref}
         unstyled
-        className="vds-tree-input min-w-0 flex-1 p-[var(--vds-resource-tree-input-padding)] border border-[var(--vds-brand-bg-default)] rounded-[var(--vds-resource-tree-input-radius)] bg-[var(--vds-bg-white-default)] text-[length:var(--vds-resource-tree-input-font-size)] text-[var(--vds-text-primary)] focus:outline-none"
+        className="vds-tree-input min-w-0 flex-1 p-[var(--resource-tree-input-padding)] border border-[var(--brand-bg-default)] rounded-[var(--resource-tree-input-radius)] bg-[var(--bg-white-default)] text-[length:var(--resource-tree-input-font-size)] text-[var(--text-primary)] focus:outline-none"
         data-testid="resource-name-input"
         disabled={submitting}
         error={error ? t(error) : undefined}
@@ -139,7 +139,7 @@ export function NameEditor({
       {suffix ? (
         <span
           aria-hidden="true"
-          className="self-start leading-[24px] text-[var(--vds-text-secondary)]"
+          className="self-start leading-[24px] text-[var(--text-secondary)]"
           data-testid="resource-name-suffix"
         >
           {suffix}
@@ -192,7 +192,7 @@ function TreeRow({
   return (
     <>
       <div
-        className={`${RESOURCE_TREE_ROW_CLASS} ${node.kind === 'file' ? '!pr-[calc(var(--vds-control-height-sm)+var(--vds-space-1)*2)]' : typeof node.count === 'number' ? '' : '!pr-[var(--vds-space-1)]'} ${node.kind === 'dir' ? 'hover:!pr-[calc(var(--vds-control-height-sm)*2+var(--vds-space-1)*2.5)] focus-within:!pr-[calc(var(--vds-control-height-sm)*2+var(--vds-space-1)*2.5)] has-[[aria-pressed=true]]:!pr-[calc(var(--vds-control-height-sm)*2+var(--vds-space-1)*2.5)]' : ''}${selected ? ' is-selected' : ''}${linked ? ' is-linked' : ''}${dragSource === node.path ? ' opacity-50' : ''}${dropTarget === node.path && node.kind === 'dir' ? ' !bg-[var(--vds-accent-light-bg-default)] ring-2 ring-inset ring-[var(--vds-accent-light-border)]' : ''}${renaming && resource.nameDraft?.error ? ' !h-auto min-h-[26px] items-start py-1' : ''}`}
+        className={`${RESOURCE_TREE_ROW_CLASS} ${node.kind === 'file' ? '!pr-[calc(var(--control-height-sm)+var(--space-1)*2)]' : typeof node.count === 'number' ? '' : '!pr-[var(--space-1)]'} ${node.kind === 'dir' ? 'hover:!pr-[calc(var(--control-height-sm)*2+var(--space-1)*2.5)] focus-within:!pr-[calc(var(--control-height-sm)*2+var(--space-1)*2.5)] has-[[aria-pressed=true]]:!pr-[calc(var(--control-height-sm)*2+var(--space-1)*2.5)]' : ''}${selected ? ' is-selected' : ''}${linked ? ' is-linked' : ''}${dragSource === node.path ? ' opacity-50' : ''}${dropTarget === node.path && node.kind === 'dir' ? ' !bg-[var(--accent-light-bg-default)] ring-2 ring-inset ring-[var(--accent-light-border)]' : ''}${renaming && resource.nameDraft?.error ? ' !h-auto min-h-[26px] items-start py-1' : ''}`}
         style={{
           paddingLeft: RESOURCE_TREE_BASE_INDENT + depth * RESOURCE_TREE_INDENT_STEP,
         }}
@@ -264,20 +264,19 @@ function TreeRow({
         {node.kind === 'dir' ? (
           <Icon name={expanded ? 'chevron-down' : 'chevron-right'} size={12} />
         ) : (
-          <span className="vds-tree-spacer h-[var(--vds-icon-8)] w-[var(--vds-icon-8)] flex-[0_0_var(--vds-icon-8)]" />
+          <span className="vds-tree-spacer h-[var(--icon-8)] w-[var(--icon-8)] flex-[0_0_var(--icon-8)]" />
         )}
         {node.kind === 'dir' && node.gitRepository ? (
           <span
-            className="vds-tree-icon inline-flex h-[var(--vds-icon-8)] w-[var(--vds-icon-8)] flex-[0_0_var(--vds-icon-8)] items-center justify-center text-[var(--vds-text-tertiary)] [&>svg]:h-[var(--vds-icon-8)] [&>svg]:w-[var(--vds-icon-8)] [&>svg]:flex-[0_0_auto] [&>svg]:[stroke-width:1.8]"
+            className="vds-tree-icon inline-flex h-[var(--icon-8)] w-[var(--icon-8)] flex-[0_0_var(--icon-8)] items-center justify-center text-[var(--text-tertiary)] [&>svg]:h-[var(--icon-8)] [&>svg]:w-[var(--icon-8)] [&>svg]:flex-[0_0_auto] [&>svg]:[stroke-width:1.8]"
             data-testid={`tree-icon-${node.path}`}
             data-icon="folder-git"
-            title={t('panel.gitRepository')}
           >
             <FolderGit2 />
           </span>
         ) : node.kind === 'dir' && !linkRoot ? (
           <span
-            className="vds-tree-icon inline-flex h-[var(--vds-icon-8)] w-[var(--vds-icon-8)] flex-[0_0_var(--vds-icon-8)] items-center justify-center text-[var(--vds-text-tertiary)] [&>svg]:h-[var(--vds-icon-8)] [&>svg]:w-[var(--vds-icon-8)] [&>svg]:flex-[0_0_auto] [&>svg]:[stroke-width:1.8]"
+            className="vds-tree-icon inline-flex h-[var(--icon-8)] w-[var(--icon-8)] flex-[0_0_var(--icon-8)] items-center justify-center text-[var(--text-tertiary)] [&>svg]:h-[var(--icon-8)] [&>svg]:w-[var(--icon-8)] [&>svg]:flex-[0_0_auto] [&>svg]:[stroke-width:1.8]"
             data-testid={`tree-icon-${node.path}`}
             data-icon={expanded ? 'folder-open' : 'folder'}
           >
@@ -285,7 +284,7 @@ function TreeRow({
           </span>
         ) : linkRoot ? (
           <span
-            className="vds-tree-icon inline-flex h-[var(--vds-icon-8)] w-[var(--vds-icon-8)] flex-[0_0_var(--vds-icon-8)] items-center justify-center text-[var(--vds-text-tertiary)] [&>svg]:h-[var(--vds-icon-8)] [&>svg]:w-[var(--vds-icon-8)] [&>svg]:flex-[0_0_auto] [&>svg]:[stroke-width:1.8]"
+            className="vds-tree-icon inline-flex h-[var(--icon-8)] w-[var(--icon-8)] flex-[0_0_var(--icon-8)] items-center justify-center text-[var(--text-tertiary)] [&>svg]:h-[var(--icon-8)] [&>svg]:w-[var(--icon-8)] [&>svg]:flex-[0_0_auto] [&>svg]:[stroke-width:1.8]"
             data-testid={`tree-icon-${node.path}`}
             data-icon="link"
           >
@@ -293,7 +292,7 @@ function TreeRow({
           </span>
         ) : (
           <span
-            className="vds-tree-icon inline-flex h-[var(--vds-icon-8)] w-[var(--vds-icon-8)] flex-[0_0_var(--vds-icon-8)] items-center justify-center text-[var(--vds-text-tertiary)] [&>svg]:h-[var(--vds-icon-8)] [&>svg]:w-[var(--vds-icon-8)] [&>svg]:flex-[0_0_auto] [&>svg]:[stroke-width:1.8]"
+            className="vds-tree-icon inline-flex h-[var(--icon-8)] w-[var(--icon-8)] flex-[0_0_var(--icon-8)] items-center justify-center text-[var(--text-tertiary)] [&>svg]:h-[var(--icon-8)] [&>svg]:w-[var(--icon-8)] [&>svg]:flex-[0_0_auto] [&>svg]:[stroke-width:1.8]"
             data-testid={`tree-icon-${node.path}`}
             data-icon="file"
           >
@@ -311,10 +310,7 @@ function TreeRow({
             onCancel={act.cancelResourceNameDraft}
           />
         ) : (
-          <span
-            className="vds-tree-name min-w-0 flex-1 overflow-hidden whitespace-nowrap text-ellipsis text-[var(--vds-text-tertiary)]"
-            title={linked ? t('panel.linkedName', { name: node.name }) : node.name}
-          >
+          <span className="vds-tree-name min-w-0 flex-1 overflow-hidden whitespace-nowrap text-ellipsis text-[var(--text-tertiary)]">
             {node.name}
           </span>
         )}
@@ -323,7 +319,6 @@ function TreeRow({
             className="shrink-0"
             size="sm"
             tone="neutral"
-            title={t('panel.gitRepository')}
             data-testid={`tree-git-${node.path}`}
           >
             {t('panel.gitLabel')}
@@ -331,7 +326,7 @@ function TreeRow({
         )}
         {!renaming && node.gitRepository && linkRoot && <Icon name="link" size={16} />}
         {!renaming && typeof node.count === 'number' && (
-          <span className="vds-tree-count absolute right-[var(--vds-resource-tree-count-right)] min-w-[var(--vds-resource-tree-count-min-width)] shrink-0 text-right text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-tertiary)] transition-opacity duration-[var(--vds-duration-fast)]">
+          <span className="vds-tree-count absolute right-[var(--resource-tree-count-right)] min-w-[var(--resource-tree-count-min-width)] shrink-0 text-right text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-tertiary)] transition-opacity duration-[var(--duration-fast)]">
             {node.count}
           </span>
         )}
@@ -341,12 +336,12 @@ function TreeRow({
             <DropdownMenuTrigger asChild>
               <IconButton
                 aria-pressed={createOpen}
-                className="vds-tree-create absolute top-1/2 right-[var(--vds-resource-tree-create-right)] -translate-y-1/2 opacity-0 transition-opacity duration-[var(--vds-duration-fast)] group-hover/tree-row:opacity-[var(--vds-opacity-full)] group-focus-within/tree-row:opacity-[var(--vds-opacity-full)] aria-pressed:opacity-[var(--vds-opacity-full)]"
+                className="vds-tree-create absolute top-1/2 right-[var(--resource-tree-create-right)] -translate-y-1/2 opacity-0 transition-opacity duration-[var(--duration-fast)] group-hover/tree-row:opacity-[var(--opacity-full)] group-focus-within/tree-row:opacity-[var(--opacity-full)] aria-pressed:opacity-[var(--opacity-full)]"
                 data-testid={`tree-create-${node.path}`}
                 icon={
                   <IconFont
                     type="icon-line-operation-add"
-                    className="inline-flex shrink-0 items-center justify-center size-[var(--vds-icon-7)] !text-[length:var(--vds-icon-7)] !leading-none"
+                    className="inline-flex shrink-0 items-center justify-center size-[var(--icon-7)] !text-[length:var(--icon-7)] !leading-none"
                   />
                 }
                 label={t('panel.createIn', { name: node.name })}
@@ -359,7 +354,7 @@ function TreeRow({
             </DropdownMenuTrigger>
             <DropdownMenuContent
               aria-label={t('panel.createIn', { name: node.name })}
-              className="w-[var(--vds-resource-panel-menu-width)]"
+              className="w-[var(--resource-panel-menu-width)]"
               onClick={(event) => event.stopPropagation()}
               onDoubleClick={(event) => event.stopPropagation()}
             >
@@ -401,7 +396,7 @@ function TreeRow({
         )}
         <IconButton
           aria-pressed={menuOpen}
-          className={`vds-tree-more absolute top-1/2 -translate-y-1/2 right-[var(--vds-resource-tree-more-right)] opacity-0 transition-opacity duration-[var(--vds-duration-fast)] group-hover/tree-row:opacity-[var(--vds-opacity-full)] group-focus-within/tree-row:opacity-[var(--vds-opacity-full)] group-has-[[aria-pressed=true]]/tree-row:opacity-[var(--vds-opacity-full)] aria-pressed:opacity-[var(--vds-opacity-full)] ${node.kind === 'file' ? '!right-[var(--vds-space-1)]' : '!right-[calc(var(--vds-space-1)+var(--vds-control-height-sm)+var(--vds-space-1)/2)]'}`}
+          className={`vds-tree-more absolute top-1/2 -translate-y-1/2 right-[var(--resource-tree-more-right)] opacity-0 transition-opacity duration-[var(--duration-fast)] group-hover/tree-row:opacity-[var(--opacity-full)] group-focus-within/tree-row:opacity-[var(--opacity-full)] group-has-[[aria-pressed=true]]/tree-row:opacity-[var(--opacity-full)] aria-pressed:opacity-[var(--opacity-full)] ${node.kind === 'file' ? '!right-[var(--space-1)]' : '!right-[calc(var(--space-1)+var(--control-height-sm)+var(--space-1)/2)]'}`}
           data-testid={`tree-more-${node.path}`}
           icon={<EllipsisVertical />}
           label={t('panel.more', { name: node.name })}
@@ -477,7 +472,7 @@ function LoadMoreRow({
   const { t } = useTranslation('resources')
   return (
     <div
-      className={`${RESOURCE_TREE_ROW_CLASS} is-load-more [&.is-load-more_.vds-tree-name]:text-[var(--vds-text-tertiary)] [&.is-load-more_.vds-tree-name]:text-[length:var(--vds-resource-tree-load-more-font-size)] [&.is-load-more_.vds-tree-name]:leading-none [&.is-load-more_.vds-tree-name]:tracking-[var(--vds-resource-tree-load-more-letter-spacing)] hover:[&.is-load-more_.vds-tree-name]:text-[var(--vds-text-primary)]`}
+      className={`${RESOURCE_TREE_ROW_CLASS} is-load-more [&.is-load-more_.vds-tree-name]:text-[var(--text-tertiary)] [&.is-load-more_.vds-tree-name]:text-[length:var(--resource-tree-load-more-font-size)] [&.is-load-more_.vds-tree-name]:leading-none [&.is-load-more_.vds-tree-name]:tracking-[var(--resource-tree-load-more-letter-spacing)] hover:[&.is-load-more_.vds-tree-name]:text-[var(--text-primary)]`}
       style={{
         paddingLeft: RESOURCE_TREE_BASE_INDENT + depth * RESOURCE_TREE_INDENT_STEP,
       }}
@@ -490,11 +485,11 @@ function LoadMoreRow({
         if (event.key === 'Enter' || event.key === ' ') onClick()
       }}
     >
-      <span className="vds-tree-spacer h-[var(--vds-icon-8)] w-[var(--vds-icon-8)] flex-[0_0_var(--vds-icon-8)]" />
-      <span className="vds-tree-name min-w-0 flex-1 overflow-hidden whitespace-nowrap text-ellipsis text-[var(--vds-text-tertiary)]">
+      <span className="vds-tree-spacer h-[var(--icon-8)] w-[var(--icon-8)] flex-[0_0_var(--icon-8)]" />
+      <span className="vds-tree-name min-w-0 flex-1 overflow-hidden whitespace-nowrap text-ellipsis text-[var(--text-tertiary)]">
         …
       </span>
-      <span className="vds-tree-count absolute right-[var(--vds-resource-tree-count-right)] min-w-[var(--vds-resource-tree-count-min-width)] shrink-0 text-right text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-tertiary)] transition-opacity duration-[var(--vds-duration-fast)]">
+      <span className="vds-tree-count absolute right-[var(--resource-tree-count-right)] min-w-[var(--resource-tree-count-min-width)] shrink-0 text-right text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-tertiary)] transition-opacity duration-[var(--duration-fast)]">
         {pending}
       </span>
     </div>
@@ -635,23 +630,23 @@ export function ResourcePanel(): React.JSX.Element {
           {hits.map((hit) => (
             <div
               key={`${hit.path}:${hit.matched}`}
-              className="cursor-pointer border-b border-[var(--vds-border-default)] p-[var(--vds-resource-search-hit-padding)] hover:bg-[var(--vds-bg-gray-light-default)]"
+              className="cursor-pointer border-b border-[var(--divider-default)] p-[var(--resource-search-hit-padding)] hover:bg-[var(--bg-gray-light-default)]"
               data-testid={`hit-${hit.path}`}
               onClick={() => {
                 if (hit.reveal) act.revealResourceFile(hit.path, hit.reveal)
                 else act.openResourceFile(hit.path)
               }}
             >
-              <div className="flex items-center gap-[var(--vds-resource-search-hit-heading-gap)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-primary)]">
+              <div className="flex items-center gap-[var(--resource-search-hit-heading-gap)] text-[length:var(--font-body-lv1)] text-[var(--text-primary)]">
                 <Icon name="doc" size={12} />
                 <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">
                   {hit.name}
                 </span>
-                <span className="shrink-0 rounded-full bg-[var(--vds-brand-light-bg-default)] p-[var(--vds-resource-search-hit-kind-padding)] text-[length:var(--vds-resource-search-hit-kind-font-size)] text-[var(--vds-brand-text-primary)]">
+                <span className="shrink-0 rounded-full bg-[var(--brand-light-bg-default)] p-[var(--resource-search-hit-kind-padding)] text-[length:var(--resource-search-hit-kind-font-size)] text-[var(--brand-text-primary)]">
                   {t(RESOURCE_MATCH_LABEL[hit.matched])}
                 </span>
               </div>
-              <div className="mt-[var(--vds-resource-search-hit-sub-margin-top)] overflow-hidden text-ellipsis whitespace-nowrap text-[length:var(--vds-resource-search-hit-sub-font-size)] leading-[var(--vds-resource-search-hit-sub-line-height)] text-[var(--vds-text-tertiary)]">
+              <div className="mt-[var(--resource-search-hit-sub-margin-top)] overflow-hidden text-ellipsis whitespace-nowrap text-[length:var(--resource-search-hit-sub-font-size)] leading-[var(--resource-search-hit-sub-line-height)] text-[var(--text-tertiary)]">
                 {hit.snippet || hit.path}
               </div>
             </div>
@@ -682,7 +677,7 @@ export function ResourcePanel(): React.JSX.Element {
             className="mb-3 h-[88px] w-[120px] object-contain"
             src={emptyImage}
           />
-          <p className="m-0 text-[12px] font-normal leading-[18px] text-[var(--vds-text-secondary)]">
+          <p className="m-0 text-[12px] font-normal leading-[18px] text-[var(--text-secondary)]">
             {t('panel.empty')}
           </p>
           <Button
@@ -734,7 +729,7 @@ export function ResourcePanel(): React.JSX.Element {
       data-ob="resources"
     >
       <div className="vds-panel-head">
-        <h2 className="m-0 px-1 font-['Source_Han_Serif_CN','Noto_Serif_SC','Noto_Serif_CJK_SC','Songti_SC',serif] text-[16px] font-semibold leading-[24px] tracking-normal text-[color-mix(in_srgb,var(--vds-text-8)_59%,var(--vds-text-9))] dark:text-[var(--vds-text-primary)]">
+        <h2 className="m-0 px-1 font-['Source_Han_Serif_CN','Noto_Serif_SC','Noto_Serif_CJK_SC','Songti_SC',serif] text-[16px] font-[var(--fw-medium)] leading-[24px] tracking-normal text-[color-mix(in_srgb,var(--text-8)_59%,var(--text-9))] dark:text-[var(--text-primary)]">
           {t('panel.title')}
         </h2>
       </div>
@@ -749,12 +744,12 @@ export function ResourcePanel(): React.JSX.Element {
           <Button
             data-ob="resource-discovery-toggle"
             unstyled
-            className="!min-h-0 !rounded-none !border-0 !bg-transparent !p-0 flex h-5 w-full items-center justify-between px-1 text-left font-['PingFang_SC'] text-[14px] font-normal leading-5 tracking-normal !text-[var(--vds-text-10)] shadow-none transition-colors hover:!bg-transparent hover:!text-[var(--vds-text-10)] focus-visible:outline-none focus-visible:shadow-[var(--vds-focus-ring)]"
+            className="!min-h-0 !rounded-none !border-0 !bg-transparent !p-0 flex h-5 w-full items-center justify-between px-1 text-left font-['PingFang_SC'] text-[14px] font-normal leading-5 tracking-normal !text-[var(--text-10)] shadow-none transition-colors hover:!bg-transparent hover:!text-[var(--text-10)] focus-visible:outline-none focus-visible:shadow-[var(--focus-ring)]"
           >
             <span className="flex shrink-0 items-center gap-2">
               <span
                 aria-hidden="true"
-                className="inline-grid size-4 shrink-0 place-items-center text-[var(--vds-text-tertiary)] transition-transform duration-150 data-[state=closed]:-rotate-90"
+                className="inline-grid size-4 shrink-0 place-items-center text-[var(--text-tertiary)] transition-transform duration-150 data-[state=closed]:-rotate-90"
                 data-state={discoveryOpen ? 'open' : 'closed'}
               >
                 <Icon name="chevron-down" size={16} />
@@ -763,12 +758,12 @@ export function ResourcePanel(): React.JSX.Element {
             </span>
           </Button>
         </CollapsibleTrigger>
-        <CollapsibleContent className="border-0 bg-transparent p-0 text-[var(--vds-text-secondary)] shadow-none">
+        <CollapsibleContent className="border-0 bg-transparent p-0 text-[var(--text-secondary)] shadow-none">
           {/* 资料库只提供全网搜索；学术检索属于文献库。 */}
-          <div className="flex h-[76px] max-h-[280px] self-stretch items-start gap-2 rounded-[12px] border border-solid border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-3 shadow-none">
+          <div className="flex h-[76px] max-h-[280px] self-stretch items-start gap-2 rounded-[12px] border border-solid border-[var(--border-default)] bg-[var(--bg-white-default)] p-3 shadow-none">
             <Textarea
               unstyled
-              className="min-h-0 flex-1 resize-none border-0 bg-transparent p-0 font-['PingFang_SC'] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)] outline-none placeholder:font-['PingFang_SC'] placeholder:text-[length:var(--vds-font-body-lv2)] placeholder:font-[var(--vds-fw-regular)] placeholder:text-[var(--vds-text-5)]"
+              className="min-h-0 flex-1 resize-none border-0 bg-transparent p-0 font-['PingFang_SC'] text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] leading-[var(--lh-body-lv2)] text-[var(--text-primary)] outline-none placeholder:font-['PingFang_SC'] placeholder:text-[length:var(--font-body-lv2)] placeholder:font-[var(--fw-regular)] placeholder:text-[var(--text-5)]"
               placeholder={t('panel.searchWeb')}
               rows={2}
               value={resource.searchText}
@@ -800,7 +795,7 @@ export function ResourcePanel(): React.JSX.Element {
       </Collapsible>
 
       {RESOURCE_TREE_SEARCH_VISIBLE ? (
-        <div className="vds-tree-search flex items-center gap-[var(--vds-resource-tree-search-gap)] mx-[var(--vds-space-3)] mt-0 mb-[var(--vds-space-2)] p-[var(--vds-resource-tree-search-padding)] border border-[var(--vds-border-default)] rounded-[var(--vds-radius-4)] bg-[var(--vds-bg-white-default)] text-[var(--vds-text-secondary)] [&_input]:min-w-0 [&_input]:flex-1 [&_input]:border-0 [&_input]:bg-transparent [&_input]:text-[length:var(--vds-font-body-lv1)] [&_input]:text-[var(--vds-text-primary)] [&_input]:outline-none">
+        <div className="vds-tree-search flex items-center gap-[var(--resource-tree-search-gap)] mx-[var(--space-3)] mt-0 mb-[var(--space-2)] p-[var(--resource-tree-search-padding)] border border-[var(--border-default)] rounded-[var(--radius-4)] bg-[var(--bg-white-default)] text-[var(--text-secondary)] [&_input]:min-w-0 [&_input]:flex-1 [&_input]:border-0 [&_input]:bg-transparent [&_input]:text-[length:var(--font-body-lv1)] [&_input]:text-[var(--text-primary)] [&_input]:outline-none">
           <Icon name="search" size={12} />
           <Input
             unstyled
@@ -832,21 +827,20 @@ export function ResourcePanel(): React.JSX.Element {
         />
       )}
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="vds-tree-head mb-[var(--vds-space-3)] flex min-h-[var(--vds-resource-tree-header-min-height)] items-center justify-between px-[var(--vds-resource-tree-header-padding-inline)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
-          <span className="flex items-center gap-2 font-['PingFang_SC'] text-[14px] font-normal leading-5 tracking-normal text-[var(--vds-text-10)]">
-            <FolderTree className="text-[var(--vds-text-tertiary)]" size={16} strokeWidth={1.8} />
+        <div className="vds-tree-head mb-[var(--space-3)] flex min-h-[var(--resource-tree-header-min-height)] items-center justify-between px-[var(--resource-tree-header-padding-inline)] text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-primary)]">
+          <span className="flex items-center gap-2 font-['PingFang_SC'] text-[14px] font-normal leading-5 tracking-normal text-[var(--text-10)]">
+            <FolderTree className="text-[var(--text-tertiary)]" size={16} strokeWidth={1.8} />
             {searching
               ? t('panel.results', {
                   count: (resource.searchHits ?? []).length,
                 })
               : t('panel.tree')}
           </span>
-          <div className="vds-tree-actions flex items-center gap-[var(--vds-space-half)]">
+          <div className="vds-tree-actions flex items-center gap-[var(--space-half)]">
             <IconButton
               variant="ghostIcon"
               size="sm"
               label={uiText('refresh')}
-              title={uiText('refresh')}
               data-testid="resource-refresh"
               aria-busy={treeBusy}
               disabled={treeBusy}
@@ -857,7 +851,6 @@ export function ResourcePanel(): React.JSX.Element {
               variant="ghostIcon"
               size="sm"
               label={t('panel.collapseAll')}
-              title={t('panel.collapseAll')}
               data-testid="resource-collapse-all"
               // 没有展开的目录时点了也没反应，禁用比无声无息更诚实。
               disabled={!hasExpandedDirs}
@@ -870,20 +863,19 @@ export function ResourcePanel(): React.JSX.Element {
                   variant="ghostIcon"
                   size="sm"
                   label={t('panel.create')}
-                  title={t('panel.create')}
                   aria-pressed={resourceActionsOpen}
                   data-testid="resource-add"
                   icon={
                     <IconFont
                       type="icon-line-operation-add"
-                      className="inline-flex shrink-0 items-center justify-center size-[var(--vds-icon-7)] !text-[length:var(--vds-icon-7)] !leading-none"
+                      className="inline-flex shrink-0 items-center justify-center size-[var(--icon-7)] !text-[length:var(--icon-7)] !leading-none"
                     />
                   }
                 />
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 aria-label={t('panel.actions')}
-                className="w-[var(--vds-resource-panel-menu-width)]"
+                className="w-[var(--resource-panel-menu-width)]"
               >
                 <DropdownMenuItem
                   data-testid="resource-import"
@@ -926,13 +918,13 @@ export function ResourcePanel(): React.JSX.Element {
         {resource.treeRefreshFailed && (
           <Alert
             tone="error"
-            className="mx-2 mb-[var(--vds-space-2)]"
+            className="mx-2 mb-[var(--space-2)]"
             description={t('panel.loadFailed')}
             data-testid="resource-tree-refresh-failed"
           />
         )}
         <div
-          className={`vds-tree min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[var(--vds-space-3)]${dropTarget === RESOURCE_ROOT_DIRECTORY ? " relative after:pointer-events-none after:absolute after:inset-0 after:z-[var(--vds-z-content)] after:rounded-[var(--vds-radius-4)] after:ring-2 after:ring-inset after:ring-[var(--vds-accent-light-border)] after:content-['']" : ''}`}
+          className={`vds-tree min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[var(--space-3)]${dropTarget === RESOURCE_ROOT_DIRECTORY ? " relative after:pointer-events-none after:absolute after:inset-0 after:z-[var(--z-content)] after:rounded-[var(--radius-4)] after:ring-2 after:ring-inset after:ring-[var(--accent-light-border)] after:content-['']" : ''}`}
           data-drop-active={dropTarget === RESOURCE_ROOT_DIRECTORY ? 'true' : 'false'}
           data-testid="resource-tree-root"
           aria-busy={treeBusy}

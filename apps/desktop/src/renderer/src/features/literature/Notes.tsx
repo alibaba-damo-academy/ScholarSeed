@@ -38,14 +38,15 @@ import { literatureNoteSummary } from './synopsis'
 import { useNoteGeneration } from './generation'
 
 const NOTE_CARD_CLASS =
-  'flex min-w-0 items-start rounded-[var(--vds-radius-3)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)]'
-const NOTE_CARD_TITLE_CLASS = 'w-full font-[var(--vds-fw-semibold)]'
+  'flex min-w-0 items-start rounded-[var(--radius-3)] border border-[var(--border-default)] bg-[var(--bg-white-default)]'
+const NOTE_CARD_TITLE_CLASS = 'w-full font-[var(--fw-medium)]'
 const NOTE_CARD_SUMMARY_CLASS =
-  'mt-[var(--vds-space-1)] line-clamp-2 whitespace-normal [overflow-wrap:anywhere] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]'
-const NOTE_CARD_TRAILING_CLASS = 'mt-[var(--vds-space-2)] mr-[var(--vds-space-2)] shrink-0'
+  'mt-[var(--space-1)] line-clamp-2 whitespace-normal [overflow-wrap:anywhere] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] font-[var(--fw-regular)] text-[var(--text-tertiary)]'
+const NOTE_CARD_TRAILING_CLASS = 'mt-[var(--space-2)] mr-[var(--space-2)] shrink-0'
 
 interface LiteratureNotesProps {
   itemId: string
+  projectId?: string
   notes: LiteratureNote[]
   onReload: () => Promise<void>
   reader?: DocumentPanelPresentation
@@ -60,11 +61,17 @@ interface LiteratureNotesProps {
 }
 
 export function LiteratureNotes(props: LiteratureNotesProps): React.JSX.Element {
-  return <LiteratureNotesContent key={props.itemId} {...props} />
+  return (
+    <LiteratureNotesContent
+      key={JSON.stringify([props.itemId, props.projectId ?? ''])}
+      {...props}
+    />
+  )
 }
 
 function LiteratureNotesContent({
   itemId,
+  projectId = '',
   notes,
   onReload,
   startNew = 0,
@@ -91,6 +98,7 @@ function LiteratureNotesContent({
 
   const {
     draft,
+    editorRevision,
     selectedId,
     isNew,
     status,
@@ -105,6 +113,7 @@ function LiteratureNotesContent({
     removingId,
   } = useNoteAutoSave({
     itemId,
+    projectId,
     notes,
   })
   const closeRef = useRef(close)
@@ -165,7 +174,7 @@ function LiteratureNotesContent({
         <IconButton
           data-testid="reader-notes-export"
           label={t('readerNotes.export')}
-          icon={<ArrowUpFromLine className="size-[var(--vds-icon-8)]" />}
+          icon={<ArrowUpFromLine className="size-[var(--icon-8)]" />}
           size="sm"
           variant="ghostIcon"
           disabled={!draft || Boolean(removingId)}
@@ -221,13 +230,13 @@ function LiteratureNotesContent({
               </Button>
             </DialogTrigger>
             <DialogPortal>
-              <DialogContent className="!flex max-h-[calc(100dvh-var(--vds-space-8))] !flex-col !overflow-hidden">
+              <DialogContent className="!flex max-h-[calc(100dvh-var(--space-8))] !flex-col !overflow-hidden">
                 <DialogHeader>
                   <DialogTitle>{t('generation.diagnostics')}</DialogTitle>
                 </DialogHeader>
                 <ScrollArea
-                  className="min-h-0 max-h-[var(--vds-dialog-list-max-height)] flex-1"
-                  viewportClassName="pr-[var(--vds-space-2)]"
+                  className="min-h-0 max-h-[var(--dialog-list-max-height)] flex-1"
+                  viewportClassName="pr-[var(--space-2)]"
                 >
                   <div className="whitespace-pre-wrap [overflow-wrap:anywhere]">
                     {generation.diagnostic}
@@ -245,12 +254,12 @@ function LiteratureNotesContent({
     <section
       data-testid="note-generation-preview"
       data-preview-revision={generation.preview.revision}
-      className="min-w-0 rounded-[var(--vds-radius-3)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-3)]"
+      className="min-w-0 rounded-[var(--radius-3)] border border-[var(--border-default)] bg-[var(--bg-white-default)] p-[var(--space-3)]"
       aria-label={t('generation.preview')}
     >
       <div
         role="status"
-        className="mb-[var(--vds-space-3)] flex items-center gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]"
+        className="mb-[var(--space-3)] flex items-center gap-[var(--space-2)] text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]"
       >
         {generation.pending ? <Spinner size="sm" aria-hidden="true" /> : null}
         <span>
@@ -279,18 +288,22 @@ function LiteratureNotesContent({
 
   if (draft) {
     return (
-      <div className="flex h-full min-h-0 flex-col gap-[var(--vds-space-2)] p-[var(--vds-space-3)]">
+      <div className="flex h-full min-h-0 flex-col gap-[var(--space-2)] p-[var(--space-3)]">
         {headerExport}
         {generationError}
-        <NoteSources itemId={itemId} text={draft.text} provenance={selected?.provenance}>
+        <NoteSources
+          key={`${itemId}:${editorRevision}`}
+          itemId={itemId}
+          text={draft.text}
+          provenance={selected?.provenance}
+        >
           {(sources) => (
             <NoteEditor
-              key={selectedId ?? 'new'}
               initialMode={generation.note?.id === selectedId ? 'preview' : 'edit'}
               sources={sources}
               navigation={
                 <Button
-                  className={reader ? '!px-0' : '!px-0 !text-[var(--vds-brand-text-primary)]'}
+                  className={reader ? '!px-0' : '!px-0 !text-[var(--brand-text-primary)]'}
                   size="sm"
                   variant="ghost"
                   icon={<ArrowLeft size={14} />}
@@ -306,7 +319,7 @@ function LiteratureNotesContent({
                   {selected && !isNew ? <NoteIndex note={selected} /> : null}
                   {!reader && !isNew && selected ? (
                     <IconButton
-                      className="hover:!text-[var(--vds-error-text-primary)]"
+                      className="hover:!text-[var(--error-text-primary)]"
                       icon={<Trash size={14} />}
                       label={t('notes.deleteNamed', {
                         title: noteTitle(selected, selectedIndex),
@@ -331,10 +344,10 @@ function LiteratureNotesContent({
           )}
         </NoteSources>
         {reader ? (
-          <div className="flex shrink-0 items-stretch gap-[var(--vds-space-2)] border-t border-[var(--vds-border-default)] pt-[var(--vds-space-2)]">
+          <div className="flex shrink-0 items-stretch gap-[var(--space-2)] border-t border-[var(--divider-default)] pt-[var(--space-2)]">
             {reader.annotationAction?.()}
             <Button
-              className="min-h-[var(--vds-control-height-sm)] min-w-0 flex-1 !whitespace-normal"
+              className="min-h-[var(--control-height-sm)] min-w-0 flex-1 !whitespace-normal"
               size="content"
               variant="primary"
               disabled={status !== 'dirty' || (isNew && !draft.title.trim() && !draft.text.trim())}
@@ -353,12 +366,12 @@ function LiteratureNotesContent({
   return (
     <div className="flex h-full min-h-0 flex-col">
       {headerExport}
-      <div className="flex min-h-0 flex-1 flex-col gap-[var(--vds-space-3)] p-[var(--vds-space-3)]">
+      <div className="flex min-h-0 flex-1 flex-col gap-[var(--space-3)] p-[var(--space-3)]">
         {generationError}
         {!reader || sortedNotes.length || generation.pending || preview ? (
-          <div className="flex shrink-0 items-center justify-between gap-[var(--vds-space-2)]">
+          <div className="flex shrink-0 items-center justify-between gap-[var(--space-2)]">
             {!reader || sortedNotes.length ? (
-              <span className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
+              <span className="text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]">
                 {t('notes.count', { count: sortedNotes.length })}
               </span>
             ) : (
@@ -383,14 +396,14 @@ function LiteratureNotesContent({
           <div
             role="status"
             data-testid="note-generation-pending"
-            className="flex flex-1 flex-col items-center justify-center gap-[var(--vds-space-3)] text-center font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]"
+            className="flex flex-1 flex-col items-center justify-center gap-[var(--space-3)] text-center font-[var(--fw-regular)] text-[var(--text-tertiary)]"
           >
             <Spinner size="sm" aria-hidden="true" />
             <p>{t('generation.pending', { count: generation.count })}</p>
           </div>
         ) : sortedNotes.length || generation.pending || preview ? (
           <ScrollArea className="min-h-0 flex-1" viewportClassName="h-full">
-            <div className="flex flex-col gap-[var(--vds-space-2)]">
+            <div className="flex flex-col gap-[var(--space-2)]">
               {preview}
               {generation.pending && !preview ? (
                 <div
@@ -398,7 +411,7 @@ function LiteratureNotesContent({
                   className={NOTE_CARD_CLASS}
                   data-testid="note-generation-pending"
                 >
-                  <div className="min-w-0 flex-1 border border-transparent p-[var(--vds-space-3)] text-left [font-family:var(--vds-font-main)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
+                  <div className="min-w-0 flex-1 border border-transparent p-[var(--space-3)] text-left [font-family:var(--font-main)] text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-primary)]">
                     <EllipsisText tooltipPortalled wrapperClassName={NOTE_CARD_TITLE_CLASS}>
                       {t('generation.pendingTitle')}
                     </EllipsisText>
@@ -407,7 +420,7 @@ function LiteratureNotesContent({
                     </span>
                   </div>
                   <span
-                    className={`${NOTE_CARD_TRAILING_CLASS} grid size-[var(--vds-control-height-sm)] place-items-center`}
+                    className={`${NOTE_CARD_TRAILING_CLASS} grid size-[var(--control-height-sm)] place-items-center`}
                   >
                     <Spinner size="sm" aria-hidden="true" />
                   </span>
@@ -416,10 +429,10 @@ function LiteratureNotesContent({
               {sortedNotes.map((note, index) => (
                 <div
                   key={note.id}
-                  className={`group/note-row ${NOTE_CARD_CLASS} hover:bg-[var(--vds-surface-hover)] focus-within:bg-[var(--vds-surface-hover)]`}
+                  className={`group/note-row ${NOTE_CARD_CLASS} hover:bg-[var(--surface-hover)] focus-within:bg-[var(--surface-hover)]`}
                 >
                   <Button
-                    className="h-auto min-w-0 flex-1 items-start justify-start gap-[var(--vds-space-2)] !bg-transparent !px-[var(--vds-space-3)] !py-[var(--vds-space-3)] !text-[length:var(--vds-font-body-lv2)] hover:!bg-transparent"
+                    className="h-auto min-w-0 flex-1 items-start justify-start gap-[var(--space-2)] !bg-transparent !px-[var(--space-3)] !py-[var(--space-3)] !text-[length:var(--font-body-lv2)] hover:!bg-transparent"
                     variant="ghost"
                     onClick={() => requestOpen(note)}
                   >
@@ -433,7 +446,7 @@ function LiteratureNotesContent({
                     </span>
                   </Button>
                   <IconButton
-                    className="mt-[var(--vds-space-2)] shrink-0"
+                    className="mt-[var(--space-2)] shrink-0"
                     icon={<Download size={14} />}
                     label={t('notes.exportNamed', { title: noteTitle(note, index) })}
                     size="sm"
@@ -441,7 +454,7 @@ function LiteratureNotesContent({
                     onClick={() => exportListed(note, index)}
                   />
                   <IconButton
-                    className={`${NOTE_CARD_TRAILING_CLASS} hover:!text-[var(--vds-error-text-primary)]`}
+                    className={`${NOTE_CARD_TRAILING_CLASS} hover:!text-[var(--error-text-primary)]`}
                     icon={<Trash size={14} />}
                     label={t('notes.deleteNamed', {
                       title: noteTitle(note, index),

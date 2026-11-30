@@ -10,7 +10,7 @@ from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from scholarseed_runtime.contract import CapabilitySet, RuntimeBinding, RuntimePermissionMode
 from service.assistant.persistence.citations import CitationStore
@@ -281,14 +281,42 @@ class ForkTests(unittest.TestCase):
         self.assertEqual((grandchild / "outputs" / "报告.md").read_text(encoding="utf-8"), "branch")
 
     def test_sequential_non_project_forks_keep_independent_outputs(self) -> None:
+        self.check_sequential_forks(project=None)
+
+    def test_legacy_forks_attach_to_literature_and_keep_source_files(self) -> None:
+        project = self.root / "renamed-literature"
+        project.mkdir()
+        marker = project / "existing.txt"
+        marker.write_text("keep", encoding="utf-8")
+        self.service.bind_builtin_projects(AsyncMock(return_value=project), lambda _: project)
+        self.service._runtime.recover_publications = Mock()
+        self.service._workspaces = SimpleNamespace(
+            is_project=lambda path: path == project, allows=lambda **_: True
+        )
+        self.service.bind_session_directory(lambda scope, child: scope / "sessions" / child)
+        self.check_sequential_forks(project=project)
+        self.assertEqual(marker.read_text(encoding="utf-8"), "keep")
+
+    def check_sequential_forks(self, project: Path | None) -> None:
         source_id = "fork-source"
         source = self.root / source_id
         outputs = source / SESSION_OUTPUT_DIRNAME
         outputs.mkdir(parents=True)
         source_report = outputs / "report.md"
         source_report.write_text("original", encoding="utf-8")
+        attachment = source / SESSION_ATTACHMENT_DIRNAME / "paper.pdf"
+        attachment.parent.mkdir()
+        attachment.write_bytes(b"original attachment")
         self.register(source_id, source, output_root=outputs)
-        self.append("done", PRODUCT_EVENT_USER_MESSAGE, {"text": "question"}, source_id=source_id)
+        self.append(
+            "done",
+            PRODUCT_EVENT_USER_MESSAGE,
+            {
+                "text": "question",
+                "refs": [{"type": "file", "id": "paper", "path": str(attachment)}],
+            },
+            source_id=source_id,
+        )
         self.append(
             "done", PRODUCT_EVENT_TURN_COMPLETED, {"status": "completed"}, source_id=source_id
         )
@@ -342,7 +370,19 @@ class ForkTests(unittest.TestCase):
                 )
                 child = self.catalog.get(child_id)
                 self.assertEqual(child.title, f"{source_id}({number})")
-                report = Path(child.output_root) / source_report.name
+                expected_project = str(project) if project else None
+                self.assertEqual(child.project_path, expected_project)
+                if project:
+                    self.assertEqual(Path(child.runtime_workdir), project / "sessions" / child_id)
+                report = Path(child.runtime_workdir) / source_report.relative_to(source)
+                child_attachment = AttachmentService(self.catalog, self.events).source_path(
+                    child_id, "paper"
+                )
+                self.assertEqual(
+                    Path(child_attachment),
+                    Path(child.runtime_workdir) / attachment.relative_to(source),
+                )
+                self.assertEqual(Path(child_attachment).read_bytes(), b"original attachment")
                 self.assertEqual(report.read_text(encoding="utf-8"), "original")
                 report.write_text(content, encoding="utf-8")
                 reports.append(report)
@@ -352,6 +392,14 @@ class ForkTests(unittest.TestCase):
         self.assertEqual(reports[1].read_text(encoding="utf-8"), "second branch")
         self.assertEqual(source_report.read_text(encoding="utf-8"), "original")
         self.assertEqual(self.events.portable_history(source_id), source_history)
+        parent = self.catalog.get(source_id)
+        self.assertEqual(parent.project_path, str(project) if project else None)
+        self.assertEqual(parent.runtime_workdir, str(source))
+        self.assertEqual(parent.output_root, str(outputs))
+        self.assertEqual(
+            AttachmentService(self.catalog, self.events).source_path(source_id, "paper"),
+            str(attachment),
+        )
 
     def test_workspace_copy_rejects_links_and_removes_partial_target(self) -> None:
         source = self.root / "workspace"
@@ -448,6 +496,25 @@ class ForkTests(unittest.TestCase):
         create.assert_not_called()
         with self.assertRaises(ValueError):
             asyncio.run(self.service._copy_fork_workspace(self.origin(), self.root / "child"))
+
+    def test_message_edit_native_fork_requires_an_idle_source(self) -> None:
+        self.shared_source()
+        self.append("done", PRODUCT_EVENT_TURN_COMPLETED, {"status": "completed"})
+        request = {
+            "fork_session_id": "source",
+            "fork_turn_id": "done",
+            "require_native_fork": True,
+        }
+        with patch.object(self.service, "_create", new_callable=AsyncMock) as create:
+            create.return_value = ({"session_id": "child"}, 200)
+            self.assertEqual(self.open(request)[1], 409)
+            create.assert_not_called()
+            self.service._sessions["source"].running = False
+            self.assertEqual(self.open(request)[1], 200)
+            origin = create.call_args.kwargs["fork_origin"]
+            self.service._sessions["source"].running = True
+            with self.assertRaises(ValueError):
+                asyncio.run(self.service._copy_fork_workspace(origin, self.root))
 
     def test_running_shared_source_rejects_incomplete_and_non_native_origins(self) -> None:
         self.shared_source()
@@ -628,6 +695,7 @@ class ForkTests(unittest.TestCase):
             id="child",
             _events=ProductEventStore(self.catalog.database),
             writable_roots=(self.root, self.root / "source", other),
+            cli_context=None,
             local_socket=None,
             network_domains=(),
         )
@@ -864,6 +932,39 @@ class ForkTests(unittest.TestCase):
                     self.open({"fork_session_id": "source", "fork_turn_id": "done"})[0]["error"],
                     SESSION_FORK_SOURCE_CHANGED,
                 )
+            self.assertEqual(create.call_count, 1)
+
+    def test_native_only_fork_requires_an_anchor_and_uses_native_history(self) -> None:
+        terminal = self.append("done", PRODUCT_EVENT_TURN_COMPLETED, {"status": "completed"})
+        portable = self.register("portable")
+        self.events.inherit_history("source", portable, terminal.product_seq)
+        with patch.object(self.service, "_create", new_callable=AsyncMock) as create:
+            create.return_value = ({"session_id": "child"}, 200)
+            self.assertEqual(
+                self.open({"fork_session_id": "source", "require_native_fork": True})[0]["error"],
+                SESSION_FORK_INVALID,
+            )
+            self.assertEqual(
+                self.open(
+                    {
+                        "fork_session_id": "source",
+                        "fork_turn_id": "done",
+                        "require_native_fork": True,
+                    }
+                )[1],
+                200,
+            )
+            self.assertTrue(create.call_args.kwargs["fork_origin"].native_fork)
+            self.assertEqual(
+                self.open(
+                    {
+                        "fork_session_id": "portable",
+                        "fork_turn_id": "done",
+                        "require_native_fork": True,
+                    }
+                )[1],
+                409,
+            )
             self.assertEqual(create.call_count, 1)
 
     def test_child_fork_keeps_actual_source_and_shared_display_parent(self) -> None:

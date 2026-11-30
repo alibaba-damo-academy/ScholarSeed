@@ -101,7 +101,7 @@ export function PlotFrame({
   return (
     <div
       data-testid="conversation-plot"
-      className="grid w-full min-w-0 max-w-[var(--vds-layout-reading-width)] gap-[var(--vds-space-2)]"
+      className="grid w-full min-w-0 max-w-[var(--layout-reading-width)] gap-[var(--space-2)]"
     >
       <Tabs
         value={showData ? 'data' : 'figure'}
@@ -113,17 +113,13 @@ export function PlotFrame({
         }}
         className={
           framed
-            ? 'group/conversation-card !block min-w-0 overflow-hidden rounded-[var(--vds-radius-6)] border border-solid border-[var(--vds-border-default)] bg-[var(--vds-chart-surface)]'
-            : 'group/conversation-card !block min-w-0 bg-[var(--vds-chart-surface)]'
+            ? 'group/conversation-card !block min-w-0 overflow-hidden rounded-[var(--radius-6)] border border-solid border-[var(--divider-default)] bg-[var(--chart-surface)]'
+            : 'group/conversation-card !block min-w-0 bg-[var(--chart-surface)]'
         }
       >
         <div data-testid="plot-header" className={CARD_HEADER}>
           {title && framed ? (
-            <span
-              ref={heading}
-              title={title}
-              className="min-w-0 truncate font-[var(--vds-fw-regular)]"
-            >
+            <span ref={heading} className="min-w-0 truncate font-[var(--fw-regular)]">
               {title}
             </span>
           ) : null}
@@ -176,14 +172,14 @@ export function PlotFrame({
         {exportMessage ? (
           <p
             role={exportFailed ? 'alert' : 'status'}
-            className="m-0 px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]"
+            className="m-0 px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]"
           >
             {exportMessage}
           </p>
         ) : null}
         <TabsContent
           value="data"
-          className="min-w-0 text-[length:var(--vds-chart-font-size)] font-[var(--vds-chart-font-weight)] text-[var(--vds-chart-text)] [&_:is(th,td,button,p,span)]:!text-[length:var(--vds-chart-font-size)] [&_:is(th,td,button,p,span)]:!font-[var(--vds-chart-font-weight)] [&_:is(th,td,button,p,span)]:!text-[var(--vds-chart-text)]"
+          className="min-w-0 text-[length:var(--chart-font-size)] font-[var(--chart-font-weight)] text-[var(--chart-text)] [&_:is(th,td,button,p,span)]:!text-[length:var(--chart-font-size)] [&_:is(th,td,button,p,span)]:!font-[var(--chart-font-weight)] [&_:is(th,td,button,p,span)]:!text-[var(--chart-text)]"
         >
           <DataTable
             framed={false}
@@ -196,13 +192,13 @@ export function PlotFrame({
             onCopy={onCopy}
           />
         </TabsContent>
-        <TabsContent ref={figure} value="figure" className="min-w-0 p-[var(--vds-space-3)]">
+        <TabsContent ref={figure} value="figure" className="min-w-0 p-[var(--space-3)]">
           {children}
         </TabsContent>
         {notes ? (
           <p
             data-testid="plot-notes"
-            className="m-0 whitespace-pre-wrap border-t border-solid border-[var(--vds-border-default)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-chart-font-size)] font-[var(--vds-chart-font-weight)] text-[var(--vds-chart-text)]"
+            className="m-0 whitespace-pre-wrap border-t border-solid border-[var(--divider-default)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--chart-font-size)] font-[var(--chart-font-weight)] text-[var(--chart-text)]"
           >
             {notes}
           </p>
@@ -211,14 +207,14 @@ export function PlotFrame({
       {onSelectionChange ? (
         <p
           role="status"
-          className="m-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]"
+          className="m-0 text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)]"
         >
           {t('plot.selected', { count: selected.length })}
         </p>
       ) : null}
       {summary}
       {sources?.length ? (
-        <div className="whitespace-pre-wrap break-words text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
+        <div className="whitespace-pre-wrap break-words text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)]">
           {t('plot.sources')}: {sources.join('\n')}
         </div>
       ) : null}

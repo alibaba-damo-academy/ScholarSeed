@@ -103,7 +103,7 @@ export function DataTable({
   }, [pageSize, table])
   return (
     <section
-      className="grid min-w-0 gap-[var(--vds-space-2)] [&>*]:my-0"
+      className="grid min-w-0 gap-[var(--space-2)] [&>*]:my-0"
       aria-label={t('dataTable.title')}
     >
       {filterable && (
@@ -156,7 +156,7 @@ export function DataTable({
                 data-selected={row.getIsSelected()}
                 className={
                   onSelectionChange && rowSelectionMode === 'row'
-                    ? 'cursor-pointer data-[selected=true]:bg-[var(--vds-brand-bg-light)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--vds-focus-brand)]'
+                    ? 'cursor-pointer data-[selected=true]:bg-[var(--brand-bg-light)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--focus-brand)]'
                     : undefined
                 }
                 aria-selected={
@@ -200,7 +200,7 @@ export function DataTable({
       </Tabulation>
       {!table.getFilteredRowModel().rows.length ? <p>{t('dataTable.empty')}</p> : null}
       {paginate && (!hideSinglePage || table.getPageCount() > 1) && (
-        <div className="flex flex-wrap items-center gap-[var(--vds-space-2)]">
+        <div className="flex flex-wrap items-center gap-[var(--space-2)]">
           <Button
             size="sm"
             variant="ghost"

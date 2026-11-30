@@ -164,7 +164,7 @@ export function Preview({ bytes, title, revision, tabId }: Props): React.JSX.Ele
   }, [onSelection, format, publishText])
   return (
     <div
-      className="flex h-full min-h-0 flex-1 flex-col bg-[var(--vds-bg-app)]"
+      className="flex h-full min-h-0 flex-1 flex-col bg-[var(--bg-gray-default)]"
       data-testid="office-preview"
       data-office-format={format}
       data-office-title={title}
@@ -172,14 +172,14 @@ export function Preview({ bytes, title, revision, tabId }: Props): React.JSX.Ele
     >
       {loading && (
         <div
-          className="p-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-secondary)]"
+          className="p-[var(--space-4)] text-[length:var(--font-body-lv2)] text-[var(--text-secondary)]"
           role="status"
         >
           {t('officePreview.loading')}
         </div>
       )}
       {failed && (
-        <div className="p-[var(--vds-space-4)]">
+        <div className="p-[var(--space-4)]">
           <Alert tone="warning" title={t('officePreview.failed')} />
           <Button onClick={() => setAttempt((value) => value + 1)}>
             {t('officePreview.retry')}
@@ -203,7 +203,7 @@ export function Preview({ bytes, title, revision, tabId }: Props): React.JSX.Ele
           ref={root}
           tabIndex={0}
           data-testid="office-preview-content"
-          className="min-h-0 flex-1 select-text overflow-auto p-[var(--vds-space-4)]"
+          className="min-h-0 flex-1 select-text overflow-auto p-[var(--space-4)]"
           onKeyDown={(event) => {
             if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
               const anchors = reader.current?.anchors() ?? []

@@ -23,6 +23,8 @@ test('preparation failure feedback follows the recovery state, never a guessed m
     ['restart_required', '', 'runtimeSwitch.restartRequired'],
     ['unsupported', '', 'runtimeSwitch.unsupported'],
     ['rejected', 'private-token', 'runtimePreparation.failed'],
+    ['rejected', 'windows_sandbox_setup_failed', 'composer.sandboxSetupFailed'],
+    ['restart_required', 'windows_sandbox_setup_failed', 'runtimeSwitch.restartRequired'],
     ['rejected', RECONFIGURATION_ERRORS.hostBusy, 'runtimePreparation.busy'],
     ['rejected', 'runtime_host_configuration_uncertain', 'runtimeSwitch.restartRequired'],
   ] as const) {

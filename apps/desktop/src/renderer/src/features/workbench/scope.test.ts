@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
-import { resolveDocumentWorkspaceProject } from './scope.ts'
+import { pageProjectRole, resolveDocumentWorkspaceProject } from './scope.ts'
 
 const dockSource = readFileSync(new URL('./Dock.tsx', import.meta.url), 'utf8')
 const mainSource = readFileSync(new URL('../../app/root.tsx', import.meta.url), 'utf8')
@@ -61,21 +61,21 @@ test('workbench module divider spans the top bar and only bridges marked content
   assert.match(shellSource, /className=\{WORKBENCH_SPLIT_CLASS_NAME\}/)
   assert.match(
     workbenchSplitSource,
-    /--vds-resizable-handle-active-guide-color:var\(--vds-divider-default\)/
+    /--resizable-handle-active-guide-color:var\(--divider-default\)/
   )
   assert.match(
     workbenchSplitSource,
-    /--vds-resizable-handle-active-guide-edge-color:var\(--vds-divider-default\)/
+    /--resizable-handle-active-guide-edge-color:var\(--divider-default\)/
   )
   assert.match(
     workbenchSplitSource,
-    /--vds-resizable-handle-current-guide-color:var\(--vds-divider-default\)/
+    /--resizable-handle-current-guide-color:var\(--divider-default\)/
   )
   assert.match(
     workbenchSplitSource,
-    /--vds-resizable-handle-current-guide-edge-color:var\(--vds-divider-default\)/
+    /--resizable-handle-current-guide-edge-color:var\(--divider-default\)/
   )
-  assert.doesNotMatch(workbenchSplitSource, /--vds-resizable-handle-drag-guide(?:-edge)?-color:/)
+  assert.doesNotMatch(workbenchSplitSource, /--resizable-handle-drag-guide(?:-edge)?-color:/)
   assert.equal(
     shellSource.includes(
       String.raw`[&:has([data-workbench-divider])>.vds-resizable-split\_\_handle]:[background-image:linear-gradient`
@@ -84,7 +84,7 @@ test('workbench module divider spans the top bar and only bridges marked content
   )
   assert.match(
     workbenchSplitSource,
-    /var\(--vds-border-default\)_0_var\(--vds-workbench-content-toolbar-height\)/
+    /var\(--border-default\)_0_var\(--workbench-content-toolbar-height\)/
   )
   assert.equal(
     shellSource.includes(
@@ -120,8 +120,8 @@ test('workbench module divider spans the top bar and only bridges marked content
     shellSource.includes(String.raw`[&>.vds-resizable-split\_\_panel--left]:shrink-0`),
     true
   )
-  assert.match(shellSource, /var\(--vds-workbench-content-toolbar-height\)/)
-  assert.doesNotMatch(workbenchSplitSource, /var\(--vds-workbench-header-height\)/)
+  assert.match(shellSource, /var\(--workbench-content-toolbar-height\)/)
+  assert.doesNotMatch(workbenchSplitSource, /var\(--workbench-header-height\)/)
   assert.match(
     literatureSource,
     /<header\s+className=\{\s*projectPresentation\s*\? returnProject\s*\? '[^']*'\s*: 'contents'\s*: 'lit-toolbar[^']*'\s*\}\s*data-workbench-divider\s*>/
@@ -139,11 +139,11 @@ test('workbench module divider spans the top bar and only bridges marked content
     literatureSource,
     /\{selected\.length > 0 \? \(\s*renderSelection\(\s*<div\s+data-testid="literature-selection-toolbar"/
   )
-  assert.match(literatureSource, /min-h-\[var\(--vds-workbench-content-toolbar-height\)\]/)
-  assert.match(layoutSource, /--vds-workbench-content-toolbar-height: 52px;/)
+  assert.match(literatureSource, /min-h-\[var\(--workbench-content-toolbar-height\)\]/)
+  assert.match(layoutSource, /--workbench-content-toolbar-height: 52px;/)
   assert.match(
     shellSource,
-    /const modulePanelWidthValue = modulePanelVisible\s*\? `calc\(var\(\$\{MODULE_PANEL_WIDTH_PROPERTY\}\) \+ var\(--vds-layout-rail-width\) \+ var\(--vds-resizable-handle-size\) \/ 2 \+ var\(--vds-border-width-1\)\)`\s*:\s*topBarLeftWidth\(modulePanelWidth, false\)/
+    /const modulePanelWidthValue = modulePanelVisible\s*\? `calc\(var\(\$\{MODULE_PANEL_WIDTH_PROPERTY\}\) \+ var\(--layout-rail-width\) \+ var\(--resizable-handle-size\) \/ 2 \+ var\(--border-width-1\)\)`\s*:\s*topBarLeftWidth\(modulePanelWidth, false\)/
   )
   assert.match(
     shellSource,
@@ -158,26 +158,23 @@ test('workbench module divider spans the top bar and only bridges marked content
   )
   assert.match(
     railSource,
-    /vds-activity-rail[^'\n]*box-border[^'\n]*w-\[var\(--vds-layout-rail-width\)\][^'\n]*flex-none/
+    /vds-activity-rail[^'\n]*box-border[^'\n]*w-\[var\(--layout-rail-width\)\][^'\n]*flex-none/
   )
   assert.match(
     topBarSource,
-    /items-center gap-\[var\(--vds-space-2\)\] border-y border-l border-\[var\(--vds-divider-default\)\]/
+    /items-center gap-\[var\(--space-2\)\] border-y border-l border-\[var\(--divider-default\)\]/
   )
   assert.match(
     topBarSource,
-    /after:right-0 after:top-0 after:h-full after:w-\[var\(--vds-border-width-1\)\]/
+    /after:right-0 after:top-0 after:h-full after:w-\[var\(--border-width-1\)\]/
   )
   assert.match(
     topBarSource,
     /showRightBorder && !compactLiteratureHeader \? TOPBAR_RIGHT_DIVIDER_CLASS_NAME : ''/
   )
   assert.doesNotMatch(topBarSource, /showRightBorder \? ' border-r'/)
-  assert.match(shellSource, /var\(--vds-border-default\)_0_var\(--vds-workbench-header-height\)/)
-  assert.match(
-    assistantPanelSource,
-    /vds-ai-head[^\n]*border-b border-\[var\(--vds-border-default\)\]/
-  )
+  assert.match(shellSource, /var\(--border-default\)_0_var\(--workbench-header-height\)/)
+  assert.match(assistantPanelSource, /vds-ai-head[^\n]*border-b border-\[var\(--border-default\)\]/)
 })
 
 test('module splitter panels preserve the workbench height chain', () => {
@@ -190,10 +187,8 @@ test('module splitter panels preserve the workbench height chain', () => {
 })
 
 test('project center stays above global navigation and preserves existing scope transitions', () => {
-  assert.ok(
-    railSource.includes("'grid content-start justify-items-center gap-[var(--vds-space-1)]'")
-  )
-  assert.ok(railSource.includes("'mt-auto grid justify-items-center gap-[var(--vds-space-1)]'"))
+  assert.ok(railSource.includes("'grid content-start justify-items-center gap-[var(--space-1)]'"))
+  assert.ok(railSource.includes("'mt-auto grid justify-items-center gap-[var(--space-1)]'"))
   assert.match(railSource, /const items = \[HOME_ACTIVITY_ITEM, \.\.\.contributed\]\s*\.sort/)
   assert.match(railSource, /const HOME_SPACE_KEYS = \['home', 'literature', 'skills'\]/)
   assert.match(railSource, /HOME_SPACE_KEYS\.includes\(view\.key\)/)
@@ -203,7 +198,7 @@ test('project center stays above global navigation and preserves existing scope 
     /view\.key === 'home'\s*\? act\.openProjectCenter\(\)\s*:\s*act\.openWorkbenchView\(view\.key\)/
   )
   assert.doesNotMatch(shellSource, /modulePanelOpen && <ActivityRail/)
-  assert.equal(shellSource.match(/<ActivityRail \/>/g)?.length, 3)
+  assert.equal(shellSource.match(/<ActivityRail\b[^>]*\/>/g)?.length, 3)
   const start = storeSource.indexOf('openWorkbenchView: (view, options)')
   const navigation = storeSource.slice(start, storeSource.indexOf('toggleModulePanel: ()', start))
   assert.match(
@@ -279,7 +274,7 @@ test('personal auto-save setting persists and leaving the document dock saves on
   assert.match(preferencesSource, /<Switch[\s\S]*checked=\{state\.autoSave\}/)
   assert.match(preferencesSource, /onCheckedChange=\{act\.setAutoSave\}/)
   assert.match(storeSource, /setAutoSave: \(autoSave\)/)
-  assert.match(storeSource, /autoSave: state\.autoSave/)
+  assert.match(storeSource, /writer\.submitConfirmed\(\{ autoSave \}\)/)
   assert.match(dockSource, /document\.addEventListener\('focusin', handleOutsideFocus, true\)/)
   assert.match(
     dockSource,
@@ -304,10 +299,10 @@ test('workbench navigation preserves the assistant inside one project and resets
     action,
     /const targetProjectId = leavesProjectScope \? null : current\.homeSelectedProjectId/
   )
-  assert.match(
-    action,
-    /const changesAssistantScope = assistantProject\(current\)\.projectId !== targetProjectId/
-  )
+  assert.equal(pageProjectRole('discovery', null), 'paper-discovery')
+  assert.equal(pageProjectRole('literature', null), 'literature-overview')
+  assert.equal(pageProjectRole('literature', 'project-id'), undefined)
+  assert.equal(pageProjectRole('home', null), undefined)
   assert.match(action, /changesAssistantScope \? assistantScopeReset\(current\) : \{\}/)
   assert.doesNotMatch(action, /activeSession: null/)
 })

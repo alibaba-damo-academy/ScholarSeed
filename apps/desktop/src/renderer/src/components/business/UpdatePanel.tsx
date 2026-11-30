@@ -3,13 +3,14 @@ import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import rocketGlyph from '../../assets/update-rocket.png'
-import { updateCandidateKey, type UpdateSnapshot } from '../../../../updates'
+import { updateCandidateKey } from '../../../../updates'
 import {
   hasMoreReleaseNotes,
   isUpdateCompletionVisible,
   releaseNoteLines,
   releaseNotesOf,
   updateActionOf,
+  updateDisplayPhase,
   updateFailureOf,
   updateFailureText,
   updateFailureTitle,
@@ -31,7 +32,7 @@ import {
 } from '../ui'
 import { cx } from '../ui/utils'
 import { UpdateMetadata } from './UpdateMetadata'
-import { UpdateAction } from './UpdateAction'
+import { UpdateAction, UpdateRecoveryFeedback } from './UpdateAction'
 
 // UpdatePanel.tsx — 版本更新浮窗的内容本体，工作台活动栏的火箭入口与 0.1 侧栏底部的
 // 药丸入口共用这一份。
@@ -61,111 +62,109 @@ type PanelView = 'failed' | 'notes' | 'summary'
 const PANEL_HERO_ICON_TYPE = 'fill-status-warning'
 
 const PANEL_BASE_CLASS_NAME = [
-  'relative overflow-hidden rounded-[var(--vds-radius-8)]',
-  '[background:var(--vds-bg-white-default)] shadow-[var(--vds-shadow-3-center)]',
+  'relative overflow-hidden rounded-[var(--radius-8)]',
+  '[background:var(--bg-white-default)] shadow-[var(--shadow-3-center)]',
 ].join(' ')
-const PANEL_SUMMARY_WIDTH_CLASS_NAME = 'w-[var(--vds-update-notes-width)]'
-const PANEL_NOTES_WIDTH_CLASS_NAME = 'w-[var(--vds-update-notes-expanded-width)]'
+const PANEL_SUMMARY_WIDTH_CLASS_NAME = 'w-[var(--update-notes-width)]'
+const PANEL_NOTES_WIDTH_CLASS_NAME = 'w-[var(--update-notes-expanded-width)]'
 const PANEL_BORDERED_CLASS_NAME =
-  'border border-[var(--vds-divider-default)] [border-style:solid] [border-width:var(--vds-border-width-1)]'
+  'border border-[var(--divider-default)] [border-style:solid] [border-width:var(--border-width-1)]'
 const PANEL_HEADER_CLASS_NAME =
-  'relative flex items-start gap-[var(--vds-space-3)] px-[var(--vds-space-5)] pb-[var(--vds-space-3)] pt-[var(--vds-space-5)]'
+  'relative flex items-start gap-[var(--space-3)] px-[var(--space-5)] pb-[var(--space-3)] pt-[var(--space-5)]'
 // 失败稿的头部四边等距 20（高 88），与 summary 稿的 20/20/16（高 84）不同。
 const PANEL_HEADER_FAILED_CLASS_NAME =
-  'relative flex items-start gap-[var(--vds-space-3)] p-[var(--vds-space-5)]'
+  'relative flex items-start gap-[var(--space-3)] p-[var(--space-5)]'
 // 更新内容稿没有火箭徽标，标题与关闭按钮垂直居中，下内边距 12。
 const PANEL_HEADER_NOTES_CLASS_NAME =
-  'relative flex items-center gap-[var(--vds-space-3)] px-[var(--vds-space-5)] pb-[var(--vds-space-3)] pt-[var(--vds-space-5)]'
+  'relative flex items-center gap-[var(--space-3)] px-[var(--space-5)] pb-[var(--space-3)] pt-[var(--space-5)]'
 const PANEL_HERO_CLASS_NAME =
-  'grid size-[var(--vds-update-notes-hero-size)] flex-none place-items-center rounded-[var(--vds-update-notes-hero-radius)] [background:var(--vds-bg-white-active-transparent)]'
-const PANEL_HERO_GLYPH_CLASS_NAME = 'size-[var(--vds-icon-10)] object-contain'
+  'grid size-[var(--update-notes-hero-size)] flex-none place-items-center rounded-[var(--update-notes-hero-radius)] [background:var(--bg-white-active-transparent)]'
+const PANEL_HERO_GLYPH_CLASS_NAME = 'size-[var(--icon-10)] object-contain'
 const PANEL_HERO_ICON_CLASS_NAME =
-  'grid size-[var(--vds-icon-10)] place-items-center !text-[length:var(--vds-icon-10)] !leading-none text-[var(--vds-error-bg-default)]'
+  'grid size-[var(--icon-10)] place-items-center !text-[length:var(--icon-10)] !leading-none text-[var(--error-bg-default)]'
 const PANEL_HEADING_CLASS_NAME = 'relative grid min-w-0 flex-1 gap-0'
 const PANEL_TITLE_CLASS_NAME =
-  'm-0 truncate !text-[length:var(--vds-font-subhead)] !font-[var(--vds-fw-regular)] leading-[var(--vds-lh-title)] !text-[var(--vds-text-primary)]'
+  'm-0 truncate !text-[length:var(--font-subhead)] !font-[var(--fw-regular)] leading-[var(--lh-title)] !text-[var(--text-primary)]'
 const PANEL_VERSION_CLASS_NAME =
-  'truncate text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)] tabular-nums'
+  'truncate text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] leading-[var(--lh-body-lv1)] text-[var(--text-placeholder)] tabular-nums'
 const PANEL_VERSION_MUTED_CLASS_NAME =
-  'truncate text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)] tabular-nums'
+  'truncate text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-placeholder)] tabular-nums'
 const PANEL_CLOSE_CLASS_NAME = 'relative flex-none'
 // 分割线与进度条占同一条水平带（左右各 20px），下载中只换芯不换位。
 const PANEL_DIVIDER_CLASS_NAME =
-  'relative !w-[calc(100%_-_var(--vds-space-5)_*_2)] [--vds-divider-color:var(--vds-divider-default)] [--vds-divider-margin-horizontal:0_var(--vds-space-5)]'
+  'relative !w-[calc(100%_-_var(--space-5)_*_2)] [--divider-color:var(--divider-default)] [--divider-margin-horizontal:0_var(--space-5)]'
 const PANEL_PROGRESS_CLASS_NAME = [
-  'relative mx-[var(--vds-space-5)]',
-  '[--vds-progress-height:var(--vds-update-notes-progress-height)]',
-  '[--vds-progress-track:var(--vds-bg-white-active-transparent)]',
-  '[--vds-progress-value-color:var(--vds-brand-bg-default)]',
+  'relative mx-[var(--space-5)]',
+  '[--progress-height:var(--update-notes-progress-height)]',
+  '[--progress-track:var(--bg-white-active-transparent)]',
+  '[--progress-value-color:var(--brand-bg-default)]',
 ].join(' ')
 const PANEL_BODY_CLASS_NAME =
-  'relative grid gap-[var(--vds-space-6)] px-[var(--vds-space-5)] pb-[var(--vds-space-5)] pt-[var(--vds-space-4)]'
+  'relative grid gap-[var(--space-6)] px-[var(--space-5)] pb-[var(--space-5)] pt-[var(--space-4)]'
 // 失败稿与更新内容稿的内容区四边等距 20；后者行距 12，前者 24。
-const PANEL_BODY_FAILED_CLASS_NAME = 'relative grid gap-[var(--vds-space-6)] p-[var(--vds-space-5)]'
-const PANEL_BODY_NOTES_CLASS_NAME = 'relative grid gap-[var(--vds-space-3)] p-[var(--vds-space-5)]'
+const PANEL_BODY_FAILED_CLASS_NAME = 'relative grid gap-[var(--space-6)] p-[var(--space-5)]'
+const PANEL_BODY_NOTES_CLASS_NAME = 'relative grid gap-[var(--space-3)] p-[var(--space-5)]'
 // 说明区 = 要点列表 + 状态行；设计稿的大间距留在说明区与操作区之间，状态行贴着要点走
 // 小间距，没有状态行时这一组的版式与设计稿完全相同。
-const PANEL_NOTES_GROUP_CLASS_NAME = 'grid gap-[var(--vds-space-2)]'
-const PANEL_LIST_CLASS_NAME = 'grid gap-[var(--vds-space-2)]'
+const PANEL_NOTES_GROUP_CLASS_NAME = 'grid gap-[var(--space-2)]'
+const PANEL_LIST_CLASS_NAME = 'grid gap-[var(--space-2)]'
 // 更新内容稿行距 12，且最多露 4 行，多出的滚动看全部。
 const PANEL_LIST_NOTES_CLASS_NAME =
-  'grid max-h-[var(--vds-update-notes-list-max-height)] gap-[var(--vds-space-3)] overflow-y-auto'
+  'grid max-h-[var(--update-notes-list-max-height)] gap-[var(--space-3)] overflow-y-auto'
 const PANEL_ITEM_CLASS_NAME =
-  'flex items-start gap-[var(--vds-update-notes-item-gap)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-secondary)]'
+  'flex items-start gap-[var(--update-notes-item-gap)] text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-secondary)]'
 const PANEL_MARKER_CLASS_NAME =
-  'grid h-[var(--vds-lh-body-lv2)] w-[var(--vds-update-notes-marker-width)] flex-none place-items-center'
+  'grid h-[var(--lh-body-lv2)] w-[var(--update-notes-marker-width)] flex-none place-items-center'
 // 设计稿的圆点是一条 PATH，API 不返回其填充；按稿内唯一可见的强调色（版本行、链接、
 // 主按钮、进度条填充都是 brand-bg-default）推导为同一支品牌色。
 const PANEL_DOT_CLASS_NAME =
-  'size-[var(--vds-update-notes-dot-size)] rounded-[var(--vds-radius-circle)] [background:var(--vds-brand-bg-default)]'
+  'size-[var(--update-notes-dot-size)] rounded-[var(--radius-circle)] [background:var(--brand-bg-default)]'
 const PANEL_EMPTY_CLASS_NAME =
-  'text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-tertiary)]'
+  'text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-tertiary)]'
 // 「查看更多更新内容」是列表的最后一行（稿内 y=90，与要点同为 8px 行距），左起 16px
 // 正好与要点正文（6px 标记列 + 10px 间隔）对齐。
 const PANEL_MORE_CLASS_NAME = [
-  'justify-self-start px-[var(--vds-space-4)]',
-  '!text-[var(--vds-brand-bg-default)]',
-  '!text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)]',
+  'justify-self-start px-[var(--space-4)]',
+  '!text-[var(--brand-bg-default)]',
+  '!text-[length:var(--font-body-lv2)] !leading-[var(--lh-body-lv2)]',
   '!no-underline hover:!underline',
 ].join(' ')
 // 更新内容稿的版本行：说明文字用 text-placeholder，右侧跟一枚品牌 tag。
-const PANEL_VERSION_ROW_CLASS_NAME = 'flex items-center gap-[var(--vds-space-2)]'
+const PANEL_VERSION_ROW_CLASS_NAME = 'flex items-center gap-[var(--space-2)]'
 const PANEL_VERSION_ROW_TEXT_CLASS_NAME =
-  'truncate text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-placeholder)]'
+  'truncate text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-placeholder)]'
 // Tag 的 brand 色调背景已与稿子一致(#E9EEEB)；只把描边按稿改成 brand-light-bg-hover
-// (#C5DDD0)。文字保留设计系统的 --vds-brand-text-primary：稿子标的 brand-bg-default 在
+// (#C5DDD0)。文字保留设计系统的 --brand-text-primary：稿子标的 brand-bg-default 在
 // 暗色主题下是 #498e76，压在 tag 深底 #12241c 上只有 ~4.1:1，达不到小字 AA；亮色下
 // 两者同为深品牌绿(#234438 vs #2C5545)，肉眼无差。覆盖必须带 important：tone 类与
 // 这里写的是同一个 CSS 变量，胜负取决于 Tailwind 的生成顺序而不是 className 书写顺序。
-const PANEL_TAG_CLASS_NAME = '![--vds-tag-border:var(--vds-brand-light-bg-hover)]'
+const PANEL_TAG_CLASS_NAME = '![--tag-border:var(--brand-light-bg-hover)]'
 const PANEL_STATUS_CLASS_NAME =
-  'grid gap-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]'
+  'grid gap-[var(--space-1)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)]'
 const PANEL_ERROR_CLASS_NAME = [
-  'grid gap-[var(--vds-space-1)] rounded-[var(--vds-radius-3)]',
-  'border border-[var(--vds-warning-light-border)] [border-style:solid] [border-width:var(--vds-border-width-1)]',
-  '[background:var(--vds-warning-light-bg-hover)] [padding:var(--vds-update-notes-error-padding)]',
-  'text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-warning-bg-default)]',
+  'grid gap-[var(--space-1)] rounded-[var(--radius-3)]',
+  'border border-[var(--warning-light-border)] [border-style:solid] [border-width:var(--border-width-1)]',
+  '[background:var(--warning-light-bg-hover)] [padding:var(--update-notes-error-padding)]',
+  'text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] leading-[var(--lh-body-lv2)] text-[var(--warning-bg-default)]',
 ].join(' ')
 const PANEL_ERROR_TEXT_CLASS_NAME = 'break-all'
-const PANEL_ACTIONS_CLASS_NAME = 'flex flex-row flex-wrap gap-[var(--vds-space-3)]'
+const PANEL_ACTIONS_CLASS_NAME = 'flex flex-row flex-wrap gap-[var(--space-3)]'
 // summary / failed 两稿的按钮等分整行；更新内容稿靠右、按内容自适应宽度。
-const PANEL_ACTIONS_NOTES_CLASS_NAME =
-  'flex flex-row flex-wrap justify-end gap-[var(--vds-space-3)]'
+const PANEL_ACTIONS_NOTES_CLASS_NAME = 'flex flex-row flex-wrap justify-end gap-[var(--space-3)]'
 const PANEL_ACTION_CLASS_NAME = 'flex-1'
 const DIALOG_PANEL_CLASS_NAME =
-  'grid max-h-[var(--vds-update-dialog-max-height)] grid-rows-[auto_auto_minmax(0,1fr)_auto_auto]'
+  'grid max-h-[var(--update-dialog-max-height)] grid-rows-[auto_auto_minmax(0,1fr)_auto_auto]'
 const DIALOG_HEADER_CLASS_NAME =
-  '!flex flex-row items-center justify-between gap-[var(--vds-space-3)] px-[var(--vds-space-6)] py-[var(--vds-space-4)]'
+  '!flex flex-row items-center justify-between gap-[var(--space-3)] px-[var(--space-6)] py-[var(--space-4)]'
 const DIALOG_BODY_CLASS_NAME =
-  'grid min-h-0 gap-[var(--vds-space-4)] overflow-y-auto px-[var(--vds-space-6)] py-[var(--vds-space-4)]'
+  'grid min-h-0 gap-[var(--space-4)] overflow-y-auto px-[var(--space-6)] py-[var(--space-4)]'
 const DIALOG_FOOTER_CLASS_NAME =
-  '!justify-start gap-[var(--vds-space-3)] px-[var(--vds-space-6)] py-[var(--vds-space-4)]'
+  '!justify-start gap-[var(--space-3)] px-[var(--space-6)] py-[var(--space-4)]'
 const DIALOG_VERSION_CLASS_NAME =
-  'text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-semibold)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-brand-text-primary)]'
-const DIALOG_DIVIDER_CLASS_NAME = '[--vds-divider-margin-horizontal:0]'
-const DIALOG_ITEM_CLASS_NAME =
-  '!text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)]'
-const DIALOG_MARKER_CLASS_NAME = '!h-[var(--vds-lh-body-lv1)]'
+  'text-[length:var(--font-body-lv2)] font-[var(--fw-medium)] leading-[var(--lh-body-lv2)] text-[var(--brand-text-primary)]'
+const DIALOG_DIVIDER_CLASS_NAME = '[--divider-margin-horizontal:0]'
+const DIALOG_ITEM_CLASS_NAME = '!text-[length:var(--font-body-lv1)] !leading-[var(--lh-body-lv1)]'
+const DIALOG_MARKER_CLASS_NAME = '!h-[var(--lh-body-lv1)]'
 
 export interface UpdatePanelProps {
   /** 收起浮窗。只收浮窗本身，不取消更新提示、下载任务或已完成的下载（PRD 第 2 条）。 */
@@ -203,7 +202,7 @@ export function UpdatePanel({
   }, [])
 
   const candidate = state?.candidate
-  const phase: UpdateSnapshot['phase'] = state?.phase ?? 'idle'
+  const phase = updateDisplayPhase(state)
   const stage = updatePanelStageOf(state)
   const action = updateActionOf(state)
   const downloading = stage === 'downloading'
@@ -223,6 +222,7 @@ export function UpdatePanel({
   if (view === 'notes') title = t('update.notesTitle')
   else if (completed) title = accountUpdateText('update.verified')
   else if (failure) title = updateFailureTitle(failure, t)
+  else if (phase === 'installing') title = t('update.installing')
   else if (phase === 'preparing') title = t('update.preparingApp')
   else if (downloading) title = t('update.titleDownloading')
   else if (stage === 'ready') title = t('update.titleReady')
@@ -239,7 +239,6 @@ export function UpdatePanel({
   // 「重试下载」、点了却去做检查更新的按钮。文案与行为共用 action 这一个真源，才不会分叉。
   let primaryLabel: string = t('update.check')
   if (downloading) primaryLabel = t('update.updating')
-  else if (action === 'repair') primaryLabel = accountUpdateText('update.repair')
   else if (action === 'install')
     primaryLabel = t(updateRestartLabelKey(window.scholarseed?.platform, 'update.restartClient'))
   else if (action === 'download')
@@ -255,7 +254,9 @@ export function UpdatePanel({
 
   // 设计稿没画的相位仍要如实说明处境：校验中、manual 的操作指引。
   let status: string | null = null
-  if (phase === 'preparing')
+  if (state?.errorFallback === 'activation_pending')
+    status = accountUpdateText('update.activationPending')
+  else if (phase === 'preparing')
     status =
       state?.installation?.step === 'helper'
         ? accountUpdateText('update.helper')
@@ -319,6 +320,9 @@ export function UpdatePanel({
           {primaryLabel}
         </UpdateAction>
       )}
+      {failure?.fallback === 'activation_recovery_required' && (
+        <UpdateRecoveryFeedback className={actionClassName} />
+      )}
     </>
   )
   const failureDetails = failed && (
@@ -334,7 +338,7 @@ export function UpdatePanel({
             {state.resumable ? t('update.failedRetained') : t('update.failedDiscarded')}
           </span>
         )}
-      {stage === 'ready' && (
+      {stage === 'ready' && action === 'install' && (
         <span data-testid="update-panel-retry-hint">{t('update.installRetryHint')}</span>
       )}
     </span>

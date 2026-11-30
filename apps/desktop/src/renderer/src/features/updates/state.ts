@@ -21,9 +21,14 @@ import { primaryLanguageSubtag } from '../../../../locale.ts'
 import {
   isUpdatePreflightFailure,
   UPDATE_PREFLIGHT_FAILURE,
+  sameUpdateArtifactIdentity,
   updateCandidateKey,
+  updateHandoffAction,
+  updateHandoffBlocked,
   type LatestVersionMeta,
+  type UpdateArtifactIdentity,
   type UpdateErrorOrigin,
+  type UpdateHandoffAction,
   type UpdateInstallFallback,
   type UpdateSnapshot,
 } from '../../../../updates.ts'
@@ -108,7 +113,12 @@ export function useLatestUpdateAttempt(state: UpdateSnapshot | null) {
 }
 
 /** 当前相位下用户能发起的那一个动作。 */
-export type UpdateAction = 'check' | 'download' | 'install' | 'repair' | 'none'
+export type UpdateAction = UpdateHandoffAction | 'download' | 'install'
+
+/** An active native handoff blocks new requests while the existing installation continues. */
+export function updateDisplayPhase(state: UpdateSnapshot | null): UpdateSnapshot['phase'] {
+  return state?.errorFallback === 'activation_pending' ? 'installing' : (state?.phase ?? 'idle')
+}
 
 /**
  * 两个表面共用同一份动作判定，才不会一个给「重试下载」另一个给「检查更新」。
@@ -120,8 +130,8 @@ export type UpdateAction = 'check' | 'download' | 'install' | 'repair' | 'none'
 export function updateActionOf(state: UpdateSnapshot | null): UpdateAction {
   if (!state) return 'check'
   if (state.restartPending) return 'none'
-  if (state.errorFallback === 'activation_recovery_required')
-    return state.repairAvailable ? 'repair' : 'none'
+  const handoffAction = updateHandoffAction(state.errorFallback)
+  if (handoffAction) return handoffAction
   switch (state.phase) {
     case 'ready':
       return 'install'
@@ -159,16 +169,33 @@ export function updateRestartLabelKey(
   return platform === 'darwin' ? 'update.restartUpdate' : nonMacLabelKey
 }
 
+function confirmedRestartArtifact(
+  requested: UpdateSnapshot | null,
+  current: UpdateSnapshot | null,
+  followNativePromotion: boolean
+): UpdateArtifactIdentity | undefined {
+  const confirmed = requested?.candidate
+  const ready = current?.candidate
+  if (updateActionOf(current) !== 'install' || !confirmed || !ready) return
+  const sameRelease = confirmed.id === ready.id
+  if (
+    sameRelease &&
+    (!sameUpdateArtifactIdentity(confirmed, ready) ||
+      updateCandidateKey(confirmed) !== updateCandidateKey(ready))
+  )
+    return
+  const origin = requested?.readyOrigin ?? confirmed
+  if (followNativePromotion && sameUpdateArtifactIdentity(origin, current?.readyOrigin))
+    return origin
+  if (sameRelease) return confirmed
+}
+
 export function matchesRestartConfirmation(
   requested: UpdateSnapshot | null,
   current: UpdateSnapshot | null,
   followNativePromotion: boolean
 ): boolean {
-  const confirmed = requested?.candidate
-  const ready = current?.candidate
-  if (updateActionOf(current) !== 'install' || !confirmed || !ready) return false
-  if (confirmed.id === ready.id) return updateCandidateKey(confirmed) === updateCandidateKey(ready)
-  return followNativePromotion && current?.readyOrigin === (requested?.readyOrigin ?? confirmed.id)
+  return confirmedRestartArtifact(requested, current, followNativePromotion) !== undefined
 }
 
 /**
@@ -183,10 +210,7 @@ export async function runUpdateAction(
 ): Promise<'candidate-changed' | void> {
   const action = updateActionOf(state)
   const id = state?.candidate?.id
-  if (action === 'repair') {
-    const result = await window.scholarseed.repairUpdate()
-    if (!result.ok && !result.cancelled) throw new Error('Update repair could not start')
-  } else if (action === 'download' && id) await window.scholarseed.startUpdate(id)
+  if (action === 'download' && id) await window.scholarseed.startUpdate(id)
   else if (action === 'install') {
     if (
       !id ||
@@ -195,13 +219,17 @@ export async function runUpdateAction(
     )
       return 'candidate-changed'
     const current = await window.scholarseed.getUpdateState()
-    if (!current.candidate || !matchesRestartConfirmation(state, current, followNativePromotion))
-      return 'candidate-changed'
-    const confirmedId = followNativePromotion ? (current.readyOrigin ?? current.candidate.id) : id
-    const result = await window.scholarseed.installUpdate(confirmedId, followNativePromotion)
+    const confirmed = confirmedRestartArtifact(state, current, followNativePromotion)
+    if (!confirmed) return 'candidate-changed'
+    const result = await window.scholarseed.installUpdate({
+      id: confirmed.id,
+      sha512: confirmed.sha512,
+      followNativePromotion,
+    })
     if (!result.ok) {
       const after = await window.scholarseed.getUpdateState()
-      if (after.candidate?.id !== current.candidate.id) return 'candidate-changed'
+      if (!sameUpdateArtifactIdentity(after.candidate, current.candidate))
+        return 'candidate-changed'
       // The update UI localizes the refusal from the snapshot. Returning here preserves that
       // specific message when the same refusal repeats.
       if (
@@ -281,12 +309,18 @@ export const UPDATE_ENTRY_PHASES: ReadonlySet<UpdateSnapshot['phase']> = new Set
 ])
 
 export function isUpdateCompletionVisible(state: UpdateSnapshot | null): boolean {
-  return state?.startupVerification === 'verified' && !state.candidate && !updateFailureOf(state)
+  return (
+    state?.startupVerification === 'verified' &&
+    !state.candidate &&
+    !updateHandoffBlocked(state.errorFallback) &&
+    !updateFailureOf(state)
+  )
 }
 
 export function isUpdateEntryVisible(state: UpdateSnapshot | null): boolean {
   return (
-    state !== null && (isUpdateCompletionVisible(state) || UPDATE_ENTRY_PHASES.has(state.phase))
+    state !== null &&
+    (isUpdateCompletionVisible(state) || UPDATE_ENTRY_PHASES.has(updateDisplayPhase(state)))
   )
 }
 
@@ -325,8 +359,9 @@ export function updateEntryBadgeOf(
 ): UpdateEntryBadge {
   if (!isUpdateEntryVisible(state)) return 'none'
   if (updateFailureOf(state)) return 'warning'
-  if (state?.phase === 'ready') return 'ready'
-  return state?.phase === 'available' && unread ? 'unread' : 'none'
+  const phase = updateDisplayPhase(state)
+  if (phase === 'ready') return 'ready'
+  return phase === 'available' && unread ? 'unread' : 'none'
 }
 
 // 安装包体积按十进制 MB 报，与访达对同一个文件显示的数字一致。
@@ -394,7 +429,7 @@ export function visibleReleaseNotes(notes: readonly string[], expanded: boolean)
 export type UpdatePanelStage = 'available' | 'downloading' | 'ready' | 'failed'
 
 export function updatePanelStageOf(state: UpdateSnapshot | null): UpdatePanelStage {
-  switch (state?.phase) {
+  switch (updateDisplayPhase(state)) {
     case 'downloading':
     case 'preparing':
     case 'verifying':
@@ -412,7 +447,6 @@ export function updatePanelStageOf(state: UpdateSnapshot | null): UpdatePanelSta
     case 'up-to-date':
     case 'available':
     case 'unsupported':
-    case undefined:
       return 'available'
   }
 }
@@ -441,7 +475,7 @@ export interface UpdateFailure {
 }
 
 export function updateFailureOf(state: UpdateSnapshot | null): UpdateFailure | null {
-  if (!state) return null
+  if (!state || state.errorFallback === 'activation_pending') return null
   const rolledBack = state.phase === 'rolled-back' || state.rollbackVersion !== undefined
   if (state.errorFallback) {
     return { origin: state.errorOrigin, fallback: state.errorFallback, rolledBack }
@@ -478,6 +512,10 @@ export function updateFailureText(
     return accountText('update.launcherMaintenanceRequired')
   if (failure.fallback === 'preparation_connection_closed')
     return accountText('update.preparationConnectionClosed')
+  if (failure.fallback === 'preparation_restart_required')
+    return accountText('update.preparationRestartRequired')
+  if (failure.fallback === 'preparation_probe_unavailable')
+    return accountText('update.preparationProbeUnavailable')
   if (failure.fallback === 'preparation_failed') return accountText('update.preparationFailed')
   if (failure.fallback === 'download_failed') return t('update.downloadFailed')
   if (failure.fallback === 'storage_exhausted') return t('update.insufficientSpace')

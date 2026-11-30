@@ -229,7 +229,7 @@ export function SnapshotReview({
     return (
       <Alert
         action={
-          <div className="vds-version-actions flex flex-wrap items-center gap-[var(--vds-space-2)]">
+          <div className="vds-version-actions flex flex-wrap items-center gap-[var(--space-2)]">
             <Button
               size="sm"
               disabled={
@@ -264,7 +264,7 @@ export function SnapshotReview({
   return (
     <Alert
       action={
-        <div className="vds-version-actions flex flex-wrap items-center gap-[var(--vds-space-2)]">
+        <div className="vds-version-actions flex flex-wrap items-center gap-[var(--space-2)]">
           <Button
             size="sm"
             variant="secondary"
@@ -355,7 +355,7 @@ export function SnapshotReview({
               <AlertDialogDescription>{t('snapshot.rejectDescription')}</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel>{uiText('cancel')}</AlertDialogCancel>
+              <AlertDialogCancel variant="ghost">{uiText('cancel')}</AlertDialogCancel>
               <AlertDialogAction onClick={() => void decide('reject')}>
                 {t('snapshot.rejectRestore')}
               </AlertDialogAction>

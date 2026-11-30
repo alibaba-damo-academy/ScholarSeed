@@ -18,7 +18,7 @@ from service.literature.persistence.store import LiteratureRepository
 from service.literature.schema import LiteratureItem, LiteratureNote
 from service.literature.service.queries import LiteratureQueries
 from service.platform.bridge import BRIDGE_REQUESTS
-from service.platform.queries import ContractList
+from service.platform.queries import ContractList, MemorySearchResult
 from service.platform.resources import VersionOrigin
 from service.platform.vocabulary import BRIDGE_ROUTE_PREFIX
 from service.resources.service.history import ResourceVersionService
@@ -77,6 +77,76 @@ class ProjectQueryContracts(contract_resource_bridge.ResourceBridgeFixture):
                 json=payload,
                 headers=self.headers,
             )
+
+    def test_memory_handler_uses_session_owner_and_revalidates_it(self):
+        owner = ["session-owner"]
+        received = []
+
+        def search(principal, project, command):
+            received.append((principal, project, command.query))
+            return MemorySearchResult(records=[])
+
+        app = FastAPI()
+        register_project_queries(
+            app,
+            self.sessions,
+            {},
+            activities=self.activities,
+            owner_handlers={("perception", "search"): search},
+            owner_for_session=lambda session: owner[0],
+        )
+        with TestClient(app) as client:
+            response = client.post(
+                BRIDGE_ROUTE_PREFIX + "perception/search",
+                json={"query": "needle"},
+                headers=self.headers,
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(received, [("session-owner", self.project.id, "needle")])
+
+        def switched(principal, project, command):
+            owner[0] = "changed-owner"
+            return MemorySearchResult(records=[])
+
+        app = FastAPI()
+        register_project_queries(
+            app,
+            self.sessions,
+            {},
+            activities=self.activities,
+            owner_handlers={("perception", "search"): switched},
+            owner_for_session=lambda session: owner[0],
+        )
+        with TestClient(app) as client:
+            response = client.post(
+                BRIDGE_ROUTE_PREFIX + "perception/search", json={}, headers=self.headers
+            )
+        self.assertEqual(response.status_code, 403)
+
+    def test_session_scoped_query_receives_verified_session_identity(self):
+        calls = []
+
+        def search(session, owner, project, command):
+            calls.append((session, owner, project))
+            return MemorySearchResult(records=[], next_cursor=None)
+
+        app = FastAPI()
+        register_project_queries(
+            app,
+            self.sessions,
+            {},
+            activities=self.activities,
+            session_handlers={("perception", "search"): search},
+            owner_for_session=lambda session: "session-owner",
+        )
+        with TestClient(app) as client:
+            response = client.post(
+                BRIDGE_ROUTE_PREFIX + "perception/search", json={}, headers=self.headers
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][1], "session-owner")
+        self.assertTrue(calls[0][0])
 
     def test_directory_is_bounded_and_same_registry(self):
         keys = []
@@ -254,6 +324,8 @@ class ProjectQueryContracts(contract_resource_bridge.ResourceBridgeFixture):
 
 
 QUERY_CASES = (
+    "test_session_scoped_query_receives_verified_session_identity",
+    "test_memory_handler_uses_session_owner_and_revalidates_it",
     "test_directory_is_bounded_and_same_registry",
     "test_new_response_contracts_match_real_queries",
     "test_query_rejects_no_project_extra_scope_and_anonymous",

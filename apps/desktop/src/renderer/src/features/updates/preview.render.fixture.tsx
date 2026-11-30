@@ -76,12 +76,17 @@ createRoot(document.getElementById('root')!).render(
         <DialogContent
           aria-label="Settings"
           hideCloseButton
-          className="!z-[var(--vds-z-modal)]"
-          overlayClassName="!z-[var(--vds-z-overlay)]"
+          className="!z-[var(--z-modal)]"
+          overlayClassName="!z-[var(--z-overlay)]"
         >
           <PreviewUpdates
             state={{
-              phase: query.has('installing') ? 'installing' : 'idle',
+              phase: query.has('pending')
+                ? 'failed'
+                : query.has('installing')
+                  ? 'installing'
+                  : 'idle',
+              errorFallback: query.has('pending') ? 'activation_pending' : undefined,
               currentVersion: '0.2.0',
             }}
           />

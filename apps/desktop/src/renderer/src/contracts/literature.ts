@@ -49,7 +49,9 @@ export interface LiteratureAttachmentSummary {
   kind: string
   availability: AttachmentAvailability
   created_at?: string
-  role: 'primary' | 'supplementary'
+  role: 'primary' | 'supplementary' | 'version'
+  version_identifier?: string | null
+  has_reading?: boolean
   media_type: string
   size: number | null
   annotation_count: number
@@ -294,6 +296,7 @@ export interface LiteratureSearchResult {
 export interface LiteratureSearchTask {
   id: string
   query: string
+  origin?: 'discovery'
   created_at: number
   completed_at?: number | null
   status: LiteratureSearchStatus
@@ -482,7 +485,9 @@ export interface ReadingEvidence {
   quads?: number[][]
 }
 export interface PdfAiContent {
+  figure?: { region_id: string; page: number; label: string }
   text: string
+  pending?: boolean
   uncertain?: boolean
   evidence?: ReadingEvidence[]
   source_warning?: boolean
@@ -490,7 +495,8 @@ export interface PdfAiContent {
   citations?: { marker: string; evidence: ReadingEvidence[] }[]
 }
 export interface ReadingSection {
-  key: 'problem' | 'method' | 'results' | 'limitations'
+  key: 'problem' | 'method' | 'results' | 'limitations' | `s${number}`
+  title?: string
   items: (PdfAiContent & { path?: string })[]
 }
 export interface ReadingSummary extends PdfAiContent {

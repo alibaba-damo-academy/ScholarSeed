@@ -10,6 +10,7 @@ require('./velopack.test.cjs')
 require('./handoff.test.cjs')
 require('./branding.test.cjs')
 require('./compiler.test.cjs')
+require('./cli.test.cjs')
 require('./texlive.test.cjs')
 require('./engine.test.cjs')
 require('./enginecheck.test.cjs')
@@ -682,7 +683,7 @@ test('the updater never blocks the main process with a synchronous spawn', () =>
   assert.match(UPDATER_SOURCE, /MACOS_SIGNATURE_COMMAND_TIMEOUT_MS/)
   assert.match(
     UPDATER_SOURCE,
-    /await runLoggedCommand\(\s*log,\s*'archive mounted application',\s*MACOS_DITTO,\s*archiveApplicationArguments\(source, archive\),\s*\{\s*timeoutMs:\s*MACOS_ARCHIVE_TIMEOUT_MS\b/
+    /await runLoggedCommand\(\s*log,\s*'archive mounted application',\s*MACOS_DITTO,\s*archiveApplicationArguments\(source, archive\),\s*\{\s*timeoutMs:\s*MACOS_ARCHIVE_TIMEOUT_MS,\s*signal\s*\}/
   )
 })
 test('runtime store 收敛为 <home>/runtime，独立覆盖轴已删除（proposal 112）', () => {
@@ -809,10 +810,26 @@ test('discovery keeps newer builds available without discarding a macOS ready pa
     SHELL_SOURCE,
     /const result = await updateChecks\.run\(\)\n      return publishUpdateCheckResult\(result\)/
   )
-  assert.match(
-    SHELL_SOURCE,
-    /void updateChecks\n\s*\.run\(\)\n\s*\.then\(\(result\) => \{\n\s*publishUpdateCheckResult\(result\)/
-  )
+  const parsed = ts.createSourceFile('index.ts', SHELL_SOURCE, ts.ScriptTarget.Latest, true)
+  let sharedBackgroundPublication = false
+  const visit = node => {
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) &&
+        node.expression.name.text === 'then' && ts.isCallExpression(node.expression.expression)) {
+      const run = node.expression.expression.expression
+      if (ts.isPropertyAccessExpression(run) && run.name.text === 'run' &&
+          run.expression.getText(parsed) === 'updateChecks') {
+        const publishes = child => {
+          if (ts.isCallExpression(child) && child.expression.getText(parsed) === 'publishUpdateCheckResult')
+            sharedBackgroundPublication = true
+          ts.forEachChild(child, publishes)
+        }
+        node.arguments.forEach(publishes)
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(parsed)
+  assert.ok(sharedBackgroundPublication, 'the background result must use the shared publication owner')
 
   // 只有线上候选**严格**新于暂存包才推进；排不出先后（身份串不合契约，isNewerRelease 回 null）
   // 一律不动，已经下好并校验过的那一个继续有效。
@@ -854,6 +871,36 @@ test('the renderer holds no cross-restart update state', () => {
   )
   assert.match(UPDATE_FEATURE_SOURCE, /state\?\.announcedKey === key/)
   assert.match(UPDATER_SOURCE, /ANNOUNCED_STATE_FILE = 'announced\.json'/)
+})
+
+test('every snapshot the shell publishes carries the announcement acknowledgement', () => {
+  const parsed = ts.createSourceFile('index.ts', SHELL_SOURCE, ts.ScriptTarget.Latest, true)
+  const declarations = parsed.statements.filter(node => ts.isFunctionDeclaration(node) &&
+    ['withAnnouncedKey', 'publishUpdateSnapshot'].includes(node.name?.text))
+  assert.equal(declarations.length, 2)
+  const code = ts.transpileModule(declarations.map(node => node.getText(parsed)).join('\n'), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText
+  const publications = []
+  const context = {
+    exports: {}, updateAnnouncedKey: 'acknowledged-build', updateStartupVerification: 'verified',
+    preparationPolicy: false, latestUpdateCandidate: null, updateInstallAbort: null,
+    updateSnapshot: null,
+    sendToMainWindow(channel, snapshot) { publications.push({ channel, snapshot }) },
+  }
+  runInNewContext(code + '\nexports.publish = publishUpdateSnapshot', context)
+  for (const next of [
+    { phase: 'idle', currentVersion: '0.4.0' },
+    { phase: 'ready', currentVersion: '0.4.0', candidate: { id: 'candidate' } },
+    { phase: 'failed', currentVersion: '0.4.0', error: 'failed' },
+  ]) {
+    const stamped = context.exports.publish(next)
+    assert.equal(stamped.announcedKey, 'acknowledged-build')
+    assert.equal(context.updateSnapshot, stamped)
+    assert.equal(publications.at(-1).channel, 'scholarseed:update-state')
+    assert.equal(publications.at(-1).snapshot, stamped)
+  }
+  assert.match(SHELL_SOURCE, /scholarseed:update-announce-ack/)
 })
 
 test('progress publication clears the previous failure so a retry is not shown as failed', () => {
@@ -1405,8 +1452,12 @@ test('packaged default runtime carries the complete Serve product metadata', () 
 test('developer entry points share locked dependency installation', () => {
   const { resolveCommand } = require('../../../../../scripts/shared/commands.cjs')
   assert.equal(ROOT_PACKAGE.scripts.ops, 'node scripts/ops-cli.cjs')
+  const app = resolveCommand(['cd', 'build', 'local', '--stage', 'app']).steps
+  assert.equal(app[0].kind, 'node')
+  assert.equal(app[0].file, 'apps/desktop/scripts/cd/cli.cjs')
+  assert.equal(app[1].kind, 'desktop')
+  assert.equal(app[1].script, 'build')
   for (const [command, script] of [
-    [['cd', 'build', 'local', '--stage', 'app'], 'build'],
     [['cd', 'build', 'local', '--stage', 'dir'], 'package:dir'],
     [['cd', 'build', 'local'], 'package'],
     [['ci', 'check', 'types', 'desktop'], 'typecheck']

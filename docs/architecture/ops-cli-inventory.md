@@ -24,13 +24,11 @@ code_refs:
   - ".gitlab-ci.yml"
 ---
 
-<a id="ops-开发工具现状与迁移台账"></a>
 # ops Development Tooling Inventory and Migration Ledger
 
 This page preserves the historical migration audit. The legacy private exporter and its projection tests are no longer part of the current public quality set;
 see [Repository and Knowledge Boundaries](repositories.md) for current ownership, and use `scripts/ci/test.cjs` as the source of truth for the actual set.
 
-<a id="1-范围基线与使用方式"></a>
 ## 1. Scope, Baseline, and How to Use This Page
 
 This page is a standalone inventory of the current state and migration record, not the current CLI user guide or architecture specification.
@@ -51,7 +49,6 @@ There is no separate CLI directory, dependency package, bin, or dist. Preserve n
 The target top-level commands are `pre`/`dev`/`ci`/`cd`, with no parallel aliases such as `prepare`/`env`/`debug`/`quality`/`deliver`/`maintain`.
 The scope has been narrowed to match the latest design: user-data operations are deferred; the CLI itself directly runs source-contract and regression tests, without compilation or artifact installation; existing controlled entry points remain.
 
-<a id="2-现状与问题证据"></a>
 ## 2. Current State and Evidence of Problems
 
 The project has accumulated many root `scripts/`, Desktop-local scripts, and scripts in root and subpackage `package.json` files.
@@ -71,7 +68,6 @@ Similar entry points and numerous forwarding layers indicate a need to inspect r
 Equivalent aliases have been verified, and setup chains that cannot be merged have also been identified. Each must be assessed for reuse, migration, retention, or deferral; do not remove necessary domain implementations or add a permanent forwarding layer in the name of “unification.”
 The current-state evidence comes from [root scripts](../../package.json), [Desktop scripts](../../apps/desktop/package.json), and the corresponding [workspace](../../scripts/shared/workspace.cjs), [Desktop wrapper](../../scripts/shared/desktop.cjs), and [toolchain](../../scripts/pre/toolchain.cjs) implementations. Classifications, mappings, and consumer records appear in later sections of this page.
 
-<a id="3-需求分类与目标处置"></a>
 ## 3. Requirement Classification and Target Disposition
 
 All entries below are target mappings and do not mean the CLI has been implemented. The overview design maintains the sole interface contract; this page records current sources,
@@ -113,7 +109,6 @@ safe-link Owners and validates the required final environment; `ci` is not upgra
 installation. Full-stack safe reload for `dev` remains to be implemented; current evidence covers only renderer HMR and standalone Serve watch. Host
 Node/package-manager prerequisites, authorization for global tools, concurrency with active instances/dependencies, and permission for real model calls are not waived by automatic setup.
 
-<a id="31-用户任务与职责矩阵"></a>
 ### 3.1 User Task and Responsibility Matrix
 
 | User goal | Sole canonical command | Actual Owner | Prerequisites and side effects | Current sources/consumers |
@@ -137,7 +132,6 @@ In doctor, `scope` identifies an environment target; in `ci test`, it identifies
 Test base types and the smoke label do not duplicate cases. Frontend is included in the Desktop scope; verify the actual inventory for its renderer suites.
 The server concept maps to the actual Owner name `serve`; do not register a synonymous `server` command.
 
-<a id="32-测试分类与构建迁移差异"></a>
 ### 3.2 Test Classification and Build Migration Differences
 
 - The original Desktop test/coverage is mixed Node regression testing. Retain untyped `ci test --scope desktop` and the original
@@ -163,7 +157,6 @@ The server concept maps to the actual Owner name `serve`; do not register a syno
 - Defer ops wrappers for legacy configuration-based startup, launchers, artifact preview/shoot, and standalone tools; retain their original entry points/consumers.
   Migrate carried-over usage in the same cutover, with no compatibility period for synonymous old/new entry points. Changes to current-instance/missing-file log behavior require separate acceptance.
 
-<a id="4-package-scripts迁移映射"></a>
 ## 4. package scripts Migration Mapping
 
 The tables below cover both baseline `package.json` files item by item; names in the factual columns remain unchanged. Canonical targets are not necessarily executable yet;
@@ -173,7 +166,6 @@ Wrapper differences for different sources under the same canonical path are expl
 The root's default local recipe retains the root wrapper; existing direct GitLab subpackage invocations are reproduced only in named ci recipes.
 Update the corresponding rows when source/scripts inventories change; do not treat this snapshot as an everlasting guarantee of executable behavior.
 
-<a id="41-根packagejson"></a>
 ### 4.1 Root package.json
 
 Source: [root scripts](../../package.json). The table below states only the destination; setup order, identity, and permissions are defined by the overview design.
@@ -308,7 +300,6 @@ an unregistered ci recipe must not treat `context=ci` as a reason to skip all ch
 | `package:distribution` | Merge entry point | `cd build release` |
 | `package:dist` | Retain capability | `cd build release --workflow distribution` |
 
-<a id="5-额外工具与消费者"></a>
 ## 5. Additional Tools and Consumers
 
 | Current tool/consumer | Target or disposition | Differences and acceptance |
@@ -331,7 +322,6 @@ an unregistered ci recipe must not treat `context=ci` as a reason to skip all ch
 | CLI source tests | Internal contract and behavior regression | Run directly with Node; help/list must still work without root/Desktop dependencies; do not compare dist or add a user-facing CLI build command |
 | Public/vendor/native/corpus and external distribution systems | Defer; retain original Owners | Do not claim cross-platform/release capability from filenames; CD integration requires a separate interface and authorization |
 
-<a id="6-生命周期钩子关联"></a>
 ## 6. Lifecycle Hook Relationships
 
 Current hook relationships are listed below. The table records the package managers' original relationships under their respective configurations; it does not mean the CLI must
@@ -356,10 +346,8 @@ run every hook again. Verify actual equivalence separately for npm/pnpm, `ignore
 The `prepare:python`, `toolchain run build`, and package-stage steps inlined in other ordinary Desktop scripts
 are not named hooks, but remain part of the complete migration unit. Do not retain only the hooks in the table and omit inlined prerequisites.
 
-<a id="8-脚本逐文件实施迁移清单"></a>
 ## 8. Per-File Script Migration Checklist
 
-<a id="81-本次新增职责"></a>
 ### 8.1 Responsibilities Added in This Cutover
 
 The following files were actually added in this cutover and are not included in the baseline count of 249 legacy files; test directories are consolidation locations for existing Owners, not a standalone CLI project.
@@ -379,7 +367,7 @@ The following files were actually added in this cutover and are not included in 
 | `scripts/shared/source.cjs` | Shared source identity / repository tooling | Fixed smoke and Desktop local/release builds | HEAD/index, actual source bytes, link boundary, and before/after stability; do not relax release clean requirements |
 | `scripts/shared/__tests__/source.test.cjs` | Source identity regression / repository tooling | Explicit tooling test set | Dirty-state stability in temporary Git repositories, byte/type/stage/delete changes, hidden tracking markers, and rejection of out-of-bounds links |
 | `scripts/shared/lease.cjs` | Worktree environment-resource read/write lease / repository development tooling | Python/Node setup, workspace clean, long-running Desktop development commands | Conflict matrix, canonical path aliases, concurrent writes, conservative retention on exceptions, and blocking before cleanup |
-| `scripts/shared/permissions.cjs` | Private-state ACL verification / cross-platform development tooling | `scripts/shared/lease.cjs` | Windows ACL host verification not run; macOS rejects untrusted `SystemRoot` probe and Windows-specific ACL tests |
+| `scripts/shared/permissions.cjs` | Installer acceptance directory and registration receipt ACL verification / build tooling | `apps/desktop/scripts/cd/verification-directory.cjs`, `apps/desktop/scripts/cd/registration.cjs` | Windows ACL host verification remains platform-specific; development leases and build caches no longer consume this helper |
 | `scripts/ci/docs/structure-check.mjs` | Explicit documentation-structure CLI / repository docs tooling | `ci check docs workspace --mode structure` | Reject unsafe paths; verify link/anchor/code_refs structure; reuse `structure-core.mjs` |
 | `scripts/shared/__tests__/lease.test.cjs` | Worktree lease security regression / repository development tooling | Fixed tooling test set, Desktop test and coverage | Concurrent reads/writes, process failures, retained conflicts, and Node/Python setup boundaries |
 | `apps/desktop/scripts/dev/runner.cjs` | Desktop dependency runtime read lease and process-tree supervision / Desktop development tooling | `dev`, `dev:web`, `dev:preview`, `preview`, `preview:web` scripts and their npm lifecycles | Real development startup/shutdown, POSIX process-group signal forwarding, and conservative retention of unconfirmed leases on Windows |
@@ -399,7 +387,6 @@ records a successful restart while idle and clean; the screenshot `tmp/test_snap
 the main thread, which verified the recovered interface. After exit, status was stopped and task processes and the lease were cleaned up. This evidence does not prove
 active-session protection or Windows process-tree capability; Windows Job/worker source is wired, but real-platform acceptance remains outstanding.
 
-<a id="82-既有文件处置"></a>
 ### 8.2 Disposition of Existing Files
 
 This cutover adds a source-state policy: fixed smoke and local dev builds may start dirty, but must record the actual state and
@@ -665,7 +652,6 @@ required verification methods; it does not mean acceptance on every platform lis
 | `scripts/wheel.py` | `scripts/cd/wheel.py` (retain Owner) | Domain mechanism/installation bootstrap | Repository toolchain/build | `apps/desktop/scripts/cd/wheels.cjs`, `docs/architecture/ownership.md`, `scripts/BUILD.md` | Original module contract and installation bootstrap behavior |
 | `scripts/shared/workspace.cjs` | `scripts/shared/workspace.cjs` (retain Owner) | Mixed entry point/orchestration to be consolidated | Repository development orchestration | `docs/runbooks/development.md`, `open.md`, `package.json` | ops command contract and original setup chain |
 
-<a id="83-上游整合补记2026-10-23"></a>
 ### 8.3 Upstream Integration Notes (2026-10-23)
 
 During this implementation, the latest preview was first integrated into the current working branch, fast-forwarding HEAD from
@@ -717,7 +703,6 @@ untracked content was byte-for-byte compared before and after integration and pr
 records are not rewritten as acceptance for the new revision; subsequent real builds and host acceptance must use this HEAD and final worktree source.
 
 
-<a id="84-按任务域组织脚本2026-10-24"></a>
 ### 8.4 Organizing Scripts by Task Domain (2026-10-24)
 
 - Root script implementations were migrated by responsibility into `pre`, `dev`, `ci`, `cd`, and `shared`; only `ops-cli.cjs` remains as the root user entry point. `vendor` continues to hold frozen supply-chain resources.
@@ -728,7 +713,6 @@ records are not rewritten as acceptance for the new revision; subsequent real bu
 - Relative imports, Python module names, build callbacks, PS1/PSM1, LF constraints, initialization configuration, generators, and public overlay were migrated in sync; no forwarding shells for old files were retained.
 - Acceptance and remaining evidence gaps are recorded in the delivery record; the deferral boundaries for existing instances, the standalone distribution repository, Windows/real models/public asset review remain unchanged.
 
-<a id="85-固定分发协议2026-10-24"></a>
 ### 8.5 Fixed Distribution Protocol (2026-10-24)
 
 - Leave the standalone `scholarseed-distribution` repository unchanged. The product root retains the probed `scripts/desktop.cjs`;
@@ -743,7 +727,6 @@ records are not rewritten as acceptance for the new revision; subsequent real bu
 - Section 8.4's “ops only at root, no legacy entry points” describes the historical organization state for that iteration. The external-protocol exception in this section follows the user's newer requirement;
   do not restore other old paths. Only this task's portion of the six files previously added to the distribution repository by mistake was cleaned up.
 
-<a id="86-desktop-工程接口优化2026-10-26"></a>
 ### 8.6 Desktop Engineering Interface Improvements (2026-10-26)
 
 This section records the implementation and remaining verification from this iteration; it does not rewrite historical mappings above as current capabilities. The product

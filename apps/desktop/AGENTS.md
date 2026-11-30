@@ -33,8 +33,8 @@ copy of these rules.
 - Use Tailwind for all styles in owned pages/components that Tailwind can express; hand-written selector CSS is only for necessary overrides of third-party internals. Design owns design tokens, fonts, and necessary keyframes; see the [styling specification](docs/design/foundations.md) for boundaries and existing-style migration.
 - CSS rule additions/changes are constrained by the identity ratchet. Precisely register necessary third-party overrides in `scripts/ci/css.exceptions.json`, including the container, selector, library, reason, and verification method; do not expand the historical inventory.
 - Subsequent page development must fix only related UI added or modified in this task; it does not require a whole-page rewrite and must not expand to other owners. Merging base code does not automatically migrate pages.
-- Use `--vds-*` tokens for new visual values; do not add fixed colors, fixed Tailwind colors, or purely visual inline styles. State the source of dynamic geometry and user-data values.
-- Choose overlay stacking by semantic role in `design/zindex.css`: use `--vds-z-inline-flyout` for project/view navigation, `--vds-z-local-control` for local hit controls, `--vds-z-surface-panel`, `--vds-z-scroll-control`, and `--vds-z-session-confirm` respectively for persistent workspace panels, in-session scroll controls, and fallback confirmation; use `AlertDialog` and nested tokens from the dialog family for nested destructive confirmation. Pages must not use private bare z-index values, and `visual.mjs` must resolve every new reference to a real token definition.
+- Use design tokens for new visual values; do not add fixed colors, fixed Tailwind colors, or purely visual inline styles. State the source of dynamic geometry and user-data values.
+- Choose overlay stacking by semantic role in `design/zindex.css`: use `--z-inline-flyout` for project/view navigation, `--z-local-control` for local hit controls, `--z-surface-panel`, `--z-scroll-control`, and `--z-session-confirm` respectively for persistent workspace panels, in-session scroll controls, and fallback confirmation; use `AlertDialog` and nested tokens from the dialog family for nested destructive confirmation. Pages must not use private bare z-index values, and `visual.mjs` must resolve every new reference to a real token definition.
 - The renderer must not receive Node/Electron capabilities; expose capabilities through main → preload → typed renderer contract.
 - Document status terms must distinguish `current`, `required`, `gap`, and `advisory`; do not describe a target state as a current capability.
 
@@ -86,11 +86,6 @@ When changing main, packaging scripts, Runtime assembly, the filesystem, or subp
 
 - Window-close confirmation requests and system actions are owned by `src/main/tray.ts` and passed through the IPC contract in `src/window.ts` to compose the shared UI in `src/renderer/src/shell/Close.tsx`; do not reintroduce a fixed-size data URL HTML dialog. See `docs/architecture/ownership.md` for the platform matrix. Focused check: `node --experimental-transform-types --test src/main/tray.test.ts src/main/menu.test.ts`. Real close acceptance: after building, run `npx playwright test e2e/close.spec.ts --project=smoke`; do not use `--drive` / headless startup that bypasses close logic to prove close behavior.
 
-```bash
-# Run from the repository root
-pnpm ops ci check docs desktop
-pnpm ops ci test --scope desktop
-pnpm ops ci check types desktop
-```
+Select checks using the [local test selection rules](docs/quality/testing.md#local-test-selection). Run the full Desktop suite only when the user explicitly requests it for the current task.
 
-When specifications, source, or gates change, run the root command `pnpm ops ci check docs desktop --write` to update generated inventories, then run the checks above. This command does not change the baseline; update the baseline only in a separate, explicitly reviewed debt-reduction change, and never use it to conceal newly added debt.
+When a change affects a generated inventory, update it with `pnpm ops ci check docs desktop --write` and verify it with `pnpm ops ci check docs desktop` from the repository root. Update the baseline only in a separate, explicitly reviewed debt-reduction change, and never use it to conceal newly added debt.

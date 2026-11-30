@@ -1,4 +1,9 @@
-export { navigationRailButtonClassName } from './classes'
+export { OnboardingDialog, type OnboardingDialogProps } from './Onboarding'
+export {
+  navigationRailButtonClassName,
+  resizableHandleClassName,
+  searchPanelClassName,
+} from './classes'
 export { Link, type LinkProps } from './Link'
 export { ImageStrip, type ImageStripItem, type ImageStripProps } from './ImageStrip'
 export {
@@ -338,6 +343,7 @@ export { Pagination, type PaginationProps } from './Pagination'
 export {
   Popover,
   PopoverAnchor,
+  PopoverArrow,
   PopoverContent,
   PopoverTrigger,
   type PopoverContentProps,
@@ -408,6 +414,7 @@ export {
 } from './Sheet'
 export {
   ScrollArea,
+  ScrollAreaScrollbar,
   ScrollBar,
   type ScrollAreaOrientation,
   type ScrollAreaProps,

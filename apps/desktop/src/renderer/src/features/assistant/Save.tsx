@@ -103,7 +103,7 @@ export function ResourceSaveDialog({
     [draftFolders, tree]
   )
   const nameError = resourceNameError(location.name)
-  const selectLayer = nested ? '!z-[var(--vds-z-modal-nested-flyout)]' : undefined
+  const selectLayer = nested ? '!z-[var(--z-modal-nested-flyout)]' : undefined
 
   useEffect(() => {
     if (!open || !error) {
@@ -154,11 +154,11 @@ export function ResourceSaveDialog({
       <DialogPortal>
         <DialogContent
           aria-label={title}
-          overlayClassName={nested ? '!z-[var(--vds-z-modal-nested-overlay)]' : undefined}
-          portalClassName={nested ? '!z-[var(--vds-z-modal-nested-flyout)]' : undefined}
-          className={`w-[min(720px,calc(100vw-48px))] max-h-[calc(100dvh-var(--vds-space-8))] max-w-none grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 ${nested ? '!z-[var(--vds-z-modal-nested)]' : ''}`}
+          overlayClassName={nested ? '!z-[var(--z-modal-nested-overlay)]' : undefined}
+          portalClassName={nested ? '!z-[var(--z-modal-nested-flyout)]' : undefined}
+          className={`w-[min(720px,calc(100vw-48px))] max-h-[calc(100dvh-var(--space-8))] max-w-none grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 ${nested ? '!z-[var(--z-modal-nested)]' : ''}`}
         >
-          <DialogHeader className="border-b border-[var(--vds-border-default)] px-6 py-5">
+          <DialogHeader className="border-b border-[var(--divider-menu)] px-6 py-5">
             <DialogTitle className="text-2xl">{title}</DialogTitle>
             <DialogDescription className="sr-only">{description}</DialogDescription>
           </DialogHeader>
@@ -183,7 +183,7 @@ export function ResourceSaveDialog({
               </Select>
             ) : null}
             <div className="grid gap-1">
-              <span className="text-sm text-[var(--vds-text-secondary)]">
+              <span className="text-sm text-[var(--text-secondary)]">
                 {assistantText('save.resourceName')}
               </span>
               <div className="relative">
@@ -198,7 +198,7 @@ export function ResourceSaveDialog({
                   disabled={saving || destination === 'literature'}
                 />
                 {fixedSuffix ? (
-                  <span className="pointer-events-none absolute right-[var(--vds-space-3)] top-1/2 -translate-y-1/2 text-[var(--vds-text-secondary)]">
+                  <span className="pointer-events-none absolute right-[var(--space-3)] top-1/2 -translate-y-1/2 text-[var(--text-secondary)]">
                     {fixedSuffix}
                   </span>
                 ) : null}
@@ -210,7 +210,7 @@ export function ResourceSaveDialog({
                 value={destination}
                 onValueChange={(value) => onDestinationChange(value as 'resources' | 'literature')}
               >
-                <TabsList className="w-full !justify-start !gap-[var(--vds-space-3)] !rounded-none !bg-transparent !p-0 border-b border-[var(--vds-divider-default)] [&>span]:hidden [&>button]:!rounded-none [&>button]:!bg-transparent [&>button]:!shadow-none [&>button]:border-b-[length:var(--vds-border-width-2)] [&>button]:border-transparent [&>button[aria-selected=true]]:!border-[var(--vds-brand-text-primary)] [&>button[aria-selected=true]]:!text-[var(--vds-brand-text-primary)]">
+                <TabsList className="w-full !justify-start !gap-[var(--space-3)] !rounded-none !bg-transparent !p-0 border-b border-[var(--divider-menu)] [&>span]:hidden [&>button]:!rounded-none [&>button]:!bg-transparent [&>button]:!shadow-none [&>button]:border-b-[length:var(--border-width-2)] [&>button]:border-transparent [&>button[aria-selected=true]]:!border-[var(--brand-text-primary)] [&>button[aria-selected=true]]:!text-[var(--brand-text-primary)]">
                   <TabsTrigger value="resources" disabled={saving}>
                     <Icon name="folder" />
                     {assistantText('save.materials')}
@@ -227,7 +227,7 @@ export function ResourceSaveDialog({
             ) : (
               <div className="grid gap-3">
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm text-[var(--vds-text-secondary)]">
+                  <span className="text-sm text-[var(--text-secondary)]">
                     {assistantText('save.chooseFolder')}
                   </span>
                   <Button
@@ -244,8 +244,8 @@ export function ResourceSaveDialog({
                 </div>
 
                 {creatingFolder ? (
-                  <div className="grid gap-2 rounded-[var(--vds-radius-3)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-hover)] p-3">
-                    <span className="text-xs text-[var(--vds-text-secondary)]">
+                  <div className="grid gap-2 rounded-[var(--radius-3)] border border-[var(--divider-default)] bg-[var(--bg-white-hover)] p-3">
+                    <span className="text-xs text-[var(--text-secondary)]">
                       {assistantText('remaining.createIn', {
                         name: location.parent || projectName,
                       })}
@@ -299,13 +299,11 @@ export function ResourceSaveDialog({
               </div>
             )}
 
-            {summary ? (
-              <p className="m-0 text-sm text-[var(--vds-text-secondary)]">{summary}</p>
-            ) : null}
+            {summary ? <p className="m-0 text-sm text-[var(--text-secondary)]">{summary}</p> : null}
           </div>
-          <DialogFooter className="border-t border-[var(--vds-border-default)] px-6 py-4">
+          <DialogFooter className="border-t border-[var(--divider-menu)] px-6 py-4">
             <DialogClose asChild>
-              <Button disabled={saving} variant="outline">
+              <Button disabled={saving} variant="ghost">
                 {assistantText('remaining.cancel')}
               </Button>
             </DialogClose>

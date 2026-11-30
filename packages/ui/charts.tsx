@@ -51,15 +51,15 @@ export function radialProgress(values: number[], maximum: number): number[] {
 
 function RadialProgress({ labels = [], values = [], maximum }: ChartData & { maximum: number }) {
   const percentages = radialProgress(values, maximum)
-  return <div className="flex min-w-0 flex-wrap justify-center gap-[var(--vds-space-4)]">
-    {values.map((value, index) => <div key={index} className="grid min-w-0 justify-items-center gap-[var(--vds-space-2)]">
+  return <div className="flex min-w-0 flex-wrap justify-center gap-[var(--space-4)]">
+    {values.map((value, index) => <div key={index} className="grid min-w-0 justify-items-center gap-[var(--space-2)]">
       <svg viewBox={`0 0 ${PROGRESS_SCALE} ${PROGRESS_SCALE}`} role="img"
         aria-label={`${labels[index] ?? ''}: ${value} / ${maximum} (${percentages[index]}%)`}
-        className="h-[var(--vds-chart-height)] max-w-full">
+        className="h-[var(--chart-height)] max-w-full">
         <circle cx={RADIAL_GEOMETRY.center} cy={RADIAL_GEOMETRY.center} r={RADIAL_GEOMETRY.radius}
-          fill="none" stroke="var(--vds-border-default)" strokeWidth={RADIAL_GEOMETRY.width} />
+          fill="none" stroke="var(--border-default)" strokeWidth={RADIAL_GEOMETRY.width} />
         <circle cx={RADIAL_GEOMETRY.center} cy={RADIAL_GEOMETRY.center} r={RADIAL_GEOMETRY.radius}
-          fill="none" stroke="var(--vds-chart-series-1)" strokeWidth={RADIAL_GEOMETRY.width}
+          fill="none" stroke="var(--chart-series-1)" strokeWidth={RADIAL_GEOMETRY.width}
           pathLength={PROGRESS_SCALE} strokeDasharray={`${percentages[index]} ${PROGRESS_SCALE}`}
           transform={`rotate(${RADIAL_GEOMETRY.rotation} ${RADIAL_GEOMETRY.center} ${RADIAL_GEOMETRY.center})`} />
       </svg>

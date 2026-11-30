@@ -43,6 +43,7 @@ const CLOSABLE_ICON_BY_TONE: Record<AlertTone, ReactNode> = {
 export interface AlertProps
   extends Omit<HTMLAttributes<HTMLDivElement>, 'title'>, LocalizationMetadata {
   action?: ReactNode
+  actionLayout?: 'inline' | 'responsive'
   closable?: boolean
   description?: ReactNode
   icon?: ReactNode
@@ -56,6 +57,7 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
   (
     {
       action,
+      actionLayout = 'inline',
       children,
       className,
       closable = false,
@@ -80,17 +82,17 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
           (closable ? (
             CLOSABLE_ICON_BY_TONE[tone]
           ) : (
-            <StatusIcon className="size-[var(--vds-icon-8)]" />
+            <StatusIcon className="size-[var(--icon-8)]" />
           )))
     const iconAlignment = closable
       ? cx(
-          '!w-[var(--vds-icon-7)] [&_.iconfont]:!text-[length:var(--vds-icon-7)]',
-          title ? '!h-[var(--vds-lh-body-lv2)]' : '!h-[var(--vds-icon-7)]'
+          '!w-[var(--icon-7)] [&_.iconfont]:!text-[length:var(--icon-7)]',
+          title ? '!h-[var(--lh-body-lv2)]' : '!h-[var(--lh-body-lv1)]'
         )
       : undefined
     const titleNode = title ? (
       <div
-        className={cx(alertTitleClassName, layout === 'stacked' && '!font-[var(--vds-fw-regular)]')}
+        className={cx(alertTitleClassName, layout === 'stacked' && '!font-[var(--fw-regular)]')}
         {...(titleSource ? { 'data-i18n-text': titleSource } : {})}
       >
         {title}
@@ -104,15 +106,28 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
         {description}
       </div>
     ) : null
+    const responsiveActions = Boolean(action) && actionLayout === 'responsive'
+    const responsiveClassName = responsiveActions && '@container/alert flex-wrap'
     const asideNode =
       action || closable ? (
         <div
           className={cx(
             alertAsideClassName,
-            closable && Boolean(title) && 'min-h-[var(--vds-lh-body-lv2)] self-start'
+            responsiveActions && 'max-w-full @max-md/alert:w-full',
+            closable && Boolean(title) && 'min-h-[var(--lh-body-lv2)] self-start'
           )}
         >
-          {action ? <div className={alertActionClassName}>{action}</div> : null}
+          {action ? (
+            <div
+              className={cx(
+                alertActionClassName,
+                responsiveActions &&
+                  'min-w-0 flex-wrap gap-[var(--space-2)] @max-md/alert:flex-1 @max-md/alert:flex-col @max-md/alert:items-stretch'
+              )}
+            >
+              {action}
+            </div>
+          ) : null}
           {closable ? (
             <button
               aria-label={t('close')}
@@ -120,7 +135,7 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
               onClick={onClose}
               type="button"
             >
-              <X aria-hidden="true" className="size-[var(--vds-icon-8)]" />
+              <X aria-hidden="true" className="size-[var(--icon-8)]" />
             </button>
           ) : null}
         </div>
@@ -132,6 +147,7 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
             alertClassName({ className, tone }),
             alertStyleClassName({ tone }),
             alertStackedClassName,
+            responsiveClassName,
             closable && '!items-start'
           )}
           ref={ref}
@@ -149,7 +165,11 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
     }
     return (
       <div
-        className={cx(alertClassName({ className, tone }), alertStyleClassName({ tone }))}
+        className={cx(
+          alertClassName({ className, tone }),
+          alertStyleClassName({ tone }),
+          responsiveClassName
+        )}
         ref={ref}
         role={tone === 'error' ? 'alert' : 'status'}
         {...props}
@@ -158,7 +178,8 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
         <div
           className={cx(
             alertContentClassName,
-            'font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)]'
+            !title && !children && '!min-h-[var(--lh-body-lv1)]',
+            'font-[var(--fw-regular)] text-[var(--text-secondary)]'
           )}
         >
           {children}

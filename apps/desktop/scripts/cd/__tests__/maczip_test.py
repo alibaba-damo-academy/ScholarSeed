@@ -3,12 +3,12 @@
 import importlib.util
 import io
 import json
-from pathlib import Path
 import stat
 import struct
 import tempfile
 import unittest
 import zipfile
+from pathlib import Path
 
 SPEC = importlib.util.spec_from_file_location("maczip", Path(__file__).parents[1] / "maczip.py")
 maczip = importlib.util.module_from_spec(SPEC)

@@ -148,9 +148,12 @@ test('explorer creates entries on blur or Enter and cancels only empty drafts or
       },
     },
     '../resources/icons': {},
+    '../resources/lifecycle': {
+      refreshesResourceTree: (event: { root: string }) => event.root === 'resources',
+    },
     '../resources/state': { resourceNameError: () => null },
-    '../../components/business/DragPreview': {},
     '../../drag': {},
+    '../../components/business/DragPreview': { setFileDragPreview: () => {} },
     '../workbench/feature': { DocumentView: 'DocumentView' },
     '../workbench/workspace': {
       useDocumentWorkspace: () => documents,
@@ -214,15 +217,15 @@ test('explorer creates entries on blur or Enter and cancels only empty drafts or
     assert.ok(tooltip, 'tree toggle exposes a tooltip')
     assert.equal(tooltip.props.content, collapsed ? 'explorerExpandTree' : 'explorerHideTree')
     assert.equal((tooltip.props.children as Element).props, toggle.props)
-    assert.equal(toggle.props.title, '')
+    assert.ok(!toggle.props.title, 'the explicit Tooltip must not duplicate a native title')
     assert.equal(toggle.props['aria-expanded'], !collapsed)
     assert.equal(toggle.props['aria-pressed'], !collapsed)
     const split = descendants(surface).find((child) => child.type === 'ResizablePanel')!
     const tree = split.props.leftPanel as Element
-    assert.ok(tree.props.className.includes('bg-[var(--vds-bg-gray-default)]'))
+    assert.ok(tree.props.className.includes('bg-[var(--bg-gray-default)]'))
     assert.equal(tree.props.className.split(' ').includes('border-r'), false)
-    assert.ok(tree.props.className.includes('px-[var(--vds-space-3)]'))
-    assert.ok(tree.props.className.includes('py-[var(--vds-space-4)]'))
+    assert.ok(tree.props.className.includes('px-[var(--space-3)]'))
+    assert.ok(tree.props.className.includes('py-[var(--space-4)]'))
     const treeHeader = descendants(tree).find((child) => child.type === 'header')!
     assert.equal(treeHeader.props.className.split(' ').includes('border-b'), false)
     const root = descendants(tree).find((child) => child.props['data-testid'] === 'explorer-root')!
@@ -254,7 +257,7 @@ test('explorer creates entries on blur or Enter and cancels only empty drafts or
     )!
     assert.ok(primary, 'opening uses a primary action and a separate menu trigger')
     assert.equal(primary.props.size, 'sm')
-    assert.equal(primary.props.className, '[--vds-icon-button-glyph:var(--vds-icon-7)]')
+    assert.equal(primary.props.className, '[--icon-button-glyph:var(--icon-7)]')
     const openMenu = controls.find((child) => child.props['data-testid'] === 'explorer-open-menu')!
     assert.equal(openMenu.props.size, 'sm')
     assert.equal(openMenu.props.className, primary.props.className)
@@ -338,7 +341,12 @@ test('explorer creates entries on blur or Enter and cancels only empty drafts or
   )
   documents.tabs.document.embedded = true
   const breadcrumb = descendants(render()).find((child) => child.type === 'Breadcrumb')!
-  assert.equal(breadcrumb.props.title, 'tasks/report.md')
+  assert.ok(
+    descendants(breadcrumb).some(
+      (child) => child.type === 'span' && child.props.children === 'tasks'
+    ),
+    'the breadcrumb keeps the file parent as a displayed path segment'
+  )
   assert.ok(
     descendants(breadcrumb).some(
       (child) => child.type === 'BreadcrumbPage' && child.props.children === 'report.md'

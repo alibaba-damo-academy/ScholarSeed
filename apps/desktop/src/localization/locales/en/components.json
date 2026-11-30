@@ -49,6 +49,8 @@
     "sourceWeb": "Web",
     "title": "Task overview",
     "panel": "Task overview panel",
+    "scrollUp": "Scroll up",
+    "scrollDown": "Scroll down",
     "artifacts": "Artifacts",
     "outputs": "Output artifacts",
     "process": "Process artifacts",
@@ -105,6 +107,7 @@
     "builtin": "Built-in",
     "empty": "No models available.",
     "unavailable": "{{model}} (unavailable)",
+    "restoredUnavailable": "This conversation’s original model is unavailable. Choose an available model from the model menu at the bottom of the message box.",
     "switchingTo": "Switching to {{model}}",
     "deferred": "Model and reasoning effort apply next turn.",
     "defaultEffort": "Model default",
@@ -153,6 +156,12 @@
   "feedback": {
     "title": "Report a problem",
     "received": "Received. Thank you for your feedback.",
+    "submitted": "Feedback submitted.",
+    "cancelled": "Feedback submission cancelled.",
+    "cancel": "Cancel",
+    "cancelFailed": "Could not cancel feedback. Please try again.",
+    "unavailable": "This feedback request is unavailable in the current view.",
+    "unconfirmed": "Feedback submission could not be confirmed. Check its status before sending it again.",
     "partialDiagnostics": "Feedback submitted. The local service was unavailable; only available desktop diagnostics, screenshots and action logs were attached. Full runtime logs and conversation records could not be included.",
     "ticket": "Feedback ID",
     "ticketLine": "Feedback ID: {{ticket}}",
@@ -354,7 +363,6 @@
     },
     "errors": {
       "reportTooLarge": "The action log still exceeds 2 MiB and feedback has not been submitted. Log fewer actions and retry. This is not the screenshot size limit.",
-      "screenshotLimit": "An action log can include up to 5 screenshots.",
       "capture_failed": "Could not capture the page. Try again.",
       "capture_empty": "The captured page was empty. Try again.",
       "capture_too_large": "The captured page exceeds the size limit.",
@@ -555,6 +563,7 @@
     "openSettings": "Open settings"
   },
   "accountMenu": {
+    "system": "System",
     "unlimited": "Unlimited",
     "avatar": "Avatar for {{name}}",
     "profile": "Profile",
@@ -642,7 +651,6 @@
     "autoPermission": "Approve for me",
     "autoHint": "Only ask for approval on detected risky operations",
     "fullPermission": "Full access",
-    "modeMenuTitle": "How should AI ask for approval?",
     "modeDeferred": "{{active}} · Next turn: {{selected}}",
     "modeNextTurnShort": "Next turn",
     "modeLiveBoundary": "Switching does not change pending approvals, started steps, or child sessions.",
@@ -846,6 +854,7 @@
     "predictionsDescription": "Generate a gray suggestion after each reply. Tab or Right Arrow accepts it as a draft without sending. Uses additional model tokens."
   },
   "stream": {
+    "history": "Conversation history",
     "navigation": {
       "label": "Conversation turns",
       "turn": "Go to turn {{number}}",
@@ -891,6 +900,13 @@
     "rewind": "Rewind",
     "copyReply": "Copy message",
     "forkTask": "Create branch",
+    "editMessage": "Edit in a new branch",
+    "editDiscardTitle": "Discard your changes?",
+    "editDiscardDescription": "Switching conversations will discard your unsent message edits. The original conversation will stay unchanged.",
+    "editDiscardCancel": "Keep editing",
+    "editDiscardConfirm": "Discard and switch",
+    "editBranchHint": "Your edit is sent in the new branch. The original conversation, files, and external actions stay unchanged.",
+    "editBranchSend": "Send in new branch",
     "forkFailed": "Could not create the branch. The original conversation is unchanged. Check runtime status and retry.",
     "reconnect": "Reconnect",
     "continueUnconfirmed": "The service did not confirm continuing.",
@@ -1211,7 +1227,8 @@
       "storage": "Data storage",
       "archives": "Archives",
       "about": "About ScholarSeed",
-      "prompts": "AI prompts"
+      "prompts": "AI prompts",
+      "memory": "Memory"
     },
     "archives": {
       "title": "Archive management",

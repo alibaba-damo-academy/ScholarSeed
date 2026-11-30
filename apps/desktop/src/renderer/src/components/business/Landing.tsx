@@ -31,41 +31,41 @@ import { Button, Carousel, CarouselContent, CarouselIndicators, CarouselItem, Sp
 // 切换完成后由宿主直达自带模型 key（BYOK）配置页。
 
 const LANDING_CLASS_NAME =
-  'fixed inset-0 z-[var(--vds-z-overlay)] overflow-hidden rounded-[var(--vds-radius-10)] [background:var(--auth-window-bg)]'
+  'fixed inset-0 z-[var(--z-overlay)] overflow-hidden rounded-[var(--radius-10)] [background:var(--bg-gray-default)]'
 const WINDOW_BAR_CLASS_NAME =
-  'absolute inset-x-0 top-0 z-[var(--vds-z-local-control)] flex h-[var(--vds-auth-toolbar-height)] items-center justify-end px-[var(--vds-space-5)]'
+  'absolute inset-x-0 top-0 z-[var(--z-local-control)] flex h-[var(--auth-toolbar-height)] items-center justify-end px-[var(--space-5)]'
 const LANGUAGE_CLASS_NAME =
-  'no-drag h-[var(--vds-auth-language-control-height)] px-[var(--vds-space-3)] text-[var(--vds-text-primary)]'
+  'no-drag h-[var(--auth-language-control-height)] px-[var(--space-3)] text-[var(--text-primary)]'
 const CONTENT_CLASS_NAME =
-  'absolute left-1/2 top-1/2 flex h-[var(--vds-auth-card-height)] w-[var(--vds-auth-layout-width)] -translate-x-1/2 -translate-y-1/2 items-center gap-[var(--vds-auth-column-gap)]'
-const HERO_CLASS_NAME = 'w-[var(--vds-auth-hero-width)] shrink-0'
+  'absolute left-1/2 top-1/2 flex h-[var(--auth-card-height)] w-[var(--auth-layout-width)] -translate-x-1/2 -translate-y-1/2 items-center gap-[var(--auth-column-gap)]'
+const HERO_CLASS_NAME = 'w-[var(--auth-hero-width)] shrink-0'
 const PANEL_CLASS_NAME =
-  'flex h-[var(--vds-auth-card-height)] w-[var(--vds-auth-form-width)] shrink-0 items-center justify-center text-[var(--auth-text)]'
+  'flex h-[var(--auth-card-height)] w-[var(--auth-form-width)] shrink-0 items-center justify-center text-[var(--auth-text)]'
 const PANEL_INNER_CLASS_NAME =
-  'flex h-full w-full flex-col items-stretch justify-center gap-[var(--vds-space-10)] rounded-[var(--vds-radius-10)] border border-solid border-[var(--auth-login-card-border)] bg-white/60 px-[var(--vds-space-10)]'
-const TITLE_GROUP_CLASS_NAME = 'flex flex-col items-center gap-[var(--vds-space-2)]'
-const BRAND_CLASS_NAME = 'flex shrink-0 items-center justify-center gap-[var(--vds-space-1)]'
-const BRAND_IMAGE_CLASS_NAME = 'h-[var(--vds-auth-brand-mark-height)] w-auto object-contain'
+  'flex h-full w-full flex-col items-stretch justify-center gap-[var(--space-10)] rounded-[var(--radius-10)] border border-solid border-[var(--line-2)] bg-white/60 px-[var(--space-10)]'
+const TITLE_GROUP_CLASS_NAME = 'flex flex-col items-center gap-[var(--space-2)]'
+const BRAND_CLASS_NAME = 'flex shrink-0 items-center justify-center gap-[var(--space-1)]'
+const BRAND_IMAGE_CLASS_NAME = 'h-[var(--auth-brand-mark-height)] w-auto object-contain'
 const TITLE_CLASS_NAME =
-  'm-[var(--vds-space-0)] shrink-0 text-center text-[length:var(--vds-font-display-lv4)] font-[var(--vds-fw-semibold)] leading-[var(--vds-lh-display-lv4)] tracking-[var(--vds-auth-title-letter-spacing)] !text-[var(--vds-text-secondary)] whitespace-nowrap [font-family:var(--vds-font-serif)]'
+  'm-[var(--space-0)] shrink-0 text-center text-[length:var(--font-display-lv4)] font-[var(--fw-medium)] leading-[var(--lh-display-lv4)] tracking-[var(--auth-title-letter-spacing)] !text-[var(--text-secondary)] whitespace-nowrap [font-family:var(--font-serif)]'
 const WAITING_TITLE_CLASS_NAME =
-  'm-[var(--vds-space-0)] max-w-full shrink-0 whitespace-normal text-center text-[length:var(--vds-font-display-lv4)] font-[var(--vds-fw-semibold)] leading-[var(--vds-lh-display-lv2)] tracking-[var(--vds-auth-title-letter-spacing)] !text-[var(--vds-text-secondary)] [font-family:var(--vds-font-serif)]'
+  'm-[var(--space-0)] max-w-full shrink-0 whitespace-normal text-center text-[length:var(--font-display-lv4)] font-[var(--fw-medium)] leading-[var(--lh-display-lv2)] tracking-[var(--auth-title-letter-spacing)] !text-[var(--text-secondary)] [font-family:var(--font-serif)]'
 const BODY_CLASS_NAME =
-  'm-[var(--vds-space-0)] mt-[var(--vds-space-2)] text-center text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-control-label-line-height)] text-[var(--auth-muted)]'
-const ACTIONS_CLASS_NAME = 'flex flex-col items-stretch gap-[var(--vds-space-4)]'
+  'm-[var(--space-0)] mt-[var(--space-2)] text-center text-[length:var(--font-body-lv2)] leading-[var(--control-label-line-height)] text-[var(--auth-muted)]'
+const ACTIONS_CLASS_NAME = 'flex flex-col items-stretch gap-[var(--space-4)]'
 const ACTION_CLASS_NAME = 'w-full'
 const ERROR_CLASS_NAME =
-  'mb-[var(--vds-space-3)] mt-[var(--vds-space-2)] text-center text-[12.5px] leading-[1.6] text-[var(--c-tension)]'
+  'mb-[var(--space-3)] mt-[var(--space-2)] text-center text-[12.5px] leading-[1.6] text-[var(--c-tension)]'
 const WAITING_CLASS_NAME =
   'flex items-center justify-center gap-[8px] text-[13px] text-[var(--auth-muted)]'
 const HERO_ART_CLASS_NAME =
-  'flex h-[var(--vds-auth-illustration-height)] w-[var(--vds-auth-illustration-width)] items-center justify-center'
+  'flex h-[var(--auth-illustration-height)] w-[var(--auth-illustration-width)] items-center justify-center'
 const HERO_IMAGE_CLASS_NAME = 'h-full w-full object-contain'
 const HERO_COPY_CLASS_NAME =
-  'm-0 whitespace-pre-line text-center font-[PingFang_SC] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv2)] tracking-[var(--vds-auth-hero-copy-letter-spacing)] text-[var(--vds-text-secondary)]'
+  'm-0 whitespace-pre-line text-center font-[PingFang_SC] text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] leading-[var(--lh-body-lv2)] tracking-[var(--auth-hero-copy-letter-spacing)] text-[var(--text-secondary)]'
 const HERO_ITEM_CLASS_NAME = 'flex min-h-0 border-0 bg-transparent'
-const HERO_ITEM_INNER_CLASS_NAME = 'flex w-full flex-col items-center gap-[var(--vds-space-5)]'
-const HERO_INDICATORS_CLASS_NAME = 'mt-[var(--vds-space-5)]'
+const HERO_ITEM_INNER_CLASS_NAME = 'flex w-full flex-col items-center gap-[var(--space-5)]'
+const HERO_INDICATORS_CLASS_NAME = 'mt-[var(--space-5)]'
 
 const HERO_SLIDES = [
   { copyKey: 'landing.heroCopy1', image: bannerImage1 },
@@ -214,6 +214,13 @@ export function Landing({
       role="dialog"
     >
       <div className={WINDOW_BAR_CLASS_NAME}>
+        {window.scholarseed?.platform === 'darwin' && (
+          <div
+            aria-hidden="true"
+            className="ml-[var(--layout-window-controls-end)] h-full flex-1 [-webkit-app-region:drag]"
+            data-testid="landing-drag-region"
+          />
+        )}
         <LanguagePopoverControl
           className={LANGUAGE_CLASS_NAME}
           showChevron

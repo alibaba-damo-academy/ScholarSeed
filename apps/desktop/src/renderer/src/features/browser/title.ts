@@ -16,21 +16,46 @@ export function subscribeBrowserTitle(
 
 export function subscribeBrowserPages(
   bridge: Pick<BrowserBridge, 'subscribe' | 'snapshot'>,
-  publish: (snapshot: BrowserSnapshot) => void
+  publish: (snapshot: BrowserSnapshot) => void,
+  confirmation?: {
+    needed(snapshot: BrowserSnapshot): boolean
+    receive(snapshot: BrowserSnapshot): void
+  }
 ): () => void {
   let active = true
   let revision = 0
+  let pending = false
+  let pendingRefresh = false
+  const refresh = () => {
+    if (pending) {
+      pendingRefresh = true
+      return
+    }
+    pending = true
+    const captured = revision
+    void bridge
+      .snapshot()
+      .then((reply) => {
+        if (!active || !reply.ok) return
+        confirmation?.receive(reply.snapshot)
+        if (revision === captured) publish(reply.snapshot)
+      })
+      .catch((error) => console.error('Browser title snapshot failed', error))
+      .finally(() => {
+        pending = false
+        if (active && pendingRefresh) {
+          pendingRefresh = false
+          refresh()
+        }
+      })
+  }
   const unsubscribe = bridge.subscribe((snapshot) => {
+    if (!active) return
     revision += 1
-    if (active) publish(snapshot)
+    publish(snapshot)
+    if (confirmation?.needed(snapshot)) refresh()
   })
-  const captured = revision
-  void bridge
-    .snapshot()
-    .then((reply) => {
-      if (active && revision === captured && reply.ok) publish(reply.snapshot)
-    })
-    .catch((error) => console.error('Browser title snapshot failed', error))
+  refresh()
   return () => {
     active = false
     unsubscribe()

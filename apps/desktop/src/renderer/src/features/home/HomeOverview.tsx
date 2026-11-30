@@ -29,7 +29,8 @@ import { findSessionNode, serveSessionNode } from '../../tree'
 import { sessionNeedsAttention } from '../../attention'
 import { useAttention } from '../assistant/attention'
 import { createFormatters } from '../../../../localization/format'
-import { isProjectAvailable } from '../../project'
+import { isProjectAvailable, registeredProjects } from '../../project'
+import { builtinProjectView } from '../workbench/scope'
 import { sessionDisplayTitle } from '../../session'
 import { useApp } from '../../store'
 import { PROJECT_POPOVER_CONTENT_CLASS, ProjectMenu } from '../../shell/ProjectMenu'
@@ -75,9 +76,10 @@ export function HomeOverview(): React.JSX.Element {
   }, [state.backendReady, state.sessionCatalogRevision, revision])
   const activity = projectActivity(sessions)
   const projects = orderedProjects(state.projects, query, activity)
-  const recent = recentTasks(state.projects, sessions, '')
+  const registry = registeredProjects(state)
+  const recent = recentTasks(registry, sessions, '')
   const emptyProjects = state.projects.length === 0
-  const showTasks = !emptyProjects && (phase !== 'ready' || recent.length > 0)
+  const showTasks = registry.length > 0 && (phase !== 'ready' || recent.length > 0)
   const lastProjectPage = Math.max(0, Math.ceil(projects.length / HOME_PROJECT_PAGE_SIZE) - 1)
   const currentProjectPage = Math.min(projectPage, lastProjectPage)
   const lastTaskPage = Math.max(0, Math.ceil(recent.length / HOME_TASK_PAGE_SIZE) - 1)
@@ -89,13 +91,13 @@ export function HomeOverview(): React.JSX.Element {
   }
   return (
     <Page padding="none" className="h-full !gap-0" data-testid="project-center">
-      <header className="flex h-[var(--vds-layout-overview-header-height)] shrink-0 items-center justify-end gap-[var(--vds-space-3)] border-b border-[var(--vds-divider-default)] pl-[var(--vds-space-5)] pr-[var(--vds-space-4)] [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]">
+      <header className="flex h-[var(--layout-overview-header-height)] shrink-0 items-center justify-end gap-[var(--space-3)] border-b border-[var(--divider-default)] pl-[var(--space-5)] pr-[var(--space-4)] [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]">
         <Popover open={projectMenuOpen} onOpenChange={setProjectMenuOpen}>
           <PopoverTrigger asChild>
             <Button
               variant="ghost"
               size="sm"
-              className="mr-auto"
+              className="mr-auto !font-[var(--fw-medium)]"
               data-testid="home-project-selector"
             >
               {t('projects')}
@@ -109,20 +111,24 @@ export function HomeOverview(): React.JSX.Element {
       </header>
       <PageBody
         scroll="content"
-        className="px-[var(--vds-layout-page-padding)] pt-[var(--vds-layout-home-content-padding-top)] pb-[var(--vds-space-6)]"
+        className="px-[var(--layout-page-padding)] pt-[var(--layout-home-content-padding-top)] pb-[var(--space-6)]"
       >
-        <div className="mx-auto grid w-full min-w-0 gap-[var(--vds-space-6)] max-w-[var(--vds-layout-home-content-width)] [@media(width>1600px)]:max-w-none">
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-[var(--vds-space-3)]">
-            <h1 className="flex items-center gap-[var(--vds-space-3)] font-[family-name:var(--vds-font-serif)] text-[length:var(--vds-font-display-lv4)] leading-[var(--vds-lh-display-lv4)] font-[var(--vds-fw-semibold)]">
-              <img src={brandMark} alt="" className="size-[var(--vds-space-10)] shrink-0" />
+        <div className="mx-auto grid w-full min-w-0 gap-[var(--space-8)] max-w-[var(--layout-home-content-width)] [@media(width>1600px)]:max-w-none">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-[var(--space-3)]">
+            <h1 className="flex items-center gap-[var(--space-3)] font-[family-name:var(--font-serif)] text-[length:var(--font-display-lv4)] leading-[var(--lh-display-lv4)] font-[var(--fw-medium)]">
+              <span
+                aria-hidden="true"
+                className="size-[var(--space-10)] shrink-0 bg-[var(--brand-bg-default)] [mask-image:var(--home-brand-mask)] [mask-size:contain] [mask-position:center] [mask-repeat:no-repeat]"
+                style={{ '--home-brand-mask': `url("${brandMark}")` } as React.CSSProperties}
+              />
               {t('welcome')}
             </h1>
-            <div className="ml-auto flex items-center gap-[var(--vds-space-3)]">
+            <div className="ml-auto flex items-center gap-[var(--space-3)]">
               {!emptyProjects && (
                 <SearchBox
                   size="md"
                   containerClassName="[-webkit-app-region:no-drag]"
-                  className="w-[var(--vds-layout-home-search-width)]"
+                  className="w-[var(--layout-home-search-width)]"
                   aria-label={t('search')}
                   placeholder={t('search')}
                   value={query}
@@ -143,26 +149,26 @@ export function HomeOverview(): React.JSX.Element {
             </div>
           </div>
           <div
-            className={`grid min-w-0 items-start gap-[var(--vds-space-6)] ${showTasks ? 'grid-cols-2' : 'grid-cols-1'}`}
+            className={`grid min-w-0 items-start gap-[var(--space-6)] ${showTasks ? 'grid-cols-2' : 'grid-cols-1'}`}
           >
             <section
-              className={`grid min-w-0 content-start ${emptyProjects ? 'gap-[var(--vds-space-3)]' : 'gap-[var(--vds-space-4)]'}`}
+              className={`grid min-w-0 content-start ${emptyProjects ? 'gap-[var(--space-3)]' : 'gap-[var(--space-4)]'}`}
               aria-labelledby="home-projects-heading"
             >
-              <div className="flex items-center justify-between gap-[var(--vds-space-2)]">
+              <div className="flex items-center justify-between gap-[var(--space-2)]">
                 <h2
                   id="home-projects-heading"
-                  className="text-[length:var(--vds-font-subhead)] !font-[var(--vds-fw-medium)]"
+                  className="text-[length:var(--font-subhead)] !font-[var(--fw-medium)]"
                 >
                   {t('myProjects')}
                 </h2>
                 {!emptyProjects && (
-                  <div className="flex items-center gap-[var(--vds-space-1)]">
+                  <div className="flex items-center gap-[var(--space-1)]">
                     <IconButton
                       variant="ghostIcon"
                       size="xs"
                       icon={<ChevronLeft strokeWidth={1.5} />}
-                      className="!size-[var(--vds-icon-8)] !min-w-0 !border-0 !p-0 [&_svg]:!size-[var(--vds-icon-8)]"
+                      className="!size-[var(--icon-8)] !min-w-0 !border-0 !p-0 [&_svg]:!size-[var(--icon-8)]"
                       label={t('previousProjects')}
                       data-testid="home-projects-previous"
                       disabled={currentProjectPage === 0}
@@ -172,7 +178,7 @@ export function HomeOverview(): React.JSX.Element {
                       variant="ghostIcon"
                       size="xs"
                       icon={<ChevronRight strokeWidth={1.5} />}
-                      className="!size-[var(--vds-icon-8)] !min-w-0 !border-0 !p-0 [&_svg]:!size-[var(--vds-icon-8)]"
+                      className="!size-[var(--icon-8)] !min-w-0 !border-0 !p-0 [&_svg]:!size-[var(--icon-8)]"
                       label={t('nextProjects')}
                       data-testid="home-projects-next"
                       disabled={currentProjectPage === lastProjectPage}
@@ -183,11 +189,11 @@ export function HomeOverview(): React.JSX.Element {
               </div>
               {emptyProjects && (
                 <div
-                  className="relative grid min-h-[var(--vds-layout-home-empty-height)] items-center overflow-hidden rounded-[var(--vds-radius-6)] bg-[var(--vds-bg-page)]"
+                  className="relative grid min-h-[var(--layout-home-empty-height)] items-center overflow-hidden rounded-[var(--radius-6)] bg-[var(--bg-page)]"
                   data-testid="home-projects-empty"
                 >
                   <EmptyState
-                    className="!gap-[var(--vds-space-2)] !p-0 font-[family-name:var(--vds-font-main)] [--vds-empty-state-image-height:var(--vds-layout-home-empty-image-size)] [--vds-empty-state-image-width:var(--vds-layout-home-empty-image-size)] [&>div:first-of-type]:max-w-none [&>div:first-of-type]:gap-[var(--vds-space-2)] [&>div>div:first-child]:text-[length:var(--vds-font-body-lv2)] [&>div>div:first-child]:leading-[var(--vds-lh-body-lv2)] [&>div>div:first-child]:font-[var(--vds-fw-medium)] [&>div>div:first-child]:text-[var(--vds-text-primary)] [&>div>div:last-child]:text-[length:var(--vds-font-body-lv2)] [&>div>div:last-child]:font-[var(--vds-fw-regular)] [&>div>div:last-child]:text-[var(--vds-text-tertiary)] [&>div>div:last-child]:leading-[var(--vds-control-label-line-height)]"
+                    className="!gap-[var(--space-2)] !p-0 font-[family-name:var(--font-main)] [--empty-state-image-height:var(--layout-home-empty-image-size)] [--empty-state-image-width:var(--layout-home-empty-image-size)] [&>div:first-of-type]:max-w-none [&>div:first-of-type]:gap-[var(--space-2)] [&>div>div:first-child]:text-[length:var(--font-body-lv2)] [&>div>div:first-child]:leading-[var(--lh-body-lv2)] [&>div>div:first-child]:font-[var(--fw-medium)] [&>div>div:first-child]:text-[var(--text-primary)] [&>div>div:last-child]:text-[length:var(--font-body-lv2)] [&>div>div:last-child]:font-[var(--fw-regular)] [&>div>div:last-child]:text-[var(--text-tertiary)] [&>div>div:last-child]:leading-[var(--control-label-line-height)]"
                     image={{ src: emptyFolder, alt: '' }}
                     title={t('firstProjectTitle')}
                     description={t('firstProjectDescription')}
@@ -195,7 +201,7 @@ export function HomeOverview(): React.JSX.Element {
                       <Button
                         variant="outline"
                         size="sm"
-                        className="!h-[var(--vds-control-height-md)] !gap-[var(--vds-layout-home-project-content-gap)] !border-[var(--vds-divider-default)] !leading-[var(--vds-control-label-line-height)] !font-[var(--vds-fw-regular)]"
+                        className="!h-[var(--control-height-md)] !gap-[var(--layout-home-project-content-gap)] !border-[var(--divider-default)] !leading-[var(--control-label-line-height)] !font-[var(--fw-regular)]"
                         data-testid="home-project-create-empty"
                         onClick={() => set({ projectForm: { mode: 'create' } })}
                       >
@@ -209,20 +215,20 @@ export function HomeOverview(): React.JSX.Element {
                     alt=""
                     aria-hidden="true"
                     draggable={false}
-                    className="pointer-events-none absolute right-[var(--vds-layout-home-empty-book-inset)] bottom-[var(--vds-layout-home-empty-book-bottom)] size-[var(--vds-layout-home-empty-book-size)]"
+                    className="pointer-events-none absolute right-[var(--layout-home-empty-book-inset)] bottom-[var(--layout-home-empty-book-bottom)] size-[var(--layout-home-empty-book-size)]"
                   />
                 </div>
               )}
               {!emptyProjects && !projects.length && (
                 <EmptyState
                   data-testid="home-projects-no-results"
-                  className="min-h-[var(--vds-layout-home-empty-height)] content-center !gap-[var(--vds-space-2)] !p-0 [--vds-empty-state-image-height:var(--vds-layout-home-empty-image-size)] [--vds-empty-state-image-width:var(--vds-layout-home-empty-image-size)] [&>div:first-of-type]:max-w-none [&>div>div:first-child]:text-[length:var(--vds-font-body-lv2)] [&>div>div:first-child]:leading-[var(--vds-lh-body-lv2)] [&>div>div:first-child]:font-[var(--vds-fw-medium)]"
+                  className="min-h-[var(--layout-home-empty-height)] content-center !gap-[var(--space-2)] !p-0 [--empty-state-image-height:var(--layout-home-empty-image-size)] [--empty-state-image-width:var(--layout-home-empty-image-size)] [&>div:first-of-type]:max-w-none [&>div>div:first-child]:text-[length:var(--font-body-lv2)] [&>div>div:first-child]:leading-[var(--lh-body-lv2)] [&>div>div:first-child]:font-[var(--fw-medium)]"
                   image={{ src: projectEmpty, alt: '' }}
                   title={t('projectSearchNoResults')}
                 />
               )}
               <div
-                className="grid min-w-0 grid-cols-1 gap-[var(--vds-space-3)]"
+                className="grid min-w-0 grid-cols-1 gap-[var(--space-3)]"
                 data-testid="home-projects-grid"
               >
                 {projects
@@ -236,7 +242,7 @@ export function HomeOverview(): React.JSX.Element {
                       <Card
                         key={project.id}
                         padding="md"
-                        className="group relative flex min-h-[var(--vds-layout-home-project-card-height)] min-w-0 items-start gap-[var(--vds-space-2)] !border-[var(--vds-border-default)] !bg-transparent !shadow-none [--vds-card-radius:var(--vds-radius-6)] [--vds-card-padding-md:var(--vds-layout-home-project-card-padding)] hover:!bg-[var(--vds-bg-gray-default-transparent)]"
+                        className="group relative flex min-h-[var(--layout-home-project-card-height)] min-w-0 items-start gap-[var(--space-2)] !bg-transparent !shadow-none [--card-radius:var(--radius-6)] [--card-padding-md:var(--layout-home-project-card-padding)] hover:!bg-[var(--bg-gray-default-transparent)]"
                       >
                         <Button
                           variant="ghost"
@@ -246,34 +252,34 @@ export function HomeOverview(): React.JSX.Element {
                           data-testid={`home-project-${project.name}`}
                           onClick={() => openProject(project)}
                         >
-                          <span className="grid min-w-0 w-full grid-cols-1 content-center gap-[var(--vds-layout-home-project-content-gap)]">
-                            <span className="flex min-w-0 items-center justify-between gap-[var(--vds-space-half)]">
-                              <span className="flex min-w-0 items-center gap-[var(--vds-layout-home-project-content-gap)]">
+                          <span className="grid min-w-0 w-full grid-cols-1 content-center gap-[var(--layout-home-project-content-gap)]">
+                            <span className="flex min-w-0 items-center justify-between gap-[var(--space-half)]">
+                              <span className="flex min-w-0 items-center gap-[var(--layout-home-project-content-gap)]">
                                 <EllipsisText
                                   wrapperClassName="min-w-0"
-                                  className="text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-layout-home-project-title-line-height)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]"
+                                  className="text-[length:var(--font-body-lv2)] leading-[var(--layout-home-project-title-line-height)] font-[var(--fw-medium)] text-[var(--text-primary)]"
                                 >
                                   {project.name}
                                 </EllipsisText>
                                 {project.pinned && (
                                   <IconFont
                                     type="line-tool-pin"
-                                    className="inline-flex size-[var(--vds-icon-7)] shrink-0 items-center justify-center !text-[length:var(--vds-icon-7)] !leading-none text-[var(--vds-brand-text-primary)]"
+                                    className="inline-flex size-[var(--icon-7)] shrink-0 items-center justify-center !text-[length:var(--icon-7)] !leading-none text-[var(--brand-text-primary)]"
                                   />
                                 )}
                               </span>
-                              <span className="ml-auto min-w-[var(--vds-control-height-sm)] shrink-0 text-right text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-placeholder)] group-hover:invisible group-has-[:focus-visible]:invisible group-has-[[aria-expanded=true]]:invisible">
+                              <span className="ml-auto min-w-[var(--control-height-sm)] shrink-0 text-right text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] font-[var(--fw-regular)] text-[var(--text-placeholder)] group-hover:invisible group-has-[:focus-visible]:invisible group-has-[[aria-expanded=true]]:invisible">
                                 {latest ? time(latest) : null}
                               </span>
                             </span>
                             <EllipsisText
-                              wrapperClassName="min-h-[var(--vds-lh-body-lv1)]"
-                              className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]"
+                              wrapperClassName="min-h-[var(--lh-body-lv1)]"
+                              className="text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] font-[var(--fw-regular)] text-[var(--text-tertiary)]"
                             >
                               {project.description || t('noDescription')}
                             </EllipsisText>
-                            <span className="flex min-w-0 items-center gap-[var(--vds-layout-home-project-content-gap)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]">
-                              <Folder className="size-[var(--vds-icon-6)] shrink-0" />
+                            <span className="flex min-w-0 items-center gap-[var(--layout-home-project-content-gap)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] font-[var(--fw-regular)] text-[var(--text-tertiary)]">
+                              <Folder className="size-[var(--icon-6)] shrink-0" />
                               <EllipsisText>{project.path}</EllipsisText>
                             </span>
                             {!isProjectAvailable(project) && <span>{t('unavailable')}</span>}
@@ -283,7 +289,7 @@ export function HomeOverview(): React.JSX.Element {
                           project={project}
                           idPrefix="home-"
                           triggerOrientation="vertical"
-                          triggerClassName="absolute right-[var(--vds-space-3)] top-[var(--vds-space-3)] z-[var(--vds-z-local-control)] shrink-0 opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 aria-expanded:opacity-100"
+                          triggerClassName="absolute right-[var(--space-3)] top-[var(--space-3)] z-[var(--z-local-control)] shrink-0 opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 aria-expanded:opacity-100"
                           triggerTestId={`home-project-menu-${project.id}`}
                         />
                       </Card>
@@ -293,22 +299,22 @@ export function HomeOverview(): React.JSX.Element {
             </section>
             {showTasks && (
               <section
-                className="grid min-w-0 content-start gap-[var(--vds-space-4)]"
+                className="grid min-w-0 content-start gap-[var(--space-4)]"
                 aria-labelledby="home-tasks-heading"
               >
-                <div className="flex items-center justify-between gap-[var(--vds-space-2)]">
+                <div className="flex items-center justify-between gap-[var(--space-2)]">
                   <h2
                     id="home-tasks-heading"
-                    className="text-[length:var(--vds-font-subhead)] !font-[var(--vds-fw-medium)]"
+                    className="text-[length:var(--font-subhead)] !font-[var(--fw-medium)]"
                   >
                     {t('myTasks')}
                   </h2>
-                  <div className="flex items-center gap-[var(--vds-space-1)]">
+                  <div className="flex items-center gap-[var(--space-1)]">
                     <IconButton
                       variant="ghostIcon"
                       size="xs"
                       icon={<ChevronLeft strokeWidth={1.5} />}
-                      className="!size-[var(--vds-icon-8)] !min-w-0 !border-0 !p-0 [&_svg]:!size-[var(--vds-icon-8)]"
+                      className="!size-[var(--icon-8)] !min-w-0 !border-0 !p-0 [&_svg]:!size-[var(--icon-8)]"
                       label={t('previousTasks')}
                       data-testid="home-tasks-previous"
                       disabled={currentTaskPage === 0}
@@ -318,7 +324,7 @@ export function HomeOverview(): React.JSX.Element {
                       variant="ghostIcon"
                       size="xs"
                       icon={<ChevronRight strokeWidth={1.5} />}
-                      className="!size-[var(--vds-icon-8)] !min-w-0 !border-0 !p-0 [&_svg]:!size-[var(--vds-icon-8)]"
+                      className="!size-[var(--icon-8)] !min-w-0 !border-0 !p-0 [&_svg]:!size-[var(--icon-8)]"
                       label={t('nextTasks')}
                       data-testid="home-tasks-next"
                       disabled={currentTaskPage === lastTaskPage}
@@ -327,7 +333,7 @@ export function HomeOverview(): React.JSX.Element {
                   </div>
                 </div>
                 {phase === 'loading' && (
-                  <div className="grid min-h-[var(--vds-layout-home-empty-height)] place-items-center">
+                  <div className="grid min-h-[var(--layout-home-empty-height)] place-items-center">
                     <Spinner />
                   </div>
                 )}
@@ -342,7 +348,7 @@ export function HomeOverview(): React.JSX.Element {
                 <Card
                   hidden={phase === 'loading'}
                   padding="none"
-                  className="min-w-0 overflow-hidden !bg-transparent !shadow-none [--vds-card-radius:var(--vds-radius-6)]"
+                  className="min-w-0 overflow-hidden !bg-transparent !shadow-none [--card-radius:var(--radius-6)]"
                   data-testid="home-tasks-list"
                 >
                   {recent
@@ -351,9 +357,7 @@ export function HomeOverview(): React.JSX.Element {
                       (currentTaskPage + 1) * HOME_TASK_PAGE_SIZE
                     )
                     .map((session) => {
-                      const project = state.projects.find(
-                        (entry) => entry.path === session.project_path
-                      )!
+                      const project = registry.find((entry) => entry.path === session.project_path)!
                       const node =
                         findSessionNode(state.sessions ?? [], session.session_id) ??
                         serveSessionNode(
@@ -367,13 +371,15 @@ export function HomeOverview(): React.JSX.Element {
                           data-testid={`home-task-${session.session_id}`}
                           variant="ghost"
                           size="content"
-                          className="relative w-full !h-[var(--vds-layout-home-task-height)] !items-start !justify-start !gap-[var(--vds-layout-home-task-gap)] !rounded-none !border-0 !px-[var(--vds-space-3)] !py-[var(--vds-space-3)] text-left !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-layout-home-task-title-line-height)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-primary)] after:absolute after:inset-x-[var(--vds-space-3)] after:bottom-0 after:h-[var(--vds-border-width-1)] after:bg-[var(--vds-divider-default)] last:after:hidden"
+                          className="relative w-full !h-[var(--layout-home-task-height)] !items-start !justify-start !gap-[var(--layout-home-task-gap)] !rounded-none !border-0 !px-[var(--space-3)] !py-[var(--space-3)] text-left !text-[length:var(--font-body-lv2)] !leading-[var(--layout-home-task-title-line-height)] !font-[var(--fw-regular)] !text-[var(--text-primary)] after:absolute after:inset-x-[var(--space-3)] after:bottom-0 after:h-[var(--border-width-1)] after:bg-[var(--divider-default)] last:after:hidden"
                           onClick={() => {
-                            openProject(project)
+                            if (project.role) {
+                              act.openWorkbenchView(builtinProjectView(project.role))
+                            } else openProject(project)
                             act.openSession(session.session_id)
                           }}
                         >
-                          <span className="inline-flex h-[var(--vds-layout-home-task-title-line-height)] shrink-0 items-center">
+                          <span className="inline-flex h-[var(--layout-home-task-title-line-height)] w-[var(--icon-8)] shrink-0 items-center justify-center">
                             <TaskStatus
                               node={node}
                               unread={sessionNeedsAttention(reminders.by_session[node.id] ?? 0)}
@@ -381,27 +387,27 @@ export function HomeOverview(): React.JSX.Element {
                                 <MessageCircle
                                   aria-hidden="true"
                                   strokeWidth={1.5}
-                                  className="size-[var(--vds-icon-8)] text-[var(--vds-text-tertiary)]"
+                                  className="size-[var(--icon-7)] text-[var(--text-tertiary)]"
                                 />
                               }
                             />
                           </span>
-                          <span className="grid min-w-0 flex-1 grid-cols-1 gap-[var(--vds-layout-home-task-gap)]">
-                            <span className="flex min-w-0 items-center justify-between gap-[var(--vds-layout-home-task-gap)]">
+                          <span className="grid min-w-0 flex-1 grid-cols-1 gap-[var(--layout-home-task-gap)]">
+                            <span className="flex min-w-0 items-center justify-between gap-[var(--layout-home-task-gap)]">
                               <EllipsisText
                                 tooltipPortalled
                                 wrapperClassName="min-w-0 flex-1"
-                                className="text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-layout-home-task-title-line-height)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)]"
+                                className="text-[length:var(--font-body-lv2)] leading-[var(--layout-home-task-title-line-height)] font-[var(--fw-regular)] text-[var(--text-primary)]"
                               >
                                 {sessionDisplayTitle(session, assistantText)}
                               </EllipsisText>
-                              <span className="shrink-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
+                              <span className="shrink-0 text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-placeholder)]">
                                 {time(taskActivity(session))}
                               </span>
                             </span>
                             <EllipsisText
                               tooltipPortalled
-                              className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]"
+                              className="text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]"
                             >
                               {project.name}
                             </EllipsisText>

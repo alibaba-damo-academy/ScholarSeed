@@ -219,6 +219,7 @@ from service.paths import (
     managed_output_directory,
     session_attachment_root,
 )
+from service.perception.policy import is_project_memory_database
 from service.platform.activity import (
     Activities,
     ActivityDomain,
@@ -229,6 +230,7 @@ from service.platform.activity import (
 from service.platform.bridge import (
     COMPONENT_REQUEST_MARKER,
 )
+from service.platform.content import BuiltinProjectRole
 from service.platform.files import (
     MAX_DIRECTORY_ITEMS,
     guess_media_type,
@@ -238,6 +240,7 @@ from service.platform.files import (
     resolve_child,
 )
 from service.platform.latency import RequestPhases
+from service.platform.memory import MemoryBindingRequest
 from service.platform.storage import open_directory
 from service.platform.vocabulary import (
     COMPONENT_ANSWER_CAPABILITY,
@@ -351,19 +354,25 @@ MCP_REQUEST_ID_MAX_LENGTH = 128
 MCP_REQUEST_ID_PUNCTUATION = frozenset("-_.:")
 SESSION_RECOVERY_HIL_KEY_PREFIX = "service:recovery:hil"
 SESSION_RECOVERY_TURN_KEY_PREFIX = "service:recovery:turn"
+SESSION_REQUIRE_NATIVE_FORK_FIELD = "require_native_fork"
 SESSION_OPEN_FIELDS = frozenset(
     {
         "model_id",
         "reasoning_effort",
+        "memory",
         "permission_mode",
         "project_path",
+        "project_role",
         "resume_session_id",
         "fork_session_id",
         "fork_turn_id",
+        SESSION_REQUIRE_NATIVE_FORK_FIELD,
         SESSION_REQUIRED_CAPABILITIES_FIELD,
     }
 )
-SESSION_FORK_FIELDS = frozenset({"fork_session_id", "fork_turn_id"})
+SESSION_FORK_FIELDS = frozenset(
+    {"fork_session_id", "fork_turn_id", SESSION_REQUIRE_NATIVE_FORK_FIELD}
+)
 SESSION_FORK_INVALID = "session_fork_invalid"
 SESSION_FORK_UNAVAILABLE = "session_fork_unavailable"
 SESSION_FORK_INCOMPLETE = "session_fork_turn_incomplete"
@@ -388,6 +397,7 @@ class SessionForkOrigin:
     native_fork: bool
     source: SessionCatalogRecord
     binding: RuntimeBinding
+    require_idle: bool = False
 
 
 PRODUCT_PERMISSION_MODES = (
@@ -526,6 +536,12 @@ class SessionListTiming:
         )
 
 
+class LocalFileNotFound(ValueError):
+    def __init__(self, name: str) -> None:
+        super().__init__("local_file_not_found")
+        self.name = name
+
+
 class SessionService:
     """Own product ids, durable vendor bindings, resume, and user controls."""
 
@@ -571,12 +587,27 @@ class SessionService:
         self._update_shutdown_sessions: tuple[LiveSession, ...] = ()
         self._update_shutdown_prepared = False
         self._turn_confirmation: Callable[[str, str], Awaitable[None]] | None = None
+        self._preparation_cancellation: Callable[[str], Awaitable[bool]] | None = None
         self._queue_cancellation: Callable[[str], Awaitable[None]] | None = None
         self._settlement_resume: Callable[[LiveSession], None] | None = None
         self._deletion: Callable[[SessionCatalogRecord], None] | None = None
         self._card_deletion: tuple[Callable[[str], None], Callable[[str], None]] | None = None
         self._storage_check: Callable[[], None] | None = None
         self._task_documents: Callable[[str, str], tuple[dict, ...]] = lambda _session, _project: ()
+        self._memory_binding: Callable[[str, str, object, str], None] | None = None
+        self._ensure_project: Callable[[str, BuiltinProjectRole], Awaitable[Path]] | None = None
+        self._lookup_project: Callable[[BuiltinProjectRole], Path | None] | None = None
+
+    def bind_builtin_projects(
+        self,
+        ensure: Callable[[str, BuiltinProjectRole], Awaitable[Path]],
+        lookup: Callable[[BuiltinProjectRole], Path | None],
+    ) -> None:
+        self._ensure_project = ensure
+        self._lookup_project = lookup
+
+    def bind_memory(self, callback: Callable[[str, str, object, str], None]) -> None:
+        self._memory_binding = callback
 
     def bind_task_documents(self, provider: Callable[[str, str], tuple[dict, ...]]) -> None:
         self._task_documents = provider
@@ -594,6 +625,9 @@ class SessionService:
 
     def bind_deletion(self, callback: Callable[[SessionCatalogRecord], None]) -> None:
         self._deletion = callback
+
+    def bind_preparation_cancellation(self, callback: Callable[[str], Awaitable[bool]]) -> None:
+        self._preparation_cancellation = callback
 
     def bind_card_deletion(
         self, prepare: Callable[[str], None], complete: Callable[[str], None]
@@ -757,6 +791,23 @@ class SessionService:
     def require_access(self, session_id: str, principal: SessionPrincipal) -> None:
         self._access.require(session_id, principal)
 
+    def memory_project_path(self, session_id: str, owner: str) -> Path | None:
+        principal = SessionPrincipal(owner)
+        self.require_access(session_id, principal)
+        record = self._access.get(session_id)
+        if record is None or not record.project_path:
+            return None
+        project = Path(record.project_path).expanduser().resolve()
+        self.require_project_access(project, owner)
+        return project
+
+    def require_project_access(self, project: Path, owner: str) -> None:
+        self._require_registered_project(project)
+        if not self._workspaces.allows(
+            principal_id=owner, active_workspace=self._cwd, requested_workspace=project
+        ):
+            raise SessionAccessError(SESSION_PROJECT_NOT_AUTHORIZED_ERROR)
+
     def is_readonly(self, session_id: str) -> bool:
         record = self._access.get(session_id)
         live = self._sessions.get(session_id)
@@ -867,19 +918,45 @@ class SessionService:
             )
         except ValueError as error:
             return {"ok": False, "error": str(error)}, HTTP_BAD_REQUEST
+        if "memory" in body and body["memory"] is not None:
+            try:
+                MemoryBindingRequest.model_validate(body["memory"])
+            except ValueError:
+                return {"ok": False, "error": "invalid_memory_binding"}, HTTP_BAD_REQUEST
         resume_id = str(body.get("resume_session_id") or "").strip()
         if SESSION_FORK_FIELDS.intersection(body) and (
             "fork_session_id" not in body
             or not set(body).issubset(SESSION_FORK_FIELDS)
-            or any(not isinstance(body.get(name), str) or not body[name].strip() for name in body)
+            or any(
+                not isinstance(body.get(name), str) or not body[name].strip()
+                for name in body
+                if name != SESSION_REQUIRE_NATIVE_FORK_FIELD
+            )
+            or (
+                SESSION_REQUIRE_NATIVE_FORK_FIELD in body
+                and (
+                    body[SESSION_REQUIRE_NATIVE_FORK_FIELD] is not True
+                    or "fork_turn_id" not in body
+                )
+            )
         ):
             return {"ok": False, "error": SESSION_FORK_INVALID}, HTTP_BAD_REQUEST
         if resume_id:
             mutable_resume_fields = sorted(
-                name for name in ("model_id", "permission_mode", "project_path") if body.get(name)
+                name
+                for name in (
+                    "model_id",
+                    "permission_mode",
+                    "project_path",
+                    "project_role",
+                    "memory",
+                )
+                if body.get(name)
             )
             if SESSION_REQUIRED_CAPABILITIES_FIELD in body:
                 mutable_resume_fields.append(SESSION_REQUIRED_CAPABILITIES_FIELD)
+            if "memory" in body and "memory" not in mutable_resume_fields:
+                mutable_resume_fields.append("memory")
             if mutable_resume_fields:
                 return {
                     "ok": False,
@@ -986,12 +1063,21 @@ class SessionService:
                     SESSION_FORK_NATIVE_FIELD, bool(source_origin.payload.get("source_turn_id"))
                 )
             )
+            require_native = body.get(SESSION_REQUIRE_NATIVE_FORK_FIELD) is True
+            if require_native and not native_fork:
+                return {"ok": False, "error": SESSION_FORK_UNAVAILABLE}, HTTP_CONFLICT
+            if require_native and self._fork_source_busy(record, source_live):
+                return {"ok": False, "error": SESSION_RUNNING_ERROR}, HTTP_CONFLICT
             if (
                 source_live is not None
                 and source_live.running
                 and not (native_fork and record.project_path == record.runtime_workdir)
             ):
                 return {"ok": False, "error": SESSION_RUNNING_ERROR}, HTTP_CONFLICT
+            try:
+                record = await self._attach_default_project(record, principal)
+            except (ValueError, SessionStateConflictError) as error:
+                return {"ok": False, "error": str(error)}, HTTP_CONFLICT
             origin = SessionForkOrigin(
                 source_id,
                 binding.opaque_session_ref,
@@ -1000,6 +1086,7 @@ class SessionService:
                 native_fork,
                 record,
                 binding,
+                require_idle=require_native,
             )
             state = self._model_state(source_id)
             activation = self._access.activation(source_id)
@@ -1022,10 +1109,22 @@ class SessionService:
             session_id=target_id,
         )
 
+    def _fork_source_busy(self, source: SessionCatalogRecord, live: LiveSession | None) -> bool:
+        return (
+            source.status in {SessionStatus.RUNNING, SessionStatus.WAITING_HIL}
+            or (live is not None and live.running)
+            or bool(self._access.queued_messages(source.session_id))
+            or bool(self._access.pending_hil(source.session_id))
+        )
+
     def _validate_fork_origin(self, origin: SessionForkOrigin) -> SessionCatalogRecord:
         source = self._access.get(origin.session_id)
         if source is None or source.archived:
             raise ValueError(SESSION_FORK_UNAVAILABLE)
+        if origin.require_idle and self._fork_source_busy(
+            source, self._sessions.get(origin.session_id)
+        ):
+            raise ValueError(SESSION_RUNNING_ERROR)
         if (
             source.principal_id != origin.source.principal_id
             or source.runtime_id != origin.source.runtime_id
@@ -1199,6 +1298,17 @@ class SessionService:
                 "capabilities": list(missing),
             }, HTTP_UNAVAILABLE
         try:
+            role = BuiltinProjectRole.LITERATURE
+            if "project_role" in body:
+                try:
+                    role = BuiltinProjectRole(body["project_role"])
+                except ValueError:
+                    return {"ok": False, "error": "invalid_project_role"}, HTTP_BAD_REQUEST
+                if body.get("project_path") or self._ensure_project is None:
+                    return {"ok": False, "error": "invalid_project_role"}, HTTP_BAD_REQUEST
+            if not body.get("project_path") and self._ensure_project is not None:
+                project = await self._ensure_project(principal.user_id, role)
+                body = {**body, "project_path": str(project)}
             runtime_workdir, project_path, output_root = await self._activities.finish(
                 ActivityDomain.RESOURCE,
                 lambda: self._activities.to_thread(
@@ -1231,6 +1341,11 @@ class SessionService:
                 self._logger.exception(SESSION_FORK_COPY_FAILED)
                 return {"ok": False, "error": SESSION_FORK_COPY_FAILED}, HTTP_CONFLICT
         if project_path is None:
+            if (
+                body.get("memory")
+                and MemoryBindingRequest.model_validate(body["memory"]).project_switch
+            ):
+                return {"ok": False, "error": "memory_project_required"}, HTTP_BAD_REQUEST
             runtime_workdir.mkdir(parents=True, exist_ok=True)
             output_root.mkdir(parents=True, exist_ok=True)
         live: LiveSession | None = None
@@ -1293,6 +1408,15 @@ class SessionService:
                 thinking=thinking,
             )
             self._events.bind_workspace(allocated, initial=True)
+            if self._memory_binding is not None:
+                self._memory_binding(
+                    session_id,
+                    principal.user_id,
+                    body.get("memory"),
+                    fork_origin.session_id if fork_origin is not None else "",
+                )
+            elif body.get("memory") is not None:
+                raise ValueError("memory_service_unavailable")
             if fork_origin is not None:
                 self._events.append(
                     session_id=session_id,
@@ -1497,12 +1621,13 @@ class SessionService:
             return {"ok": False, "error": SESSION_ARCHIVED_ERROR}, HTTP_CONFLICT
         with resume_stage(session_id, ResumeStage.PROJECT):
             try:
+                record = await self._attach_default_project(record, principal)
                 await self._activities.finish_thread(
                     ActivityDomain.RUNTIME,
                     self._require_registered_project,
                     Path(record.project_path) if record.project_path else None,
                 )
-            except ValueError as error:
+            except (ValueError, SessionStateConflictError) as error:
                 return {"ok": False, "error": str(error)}, HTTP_CONFLICT
         existing = self._sessions.get(session_id)
         if existing is not None:
@@ -1786,6 +1911,20 @@ class SessionService:
         if project is not None and not self._workspaces.is_project(project):
             raise ValueError(SESSION_PROJECT_NOT_REGISTERED_ERROR)
 
+    async def _attach_default_project(
+        self, record: SessionCatalogRecord, principal: SessionPrincipal
+    ) -> SessionCatalogRecord:
+        if record.project_path is not None or self._ensure_project is None:
+            return record
+        project = await self._ensure_project(principal.user_id, BuiltinProjectRole.LITERATURE)
+        return await self._activities.finish_thread(
+            ActivityDomain.RUNTIME,
+            self._relocate_record,
+            record.session_id,
+            principal,
+            project_path=str(project),
+        )
+
     def _new_paths(
         self,
         session_id: str,
@@ -1936,17 +2075,17 @@ class SessionService:
         principal: SessionPrincipal,
         queued_ids: dict[str, builtins.list[str]],
     ) -> dict[str, Any]:
+        records = self._access.status_records(
+            session_ids, principal, queued_ids, default_model_id=RETIRED_NATIVE_MODEL_KEY
+        )
         snapshots = []
         for session_id in session_ids:
-            record = self._access.get(session_id)
-            if record is None:
+            entry = records.get(session_id)
+            if entry is None:
                 continue
-            self._access.require(session_id, principal)
+            record, state = entry.record, entry.state
             live = self._sessions.get(session_id)
-            pending = self._access.pending_turn_settlement(session_id)
-            state = SessionListState(
-                self._access.runtime_binding(session_id), self._model_state(session_id), pending
-            )
+            pending = state.pending
             row = self._list_row(record, state)
             if row["recovery_blocked"] and pending is not None:
                 row.update(self._events.recovery_snapshot(session_id, pending.native_turn_id))
@@ -1973,25 +2112,21 @@ class SessionService:
                             "turn_id": item.vendor_turn_id,
                             "item_id": item.vendor_item_id,
                         }
-                        for item in self._access.pending_hil(session_id, blocking_only=False)
+                        for item in entry.hil
                     ],
                     "uncertain_operations": [
-                        SessionLedger.uncertainty_payload(item)
-                        for item in self._access.uncertainties(session_id, unresolved_only=True)
+                        SessionLedger.uncertainty_payload(item) for item in entry.uncertainties
                     ],
                     "interrupting": bool(live and live.interrupting),
+                    "last_interrupt_succeeded": live.last_interrupt_succeeded if live else None,
                     "queued_messages": [
                         queued_message_payload(
                             item,
                             retry_blocked_error=session_open_retry_error(self._access, session_id),
                         )
-                        for item in self._access.queued_messages(session_id)
+                        for item in entry.queue
                     ],
-                    "acknowledged_queue_ids": [
-                        identity
-                        for identity in queued_ids.get(session_id, [])
-                        if self._access.queued_message(session_id, identity) is not None
-                    ],
+                    "acknowledged_queue_ids": list(entry.acknowledged_queue_ids),
                 }
             )
         return {"sessions": snapshots}
@@ -2008,6 +2143,7 @@ class SessionService:
         cursor: str = "",
         archived: bool = False,
         include_last_agent_reply: bool = False,
+        order_by_reply: bool = False,
         timing: SessionListTiming | None = None,
     ) -> dict[str, Any]:
         error_type = ""
@@ -2024,6 +2160,7 @@ class SessionService:
                 cursor=cursor,
                 archived=archived,
                 include_last_agent_reply=include_last_agent_reply,
+                order_by_reply=order_by_reply,
                 timing=timing,
             )
             sessions = []
@@ -2070,16 +2207,24 @@ class SessionService:
         cursor: str,
         archived: bool,
         include_last_agent_reply: bool,
+        order_by_reply: bool,
         timing: SessionListTiming | None = None,
     ) -> tuple[builtins.list[SessionListEntry], int, str | None]:
         bounded = min(SESSION_LIST_MAX_LIMIT, max(1, int(limit or SESSION_LIST_DEFAULT_LIMIT)))
         normalized_query = str(query or "").strip()[:SESSION_SEARCH_QUERY_MAX_LENGTH]
         normalized_project: str | None = None
-        if scope is SessionListScope.PROJECT:
-            raw_project = str(project_path or "").strip()
-            if not raw_project:
+        if scope in (SessionListScope.LITERATURE, SessionListScope.DISCOVERY):
+            role = BuiltinProjectRole(scope.value)
+            registered = self._lookup_project(role) if self._lookup_project else None
+            project_path = str(registered) if registered is not None else None
+        elif scope is SessionListScope.PROJECT:
+            project_path = str(project_path or "").strip()
+            if not project_path:
                 raise SessionAccessError("project not found")
-            project = Path(raw_project).expanduser().resolve()
+        else:
+            project_path = None
+        if project_path:
+            project = Path(project_path).expanduser().resolve()
             if not self._workspaces.is_project(project) or not self._workspaces.allows(
                 principal_id=principal.user_id,
                 active_workspace=self._cwd,
@@ -2097,6 +2242,7 @@ class SessionService:
                 limit=scan_limit + 1,
                 after=parse_session_list_cursor(cursor),
                 archived=archived,
+                order_by_reply=order_by_reply,
             )
         selected = []
         scanned = 0
@@ -2146,7 +2292,7 @@ class SessionService:
         if scanned and scanned < len(rows):
             anchor = rows[scanned - 1]
             next_cursor = session_list_cursor(
-                anchor.updated_at,
+                anchor.reply_order_at if order_by_reply else anchor.updated_at,
                 anchor.session_id,
                 anchor.pinned if scope is SessionListScope.PROJECT else None,
             )
@@ -2270,6 +2416,12 @@ class SessionService:
             "created_at": record.created_at,
             "mtime": record.updated_at,
             "pinned": record.pinned,
+            **({"display_group_pinned": True} if record.display_group_pinned else {}),
+            **(
+                {"display_child_count": record.display_child_count}
+                if record.display_child_count
+                else {}
+            ),
             "display_parent_session_id": record.display_parent_session_id,
             "detached_parent_session_id": record.detached_parent_session_id,
             "archived": record.archived,
@@ -2299,12 +2451,22 @@ class SessionService:
         live = self._sessions.get(session_id)
         if live is None:
             return {"ok": True, "idle": True, "interrupting": False}
+        cancelled_preparation = (
+            await self._preparation_cancellation(session_id)
+            if self._preparation_cancellation is not None
+            else False
+        )
         if live.resource_task is not None and not live.resource_task.done():
             if await live.cancel_resource_wait():
                 return {"ok": True, "idle": True, "interrupting": False, "cancelled_waiting": True}
         if not live.running:
             if live.runtime_session is None:
-                return {"ok": True, "idle": True, "interrupting": False}
+                return {
+                    "ok": True,
+                    "idle": True,
+                    "interrupting": False,
+                    **({"cancelled_waiting": True} if cancelled_preparation else {}),
+                }
             try:
                 activity = await live.runtime_session.activity()
             except Exception:
@@ -2316,7 +2478,12 @@ class SessionService:
             if activity.idle and not (
                 live.runtime_driver is not None and live.runtime_driver.projection_failed
             ):
-                return {"ok": True, "idle": True, "interrupting": False}
+                return {
+                    "ok": True,
+                    "idle": True,
+                    "interrupting": False,
+                    **({"cancelled_waiting": True} if cancelled_preparation else {}),
+                }
         try:
             await live.interrupt(cleanup_background_processes=True, user_requested=True)
             if not live.running:
@@ -3134,9 +3301,8 @@ class SessionService:
                 assigned = self._relocate_record(
                     session_id,
                     principal,
-                    runtime_workdir=str(target_workdir),
+                    workspace=(str(target_workdir), str(target_output)),
                     project_path=str(target),
-                    output_root=str(target_output),
                 )
             except SessionStateConflictError as error:
                 return {"ok": False, "error": str(error)}, HTTP_CONFLICT
@@ -3202,9 +3368,8 @@ class SessionService:
                         assigned = self._relocate_record(
                             session_id,
                             principal,
-                            runtime_workdir=str(target_workdir),
+                            workspace=(str(target_workdir), str(target_output)),
                             project_path=str(target),
-                            output_root=str(target_output),
                         )
                     except Exception:
                         await self._runtime.rebind(
@@ -3417,9 +3582,14 @@ class SessionService:
 
     def _output_files(self, record: SessionCatalogRecord, path: str, offset: int) -> dict[str, Any]:
         root = Path(record.runtime_workdir)
-        artifacts = self._artifacts.list_session(record.session_id)
+        artifacts = tuple(
+            artifact
+            for artifact in self._artifacts.list_session(record.session_id)
+            if not is_project_memory_database(root, Path(artifact.canonical_path))
+        )
         directory = resolve_child(root, path)
         items = {}
+        publications = {}
         for artifact in artifacts:
             target = Path(artifact.canonical_path)
             if not target.is_relative_to(directory) or not target.is_file() or target.is_symlink():
@@ -3427,6 +3597,16 @@ class SessionService:
             relative = target.relative_to(directory).as_posix()
             if any(part.startswith(".") for part in Path(relative).parts):
                 continue
+            if artifact.status is ArtifactStatus.PUBLISHED:
+                publications[relative] = artifact
+            publication = publications.get(relative)
+            # Delayed file observations can describe the same published bytes.
+            if (
+                publication is not None
+                and artifact.content_sha256
+                and artifact.content_sha256 == publication.content_sha256
+            ):
+                artifact = publication
             metadata = target.stat()
             items[relative] = {
                 "name": relative,
@@ -3597,7 +3777,7 @@ class SessionService:
             if canonical.is_dir() and (selected.is_symlink() or selected.is_junction()):
                 raise ValueError("local_path_link_not_allowed")
             if not canonical.exists() or not (canonical.is_file() or canonical.is_dir()):
-                raise ValueError("local_file_not_found")
+                raise LocalFileNotFound(selected.name)
             if canonical in seen:
                 continue
             seen.add(canonical)
@@ -4511,9 +4691,8 @@ class SessionService:
         session_id: str,
         principal: SessionPrincipal,
         *,
-        runtime_workdir: str,
         project_path: str,
-        output_root: str,
+        workspace: tuple[str, str] | None = None,
     ) -> SessionCatalogRecord:
         # The catalog still identifies the old scope here, including when the
         # live vendor thread has already rebound. Drain its durable outbox first.
@@ -4523,6 +4702,15 @@ class SessionService:
             record = self._access.get(session_id)
             if record is None:
                 raise SessionAccessError("session not found")
+            if workspace is None:
+                # Lazy membership backfill. The write transaction also serializes
+                # an explicit project assignment made after default resolution.
+                if record.archived:
+                    raise SessionStateConflictError(SESSION_ARCHIVED_ERROR)
+                if record.project_path is not None:
+                    return record
+                self.require_project_access(Path(project_path), principal.user_id)
+                workspace = record.runtime_workdir, record.output_root
             self._preflight_workspace(record)
             if self._project_relocation is not None:
                 if not self._project_relocation(session_id, connection):
@@ -4535,9 +4723,9 @@ class SessionService:
             assigned = self._access.relocate(
                 session_id,
                 principal,
-                runtime_workdir=runtime_workdir,
+                runtime_workdir=workspace[0],
                 project_path=project_path,
-                output_root=output_root,
+                output_root=workspace[1],
                 connection=connection,
             )
             self._events.bind_workspace(assigned, connection=connection)
@@ -4663,6 +4851,7 @@ class SessionService:
                 live.user_id,
             )
             environment_changed = dict(desired) != dict(live.process_environment)
+            memory_changed = purpose is ResourcePurpose.TURN and self._runtime.memory_changed(live)
             if live.runtime_session is not None:
                 binding = self._runtime.held_binding_state(live.id)
                 bridge_missing = (
@@ -4681,6 +4870,7 @@ class SessionService:
                     )
                 restart = (
                     environment_changed
+                    or memory_changed
                     or roots != live.writable_roots
                     or skill_configurations != live.skill_configurations
                     or bool(live.runtime_driver and live.runtime_driver.suspending)

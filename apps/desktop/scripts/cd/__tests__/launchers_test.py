@@ -21,14 +21,20 @@ class LauncherTests(unittest.TestCase):
             bin_dir = root / "bin"
             bin_dir.mkdir(parents=True)
             (bin_dir / "python3").symlink_to(sys.executable)
-            prefix = b"#!/bin/sh\n'''exec' " + shlex.quote(str(bin_dir / "python3")).encode() + b' "$0" "$@"\n\' \'\'\'\n'
-            code = b'import sys\nprint(sys.argv[1], sys.flags.dont_write_bytecode)\n'
+            prefix = (
+                b"#!/bin/sh\n'''exec' "
+                + shlex.quote(str(bin_dir / "python3")).encode()
+                + b" \"$0\" \"$@\"\n' '''\n"
+            )
+            code = b"import sys\nprint(sys.argv[1], sys.flags.dont_write_bytecode)\n"
             # Keep a hard link outside the build root to model an installer cache.
             original = Path(parent) / "original"
             original.write_bytes(prefix + code)
             original.chmod(0o755)
             (bin_dir / "first").hardlink_to(original)
-            (bin_dir / "second").write_bytes(b"#!" + os.fsencode(bin_dir / "python3") + b" -B\n" + code)
+            (bin_dir / "second").write_bytes(
+                b"#!" + os.fsencode(bin_dir / "python3") + b" -B\n" + code
+            )
             (bin_dir / "second").chmod(0o755)
             (bin_dir / "alias").symlink_to("first")
             config = b"#!/bin/sh\necho shell-config\n"
@@ -49,7 +55,9 @@ class LauncherTests(unittest.TestCase):
             moved = root.rename(Path(parent) / "Installed 中文")
             commands = moved / "bin"
             for name, flag in (("first", 0), ("second", 1), ("alias", 0)):
-                output = subprocess.check_output([commands / name, "one argument"], env={"PATH": "/usr/bin:/bin"}, text=True)
+                output = subprocess.check_output(
+                    [commands / name, "one argument"], env={"PATH": "/usr/bin:/bin"}, text=True
+                )
                 self.assertEqual(output.strip(), f"one argument {flag}")
             self.assertTrue((commands / "alias").is_symlink())
             self.assertEqual((commands / "outside").readlink(), original)
@@ -60,7 +68,9 @@ class LauncherTests(unittest.TestCase):
                 if name in ("first", "second", "alias"):
                     data = (commands / name).read_bytes()
                     self.assertNotIn(os.fsencode(root), data)
-                    expected = base64.urlsafe_b64encode(hashlib.sha256(data).digest()).decode().rstrip("=")
+                    expected = (
+                        base64.urlsafe_b64encode(hashlib.sha256(data).digest()).decode().rstrip("=")
+                    )
                     self.assertEqual((digest, size), ("sha256=" + expected, str(len(data))))
 
 

@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["items", "previous", "current", "evidence"],
+  "properties": {
+    "items": {"type": "array", "items": {"type": "string"}},
+    "previous": {"type": "array", "items": {"type": "string"}},
+    "current": {"type": "array", "items": {"type": "string"}},
+    "evidence": {"type": "array", "items": {"type": "string"}}
+  }
+}

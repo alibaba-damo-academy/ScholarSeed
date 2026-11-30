@@ -73,6 +73,8 @@ export interface MenuRootProps {
 }
 
 export interface MenuItemProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onSelect'> {
+  icon?: ReactNode
+  description?: ReactNode
   inset?: boolean
   onSelect?: () => void
 }
@@ -137,10 +139,11 @@ export function MenuRoot({
       setMenuOpen(false)
       triggerRef.current?.focus()
     }
-    document.addEventListener('pointerdown', closeOnOutsidePointer)
+    // Dialog content stops pointer events during bubbling.
+    document.addEventListener('pointerdown', closeOnOutsidePointer, true)
     document.addEventListener('keydown', closeOnEscape)
     return () => {
-      document.removeEventListener('pointerdown', closeOnOutsidePointer)
+      document.removeEventListener('pointerdown', closeOnOutsidePointer, true)
       document.removeEventListener('keydown', closeOnEscape)
     }
   }, [open, document])
@@ -179,6 +182,18 @@ export function MenuTrigger({
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { asChild?: boolean }): React.JSX.Element {
   const { contentId, open, openMenu, setPosition, triggerRef } = useMenuContext('MenuTrigger')
+  useLayoutEffect(() => {
+    if (!open || !triggerRef.current) return
+    const rect = triggerRef.current.getBoundingClientRect()
+    setPosition({
+      bottom: rect.bottom,
+      kind: 'anchor',
+      left: rect.left,
+      right: rect.right,
+      top: rect.top,
+      width: rect.width,
+    })
+  }, [open, setPosition, triggerRef])
   const triggerProps = {
     ...props,
     'aria-expanded': open,
@@ -458,6 +473,7 @@ export function MenuSubTrigger({
   className,
   inset = false,
   openOnHover = false,
+  showArrow = true,
   onPointerEnter,
   onPointerMove,
   onKeyDown,
@@ -466,6 +482,7 @@ export function MenuSubTrigger({
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   inset?: boolean
   openOnHover?: boolean
+  showArrow?: boolean
 }): React.JSX.Element {
   const { contentId, open, setOpen, setPosition, triggerRef } = useMenuContext('MenuSubTrigger')
   const pointerMotion = useContext(MenuPointerMotionContext)
@@ -536,13 +553,16 @@ export function MenuSubTrigger({
       {...props}
     >
       {children}
-      <MenuArrow />
+      {showArrow && <MenuArrow />}
     </button>
   )
 }
 
 export function MenuItem({
+  children,
   className,
+  icon,
+  description,
   destructive = false,
   disabled,
   inset = false,
@@ -556,6 +576,7 @@ export function MenuItem({
       className={cx(
         destructive ? menuItemDestructiveClassName : menuItemClassName,
         inset && menuItemInsetClassName,
+        description != null && 'h-auto',
         'disabled:!cursor-not-allowed',
         className
       )}
@@ -569,7 +590,30 @@ export function MenuItem({
       role="menuitem"
       type="button"
       {...props}
-    />
+    >
+      {icon != null && (
+        <span
+          data-slot="menu-item-icon"
+          aria-hidden="true"
+          className="grid size-[var(--space-8)] shrink-0 place-items-center rounded-[var(--radius-4)] border border-solid border-[var(--divider-default)] bg-[var(--icon-tile-background)] text-[var(--icon-outline-default)] [&>svg]:size-[var(--icon-8)] [&>.iconfont]:text-[length:var(--icon-8)] [&>.iconfont]:leading-none"
+        >
+          {icon}
+        </span>
+      )}
+      {description != null ? (
+        <span
+          data-slot="menu-item-copy"
+          className="flex min-w-0 flex-col text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] leading-[var(--space-5)]"
+        >
+          <span>{children}</span>
+          <span className="text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-placeholder)]">
+            {description}
+          </span>
+        </span>
+      ) : (
+        children
+      )}
+    </button>
   )
 }
 
@@ -618,7 +662,7 @@ export function MenuCheckboxItem({
     <MenuItem
       aria-checked={checked}
       className={cx(
-        indicatorAlign === 'end' ? 'relative pr-[var(--vds-space-8)]' : menuItemCheckableClassName,
+        indicatorAlign === 'end' ? 'relative pr-[var(--space-8)]' : menuItemCheckableClassName,
         className
       )}
       role="menuitemcheckbox"
@@ -632,7 +676,7 @@ export function MenuCheckboxItem({
         aria-hidden="true"
         className={cx(
           menuIndicatorClassName,
-          indicatorAlign === 'end' && '!left-auto right-[var(--vds-space-2)]'
+          indicatorAlign === 'end' && '!left-auto right-[var(--space-2)]'
         )}
       >
         {checked ? '✓' : null}
@@ -655,7 +699,7 @@ export function MenuRadioItem({
       className={cx(
         menuItemCheckableClassName,
         variant === 'select' &&
-          '!px-[var(--vds-space-3)] aria-checked:!bg-[var(--vds-brand-light-bg-default)] aria-checked:!text-[var(--vds-brand-text-primary)]',
+          '!px-[var(--space-3)] aria-checked:!bg-[var(--brand-light-bg-default)] aria-checked:!text-[var(--brand-text-primary)]',
         className
       )}
       role="menuitemradio"
@@ -668,10 +712,7 @@ export function MenuRadioItem({
       )}
       {children}
       {variant === 'select' && checked && (
-        <Check
-          aria-hidden="true"
-          className="ml-auto size-[var(--vds-icon-7)] shrink-0 !text-current"
-        />
+        <Check aria-hidden="true" className="ml-auto size-[var(--icon-7)] shrink-0 !text-current" />
       )}
     </MenuItem>
   )

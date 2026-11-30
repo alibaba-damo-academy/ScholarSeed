@@ -6,8 +6,17 @@
 #include <stdbool.h>
 static bool capture_locks;
 static size_t captured_count;
+static bool zero_next_write;
 #ifdef _WIN32
 #include <windows.h>
+static BOOL WINAPI zero_write(HANDLE file, LPCVOID bytes, DWORD length, LPDWORD written, LPOVERLAPPED overlap) {
+  if (!zero_next_write) return WriteFile(file, bytes, length, written, overlap);
+  zero_next_write = false;
+  *written = 0;
+  SetLastError(ERROR_SUCCESS);
+  return TRUE;
+}
+#define WriteFile zero_write
 static HANDLE captured_locks[8];
 static BOOL WINAPI captured_lock(HANDLE file, DWORD flags, DWORD reserved, DWORD low, DWORD high, LPOVERLAPPED overlap) {
   BOOL result = LockFileEx(file, flags, reserved, low, high, overlap);
@@ -28,6 +37,51 @@ static BOOL WINAPI interrupted_close(HANDLE handle) {
 #include <sys/file.h>
 #include <sys/stat.h>
 #include <string.h>
+#include <sys/attr.h>
+struct volume_fixture {
+  struct { uint32_t length; unsigned char bytes[16]; } uuid;
+  struct { uint32_t length; vol_attributes_attr_t fields; } capabilities;
+  int uuid_error, capability_error;
+};
+static struct volume_fixture *volume_fixture;
+
+static int attribute_reply(void *buffer, size_t capacity, const void *reply, size_t size, int error) {
+  // A fixture layout mismatch must fail the contract before copying any bytes.
+  if (capacity < size) {
+    fprintf(stderr, "volume attribute fixture needs %zu bytes, received %zu\n", size, capacity);
+    exit(EXIT_FAILURE);
+  }
+  if (error) { errno = error; return -1; }
+  memcpy(buffer, reply, size);
+  return 0;
+}
+
+static int observed_volume_attributes(int fd, void *attrs, void *buffer, size_t size, unsigned int options) {
+  struct attrlist *request = attrs;
+  if (!volume_fixture) return fgetattrlist(fd, attrs, buffer, size, options);
+  if (request->bitmapcount != ATTR_BIT_MAP_COUNT || request->reserved || request->commonattr ||
+      request->dirattr || request->fileattr || request->forkattr || options) {
+    fprintf(stderr, "unexpected volume attribute fixture request shape\n");
+    exit(EXIT_FAILURE);
+  }
+  if (request->volattr == (ATTR_VOL_INFO | ATTR_VOL_UUID)) {
+    return attribute_reply(buffer, size, &volume_fixture->uuid, sizeof(volume_fixture->uuid), volume_fixture->uuid_error);
+  }
+  if (request->volattr == (ATTR_VOL_INFO | ATTR_VOL_ATTRIBUTES)) {
+    return attribute_reply(buffer, size, &volume_fixture->capabilities, sizeof(volume_fixture->capabilities),
+                           volume_fixture->capability_error);
+  }
+  fprintf(stderr, "unexpected volume attributes 0x%x\n", request->volattr);
+  exit(EXIT_FAILURE);
+}
+#define fgetattrlist observed_volume_attributes
+static ssize_t zero_write(int file, const void *bytes, size_t length) {
+  if (!zero_next_write) return write(file, bytes, length);
+  zero_next_write = false;
+  errno = 0;
+  return 0;
+}
+#define write zero_write
 static int open_fault, mkdir_fault;
 static struct stat workspace_parent;
 static bool fail_workspace_call(int parent, const char *name, int *fault) {
@@ -59,6 +113,152 @@ static int interrupted_close(int handle) {
 #include "directory.c"
 
 #ifndef _WIN32
+static unsigned identity_rejection(const char *name, int fd, const struct stat *info,
+                                   const char *expected, uint32_t system, uint32_t identity_system) {
+  char identity[IDENTITY_BYTES];
+  struct directory_error error = {0};
+  bool accepted = persistent_file_identity(fd, info, identity, &error);
+  if (!accepted && error.code && !strcmp(error.code, expected) &&
+      error.system == system && error.identity_system == identity_system) return 0;
+  const char *actual = accepted ? "accepted" : error.code;
+  fprintf(stderr, "persistent identity [%s]: expected %s/%u/%u, got %s/%u/%u\n",
+          name, expected, system, identity_system, actual ? actual : "unknown", error.system, error.identity_system);
+  return 1;
+}
+
+static bool persistent_identity_contract(void) {
+  int fd = open(".", O_RDONLY | O_DIRECTORY);
+  if (fd < 0) {
+    perror("persistent identity setup: open(.)");
+    return false;
+  }
+  struct stat info;
+  if (fstat(fd, &info)) {
+    perror("persistent identity setup: fstat");
+    close(fd);
+    return false;
+  }
+  struct volume_fixture fixture = {0};
+  fixture.uuid.length = sizeof(fixture.uuid);
+  fixture.capabilities.length = sizeof(fixture.capabilities);
+  fixture.capabilities.fields.validattr.commonattr = ATTR_CMN_FILEID | ATTR_CMN_CRTIME;
+  for (size_t i = 0; i < sizeof(fixture.uuid.bytes); i++) fixture.uuid.bytes[i] = (unsigned char)(0xf0 + i);
+  volume_fixture = &fixture;
+  info.st_ino = UINT64_C(0x1020304050607080);
+  info.st_birthtimespec = (struct timespec){.tv_sec = 0x12345678, .tv_nsec = 0x0a0b0c0d};
+  struct directory_error error = {0};
+  const char expected[] =
+    "darwin:f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff:1020304050607080:0000000012345678:0a0b0c0d";
+  char identity[IDENTITY_BYTES];
+  memset(identity, 0xff, sizeof(identity));
+  unsigned failures = 0;
+  if (!persistent_file_identity(fd, &info, identity, &error) || memcmp(identity, expected, sizeof(expected))) {
+    fprintf(stderr, "persistent identity [valid identity]: expected canonical spelling\n");
+    failures++;
+  }
+  if (SSPersistentVolumeError(0) != EIO ||
+      SSPersistentIdentity(fd, &info, identity, sizeof(expected) - 1, NULL) != EOVERFLOW) {
+    fprintf(stderr, "persistent identity: missing errno or insufficient capacity was not reported\n");
+    failures++;
+  }
+
+  const char *native = "ERR_LEASE_NATIVE", *unsupported = "ERR_LEASE_UNSUPPORTED";
+  const struct { const char *name; int error; const char *code; uint32_t system; } uuid_failures[] = {
+    {"UUID I/O failure", EIO, native, EIO}, {"UUID invalid argument", EINVAL, native, EINVAL},
+    {"UUID unsupported", ENOTSUP, unsupported, 0},
+#if defined(EOPNOTSUPP) && EOPNOTSUPP != ENOTSUP
+    {"UUID operation unsupported", EOPNOTSUPP, unsupported, 0},
+#endif
+  };
+  for (size_t i = 0; i < sizeof(uuid_failures) / sizeof(uuid_failures[0]); i++) {
+    fixture.uuid_error = uuid_failures[i].error;
+    failures += identity_rejection(uuid_failures[i].name, fd, &info, uuid_failures[i].code, uuid_failures[i].system, 0);
+  }
+  fixture.uuid_error = 0;
+  fixture.uuid.length = sizeof(uint32_t);
+  failures += identity_rejection("omitted UUID", fd, &info, unsupported, 0, 0);
+  fixture.uuid.length++;
+  failures += identity_rejection("truncated UUID", fd, &info, native, EIO, 0);
+  fixture.uuid.length = sizeof(fixture.uuid);
+  memset(fixture.uuid.bytes, 0, sizeof(fixture.uuid.bytes));
+  failures += identity_rejection("nil UUID", fd, &info, unsupported, 0, 0);
+
+  info.st_birthtimespec = (struct timespec){0};
+  failures += identity_rejection("missing supported birth time", fd, &info, native, EINVAL, 0);
+  fixture.capabilities.fields.validattr.commonattr = ATTR_CMN_FILEID;
+  failures += identity_rejection("unsupported birth time", fd, &info, unsupported, 0, 0);
+  fixture.capability_error = EIO;
+  failures += identity_rejection("volume query I/O failure", fd, &info, native, EIO, EINVAL);
+  fixture.capability_error = ENOTSUP;
+  failures += identity_rejection("volume query unsupported", fd, &info, native, ENOTSUP, EINVAL);
+#if defined(EOPNOTSUPP) && EOPNOTSUPP != ENOTSUP
+  fixture.capability_error = EOPNOTSUPP;
+  failures += identity_rejection("volume query operation unsupported", fd, &info, native, ENOTSUP, EINVAL);
+#endif
+  fixture.capability_error = ENODATA;
+  failures += identity_rejection("volume query no data error", fd, &info, native, ENODATA, EINVAL);
+  fixture.capability_error = 0;
+  fixture.capabilities.length = sizeof(uint32_t);
+  failures += identity_rejection("omitted volume report", fd, &info, native, ENODATA, EINVAL);
+  fixture.capabilities.length++;
+  failures += identity_rejection("truncated volume report", fd, &info, native, EIO, EINVAL);
+  fixture.capabilities.length = sizeof(fixture.capabilities);
+
+  info.st_ino = 0;
+  const struct { const char *name; attrgroup_t valid, native; bool supported; } reports[] = {
+    {"both fields supported", ATTR_CMN_FILEID | ATTR_CMN_CRTIME, 0, true},
+    {"only file ID supported", ATTR_CMN_FILEID, 0, true},
+    {"only birth time supported", ATTR_CMN_CRTIME, 0, true},
+    {"only native file ID advertised", 0, ATTR_CMN_FILEID, true},
+    {"neither field supported", 0, 0, false},
+  };
+  for (size_t i = 0; i < sizeof(reports) / sizeof(reports[0]); i++) {
+    fixture.capabilities.fields.validattr.commonattr = reports[i].valid;
+    fixture.capabilities.fields.nativeattr.commonattr = reports[i].native;
+    failures += identity_rejection(reports[i].name, fd, &info, reports[i].supported ? native : unsupported,
+                                   reports[i].supported ? EINVAL : 0, 0);
+  }
+  info.st_birthtimespec = (struct timespec){.tv_sec = 0x12345678, .tv_nsec = 0x0a0b0c0d};
+  fixture.capabilities.fields.validattr.commonattr = ATTR_CMN_CRTIME;
+  failures += identity_rejection("only missing inode unsupported", fd, &info, unsupported, 0, 0);
+  fixture.capabilities.fields.validattr.commonattr |= ATTR_CMN_FILEID;
+  failures += identity_rejection("only missing inode supported", fd, &info, native, EINVAL, 0);
+  // Malformed timestamps take precedence over a missing inode and require no capability query.
+  fixture.capability_error = EACCES;
+  const struct { const char *name; struct timespec birth; } malformed[] = {
+    {"zero seconds with nanoseconds", {0, 1}}, {"negative seconds", {-1, 0}},
+    {"negative nanoseconds", {1, -1}}, {"nanoseconds out of range", {1, 1000000000}},
+  };
+  for (size_t i = 0; i < sizeof(malformed) / sizeof(malformed[0]); i++) {
+    info.st_birthtimespec = malformed[i].birth;
+    failures += identity_rejection(malformed[i].name, fd, &info, native, EINVAL, 0);
+  }
+  volume_fixture = NULL;
+  struct statfs mount;
+  if (fstat(fd, &info) || fstatfs(fd, &mount)) {
+    perror("persistent identity smoke: inspect volume");
+    failures++;
+  } else if (!strcmp(mount.f_fstypename, "apfs")) {
+    if (!persistent_file_identity(fd, &info, identity, &error) ||
+        strncmp(identity, SS_PERSISTENT_IDENTITY_PREFIX, sizeof(SS_PERSISTENT_IDENTITY_PREFIX) - 1)) {
+      fprintf(stderr, "persistent identity smoke: no APFS directory identity\n");
+      failures++;
+    }
+    const attrgroup_t fields[] = {ATTR_CMN_FILEID, ATTR_CMN_CRTIME};
+    for (size_t i = 0; i < sizeof(fields) / sizeof(fields[0]); i++) {
+      bool absent = false;
+      int code = check_volume_identity_attributes(fd, fields[i], &absent);
+      if (code || absent) {
+        fprintf(stderr, "persistent identity smoke: APFS common attribute 0x%x unavailable (%d)\n", fields[i], code);
+        failures++;
+      }
+    }
+  }
+  if (close(fd)) { perror("persistent identity cleanup: close"); return false; }
+  printf("persistent identity contract: %u failed\n", failures);
+  return failures == 0;
+}
+
 static bool check_workspace_faults(const char *root, const char *path) {
   struct directory_error error = {0};
   open_fault = EINTR;
@@ -268,6 +468,52 @@ static bool handle_alive(file_handle handle) {
 #endif
 }
 
+static bool handoff_write_contract(struct directory *source, const char *root) {
+  const char *leaf = "handoff-paper";
+  const unsigned char content[] = "complete";
+  char child_path[PATH_UNITS], source_path[PATH_UNITS], final_path[PATH_UNITS];
+  if (snprintf(child_path, sizeof(child_path), "%s/handoff", root) >= PATH_UNITS ||
+      snprintf(source_path, sizeof(source_path), "%s/%s", root, leaf) >= PATH_UNITS ||
+      snprintf(final_path, sizeof(final_path), "%s/%s", child_path, leaf) >= PATH_UNITS) return false;
+  struct directory_error error = {0};
+  struct directory *destination = directory_open(child_path, true, &error);
+  if (!destination) return false;
+  size_t size = sizeof(content) - 1;
+  bool valid = directory_create(source, leaf, content, size, &error);
+  if (valid) {
+    zero_next_write = true;
+    valid = !directory_copy(source, destination, leaf, size, &error) && !zero_next_write &&
+      !strcmp(error.code, "ERR_LEASE_NATIVE") &&
+#ifdef _WIN32
+      error.system == ERROR_WRITE_FAULT;
+#else
+      error.system == EIO;
+#endif
+    zero_next_write = false;
+    valid = valid && directory_copy(source, destination, leaf, size, &error);
+    unsigned char observed[sizeof(content)];
+    size_t received = 0;
+    bool missing = false;
+    valid = valid && directory_read(destination, leaf, observed, size, &received, &missing, &error) &&
+      !missing && received == size && !memcmp(observed, content, size);
+  }
+  if (directory_close(destination)) valid = false;
+  if (remove(source_path) || remove(final_path)) valid = false;
+#ifdef _WIN32
+  if (!RemoveDirectoryA(child_path)) valid = false;
+#else
+  DIR *entries = opendir(child_path);
+  if (!entries) return false;
+  struct dirent *entry;
+  while ((entry = readdir(entries))) {
+    if (!strncmp(entry->d_name, ".scholarseed-copy-", sizeof(".scholarseed-copy-") - 1) &&
+        unlinkat(dirfd(entries), entry->d_name, 0)) valid = false;
+  }
+  if (closedir(entries) || rmdir(child_path)) valid = false;
+#endif
+  return valid;
+}
+
 /* Real reclaim syscalls; only close receipts are injected. The executable
    proves retention first, then explicitly closes its own captured test handles. */
 static bool reclamation_contract(size_t failed) {
@@ -303,6 +549,7 @@ static bool reclamation_contract(size_t failed) {
 #endif
       &error);
   if (!pin) return false;
+  if (!failed && !handoff_write_contract(pin, root)) return false;
   strcpy(identity, directory_identity(pin));
   for (char *cursor = identity; *cursor; cursor++) if (*cursor == ':') *cursor = '-';
   fail_at = 0;
@@ -389,6 +636,7 @@ int main(int argc, char **argv) {
   size_t requested = (size_t)strtoul(argv[1], NULL, 10);
 #ifndef _WIN32
   if (!requested && !interrupted_workspace_contract()) return 93;
+  if (!requested && !persistent_identity_contract()) return 94;
   calls = 0;
 #endif
   if (requested > TOTAL_HANDLES) return 2;

@@ -657,7 +657,7 @@ export function formatRuntimeStatus(
 ): string {
   const reason = message.reason
   const detail =
-    message.key === 'runtime.recovered'
+    message.key === 'runtime.recovered' || message.key === 'runtime.providerRecovered'
       ? undefined
       : reason && typeof reason !== 'string'
         ? formatApplicationRequestFailure(reason, t)
@@ -700,7 +700,16 @@ function runtimeIncidentText(data: RuntimeIncidentData): {
     }
   }
   if (data.state === 'recovered')
-    return { text: { key: 'runtime.recovered', reason }, tone: 'experience' }
+    return {
+      text: {
+        key:
+          data.kind === 'provider_retry' || data.strategy === 'vendor_retry'
+            ? 'runtime.providerRecovered'
+            : 'runtime.recovered',
+        reason,
+      },
+      tone: 'experience',
+    }
   if (data.state === 'failed') {
     const recoveryFailed = data.strategy === 'auto_restart' || data.strategy === 'auto_resume'
     return {

@@ -110,11 +110,11 @@ export function WebImportDestination({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid min-w-0 grid-cols-1 gap-[var(--vds-space-2)]">
-          <span className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+        <div className="grid min-w-0 grid-cols-1 gap-[var(--space-2)]">
+          <span className="text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
             {t('destination.target')}
           </span>
-          <div className="min-w-0 rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-border-default)] bg-[var(--vds-surface-raised)] p-[var(--vds-space-2)]">
+          <div className="min-w-0 rounded-[var(--radius-4)] border border-solid border-[var(--border-default)] bg-[var(--surface-raised)] p-[var(--space-2)]">
             <Button
               className="min-w-0 w-full !justify-start"
               data-testid="web-import-folder-root"
@@ -150,7 +150,7 @@ export function WebImportDestination({
           </div>
           <EllipsisText
             wrapperClassName="w-full"
-            className="text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]"
+            className="text-[length:var(--font-caption)] text-[var(--text-tertiary)]"
             tooltipPortalled
           >
             {selectedParent
@@ -160,7 +160,7 @@ export function WebImportDestination({
         </div>
 
         {newFolderOpen ? (
-          <div className="grid gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] bg-[var(--vds-surface-muted)] p-[var(--vds-space-3)]">
+          <div className="grid gap-[var(--space-2)] rounded-[var(--radius-4)] bg-[var(--surface-muted)] p-[var(--space-3)]">
             <Input
               autoFocus
               label={t('destination.name')}
@@ -176,7 +176,7 @@ export function WebImportDestination({
                 }
               }}
             />
-            <div className="flex justify-end gap-[var(--vds-space-2)]">
+            <div className="flex justify-end gap-[var(--space-2)]">
               <Button
                 disabled={creatingFolder}
                 variant="ghost"
@@ -202,7 +202,7 @@ export function WebImportDestination({
             icon={
               <IconFont
                 type="icon-line-operation-add"
-                className="inline-flex shrink-0 items-center justify-center size-[var(--vds-icon-7)] !text-[length:var(--vds-icon-7)] !leading-none"
+                className="inline-flex shrink-0 items-center justify-center size-[var(--icon-7)] !text-[length:var(--icon-7)] !leading-none"
               />
             }
             variant="secondary"
@@ -214,7 +214,7 @@ export function WebImportDestination({
 
         <DialogFooter>
           <DialogClose asChild>
-            <Button disabled={busy || creatingFolder} variant="outline">
+            <Button disabled={busy || creatingFolder} variant="ghost">
               {uiText('cancel')}
             </Button>
           </DialogClose>

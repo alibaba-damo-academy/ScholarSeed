@@ -3500,20 +3500,32 @@ async function startupReady(page: Page): Promise<void> {
   await settleStartup(page)
 }
 
-test('startup warmup shows a Windows policy rejection before first send', async (context) => {
+test('Windows defers execution host preparation until the first send', async (context) => {
   await fixture(context, async (page) => {
+    await page.evaluate(() => {
+      Reflect.set(window, 'scholarseed', { ...window.scholarseed, platform: 'win32' })
+    })
     const control = await preparation(page)
-    const warmup = page.waitForRequest(
-      (request) =>
-        request.method() === 'POST' &&
-        new URL(request.url()).pathname === '/api/serve/runtime/prepare'
-    )
+    const preparations: Request[] = []
+    let submissions = 0
+    page.on('request', (request) => {
+      if (request.method() !== 'POST') return
+      const pathname = new URL(request.url()).pathname
+      if (pathname === '/api/serve/runtime/prepare') preparations.push(request)
+      if (pathname.endsWith('/turns')) submissions++
+    })
     await startupReady(page)
-    assert.equal((await warmup).postDataJSON().warmup_only, true)
-    control.finish('restart_required', 'windows_sandbox_policy_rejected')
+    assert.equal(preparations.length, 0)
+
+    const input = page.getByTestId('composer-input')
+    await input.fill('first message')
+    await page.getByTestId('composer-send').click()
+    await expect.poll(() => preparations.length).toBe(1)
+    assert.ok(!preparations[0].postDataJSON().warmup_only)
+    control.finish('rejected', 'windows_sandbox_policy_rejected')
     await expect(page.getByTestId('runtime-preparation')).toContainText('沙箱文件的访问权限')
-    await page.getByTestId('composer-input').fill('first message')
-    await expect(page.getByTestId('composer-send')).toBeDisabled()
+    await expect(input).toHaveValue('first message')
+    assert.equal(submissions, 0)
   })
 })
 
@@ -3686,7 +3698,7 @@ test(
 
 for (const unavailable of ['missing', 'disabled']) {
   test(
-    `startup never falls back from an ${unavailable} persisted session model`,
+    `startup guides model selection when the saved session model is ${unavailable}`,
     { timeout: 60000 },
     async (context) => {
       await fixture(context, async (page) => {
@@ -3722,18 +3734,99 @@ for (const unavailable of ['missing', 'disabled']) {
         )
         await startupReady(page)
         assert.equal(prepares, 0)
-        assert.notEqual(
-          await page.evaluate(() => Reflect.get(window, 'launchProbe').state.foregroundError),
-          null
+        assert.equal(
+          await page.evaluate(() => Reflect.get(window, 'launchProbe').state.foregroundError?.key),
+          'models.restoredUnavailable'
         )
         assert.equal(
           await page.evaluate(() => Reflect.get(window, 'launchProbe').state.model),
           'model-a'
         )
+        const modelChanges: string[] = []
+        await page.route('**/api/serve/sessions/*/model', (route) => {
+          if (route.request().method() !== 'POST') return route.fallback()
+          const { model_id, reasoning_effort } = route.request().postDataJSON()
+          modelChanges.push(model_id)
+          return route.fulfill({
+            json: {
+              ok: true,
+              session_id: SESSION,
+              model_id,
+              default_model_id: model_id,
+              reasoning_effort,
+              runtime: { name: 'codex', model_id, reasoning_effort },
+            },
+          })
+        })
+        await page.getByTestId('model-selector-toggle').click()
+        await page.getByTestId('model-option-model-a').click()
+        await expect.poll(() => modelChanges).toEqual(['model-a'])
+        await expect
+          .poll(() => page.evaluate(() => Reflect.get(window, 'launchProbe').state.foregroundError))
+          .toBe(null)
       })
     }
   )
 }
+
+test(
+  'startup model warning follows the restored session and its current catalog',
+  { timeout: 60000 },
+  async (context) => {
+    await fixture(context, async (page) => {
+      await restoreSession(page)
+      const observed = await page.evaluate(
+        ({ session, instance, models }) => {
+          const probe = Reflect.get(window, 'launchProbe')
+          probe.patch({
+            threads: {
+              ...probe.state.threads,
+              [session]: { ...probe.state.threads[session], resumeServiceInstanceId: instance },
+            },
+          })
+          const unavailable = {
+            service_instance_id: instance,
+            current_model: 'model-a',
+            available_models: models.filter((model) => model.key !== 'model-b'),
+          }
+          probe.catalog(unavailable)
+          return { unavailable, available: { ...unavailable, available_models: models } }
+        },
+        { session: SESSION, instance: INSTANCE, models: MODELS }
+      )
+      await startupReady(page)
+      const error = () =>
+        page.evaluate(() => Reflect.get(window, 'launchProbe').state.foregroundError)
+      await expect.poll(error).toMatchObject({ key: 'models.restoredUnavailable' })
+
+      await page.evaluate(({ available }) => {
+        Reflect.get(window, 'launchProbe').catalog({ ...available, service_instance_id: 'old' })
+      }, observed)
+      await expect.poll(error).toMatchObject({ key: 'models.restoredUnavailable' })
+
+      await page.evaluate(({ available }) => {
+        Reflect.get(window, 'launchProbe').catalog(available)
+      }, observed)
+      await expect.poll(error).toBeNull()
+
+      await page.evaluate(({ unavailable, available }) => {
+        const probe = Reflect.get(window, 'launchProbe')
+        probe.catalog(unavailable)
+        probe.patch({ foregroundError: 'Independent error' })
+        probe.catalog(available)
+      }, observed)
+      await expect.poll(error).toBe('Independent error')
+
+      await page.evaluate(({ unavailable }) => {
+        const probe = Reflect.get(window, 'launchProbe')
+        probe.catalog(unavailable)
+        probe.patch({ foregroundError: { ns: 'components', key: 'models.restoredUnavailable' } })
+        probe.patch({ activeSession: null })
+      }, observed)
+      await expect.poll(error).toBeNull()
+    })
+  }
+)
 
 test(
   'service replacement waits for both new catalogue and new session recovery',

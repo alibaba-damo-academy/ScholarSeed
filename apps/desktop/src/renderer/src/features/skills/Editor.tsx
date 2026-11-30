@@ -253,19 +253,19 @@ export function CustomConnector({
       <DialogPortal>
         <DialogContent
           hideCloseButton={busy}
-          closeButtonClassName="!top-[var(--vds-space-3)] !right-[var(--vds-space-2)] !p-0"
-          className="!px-[var(--vds-space-5)] !pt-[var(--vds-space-3)] !pb-[var(--vds-space-5)] !flex max-h-[calc(100dvh-var(--vds-space-6)-var(--vds-space-6))] flex-col overflow-hidden [&_label>span:first-child]:!text-[length:var(--vds-font-body-lv1)] [&_label>span:first-child]:!font-[var(--vds-fw-regular)] [&_label>span:first-child]:!text-[var(--vds-text-tertiary)] [&_label]:!text-[length:var(--vds-font-body-lv1)] [&_label]:!gap-[var(--vds-space-2)] [&_label]:!font-[var(--vds-fw-regular)] [&_label]:!text-[var(--vds-text-tertiary)] [&_[role=tab][data-state=inactive]]:!font-[var(--vds-fw-regular)]"
+          closeButtonClassName="!top-[var(--space-3)] !right-[var(--space-2)] !p-0"
+          className="!px-[var(--space-5)] !pt-[var(--space-3)] !pb-[var(--space-5)] !flex max-h-[calc(100dvh-var(--space-6)-var(--space-6))] flex-col overflow-hidden [&_label>span:first-child]:!text-[length:var(--font-body-lv1)] [&_label>span:first-child]:!font-[var(--fw-regular)] [&_label>span:first-child]:!text-[var(--text-tertiary)] [&_label]:!text-[length:var(--font-body-lv1)] [&_label]:!gap-[var(--space-2)] [&_label]:!font-[var(--fw-regular)] [&_label]:!text-[var(--text-tertiary)] [&_[role=tab][data-state=inactive]]:!font-[var(--fw-regular)]"
           data-testid="custom-connector-dialog"
           headerLayout="aligned"
         >
           <DialogHeader className="shrink-0">
-            <DialogTitle className="flex min-h-[var(--vds-control-height-md)] min-w-0 items-center pr-[var(--vds-control-height-md)] !text-[length:var(--vds-font-subhead)] !leading-[var(--vds-lh-subhead)]">
+            <DialogTitle className="flex min-h-[var(--control-height-md)] min-w-0 items-center pr-[var(--control-height-md)] !text-[length:var(--font-subhead)] !leading-[var(--lh-subhead)]">
               {t(item ? 'connectors.custom.edit' : 'connectors.custom.add')}
             </DialogTitle>
           </DialogHeader>
           <div
             data-testid="custom-editor-body"
-            className="-mr-[var(--vds-space-5)] grid min-h-0 flex-1 content-start gap-[var(--vds-space-4)] overflow-y-auto pr-[calc(var(--vds-space-5)-var(--vds-scrollbar-size))] [scrollbar-gutter:stable] [&::-webkit-scrollbar]:!w-[var(--vds-scrollbar-size)]"
+            className="-mr-[var(--space-5)] grid min-h-0 flex-1 content-start gap-[var(--space-4)] overflow-y-auto pr-[calc(var(--space-5)-var(--scrollbar-size))] [scrollbar-gutter:stable] [&::-webkit-scrollbar]:!w-[var(--scrollbar-size)]"
           >
             {preview ? (
               <>
@@ -273,7 +273,7 @@ export function CustomConnector({
                 {preview.map((server) => (
                   <div
                     key={server.name}
-                    className="grid gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] p-[var(--vds-space-3)]"
+                    className="grid gap-[var(--space-2)] rounded-[var(--radius-4)] border border-[var(--divider-default)] p-[var(--space-3)]"
                   >
                     <strong>{server.name}</strong>
                     <code className="break-all">
@@ -342,7 +342,7 @@ export function CustomConnector({
                       maxLength={1000}
                       onChange={(event) => setDescription(event.target.value)}
                     />
-                    <FormField className="!gap-[var(--vds-space-2)]">
+                    <FormField className="!gap-[var(--space-2)]">
                       <FormLabel>{t('connectors.custom.timeout')}</FormLabel>
                       <FormControl invalid={timeoutInvalid}>
                         <Input
@@ -352,14 +352,14 @@ export function CustomConnector({
                           onChange={(event) => setTimeoutValue(event.target.value)}
                         />
                       </FormControl>
-                      <FormDescription className="!font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]">
+                      <FormDescription className="!font-[var(--fw-regular)] !text-[var(--text-tertiary)]">
                         {t('connectors.custom.timeoutHint')}
                       </FormDescription>
                       {timeoutInvalid && (
                         <FormMessage>{t('connectors.custom.timeoutError')}</FormMessage>
                       )}
                     </FormField>
-                    <div className="grid gap-[var(--vds-space-2)]">
+                    <div className="grid gap-[var(--space-2)]">
                       <Label id={transportLabelId}>{t('connectors.custom.transport')}</Label>
                       <Tabs
                         value={transport}
@@ -390,16 +390,16 @@ export function CustomConnector({
                           value={command}
                           onChange={(event) => setCommand(event.target.value)}
                         />
-                        <div className="grid justify-items-start gap-[var(--vds-space-2)]">
-                          <span className="text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]">
+                        <div className="grid justify-items-start gap-[var(--space-2)]">
+                          <span className="text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] text-[var(--text-tertiary)]">
                             {t('connectors.custom.args')}
                           </span>
                           {args.map((argument, index) => (
                             <div
                               key={index}
-                              className="grid w-full gap-[var(--vds-space-2)] [&+div]:mt-[var(--vds-space-2)]"
+                              className="grid w-full gap-[var(--space-2)] [&+div]:mt-[var(--space-2)]"
                             >
-                              <div className="flex items-center justify-between gap-[var(--vds-space-2)]">
+                              <div className="flex items-center justify-between gap-[var(--space-2)]">
                                 <Label htmlFor={`${argumentId}-${index}`}>
                                   {t('connectors.custom.argument', { index: index + 1 })}
                                 </Label>
@@ -447,8 +447,8 @@ export function CustomConnector({
                         />
                       </>
                     )}
-                    <div className="grid justify-items-start gap-[var(--vds-space-2)]">
-                      <span className="text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]">
+                    <div className="grid justify-items-start gap-[var(--space-2)]">
+                      <span className="text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] text-[var(--text-tertiary)]">
                         {t(
                           transport !== 'stdio'
                             ? 'connectors.custom.headers'
@@ -468,12 +468,12 @@ export function CustomConnector({
                       <div
                         key={index}
                         data-testid="custom-connector-field"
-                        className="relative grid gap-[var(--vds-space-4)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] p-[var(--vds-space-3)]"
+                        className="relative grid gap-[var(--space-4)] rounded-[var(--radius-4)] border border-[var(--divider-default)] p-[var(--space-3)]"
                       >
                         <IconButton
                           variant="ghostIcon"
                           size="xs"
-                          className="absolute right-[var(--vds-space-2)] top-[var(--vds-space-2)]"
+                          className="absolute right-[var(--space-2)] top-[var(--space-2)]"
                           label={t('connectors.custom.removeField', { index: index + 1 })}
                           icon={<Trash2 />}
                           onClick={() => setRows(rows.filter((_, position) => position !== index))}
@@ -528,7 +528,7 @@ export function CustomConnector({
           <DialogFooter className="shrink-0">
             <Button
               disabled={busy}
-              variant="outline"
+              variant={preview ? 'outline' : 'ghost'}
               onClick={() => (preview ? setPreview(null) : onClose())}
             >
               {t(preview ? 'connectors.custom.back' : 'connectors.cancel')}

@@ -45,6 +45,7 @@ interface ReviewProps {
   page: number
   onPageChange: (page: number) => void
   error: string
+  diagnosticsAvailable?: boolean
   hasSession: boolean
   warning: string
   session: RecordingSession
@@ -77,7 +78,7 @@ function ScreenshotStrip({
   const activeOffset = Math.min(offset, lastOffset)
   return (
     <div
-      className="flex shrink-0 items-center gap-[var(--vds-space-1)]"
+      className="flex shrink-0 items-center gap-[var(--space-1)]"
       data-testid="feedback-review-image-strip"
     >
       {lastOffset > 0 && (
@@ -94,25 +95,25 @@ function ScreenshotStrip({
         <div
           key={screenshot.screenshotId}
           data-testid="feedback-review-screenshot"
-          className="group relative size-[calc(var(--vds-space-10)+var(--vds-space-2))] shrink-0 rounded-[var(--vds-radius-2)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)]"
+          className="group relative size-[calc(var(--space-10)+var(--space-2))] shrink-0 rounded-[var(--radius-2)] border border-[var(--border-default)] bg-[var(--bg-white-default)]"
         >
           <img
             src={screenshot.previewUrl}
             alt={t('feedbackRecorder.review.screenshotAlt')}
-            className="h-full w-full rounded-[var(--vds-radius-2)] object-contain"
+            className="h-full w-full rounded-[var(--radius-2)] object-contain"
           />
           <div
             data-testid="feedback-review-screenshot-actions"
-            className="pointer-events-none absolute inset-0 flex items-center justify-center gap-[var(--vds-space-1)] rounded-[var(--vds-radius-2)] bg-[var(--vds-bg-mask)] opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-[var(--vds-opacity-full)] group-focus-within:pointer-events-auto group-focus-within:opacity-[var(--vds-opacity-full)]"
+            className="pointer-events-none absolute inset-0 flex items-center justify-center gap-[var(--space-1)] rounded-[var(--radius-2)] bg-[var(--bg-mask)] opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-[var(--opacity-full)] group-focus-within:pointer-events-auto group-focus-within:opacity-[var(--opacity-full)]"
           >
             <Tooltip
               content={t('feedbackRecorder.review.editScreenshot')}
-              contentClassName="!z-[var(--vds-z-feedback-recorder-nested-dialog)]"
+              contentClassName="!z-[var(--z-feedback-recorder-nested-dialog)]"
             >
               <IconButton
                 size="mini"
                 variant="ghost"
-                className="!text-[var(--vds-static-white)] enabled:hover:![background:var(--vds-other-overlay-1)] enabled:active:![background:var(--vds-other-overlay-2)]"
+                className="!text-[var(--static-white)] enabled:hover:![background:var(--other-overlay-1)] enabled:active:![background:var(--other-overlay-2)]"
                 disabled={disabled}
                 label={t('feedbackRecorder.review.editScreenshot')}
                 icon={<Pencil />}
@@ -122,13 +123,13 @@ function ScreenshotStrip({
           </div>
           <Tooltip
             content={t('feedbackRecorder.review.deleteScreenshot')}
-            className="pointer-events-none !absolute -right-[var(--vds-space-1)] -top-[var(--vds-space-1)] z-[var(--vds-z-local-control)] opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-[var(--vds-opacity-full)] group-focus-within:pointer-events-auto group-focus-within:opacity-[var(--vds-opacity-full)]"
-            contentClassName="!z-[var(--vds-z-feedback-recorder-nested-dialog)]"
+            className="pointer-events-none !absolute -right-[var(--space-1)] -top-[var(--space-1)] z-[var(--z-local-control)] opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-[var(--opacity-full)] group-focus-within:pointer-events-auto group-focus-within:opacity-[var(--opacity-full)]"
+            contentClassName="!z-[var(--z-feedback-recorder-nested-dialog)]"
           >
             <IconButton
               size="mini"
               variant="ghost"
-              className="!size-[var(--vds-space-4)] !min-w-[var(--vds-space-4)] !rounded-[var(--vds-radius-circle)] !border-0 !bg-[var(--vds-tooltip-bg)] !p-0 !text-[var(--vds-static-white)]"
+              className="!size-[var(--space-4)] !min-w-[var(--space-4)] !rounded-[var(--radius-circle)] !border-0 !bg-[var(--tooltip-bg)] !p-0 !text-[var(--static-white)]"
               disabled={disabled}
               label={t('feedbackRecorder.review.deleteScreenshot')}
               icon={<X />}
@@ -155,6 +156,7 @@ export function Review({
   page,
   onPageChange,
   error,
+  diagnosticsAvailable = true,
   hasSession,
   warning,
   session,
@@ -204,8 +206,8 @@ export function Review({
       <DialogPortal>
         <DialogContent
           hideCloseButton
-          className="!z-[var(--vds-z-feedback-recorder-dialog)] !flex max-h-[calc(100dvh-var(--vds-space-8))] !w-[var(--vds-feedback-dialog-width)] !max-w-none flex-col !gap-[var(--vds-space-4)] overflow-hidden !rounded-[var(--vds-radius-6)] !p-[var(--vds-space-5)]"
-          overlayClassName="!z-[var(--vds-z-feedback-recorder-overlay)]"
+          className="!z-[var(--z-feedback-recorder-dialog)] !flex max-h-[calc(100dvh-var(--space-8))] !w-[var(--feedback-dialog-width)] !max-w-none flex-col !gap-[var(--space-4)] overflow-hidden !rounded-[var(--radius-6)] !p-[var(--space-5)]"
+          overlayClassName="!z-[var(--z-feedback-recorder-overlay)]"
           data-feedback-recorder-root="review"
           data-testid="feedback-recorder-review"
         >
@@ -223,24 +225,26 @@ export function Review({
               onClick={onCancel}
             />
           </DialogHeader>
-          <div className="m-0 min-h-0 min-w-0 space-y-[var(--vds-space-4)] overflow-y-auto border-0 p-0">
-            <Alert
-              tone="info"
-              data-testid="feedback-recorder-diagnostics-notice"
-              className="text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]"
-            >
-              {hasSession
-                ? t('feedbackRecorder.review.diagnosticsNotice')
-                : t('feedbackRecorder.review.diagnosticsNoticeNoSession')}
-            </Alert>
-            <div className="grid gap-[var(--vds-space-2)]">
+          <div className="m-0 min-h-0 min-w-0 space-y-[var(--space-4)] overflow-y-auto border-0 p-0">
+            {diagnosticsAvailable && (
+              <Alert
+                tone="info"
+                data-testid="feedback-recorder-diagnostics-notice"
+                className="text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] leading-[var(--lh-body-lv2)] text-[var(--text-primary)]"
+              >
+                {hasSession
+                  ? t('feedbackRecorder.review.diagnosticsNotice')
+                  : t('feedbackRecorder.review.diagnosticsNoticeNoSession')}
+              </Alert>
+            )}
+            <div className="grid gap-[var(--space-2)]">
               <label
                 htmlFor="feedback-review-summary"
-                className="text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)]"
+                className="text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] text-[var(--text-primary)]"
               >
                 {t('feedbackRecorder.review.final')}
               </label>
-              <div className="overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-control-border)] bg-[var(--vds-bg-white-default)] focus-within:border-[var(--vds-border-brand)]">
+              <div className="overflow-hidden rounded-[var(--radius-4)] border border-[var(--control-border)] bg-[var(--bg-white-default)] focus-within:border-[var(--border-brand)]">
                 <Textarea
                   disabled={submitting}
                   id="feedback-review-summary"
@@ -252,18 +256,18 @@ export function Review({
                   value={summary.final}
                   onChange={(event) => onSummaryChange('final', event.currentTarget.value)}
                 />
-                <div className="px-[var(--vds-space-3)] pb-[var(--vds-space-2)] text-right text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
+                <div className="px-[var(--space-3)] pb-[var(--space-2)] text-right text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]">
                   {summary.final.length}/{RECORDER_NOTE_MAX_LENGTH}
                 </div>
               </div>
             </div>
             {warning ? <Alert tone="warning" title={warning} /> : null}
-            <section className="space-y-[var(--vds-space-2)]">
-              <div className="flex items-center gap-[var(--vds-space-1)]">
-                <h3 className="me-auto text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)]">
+            <section className="space-y-[var(--space-2)]">
+              <div className="flex items-center gap-[var(--space-1)]">
+                <h3 className="me-auto text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] text-[var(--text-primary)]">
                   {t('feedbackRecorder.review.steps')}
                 </h3>
-                <span className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+                <span className="text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
                   {t('feedbackRecorder.recordedSteps', { count: session.steps.length })}
                 </span>
                 <IconButton
@@ -290,7 +294,7 @@ export function Review({
                 />
               </div>
               <ol
-                className="m-0 grid list-none gap-[var(--vds-space-2)] p-0"
+                className="m-0 grid list-none gap-[var(--space-2)] p-0"
                 data-testid="feedback-review-steps"
               >
                 {visibleSteps.map((step, offset) => {
@@ -308,9 +312,9 @@ export function Review({
                   return (
                     <li
                       key={step.stepId}
-                      className="min-w-0 rounded-[var(--vds-radius-3)] bg-[var(--vds-surface-muted)] p-[var(--vds-space-2)]"
+                      className="min-w-0 rounded-[var(--radius-3)] bg-[var(--surface-muted)] p-[var(--space-2)]"
                     >
-                      <div className="flex min-w-0 items-start gap-[var(--vds-space-2)]">
+                      <div className="flex min-w-0 items-start gap-[var(--space-2)]">
                         {screenshots.length ? (
                           <ScreenshotStrip
                             screenshots={screenshots}
@@ -321,27 +325,27 @@ export function Review({
                           />
                         ) : (
                           <span
-                            className="flex h-[calc(var(--vds-space-10)+var(--vds-space-2))] w-[calc(var(--vds-space-10)+var(--vds-space-2))] shrink-0 items-center justify-center rounded-[var(--vds-radius-2)] border border-[var(--vds-border-default)] text-[var(--vds-text-tertiary)]"
+                            className="flex h-[calc(var(--space-10)+var(--space-2))] w-[calc(var(--space-10)+var(--space-2))] shrink-0 items-center justify-center rounded-[var(--radius-2)] border border-[var(--border-default)] text-[var(--text-tertiary)]"
                             aria-label={t('feedbackRecorder.review.noScreenshot')}
                           >
                             <Image size={20} aria-hidden />
                           </span>
                         )}
-                        <div className="grid min-h-[calc(var(--vds-space-10)+var(--vds-space-2))] min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] content-between items-center gap-x-[var(--vds-space-2)] gap-y-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)]">
+                        <div className="grid min-h-[calc(var(--space-10)+var(--space-2))] min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] content-between items-center gap-x-[var(--space-2)] gap-y-[var(--space-1)] text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] text-[var(--text-secondary)]">
                           <span className="self-start" data-testid="feedback-review-step-number">
                             {activePage * STEPS_PER_PAGE + offset + 1}.
                           </span>
                           <Tooltip
                             content={label}
                             className="min-w-0"
-                            contentClassName="!z-[var(--vds-z-feedback-recorder-nested-dialog)]"
+                            contentClassName="!z-[var(--z-feedback-recorder-nested-dialog)]"
                           >
                             <p className="truncate" data-testid="feedback-review-step-title">
                               {label}
                             </p>
                           </Tooltip>
                           <div
-                            className="col-start-2 flex min-w-0 items-end gap-[var(--vds-space-1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)]"
+                            className="col-start-2 flex min-w-0 items-end gap-[var(--space-1)] font-[var(--fw-regular)] text-[var(--text-primary)]"
                             data-testid="feedback-review-note-row"
                           >
                             <span className="shrink-0">
@@ -350,10 +354,10 @@ export function Review({
                             <Tooltip
                               content={stepNote || t('feedbackRecorder.review.notFilled')}
                               className="min-w-0 flex-1"
-                              contentClassName="!z-[var(--vds-z-feedback-recorder-nested-dialog)] max-w-[var(--vds-feedback-recorder-width)] whitespace-pre-wrap break-words"
+                              contentClassName="!z-[var(--z-feedback-recorder-nested-dialog)] max-w-[var(--feedback-recorder-width)] whitespace-pre-wrap break-words"
                             >
                               <p
-                                className={`truncate ${stepNote ? '' : 'text-[var(--vds-text-tertiary)]'}`}
+                                className={`truncate ${stepNote ? '' : 'text-[var(--text-tertiary)]'}`}
                               >
                                 {stepNote || t('feedbackRecorder.review.notFilled')}
                               </p>
@@ -361,7 +365,7 @@ export function Review({
                             {!isEditingNote && (
                               <Tooltip
                                 content={t('feedbackRecorder.review.editStepNote')}
-                                contentClassName="!z-[var(--vds-z-feedback-recorder-nested-dialog)]"
+                                contentClassName="!z-[var(--z-feedback-recorder-nested-dialog)]"
                               >
                                 <IconButton
                                   size="xs"
@@ -369,7 +373,7 @@ export function Review({
                                   disabled={submitting}
                                   label={t('feedbackRecorder.review.editStepNote')}
                                   icon={<Pencil />}
-                                  className="shrink-0 !text-[var(--vds-icon-outline-default)]"
+                                  className="shrink-0 !text-[var(--icon-outline-default)]"
                                   onClick={() => {
                                     setNoteDraft(stepNote)
                                     setEditingNoteStepId(step.stepId)
@@ -381,7 +385,7 @@ export function Review({
                           {isEditingNote && (
                             <div
                               data-testid="feedback-review-note-editor"
-                              className="col-start-2 min-w-0 overflow-hidden rounded-[var(--vds-radius-3)] border border-[var(--vds-control-border)] bg-[var(--vds-bg-white-default)] focus-within:border-[var(--vds-border-brand)]"
+                              className="col-start-2 min-w-0 overflow-hidden rounded-[var(--radius-3)] border border-[var(--control-border)] bg-[var(--bg-white-default)] focus-within:border-[var(--border-brand)]"
                             >
                               <Textarea
                                 autoFocus
@@ -389,7 +393,7 @@ export function Review({
                                 aria-label={t('feedbackRecorder.review.editStepNote')}
                                 rows={3}
                                 maxLength={RECORDER_NOTE_MAX_LENGTH}
-                                className="!min-h-0 !resize-none !overflow-y-auto !border-0 !bg-transparent !shadow-none !font-[var(--vds-fw-regular)]"
+                                className="!min-h-0 !resize-none !overflow-y-auto !border-0 !bg-transparent !shadow-none !font-[var(--fw-regular)]"
                                 value={noteDraft}
                                 onChange={(event) => setNoteDraft(event.currentTarget.value)}
                                 onKeyDown={(event) => {
@@ -402,9 +406,9 @@ export function Review({
                               />
                               <div
                                 data-testid="feedback-review-note-actions"
-                                className="flex items-center justify-end gap-[var(--vds-space-2)] px-[var(--vds-space-3)] pb-[var(--vds-space-2)]"
+                                className="flex items-center justify-end gap-[var(--space-2)] px-[var(--space-3)] pb-[var(--space-2)]"
                               >
-                                <span className="me-[var(--vds-space-1)] text-[var(--vds-text-tertiary)]">
+                                <span className="me-[var(--space-1)] text-[var(--text-tertiary)]">
                                   {noteDraft.length}/{RECORDER_NOTE_MAX_LENGTH}
                                 </span>
                                 <Button
@@ -441,7 +445,7 @@ export function Review({
           ) : null}
           <DialogFooter
             data-testid="feedback-review-footer"
-            className="shrink-0 !flex !flex-row flex-wrap items-center !justify-between gap-[var(--vds-space-2)]"
+            className="shrink-0 !flex !flex-row flex-wrap items-center !justify-between gap-[var(--space-2)]"
           >
             <CopyButton
               variant="tertiary"
@@ -462,8 +466,8 @@ export function Review({
               size="md"
               writeText={(text) => writeClipboardContent(text, clipboardHtmlRef.current)}
             />
-            <div className="flex gap-[var(--vds-space-2)]">
-              <Button disabled={submitting} variant="outline" onClick={onCancel}>
+            <div className="flex gap-[var(--space-2)]">
+              <Button disabled={submitting} variant="ghost" onClick={onCancel}>
                 {t('feedbackRecorder.cancel')}
               </Button>
               <Button

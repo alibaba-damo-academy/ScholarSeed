@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import base64
 import os
 import tempfile
 import unittest
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import httpx
 from fastapi import FastAPI
@@ -39,17 +40,24 @@ from service.bootstrap import create_app  # noqa: E402  # isolated home before p
 from service.chat.api.browsersearch import SEARCH_BROWSER_DENIED  # noqa: E402
 from service.chat.api.contracts import register_contract_routes  # noqa: E402
 from service.chat.api.plan import register_plan_routes  # noqa: E402
+from service.chat.api.workbench_tools import workbench_tool_router  # noqa: E402
 from service.chat.service.adapters import ProductFeatures  # noqa: E402  # isolated product home
 from service.platform.activity import Activities, ActivityDomain  # noqa: E402
 from service.platform.bridge import (  # noqa: E402
+    BRIDGE_CALLBACK_REQUEST_HEADER,
+    BRIDGE_CALLBACK_TURN_HEADER,
     BRIDGE_REQUESTS,
     CONTRACT_DESCRIBE_ROUTE,
     PLAN_ROUTE_PREFIX,
+    WORKBENCH_TOOL_ROUTE_PREFIX,
 )
+from service.platform.grants import BridgeGrant  # noqa: E402
 from service.platform.local import UNIX_SOCKET_FAMILY, WINDOWS_PLATFORM  # noqa: E402
 from service.platform.vocabulary import (  # noqa: E402 - requires SCHOLARSEED_HOME isolation
+    BRIDGE_INVOCATION_HEADER,
     BRIDGE_SESSION_HEADER,
     BRIDGE_TOKEN_HEADER,
+    PLUGIN_VERIFY_RENDER_ROUTE,
 )
 
 
@@ -63,6 +71,156 @@ class BridgeRoutesContract(unittest.TestCase):
         self.activities = Activities()
         self.lease = self.activities.enter(ActivityDomain.TURN, root=True)
         self.addCleanup(self.lease.close)
+
+    def test_workbench_forwards_only_the_authenticated_turn_and_returns_the_host_receipt(self):
+        live = SimpleNamespace(
+            id="session",
+            bridge_token="private",
+            ledger=SimpleNamespace(active_turn_id="runtime-turn"),
+            active_product_turn_id="product-turn",
+            product_turn_generation=1,
+            attachment_generation=1,
+            interrupt_generation=0,
+            turn_activity=self.lease,
+        )
+        sessions = SimpleNamespace(bridge_caller=lambda scope: live if scope == live.id else None)
+        app = FastAPI()
+        with patch.dict(
+            os.environ,
+            {
+                "SCHOLARSEED_AGENT_WORKBENCH_PORT": "12345",
+                "SCHOLARSEED_AGENT_WORKBENCH_KEY": "a" * 64,
+            },
+        ):
+            app.include_router(workbench_tool_router(sessions, self.activities))
+        backend = AsyncMock()
+        backend.post.return_value = httpx.Response(
+            200,
+            json={
+                "status": "failed",
+                "error": "preference_save_failed",
+                "visible": True,
+            },
+        )
+        host = Mock()
+        host.__aenter__ = AsyncMock(return_value=backend)
+        host.__aexit__ = AsyncMock(return_value=False)
+        headers = {
+            BRIDGE_SESSION_HEADER: live.id,
+            BRIDGE_TOKEN_HEADER: live.bridge_token,
+            BRIDGE_CALLBACK_REQUEST_HEADER: "call-one",
+            BRIDGE_CALLBACK_TURN_HEADER: "runtime-turn",
+        }
+        path = WORKBENCH_TOOL_ROUTE_PREFIX + "invoke_tool"
+        payload = {"name": "set_file_autosave", "input": {"enabled": True}}
+        with (
+            TestClient(app) as client,
+            patch("service.chat.api.workbench_tools.httpx.AsyncClient", return_value=host),
+        ):
+            stale = client.post(
+                path, headers={**headers, BRIDGE_CALLBACK_TURN_HEADER: "stale"}, json=payload
+            )
+            self.assertEqual(stale.status_code, 403)
+            result = client.post(path, headers=headers, json=payload)
+        backend.post.assert_awaited_once_with(
+            "http://127.0.0.1:12345/agent/workbench",
+            headers={"x-scholarseed-agent-key": "a" * 64},
+            json={
+                "session_id": live.id,
+                "product_turn_id": "product-turn",
+                "request_id": "call-one",
+                "operation": "invoke_tool",
+                **payload,
+            },
+        )
+        self.assertEqual(
+            result.json(),
+            {
+                "ok": False,
+                "status": "failed",
+                "error": "preference_save_failed",
+                "visible": True,
+                "request_id": "call-one",
+            },
+        )
+
+    def test_render_rejects_legacy_and_stale_grants_and_relays_only_validated_snapshot(self):
+        live = SimpleNamespace(
+            id="session",
+            bridge_token="legacy-token",
+            active_product_turn_id="product-turn",
+            publication_turn_id="native-turn",
+            bridge_activity=self.lease,
+            turn_activity=self.lease,
+        )
+        grant = BridgeGrant("scope", live.id, _HOME / "render-grant.json", "cli-token")
+        grant.activate(live)
+        live.cli_context = grant
+        sessions = SimpleNamespace(bridge_caller=lambda scope: live if scope == live.id else None)
+        app = FastAPI()
+        with patch.dict(
+            os.environ,
+            {
+                "SCHOLARSEED_AGENT_WORKBENCH_PORT": "12345",
+                "SCHOLARSEED_AGENT_WORKBENCH_KEY": "a" * 64,
+            },
+        ):
+            app.include_router(workbench_tool_router(sessions, self.activities))
+        body = {
+            "archive": base64.b64encode(b"package").decode("ascii"),
+            "component": "sample",
+            "data": {"count": 0},
+            "readySelector": "#ready",
+            "checks": [],
+        }
+        headers = {
+            BRIDGE_SESSION_HEADER: live.id,
+            BRIDGE_TOKEN_HEADER: grant.token,
+            BRIDGE_INVOCATION_HEADER: "probe",
+        }
+        snapshot = {"descriptor": {"id": "prepared"}}
+        backend = AsyncMock()
+        backend.post.return_value = httpx.Response(
+            200, json={"receipt": {"ok": False}, "screenshot": "cG5n"}
+        )
+        host = Mock()
+        host.__aenter__ = AsyncMock(return_value=backend)
+        host.__aexit__ = AsyncMock(return_value=False)
+        with (
+            TestClient(app) as client,
+            patch("service.chat.api.workbench_tools.httpx.AsyncClient", return_value=host),
+            patch(
+                "service.chat.api.workbench_tools.prepare_render",
+                return_value={"valid": True, "snapshot": snapshot, "sha256": "digest"},
+            ) as prepare,
+        ):
+            legacy = client.post(
+                PLUGIN_VERIFY_RENDER_ROUTE,
+                headers={BRIDGE_SESSION_HEADER: live.id, BRIDGE_TOKEN_HEADER: live.bridge_token},
+                json=body,
+            )
+            self.assertEqual(legacy.status_code, 403)
+            invalid = client.post(
+                PLUGIN_VERIFY_RENDER_ROUTE, headers=headers, json={**body, "path": "/outside.zip"}
+            )
+            self.assertEqual(invalid.status_code, 400)
+            result = client.post(PLUGIN_VERIFY_RENDER_ROUTE, headers=headers, json=body)
+            self.assertEqual(
+                result.json(),
+                {"ok": True, "receipt": {"ok": False, "sha256": "digest"}, "screenshot": "cG5n"},
+            )
+            live.publication_turn_id = "next-turn"
+            stale = client.post(PLUGIN_VERIFY_RENDER_ROUTE, headers=headers, json=body)
+            self.assertEqual(stale.status_code, 403)
+        self.assertEqual(prepare.call_args.args, (b"package", "sample", body["data"]))
+        backend.post.assert_awaited_once_with(
+            "http://127.0.0.1:12345/agent/component-check",
+            headers={"x-scholarseed-agent-key": "a" * 64},
+            json={
+                **{key: value for key, value in body.items() if key != "archive"},
+                "snapshot": snapshot,
+            },
+        )
 
     @contextmanager
     def product_client(self, app):

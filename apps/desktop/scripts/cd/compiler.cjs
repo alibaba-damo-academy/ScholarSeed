@@ -1,4 +1,4 @@
-// A private, verified Go SDK session shared by Windows native build owners.
+// Private, verified Go SDK sessions for native builds.
 const fs = require('node:fs')
 const path = require('node:path')
 const crypto = require('node:crypto')
@@ -34,12 +34,19 @@ async function cleanup(temporary) {
 function run(executable, args, environment, cwd) {
   const result = spawnSync(executable, args, {cwd, env: environment, encoding: 'utf8', windowsHide: true,
     timeout: 10 * 60_000, maxBuffer: 16 * 1024 * 1024})
-  if (result.error || result.status !== 0) throw new Error(`native compiler failed: ${result.error || result.stderr || result.stdout || result.status}`)
+  if (result.error || result.status !== 0) {
+    const output = [result.stderr, result.stdout].filter(Boolean).join('\n').trim()
+    throw new Error(`native compiler failed (${result.error || result.signal || result.status}): ${output}`)
+  }
   return result.stdout.trim()
 }
-async function withCompiler({runDirectory, goArchive, environment}, operation) {
-  if (process.platform !== 'win32' || process.arch !== 'x64') throw new Error('native packaging requires Windows x64')
-  const selected = toolchain.archives.find(item => item.os === 'windows' && item.arch === 'amd64')
+async function withCompiler({runDirectory, goArchive, environment, hostSDK = false}, operation) {
+  if (!hostSDK && (process.platform !== 'win32' || process.arch !== 'x64')) throw new Error('native packaging requires Windows x64')
+  const windows = process.platform === 'win32'
+  const os = windows ? 'windows' : process.platform
+  const arch = process.arch === 'x64' ? 'amd64' : process.arch
+  const selected = toolchain.archives.find(item => item.os === os && item.arch === arch)
+  if (!selected) throw new Error(`no reviewed Go SDK for ${os}/${arch}`)
   const archive = goArchive ? path.resolve(goArchive) : path.join(runDirectory, selected.filename)
   if (!goArchive) await ensureArtifact(archive, {url: selected.url, sha256: selected.sha256, bytes: selected.size}, {environment})
   if (fs.statSync(archive).size !== selected.size || crypto.createHash('sha256').update(fs.readFileSync(archive)).digest('hex') !== selected.sha256)
@@ -47,16 +54,16 @@ async function withCompiler({runDirectory, goArchive, environment}, operation) {
   const temporary = fs.mkdtempSync(path.join(runDirectory, 'native-build-'))
   let operationFailed = false, operationError
   try {
-    const tar = path.join(environment.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe')
+    const tar = windows ? path.join(environment.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : '/usr/bin/tar'
     const expanded = cache.expanded(archive, {sha256: selected.sha256, bytes: selected.size}, environment,
       directory => run(tar, ['-xf', archive, '-C', directory], environment))
-    const goRoot = path.join(expanded, 'go'), go = path.join(goRoot, 'bin', 'go.exe')
+    const goRoot = path.join(expanded, 'go'), go = path.join(goRoot, 'bin', windows ? 'go.exe' : 'go')
     const env = Object.fromEntries(Object.entries(environment).filter(([name]) => !name.toUpperCase().startsWith('GO') && !name.toUpperCase().startsWith('CGO')))
     Object.assign(env, {GOROOT: goRoot, GOTOOLCHAIN: 'local', GOENV: 'off', GOWORK: 'off', GO111MODULE: 'on',
-      GOFLAGS: '', GOPROXY: 'off', GOSUMDB: 'off', CGO_ENABLED: '0', GOOS: 'windows', GOARCH: 'amd64',
+      GOFLAGS: '', GOPROXY: 'off', GOSUMDB: 'off', CGO_ENABLED: '0', GOOS: os, GOARCH: arch,
       GOPATH: path.join(temporary, 'path'), GOCACHE: goObjects(environment, selected.sha256), GOMODCACHE: path.join(temporary, 'modules'),
       TMPDIR: temporary, TEMP: temporary, TMP: temporary})
-    if (run(go, ['version'], env) !== `go version ${toolchain.version} windows/amd64`) throw new Error('native compiler version differs')
+    if (run(go, ['version'], env) !== `go version ${toolchain.version} ${os}/${arch}`) throw new Error('native compiler version differs')
     return await operation({temporary, goRoot, go, env, selected})
   } catch (error) {
     operationFailed = true

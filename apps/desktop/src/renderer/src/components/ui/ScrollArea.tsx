@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react'
 
 import { IconButton } from './IconButton'
 import {
@@ -36,6 +36,11 @@ export interface ScrollAreaProps extends HTMLAttributes<HTMLDivElement> {
   viewportClassName?: string
   viewportProps?: ScrollAreaViewportProps
   viewportRef?: Ref<HTMLDivElement>
+  verticalControls?: {
+    previous: string
+    next: string
+    variant?: 'default' | 'image' | 'disclosure'
+  }
   horizontalControls?: {
     previous: string
     next: string
@@ -48,9 +53,15 @@ export interface ScrollAreaProps extends HTMLAttributes<HTMLDivElement> {
 const SCROLL_EDGE_TOLERANCE = 1
 const OVERLAY_SCROLLBAR_IDLE_MS = 800
 const HORIZONTAL_CONTROL_CLASS =
-  'box-border !size-[var(--vds-icon-9)] !min-h-0 !min-w-0 !rounded-[var(--vds-radius-3)] !border !border-solid !border-[var(--vds-divider-default)] !bg-[var(--vds-bg-white-default)] !p-0 !text-[var(--vds-text-secondary)] !shadow-none [--vds-icon-button-glyph:var(--vds-icon-6)] pointer-events-auto'
+  'box-border !size-[var(--icon-9)] !min-h-0 !min-w-0 !rounded-[var(--radius-3)] !border !border-solid !border-[var(--divider-default)] !bg-[var(--bg-white-default)] !p-0 !text-[var(--text-secondary)] !shadow-none [--icon-button-glyph:var(--icon-6)] pointer-events-auto'
 const IMAGE_CONTROL_CLASS =
-  'pointer-events-auto !size-[var(--vds-image-strip-control-size)] !min-h-0 !min-w-0 !rounded-[var(--vds-radius-3)] !border !border-solid !border-[var(--vds-border-default)] !bg-[var(--vds-bg-white-default)] !p-0 !text-[var(--vds-text-secondary)] shadow-[var(--vds-shadow-1-center)]'
+  'pointer-events-auto !size-[var(--image-strip-control-size)] !min-h-0 !min-w-0 !rounded-[var(--radius-3)] !border !border-solid !border-[var(--border-default)] !bg-[var(--bg-white-default)] !p-0 !text-[var(--text-secondary)] shadow-[var(--shadow-1-center)]'
+const VERTICAL_CONTROL_CLASSES = {
+  default: HORIZONTAL_CONTROL_CLASS,
+  image: IMAGE_CONTROL_CLASS,
+  disclosure:
+    'pointer-events-auto !size-[var(--execution-disclosure-size)] !min-h-0 !min-w-0 !rounded-[var(--radius-3)] !border !border-solid !border-[var(--other-overlay-3)] !bg-[var(--bg-white-hover)] !p-0 !text-[var(--text-secondary)] !shadow-none ![--icon-button-glyph:var(--execution-disclosure-glyph)]',
+}
 
 export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
   (
@@ -66,6 +77,7 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
       viewportProps,
       viewportRef,
       horizontalControls,
+      verticalControls,
       ...props
     },
     ref
@@ -138,10 +150,11 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
       })
     }
     useEffect(() => {
-      if (shadow !== 'auto' || !viewport) return
+      if ((shadow !== 'auto' && !verticalControls) || !viewport) return
       const update = (): void => {
-        const top = viewport.scrollTop > 0
-        const bottom = Math.ceil(viewport.scrollTop + viewport.clientHeight) < viewport.scrollHeight
+        const top = viewport.scrollTop > SCROLL_EDGE_TOLERANCE
+        const bottom =
+          viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop > SCROLL_EDGE_TOLERANCE
         setEdges((previous) =>
           previous.top === top && previous.bottom === bottom ? previous : { top, bottom }
         )
@@ -154,7 +167,7 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
         update()
       }
       const mutation = new MutationObserver(observe)
-      mutation.observe(viewport, { childList: true })
+      mutation.observe(viewport, { childList: true, subtree: true })
       viewport.addEventListener('scroll', update, { passive: true })
       observe()
       return () => {
@@ -162,7 +175,15 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
         mutation.disconnect()
         viewport.removeEventListener('scroll', update)
       }
-    }, [shadow, viewport])
+    }, [shadow, Boolean(verticalControls), viewport])
+    const scrollVertical = (direction: number): void => {
+      viewport?.scrollBy({
+        top: direction * viewport.clientHeight,
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? 'instant'
+          : 'smooth',
+      })
+    }
     const { className: viewportPropsClassName, ...restViewportProps } = viewportProps ?? {}
     const viewportClasses = scrollAreaViewportClassName({
       className: cx(viewportClassName, viewportPropsClassName),
@@ -198,10 +219,30 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
             {children}
           </div>
         )}
+        {verticalControls && orientation !== 'horizontal' && edges.top && (
+          <div className="pointer-events-none absolute inset-x-0 top-[var(--scroll-area-vertical-control-inset,0px)] z-[var(--z-local-control)] flex justify-center">
+            <IconButton
+              label={verticalControls.previous}
+              icon={<ChevronUp />}
+              className={VERTICAL_CONTROL_CLASSES[verticalControls.variant ?? 'default']}
+              onClick={() => scrollVertical(-1)}
+            />
+          </div>
+        )}
+        {verticalControls && orientation !== 'horizontal' && edges.bottom && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-[var(--scroll-area-vertical-control-inset,0px)] z-[var(--z-local-control)] flex justify-center">
+            <IconButton
+              label={verticalControls.next}
+              icon={<ChevronDown />}
+              className={VERTICAL_CONTROL_CLASSES[verticalControls.variant ?? 'default']}
+              onClick={() => scrollVertical(1)}
+            />
+          </div>
+        )}
         {horizontalControls && orientation !== 'vertical' && horizontalEdges.left && (
           <div
             className={cx(
-              'pointer-events-none absolute inset-y-0 left-0 z-[var(--vds-z-local-control)] flex w-[var(--vds-space-8)] items-center justify-start bg-gradient-to-r from-[var(--vds-scroll-area-horizontal-fade,var(--vds-fill-2))] to-transparent'
+              'pointer-events-none absolute inset-y-0 left-0 z-[var(--z-local-control)] flex w-[var(--space-8)] items-center justify-start bg-gradient-to-r from-[var(--scroll-area-horizontal-fade,var(--bg-gray-default))] to-transparent'
             )}
           >
             <IconButton
@@ -212,7 +253,7 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
                   ? IMAGE_CONTROL_CLASS
                   : HORIZONTAL_CONTROL_CLASS,
                 horizontalControls.hoverOnly &&
-                  'opacity-0 transition-opacity group-hover/scroll-area:opacity-[var(--vds-opacity-full)] group-focus-within/scroll-area:opacity-[var(--vds-opacity-full)] motion-reduce:transition-none'
+                  'opacity-0 transition-opacity group-hover/scroll-area:opacity-[var(--opacity-full)] group-focus-within/scroll-area:opacity-[var(--opacity-full)] motion-reduce:transition-none'
               )}
               onClick={() => scrollHorizontal(-1)}
             />
@@ -221,7 +262,7 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
         {horizontalControls && orientation !== 'vertical' && horizontalEdges.right && (
           <div
             className={cx(
-              'pointer-events-none absolute inset-y-0 right-0 z-[var(--vds-z-local-control)] flex w-[var(--vds-space-8)] items-center justify-end bg-gradient-to-l from-[var(--vds-scroll-area-horizontal-fade,var(--vds-fill-2))] to-transparent'
+              'pointer-events-none absolute inset-y-0 right-0 z-[var(--z-local-control)] flex w-[var(--space-8)] items-center justify-end bg-gradient-to-l from-[var(--scroll-area-horizontal-fade,var(--bg-gray-default))] to-transparent'
             )}
           >
             <IconButton
@@ -232,7 +273,7 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
                   ? IMAGE_CONTROL_CLASS
                   : HORIZONTAL_CONTROL_CLASS,
                 horizontalControls.hoverOnly &&
-                  'opacity-0 transition-opacity group-hover/scroll-area:opacity-[var(--vds-opacity-full)] group-focus-within/scroll-area:opacity-[var(--vds-opacity-full)] motion-reduce:transition-none'
+                  'opacity-0 transition-opacity group-hover/scroll-area:opacity-[var(--opacity-full)] group-focus-within/scroll-area:opacity-[var(--opacity-full)] motion-reduce:transition-none'
               )}
               onClick={() => scrollHorizontal(1)}
             />
@@ -288,48 +329,74 @@ function OverlayViewport({
         </div>
       </div>
       {viewport && orientation !== 'horizontal' && (
-        <OverlayBar
+        <ScrollAreaScrollbar
           viewport={viewport}
           orientation="vertical"
           insetSelector={verticalInsetSelector}
         />
       )}
       {viewport && orientation !== 'vertical' && (
-        <OverlayBar viewport={viewport} orientation="horizontal" />
+        <ScrollAreaScrollbar viewport={viewport} orientation="horizontal" />
       )}
     </>
   )
 }
 
-function OverlayBar({
+export function ScrollAreaScrollbar({
   viewport,
   orientation,
   insetSelector,
+  container,
+  className,
 }: {
   viewport: HTMLDivElement
   orientation: 'vertical' | 'horizontal'
   insetSelector?: string
+  container?: HTMLElement
+  className?: string
 }): React.JSX.Element | null {
   const vertical = orientation === 'vertical'
-  const [metrics, setMetrics] = useState({ size: 0, total: 0, position: 0, minimum: 0, inset: 0 })
+  const [metrics, setMetrics] = useState({
+    size: 0,
+    total: 0,
+    position: 0,
+    minimum: 0,
+    inset: 0,
+    trackInset: 0,
+    trackLength: 0,
+  })
   const drag = useRef<{ pointer: number; position: number } | null>(null)
   useLayoutEffect(() => {
     let insetElement: Element | null = null
+    const contentElements = new Set<Element>()
     const measure = (): void => {
+      const style = getComputedStyle(viewport)
       setMetrics({
         size: vertical ? viewport.clientHeight : viewport.clientWidth,
         total: vertical ? viewport.scrollHeight : viewport.scrollWidth,
         position: vertical ? viewport.scrollTop : viewport.scrollLeft,
         inset: insetElement?.getBoundingClientRect().height ?? 0,
-        minimum: parseFloat(
-          getComputedStyle(viewport).getPropertyValue('--vds-scrollbar-thumb-min-size')
-        ),
+        minimum: parseFloat(style.getPropertyValue('--scrollbar-thumb-min-size')),
+        trackInset: parseFloat(style.getPropertyValue('--scroll-area-track-inset')) || 0,
+        trackLength: container ? (vertical ? container.clientHeight : container.clientWidth) : 0,
       })
     }
     const observer = new ResizeObserver(measure)
     observer.observe(viewport)
-    if (viewport.firstElementChild) observer.observe(viewport.firstElementChild)
+    if (container) observer.observe(container)
     const observeInset = (): void => {
+      for (const element of contentElements) {
+        if (element.parentElement !== viewport) {
+          observer.unobserve(element)
+          contentElements.delete(element)
+        }
+      }
+      for (const element of viewport.children) {
+        if (!contentElements.has(element)) {
+          contentElements.add(element)
+          observer.observe(element)
+        }
+      }
       const next = insetSelector ? viewport.querySelector(insetSelector) : null
       if (next !== insetElement) {
         if (insetElement) observer.unobserve(insetElement)
@@ -338,8 +405,8 @@ function OverlayBar({
       }
       measure()
     }
-    const mutation = insetSelector ? new MutationObserver(observeInset) : null
-    mutation?.observe(viewport, { childList: true, subtree: true })
+    const mutation = new MutationObserver(observeInset)
+    mutation.observe(viewport, { childList: true, subtree: Boolean(insetSelector) })
     viewport.addEventListener('scroll', measure, { passive: true })
     observeInset()
     return () => {
@@ -347,13 +414,14 @@ function OverlayBar({
       mutation?.disconnect()
       viewport.removeEventListener('scroll', measure)
     }
-  }, [viewport, vertical, insetSelector])
+  }, [viewport, vertical, insetSelector, container])
   const maximum = metrics.total - metrics.size
-  const trackSize = metrics.size - metrics.inset
+  const visibleSize = metrics.size - metrics.inset
+  const trackSize = (container ? metrics.trackLength : visibleSize) - 2 * metrics.trackInset
   if (maximum <= 0 || trackSize <= 0) return null
   const thumbSize = Math.min(
     trackSize,
-    Math.max(metrics.minimum, (trackSize * trackSize) / (metrics.total - metrics.inset))
+    Math.max(metrics.minimum, (trackSize * visibleSize) / (metrics.total - metrics.inset))
   )
   const travel = trackSize - thumbSize
   const offset = (metrics.position / maximum) * travel
@@ -371,15 +439,20 @@ function OverlayBar({
       aria-valuemax={maximum}
       aria-valuenow={Math.round(metrics.position)}
       tabIndex={0}
-      style={vertical ? { top: metrics.inset } : undefined}
-      className={cx(
-        'absolute z-[var(--vds-z-local-control)] touch-none select-none rounded-[var(--vds-scrollbar-radius)]',
-        insetSelector
-          ? 'focus-visible:outline-none focus-visible:[&>[data-scroll-thumb]]:bg-[var(--vds-text-tertiary)]'
-          : 'focus-visible:outline focus-visible:outline-[var(--vds-border-default)]',
+      style={
         vertical
-          ? 'inset-y-0 right-0 w-[var(--vds-overlay-scrollbar-size)]'
-          : 'inset-x-0 bottom-0 h-[var(--vds-overlay-scrollbar-size)]'
+          ? { top: metrics.inset + metrics.trackInset, bottom: metrics.trackInset }
+          : { left: metrics.trackInset, right: metrics.trackInset }
+      }
+      className={cx(
+        className,
+        'absolute z-[var(--z-local-control)] touch-none select-none rounded-[var(--scrollbar-radius)]',
+        insetSelector
+          ? 'focus-visible:outline-none focus-visible:[&>[data-scroll-thumb]]:bg-[var(--text-tertiary)]'
+          : 'focus-visible:outline focus-visible:outline-[var(--border-default)]',
+        vertical
+          ? 'inset-y-0 right-0 w-[var(--overlay-scrollbar-size)]'
+          : 'inset-x-0 bottom-0 h-[var(--overlay-scrollbar-size)]'
       )}
       onPointerDown={(event) => {
         if (event.button !== 0) return
@@ -433,7 +506,7 @@ function OverlayBar({
     >
       <div
         data-scroll-thumb=""
-        className="absolute rounded-[var(--vds-scrollbar-radius)] bg-[var(--vds-scrollbar-thumb)]"
+        className="absolute rounded-[var(--scrollbar-radius)] bg-[var(--scrollbar-thumb)]"
         style={
           vertical
             ? { top: offset, height: thumbSize, width: '100%' }

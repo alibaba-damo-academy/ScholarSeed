@@ -1,4 +1,7 @@
 import { availabilityPolicy } from './app/policy.ts'
+import { registeredProjects } from './project.ts'
+import { builtinProjectView } from './features/workbench/scope.ts'
+import type { Project } from './api'
 import {
   browserSettingsSection,
   HOME_LOCATION,
@@ -266,12 +269,14 @@ export function openResourceTarget(
 export function openSessionTarget(
   actions: Pick<Actions, 'selectProject' | 'openWorkbenchView' | 'openPanelSession'>,
   target: SessionNode,
-  projects: readonly { id: string; path: string }[],
+  projects: readonly Pick<Project, 'id' | 'path' | 'role'>[],
   focus?: Parameters<Actions['openPanelSession']>[1]
 ): boolean {
   if (target.container || target.openable === false) return false
   const project = projects.find((candidate) => candidate.path === target.projectPath)
-  if (project) {
+  if (project?.role) {
+    actions.openWorkbenchView(builtinProjectView(project.role))
+  } else if (project) {
     actions.selectProject(project.id)
     actions.openWorkbenchView('resource')
   } else if (!target.projectPath) {
@@ -297,7 +302,7 @@ export function captureNavigationLocation(
     projectId,
     sessionId: state.activeSession,
     sessionProjectId: state.activeSession
-      ? (state.projects.find(
+      ? (registeredProjects(state).find(
           (project) => project.path === state.threads[state.activeSession!]?.projectPath
         )?.id ?? null)
       : null,
@@ -354,7 +359,7 @@ export function resolveNavigationLocation(
 
 export function restoredWorkbenchTab(
   id: string,
-  searches: readonly Pick<LiteratureSearchTask, 'id' | 'query'>[],
+  searches: readonly Pick<LiteratureSearchTask, 'id' | 'query' | 'origin'>[],
   projectId: string | null = null
 ): WorkbenchTab | null {
   if (!availabilityPolicy.tabIdAvailable(id)) return null
@@ -365,7 +370,7 @@ export function restoredWorkbenchTab(
   const fixed = Object.values(FIXED_TAB_BY_VIEW).find((tab) => tab.id === id)
   if (fixed) return fixedTabForView(fixed.kind) ?? null
   const search = searches.find((task) => literatureSearchTab(task.id, task.query).id === id)
-  if (search) return literatureSearchTab(search.id, search.query, projectId)
+  if (search) return literatureSearchTab(search.id, search.query, projectId, search.origin)
   const review = parseReviewTab(id)
   if (review) return reviewTab(review.projectId, review.batchId, 0)
   const version = parseVersionDiffTab(id)

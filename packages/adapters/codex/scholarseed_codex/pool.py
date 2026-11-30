@@ -52,7 +52,7 @@ from scholarseed_codex.executable import (
 )
 from scholarseed_codex.launch import CODEX_SKILLS_POLICY_UNSUPPORTED
 from scholarseed_codex.permission import sandbox_policy
-from scholarseed_codex.process import CodexProcessHost
+from scholarseed_codex.process import CODEX_RPC_TIMEOUT_ERROR, INITIALIZE_METHOD, CodexProcessHost
 from scholarseed_codex.projection import CodexConfigurationEditor
 from scholarseed_codex.protocol.session import (
     CodexRuntimeIdentity,
@@ -69,7 +69,11 @@ from scholarseed_codex.protocol.state import (
     CodexActivationStage,
     normalized_roots,
 )
-from scholarseed_codex.sandbox import SANDBOX_ARGUMENT, SANDBOX_SETUP_TIMEOUT_SECONDS
+from scholarseed_codex.sandbox import (
+    SANDBOX_ARGUMENT,
+    SANDBOX_SETUP_TIMEOUT_SECONDS,
+    is_confirmed_sandbox_setup_failure,
+)
 from scholarseed_runtime.contract.evidence import NOOP_RUNTIME_TIMING, RuntimeTimingPort
 from scholarseed_runtime.contract.incident import RuntimeRetryability
 from scholarseed_runtime.contract.inventory import SkillPolicy
@@ -186,6 +190,7 @@ class PoolReservation:
     authority: str = field(default="", repr=False)
     expiry: asyncio.TimerHandle | None = field(default=None, repr=False)
     closing: asyncio.Task[None] | None = field(default=None, repr=False)
+    warmup_failure_cleanup: asyncio.Task[None] | None = field(default=None, repr=False)
     _host_id: str = ""
     _generation: int = 0
     _phase: str = ""
@@ -1099,8 +1104,8 @@ class CodexHostPool:
                 error.retryability if isinstance(error, AppServerError) else None
             )
             async with self._lock:
-                for reservation_id in tuple(slot.owners):
-                    reservation = self._reservations[reservation_id]
+                reservations = tuple(self._reservations[owner] for owner in slot.owners)
+                for reservation in reservations:
                     self._finish(reservation, ResourceState.REJECTED, slot.startup_error)
                     self._release_locked(reservation, safe=False)
                 if slot.host.admission.retired:
@@ -1108,7 +1113,16 @@ class CodexHostPool:
                         slot.state = HostState.READY
                         self._background(self._close_idle_host(slot))
                 else:
-                    self._stop_task(slot, safe=False)
+                    closing = self._stop_task(slot, safe=False)
+                    if isinstance(error, AppServerError) and (
+                        (
+                            error.method == INITIALIZE_METHOD
+                            and error.safe_error == CODEX_RPC_TIMEOUT_ERROR
+                        )
+                        or is_confirmed_sandbox_setup_failure(error)
+                    ):
+                        for reservation in reservations:
+                            reservation.warmup_failure_cleanup = closing
             return
         async with self._lock:
             if slot.state is HostState.STARTING:

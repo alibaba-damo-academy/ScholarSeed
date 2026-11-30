@@ -34,13 +34,13 @@ export function AnswerArtwork({
       <Button
         variant="ghost"
         size="content"
-        className="block w-full overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)]"
+        className="block w-full overflow-hidden rounded-[var(--radius-6)] border border-[var(--divider-default)]"
         aria-label={t('answer.enlarge')}
         onClick={() => setOpened(true)}
       >
         <img className="block h-auto w-full" src={image.src} alt={image.name} />
       </Button>
-      <figcaption className="mt-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] text-[var(--vds-text-secondary)]">
+      <figcaption className="mt-[var(--space-2)] text-[length:var(--font-caption)] text-[var(--text-secondary)]">
         {caption}
       </figcaption>
       <ImagePreview
@@ -79,16 +79,16 @@ export function AnswerFigure({
   const figure = () =>
     nodes ? (
       <ScrollArea orientation="horizontal" viewportProps={{ tabIndex: 0, 'aria-label': title }}>
-        <div className="flex w-max min-w-full items-center justify-center gap-[var(--vds-space-3)] p-[var(--vds-space-6)]">
+        <div className="flex w-max min-w-full items-center justify-center gap-[var(--space-3)] p-[var(--space-6)]">
           {nodes.map((node, index) => (
-            <div key={node} className="flex items-center gap-[var(--vds-space-3)]">
+            <div key={node} className="flex items-center gap-[var(--space-3)]">
               {index > 0 && (
                 <ArrowRight
                   aria-hidden
-                  className="size-[var(--vds-icon-7)] text-[var(--vds-text-tertiary)]"
+                  className="size-[var(--icon-7)] text-[var(--text-tertiary)]"
                 />
               )}
-              <div className="rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)] px-[var(--vds-space-4)] py-[var(--vds-space-3)]">
+              <div className="rounded-[var(--radius-4)] border border-[var(--divider-default)] bg-[var(--surface-muted)] px-[var(--space-4)] py-[var(--space-3)]">
                 {node}
               </div>
             </div>
@@ -96,9 +96,9 @@ export function AnswerFigure({
         </div>
       </ScrollArea>
     ) : (
-      <div className="grid gap-[var(--vds-space-2)] p-[var(--vds-space-4)]">
+      <div className="grid gap-[var(--space-2)] p-[var(--space-4)]">
         <Chart data={data ?? []} className="!w-full !border-0 !bg-transparent !p-0" />
-        <div className="flex flex-wrap justify-center gap-[var(--vds-space-4)] text-[length:var(--vds-font-caption)] text-[var(--vds-text-secondary)]">
+        <div className="flex flex-wrap justify-center gap-[var(--space-4)] text-[length:var(--font-caption)] text-[var(--text-secondary)]">
           {data?.map((datum) => (
             <Tooltip
               key={datum.label}
@@ -115,9 +115,9 @@ export function AnswerFigure({
     )
   return (
     <figure data-testid="answer-figure" className="m-0 min-w-0">
-      <div className="overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)]">
-        <header className="flex flex-wrap items-center gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] px-[var(--vds-space-3)] py-[var(--vds-space-2)]">
-          <span className="mr-auto text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)]">
+      <div className="overflow-hidden rounded-[var(--radius-6)] border border-[var(--divider-default)]">
+        <header className="flex flex-wrap items-center gap-[var(--space-2)] border-b border-[var(--divider-default)] px-[var(--space-3)] py-[var(--space-2)]">
+          <span className="mr-auto text-[length:var(--font-body-lv1)] font-[var(--fw-medium)]">
             {title}
           </span>
           <Button
@@ -162,7 +162,7 @@ export function AnswerFigure({
           source ? (
             <AnswerCode source={source} language="mermaid" />
           ) : (
-            <div className="p-[var(--vds-space-3)]">
+            <div className="p-[var(--space-3)]">
               <AnswerTable
                 columns={[
                   { id: 'label', label: t('answer.category') },
@@ -180,7 +180,7 @@ export function AnswerFigure({
           figure()
         )}
       </div>
-      <figcaption className="mt-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+      <figcaption className="mt-[var(--space-2)] text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
         {failed ? t('answer.diagramError') : caption}
       </figcaption>
       <Dialog open={zoomed} onOpenChange={setZoomed}>
@@ -189,7 +189,7 @@ export function AnswerFigure({
             <DialogTitle>{title}</DialogTitle>
           </DialogHeader>
           {figure()}
-          <p className="m-0 text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+          <p className="m-0 text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
             {caption}
           </p>
         </DialogContent>

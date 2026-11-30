@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import os
 import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable
@@ -93,7 +94,6 @@ from service.capabilities.service.skills import (
     save_skill_state,
 )
 from service.chat.active import (
-    RUNTIME_ALLOWED_NETWORK_DOMAINS,
     base_instructions,
     developer_instructions,
 )
@@ -133,12 +133,10 @@ from service.chat.runtime.projection import (
     RUNTIME_DEFAULT_MODEL_UNAVAILABLE_ERROR,
 )
 from service.chat.runtime.reconfiguration import RECONFIGURATION_STALE, HostReconfiguration
-from service.chat.runtime.secrets import _launch_secret_contract
+from service.chat.runtime.secrets import BRIDGE_ENVIRONMENT_KEYS, _launch_secret_contract
 from service.chat.runtime.selection import RuntimeDiscovery, RuntimeGateway
 from service.chat.runtime.timing import ActivationStage, InvocationTiming
 from service.chat.runtime.tools import (
-    SERVICE_BRIDGE_TOOL,
-    execute_service_tool,
     session_service_tools,
 )
 from service.chat.runtime.utils import runtime_failure
@@ -162,16 +160,16 @@ from service.platform.activity import (
 )
 from service.platform.bridge import SkillCaller
 from service.platform.citations import CitationAnswerFilter
+from service.platform.download import download_client_environment, download_client_key
+from service.platform.grants import BridgeGrant
 from service.platform.python import prepare_commands
 from service.platform.resources import AgentResourceChangeSink
 from service.platform.startup import startup_phase
 from service.platform.storage import filesystem_path
-from service.platform.toolchain import CompilerResources, ToolchainReadiness, ToolchainState
-from service.platform.vocabulary import (
-    BRIDGE_SESSION_ENV,
-    BRIDGE_SOCKET_ENV,
-    BRIDGE_TOKEN_ENV,
-    INTERNAL_BASE_URL_ENV,
+from service.platform.toolchain import (
+    CompilerResources,
+    ToolchainReadiness,
+    ToolchainState,
 )
 from service.settings.capabilities import REASONING_EFFORT_LEVELS
 
@@ -337,6 +335,10 @@ class LiveSessionService:
         self._citation_coverage: CitationCoverage | None = None
         self._answer_guard: Callable[[str, bool], str] | None = None
         self._readiness_task: asyncio.Task[None] | None = None
+        self._memory_instructions: Callable[[str], str] | None = None
+        self._memory_revision: Callable[[str], tuple] | None = None
+        self._memory_refresh: Callable[[str], tuple] | None = None
+        self._applied_memory: dict[str, tuple] = {}
         self._host_warmup_cwd: Path | None = None
         self._host_environment: Callable[[str], Awaitable[Mapping[str, str]]] | None = None
         self.reconfiguration = HostReconfiguration(
@@ -570,6 +572,20 @@ class LiveSessionService:
             ) as (host, _identity):
                 yield host
 
+    def bind_memory(
+        self,
+        provider: Callable[[str], str],
+        refresh: Callable[[str], tuple],
+        revision: Callable[[str], tuple],
+    ) -> None:
+        self._memory_instructions = provider
+        self._memory_revision = revision
+        self._memory_refresh = refresh
+
+    def memory_changed(self, live: LiveSession) -> bool:
+        desired = self._memory_refresh(live.id) if self._memory_refresh else ()
+        return self._applied_memory.get(live.id, ()) != desired
+
     def bind_publications(self, publications: PublicationService) -> None:
         self._publications = publications
 
@@ -635,6 +651,10 @@ class LiveSessionService:
 
         self._local_socket = path
 
+    @property
+    def local_bridge_socket(self) -> Path | None:
+        return self._local_socket
+
     def permission_intent(
         self,
         mode: RuntimePermissionMode,
@@ -646,7 +666,6 @@ class LiveSessionService:
             revision=f"permission:{mode.value}",
             writable_roots=writable_roots,
             local_socket=self._local_socket,
-            network_domains=RUNTIME_ALLOWED_NETWORK_DOMAINS,
         )
 
     def bind_project_resolver(
@@ -1469,7 +1488,6 @@ class LiveSessionService:
             project_id=project_id,
             resource_changes=self._resource_changes,
             local_socket=self._local_socket,
-            network_domains=RUNTIME_ALLOWED_NETWORK_DOMAINS,
             publications=self._publications,
             cards=self._cards,
             activity_observer=self._activity_observer,
@@ -1546,6 +1564,7 @@ class LiveSessionService:
             record.archived,
             live.closing,
             live.plans.enabled(),
+            self._memory_revision(live.id) if self._memory_revision else (),
         )
 
     @staticmethod
@@ -1856,12 +1875,21 @@ class LiveSessionService:
         model_intent, credential_port = model.runtime_model(effort, thinking)
         live._trace.add_secrets(tuple((model.process_environment or {}).values()))
         launch_environment = self._launch_environment(live)
+        download_key = download_client_key(live.bridge_token)
+        download_environment = download_client_environment(live.id, download_key)
+        if download_environment:
+            live._trace.add_secrets((download_key, *download_environment.values()))
         compiler = self.toolchain.resources or self._compiler_resources
         execution_environment = (
             compiler.prepare_environment(live.runtime_workdir) if compiler else {}
         )
+        if live.cli_context is not None:
+            execution_environment.update(live.cli_context.environment)
+        if live.observation_context is not None:
+            execution_environment.update(live.observation_context.environment)
         launch_secrets, secret_port = _launch_secret_contract(
             launch_environment,
+            tool_environment=download_environment,
             execution_environment=execution_environment,
             include_skill_credentials=True,
             cwd=live.runtime_workdir,
@@ -1893,6 +1921,11 @@ class LiveSessionService:
                 "session's working files. File bytes reflect fork creation time, not a historical turn."
             )
         binding = self._catalog.runtime_binding(live.id)
+        memory_instructions = (
+            self._memory_instructions(live.id) if self._memory_instructions else ""
+        )
+        if memory_instructions:
+            instructions += "\n\n" + memory_instructions
         service_tools = session_service_tools(product_plan=live.plans.enabled())
         replaces = (
             binding
@@ -2000,7 +2033,16 @@ class LiveSessionService:
                 ),
             )
             provider = self._gateway.provider(live.runtime_id)
-        return ActivationPlan(provider, request, revision, model.model_run, replaces, proof, manual)
+        return ActivationPlan(
+            provider,
+            request,
+            revision,
+            model.model_run,
+            replaces,
+            proof,
+            manual,
+            cli_context=live.cli_context,
+        )
 
     async def _attach_runtime(
         self, live: LiveSession, plan: ActivationPlan, reservation_id: str
@@ -2013,6 +2055,10 @@ class LiveSessionService:
     async def _attach_runtime_owned(
         self, live: LiveSession, plan: ActivationPlan, reservation_id: str
     ) -> None:
+        if live.cli_context is not plan.cli_context or (
+            plan.cli_context is not None and plan.cli_context.revoked
+        ):
+            raise SessionActivationError(SESSION_OPEN_UNKNOWN)
         request = replace(plan.request, reservation_id=reservation_id)
         attempt_id = ""
         replacement_claimed = False
@@ -2114,6 +2160,7 @@ class LiveSessionService:
                 driver.start()
                 await live.refresh_skills()
             await live.reconcile_resumed_turns()
+            self._applied_memory[live.id] = plan.revision[-1]
             release_opening = True
         except BaseException as error:
             try:
@@ -2193,6 +2240,7 @@ class LiveSessionService:
         items: tuple[RuntimeValue, ...] | None = None,
         observer: RuntimeObservationHandler | None = None,
         bridge_token: str = "",
+        cli_context: BridgeGrant | None = None,
         writable_roots: tuple[Path, ...] = (),
         network_access: bool = False,
         reasoning_effort: str = "",
@@ -2251,6 +2299,8 @@ class LiveSessionService:
         failure_phase = ActivationStage.READINESS.value
         try:
             trace = SessionTrace(invocation_id, cwd, runtime_id=self.runtime_id)
+            if cli_context is not None:
+                trace.add_secrets((cli_context.token,))
             await persistence.run(
                 trace.invocation_started,
                 purpose=purpose,
@@ -2271,31 +2321,7 @@ class LiveSessionService:
                 active_session = runtime_session
                 if active_session is None:
                     raise RuntimeError(ONE_SHOT_RUNTIME_FAILURE_CODE)
-                prompt = callback.prompt if isinstance(callback.prompt, Mapping) else {}
-                if (
-                    callback.kind is CallbackKind.DYNAMIC_TOOL
-                    and callback.native_session_id == active_session.binding.opaque_session_ref
-                    and callback.native_turn_id
-                    and prompt.get("tool") == SERVICE_BRIDGE_TOOL.name
-                ):
-                    try:
-                        result = await execute_service_tool(
-                            prompt.get("arguments"),
-                            session_id=invocation_id,
-                            token=bridge_token,
-                            local_socket=self._local_socket,
-                            workdir=cwd,
-                            callback_request_id=callback.request_id,
-                            callback_turn_id=callback.native_turn_id,
-                            product_plan=False,
-                        )
-                    except Exception:
-                        self._logger.exception(
-                            "service_tool_execution_failed invocation_id=%s", invocation_id
-                        )
-                        result = {"ok": False, "error": "bridge_execution_failed"}
-                else:
-                    result = {"ok": False, "error": "bridge_access_denied"}
+                result = {"ok": False, "error": "bridge_access_denied"}
                 await active_session.respond(
                     RuntimeCallbackResponse(
                         request_id=callback.request_id,
@@ -2424,20 +2450,35 @@ class LiveSessionService:
                     cwd=cwd,
                     execution_scope=invocation_id,
                     process_sharing_scope=scope,
+                    execution_environment=(
+                        cli_context.environment if cli_context and not generation_only else {}
+                    ),
                     model=model_intent,
                     credential_port=credential_port,
                     launch_secrets=launch_secrets,
                     secret_port=secret_port,
-                    permission=permission
-                    or PermissionIntent(
-                        mode=permission_mode,
-                        revision=f"permission:{permission_mode.value}",
-                        writable_roots=writable_roots,
-                        network_access=network_access,
+                    permission=(
+                        cli_context.restrict(
+                            permission
+                            or replace(
+                                self.permission_intent(
+                                    permission_mode, writable_roots=writable_roots
+                                ),
+                                network_access=network_access,
+                            )
+                        )
+                        if cli_context and not generation_only
+                        else permission
+                        or PermissionIntent(
+                            mode=permission_mode,
+                            revision=f"permission:{permission_mode.value}",
+                            writable_roots=writable_roots,
+                            network_access=network_access,
+                        )
                     ),
                     base_instructions=base_instructions,
                     developer_instructions=developer_instructions,
-                    service_tools=(SERVICE_BRIDGE_TOOL,) if bridge_token else (),
+                    service_tools=(),
                     native_plan_enabled=False,
                     skill_roots=() if generation_only else SERVICE_SKILL_ROOTS,
                     skill_policy=SkillPolicy.DENY if ephemeral else SkillPolicy.INHERIT,
@@ -2767,9 +2808,10 @@ class LiveSessionService:
     def _launch_environment(live: LiveSession) -> dict[str, str]:
         """Keep session-scoped bridge identity out of the shared App Server process."""
 
-        blocked = {BRIDGE_SESSION_ENV, BRIDGE_TOKEN_ENV, BRIDGE_SOCKET_ENV, INTERNAL_BASE_URL_ENV}
         return {
-            name: value for name, value in live.process_environment.items() if name not in blocked
+            name: value
+            for name, value in live.process_environment.items()
+            if name.upper() not in BRIDGE_ENVIRONMENT_KEYS
         }
 
     def _session_options(

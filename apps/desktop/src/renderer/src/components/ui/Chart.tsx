@@ -42,47 +42,47 @@ const CHART_VISIBLE_CATEGORIES = 8
 
 const CHART_THEMES = { light: '', dark: '[data-theme="dark"]' } as const
 const CHART_CLASS_NAME =
-  'vds-chart @container min-w-0 w-[min(360px,100%)] rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-border-default)] bg-[var(--vds-chart-surface)] p-[var(--vds-space-3)]'
+  'vds-chart @container min-w-0 w-[min(360px,100%)] rounded-[var(--radius-4)] border border-solid border-[var(--divider-default)] bg-[var(--chart-surface)] p-[var(--space-3)]'
 const CHART_CONTAINER_CLASS_NAME = [
-  'vds-chart-container flex aspect-video w-full min-w-0 items-center justify-center text-[length:var(--vds-chart-font-size)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-chart-text)]',
+  'vds-chart-container flex aspect-video w-full min-w-0 items-center justify-center text-[length:var(--chart-font-size)] leading-[var(--lh-body-lv1)] text-[var(--chart-text)]',
   '[&_svg]:max-w-full [&_svg]:outline-none',
-  '[&_text]:fill-[var(--vds-chart-text)] [&_text]:text-[length:var(--vds-chart-font-size)]',
-  '[&_:is(.recharts-cartesian-grid_line,.recharts-curve.recharts-tooltip-cursor,.recharts-reference-line)]:stroke-[var(--vds-border-default)]',
+  '[&_text]:fill-[var(--chart-text)] [&_text]:text-[length:var(--chart-font-size)]',
+  '[&_:is(.recharts-cartesian-grid_line,.recharts-curve.recharts-tooltip-cursor,.recharts-reference-line)]:stroke-[var(--divider-default)]',
   '[&_:is(.recharts-dot,.recharts-sector)]:stroke-transparent',
   '[&_:is(.recharts-layer,.recharts-sector,.recharts-surface)]:outline-none',
-  '[&_:is(.recharts-radial-bar-background-sector,.recharts-rectangle.recharts-tooltip-cursor)]:fill-[var(--vds-surface-muted)]',
+  '[&_:is(.recharts-radial-bar-background-sector,.recharts-rectangle.recharts-tooltip-cursor)]:fill-[var(--surface-muted)]',
 ].join(' ')
 const CHART_TOOLTIP_CLASS_NAME =
-  'vds-chart-tooltip grid min-w-32 gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] border border-solid border-[color-mix(in_srgb,var(--vds-border-default)_50%,transparent)] bg-[var(--vds-chart-surface)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-chart-font-size)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-chart-text)] shadow-[var(--vds-shadow-2-center)]'
+  'vds-chart-tooltip grid min-w-32 gap-[var(--space-2)] rounded-[var(--radius-4)] border border-solid border-[color-mix(in_srgb,var(--divider-default)_50%,transparent)] bg-[var(--chart-surface)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--chart-font-size)] leading-[var(--lh-body-lv1)] text-[var(--chart-text)] shadow-[var(--shadow-2-center)]'
 const CHART_TOOLTIP_LABEL_CLASS_NAME =
-  'vds-chart-tooltip__label font-[var(--vds-chart-font-weight)] text-[var(--vds-chart-text)]'
-const CHART_TOOLTIP_ITEMS_CLASS_NAME = 'vds-chart-tooltip__items grid gap-[var(--vds-space-2)]'
+  'vds-chart-tooltip__label font-[var(--chart-font-weight)] text-[var(--chart-text)]'
+const CHART_TOOLTIP_ITEMS_CLASS_NAME = 'vds-chart-tooltip__items grid gap-[var(--space-2)]'
 const CHART_TOOLTIP_ITEM_CLASS_NAME =
-  'vds-chart-tooltip__item flex items-center gap-[var(--vds-space-2)]'
+  'vds-chart-tooltip__item flex items-center gap-[var(--space-2)]'
 const CHART_TOOLTIP_ITEM_INDICATOR_CLASS_NAMES: Record<'dashed' | 'dot' | 'line', string> = {
   dashed: 'vds-chart-tooltip__item--dashed items-stretch',
   dot: 'vds-chart-tooltip__item--dot',
   line: 'vds-chart-tooltip__item--line items-stretch',
 }
 const CHART_TOOLTIP_INDICATOR_CLASS_NAME =
-  'vds-chart-tooltip__indicator size-2.5 flex-none rounded-[2px] border border-solid border-[var(--vds-chart-indicator-color,currentColor)] bg-[var(--vds-chart-indicator-color,currentColor)]'
+  'vds-chart-tooltip__indicator size-2.5 flex-none rounded-[2px] border border-solid border-[var(--chart-indicator-color,currentColor)] bg-[var(--chart-indicator-color,currentColor)]'
 const CHART_TOOLTIP_INDICATOR_VARIANT_CLASS_NAMES: Record<'dashed' | 'dot' | 'line', string> = {
   dashed: 'w-0 h-auto border-[1.5px] border-dashed bg-transparent',
   dot: '',
   line: 'w-1 h-auto',
 }
 const CHART_TOOLTIP_NAME_CLASS_NAME =
-  'vds-chart-tooltip__name min-w-0 flex-auto text-[var(--vds-chart-text)]'
+  'vds-chart-tooltip__name min-w-0 flex-auto text-[var(--chart-text)]'
 const CHART_TOOLTIP_VALUE_CLASS_NAME =
-  'vds-chart-tooltip__value flex-none [font-family:var(--vds-font-code)] font-[var(--vds-chart-font-weight)] text-[var(--vds-chart-text)] tabular-nums'
+  'vds-chart-tooltip__value flex-none [font-family:var(--font-code)] font-[var(--chart-font-weight)] text-[var(--chart-text)] tabular-nums'
 const CHART_LEGEND_CLASS_NAME =
-  'vds-chart-legend flex flex-wrap items-center justify-center gap-[var(--vds-space-4)] text-[length:var(--vds-chart-font-size)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-chart-text)]'
+  'vds-chart-legend flex flex-wrap items-center justify-center gap-[var(--space-4)] text-[length:var(--chart-font-size)] leading-[var(--lh-body-lv1)] text-[var(--chart-text)]'
 const CHART_LEGEND_VERTICAL_ALIGN_CLASS_NAMES: Record<'bottom' | 'top', string> = {
-  bottom: 'vds-chart-legend--bottom pt-[var(--vds-space-3)]',
-  top: 'vds-chart-legend--top pb-[var(--vds-space-3)]',
+  bottom: 'vds-chart-legend--bottom pt-[var(--space-3)]',
+  top: 'vds-chart-legend--top pb-[var(--space-3)]',
 }
 const CHART_LEGEND_ITEM_CLASS_NAME =
-  'vds-chart-legend__item inline-flex items-center gap-[var(--vds-space-2)]'
+  'vds-chart-legend__item inline-flex items-center gap-[var(--space-2)]'
 const CHART_LEGEND_ICON_CLASS_NAME =
   'vds-chart-legend__icon size-2 flex-none rounded-[2px] bg-current'
 
@@ -182,7 +182,7 @@ function NativeChart({
   const shared = {
     data,
     categoryKey: OPENUI_CATEGORY,
-    height: 'var(--vds-chart-height)',
+    height: 'var(--chart-height)',
     onClick: selected,
   }
   const visualization =
@@ -200,7 +200,15 @@ function NativeChart({
       darkTheme={conversationTheme}
       cssSelector="[data-openui-chart]"
     >
-      <div data-openui-chart className={cx(CHART_CLASS_NAME, className)} {...props}>
+      <div
+        data-openui-chart
+        className={cx(
+          CHART_CLASS_NAME,
+          '[&_.openui-chart-legend--bottom]:!pt-0 [&_.openui-chart-legend--bottom>.openui-chart-legend]:pt-[var(--space-4)]',
+          className
+        )}
+        {...props}
+      >
         <div
           tabIndex={0}
           role="img"
@@ -327,11 +335,11 @@ function ExtendedChart({
     const draw = (initial = false): void => {
       const styles = getComputedStyle(element)
       const color = styles.color
-      const muted = styles.getPropertyValue('--vds-chart-text').trim()
-      const border = styles.getPropertyValue('--vds-border-default').trim()
-      const fontSize = parseFloat(styles.getPropertyValue('--vds-chart-font-size'))
-      const fontWeight = parseFloat(styles.getPropertyValue('--vds-chart-font-weight'))
-      const gap = parseFloat(styles.getPropertyValue('--vds-space-3'))
+      const muted = styles.getPropertyValue('--chart-text').trim()
+      const border = styles.getPropertyValue('--divider-default').trim()
+      const fontSize = parseFloat(styles.getPropertyValue('--chart-font-size'))
+      const fontWeight = parseFloat(styles.getPropertyValue('--chart-font-weight'))
+      const gap = parseFloat(styles.getPropertyValue('--space-3'))
       const labelWidth = Math.max(
         gap,
         element.clientWidth /
@@ -351,7 +359,7 @@ function ExtendedChart({
           backgroundColor: 'transparent',
           tooltip: {
             ...(initial ? current.option.tooltip : {}),
-            backgroundColor: styles.getPropertyValue('--vds-chart-surface').trim(),
+            backgroundColor: styles.getPropertyValue('--chart-surface').trim(),
             borderColor: border,
             textStyle: { color: muted, fontSize, fontWeight, fontFamily: styles.fontFamily },
           },
@@ -368,11 +376,9 @@ function ExtendedChart({
                   ...(initial ? current.option.visualMap : {}),
                   textStyle: { color: muted, fontSize, fontWeight },
                   inRange: {
-                    color: [
-                      '--vds-chart-heat-low',
-                      '--vds-chart-heat-mid',
-                      '--vds-chart-heat-high',
-                    ].map((token) => styles.getPropertyValue(token).trim()),
+                    color: ['--chart-heat-low', '--chart-heat-mid', '--chart-heat-high'].map(
+                      (token) => styles.getPropertyValue(token).trim()
+                    ),
                   },
                 },
               }
@@ -429,8 +435,8 @@ function ExtendedChart({
                     bottom: 0,
                     textStyle: { color: muted, fontSize },
                     borderColor: border,
-                    backgroundColor: styles.getPropertyValue('--vds-chart-surface').trim(),
-                    fillerColor: styles.getPropertyValue('--vds-chart-zoom-fill').trim(),
+                    backgroundColor: styles.getPropertyValue('--chart-surface').trim(),
+                    fillerColor: styles.getPropertyValue('--chart-zoom-fill').trim(),
                     dataBackground: {
                       lineStyle: { color: border },
                       areaStyle: { color: border },
@@ -457,13 +463,13 @@ function ExtendedChart({
             ...(series.type === 'boxplot'
               ? {
                   itemStyle: {
-                    color: styles.getPropertyValue('--vds-chart-surface').trim(),
+                    color: styles.getPropertyValue('--chart-surface').trim(),
                     borderColor: palette[0],
                   },
                 }
               : {}),
             ...(series.type === 'bar'
-              ? { barMaxWidth: parseFloat(styles.getPropertyValue('--vds-chart-bar-max-width')) }
+              ? { barMaxWidth: parseFloat(styles.getPropertyValue('--chart-bar-max-width')) }
               : {}),
             ...(series.type === 'pie'
               ? {
@@ -528,7 +534,7 @@ function ExtendedChart({
         tabIndex={0}
         role="img"
         aria-label={t('chart.label')}
-        className="h-[var(--vds-chart-height)] w-full text-[length:var(--vds-chart-font-size)] text-[var(--vds-chart-text)]"
+        className="h-[var(--chart-height)] w-full text-[length:var(--chart-font-size)] text-[var(--chart-text)]"
       />
     </div>
   )
@@ -650,7 +656,7 @@ export const ChartTooltipContent = forwardRef<HTMLDivElement, ChartTooltipConten
                           CHART_TOOLTIP_INDICATOR_CLASS_NAME,
                           CHART_TOOLTIP_INDICATOR_VARIANT_CLASS_NAMES[indicator]
                         )}
-                        style={{ '--vds-chart-indicator-color': itemColor } as CSSProperties}
+                        style={{ '--chart-indicator-color': itemColor } as CSSProperties}
                       />
                     ) : null}
                     <span className={CHART_TOOLTIP_NAME_CLASS_NAME}>{name}</span>

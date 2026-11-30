@@ -168,11 +168,11 @@ export function History({
   }
   return (
     <div
-      className={`flex flex-col gap-[var(--vds-space-4)]${!onManage ? ' -mr-[var(--vds-space-4)] h-full min-h-0 overflow-hidden' : ''}`}
+      className={`flex flex-col gap-[var(--space-4)]${!onManage ? ' -mr-[var(--space-4)] h-full min-h-0 overflow-hidden' : ''}`}
       data-testid="browser-settings-history"
     >
       {onManage && (
-        <div className="flex items-center justify-between gap-[var(--vds-space-4)]">
+        <div className="flex items-center justify-between gap-[var(--space-4)]">
           <div className="min-w-0">
             <CardTitle>{t('settings.historyTitle')}</CardTitle>
             <CardDescription>{t('settings.historyDescription')}</CardDescription>
@@ -183,7 +183,7 @@ export function History({
         </div>
       )}
       <div
-        className={`flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-[var(--vds-space-3)]${!onManage ? ' mr-[var(--vds-space-4)]' : ''}`}
+        className={`flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-[var(--space-3)]${!onManage ? ' mr-[var(--space-4)]' : ''}`}
         data-testid="browser-history-toolbar"
       >
         <div className="mr-auto w-1/3 min-w-0">
@@ -201,7 +201,7 @@ export function History({
             }}
           />
         </div>
-        <div className="flex flex-wrap items-center gap-[var(--vds-space-3)]">
+        <div className="flex flex-wrap items-center gap-[var(--space-3)]">
           {selecting ? (
             <>
               <Button
@@ -217,7 +217,6 @@ export function History({
               <Button
                 variant="primary"
                 disabled={disabled || !history?.items.length}
-                title={selected.length === 0 ? t('settings.selectAllHistoryOnPage') : undefined}
                 onClick={() => {
                   if (selected.length > 0) void action('delete', selected)
                   else setSelected(history?.items.map((visit) => visit.id) ?? [])
@@ -247,12 +246,12 @@ export function History({
         </div>
       </div>
       {queryError && (
-        <p role="alert" className="text-[var(--vds-error-text-primary)]">
+        <p role="alert" className="text-[var(--error-text-primary)]">
           {t(BROWSER_ERROR_KEYS[queryError])}
         </p>
       )}
       {actionError && (
-        <p role="alert" className="text-[var(--vds-error-text-primary)]">
+        <p role="alert" className="text-[var(--error-text-primary)]">
           {t(BROWSER_ERROR_KEYS[actionError])}
         </p>
       )}
@@ -266,11 +265,11 @@ export function History({
         data-testid="browser-history-scroll"
       >
         <div
-          className={`flex flex-col gap-[var(--vds-space-4)]${!onManage ? ' pr-[var(--vds-space-4)]' : ''}`}
+          className={`flex flex-col gap-[var(--space-4)]${!onManage ? ' pr-[var(--space-4)]' : ''}`}
         >
           {!history ? (
             !queryError && (
-              <p role="status" className="text-[var(--vds-text-secondary)]">
+              <p role="status" className="text-[var(--text-secondary)]">
                 {t('settings.historyLoading')}
               </p>
             )
@@ -283,10 +282,7 @@ export function History({
               className="flex-1"
             />
           ) : (
-            <ul
-              className="flex flex-col gap-[var(--vds-space-3)]"
-              data-testid="browser-history-list"
-            >
+            <ul className="flex flex-col gap-[var(--space-3)]" data-testid="browser-history-list">
               {[...groups].map(([date, visits], index) => (
                 <li key={date}>
                   <Collapsible
@@ -298,15 +294,15 @@ export function History({
                       <ChevronDown
                         aria-hidden="true"
                         strokeWidth={1.5}
-                        className="size-[var(--vds-icon-8)] group-data-[state=open]:rotate-180"
+                        className="size-[var(--icon-8)] group-data-[state=open]:rotate-180"
                       />
                     </CollapsibleTrigger>
-                    <CollapsibleContent className="bg-[var(--vds-bg-white-default)]">
+                    <CollapsibleContent className="bg-[var(--bg-white-default)]">
                       <ul>
                         {visits.map((visit, visitIndex) => (
                           <li
                             key={visit.id}
-                            className="relative flex min-w-0 items-center gap-[var(--vds-space-3)] rounded-[var(--vds-radius-4)] px-[var(--vds-space-3)] hover:bg-[var(--vds-surface-hover)] focus-within:bg-[var(--vds-surface-hover)]"
+                            className="relative flex min-w-0 items-center gap-[var(--space-3)] rounded-[var(--radius-4)] px-[var(--space-3)] hover:bg-[var(--surface-hover)] focus-within:bg-[var(--surface-hover)]"
                           >
                             {selecting && (
                               <Checkbox
@@ -324,12 +320,12 @@ export function History({
                                 }
                               />
                             )}
-                            <div className="flex min-w-0 flex-1 items-end gap-[var(--vds-space-4)] py-[var(--vds-space-3)]">
+                            <div className="flex min-w-0 flex-1 items-end gap-[var(--space-4)] py-[var(--space-3)]">
                               <VisitTarget
                                 className={
                                   selecting
                                     ? 'min-w-0 flex-1'
-                                    : 'min-w-0 flex-1 cursor-pointer rounded-[var(--vds-radius-3)] text-left focus-visible:shadow-[var(--vds-focus-ring)]'
+                                    : 'min-w-0 flex-1 cursor-pointer rounded-[var(--radius-3)] text-left focus-visible:shadow-[var(--focus-ring)]'
                                 }
                                 {...(selecting
                                   ? {}
@@ -340,14 +336,14 @@ export function History({
                                       onClick: () => void action('reopen', [visit.id]),
                                     })}
                               >
-                                <span className="block truncate text-[var(--vds-text-primary)]">
+                                <span className="block truncate text-[var(--text-primary)]">
                                   {visit.title || visit.url}
                                 </span>
-                                <span className="block truncate text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+                                <span className="block truncate text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]">
                                   {visit.url}
                                 </span>
                               </VisitTarget>
-                              <p className="shrink-0 whitespace-nowrap text-[var(--vds-text-tertiary)]">
+                              <p className="shrink-0 whitespace-nowrap text-[var(--text-tertiary)]">
                                 {new Date(visit.visitedAt).toLocaleString()}
                               </p>
                             </div>
@@ -367,7 +363,7 @@ export function History({
                                 <IconButton
                                   label={t('settings.historyActions')}
                                   icon={
-                                    <Ellipsis className="!size-[var(--vds-icon-8)] text-[var(--vds-icon-outline-default)]" />
+                                    <Ellipsis className="!size-[var(--icon-8)] text-[var(--icon-outline-default)]" />
                                   }
                                   size="md"
                                   variant="ghost"
@@ -376,7 +372,7 @@ export function History({
                               </DropdownMenuTrigger>
                               <DropdownMenuContent
                                 align="end"
-                                className="z-[var(--vds-z-modal-nested-flyout)]"
+                                className="z-[var(--z-modal-nested-flyout)]"
                               >
                                 <DropdownMenuItem
                                   disabled={disabled}
@@ -386,20 +382,20 @@ export function History({
                                   {t('settings.reopenHistory')}
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
-                                  className="!text-[var(--vds-error-text-primary)]"
+                                  className="!text-[var(--error-text-primary)]"
                                   disabled={disabled}
                                   onSelect={() => void action('delete', [visit.id])}
                                 >
                                   <Trash2
                                     aria-hidden="true"
-                                    className="!text-[var(--vds-error-text-primary)]"
+                                    className="!text-[var(--error-text-primary)]"
                                   />
                                   {t('settings.deleteHistory')}
                                 </DropdownMenuItem>
                               </DropdownMenuContent>
                             </DropdownMenu>
                             {visitIndex < visits.length - 1 && (
-                              <Separator className="absolute left-[var(--vds-space-2)]! right-[var(--vds-space-2)]! bottom-0 !m-0 w-auto! rounded-none" />
+                              <Separator className="absolute left-[var(--space-2)]! right-[var(--space-2)]! bottom-0 !m-0 w-auto! rounded-none" />
                             )}
                           </li>
                         ))}

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import emptyImage from '../../assets/empty_img.webp'
 import { EmptyState } from '../../components/ui'
+import { pdfWorkbenchTools } from './pdf/operationtools'
 import type { FeatureModule } from '../../contracts/features'
 import { Pending } from '../../shell/Pending'
 import { useApp } from '../../store'
@@ -62,6 +63,7 @@ export { DocumentView } from './Dock'
 export function workbenchFeature(): FeatureModule {
   return {
     id: 'workbench',
+    workbenchTools: pdfWorkbenchTools,
     viewerPlugins: [
       {
         kind: 'version_diff',
@@ -289,9 +291,9 @@ function UnavailableViewer({
         : t('viewer.open')
   if (kind === 'unsupported') {
     return (
-      <div className="grid h-full min-h-0 place-items-center" title={detail}>
+      <div className="grid h-full min-h-0 place-items-center">
         <EmptyState
-          className="gap-[var(--vds-space-6)]"
+          className="gap-[var(--space-6)]"
           image={{ src: emptyImage, alt: '' }}
           title={t('viewer.previewUnavailable')}
           description={detail}

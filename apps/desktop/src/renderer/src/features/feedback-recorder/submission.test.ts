@@ -39,7 +39,7 @@ test('empty problem supplement does not block submission', () => {
 
 test('recorder review is a bounded dialog with paginated steps', () => {
   assert.match(review, /data-testid="feedback-recorder-review"/)
-  assert.match(review, /max-h-\[calc\(100dvh-var\(--vds-space-8\)\)\]/)
+  assert.match(review, /max-h-\[calc\(100dvh-var\(--space-8\)\)\]/)
   assert.match(review, /const STEPS_PER_PAGE = 5/)
   assert.match(review, /data-testid="feedback-recorder-review-header"/)
   assert.doesNotMatch(review, /!\[inset:0\]/)

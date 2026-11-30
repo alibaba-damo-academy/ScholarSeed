@@ -15,7 +15,7 @@ import {
 } from 'react'
 import { Portal, PortalScope } from './portal'
 
-import { Button } from './Button'
+import { Button, type ButtonVariant } from './Button'
 import { IconFont } from '../primitive/Iconfont'
 import {
   dialogCloseClassName,
@@ -40,9 +40,9 @@ const FEEDBACK_ICONS = {
   warning: 'fill-status-warning',
 } as const
 const FEEDBACK_COLORS = {
-  info: 'text-[var(--vds-notice-bg-default)]',
-  danger: 'text-[var(--vds-error-bg-default)]',
-  warning: 'text-[var(--vds-warning-bg-default)]',
+  info: 'text-[var(--notice-bg-default)]',
+  danger: 'text-[var(--error-bg-default)]',
+  warning: 'text-[var(--warning-bg-default)]',
 } as const
 
 export interface DialogProps extends OpenRootProps {
@@ -65,11 +65,15 @@ export function DialogTrigger(
 
 export function DialogClose({
   asChild = false,
+  variant = 'outline',
   children,
   className,
   onClick,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { asChild?: boolean }): React.JSX.Element {
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  asChild?: boolean
+  variant?: ButtonVariant
+}): React.JSX.Element {
   const { setOpen } = dialogContext.useOpenContext()
   const closeProps = {
     ...props,
@@ -91,7 +95,7 @@ export function DialogClose({
     })
   }
   return (
-    <Button {...closeProps} type="button" variant="outline">
+    <Button {...closeProps} type="button" variant={variant}>
       {children}
     </Button>
   )
@@ -166,7 +170,7 @@ export function DialogContent({
         className={cx(
           dialogContentClassName,
           headerLayout === 'aligned' &&
-            '!px-[var(--vds-space-5)] !pt-[var(--vds-space-3)] [&_[data-slot=dialog-header]]:!gap-[var(--vds-space-1)] [&_[data-slot=dialog-header]]:pr-[calc(var(--vds-control-height-md)+var(--vds-space-1)+var(--vds-space-2)-var(--vds-space-5))] [&_[data-slot=dialog-title]]:flex [&_[data-slot=dialog-title]]:min-h-[var(--vds-control-height-md)] [&_[data-slot=dialog-title]]:items-center [&_[data-slot=dialog-title]]:!text-[length:var(--vds-font-subhead)] [&_[data-slot=dialog-title]]:!leading-[var(--vds-lh-subhead)] [&_[data-slot=dialog-title]]:!font-[var(--vds-fw-medium)]',
+            '!px-[var(--space-5)] !pt-[var(--space-3)] [&_[data-slot=dialog-header]]:!gap-[var(--space-1)] [&_[data-slot=dialog-header]]:pr-[calc(var(--control-height-md)+var(--space-1)+var(--space-2)-var(--space-5))] [&_[data-slot=dialog-title]]:flex [&_[data-slot=dialog-title]]:min-h-[var(--control-height-md)] [&_[data-slot=dialog-title]]:items-center [&_[data-slot=dialog-title]]:!text-[length:var(--font-subhead)] [&_[data-slot=dialog-title]]:!leading-[var(--lh-subhead)] [&_[data-slot=dialog-title]]:!font-[var(--fw-medium)]',
           className
         )}
         id={contentId}
@@ -182,8 +186,7 @@ export function DialogContent({
         {!hideCloseButton ? (
           <DialogDismissButton
             className={cx(
-              headerLayout === 'aligned' &&
-                '!top-[var(--vds-space-3)] !right-[var(--vds-space-2)] !p-0',
+              headerLayout === 'aligned' && '!top-[var(--space-3)] !right-[var(--space-2)] !p-0',
               closeButtonClassName
             )}
             onClose={() => setOpen(false)}
@@ -221,7 +224,7 @@ export function DialogTitle({
       data-slot="dialog-title"
       className={cx(
         dialogTitleClassName,
-        tone !== 'default' && 'flex items-start gap-[var(--vds-space-2)]',
+        tone !== 'default' && 'flex items-start gap-[var(--space-2)]',
         className
       )}
       {...props}
@@ -231,11 +234,11 @@ export function DialogTitle({
           aria-hidden="true"
           data-slot="dialog-tone-icon"
           className={cx(
-            'inline-flex h-[var(--vds-lh-subhead)] w-[var(--vds-icon-10)] shrink-0 items-center',
+            'inline-flex h-[var(--lh-subhead)] w-[var(--icon-10)] shrink-0 items-center',
             FEEDBACK_COLORS[tone]
           )}
         >
-          <IconFont type={FEEDBACK_ICONS[tone]} className="!text-[length:var(--vds-icon-10)]" />
+          <IconFont type={FEEDBACK_ICONS[tone]} className="!text-[length:var(--icon-10)]" />
         </span>
       ) : null}
       {tone === 'default' ? children : <span className="min-w-0">{children}</span>}
@@ -252,7 +255,7 @@ export function DialogDescription({
     <p
       className={cx(
         dialogDescriptionClassName,
-        tone !== 'default' && 'pl-[calc(var(--vds-icon-10)+var(--vds-space-2))]',
+        tone !== 'default' && 'pl-[calc(var(--icon-10)+var(--space-2))]',
         className
       )}
       {...props}

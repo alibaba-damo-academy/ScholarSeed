@@ -15,11 +15,11 @@ export function GenerationDetails({
 }): React.JSX.Element {
   return (
     <Collapsible
-      className="!gap-0 font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] [overflow-wrap:anywhere] [&_dt]:text-[var(--vds-text-tertiary)]"
+      className="!gap-0 font-[var(--fw-regular)] text-[var(--text-secondary)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] [overflow-wrap:anywhere] [&_dt]:text-[var(--text-tertiary)]"
       data-testid={testId}
     >
       <Divider />
-      <div className="flex items-center gap-[var(--vds-space-1)] py-[var(--vds-space-2)]">
+      <div className="flex items-center gap-[var(--space-1)] py-[var(--space-2)]">
         <CollapsibleTrigger asChild>
           <IconButton
             className="group"
@@ -70,8 +70,8 @@ export function Generation({ metadata: m }: { metadata: ReadingMetadata }): Reac
   return (
     <div className="grid">
       <GenerationDetails label={t('summary.details')} testId="reading-details">
-        <div className="mt-[var(--vds-space-3)] grid gap-[var(--vds-space-3)]">
-          <dl className="grid gap-[var(--vds-space-3)]">
+        <div className="mt-[var(--space-3)] grid gap-[var(--space-3)]">
+          <dl className="grid gap-[var(--space-3)]">
             <div>
               <dt>{t('summary.diagnostics.first')}</dt>
               <dd>{seconds(m.ui_timing?.first_seconds)}</dd>
@@ -100,16 +100,14 @@ export function Generation({ metadata: m }: { metadata: ReadingMetadata }): Reac
               </dd>
             </div>
           </dl>
-          <p className="text-[var(--vds-text-secondary)]">
-            {t('summary.diagnostics.overviewNote')}
-          </p>
+          <p className="text-[var(--text-secondary)]">{t('summary.diagnostics.overviewNote')}</p>
         </div>
       </GenerationDetails>
       <GenerationDetails
         label={t('summary.diagnostics.technical')}
         testId="reading-technical-details"
       >
-        <dl className="mt-[var(--vds-space-3)] grid gap-[var(--vds-space-3)]">
+        <dl className="mt-[var(--space-3)] grid gap-[var(--space-3)]">
           <div>
             <dt>{t('summary.generatedModel')}</dt>
             <dd>{m.model_key}</dd>
@@ -151,12 +149,12 @@ export function Generation({ metadata: m }: { metadata: ReadingMetadata }): Reac
           </div>
           <div>
             <dt>{t('summary.diagnostics.invocations')}</dt>
-            <dd className="space-y-[var(--vds-space-3)]">
+            <dd className="space-y-[var(--space-3)]">
               {m.invocations?.length
                 ? m.invocations.map((call, index) => (
                     <div
                       key={call.id}
-                      className="border-l border-[var(--vds-border-default)] pl-[var(--vds-space-3)]"
+                      className="border-l border-[var(--divider-default)] pl-[var(--space-3)]"
                     >
                       <div>
                         {index + 1}. {call.prompt_version || t('summary.diagnostics.unknown')} ·{' '}

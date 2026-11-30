@@ -1,10 +1,11 @@
 import type { PreviewAuthorizationKind, PreviewAuthorizationState } from './authorization.ts'
 
 export interface PreviewConversationPolicy {
+  editing?: boolean
   references?: boolean
   mixedReferences?: boolean
   draftReferences?: boolean
-  mode: 'chat' | 'streaming' | 'tools' | 'approval' | 'failure'
+  mode: 'chat' | 'streaming' | 'tools' | 'approval' | 'failure' | 'subagents'
   stream?: 'normal' | 'interruptible'
   tool?: 'normal' | 'delayed' | 'failed'
   submission?: 'normal' | 'delayed'
@@ -17,6 +18,35 @@ export interface PreviewConversationPolicy {
 
 const TOOL_OUTPUT_CHUNKS = Object.freeze(['模拟', '文件内容'])
 const TOOL_FAILED_OUTPUT_CHUNKS = Object.freeze(['模拟工具调用失败；', '没有执行真实文件或命令。'])
+
+export const PREVIEW_SUBAGENTS = {
+  disconnectAtMs: 1_200,
+  resumedWorkMs: 1_500,
+  continuePrompt: /^(?:继续|continue\b)/iu,
+  assignments: [
+    {
+      id: 'evidence',
+      name: '章节证据核查',
+      activity: 'search',
+      progress: '正在按研究问题核对样本文献的证据与限制。',
+      result: '已保留章节证据清单与适用范围。',
+      durationMs: 2_200,
+    },
+    {
+      id: 'figures',
+      name: '方法图规划',
+      activity: 'plan',
+      progress: '正在梳理方法图的步骤、输入与输出。',
+      result: '已保留方法图结构与图注要点。',
+      durationMs: 12_000,
+    },
+  ],
+  started: '我会先整理正文结构。两项独立任务正在并行处理。',
+  resumed: '已复用完成的检查点，正在继续剩余任务。',
+  completed: '\n\n已汇合章节证据和方法图规划。证据清单可用来撰写方法比较，制图规划已列明流程节点与图注要点。',
+} as const
+
+export type PreviewSubagentAssignment = (typeof PREVIEW_SUBAGENTS.assignments)[number]
 
 export const PREVIEW_CONVERSATION = Object.freeze({
   tickMs: 25,

@@ -78,13 +78,11 @@ export function CreateCollectionDialog({
           aria-label={title ?? (group ? t('groups.title') : t('join.newCollection'))}
           className={
             group
-              ? '!z-[var(--vds-z-modal-nested)] !w-[var(--vds-library-group-dialog-responsive-width)] !gap-[var(--vds-space-3)] !px-[var(--vds-space-5)] !pt-[var(--vds-space-3)] !pb-[var(--vds-space-5)]'
+              ? '!z-[var(--z-modal-nested)] !w-[var(--library-group-dialog-responsive-width)] !gap-[var(--space-3)] !px-[var(--space-5)] !pt-[var(--space-3)] !pb-[var(--space-5)]'
               : undefined
           }
-          overlayClassName={group ? '!z-[var(--vds-z-modal-nested-overlay)]' : undefined}
-          closeButtonClassName={
-            group ? '!top-[var(--vds-space-3)] !right-[var(--vds-space-5)]' : undefined
-          }
+          overlayClassName={group ? '!z-[var(--z-modal-nested-overlay)]' : undefined}
+          closeButtonClassName={group ? '!top-[var(--space-3)] !right-[var(--space-5)]' : undefined}
           onClick={(event) => event.stopPropagation()}
           overlayProps={{
             onPointerDown: (event) => {
@@ -97,7 +95,7 @@ export function CreateCollectionDialog({
           <DialogHeader
             className={
               group
-                ? '!flex min-h-[var(--vds-control-height-md)] items-center !justify-start !text-left'
+                ? '!flex min-h-[var(--control-height-md)] items-center !justify-start !text-left'
                 : undefined
             }
           >
@@ -105,7 +103,7 @@ export function CreateCollectionDialog({
               {title ?? (group ? t('groups.title') : t('join.newCollection'))}
             </DialogTitle>
           </DialogHeader>
-          <div className={group ? 'flex flex-col gap-[var(--vds-space-2)]' : 'contents'}>
+          <div className={group ? 'flex flex-col gap-[var(--space-2)]' : 'contents'}>
             {group && (
               <Label htmlFor={nameId} required>
                 {t('groups.name')}
@@ -115,7 +113,7 @@ export function CreateCollectionDialog({
               <Input
                 ref={input}
                 id={nameId}
-                className={group ? 'pr-[var(--vds-space-12)]' : undefined}
+                className={group ? 'pr-[var(--space-12)]' : undefined}
                 maxLength={group ? GROUP_NAME_MAX_LENGTH : undefined}
                 aria-describedby={group ? `${nameId}-count` : undefined}
                 aria-label={group ? t('groups.name') : undefined}
@@ -140,7 +138,7 @@ export function CreateCollectionDialog({
               {group && (
                 <span
                   id={`${nameId}-count`}
-                  className="pointer-events-none absolute right-[var(--vds-space-3)] top-1/2 -translate-y-1/2 text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]"
+                  className="pointer-events-none absolute right-[var(--space-3)] top-1/2 -translate-y-1/2 text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]"
                 >
                   {name.length}/{GROUP_NAME_MAX_LENGTH}
                 </span>
@@ -169,12 +167,12 @@ export function CreateCollectionDialog({
             </Select>
           )}
           {error && (
-            <p role="alert" className="text-[var(--vds-error-text-primary)]">
+            <p role="alert" className="text-[var(--error-text-primary)]">
               {error}
             </p>
           )}
           <DialogFooter>
-            <Button variant="outline" disabled={busy} onClick={close}>
+            <Button variant="ghost" disabled={busy} onClick={close}>
               {t('join.cancel')}
             </Button>
             <Button loading={busy} disabled={!validName || busy} onClick={onSubmit}>

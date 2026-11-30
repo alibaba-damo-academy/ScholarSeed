@@ -131,6 +131,17 @@ intent must remain until a fresh process requalifies it. Windows returns
 fallback. This is an advisory cooperating-writer protocol, not protection against
 same-UID hostile rename, installation authority or a multi-record transaction.
 
+On macOS, `replaceProjectAt(pin, leafName, expectedBytes, nextBytes)` replaces
+an existing project record through a retained project directory pin. Project
+record reads and replacement accept mixed-case leaf names. Both buffers must
+be nonempty and at most 1 MiB. The operation holds a nonblocking exclusive
+directory lock, checks the expected bytes and bound file identity, preserves
+permissions, ACLs and extended attributes, and publishes the replacement by
+renaming the staged file. It synchronizes and revalidates the directory after
+publication. A busy lock or changed original is reported as `ERR_LEASE_BUSY`
+or `ERR_LEASE_CHANGED`. `ERR_LEASE_RESULT_UNKNOWN` after publication requires
+the caller to inspect the current record before attempting another write.
+
 `listAt(pin, maxEntries, maxBytes)` returns own enumerable Buffer properties
 for a dedicated flat record directory, including names such as `__proto__`.
 The limits are 1–4096 entries and 1–1 MiB for both each record and total payload.
@@ -164,7 +175,7 @@ firmlink ancestors; ordinary realpath is insufficient. It is a snapshot, not a
 promise that a later namespace move cannot invalidate the topology.
 
 `domains.cjs` owns the shared two-phase protocol over existing pins. Its
-`beginDomains(native, coordinationPath, roots, maintenance, roles = {})` closes admission;
+`beginDomains(native, coordinationPath, roots, mode, roles = {})` closes admission;
 `roles` maps selected root paths to `private` or `project` and is retained during
 revalidation. Conflicting roles for one physical identity are rejected;
 `occupy()` acquires occupancy nonblockingly. A maintainer retains admission while
@@ -172,8 +183,12 @@ occupancy is busy so existing writers can drain without new arrivals. A writer
 must check actual data compatibility **before** calling `admit()` to release
 admission. This module does not supply that policy or authorize activation.
 
-Every selected root uses S for a writer or X for maintenance; all ancestors use
-IS or IX respectively. Each identity has two slots in each phase:
+An ordinary writer (`false`) takes S on selected roots and IS on their ancestors.
+Maintenance (`true`) takes X on selected roots and IX on their ancestors.
+The `serialized-write` mode takes IX on selected roots and IS on their ancestors.
+This excludes ordinary writers on the exact root while allowing writers on its
+ancestors and descendants. The caller retains ordinary writer permissions.
+Each identity has two slots in each phase.
 
 | Mode | Slot a | Slot b |
 | --- | --- | --- |
@@ -250,8 +265,11 @@ the relative operation; subsequent path revalidation must detect that move.
 
 `ERR_LEASE_MISSING` is emitted only for a missing component during a directory
 open; permissions, reparse points, invalid types and other errors are not absence.
-`systemCode` retains the OS diagnostic. An uncertain directory cleanup or child
-close reports `ERR_LEASE_RELEASE`; it must not be handled as a missing path.
+`systemCode` retains the OS diagnostic. If a Darwin persistent-identity check
+also fails to query volume capabilities, `identitySystemCode` retains the
+original identity errno and `systemCode` describes the capability failure.
+An omitted capability report uses `ENODATA`. An uncertain directory cleanup or
+child close reports `ERR_LEASE_RELEASE`; it must not be handled as a missing path.
 
 `createDirectory(native, coordinator, parentPath, name)` holds IS admission and
 occupancy on the parent's complete lineage, revalidates bindings, calls the

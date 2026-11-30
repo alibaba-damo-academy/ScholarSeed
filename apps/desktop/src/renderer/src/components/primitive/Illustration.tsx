@@ -106,14 +106,14 @@ export function Illustration({
     <span
       data-testid="answer-image-fallback"
       role="status"
-      className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-3)] rounded-[var(--vds-radius-6)] border border-dashed border-[var(--vds-border-default)] p-[var(--vds-space-4)] text-[var(--vds-text-tertiary)]"
+      className="flex min-w-0 flex-wrap items-center gap-[var(--space-3)] rounded-[var(--radius-6)] border border-dashed border-[var(--divider-default)] p-[var(--space-4)] text-[var(--text-tertiary)]"
     >
       <ImageOff aria-hidden="true" size="1em" className="shrink-0" />
       <span className="min-w-0 flex-1 break-words">
         <span className="block">
           {t(url || loadRemoteImage ? 'markdown.imageFailed' : 'markdown.imageBlocked')}
         </span>
-        <span className="block text-[length:var(--vds-font-body-lv3)]">{name}</span>
+        <span className="block text-[length:var(--font-body-lv3)]">{name}</span>
       </span>
       {action}
       {loadRemoteImage && (

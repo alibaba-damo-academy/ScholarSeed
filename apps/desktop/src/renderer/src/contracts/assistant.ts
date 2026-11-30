@@ -319,6 +319,12 @@ export interface AssistantContextTarget {
   readonly draftScope: number
 }
 
+export interface ProjectDraftQuestion {
+  target: AssistantContextTarget
+  referenceIds: readonly string[]
+  message: string
+}
+
 export interface AssistantIngress {
   captureContextTarget(): AssistantContextTarget
   addContext(

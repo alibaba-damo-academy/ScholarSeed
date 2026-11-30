@@ -77,7 +77,7 @@ export function PdfAnnotation({
 
   if (appearanceOnly) {
     return (
-      <div className="p-[var(--vds-space-3)]">
+      <div className="p-[var(--space-3)]">
         <PdfTools
           section="marks"
           colors={{ highlight: mark.color, underline: mark.color, strikethrough: mark.color }}
@@ -97,7 +97,7 @@ export function PdfAnnotation({
   if (commentOpen && initialMode === 'comment' && inlineComment) {
     return (
       <section
-        className="w-[var(--vds-pdf-comment-width)] max-w-full max-h-[var(--vds-pdf-annotation-max-height)] overflow-x-hidden overflow-y-auto overscroll-contain"
+        className="w-[var(--pdf-comment-width)] max-w-full max-h-[var(--pdf-annotation-max-height)] overflow-x-hidden overflow-y-auto overscroll-contain"
         data-testid={`pdf-annotation-inspector-${mark.id}`}
         onMouseUp={(event) => event.stopPropagation()}
       >
@@ -116,7 +116,7 @@ export function PdfAnnotation({
 
   return (
     <section
-      className="w-max max-w-full max-h-[var(--vds-pdf-annotation-max-height)] overflow-x-hidden overflow-y-auto overscroll-contain"
+      className="flex w-max min-w-0 max-w-[var(--popover-available-width)] max-h-[var(--pdf-annotation-max-height)] flex-col overflow-x-hidden overflow-y-auto overscroll-contain"
       data-testid={`pdf-annotation-inspector-${mark.id}`}
       onMouseUp={(event) => event.stopPropagation()}
       onFocusCapture={(event) => {
@@ -129,7 +129,7 @@ export function PdfAnnotation({
     >
       <div
         data-testid="pdf-annotation-actions"
-        className="flex flex-nowrap items-center gap-[var(--vds-space-half)] overflow-x-auto px-[var(--vds-space-3)] py-[var(--vds-space-2)]"
+        className="flex shrink-0 flex-nowrap items-center gap-[var(--space-half)] overflow-x-auto px-[var(--space-3)] py-[var(--space-2)]"
       >
         <PdfSelectionActions>
           <PdfTools
@@ -201,7 +201,7 @@ export function PdfAnnotation({
           </Button>
           <Divider
             orientation="vertical"
-            className="!self-center !min-h-0 !h-[var(--vds-lh-body-lv1)] [--vds-divider-margin-vertical:0_var(--vds-space-1)]"
+            className="!self-center !min-h-0 !h-[var(--lh-body-lv1)] [--divider-margin-vertical:0_var(--space-1)]"
           />
           <CopyButton
             disabled={pointComment}
@@ -235,7 +235,7 @@ export function PdfAnnotation({
               label={t('pdfAnnotation.delete')}
               size="sm"
               variant="ghost"
-              className="!text-[var(--vds-error-text-primary)] [&_.vds-icon]:!text-current"
+              className="!text-[var(--error-text-primary)] [&_.vds-icon]:!text-current"
               icon={<Trash2 size={16} />}
               disabled={saving}
               onClick={onDelete}
@@ -245,7 +245,7 @@ export function PdfAnnotation({
         </PdfSelectionActions>
       </div>
       {commentOpen ? (
-        <div className="border-t border-[var(--vds-divider-default)] p-[var(--vds-space-3)]">
+        <div className="border-t border-[var(--divider-default)] p-[var(--space-3)]">
           <PdfCommentEditor
             inline
             comments={comments}

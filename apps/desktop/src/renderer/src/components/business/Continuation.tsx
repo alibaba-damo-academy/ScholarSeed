@@ -1,3 +1,4 @@
+import { registeredProjects } from '../../project'
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getSessionContinuation, type SessionContinuationPreview } from '../../api'
@@ -97,7 +98,7 @@ function previewFailure(
     return 'modelUnavailable'
   if (
     preview.project_path !== null &&
-    !state.projects.some(
+    !registeredProjects(state).some(
       (project) =>
         project.path === preview.project_path && project.available !== false && !project.archived_at
     )
@@ -239,7 +240,7 @@ export function Continuation({ item }: { item: FailureItem }): React.JSX.Element
     const projectId =
       preview.project_path === null
         ? null
-        : current.projects.find((project) => project.path === preview.project_path)!.id
+        : registeredProjects(current).find((project) => project.path === preview.project_path)!.id
     pendingRef.current = true
     try {
       act.startDraft({ composerText, projectId, modelId: preview.model_id, submit: false })
@@ -272,7 +273,7 @@ export function Continuation({ item }: { item: FailureItem }): React.JSX.Element
           <DialogContent
             aria-describedby={descriptionId}
             aria-labelledby={titleId}
-            className="max-h-[calc(100dvh-var(--vds-space-8))] overflow-y-auto"
+            className="max-h-[calc(100dvh-var(--space-8))] overflow-y-auto"
             data-testid="continuation-dialog"
             headerLayout="aligned"
           >
@@ -302,7 +303,7 @@ export function Continuation({ item }: { item: FailureItem }): React.JSX.Element
             ) : null}
             {preview ? (
               <>
-                <p className="text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-secondary)]">
+                <p className="text-[length:var(--font-body-lv2)] text-[var(--text-secondary)]">
                   {t('continuation.summary', {
                     included: preview.included_messages,
                     omitted: preview.omitted_messages,
@@ -320,7 +321,7 @@ export function Continuation({ item }: { item: FailureItem }): React.JSX.Element
               </>
             ) : null}
             <DialogFooter>
-              <Button data-testid="continuation-cancel" onClick={closePreview} variant="outline">
+              <Button data-testid="continuation-cancel" onClick={closePreview} variant="ghost">
                 {t('continuation.cancel')}
               </Button>
               {failureCode === 'previewFailed' && !draftConflict ? (

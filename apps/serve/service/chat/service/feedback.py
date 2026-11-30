@@ -43,6 +43,9 @@ from service.capabilities.service.source import validate_source_lock
 from service.chat.runtime.evidence import (
     TRACE_RUNTIME_BOUND,
     TRACE_RUNTIME_INCIDENT_PREFIX,
+    TRACE_STATUS_ERROR,
+    TRACE_TOOL_FAILED_STATUSES,
+    TraceKind,
     session_trace_paths,
 )
 from service.chat.service.sandbox import collect_sandbox_diagnostics
@@ -70,13 +73,12 @@ DEFAULT_BASE_URL = "https://scholarseed.damo.alibaba.com"
 SUBMIT_PATH = "/api/v1/feedback/submit"
 HTTP_TIMEOUT_S = 60.0
 
-# ── 上报约束 (与服务端 config.py 对齐, 客户端先挡一层) ──
+# ── Serve 转发前的本地上报约束 ──
 
-MAX_IMAGES = 5
+MAX_IMAGES = 10
 MAX_IMAGE_SIZE = 20 * 1024 * 1024
-# 单张上限乘张数不等于总量上限: 5×20MB 意味着一次反馈能在 serve 内存里堆 100MB
-# 图片, 再加日志包拼成 ~140MB 的 multipart 体发给上游 —— 而上游也没有总量闸。
-# 这里单独卡一道总量: 它是对单张上限的**额外**约束, 不是把单张上限重定义。
+# 10 张图片若都达到单图上限，合计可达 200 MiB。
+# 因此另设每条反馈的图片总量上限，再将图片和诊断日志包一并提交给上游。
 MAX_IMAGES_TOTAL_SIZE = 40 * 1024 * 1024
 # 服务端硬上限 60MB。客户端按 40MB 收口: 压缩后的体积事前算不准, 留出余量比
 # 传到一半被拒更好 —— 被拒时用户白等一次上传。
@@ -96,6 +98,9 @@ SESSION_ERROR_SUMMARY_MAX_BYTES = 16 * 1024
 SESSION_ERROR_SUMMARY_INCIDENT_PREFIX = f"{TRACE_RUNTIME_INCIDENT_PREFIX}."
 SESSION_ERROR_SUMMARY_BRIDGE_EVENT = DIAGNOSTIC_EVENT
 SESSION_ERROR_SUMMARY_TURN_SUFFIX = ".turn.failed"
+SESSION_ERROR_SUMMARY_TOOL_NAME_CHARS = 64
+SESSION_ERROR_SUMMARY_EXIT_CODE_MIN = -(2**31)
+SESSION_ERROR_SUMMARY_EXIT_CODE_MAX = 2**32 - 1
 SESSION_ERROR_SUMMARY_FAILED_STREAM_ENDS = frozenset(
     {
         StreamEnd.HTTP_ERROR.value,
@@ -562,7 +567,7 @@ def build_log_bundle(
     )
     if not include_trace or not session_id:
         return bundle
-    summary = _session_error_summary(session_id)
+    summary = session_error_summary(session_id)
     if not summary:
         return bundle
     candidate = io.BytesIO(bundle)
@@ -577,7 +582,7 @@ def build_log_bundle(
     return candidate.getvalue()
 
 
-def _session_error_summary(session_id: str) -> bytes:
+def session_error_summary(session_id: str, *, turn_id: str = "") -> bytes:
     events: list[dict[str, Any]] = []
     trace_count = 0
     for path in session_trace_paths(session_id, TRACE_DIR):
@@ -592,6 +597,8 @@ def _session_error_summary(session_id: str) -> bytes:
             name = record.get("name")
             attributes = record.get("attributes")
             if not isinstance(attributes, Mapping):
+                continue
+            if turn_id and attributes.get("vendor_turn_id") != turn_id:
                 continue
             location: dict[str, object] = {}
             span_id = record.get("span_id")
@@ -654,7 +661,41 @@ def _session_error_summary(session_id: str) -> bytes:
                     event["http_status"] = status
                 events.append(event)
             elif isinstance(name, str) and name.endswith(SESSION_ERROR_SUMMARY_TURN_SUFFIX):
-                events.append({"kind": "turn_failed", **location})
+                event = {"kind": "turn_failed", **location}
+                code = attributes.get("code")
+                if (
+                    isinstance(code, str)
+                    and len(code) <= 64
+                    and code.isascii()
+                    and code.replace("_", "").replace(".", "").replace("-", "").isalnum()
+                ):
+                    event["error_code"] = code
+                events.append(event)
+            elif (
+                record.get("kind") == TraceKind.TOOL_EXEC.value
+                and record.get("status") == TRACE_STATUS_ERROR
+            ):
+                event = {"kind": "tool_failure", **location}
+                tool_name = attributes.get("tool_name")
+                if (
+                    isinstance(tool_name, str)
+                    and len(tool_name) <= SESSION_ERROR_SUMMARY_TOOL_NAME_CHARS
+                    and tool_name.isascii()
+                    and tool_name.replace("_", "").replace(".", "").replace("-", "").isalnum()
+                ):
+                    event["tool_name"] = tool_name
+                tool_status = attributes.get("tool_status")
+                if isinstance(tool_status, str) and tool_status in TRACE_TOOL_FAILED_STATUSES:
+                    event["tool_status"] = tool_status
+                exit_code = attributes.get("exit_code")
+                if (
+                    type(exit_code) is int
+                    and SESSION_ERROR_SUMMARY_EXIT_CODE_MIN
+                    <= exit_code
+                    <= SESSION_ERROR_SUMMARY_EXIT_CODE_MAX
+                ):
+                    event["exit_code"] = exit_code
+                events.append(event)
     if not events:
         return b""
     total_events = len(events)

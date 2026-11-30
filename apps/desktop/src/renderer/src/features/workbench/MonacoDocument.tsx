@@ -734,7 +734,7 @@ export function MonacoDocument({
           }}
         />
         <DialogFooter>
-          <Button variant="outline" onClick={() => setGoToLineOpen(false)}>
+          <Button variant="ghost" onClick={() => setGoToLineOpen(false)}>
             {uiText('cancel')}
           </Button>
           <Button disabled={!canGoToLine} onClick={goToLine}>
@@ -764,7 +764,7 @@ export function MonacoDocument({
   const wrapEnabled = appState.editorWordWrap
   const sourceActions = (
     <div
-      className="vds-code-actions flex px-[var(--vds-space-2)] py-[var(--vds-space-1)] min-w-0 flex-nowrap items-center overflow-x-auto !gap-[var(--vds-toolbar-icon-gap)] !border-b-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="vds-code-actions flex px-[var(--space-2)] py-[var(--space-1)] min-w-0 flex-nowrap items-center overflow-x-auto !gap-[var(--toolbar-icon-gap)] !border-b-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       role="toolbar"
       aria-label={t('code.toolbar')}
     >
@@ -793,7 +793,7 @@ export function MonacoDocument({
         />
       </Tooltip>
       <span
-        className="mx-[var(--vds-space-1)] h-[var(--vds-space-5)] w-[var(--vds-border-width-1)] bg-[var(--vds-divider-default)]"
+        className="mx-[var(--space-1)] h-[var(--space-5)] w-[var(--border-width-1)] bg-[var(--divider-default)]"
         role="separator"
       />
       <Tooltip portalled content={t('code.find')}>
@@ -820,7 +820,7 @@ export function MonacoDocument({
         />
       </Tooltip>
       <span
-        className="mx-[var(--vds-space-1)] h-[var(--vds-space-5)] w-[var(--vds-border-width-1)] bg-[var(--vds-divider-default)]"
+        className="mx-[var(--space-1)] h-[var(--space-5)] w-[var(--border-width-1)] bg-[var(--divider-default)]"
         role="separator"
       />
       <Tooltip portalled content={t('code.wrap')}>
@@ -855,14 +855,14 @@ export function MonacoDocument({
   if (!toolbarHost) {
     return (
       <>
-        <section className="grid size-full min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-[var(--vds-bg-page)]">
+        <section className="grid size-full min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-[var(--bg-gray-default)]">
           <div
-            className="flex min-h-[var(--vds-workbench-header-height)] min-w-0 flex-nowrap items-center gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-default)] px-[var(--vds-space-2)] py-[var(--vds-space-1)]"
+            className="flex min-h-[var(--workbench-header-height)] min-w-0 flex-nowrap items-center gap-[var(--space-2)] border-b border-[var(--divider-default)] bg-[var(--bg-gray-default)] px-[var(--space-2)] py-[var(--space-1)]"
             data-save-state={session.saveState}
             data-testid="source-document-toolbar"
           >
             <div className="flex min-w-0 flex-1 items-center overflow-hidden">{sourceActions}</div>
-            <div className="ml-auto flex shrink-0 items-center gap-[var(--vds-space-2)]">
+            <div className="ml-auto flex shrink-0 items-center gap-[var(--space-2)]">
               {toolbarActions}
               <Tooltip portalled content={uiText('save')}>
                 <span className="relative inline-flex">

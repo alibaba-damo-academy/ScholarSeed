@@ -50,10 +50,10 @@ test('normal project center uses real project mutations without the PDFE bridge'
       const thumb = getComputedStyle(element, '::-webkit-scrollbar-thumb')
       const token = (name: string): string => variables.getPropertyValue(name).trim()
       const color = document.createElement('span').style
-      color.color = token('--vds-scrollbar-thumb')
+      color.color = token('--scrollbar-thumb')
       return {
         actual: { color: thumb.backgroundColor.replaceAll(' ', ''), border: thumb.borderTopWidth, radius: thumb.borderTopLeftRadius, clip: thumb.backgroundClip, width: getComputedStyle(element, '::-webkit-scrollbar').width },
-        expected: { color: color.color.replaceAll(' ', ''), border: token('--vds-border-width-2'), radius: token('--vds-radius-3'), clip: 'content-box', width: token('--vds-native-scrollbar-size') },
+        expected: { color: color.color.replaceAll(' ', ''), border: token('--border-width-2'), radius: token('--radius-3'), clip: 'content-box', width: token('--native-scrollbar-size') },
       }
     })
     expect(scrollbar.actual).toEqual(scrollbar.expected)

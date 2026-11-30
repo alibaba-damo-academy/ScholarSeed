@@ -822,7 +822,7 @@ test('agent site policy IPC rejects web frames and invalid grants, then returns 
   })
 })
 
-test('disabling Agent Browser Use waits for history delivery and blocks re-enable meanwhile', async () => {
+test('disabling Agent Browser Use waits for history delivery and blocks re-enable meanwhile', async (context) => {
   const handlers = new Map<string, (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown>()
   const frame = {}
   const contents = { mainFrame: frame, getURL: () => 'http://127.0.0.1:5173/' }
@@ -832,6 +832,8 @@ test('disabling Agent Browser Use waits for history delivery and blocks re-enabl
     release = resolve
   })
   const host = { historyAgent: { waitForLeases: () => delivery, revokeAll: () => {} } }
+  let downloadRevoked = false
+  let drainDownloads = async () => {}
   registerBrowserIpc(
     {
       handle(channel, handler) {
@@ -850,6 +852,11 @@ test('disabling Agent Browser Use waits for history delivery and blocks re-enabl
         set: () => {},
         remove: () => {},
       }),
+      revokeDownloads: async () => {
+        assert.equal(enabled, false)
+        downloadRevoked = true
+        await drainDownloads()
+      },
       host: () => host as never,
     }
   )
@@ -864,6 +871,7 @@ test('disabling Agent Browser Use waits for history delivery and blocks re-enabl
   )
   await Promise.resolve()
   assert.equal(enabled, false)
+  assert.equal(downloadRevoked, true)
   assert.equal(settled, false)
   assert.deepEqual(await invoke(event, { kind: 'set-agent-use', enabled: true }), {
     ok: false,
@@ -875,6 +883,33 @@ test('disabling Agent Browser Use waits for history delivery and blocks re-enabl
     ok: true,
     policy: { revision: 1, agentBrowserUseEnabled: false, sites: [] },
   })
+  assert.deepEqual(await invoke(event, { kind: 'set-agent-use', enabled: true }), {
+    ok: true,
+    policy: { revision: 1, agentBrowserUseEnabled: true, sites: [] },
+  })
+  let unblock!: () => void
+  drainDownloads = () =>
+    new Promise<void>((resolve) => {
+      unblock = resolve
+    })
+  context.mock.timers.enable({ apis: ['setTimeout'] })
+  const timedOut = invoke(event, { kind: 'set-agent-use', enabled: false })
+  context.mock.timers.runAll()
+  const pending = { ok: false, error: 'browser_history_delivery_pending' }
+  assert.deepEqual(await timedOut, pending)
+  assert.equal(enabled, false)
+  const stillPending = invoke(event, { kind: 'set-agent-use', enabled: true })
+  context.mock.timers.runAll()
+  assert.deepEqual(await stillPending, pending)
+  assert.equal(enabled, false)
+  unblock()
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  drainDownloads = async () => {
+    throw new Error('unconfirmed')
+  }
+  assert.deepEqual(await invoke(event, { kind: 'set-agent-use', enabled: true }), pending)
+  assert.equal(enabled, false)
+  drainDownloads = async () => {}
   assert.deepEqual(await invoke(event, { kind: 'set-agent-use', enabled: true }), {
     ok: true,
     policy: { revision: 1, agentBrowserUseEnabled: true, sites: [] },

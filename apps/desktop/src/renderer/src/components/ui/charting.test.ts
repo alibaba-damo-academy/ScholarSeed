@@ -65,7 +65,7 @@ test('boxplot median remains distinguishable from its box fill', () => {
     },
     {
       ...theme,
-      getPropertyValue: (key) => (key === '--vds-chart-surface' ? '#ffffff' : '#2c5545'),
+      getPropertyValue: (key) => (key === '--chart-surface' ? '#ffffff' : '#2c5545'),
     },
     {
       sources: 'Sources',

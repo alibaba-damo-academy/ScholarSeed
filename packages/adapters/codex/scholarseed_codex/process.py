@@ -172,6 +172,7 @@ from scholarseed_runtime.contract.session import RUNTIME_SUSPEND_BUSY, RUNTIME_S
 
 LOGGER = logging.getLogger(__name__)
 INITIALIZE_METHOD = "initialize"
+CODEX_RPC_TIMEOUT_ERROR = "runtime_rpc_timeout"
 CODEX_SAMPLE_METHOD = "thread/sample"
 CODEX_SAMPLE_CANCEL_METHOD = "thread/sample/cancel"
 CODEX_SAMPLE_TIMEOUT_SECONDS = 40
@@ -194,6 +195,10 @@ SUBAGENT_STREAM_ACTIVITIES = {
     "item/reasoning/textDelta": "reasoning",
     "item/commandExecution/outputDelta": "command",
 }
+ACTOR_CONTENT_NOTIFICATIONS = frozenset(SUBAGENT_STREAM_ACTIVITIES) | {
+    "item/fileChange/outputDelta",
+    "thread/tokenUsage/updated",
+}
 SUBAGENT_ITEM_ACTIVITIES = {
     "agentMessage": "message",
     "reasoning": "reasoning",
@@ -210,7 +215,7 @@ THREAD_RESUME_FAILED = "thread_resume_failed"
 THREAD_CLOSED_ERROR = "codex_thread_closed"
 THREAD_RECOVERY_FAILED = "agent_runtime_unavailable"
 THREAD_ATTACHMENT_RECOVERABLE_ERRORS = frozenset(
-    {"agent_runtime_exit", "runtime_transport_lost", "runtime_rpc_timeout", RUNTIME_SUSPEND_STALE}
+    {"agent_runtime_exit", "runtime_transport_lost", CODEX_RPC_TIMEOUT_ERROR, RUNTIME_SUSPEND_STALE}
 )
 
 
@@ -311,6 +316,8 @@ class CodexProcessHost:
         self._activity_revision = 0
         self._unscoped_activity_revision = 0
         self._thread_activity_revisions: dict[str, int] = {}
+        self._unscoped_actor_revision = 0
+        self._thread_actor_revisions: dict[str, int] = {}
         self._stop_committed = False
         self._recovery_attempt = 0
         self._registration_epoch = 0
@@ -365,7 +372,10 @@ class CodexProcessHost:
     def thread_activity_revision(self, thread_id: str) -> int:
         return self._unscoped_activity_revision + self._thread_activity_revisions.get(thread_id, 0)
 
-    def _record_activity(self, thread_id: str) -> None:
+    def actor_activity_revision(self, thread_id: str) -> int:
+        return self._unscoped_actor_revision + self._thread_actor_revisions.get(thread_id, 0)
+
+    def _record_activity(self, thread_id: str, *, actor_changed: bool = True) -> None:
         self._activity_revision += 1
         agent = self._router.agent(thread_id)
         owner = agent.owner_thread_id if agent is not None else thread_id
@@ -375,6 +385,13 @@ class CodexProcessHost:
             )
         else:
             self._unscoped_activity_revision += 1
+        if actor_changed:
+            if thread_id:
+                self._thread_actor_revisions[thread_id] = (
+                    self._thread_actor_revisions.get(thread_id, 0) + 1
+                )
+            else:
+                self._unscoped_actor_revision += 1
 
     @property
     def stop_committed(self) -> bool:
@@ -967,7 +984,7 @@ class CodexProcessHost:
         if self._mcp_environment is not None:
             resolved_arguments = projected_mcp_arguments(resolved_arguments)
         arguments.extend(resolved_arguments)
-        if self._sandbox.enabled:
+        if self._sandbox.execution_check_required:
             arguments.extend((SANDBOX_READONLY_ARGUMENT.option, SANDBOX_READONLY_ARGUMENT.value))
 
         launch_started = time.perf_counter()
@@ -1193,7 +1210,7 @@ class CodexProcessHost:
             )
             raise AppServerError(
                 f"App Server request timed out: {method}",
-                safe_error="runtime_rpc_timeout",
+                safe_error=CODEX_RPC_TIMEOUT_ERROR,
                 method=method,
                 generation=request_generation,
                 rpc_latency_ms=max(
@@ -1628,7 +1645,7 @@ class CodexProcessHost:
     async def _prepare_thread_resources(
         self, request: CodexSessionOpenRequest, generation: int
     ) -> None:
-        if not self._sandbox.enabled:
+        if not self._sandbox.execution_check_required:
             return
         process = self._proc
         policy = sandbox_policy(request, normalized_roots(request.writable_roots))
@@ -1711,12 +1728,21 @@ class CodexProcessHost:
 
     async def seed_history(self, thread_id: str, history: tuple[HistoryEntry, ...]) -> None:
         """Initialize a newly created thread with portable text, never vendor response ids."""
-        if history:
-            self.attachment(thread_id).fresh_generation = 0
         items = self._portable_history_items(history)
-        if items:
-            await self.request(
-                CODEX_THREAD_INJECT_ITEMS_METHOD, {"threadId": thread_id, "items": items}
+        if not items:
+            return
+        attachment = self.attachment(thread_id)
+        attachment.fresh_generation = 0
+        await self.request(
+            CODEX_THREAD_INJECT_ITEMS_METHOD, {"threadId": thread_id, "items": items}
+        )
+        if self._threads.get(thread_id) is attachment:
+            attachment.history += tuple(
+                replace(entry, role=entry.role.strip().lower(), text=entry.text.strip())
+                for entry in history
+                if entry.role.strip().lower()
+                in {CODEX_HISTORY_ROLE_USER, CODEX_HISTORY_ROLE_ASSISTANT}
+                and entry.text.strip()
             )
 
     @staticmethod
@@ -2677,7 +2703,7 @@ class CodexProcessHost:
         thread_id = self._router.resolve(params)
         if not thread_id and notification_turn_id:
             thread_id = self._router.turn_owner(notification_turn_id)
-        self._record_activity(thread_id)
+        self._record_activity(thread_id, actor_changed=method not in ACTOR_CONTENT_NOTIFICATIONS)
         if method == "thread/started":
             return
         if method == SANDBOX_COMPLETED_METHOD:

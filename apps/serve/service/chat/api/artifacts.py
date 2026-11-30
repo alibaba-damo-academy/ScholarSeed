@@ -14,7 +14,11 @@ from starlette.status import (
     HTTP_503_SERVICE_UNAVAILABLE,
 )
 
-from service.chat.api.bridge import scoped_bridge_admission, scoped_bridge_caller
+from service.chat.api.bridge import (
+    invalid_bridge_request,
+    scoped_bridge_admission,
+    scoped_bridge_caller,
+)
 from service.chat.runtime.projection import (
     ARTIFACT_PUBLISH_ACCESS_DENIED,
     ARTIFACT_PUBLISH_IO_FAILED,
@@ -66,10 +70,8 @@ def register_artifact_routes(
         raw = await request.body()
         try:
             command = ArtifactPublish.model_validate(json.loads(raw))
-        except (ValueError, ValidationError):
-            return JSONResponse(
-                {"ok": False, "error": "bridge_invalid_parameters"}, HTTP_400_BAD_REQUEST
-            )
+        except (ValueError, ValidationError) as error:
+            return invalid_bridge_request(request, error)
         if (
             resolve_caller(scope_id) is not caller
             or caller.publication_turn_id != turn_id
@@ -110,10 +112,8 @@ def register_artifact_routes(
         turn_id = caller.publication_turn_id
         try:
             command = ArtifactsPublish.model_validate(json.loads(await request.body()))
-        except (ValueError, ValidationError):
-            return JSONResponse(
-                {"ok": False, "error": "bridge_invalid_parameters"}, HTTP_400_BAD_REQUEST
-            )
+        except (ValueError, ValidationError) as error:
+            return invalid_bridge_request(request, error)
 
         def current_scope() -> bool:
             return (

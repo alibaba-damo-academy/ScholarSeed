@@ -6,6 +6,7 @@ import type { SkillInfo } from '../../api.ts'
 import {
   AI_TASK_STARTERS,
   AI_TASK_STARTER_SKILL_NAMES,
+  TASK_STARTER_FIELD,
   resolveTaskStarterSkill,
 } from './starters.ts'
 
@@ -21,6 +22,28 @@ function skill(overrides: Partial<SkillInfo> = {}): SkillInfo {
     ...overrides,
   }
 }
+
+test('each localized starter has one explicit user field and a separate example', () => {
+  for (const language of ['zh', 'en']) {
+    const resources = JSON.parse(
+      readFileSync(
+        new URL(`../../../../localization/locales/${language}/assistant.json`, import.meta.url),
+        'utf8'
+      )
+    )
+    for (const starter of AI_TASK_STARTERS) {
+      const prompt = resources.panel[starter.promptKey.replace('panel.', '')]
+      assert.equal(prompt.split(TASK_STARTER_FIELD).length, 2)
+      assert.ok(resources.panel[starter.fieldLabelKey.replace('panel.', '')])
+      assert.ok(resources.panel[starter.fieldPlaceholderKey.replace('panel.', '')])
+      const defaultTopic = resources.panel[starter.fieldDefaultKey.replace('panel.', '')]
+      assert.ok(defaultTopic)
+      assert.ok(
+        resources.panel[starter.fieldPlaceholderKey.replace('panel.', '')].includes(defaultTopic)
+      )
+    }
+  }
+})
 
 test('task starters map three product prompts to their conversation skills', () => {
   assert.deepEqual(
@@ -179,12 +202,12 @@ test('task starter interaction shares the composer width and hands focus to the 
   )
   assert.match(
     panel,
-    /floatingContent \? '[^']*' : embedded \? '!w-\[calc\(100%-2\*\(var\(--vds-conversation-inline-gutter\)\+var\(--vds-conversation-scrollbar-width\)\)\)\] min-h-full max-w-\[var\(--vds-conversation-content-width\)\][^']*'/
+    /floatingContent \? '[^']*' : embedded \? '!w-\[calc\(100%-2\*\(var\(--conversation-inline-gutter\)\+var\(--conversation-scrollbar-width\)\)\)\] min-h-full max-w-\[var\(--conversation-content-width\)\][^']*'/
   )
-  assert.doesNotMatch(panel, /max-w-\[var\(--vds-project-(?:welcome|starters)-width\)\]/)
+  assert.doesNotMatch(panel, /max-w-\[var\(--project-(?:welcome|starters)-width\)\]/)
   assert.ok(
     panel.includes(
-      'vds-ai-stream-empty mx-auto w-[calc(100%-2*(var(--vds-conversation-inline-gutter)+var(--vds-conversation-scrollbar-width)))]'
+      'vds-ai-stream-empty mx-auto w-[calc(100%-2*(var(--conversation-inline-gutter)+var(--conversation-scrollbar-width)))]'
     )
   )
 })

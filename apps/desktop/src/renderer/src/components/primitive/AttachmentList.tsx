@@ -15,24 +15,24 @@ type DirectoryReference = Extract<ComposerReference, { type: 'directory' }>
 export type LocalReference = FileReference | DirectoryReference
 
 const ATTACHMENT_FORMAT_LABELS = { excel: 'Excel', word: 'Word', ppt: 'PowerPoint' }
-const ATTACHMENTS_CLASS_NAME = 'flex w-full min-w-0 flex-wrap justify-end gap-[var(--vds-space-1)]'
+const ATTACHMENTS_CLASS_NAME = 'flex w-full min-w-0 flex-wrap justify-end gap-[var(--space-1)]'
 const ATTACHMENTS_INLINE_CLASS_NAME =
-  'flex w-max min-w-full flex-nowrap justify-end gap-[var(--vds-space-2)]'
+  'flex w-max min-w-full flex-nowrap justify-end gap-[var(--space-2)]'
 const ATTACHMENT_INLINE_CARD_CLASS_NAME =
-  'relative inline-flex box-border h-[var(--vds-control-height-standard)] max-w-[var(--vds-attachment-max-width)] items-center rounded-[var(--vds-radius-4)] bg-[var(--vds-other-overlay-1)] hover:bg-[var(--vds-other-overlay-2)] px-[var(--vds-space-2)] text-left font-[inherit]'
+  'relative inline-flex box-border h-[var(--control-height-standard)] max-w-[var(--attachment-max-width)] items-center rounded-[var(--radius-4)] bg-[var(--other-overlay-1)] hover:bg-[var(--other-overlay-2)] px-[var(--space-2)] text-left font-[inherit]'
 const ATTACHMENT_ITEM_CLASS_NAME = 'group/attachment relative box-border min-w-0 max-w-full'
 const ATTACHMENT_ACTIONS_CLASS_NAME =
-  'absolute right-[var(--vds-space-1)] top-0 z-[var(--vds-z-local-control)] pointer-events-none opacity-0 transition-opacity duration-150 group-hover/attachment:pointer-events-auto group-hover/attachment:opacity-[var(--vds-opacity-full)] focus-within:pointer-events-auto focus-within:opacity-[var(--vds-opacity-full)] has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-[var(--vds-opacity-full)]'
+  'absolute right-[var(--space-1)] top-0 z-[var(--z-local-control)] pointer-events-none opacity-0 transition-opacity duration-150 group-hover/attachment:pointer-events-auto group-hover/attachment:opacity-[var(--opacity-full)] focus-within:pointer-events-auto focus-within:opacity-[var(--opacity-full)] has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-[var(--opacity-full)]'
 const ATTACHMENT_CARD_CLASS_NAME =
-  'relative inline-flex box-border h-[var(--vds-attachment-card-height)] w-[var(--vds-attachment-card-width)] max-w-full items-center rounded-[var(--vds-radius-4)] bg-[var(--vds-other-overlay-1)] hover:bg-[var(--vds-other-overlay-2)] p-[var(--vds-attachment-card-padding)] pr-[var(--vds-space-2)] text-left font-[inherit] text-[inherit]'
+  'relative inline-flex box-border h-[var(--attachment-card-height)] w-[var(--attachment-card-width)] max-w-full items-center rounded-[var(--radius-4)] bg-[var(--other-overlay-1)] hover:bg-[var(--other-overlay-2)] p-[var(--attachment-card-padding)] pr-[var(--space-2)] text-left font-[inherit] text-[inherit]'
 const ATTACHMENT_CARD_CLICKABLE_CLASS_NAME = 'cursor-pointer'
 const ATTACHMENT_CARD_IDLE_CLASS_NAME = 'cursor-default'
-const ATTACHMENT_CARD_OPEN_CLASS_NAME = 'bg-[var(--vds-brand-light-bg-default)]'
+const ATTACHMENT_CARD_OPEN_CLASS_NAME = 'bg-[var(--brand-light-bg-default)]'
 const ATTACHMENT_ICON_CLASS_NAME =
-  'inline-flex size-[var(--vds-space-8)] shrink-0 items-center justify-center overflow-hidden text-[var(--vds-text-primary)]'
+  'inline-flex size-[var(--space-8)] shrink-0 items-center justify-center overflow-hidden text-[var(--text-primary)]'
 const ATTACHMENT_COPY_CLASS_NAME = 'flex min-w-0 flex-1 flex-col items-start'
 const ATTACHMENT_NAME_CLASS_NAME =
-  'flex w-full min-w-0 overflow-hidden text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-primary)]'
+  'flex w-full min-w-0 overflow-hidden text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] leading-[var(--lh-caption)] text-[var(--text-primary)]'
 
 function fileName(ref: LocalReference): string {
   const clean = ref.title || ref.path || ref.id
@@ -92,11 +92,11 @@ export function AttachmentList({
         layout === 'contents'
           ? 'contents'
           : layout === 'row'
-            ? 'flex w-max min-w-full flex-nowrap justify-end gap-[var(--vds-composer-attachment-gap)]'
+            ? 'flex w-max min-w-full flex-nowrap justify-end gap-[var(--composer-attachment-gap)]'
             : presentation === 'inline'
               ? ATTACHMENTS_INLINE_CLASS_NAME
               : ATTACHMENTS_CLASS_NAME,
-        onRemove && (layout === 'row' ? 'py-[var(--vds-space-1)]' : 'p-[var(--vds-space-1)]')
+        onRemove && 'p-[var(--space-1)]'
       )}
     >
       {localRefs.map(({ ref, index }) => {
@@ -150,14 +150,14 @@ export function AttachmentList({
               <div className="flex min-w-0 flex-1">
                 <Button
                   unstyled
-                  className="flex w-full min-w-0 items-center gap-[var(--vds-attachment-card-padding)] text-left"
+                  className="flex w-full min-w-0 items-center gap-[var(--attachment-card-padding)] text-left"
                   onClick={open}
                   aria-label={name}
                 >
                   <div
                     className={cx(
                       ATTACHMENT_ICON_CLASS_NAME,
-                      presentation === 'inline' && '!size-[var(--vds-space-4)]'
+                      presentation === 'inline' && '!size-[var(--space-4)]'
                     )}
                   >
                     <FileFormatIcon
@@ -180,7 +180,7 @@ export function AttachmentList({
                         tooltipPortalled
                         wrapperClassName={
                           renderActions && presentation === 'inline'
-                            ? '!absolute inset-0 !w-auto group-hover/attachment:right-[var(--vds-space-6)] group-focus-within/attachment:right-[var(--vds-space-6)] group-has-[[aria-expanded=true]]/attachment:right-[var(--vds-space-6)]'
+                            ? '!absolute inset-0 !w-auto group-hover/attachment:right-[var(--space-6)] group-focus-within/attachment:right-[var(--space-6)] group-has-[[aria-expanded=true]]/attachment:right-[var(--space-6)]'
                             : 'w-full'
                         }
                       >
@@ -191,10 +191,10 @@ export function AttachmentList({
                       <div
                         data-slot="attachment-format"
                         className={cx(
-                          'w-full truncate text-[length:var(--vds-font-caption)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-caption)]',
+                          'w-full truncate text-[length:var(--font-caption)] font-[var(--fw-regular)] leading-[var(--lh-caption)]',
                           unavailable
-                            ? 'text-[var(--vds-error-text-primary)]'
-                            : 'text-[var(--vds-text-placeholder)]'
+                            ? 'text-[var(--error-text-primary)]'
+                            : 'text-[var(--text-placeholder)]'
                         )}
                       >
                         {format}
@@ -209,7 +209,7 @@ export function AttachmentList({
                 <div
                   className={cx(
                     ATTACHMENT_ACTIONS_CLASS_NAME,
-                    '!static flex w-0 shrink-0 items-center justify-center overflow-hidden group-hover/attachment:ml-[var(--vds-attachment-card-padding)] group-hover/attachment:w-[var(--vds-space-6)] focus-within:ml-[var(--vds-attachment-card-padding)] focus-within:w-[var(--vds-space-6)] has-[[aria-expanded=true]]:ml-[var(--vds-attachment-card-padding)] has-[[aria-expanded=true]]:w-[var(--vds-space-6)]'
+                    '!static flex w-0 shrink-0 items-center justify-center overflow-hidden group-hover/attachment:ml-[var(--attachment-card-padding)] group-hover/attachment:w-[var(--space-6)] focus-within:ml-[var(--attachment-card-padding)] focus-within:w-[var(--space-6)] has-[[aria-expanded=true]]:ml-[var(--attachment-card-padding)] has-[[aria-expanded=true]]:w-[var(--space-6)]'
                   )}
                 >
                   {renderActions(ref)}

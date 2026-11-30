@@ -10,12 +10,21 @@ import { expressions } from '../../../../test-helpers/syntax.ts'
 import type { PdfRecordSnapshot } from './api.ts'
 import { buildAnnotatedPdf } from './pdf/export.ts'
 import { evidencePages } from './pdf/evidence.ts'
+import { matchPassageText } from './pdf/geometry.ts'
 import { externalPdfLinks, PDF_ANNOTATION_INTENT } from './pdf/links.ts'
 import { PDF_HIGHLIGHT_VISUAL_CLASS, pdfMarkVisualClass } from './pdf/records.ts'
 
 const documentExpressions = expressions(
   readFileSync(new URL('./PdfDocument.tsx', import.meta.url), 'utf8')
 )
+
+test('comparison passages match words split at the end of a PDF line', () => {
+  const text = 'SMAC in-\ndeed outperformed random search.'
+  assert.deepEqual(matchPassageText(text, 'indeed outperformed'), [
+    { start: 5, end: text.indexOf(' random') },
+  ])
+  assert.deepEqual(matchPassageText('an in-depth study', 'in-depth'), [{ start: 3, end: 11 }])
+})
 
 test('selection explanation and translation share the toolbar and can fill the PDF reader', () => {
   const reading = readFileSync(new URL('./pdf/Reading.tsx', import.meta.url), 'utf8')
@@ -676,7 +685,7 @@ test('PDF rail actions are icon-only and side panels can fill the PDF area', () 
   )
   assert.match(
     panel,
-    /className=\{`flex min-h-\[var\(--vds-workbench-header-height\)\] items-center justify-between gap-\[var\(--vds-space-2\)\][^\n]*headerSeparator \? 'px-\[var\(--vds-space-3\)\]' : 'px-\[var\(--vds-space-4\)\]'[^\n]*py-\[var\(--vds-space-2\)\]/
+    /className=\{`flex min-h-\[var\(--workbench-header-height\)\] items-center justify-between gap-\[var\(--space-2\)\][^\n]*headerSeparator \? 'px-\[var\(--space-3\)\]' : 'px-\[var\(--space-4\)\]'[^\n]*py-\[var\(--space-2\)\]/
   )
   assert.match(panel, /icon=\{<Icon name="close" size=\{14\} \/>\}/)
   assert.match(floatingWindow, /data-testid="floating-window-toggle-size"/)
@@ -749,9 +758,9 @@ test('figure explanation keeps a stable toolbar button and replaces in-flight st
   )
   assert.match(reading, /<rect x="160" y="36" width="24" height="96"/)
   assert.match(reading, /M178 168L190 224L202 207L220 223L230 212L212 196L230 184/)
-  assert.match(reading, /border-l border-\[var\(--vds-border-default\)\]/)
+  assert.match(reading, /border-l border-\[var\(--divider-default\)\]/)
   assert.match(reading, /strokeDasharray="7 7"/)
-  assert.doesNotMatch(reading, /border-r border-\[var\(--vds-border-default\)\]/)
+  assert.doesNotMatch(reading, /border-r border-\[var\(--divider-default\)\]/)
   assert.doesNotMatch(reading, /selectFigure: \([^)]*\) => \{ setFigure\(false\)/)
   assert.match(viewer, /event\.key !== 'Escape'/)
   assert.match(viewer, /cropBox\.width >= MIN_FIGURE_SELECTION_PX/)
@@ -838,7 +847,7 @@ test('PDF surfaces exit figure selection through one transition', () => {
   )
   assert.match(
     reading,
-    /toggleInterpretation[\s\S]*exitFigureSelection\(\)[\s\S]*onExclusiveSurfaceOpen\(\)/
+    /changeInterpretation[\s\S]*exitFigureSelection\(\)[\s\S]*onExclusiveSurfaceOpen\(\)/
   )
   assert.match(
     reading,
@@ -1012,12 +1021,9 @@ test('document translation pairs every PDF page with a same-scale translation pa
   assert.match(source, /data-testid="pdf-document-translation"/)
   assert.match(
     source,
-    /className="box-border flex flex-col overflow-hidden rounded-none! !\[border:0\] bg-\[var\(--vds-bg-white-default\)\] !\[box-shadow:none\]"/
+    /className="box-border flex flex-col overflow-hidden rounded-none! !\[border:0\] bg-\[var\(--bg-white-default\)\] !\[box-shadow:none\]"/
   )
-  assert.doesNotMatch(
-    source,
-    /page === sourcePage \? ' ring-1 ring-\[var\(--vds-border-strong\)\]'/
-  )
+  assert.doesNotMatch(source, /page === sourcePage \? ' ring-1 ring-\[var\(--border-strong\)\]'/)
   assert.match(
     source,
     /<CardHeader className="relative mb-0 flex! flex-wrap items-center justify-between border-b/
@@ -1040,9 +1046,9 @@ test('document translation pairs every PDF page with a same-scale translation pa
   const translation = readFileSync(new URL('./pdf/Translation.tsx', import.meta.url), 'utf8')
   assert.match(
     translation,
-    /compact \? 'text-\[length:var\(--vds-pdf-translation-body-font-size\)\] font-\[var\(--vds-fw-regular\)\] leading-\[var\(--vds-pdf-translation-line-height\)\]' : 'text-sm leading-\[var\(--vds-pdf-reading-content-line-height\)\]'/
+    /compact \? 'text-\[length:var\(--pdf-translation-body-font-size\)\] font-\[var\(--fw-regular\)\] leading-\[var\(--pdf-translation-line-height\)\]' : 'text-sm leading-\[var\(--pdf-reading-content-line-height\)\]'/
   )
-  assert.match(translation, /sentence\.heading \? 'font-\[var\(--vds-fw-semibold\)\]' : ''/)
+  assert.match(translation, /sentence\.heading \? 'font-\[var\(--fw-medium\)\]' : ''/)
   assert.match(translation, /data-translation-paragraph=\{node\.id\}/)
   const menu = source.slice(source.indexOf('<Popover open={translationMenuOpen}'))
   assert.match(menu, /aria-pressed=\{panel === 'document_translation'\}/)
@@ -1078,11 +1084,11 @@ test('document translation pairs every PDF page with a same-scale translation pa
   assert.match(documentSource, /data-testid=\{`pdf-page-pair-\$\{number\}`\}/)
   assert.match(
     documentSource,
-    /shadow-\[var\(--vds-shadow-2-center\)\][\s\S]*\[&>\.vds-pdf-page-frame\]:m-0 \[&_\.vds-pdf-page\]:!\[box-shadow:none\]/
+    /shadow-\[var\(--shadow-2-center\)\][\s\S]*\[&>\.vds-pdf-page-frame\]:m-0 \[&_\.vds-pdf-page\]:!\[box-shadow:none\]/
   )
   assert.match(
     documentSource,
-    /before:left-\[var\(--pdf-source-page-width\)\][\s\S]*before:bg-\[var\(--vds-border-default\)\]/
+    /before:left-\[var\(--pdf-source-page-width\)\][\s\S]*before:bg-\[var\(--divider-default\)\]/
   )
   assert.match(
     documentSource,
@@ -1110,7 +1116,7 @@ test('document translation pairs every PDF page with a same-scale translation pa
     documentSource,
     /gridTemplateColumns: `var\(--pdf-source-page-width\) \$\{translationSourceWidth \* scale \* translationRatio\}px`/
   )
-  assert.doesNotMatch(documentSource, /items-start gap-\[var\(--vds-space-4\)\]/)
+  assert.doesNotMatch(documentSource, /items-start gap-\[var\(--space-4\)\]/)
   assert.match(
     documentSource,
     /const rightPanelOpen = Boolean\(analysis\.sidePanel \|\| \(activeDocumentPanelId && !analysis\.panel\)\)/
@@ -1158,28 +1164,28 @@ test('PDF toolbar uses 32px icon controls with visible and ghost group spacing',
   const source = readFileSync(new URL('./PdfDocument.tsx', import.meta.url), 'utf8')
   const tools = readFileSync(new URL('./pdf/Tools.tsx', import.meta.url), 'utf8')
 
-  assert.ok(source.includes('[&_.vds-icon-button]:!size-[var(--vds-control-height-md)]'))
-  assert.ok(source.includes('[&_button[role=tab]]:!size-[var(--vds-control-height-md)]'))
+  assert.ok(source.includes('[&_.vds-icon-button]:!size-[var(--control-height-md)]'))
+  assert.ok(source.includes('[&_button[role=tab]]:!size-[var(--control-height-md)]'))
 
   assert.match(
     source,
-    /vds-pdf-tools[^"\n]*min-h-\[var\(--vds-library-toolbar-height\)\][^"\n]*flex-wrap/u
+    /vds-pdf-tools[^"\n]*min-h-\[var\(--library-toolbar-height\)\][^"\n]*flex-wrap/u
   )
   assert.match(
     source,
-    /flex min-w-0 flex-1 flex-wrap items-center justify-center gap-\[var\(--vds-toolbar-icon-gap\)\]/u
+    /flex min-w-0 flex-1 flex-wrap items-center justify-center gap-\[var\(--toolbar-icon-gap\)\]/u
   )
-  assert.match(source, /!absolute left-\[var\(--vds-space-3\)\] top-\[var\(--vds-space-2\)\]/u)
+  assert.match(source, /!absolute left-\[var\(--space-3\)\] top-\[var\(--space-2\)\]/u)
   assert.match(source, /size="sm"[^>]*data-testid="pdf-sidebar-toggle"/u)
   assert.doesNotMatch(source, /data-testid="pdf-search-open"/u)
-  assert.match(tools, /gap-\[var\(--vds-toolbar-icon-gap\)\][^>]*data-pdf-annotation-tools/u)
+  assert.match(tools, /gap-\[var\(--toolbar-icon-gap\)\][^>]*data-pdf-annotation-tools/u)
 })
 
 test('PDF sidebar toggle uses primary text when active and secondary text on inactive hover', () => {
   const source = readFileSync(new URL('./PdfDocument.tsx', import.meta.url), 'utf8')
   assert.match(
     source,
-    /data-testid="pdf-sidebar-toggle"\s+className="hover:!text-\[var\(--vds-text-secondary\)\] aria-pressed:!text-\[var\(--vds-text-primary\)\] hover:\[&_svg\]:!text-\[var\(--vds-text-secondary\)\] aria-pressed:\[&_svg\]:!text-\[var\(--vds-text-primary\)\] aria-pressed:hover:!text-\[var\(--vds-text-primary\)\] aria-pressed:hover:\[&_svg\]:!text-\[var\(--vds-text-primary\)\]"\s+aria-pressed=\{sidebar\}/u
+    /data-testid="pdf-sidebar-toggle"\s+className="hover:!text-\[var\(--text-secondary\)\] aria-pressed:!text-\[var\(--text-primary\)\] hover:\[&_svg\]:!text-\[var\(--text-secondary\)\] aria-pressed:\[&_svg\]:!text-\[var\(--text-primary\)\] aria-pressed:hover:!text-\[var\(--text-primary\)\] aria-pressed:hover:\[&_svg\]:!text-\[var\(--text-primary\)\]"\s+aria-pressed=\{sidebar\}/u
   )
 })
 
@@ -1201,7 +1207,7 @@ test('PDF page number uses a plain numeric text input without stepper controls',
   assert.doesNotMatch(source, /data-testid="pdf-page-input"[^>]*type="number"/u)
   assert.match(
     source,
-    /<span className="[^"]*text-\[length:var\(--vds-font-body-lv1\)\][^"]*\[font-weight:var\(--vds-fw-regular\)\][^"]*text-\[var\(--vds-text-tertiary\)\][^"]*">\s*\/ \{pageCount/u
+    /<span className="[^"]*text-\[length:var\(--font-body-lv1\)\][^"]*\[font-weight:var\(--fw-regular\)\][^"]*text-\[var\(--text-tertiary\)\][^"]*">\s*\/ \{pageCount/u
   )
 })
 
@@ -1316,7 +1322,7 @@ test('PDF preserves selection mark actions and owns a literature-only annotation
   assert.match(source, /id: 'pdf-records'/)
   assert.match(
     source,
-    /className="vds-selection-action-result !border-t-0 !gap-\[var\(--vds-space-3\)\] !p-\[var\(--vds-space-3\)\]"/
+    /className="vds-selection-action-result !border-t-0 !gap-\[var\(--space-3\)\] !p-\[var\(--space-3\)\]"/
   )
   assert.match(source, /<CopyButton/)
   assert.match(source, /<PdfAnnotations/)
@@ -1500,8 +1506,8 @@ test('PDF side panels share a fixed-width drawer without a resizer', () => {
   const panel = readFileSync(new URL('./pdf/Panel.tsx', import.meta.url), 'utf8')
 
   assert.doesNotMatch(panel, /ResizablePanel|panelWidth|setPanelWidth/)
-  assert.match(panel, /w-\[var\(--vds-layout-pdf-panel-width\)\]/)
-  assert.match(panel, /max-w-\[calc\(100%-var\(--vds-layout-pdf-rail-width\)\)\]/)
+  assert.match(panel, /w-\[var\(--layout-pdf-panel-width\)\]/)
+  assert.match(panel, /max-w-\[calc\(100%-var\(--layout-pdf-rail-width\)\)\]/)
   assert.match(panel, /expanded \? ' left-0 max-w-none'/)
   assert.match(panel, /onClick=\{onToggleExpanded\}/)
   assert.doesNotMatch(annotations, /<PdfPanel/)
@@ -1572,7 +1578,7 @@ test('PDF selection AI result windows survive selection dismissal and keep expli
   assert.match(reading, /ghostIconHeader\s+plainFooter/)
   assert.match(reading, /stableLabelWidth=\{false\}\s*icon=\{<Copy \/>\}/)
   assert.match(floatingWindow, /const headerIconVariant = ghostIconHeader \? 'ghostIcon' : 'ghost'/)
-  assert.match(floatingWindow, /plainFooter \? '' : ' bg-\[var\(--vds-surface-muted\)\]'/)
+  assert.match(floatingWindow, /plainFooter \? '' : ' bg-\[var\(--surface-muted\)\]'/)
   assert.match(floatingWindow, /floating-window-toggle-size[\s\S]*?variant=\{headerIconVariant\}/)
   assert.match(floatingWindow, /floatingWindow\.close[\s\S]*?variant=\{headerIconVariant\}/)
   assert.match(floatingWindow, /cursor-move/)
@@ -1639,7 +1645,7 @@ test('PDF selection results share copy, expansion and conversation actions', () 
     reading.indexOf('const submitSelectionExplanation =')
   )
   assert.doesNotMatch(resultActions, /reading\.cancel|cancel\(floating\)/)
-  assert.match(reading, /max-w-full px-\[var\(--vds-space-3\)\] \[overflow-wrap:anywhere\]/)
+  assert.match(reading, /max-w-full px-\[var\(--space-3\)\] \[overflow-wrap:anywhere\]/)
 })
 
 test('completed PDF translations and explanations add their original and result to a draft', async () => {
@@ -1844,7 +1850,7 @@ test('PDF navigation and annotation inspector reuse compact design-system contro
   assert.match(source, /<PdfOutline items=\{outline\}/)
   assert.match(source, /<Textarea[^>]*data-testid="pdf-search"/)
   assert.doesNotMatch(source, /<Input[^>]*data-testid="pdf-search"/)
-  assert.match(layout, /--vds-layout-pdf-rail-width:/)
+  assert.match(layout, /--layout-pdf-rail-width:/)
   assert.match(source, /PDF_NAVIGATION_DEFAULT_WIDTH_PX = 260/)
   assert.match(source, /PDF_NAVIGATION_MIN_WIDTH_PX = 190/)
   assert.match(source, /PDF_NAVIGATION_MAX_WIDTH_PX = 360/)
@@ -1870,16 +1876,16 @@ test('PDF navigation and annotation inspector reuse compact design-system contro
   assert.match(source, /data-testid="pdf-pages-track"/)
   assert.match(
     source,
-    /rightPanelOpen && !readingPanelOpen \? ' min-w-\[calc\(100%\+var\(--vds-layout-pdf-panel-width\)\)\] pr-\[var\(--vds-layout-pdf-panel-width\)\]'/
+    /rightPanelOpen && !readingPanelOpen \? ' min-w-\[calc\(100%\+var\(--layout-pdf-panel-width\)\)\] pr-\[var\(--layout-pdf-panel-width\)\]'/
   )
   assert.match(source, /overflow-x-hidden/)
-  assert.match(source, /bg-\[var\(--vds-bg-gray-light-default\)\]!/)
-  assert.match(panel, /absolute inset-y-0 right-\[var\(--vds-layout-pdf-rail-width\)\]/)
+  assert.match(source, /bg-\[var\(--bg-gray-light-default\)\]!/)
+  assert.match(panel, /absolute inset-y-0 right-\[var\(--layout-pdf-rail-width\)\]/)
   assert.match(panel, /expanded \? ' left-0 max-w-none'/)
   assert.doesNotMatch(annotations, /<PdfPanel/)
   assert.match(reading, /<PdfPanel/)
   for (const panelSource of [source, panel]) {
-    assert.match(panelSource, /bg-\[var\(--vds-bg-white-default\)\]/)
+    assert.match(panelSource, /bg-\[var\(--bg-white-default\)\]/)
     assert.doesNotMatch(panelSource, /backdrop-opacity|bg-opacity|opacity-\d/)
   }
   assert.match(
@@ -1888,7 +1894,7 @@ test('PDF navigation and annotation inspector reuse compact design-system contro
   )
   assert.match(
     source,
-    /<mark\s+className="rounded-\[var\(--vds-radius-2\)\] bg-\[var\(--vds-brand-bg-light\)\] px-\[var\(--vds-space-half\)\] text-inherit"/
+    /<mark\s+className="rounded-\[var\(--radius-2\)\] bg-\[var\(--brand-bg-light\)\] px-\[var\(--space-half\)\] text-inherit"/
   )
   assert.doesNotMatch(outline, /<Collapsible[^>]*defaultOpen/)
   assert.match(outline, /<CollapsibleTrigger asChild>/)
@@ -1963,9 +1969,10 @@ test('literature PDF opening preserves attachment identity and record ownership'
   )
 
   assert.match(
-    store,
-    /openLiteratureAttachment: \(\s*id: string,\s*attachmentId\?: string,\s*page\?: number,\s*options\?: \{\s*projectId\?: string \| null;?\s*citation\?: Omit<CitationFocus, 'sequence'>;?\s*annotation\?: Omit<AnnotationFocus, 'sequence'>;?\s*selection\?: SelectionReveal\s*\}\s*\) => Promise<boolean>/
+    detail,
+    /openLiteratureAttachment\(item\.id, readingAttachment\.id, undefined, \{\s*openReading: true/
   )
+  assert.match(store, /options\?\.openReading \? \{ openReading: true \}/)
   assert.match(
     store,
     /detail\.attachments\.find\(\(candidate\) => candidate\.id === attachmentId\)/

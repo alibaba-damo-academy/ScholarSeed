@@ -13,9 +13,9 @@ This gate constrains new fixed spacing, fonts, corner radii, shadows, dimensions
 
 - **current**: the gate compares the worktree and index against a fixed audit starting point using AST identity.
 - **current**: z-index rejects bare numeric classes, CSS declarations, and style objects; named tokens in `design/zindex.css` are the only source of numeric values.
-- **current**: the gate resolves every `--vds-z-*` name referenced by changed files and rejects undefined tokens, preventing typos from silently falling back to `auto` at runtime.
+- **current**: the gate resolves every `--z-*` name referenced by changed files and rejects undefined tokens, preventing typos from silently falling back to `auto` at runtime.
 - **current**: `components/ui` has a separate zero-allowance check: any non-token layer fails immediately. Existing product code remains governed by the ratchet against the fixed audit starting point.
-- **required**: new page visual values must use `--vds-*` or component props. Structural `0/full/auto` values remain allowed, except that z-index zero must still use a token; runtime geometry also remains allowed. Checks cover className, style objects, named classes, local constants, conditional and template expressions, and shorthand properties.
+- **required**: new page visual values must use `--*` or component props. Structural `0/full/auto` values remain allowed, except that z-index zero must still use a token; runtime geometry also remains allowed. Checks cover className, style objects, named classes, local constants, conditional and template expressions, and shorthand properties.
 - **gap**: static scanning cannot fully establish dynamic classes, cross-module aliases, function-computed styles, or the runtime cascade.
 - **advisory**: record the source and real screenshot evidence for each exception in the review.
 
@@ -27,7 +27,7 @@ The gate belongs to Desktop standards. Design defines tokens, UI components cons
 <a id="examples-and-counterexamples"></a>
 ## Examples and anti-patterns
 
-`gap-[var(--vds-layout-section-gap)]`, `rounded-[var(--vds-radius-4)]`, and `z-[var(--vds-z-dialog)]` are positive examples. `gap-4`, `z-[97]`, and `style={{ zIndex: 450 }}` are counterexamples for new code.
+`gap-[var(--layout-section-gap)]`, `rounded-[var(--radius-4)]`, and `z-[var(--z-dialog)]` are positive examples. `gap-4`, `z-[97]`, and `style={{ zIndex: 450 }}` are counterexamples for new code.
 
 ## Enforced by
 

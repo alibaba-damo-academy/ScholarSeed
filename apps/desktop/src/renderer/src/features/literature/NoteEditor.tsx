@@ -192,7 +192,7 @@ export function NoteEditor({
   const saveStatus =
     !error && !(status === 'saved' && !draft.text.trim() && !draft.title.trim()) ? (
       <span
-        className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]"
+        className="text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]"
         role="status"
       >
         {status === 'saving'
@@ -216,13 +216,13 @@ export function NoteEditor({
   )
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-[var(--vds-space-2)]">
-      <div className="flex flex-wrap items-center justify-between gap-[var(--vds-space-2)]">
+    <div className="flex min-h-0 flex-1 flex-col gap-[var(--space-2)]">
+      <div className="flex flex-wrap items-center justify-between gap-[var(--space-2)]">
         {navigation}
         {stackedHeader ? (
           saveStatus
         ) : (
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-[var(--vds-space-2)]">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-[var(--space-2)]">
             {saveStatus}
             {modeTabs}
           </div>
@@ -230,7 +230,7 @@ export function NoteEditor({
       </div>
       {stackedHeader ? <div className="self-start">{modeTabs}</div> : null}
       {onExport || actions ? (
-        <div className="flex min-w-0 flex-wrap items-center justify-end gap-[var(--vds-space-2)]">
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-[var(--space-2)]">
           {onExport ? (
             <Button icon={<Download size={14} />} size="sm" variant="ghost" onClick={onExport}>
               {t('notes.export')}
@@ -256,7 +256,7 @@ export function NoteEditor({
         aria-label={t('notes.title')}
         className={
           mode === 'preview'
-            ? '!h-auto !rounded-none !border-0 !bg-transparent !px-0 !py-[var(--vds-space-2)] !text-[length:var(--vds-font-display-lv2)] !font-[var(--vds-fw-semibold)] !leading-[var(--vds-lh-display-lv2)] ![font-family:var(--vds-font-serif)]'
+            ? '!h-auto !rounded-none !border-0 !bg-transparent !px-0 !py-[var(--space-2)] !text-[length:var(--font-display-lv2)] !font-[var(--fw-medium)] !leading-[var(--lh-display-lv2)] ![font-family:var(--font-serif)]'
             : undefined
         }
         placeholder={titlePlaceholder}
@@ -265,7 +265,7 @@ export function NoteEditor({
         onChange={(event) => onTitleChange(event.target.value)}
       />
       {mode === 'edit' ? (
-        <div className="flex flex-wrap items-center justify-between gap-y-[var(--vds-space-1)]">
+        <div className="flex flex-wrap items-center justify-between gap-y-[var(--space-1)]">
           {blockTools.map((tool) => (
             <IconButton
               key={tool.label}
@@ -279,7 +279,7 @@ export function NoteEditor({
           ))}
           <span
             aria-hidden="true"
-            className="mx-[var(--vds-space-1)] h-[var(--vds-library-note-toolbar-divider-height)] w-[var(--vds-library-note-toolbar-divider-width)] bg-[var(--vds-border-default)]"
+            className="mx-[var(--space-1)] h-[var(--library-note-toolbar-divider-height)] w-[var(--library-note-toolbar-divider-width)] bg-[var(--divider-default)]"
           />
           {inlineTools.map((tool) => (
             <IconButton
@@ -310,7 +310,7 @@ export function NoteEditor({
         <Textarea
           aria-label={t('notes.bodyPlaceholder')}
           ref={textareaRef}
-          className="min-h-[var(--vds-library-note-editor-min-height)] flex-1 resize-none"
+          className="min-h-[var(--library-note-editor-min-height)] flex-1 resize-none"
           placeholder={t('notes.bodyPlaceholder')}
           value={draft.text}
           disabled={disabled}
@@ -318,17 +318,17 @@ export function NoteEditor({
         />
       ) : (
         <ScrollArea
-          className="min-h-[var(--vds-library-note-editor-min-height)] flex-1"
-          viewportClassName="h-full py-[var(--vds-space-2)]"
+          className="min-h-[var(--library-note-editor-min-height)] flex-1"
+          viewportClassName="h-full py-[var(--space-2)]"
         >
           {draft.text.trim() ? (
             <Markdown
-              className="text-[length:var(--vds-font-body-lv2)]"
+              className="text-[length:var(--font-body-lv2)]"
               text={sources?.previewText ?? draft.text}
               renderSourceLink={sources?.renderLink}
             />
           ) : (
-            <p className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+            <p className="text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]">
               {t('notes.bodyPlaceholder')}
             </p>
           )}

@@ -10,7 +10,7 @@ from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import PurePath
-from typing import Any, Sequence
+from typing import Any, Literal, Sequence
 from uuid import uuid4
 
 from fastapi import FastAPI, Header, HTTPException, Query, Request
@@ -18,7 +18,9 @@ from starlette.datastructures import UploadFile
 from starlette.responses import JSONResponse
 
 from service.content.domain.model import ContentError
+from service.identity.utils import request_owner_id
 from service.literature.api.papermeta import resolve_timeout_seconds
+from service.literature.api.versions import register_version_routes
 from service.literature.domain.cards import CARD_MAX_BYTES
 from service.literature.domain.model import (
     IMPORT_COLLECTION_UNAVAILABLE,
@@ -56,7 +58,11 @@ from service.literature.schema import (
     PublicationType,
     new_item_id,
 )
-from service.literature.service.arxiv import ARXIV_INVALID, ArxivDownloadError
+from service.literature.service.arxiv import (
+    ARXIV_INVALID,
+    ArxivDownloadError,
+    arxiv_attachment_identifier,
+)
 from service.literature.service.attachment import (
     ARXIV_ALREADY_ATTACHED,
     ATTACHMENT_INVALID,
@@ -104,7 +110,9 @@ from service.literature.service.zotero import (
     preview_zotero,
 )
 from service.paths import SERVICE_LITERATURE_FILES_DIR
+from service.platform.activity import Activities
 from service.platform.citations import PDF_INDEX_STATE
+from service.platform.inference import OneShotModelProvider
 from service.platform.limits import UPLOAD_CHUNK_BYTES
 from service.platform.records import RecordOwner, RecordTarget
 
@@ -479,11 +487,15 @@ def tag_facets_payload(
     return {"tags": [_tag_facet(entry) for entry in entries]}
 
 
-def project_names(content: Any) -> dict[str, str]:
+def project_names(content: Any, *, listed_only: bool = False) -> dict[str, str]:
     if content is None:
         return {}
+    projects = content.projects()
+    internal = content.builtin_project_roles() if listed_only else {}
     return {
-        project.id: project.name for project in content.projects() if project.archived_at is None
+        project.id: project.name
+        for project in projects
+        if project.archived_at is None and project.id not in internal
     }
 
 
@@ -495,7 +507,7 @@ def projects_payload(
 ) -> dict[str, Any]:
     if content is None:
         raise HTTPException(status_code=503, detail="content_unavailable")
-    names = project_names(content)
+    names = project_names(content, listed_only=True)
     navigation = repository.project_navigation(tuple(names))
     current = current_project
     if current is None:
@@ -542,7 +554,10 @@ def _availability(attachment: dict[str, Any]) -> str:
     makes the item still look like it has readable full text, so the check is
     done here once per projected attachment instead of at open time only.
     """
-    return AVAILABLE if is_available_attachment(str(attachment["path"])) else MISSING
+    path = str(attachment["path"])
+    if not path and attachment["role"] == AttachmentRole.VERSION.value:
+        return MISSING
+    return AVAILABLE if is_available_attachment(path) else MISSING
 
 
 def _pdf_indexes(request: Request):
@@ -562,6 +577,9 @@ def _attachment_payload(
         "kind": attachment["kind"],
         "availability": _availability(attachment),
         "role": attachment["role"],
+        "version_identifier": arxiv_attachment_identifier(
+            literature_id, attachment["id"], attachment["name"]
+        ),
         "media_type": attachment["media_type"],
         "size": attachment_size(str(attachment["path"])),
         "created_at": _iso(attachment["created_at"]),
@@ -669,6 +687,9 @@ def _summaries(
     ]
     saved = reading_attachments(repository.database, identifiers)
     for summary in summaries:
+        for attachment in summary["attachments"]:
+            if attachment["role"] != AttachmentRole.SUPPLEMENTARY.value:
+                attachment["has_reading"] = attachment["id"] in saved
         summary["has_reading"] = (summary.get("primary_attachment") or {}).get("id") in saved
     return summaries
 
@@ -862,7 +883,11 @@ def _export_payload(
 
 
 def register_global_routes(
-    app: FastAPI, *, catalogue_repository: LiteratureRepository | None = None
+    app: FastAPI,
+    *,
+    catalogue_repository: LiteratureRepository | None = None,
+    preview_model: OneShotModelProvider | None = None,
+    preview_activities: Activities | None = None,
 ) -> None:
     """Register the catalogue API consumed by the refactored Desktop feature."""
 
@@ -878,6 +903,8 @@ def register_global_routes(
             ),
             content={"detail": error.code},
         )
+
+    register_version_routes(app, API_PREFIX, model=preview_model, activities=preview_activities)
 
     tasks: dict[str, dict[str, Any]] = {}
     #: Zotero 导入意图 → 还在跑的任务 id。路由是同步的、跑在线程池里, 两个并发
@@ -922,6 +949,7 @@ def register_global_routes(
         without_collection: bool = False,
         without_project: bool = False,
         recent: bool = False,
+        attachment: Literal["any", "with_pdf", "without_pdf"] = "any",
         sort: str = "created_at",
         order: str = "desc",
         page: int = DEFAULT_PAGE,
@@ -933,6 +961,7 @@ def register_global_routes(
         current = max(page, DEFAULT_PAGE)
         collection_ids = tuple(collection_id)
         tag_ids = tuple(tag_id)
+        has_pdf = None if attachment == "any" else attachment == "with_pdf"
         items = repository.list(
             q=q.strip(),
             project_id=project_id,
@@ -941,6 +970,7 @@ def register_global_routes(
             without_collection=without_collection,
             without_project=without_project,
             recent_only=recent,
+            has_pdf=has_pdf,
             sort=sort,
             order=order,
             limit=size,
@@ -959,6 +989,7 @@ def register_global_routes(
                 without_collection=without_collection,
                 without_project=without_project,
                 recent_only=recent,
+                has_pdf=has_pdf,
             ),
             "next_cursor": str(current + 1) if len(items) == size else None,
         }
@@ -1051,6 +1082,7 @@ def register_global_routes(
             ):
                 raise HTTPException(status_code=400, detail={"code": LIBRARY_INVALID})
         repository = catalogue_repository or LiteratureRepository()
+        previous = repository.get(item_id)
         try:
             if project_ids is not None:
                 valid_projects = set(_project_names(request))
@@ -1071,6 +1103,21 @@ def register_global_routes(
             raise HTTPException(status_code=400, detail={"code": error.code}) from error
         if item is None:
             raise HTTPException(status_code=404, detail={"code": LITERATURE_NOT_FOUND})
+        if sink := getattr(request.app.state, "perception", None):
+            before = {key: getattr(previous, key, None) for key in ("title", "tags")}
+            after = {key: getattr(item, key, None) for key in ("title", "tags")}
+            sink.capture(
+                owner=request_owner_id(request),
+                kind="literature",
+                object_id=item_id,
+                project_id=project_id,
+                action="edit",
+                event_id=uuid4().hex,
+                source="metadata",
+                before=before,
+                after=after,
+                actor="user",
+            )
         return _detail(item, repository, _project_names(request), project_id)
 
     @app.post(f"{API_PREFIX}/literatures/{{item_id}}/attachments/arxiv")
@@ -1080,12 +1127,17 @@ def register_global_routes(
 
     @app.post(f"{API_PREFIX}/literatures/{{item_id}}/attachments", status_code=201)
     async def upload_attachment(
-        item_id: str, request: Request, primary: bool = Query(default=False)
+        item_id: str,
+        request: Request,
+        primary: bool = Query(default=False),
+        version: bool = Query(default=False),
     ) -> dict[str, Any]:
         repository = LiteratureRepository()
         item = repository.get(item_id)
         if item is None:
             raise HTTPException(status_code=404, detail={"code": LITERATURE_NOT_FOUND})
+        if primary and version:
+            raise _pdf_error(400, PDF_INVALID)
         form = await request.form()
         upload = form.get(PDF_FIELD)
         if not isinstance(upload, UploadFile) or not upload.filename:
@@ -1100,7 +1152,7 @@ def register_global_routes(
                 )
             except AttachmentFormatError as error:
                 raise _attachment_error(422, error.code) from error
-            if primary and attachment_format.media_type != PDF_MEDIA_TYPE:
+            if (primary or version) and attachment_format.media_type != PDF_MEDIA_TYPE:
                 raise _pdf_error(400, PDF_INVALID)
         finally:
             await upload.close()
@@ -1136,7 +1188,7 @@ def register_global_routes(
                     path,
                     attachment_format.kind,
                     revision=published.revision,
-                    role=AttachmentRole.SUPPLEMENTARY,
+                    role=AttachmentRole.VERSION if version else AttachmentRole.SUPPLEMENTARY,
                     media_type=attachment_format.media_type,
                 )
             )
@@ -1270,7 +1322,10 @@ def register_global_routes(
         return {"items": [_note_payload(note) for note in notes]}
 
     @app.post(f"{API_PREFIX}/literatures/{{item_id}}/notes", status_code=201)
-    def add_note(item_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+    def add_note(
+        item_id: str, payload: dict[str, Any], request: Request, project_id: str = ""
+    ) -> dict[str, Any]:
+        project_id = _project_scope(request, project_id)
         repository = LiteratureRepository()
         try:
             note = repository.create_note(
@@ -1280,10 +1335,33 @@ def register_global_routes(
             )
         except LiteratureError as error:
             raise _note_error(error) from error
+        if sink := getattr(request.app.state, "perception", None):
+            sink.capture(
+                owner=request_owner_id(request),
+                kind="literature",
+                object_id=item_id,
+                project_id=project_id,
+                action="edit",
+                event_id=uuid4().hex,
+                source=f"note:{note.id}",
+                before={},
+                after=_note_payload(note),
+                actor="user",
+            )
         return _note_payload(note)
 
     @app.patch(f"{API_PREFIX}/literatures/{{item_id}}/notes/{{note_id}}")
-    def update_note(item_id: str, note_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+    def update_note(
+        item_id: str,
+        note_id: str,
+        payload: dict[str, Any],
+        request: Request,
+        project_id: str = "",
+    ) -> dict[str, Any]:
+        project_id = _project_scope(request, project_id)
+        previous = next(
+            (n for n in LiteratureRepository().notes(item_id) or [] if n.id == note_id), None
+        )
         expected_version = payload.get("version")
         if (
             not isinstance(expected_version, int)
@@ -1301,12 +1379,44 @@ def register_global_routes(
             )
         except LiteratureError as error:
             raise _note_error(error) from error
+        if sink := getattr(request.app.state, "perception", None):
+            sink.capture(
+                owner=request_owner_id(request),
+                kind="literature",
+                object_id=item_id,
+                project_id=project_id,
+                action="edit",
+                event_id=uuid4().hex,
+                source=f"note:{note.id}",
+                before=_note_payload(previous) if previous else {},
+                after=_note_payload(note),
+                actor="user",
+            )
         return _note_payload(note)
 
     @app.delete(f"{API_PREFIX}/literatures/{{item_id}}/notes/{{note_id}}")
-    def delete_note(item_id: str, note_id: str) -> dict[str, Any]:
+    def delete_note(
+        item_id: str, note_id: str, request: Request, project_id: str = ""
+    ) -> dict[str, Any]:
+        project_id = _project_scope(request, project_id)
+        previous = next(
+            (n for n in LiteratureRepository().notes(item_id) or [] if n.id == note_id), None
+        )
         if not LiteratureRepository().delete_note(item_id, note_id):
             raise HTTPException(status_code=404, detail={"code": NOTE_NOT_FOUND})
+        if sink := getattr(request.app.state, "perception", None):
+            sink.capture(
+                owner=request_owner_id(request),
+                kind="literature",
+                object_id=item_id,
+                project_id=project_id,
+                action="edit",
+                event_id=uuid4().hex,
+                source=f"note:{note_id}",
+                before=_note_payload(previous) if previous else {},
+                after={"deleted": True},
+                actor="user",
+            )
         return {"deleted": note_id}
 
     @app.delete(f"{API_PREFIX}/literatures/{{item_id}}/attachments/{{attachment_id}}")
@@ -1314,6 +1424,8 @@ def register_global_routes(
         deleted = purge_attachment(item_id, attachment_id, _pdf_indexes(request))
         if deleted is None:
             raise HTTPException(status_code=404, detail={"code": LITERATURE_NOT_FOUND})
+        if sink := getattr(request.app.state, "perception", None):
+            sink.withdraw_attachment(request_owner_id(request), item_id, attachment_id)
         return {"deleted": deleted}
 
     @app.post(f"{API_PREFIX}/imports", status_code=202)

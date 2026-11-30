@@ -58,7 +58,7 @@ export function SelectionReference({
         <Button
           variant="outline"
           size="content"
-          className="inline-flex max-w-full items-center gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)]"
+          className="inline-flex max-w-full items-center gap-[var(--space-2)] text-[length:var(--font-body-lv1)]"
           onMouseEnter={() => {
             if (!open) {
               setHovered(true)
@@ -71,13 +71,10 @@ export function SelectionReference({
           }}
         >
           <Icon name="quote" size={12} />
-          <span
-            title={label}
-            className="max-w-[var(--vds-conversation-reference-label-width)] truncate"
-          >
+          <span className="max-w-[var(--conversation-reference-label-width)] truncate">
             {label}
           </span>
-          <span className="shrink-0 text-[var(--vds-text-tertiary)]">
+          <span className="shrink-0 text-[var(--text-tertiary)]">
             {t('quote.fragments', { count: items.length })}
           </span>
         </Button>
@@ -86,10 +83,10 @@ export function SelectionReference({
         data-testid="sent-selection-reference"
         autoFocus={!hovered}
         align="end"
-        className="w-[var(--vds-conversation-reference-width)] max-w-[var(--vds-popover-available-width)] gap-[var(--vds-space-2)]"
+        className="w-[var(--conversation-reference-width)] max-w-[var(--popover-available-width)] gap-[var(--space-2)]"
       >
-        <div className="flex min-w-0 items-center justify-between gap-[var(--vds-space-2)]">
-          <span className="min-w-0 break-words font-[var(--vds-fw-medium)]">{label}</span>
+        <div className="flex min-w-0 items-center justify-between gap-[var(--space-2)]">
+          <span className="min-w-0 break-words font-[var(--fw-medium)]">{label}</span>
           <IconButton
             size="sm"
             variant="ghostIcon"
@@ -99,15 +96,15 @@ export function SelectionReference({
           />
         </div>
         <ScrollArea
-          className="max-h-[var(--vds-conversation-reference-height)]"
-          viewportClassName="max-h-[var(--vds-conversation-reference-height)]"
+          className="max-h-[var(--conversation-reference-height)]"
+          viewportClassName="max-h-[var(--conversation-reference-height)]"
         >
-          <div className="grid gap-[var(--vds-space-3)]">
+          <div className="grid gap-[var(--space-3)]">
             {items.map((item, index) => (
               <div
                 key={item.id}
                 data-testid={`selection-reference-${item.id}`}
-                className="grid min-w-0 gap-[var(--vds-space-2)] border-t border-[var(--vds-border-default)] pt-[var(--vds-space-2)]"
+                className="grid min-w-0 gap-[var(--space-2)] border-t border-[var(--divider-menu)] pt-[var(--space-2)]"
               >
                 <Button
                   variant="link"
@@ -124,11 +121,11 @@ export function SelectionReference({
                     <AlertDescription>{t('contextErrors.sourceUnavailable')}</AlertDescription>
                   </Alert>
                 )}
-                <blockquote className="m-0 whitespace-pre-wrap break-words text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] [overflow-wrap:anywhere]">
+                <blockquote className="m-0 whitespace-pre-wrap break-words text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] [overflow-wrap:anywhere]">
                   {item.text || t('quote.noText')}
                 </blockquote>
                 {!item.complete && (
-                  <span className="text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-tertiary)]">
+                  <span className="text-[length:var(--font-body-lv2)] text-[var(--text-tertiary)]">
                     {t('quote.previewOnly')}
                   </span>
                 )}
@@ -188,8 +185,8 @@ export function ConversationReference({
           disabled={!canPreview && !onNavigate}
           className={
             onNavigate
-              ? 'inline-flex max-w-full items-center gap-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-brand-text-primary)]'
-              : 'inline-flex min-h-[var(--vds-control-height-md)] max-w-full items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)] px-[var(--vds-space-2)] py-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]'
+              ? 'inline-flex max-w-full items-center gap-[var(--space-1)] text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] text-[var(--brand-text-primary)]'
+              : 'inline-flex min-h-[var(--control-height-md)] max-w-full items-center gap-[var(--space-2)] rounded-[var(--radius-4)] border border-[var(--divider-default)] bg-[var(--surface-muted)] px-[var(--space-2)] py-[var(--space-1)] text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]'
           }
           onClick={
             onNavigate
@@ -214,53 +211,50 @@ export function ConversationReference({
           ) : (
             <Icon name="quote" size={12} />
           )}
-          <span
-            className="max-w-[var(--vds-conversation-reference-label-width)] overflow-hidden text-ellipsis whitespace-nowrap"
-            title={label}
-          >
+          <span className="max-w-[var(--conversation-reference-label-width)] overflow-hidden text-ellipsis whitespace-nowrap">
             {label}
           </span>
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        className="!w-[var(--vds-conversation-reference-width)] !max-w-[var(--vds-conversation-reference-width)] overflow-hidden !rounded-[var(--vds-radius-6)] !border-[var(--vds-border-default)] !bg-[var(--vds-surface-raised)] p-0 shadow-[var(--vds-shadow-lg)]"
+        className="!w-[var(--conversation-reference-width)] !max-w-[var(--conversation-reference-width)] overflow-hidden !rounded-[var(--radius-6)] !border-[var(--border-default)] !bg-[var(--surface-raised)] p-0 shadow-[var(--shadow-3-center)]"
         data-testid="session-reference-preview"
       >
-        <div className="border-b border-[var(--vds-divider-default)] px-[var(--vds-space-4)] py-[var(--vds-space-3)]">
-          <div className="whitespace-normal [overflow-wrap:anywhere] font-[var(--vds-fw-medium)] leading-[var(--vds-conversation-reference-title-leading)] text-[var(--vds-text-primary)]">
+        <div className="border-b border-[var(--divider-menu)] px-[var(--space-4)] py-[var(--space-3)]">
+          <div className="whitespace-normal [overflow-wrap:anywhere] font-[var(--fw-medium)] leading-[var(--conversation-reference-title-leading)] text-[var(--text-primary)]">
             {title}
           </div>
-          <div className="mt-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-tertiary)]">
+          <div className="mt-[var(--space-1)] text-[length:var(--font-body-lv1)] leading-[var(--lh-caption)] text-[var(--text-tertiary)]">
             {t('sessionReference.referencePreview')}
           </div>
         </div>
         {changed ? (
-          <div className="border-b border-[var(--vds-divider-default)] bg-[var(--vds-warning-light-bg-default)] px-[var(--vds-space-4)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-caption)] text-[var(--vds-warning-text-primary)]">
+          <div className="border-b border-[var(--divider-default)] bg-[var(--warning-light-bg-default)] px-[var(--space-4)] py-[var(--space-2)] text-[length:var(--font-body-lv1)] leading-[var(--lh-caption)] text-[var(--warning-text-primary)]">
             {t('sessionReference.referenceUpdated')}
           </div>
         ) : null}
         <ScrollArea
-          className="max-h-[var(--vds-conversation-reference-height)]"
-          viewportClassName="max-h-[var(--vds-conversation-reference-height)]"
+          className="max-h-[var(--conversation-reference-height)]"
+          viewportClassName="max-h-[var(--conversation-reference-height)]"
         >
-          <div className="grid gap-[var(--vds-space-3)] px-[var(--vds-space-4)] py-[var(--vds-space-3)]">
+          <div className="grid gap-[var(--space-3)] px-[var(--space-4)] py-[var(--space-3)]">
             {messages.map((message, index) => (
               <div
                 key={`${message.message_id}:${index}`}
-                className="grid gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] pb-[var(--vds-space-3)] last:border-0 last:pb-0"
+                className="grid gap-[var(--space-2)] border-b border-[var(--divider-menu)] pb-[var(--space-3)] last:border-0 last:pb-0"
               >
-                <div className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-caption)] font-[var(--vds-fw-medium)] text-[var(--vds-text-tertiary)]">
+                <div className="text-[length:var(--font-body-lv1)] leading-[var(--lh-caption)] font-[var(--fw-medium)] text-[var(--text-tertiary)]">
                   {message.role === 'user'
                     ? t('sessionReference.user')
                     : t('sessionReference.assistant')}
                 </div>
-                <div className="whitespace-pre-wrap [overflow-wrap:anywhere] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                <div className="whitespace-pre-wrap [overflow-wrap:anywhere] text-[length:var(--font-body-lv2)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
                   {message.text}
                 </div>
               </div>
             ))}
             {loading ? (
-              <div className="flex justify-center py-[var(--vds-space-3)]">
+              <div className="flex justify-center py-[var(--space-3)]">
                 <Spinner
                   imageSrc={aiThinking}
                   aria-label={t('sessionReference.referenceLoading')}
@@ -269,19 +263,19 @@ export function ConversationReference({
               </div>
             ) : null}
             {error ? (
-              <div className="py-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-conversation-reference-feedback-leading)] text-[var(--vds-error-text-primary)]">
+              <div className="py-[var(--space-3)] text-[length:var(--font-body-lv2)] leading-[var(--conversation-reference-feedback-leading)] text-[var(--error-text-primary)]">
                 {error}
               </div>
             ) : null}
             {!loading && !error && loaded && messages.length === 0 ? (
-              <div className="py-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-conversation-reference-feedback-leading)] text-[var(--vds-text-tertiary)]">
+              <div className="py-[var(--space-3)] text-[length:var(--font-body-lv2)] leading-[var(--conversation-reference-feedback-leading)] text-[var(--text-tertiary)]">
                 {t('sessionReference.referenceEmpty')}
               </div>
             ) : null}
           </div>
         </ScrollArea>
         {onMore ? (
-          <div className="border-t border-[var(--vds-divider-default)] p-[var(--vds-space-2)] text-center">
+          <div className="border-t border-[var(--divider-menu)] p-[var(--space-2)] text-center">
             <Button size="sm" variant="ghost" disabled={loading} onClick={onMore}>
               {t('sessionReference.referenceMore')}
             </Button>

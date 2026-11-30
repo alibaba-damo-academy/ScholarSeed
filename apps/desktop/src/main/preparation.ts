@@ -2,7 +2,10 @@ import type { LatestVersionMeta } from '../updates.ts'
 import { isNewerRelease } from './version.ts'
 import { samePreviewArtifact } from './preview.ts'
 
-function advancesArtifact(current: LatestVersionMeta, candidate: LatestVersionMeta): boolean {
+export function advancesArtifact(
+  current: LatestVersionMeta,
+  candidate: LatestVersionMeta
+): boolean {
   if (
     current.id === candidate.id &&
     current.version === candidate.version &&
@@ -129,9 +132,11 @@ export interface PreparationAttempt {
   signal: AbortSignal
   isCurrent: () => boolean
   origin: PreparationOrigin
+  verifySource?: boolean
 }
 
-type PreparationOutcome = boolean | 'archive-limit'
+type PreparationFailure = 'retryable-download' | 'invalid-package'
+type PreparationOutcome = boolean | 'archive-limit' | PreparationFailure
 
 export interface PreparationCheckpoint {
   generation: number
@@ -161,12 +166,15 @@ export class UpdatePreparation {
   private paused = false
   private loaded = false
   private attemptedGeneration = -1
+  private failure?: { generation: number; outcome: PreparationFailure }
   private invalidatedGeneration = -1
   private observed: LatestVersionMeta | null = null
   private admission: PreparationAdmission = initialAdmission()
   private terminal: PreparationCheckpoint | null = null
   private pendingObservation: { pending: PreparationAdmission['pending'] } | null = null
   private origin: PreparationOrigin = 'manual'
+  private sourceVerificationGeneration = -1
+  private sourceCheckpointRetry?: { candidate: LatestVersionMeta; at: number; failures: number }
 
   constructor(
     private readonly prepare: (attempt: PreparationAttempt) => Promise<PreparationOutcome>,
@@ -275,8 +283,61 @@ export class UpdatePreparation {
       ? this.admission.archiveLimitArtifact === archiveLimitKey(candidate)
       : this.admission.archiveLimitCandidate === candidate.id
   }
+  private failedWith(candidate: LatestVersionMeta, outcome: PreparationFailure): boolean {
+    return (
+      !this.stopped &&
+      !this.committed &&
+      !this.completed &&
+      this.failure?.generation === this.generation &&
+      this.failure.outcome === outcome &&
+      this.invalidatedGeneration !== this.generation &&
+      !!this.desired &&
+      samePreviewArtifact(this.desired, candidate)
+    )
+  }
+  isRetryableDownload(candidate: LatestVersionMeta): boolean {
+    return this.failedWith(candidate, 'retryable-download')
+  }
+  isInvalidPackage(candidate: LatestVersionMeta): boolean {
+    return this.failedWith(candidate, 'invalid-package')
+  }
   get nextBackgroundAt(): number {
     return this.decision(true).at ?? 0
+  }
+
+  /** Remove an ineligible queued or attempted successor while keeping the native owner. */
+  discardSuccessor(candidate: LatestVersionMeta, retained: LatestVersionMeta): boolean {
+    const desired =
+      this.desired && samePreviewArtifact(this.desired, candidate) ? null : this.desired
+    const observed =
+      this.observed && samePreviewArtifact(this.observed, candidate) ? null : this.observed
+    if (
+      (this.desired === desired && this.observed === observed) ||
+      this.worker ||
+      this.committed ||
+      this.stopped ||
+      samePreviewArtifact(candidate, retained) ||
+      !this.flushTerminal()
+    )
+      return false
+    const completed = desired ? this.completed : null
+    const pending = this.pendingObservation
+      ? this.pendingObservation.pending
+      : this.admission.pending
+    const inFlight = this.admission.inFlight
+    if (
+      !this.checkpoint(desired ?? retained, this.generation, completed, {
+        ...this.admission,
+        pending: pending && samePreviewArtifact(pending.candidate, candidate) ? null : pending,
+        inFlight: !desired && this.desired?.id === inFlight?.candidateId ? null : inFlight,
+      })
+    )
+      return false
+    this.desired = desired
+    this.completed = completed
+    this.observed = observed
+    this.pendingObservation = null
+    return true
   }
 
   observe(candidate: LatestVersionMeta): void {
@@ -318,27 +379,34 @@ export class UpdatePreparation {
     return true
   }
 
-  decision(enabled: boolean): PreparationDecision {
+  decision(enabled: boolean, candidate = this.observed): PreparationDecision {
     if (!enabled) return { reason: PREPARATION_REASONS.disabled }
+    const now = this.now()
+    const retry = this.sourceCheckpointRetry
+    const delayedCheckpoint =
+      candidate && retry && retry.at > now && samePreviewArtifact(retry.candidate, candidate)
+        ? { reason: PREPARATION_REASONS.persistence, at: retry.at }
+        : undefined
     if (!this.load() || !this.flushTerminal() || !this.flushObservation())
-      return { reason: PREPARATION_REASONS.persistence }
+      return delayedCheckpoint ?? { reason: PREPARATION_REASONS.persistence }
     if (this.stopped) return { reason: PREPARATION_REASONS.stopped }
     if (this.committed) return { reason: PREPARATION_REASONS.committed }
     if (this.worker) return { reason: PREPARATION_REASONS.running }
-    if (!this.observed) return { reason: PREPARATION_REASONS.absent }
-    if (this.isArchiveLimited(this.observed)) return { reason: PREPARATION_REASONS.archiveLimit }
+    if (!candidate) return { reason: PREPARATION_REASONS.absent }
+    if (this.isArchiveLimited(candidate)) return { reason: PREPARATION_REASONS.archiveLimit }
     if (
-      this.completed === this.observed.id &&
+      this.completed === candidate.id &&
       this.desired &&
-      samePreviewArtifact(this.desired, this.observed)
+      samePreviewArtifact(this.desired, candidate)
     )
       return { reason: PREPARATION_REASONS.ready }
-    let decision: PreparationDecision = { reason: PREPARATION_REASONS.eligible, at: this.now() }
+    let decision: PreparationDecision = { reason: PREPARATION_REASONS.eligible, at: now }
     if (this.policy) {
       const gates: PreparationDecision[] = [
         { reason: PREPARATION_REASONS.retry, at: this.admission.retry.at },
         { reason: PREPARATION_REASONS.recovery, at: this.admission.recovery.at },
       ]
+      if (delayedCheckpoint) gates.push(delayedCheckpoint)
       if (this.completed) {
         if (this.admission.pending)
           gates.push({
@@ -370,6 +438,46 @@ export class UpdatePreparation {
     return this.offer(candidate, 'background')
   }
 
+  /** Resume only the bound native source, even when a newer offer is waiting. */
+  resumeSource(candidate: LatestVersionMeta, origin: PreparationOrigin): boolean {
+    if (this.stopped || this.committed) return false
+    if (this.worker)
+      return (
+        origin === 'manual' &&
+        !this.paused &&
+        this.invalidatedGeneration !== this.generation &&
+        this.sourceVerificationGeneration === this.generation &&
+        !!this.desired &&
+        samePreviewArtifact(this.desired, candidate)
+      )
+    if (
+      origin === 'background' &&
+      this.decision(true, candidate).reason !== PREPARATION_REASONS.eligible
+    )
+      return false
+    const generation = this.generation + 1
+    if (!this.begin(candidate, generation, true)) {
+      if (origin === 'background' && this.policy) {
+        // A failed write did not start a preparation attempt or consume its retry budget.
+        const prior = this.sourceCheckpointRetry
+        const failures =
+          prior && samePreviewArtifact(prior.candidate, candidate) ? prior.failures + 1 : 1
+        this.sourceCheckpointRetry = { candidate, failures, at: this.now() + this.delay(failures) }
+        this.changed?.()
+      }
+      return false
+    }
+    this.sourceCheckpointRetry = undefined
+    this.paused = false
+    this.desired = candidate
+    this.completed = null
+    this.origin = origin
+    this.sourceVerificationGeneration = generation
+    this.generation = generation
+    this.start()
+    return this.running
+  }
+
   private delay(count: number, recovery = false): number {
     if (!this.policy) return 0
     const first = recovery ? this.policy.recoveryBaseMs : this.policy.retryBaseMs
@@ -383,14 +491,17 @@ export class UpdatePreparation {
     )
   }
 
-  private begin(candidate: LatestVersionMeta, generation: number): boolean {
+  private begin(candidate: LatestVersionMeta, generation: number, verifySource = false): boolean {
     if (!this.load() || !this.flushTerminal() || !this.flushObservation()) return false
     if (this.isArchiveLimited(candidate)) return false
     const admission = this.policy
       ? {
           ...this.admission,
           pending:
-            this.admission.pending?.candidate.id === candidate.id ? null : this.admission.pending,
+            this.admission.pending?.candidate.id === candidate.id &&
+            (!verifySource || samePreviewArtifact(this.admission.pending.candidate, candidate))
+              ? null
+              : this.admission.pending,
           inFlight: { candidateId: candidate.id, generation, startedAt: this.now() },
         }
       : this.admission
@@ -403,6 +514,10 @@ export class UpdatePreparation {
     generation: number
   ): void {
     const ready = outcome === true
+    this.failure =
+      outcome === 'retryable-download' || outcome === 'invalid-package'
+        ? { generation, outcome }
+        : undefined
     if (!this.policy) {
       if (ready && this.checkpoint(candidate, generation, candidate.id))
         this.completed = candidate.id
@@ -547,14 +662,52 @@ export class UpdatePreparation {
     this.generation += 1
     this.controller?.abort()
     await this.settled()
+    this.clear(null)
+  }
+
+  /** An active worker may retire only its own receipt. Its successor still needs preparation. */
+  retirePrepared(keep: LatestVersionMeta | null, finishing?: AbortSignal): boolean {
+    const observed = this.observed
+    if (
+      (this.worker && (!finishing || finishing.aborted || finishing !== this.controller?.signal)) ||
+      this.committed ||
+      this.stopped ||
+      (keep && (!observed || !samePreviewArtifact(keep, observed)))
+    )
+      return false
+    // Keep the last identity for the checkpoint schema while clearing preparation state.
+    const retired = this.desired ?? observed
+    if (
+      !keep &&
+      retired &&
+      !this.checkpoint(retired, this.generation + 1, null, initialAdmission())
+    )
+      return false
+    this.generation += 1
+    this.clear(keep ? observed : null)
+    return true
+  }
+
+  private clear(retained: LatestVersionMeta | null): void {
+    // A revoked native owner can leave a separate pending offer. It keeps its retry
+    // budget and observation time, but never inherits the retired owner's completion.
+    const pending = this.pendingObservation?.pending ?? this.admission.pending
     this.desired = null
     this.observed = null
     this.completed = null
     this.terminal = null
     this.pendingObservation = null
-    this.admission = initialAdmission()
+    this.sourceCheckpointRetry = undefined
+    this.admission = retained
+      ? {
+          ...this.admission,
+          inFlight: null,
+          pending: pending && samePreviewArtifact(pending.candidate, retained) ? pending : null,
+        }
+      : initialAdmission()
     this.loaded = true
     this.paused = false
+    if (retained) this.observe(retained)
     this.changed?.()
   }
 
@@ -715,6 +868,7 @@ export class UpdatePreparation {
           signal: controller.signal,
           isCurrent,
           origin: this.origin,
+          verifySource: generation === this.sourceVerificationGeneration,
         })
       } finally {
         if (this.controller === controller) this.controller = null

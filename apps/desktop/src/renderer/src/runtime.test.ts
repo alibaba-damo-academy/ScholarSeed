@@ -2762,6 +2762,45 @@ test('provider retries are not presented as agent connection recovery', async ()
     formatRuntimeStatus(status.text, locale.getFixedT(null, 'conversation')),
     /连接中断/
   )
+  const recovered = {
+    ...providerRetry,
+    state: 'recovered' as const,
+    strategy: 'none' as const,
+    retryability: 'terminal' as const,
+    safe_error: 'codex_provider_recovered',
+  }
+  const active = { ...thread(), ...update, running: true, status: 'running' as const }
+  const recovery = applyRuntimeIncident({ threads: { [active.id]: active } }, active.id, {
+    data: recovered,
+    turn_id: 'turn-provider',
+    seq: 14,
+  })
+  const restored = recovery.threads[active.id]
+  const replayed = reportRuntimeIncident(restored, recovered, 'turn-provider', undefined, 14)
+  assert.equal(replayed.conversation?.length, 1)
+  const recoveredStatus = replayed.conversation?.[0]
+  assert.ok(recoveredStatus?.kind === 'status' && typeof recoveredStatus.text !== 'string')
+  assert.equal(recoveredStatus.incidentId, providerRetry.incident_id)
+  assert.equal(recoveredStatus.eventSeq, 14)
+  assert.equal(
+    formatRuntimeStatus(recoveredStatus.text, locale.getFixedT(null, 'conversation')),
+    '模型服务已恢复响应'
+  )
+  await locale.changeLanguage('en')
+  assert.equal(
+    formatRuntimeStatus(recoveredStatus.text, locale.getFixedT(null, 'conversation')),
+    'The model service is responding again'
+  )
+  const nextRetry = reportRuntimeIncident(
+    { ...restored, ...replayed },
+    { ...providerRetry, incident_id: 'provider-next-request' },
+    'turn-provider',
+    undefined,
+    15
+  )
+  assert.equal(nextRetry.conversation?.length, 2)
+  assert.equal(restored.running, true)
+  assert.equal(restored.status, 'running')
 })
 
 test('resume status retains retry action ownership and renders parameters after language changes', async () => {
@@ -2884,10 +2923,23 @@ test('session status renders the unavailable-model notice and reconnect action',
       LEGACY_USER_STOPPED_STATUS: 'stopped',
       cx: (...args: unknown[]) => args.filter(Boolean).join(' '),
       IconFont: () => null,
+      Alert: (props: {
+        layout: string
+        tone: string
+        description: React.ReactNode
+        action: React.ReactNode
+      }) =>
+        React.createElement(
+          'div',
+          { 'data-layout': props.layout, 'data-tone': props.tone },
+          props.description,
+          props.action
+        ),
       Button: (props: { children: React.ReactNode }) =>
         React.createElement('button', { 'data-testid': 'session-resume-retry' }, props.children),
     })
     const html = renderToStaticMarkup(element)
+    assert.match(html, /data-layout="stacked" data-tone="warning"/)
     assert.match(
       html,
       language === 'zh'

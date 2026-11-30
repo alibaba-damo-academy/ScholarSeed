@@ -50,7 +50,7 @@ function Probe(): React.JSX.Element {
   if (new URLSearchParams(location.search).has('generic'))
     return (
       <>
-        <div className="fixed inset-x-0 top-0 z-[var(--vds-app-shell-drag-region-z-index)] h-[var(--vds-app-shell-drag-region-height)]" />
+        <div className="fixed inset-x-0 top-0 z-[var(--app-shell-drag-region-z-index)] h-[var(--app-shell-drag-region-height)]" />
         <ImagePreview
           images={[
             {

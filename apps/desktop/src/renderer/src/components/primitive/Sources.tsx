@@ -24,7 +24,7 @@ const SOURCE_ICON_LIMIT = 3
 
 function SourceIcon({ kind }: { kind: AnswerSource['kind'] }): JSX.Element {
   const Icon = kind === 'file' ? FileText : Globe
-  return <Icon className="size-[var(--vds-icon-7)] shrink-0" aria-hidden />
+  return <Icon className="size-[var(--icon-7)] shrink-0" aria-hidden />
 }
 
 function SourceExcerpt({
@@ -38,7 +38,7 @@ function SourceExcerpt({
   const [expanded, setExpanded] = useState(false)
   const long = source.excerpt.length > EXCERPT_COLLAPSE_LENGTH
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-2)]">
+    <div className="grid min-w-0 gap-[var(--space-2)]">
       <Button
         variant="ghost"
         size="content"
@@ -48,14 +48,14 @@ function SourceExcerpt({
         <SourceIcon kind={source.kind} />
         <span className="break-words">{source.title}</span>
       </Button>
-      <p className="m-0 text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]">
+      <p className="m-0 text-[length:var(--font-caption)] text-[var(--text-tertiary)]">
         {source.location}
       </p>
-      <ScrollArea className="max-h-[var(--vds-assistant-citation-expanded-max-height)]">
+      <ScrollArea className="max-h-[var(--assistant-citation-expanded-max-height)]">
         <Button
           variant="ghost"
           size="content"
-          className="block w-full !whitespace-normal text-left text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)]"
+          className="block w-full !whitespace-normal text-left text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)]"
           onClick={() => onOpen(source)}
         >
           <span className={!expanded && long ? 'line-clamp-4' : 'whitespace-pre-wrap'}>
@@ -129,7 +129,7 @@ function SourceHover({
           <Button
             variant="ghost"
             size="xs"
-            className="inline-flex min-w-0 max-w-full gap-[var(--vds-space-1)]"
+            className="inline-flex min-w-0 max-w-full gap-[var(--space-1)]"
             aria-expanded={open}
             onClick={() => {
               if (pin) {
@@ -141,7 +141,7 @@ function SourceHover({
             {trigger}
           </Button>
         </HoverCardTrigger>
-        <HoverCardContent className="max-w-[var(--vds-assistant-floating-panel-width)]">
+        <HoverCardContent className="max-w-[var(--assistant-floating-panel-width)]">
           <div ref={content}>{children}</div>
         </HoverCardContent>
       </HoverCard>
@@ -170,18 +170,16 @@ export function AnswerCitation({
       trigger={
         <>
           <SourceIcon kind={sources[0].kind} />
-          <span className="min-w-0 truncate" title={sources[0].title}>
-            {sources[0].title}
-          </span>
+          <span className="min-w-0 truncate">{sources[0].title}</span>
           {sources.length > 1 && (
-            <span className="shrink-0 text-[var(--vds-text-secondary)]">+{sources.length - 1}</span>
+            <span className="shrink-0 text-[var(--text-secondary)]">+{sources.length - 1}</span>
           )}
         </>
       }
     >
-      <div data-testid="answer-citation-preview" className="grid gap-[var(--vds-space-3)]">
+      <div data-testid="answer-citation-preview" className="grid gap-[var(--space-3)]">
         {mixed && (
-          <div className="flex gap-[var(--vds-space-1)]">
+          <div className="flex gap-[var(--space-1)]">
             {(['file', 'web'] as const).map((value) => (
               <Button
                 key={value}
@@ -208,7 +206,7 @@ export function AnswerCitation({
               disabled={current === 0}
               onClick={() => setPage(current - 1)}
             />
-            <span className="text-[length:var(--vds-font-caption)]">
+            <span className="text-[length:var(--font-caption)]">
               {current + 1} / {items.length}
             </span>
             <IconButton
@@ -238,12 +236,12 @@ export function AnswerSources({
   const unique = [...new Map(sources.map((source) => [source.id, source])).values()]
   if (!unique.length) return null
   return (
-    <div data-testid="answer-sources" className="mt-[var(--vds-space-4)]">
+    <div data-testid="answer-sources" className="mt-[var(--space-4)]">
       <SourceHover
         pin
         trigger={
           <>
-            <span className="flex items-center gap-[var(--vds-space-1)]">
+            <span className="flex items-center gap-[var(--space-1)]">
               {unique.slice(0, SOURCE_ICON_LIMIT).map((source) => (
                 <SourceIcon key={source.id} kind={source.kind} />
               ))}
@@ -252,16 +250,16 @@ export function AnswerSources({
           </>
         }
       >
-        <ScrollArea className="max-h-[var(--vds-reference-list-max-height)]">
-          <div className="grid gap-[var(--vds-space-3)]">
+        <ScrollArea className="max-h-[var(--reference-list-max-height)]">
+          <div className="grid gap-[var(--space-3)]">
             {(['file', 'web'] as const).map(
               (kind) =>
                 unique.some((source) => source.kind === kind) && (
                   <section key={kind}>
-                    <h4 className="mb-[var(--vds-space-2)] mt-0 text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]">
+                    <h4 className="mb-[var(--space-2)] mt-0 text-[length:var(--font-caption)] text-[var(--text-tertiary)]">
                       {t(kind === 'file' ? 'answer.files' : 'answer.websites')}
                     </h4>
-                    <div className="grid gap-[var(--vds-space-2)]">
+                    <div className="grid gap-[var(--space-2)]">
                       {unique
                         .filter((source) => source.kind === kind)
                         .map((source) => (

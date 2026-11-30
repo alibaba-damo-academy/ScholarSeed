@@ -29,6 +29,7 @@ import subprocess
 import sys
 import time
 import re
+from uuid import uuid4
 from main_view import emit
 from datetime import date
 from functools import partial
@@ -36,7 +37,7 @@ from pathlib import Path
 import review_timeout
 import planning
 import receipts
-from task_contract import configure, json_input, preview_request, publication_view
+from task_contract import configure, json_input, preview_request, publication_view, atomic_json
 from task_contract import read_request
 from strategy import policy, QUICK
 from budget import measure, search_finished, timing
@@ -45,15 +46,19 @@ from platform_io import run_stream
 from platform_runtime import runtime_info, utf8_env, discover_python, same_interpreter, INTERPRETER_ABSOLUTE
 from citation_styles import style_ids
 from usage import accumulate
-from lifecycle import STOPPED_STATUSES, OperationBlocked, operation, read_status
+from lifecycle import STOPPED_STATUSES, OperationBlocked, operation, read_status, interruptible
 from recovery import code_revision, dependency_key, reusable, receipt
 from workspace_binding import bind
+from rendering import FIGURE_VALIDATING, FIGURE_STAGE, FIGURE_REPORT
 from tracker import transition, STATES, PROTOCOLS, FLAT
 from preflight import CHECK_SCOPES, FULL_SCOPE
 from manuscript_publication import publication_source, deliverable_path
 from input_contracts import describe_init
 from local_papers import import_pdfs, load_local, budget as material_budget, validate_files
 from materials import import_materials
+from observation import capture as capture_observation
+from paper_materials import is_quick
+from reading import BUNDLE, RETRIEVAL
 
 TERMINAL_STATUSES = ("SUCCESS", "PARTIAL_SUCCESS", "FAILED")
 
@@ -217,6 +222,22 @@ def _cmd_run(args, attempt=None) -> int:
                           "status_reason": f"workspace does not exist: {workspace}"},
                          ensure_ascii=False))
         return 1
+
+    if args.stage == 'processing' and (workspace / RETRIEVAL / BUNDLE).is_file() and not is_quick(workspace):
+        from product_materials import prepare_cards
+        pending, failures = prepare_cards(workspace)
+        if pending:
+            result = {'stage': args.stage, 'status': 'PARTIAL_SUCCESS', 'code': 'REVIEW_MATERIALS_REQUIRED',
+                      'pending_papers': list(pending),
+                      'next_action': 'Use scholarseed-cli literature review --help, then run with checkpoint=materials and the activated workspace. Inspect its per-paper results, then resume workflow evidence --from processing.'}
+            emit(attempt.finish(result) if attempt else result, getattr(args, 'full', False))
+            return 0
+        if failures:
+            result = {'stage': args.stage, 'status': 'PARTIAL_SUCCESS', 'code': 'REVIEW_MATERIALS_FAILED',
+                      'issues': failures, 'ready_for_outline': False,
+                      'next_action': 'Inspect the failed papers and their diagnostics. To retry named papers explicitly, run papers retry-extraction --ids <paper IDs> before resuming processing.'}
+            emit(attempt.finish(result) if attempt else result, getattr(args, 'full', False))
+            return 0
 
     logs = workspace / '_logs'
     logs.mkdir(parents=True, exist_ok=True)
@@ -730,71 +751,87 @@ def cmd_figures(args) -> int:
     workspace = _resolve_workspace(args)
     status_dir = workspace / "05_generation" / "_status"
     status_dir.mkdir(parents=True, exist_ok=True)
-    result_path = status_dir / "figures_plan_generate.json"
+    result_path = workspace / FIGURE_REPORT
     prepared_path = workspace / "05_generation/_internal/manuscript_contract.json"
     expected_preparation = json.loads(prepared_path.read_text()).get("preparation_id") if prepared_path.exists() else None
+    execution_ref = getattr(args, 'execution_ref', None)
+    if execution_ref is not None and (not isinstance(execution_ref, str) or not execution_ref.strip()):
+        raise ValueError('execution_ref must be the nonempty reference assigned before spawning the figure actor')
+    render_nonce = uuid4().hex
+    identity = {'preparation_id': expected_preparation, 'execution_ref': execution_ref, 'render_nonce': render_nonce}
 
-    result_path.write_text(json.dumps({'status':'RUNNING','stage':'figures_plan_generate'}))
-    validate_cmd = [
-        sys.executable,
-        str(slr_paths.HOME / "scripts" / "validate_figures_meta.py"),
-        str(workspace),
-    ]
-    validate_rc = subprocess.call(validate_cmd, cwd=str(slr_paths.HOME))
-    if validate_rc != 0:
-        result = {
-            "stage": "figures_plan_generate", "status": "FAILED",
-            "status_reason": "figure metadata validation failed; fix the named items before generation",
-            "validate_rc": validate_rc, "workspace": str(workspace),
-            "duration_sec": round(time.time() - started, 2),
-            "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
-        }
-        result_path.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n",
-                               encoding="utf-8")
-        print(json.dumps(result, ensure_ascii=False))
-        return 1
+    atomic_json(result_path, {**identity, 'status': 'RUNNING', 'stage': FIGURE_VALIDATING})
+    with interruptible():
+        try:
+            validate_cmd = [
+                sys.executable,
+                str(slr_paths.HOME / "scripts" / "validate_figures_meta.py"),
+                str(workspace),
+            ]
+            validate_rc = subprocess.call(validate_cmd, cwd=str(slr_paths.HOME))
+            if validate_rc != 0:
+                result = {
+                    **identity, "stage": FIGURE_STAGE, "status": "FAILED",
+                    "status_reason": "figure metadata validation failed; fix the named items before generation",
+                    "validate_rc": validate_rc, "workspace": str(workspace),
+                    "duration_sec": round(time.time() - started, 2),
+                    "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                }
+                atomic_json(result_path, result)
+                print(json.dumps(result, ensure_ascii=False))
+                return 1
 
-    figure_dir = slr_paths.HOME / "scripts" / "generation" / "figures" / "_fast"
-    env = os.environ.copy()
-    env["SLR_WORKSPACE"] = str(workspace)
-    image_rc = subprocess.call([
-        sys.executable, str(figure_dir / "generate_images.py"),
-        "--concurrency", str(max(1, args.concurrency)),
-    ], cwd=str(workspace), env=env)
-    latex_rc = subprocess.call([
-        sys.executable, str(figure_dir / "write_latex.py"),
-    ], cwd=str(workspace), env=env)
+            figure_dir = slr_paths.HOME / "scripts" / "generation" / "figures" / "_fast"
+            env = os.environ.copy()
+            env["SLR_WORKSPACE"] = str(workspace)
+            log_path = status_dir / "figures_plan_generate.log"
 
-    image_status = _read_json_status(status_dir / "generate_images.json")
-    latex_status = _read_json_status(status_dir / "write_latex.json")
-    failed = image_status.get("failed") or []
-    if image_rc != 0 or latex_rc != 0:
-        status = "FAILED"
-        reason = f"figure realisation command failed: images_rc={image_rc}, latex_rc={latex_rc}"
-    elif failed:
-        status = "PARTIAL_SUCCESS"
-        reason = f"{len(failed)} figure(s) could not be realised; retry failed figure tasks with figures plan-generate"
-    else:
-        status = "SUCCESS"
-        reason = "figure plan validated and all renderable figures were realised"
-    result = {
-        "stage": "figures_plan_generate", "status": status,
-        "status_reason": reason, "workspace": str(workspace),
-        "total": image_status.get("total", 0),
-        "rendered": image_status.get("rendered", 0),
-        "failed": failed,
-        "latex_written": latex_status.get("written", 0),
-        "image_generation": image_status.get("image_generation"),
-        "validate_rc": validate_rc, "images_rc": image_rc, "latex_rc": latex_rc,
-        "visual_review_performed": False, "refinement_performed": False,
-        "next_action": "Integrate generated assets directly; no image review or refinement." if status == "SUCCESS" else "Resolve the reported technical failure; do not substitute missing required assets.",
-        "duration_sec": round(time.time() - started, 2),
-        "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
-    }
-    result_path.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n",
-                           encoding="utf-8")
-    print(json.dumps(result, ensure_ascii=False))
-    return 1 if status == "FAILED" else 0
+            command = [sys.executable, str(figure_dir / "generate_images.py"),
+                       "--concurrency", str(max(1, args.concurrency)),
+                       '--preparation-id', str(expected_preparation), '--render-nonce', render_nonce]
+            if execution_ref is not None:
+                command += ['--execution-ref', execution_ref]
+            # Only the actual renderer publishes dispatch while holding its lease.
+            image_rc, _ = run_stream(command, workspace, log_path, env, None)
+            latex_rc, _ = run_stream([
+                sys.executable, str(figure_dir / "write_latex.py"),
+            ], workspace, log_path, env, None)
+
+            image_status = _read_json_status(status_dir / "generate_images.json")
+            latex_status = _read_json_status(status_dir / "write_latex.json")
+            failed = image_status.get("failed") or []
+            if image_rc != 0 or latex_rc != 0:
+                status = "FAILED"
+                reason = f"figure realisation command failed: images_rc={image_rc}, latex_rc={latex_rc}"
+            elif failed:
+                status = "PARTIAL_SUCCESS"
+                reason = f"{len(failed)} figure(s) could not be realised; retry failed figure tasks with figures plan-generate"
+            else:
+                status = "SUCCESS"
+                reason = "figure plan validated and all renderable figures were realised"
+            result = {
+                **identity, "stage": FIGURE_STAGE, "status": status,
+                "status_reason": reason, "workspace": str(workspace),
+                "total": image_status.get("total", 0),
+                "rendered": image_status.get("rendered", 0),
+                "failed": failed,
+                "latex_written": latex_status.get("written", 0),
+                "image_generation": image_status.get("image_generation"),
+                "validate_rc": validate_rc, "images_rc": image_rc, "latex_rc": latex_rc,
+                "visual_review_performed": False, "refinement_performed": False,
+                "next_action": "Integrate generated assets directly; no image review or refinement." if status == "SUCCESS" else "Resolve the reported technical failure; do not substitute missing required assets.",
+                "duration_sec": round(time.time() - started, 2),
+                "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+            }
+            atomic_json(result_path, result)
+            print(json.dumps(result, ensure_ascii=False))
+            return 1 if status == "FAILED" else 0
+        except BaseException as exc:
+            atomic_json(result_path, {**identity, 'stage': FIGURE_STAGE,
+                                      'status': 'FAILED' if isinstance(exc, Exception) else 'CANCELLED',
+                                      'status_reason': str(exc) or 'Figure rendering interrupted; completed outputs remain.',
+                                      'workspace': str(workspace)})
+            raise
 
 
 def cmd_status(args):
@@ -883,6 +920,8 @@ def cmd_manuscript(args) -> int:
         command = [sys.executable, str(slr_paths.HOME / 'scripts/scripted_generation.py'),
                    'manuscript', '--workspace', str(_resolve_workspace(args))]
         if args.request: command += ['--request', args.request]
+        if getattr(args, 'execution_ref', None) is not None:
+            command += ['--execution-ref', args.execution_ref]
         return _exec_main_tool(args, command, 'manuscript_generate')
     command = [sys.executable, str(slr_paths.HOME / "scripts/manuscript.py"),
                args.action, "--workspace", str(_resolve_workspace(args))]
@@ -924,6 +963,7 @@ def cmd_writing(args) -> int:
             activation = response if reference else json_input(args.request)
             if not isinstance(activation, dict) or activation.get('ok') is not True:
                 raise ValueError('plan-packet requires the unchanged successful task activation response')
+            capture_observation(workspace, activation)
             if 'selected_sources' in activation:
                 preparation = import_materials(workspace, activation)
             elif read_request(workspace).get('sources', {}).get('refs'):
@@ -961,13 +1001,15 @@ def cmd_writing(args) -> int:
 
 
 def cmd_import_search(args) -> int:
-    planning.require_plan(_resolve_workspace(args))
-    search_finished(_resolve_workspace(args))
+    workspace = _resolve_workspace(args)
+    planning.require_plan(workspace)
+    if args.source:
+        search_finished(workspace)
+    selection = ["--source", str(Path(args.source).resolve())] if args.source else ["--resume"]
     return subprocess.call([
         sys.executable,
         str(slr_paths.HOME / "scripts/retrieval/import_search_output.py"),
-        "--source", str(Path(args.source).resolve()),
-        "--workspace", str(_resolve_workspace(args)),
+        *selection, "--workspace", str(workspace),
     ])
 
 
@@ -1007,7 +1049,9 @@ def main() -> int:
     stages.set_defaults(func=cmd_stages)
 
     import_search = sub.add_parser("import-search", help="import a completed independent search run")
-    import_search.add_argument("--source", required=True, help="AS result directory")
+    import_source = import_search.add_mutually_exclusive_group(required=True)
+    import_source.add_argument("--source", help="AS result directory")
+    import_source.add_argument("--resume", action="store_true", help="recover the saved search import")
     import_search.add_argument("--workspace")
     import_search.set_defaults(func=cmd_import_search)
 
@@ -1086,12 +1130,14 @@ def main() -> int:
     figures.add_argument("--request")
     figures.add_argument("--workspace")
     figures.add_argument("--concurrency", type=int, default=4)
+    figures.add_argument('--execution-ref', help='reference assigned before spawning the current figure actor')
     figures.set_defaults(func=cmd_figures)
 
     manuscript = sub.add_parser("manuscript", help="generate native chapters and refine v1 into editable v2; publish current source")
     manuscript.add_argument("action", choices=("generate", "prepare", "publish"))
     manuscript.add_argument("--workspace")
     manuscript.add_argument("--request")
+    manuscript.add_argument('--execution-ref', help='same figure execution reference supplied to its assigned actor')
     manuscript.set_defaults(func=cmd_manuscript)
 
     writing = sub.add_parser("writing", help="configure the task and record actual publication decisions")

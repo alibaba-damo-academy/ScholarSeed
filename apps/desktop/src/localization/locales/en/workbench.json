@@ -164,6 +164,8 @@
     "loading": "Opening {{title}}…",
     "loadFailed": "Cannot open {{title}}.",
     "loadFailureDetail": "{{message}} ({{code}})",
+    "memoryDocumentNotFound": "The memory document could not be found.",
+    "memoryDocumentUnreadable": "The memory document could not be read.",
     "loadFailureUnknown": "The document could not be loaded. Try again.",
     "readPermissionDenied": "You do not have permission to read this file. Restore read access, then retry.",
     "readFailed": "The file could not be read. Check that it is accessible, then retry.",
@@ -470,6 +472,7 @@
     "diagnostic": "{{message}} {{detail}}"
   },
   "tabs": {
+    "newTabTooltip": "New tab",
     "newTab": "New tab",
     "projectFiles": "Project files",
     "projectExplorer": "Project explorer",

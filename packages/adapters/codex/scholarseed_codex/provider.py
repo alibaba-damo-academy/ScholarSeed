@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import uuid
 import weakref
 from collections.abc import AsyncIterator, Callable
@@ -31,6 +32,7 @@ from scholarseed_codex.environment import (
 from scholarseed_codex.isolation import ENVIRONMENT_NAME_PATTERN, managed_codex_launch
 from scholarseed_codex.launch import model_connection, validate_model_connection
 from scholarseed_codex.pool import CodexHostPool, HostLease, PoolReservation
+from scholarseed_codex.process import CODEX_RPC_TIMEOUT_ERROR
 from scholarseed_codex.profile import (
     CODEX_DISPLAY_NAME,
     CODEX_PROTOCOL_SCHEMA_HASH,
@@ -113,6 +115,12 @@ from scholarseed_runtime.contract.storage import (
 PROVIDER_CONFIGURE_COMMAND = "provider.configure"
 PROVIDER_CONFIGURATION_INVALID = "runtime_provider_configuration_invalid"
 PROVIDER_CONFIGURATION_CONFLICT = "runtime_provider_configuration_conflict"
+LOGGER = logging.getLogger(__name__)
+
+
+class _ReleasedWarmupFailure(AppServerError):
+    """The failed warmup Host has exited and released its physical lease."""
+
 
 RESOURCE_TERMINAL_STATES = frozenset(
     {
@@ -353,6 +361,19 @@ class CodexRuntimeProvider:
                         RESOURCE_HOST_CONFIGURATION_UNCERTAIN,
                         safe_error=RESOURCE_HOST_CONFIGURATION_UNCERTAIN,
                     ) from error
+                # generate by onesec-code-guardian skill
+                if (
+                    not reconfigure
+                    and isinstance(error, AppServerError)
+                    and reservation is not None
+                    and reservation.warmup_failure_cleanup is not None
+                    and error.safe_error == reservation.safe_error
+                ):
+                    await asyncio.shield(reservation.warmup_failure_cleanup)
+                    self._pool.authorize_scope(request.process_sharing_scope)
+                    raise _ReleasedWarmupFailure(
+                        error.safe_error, safe_error=error.safe_error
+                    ) from error
                 raise
             finally:
                 cleanup = (
@@ -385,34 +406,50 @@ class CodexRuntimeProvider:
         command = (
             RUNTIME_HOST_RECONFIGURATION_COMMAND if reconfigure else RUNTIME_HOST_WARMUP_COMMAND
         )
-        try:
-            async with self._borrow_host(request, reconfigure=reconfigure) as lease:
+        retry_initialize = not reconfigure
+        while True:
+            try:
+                async with self._borrow_host(request, reconfigure=reconfigure) as lease:
+                    return CommandReceipt(
+                        command,
+                        CommandState.APPLIED,
+                        correlation_id=f"{lease.host_id}:{lease.host.readiness.process_generation}",
+                    )
+            except CatalogPreflightError:
                 return CommandReceipt(
-                    command,
-                    CommandState.APPLIED,
-                    correlation_id=f"{lease.host_id}:{lease.host.readiness.process_generation}",
+                    command, CommandState.REJECTED, safe_error=MODEL_CATALOG_UNAVAILABLE
                 )
-        except CatalogPreflightError:
-            return CommandReceipt(
-                command, CommandState.REJECTED, safe_error=MODEL_CATALOG_UNAVAILABLE
-            )
-        except RetiredExecutionAuthority as error:
-            return CommandReceipt(command, CommandState.REJECTED, safe_error=error.safe_error)
-        except AppServerError as error:
-            if not reconfigure and error.safe_error == SANDBOX_POLICY_ERROR:
+            except RetiredExecutionAuthority as error:
                 return CommandReceipt(command, CommandState.REJECTED, safe_error=error.safe_error)
-            if reconfigure and error.safe_error == RESOURCE_HOST_BUSY:
+            except _ReleasedWarmupFailure as error:
+                retry = retry_initialize and error.safe_error == CODEX_RPC_TIMEOUT_ERROR
+                LOGGER.info(
+                    "codex_warmup_failure_released request_id=%s code=%s retry=%s",
+                    request.request_id,
+                    error.safe_error,
+                    retry,
+                )
+                if retry:
+                    retry_initialize = False
+                    continue
                 return CommandReceipt(command, CommandState.REJECTED, safe_error=error.safe_error)
-            if error.safe_error not in {
-                RESOURCE_HOST_CONFIGURATION_CONFLICT,
-                RESOURCE_HOST_CONFIGURATION_UNCERTAIN,
-            }:
-                raise
-            return CommandReceipt(
-                command,
-                CommandState.RESTART_REQUIRED,
-                safe_error=error.safe_error,
-            )
+            except AppServerError as error:
+                if reconfigure and error.safe_error == RESOURCE_HOST_BUSY:
+                    return CommandReceipt(
+                        command, CommandState.REJECTED, safe_error=error.safe_error
+                    )
+                if not reconfigure and error.safe_error == SANDBOX_POLICY_ERROR:
+                    return CommandReceipt(
+                        command, CommandState.REJECTED, safe_error=error.safe_error
+                    )
+                if error.safe_error not in {
+                    RESOURCE_HOST_CONFIGURATION_CONFLICT,
+                    RESOURCE_HOST_CONFIGURATION_UNCERTAIN,
+                }:
+                    raise
+                return CommandReceipt(
+                    command, CommandState.RESTART_REQUIRED, safe_error=error.safe_error
+                )
 
     @staticmethod
     def _open_request(request: OpenSessionRequest | ResumeSessionRequest) -> OpenSessionRequest:

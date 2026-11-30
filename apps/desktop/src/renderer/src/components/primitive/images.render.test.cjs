@@ -111,7 +111,7 @@ test('overflowing artifact images use hover controls and image-aligned paging', 
     await expect(next).toHaveCSS('width', '24px')
     await expect(next).toHaveCSS('height', '24px')
     await expect(next).toHaveCSS('border-radius', '6px')
-    await expect(next.locator('..')).toHaveClass(/from-\[var\(--vds-fill-2\)\]/)
+    await expect(next.locator('..')).toHaveClass(/from-\[var\(--fill-2\)\]/)
     await next.click()
     await expect(previous).toHaveCount(1)
     await expect.poll(() => viewport.evaluate(element => element.scrollLeft)).toBeGreaterThan(0)

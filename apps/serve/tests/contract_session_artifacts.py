@@ -53,6 +53,8 @@ from service.chat.service.publication import (
 )
 from service.content.persistence.catalog import ContentCatalog
 from service.content.service.port import ContentService, ProjectRegistry
+from service.perception.service import MemoryService
+from service.perception.store import MemoryStore
 from service.platform.activity import Activities
 from service.platform.content import ArtifactScopeKind
 from service.platform.files import export_file_name
@@ -67,6 +69,34 @@ OWNER = SessionPrincipal("artifact-owner")
 
 
 class SessionArtifactContract(unittest.TestCase):
+    def test_registered_file_lookup_requires_exact_path_and_session_principal(self):
+        record = self.index()
+        source = Path(record.canonical_path)
+        source.write_bytes(b"before")
+        reader = ArtifactService(self.catalog, self.artifacts, self.events, WorkbenchFormatPolicy())
+        self.assertEqual(
+            reader.registered_file_changes(OWNER.user_id, str(source)),
+            [(SESSION_ID, artifact_identity(record))],
+        )
+        self.assertEqual(reader.registered_file_changes("another-owner", str(source)), [])
+        self.assertEqual(
+            reader.registered_file_changes(OWNER.user_id, str(source.parent / "other.md")), []
+        )
+
+    def test_artifact_metadata_does_not_require_reading_document_bytes(self) -> None:
+        record = self.index()
+        reader = ArtifactService(self.catalog, self.artifacts, self.events, WorkbenchFormatPolicy())
+        self.assertFalse(Path(record.canonical_path).exists())
+        metadata = reader.describe_document(SESSION_ID, artifact_identity(record))
+        self.assertEqual(metadata["path"], "outputs/report.md")
+        source = reader.describe_source(SESSION_ID, artifact_identity(record))
+        self.assertFalse(source["available"])
+        self.assertEqual(source["path"], "outputs/report.md")
+        with self.assertRaisesRegex(ArtifactReadError, ARTIFACT_NOT_FOUND):
+            reader.describe_source(SESSION_ID, "withdrawn-index")
+        with self.assertRaises(ArtifactReadError):
+            reader.read_document(SESSION_ID, artifact_identity(record))
+
     def test_analysis_reads_require_session_owner_and_published_artifact(self) -> None:
         reader = ArtifactService(self.catalog, self.artifacts, self.events, WorkbenchFormatPolicy())
         path = "outputs/report.pdf"
@@ -1167,6 +1197,259 @@ class SessionArtifactContract(unittest.TestCase):
         with self.assertRaisesRegex(ArtifactReadError, "session_artifact_path_ambiguous"):
             reader.read_relative_document(SESSION_ID, report, revision, "references.md")
 
+    def test_relative_images_read_only_revision_bound_published_snapshots(self) -> None:
+        content_catalog = ContentCatalog(self.root / "image-content.sqlite3")
+        content = ContentService(
+            ProjectRegistry(str(self.root), content_catalog),
+            content_catalog,
+            activities=Activities(),
+        )
+        content.bind_artifact_scope(
+            ArtifactScopeKind.SESSION, SessionArtifactStorage(self.catalog, self.root).resolve
+        )
+        publications = PublicationService(content)
+        reader = ArtifactService(self.catalog, self.artifacts, self.events, WorkbenchFormatPolicy())
+        reader.bind_content(content)
+        image = b"\x89PNG\r\n\x1a\nimage snapshot"
+        identities = {}
+        for filename, turn, payload in (
+            ("output/review/report.md", "turn-a", b"![Figure](./figures/F1.png)"),
+            ("output/review/figures/F1.png", "turn-a", image),
+            ("output/review/figures/foreign.png", "turn-b", image),
+            ("output/review/figures/unsupported.txt", "turn-a", b"not an image"),
+        ):
+            source = self.root / SESSION_ID / filename
+            source.parent.mkdir(parents=True, exist_ok=True)
+            source.write_bytes(payload)
+            publication = publications.publish(
+                PublicationCommand(
+                    "", SESSION_ID, turn, filename, filename, ArtifactRole.FINAL, filename
+                ),
+                provenance={},
+            )
+            projected, _events = publications.project(
+                publication, self.catalog.get(SESSION_ID), self.events, self.artifacts
+            )
+            identities[filename] = projected["artifact_id"]
+            source.unlink()
+        report_id = identities["output/review/report.md"]
+        revision = reader.read_document(SESSION_ID, report_id)[3]
+        application = FastAPI()
+        sessions = Mock()
+        sessions.require_access.side_effect = self.catalog.require
+        mount_session_routes(
+            application,
+            sessions=sessions,
+            turns=Mock(),
+            events=Mock(),
+            artifacts=reader,
+            credentials=Mock(),
+        )
+        route = f"/api/serve/sessions/{SESSION_ID}/artifacts/{report_id}/image"
+        with (
+            patch("service.chat.api.sessions.request_owner_id", return_value=OWNER.user_id),
+            TestClient(application) as client,
+        ):
+            response = client.get(route, params={"revision": revision, "href": "./figures/F1.png"})
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.content, image)
+            self.assertEqual(response.headers["content-type"], "image/png")
+            self.assertEqual(response.headers["etag"], '"sha256:' + sha256(image).hexdigest() + '"')
+            self.assertEqual(response.headers["cache-control"], "no-store")
+            file_route = f"/api/serve/sessions/{SESSION_ID}/files/image"
+            file_params = {
+                "path": "output/review/report.md",
+                "revision": revision,
+                "href": "./figures/F1.png",
+            }
+            file_image = client.get(file_route, params=file_params)
+            self.assertEqual(file_image.status_code, 200, file_image.text)
+            self.assertEqual(file_image.content, image)
+            self.assertEqual(file_image.headers["cache-control"], "no-store")
+            for path in (
+                "missing.md",
+                "../report.md",
+                "/tmp/report.md",
+                "C:/report.md",
+                "C:\\report.md",
+                "\\\\server\\share\\report.md",
+            ):
+                with self.subTest(source_path=path):
+                    self.assertEqual(
+                        client.get(file_route, params={**file_params, "path": path}).status_code,
+                        404 if path == "missing.md" else 403,
+                    )
+            self.assertEqual(
+                client.get(
+                    file_route, params={**file_params, "revision": "sha256:old"}
+                ).status_code,
+                412,
+            )
+            self.assertEqual(
+                client.get(
+                    file_route.replace(SESSION_ID, "other-session"), params=file_params
+                ).status_code,
+                404,
+            )
+            for href in (
+                "figures/missing.png",
+                "figures/foreign.png",
+                "figures/unsupported.txt",
+                "../figures/F1.png",
+                "/figures/F1.png",
+                "C:/figures/F1.png",
+                "C:\\figures\\F1.png",
+                "//server/share/F1.png",
+                "file:///tmp/F1.png",
+                "figures/%2e%2e/F1.png",
+                "figures%2fF1.png",
+                "figures%5cF1.png",
+                "figures/F1.png?path=other",
+                "figures/F1.png#fragment",
+                "figures/%ZZ.png",
+                "figures/%00.png",
+                "figures/%2500.png",
+            ):
+                with self.subTest(href=href):
+                    self.assertEqual(
+                        client.get(route, params={"revision": revision, "href": href}).status_code,
+                        404 if href in {"figures/missing.png", "figures/foreign.png"} else 403,
+                    )
+            self.assertEqual(
+                client.get(
+                    route, params={"revision": "sha256:old", "href": "figures/F1.png"}
+                ).status_code,
+                412,
+            )
+            self.assertEqual(
+                client.get(
+                    route.replace(SESSION_ID, "other-session"),
+                    params={"revision": revision, "href": "figures/F1.png"},
+                ).status_code,
+                404,
+            )
+            unpublished = self.index(
+                key="unpublished-image", original_path="output/review/figures/local.png"
+            )
+            (self.root / SESSION_ID / unpublished.original_path).write_bytes(image)
+            self.assertEqual(
+                client.get(
+                    route, params={"revision": revision, "href": "figures/local.png"}
+                ).status_code,
+                404,
+            )
+            self.assertEqual(
+                client.get(
+                    file_route, params={**file_params, "path": unpublished.original_path}
+                ).status_code,
+                404,
+            )
+            self.assertEqual(
+                client.get(
+                    route.replace(report_id, artifact_identity(unpublished)),
+                    params={"revision": revision, "href": "figures/F1.png"},
+                ).status_code,
+                403,
+            )
+            records = self.artifacts.list_session(SESSION_ID)
+            source_record = next(
+                record for record in records if artifact_identity(record) == report_id
+            )
+            duplicate_source = replace(source_record, artifact_id="duplicate-source")
+            with patch.object(
+                self.artifacts, "list_session", return_value=(*records, duplicate_source)
+            ):
+                self.assertEqual(client.get(file_route, params=file_params).status_code, 400)
+            for root in ("C:/published/", "C:\\published\\", "\\\\server\\share\\"):
+                windows_records = tuple(
+                    replace(record, canonical_path=root + record.original_path.replace("/", "\\"))
+                    for record in records
+                )
+                with patch.object(self.artifacts, "list_session", return_value=windows_records):
+                    result = client.get(
+                        route, params={"revision": revision, "href": "./figures/F1.png"}
+                    )
+                    self.assertEqual(result.status_code, 200, result.text)
+                    self.assertEqual(result.content, image)
+            image_id = identities["output/review/figures/F1.png"]
+            duplicate = replace(
+                next(record for record in records if artifact_identity(record) == image_id),
+                artifact_id="duplicate-image",
+            )
+            with patch.object(self.artifacts, "list_session", return_value=(*records, duplicate)):
+                self.assertEqual(
+                    client.get(
+                        route, params={"revision": revision, "href": "figures/F1.png"}
+                    ).status_code,
+                    400,
+                )
+            corrupted = tuple(
+                (
+                    replace(record, content_sha256="invalid")
+                    if artifact_identity(record) == image_id
+                    else record
+                )
+                for record in records
+            )
+            with patch.object(self.artifacts, "list_session", return_value=corrupted):
+                self.assertEqual(
+                    client.get(
+                        route, params={"revision": revision, "href": "figures/F1.png"}
+                    ).status_code,
+                    409,
+                )
+            invalid_mime = tuple(
+                (
+                    replace(record, mime_type="image/unknown")
+                    if artifact_identity(record) == image_id
+                    else record
+                )
+                for record in records
+            )
+            with patch.object(self.artifacts, "list_session", return_value=invalid_mime):
+                self.assertEqual(
+                    client.get(
+                        route, params={"revision": revision, "href": "figures/F1.png"}
+                    ).status_code,
+                    403,
+                )
+            original_read = reader.read_raw
+            source_reads = 0
+
+            def changed_source(session, artifact):
+                nonlocal source_reads
+                payload, media = original_read(session, artifact)
+                if artifact == report_id:
+                    source_reads += 1
+                    if source_reads > 1:
+                        payload += b"changed during image read"
+                return payload, media
+
+            with patch.object(reader, "read_raw", side_effect=changed_source):
+                self.assertEqual(
+                    client.get(
+                        route, params={"revision": revision, "href": "figures/F1.png"}
+                    ).status_code,
+                    412,
+                )
+            source_reads = 0
+            with patch.object(reader, "read_raw", side_effect=changed_source):
+                self.assertEqual(client.get(file_route, params=file_params).status_code, 412)
+            with patch("service.chat.service.artifacts.ARTIFACT_PREVIEW_MAX_BYTES", len(image) - 1):
+                self.assertEqual(
+                    client.get(
+                        route, params={"revision": revision, "href": "figures/F1.png"}
+                    ).status_code,
+                    413,
+                )
+            with patch("service.chat.api.sessions.request_owner_id", return_value="foreign-owner"):
+                self.assertEqual(
+                    client.get(
+                        route, params={"revision": revision, "href": "figures/F1.png"}
+                    ).status_code,
+                    404,
+                )
+
     def test_published_document_draft_is_durable_and_snapshot_is_immutable(self) -> None:
         content_catalog = ContentCatalog(self.root / "content.sqlite3")
         content = ContentService(
@@ -1262,6 +1545,51 @@ class SessionArtifactContract(unittest.TestCase):
         with self.assertRaisesRegex(ArtifactReadError, ARTIFACT_EDIT_UNAVAILABLE):
             reader.write_raw(SESSION_ID, payload["artifact_id"], workbook_bytes("edited"), revision)
         self.assertEqual(content.read_artifact(publication.content), original)
+
+    def test_saved_artifact_route_captures_only_successful_user_changes(self):
+        source = self.root / SESSION_ID / "outputs" / "report.md"
+        source.write_text("before", encoding="utf-8")
+        artifact = self.index(content_sha256=sha256(source.read_bytes()).hexdigest())
+        identifier = artifact_identity(artifact)
+        reader = ArtifactService(self.catalog, self.artifacts, self.events, WorkbenchFormatPolicy())
+        application = FastAPI()
+        memory = MemoryStore(self.database)
+        memory.configure(OWNER.user_id, True)
+        application.state.perception = MemoryService(memory, Mock())
+        sessions = Mock()
+        sessions.require_access.side_effect = self.catalog.require
+        sessions.is_readonly.return_value = False
+        mount_session_routes(
+            application,
+            sessions=sessions,
+            turns=Mock(),
+            events=Mock(),
+            artifacts=reader,
+            credentials=Mock(),
+        )
+        route = f"/api/serve/sessions/{SESSION_ID}/artifacts/{identifier}/raw"
+        with (
+            patch("service.chat.api.sessions.request_owner_id", return_value=OWNER.user_id),
+            TestClient(application) as client,
+        ):
+            opened = client.get(route)
+            self.assertEqual(opened.status_code, 200, opened.text)
+            saved = client.put(
+                route,
+                content=b"Compare 4-bit against 8-bit.",
+                headers={"if-match": opened.headers["etag"]},
+            )
+            self.assertEqual(saved.status_code, 204, saved.text)
+            batch = memory.pending(OWNER.user_id)[0]
+            self.assertEqual(batch["object_id"], f"{SESSION_ID}:{identifier}")
+            self.assertEqual(
+                batch["events"][0]["payload"]["after"]["text"], "Compare 4-bit against 8-bit."
+            )
+            rejected = client.put(
+                route, content=b"stale", headers={"if-match": opened.headers["etag"]}
+            )
+            self.assertNotEqual(rejected.status_code, 204)
+            self.assertEqual(len(memory.pending(OWNER.user_id)[0]["events"]), 1)
 
     def test_working_changes_never_replace_or_delete_publications(self) -> None:
         published = replace(self.index(source_kind=ArtifactSource.ARTIFACT_PUBLISH), role="final")

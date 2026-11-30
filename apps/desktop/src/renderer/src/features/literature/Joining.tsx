@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 import type { LiteratureSearchPaper } from '../../contracts/literature'
 import {
   Button,
+  IconButton,
+  Tooltip,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -16,6 +18,7 @@ import {
   type ButtonVariant,
 } from '../../components/ui'
 import { CreateCollectionDialog } from './CreateCollectionDialog'
+import { IconFont } from '../../components/primitive/Iconfont'
 import { DestinationRows, MENU_BOUNDS } from './DestinationTree'
 import { flattenDestinations, paperJoinKey, type JoinDestination, type JoinNode } from './hierarchy'
 
@@ -35,12 +38,32 @@ export function JoinedLabel(): React.JSX.Element {
   const { t } = useTranslation('literature')
   return (
     <span
-      className="inline-flex flex-wrap items-center gap-[var(--vds-space-1)] text-[var(--vds-text-secondary)]"
+      className="inline-flex flex-wrap items-center gap-[var(--space-1)] text-[var(--text-secondary)]"
       data-testid="literature-joined"
     >
       <Check size="1em" aria-hidden="true" />
       <span>{t('join.added')}</span>
     </span>
+  )
+}
+
+export function JoinedIcon(): React.JSX.Element {
+  const { t } = useTranslation('literature')
+  return (
+    <Tooltip content={t('join.added')} portalled side="top">
+      <span
+        role="img"
+        aria-label={t('join.added')}
+        tabIndex={0}
+        className="inline-flex size-[var(--control-height-md)] items-center justify-center text-[var(--brand-text-primary)]"
+        data-testid="literature-joined-icon"
+      >
+        <IconFont
+          type="line-operation-select"
+          className="!text-[length:var(--icon-6)] font-[var(--fw-regular)]"
+        />
+      </span>
+    </Tooltip>
   )
 }
 export function Joining({
@@ -51,6 +74,11 @@ export function Joining({
   className,
   size = 'sm',
   variant = 'secondary',
+  label,
+  icon,
+  showChevron = true,
+  iconOnly = false,
+  align = 'start',
 }: {
   ports: JoinPorts
   papers: LiteratureSearchPaper[]
@@ -59,6 +87,11 @@ export function Joining({
   className?: string
   size?: ButtonSize
   variant?: ButtonVariant
+  label?: string
+  icon?: React.ReactNode
+  showChevron?: boolean
+  iconOnly?: boolean
+  align?: 'start' | 'center' | 'end'
 }): React.JSX.Element {
   const projectId = ports.projectId
   const { t } = useTranslation('literature')
@@ -179,7 +212,20 @@ export function Joining({
   }
   const selectedReceipt =
     papers.length === 1 ? receipts.get(paperJoinKey(papers[0], projectId)) : undefined
-  if (selectedReceipt && !selection) return <JoinedLabel />
+  if (selectedReceipt && !selection) return iconOnly ? <JoinedIcon /> : <JoinedLabel />
+  if (iconOnly && busy)
+    return (
+      <IconButton
+        variant="tertiary"
+        size="mini"
+        icon={icon}
+        loading
+        disabled
+        className="!size-[var(--control-height-md)] !min-w-[var(--control-height-md)]"
+        label={label ?? t('join.button')}
+        data-testid="join-library-trigger"
+      />
+    )
   return (
     <>
       <DropdownMenu
@@ -193,22 +239,42 @@ export function Joining({
           setOpen(value)
         }}
       >
-        <DropdownMenuTrigger asChild>
-          <Button
-            className={className}
-            variant={variant}
-            size={size}
-            loading={busy}
-            disabled={!papers.length || busy}
-            onClick={(event) => event.stopPropagation()}
-            data-testid="join-library-trigger"
-          >
-            {t('join.button')}
-            {selection ? ` (${selection.count}/${selection.total})` : null}
-            <ChevronDown size="1em" aria-hidden="true" />
-          </Button>
-        </DropdownMenuTrigger>
+        {iconOnly ? (
+          <Tooltip content={label ?? t('join.button')} portalled side="top">
+            <DropdownMenuTrigger asChild>
+              <IconButton
+                className={className}
+                label={label ?? t('join.button')}
+                title={undefined}
+                icon={icon}
+                variant="ghost"
+                size="sm"
+                loading={busy}
+                disabled={!papers.length || busy}
+                onClick={(event) => event.stopPropagation()}
+                data-testid="join-library-trigger"
+              />
+            </DropdownMenuTrigger>
+          </Tooltip>
+        ) : (
+          <DropdownMenuTrigger asChild>
+            <Button
+              className={className}
+              variant={variant}
+              size={size}
+              icon={icon}
+              loading={busy}
+              disabled={!papers.length || busy}
+              onClick={(event) => event.stopPropagation()}
+              data-testid="join-library-trigger"
+            >
+              {label ?? t('join.button')}
+              {showChevron && <ChevronDown size="1em" aria-hidden="true" />}
+            </Button>
+          </DropdownMenuTrigger>
+        )}
         <DropdownMenuContent
+          align={align}
           className={MENU_BOUNDS}
           onClick={(event) => event.stopPropagation()}
           onKeyDownCapture={(event) => {

@@ -7,10 +7,13 @@ import signal
 import subprocess
 import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Callable, Sequence
+from typing import Any, Callable, Iterator, Sequence
 
 from platform_support import WINDOWS, executable_command, utf8_environment
+
+SIGNAL_INTERVAL_SECONDS = 0.1
 
 
 class ChildProcessCancelled(Exception):
@@ -21,13 +24,52 @@ class ChildProcessCancelled(Exception):
         self.signum = signum
 
 
-def _wait_with_signals(operation: Callable[..., Any], timeout: float | None) -> Any:
-    """Let Python handle SIGBREAK between short Win32 waits, without extending deadlines."""
-    if not WINDOWS:
+def _cancellation_signals() -> tuple[int, ...]:
+    signals = (signal.SIGINT, signal.SIGTERM)
+    return (*signals, signal.SIGBREAK) if WINDOWS else signals
+
+
+@contextmanager
+def cancellation_scope() -> Iterator[Callable[[], None]]:
+    """Capture host signals on the main thread for commands started by worker threads."""
+    cancelled_by = None
+    previous_handlers: dict[int, Any] = {}
+
+    def record(signum: int, _frame: Any) -> None:
+        nonlocal cancelled_by
+        if cancelled_by is None:
+            cancelled_by = signum
+
+    def check() -> None:
+        if cancelled_by is not None:
+            raise ChildProcessCancelled(cancelled_by)
+
+    try:
+        for signum in _cancellation_signals():
+            previous_handlers[signum] = signal.signal(signum, record)
+        yield check
+    finally:
+        for signum, handler in previous_handlers.items():
+            signal.signal(signum, handler)
+
+
+def _wait_with_signals(
+    operation: Callable[..., Any],
+    timeout: float | None,
+    check_cancelled: Callable[[], None] | None = None,
+) -> Any:
+    """Check worker cancellation and allow SIGBREAK delivery without extending deadlines."""
+    if not WINDOWS and check_cancelled is None:
         return operation(timeout=timeout)
     deadline = None if timeout is None else time.monotonic() + timeout
     while True:
-        interval = 0.1 if deadline is None else min(0.1, max(0, deadline - time.monotonic()))
+        if check_cancelled is not None:
+            check_cancelled()
+        interval = (
+            SIGNAL_INTERVAL_SECONDS
+            if deadline is None
+            else min(SIGNAL_INTERVAL_SECONDS, max(0, deadline - time.monotonic()))
+        )
         try:
             return operation(timeout=interval)
         except subprocess.TimeoutExpired as exc:
@@ -53,15 +95,19 @@ def _signal_process_tree(process: subprocess.Popen[str], signum: int) -> None:
                 # GUI hosts may have no attached console. Job termination still
                 # stops ordinary descendants; detached pool leases remain durable.
                 from windows_support import stop_record
+
                 stop_record(process._pls_record)
         else:
             from windows_support import stop_record
+
             stop_record(process._pls_record)
     except ProcessLookupError:
         return
 
 
-def _reap_after_signal(process: subprocess.Popen[str], signum: int) -> tuple[str | None, str | None]:
+def _reap_after_signal(
+    process: subprocess.Popen[str], signum: int
+) -> tuple[str | None, str | None]:
     _signal_process_tree(process, signum)
     try:
         return process.communicate(timeout=5)
@@ -82,10 +128,15 @@ def run_cancellable(
     env: dict[str, str] | None = None,
     heartbeat: Callable[[float], None] | None = None,
     heartbeat_interval: float = 1.0,
+    check_cancelled: Callable[[], None] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Run a command in its own process group and forward SIGINT/SIGTERM."""
     if heartbeat is not None and heartbeat_interval <= 0:
         raise ValueError("heartbeat_interval must be positive")
+    if check_cancelled is not None:
+        check_cancelled()
+    elif threading.current_thread() is not threading.main_thread():
+        raise RuntimeError("worker commands require a main-thread cancellation scope")
     popen_kwargs: dict[str, Any] = {
         "cwd": str(cwd) if cwd is not None else None,
         "text": text,
@@ -98,13 +149,23 @@ def run_cancellable(
         popen_kwargs.update(stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if WINDOWS:
         from windows_support import grant, start_worker
-        process, record = start_worker(Path(__file__).with_name("windows_support.py"), "_command_worker",
-                                       kwargs=popen_kwargs)
+
+        process, record = start_worker(
+            Path(__file__).with_name("windows_support.py"), "_command_worker", kwargs=popen_kwargs
+        )
         process._pls_record = record
         try:
-            grant(process, {"command": executable_command(command), "cwd": str(cwd) if cwd else None, "env": env})
+            grant(
+                process,
+                {
+                    "command": executable_command(command),
+                    "cwd": str(cwd) if cwd else None,
+                    "env": env,
+                },
+            )
         except BaseException:
             from windows_support import stop_record
+
             process._pls_gate.close()
             stop_record(record)
             process.wait(timeout=5)
@@ -131,12 +192,12 @@ def run_cancellable(
     def forward(signum: int, _frame: Any) -> None:
         raise ChildProcessCancelled(signum)
 
-    for signum in ((signal.SIGINT, signal.SIGTERM, signal.SIGBREAK) if WINDOWS else (signal.SIGINT, signal.SIGTERM)):
-        previous_handlers[signum] = signal.getsignal(signum)
-        signal.signal(signum, forward)
+    if check_cancelled is None:
+        for signum in _cancellation_signals():
+            previous_handlers[signum] = signal.signal(signum, forward)
     try:
         try:
-            stdout, stderr = _wait_with_signals(process.communicate, timeout)
+            stdout, stderr = _wait_with_signals(process.communicate, timeout, check_cancelled)
         except ChildProcessCancelled as exc:
             _reap_after_signal(process, exc.signum)
             raise

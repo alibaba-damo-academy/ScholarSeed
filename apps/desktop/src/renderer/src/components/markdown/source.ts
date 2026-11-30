@@ -1,4 +1,5 @@
 import { decodeNamedCharacterReference } from 'decode-named-character-reference'
+import { visibleMarkdownText } from '../../../../markdown/source.ts'
 
 const CHARACTER_REFERENCE = /^&(?:#[xX][0-9a-fA-F]+|#[0-9]+|[A-Za-z][A-Za-z0-9]+);/
 const ESCAPABLE_PUNCTUATION = /^[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]$/
@@ -204,6 +205,45 @@ export function mappedSourceBoundary(element: HTMLElement, offset: number): numb
   const mapped = start + Number(boundary)
   if (!Number.isInteger(mapped) || mapped < start || mapped > end) return null
   return mapped
+}
+
+export const RADICAL_VISUAL = 'data-md-radical-visual'
+
+/** Copy literal radicals from their unchanged source rather than the visual projection. */
+export function selectedRadicalSource(
+  root: HTMLElement,
+  range: Range,
+  source: string
+): string | null {
+  if (!root.contains(range.commonAncestorContainer)) return null
+  if (
+    !Array.from(root.querySelectorAll(`[${RADICAL_VISUAL}]`)).some((node) =>
+      range.intersectsNode(node)
+    )
+  )
+    return null
+  let first: number | null = null
+  let last: number | null = null
+  for (const leaf of root.querySelectorAll<HTMLElement>('[data-md-source-start]')) {
+    if (!range.intersectsNode(leaf)) continue
+    const offset = (edge: 'start' | 'end'): number | null => {
+      const node = edge === 'start' ? range.startContainer : range.endContainer
+      const index = edge === 'start' ? range.startOffset : range.endOffset
+      if (!leaf.contains(node))
+        return Number(edge === 'start' ? leaf.dataset.mdSourceStart : leaf.dataset.mdSourceEnd)
+      const prefix = leaf.ownerDocument.createRange()
+      prefix.selectNodeContents(leaf)
+      prefix.setEnd(node, index)
+      return mappedSourceBoundary(leaf, prefix.toString().length)
+    }
+    const start = offset('start')
+    const end = offset('end')
+    if (start !== null && end !== null && end > start) {
+      first = first === null ? start : Math.min(first, start)
+      last = last === null ? end : Math.max(last, end)
+    }
+  }
+  return first === null || last === null ? null : visibleMarkdownText(source.slice(first, last))
 }
 
 export function sourceOffsetRect(root: HTMLElement, sourceOffset: number): DOMRect | null {

@@ -20,7 +20,7 @@ function Fixture(): React.JSX.Element {
   const { state, set } = useApp()
   const resourceSurface = new URLSearchParams(location.search).has('resource')
   return (
-    <div className="relative z-[var(--vds-z-elevated)]">
+    <div className="relative z-[var(--z-elevated)]">
       <Button
         onClick={() => {
           if (resourceSurface)

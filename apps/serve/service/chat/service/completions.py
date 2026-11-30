@@ -1452,7 +1452,9 @@ class CompletionBridge:
             if self._auto_route and call.diagnostic.turn_id
             else None
         )
-        approval = upstream.approval_model_ref and payload.get("model") == upstream.approval_model_ref
+        approval = (
+            upstream.approval_model_ref and payload.get("model") == upstream.approval_model_ref
+        )
         if approval:
             route = None
         elif route or (

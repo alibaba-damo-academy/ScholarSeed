@@ -130,6 +130,26 @@ export function documentNavigationView(
 
 export const DOCUMENT_TEXT_REVEAL_VIEW_STATE_KEY = 'documentTextReveal' as const
 export const DOCUMENT_SELECTION_REVEAL_KEY = 'documentSelectionReveal' as const
+export const DOCUMENT_PANEL_REQUEST_KEY = 'documentPanelRequest' as const
+export const PDF_PASSAGE_REQUEST_KEY = 'pdfPassageRequest' as const
+
+export interface PdfPassageSegment {
+  page: number
+  text: string
+  line_start?: number
+  line_end?: number
+  quads?: readonly number[][]
+}
+
+export interface PdfPassageRequest extends PdfPassageSegment {
+  segments?: readonly PdfPassageSegment[]
+  sourceRevision?: string
+}
+
+export interface DocumentPanelRequest {
+  id: string
+  sequence: number
+}
 
 export interface SelectionRevealState extends SelectionReveal {
   sequence: number
@@ -497,7 +517,8 @@ export class DocumentWorkspace {
   constructor(
     private readonly loader: DocumentLoader,
     private readonly editorDelegate?: DocumentWorkspaceEditorDelegate,
-    private readonly idNamespace = ''
+    private readonly idNamespace = '',
+    readonly projectId: string | null = null
   ) {}
 
   getSnapshot = (): DocumentWorkspaceState => this.state
@@ -719,6 +740,19 @@ export class DocumentWorkspace {
       ...tab.viewState,
       [DOCUMENT_SELECTION_REVEAL_KEY]: { ...reveal, sequence: (previous?.sequence ?? 0) + 1 },
     })
+  }
+
+  revealPdfPassage(tabId: string, passage: PdfPassageRequest): boolean {
+    const tab = this.state.tabs[tabId]
+    const session = tab && this.state.sessions[tab.sessionId]
+    if (!session || session.viewer !== 'pdf' || session.loadState !== 'ready') return false
+    if (
+      passage.sourceRevision &&
+      passage.sourceRevision.replace(/^sha256:/, '') !== session.revision.replace(/^sha256:/, '')
+    )
+      return false
+    this.setTabViewState(tabId, { ...tab.viewState, [PDF_PASSAGE_REQUEST_KEY]: { ...passage } })
+    return true
   }
 
   private async navigateText(
@@ -950,12 +984,15 @@ export class DocumentWorkspace {
     title = titleFor(source.path),
     area?: DockArea,
     titleFallback?: DocumentTab['titleFallback'],
-    options: Pick<DocumentTab, 'embedded' | 'hostTabId'> = {}
+    options: Pick<DocumentTab, 'embedded' | 'hostTabId'> = {},
+    canCommit?: () => boolean
   ): Promise<string> {
+    if (canCommit && !canCommit()) throw new Error('context_changed')
     const openingKey = JSON.stringify([documentIdFor(source), options.hostTabId ?? null])
     const pending = this.openings.get(openingKey)
     if (pending) {
       let tabId = await pending
+      if (canCommit && !canCommit()) throw new Error('context_changed')
       const tab = this.state.tabs[tabId]
       const session = tab ? this.state.sessions[tab.sessionId] : undefined
       if (tab && session) {
@@ -987,6 +1024,25 @@ export class DocumentWorkspace {
       if (!options.embedded) this.setTabEmbedded(tabId, false)
       return tabId
     }
+    if (canCommit) {
+      const loaded = await this.loader.load(source)
+      if (!canCommit()) throw new Error('context_changed')
+      if (isDocumentLoadFailure(loaded)) throw new Error(loaded.code)
+      if (!this.openings.has(openingKey)) {
+        const tabId = await this.openDocument(
+          source,
+          viewKind,
+          title,
+          area,
+          titleFallback,
+          options,
+          loaded
+        )
+        if (!options.embedded) this.setTabEmbedded(tabId, false)
+        return tabId
+      }
+      return this.open(source, viewKind, title, area, titleFallback, options, canCommit)
+    }
     const opening = this.openDocument(source, viewKind, title, area, titleFallback, options)
     this.openings.set(openingKey, opening)
     try {
@@ -1014,7 +1070,7 @@ export class DocumentWorkspace {
     area?: DockArea,
     titleFallback?: DocumentTab['titleFallback'],
     options: Pick<DocumentTab, 'embedded' | 'hostTabId'> = {},
-    prepared?: LoadedDocument
+    prepared?: DocumentLoadResult
   ): Promise<string> {
     const documentId = documentIdFor(source)
     const existingSession = this.sessionFor(source)
@@ -1822,6 +1878,33 @@ export class DocumentWorkspace {
       ? adjacentLeaf(this.state.layout, location.area, location.leafId, direction)
       : null
     return target ? this.moveTab(tabId, target.area, target.leaf.id, 'center') : false
+  }
+
+  async showSideBySide(leftTabId: string, rightTabId: string): Promise<boolean> {
+    const left = this.locationForTab(leftTabId)
+    const right = this.locationForTab(rightTabId)
+    if (!left || !right || leftTabId === rightTabId) return false
+    const neighbor = adjacentLeaf(this.state.layout, left.area, left.leafId, 'right')
+    if (neighbor) {
+      if (
+        (right.area !== neighbor.area || right.leafId !== neighbor.leaf.id) &&
+        !(await this.moveTab(rightTabId, neighbor.area, neighbor.leaf.id, 'center'))
+      )
+        return false
+    } else if (right.area === left.area && right.leafId === left.leafId) {
+      const previous = adjacentLeaf(this.state.layout, left.area, left.leafId, 'left')
+      if (previous) {
+        if (!(await this.moveTab(leftTabId, previous.area, previous.leaf.id, 'center')))
+          return false
+      } else if (!(await this.moveTab(rightTabId, left.area, left.leafId, 'right'))) {
+        return false
+      }
+    } else if (!(await this.moveTab(rightTabId, left.area, left.leafId, 'right'))) {
+      return false
+    }
+    this.focusTab(leftTabId)
+    this.focusTab(rightTabId)
+    return true
   }
 
   moveTargetsForTab(tabId: string): AdjacentLeaf[] {
@@ -2809,7 +2892,8 @@ export class DocumentWorkspaceRegistry {
       workspace = new DocumentWorkspace(
         this.loader,
         { selected: this.recordSelection, changed: this.rebalance },
-        `workspace-${this.nextWorkspaceId}:`
+        `workspace-${this.nextWorkspaceId}:`,
+        scope
       )
       this.workspaces.set(scope, workspace)
     }

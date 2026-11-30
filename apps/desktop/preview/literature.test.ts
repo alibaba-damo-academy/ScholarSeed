@@ -8,6 +8,37 @@ const PDF = { path: 'sample.pdf', name: 'sample.pdf', size: 123, revision: 'sha2
 const POLICY: PreviewLiteraturePolicy = { seed: 'sample', read: 'normal', detail: 'normal', write: 'normal' }
 const options = (policy: Partial<PreviewLiteraturePolicy> = {}) => ({ currentProjectId: PROJECT.id, projects: () => [PROJECT], pdf: PDF, policy: { ...POLICY, ...policy } })
 
+test('fulltext failure preserves metadata and retry admits one readable primary PDF', async () => {
+  const owner = new PreviewLiterature(options({ fulltext: 'fail-once' }))
+  const item = (await owner.list()).items.find(item => !item.attachments.length)!
+  const before = await owner.detail(item.id)
+  await assert.rejects(owner.fetchFulltext(item.id), { status: 504, code: 'FULLTEXT_TIMEOUT' })
+  assert.deepEqual(await owner.detail(item.id), before)
+  const pending = owner.fetchFulltext(item.id)
+  await assert.rejects(owner.fetchFulltext(item.id), { status: 409 })
+  const ready = await pending
+  assert.equal(ready.primary_attachment?.availability, 'available')
+  assert.equal(ready.attachment_count, 1)
+  assert.equal(owner.attachment(item.id, ready.primary_attachment!.id).identity, PDF.identity)
+  assert.deepEqual(await owner.fetchFulltext(item.id), ready)
+  assert.equal((await owner.counts()).without_fulltext, 0)
+  owner.dispose()
+})
+
+test('aborted fulltext leaves no attachment and independent instances start fresh', async () => {
+  const owner = new PreviewLiterature(options({ fulltext: 'success' }))
+  const item = (await owner.list()).items.find(item => !item.attachments.length)!
+  const controller = new AbortController()
+  const pending = owner.fetchFulltext(item.id, controller.signal)
+  controller.abort()
+  await assert.rejects(pending, { status: 410 })
+  assert.equal((await owner.detail(item.id)).attachment_count, 0)
+  assert.equal((await owner.fetchFulltext(item.id)).attachment_count, 1)
+  const other = new PreviewLiterature(options({ fulltext: 'success' }))
+  await assert.rejects(other.fetchFulltext(item.id), { status: 404 })
+  owner.dispose(); other.dispose()
+})
+
 test('default empty catalogue and explicit sample are independent live DTO projections', async () => {
   const empty = new PreviewLiterature({ ...options(), policy: undefined })
   assert.equal((await empty.list()).total, 0)

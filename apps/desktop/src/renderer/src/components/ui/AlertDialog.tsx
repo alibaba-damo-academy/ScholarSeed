@@ -71,8 +71,9 @@ export function AlertDialogContent({
 export function AlertDialogCancel({
   children,
   className,
+  variant = 'outline',
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement>): React.JSX.Element {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }): React.JSX.Element {
   const { setOpen } = alertDialogContext.useOpenContext()
   return (
     <Button
@@ -83,7 +84,7 @@ export function AlertDialogCancel({
         if (!event.defaultPrevented) setOpen(false)
       }}
       type="button"
-      variant="outline"
+      variant={variant}
     >
       {children}
     </Button>

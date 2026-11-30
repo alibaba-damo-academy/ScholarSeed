@@ -42,6 +42,7 @@ const pluginQuestion = new URLSearchParams(location.search).has('pluginQuestion'
 const copyCollapse = new URLSearchParams(location.search).get('copyCollapse')
 const cancelledQuestion = new URLSearchParams(location.search).get('cancelledQuestion')
 const batchTiming = new URLSearchParams(location.search).get('batchTiming')
+const subtaskState = new URLSearchParams(location.search).get('subtaskState') ?? 'completed'
 const turnSourceViewport = new URLSearchParams(location.search).has('turnSourceViewport')
 const startupPresentation = new URLSearchParams(location.search).get('startupPresentation')
 const publicComponents = new Map(
@@ -54,7 +55,10 @@ if (new URLSearchParams(location.search).has('dark'))
 export function Fixture(): React.JSX.Element {
   const { act, set, patchThread } = useApp()
   const [streamRevision, setStreamRevision] = useState(0)
+  const [findOpen, setFindOpen] = useState(false)
   const [scrollControlTarget, setScrollControlTarget] = useState<HTMLDivElement | null>(null)
+  const [scrollbarTarget, setScrollbarTarget] = useState<HTMLDivElement | null>(null)
+  const externalScrollbar = new URLSearchParams(location.search).has('externalScrollbar')
   const [showStartupStream, setShowStartupStream] = useState(true)
   const [readableSessions, setReadableSessions] = useState<string[]>([])
   useLayoutEffect(() => {
@@ -110,13 +114,19 @@ export function Fixture(): React.JSX.Element {
           },
         },
       })
+      conversation.splice(
+        0,
+        conversation.length,
+        ...conversation.filter((item) => item.kind !== 'tool')
+      )
     }
-    conversation.push({
-      kind: 'agent',
-      text: '正在整理公开结果。',
-      itemId: 'tail',
-      turnId: 'active',
-    })
+    if (!turnSourceViewport)
+      conversation.push({
+        kind: 'agent',
+        text: '正在整理公开结果。',
+        itemId: 'tail',
+        turnId: 'active',
+      })
     set({
       activeSession: SESSION_ID,
       threads: {
@@ -125,9 +135,13 @@ export function Fixture(): React.JSX.Element {
           sessionId: SESSION_ID,
           title: '组合几何',
           lastSeq: 1,
-          running: true,
-          status: 'running',
-          turnOutcomes: { active: 'running' },
+          running: !turnSourceViewport,
+          status: turnSourceViewport ? 'done' : 'running',
+          turnOutcomes: turnSourceViewport
+            ? Object.fromEntries(
+                Array.from({ length: 20 }, (_, index) => [`turn-${index}`, 'completed'])
+              )
+            : { active: 'running' },
           conversation,
         },
       },
@@ -380,6 +394,75 @@ export function Fixture(): React.JSX.Element {
       },
     })
   }
+  const openSubtasks = (): void => {
+    const turnId = 'named-tasks'
+    const running = subtaskState === 'running'
+    const stopped = subtaskState === 'interrupted' || subtaskState === 'unconfirmed'
+    const attempt = (id: string, title: string, start: number, end: number): ConvItem => ({
+      kind: 'native_activity',
+      activityId: id,
+      activityType: 'subagent_activity',
+      category: 'collaboration',
+      status: running ? 'running' : stopped ? 'error' : 'done',
+      nativeStatus: subtaskState,
+      details: {},
+      turnId,
+      startedAt: start,
+      completedAt: running ? undefined : end,
+      subtask: { id: title, title, attempt_id: id },
+      progress: [
+        {
+          itemId: `${id}-step`,
+          eventSeq: 1,
+          activity: 'message',
+          phase: 'completed',
+          observedAt: end,
+          summary: `${id} activity evidence`,
+        },
+      ],
+    })
+    const conversation: ConvItem[] = [
+      {
+        kind: 'tool',
+        toolId: 'ordinary',
+        name: 'Read',
+        status: 'done',
+        turnId,
+        startedAt: 20000,
+        completedAt: 90000,
+        result: 'ordinary tool details',
+      },
+      ...(subtaskState === 'retry'
+        ? [
+            {
+              ...attempt('earlier-search', 'Search papers', 100, 600),
+              turnId: 'earlier-turn',
+              status: 'error',
+              nativeStatus: 'interrupted',
+            } as ConvItem,
+          ]
+        : []),
+      attempt('search', 'Search papers', 1000, 5000),
+      attempt('figure', 'Generate figures', 2000, 9000),
+    ]
+    const outcome = running ? 'running' : stopped ? 'interrupted' : 'completed'
+    set({
+      activeSession: SESSION_ID,
+      threads: {
+        [SESSION_ID]: {
+          id: SESSION_ID,
+          sessionId: SESSION_ID,
+          title: 'Named tasks',
+          lastSeq: 0,
+          running,
+          status: running ? 'running' : 'done',
+          turnOutcomes: { [turnId]: outcome },
+          turnTimings: { [turnId]: { startedAt: 0, ...(running ? {} : { completedAt: 100000 }) } },
+          conversation,
+        },
+      },
+    })
+  }
   const openPermission = (): void => {
     const thread: Thread = {
       id: SESSION_ID,
@@ -595,7 +678,19 @@ export function Fixture(): React.JSX.Element {
         cards={new Map(literatureFeature().displayCards?.map((card) => [card.type, card]))}
         publicComponents={publicComponents}
       >
-        <Stream key={streamRevision} scrollControlTarget={scrollControlTarget} />
+        <Stream
+          key={streamRevision}
+          findOpen={findOpen}
+          findRequest={1}
+          onFindClose={() => setFindOpen(false)}
+          scrollControlTarget={scrollControlTarget}
+          scrollbarTarget={externalScrollbar ? scrollbarTarget : null}
+          emptyContent={
+            new URLSearchParams(location.search).has('initialization') ? (
+              <Button data-testid="task-initialization">Start a research task</Button>
+            ) : undefined
+          }
+        />
       </DisplayCardProvider>
     </DocumentWorkspaceContext.Provider>
   )
@@ -641,6 +736,57 @@ export function Fixture(): React.JSX.Element {
       style={compact ? { height: COMPACT_HEIGHT } : undefined}
     >
       <div className={compact ? 'hidden' : 'flex-none'}>
+        <Button onClick={() => setFindOpen(true)}>Find conversation</Button>
+        {new URLSearchParams(location.search).has('turnSources') && (
+          <Button
+            onClick={() => {
+              const mode = new URLSearchParams(location.search).get('turnSources')
+              const turns = ['first', 'second']
+              set({
+                activeSession: SESSION_ID,
+                threads: {
+                  [SESSION_ID]: {
+                    id: SESSION_ID,
+                    sessionId: SESSION_ID,
+                    title: 'Turn sources',
+                    lastSeq: 0,
+                    running: mode === 'running',
+                    turnOutcomes: Object.fromEntries(
+                      turns.map((turn) => [turn, mode === 'running' ? 'running' : 'completed'])
+                    ),
+                    turnTimings: Object.fromEntries(
+                      turns.map((turn) => [
+                        turn,
+                        { startedAt: 1000, ...(mode === 'running' ? {} : { completedAt: 2000 }) },
+                      ])
+                    ),
+                    conversation: turns.flatMap((turn): ConvItem[] => [
+                      { kind: 'user', text: `${turn} question`, turnId: turn },
+                      ...(mode === 'artifactsOnly'
+                        ? []
+                        : [{ kind: 'agent' as const, text: `${turn} answer`, turnId: turn }]),
+                      ...(mode === 'answerOnly' ? [] : ['report', 'notes']).map(
+                        (name): ConvItem => ({
+                          kind: 'artifact',
+                          turnId: turn,
+                          artifact: {
+                            artifact_id: `${turn}-${name}`,
+                            publication_id: `${turn}-${name}`,
+                            path: `output/${turn}-${name}.md`,
+                            name: `${turn}-${name}.md`,
+                            role: 'final',
+                          },
+                        })
+                      ),
+                    ]),
+                  },
+                },
+              })
+            }}
+          >
+            Turn sources
+          </Button>
+        )}
         {new URLSearchParams(location.search).has('forkAnchor') && (
           <Button
             onClick={() =>
@@ -817,6 +963,7 @@ export function Fixture(): React.JSX.Element {
         <Button onClick={() => openRecovery(false)}>文件无法读取</Button>
         <Button onClick={() => openRecovery(true)}>没有文件夹权限</Button>
         <Button onClick={() => openProcesses('running')}>分段执行</Button>
+        <Button onClick={openSubtasks}>Named subtasks</Button>
         <Button
           onClick={() =>
             set({
@@ -862,6 +1009,44 @@ export function Fixture(): React.JSX.Element {
         <Button onClick={openInstallation}>技能安装</Button>
         <Button onClick={openSkillReferences}>技能引用</Button>
         <Button onClick={() => set({ activeSession: null, threads: {} })}>切换新任务</Button>
+        {new URLSearchParams(location.search).has('emptyExecution') &&
+          (['resuming', 'running', 'waiting', 'queued', 'completed', 'failed'] as const).map(
+            (mode) => (
+              <Button
+                key={mode}
+                onClick={() =>
+                  set({
+                    activeSession: SESSION_ID,
+                    threads: {
+                      [SESSION_ID]: {
+                        id: SESSION_ID,
+                        sessionId: SESSION_ID,
+                        title: 'Empty execution',
+                        lastSeq: 0,
+                        resumeState: mode === 'resuming' ? 'pending' : 'ready',
+                        status: mode === 'running' || mode === 'waiting' ? mode : 'dormant',
+                        conversation: [],
+                        queuedMessages:
+                          mode === 'queued'
+                            ? [
+                                {
+                                  queuedMessageId: 'accepted',
+                                  enqueueSeq: 1,
+                                  state: 'queued',
+                                  submissionMode: 'direct',
+                                  text: 'Accepted task',
+                                  input: [],
+                                  assistantReferences: [],
+                                },
+                              ]
+                            : [],
+                      },
+                    },
+                  })
+                }
+              >{`Empty execution ${mode}`}</Button>
+            )
+          )}
         <Button onClick={() => setStreamRevision((revision) => revision + 1)}>重建消息流</Button>
         <Button onClick={() => window.dispatchEvent(new Event(SKILL_CATALOG_CHANGED_EVENT))}>
           更新技能目录
@@ -887,7 +1072,7 @@ export function Fixture(): React.JSX.Element {
         </Button>
       </div>
       <div
-        className="flex min-h-0 flex-1 flex-col overflow-hidden"
+        className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
         data-testid="conversation-layout"
       >
         {!compact &&
@@ -905,6 +1090,9 @@ export function Fixture(): React.JSX.Element {
           <Textarea aria-label="消息" rows={4} />
           <Button>发送</Button>
         </ConversationControls>
+        {externalScrollbar && (
+          <div ref={setScrollbarTarget} className="pointer-events-none absolute inset-0" />
+        )}
       </div>
     </div>
   )
@@ -919,7 +1107,7 @@ createRoot(document.getElementById('root')!).render(
         <PublicComponentsContext.Provider value={publicComponents}>
           <StoreProvider assistantSources={[]}>
             {new URLSearchParams(location.search).has('project-source') ? (
-              <div className="max-w-[var(--vds-assistant-citation-panel-width)]">
+              <div className="max-w-[var(--assistant-citation-panel-width)]">
                 <ProjectSourceLink
                   name="TH167-甲-完整的原始无页码文本与复核记录-长文件名.txt"
                   onOpen={() => {

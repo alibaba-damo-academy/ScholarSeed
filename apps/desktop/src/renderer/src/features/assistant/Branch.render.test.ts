@@ -147,10 +147,10 @@ test('source click revalidates permission and uses exact source and message focu
     ).toBeVisible()
     await expect(page.getByTestId('fork-origin-divider').locator('svg')).toHaveCount(1)
     const title = button.locator('[data-slot="ellipsis-text"]')
-    await expect(title).toHaveClass(/text-\[color:var\(--vds-brand-text-primary\)\]/)
+    await expect(title).toHaveClass(/text-\[color:var\(--brand-text-primary\)\]/)
     const colors = await title.evaluate((element) => {
       const style = getComputedStyle(element)
-      const brand = style.getPropertyValue('--vds-brand-text-primary').trim().slice(1)
+      const brand = style.getPropertyValue('--brand-text-primary').trim().slice(1)
       return {
         actual: style.color,
         expected: `rgb(${[0, 2, 4].map((offset) => parseInt(brand.slice(offset, offset + 2), 16)).join(', ')})`,
@@ -173,7 +173,7 @@ test('source click revalidates permission and uses exact source and message focu
     )
     await respond({ ...origin, status: 'forbidden', title: null, navigation: null })
     await expect(button).toBeDisabled()
-    await expect(title).not.toHaveClass(/text-\[color:var\(--vds-brand-text-primary\)\]/)
+    await expect(title).not.toHaveClass(/text-\[color:var\(--brand-text-primary\)\]/)
     await expect(page.getByTestId('fork-origin-reason')).toHaveText('fork.reason.forbidden')
     assert.equal(
       await page.evaluate(() => (window as unknown as ProbeWindow).probe.opened.length),

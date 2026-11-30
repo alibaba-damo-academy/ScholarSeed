@@ -1,11 +1,1643 @@
 {
+  "directory": {
+    "markdown": "Markdown"
+  },
+  "processTemplate": {
+    "reviewEmptyTitle": "No research review yet",
+    "reviewEmptyDescription": "No literature is available for a review. Adjust the search criteria or add research material.",
+    "researchErrorTitle": "Research source unavailable",
+    "paperTitles": {
+      "item0": "Immune heterogeneity in lung cancer by single-cell RNA sequencing",
+      "item1": "Spatial transcriptomics of immune exclusion at tumor margins",
+      "item2": "Multiomics integration for treatment-response cell states",
+      "item3": "Batch correction and rare immune-cell identification",
+      "item4": "Tissue resolution and spatial neighborhood inference",
+      "item5": "T-cell receptor lineages and clonal expansion",
+      "item6": "Metabolic transitions in tumor-associated macrophages",
+      "item7": "Ligand-receptor validation of cell communication models",
+      "item8": "Joint pathology image and transcriptome representation",
+      "item9": "Cross-cohort transfer of cell-type annotations",
+      "item10": "Sample-level pseudoreplication in differential expression",
+      "item11": "Reference atlas selection for spatial deconvolution",
+      "item12": "Cell trajectories before and after checkpoint therapy",
+      "item13": "Quality filtering and pathway enrichment stability",
+      "item14": "Survival-model calibration across medical centers",
+      "item15": "Concordance of protein expression and RNA signals",
+      "item16": "External validation of tumor graph neural networks",
+      "item17": "Preprint screening and version tracking",
+      "item18": "Patient overlap and leakage audits in public datasets",
+      "item19": "Reproducible single-cell environments and computation costs"
+    },
+    "paperNotes": {
+      "item0": "Check cell clusters and patient variability",
+      "item1": "Compare core and margin infiltration",
+      "item2": "Retain response labels and collection dates",
+      "item3": "Check for overcorrection of rare populations",
+      "item4": "Report slice thickness and spatial resolution",
+      "item5": "Separate clonal expansion from cell abundance",
+      "item6": "Cross-check metabolic pathways and protein markers",
+      "item7": "Prioritize experimentally validated interactions",
+      "item8": "Split training and validation by patient",
+      "item9": "Report unknown cells after annotation transfer",
+      "item10": "Use patients as independent statistical units",
+      "item11": "Match atlas references to tissue origin",
+      "item12": "Retain treatment timing and paired samples",
+      "item13": "Record filtering thresholds and sensitivity analyses",
+      "item14": "Report calibration and external validation metrics",
+      "item15": "Flag discordant RNA and protein measurements",
+      "item16": "Assess cross-center generalization",
+      "item17": "Link revisions to eligibility decisions",
+      "item18": "Audit patient overlap across datasets",
+      "item19": "Record locked dependencies, seeds and runtime"
+    },
+    "researchError": "The literature source is unavailable. Search criteria are retained for retry.",
+    "reviewHeadings": {
+      "item0": "Scope and eligibility",
+      "item1": "Data quality and integration",
+      "item2": "Cell states and spatial neighborhoods",
+      "item3": "Statistical validation and reproducibility",
+      "item4": "Limitations and future studies"
+    },
+    "reviewSummaries": {
+      "item0": "Define patient, treatment-stage and source eligibility for lung-cancer immune studies.",
+      "item1": "Compare filters and batch correction while retaining rare cells and auditing overlap.",
+      "item2": "Combine annotations, clonal lineages and neighborhoods; distinguish association from causal evidence.",
+      "item3": "Use patient-level statistics and independent cohorts; record environments and computation budgets.",
+      "item4": "Illustrative references have not been verified against full texts; experimental validation remains necessary."
+    },
+    "records": "Execution records",
+    "research": "Research results and review",
+    "content": "Execution content",
+    "execution": "Execution state",
+    "feedback": "Feedback tone",
+    "status": "Status",
+    "success": "Success",
+    "error": "Error",
+    "expired": "Expired",
+    "completed": "Completed",
+    "interrupted": "Interrupted",
+    "failed": "Failed",
+    "running": "In progress",
+    "paused": "Ready to resume",
+    "tool": "Tool execution",
+    "authorization": "Authorization",
+    "clarification": "Clarification",
+    "compression": "Context compaction",
+    "search": "Web search",
+    "info": "Information",
+    "warning": "Warning",
+    "withAction": "Include action buttons",
+    "overviewType": "Overview type",
+    "schedule": "Scheduled tasks",
+    "sources": "Task sources",
+    "artifacts": "Artifacts",
+    "memory": "Memory",
+    "display": "Content",
+    "normal": "Default",
+    "overflow": "Overflow",
+    "empty": "Empty",
+    "fullOverview": "Task overview in a conversation",
+    "count": "Records",
+    "twenty": "20 records",
+    "five": "5 records",
+    "cohort": "Research cohort",
+    "cohortQuestion": "Which cohort should differential expression use?",
+    "cohortAnswer": "Use the pretreatment baseline cohort and exclude low-quality samples.",
+    "sampleNotice": "Illustrative research data for layout and interaction only.",
+    "researchTitle": "Single-cell multiomics and the tumor microenvironment",
+    "researchIntent": "Compare cell annotation, batch correction and spatial validation, retaining reproducibility limits.",
+    "requests": {
+      "tool": "Quality-check the RNA-seq count matrix and generate a differential expression report.",
+      "authorization": "Authorize the analysis script to read counts and write research outputs.",
+      "clarification": "Confirm the research cohort before differential expression analysis.",
+      "compression": "Summarize the long single-cell analysis conversation, preserving sample filters and decisions.",
+      "search": "Find spatial transcriptomics methods for tumor immune microenvironment validation."
+    },
+    "outcomes": {
+      "completed": "This turn is complete. Research records and intermediate outputs are retained.",
+      "interrupted": "This turn was stopped. Review the retained results before continuing.",
+      "failed": "This turn failed. Check input data and the runtime environment."
+    },
+    "searchQuery": "spatial transcriptomics tumor immune microenvironment",
+    "toolStates": {
+      "success": "RNA-seq quality control and differential expression completed. The report is saved in results/differential-expression.",
+      "error": "Analysis failed: sample metadata is missing the group column. Add the group column before retrying.",
+      "expired": "The analysis request expired before execution; no report was generated."
+    },
+    "searchStates": {
+      "success": "Web search completed.",
+      "error": "Web search failed; no source results were retrieved. Retry the search.",
+      "expired": "The search request expired; no source results were retrieved."
+    },
+    "authorizationStates": {
+      "success": "The authorized command completed. Analysis outputs were written to results/differential-expression.",
+      "error": "Authorization was declined. The analysis command was not executed.",
+      "expired": "Authorization expired before a decision. The analysis command was not executed."
+    },
+    "compressionStates": {
+      "success": "Context compacted, retaining cohort definitions, statistical methods and next steps.",
+      "error": "Compaction failed. The original context is retained.",
+      "expired": "The compaction request expired; another context refresh is needed."
+    },
+    "alert": {
+      "info": {
+        "title": "Research draft available",
+        "description": "An unfinished literature screening draft can be restored with its inclusion criteria.",
+        "action": "Restore draft"
+      },
+      "warning": {
+        "title": "Literature service rate limit",
+        "description": "Search progress is retained. Retrieve the remaining papers later.",
+        "action": "Continue search"
+      },
+      "error": {
+        "title": "Differential expression failed",
+        "description": "The count matrix is missing a sample group column. Add metadata before retrying.",
+        "action": "Retry analysis"
+      }
+    },
+    "overviewRows": {
+      "schedule": {
+        "item0": "Monday 09:00 · Tumor immunology updates",
+        "item1": "Monthly · Spatial omics review",
+        "item2": "Friday 16:00 · Review preprints",
+        "item3": "Daily 08:30 · Single-cell methods",
+        "item4": "Wednesday · Lab meeting notes",
+        "item5": "Midmonth · Dataset updates",
+        "item6": "Sunday · Full-text reading queue"
+      },
+      "sources": {
+        "item0": "Experimental protocol v3.pdf",
+        "item1": "TCGA-LUAD clinical cohort",
+        "item2": "Spatial transcriptomics plan.md",
+        "item3": "PubMed search and eligibility",
+        "item4": "10x Visium quality-control notes",
+        "item5": "Immune cell annotation reference",
+        "item6": "Statistical analysis plan.R"
+      },
+      "artifacts": {
+        "item0": "Differential expression report.md",
+        "item1": "Pathway enrichment.csv",
+        "item2": "Cell annotations.tsv",
+        "item3": "Sample quality-control.png",
+        "item4": "Lab meeting slides.pptx",
+        "item5": "Survival analysis.R",
+        "item6": "Reproducible environment.yml"
+      },
+      "memory": {
+        "item0": "Background · Tumor immune microenvironment",
+        "item1": "Collaboration · Include reproduction commands",
+        "item2": "Writing · Chinese abstract preferred",
+        "item3": "Focus · Spatial neighborhoods and immune infiltration",
+        "item4": "Progress · Independent validation pending",
+        "item5": "Methods · Effect sizes and confidence intervals",
+        "item6": "Data · Exclude low-quality samples"
+      }
+    }
+  },
+  "conversationTemplate": {
+    "imageGeneration": "Quantum state preparation and error-correction circuits",
+    "paperReference": "Literature reference",
+    "fileReference": "File reference",
+    "paperQuote": "The review draft groups methods into sequence representations, geometric constraints and generative modelling. A proposed low-homology subset evaluation will examine accuracy and failure cases; this is sample study planning.",
+    "fileQuote": "The experiment record specifies protein-family train/test splits and records deduplication thresholds, random seeds and structure-quality filters.",
+    "webQuote": "Database-use notes call for checking structure revisions, missing residues and experimental methods before admitting entries to the comparison set.",
+    "secondFileQuote": "The ablation plan holds data splits and compute budgets fixed while removing geometric constraints or template inputs and recording error distributions.",
+    "clarificationRequest": "Prepare a reproducible baseline for low-homology protein structure prediction. First confirm the objective, deliverables, computing resources and data-use restrictions.",
+    "imageProtein": "Protein structures and accuracy evaluation",
+    "imageWeather": "Global weather forecast error analysis",
+    "imageDepth": "Human and reasoning model preference evaluation",
+    "readStructure": "Read the structure file and run analysis",
+    "replaceResults": "Regenerate and replace evaluation results",
+    "fileTypes": "File type",
+    "fileCounts": "File count",
+    "multipleFiles": "Multiple files",
+    "artifactMixed": "Files and images",
+    "slides": "Protein structure prediction lab meeting.pptx",
+    "paper": "Structure validation protocol.pdf",
+    "markerTypes": "Marker type",
+    "sourcesFooter": "Sources at the end of a response",
+    "inlineMarkers": "Citations inside a conversation",
+    "citedAnswer": "A structure prediction comparison should cover sequence representations and geometric constraints, recording data splits, evaluation metrics and reproduction conditions.",
+    "validationAnswer": "The experiment record should also verify search sources, raw data and the related evaluation documents.",
+    "questionTypes": "Question type",
+    "singleChoice": "Single choice",
+    "multipleChoice": "Multiple choice",
+    "textQuestion": "Free text",
+    "clarificationFlow": "Complete clarification flow",
+    "clarificationFlowDescription": "Answer the research priority, output format and additional requirements, review the answers and submit. Changes stay within this example.",
+    "permissionTypes": "Permission type",
+    "displayContent": "Content",
+    "beforeConfirm": "Before confirmation",
+    "afterConfirm": "After confirmation",
+    "expired": "Expired",
+    "authorizationFlow": "Literature authorization in a conversation",
+    "authorizationRequest": "Read these three research papers and extract methods, evaluation data and reproducibility details. First confirm which papers this task may access.",
+    "paperStructure": "Protein structure prediction review.pdf",
+    "paperForecast": "Global medium-range weather evaluation.pdf",
+    "paperDepth": "Monocular depth estimation experiment record.pdf",
+    "authorizationAllowed": "Access to {{count}} selected papers has been confirmed for this task. The next step is extracting methods and evidence. This is an isolated authorization example.",
+    "authorizationDenied": "Access was declined; the papers will not be read. Reset the example to adjust the scope."
+  },
+  "researchSamples": {
+    "question": "Research question: compare sequence representations, geometric constraints and diffusion modelling for protein structure prediction, explaining the problem addressed by each approach.",
+    "scope": "Search scope: examine recent methods, public evaluations and reproducible experiments. Record the search date and distinguish preprints from peer-reviewed versions.",
+    "methods": "Method mapping: summarize input features, architecture, training objectives and inference steps. Group related methods before identifying their key differences.",
+    "data": "Data audit: record dataset sources and cut-off dates. Check for homologous sequences, duplicate structures and leakage across temporal splits.",
+    "metrics": "Evaluation: consider structural accuracy, confidence, inference time and computing resources. Do not rank results from incompatible datasets together.",
+    "controls": "Controls: prioritize baselines with matching data splits and comparable computing budgets. Flag claims that lack supporting ablation studies.",
+    "uncertainty": "Uncertainty: distinguish single runs from results across multiple seeds. Preserve confidence intervals, failure cases and reported limitations.",
+    "evidence": "Evidence tracking: retain the paper title, section, figure number and source excerpt for each key claim. Abstract-only evidence must not be presented as a verified full experiment.",
+    "limitations": "Limitations: discuss monomers and complexes separately, and distinguish static structures from conformational changes. A single leaderboard cannot establish experimental performance.",
+    "reproducibility": "Reproduction plan: check source code, weight licences, dependency versions and run parameters. List undisclosed training details as open questions.",
+    "output": "Deliverables: produce a method comparison table, research timeline, disputed findings and evidence gaps, followed by a prioritized reading list.",
+    "nextStep": "Next step: start with a lightweight reproducible baseline and design leakage checks and ablations. This is a research task example, not a completed experimental result.",
+    "annotationDesign": "The experimental draft proposes splitting data by sequence family and retaining an independent future test set.",
+    "annotationEvidence": "Inference times in the review table come from different hardware settings and cannot yet establish computational efficiency.",
+    "commentDesign": "Check whether homologous sequences cross splits and record the deduplication threshold in the reproduction notes.",
+    "commentEvidence": "Add GPU model, batch size and input length before comparing per-sample inference times.",
+    "selectionPurpose": "Research objective · Introduction",
+    "selectionData": "Data split · Methods",
+    "selectionValidation": "Validation plan · Experiments",
+    "quotePurpose": "The proposed study asks whether geometric priors improve structure prediction for low-homology sequences. This excerpt states an objective rather than an experimental finding.",
+    "quoteData": "Training and evaluation will be split by protein family to prevent near-duplicate sequences crossing sets. Split manifests should be versioned with the experiments.",
+    "quoteValidation": "The validation plan includes repeated seeds, an ablation without geometric constraints and error-distribution analysis on an independent test set."
+  },
+  "messageExamples": {
+    "regular": "Regular messages",
+    "edit": "Edit text message",
+    "editDescription": "Reuse the conversation message editor and inspect the result after editing or cancelling.",
+    "localEdit": "This example edits local message data only; it does not create a real task branch."
+  },
+  "contextExamples": {
+    "categories": "Example categories",
+    "types": "Reference type",
+    "states": "State",
+    "description": "{{type}} presentation and interactions {{state}}.",
+    "items": {
+      "image": "Image",
+      "file": "File",
+      "annotation": "Annotation",
+      "selection": "Text selection",
+      "skill": "Skill reference",
+      "session": "Message reference",
+      "images": "Multiple images",
+      "files": "Multiple files",
+      "mixed": "Mixed reference types"
+    }
+  },
+  "detail": {
+    "upstreamPurpose": "Compose {{name}} in generated conversation interfaces.",
+    "upstreamUsage": "Adjust sample data and compare real conversation and canvas presentations with the existing JSON editor and interactions.",
+    "combinationNames": {
+      "primarySecondary": "Primary and secondary actions",
+      "normalPrimary": "Primary and normal actions",
+      "ghostPrimary": "Primary and low emphasis actions",
+      "dangerPair": "Destructive actions"
+    },
+    "combinationUsage": {
+      "primarySecondary": "Use to distinguish primary and secondary actions in one area.",
+      "normalPrimary": "Use to highlight a primary action alongside routine tools.",
+      "ghostPrimary": "Use to emphasize a primary action alongside a low emphasis action.",
+      "dangerPair": "Use to separate a destructive action from a safe exit."
+    },
+    "save": "Save",
+    "download": "Download papers",
+    "newProject": "New project",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "delete": "Delete",
+    "submit": "Submit",
+    "names": {
+      "link": "链接/Link",
+      "label-form": "标签与表单/Label/Form",
+      "alert": "提示/Alert",
+      "alert-dialog": "提示弹窗/AlertDialog",
+      "progress-avatar": "Progress",
+      "calendar": "日历/Calendar",
+      "carousel": "轮播/Carousel",
+      "chart": "图表/Chart",
+      "empty-copy": "EmptyState",
+      "ellipsis-text": "省略文本/EllipsisText",
+      "floating-toolbar": "浮动工具栏/FloatingToolbar",
+      "loading-overlay": "加载遮罩/LoadingOverlay",
+      "table-pagination": "表格与分页/Table/Pagination",
+      "breadcrumb": "Breadcrumb",
+      "collapsible": "折叠/Collapsible",
+      "tabs": "标签页/Tabs",
+      "accordion": "手风琴/Accordion",
+      "scroll-area": "滚动区域/ScrollArea",
+      "slider": "滑块/Slider",
+      "input-otp": "验证码输入/InputOTP",
+      "command": "命令面板/Command",
+      "context-menu": "右键菜单/ContextMenu",
+      "dialog": "对话框/Dialog",
+      "dropdown-menu": "下拉菜单/DropdownMenu",
+      "hover-card": "悬浮卡片/HoverCard",
+      "menubar": "菜单栏/Menubar",
+      "navigation-menu": "导航菜单/NavigationMenu",
+      "navigation-tabs": "页签导航/NavigationTabs",
+      "popover": "弹出层/Popover",
+      "resizable": "可调整尺寸/Resizable",
+      "toggle-group": "切换与切换组/Toggle/ToggleGroup",
+      "tooltip": "工具提示/Tooltip",
+      "toast": "通知/Toast",
+      "sheet-drawer": "侧边面板与抽屉/Sheet/Drawer",
+      "button": "按钮/Button",
+      "icon-button": "图标按钮/IconButton",
+      "input": "输入框/Input",
+      "badge": "徽标/Badge",
+      "tag": "标签/Tag",
+      "card": "卡片/Card",
+      "divider": "分割线/Divider",
+      "switch": "开关/Switch",
+      "checkbox": "复选框/Checkbox",
+      "radio": "单选框/Radio",
+      "textarea": "多行输入/Textarea",
+      "select": "选择器/Select",
+      "loading": "加载/Loading",
+      "theme": "主题色/Theme",
+      "token-swatches": "令牌色板/TokenSwatches",
+      "attachments": "附件/Attachments",
+      "icon-font": "Icon library",
+      "markdown": "Markdown 渲染 Markdown/Markdown rendering",
+      "transition-progress": "过渡进度/Progress",
+      "account-panel": "账号面板/AccountPanel",
+      "chrome": "窗口框架/Chrome",
+      "composer": "输入框/Composer",
+      "feedback": "反馈/Feedback",
+      "file-context-menu": "文件菜单/FileContextMenu",
+      "model-menu": "模型菜单/ModelMenu",
+      "project-form": "项目表单/ProjectForm",
+      "research-context": "研究上下文/ResearchContext",
+      "session-artifacts": "会话产物/SessionArtifacts",
+      "session-context-menu": "会话菜单/SessionContextMenu",
+      "session-title": "会话标题/SessionTitle",
+      "sidebar": "侧边栏/Sidebar",
+      "skill-refs": "技能引用/SkillRefs",
+      "status-strip": "状态条/StatusStrip",
+      "stream": "消息流/Stream",
+      "task-monitor": "任务监控/TaskMonitor",
+      "todo-panel": "待办面板/TodoPanel",
+      "workspace-files": "项目文件/WorkspaceFiles",
+      "page": "页面布局/Page layout",
+      "image-preview": "图片预览/Image preview",
+      "conversation-messages": "消息/Message",
+      "conversation-images": "图片/Images",
+      "conversation-files": "文件/Files",
+      "conversation-context": "引用与上下文/Context",
+      "conversation-artifact-files": "文件产物/FileArtifacts",
+      "conversation-artifact-images": "图片产物/ImageArtifacts",
+      "conversation-citation-sources": "引用来源/Sources",
+      "conversation-citation-markers": "引用标记/Citations",
+      "conversation-confirmation": "确认卡片/Confirmation",
+      "conversation-approval": "授权确认/Approval",
+      "conversation-clarify": "澄清卡片/Clarification",
+      "conversation-tools": "工具执行/ToolExecution",
+      "conversation-plan": "执行计划/Plan",
+      "conversation-exceptions": "异常与中断/Exceptions",
+      "conversation-results": "Research results and review",
+      "conversation-review": "文献综述/LiteratureReview",
+      "conversation-canvas": "画布/Canvas",
+      "conversation-openui": "生成界面/OpenUI",
+      "conversation-artifacts": "conversation-artifacts",
+      "conversation-citations": "conversation-citations",
+      "conversation-processing": "conversation-processing",
+      "prototype-overview": "总览与通用约定/Overviewandconventions",
+      "markdown-text": "文本/Text",
+      "markdown-lists": "列表/Lists",
+      "markdown-quotes": "引用段落/Blockquotes",
+      "markdown-links": "链接/Links",
+      "markdown-images": "图片/Images",
+      "markdown-formulas": "公式/Formulas",
+      "markdown-tables": "表格/Tables",
+      "markdown-charts": "图表/Charts",
+      "markdown-citations": "来源引用/Sourcecitations",
+      "markdown-code": "代码/Code",
+      "markdown-mermaid": "Mermaid/Mermaid",
+      "markdown-divider": "分隔线/Thematicbreak",
+      "conversation-references": "Conversation references",
+      "avatar": "Avatar",
+      "onboarding-dialog": "OnboardingDialog"
+    },
+    "classification": "Example categories",
+    "linkTypes": "Link types",
+    "iconTypes": "Icon types",
+    "appearance": "Appearance",
+    "content": "Content",
+    "text": "Text",
+    "iconText": "Icon with text",
+    "icon": "Icon",
+    "preview": "01 Component preview",
+    "examples": "Usage examples",
+    "combinations": "Compositions",
+    "reset": "Reset"
+  },
+  "businessPreview": {
+    "account-panel": {
+      "account": {
+        "label": "General settings",
+        "description": "Configure general preferences and follow-up handling."
+      },
+      "developer": {
+        "label": "Developer keys",
+        "description": "Inspect developer keys and their management actions."
+      }
+    },
+    "chrome": {
+      "navigation": {
+        "label": "Account and version",
+        "description": "Inspect the existing account and version update entries at the bottom of the sidebar."
+      }
+    },
+    "composer": {
+      "draft": {
+        "label": "Draft with attachments",
+        "description": "Inspect a draft containing text and attachments."
+      },
+      "empty": {
+        "label": "Empty input",
+        "description": "Inspect the composer without a draft or attachments."
+      },
+      "draftText": "Summarize the research questions, methods, and main findings from these attachments."
+    },
+    "feedback": {
+      "form": {
+        "label": "Feedback form",
+        "description": "Inspect the feedback form inside the preview area with its existing interactions."
+      }
+    },
+    "file-context-menu": {
+      "fileName": "protein-folding-summary.md",
+      "directoryName": "outputs",
+      "file": {
+        "label": "File menu",
+        "description": "Right-click the file to inspect its existing actions."
+      },
+      "directory": {
+        "label": "Folder menu",
+        "description": "Right-click the folder to inspect its available actions."
+      }
+    },
+    "model-menu": {
+      "subscriptionModel": "gpt-5.6-sol",
+      "apiModel": "gpt-5.6-luna",
+      "provider": "Codex",
+      "selection": {
+        "label": "Model selection",
+        "description": "Open the model menu to inspect models and reasoning options."
+      }
+    },
+    "project-form": {
+      "edit": {
+        "label": "Edit project",
+        "description": "Inspect the form for editing an existing project."
+      },
+      "create": {
+        "label": "Create project",
+        "description": "Inspect the name, description, and directory fields for a new project."
+      }
+    },
+    "research-context": {
+      "directions": {
+        "label": "Research directions",
+        "description": "Expand or collapse the session research directions."
+      },
+      "directionsText": "## Research context\n\n**Session research directions:**\n- Sources of error in structure prediction\n- Comparing diffusion and weak-MSA methods\n- Limits of complex prediction in drug discovery"
+    },
+    "session-artifacts": {
+      "files": {
+        "label": "Task overview",
+        "description": "Inspect artifact groups and their existing file actions."
+      }
+    },
+    "session-context-menu": {
+      "recent": {
+        "label": "Recent session",
+        "description": "Right-click a recent session to inspect available actions."
+      },
+      "project": {
+        "label": "Project session",
+        "description": "Right-click a project session to inspect its contextual actions."
+      }
+    },
+    "session-title": {
+      "standard": {
+        "label": "Standard title",
+        "description": "Inspect the session title and its editing interaction."
+      },
+      "long": {
+        "label": "Long title",
+        "description": "Inspect and edit a long session title within a constrained area."
+      },
+      "longText": "A comprehensive comparison of recent protein-folding research, representative papers, and prediction methods"
+    },
+    "sidebar": {
+      "navigation": {
+        "label": "Projects and sessions",
+        "description": "Inspect projects, sessions, and existing sidebar navigation."
+      }
+    },
+    "skill-refs": {
+      "text": {
+        "label": "Text reference",
+        "description": "Inspect the existing read-only text skill reference."
+      },
+      "card": {
+        "label": "Card reference",
+        "description": "Inspect the existing card variant; remove and restore it."
+      },
+      "restore": "Restore skill"
+    },
+    "status-strip": {
+      "running": {
+        "label": "Running task",
+        "description": "Inspect a running background task and expand its details."
+      },
+      "completed": {
+        "label": "Completed task",
+        "description": "Inspect a completed background task."
+      }
+    },
+    "stream": {
+      "history": {
+        "label": "Conversation stream",
+        "description": "Inspect a conversation containing messages, reasoning, and tool calls."
+      }
+    },
+    "task-monitor": {
+      "panel": {
+        "label": "Task monitor panel",
+        "description": "Inspect tasks in the standalone panel; hide and reopen it."
+      },
+      "restore": "Reopen task monitor"
+    },
+    "workspace-files": {
+      "files": {
+        "label": "Project files",
+        "description": "Inspect project files and their existing navigation actions."
+      }
+    }
+  },
+  "atomicPreview": {
+    "dimensions": {
+      "small": "Small",
+      "standard": "Standard",
+      "large": "Large"
+    },
+    "marks": {
+      "appearance": "Appearance",
+      "tone": "Color"
+    },
+    "samples": {
+      "filled": "Existing content",
+      "mixed": "Some child items selected",
+      "biography": "I am a frontend developer focused on user-friendly interfaces, React, TypeScript, and modern frontend tools.",
+      "disabledText": "This is a disabled text area example.",
+      "brandDeepRD": "DeepRD",
+      "brandVeda": "Veda",
+      "ratioWide": "16:9",
+      "shortcutCommandP": "⌘P",
+      "shortcutCommandB": "⌘B",
+      "shortcutCommandS": "⌘S",
+      "shortcutCommandK": "⌘K",
+      "shortcutCommandN": "⌘N",
+      "shortcutCommandO": "⌘O",
+      "shortcutShiftCommandN": "⇧⌘N",
+      "shortcutCommandH": "⌘H",
+      "shortcutCommandM": "⌘M",
+      "shortcutCommandC": "⌘C",
+      "shortcutCommandX": "⌘X",
+      "shortcutCommandV": "⌘V",
+      "shortcutShiftCommandQ": "⇧⌘Q",
+      "shortcutCommandT": "⌘T",
+      "shortcutCommandZ": "⌘Z",
+      "shortcutShiftCommandZ": "⇧⌘Z",
+      "pdfType": "PDF",
+      "pdfFilename": "document.pdf",
+      "pdfSize": "245 KB",
+      "imageType": "IMG",
+      "imageFilename": "photo.jpg",
+      "imageSize": "1.2 MB",
+      "qq": "QQ",
+      "frameworkHandle": "@shadcn",
+      "frameworkInitials": "SC",
+      "frameworkDescription": "The React framework - created and maintained by @vercel.",
+      "frameworkJoined": "Joined December 2021",
+      "hostingName": "Vercel",
+      "hostingInitials": "VL",
+      "hostingHandle": "@vercel",
+      "hostingDescription": "Vercel is the platform for frontend developers, providing the speed and reliability innovators need to create at the moment of inspiration.",
+      "hostingFollowers": "2.3k followers",
+      "hostingStars": "1.2k stars",
+      "hostingLocation": "San Francisco, CA",
+      "hostingDomain": "vercel.com",
+      "exampleLibrary": "DI-FEBase",
+      "cardBordered": "Bordered",
+      "cardFlat": "Flat",
+      "cardElevated": "Elevated",
+      "cardParts": "CardHeader / Title / Description"
+    },
+    "attachments": {
+      "v0": {
+        "label": "Image attachments",
+        "description": "Browse and manage image attachments."
+      },
+      "v1": {
+        "label": "File attachments",
+        "description": "Browse and manage file attachments."
+      },
+      "v2": {
+        "label": "Reference context",
+        "description": "Browse and manage reference context."
+      }
+    },
+    "image-preview": {
+      "v0": {
+        "label": "Image preview",
+        "description": "Open an image viewer and switch images."
+      }
+    },
+    "markdown": {
+      "v0": {
+        "label": "Markdown content",
+        "description": "Render text containing code, formulas, and other content."
+      }
+    },
+    "transition-progress": {
+      "v0": {
+        "label": "Conversation transition",
+        "description": "Show loading feedback while restoring a conversation."
+      },
+      "v1": {
+        "label": "Workspace transition",
+        "description": "Show loading feedback while preparing a workspace."
+      },
+      "v2": {
+        "label": "Error feedback",
+        "description": "Explain a failed transition and offer recovery."
+      },
+      "v3": {
+        "label": "Sending",
+        "description": "Show submission progress and prevent repeated actions."
+      }
+    },
+    "alert": {
+      "v3": {
+        "label": "Notice with actions",
+        "description": "Offer recovery and dismissal actions alongside a notice."
+      },
+      "v0": {
+        "label": "Notice (blue)",
+        "description": "Draw attention to information."
+      },
+      "v1": {
+        "label": "Warning (orange)",
+        "description": "Indicate a state requiring caution."
+      },
+      "v2": {
+        "label": "Error (red)",
+        "description": "Explain an error that prevents further action."
+      }
+    },
+    "carousel": {
+      "v0": {
+        "label": "Basic carousel",
+        "description": "Browse a collection one item at a time."
+      },
+      "v1": {
+        "label": "Multiple items",
+        "description": "Browse several adjacent items together."
+      },
+      "v2": {
+        "label": "Content carousel",
+        "description": "Browse carousel items containing text and actions."
+      },
+      "v3": {
+        "label": "Vertical carousel",
+        "description": "Browse vertically arranged carousel content."
+      }
+    },
+    "chart": {
+      "v0": {
+        "label": "Bar chart",
+        "description": "Compare values across categories."
+      },
+      "v1": {
+        "label": "Line chart",
+        "description": "Track changes in continuous data over time."
+      },
+      "v2": {
+        "label": "Area chart",
+        "description": "Show volume and trends in continuous data."
+      }
+    },
+    "collapsible": {
+      "v0": {
+        "label": "Basic disclosure",
+        "description": "Expand or collapse secondary content."
+      },
+      "v1": {
+        "label": "Button trigger",
+        "description": "Toggle secondary content with a button."
+      },
+      "v2": {
+        "label": "Settings groups",
+        "description": "Expand related settings by group."
+      }
+    },
+    "command": {
+      "v0": {
+        "label": "Command list",
+        "description": "Search and run a command from a list."
+      },
+      "v1": {
+        "label": "Command dialog",
+        "description": "Find and run commands in a dialog."
+      }
+    },
+    "context-menu": {
+      "v0": {
+        "label": "Basic context menu",
+        "description": "Offer contextual actions on a target."
+      },
+      "v1": {
+        "label": "Grouped context menu",
+        "description": "Organize a larger set of contextual actions."
+      }
+    },
+    "dialog": {
+      "v0": {
+        "label": "Basic dialog",
+        "description": "Complete a task in a modal."
+      },
+      "v1": {
+        "label": "Information dialog",
+        "description": "Present information and wait for confirmation."
+      },
+      "v2": {
+        "label": "Danger dialog",
+        "description": "Emphasize a high-risk action requiring confirmation."
+      },
+      "v3": {
+        "label": "Warning dialog",
+        "description": "Explain a risk and wait for the user to choose."
+      },
+      "v4": {
+        "label": "Hidden close control",
+        "description": "Require an explicit action to close the dialog."
+      }
+    },
+    "dropdown-menu": {
+      "v0": {
+        "label": "Basic menu",
+        "description": "Open a list of common actions."
+      },
+      "v1": {
+        "label": "Action menu",
+        "description": "Group additional actions by purpose."
+      },
+      "v2": {
+        "label": "Compact menu",
+        "description": "Offer additional actions in limited space."
+      }
+    },
+    "hover-card": {
+      "v0": {
+        "label": "Basic hover card",
+        "description": "Show details when hovering over a target."
+      },
+      "v1": {
+        "label": "Profile card",
+        "description": "Preview an object profile on hover."
+      }
+    },
+    "menubar": {
+      "v0": {
+        "label": "Menu bar",
+        "description": "Organize grouped desktop menu actions."
+      }
+    },
+    "popover": {
+      "v0": {
+        "label": "Basic popover",
+        "description": "Show additional content near its trigger."
+      },
+      "v1": {
+        "label": "Form popover",
+        "description": "Edit a few fields in a local popover."
+      },
+      "v2": {
+        "label": "Controlled popover",
+        "description": "Manage popover visibility through page state."
+      }
+    },
+    "resizable": {
+      "v0": {
+        "label": "Independent dragging",
+        "description": "Drag a handle and observe its offset."
+      },
+      "v1": {
+        "label": "Horizontal panels",
+        "description": "Resize side-by-side panels."
+      },
+      "v2": {
+        "label": "Fixed sidebar",
+        "description": "Preserve a fixed sidebar while resizing adjacent content."
+      }
+    },
+    "toggle-group": {
+      "v0": {
+        "label": "Standalone toggle",
+        "description": "Turn one independent option on or off."
+      },
+      "v1": {
+        "label": "Appearance variants",
+        "description": "Distinguish toggle actions with secondary and outlined appearances."
+      },
+      "v2": {
+        "label": "Multiple selection",
+        "description": "Enable multiple formats or options together."
+      },
+      "v3": {
+        "label": "Single selection",
+        "description": "Choose one value from mutually exclusive options."
+      },
+      "v4": {
+        "label": "Disabled",
+        "description": "Show unavailable toggle options."
+      }
+    },
+    "tooltip": {
+      "v0": {
+        "label": "Tooltip",
+        "description": "Show brief guidance on hover or keyboard focus."
+      }
+    },
+    "toast": {
+      "v3": {
+        "label": "Notification with action",
+        "description": "Offer a follow-up action such as undo alongside a notification."
+      },
+      "trigger": "Show notification",
+      "v0": {
+        "label": "Notice (blue)",
+        "description": "Briefly draw attention to information."
+      },
+      "v1": {
+        "label": "Warning (orange)",
+        "description": "Briefly indicate a state requiring caution."
+      },
+      "v2": {
+        "label": "Error (red)",
+        "description": "Briefly report an unsuccessful action."
+      }
+    },
+    "sheet-drawer": {
+      "v0": {
+        "label": "Edge panels",
+        "description": "Reveal content or actions from a window edge."
+      }
+    },
+    "badge": {
+      "v0": {
+        "label": "Basic badge",
+        "description": "Show a general category with configurable appearance and size."
+      },
+      "v1": {
+        "label": "Semantic badge",
+        "description": "Show brand, success, warning, and error states."
+      },
+      "v2": {
+        "label": "Dot badge",
+        "description": "Indicate a general or error state with a compact dot."
+      },
+      "v3": {
+        "label": "Removable badge",
+        "description": "Remove a selected category at different sizes."
+      },
+      "v4": {
+        "label": "Long-text badge",
+        "description": "Show a long category name within limited width."
+      }
+    },
+    "tag": {
+      "v0": {
+        "label": "Basic tag",
+        "description": "Show a general category with configurable appearance and size."
+      },
+      "v1": {
+        "label": "Semantic tag",
+        "description": "Show brand, success, warning, and error states."
+      },
+      "v2": {
+        "label": "Closable tag",
+        "description": "Remove a selected category at different sizes."
+      },
+      "v3": {
+        "label": "Tab tag",
+        "description": "Show a closable tab label."
+      },
+      "v4": {
+        "label": "Long-text tag",
+        "description": "Show a long label within limited width."
+      }
+    },
+    "page": {
+      "v0": {
+        "label": "Page layout",
+        "description": "Compose a page heading, description, actions, and body."
+      }
+    },
+    "card": {
+      "v0": {
+        "label": "Bordered card",
+        "description": "Separate content units with a border."
+      },
+      "v1": {
+        "label": "Flat card",
+        "description": "Group related content with a flat surface."
+      },
+      "v2": {
+        "label": "Elevated card",
+        "description": "Emphasize a separate content level with a shadow."
+      },
+      "v3": {
+        "label": "Container card",
+        "description": "Compose a content region with shared spacing and corners."
+      }
+    },
+    "label-form": {
+      "v0": {
+        "label": "Required label",
+        "description": "Use this to mark a required field."
+      },
+      "v1": {
+        "label": "Disabled optional label",
+        "description": "Use this to identify an unavailable optional field."
+      },
+      "v2": {
+        "label": "Display field",
+        "description": "Use this to display read-only information."
+      },
+      "v3": {
+        "label": "Simple input label",
+        "description": "Use this to label a simple form field."
+      },
+      "v4": {
+        "label": "Input with prefix",
+        "description": "Use this to show a related tag inside an input."
+      },
+      "v5": {
+        "label": "Validation message",
+        "description": "Use this to explain validation errors and requirements."
+      }
+    },
+    "alert-dialog": {
+      "v0": {
+        "label": "Notice (blue)",
+        "description": "Present information requiring confirmation."
+      },
+      "v1": {
+        "label": "Warning (orange)",
+        "description": "Explain a risk and wait for confirmation."
+      },
+      "v2": {
+        "label": "Error (red)",
+        "description": "Emphasize a dangerous or irreversible action requiring confirmation."
+      }
+    },
+    "progress-avatar": {
+      "v0": {
+        "label": "Linear progress",
+        "description": "Use this to show task completion."
+      },
+      "v1": {
+        "label": "Circular progress",
+        "description": "Use this to show completion in a compact region."
+      },
+      "v2": {
+        "label": "Indeterminate progress",
+        "description": "Use this to indicate work with unknown remaining time."
+      },
+      "v3": {
+        "label": "Success progress",
+        "description": "Use this to show progress with success semantics."
+      },
+      "v4": {
+        "label": "Hidden percentage",
+        "description": "Use this to show completion without a percentage."
+      },
+      "v5": {
+        "label": "Avatar",
+        "description": "Show user identity and choose a small, default, or large size."
+      },
+      "v6": {
+        "label": "Default avatar",
+        "description": "Use this to identify users in standard layouts."
+      },
+      "v7": {
+        "label": "Large avatar",
+        "description": "Use this to emphasize identity in profile regions."
+      }
+    },
+    "calendar": {
+      "v0": {
+        "label": "Date selection",
+        "description": "Browse months and choose a date."
+      }
+    },
+    "empty-copy": {
+      "v0": {
+        "label": "Empty state with action",
+        "description": "Explain missing content and offer a next action."
+      },
+      "v1": {
+        "label": "Compact empty state",
+        "description": "Show missing content in a compact region."
+      },
+      "v2": {
+        "label": "Panel empty state",
+        "description": "Show an empty-state notice within a panel."
+      },
+      "v3": {
+        "label": "Copy button",
+        "description": "Copy content and display confirmation."
+      }
+    },
+    "ellipsis-text": {
+      "multilineSample": "This deliberately long text demonstrates multiline truncation within a limited preview width. Only two lines remain visible, while the remaining content is truncated. Hovering should still reveal the full text so that the hidden details remain available.",
+      "v0": {
+        "label": "Plain text",
+        "description": "Display short text that fits within the available width."
+      },
+      "v1": {
+        "label": "End truncation",
+        "description": "Preserve the start and truncate the end when space is limited."
+      },
+      "v2": {
+        "label": "Multiline truncation",
+        "description": "Constrain long text to a fixed number of lines."
+      }
+    },
+    "loading-overlay": {
+      "v0": {
+        "label": "Regional loading",
+        "description": "Cover a loading region and prevent repeated actions."
+      }
+    },
+    "table-pagination": {
+      "v0": {
+        "label": "Data table",
+        "description": "Display structured records in columns."
+      },
+      "v1": {
+        "label": "Pagination",
+        "description": "Navigate between pages of records."
+      }
+    },
+    "breadcrumb": {
+      "v0": {
+        "label": "Breadcrumb",
+        "description": "Show the current location and parent paths."
+      }
+    },
+    "tabs": {
+      "v0": {
+        "label": "Content tabs",
+        "description": "Switch related panels within one region."
+      }
+    },
+    "accordion": {
+      "v0": {
+        "label": "Single expansion",
+        "description": "Focus on one expandable group at a time."
+      },
+      "v1": {
+        "label": "Multiple expansion",
+        "description": "Expand multiple information groups together."
+      }
+    },
+    "scroll-area": {
+      "v0": {
+        "label": "Bidirectional scrolling",
+        "description": "Browse content exceeding the container dimensions."
+      }
+    },
+    "navigation-menu": {
+      "v0": {
+        "label": "Navigation menu",
+        "description": "Navigate between related pages and entry points."
+      }
+    },
+    "navigation-tabs": {
+      "v0": {
+        "label": "Navigation tabs",
+        "description": "Switch, close, and manage workspace tabs."
+      },
+      "v1": {
+        "label": "Tab menu",
+        "description": "Choose an open tab from a menu."
+      },
+      "v2": {
+        "label": "Underlined tabs",
+        "description": "Mark the active navigation item with an underline."
+      }
+    },
+    "floating-toolbar": {
+      "v0": {
+        "label": "Floating actions",
+        "description": "Group relevant actions near their content."
+      }
+    },
+    "divider": {
+      "v0": {
+        "label": "Top and bottom",
+        "description": "Separate content above and below a horizontal divider."
+      },
+      "v1": {
+        "label": "Left and right",
+        "description": "Separate content to the left and right of a vertical divider."
+      }
+    },
+    "loading": {
+      "v0": {
+        "label": "Loading fallback",
+        "description": "Use this to show feedback while preparing content."
+      },
+      "v1": {
+        "label": "Small spinner",
+        "description": "Use this to indicate loading in compact regions."
+      },
+      "v2": {
+        "label": "Default spinner",
+        "description": "Use this to indicate ongoing loading."
+      },
+      "v3": {
+        "label": "Large spinner",
+        "description": "Use this to emphasize a loading region."
+      },
+      "v4": {
+        "label": "Image spinner",
+        "description": "Use this to indicate loading with a specified image."
+      },
+      "v5": {
+        "label": "Skeleton",
+        "description": "Use this to preserve the expected layout."
+      }
+    },
+    "input": {
+      "v0": {
+        "label": "Standard",
+        "description": "Enter a single line in a standard form."
+      },
+      "v1": {
+        "label": "Default",
+        "description": "Enter text in compact layouts."
+      },
+      "v2": {
+        "label": "Filled",
+        "description": "Display an existing editable value."
+      },
+      "v3": {
+        "label": "Password",
+        "description": "Hide sensitive input with a visibility toggle."
+      },
+      "v4": {
+        "label": "Disabled",
+        "description": "Display a field that cannot currently be edited."
+      },
+      "v5": {
+        "label": "Validation error",
+        "description": "Explain a validation failure next to the field."
+      },
+      "v6": {
+        "label": "Search",
+        "description": "Enter keywords to filter content."
+      },
+      "v7": {
+        "label": "Search with action",
+        "description": "Add a refresh action alongside search input."
+      }
+    },
+    "slider": {
+      "v0": {
+        "label": "Single value",
+        "description": "Adjust a single continuous value."
+      },
+      "v1": {
+        "label": "Range",
+        "description": "Choose lower and upper bounds."
+      },
+      "v2": {
+        "label": "Stepped",
+        "description": "Adjust a value in fixed increments."
+      },
+      "v3": {
+        "label": "Disabled",
+        "description": "Show a value that cannot currently be adjusted."
+      }
+    },
+    "input-otp": {
+      "v0": {
+        "label": "Numeric code",
+        "description": "Enter a numeric verification code with field guidance."
+      },
+      "v1": {
+        "label": "Text code",
+        "description": "Enter a grouped alphanumeric code."
+      },
+      "v2": {
+        "label": "Invalid code",
+        "description": "Ask for a new code after validation fails."
+      },
+      "v3": {
+        "label": "Controlled",
+        "description": "Manage the code through page state."
+      }
+    },
+    "switch": {
+      "v0": {
+        "label": "Off",
+        "description": "Show a binary setting the user can enable."
+      },
+      "v1": {
+        "label": "On",
+        "description": "Show an enabled setting the user can turn off."
+      },
+      "v2": {
+        "label": "Text switch",
+        "description": "Display explicit state text inside the switch."
+      },
+      "v3": {
+        "label": "Icon switch",
+        "description": "Distinguish switch states with icons."
+      },
+      "v4": {
+        "label": "Disabled off",
+        "description": "Show a setting that cannot currently be enabled."
+      },
+      "v5": {
+        "label": "Disabled on",
+        "description": "Show an enabled setting that cannot be changed."
+      }
+    },
+    "checkbox": {
+      "v0": {
+        "label": "Unchecked",
+        "description": "Select an independent option."
+      },
+      "v1": {
+        "label": "Checked",
+        "description": "Show a selected option that can be cleared."
+      },
+      "v2": {
+        "label": "Disabled",
+        "description": "Show an unavailable option."
+      },
+      "v3": {
+        "label": "Mixed",
+        "description": "Show a parent with some selected children."
+      },
+      "v4": {
+        "label": "Small mixed",
+        "description": "Show partial selection in a compact list."
+      },
+      "v5": {
+        "label": "Small checked",
+        "description": "Show a selected option in a compact list."
+      },
+      "v6": {
+        "label": "Small disabled",
+        "description": "Show an unavailable option in a compact list."
+      }
+    },
+    "radio": {
+      "v0": {
+        "label": "Unselected",
+        "description": "Show an unselected mutually exclusive option."
+      },
+      "v1": {
+        "label": "Selected",
+        "description": "Show the currently selected option."
+      },
+      "v2": {
+        "label": "First-line alignment",
+        "description": "Align the control with a multiline label."
+      },
+      "v3": {
+        "label": "Disabled unselected",
+        "description": "Show an unavailable unselected option."
+      },
+      "v4": {
+        "label": "Disabled selected",
+        "description": "Show a selected option that cannot be changed."
+      },
+      "v5": {
+        "label": "Radio group",
+        "description": "Choose one option from a mutually exclusive group."
+      }
+    },
+    "textarea": {
+      "v0": {
+        "label": "Default",
+        "description": "Enter multiple lines of text."
+      },
+      "v1": {
+        "label": "Labeled",
+        "description": "Label a multiline form field."
+      },
+      "v2": {
+        "label": "Filled",
+        "description": "Edit an existing long text value."
+      },
+      "v3": {
+        "label": "Disabled",
+        "description": "Display multiline content that cannot be edited."
+      }
+    },
+    "select": {
+      "v0": {
+        "label": "Standard select",
+        "description": "Use this to choose one value in a standard form."
+      },
+      "v1": {
+        "label": "Dropdown select",
+        "description": "Use this to choose an option from a dropdown."
+      },
+      "v2": {
+        "label": "Content-width select",
+        "description": "Use this to size a dropdown to its options."
+      },
+      "v3": {
+        "label": "Toolbar select",
+        "description": "Use this to switch options in a toolbar."
+      }
+    }
+  },
+  "iconCatalog": {
+    "title": "Icon catalog",
+    "description": "Browse the 68 IconFont icons in this project. Click an icon to copy its usage or type. Glyph stroke width is fixed.",
+    "search": "Search icon names…",
+    "copyMode": "Click to copy",
+    "copyCode": "Copy code",
+    "copyType": "Copy type",
+    "copyIcon": "Copy {{name}}",
+    "total_one": "{{count}} icon",
+    "total_other": "{{count}} icons",
+    "filtered": "Showing {{visible}} / {{total}} icons",
+    "empty": "No matching icons",
+    "lucideDescription": "Browse the complete Lucide set installed in this project. Search, browse pages, and adjust size and stroke width. Copied usage includes the current values.",
+    "copyName": "Copy name",
+    "size": "Icon size",
+    "strokeWidth": "Stroke width",
+    "sizeValue": "{{value}} px",
+    "strokeValue": "strokeWidth = {{value}} (24 × 24 viewBox units, scales with icon size)",
+    "pages": "Lucide icon pages",
+    "pairTitle": "{{icon}}px icon + {{text}}px text",
+    "pairLabel": "Search content",
+    "pairDescription": "Vertically center icons with text following the design specification, comparing IconFont and Lucide.",
+    "iconfont": "IconFont",
+    "lucide": "Lucide"
+  },
+  "generalPreview": {
+    "variants": "Typical variants",
+    "labels": {
+      "primary": "Primary action",
+      "secondary": "Secondary action",
+      "neutral": "Neutral action",
+      "ghost": "Low emphasis",
+      "text": "Text link",
+      "icon": "Link with icon",
+      "external": "Open in new tab",
+      "long": "Long address",
+      "semantic": "Semantic icons",
+      "buttons": "Icons with text",
+      "light": "Light theme",
+      "dark": "Dark theme",
+      "all": "Full palette",
+      "brand": "Brand",
+      "success": "Success",
+      "warning": "Warning",
+      "error": "Error",
+      "help": "Information"
+    },
+    "descriptions": {
+      "primary": "Emphasize a frequent icon action with a strong fill; explore size and state.",
+      "secondary": "Use moderate emphasis for supporting icon actions.",
+      "neutral": "Use a neutral fill for a compact icon entry.",
+      "ghost": "Use for lightweight toolbar actions; compare normal, disabled, loading, and selected states.",
+      "text": "Open the arXiv abstract page for Attention Is All You Need.",
+      "icon": "Open arXiv using a real short URL displayed beside the link icon.",
+      "external": "Open ScholarSeed in a new tab while keeping the current component preview.",
+      "long": "Preserve the full address and query parameters to inspect long-text wrapping.",
+      "semantic": "Retain settings, information, success, and warning icons and their semantic colors.",
+      "buttons": "Combine attachment, filtering, and settings icons with button text.",
+      "light": "Inspect cards, progress, alerts, buttons, semantic colors, and surfaces in the light theme.",
+      "dark": "Compare the same content in the dark theme; restore the original theme after leaving the example.",
+      "all": "Compare all five existing brand, success, warning, error, and information swatches.",
+      "brand": "Inspect the brand swatch for primary actions and brand emphasis.",
+      "success": "Inspect the success swatch for completion and positive outcomes.",
+      "warning": "Inspect the warning swatch for states requiring caution.",
+      "error": "Inspect the error swatch for failures and exceptions.",
+      "help": "Inspect the information swatch for explanations and supporting information."
+    },
+    "states": {
+      "normal": "Normal",
+      "disabled": "Disabled",
+      "loading": "Loading",
+      "selected": "Selected"
+    },
+    "sizes": {
+      "mini": "Mini",
+      "xs": "Compact",
+      "sm": "Small",
+      "md": "Regular",
+      "lg": "Large"
+    },
+    "colors": {
+      "brand": "Brand",
+      "success": "Success",
+      "warning": "Warning",
+      "error": "Error",
+      "help": "Information"
+    }
+  },
+  "buttonPreview": {
+    "variants": "Typical button variants",
+    "sizes": "Size comparison",
+    "controls": {
+      "size": "Size",
+      "state": "State",
+      "icon": "With icon"
+    },
+    "sizeLabels": {
+      "xs": "Compact",
+      "sm": "Small",
+      "md": "Regular",
+      "standard": "Standard",
+      "lg": "Large"
+    },
+    "stateLabels": {
+      "normal": "Normal",
+      "disabled": "Disabled",
+      "loading": "Loading"
+    },
+    "labels": {
+      "primary": "Primary action",
+      "secondary": "Secondary action",
+      "neutral": "Neutral action",
+      "outline": "Outlined action",
+      "ghost": "Low emphasis",
+      "destructive": "Destructive action",
+      "warning": "Caution action",
+      "text": "Text only",
+      "iconText": "Text with icon",
+      "icon": "Icon only",
+      "multiline": "Multiline content",
+      "dropzone": "File selection area",
+      "navigation": "Long-name navigation"
+    },
+    "descriptions": {
+      "primary": "Use for the most important action; explore size, state, and icon options.",
+      "secondary": "Use for supporting actions alongside a primary action while remaining clearly clickable.",
+      "neutral": "Use a neutral fill for ordinary actions without competing with the primary action.",
+      "outline": "Use a clear outline for supporting actions such as cancellation or back navigation.",
+      "ghost": "Reduce fill and border emphasis for toolbar and inline actions.",
+      "destructive": "Use the danger color for destructive actions such as deletion.",
+      "warning": "Use the caution color for actions requiring care.",
+      "icon": "Use for recognizable shortcuts in limited space; compare filled and unfilled treatments.",
+      "multiline": "Allow height to follow the content when an action needs a title and supporting text.",
+      "dropzone": "A dashed area emphasizes file selection; this example shows appearance only and does not select or upload files.",
+      "text": "Describe the action with text alone. Use IconButton for icon-only actions.",
+      "iconText": "Describe the action with text and add an icon to help users recognize it.",
+      "navigation": "Display a long project or page name with an icon and disclosure arrow; truncate the name when space is limited."
+    },
+    "actions": {
+      "save": "Save changes",
+      "report": "View research report",
+      "reportHelp": "Charts and analysis findings",
+      "saving": "Saving changes",
+      "preview": "Preview",
+      "cancel": "Cancel",
+      "more": "More actions",
+      "details": "View details",
+      "delete": "Delete file",
+      "pause": "Pause task",
+      "choose": "Choose research material",
+      "chooseHelp": "PDF, image, or document · visual example"
+    }
+  },
+  "coreAttachmentTitle": "research.pdf",
+  "canvasCoreDescription": "Display interactive canvas content for structured conversation results.",
+  "openuiCoreDescription": "Display generated interfaces combining forms, charts, and content components.",
+  "designDescriptions": {
+    "conversation-messages": "Present user input and assistant replies in a clear reading order.",
+    "conversation-context": "Manage annotation, selection, skill and conversation references before sending and inspect their details after sending.",
+    "conversation-artifacts": "Present generated files and provide an entry to open them.",
+    "conversation-citations": "Connect answers to evidence and inspect their sources.",
+    "conversation-confirmation": "Explain an operation and request permission before executing it.",
+    "conversation-clarify": "Clarify intent with questions, choices and additional input.",
+    "conversation-processing": "Show tool activity, task plans and exception feedback.",
+    "conversation-results": "Organize search results for comparison and inspection.",
+    "conversation-review": "Present literature reviews and research resources.",
+    "button": "Trigger an action with clear primary and secondary emphasis.",
+    "icon-button": "Offer a named icon action in compact spaces.",
+    "input": "Enter a single line of text with guidance and validation.",
+    "textarea": "Enter multiline descriptions, feedback and notes.",
+    "checkbox": "Select one or more independent options.",
+    "radio": "Choose one item from mutually exclusive options.",
+    "switch": "Turn a setting on or off immediately.",
+    "select": "Choose a value from a compact option list.",
+    "tabs": "Switch between related views within one area.",
+    "card": "Group a related title, content and actions.",
+    "alert": "Present persistent status and recovery guidance.",
+    "badge": "Communicate status or counts with a compact indicator.",
+    "tag": "Label categories, filters or content attributes.",
+    "divider": "Separate content groups while preserving visual hierarchy.",
+    "link": "Navigate to a destination through a clear text link.",
+    "label-form": "Give form fields labels, guidance and validation messages.",
+    "progress-avatar": "Show progress and identity information.",
+    "calendar": "View and select dates using a calendar.",
+    "carousel": "Browse a sequence of images or content in one place.",
+    "chart": "Compare data and changes using visual charts.",
+    "empty-copy": "Explain missing content and guide the next step.",
+    "ellipsis-text": "Fit long text into constrained space while retaining full information.",
+    "floating-toolbar": "Provide contextual actions close to the current selection.",
+    "loading-overlay": "Communicate loading while work is in progress.",
+    "table-pagination": "Organize structured data and navigate between pages.",
+    "breadcrumb": "Show the current hierarchical path and navigate to parent pages.",
+    "collapsible": "Expand or collapse supporting content.",
+    "accordion": "Expand grouped sections for focused reading.",
+    "scroll-area": "Provide consistent scrolling within a constrained area.",
+    "slider": "Adjust a value within a continuous range.",
+    "input-otp": "Enter a short code in separate character slots.",
+    "command": "Find commands or options through search.",
+    "context-menu": "Access actions for the current object through a context menu.",
+    "dialog": "Complete a focused task in a dialog.",
+    "alert-dialog": "Confirm consequential or irreversible actions.",
+    "dropdown-menu": "Group actions behind a compact menu trigger.",
+    "hover-card": "Reveal supporting information on hover or focus.",
+    "menubar": "Organize application actions in a menu bar.",
+    "navigation-menu": "Navigate between pages or content areas.",
+    "navigation-tabs": "Switch, close and organize open content.",
+    "popover": "Show lightweight content or controls beside a trigger.",
+    "resizable": "Adjust the space allocated to adjacent panels.",
+    "toggle-group": "Toggle state within a compact set of choices.",
+    "tooltip": "Provide a brief explanation for a control.",
+    "toast": "Report an action outcome without interrupting the task.",
+    "sheet-drawer": "Reveal supporting content or actions from an edge.",
+    "page": "Compose a page with consistent headings, actions and sections.",
+    "loading": "Indicate that content is being prepared with spinners or skeletons.",
+    "theme": "The same components use CSS tokens to display light or dark colors when the page theme changes.",
+    "token-swatches": "Inspect shared semantic colors and design tokens.",
+    "image-preview": "Inspect an image and its details.",
+    "attachments": "Review attached files and images before sending.",
+    "icon-font": "Browse, search, and copy IconFont and Lucide icons. Adjust Lucide icon size and stroke width.",
+    "markdown": "Render structured, formatted text.",
+    "transition-progress": "Communicate task progress through smooth transitions.",
+    "account-panel": "Present account details and preferences.",
+    "chrome": "Organize the workspace frame and global actions.",
+    "composer": "Compose messages and attach task context.",
+    "feedback": "Collect feedback about the current result.",
+    "file-context-menu": "Provide contextual actions for a file.",
+    "model-menu": "Choose the model for the current task.",
+    "project-form": "Enter and edit project details.",
+    "research-context": "Inspect context associated with a research task.",
+    "session-artifacts": "Collect artifacts generated in the current conversation.",
+    "session-context-menu": "Access conversation naming and management actions.",
+    "session-title": "View and edit a conversation title.",
+    "sidebar": "Organize navigation to projects and tasks.",
+    "skill-refs": "Show skills associated with the current input.",
+    "status-strip": "Summarize the current execution status.",
+    "stream": "Display conversation messages and execution in order.",
+    "task-monitor": "Track the progress of background tasks.",
+    "todo-panel": "Inspect a task plan and the status of each step.",
+    "workspace-files": "Browse files in the workspace.",
+    "conversation-images": "Manage image attachments before sending and view images with their sources after sending.",
+    "conversation-files": "Manage file attachments before sending and view files and folders after sending.",
+    "conversation-artifact-files": "Display generated files and folders with open and import actions.",
+    "conversation-artifact-images": "Display generated images with grouped browsing and image previews.",
+    "conversation-citation-sources": "Summarize web, literature and file references and inspect their sources.",
+    "conversation-citation-markers": "Link answer text to evidence and preview citations on hover.",
+    "conversation-tools": "Inspect tool execution states, grouped steps and input/output.",
+    "conversation-plan": "Inspect execution plan steps, progress and outcomes.",
+    "conversation-exceptions": "Inspect notices, warnings and errors for exceptions and interruptions."
+  },
   "confirmation": {
+    "details": "Permission details",
     "variants": "Confirmation card types",
     "selection": "With selection",
     "normal": "Normal permission",
     "high": "High-risk permission",
     "custom": "Custom content",
-    "description": "Four confirmation variants share one shell. This demo only expands, selects and confirms; it does not run commands, access files or submit real permissions.",
+    "usage": {
+      "normal": "Use for ordinary permission requests with a brief description and a clear scope, where users can directly allow or deny the request.",
+      "high": "Use for higher-risk operations that need a prominent risk indicator and explicit user confirmation before execution continues.",
+      "details": "Use when users need to review the specific path, operation and permission scope before deciding whether to allow the request.",
+      "selection": "Use for batch paper authorization and similar requests where users select or deselect individual items to adjust the authorization scope before confirming.",
+      "custom": "Use for file access and similar confirmations that need custom titles, descriptions, action labels and details to clarify authorization for the current task and specified path."
+    },
     "paper": "Research paper {{index}}.pdf",
     "fileTitle": "Request file access",
     "fileDescription": "The file operation is paused. Allow access only to the path below for this task execution, then continue the current file operation.",
@@ -31,7 +1663,28 @@
     "title": "Artifacts",
     "file": "File artifacts",
     "images": "Image artifacts",
-    "combined": "Combined example"
+    "combined": "Combined example",
+    "singleFile": "Single file",
+    "fileGroup": "File group",
+    "singleImage": "Single image",
+    "imageGroup": "Multiple images",
+    "scrolling": "Horizontal scrolling",
+    "scenes": "Artifact scenarios",
+    "imageName": "Image artifact {{index}}",
+    "report": "Research brief.md",
+    "data": "Experiment data.csv",
+    "folder": "Research materials",
+    "reportMeta": "1.2 KB · Markdown",
+    "dataMeta": "4 rows · CSV",
+    "folderMeta": "Folder",
+    "reveal": "Show file location",
+    "usage": {
+      "file": "Show one file with its name, format, open and import actions. This example does not access real files.",
+      "files": "Group files and folders with open and file import actions. This example does not access real files.",
+      "image": "Display one image. Click to preview, zoom and pan.",
+      "images": "Display a group of images. Click to preview and switch between them.",
+      "scroll": "Scroll horizontally through larger image groups. Click to open the group preview."
+    }
   },
   "a2uiPreview": {
     "title": "A2UI",
@@ -43,24 +1696,86 @@
     "results": "Research results",
     "review": "Research review"
   },
-  "chartPreview": {
-    "title": "Charts",
-    "general": "General chart"
-  },
   "processingPreview": {
-    "title": "Processing",
-    "exceptions": "Errors and interruptions"
-  },
-  "bodyPreview": {
-    "title": "Body content",
-    "formula": "Formula",
-    "table": "Simple table",
-    "markdown": "Markdown"
+    "title": "Process and artifacts",
+    "exceptions": "Errors and interruptions",
+    "scenes": "Process and artifact scenarios",
+    "labels": {
+      "running": "Running",
+      "completed": "Completed",
+      "failed": "Failed",
+      "paused": "Paused",
+      "info": "Notice",
+      "warning": "Warning",
+      "error": "Error",
+      "streaming": "Streaming answer",
+      "search": "Web search"
+    },
+    "planSummary": {
+      "running": "Searching related research",
+      "done": "Research plan completed",
+      "failed": "Search step failed"
+    },
+    "usage": {
+      "tools": {
+        "running": "A running tool with expandable groups and arguments. No real commands are executed.",
+        "completed": "Expand the process, tool group and input/output to inspect the completed execution. Other tools share this style.",
+        "failed": "Expand a failed tool to inspect the error and troubleshooting information.",
+        "paused": "A tool interrupted by the user keeps its execution details and shows a cancelled status.",
+        "streaming": "The answer continues streaming after tool execution. Expand completed tools to inspect their details.",
+        "search": "Retain the original web search scenario. Expand the process and search group, browse more results, collapse results and inspect tool details. Queries and results are local samples."
+      },
+      "plan": {
+        "running": "Show the current step and overall progress using the latest plan component. Expand for step details.",
+        "completed": "All steps are complete. Expand to inspect their final states.",
+        "failed": "Expand a failed plan to locate the failed step and steps that have not started."
+      },
+      "exceptions": {
+        "info": "Blue notices identify recoverable content or states needing attention. Recovery affects only this local example.",
+        "warning": "Orange warnings identify interruptions, pauses or retries requiring attention. Continue simulates a local action.",
+        "error": "Red errors explain a failure that prevents progress and provide a retry action. Clicking only demonstrates the retrying state."
+      }
+    },
+    "alerts": {
+      "error": {
+        "title": "Task execution failed",
+        "description": "An execution error occurred. Check the input and connection before retrying.",
+        "action": "Retry"
+      }
+    }
   },
   "citationPreview": {
     "title": "Citations",
     "sources": "Citation sources",
-    "markers": "Citation markers"
+    "markers": "Citation markers",
+    "web": "Web marker",
+    "paper": "Literature marker",
+    "file": "File marker",
+    "group": "Grouped marker",
+    "scenes": "Citation scenarios",
+    "sample": {
+      "file": "Research notes.md",
+      "secondFile": "Experiment records.md",
+      "paper": "Research review.pdf",
+      "author": "Example author",
+      "publication": "Example journal",
+      "web": "Research reference page",
+      "quote": "Sample citation text for inspecting source information and excerpts.",
+      "pageQuote": "Page {{page}} excerpt: sample text for citation styles.",
+      "longFile": "Research reading notes and experiment comparisons for testing long filename truncation and extensions.md"
+    },
+    "usage": {
+      "sources": "Summarize separate web, literature and file sources. Click to inspect each source and excerpt; source names share the same styles.",
+      "web": "Show a site icon and name, with details on hover. Different sites share this style.",
+      "paper": "Show author and year, with bibliography and excerpts on hover. Different papers and pages share this style.",
+      "file": "Show a file icon and name, with excerpts on hover. File formats, library items, session attachments, selections and managed full text share this style.",
+      "group": "Combine sources of one type into a marker with a count and browse each source on hover. Web and literature groups retain their respective marker styles.",
+      "repeated": "Group multiple citations of one paper into one source and show its page excerpts together. Papers and page numbers share this structure.",
+      "long": "Truncate long filenames at the component limit while keeping the extension. Hover for the full name and excerpt."
+    },
+    "mixed": "Mixed sources",
+    "repeated": "Repeated source excerpts",
+    "long": "Long filename"
   },
   "prototype": {
     "overview": "Overview and conventions",
@@ -94,9 +1809,9 @@
   "link": {
     "title": "Link",
     "description": "Uses the theme link color without an underline and retains keyboard focus styling; callers control navigation.",
-    "default": "Standard link",
+    "default": "Read Attention Is All You Need",
     "icon": "Link with an icon",
-    "newTab": "Open in a new tab",
+    "newTab": "Visit ScholarSeed in a new tab",
     "disabled": "Unavailable link"
   },
   "title": "Veda Design System",
@@ -109,16 +1824,16 @@
     "label-form": "Label/Form",
     "alert": "Alert",
     "alert-dialog": "AlertDialog",
-    "progress-avatar": "Progress/Avatar",
+    "progress-avatar": "Progress",
     "calendar": "Calendar",
     "carousel": "Carousel",
     "chart": "Chart",
-    "empty-copy": "EmptyState/CopyButton",
+    "empty-copy": "EmptyState",
     "ellipsis-text": "EllipsisText",
     "floating-toolbar": "FloatingToolbar",
     "loading-overlay": "LoadingOverlay",
     "table-pagination": "Table/Pagination",
-    "aspect-breadcrumb": "AspectRatio/Breadcrumb",
+    "breadcrumb": "Breadcrumb",
     "collapsible": "Collapsible",
     "tabs": "Tabs",
     "accordion": "Accordion",
@@ -155,9 +1870,9 @@
     "theme": "Theme",
     "token-swatches": "TokenSwatches",
     "attachments": "Attachments",
-    "icon-font": "IconFont",
+    "icon-font": "Icons",
     "markdown": "Markdown rendering",
-    "transition-progress": "Progress",
+    "transition-progress": "Client transition",
     "account-panel": "AccountPanel",
     "chrome": "Chrome",
     "composer": "Composer",
@@ -166,7 +1881,7 @@
     "model-menu": "ModelMenu",
     "project-form": "ProjectForm",
     "research-context": "ResearchContext",
-    "session-artifacts": "SessionArtifacts",
+    "session-artifacts": "Task overview SessionArtifacts",
     "session-context-menu": "SessionContextMenu",
     "session-title": "SessionTitle",
     "sidebar": "Sidebar",
@@ -177,7 +1892,9 @@
     "todo-panel": "TodoPanel",
     "workspace-files": "WorkspaceFiles",
     "page": "Page layout",
-    "image-preview": "Image preview"
+    "image-preview": "Image preview",
+    "avatar": "Avatar",
+    "onboarding-dialog": "OnboardingDialog"
   },
   "groups": {
     "ui": "UI components",
@@ -187,6 +1904,18 @@
   },
   "conversation": {
     "clarificationPending": "Pending",
+    "sceneDescriptions": {
+      "short": "Shows a short user message and its reply.",
+      "long": "Shows wrapping and reading layout for long messages.",
+      "history": "Shows a conversation with multiple previous turns.",
+      "pending": "Shows unanswered clarification questions with answer and submit controls.",
+      "answered": "Shows answered clarification questions and their retained answers.",
+      "skipped": "Shows clarification after the user skips it.",
+      "submitting": "Shows clarification answers being submitted.",
+      "failed": "Shows a failed clarification submission with a retry action.",
+      "unknown": "Shows a clarification whose result is not yet confirmed.",
+      "stale": "Shows expired clarification questions."
+    },
     "messages": "Text messages",
     "tools": "Tool execution",
     "plan": "Execution plan",
@@ -371,15 +2100,16 @@
     }
   },
   "shell": {
+    "copyCode": "Copy code",
     "menu": "Component menu",
     "preview": "Component preview",
     "code": "View code"
   },
   "ellipsis": {
     "title": "EllipsisText",
-    "normal": "Normal text",
+    "normal": "Fits without a tooltip",
     "short": "Short title",
-    "overflow": "Overflow text",
+    "overflow": "Truncates with a full-text tooltip",
     "documentTitle": "Multimodal Fusion and Vision-Language Models for Robot Learning.md",
     "portalled": "Portalled bottom tooltip",
     "analysisTitle": "Experimental records and comparative analysis with long-form document naming.md"
@@ -781,7 +2511,7 @@
     "workspace": "Workspace",
     "colors": "Background, border, and text colors",
     "sync": "Sync resources",
-    "applied": "Theme variables are applied within this preview.",
+    "applied": "Theme variables are applied to the page.",
     "healthy": "All systems normal",
     "primary": "Primary action",
     "secondary": "Secondary action",
@@ -830,7 +2560,22 @@
     "context": "Right-click to preview",
     "add": "Add attachment",
     "filter": "Filter",
-    "settings": "Settings"
+    "settings": "Settings",
+    "scenes": "Usage scenarios",
+    "usage": {
+      "images": {
+        "before": "Review images before sending. Hover to remove, or click to browse, zoom and pan. Removal and reset affect this example only.",
+        "after": "View sent images and their sources. Click to browse, zoom and pan."
+      },
+      "files": {
+        "before": "Check or remove files before sending. Click to simulate opening; actions affect this example only.",
+        "after": "Browse sent files and folders with horizontal scrolling or the keyboard. Clicks simulate opening."
+      },
+      "context": {
+        "before": "Review references and context before sending. Preview, edit or remove annotations and selections; actions affect this example only.",
+        "after": "Review sent references and expand source text or annotation details."
+      }
+    }
   },
   "transition": {
     "connecting": "Connecting to the local service and syncing project state...",
@@ -924,5 +2669,781 @@
     "title": "Image preview",
     "description": "Full-screen overlay, navigation, wheel zoom, double-click and drag. The third image demonstrates an error. File actions are supplied by the consumer.",
     "open": "Open image preview"
+  },
+  "markdownExamples": {
+    "composition": {
+      "title": "Protein structure reproduction notebook",
+      "description": "All values, configurations and conclusions are illustrative Mock data for Markdown layout, not real experimental results.",
+      "chartTitle": "Structure deviation across three configurations (Mock)",
+      "configuration": "Configuration",
+      "deviation": "Structure deviation",
+      "samples": {
+        "text": "# Protein structure prediction: reproduction notebook\n\n## Research question\nCompare structure deviation across three inference configurations, retaining inputs, environment and evaluation criteria.\n\n### Materials and scope\nThis example uses **three configurations**, one illustrative sequence and a shared evaluation procedure. *Every measurement is Mock data* and has not been independently validated.\n\n**Illustrative observation:** Adding sequence information and structural relaxation reduces deviation from 3.8 Å to 2.7 Å in this synthetic sample.",
+        "lists": "- Input: the illustrative protein sequence `target.fasta`\n- Controls: fixed seed, dependencies and reference structure\n- Configurations: Baseline, MSA and MSA + Relax\n\n1. Verify residue alignment between the sequence and reference.\n2. Run each configuration and retain intermediate artifacts.\n3. Summarize deviation before independent-sequence validation.\n\n- [x] Prepare illustrative data and configuration inventory\n- [x] Record the evaluation formula and output format\n- [ ] Check stability on real independent samples",
+        "quotes": "> Recording convention: document inputs and environment before interpreting measurements.\n>\n> > Review reminder: these synthetic results demonstrate layout and cannot establish comparative method performance.",
+        "links": "Protocol: [reproduction plan (illustrative)](https://example.org/protocols/protein-reproduction).\n\nLocal materials: [dataset inventory](./datasets.tsv) and [inference configuration](./configs/inference.yml). These paths illustrate research-note links only.",
+        "images": "![Protein structure prediction illustration](./structure-figure.png)\n\nFigure 1: An illustration for notebook layout. It does not correspond to the synthetic measurements on this page.",
+        "formulas": "Let structure deviation $d$ be the root-mean-square difference between predicted and reference coordinates:\n\n$$\nd = \\sqrt{\\frac{1}{N}\\sum_{i=1}^{N}\\left\\|\\mathbf{x}_i-\\mathbf{y}_i\\right\\|^2}\n$$\n\nHere $N$ is the aligned residue count; $\\mathbf{x}_i$ and $\\mathbf{y}_i$ denote predicted and reference coordinates.",
+        "tables": "| Configuration | Deviation (Å) | Runtime (minutes) | Verification |\n| --- | ---: | ---: | --- |\n| Baseline | 3.8 | 4.2 | Illustrative |\n| MSA | 3.1 | 7.6 | Illustrative |\n| MSA + Relax | 2.7 | 9.3 | Illustrative |\n\nAll three rows are distinct configuration samples and were not produced by actual execution.",
+        "charts": "The chart uses the same three structure deviations as the table above.",
+        "citations": "Preserve evaluation conditions and source materials to trace assumptions and limitations.[1](https://example.org/research)\n\nThe citation demonstrates the existing source component; it does not claim that a real paper was read or verified.",
+        "code": "Use `deviations` to preserve configuration order when reading synthetic measurements:\n\n```python\nfrom statistics import mean\n\n# Synthetic values for the layout example only.\ndeviations = [3.8, 3.1, 2.7]\nprint(f\"Mean deviation: {mean(deviations):.1f} Å\")\n```\n\n```text\nMean deviation: 3.2 Å\n```\n\nFor real reproduction, take results from the actual evaluator rather than manually entering conclusions.",
+        "mermaid": "```mermaid\nflowchart LR\n  A[Validate sequence] --> B[Freeze environment and seed]\n  B --> C[Run three configurations]\n  C --> D[Align and evaluate coordinates]\n  D --> E[Save records and review differences]\n```",
+        "divider": "---\n\n**Next steps:** Repeat with independent sequences, report error distributions and failure cases, then replace the illustrative values with real measurements."
+      }
+    },
+    "title": "Markdown",
+    "sceneLabel": "Markdown scenarios",
+    "types": {
+      "text": "Text",
+      "lists": "Lists",
+      "quotes": "Blockquotes",
+      "links": "Links",
+      "images": "Images",
+      "formulas": "Formulas",
+      "tables": "Tables",
+      "charts": "Charts",
+      "citations": "Source citations",
+      "code": "Code",
+      "mermaid": "Mermaid",
+      "divider": "Thematic break"
+    },
+    "descriptions": {
+      "text": "Inspect heading levels, body paragraphs and inline emphasis.",
+      "lists": "Inspect unordered, ordered, nested and task lists.",
+      "quotes": "Inspect blockquotes with a left rule, distinct from source citation markers.",
+      "links": "Inspect text links, bare URLs and file path links.",
+      "images": "Inspect Markdown image syntax, alt text and multiple-image layout.",
+      "formulas": "Inspect inline, display, matrix and long formulas.",
+      "tables": "Inspect basic and wide tables, missing values and citations.",
+      "charts": "Reuse existing chart components alongside body content; charts are not native Markdown syntax.",
+      "citations": "Inspect inline source markers and groups, distinct from blockquotes.",
+      "code": "Inspect inline code, fenced code, long snippets, commands and output.",
+      "mermaid": "Inspect Mermaid flowcharts, sequence diagrams, state diagrams and source fallback.",
+      "divider": "Separate sections of body content with a thematic break."
+    },
+    "scenes": {
+      "text": {
+        "headings": "Heading",
+        "paragraphs": "Body paragraphs",
+        "emphasis": "Emphasis"
+      },
+      "lists": {
+        "unordered": "Unordered",
+        "ordered": "Ordered",
+        "nested": "Nested",
+        "tasks": "Tasks"
+      },
+      "quotes": {
+        "single": "Simple quote",
+        "nested": "Nested quote"
+      },
+      "links": {
+        "text": "Text link",
+        "url": "Bare URL",
+        "file": "File link"
+      },
+      "images": {
+        "single": "Single image",
+        "multiple": "Multiple images"
+      },
+      "formulas": {
+        "inline": "Inline",
+        "block": "Display",
+        "matrix": "Matrix / aligned",
+        "long": "Long formula",
+        "fallback": "Formula parse failure"
+      },
+      "tables": {
+        "basic": "Basic table",
+        "wide": "Wide table",
+        "citations": "Citations / missing values"
+      },
+      "charts": {
+        "bar": "Bar",
+        "grouped": "Grouped bar",
+        "stacked": "Stacked bar",
+        "line": "Line",
+        "area": "Area",
+        "scatter": "Scatter",
+        "pie": "Pie",
+        "donut": "Donut",
+        "histogram": "Histogram",
+        "box": "Box plot",
+        "heatmap": "Heatmap"
+      },
+      "citations": {
+        "web": "Web",
+        "paper": "Literature",
+        "file": "File",
+        "group": "Grouped",
+        "long": "Long filename"
+      },
+      "code": {
+        "inline": "Inline code",
+        "block": "Fenced code",
+        "long": "Long code",
+        "command": "Commands",
+        "output": "Output"
+      },
+      "mermaid": {
+        "flow": "Flowchart",
+        "sequence": "Sequence",
+        "state": "State diagram",
+        "fallback": "Parse fallback"
+      },
+      "divider": {
+        "default": "Section break"
+      }
+    },
+    "usage": {
+      "text": {
+        "headings": "Compare the actual sizes, weights and hierarchy of H1–H6.",
+        "paragraphs": "Inspect paragraph spacing, mixed text and long-line wrapping.",
+        "emphasis": "Compare bold, italic, bold italic and strikethrough with normal text."
+      },
+      "lists": {
+        "unordered": "Present parallel items with multiline content.",
+        "ordered": "Present numbered steps in order.",
+        "nested": "Inspect nested lists and mixed ordered and unordered items.",
+        "tasks": "Inspect read-only completed and incomplete task checkboxes."
+      },
+      "quotes": {
+        "single": "Distinguish a quoted passage from surrounding text.",
+        "nested": "Inspect nested quotation levels and their left rules."
+      },
+      "links": {
+        "text": "Present a web link with a readable label; this local example does not open a website.",
+        "url": "Inspect automatic URL recognition and adjacent punctuation.",
+        "file": "Inspect a session file link without reading a real file."
+      },
+      "images": {
+        "single": "Display an existing sample image in the body with image preview.",
+        "multiple": "Display multiple images in body order with their individual alt text."
+      },
+      "formulas": {
+        "inline": "Inspect inline formulas, subscripts, superscripts, units and chemical notation.",
+        "block": "Display a formula as a separate block with the original formula controls.",
+        "matrix": "Inspect matrices and aligned multiline formulas.",
+        "long": "Inspect the component's horizontal reading behavior for wide formulas.",
+        "fallback": "When parsing fails, preserve the original source with a warning for inspection and correction."
+      },
+      "tables": {
+        "basic": "Inspect headers, text columns and numeric columns.",
+        "wide": "Inspect horizontal reading behavior when many columns are present.",
+        "citations": "Inspect citations and missing values with notes below the table; show source summaries when citations exist."
+      },
+      "charts": {
+        "bar": "Compare values across categories.",
+        "grouped": "Compare multiple series within each category.",
+        "stacked": "Inspect composition and totals by category.",
+        "line": "Inspect trends across a sequence.",
+        "area": "Reuse the existing area chart to inspect trends and magnitude.",
+        "scatter": "Inspect relationships between two numeric variables.",
+        "pie": "Inspect category proportions.",
+        "donut": "Inspect category proportions in a donut layout.",
+        "histogram": "Inspect numeric distributions and bins.",
+        "box": "Inspect medians, quartiles and ranges.",
+        "heatmap": "Inspect matrix values through color."
+      },
+      "citations": {
+        "web": "Inspect inline web citations and their hover previews.",
+        "paper": "Inspect author and year markers within body text.",
+        "file": "Inspect file source markers within body text.",
+        "group": "Inspect grouped source markers and source navigation.",
+        "long": "Inspect filename truncation, extension preservation and full-name hover previews."
+      },
+      "code": {
+        "inline": "Inspect short variables, commands and paths within text.",
+        "block": "Inspect the language label and original code copy control.",
+        "long": "Inspect expansion, collapse and scrolling for longer code.",
+        "command": "Display command text without executing it.",
+        "output": "Inspect plain-text output and line breaks."
+      },
+      "mermaid": {
+        "flow": "Inspect process relationships with nodes and edges.",
+        "sequence": "Inspect time-ordered interactions between participants.",
+        "state": "Inspect states and transitions.",
+        "fallback": "Inspect the original diagram error notice and source access for invalid syntax."
+      },
+      "divider": {
+        "default": "Separate two passages with a thematic break."
+      }
+    },
+    "samples": {
+      "text": {
+        "headings": "# Heading 1\n\n## Heading 2\n\n### Heading 3\n\n#### Heading 4\n\n##### Heading 5\n\n###### Heading 6",
+        "paragraphs": "This first paragraph demonstrates the default font size, line height and paragraph spacing.\n\nThis paragraph mixes Markdown, AI and 2026 with longer text that wraps naturally within the available width.\nA new line demonstrates a line break.",
+        "emphasis": "Normal text, **bold text**, *italic text*, ***bold italic*** and ~~strikethrough~~."
+      },
+      "lists": {
+        "unordered": "- First item\n- A longer second item that can wrap within the list\n- Third item",
+        "ordered": "1. Define the scope\n2. Organize materials\n3. Summarize the results",
+        "nested": "1. First stage\n    - Collect materials\n    - Check content\n        - Mark open questions\n2. Second stage\n    - Summarize results",
+        "tasks": "- [x] Completed: organize materials\n- [ ] Incomplete: check results\n- [ ] Incomplete: write a summary"
+      },
+      "quotes": {
+        "single": "> This is a quoted passage.\n>\n> A second quoted paragraph preserves paragraph structure.",
+        "nested": "> Outer quotation.\n>\n> > Inner quotation.\n> >\n> > Another inner paragraph."
+      },
+      "links": {
+        "text": "Read the [sample reference](https://example.org/research) and continue reading.",
+        "url": "Reference: https://example.org/research. Another address: https://example.org/notes",
+        "file": "Read [research notes](preview/notes.md) or inspect the [materials folder](preview/research/)."
+      },
+      "images": {
+        "single": "![Research illustration](preview/banner2.webp)",
+        "multiple": "![First illustration](preview/banner2.webp)\n\n![Second illustration](preview/banner3.webp)"
+      },
+      "formulas": {
+        "inline": "The model fit is $R^2 = 0.62$; area is measured in $\\mathrm{m}^2$; a chemical formula is $\\mathrm{CO}_2$.",
+        "block": "$$\n\\int_0^1 x^2\\,dx = \\frac{1}{3}\n$$",
+        "matrix": "$$\n\\begin{aligned}\n\\mathbf{X} &= \\begin{bmatrix}1 & x_1 \\\\ 1 & x_2\\end{bmatrix} \\\\\n\\hat\\beta &= (\\mathbf{X}^{\\top}\\mathbf{X})^{-1}\\mathbf{X}^{\\top}\\mathbf{y}\n\\end{aligned}\n$$",
+        "long": "$$\n\\left(\\mathbf{X}^{\\top}\\mathbf{X}\\right)^{-1}\\mathbf{X}^{\\top}\\mathbf{y} + \\left(\\mathbf{X}^{\\top}\\mathbf{X}\\right)^{-1}\\mathbf{X}^{\\top}\\mathbf{y} + \\left(\\mathbf{X}^{\\top}\\mathbf{X}\\right)^{-1}\\mathbf{X}^{\\top}\\mathbf{y} + \\left(\\mathbf{X}^{\\top}\\mathbf{X}\\right)^{-1}\\mathbf{X}^{\\top}\\mathbf{y} + \\left(\\mathbf{X}^{\\top}\\mathbf{X}\\right)^{-1}\\mathbf{X}^{\\top}\\mathbf{y} + \\left(\\mathbf{X}^{\\top}\\mathbf{X}\\right)^{-1}\\mathbf{X}^{\\top}\\mathbf{y}\n$$",
+        "fallback": "\\%\\Delta = \\left(e^{\\hat{\\beta}} - 1\\right \\times 100\\%"
+      },
+      "tables": {
+        "basic": "| Item | Count | Status |\n| --- | ---: | --- |\n| Materials | 12 | Done |\n| Results | 8 | In progress |",
+        "wide": "| Item | Quarter 1 | Quarter 2 | Quarter 3 | Quarter 4 | Total | Notes |\n| --- | ---: | ---: | ---: | ---: | ---: | --- |\n| Sample A | 12 | 18 | 15 | 20 | 65 | Display data |\n| Sample B | 10 | 16 | 19 | 22 | 67 | Display data |"
+      },
+      "charts": {},
+      "citations": {
+        "web": "This statement has a supporting source [1](https://example.org/research). Hover to inspect it.",
+        "paper": "This statement has a supporting source [1](https://example.org/research). Hover to inspect it.",
+        "file": "This statement has a supporting source [1](https://example.org/research). Hover to inspect it.",
+        "group": "This statement has a supporting source [1](https://example.org/research). Hover to inspect it.",
+        "long": "This statement has a supporting source [1](https://example.org/research). Hover to inspect it."
+      },
+      "code": {
+        "inline": "Run `npm run typecheck`; the configuration is at `preview/settings.json`.",
+        "block": "```python\ndef summarize(values):\n    return sum(values) / len(values)\n```",
+        "long": "```python\nvalue_1 = 1\nvalue_2 = 2\nvalue_3 = 3\nvalue_4 = 4\nvalue_5 = 5\nvalue_6 = 6\nvalue_7 = 7\nvalue_8 = 8\nvalue_9 = 9\nvalue_10 = 10\nvalue_11 = 11\nvalue_12 = 12\nvalue_13 = 13\nvalue_14 = 14\nvalue_15 = 15\nvalue_16 = 16\nvalue_17 = 17\nvalue_18 = 18\nvalue_19 = 19\nvalue_20 = 20\nvalue_21 = 21\nvalue_22 = 22\nvalue_23 = 23\nvalue_24 = 24\n```",
+        "command": "```bash\npython analyze.py --input sample.csv\n```",
+        "output": "```text\nRows: 24\nStatus: completed\nOutput: summary.md\n```"
+      },
+      "mermaid": {
+        "flow": "```mermaid\nflowchart LR\n  A[Start] --> B[Check materials]\n  B --> C[Summarize]\n```",
+        "sequence": "```mermaid\nsequenceDiagram\n  participant U as User\n  participant A as Assistant\n  U->>A: Ask a question\n  A-->>U: Return the result\n```",
+        "state": "```mermaid\nstateDiagram-v2\n  [*] --> Pending\n  Pending --> Running\n  Running --> Completed\n  Completed --> [*]\n```",
+        "fallback": "```mermaid\nflowchart LR\n A[unfinished\n```"
+      },
+      "divider": {
+        "default": "First section.\n\n---\n\nSecond section."
+      }
+    },
+    "formulaCaption": "Percentage conversion",
+    "tableExample": {
+      "notes": "— means the material does not provide this value, rather than zero. Empty cells are pending.",
+      "item": "Item",
+      "value": "Value",
+      "source": "Source",
+      "first": "Example A",
+      "second": "Example B",
+      "third": "Example C",
+      "pending": "Pending"
+    }
+  },
+  "researchPreview": {
+    "conversation": "Conversation",
+    "sidebar": "Sidebar",
+    "scenes": "Research scenarios",
+    "usage": {
+      "results": {
+        "conversation": "Show a 40-paper search receipt with a scrollable preview; open the sidebar to inspect the results.",
+        "sidebar": "Inspect the same 40-paper list with selection and batch addition."
+      },
+      "review": {
+        "conversation": "Show an entry card for the six-paper review; open the sidebar to inspect its details.",
+        "sidebar": "Inspect the same review outline, references and verification issues, preserving its unchecked status."
+      }
+    }
+  },
+  "atomicRevision": {
+    "copyShortcut": "⌘C",
+    "downloadShortcut": "⌘D",
+    "bibtex": "BibTeX",
+    "ris": "RIS",
+    "markdown": "Markdown",
+    "tab": "Tab",
+    "large": "Large",
+    "allResearch": "All",
+    "discovery": "Discovery & Evidence",
+    "design": "Research Design",
+    "analysis": "Data & Analysis",
+    "modeling": "Modeling & Simulation",
+    "experiments": "Lab & Experiments",
+    "fieldSizes": {
+      "sm": "Small",
+      "md": "Standard",
+      "standard": "Large"
+    },
+    "error": "Error",
+    "menuTitles": {
+      "basic": "Spatial transcriptomics cell-mapping protocol",
+      "submenu": "Tumor immunity citation exports",
+      "shortcuts": "Single-cell RNA sequencing quality-control notes",
+      "icons": "Multi-omics supplementary materials",
+      "checkboxes": "CRISPR screening reading view",
+      "checkboxIcons": "Protein structure prediction materials",
+      "radio": "Immune checkpoint response cohort literature",
+      "radioIcons": "Cross-tissue cell atlas reading list",
+      "destructive": "Low-quality sequencing samples awaiting exclusion",
+      "avatar": "Research collaborator (Mock)",
+      "complex": "Multicenter Alzheimer disease study",
+      "groups": "Microbiome collaboration materials"
+    },
+    "method": "Research method",
+    "methodOptions": {
+      "singleCell": "Single-cell RNA sequencing",
+      "spatial": "Spatial transcriptomics",
+      "proteomics": "Mass spectrometry proteomics",
+      "metabolomics": "Targeted metabolomics",
+      "cohort": "Prospective cohort",
+      "caseControl": "Case-control study",
+      "validation": "Independent cohort validation",
+      "replication": "Cross-laboratory replication"
+    },
+    "include": "Include studies with accessible raw sequencing data",
+    "mixed": "Some data reviewed; batch metadata is pending for 3 samples",
+    "manualReview": "Manual review",
+    "autoScreen": "Automated screening",
+    "radioDescription": "Use preregistered criteria and two independent reviewers; send disagreements to a third reviewer",
+    "switchLabels": {
+      "v0": "Subscribe to new literature on this topic",
+      "v2": "Notify when analysis completes",
+      "v3": "Record data quality-control issues"
+    },
+    "sliderLabels": {
+      "v0": "Literature similarity threshold (%)",
+      "v1": "Sample quality score range",
+      "v2": "Literature items per batch"
+    },
+    "project": "Research projects",
+    "study": "Tumor immune atlas",
+    "protocol": "Experimental protocol",
+    "readingNavigation": "Literature reading navigation",
+    "outline": "Outline",
+    "notes": "Notes",
+    "references": "References",
+    "outlineContent": "Integrating single-cell and spatial transcriptomics: background, study design, cell annotation and validation.",
+    "notesContent": "24 method notes collected; 6 are awaiting review.",
+    "referencesContent": "18 linked references cover cohort studies, methods and data resources.",
+    "lightweight": "Lightweight tabs",
+    "standard": "Standard tabs",
+    "navigation": "Navigation tabs",
+    "content": "Content type",
+    "text": "Text only",
+    "icon": "Icons only",
+    "both": "Icons and text",
+    "tabCount": "Tab count",
+    "multiple": "Multiple tabs",
+    "newDocument": "New tab",
+    "paper": "Spatial transcriptomics analysis protocol",
+    "researcher": "Research collaborator (Mock)",
+    "copy": "Copy literature link",
+    "download": "Download supplementary materials",
+    "remove": "Remove from demo collection",
+    "collaboration": "Collaboration",
+    "share": "Share reading notes",
+    "readOnly": "Edit raw data (read-only)",
+    "export": "Export citation",
+    "view": "Reading view",
+    "showAbstract": "Show abstract",
+    "showKeywords": "Show keywords",
+    "sort": "Sort order",
+    "byDate": "Publication date",
+    "byTitle": "Literature title",
+    "rightClick": "Right-click for literature actions",
+    "openMenu": "Open menu",
+    "mockAction": "Demo action: {{action}}. No real materials changed.",
+    "menuHelp": "Categories follow shadcn examples with research literature Mock data. Right-click inside the context-menu sample.",
+    "counter": "Character limit",
+    "labelSize": "Label size",
+    "required": "Required field",
+    "small": "Small",
+    "medium": "Medium",
+    "normalSwitch": "Normal switch",
+    "normal": "Normal",
+    "primary": "Primary",
+    "single": "Single selection",
+    "multipleSelection": "Multiple selection",
+    "componentType": "Component type",
+    "componentStyle": "Component style",
+    "characterCount": "{{count}} / {{limit}}",
+    "on": "Show",
+    "off": "Hide",
+    "researchTitle": "Research topic",
+    "researchPlaceholder": "e.g. Immune microenvironment in spatial transcriptomics",
+    "objective": "Research objectives",
+    "objectivePlaceholder": "Describe the research question, sample scope and expected outputs",
+    "objectiveSample": "Compare immune cell distribution in tumor cores and margins, documenting batch variation and sample exclusion criteria.",
+    "construction": "Under construction",
+    "commandTitle": "Search research materials",
+    "commandPlaceholder": "Search literature, protocols or notes…",
+    "commandEmpty": "No matching research materials",
+    "commandOpen": "Open search panel",
+    "papers": "Literature",
+    "protocols": "Protocols",
+    "toolbar": "Literature toolbar",
+    "readerNavigation": "Literature navigation",
+    "dateSelection": "Date selection",
+    "zoom": "Zoom",
+    "today": "Today",
+    "week": "This week",
+    "month": "This month",
+    "sampleField": "Research project form",
+    "fieldDescription": "Enter a research topic and sample screening objectives.",
+    "label": "Label",
+    "form": "Form",
+    "selected": "Selected: {{value}}",
+    "documents": {
+      "library": "Literature library",
+      "protocol": "Tumor immunity study protocol",
+      "rna": "Single-cell RNA sequencing quality control",
+      "spatial": "Spatial transcriptomics cell mapping",
+      "immune": "Immune checkpoint response cohort",
+      "figures": "Differential expression figures",
+      "review": "Multi-omics research review"
+    },
+    "menuVariants": {
+      "basic": "Basic",
+      "submenu": "Submenu",
+      "shortcuts": "Shortcuts",
+      "icons": "Icons",
+      "checkboxes": "Checkboxes",
+      "checkboxIcons": "Checkboxes Icons",
+      "radio": "Radio Group",
+      "radioIcons": "Radio Icons",
+      "destructive": "Destructive",
+      "avatar": "Avatar",
+      "complex": "Complex",
+      "groups": "Groups"
+    }
+  },
+  "composerPreview": {
+    "modes": {
+      "compact": "Compact Composer",
+      "wide": "Wide Composer",
+      "floating": "Floating Composer",
+      "bubble": "Bubble Composer"
+    },
+    "modeLabel": "Composer presentation",
+    "descriptions": {
+      "compact": "For side conversations and split views.",
+      "wide": "For main conversations and dedicated workspaces.",
+      "floating": "For reading workspaces, positioned at the bottom right by default.",
+      "bubble": "For selection questions and contextual input."
+    },
+    "controls": {
+      "content": "Content",
+      "disabled": "Input state",
+      "running": "Task state",
+      "disclaimer": "AI disclaimer",
+      "expanded": "Expansion",
+      "title": "Task title",
+      "free": "Position",
+      "quote": "Quote area"
+    },
+    "values": {
+      "empty": "Empty",
+      "text": "Text",
+      "attachment": "Attachments",
+      "reference": "Quote",
+      "mixed": "Mixed",
+      "disabled": {
+        "yes": "Disabled",
+        "no": "Default"
+      },
+      "running": {
+        "yes": "Running",
+        "no": "Ready"
+      },
+      "disclaimer": {
+        "yes": "Show",
+        "no": "Hide"
+      },
+      "expanded": {
+        "yes": "Expanded",
+        "no": "Collapsed"
+      },
+      "title": {
+        "yes": "Show",
+        "no": "Hide"
+      },
+      "free": {
+        "yes": "Free dragging",
+        "no": "Bottom right"
+      },
+      "quote": {
+        "yes": "Show",
+        "no": "Hide"
+      }
+    },
+    "drag": "Move composer (arrow keys supported)",
+    "source": "Research notes",
+    "quoteText": "Protein folding models learn relationships between sequences and structures to predict three-dimensional conformations.",
+    "usage": "Use the existing input and its context, permission and model controls.",
+    "selection": "Content: {{content}}.",
+    "collapse": "Collapse composer",
+    "expand": "Expand composer",
+    "ready": "Example ready"
+  },
+  "displayRevision": {
+    "status": "Badge status",
+    "style": "Style",
+    "size": "Size",
+    "small": "Small",
+    "medium": "Medium",
+    "display": "Display type",
+    "textOnly": "Text",
+    "dotText": "Dot and text",
+    "leading": "Leading icon",
+    "trailing": "Trailing icon",
+    "closable": "Closable",
+    "yes": "Yes",
+    "no": "No",
+    "neutral": "Neutral",
+    "info": "Information",
+    "success": "Success",
+    "warning": "Warning",
+    "danger": "Error",
+    "loading": "Loading",
+    "brand": "Brand",
+    "notStarted": "Not started",
+    "pending": "Pending",
+    "completed": "Completed",
+    "confirm": "Needs confirmation",
+    "failed": "Failed",
+    "processing": "Processing",
+    "enhanced": "AI enhanced",
+    "tagNeutral": "Awaiting screening",
+    "tagSuccess": "Peer reviewed",
+    "tagWarning": "Check methods",
+    "tagDanger": "Missing data",
+    "tagBrand": "Tumor immunity",
+    "emphasis": "Emphasis card",
+    "plain": "Plain card",
+    "elevated": "Elevated card",
+    "shadow": "Show shadow",
+    "recommend": "Suggested research direction",
+    "recommendBody": "Integrate single-cell and spatial transcriptomic evidence to study immune exclusion in the tumor microenvironment.",
+    "taskTitle": "Track new CRISPR screening papers weekly",
+    "taskBody": "Monday 09:00 · PubMed and bioRxiv · 8 new papers in the latest search",
+    "citationTitle": "Spatial transcriptomics maps immune cells in tumors",
+    "citationBody": "Study design: paired tumor sections with single-cell annotations and spatial neighborhood analysis.",
+    "horizontal": "Horizontal divider",
+    "vertical": "Vertical divider",
+    "research": "Research summary",
+    "methods": "Methods",
+    "results": "Results",
+    "selection": "Row selection",
+    "checkbox": "Checkbox",
+    "radio": "Radio",
+    "tree": "Tree data",
+    "fixed": "Fixed columns",
+    "pagination": "Show pagination",
+    "title": "Paper title",
+    "authors": "Authors",
+    "year": "Year",
+    "journal": "Journal",
+    "selected": "{{count}} papers selected",
+    "attachment": "Supplementary data and analysis code",
+    "expand": "Expand attachments",
+    "collapse": "Collapse attachments",
+    "choose": "Select paper {{title}}",
+    "all": "Select papers on this page",
+    "basic": "Basic carousel",
+    "multiple": "Multiple items",
+    "verticalCarousel": "Vertical carousel",
+    "loop": "Looping carousel",
+    "paper1": "Single-cell atlas resolves immune heterogeneity in lung cancer",
+    "paper2": "Spatial multi-omics identifies cell states associated with immunotherapy response",
+    "paper3": "CRISPR perturbation screens identify regulators of T-cell exhaustion",
+    "paper4": "Proteomics reveals mechanisms of tumor metabolic adaptation",
+    "paper5": "Multicenter cohort links microbiome profiles to treatment outcomes",
+    "paper6": "Graph neural networks predict drug combination response",
+    "paper7": "Long-read sequencing resolves tumor transcript diversity",
+    "paper8": "Longitudinal liquid biopsy monitors minimal residual disease",
+    "scrollVertical": "Vertical scrolling",
+    "scrollHorizontal": "Horizontal scrolling",
+    "scrollBoth": "Bidirectional scrolling",
+    "independent": "Independent drag",
+    "split": "Conversation and workbench",
+    "sidebar": "Contents and paper reader",
+    "drag": "Drag to resize panels",
+    "offset": "Drag offset: {{count}} px",
+    "conversation": "Research conversation",
+    "workbench": "Literature workbench",
+    "protocol": "Protocol",
+    "chart": "Chart type",
+    "previousSlide": "Previous slide",
+    "nextSlide": "Next slide"
+  },
+  "researchSources": {
+    "item0": "Integrating microarray-based spatial transcriptomics and single-cell RNA-seq reveals tissue architecture in pancreatic ductal adenocarcinomas",
+    "item1": "Spatial charting of single-cell transcriptomes in tissues",
+    "item2": "Single-cell spatial landscapes of the lung tumour immune microenvironment",
+    "item3": "High resolution mapping of the tumor microenvironment using integrated single-cell, spatial and in situ analysis",
+    "item4": "Spatially resolved transcriptomics reveals the architecture of the tumor-microenvironment interface",
+    "item5": "Spatially Informed Cell Type Deconvolution for Spatial Transcriptomics"
+  },
+  "sizeStandard": {
+    "xs": "XS",
+    "s": "S",
+    "m": "M",
+    "l": "L",
+    "xl": "XL",
+    "xxl": "XXL",
+    "xxxl": "XXXL",
+    "xxxxl": "XXXXL"
+  },
+  "feedbackTemplate": {
+    "hideOverlay": "Hide overlay",
+    "showOverlay": "Show overlay",
+    "profileHandle": "@scholarseed",
+    "openDialog": "Open dialog",
+    "openDetails": "View skill details",
+    "restartGuidance": "View guidance again",
+    "openPopover": "View supporting information",
+    "openTranslation": "Open translation settings",
+    "showAlert": "Show {{type}} again",
+    "openAlertDialog": "Open alert dialog",
+    "yes": "Yes",
+    "no": "No",
+    "type": "Type",
+    "informationType": "Information type",
+    "project": "New project",
+    "projectName": "Project name",
+    "projectDescription": "Project description (optional)",
+    "skill": "Science communication for everyone",
+    "metadata": "GitHub · @wu-yc · Version 1.0.1",
+    "skillDescription": "Turn research findings into accessible summaries while preserving key evidence and limitations.",
+    "evidence": "Use clear language and distinguish known evidence, research limitations and unverified information.",
+    "install": "Install",
+    "saved": "Example action completed",
+    "welcomeTitle": "Welcome to ScholarSeed",
+    "welcomeDescription": "Your AI research workspace. From reading papers to research writing, keep every idea traceable.",
+    "featureTitle": "Let AI explain charts",
+    "featureDescription": "Choose chart interpretation, then select a chart in the paper. AI helps explain comparisons, reading patterns and research findings.",
+    "visual": "Image / animation placeholder",
+    "next": "Next",
+    "start": "Get started",
+    "done": "Got it",
+    "skip": "Skip",
+    "underline": "Underline",
+    "highlight": "Highlight",
+    "comment": "Comment",
+    "import": "Import to resources",
+    "selectionLead": "With advances in large language models,",
+    "selection": "AI can provide more effective tools for research.",
+    "translation": "Full-text translation settings",
+    "fullTranslation": "Full-text translation",
+    "automatic": "Automatic translation",
+    "language": "Language settings",
+    "chinese": "Chinese",
+    "english": "English",
+    "portrait": "Black and white portrait",
+    "noContent": "No content",
+    "noFiles": "No related files",
+    "thinking": "Thinking…",
+    "loading": "Loading…",
+    "controls": {
+      "withTitle": "Include title",
+      "withAction": "Include action",
+      "closable": "Show close button",
+      "withImage": "Include visual",
+      "withSteps": "Include steps",
+      "arrow": "Arrow position"
+    },
+    "sizes": {
+      "sm": "S",
+      "md": "M",
+      "lg": "L",
+      "max": "Maximum"
+    },
+    "avatarSizes": {
+      "xs": "XS",
+      "sm": "S",
+      "md": "M",
+      "lg": "L",
+      "xl": "XL"
+    },
+    "categories": {
+      "standard": "Standard loading",
+      "conversation": "Conversation loading",
+      "skeleton": "Skeleton loading",
+      "pdfSelection": "Text selection toolbar",
+      "chatSelection": "In-chat floating bubble"
+    },
+    "arrows": {
+      "none": "None",
+      "topLeft": "Top left",
+      "topRight": "Top right",
+      "bottomLeft": "Bottom left",
+      "bottomRight": "Bottom right",
+      "leftTop": "Left top",
+      "leftBottom": "Left bottom",
+      "rightTop": "Right top",
+      "rightBottom": "Right bottom"
+    },
+    "scenes": {
+      "info": "Information",
+      "warning": "Warning",
+      "danger": "Danger",
+      "linear": "Linear progress",
+      "ring": "Ring progress",
+      "indeterminate": "Indeterminate progress",
+      "success": "Completed progress",
+      "portrait": "Portrait",
+      "fallback": "Text fallback",
+      "full": "Full empty state",
+      "simple": "Simple empty state",
+      "minimal": "Minimal empty state",
+      "text": "Text actions",
+      "icons": "Icon actions",
+      "mixed": "Mixed actions",
+      "basic": "Basic dialog",
+      "form": "Form dialog",
+      "detail": "Detail dialog",
+      "welcome": "Welcome guidance",
+      "feature": "Feature guidance",
+      "hover": "Basic hover card",
+      "popover": "Basic popover",
+      "tooltip": "Action hint",
+      "horizontal": "Horizontal",
+      "vertical": "Vertical",
+      "icon": "Icon only",
+      "conversation": "Conversation loading",
+      "skeleton": "Skeleton loading",
+      "pdfSelection": "Text selection toolbar",
+      "chatSelection": "In-chat floating bubble"
+    },
+    "descriptions": {
+      "alert": "Inline status messages with optional actions and titles.",
+      "alert-dialog": "Confirm information and warnings; use a danger button for destructive actions and regular description text.",
+      "progress-avatar": "Determinate, indeterminate, circular and completed progress.",
+      "avatar": "Six outlined avatar sizes with text fallback when an image cannot load.",
+      "empty-copy": "Full, simple and minimal layouts for different empty content regions.",
+      "floating-toolbar": "Shared floating toolbar with local example action feedback.",
+      "dialog": "Shared dialogs and forms with a close control and four widths.",
+      "onboarding-dialog": "Welcome and feature guidance with optional visuals and consecutive steps.",
+      "hover-card": "Supplemental context related to the trigger.",
+      "popover": "Click to open auxiliary actions or translation settings.",
+      "tooltip": "Hints are visible in the overview and retain hover, focus and Escape dismissal.",
+      "loading": "Standard loading for general waits; conversation loading for AI conversations; skeletons follow the content layout."
+    },
+    "compositions": {
+      "pdfSelection": "Text selection toolbar",
+      "chatSelection": "In-chat floating bubble",
+      "translation": "Full-text translation settings",
+      "overlay": "Loading overlay"
+    },
+    "avatarHints": {
+      "xs": "20px",
+      "sm": "24px",
+      "md": "28px",
+      "lg": "32px",
+      "xl": "36px"
+    }
   }
 }

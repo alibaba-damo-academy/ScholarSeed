@@ -280,7 +280,7 @@ description: 根据课题组的阅读标准比较选定的项目论文。
 - **`window.scholarseedUI`** 挂载 React 组件，并提供书深的 UI 与对话组件。
 - **`window.plugin`** 通过 `onState`、`save`、`submit`、`request` 等方法处理卡片状态和交互。
 
-Skills 通过 **`scholarseed-bridge`** 读取获准材料、管理文献、展示卡片，并在当前项目和权限范围内组织结果。卡片按钮不会自动获得所有后端操作权限。
+Skills 通过 **`scholarseed-cli`** 读取获准材料、管理文献、展示卡片，并在当前项目和权限范围内组织结果。卡片按钮不会自动获得所有后端操作权限。
 
 例如，课题组的流程可以先比较 30 篇论文，展示筛选卡片，再生成报告、保存阅读笔记，或在授权范围内整理文献。阅读方法、卡片实现与应用操作都需要分别接入并测试。
 
@@ -303,11 +303,13 @@ Windows x64 请遵循 [Windows 环境准备](CONTRIBUTING_zh.md#windows)；构�
 ```bash
 git clone https://github.com/alibaba-damo-academy/ScholarSeed.git
 cd ScholarSeed
-pnpm ops pre   # 固定版本的 JS 与 Python 依赖、Office 资源、内置技能包
+pnpm ops pre   # 固定版本的 JS 与 Python 依赖、内置技能包
 pnpm ops dev   # 启动 Electron
 ```
 
-首次克隆后运行以上两条命令；后续只需运行 `pnpm ops dev`，依赖或 Skill 发生变化时重新运行 `pnpm ops pre`。首次运行需要联网，无需另外安装 Python 或 Git LFS。
+`pnpm ops pre` 安装固定版本的 JavaScript／Python 依赖并构建内置 Skill 包；`pnpm ops dev` 启动 Electron。全新克隆后依次执行这两条命令。后续启动运行 `pnpm ops dev` 即可，更新依赖或技能源码后请先停止应用并重跑 `pnpm ops pre`。首次运行需要联网。运行时下载后按清单校验大小及 SHA-256，可通过 `SCHOLARSEED_ARTIFACT_CACHE` 指定缓存目录。无需另装 Python 或 Git LFS。使用时保持终端运行，按 Ctrl+C 停止。启动后，在设置中配置模型连接，或登录书深账号。
+
+使用 `pnpm ops pre doctor` 检查工具链，使用 `pnpm ops cd build local --stage app` 编译桌面端，使用 `pnpm ops ci test --scope desktop` 运行桌面测试。完整命令和常见问题见[开发指南](CONTRIBUTING_zh.md)。
 
 开发时保持终端运行。按 Ctrl+C 停止后，等待命令退出，再运行 `pnpm ops dev` 即可重新启动。运行中的实例会保护依赖，阻止并发安装或清理。桌面端运行期间，如果强制结束最外层启动器或持有读租约的进程，开发宿主会关闭本次启动的进程。再次运行 `pnpm ops dev` 时，启动命令会等待清理完成并核对凭据，然后复用该环境。无法确认退出的情况和被中断的依赖写入仍会保留诊断记录，请勿删除仍在使用中的锁。
 
@@ -332,7 +334,55 @@ Runtime Gateway ──► Codex Adapter ──► Codex App Server (sandboxed)
 
 智能体引擎位于运行时契约之后，契约涵盖会话、事件、权限、MCP 及相关执行能力。提供方通过 `scholarseed_runtime.providers` 发现，并在 `product.json` 中启用；`packages/adapters/codex/` 是参考实现。DamoATrace 独立提供 Trace 记录、存储、查询、CLI 和诊断接口。
 
-实现细节见[项目地图](https://github.com/alibaba-damo-academy/ScholarSeed/blob/main/CONTRIBUTING_zh.md#项目地图)、[运行时包](https://github.com/alibaba-damo-academy/ScholarSeed/tree/main/packages/runtime)、[UI SDK](https://github.com/alibaba-damo-academy/ScholarSeed/tree/main/packages/ui)及[开发与测试指南](https://github.com/alibaba-damo-academy/ScholarSeed/blob/main/CONTRIBUTING_zh.md#开发与测试)。
+插件目前为开发者预览，开发与安装方式见[插件文档](developer-docs/plugins.zh.md)。
+
+科研技能源码位于 `skills/community/`。通过 `pnpm ops cd build local --target skills` 构建技能包，通过 `pnpm ops ci check skills product --mode source` 检查与源码的一致性。
+
+### 不只生成内容，也能操作书深
+
+Skill 可通过 `scholarseed-cli`（书深提供的应用操作接口）调用已有功能，把分析结果落实到应用中：
+
+- **使用资料：** 检索项目文件、读取获准 PDF 与标注，将生成的文件导入项目。
+- **整理文献：** 导入论文、保存或修改笔记、批量添加标签，调整分类与项目归属。
+- **推进任务：** 查看获准的历史对话、更新任务计划，展示卡片并根据研究者的选择继续。
+
+这些操作由 AI 按 Skill 调用，再由书深检查当前项目范围和权限；卡片本身不拥有全部操作权限，也不能自动批准敏感操作。可用操作见[插件 API 文档](developer-docs/plugins/api.zh.md)。
+
+### 与 Codex 桌面端、Zotero AI 插件的区别
+
+| 对比项 | 书深 | Codex 桌面端 | Zotero＋AI 插件 |
+| --- | --- | --- | --- |
+| 自定义流程 | Skill＋可选脚本 | Skill＋可选脚本 | 部分插件支持 Skill |
+| 研究交互 | 科研卡片＋自定义卡片 | 工具与插件提供 | 依插件提供的方式 |
+| 研究资料 | 项目资料＋文献库 | 文件＋外接服务 | 插件读取文献库 |
+| 整理结果 | 直接调用书深功能 | 文献管理需另接 | 调用插件文库工具 |
+
+Codex 桌面端同样支持 Skills、插件和 MCP（连接外部工具的协议），也能调用应用工具。**书深的特别之处，是直接提供科研卡片、项目资料与文献操作，让“分析—选择—整理”在同一应用中完成，无需先接入独立的文献管理服务。**
+
+### 一个场景：按课题组的方法读完 30 篇论文
+
+研究者希望按“研究问题、方法、证据、局限”比较 30 篇论文，选出值得深入研究的论文，形成报告并保存阅读笔记。
+
+在书深中，开发者可以把这些步骤做成一个流程：
+
+1. **写清阅读方法。** 在 `SKILL.md` 中规定比较哪些内容、如何标注来源，以及证据不足时怎样说明。
+2. **结合项目资料分析。** 使用书深已有的资料与文献功能，将项目研究问题、课题组阅读要求和论文内容一起分析。
+3. **通过卡片选择论文。** 用自定义对话卡片展示论文与比较结果。研究者勾选要保留的论文、补充意见后，AI 根据选择继续分析。
+4. **生成报告、整理文献。** 输出比较报告，在授权范围内保存笔记、添加标签、将文献归入项目，供后续研究使用。
+
+同一任务在 Zotero 中，可以安装并配置 LLM-for-Zotero，开启 Agent 模式，用自定义 Skill 规定阅读方法，再让 AI 分析论文、保存笔记。如果需要专门的论文筛选界面，则要根据插件提供的开发接口进一步实现。
+
+在 Codex 桌面端，也可以用 Skill 组织论文分析；若要同步文献标签、笔记与分类，则需要接入相应的文献管理工具或服务。
+
+**阅读规则决定分析方法，卡片承接研究者的判断，结果再回到资料与文献管理中。开发者可以专注于设计科研步骤，复用书深已有功能，无需为每个流程重新开发 AI 接入和文献管理功能。**
+
+一份 `SKILL.md` 不会自动生成定制界面。专用卡片仍需编写界面代码、制作安装包并测试；读取或修改资料需要相应授权，科研结论仍需核对原文与证据。
+
+参考资料：[Codex Skills](https://developers.openai.com/codex/skills)、[OpenAI 插件文档](https://developers.openai.com/plugins/build/plugins)、[Zotero 插件开发文档](https://www.zotero.org/support/dev/client_coding/plugin_development)、[LLM-for-Zotero 文档](https://yilewang.github.io/llm-for-zotero/zh/)、[zotero-gpt 项目](https://github.com/MuiseDestiny/zotero-gpt)。具体功能以所用版本和设置为准。
+
+## 打包
+
+在对应平台运行 `pnpm ops cd build local` 生成 macOS DMG 或 Windows EXE。仅构建未签名、未封装成安装器的发布候选应用时，运行 `pnpm ops cd build release --stage dir --candidate`。发布构建与签名要求见[打包说明](CONTRIBUTING_zh.md#打包)。
 
 ## 模型与服务配置
 
@@ -340,9 +390,19 @@ Runtime Gateway ──► Codex Adapter ──► Codex App Server (sandboxed)
 
 可选的开发与服务环境变量见 [`.env.example`](.env.example)。不要将 API Key、访问令牌、用户配置、会话数据、证书或私钥提交到仓库。
 
-## 本地数据与隐私
+### 科研记忆
 
-用户数据默认保存在 `~/.scholarseed`。可通过 `SCHOLARSEED_HOME` 指定其他位置；这会选择另一套用户状态，不会迁移已有数据。
+模型在当前会话 Shell 中通过 `scholarseed-cli memory <operation>` 调用记忆，操作包括 `search`、`read`、`source`、`remember`。参数契约可通过统一 Bridge 注册表发现。`remember` 的受理响应只确认已安排在本轮结束后同步。
+
+记忆复用设置中的现有模型连接，包括登录后提供的官方模型服务。全局与项目记忆默认开启。每完成 5 轮对话同步新增消息；明确要求记住某项内容时，安排在本轮结束后同步。无项目会话仅维护个人背景，其他四个维度需要关联项目。已有条目保留原存储范围，不自动迁移。暂停触发暂缓。
+
+在「设置 → 记忆」中分别控制两个范围的读取与更新。全局记忆只维护个人背景；项目记忆维护协作方式、内容与表达要求、研究关注、研究安排与进展。可浏览实际 Markdown 文件、预览正文，并经确认清空单个范围。会话概览只展示该会话更新过的文件。
+
+桌面端全局记忆写入 `<SCHOLARSEED_HOME>/memory/`（默认 `~/.scholarseed/memory/`）：`MEMORY.md`、`background.md`。项目记忆写入 `<项目根目录>/memory/`，与 `sessions/` 平级：`MEMORY.md`、`collaboration.md`、`expression.md`、`research-focus.md`、`research-progress.md`。维度文件在存在对应条目并展示记忆库时生成，目录按需创建。清空记忆库只删除生成的记忆文件，保留其他文件。
+
+现有 `service/personalization.sqlite3` 数据库保持不变。历史概览快照仍放在其相邻的 `personalization.overviews/` 缓存中，读取旧会话版本不会覆盖当前记忆。共享服务部署继续使用按所有者隔离的私有投影目录，不自动迁移或删除已有缓存文件。**TODO：**明确并实现本地文件修改与删除的协调机制；这些生成文件尚不是可编辑真源，自动重新生成目前不会保留外部修改。
+
+## 安全与数据
 
 - 用户级配置、凭据、项目注册信息、会话目录及文献数据由 `SCHOLARSEED_HOME` 管理。
 - 项目专属数据保存在 `<project>/.scholarseed/` 下，随项目目录一起保留。

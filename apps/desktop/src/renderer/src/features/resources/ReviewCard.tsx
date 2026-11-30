@@ -53,7 +53,7 @@ export function ReviewCard({ review }: { review: ReviewReadyCard }): React.JSX.E
 
   return (
     <Card
-      className="my-[var(--vds-space-3)] box-border flex h-[var(--vds-artifact-card-height)] items-center gap-[var(--vds-space-3)] !rounded-[var(--vds-radius-6)] !border-[var(--vds-divider-default)] !bg-[var(--vds-artifact-card-bg)] px-[var(--vds-space-3)]"
+      className="my-[var(--space-3)] box-border flex h-[var(--artifact-card-height)] items-center gap-[var(--space-3)] !rounded-[var(--radius-6)] !border-[var(--card-border)] !bg-[var(--artifact-card-bg)] px-[var(--space-3)]"
       data-state={completed ? 'completed' : 'pending'}
       data-testid={`review-card-${review.batchId}`}
       padding="none"
@@ -63,7 +63,7 @@ export function ReviewCard({ review }: { review: ReviewReadyCard }): React.JSX.E
         <BookOpenCheck strokeWidth={1.5} />
       </span>
       <div className="min-w-0 flex-1">
-        <h3 className={cx('!m-0 !font-[var(--vds-fw-medium)]', ARTIFACT_TITLE_CLASS)}>
+        <h3 className={cx('!m-0 !font-[var(--fw-medium)]', ARTIFACT_TITLE_CLASS)}>
           {completed
             ? t('reviewCard.completedFiles', { count })
             : t('reviewCard.editedFiles', { count })}

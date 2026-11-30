@@ -29,6 +29,7 @@ import {
   loadSessionCatalog,
   listSessions,
   listAllSessions,
+  sessionCatalogPages,
   listProjects,
   setSessionArchived,
   deleteSession,
@@ -89,37 +90,6 @@ import {
   updateQueuedMessage,
 } from './api.ts'
 import { SKILL_CATALOG_CHANGED_EVENT } from '../../skills.ts'
-
-test('permission continuation sends the interface locale', async () => {
-  const previousFetch = globalThis.fetch
-  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
-  Object.defineProperty(globalThis, 'window', {
-    configurable: true,
-    value: { scholarseed: { getApiBase: () => '' }, sessionStorage: modelSelectionStorage },
-  })
-  try {
-    for (const locale of ['zh', 'en']) {
-      globalThis.fetch = async (_input, init) => {
-        const body = JSON.parse(String(init?.body))
-        assert.equal(body.continuation_context.locale, locale)
-        return Response.json({ ok: true, mode: 'ask' })
-      }
-      assert.equal(
-        (
-          await setMode('session', 'ask', 'interrupt_continue', {
-            clientUserMessageId: 'message',
-            locale,
-          })
-        ).ok,
-        true
-      )
-    }
-  } finally {
-    globalThis.fetch = previousFetch
-    if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow)
-    else Reflect.deleteProperty(globalThis, 'window')
-  }
-})
 import { createModelSelectionGuard } from './modelselection.ts'
 
 const modelSelectionStorage: Storage = (() => {
@@ -748,7 +718,16 @@ test('complete catalogs cross 500 rows and synchronize authorization only after 
           : { sessions: first, next_cursor: 'next-page' }
       )
     }
-    const rows = await listAllSessions({ scope: 'all', limit: 500, includeAgentReplyAt: true })
+    const options = { scope: 'all', limit: 500, includeAgentReplyAt: true } as const
+    const pages = sessionCatalogPages(options)
+    const head = await pages.next()
+    assert.ok(!head.done && head.value.hasMore && head.value.rows.size === first.length)
+    await pages.return()
+    assert.deepEqual(cursors, [null], 'leaving after the first page does not fetch the tail')
+    assert.deepEqual(synchronized, [], 'a partial page cannot replace the roots snapshot')
+    cursors.length = 0
+
+    const rows = await listAllSessions(options)
     assert.deepEqual(cursors, [null, 'next-page'])
     assert.equal(rows?.length, 501)
     assert.equal(rows?.[0].runtime_workdir, '/task-0')
@@ -861,8 +840,17 @@ test('project catalogs preserve directory creation independently from registrati
       directory_created_at: 10,
     }
     globalThis.fetch = async () =>
-      Response.json({ projects: [project], workspaceRoot: '/workspace' })
+      Response.json({
+        projects: [project],
+        sessionProjects: [{ ...project, id: 'discovery', role: 'paper-discovery' }],
+        workspaceRoot: '/workspace',
+      })
     const listing = await listProjects()
+    assert.deepEqual(
+      listing?.projects.map((entry) => entry.id),
+      ['imported']
+    )
+    assert.equal(listing?.sessionProjects?.[0].role, 'paper-discovery')
     assert.equal(listing?.projects[0].added_at, 200)
     assert.equal(listing?.projects[0].directory_created_at, 10)
     globalThis.fetch = async () => Response.json(project)
@@ -2695,6 +2683,37 @@ test('queue editing sends text only and steering binds the selected task', async
       { method: 'PATCH', body: { text: 'edited text' } },
       { method: 'POST', body: { queued_message_id: 'queue-a', expected_turn_id: 'turn-a' } },
     ])
+  } finally {
+    globalThis.fetch = previousFetch
+    if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow)
+    else Reflect.deleteProperty(globalThis, 'window')
+  }
+})
+
+test('permission continuation sends the interface locale', async () => {
+  const previousFetch = globalThis.fetch
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: { scholarseed: { getApiBase: () => '' }, sessionStorage: modelSelectionStorage },
+  })
+  try {
+    for (const locale of ['zh', 'en']) {
+      globalThis.fetch = async (_input, init) => {
+        const body = JSON.parse(String(init?.body))
+        assert.equal(body.continuation_context.locale, locale)
+        return Response.json({ ok: true, mode: 'ask' })
+      }
+      assert.equal(
+        (
+          await setMode('session', 'ask', 'interrupt_continue', {
+            clientUserMessageId: 'message',
+            locale,
+          })
+        ).ok,
+        true
+      )
+    }
   } finally {
     globalThis.fetch = previousFetch
     if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow)

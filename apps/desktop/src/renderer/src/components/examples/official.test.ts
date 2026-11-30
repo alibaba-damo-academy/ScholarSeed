@@ -66,122 +66,70 @@ test(
         ['用户输入', '对话组件', '图表', '工作台', 'A2UI']
       )
       const userInput = page.getByRole('group', { name: '用户输入', exact: true })
-      await expect(userInput.getByRole('button')).toHaveCount(2)
-      await userInput.getByRole('button', { name: '引用与上下文', exact: true }).click()
-      const selectedContext = userInput.getByRole('button', { name: '引用与上下文', exact: true })
-      await page.locator('#conversation-context h2').click()
-      await expect(selectedContext).toHaveAttribute('aria-current', 'page')
-      await expect(selectedContext).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-      await expect(
-        userInput.getByRole('button', { name: '文字消息', exact: true })
-      ).not.toHaveAttribute('aria-current', 'page')
-      const context = page.locator('#conversation-context')
-      await expect(context.getByRole('tab')).toHaveCount(3)
-      await expect(context.getByRole('tab', { name: '图片', exact: true })).toHaveAttribute(
-        'aria-selected',
-        'true'
-      )
-      await context.getByRole('tab', { name: '文件', exact: true }).click()
-      await expect(context.getByRole('tabpanel')).toBeVisible()
-      await context.getByRole('tab', { name: '引用与上下文', exact: true }).click()
-      await expect(context.getByRole('tabpanel')).toBeVisible()
-      await expect(context.getByRole('tab', { name: '引用与上下文', exact: true })).toHaveAttribute(
-        'aria-selected',
-        'true'
-      )
+      await expect(userInput.getByRole('button')).toHaveCount(4)
+      for (const [label, id] of [
+        ['图片', 'images'],
+        ['文件', 'files'],
+        ['引用与上下文', 'context'],
+      ]) {
+        const entry = userInput.getByRole('button', { name: label, exact: true })
+        await entry.click()
+        await expect(entry).toHaveAttribute('aria-current', 'page')
+        const example = page.locator(`#conversation-${id}`)
+        await expect(example.getByRole('tab')).toHaveCount(2)
+        const scenes = example.getByRole('group', { name: '使用场景', exact: true })
+        await expect(scenes.getByRole('button', { name: '发送前', exact: true })).toHaveAttribute(
+          'aria-pressed',
+          'true'
+        )
+        await expect(example.locator('[data-attachment-scene=before]')).toBeVisible()
+        await expect(example.getByRole('heading', { name: '发送后', exact: true })).toHaveCount(0)
+        await scenes.getByRole('button', { name: '发送后', exact: true }).click()
+        await expect(example.locator('[data-attachment-scene=after]')).toBeVisible()
+        await expect(example.getByRole('heading', { name: '发送前', exact: true })).toHaveCount(0)
+      }
       await userInput.getByRole('button', { name: '文字消息', exact: true }).click()
       await expect(page.locator('#conversation-messages')).toBeVisible()
       await expect(page.locator('#conversation-messages').getByRole('tab')).toHaveCount(0)
       await page
         .getByRole('group', { name: '对话组件', exact: true })
-        .getByRole('button', { name: '产物', exact: true })
+        .getByRole('button', { name: '文件产物', exact: true })
         .click()
-      const artifacts = page.locator('#conversation-artifacts')
-      const artifactPanel = artifacts.getByRole('tabpanel')
-      await expect(artifacts.getByRole('tab')).toHaveCount(3)
-      await expect(artifactPanel.locator('[data-artifact-card]')).toHaveCount(1)
-      await expect(artifacts).toContainText('一页简报.md')
-      await expect(
-        artifactPanel.getByRole('group', { name: '预置示例', exact: true }).getByRole('button')
-      ).toHaveCount(1)
-      await artifacts.getByRole('tab', { name: '图片产物', exact: true }).click()
-      await expect(artifactPanel.getByTestId('artifact-image-group').locator('img')).toHaveCount(4)
-      await artifacts.getByRole('button', { name: '恢复默认数据', exact: true }).click()
-      await expect(artifactPanel.getByTestId('artifact-image-group').locator('img')).toHaveCount(4)
-      await artifacts.getByRole('tab', { name: '组合示例', exact: true }).click()
-      await expect(artifactPanel.locator('[data-sample="ArtifactGroup"]')).toBeVisible()
-      await artifacts.getByRole('tab', { name: '图片产物', exact: true }).click()
-      await expect(artifactPanel.getByTestId('artifact-image-group').locator('img')).toHaveCount(4)
+      const files = page.locator('#conversation-artifact-files')
+      await expect(files.locator('[data-artifact-card]')).toHaveCount(1)
+      await files.getByRole('button', { name: '文件分组', exact: true }).click()
+      await expect(files.locator('[data-artifact-card]')).toHaveCount(3)
+      await page
+        .getByRole('group', { name: '对话组件', exact: true })
+        .getByRole('button', { name: '图片产物', exact: true })
+        .click()
+      const images = page.locator('#conversation-artifact-images')
+      await expect(images.getByTestId('artifact-image-group')).toBeVisible()
+      await expect(images.getByRole('button', { name: '组合示例', exact: true })).toHaveCount(0)
+      await images.getByRole('button', { name: '多张图片', exact: true }).click()
+      await expect(images.getByTestId('artifact-image-group').locator('img')).toHaveCount(3)
       const dialogue = page.getByRole('group', { name: '对话组件', exact: true })
-      await dialogue.getByRole('button', { name: '引用', exact: true }).click()
-      const citations = page.locator('#conversation-citations')
+      await dialogue.getByRole('button', { name: '引用来源', exact: true }).click()
+      const citations = page.locator('#conversation-citation-sources')
       await expect(citations.getByRole('tab')).toHaveCount(2)
-      await expect(citations.getByRole('tab', { name: '引用来源', exact: true })).toHaveAttribute(
-        'aria-selected',
-        'true'
-      )
-      await expect(
-        citations.getByRole('tabpanel').locator('[data-sample="CitationSources"]')
-      ).toBeVisible()
-      await citations
-        .getByRole('button', { name: '研究对照：网页、PDF 与本地文件', exact: true })
-        .click()
-      await citations.getByRole('button', { name: '7 个来源', exact: true }).hover()
-      const sourcePanel = page.locator('[data-citation-source-panel][data-state="open"]')
-      await expect(sourcePanel).toHaveCSS('display', 'flex')
-      const sourceViewport = sourcePanel.getByRole('list', { name: '7 个来源', exact: true })
-      await expect
-        .poll(() =>
-          sourceViewport.evaluate((element) => element.scrollHeight > element.clientHeight)
-        )
-        .toBe(true)
-      await sourceViewport.hover()
-      await page.mouse.wheel(0, 600)
-      await expect
-        .poll(() => sourceViewport.evaluate((element) => element.scrollTop))
-        .toBeGreaterThan(0)
-      await expect(sourcePanel.getByText('阅读笔记.md', { exact: true })).toBeInViewport()
-      const scrollbar = sourcePanel.getByRole('scrollbar')
-      await expect(scrollbar).toHaveCSS('width', '6px')
-      const [panelBounds, scrollbarBounds] = await Promise.all([
-        sourcePanel.boundingBox(),
-        scrollbar.boundingBox(),
-      ])
-      assert.ok(panelBounds && scrollbarBounds)
-      assert.ok(
-        Math.abs(panelBounds.x + panelBounds.width - scrollbarBounds.x - scrollbarBounds.width) < 1
-      )
-      if (process.env.CITATION_SCROLL_SCREENSHOT) {
-        await sourcePanel.screenshot({ path: process.env.CITATION_SCROLL_SCREENSHOT })
-      }
-      await expect
-        .poll(() =>
-          sourcePanel.evaluate((element) => parseFloat(getComputedStyle(element).paddingBottom))
-        )
-        .toBeGreaterThan(4)
+      await citations.getByRole('button', { name: '3 个来源', exact: true }).click()
+      const sourcePanel = page.locator('[data-citation-source-panel]')
+      await expect(sourcePanel).toBeVisible()
+      await expect(sourcePanel.locator('[data-citation-source-entry]')).toHaveCount(3)
       await page.keyboard.press('Escape')
-      await citations.getByRole('tab', { name: '引用标记', exact: true }).click()
+      await dialogue.getByRole('button', { name: '引用标记', exact: true }).click()
+      const markers = page.locator('#conversation-citation-markers')
       await expect(
-        citations.getByRole('tabpanel').locator('[data-sample="CitationLink"]')
-      ).toBeVisible()
-      await dialogue.getByRole('button', { name: '产物', exact: true }).click()
-      await expect(artifacts.getByRole('tab', { name: '文件产物', exact: true })).toHaveAttribute(
-        'aria-selected',
+        markers.getByRole('group', { name: '引用场景', exact: true }).getByRole('button')
+      ).toHaveCount(5)
+      await markers.getByRole('button', { name: '文件标记', exact: true }).click()
+      await expect(markers.getByTestId('citation-scene')).toContainText('研究笔记.md')
+      await dialogue.getByRole('button', { name: '文件产物', exact: true }).click()
+      await expect(files.getByRole('button', { name: '单个文件', exact: true })).toHaveAttribute(
+        'aria-pressed',
         'true'
       )
-      await dialogue.getByRole('button', { name: '正文', exact: true }).click()
-      const body = page.locator('#conversation-body')
-      const bodyTabs = body.getByRole('tablist', { name: '正文', exact: true })
-      await expect(bodyTabs.getByRole('tab')).toHaveText(['公式', '简表', 'Markdown'])
-      await expect(bodyTabs.getByRole('tab', { name: '公式', exact: true })).toHaveAttribute(
-        'aria-selected',
-        'true'
-      )
-      await expect(body.getByRole('tabpanel').locator('[data-sample="Formula"]')).toBeVisible()
-      await bodyTabs.getByRole('tab', { name: '简表', exact: true }).click()
-      await expect(body.getByRole('tabpanel').locator('[data-sample="Tabulation"]')).toBeVisible()
-      await bodyTabs.getByRole('tab', { name: 'Markdown', exact: true }).click()
-      await expect(body.getByRole('tabpanel').locator('[data-sample="Markdown"]')).toBeVisible()
+      await expect(dialogue.getByRole('button', { name: '正文', exact: true })).toHaveCount(0)
       const sceneNumbers = await page
         .getByTestId('conversation-directory')
         .locator('[data-scene-number]')
@@ -216,47 +164,39 @@ test(
         await expect(clarification.getByTestId('conversation-preview')).toBeVisible()
       }
       await expect(page.getByRole('group', { name: '确认与澄清', exact: true })).toHaveCount(0)
-      await dialogue.getByRole('button', { name: '处理过程', exact: true }).click()
-      const processing = page.locator('#conversation-processing')
-      const processingTabs = processing.getByRole('tablist', { name: '处理过程', exact: true })
-      await expect(processingTabs.getByRole('tab')).toHaveText([
-        '工具执行',
-        '执行计划',
-        '异常与中断',
+      const processing = page.getByRole('group', { name: '过程与产物', exact: true })
+      await expect(processing.getByRole('button')).toHaveText([
+        '22任务概览 SessionArtifacts',
+        '23执行记录',
+        '24执行计划',
+        '25异常与中断',
       ])
-      await expect(
-        processingTabs.getByRole('tab', { name: '工具执行', exact: true })
-      ).toHaveAttribute('aria-selected', 'true')
-      await expect(
-        processing.getByRole('tabpanel').getByTestId('conversation-material')
-      ).toBeVisible()
-      await processingTabs.getByRole('tab', { name: '执行计划', exact: true }).click()
-      await expect(
-        processing.getByRole('tabpanel').getByTestId('conversation-material')
-      ).toBeVisible()
-      await processingTabs.getByRole('tab', { name: '异常与中断', exact: true }).click()
-      const exceptions = processing.getByRole('tabpanel')
-      await expect(exceptions.locator('[data-testid^="conversation-alert-"]')).toHaveCount(3)
-      for (const title of ['上次任务已中断', '发现可恢复内容', '正在重试']) {
-        await expect(exceptions).toContainText(title)
-      }
-      await expect(
-        exceptions.getByTestId('conversation-alert-retry').getByRole('button')
-      ).toBeDisabled()
-      await page
-        .getByRole('group', { name: '图表', exact: true })
-        .getByRole('button', { name: '通用图表', exact: true })
-        .click()
-      await expect(page.locator('[data-sample="Plot"]')).toBeVisible()
+      await processing.getByRole('button', { name: '执行计划', exact: true }).click()
+      await expect(page.locator('#conversation-plan').getByTestId('todo-panel')).toHaveCount(4)
+      await processing.getByRole('button', { name: '异常与中断', exact: true }).click()
+      const exceptions = page.locator('#conversation-exceptions')
+      await expect(exceptions.getByRole('tab', { name: '反馈状态', exact: true })).toBeVisible()
+      await expect(exceptions.getByTestId('processing-alert')).toHaveCount(3)
+      await expect(exceptions.getByTestId('processing-alert').last()).toHaveClass(
+        /vds-alert--error/
+      )
+      await expect(page.getByRole('group', { name: '图表', exact: true })).toHaveCount(0)
       await expect(page.getByTestId('preview-render-error')).toHaveCount(0)
       await expect(page.getByTestId('official-directory')).toHaveCount(0)
       const workbench = page.getByRole('group', { name: '工作台', exact: true })
-      await expect(workbench.getByRole('button')).toHaveCount(2)
-      await workbench.getByRole('button', { name: '科研结果', exact: true }).click()
-      await expect(page.locator('[data-sample="Results"]')).toBeVisible()
+      await expect(workbench.getByRole('button')).toHaveCount(1)
+      await workbench.getByRole('button', { name: '科研结果与综述', exact: true }).click()
+      await expect(
+        page.locator('#conversation-results').getByTestId('research-sample').first()
+      ).toContainText('20')
       await expect(page.getByTestId('preview-render-error')).toHaveCount(0)
-      await workbench.getByRole('button', { name: '科研综述', exact: true }).click()
-      await expect(page.locator('[data-sample="Review"]')).toBeVisible()
+      await page
+        .locator('#conversation-results')
+        .getByRole('tab', { name: '科研综述', exact: true })
+        .click()
+      await expect(
+        page.locator('#conversation-results').getByTestId('research-sample')
+      ).toHaveCount(2)
       await expect(page.getByTestId('preview-render-error')).toHaveCount(0)
       const a2ui = page.getByRole('group', { name: 'A2UI', exact: true })
       await a2ui.getByRole('button', { name: '画布', exact: true }).click()

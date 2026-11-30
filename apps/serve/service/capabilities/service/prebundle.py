@@ -14,6 +14,11 @@ from typing import Any, Mapping
 import yaml
 
 from service.capabilities.domain import SKILL_MANIFEST_NAME
+from service.capabilities.service.descriptor import (
+    MAX_DESCRIPTOR_BYTES,
+    PLUGIN_DESCRIPTOR,
+    PluginDescriptor,
+)
 from service.capabilities.service.install import (
     MAX_PACKAGE_BYTES,
     SKILL_NAME_PATTERN,
@@ -38,6 +43,7 @@ from service.capabilities.service.skills import (
     SKILL_PRODUCT_METADATA_FILE,
     SKILL_SOURCE_BUILTIN,
 )
+from service.capabilities.service.utils import json_object
 from service.platform.storage import WINDOWS_PLATFORM, filesystem_path
 
 SKILL_INTERFACE_FILE = Path("agents") / "openai.yaml"
@@ -117,6 +123,18 @@ def _validate_skill(directory: Path) -> tuple[str, ...]:
     )
     if missing_metadata:
         errors.append(f"missing product metadata: {', '.join(missing_metadata)}")
+
+    plugin = directory / PLUGIN_DESCRIPTOR
+    if plugin.exists():
+        try:
+            descriptor = PluginDescriptor.model_validate(
+                json_object(plugin.read_bytes(), limit=MAX_DESCRIPTOR_BYTES)
+            )
+        except (OSError, ValueError, UnicodeError):
+            errors.append(f"invalid {PLUGIN_DESCRIPTOR}")
+        else:
+            if descriptor.id != directory.name or descriptor.version != metadata.get("version"):
+                errors.append("plugin and Skill identities must match")
 
     interface = _mapping_file(directory / SKILL_INTERFACE_FILE)
     dependencies = interface.get("dependencies") if isinstance(interface, Mapping) else None

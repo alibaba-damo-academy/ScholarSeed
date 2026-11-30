@@ -59,13 +59,13 @@ import {
 import { Review } from './Review'
 import {
   FEEDBACK_CAPTURE_ERROR,
+  FEEDBACK_LIMITS,
   FEEDBACK_RECORDER_START_EVENT,
   FEEDBACK_SHORTCUT,
   type FeedbackCaptureError,
 } from '../../../../feedback'
 import { compositeFeedbackScreenshot } from './utils'
 
-const SCREENSHOT_LIMIT = 5
 const EMPTY_ANNOTATIONS: readonly Annotation[] = []
 
 type AnnotationContext =
@@ -93,7 +93,11 @@ export function Recorder(): React.JSX.Element {
   const { t } = useTranslation('components')
   const { state, act, set } = useApp()
   const internalEnabled = window.scholarseed.feedbackRecorderEnabled
-  const { authenticated } = useAccountAccess(state.backendReady && internalEnabled)
+  const onFeedbackRequested = window.pdfe?.onFeedbackRequested
+  const diagnosticsAvailable = !window.pdfe?.submitFeedback
+  const { authenticated } = useAccountAccess(
+    internalEnabled && (state.backendReady || Boolean(onFeedbackRequested))
+  )
   const rootRef = React.useRef<HTMLDivElement>(null)
   const leaseRef = React.useRef<RecorderLease | null>(null)
   const sessionRef = React.useRef<RecordingSession | null>(null)
@@ -314,8 +318,8 @@ export function Recorder(): React.JSX.Element {
   }
 
   const capture = React.useCallback(async (): Promise<void> => {
-    if (!session || session.screenshots.length >= SCREENSHOT_LIMIT) {
-      setError(t('feedbackRecorder.errors.screenshotLimit'))
+    if (!session || session.screenshots.length >= FEEDBACK_LIMITS.images) {
+      setError(t('feedback.limit', { count: FEEDBACK_LIMITS.images }))
       return
     }
     const stepId = latestStepRef.current?.stepId
@@ -479,9 +483,8 @@ export function Recorder(): React.JSX.Element {
       setDescriptionTruncated(preparedDescription.truncated)
       const result = await submitFeedback({
         description: preparedDescription.description,
-        // 省略即 include_logs=false，serve 会整段跳过诊断收集，反馈包就只剩 recording report。
-        includeLogs: true,
-        includeTrace: true,
+        includeLogs: diagnosticsAvailable,
+        includeTrace: diagnosticsAvailable,
         sessionId: state.activeSession,
         images: selectFeedbackImages(session),
         recordingReport: reportFile(report),
@@ -556,7 +559,7 @@ export function Recorder(): React.JSX.Element {
       ? FEEDBACK_SHORTCUT.macLabel
       : FEEDBACK_SHORTCUT.otherLabel
 
-  const openFeedbackForm = (): void => {
+  const openFeedbackForm = React.useCallback((): void => {
     if (shortcutBusy.current || state.feedbackOpen || phase !== 'idle') return
     shortcutBusy.current = true
     void act
@@ -565,10 +568,15 @@ export function Recorder(): React.JSX.Element {
       .finally(() => {
         shortcutBusy.current = false
       })
-  }
+  }, [act, phase, state.feedbackOpen, t])
+
+  React.useEffect(
+    () => onFeedbackRequested?.(openFeedbackForm),
+    [onFeedbackRequested, openFeedbackForm]
+  )
 
   const entry =
-    entryHost || (phase === 'idle' && !state.feedbackOpen) ? (
+    !onFeedbackRequested && (entryHost || (phase === 'idle' && !state.feedbackOpen)) ? (
       <TooltipProvider>
         <Tooltip anchorRef={entryRef} portalled side={entryHost ? 'right' : 'left'}>
           <TooltipTrigger asChild>
@@ -591,10 +599,8 @@ export function Recorder(): React.JSX.Element {
                 style={floating.style}
                 size="md"
                 variant="primary"
-                className="pointer-events-auto fixed bottom-[var(--vds-space-4)] right-[var(--vds-space-4)] touch-none cursor-pointer !rounded-full !border-[var(--vds-tooltip-bg)] ![background:var(--vds-tooltip-bg)] !text-[var(--vds-tooltip-color)] shadow-[var(--vds-shadow-sm)] hover:shadow-[var(--vds-shadow-focus)] will-change-transform"
-                icon={
-                  <span className="text-[length:var(--vds-font-headline)] leading-none">?</span>
-                }
+                className="pointer-events-auto fixed bottom-[var(--space-4)] right-[var(--space-4)] touch-none cursor-pointer !rounded-full !border-[var(--tooltip-bg)] ![background:var(--tooltip-bg)] !text-[var(--tooltip-color)] shadow-[var(--shadow-1-center)] hover:shadow-[var(--shadow-focus)] will-change-transform"
+                icon={<span className="text-[length:var(--font-headline)] leading-none">?</span>}
                 label={t('feedbackRecorder.entry')}
                 title={undefined}
                 data-testid="feedback-recorder-entry"
@@ -607,11 +613,9 @@ export function Recorder(): React.JSX.Element {
             )}
           </TooltipTrigger>
           <TooltipContent>
-            <span className="flex items-center gap-[var(--vds-space-3)]">
+            <span className="flex items-center gap-[var(--space-3)]">
               <span>{t('feedbackRecorder.entry')}</span>
-              <span className="opacity-[var(--vds-feedback-capture-preview-opacity)]">
-                {shortcut}
-              </span>
+              <span className="opacity-[var(--feedback-capture-preview-opacity)]">{shortcut}</span>
             </span>
           </TooltipContent>
         </Tooltip>
@@ -621,7 +625,7 @@ export function Recorder(): React.JSX.Element {
   return createPortal(
     <div
       ref={rootRef}
-      className="pointer-events-none fixed inset-0 z-[var(--vds-z-feedback-recorder)]"
+      className="pointer-events-none fixed inset-0 z-[var(--z-feedback-recorder)]"
       {...{
         [FOCUS_SCOPE_EXTENSION_ATTRIBUTE]: '',
         [RECORDER_ROOT_ATTRIBUTE]: 'root',
@@ -678,6 +682,7 @@ export function Recorder(): React.JSX.Element {
       ) : null}
       {(phase === 'review' || phase === 'submitting') && session ? (
         <Review
+          diagnosticsAvailable={diagnosticsAvailable}
           page={reviewPage}
           onPageChange={setReviewPage}
           error={error}
@@ -731,8 +736,8 @@ export function Recorder(): React.JSX.Element {
         >
           <DialogPortal>
             <DialogContent
-              className="!z-[var(--vds-z-feedback-recorder-dialog)]"
-              overlayClassName="!z-[var(--vds-z-feedback-recorder-overlay)]"
+              className="!z-[var(--z-feedback-recorder-dialog)]"
+              overlayClassName="!z-[var(--z-feedback-recorder-overlay)]"
               data-feedback-recorder-root="done"
             >
               <DialogHeader>

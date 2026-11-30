@@ -137,7 +137,7 @@ test('page point comments use real click coordinates, avoid text, and preserve s
         <PdfPage page={page} fonts={fonts} scale={scenario.scale} keepRendered pointCommentEnabled focus={{kind:'annotation',page:1,id:'point',sequence:1}}
           hideCommentPins={scenario.hidePins}
           annotations={[{id:'point',style:'comment',page:1,point:[.5,.4],text:'',quads:[],color:'green',anchor_state:'anchored'}, ...textMarks]}
-          onCommentRail={React.useCallback((_page,width)=>setRailWidth(width),[])} comments={[{mark_id:'point',body:'Point comment preview'},...textMarks.map(mark=>({mark_id:mark.id,body:'Text comment preview'}))]} renderAnnotation={(mark,close,mode='edit')=><section style={{width:'var(--vds-pdf-comment-width)',maxWidth:'100%'}}><span>inspector {mark.id} {mode}</span>{mode==='comment'&&<PdfCommentEditor comments={[{id:'comment',body:'Existing comment'}]} saving={false} onCancel={close} onSubmit={async()=>true}/>}</section>}
+          onCommentRail={React.useCallback((_page,width)=>setRailWidth(width),[])} comments={[{mark_id:'point',body:'Point comment preview'},...textMarks.map(mark=>({mark_id:mark.id,body:'Text comment preview'}))]} renderAnnotation={(mark,close,mode='edit')=><section style={{width:'var(--pdf-comment-width)',maxWidth:'100%'}}><span>inspector {mark.id} {mode}</span>{mode==='comment'&&<PdfCommentEditor comments={[{id:'comment',body:'Existing comment'}]} saving={false} onCancel={close} onSubmit={async()=>true}/>}</section>}
           renderPointComment={(point,close)=><PdfCommentDraft page={1} point={point} saving={false} onCancel={close} onSave={async body=>{window.points.push({point,body});return true}}/>}
         />
         {scenario.translated&&<div data-testid="translation" style={{width:120,height:300}}>Adjacent translation must remain clear.</div>}
@@ -245,9 +245,9 @@ test('page point comments use real click coordinates, avoid text, and preserve s
     const pinColors = await rail.evaluate((element) => {
       const probe = document.createElement('span')
       element.append(probe)
-      probe.style.color = 'var(--vds-icon-outline-default)'
+      probe.style.color = 'var(--icon-outline-default)'
       const icon = getComputedStyle(probe).color
-      probe.style.backgroundColor = 'var(--vds-other-overlay-2)'
+      probe.style.backgroundColor = 'var(--other-overlay-2)'
       const background = getComputedStyle(probe).backgroundColor
       probe.remove()
       return { icon, background }

@@ -129,18 +129,18 @@ export function PdfAnnotations({
   }
 
   const toolbar = (
-    <div className="px-[var(--vds-space-3)] pt-[var(--vds-space-3)] pb-[var(--vds-space-2)]">
+    <div className="px-[var(--space-3)] pt-[var(--space-3)] pb-[var(--space-2)]">
       <Tabs value={filter} onValueChange={(value) => setFilter(value as PdfMarkCategory)}>
         <TabsList
           aria-label={t('pdfAnnotation.pdfRecords')}
-          className="!h-auto w-full !gap-[var(--vds-space-1)] !rounded-[var(--vds-radius-4)] !bg-[var(--vds-other-overlay-1)] !p-[var(--vds-space-1)] [&>span[aria-hidden=true]]:hidden!"
+          className="!h-auto w-full !gap-[var(--space-1)] !rounded-[var(--radius-4)] !bg-[var(--other-overlay-1)] !p-[var(--space-1)] [&>span[aria-hidden=true]]:hidden!"
         >
           {categories.map((category) => (
             <TabsTrigger
               key={category}
               value={category}
               aria-label={`${categoryLabels[category]} ${counts[category]}`}
-              className="group flex !h-[var(--vds-pdf-annotation-tab-height)] min-w-0 flex-1 items-center justify-center gap-[var(--vds-space-half)] whitespace-nowrap rounded-[var(--vds-radius-3)] !px-0 !py-0 text-[var(--vds-text-tertiary)] [&_svg]:!text-inherit hover:!text-[var(--vds-text-primary)] data-[state=active]:!bg-[var(--vds-bg-white-default)] data-[state=active]:!text-[var(--vds-text-primary)] data-[state=active]:font-[var(--vds-fw-medium)] data-[state=active]:shadow-[var(--vds-shadow-1-center)]"
+              className="group flex !h-[var(--pdf-annotation-tab-height)] min-w-0 flex-1 items-center justify-center gap-[var(--space-half)] whitespace-nowrap rounded-[var(--radius-3)] !px-0 !py-0 text-[var(--text-tertiary)] [&_svg]:!text-inherit hover:!text-[var(--text-primary)] data-[state=active]:!bg-[var(--bg-white-default)] data-[state=active]:!text-[var(--text-primary)] data-[state=active]:font-[var(--fw-medium)] data-[state=active]:shadow-[var(--shadow-1-center)]"
             >
               <Tooltip
                 portalled
@@ -149,7 +149,7 @@ export function PdfAnnotations({
                 className="flex size-full items-center justify-center"
               >
                 {category === 'all' ? (
-                  <span className="text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] group-data-[state=active]:font-[var(--vds-fw-medium)]">
+                  <span className="text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] group-data-[state=active]:font-[var(--fw-medium)]">
                     {categoryLabels.all}
                   </span>
                 ) : (
@@ -185,17 +185,17 @@ export function PdfAnnotations({
             <EmptyState
               variant="compact"
               title={marks.length ? t('pdfAnnotation.filterEmpty') : t('pdfAnnotation.empty')}
-              className="flex-1 [&>div>div]:text-[length:var(--vds-font-body-lv1)] [&>div>div]:leading-[var(--vds-lh-body-lv1)]"
+              className="flex-1 [&>div>div]:text-[length:var(--font-body-lv1)] [&>div>div]:leading-[var(--lh-body-lv1)]"
             />
           ) : null}
           {groups.map((group) => (
             <Collapsible key={group.page} defaultOpen className="!gap-0">
-              <div className="flex items-center justify-between gap-[var(--vds-space-2)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]">
+              <div className="flex items-center justify-between gap-[var(--space-2)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] text-[var(--text-tertiary)]">
                 <CollapsibleTrigger asChild>
                   <Button
                     variant="ghost"
                     size="xs"
-                    className="group !px-[var(--vds-space-1)] !text-[length:var(--vds-font-body-lv1)] !font-[var(--vds-fw-regular)]"
+                    className="group !px-[var(--space-1)] !text-[length:var(--font-body-lv1)] !font-[var(--fw-regular)]"
                     data-testid={`pdf-annotation-page-${group.page}`}
                   >
                     {t('page', { page: group.page })}
@@ -217,13 +217,13 @@ export function PdfAnnotations({
                   const expandable = mark.text.length > 96 || mark.text.split(/\r?\n/u).length > 4
                   return (
                     <article
-                      className="mx-[var(--vds-space-3)] mb-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-other-overlay-1)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-font-caption)]"
+                      className="mx-[var(--space-3)] mb-[var(--space-2)] rounded-[var(--radius-4)] border border-[var(--divider-default)] bg-[var(--other-overlay-1)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--font-caption)]"
                       style={{ '--pdf-mark-color': color } as React.CSSProperties}
                       key={mark.id}
                     >
-                      <div className="flex min-w-0 items-center justify-between gap-[var(--vds-space-1)] pb-[var(--vds-space-2)]">
+                      <div className="flex min-w-0 items-center justify-between gap-[var(--space-1)] pb-[var(--space-2)]">
                         <Button
-                          className="min-w-0 justify-start gap-[var(--vds-space-1)] px-0 !text-[length:var(--vds-font-caption)] !font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]"
+                          className="min-w-0 justify-start gap-[var(--space-1)] px-0 !text-[length:var(--font-caption)] !font-[var(--fw-regular)] text-[var(--text-tertiary)]"
                           size="xs"
                           variant="ghost"
                           aria-label={t('pdfAnnotation.pageKind', {
@@ -278,7 +278,7 @@ export function PdfAnnotations({
                             </Tooltip>
                             <DropdownMenuContent
                               align="end"
-                              className="!w-max !min-w-[var(--vds-pdf-annotation-menu-width)]"
+                              className="!w-max !min-w-[var(--pdf-annotation-menu-width)]"
                             >
                               <DropdownMenuItem onSelect={() => void writeClipboard(mark.text)}>
                                 <Icon name="copy" size={12} />
@@ -305,7 +305,7 @@ export function PdfAnnotations({
                                   <PopoverContent
                                     side="right"
                                     align="start"
-                                    className="w-max! max-w-[var(--vds-popover-available-width)]! gap-0! p-0!"
+                                    className="w-max! max-w-[var(--popover-available-width)]! gap-0! p-0!"
                                   >
                                     {renderEditor(mark, () => setEditor(null), 'edit')}
                                   </PopoverContent>
@@ -328,14 +328,14 @@ export function PdfAnnotations({
                       </div>
                       {mark.style !== 'comment' ? (
                         <Button
-                          className="block h-auto w-full border-l-[length:var(--vds-border-width-3)] border-[var(--pdf-mark-color)] py-0 pl-[var(--vds-space-2)] pr-0 text-left text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)]"
+                          className="block h-auto w-full border-l-[length:var(--border-width-3)] border-[var(--pdf-mark-color)] py-0 pl-[var(--space-2)] pr-0 text-left text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] text-[var(--text-secondary)]"
                           onClick={() => onFocus(mark)}
                           size="content"
                           unstyled
                           variant="ghost"
                         >
                           <span
-                            className={`vds-pdf-annotation-text min-w-0 overflow-hidden whitespace-pre-wrap [overflow-wrap:anywhere] [word-break:break-word] leading-[var(--vds-lh-body-lv1)] line-clamp-3${expanded ? ' is-expanded !block !overflow-visible !line-clamp-none' : ''}`}
+                            className={`vds-pdf-annotation-text min-w-0 overflow-hidden whitespace-pre-wrap [overflow-wrap:anywhere] [word-break:break-word] leading-[var(--lh-body-lv1)] line-clamp-3${expanded ? ' is-expanded !block !overflow-visible !line-clamp-none' : ''}`}
                           >
                             {mark.text}
                           </span>
@@ -344,7 +344,7 @@ export function PdfAnnotations({
                       {mark.style !== 'comment' && expandable ? (
                         <Button
                           aria-expanded={expanded}
-                          className="mt-[var(--vds-space-1)] px-0 text-[var(--vds-brand-text-primary)]"
+                          className="mt-[var(--space-1)] px-0 text-[var(--brand-text-primary)]"
                           size="xs"
                           variant="ghost"
                           onClick={() => toggleExpanded(mark.id)}
@@ -354,10 +354,10 @@ export function PdfAnnotations({
                       ) : null}
                       {editor?.id === mark.id && editor.mode === 'comment' && renderEditor ? (
                         <div
-                          className="mt-[var(--vds-space-2)]"
+                          className="mt-[var(--space-2)]"
                           data-testid="pdf-annotation-inline-comment-editor"
                         >
-                          <div className="mb-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
+                          <div className="mb-[var(--space-1)] text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]">
                             {t('pdfAnnotation.comment')}
                           </div>
                           {renderEditor(mark, () => setEditor(null), 'comment', true)}
@@ -369,20 +369,20 @@ export function PdfAnnotations({
                             comment.body.length > 96 || comment.body.split(/\r?\n/u).length > 4
                           return (
                             <div
-                              className="mt-[var(--vds-space-2)]"
+                              className="mt-[var(--space-2)]"
                               data-testid="pdf-annotation-comment-content"
                               key={comment.id}
                             >
                               <div
-                                className="mb-[var(--vds-space-1)] flex items-center justify-between text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]"
+                                className="mb-[var(--space-1)] flex items-center justify-between text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]"
                                 data-testid="pdf-annotation-comment-caption"
                               >
-                                <span className="font-[var(--vds-fw-regular)]">
+                                <span className="font-[var(--fw-regular)]">
                                   {t('pdfAnnotation.comment')}
                                 </span>
                                 <div className="flex items-center">
                                   <CopyButton
-                                    className="!text-[var(--vds-icon-outline-default)]"
+                                    className="!text-[var(--icon-outline-default)]"
                                     iconOnly
                                     icon={<Copy size={16} />}
                                     copiedIcon={<Check size={12} />}
@@ -396,21 +396,21 @@ export function PdfAnnotations({
                                 </div>
                               </div>
                               <Button
-                                className="block h-auto w-full cursor-pointer select-text! rounded-[var(--vds-radius-2)] p-0 text-left focus-visible:shadow-[var(--vds-focus-brand)]"
+                                className="block h-auto w-full cursor-pointer select-text! rounded-[var(--radius-2)] p-0 text-left focus-visible:shadow-[var(--focus-brand)]"
                                 onClick={() => onFocus(mark)}
                                 size="content"
                                 unstyled
                                 variant="ghost"
                               >
                                 <span
-                                  className={`vds-pdf-annotation-comment m-0 min-w-0 overflow-hidden whitespace-pre-wrap text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)] [overflow-wrap:anywhere] [word-break:break-word] leading-[var(--vds-lh-body-lv1)] ${commentExpanded ? 'is-expanded !block !overflow-visible !line-clamp-none' : 'line-clamp-10'}`}
+                                  className={`vds-pdf-annotation-comment m-0 min-w-0 overflow-hidden whitespace-pre-wrap text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] text-[var(--text-primary)] [overflow-wrap:anywhere] [word-break:break-word] leading-[var(--lh-body-lv1)] ${commentExpanded ? 'is-expanded !block !overflow-visible !line-clamp-none' : 'line-clamp-10'}`}
                                 >
                                   {comment.body}
                                 </span>
                               </Button>
                               {commentExpandable ? (
                                 <Button
-                                  className="mt-[var(--vds-space-1)] px-0 text-[var(--vds-brand-text-primary)]"
+                                  className="mt-[var(--space-1)] px-0 text-[var(--brand-text-primary)]"
                                   size="xs"
                                   variant="ghost"
                                   onClick={() => toggleCommentExpanded(comment.id)}
@@ -433,7 +433,7 @@ export function PdfAnnotations({
         </div>
       </ScrollArea>
       {footer ? (
-        <div className="shrink-0 border-t border-[var(--vds-divider-default)] p-[var(--vds-space-3)]">
+        <div className="shrink-0 border-t border-[var(--divider-default)] p-[var(--space-3)]">
           {footer}
         </div>
       ) : null}

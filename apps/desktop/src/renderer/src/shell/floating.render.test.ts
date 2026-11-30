@@ -89,9 +89,7 @@ test(
       const screenStart = Number(await handle.getAttribute('data-test-screen-start'))
       const inheritedWidth = await page
         .getByTestId('resize-left')
-        .evaluate((element) =>
-          getComputedStyle(element).getPropertyValue('--vds-resizable-left-width')
-        )
+        .evaluate((element) => getComputedStyle(element).getPropertyValue('--resizable-left-width'))
       try {
         for (const clientX of [700, 300, 900, 400]) {
           await handle.dispatchEvent('pointermove', {
@@ -111,7 +109,7 @@ test(
             await page
               .getByTestId('resize-left')
               .evaluate((element) =>
-                getComputedStyle(element).getPropertyValue('--vds-resizable-left-width')
+                getComputedStyle(element).getPropertyValue('--resizable-left-width')
               ),
             inheritedWidth
           )
@@ -124,7 +122,7 @@ test(
           page
             .getByTestId('resize-left')
             .evaluate((element) =>
-              getComputedStyle(element).getPropertyValue('--vds-resizable-left-width')
+              getComputedStyle(element).getPropertyValue('--resizable-left-width')
             )
         )
         .toBe('540px')
@@ -172,6 +170,27 @@ test(
       }
       await expect.poll(async () => (await currentPopups()).length).toBe(2)
       const popups = await currentPopups()
+      for (const theme of ['dark', 'light']) {
+        await page.evaluate((value) => {
+          document.documentElement.dataset.theme = value
+        }, theme)
+        for (const popup of popups) {
+          await expect
+            .poll(() =>
+              popup.evaluate(() => {
+                const frame = document.querySelector('iframe')!
+                const inner = frame.contentDocument!
+                return {
+                  host: getComputedStyle(document.documentElement).colorScheme,
+                  frame: getComputedStyle(frame).colorScheme,
+                  content: inner.defaultView!.getComputedStyle(inner.documentElement).colorScheme,
+                  background: inner.defaultView!.getComputedStyle(inner.body).backgroundColor,
+                }
+              })
+            )
+            .toEqual({ host: theme, frame: theme, content: theme, background: 'rgba(0, 0, 0, 0)' })
+        }
+      }
       for (const popup of popups)
         await expect(
           popup.frameLocator('iframe').getByRole('button', { name: 'Resize panels' })
@@ -512,6 +531,31 @@ test(
       const frame = popup.frameLocator('[data-native-conversation-frame]')
       await expect(frame.getByRole('textbox', { name: 'Draft', exact: true })).toBeEnabled()
       await popup.waitForFunction(() => !document.body.inert)
+      for (const theme of ['dark', 'light']) {
+        await page.evaluate((value) => {
+          document.documentElement.dataset.theme = value
+        }, theme)
+        await expect
+          .poll(() => popup.evaluate(() => getComputedStyle(document.documentElement).colorScheme))
+          .toBe(theme)
+        const screenshot = await popup.screenshot({ omitBackground: true })
+        const alpha = await page.evaluate(
+          async (bytes) => {
+            const bitmap = await createImageBitmap(
+              new Blob([new Uint8Array(bytes)], { type: 'image/png' })
+            )
+            const canvas = document.createElement('canvas')
+            canvas.width = bitmap.width
+            canvas.height = bitmap.height
+            const context = canvas.getContext('2d')!
+            context.drawImage(bitmap, 0, 0)
+            bitmap.close()
+            return context.getImageData(0, 0, 1, 1).data[3]
+          },
+          [...screenshot]
+        )
+        assert.equal(alpha, 0, `${theme} floating conversation margins must remain transparent`)
+      }
       await frame.getByRole('textbox', { name: 'Draft', exact: true }).fill('retained draft')
       await frame.getByRole('button', { name: 'Increment', exact: true }).click()
       await expect(page.getByTestId('shared-count')).toHaveText('1')

@@ -1,3 +1,5 @@
+import { perception } from './contracts/perception'
+import { registeredProjects } from './project'
 import { CITATION_VIEW_STATE_KEY, type CitationFocus } from './contracts/citations'
 import { reconcileReferenceOrder } from './reference'
 import { ANNOTATION_VIEW_STATE_KEY, type AnnotationFocus } from './contracts/workbench'
@@ -9,6 +11,7 @@ import { ASSISTANT_CONTEXT_REVISION_CONFLICT } from './contracts/assistant'
 import {
   sanitizeSelectionPrompts,
   selectionPromptsEqual,
+  type SelectionPromptAction,
   type SelectionPrompts,
 } from '../../prompts'
 import { assistantFailureDetail } from './features/assistant/failure'
@@ -54,7 +57,7 @@ import { flushSync } from 'react-dom'
 import type { AccountSettingsPage, BrowserSettingsSection, MainView } from '../../navigation'
 import { NavigationRecoveryContext, WebNavigationContext } from './contracts/navigation'
 import { openWebPage, webPageErrorKey } from './app/links'
-import { NAVIGATION_DIAGNOSTIC_PREFIX } from '../../navigation'
+import { HOME_LOCATION, NAVIGATION_DIAGNOSTIC_PREFIX, PROJECT_PAGE_VIEWS } from '../../navigation'
 import { StartupTaskRecovery } from './startup'
 import {
   TASK_RECOVERY_OUTCOME,
@@ -163,12 +166,15 @@ import type {
 } from './model'
 import { findSessionNode, removeSessionNode, upsertSessionNode } from './tree'
 import { effectiveSessionModelKey, selectableCatalogModelKey } from './catalog'
+import { declaredEffortValues, reasoningPreference } from './reasoning'
 import {
   PREPARATION_INSTANCE_CHANGED_ERROR,
   PREPARATION_SUPERSEDED_ERROR,
   RuntimePreparationController,
   preparationContextMatches,
   preparationResultMatches,
+  runtimePreparationForegroundFailure,
+  runtimePreparationRequestFailure,
   type PreparationContext,
   type PreparationSnapshot,
 } from './preparation'
@@ -341,11 +347,13 @@ import {
   type DocumentSource,
   type LocatedDocumentSource,
 } from './features/workbench/api'
-import { resolveDocumentWorkspaceProject } from './features/workbench/scope'
+import { pageProjectRole, resolveDocumentWorkspaceProject } from './features/workbench/scope'
 import {
+  DOCUMENT_PANEL_REQUEST_KEY,
   documentWorkspaces,
   documentNavigationView,
   type DocumentNavigationView,
+  type DocumentPanelRequest,
   type DocumentTab,
 } from './features/workbench/workspace'
 import type { WorkbenchTab } from './features/workbench/tabs'
@@ -361,6 +369,8 @@ import {
   literatureNavigation,
   literatureResultNavigation,
   mainViewForWorkbenchTab,
+  tabMatchesProject,
+  workbenchTabVisible,
   newProjectTab,
   type CloseTabContext,
   type LiteratureResultReference,
@@ -373,6 +383,7 @@ import {
   versionDiffTab,
 } from './features/workbench/tabs'
 import { StoreContext } from './storeContext'
+import { SessionDeparture } from './departure'
 import { INITIAL_CREDITS_STATE, type CreditsState } from './account'
 
 export type CapKind = 'skill'
@@ -438,10 +449,27 @@ function closeTabContext(current: AppState): CloseTabContext {
 function closedWorkbenchTabState(
   current: AppState,
   id: string
-): Pick<AppState, 'tabs' | 'activeTab' | 'mainView'> {
-  const next = closeTab(current.tabs, current.activeTab, id, closeTabContext(current))
+): Pick<AppState, 'tabs' | 'activeTab' | 'mainView'> & Partial<Pick<AppState, 'workbenchLayout'>> {
+  const context = closeTabContext(current)
+  const next = closeTab(current.tabs, current.activeTab, id, context)
   const retained = { tabs: next.tabs, activeTab: next.activeId, mainView: current.mainView }
   if (next.activeId === current.activeTab) return retained
+  const downloadWorkbench = current.tabs.find((tab) => tab.id === id)?.downloadWorkbench
+  const projectDownloads = downloadWorkbench
+    ? next.tabs.filter(
+        (tab) => tab.downloadWorkbench && tabMatchesProject(tab, current.homeSelectedProjectId)
+      )
+    : []
+  const remaining = projectDownloads.find((tab) =>
+    workbenchTabVisible(tab, context.view, context.sessionId, context.policy)
+  )
+  if (remaining) return { ...retained, activeTab: remaining.id }
+  if (downloadWorkbench?.restore && projectDownloads.length === 0) {
+    const workbenchLayout = { ...current.workbenchLayout, ...downloadWorkbench.restore }
+    if (!workbenchLayout.open || workbenchLayout.conversationFull)
+      return { tabs: next.tabs, activeTab: OVERVIEW_TAB.id, mainView: 'resource', workbenchLayout }
+    Object.assign(retained, { workbenchLayout })
+  }
   const projectId = current.homeSelectedProjectId ?? assistantProject(current).projectId
   const documents = documentWorkspaces.forProject(projectId).getSnapshot()
   const document = documents.tabs[next.activeId]
@@ -450,6 +478,7 @@ function closedWorkbenchTabState(
     return { ...retained, mainView: documentNavigationView(document, session) }
   }
   if (current.mainView === 'browser' && next.activeId === OVERVIEW_TAB.id) {
+    if (downloadWorkbench) return { ...retained, mainView: 'resource' }
     const tab = newProjectTab(current.homeSelectedProjectId)
     return {
       tabs: openFixedTab(next.tabs, tab),
@@ -566,6 +595,7 @@ export interface AppState {
   languageMode: PreferenceLanguageMode
   editorRuntimeRevision: number
   languageSwitch: LanguageSwitchState | null
+  skillCenterTarget: { name?: string; section?: 'connectors' } | null
   sidebarOpen: boolean
   /** Whether the first durable session snapshot has seeded the local read ledger. */
   sessionActivityInitialized: boolean
@@ -607,6 +637,7 @@ export interface AppState {
   /** Stable ScholarSeed default used by every unassigned draft, independent of active project. */
   defaultWorkspacePath: string | null
   projects: Project[]
+  sessionProjects?: Project[]
   /** Primary product surface shown while no conversation is selected. */
   mainView: MainView
   navigationObservation?: NavigationObservation
@@ -620,7 +651,7 @@ export interface AppState {
   /** Product session workdir being browsed; null selects the global workspace. */
   workspaceFilesSessionId: string | null
   composerText: string
-  composerSubmitRequested: boolean
+  composerSubmitRequested: boolean | { sessionId: string; draftRevision: number; expiresAt: number }
   composerTaskType: '' | ProductTaskType
   composerRefs: ComposerReference[]
   composerReferenceOrder?: string[]
@@ -628,7 +659,9 @@ export interface AppState {
   tension: 'open' | 'hypothesis' | 'ignored'
   thread: 'open' | 'folded'
   confirmDelete: {
+    onRemoved?: () => void
     label: string
+    description?: React.ReactNode
     title_fallback?: SessionTitleFallback
     sessionId?: string
     surface?: SessionSurface
@@ -889,6 +922,7 @@ const INITIAL: AppState = {
   languageMode: INITIAL_PREFERENCES.languageMode ?? INITIAL_PREFERENCES.language,
   editorRuntimeRevision: 0,
   languageSwitch: null,
+  skillCenterTarget: null,
   sidebarOpen: INITIAL_PREFERENCES.sidebarOpen,
   sessionActivityInitialized: INITIAL_PREFERENCES.sessionActivityInitialized,
   sessionActivitySeen: INITIAL_PREFERENCES.sessionActivitySeen,
@@ -1020,6 +1054,7 @@ const MENU_KEYS: (keyof AppState)[] = [
 ]
 
 const SURFACE_RESET: Partial<AppState> = {
+  skillCenterTarget: null,
   workbenchReturnProjectId: null,
   // A failed foreground action belongs to the surface the user is leaving.
   foregroundError: null,
@@ -1029,6 +1064,8 @@ const SURFACE_RESET: Partial<AppState> = {
   workspaceFilesSessionId: null,
   sessionRename: null,
 }
+
+const FORK_DRAFT_SEND_TIMEOUT_MS = 30_000
 
 const COMPOSER_RESET: Partial<AppState> = {
   draftModelId: null,
@@ -1041,6 +1078,7 @@ const COMPOSER_RESET: Partial<AppState> = {
 function assistantScopeReset(current: AppState): Partial<AppState> {
   return {
     ...COMPOSER_RESET,
+    draftGeneration: current.draftGeneration + 1,
     activeSession: null,
     explicitSessionSelection: null,
     turnLaunch: null,
@@ -1052,6 +1090,21 @@ function assistantScopeReset(current: AppState): Partial<AppState> {
       contextSources: current.aiPanel.contextSources,
     },
   }
+}
+
+function switchPageAssistant(
+  current: AppState,
+  targetView: MainView,
+  targetProjectId: string | null,
+  draft: ComposerDraftStore
+): AppState {
+  if (
+    pageProjectRole(current.mainView, current.homeSelectedProjectId) ===
+    pageProjectRole(targetView, targetProjectId)
+  )
+    return current
+  draft.set('')
+  return { ...current, ...assistantScopeReset(current) }
 }
 
 const HOME_RESET: Partial<AppState> = {
@@ -1074,6 +1127,7 @@ const HOME_RESET: Partial<AppState> = {
 }
 
 const SESSION_META = 'Codex'
+const RESTORED_MODEL_UNAVAILABLE = 'models.restoredUnavailable'
 const ANSWER_ANNOTATION_MUTATION_TOAST_ID = 'answer-annotation-mutation-failed'
 const ANSWER_ANNOTATION_REMOVE_TOAST_ID = 'answer-annotation-remove-failed'
 
@@ -1083,7 +1137,8 @@ export const activeThread = (state: AppState): Thread =>
 /** 已选项目的完整记录。项目目录是 content 域下发的那一份，不另存副本。 */
 export const selectedProject = (state: AppState): Project | null =>
   state.homeSelectedProjectId
-    ? (state.projects.find((project) => project.id === state.homeSelectedProjectId) ?? null)
+    ? (registeredProjects(state).find((project) => project.id === state.homeSelectedProjectId) ??
+      null)
     : null
 
 /**
@@ -1097,7 +1152,7 @@ export const assistantProject = (state: AppState) =>
     state.activeSession,
     activeThread(state).projectPath,
     state.homeSelectedProjectId,
-    state.projects
+    registeredProjects(state)
   )
 
 export const selectedProjectPath = (state: AppState): string | null =>
@@ -1173,6 +1228,7 @@ const ASSISTANT_FALLBACK_VIEW: MainView = 'resource'
 
 function assistantSessionView(current: AppState, projectId?: string | null): MainView {
   if (projectId) return ASSISTANT_FALLBACK_VIEW
+  if (PROJECT_PAGE_VIEWS.includes(current.mainView)) return ASSISTANT_FALLBACK_VIEW
   return current.mainView === 'home' || current.mainView === 'conversation'
     ? ASSISTANT_FALLBACK_VIEW
     : current.mainView
@@ -1261,7 +1317,7 @@ function currentScopeKey(current: AppState): string | null {
     threadProjectPath: activeThread(current).projectPath,
     homeSelectedProjectId: current.homeSelectedProjectId,
     mainView: current.mainView,
-    projects: current.projects,
+    projects: registeredProjects(current),
   })
 }
 
@@ -1308,7 +1364,7 @@ function rememberOpenedConversation(
     threadProjectPath: projectPath,
     homeSelectedProjectId: null,
     mainView: current.mainView,
-    projects: current.projects,
+    projects: registeredProjects(current),
   })
   if (!scopeKey) return
   const storage = window.localStorage
@@ -1346,23 +1402,32 @@ function restoreScopeConversation(
   return { ...restored, aiPanel: { ...restored.aiPanel, cover: false } }
 }
 
+type LanguageSwitchRequestResult =
+  'completed' | 'confirmation_required' | 'language_switch_in_progress' | 'preference_save_failed'
+
 export interface Actions extends AssistantIngress {
   /** 外观与界面语言（PRD「偏好设置」）。两者都落盘，重启后保持。 */
   saveSelectionPrompts: (prompts: SelectionPrompts) => Promise<void>
+  saveSelectionPrompt: (action: SelectionPromptAction, prompt: string) => Promise<boolean>
   clearTaskMessages: (dismissals: Record<string, number>) => Promise<void>
   setLiteratureAiModel: (action: LiteratureAiModelAction, modelKey: string) => void
-  setTheme: (theme: Theme) => void
+  setTheme: (theme: Theme) => Promise<boolean>
   setPdfSelectionToolbarEnabled: (enabled: boolean) => void
-  setLang: (mode: PreferenceLanguageMode, beforeConfirmation?: () => Promise<void>) => Promise<void>
+  setLang: (
+    mode: PreferenceLanguageMode,
+    beforeConfirmation?: () => Promise<void>
+  ) => Promise<LanguageSwitchRequestResult>
   confirmLanguageSwitch: () => Promise<void>
   cancelLanguageSwitch: () => void
   setAutoDownloadUpdates: (enabled: boolean) => void
-  setAutoSave: (enabled: boolean) => void
-  setFormatOnSave: (enabled: boolean) => void
+  setAutoSave: (enabled: boolean) => Promise<boolean>
+  setSoundAlerts: (enabled: boolean) => Promise<boolean>
+  setFormatOnSave: (enabled: boolean) => Promise<boolean>
   setEditorWordWrap: (enabled: boolean) => void
   setShortcutOverride: (id: ShortcutCommandId, binding: PreferenceShortcutBinding | null) => void
   resetShortcutOverride: (id: ShortcutCommandId) => void
   markOnboardingSeen: (group: OnboardingGroup) => void
+  markDiscoveryPreferencesSeen: () => void
   resetOnboardingGroup: (group: OnboardingGroup) => void
   resetOnboardingSeen: () => void
   rememberOnboardingProject: (projectId: string) => void
@@ -1372,11 +1437,12 @@ export interface Actions extends AssistantIngress {
   openWorkspaceFiles: (sessionId?: string | null) => void
   openFilePreview: (target: FilePreviewTarget) => void
   openSession: (
-    id: string,
+    target: string | SessionNode,
     focus?: Omit<NonNullable<AiPanelState['messageFocus']>, 'sessionId'>,
-    intent?: SessionOpenIntent
+    intent?: SessionOpenIntent,
+    sendForkDraft?: boolean
   ) => void
-  forkSession: (sessionId: string, turnId?: string) => Promise<boolean>
+  forkSession: (sessionId: string, turnId?: string, draft?: string) => Promise<boolean>
   openPanelSession: (
     node: SessionNode,
     focus?: Omit<NonNullable<AiPanelState['messageFocus']>, 'sessionId'>
@@ -1421,6 +1487,7 @@ export interface Actions extends AssistantIngress {
   captureSettingsSurface: () => () => boolean
   /** 先抓当前窗口截图、再打开问题反馈弹窗; 截图失败静默降级 (弹窗照常打开)。 */
   openFeedback: () => Promise<void>
+  selectDraftModel: (id: string) => Promise<boolean>
   applyModelCatalog: (catalog: ModelsResp | null) => void
   setPersonalProfiles: (profiles: PersonalApiProfilesResp | null) => void
   renameSessionTitle: (id: string, title: string, titleFallback?: SessionTitleFallback) => void
@@ -1434,7 +1501,11 @@ export interface Actions extends AssistantIngress {
       returnProjectId?: string
       browserPageId?: string
       browserPageOwned?: boolean
+      navigationView?: 'resource' | 'literature' | 'discovery'
       preserveLayout?: boolean
+      background?: boolean
+      downloadPage?: boolean
+      keepVisibleWhenNarrow?: boolean
     }
   ) => void
   /** 打开指定回合的文本变更审阅，并保留右侧当前会话。 */
@@ -1476,7 +1547,10 @@ export interface Actions extends AssistantIngress {
   ) => void
   /** 打开一个由文献域持久化的 AI 检索任务。 */
   openLiteratureResult: (result: LiteratureResultReference) => void
-  openLiteratureSearch: (task: LiteratureSearchTask) => void
+  openLiteratureSearch: (
+    task: LiteratureSearchTask,
+    options?: { preserveProject?: boolean }
+  ) => void
   /** 按服务端创建时间恢复持久化 AI 检索标签。 */
   restoreLiteratureSearches: (tasks: LiteratureSearchTask[]) => void
 
@@ -1675,9 +1749,22 @@ export interface Actions extends AssistantIngress {
     page?: number,
     options?: {
       projectId?: string | null
+      authorizedProject?: string
+      stillCurrent?: (openedTabId?: string) => boolean
       citation?: Omit<CitationFocus, 'sequence'>
       annotation?: Omit<AnnotationFocus, 'sequence'>
       selection?: SelectionReveal
+      openReading?: boolean
+      onOpenedTab?: (tabId: string) => void
+    }
+  ) => Promise<boolean>
+  openLiteratureComparison: (
+    id: string,
+    original: string,
+    revised: string,
+    options?: {
+      documentPanel: string
+      onOpenedTabs: (originalTab: string, revisedTab: string) => void
     }
   ) => Promise<boolean>
   /** 附件被删除后收掉它已打开的文档标签，避免界面继续显示已不存在的全文。 */
@@ -1692,7 +1779,11 @@ export interface Actions extends AssistantIngress {
   importLiteratureFiles: (source: ImportSourceKind) => Promise<void>
   /** 把资料库当前选中的文件标记为文献（PRD「资料库标记为文献」）。 */
   markResourceAsLiterature: () => Promise<void>
-  openLiteratureItem: (id: string, projectId: string) => Promise<boolean>
+  openLiteratureItem: (
+    id: string,
+    projectId: string,
+    options?: { assistantOpen?: boolean; detailView?: 'reading' }
+  ) => Promise<boolean>
   /** 标注全文获取状态。 */
   markLiteratureFulltext: (id: string, status: FulltextStatus) => Promise<void>
   /** 请求真实取回全文（本期后端 501，前端提示待实现）。 */
@@ -1715,6 +1806,7 @@ export interface Store {
   set: (patch: Patch, cause?: NavigationCause) => void
   composerDraft: ComposerDraftStore
   composerSubmission: ComposerSubmission
+  sessionDeparture: SessionDeparture
   closeMenus: () => void
   act: Actions
   patchThread: (id: string | null, patch: ThreadPatch) => void
@@ -1871,11 +1963,29 @@ export function StoreProvider({
         current.startupTaskRecovery !== null &&
         cause?.action !== 'restore' &&
         STARTUP_NAVIGATION_FIELDS.some((field) => current[field] !== nextState[field])
-      return observeNavigation(
+      const result = observeNavigation(
         current,
         navigatedDuringRecovery ? { ...nextState, navigationRestored: true } : nextState,
         cause
       )
+      const error = result.foregroundError
+      if (
+        typeof error === 'object' &&
+        error?.ns === 'components' &&
+        error.key === RESTORED_MODEL_UNAVAILABLE
+      ) {
+        const modelId = activeThread(result).runtime?.model_id
+        const catalogIsCurrent =
+          result.modelCatalogInstanceId !== null &&
+          result.modelCatalogInstanceId === result.serviceInstanceId
+        if (
+          result.activeSession !== current.activeSession ||
+          (catalogIsCurrent &&
+            result.catalog.models.some((model) => model.key === modelId && !model.disabled))
+        )
+          return { ...result, foregroundError: null }
+      }
+      return result
     })
   }, [])
   const observedNavigation = useRef(
@@ -1886,6 +1996,8 @@ export function StoreProvider({
     if (diagnostic) console.info(NAVIGATION_DIAGNOSTIC_PREFIX, diagnostic)
   }, [state.navigationObservation])
   const composerDraft = useRef<ComposerDraftStore | null>(null)
+  const sessionDeparture = useRef<SessionDeparture | null>(null)
+  if (!sessionDeparture.current) sessionDeparture.current = new SessionDeparture()
   const composerSubmission = useRef<ComposerSubmission | null>(null)
   if (!composerSubmission.current) composerSubmission.current = createComposerSubmission()
   if (!composerDraft.current) {
@@ -2272,11 +2384,17 @@ export function StoreProvider({
     if (!model || model.disabled) {
       if (intent.sessionId) {
         intent.started = true
-        setState((current) => ({
-          ...current,
-          foregroundError: feedback('components', 'runtimePreparation.failed'),
-        }))
+        setState((current) =>
+          current.activeSession === intent.sessionId
+            ? { ...current, foregroundError: feedback('components', RESTORED_MODEL_UNAVAILABLE) }
+            : current
+        )
       }
+      return
+    }
+    // Starting the Windows execution host can prompt for elevation. Wait for a user action.
+    if (window.scholarseed?.platform === 'win32') {
+      intent.started = true
       return
     }
     const context: PreparationContext = { ...intent, modelId }
@@ -2437,13 +2555,24 @@ export function StoreProvider({
     }
   }, [state.homeSelectedProjectId])
 
+  const languageRequestInProgress = useRef(false)
   const switchEditorLanguage = useCallback(
     async (mode: PreferenceLanguageMode): Promise<boolean> => {
+      const previous = stateRef.current
       const changed = await preferenceWriter.current!.submitConfirmed(
         rendererLanguagePatch(mode),
         PREFERENCE_SUBMISSION_SOURCE.language
       )
       if (!changed) return false
+      perception.current?.action({
+        project_id: '',
+        context_project_id: previous.homeSelectedProjectId ?? '',
+        subject_type: 'setting',
+        subject_id: 'appearance.language',
+        action: 'change',
+        before: { value: previous.languageMode },
+        after: { value: mode },
+      })
       setState((current) =>
         current.languageSwitch ? { ...current, languageSwitch: null } : current
       )
@@ -2479,7 +2608,10 @@ export function StoreProvider({
     (current: AppState) =>
       composerDraftKey(
         current.activeSession,
-        assistantProject(current).projectId ?? currentScopeKey(current)
+        assistantProject(current).projectId ??
+          currentScopeKey(current) ??
+          pageProjectRole(current.mainView, current.homeSelectedProjectId) ??
+          null
       ),
     []
   )
@@ -2488,18 +2620,21 @@ export function StoreProvider({
       if (draftChangingScope.current) return
       const current = stateRef.current
       const key = draftKey(current)
+      const text = composerDraft.current!.getSnapshot()
+      const template = composerDraft.current!.getTemplate()
       if (
         key &&
         (sessionDrafts.current!.has(key) ||
-          composerDraft.current!.getSnapshot() ||
+          text ||
+          template ||
           current.composerRefs.length ||
           (!current.activeSession &&
             (current.aiPanel.refs.length ||
               current.aiPanel.projectPolicy !== INITIAL_AI_PANEL_STATE.projectPolicy ||
               current.aiPanel.searchScope !== INITIAL_AI_PANEL_STATE.searchScope)))
       ) {
-        sessionDrafts.current!.set(key, {
-          text: composerDraft.current!.getSnapshot(),
+        const draft: ConversationDraft = {
+          text,
           refs: [...current.composerRefs],
           ...(!current.activeSession
             ? {
@@ -2510,12 +2645,32 @@ export function StoreProvider({
                 },
               }
             : {}),
-        })
+        }
+        if (template) {
+          const { generation: _generation, ...content } = template
+          draft.template = content
+        }
+        sessionDrafts.current!.set(key, draft)
         void preferenceWriter.current!.submit({
           composerDrafts: serializeComposerDrafts(sessionDrafts.current!),
         })
       }
       if (leaving) draftChangingScope.current = true
+    },
+    [draftKey]
+  )
+  const seedScopeDraft = useCallback(
+    (seed: DraftSeed, next: AppState) => {
+      if (!seed.composerText) return
+      const key = draftKey(next)
+      if (!key) return
+      sessionDrafts.current!.set(key, {
+        text: seed.composerText,
+        refs: seed.composerRefs ?? [],
+      })
+      void preferenceWriter.current!.submit({
+        composerDrafts: serializeComposerDrafts(sessionDrafts.current!),
+      })
     },
     [draftKey]
   )
@@ -2529,7 +2684,7 @@ export function StoreProvider({
       const draft = key ? sessionDrafts.current!.get(key) : undefined
       if (draft) {
         draftChangingScope.current = true
-        composerDraft.current!.set(draft.text)
+        composerDraft.current!.reset(draft.text, draft.template)
         setState((current) =>
           draftKey(current) === key
             ? {
@@ -2630,7 +2785,6 @@ export function StoreProvider({
         composerPredictionsEnabled: state.composerPredictionsEnabled,
         pdfSelectionToolbarEnabled: state.pdfSelectionToolbarEnabled,
         autoDownloadUpdates: state.autoDownloadUpdates,
-        autoSave: state.autoSave,
         formatOnSave: state.formatOnSave,
         editorWordWrap: state.editorWordWrap,
         shortcutOverrides: state.shortcutOverrides,
@@ -2645,7 +2799,6 @@ export function StoreProvider({
     )
   }, [
     state.autoDownloadUpdates,
-    state.autoSave,
     state.editorWordWrap,
     state.formatOnSave,
     state.shortcutOverrides,
@@ -3114,6 +3267,13 @@ export function StoreProvider({
           { selectionPrompts },
           PREFERENCE_SUBMISSION_SOURCE.prompts
         ),
+      saveSelectionPrompt: (action, prompt) => {
+        const writer = preferenceWriter.current!
+        return writer.submitConfirmed(
+          { selectionPrompts: { ...writer.current().selectionPrompts, [action]: prompt } },
+          PREFERENCE_SUBMISSION_SOURCE.prompts
+        )
+      },
       setLiteratureAiModel: (action, modelKey) =>
         setState((current) => {
           const literatureAiModels = sanitizeLiteratureAiModels({
@@ -3126,8 +3286,23 @@ export function StoreProvider({
           )
           return { ...current, literatureAiModels }
         }),
-      setTheme: (theme) =>
-        setState((current) => (current.theme === theme ? current : { ...current, theme })),
+      setTheme: (theme) => {
+        const writer = preferenceWriter.current!
+        if (writer.isFrozen()) return Promise.resolve(false)
+        const previous = stateRef.current
+        if (previous.theme === theme) return writer.submitConfirmed({ theme })
+        perception.current?.action({
+          project_id: '',
+          context_project_id: previous.homeSelectedProjectId ?? '',
+          subject_type: 'setting',
+          subject_id: 'appearance.theme',
+          action: 'change',
+          before: { value: previous.theme },
+          after: { value: theme },
+        })
+        setState((current) => (current.theme === theme ? current : { ...current, theme }))
+        return writer.submitConfirmed({ theme })
+      },
       setPdfSelectionToolbarEnabled: (enabled) =>
         setState((current) =>
           current.pdfSelectionToolbarEnabled === enabled
@@ -3135,23 +3310,39 @@ export function StoreProvider({
             : { ...current, pdfSelectionToolbarEnabled: enabled }
         ),
       setLang: async (mode, beforeConfirmation) => {
-        if (mode === stateRef.current.languageMode) return
-        const dirtyCount = documentWorkspaces.dirtyEditorCount()
-        if (dirtyCount > 0 && mode !== stateRef.current.lang) {
-          await beforeConfirmation?.()
-          setState((current) => ({
-            ...current,
-            accountMenuOpen: false,
-            languageSwitch: {
-              target: mode,
-              dirtyCount,
-              saving: false,
-              failure: null,
-            },
-          }))
-          return
+        if (languageRequestInProgress.current) return 'language_switch_in_progress'
+        const pending = stateRef.current.languageSwitch
+        if (pending) {
+          return pending.target === mode && !pending.saving
+            ? 'confirmation_required'
+            : 'language_switch_in_progress'
         }
-        await switchEditorLanguage(mode)
+        if (mode === stateRef.current.languageMode) return 'completed'
+        languageRequestInProgress.current = true
+        try {
+          if (documentWorkspaces.dirtyEditorCount() > 0 && mode !== stateRef.current.lang) {
+            await beforeConfirmation?.()
+            const dirtyCount = documentWorkspaces.dirtyEditorCount()
+            if (dirtyCount > 0) {
+              flushSync(() =>
+                setState((current) => ({
+                  ...current,
+                  accountMenuOpen: false,
+                  languageSwitch: {
+                    target: mode,
+                    dirtyCount,
+                    saving: false,
+                    failure: null,
+                  },
+                }))
+              )
+              return 'confirmation_required'
+            }
+          }
+          return (await switchEditorLanguage(mode)) ? 'completed' : 'preference_save_failed'
+        } finally {
+          languageRequestInProgress.current = false
+        }
       },
       confirmLanguageSwitch: async () => {
         const pending = stateRef.current.languageSwitch
@@ -3202,12 +3393,28 @@ export function StoreProvider({
             ? current
             : { ...current, autoDownloadUpdates }
         ),
-      setAutoSave: (autoSave) =>
-        setState((current) => (current.autoSave === autoSave ? current : { ...current, autoSave })),
-      setFormatOnSave: (formatOnSave) =>
+      setAutoSave: (autoSave) => {
+        const writer = preferenceWriter.current!
+        if (writer.isFrozen()) return Promise.resolve(false)
+        setState((current) => (current.autoSave === autoSave ? current : { ...current, autoSave }))
+        return writer.submitConfirmed({ autoSave })
+      },
+      setSoundAlerts: (soundAlerts) => {
+        const writer = preferenceWriter.current!
+        if (writer.isFrozen()) return Promise.resolve(false)
+        setState((current) =>
+          current.soundAlerts === soundAlerts ? current : { ...current, soundAlerts }
+        )
+        return writer.submitConfirmed({ soundAlerts })
+      },
+      setFormatOnSave: (formatOnSave) => {
+        const writer = preferenceWriter.current!
+        if (writer.isFrozen()) return Promise.resolve(false)
         setState((current) =>
           current.formatOnSave === formatOnSave ? current : { ...current, formatOnSave }
-        ),
+        )
+        return writer.submitConfirmed({ formatOnSave })
+      },
       setEditorWordWrap: (editorWordWrap) =>
         setState((current) =>
           current.editorWordWrap === editorWordWrap ? current : { ...current, editorWordWrap }
@@ -3228,6 +3435,19 @@ export function StoreProvider({
           delete shortcutOverrides[id]
           setActiveShortcutOverrides(shortcutOverrides)
           return { ...current, shortcutOverrides }
+        }),
+      markDiscoveryPreferencesSeen: () =>
+        setState((current) => {
+          if (current.onboarding.discoveryPreferencesSeen) return current
+          const onboarding = sanitizeOnboarding({
+            ...current.onboarding,
+            discoveryPreferencesSeen: true,
+          })
+          void preferenceWriter.current!.submit(
+            { onboarding },
+            PREFERENCE_SUBMISSION_SOURCE.onboarding
+          )
+          return { ...current, onboarding }
         }),
       markOnboardingSeen: (group) =>
         setState((current) => {
@@ -3386,7 +3606,7 @@ export function StoreProvider({
         const open = (document: DocumentSource) =>
           workspace.open(
             document,
-            undefined,
+            document.kind === 'memory' ? 'preview' : undefined,
             filePreview.title,
             undefined,
             filePreview.titleFallback
@@ -3427,12 +3647,26 @@ export function StoreProvider({
           workspaceFilesSessionId: null,
         }))
       },
-      forkSession: async (sessionId, turnId) => {
+      forkSession: async (sessionId, turnId, draft) => {
         if (!sessionId || pendingForks.current.has(sessionId)) return false
+        if (
+          draft !== undefined &&
+          (!turnId || !draft.trim() || stateRef.current.activeSession !== sessionId)
+        )
+          return false
         pendingForks.current.add(sessionId)
         try {
-          const opened = await openSession({ forkSessionId: sessionId, forkTurnId: turnId })
+          const opened = await openSession({
+            forkSessionId: sessionId,
+            forkTurnId: turnId,
+            requireNativeFork: draft !== undefined,
+          })
           if (!opened?.session_id || opened.session_id === sessionId) return false
+          if (draft !== undefined)
+            sessionDrafts.current!.set(composerDraftKey(opened.session_id, null)!, {
+              text: draft,
+              refs: [],
+            })
           setState((current) => ({
             ...current,
             sessions: upsertSessionNode(current.sessions, {
@@ -3449,7 +3683,13 @@ export function StoreProvider({
               ? { ...current.collapsedSessionIds, [opened.display_parent_session_id]: false }
               : current.collapsedSessionIds,
           }))
-          actRef.current.openSession(opened.session_id)
+          if (draft === undefined || stateRef.current.activeSession === sessionId)
+            actRef.current.openSession(
+              opened.session_id,
+              undefined,
+              'assistant',
+              draft !== undefined
+            )
           return true
         } catch {
           return false
@@ -3457,16 +3697,36 @@ export function StoreProvider({
           pendingForks.current.delete(sessionId)
         }
       },
-      openSession: (id, focus, intent = 'assistant') => {
+      openSession: (target, focus, intent = 'assistant', sendForkDraft = false) => {
+        const id = typeof target === 'string' ? target : target.id
         cancelStartupTask(false)
         const previous = stateRef.current.activeSession
-        const switching = previous !== id || stateRef.current.threads[id]?.readOnly
+        const switching = previous !== id || stateRef.current.threads[id]?.readOnly === true
+        if (
+          !sendForkDraft &&
+          sessionDeparture.current!.defer(
+            () => actRef.current.openSession(target, focus, intent, sendForkDraft),
+            switching
+          )
+        )
+          return
         if (switching) rememberSessionDraft(true)
         const draft = sessionDrafts.current!.get(composerDraftKey(id, null)!)
         if (switching) composerDraft.current!.set(draft?.text ?? '')
+        const submitRequest =
+          switching && sendForkDraft && draft?.text.trim()
+            ? {
+                sessionId: id,
+                draftRevision: composerDraft.current!.getRevision(),
+                expiresAt: Date.now() + FORK_DRAFT_SEND_TIMEOUT_MS,
+              }
+            : false
         setState((current) => {
           current = { ...current, archivedSession: null }
-          const node = findSessionNode(current.sessions, id)
+          const known = findSessionNode(current.sessions, id)
+          const node = known ?? (typeof target === 'string' ? undefined : target)
+          if (!known && node)
+            current = { ...current, sessions: upsertSessionNode(current.sessions, node) }
           if (node?.container) return current
           if (intent === 'switchTask' && node && current.activeSession !== id) {
             current = {
@@ -3550,6 +3810,7 @@ export function StoreProvider({
             ...current,
             ...COMPOSER_RESET,
             activeSession: id,
+            composerSubmitRequested: submitRequest,
             explicitSessionSelection: id,
             composerRefs: draft?.refs ?? [],
             mainView: assistantSessionView(current),
@@ -3571,6 +3832,13 @@ export function StoreProvider({
       },
       openPanelSession: (node, focus) => {
         if (node.container || node.openable === false) return
+        if (
+          sessionDeparture.current!.defer(
+            () => actRef.current.openPanelSession(node, focus),
+            stateRef.current.activeSession !== node.id
+          )
+        )
+          return
         cancelStartupTask(false)
         if (stateRef.current.activeSession !== node.id) {
           rememberSessionDraft(true)
@@ -3599,6 +3867,7 @@ export function StoreProvider({
       },
       returnHome: () => {
         if (preferenceWriter.current!.isFrozen()) return
+        if (sessionDeparture.current!.defer(() => actRef.current.returnHome())) return
         cancelStartupTask(true)
         rememberSessionDraft(true)
         navigationRecoveryEpoch.current += 1
@@ -3638,6 +3907,8 @@ export function StoreProvider({
         }
         if (projectId && current.projects.some((project) => project.id === projectId)) {
           if (current.homeSelectedProjectId === projectId && current.mainView === 'resource') return
+          if (sessionDeparture.current!.defer(() => actRef.current.openProjectCenter(options)))
+            return
           actRef.current.selectProject(projectId)
           actRef.current.openWorkbenchView('resource', { preserveProject: true })
           return
@@ -3645,6 +3916,13 @@ export function StoreProvider({
         actRef.current.openWorkbenchView('home')
       },
       selectProject: (projectId) => {
+        if (
+          sessionDeparture.current!.defer(
+            () => actRef.current.selectProject(projectId),
+            stateRef.current.homeSelectedProjectId !== projectId
+          )
+        )
+          return
         cancelStartupTask(false)
         const canRestoreScopeSession = scopeRecoveryPredicate()
         if (stateRef.current.homeSelectedProjectId !== projectId) {
@@ -3793,6 +4071,7 @@ export function StoreProvider({
         })
       },
       clearSessionSelection: () => {
+        if (sessionDeparture.current!.defer(() => actRef.current.clearSessionSelection())) return
         rememberSessionDraft(true)
         composerDraft.current!.reset()
         setState((current) => {
@@ -3834,9 +4113,21 @@ export function StoreProvider({
       },
       openWorkbenchView: (view, options) => {
         if (!availabilityPolicy.routeAvailable(view)) return
-        cancelStartupTask(false)
-        const canRestoreScopeSession = scopeRecoveryPredicate()
-        rememberSessionDraft(true)
+        if (
+          !options?.background &&
+          sessionDeparture.current!.defer(() => actRef.current.openWorkbenchView(view, options))
+        )
+          return
+        const leavesProjectScope =
+          view === 'home' ||
+          ((view === 'skills' || view === 'literature' || view === 'discovery') &&
+            !options?.preserveProject)
+        let canRestoreScopeSession: ReturnType<typeof scopeRecoveryPredicate> | undefined
+        if (!options?.background) {
+          cancelStartupTask(false)
+          if (view === 'literature') canRestoreScopeSession = scopeRecoveryPredicate()
+          rememberSessionDraft(true)
+        }
         setState(
           (current) => {
             if (
@@ -3844,10 +4135,15 @@ export function StoreProvider({
               options?.preserveProject &&
               current.homeSelectedProjectId
             ) {
+              const navigation = literatureNavigation(current.tabs, current.homeSelectedProjectId)
+              if (options.background)
+                return navigation.activeTab === current.activeTab
+                  ? current
+                  : { ...current, tabs: navigation.tabs }
               return {
                 ...current,
                 ...SURFACE_RESET,
-                ...literatureNavigation(current.tabs, current.homeSelectedProjectId),
+                ...navigation,
                 homeProjectMenuOpen: false,
                 workbenchReturnProjectId: null,
                 workbenchLayout: { ...current.workbenchLayout, open: true, taskTab: false },
@@ -3861,6 +4157,22 @@ export function StoreProvider({
                   (tab) => tab.kind === 'browser' && tab.browserPageId === options.browserPageId
                 )
               : undefined
+            let downloadWorkbench: WorkbenchTab['downloadWorkbench']
+            if (options?.downloadPage) {
+              downloadWorkbench =
+                current.tabs.find(
+                  (tab) =>
+                    tab.downloadWorkbench && tabMatchesProject(tab, current.homeSelectedProjectId)
+                )?.downloadWorkbench ?? {}
+              const { open, full, taskTab, conversationFull } = current.workbenchLayout
+              if (
+                !downloadWorkbench.restore &&
+                !options.background &&
+                !options.preserveLayout &&
+                (!open || full || taskTab || conversationFull)
+              )
+                downloadWorkbench = { restore: { open, full, taskTab, conversationFull } }
+            }
             const fixed =
               template?.kind === 'browser'
                 ? {
@@ -3872,9 +4184,50 @@ export function StoreProvider({
                         : template.id),
                     browserPageId: options?.browserPageId,
                     browserPageOwned: options?.browserPageOwned,
+                    ...(options?.downloadPage
+                      ? {
+                          projectId:
+                            existingBrowser?.projectId === undefined
+                              ? current.homeSelectedProjectId
+                              : existingBrowser.projectId,
+                        }
+                      : {}),
+                    downloadWorkbench: downloadWorkbench ?? existingBrowser?.downloadWorkbench,
+                    keepVisibleWhenNarrow:
+                      options?.keepVisibleWhenNarrow ?? existingBrowser?.keepVisibleWhenNarrow,
+                    navigationView:
+                      options?.navigationView ??
+                      existingBrowser?.navigationView ??
+                      (current.mainView === 'resource' ||
+                      current.mainView === 'literature' ||
+                      current.mainView === 'discovery'
+                        ? current.mainView
+                        : current.homeSelectedProjectId
+                          ? 'resource'
+                          : undefined),
                   }
                 : template
-            const tabs = fixed ? openFixedTab(current.tabs, fixed) : current.tabs
+            let tabs = fixed ? openFixedTab(current.tabs, fixed) : current.tabs
+            if (fixed?.kind === 'browser' && downloadWorkbench)
+              tabs = tabs.map((tab) => {
+                if (tab.id === existingBrowser?.id)
+                  return {
+                    ...tab,
+                    downloadWorkbench,
+                    browserPageOwned: fixed.browserPageOwned ?? tab.browserPageOwned,
+                    projectId: fixed.projectId,
+                    keepVisibleWhenNarrow: fixed.keepVisibleWhenNarrow,
+                  }
+                if (
+                  tab.downloadWorkbench &&
+                  tabMatchesProject(tab, current.homeSelectedProjectId) &&
+                  !tab.downloadWorkbench.restore &&
+                  downloadWorkbench.restore
+                )
+                  return { ...tab, downloadWorkbench }
+                return tab
+              })
+            if (options?.background) return { ...current, tabs }
             const activeTab =
               view === 'resource' && current.homeSelectedProjectId
                 ? restoreProjectWorkbenchTab(
@@ -3888,12 +4241,15 @@ export function StoreProvider({
                 : (fixed?.id ?? activeTabForWorkbenchView(view, current, tabs))
             const workspace = documentWorkspaces.forProject(current.homeSelectedProjectId)
             if (workspace.getSnapshot().tabs[activeTab]) workspace.focusTab(activeTab)
-            const leavesProjectScope =
-              view === 'home' ||
-              ((view === 'skills' || view === 'literature') && !options?.preserveProject)
             if (leavesProjectScope) rememberScopeConversation(current)
             const targetProjectId = leavesProjectScope ? null : current.homeSelectedProjectId
-            const changesAssistantScope = assistantProject(current).projectId !== targetProjectId
+            const targetView = fixed?.kind === 'browser' ? (fixed.navigationView ?? view) : view
+            const currentRole = pageProjectRole(current.mainView, current.homeSelectedProjectId)
+            const targetRole = pageProjectRole(targetView, targetProjectId)
+            const changesAssistantScope =
+              currentRole || targetRole
+                ? currentRole !== targetRole
+                : assistantProject(current).projectId !== targetProjectId
             if (changesAssistantScope) {
               composerDraft.current!.set('')
             }
@@ -3902,7 +4258,7 @@ export function StoreProvider({
               ...SURFACE_RESET,
               ...(changesAssistantScope ? assistantScopeReset(current) : {}),
               homeProjectMenuOpen: false,
-              mainView: view,
+              mainView: targetView,
               workbenchReturnProjectId: options?.returnProjectId ?? null,
               ...(view === 'browser' && !options?.preserveLayout
                 ? {
@@ -3921,11 +4277,12 @@ export function StoreProvider({
                     homeProjectLocked: false,
                   }
                 : {}),
-              modulePanelOpen: view === 'browser' ? current.modulePanelOpen : true,
+              modulePanelOpen: view === 'browser' ? current.modulePanelOpen : view !== 'discovery',
               tabs,
               activeTab,
             }
-            return view === LITERATURE_SCOPE_KEY && next.homeSelectedProjectId === null
+            if (view === 'discovery') next.aiPanel = { ...next.aiPanel, open: false }
+            return canRestoreScopeSession && next.homeSelectedProjectId === null
               ? restoreScopeConversation(next, LITERATURE_SCOPE_KEY, null, canRestoreScopeSession)
               : next
           },
@@ -6427,9 +6784,16 @@ export function StoreProvider({
         )
       },
       startPanelDraft: (seed = {}) => {
+        if (sessionDeparture.current!.defer(() => actRef.current.startPanelDraft(seed))) return
         cancelStartupTask(false)
         rememberSessionDraft(true)
         composerDraft.current!.reset(seed.composerText ?? '')
+        seedScopeDraft(seed, {
+          ...stateRef.current,
+          activeSession: null,
+          homeSelectedProjectId: seed.projectId ?? stateRef.current.homeSelectedProjectId,
+          mainView: assistantSessionView(stateRef.current),
+        })
         setState((current) => {
           rememberScopeConversation(current)
           const scopeKey = seed.projectId ?? currentScopeKey(current)
@@ -6496,6 +6860,16 @@ export function StoreProvider({
               ...latest,
               activeTab: id,
               mainView: navigationView,
+              ...(options?.returnToExpandedAssistantOnClose
+                ? {
+                    workbenchLayout: {
+                      ...latest.workbenchLayout,
+                      open: true,
+                      taskTab: false,
+                      conversationFull: false,
+                    },
+                  }
+                : {}),
               aiPanel: { ...latest.aiPanel, cover: false },
             }),
             { action: 'tab' }
@@ -6508,7 +6882,17 @@ export function StoreProvider({
             const tab =
               current.tabs.find((entry) => entry.id === id) ??
               Object.values(FIXED_TAB_BY_VIEW).find((entry) => entry.id === id)
-            const mainView = mainViewForWorkbenchTab(tab)
+            const mainView = mainViewForWorkbenchTab(tab, current.mainView)
+            const projectId =
+              mainView === 'discovery' || tab?.kind === 'literature_search'
+                ? (tab?.projectId ?? null)
+                : current.homeSelectedProjectId
+            current = switchPageAssistant(
+              current,
+              mainView ?? current.mainView,
+              projectId,
+              composerDraft.current!
+            )
             // A fullscreen (cover) assistant hides the main column that shows this tab.
             return {
               ...current,
@@ -6517,9 +6901,9 @@ export function StoreProvider({
               workbenchReturnProjectId:
                 id === current.activeTab ? current.workbenchReturnProjectId : null,
               ...(mainView ? { mainView, aiPanel: { ...current.aiPanel, cover: false } } : {}),
-              ...(tab?.kind === 'literature_search'
+              ...(tab?.kind === 'literature_search' || mainView === 'discovery'
                 ? {
-                    homeSelectedProjectId: tab.projectId ?? null,
+                    homeSelectedProjectId: projectId,
                     homeProjectLocked: false,
                   }
                 : mainView === 'literature'
@@ -6569,18 +6953,24 @@ export function StoreProvider({
           },
           { action: 'result' }
         ),
-      openLiteratureSearch: (task) =>
+      openLiteratureSearch: (task, options) =>
         setState(
           (current) => {
-            const tab = literatureSearchTab(task.id, task.query, current.homeSelectedProjectId)
+            const view = task.origin === 'discovery' ? 'discovery' : 'literature'
+            const projectId =
+              view === 'discovery' && !options?.preserveProject
+                ? null
+                : current.homeSelectedProjectId
+            current = switchPageAssistant(current, view, projectId, composerDraft.current!)
+            const tab = literatureSearchTab(task.id, task.query, projectId, task.origin)
+            const tabs = openLiteratureSearchTabs(current.tabs, [{ ...task, projectId }])
             return {
               ...current,
               homeProjectLocked: false,
               workbenchReturnProjectId: null,
-              mainView: 'literature',
-              tabs: openLiteratureSearchTabs(current.tabs, [
-                { ...task, projectId: current.homeSelectedProjectId },
-              ]),
+              mainView: view,
+              homeSelectedProjectId: projectId,
+              tabs,
               activeTab: tab.id,
               // A fullscreen (cover) assistant hides the main column that shows this tab.
               aiPanel: { ...current.aiPanel, cover: false },
@@ -6849,11 +7239,12 @@ export function StoreProvider({
         actRef.current.patchLiterature({ rowMenu: null })
         let detail: LiteratureDetail
         try {
-          detail = await getLiterature(id)
+          detail = await getLiterature(id, options?.authorizedProject ?? undefined)
         } catch {
           actRef.current.noticeLiterature('error', '全文 PDF 当前不可用：metadata_unavailable')
           return false
         }
+        if (options?.stillCurrent && !options.stillCurrent()) return false
         const attachment = attachmentId
           ? detail.attachments.find((candidate) => candidate.id === attachmentId)
           : detail.primary_attachment
@@ -6869,6 +7260,7 @@ export function StoreProvider({
           actRef.current.noticeLiterature('error', '附件当前不可用：attachment_unavailable')
           return false
         }
+        if (options?.authorizedProject && attachment.media_type !== 'application/pdf') return false
         const attachmentTitle = resourceNameParts(attachment.name, 'file').basename
         // 附件统一由 Workbench 打开；文献域只附带稳定的条目/附件身份。
         // PDF 选区组件会使用该身份，图片和不支持格式则由各自 viewer 处理。
@@ -6884,7 +7276,11 @@ export function StoreProvider({
               mediaType: attachment.media_type,
             },
             'edit',
-            attachmentTitle
+            attachmentTitle,
+            undefined,
+            undefined,
+            {},
+            options?.stillCurrent
           )
           const latest = stateRef.current
           if (
@@ -6894,11 +7290,23 @@ export function StoreProvider({
             ) !== project
           )
             return false
+          if (options?.stillCurrent && !options.stillCurrent(tabId)) return false
           workspace.setTabNavigationView(
             tabId,
-            latest.mainView === 'literature' ? 'literature' : 'resource'
+            latest.mainView === 'literature' && !options?.authorizedProject
+              ? 'literature'
+              : 'resource'
           )
-          setState((current) => ({ ...current, activeTab: tabId }))
+          setState((current) => ({
+            ...current,
+            activeTab: tabId,
+            ...(options?.authorizedProject
+              ? {
+                  mainView: 'resource',
+                  workbenchLayout: { ...current.workbenchLayout, open: true, taskTab: false },
+                }
+              : {}),
+          }))
           if (!options?.selection) workspace.clearSelectionReveal(tabId)
           const snapshot = workspace.getSnapshot()
           const tab = snapshot.tabs[tabId]
@@ -6917,6 +7325,7 @@ export function StoreProvider({
             AnnotationFocus | undefined
           workspace.setTabViewState(tabId, {
             ...tab?.viewState,
+            ...(options?.openReading ? { openReading: true } : {}),
             ...(page ? { page } : {}),
             ...(options?.annotation
               ? {
@@ -6942,8 +7351,10 @@ export function StoreProvider({
             },
           })
           if (options?.selection) workspace.revealSelection(tabId, options.selection)
+          options?.onOpenedTab?.(tabId)
           return true
         } catch (error) {
+          if (options?.stillCurrent && !options.stillCurrent()) return false
           actRef.current.noticeLiterature('error', literatureText('attachment.openFailed'))
           console.error('[literature] attachment open failed', {
             attachmentId: attachment.id,
@@ -6953,6 +7364,47 @@ export function StoreProvider({
           })
           return false
         }
+      },
+      openLiteratureComparison: async (id, original, revised, options) => {
+        const current = stateRef.current
+        const project = resolveDocumentWorkspaceProject(
+          current.homeSelectedProjectId,
+          assistantProject(current).projectId
+        )
+        const open = async (attachmentId: string): Promise<string | undefined> => {
+          let openedTab: string | undefined
+          const opened = await actRef.current.openLiteratureAttachment(
+            id,
+            attachmentId,
+            undefined,
+            {
+              projectId: project,
+              onOpenedTab: (tabId) => {
+                openedTab = tabId
+              },
+            }
+          )
+          return opened ? openedTab : undefined
+        }
+        const left = await open(original)
+        if (!left) return false
+        const right = await open(revised)
+        const workspace = documentWorkspaces.forProject(project)
+        if (!right || !(await workspace.showSideBySide(left, right))) return false
+        if (options) {
+          options.onOpenedTabs(left, right)
+          const viewState = workspace.getSnapshot().tabs[right]?.viewState
+          const request = viewState?.[DOCUMENT_PANEL_REQUEST_KEY] as
+            DocumentPanelRequest | undefined
+          workspace.setTabViewState(right, {
+            ...viewState,
+            [DOCUMENT_PANEL_REQUEST_KEY]: {
+              id: options.documentPanel,
+              sequence: (request?.sequence ?? 0) + 1,
+            },
+          })
+        }
+        return true
       },
       closeLiteratureAttachment: (id, attachmentId) => {
         // 标签可能开在别的项目工作区里(文献是全库维度), 交给注册表全量收口。
@@ -7072,7 +7524,7 @@ export function StoreProvider({
         await actRef.current.reloadLiterature()
         actRef.current.noticeLiterature('ok', `已从资料库入库 ${result.added ?? 0} 条`)
       },
-      openLiteratureItem: async (id, projectId) => {
+      openLiteratureItem: async (id, projectId, options) => {
         const navigation = beginNavigation('literature-item')
         const sessionId = stateRef.current.activeSession
         try {
@@ -7083,7 +7535,7 @@ export function StoreProvider({
         }
         if (stateRef.current.activeSession !== sessionId) return false
         catalogue.scope(projectId)
-        catalogue.focus(id)
+        catalogue.focus(id, options?.detailView)
         setState(
           (current) =>
             current.activeSession !== sessionId
@@ -7093,6 +7545,10 @@ export function StoreProvider({
                   homeSelectedProjectId: projectId,
                   ...literatureNavigation(current.tabs, projectId),
                   workbenchReturnProjectId: null,
+                  aiPanel: {
+                    ...current.aiPanel,
+                    open: options?.assistantOpen ?? current.aiPanel.open,
+                  },
                   modulePanelOpen: true,
                   workbenchLayout: { ...current.workbenchLayout, open: true, taskTab: false },
                   recentLiterature: touchRecentLiterature(current.recentLiterature, {
@@ -7215,9 +7671,16 @@ export function StoreProvider({
           )
         )
           throw new Error('draft_model_unavailable')
+        if (sessionDeparture.current!.defer(() => actRef.current.startDraft(seed))) return
         cancelStartupTask(false)
         rememberSessionDraft(true)
         composerDraft.current!.reset(seed.composerText ?? '')
+        seedScopeDraft(seed, {
+          ...stateRef.current,
+          activeSession: null,
+          homeSelectedProjectId: seed.projectId ?? null,
+          mainView: assistantSessionView(stateRef.current, seed.projectId),
+        })
         setState((current) => {
           rememberScopeConversation(current)
           // 点「新对话」= 该作用域最后打开的是新对话：目标作用域（seed.projectId）
@@ -7251,6 +7714,51 @@ export function StoreProvider({
             aiPanel: { ...current.aiPanel, open: true, sessionMenuOpen: false },
           }
         })
+      },
+      selectDraftModel: async (modelId) => {
+        const initial = stateRef.current
+        const model = initial.catalog.models.find((item) => item.key === modelId)
+        if (initial.activeSession || !model || model.disabled) return false
+        const effort = reasoningPreference(model, initial.reasoningPreferences)
+        const preparation = prepareModel(modelId, true)
+        const selectionGeneration = stateRef.current.modelSelectionGeneration
+        const selectionCurrent = (): boolean => {
+          const current = stateRef.current
+          return (
+            current.activeSession === null &&
+            current.model === modelId &&
+            current.draftGeneration === initial.draftGeneration &&
+            current.serviceInstanceId === initial.serviceInstanceId &&
+            current.modelSelectionGeneration === selectionGeneration &&
+            current.homeSelectedProjectId === initial.homeSelectedProjectId
+          )
+        }
+        try {
+          const operation = await preparation
+          if (!selectionCurrent()) return false
+          if (operation.state !== 'applied') {
+            setState((current) => ({
+              ...current,
+              foregroundError: runtimePreparationForegroundFailure(operation) ?? null,
+            }))
+            return false
+          }
+          if (declaredEffortValues(model).includes(effort)) {
+            await rememberEffort(modelId, effort)
+          }
+          return selectionCurrent()
+        } catch (error) {
+          if (
+            selectionCurrent() &&
+            !(error instanceof Error && error.message === PREPARATION_SUPERSEDED_ERROR)
+          ) {
+            setState((current) => ({
+              ...current,
+              foregroundError: runtimePreparationRequestFailure(error),
+            }))
+          }
+          return false
+        }
       },
       applyModelCatalog: (catalog) =>
         setState((current) => {
@@ -7303,8 +7811,11 @@ export function StoreProvider({
       scopeRecoveryPredicate,
       literatureText,
       persistAssistantContext,
+      prepareModel,
+      rememberEffort,
       draftKey,
       rememberSessionDraft,
+      seedScopeDraft,
       resourceI18n,
       rejectNavigation,
       revealResourceTreePath,
@@ -7617,9 +8128,45 @@ export function StoreProvider({
         attempt.finish('skipped')
         return
       }
-      const snapshot = stateRef.current
-      const location = resolveNavigationLocation(startupLocation, snapshot.projects, (id) =>
-        findSessionNode(snapshot.sessions, id)
+      let snapshot = stateRef.current
+      const projectAvailable =
+        !startupLocation.projectId ||
+        snapshot.projects.some((project) => project.id === startupLocation.projectId)
+      const sessionProjectAvailable =
+        !startupLocation.sessionProjectId ||
+        registeredProjects(snapshot).some(
+          (project) => project.id === startupLocation.sessionProjectId
+        )
+      if (
+        projectAvailable &&
+        sessionProjectAvailable &&
+        startupLocation.sessionId &&
+        !findSessionNode(snapshot.sessions, startupLocation.sessionId)
+      ) {
+        const opened = await readNavigationSession(startupLocation.sessionId, attempt.signal)
+        if (!currentRestore()) return
+        if (opened && 'session_id' in opened && opened.session_id) {
+          const node: SessionNode = {
+            id: opened.session_id,
+            title: opened.title ?? opened.session_id,
+            title_fallback: sessionTitleFallback(opened.title_fallback),
+            workdir: opened.runtime_workdir,
+            projectPath: opened.project_path ?? null,
+            runtimeId: opened.runtime_id,
+            status: opened.running ? 'running' : 'dormant',
+            tone: 'experience',
+            openable: true,
+          }
+          snapshot = { ...snapshot, sessions: upsertSessionNode(snapshot.sessions, node) }
+        } else {
+          attempt.finish('failed')
+          return
+        }
+      }
+      const location = resolveNavigationLocation(
+        startupLocation,
+        registeredProjects(snapshot),
+        (id) => findSessionNode(snapshot.sessions, id)
       )
       const workspace = documentWorkspaces.forProject(location.projectId)
       const fixed = fixedTabForView(location.view)
@@ -7938,6 +8485,7 @@ export function StoreProvider({
       set,
       composerDraft: composerDraft.current!,
       composerSubmission: composerSubmission.current!,
+      sessionDeparture: sessionDeparture.current!,
       closeMenus,
       act,
       patchThread,
@@ -7958,8 +8506,13 @@ export function StoreProvider({
   )
   const navigateWebPage = useCallback(
     (url: string, onOpened?: () => void): void => {
+      const originView = getSnapshot().mainView
       void openWebPage(url, {
         available: availabilityPolicy.routeAvailable('browser'),
+        navigationView:
+          originView === 'literature' || originView === 'resource' || originView === 'discovery'
+            ? originView
+            : undefined,
         dispatch: (command) => window.scholarseed.browser.dispatch(command),
         reveal: (options) => act.openWorkbenchView('browser', options),
       })
@@ -7969,7 +8522,7 @@ export function StoreProvider({
           toast({ title: resourceI18n.t(webPageErrorKey(error)), tone: 'error' })
         })
     },
-    [act, toast, resourceI18n]
+    [act, toast, resourceI18n, getSnapshot]
   )
   return (
     <StoreContext.Provider value={value}>

@@ -359,8 +359,8 @@ export function Grid(props: GridProps): React.JSX.Element {
         data-resize-index={index + 1}
         className={
           axis === 'column'
-            ? 'absolute inset-y-0 right-0 z-[var(--vds-z-local-control)] w-[var(--vds-spreadsheet-resize-hit)] cursor-col-resize touch-none outline-none focus-visible:bg-[var(--vds-spreadsheet-selection-border)]'
-            : 'absolute inset-x-0 bottom-0 z-[var(--vds-z-local-control)] h-[var(--vds-spreadsheet-resize-hit)] cursor-row-resize touch-none outline-none focus-visible:bg-[var(--vds-spreadsheet-selection-border)]'
+            ? 'absolute inset-y-0 right-0 z-[var(--z-local-control)] w-[var(--spreadsheet-resize-hit)] cursor-col-resize touch-none outline-none focus-visible:bg-[var(--spreadsheet-selection-border)]'
+            : 'absolute inset-x-0 bottom-0 z-[var(--z-local-control)] h-[var(--spreadsheet-resize-hit)] cursor-row-resize touch-none outline-none focus-visible:bg-[var(--spreadsheet-selection-border)]'
         }
         onClick={(event) => event.stopPropagation()}
         onDoubleClick={(event) => event.stopPropagation()}
@@ -699,7 +699,7 @@ export function Grid(props: GridProps): React.JSX.Element {
       aria-rowcount={rowCount}
       aria-colcount={columnCount}
       tabIndex={0}
-      className="relative min-h-0 flex-1 overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-[var(--vds-border-default)]"
+      className="relative min-h-0 flex-1 overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-default)]"
       data-testid={props.testId ?? 'office-workbook-grid'}
       onPointerMove={(event) => {
         const current = resizing.current
@@ -868,12 +868,12 @@ export function Grid(props: GridProps): React.JSX.Element {
           {
             height: rows.getTotalSize() + DEFAULT_ROW_HEIGHT,
             width: columns.getTotalSize() + ROW_HEADER_WIDTH,
-            '--office-document-paper': props.paper ?? 'var(--vds-bg-container)',
+            '--office-document-paper': props.paper ?? 'var(--bg-container)',
           } as React.CSSProperties
         }
       >
         <div
-          className="sticky top-0 z-[var(--vds-z-local-top)] bg-[var(--vds-spreadsheet-header-background)]"
+          className="sticky top-0 z-[var(--z-local-top)] bg-[var(--spreadsheet-header-background)]"
           style={{ height: DEFAULT_ROW_HEIGHT }}
         >
           {columns
@@ -889,7 +889,7 @@ export function Grid(props: GridProps): React.JSX.Element {
                   column.index + 1 >= selected.left &&
                   column.index + 1 <= selected.right
                 )}
-                className="absolute top-0 flex items-center justify-center border-b border-r border-[var(--vds-spreadsheet-header-border)] bg-[var(--vds-spreadsheet-header-background)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-primary)] data-[highlighted=true]:bg-[var(--vds-spreadsheet-header-selected)] data-[highlighted=true]:[font-weight:var(--vds-fw-semibold)] data-[highlighted=true]:text-[var(--vds-spreadsheet-header-foreground)]"
+                className="absolute top-0 flex items-center justify-center border-b border-r border-[var(--spreadsheet-header-border)] bg-[var(--spreadsheet-header-background)] text-[length:var(--font-body-lv1)] text-[var(--text-primary)] data-[highlighted=true]:bg-[var(--spreadsheet-header-selected)] data-[highlighted=true]:[font-weight:var(--fw-medium)] data-[highlighted=true]:text-[var(--spreadsheet-header-foreground)]"
                 style={{
                   left: positions.columns[column.index] + ROW_HEADER_WIDTH,
                   width: columnSize(column.index),
@@ -910,7 +910,7 @@ export function Grid(props: GridProps): React.JSX.Element {
             ))}
           <div
             aria-hidden="true"
-            className="sticky left-0 z-[var(--vds-z-local-control)] h-full border-b border-r border-[var(--vds-spreadsheet-header-border)] bg-[var(--vds-spreadsheet-header-background)]"
+            className="sticky left-0 z-[var(--z-local-control)] h-full border-b border-r border-[var(--spreadsheet-header-border)] bg-[var(--spreadsheet-header-background)]"
             style={{ width: ROW_HEADER_WIDTH }}
           />
         </div>
@@ -918,7 +918,7 @@ export function Grid(props: GridProps): React.JSX.Element {
           <div key={row.index} role="row" aria-rowindex={row.index + 1}>
             {row.size > 0 && (
               <div
-                className="sticky left-0 z-[var(--vds-z-local-control)] h-0"
+                className="sticky left-0 z-[var(--z-local-control)] h-0"
                 style={{ width: ROW_HEADER_WIDTH }}
               >
                 <div
@@ -927,7 +927,7 @@ export function Grid(props: GridProps): React.JSX.Element {
                   data-highlighted={Boolean(
                     selected && row.index + 1 >= selected.top && row.index + 1 <= selected.bottom
                   )}
-                  className="absolute left-0 flex items-center justify-center border-b border-r border-[var(--vds-spreadsheet-header-border)] bg-[var(--vds-spreadsheet-header-background)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-primary)] data-[highlighted=true]:bg-[var(--vds-spreadsheet-header-selected)] data-[highlighted=true]:[font-weight:var(--vds-fw-semibold)] data-[highlighted=true]:text-[var(--vds-spreadsheet-header-foreground)]"
+                  className="absolute left-0 flex items-center justify-center border-b border-r border-[var(--spreadsheet-header-border)] bg-[var(--spreadsheet-header-background)] text-[length:var(--font-body-lv1)] text-[var(--text-primary)] data-[highlighted=true]:bg-[var(--spreadsheet-header-selected)] data-[highlighted=true]:[font-weight:var(--fw-medium)] data-[highlighted=true]:text-[var(--spreadsheet-header-foreground)]"
                   style={{ top: row.start, width: ROW_HEADER_WIDTH, height: row.size }}
                   onClick={(event) => {
                     scroll.current?.focus()
@@ -967,7 +967,6 @@ export function Grid(props: GridProps): React.JSX.Element {
                   aria-colindex={point.column}
                   aria-selected={Boolean(active)}
                   data-cell={`${columnName(point.column)}${point.row}`}
-                  title={cell.title ?? cell.text}
                   className="absolute select-none overflow-hidden"
                   data-selected={Boolean(active)}
                   style={{
@@ -1023,7 +1022,7 @@ export function Grid(props: GridProps): React.JSX.Element {
                             '--office-conditional-icon-size':
                               typeof cell.style?.fontSize === 'number'
                                 ? `${cell.style.fontSize}px`
-                                : (cell.style?.fontSize ?? 'var(--vds-font-body-lv1)'),
+                                : (cell.style?.fontSize ?? 'var(--font-body-lv1)'),
                           } as React.CSSProperties
                         }
                       />
@@ -1042,7 +1041,7 @@ export function Grid(props: GridProps): React.JSX.Element {
                     ) && (
                       <span
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 bg-[var(--vds-spreadsheet-selection-fill)]"
+                        className="pointer-events-none absolute inset-0 bg-[var(--spreadsheet-selection-fill)]"
                       />
                     )}
                 </div>
@@ -1055,7 +1054,7 @@ export function Grid(props: GridProps): React.JSX.Element {
           <div
             aria-hidden="true"
             data-testid="grid-selection-outline"
-            className="pointer-events-none absolute z-[var(--vds-z-local-raised)] border-2 border-[var(--vds-spreadsheet-selection-border)]"
+            className="pointer-events-none absolute z-[var(--z-local-raised)] border-2 border-[var(--spreadsheet-selection-border)]"
             style={{
               ...rangeBox(positions, selected),
               left: positions.columns[selected.left - 1] + ROW_HEADER_WIDTH,
@@ -1067,7 +1066,7 @@ export function Grid(props: GridProps): React.JSX.Element {
           <div
             aria-hidden="true"
             data-testid="grid-active-cell"
-            className="pointer-events-none absolute z-[var(--vds-z-local-raised)] border-2 border-[var(--vds-spreadsheet-selection-border)]"
+            className="pointer-events-none absolute z-[var(--z-local-raised)] border-2 border-[var(--spreadsheet-selection-border)]"
             style={{
               ...rangeBox(positions, activeBounds),
               left: positions.columns[activeBounds.left - 1] + ROW_HEADER_WIDTH,
@@ -1081,8 +1080,8 @@ export function Grid(props: GridProps): React.JSX.Element {
             data-testid="grid-resize-guide"
             className={
               guide.axis === 'column'
-                ? 'pointer-events-none absolute inset-y-0 z-[var(--vds-z-local-control)] border-l border-dashed border-[var(--vds-spreadsheet-selection-border)]'
-                : 'pointer-events-none absolute inset-x-0 z-[var(--vds-z-local-control)] border-t border-dashed border-[var(--vds-spreadsheet-selection-border)]'
+                ? 'pointer-events-none absolute inset-y-0 z-[var(--z-local-control)] border-l border-dashed border-[var(--spreadsheet-selection-border)]'
+                : 'pointer-events-none absolute inset-x-0 z-[var(--z-local-control)] border-t border-dashed border-[var(--spreadsheet-selection-border)]'
             }
             style={guide.axis === 'column' ? { left: guide.position } : { top: guide.position }}
           />

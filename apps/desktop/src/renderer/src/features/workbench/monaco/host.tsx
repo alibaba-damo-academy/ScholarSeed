@@ -13,10 +13,21 @@ import {
 } from './contract'
 
 const MONACO_LIGHT_THEME = 'vs'
-const MONACO_DARK_THEME = 'vs-dark'
+const MONACO_DARK_THEME = 'scholarseed-dark'
 
 function applyTheme(context: MonacoFrameContext, theme: 'light' | 'dark'): void {
   context.element.contentDocument!.documentElement.dataset.theme = theme
+  if (theme === 'dark') {
+    const background = getComputedStyle(document.documentElement)
+      .getPropertyValue('--bg-page')
+      .trim()
+    context.runtime.monaco.editor.defineTheme(MONACO_DARK_THEME, {
+      base: 'vs-dark',
+      inherit: true,
+      rules: [],
+      colors: { 'editor.background': background, 'editorGutter.background': background },
+    })
+  }
   context.runtime.monaco.editor.setTheme(theme === 'dark' ? MONACO_DARK_THEME : MONACO_LIGHT_THEME)
 }
 

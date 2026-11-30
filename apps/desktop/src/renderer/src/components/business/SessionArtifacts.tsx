@@ -1,5 +1,5 @@
 import React from 'react'
-import { ChevronDown, ChevronRight, Folder } from 'lucide-react'
+import { ChevronDown, ChevronRight, SquareArrowOutUpRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { getSessionFiles, openSystemPath, type FilesResp, type TaskDocument } from '../../api'
@@ -15,15 +15,19 @@ import {
   HoverCard,
   HoverCardContent,
   HoverCardTrigger,
+  IconButton,
+  Tooltip,
 } from '../ui'
 import { absoluteSessionFilePath } from '../markdown/links'
 import { FileFormatIcon } from '../primitive'
 
 const HEADING_CLASS =
-  'flex h-[var(--vds-task-overview-row-height)] w-full min-w-0 items-center justify-start gap-[var(--vds-task-overview-icon-gap)] rounded-[var(--vds-radius-4)] px-[var(--vds-space-2)] text-left [font-family:var(--vds-font-main)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)] hover:bg-[var(--vds-bg-white-hover-transparent)] focus-visible:shadow-[var(--vds-focus-brand)] [&_svg]:size-[var(--vds-icon-7)] [&_svg]:shrink-0'
+  'flex h-[var(--task-overview-row-height)] w-full min-w-0 items-center justify-start gap-[var(--task-overview-icon-gap)] rounded-[var(--radius-4)] px-[var(--space-2)] text-left [font-family:var(--font-main)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] font-[var(--fw-regular)] text-[var(--text-tertiary)] hover:bg-[var(--bg-white-hover-transparent)] focus-visible:shadow-[var(--focus-brand)] [&_svg]:size-[var(--icon-7)] [&_svg]:shrink-0'
 export const OVERVIEW_ROW_CLASS =
-  'flex h-[var(--vds-task-overview-row-height)] w-full min-w-0 items-center justify-start gap-[var(--vds-task-overview-icon-gap)] rounded-[var(--vds-radius-4)] px-[var(--vds-space-2)] text-left [font-family:var(--vds-font-main)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)] hover:bg-[var(--vds-bg-white-hover-transparent)] focus-visible:shadow-[var(--vds-focus-brand)] [&_svg]:size-[var(--vds-icon-7)] [&_svg]:shrink-0 [&_span[aria-hidden]]:size-[var(--vds-icon-7)]'
+  'flex h-[var(--task-overview-row-height)] w-full min-w-0 items-center justify-start gap-[var(--task-overview-icon-gap)] rounded-[var(--radius-4)] px-[var(--space-2)] text-left [font-family:var(--font-main)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] font-[var(--fw-regular)] text-[var(--text-tertiary)] hover:bg-[var(--bg-white-hover-transparent)] focus-visible:shadow-[var(--focus-brand)] [&_svg]:size-[var(--icon-7)] [&_svg]:shrink-0 [&_span[aria-hidden]]:size-[var(--icon-7)]'
 const OVERVIEW_PREVIEW_LIMIT = 5
+export const OVERVIEW_CARD_CLASS =
+  'min-w-0 rounded-[var(--radius-6)] bg-[var(--surface-raised)] p-[var(--space-2)] shadow-[var(--shadow-aidialog-1)]'
 export const OverviewActionsContext = React.createContext<(open: boolean) => void>(() => {})
 
 export function SessionArtifacts({
@@ -45,6 +49,9 @@ export function SessionArtifacts({
   onOpenDirectory?: (artifact: SessionArtifact) => void
 }): React.JSX.Element {
   const { t } = useTranslation('components')
+  const directoryLabel = t(
+    window.scholarseed.platform === 'darwin' ? 'overview.directoryMac' : 'overview.directory'
+  )
   const { state, act } = useApp()
   const thread = activeThread(state)
   const [listing, setListing] = React.useState<{ session: string; files: FilesResp } | null>(null)
@@ -75,10 +82,13 @@ export function SessionArtifacts({
         (current ? absoluteSessionFilePath(current.root, artifact.path) : artifact.path)
     )
   )
+  // A project-root listing includes files shared with other sessions.
   const workingFiles =
-    current?.items.filter(
-      (item) => !item.dir && !indexedPaths.has(absoluteSessionFilePath(current.root, item.name))
-    ) ?? []
+    current && current.project_path !== '.'
+      ? current.items.filter(
+          (item) => !item.dir && !indexedPaths.has(absoluteSessionFilePath(current.root, item.name))
+        )
+      : []
   const hasArtifacts =
     groups.outputs.length > 0 ||
     groups.process.length > 0 ||
@@ -124,7 +134,7 @@ export function SessionArtifacts({
     artifacts.map((artifact) => (
       <div
         key={artifact.artifact_id}
-        className="group/overview-file flex min-w-0 items-center rounded-[var(--vds-radius-4)] hover:bg-[var(--vds-bg-white-hover-transparent)] focus-within:bg-[var(--vds-bg-white-hover-transparent)]"
+        className="group/overview-file flex min-w-0 items-center rounded-[var(--radius-4)] hover:bg-[var(--bg-white-hover-transparent)] focus-within:bg-[var(--bg-white-hover-transparent)]"
       >
         <Button
           key={artifact.artifact_id}
@@ -157,7 +167,7 @@ export function SessionArtifacts({
     ...workingFiles.map((item) => (
       <div
         key={'file:' + item.name}
-        className="group/overview-file flex min-w-0 items-center rounded-[var(--vds-radius-4)] hover:bg-[var(--vds-bg-white-hover-transparent)] focus-within:bg-[var(--vds-bg-white-hover-transparent)]"
+        className="group/overview-file flex min-w-0 items-center rounded-[var(--radius-4)] hover:bg-[var(--bg-white-hover-transparent)] focus-within:bg-[var(--bg-white-hover-transparent)]"
       >
         <Button
           key={'file:' + item.name}
@@ -191,7 +201,7 @@ export function SessionArtifacts({
     ...documents.map((document) => (
       <div
         key={'literature:' + document.id}
-        className="group/overview-file flex min-w-0 items-center rounded-[var(--vds-radius-4)] hover:bg-[var(--vds-bg-white-hover-transparent)] focus-within:bg-[var(--vds-bg-white-hover-transparent)]"
+        className="group/overview-file flex min-w-0 items-center rounded-[var(--radius-4)] hover:bg-[var(--bg-white-hover-transparent)] focus-within:bg-[var(--bg-white-hover-transparent)]"
       >
         <Button
           unstyled
@@ -216,37 +226,46 @@ export function SessionArtifacts({
   ]
 
   return (
-    <OverviewSection title={t('overview.artifacts')} testId="session-artifacts">
-      <div className="grid gap-[var(--vds-space-2)]" data-testid="session-artifacts-body">
-        {hasArtifacts && (
-          <Button
-            unstyled
-            className={`${OVERVIEW_ROW_CLASS} !h-[var(--vds-task-overview-directory-height)]`}
-            data-testid="task-overview-directory"
-            disabled={!current?.directory_path}
-            onClick={() => {
-              setDirectoryFailed(false)
-              const sessionId = thread.sessionId
-              if (current?.directory_path)
-                void openSystemPath(current.directory_path).then((result) => {
-                  if (directorySession.current === sessionId) setDirectoryFailed(!result.ok)
-                })
-            }}
-          >
-            <Folder aria-hidden />
-            <span className="min-w-0 flex-1">
-              {t(
-                window.scholarseed.platform === 'darwin'
-                  ? 'overview.directoryMac'
-                  : 'overview.directory'
-              )}
+    <OverviewSection
+      key={thread.sessionId}
+      title={t('overview.artifacts')}
+      testId="session-artifacts"
+      defaultOpen={hasArtifacts}
+      sectionGap="roomy"
+      headerAction={
+        hasArtifacts && (
+          <Tooltip content={directoryLabel} side="bottom" portalled>
+            <span className="inline-flex">
+              <IconButton
+                variant="ghostIcon"
+                size="xs"
+                icon={
+                  <SquareArrowOutUpRight className="![stroke-width:var(--icon-stroke-width)]" />
+                }
+                className="[&_svg]:!size-[var(--icon-7)] enabled:[&_svg]:text-[var(--icon-outline-default)] disabled:pointer-events-none"
+                label={directoryLabel}
+                title={undefined}
+                data-testid="task-overview-directory"
+                disabled={!current?.directory_path}
+                onClick={() => {
+                  setDirectoryFailed(false)
+                  const sessionId = thread.sessionId
+                  if (current?.directory_path)
+                    void openSystemPath(current.directory_path).then((result) => {
+                      if (directorySession.current === sessionId) setDirectoryFailed(!result.ok)
+                    })
+                }}
+              />
             </span>
-          </Button>
-        )}
+          </Tooltip>
+        )
+      }
+    >
+      <div className="grid gap-[var(--space-2)]" data-testid="session-artifacts-body">
         {directoryFailed && (
           <p
             role="alert"
-            className="px-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-error-text-primary)]"
+            className="px-[var(--space-3)] text-[length:var(--font-body-lv1)] text-[var(--error-text-primary)]"
           >
             {t('overview.directoryFailed')}
           </p>
@@ -255,12 +274,14 @@ export function SessionArtifacts({
           boundaryRef={boundaryRef}
           title={t('overview.outputs')}
           testId="task-overview-outputs"
+          showCount
           items={files(groups.outputs)}
         />
         <OverviewGroup
           boundaryRef={boundaryRef}
           title={t('overview.process')}
           testId="task-overview-process"
+          showCount
           items={process}
         />
       </div>
@@ -275,6 +296,7 @@ export function OverviewGroup({
   icon,
   testId,
   boundaryRef,
+  showCount = false,
 }: {
   title: string
   items: React.ReactElement[]
@@ -282,6 +304,7 @@ export function OverviewGroup({
   icon?: React.ReactNode
   testId?: string
   boundaryRef?: React.RefObject<HTMLElement | null>
+  showCount?: boolean
 }): React.JSX.Element {
   const { t } = useTranslation('components')
   const { t: artifactText } = useTranslation('assistant')
@@ -295,8 +318,9 @@ export function OverviewGroup({
   const collapsible = previewLimit > 0 && items.length > 0
   const expandable = items.length > previewLimit
   const sourceGroup = previewLimit === 0
+  const Chevron = open ? ChevronDown : ChevronRight
   const empty = (
-    <p className="m-0 px-[var(--vds-space-2)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
+    <p className="m-0 px-[var(--space-2)] py-[var(--space-2)] text-[length:var(--font-body-lv1)] text-[var(--text-placeholder)]">
       {t('overview.empty')}
     </p>
   )
@@ -304,14 +328,32 @@ export function OverviewGroup({
     <>
       {icon}
       <span className="min-w-0 truncate">{title}</span>
-      {collapsible &&
-        (open ? (
-          <ChevronDown aria-hidden className="invisible group-hover/overview-heading:visible" />
-        ) : (
-          <ChevronRight aria-hidden className="invisible group-hover/overview-heading:visible" />
-        ))}
+      {showCount ? (
+        <span className="ml-auto flex shrink-0 items-center text-[var(--text-placeholder)]">
+          {collapsible ? (
+            <>
+              <span className="group-hover/overview-heading:hidden group-focus-visible/overview-heading:hidden">
+                +{items.length}
+              </span>
+              <Chevron
+                aria-hidden
+                className="hidden text-[var(--icon-outline-default)] group-hover/overview-heading:block group-focus-visible/overview-heading:block"
+              />
+            </>
+          ) : (
+            t('overview.empty')
+          )}
+        </span>
+      ) : (
+        collapsible && (
+          <Chevron
+            aria-hidden
+            className="invisible text-[var(--icon-outline-default)] group-hover/overview-heading:visible"
+          />
+        )
+      )}
       {sourceGroup && items.length > 0 && (
-        <span className="ml-auto font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]">
+        <span className="ml-auto font-[var(--fw-regular)] text-[var(--text-tertiary)]">
           +{items.length}
         </span>
       )}
@@ -329,7 +371,7 @@ export function OverviewGroup({
   const heading = collapsible ? (
     <CollapsibleTrigger
       asChild
-      className="!min-h-0 !justify-start !border-0 !px-[var(--vds-space-2)] !py-0 !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-secondary)] hover:!bg-[var(--vds-bg-white-hover-transparent)]"
+      className="!min-h-0 !justify-start !border-0 !px-[var(--space-2)] !py-0 !text-[length:var(--font-body-lv1)] !leading-[var(--lh-body-lv1)] !font-[var(--fw-regular)] !text-[var(--text-tertiary)] hover:!bg-[var(--bg-white-hover-transparent)]"
     >
       {trigger}
     </CollapsibleTrigger>
@@ -340,7 +382,7 @@ export function OverviewGroup({
     <Collapsible
       open={collapsible ? open : true}
       onOpenChange={setOpen}
-      className="!gap-[var(--vds-space-1)]"
+      className="!gap-[var(--space-1)]"
       data-testid={testId}
     >
       {sourceGroup ? (
@@ -363,7 +405,7 @@ export function OverviewGroup({
               sideBoundaryRef={boundaryRef}
               aria-label={title}
               data-testid={testId ? `${testId}-all` : undefined}
-              className="!z-[var(--vds-z-inline-flyout)] !w-[var(--vds-task-overview-width)] max-h-[var(--vds-task-overview-max-height)] !gap-0 overflow-y-auto border border-[var(--vds-border-default)] !bg-[var(--vds-surface-raised)] !p-[var(--vds-space-2)] shadow-[var(--vds-shadow-3-center)]"
+              className="!z-[var(--z-inline-flyout)] !w-[var(--task-overview-width)] max-h-[var(--task-overview-max-height)] !gap-0 overflow-y-auto border border-[var(--border-default)] !bg-[var(--surface-raised)] !p-[var(--space-2)] shadow-[var(--shadow-3-center)]"
             >
               {items.length ? items : empty}
             </HoverCardContent>
@@ -374,23 +416,23 @@ export function OverviewGroup({
       ) : (
         <div className={HEADING_CLASS}>{label}</div>
       )}
-      {previewLimit > 0 && (
+      {previewLimit > 0 && (!showCount || items.length > 0) && (
         <CollapsibleContent className="!rounded-none !border-0 !bg-transparent !p-0">
           <div id={listId}>
-            <div className="grid gap-[var(--vds-space-1)]">
+            <div className="grid gap-[var(--space-1)]">
               {items.length ? items.slice(0, previewLimit) : empty}
             </div>
             {expandable && (
               <Collapsible
                 animated
                 open={expanded}
-                className="!gap-0 [--vds-collapsible-content-gap:var(--vds-space-1)]"
+                className="!gap-0 [--collapsible-content-gap:var(--space-1)]"
               >
                 <CollapsibleContent
                   data-testid={testId ? `${testId}-expansion` : undefined}
                   className="!rounded-none !border-0 !bg-transparent !p-0"
                 >
-                  <div className="grid gap-[var(--vds-space-1)]">{items.slice(previewLimit)}</div>
+                  <div className="grid gap-[var(--space-1)]">{items.slice(previewLimit)}</div>
                 </CollapsibleContent>
               </Collapsible>
             )}
@@ -398,7 +440,7 @@ export function OverviewGroup({
           {expandable && (
             <Button
               unstyled
-              className={`${OVERVIEW_ROW_CLASS} !text-[var(--vds-text-tertiary)]`}
+              className={`${OVERVIEW_ROW_CLASS} !text-[var(--text-tertiary)]`}
               data-testid={testId ? `${testId}-more` : undefined}
               aria-expanded={expanded}
               aria-controls={listId}
@@ -420,17 +462,32 @@ export function OverviewSection({
   children,
   testId,
   collapsible = true,
+  headerAction,
+  defaultOpen = true,
+  sectionGap = 'compact',
+  headerPadding,
+  count,
 }: {
-  title: string
+  title: React.ReactNode
   children: React.ReactNode
   testId?: string
   collapsible?: boolean
+  headerAction?: React.ReactNode
+  defaultOpen?: boolean
+  sectionGap?: 'compact' | 'roomy'
+  headerPadding?: 'schedule'
+  count?: number
 }): React.JSX.Element {
-  const [open, setOpen] = React.useState(true)
+  const [openOverride, setOpen] = React.useState<boolean>()
+  const open = openOverride ?? defaultOpen
   if (!collapsible)
     return (
-      <div className="grid gap-[var(--vds-space-1)]" data-testid={testId}>
-        <div className={`${HEADING_CLASS} !font-[var(--vds-fw-medium)]`}>{title}</div>
+      <div className="grid gap-[var(--space-1)]" data-testid={testId}>
+        <div
+          className={`${HEADING_CLASS} !text-[length:var(--font-body-lv2)] !leading-[var(--lh-body-lv2)] !font-[var(--fw-regular)] !text-[var(--text-primary)]`}
+        >
+          {title}
+        </div>
         {children}
       </div>
     )
@@ -438,20 +495,55 @@ export function OverviewSection({
     <Collapsible
       open={open}
       onOpenChange={setOpen}
-      className="!gap-[var(--vds-space-1)]"
+      className={sectionGap === 'roomy' ? '!gap-[var(--space-2)]' : '!gap-[var(--space-1)]'}
       data-testid={testId}
     >
-      <CollapsibleTrigger
-        asChild
-        className="!min-h-0 !justify-start !border-0 !px-[var(--vds-space-2)] !py-0 !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !font-[var(--vds-fw-medium)] !text-[var(--vds-text-secondary)] hover:!bg-[var(--vds-bg-white-hover-transparent)]"
-      >
-        <Button unstyled className={HEADING_CLASS}>
-          <EllipsisText className="min-w-0 flex-1" tooltipPortalled>
-            {title}
-          </EllipsisText>
-          {open ? <ChevronDown aria-hidden /> : <ChevronRight aria-hidden />}
-        </Button>
-      </CollapsibleTrigger>
+      <div className="relative flex min-w-0 items-center">
+        <CollapsibleTrigger
+          asChild
+          className={`!min-h-0 !justify-start !border-0 !px-[var(--space-2)] !text-[length:var(--font-body-lv2)] !leading-[var(--lh-body-lv2)] !font-[var(--fw-regular)] !text-[var(--text-primary)] hover:!bg-[var(--bg-white-hover-transparent)] ${headerPadding === 'schedule' ? '!h-auto !py-[calc(var(--space-1)+var(--space-half))]' : '!py-0'}`}
+        >
+          <Button unstyled className={`${HEADING_CLASS} group/overview-heading flex-1`}>
+            <EllipsisText
+              wrapperClassName={
+                headerAction ? 'mr-[var(--space-6)] min-w-0 flex-1' : 'min-w-0 flex-1'
+              }
+              tooltipPortalled
+            >
+              {title}
+            </EllipsisText>
+            {count === undefined ? (
+              open ? (
+                <ChevronDown aria-hidden className="text-[var(--icon-outline-default)]" />
+              ) : (
+                <ChevronRight aria-hidden className="text-[var(--icon-outline-default)]" />
+              )
+            ) : (
+              <>
+                <span className="font-[var(--fw-regular)] text-[var(--text-placeholder)] group-hover/overview-heading:hidden group-focus-visible/overview-heading:hidden">
+                  +{count}
+                </span>
+                {open ? (
+                  <ChevronDown
+                    aria-hidden
+                    className="hidden text-[var(--icon-outline-default)] group-hover/overview-heading:block group-focus-visible/overview-heading:block"
+                  />
+                ) : (
+                  <ChevronRight
+                    aria-hidden
+                    className="hidden text-[var(--icon-outline-default)] group-hover/overview-heading:block group-focus-visible/overview-heading:block"
+                  />
+                )}
+              </>
+            )}
+          </Button>
+        </CollapsibleTrigger>
+        {headerAction && (
+          <div className="absolute right-[calc(var(--space-2)+var(--icon-7)+var(--space-3)+var(--icon-7)/2)] z-[var(--z-local-control)] flex translate-x-1/2 items-center">
+            {headerAction}
+          </div>
+        )}
+      </div>
       <CollapsibleContent className="!rounded-none !border-0 !bg-transparent !p-0">
         {children}
       </CollapsibleContent>

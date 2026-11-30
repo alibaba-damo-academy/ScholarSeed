@@ -1,13 +1,13 @@
 import { libraryFileType } from '../../components/business/utils.ts'
-import { artifactIsDeliverable, type SessionArtifact } from '../../model.ts'
+import { artifactIsDeliverable, artifactIsOutput, type SessionArtifact } from '../../model.ts'
 
 export interface OutputGroup {
   session: { session_id: string; title: string; workdir?: string }
   artifacts: SessionArtifact[]
 }
 
-export function outputCategory(artifact: SessionArtifact): 'final' | 'intermediate' {
-  return artifact.role === 'final' ? 'final' : 'intermediate'
+export function outputCategory(artifact?: SessionArtifact): 'final' | 'intermediate' {
+  return artifact && artifactIsOutput(artifact) ? 'final' : 'intermediate'
 }
 
 export function visibleOutputs(

@@ -2,6 +2,7 @@ import type { GenerationPreviewData } from '../../api'
 import type {
   ApiFailure,
   ConversationSearchResult,
+  LiteratureAttachmentSummary,
   LiteratureCounts,
   LiteratureDetail,
   LiteratureFacets,
@@ -18,7 +19,9 @@ import type {
   LiteratureUpdate,
   ResultLibraryState,
 } from '../../contracts/literature'
+import type { LiteratureDocumentSource } from '../../contracts/workbench'
 import type { PaperMetaPayload, PaperMetaQuery } from './metadata'
+import type { HotList, HotPaperDetail } from './hotpapers'
 import type { InsightRequest } from './insights'
 import type { NoteSourceCandidates, NoteSourceGroup, ResolvedNoteSource } from './sources'
 import type { LiteratureCollection, LiteratureItem, LiteratureTag } from './state'
@@ -41,6 +44,8 @@ const REQUEST_FAILED = 'REQUEST_FAILED'
 /** serve 代理端点不在 /api/v1 之下, 与 searches 一样自成一个根。 */
 const PAPER_META_ROOT = '/api/literature/papermeta'
 const PAPER_META_REQUEST_FAILED = 'PAPER_META_REQUEST_FAILED'
+const HOT_PAPERS_ROOT = '/api/literature/hotpapers'
+const HOT_PAPERS_REQUEST_FAILED = 'HOTPAPERS_REQUEST_FAILED'
 export const ZOTERO_LIBRARY_ROOT_KEY = '__library__'
 export class LiteratureApiError extends Error {
   constructor(readonly failure: ApiFailure) {
@@ -190,10 +195,13 @@ async function searchRequest<T>(path = '', init?: RequestInit): Promise<T> {
   return response.status === 204 ? (undefined as T) : ((await response.json()) as T)
 }
 
-export async function createLiteratureSearch(query: string): Promise<LiteratureSearchTask> {
+export async function createLiteratureSearch(
+  query: string,
+  origin?: LiteratureSearchTask['origin']
+): Promise<LiteratureSearchTask> {
   const payload = await searchRequest<{ task: LiteratureSearchTask }>('', {
     method: 'POST',
-    body: JSON.stringify({ query }),
+    body: JSON.stringify({ query, origin }),
   })
   return payload.task
 }
@@ -349,7 +357,11 @@ export async function listAllLiteratures(
   }
 }
 export const getLiterature = (id: string, projectId?: string): Promise<LiteratureDetail> =>
-  request(`/literatures/${encodeURIComponent(id)}`, undefined, { project_id: projectId })
+  request(
+    `/literatures/${encodeURIComponent(id)}`,
+    { cache: 'no-store' },
+    { project_id: projectId }
+  )
 export const updateLiterature = (
   id: string,
   update: LiteratureUpdate,
@@ -365,14 +377,18 @@ export const fetchArxivFulltext = (id: string): Promise<LiteratureDetail> =>
 export const uploadLiteratureAttachment = (
   id: string,
   file: File,
-  primary = false
+  primary = false,
+  version = false
 ): Promise<unknown> => {
   const body = new FormData()
   body.append('file', file, file.name)
-  return request(`/literatures/${encodeURIComponent(id)}/attachments?primary=${String(primary)}`, {
-    method: 'POST',
-    body,
-  })
+  return request(
+    `/literatures/${encodeURIComponent(id)}/attachments?primary=${String(primary)}&version=${String(version)}`,
+    {
+      method: 'POST',
+      body,
+    }
+  )
 }
 export const deleteLiteratureAttachment = (itemId: string, attachmentId: string): Promise<void> =>
   request(
@@ -397,6 +413,27 @@ export async function fetchPaperMeta(query: PaperMetaQuery): Promise<PaperMetaPa
   })
   if (!response.ok) throw await apiFailure(response, PAPER_META_REQUEST_FAILED)
   return (await response.json()) as PaperMetaPayload
+}
+
+/**
+ * 热门主题真实数据源: 经 serve 代理匿名读取 PaperHub 公开端点 (渲染层直连会被 CORS 拦截)。
+ * ``category`` 传类目原值 (中英文竖线连接); 空串取全部类目。失败折成 ``LiteratureApiError``。
+ */
+export async function fetchHotPapers(category: string, signal?: AbortSignal): Promise<HotList> {
+  const endpoint = new URL(`${base()}${HOT_PAPERS_ROOT}`, window.location.href)
+  if (category) endpoint.searchParams.set('cat', category)
+  const response = await fetch(endpoint, { credentials: 'include', signal })
+  if (!response.ok) throw await apiFailure(response, HOT_PAPERS_REQUEST_FAILED)
+  return (await response.json()) as HotList
+}
+
+/** 单篇热门论文详情: 在列表记录字段之外补 ``related_papers`` (相关文献)。 */
+export async function fetchHotPaper(id: string, signal?: AbortSignal): Promise<HotPaperDetail> {
+  const endpoint = new URL(`${base()}${HOT_PAPERS_ROOT}`, window.location.href)
+  endpoint.searchParams.set('id', id)
+  const response = await fetch(endpoint, { credentials: 'include', signal })
+  if (!response.ok) throw await apiFailure(response, HOT_PAPERS_REQUEST_FAILED)
+  return (await response.json()) as HotPaperDetail
 }
 export interface AttachmentImportOptions {
   project: string
@@ -461,25 +498,40 @@ export const listLiteratureNotes = async (itemId: string): Promise<LiteratureNot
 export const addLiteratureNote = (
   itemId: string,
   text: string,
-  title = ''
+  title = '',
+  projectId = ''
 ): Promise<LiteratureNote> =>
-  request(`/literatures/${encodeURIComponent(itemId)}/notes`, {
-    method: 'POST',
-    body: JSON.stringify({ title, text }),
-  })
+  request(
+    `/literatures/${encodeURIComponent(itemId)}/notes?project_id=${encodeURIComponent(projectId)}`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ title, text }),
+    }
+  )
 export const updateLiteratureNote = (
   itemId: string,
   noteId: string,
-  update: Pick<LiteratureNote, 'title' | 'text' | 'version'>
+  update: Pick<LiteratureNote, 'title' | 'text' | 'version'>,
+  projectId = ''
 ): Promise<LiteratureNote> =>
-  request(`/literatures/${encodeURIComponent(itemId)}/notes/${encodeURIComponent(noteId)}`, {
-    method: 'PATCH',
-    body: JSON.stringify(update),
-  })
-export const deleteLiteratureNote = (itemId: string, noteId: string): Promise<void> =>
-  request(`/literatures/${encodeURIComponent(itemId)}/notes/${encodeURIComponent(noteId)}`, {
-    method: 'DELETE',
-  })
+  request(
+    `/literatures/${encodeURIComponent(itemId)}/notes/${encodeURIComponent(noteId)}?project_id=${encodeURIComponent(projectId)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(update),
+    }
+  )
+export const deleteLiteratureNote = (
+  itemId: string,
+  noteId: string,
+  projectId = ''
+): Promise<void> =>
+  request(
+    `/literatures/${encodeURIComponent(itemId)}/notes/${encodeURIComponent(noteId)}?project_id=${encodeURIComponent(projectId)}`,
+    {
+      method: 'DELETE',
+    }
+  )
 export const indexLiteratureNote = (
   itemId: string,
   noteId: string,
@@ -884,7 +936,7 @@ export async function fetchFulltext(
 export async function importLiterature(
   source: ImportSourceKind,
   paths: string[] = [],
-  project?: string | null
+  _project?: string | null
 ): Promise<LiteratureMutation> {
   try {
     await createImportTask(source)
@@ -1150,3 +1202,87 @@ export async function attachHeldFulltext(
   }
   return outcome
 }
+
+export interface LiteratureVersionPassage {
+  page: number
+  text: string
+  line_start?: number
+  line_end?: number
+  quads?: readonly number[][]
+  segments?: readonly LiteratureVersionPassage[]
+}
+
+export interface LiteratureVersionPreviewPoint {
+  title: string
+  sentences: string[]
+  category?: 'method' | 'result' | 'conclusion'
+  sources?: {
+    original: LiteratureVersionPassage | null
+    updated: LiteratureVersionPassage | null
+  }
+}
+
+export interface LiteratureVersionPreview {
+  state: 'unavailable' | 'unchanged' | 'changed'
+  impact: 'core' | 'extension' | 'uncertain'
+  change: 'core' | 'case_with_appendix' | 'case' | 'topic' | 'unclear'
+  topic: string
+  sections?: LiteratureVersionPreviewPoint[]
+  revisions?: { original: string; updated: string }
+  preview?: string
+  saved?: boolean
+}
+
+export function literatureDocumentSource(
+  literatureId: string,
+  attachment: LiteratureAttachmentSummary
+): LiteratureDocumentSource {
+  return {
+    kind: 'literature',
+    literatureId,
+    attachmentId: attachment.id,
+    recordTarget: attachment.record_target,
+    path: attachment.name,
+    mediaType: attachment.media_type,
+  }
+}
+
+export type LiteratureVersionLanguage = 'zh' | 'en'
+
+const versionPath = (item: string, ...parts: string[]): string =>
+  `/literatures/${encodeURIComponent(item)}/versions/${parts.map(encodeURIComponent).join('/')}`
+
+export const activateLiteratureVersion = (item: string, target: string): Promise<void> =>
+  request(versionPath(item, target, 'activate'), { method: 'POST' })
+
+export const compareLiteratureVersion = (
+  item: string,
+  source: string,
+  target: string,
+  language: LiteratureVersionLanguage,
+  regenerate = false
+): Promise<LiteratureVersionPreview> =>
+  request(versionPath(item, source, target, 'preview'), {
+    method: 'POST',
+    body: JSON.stringify({ language, regenerate }),
+  })
+
+export const getSavedLiteratureVersionPreview = (
+  item: string,
+  source: string,
+  target: string,
+  language: LiteratureVersionLanguage
+): Promise<LiteratureVersionPreview | null> =>
+  request(
+    `${versionPath(item, source, target, 'saved-preview')}?${new URLSearchParams({ language })}`,
+    { cache: 'no-store' }
+  )
+
+export const checkLiteratureVersions = (
+  item: string
+): Promise<{
+  state: 'unsupported' | 'cached' | 'unavailable' | 'unchanged' | 'found'
+}> => request(versionPath(item, 'check'), { method: 'POST' })
+
+export const downloadLiteratureVersion = (item: string, target: string): Promise<void> =>
+  request(versionPath(item, target, 'download'), { method: 'POST' })

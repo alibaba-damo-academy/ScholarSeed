@@ -14,7 +14,7 @@ export const PdfCommentInput = forwardRef<HTMLTextAreaElement, ComponentProps<ty
         {...props}
         ref={ref}
         placeholder={t('commentPlaceholder')}
-        className="!min-h-[calc(3*var(--vds-lh-body-lv2)+2*var(--vds-space-2)+2*var(--vds-border-width-1))] resize-y"
+        className="!min-h-[calc(3*var(--lh-body-lv2)+2*var(--space-2)+2*var(--border-width-1))] resize-y"
       />
     )
   }
@@ -44,7 +44,7 @@ export function PdfCommentEditor({
   const editing = comments.length > 0
   return (
     <section
-      className={`grid min-w-0 max-w-full grid-cols-1 gap-[var(--vds-space-4)] text-[length:var(--vds-pdf-reading-font-size)]${inline ? '' : ' p-[var(--vds-space-3)]'}`}
+      className={`grid min-w-0 max-w-full grid-cols-1 gap-[var(--space-4)] text-[length:var(--pdf-reading-font-size)]${inline ? '' : ' p-[var(--space-3)]'}`}
       onFocusCapture={() => {
         if (!initialFocus.current) return
         initialFocus.current = false
@@ -52,7 +52,7 @@ export function PdfCommentEditor({
       }}
     >
       {!inline && editing && (
-        <header className="relative flex items-center gap-[var(--vds-space-2)] pr-[var(--vds-control-height-sm)] font-[var(--vds-fw-semibold)]">
+        <header className="relative flex items-center gap-[var(--space-2)] pr-[var(--control-height-sm)] font-[var(--fw-medium)]">
           <span className="min-w-0 [overflow-wrap:anywhere]">
             {t(editing ? 'pdfAnnotation.editComment' : 'addComment')}
           </span>
@@ -89,8 +89,8 @@ export function PdfCommentEditor({
           }}
         />
       ))}
-      <div className="flex justify-end gap-[var(--vds-space-2)]">
-        <Button size="sm" variant="outline" disabled={saving} onClick={onCancel}>
+      <div className="flex justify-end gap-[var(--space-2)]">
+        <Button size="sm" variant="ghost" disabled={saving} onClick={onCancel}>
           {t('pdfAnnotation.cancel')}
         </Button>
         <Button

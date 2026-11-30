@@ -63,6 +63,7 @@ test(
         import { createLocalization } from './src/localization/engine';
         import { resources } from './src/localization/resources';
         import { Reading } from './src/renderer/src/components/business/Reading';
+        import { Summary } from './src/renderer/src/components/business/Summary';
         import { Generation } from './src/renderer/src/components/business/Generation';
         import { ToastProvider, Toaster } from './src/renderer/src/components/ui';
         const root = createRoot(document.getElementById('root'));
@@ -81,6 +82,11 @@ test(
         );
         window.renderGeneration = metadata => root.render(
           <I18nextProvider i18n={engine}><Generation metadata={metadata} /></I18nextProvider>
+        );
+        window.renderSummary = (value, showSources = true) => root.render(
+          <I18nextProvider i18n={engine}><Summary value={value} showSources={showSources} onSource={source => {
+            window.locatedSource = source;
+          }} /></I18nextProvider>
         );
         window.renderReading();
       `,
@@ -174,9 +180,9 @@ test(
           page.getByText('帮你梳理论文的核心思考与重要发现', { exact: true })
         ).toBeVisible()
         await expect(page.getByTestId('reading-empty').locator('img')).toBeVisible()
-        await expect(page.getByTestId('reading-empty')).toHaveClass(/--vds-space-10/)
-        await expect(page.getByTestId('reading-empty').locator('img')).toHaveClass(/--vds-icon-10/)
-        await expect(start).toHaveClass(/--vds-font-body-lv1/)
+        await expect(page.getByTestId('reading-empty')).toHaveClass(/--space-10/)
+        await expect(page.getByTestId('reading-empty').locator('img')).toHaveClass(/--icon-10/)
+        await expect(start).toHaveClass(/--font-body-lv1/)
       }
       if (saved) {
         await expect(page.getByTestId('reading-chat')).toHaveText('继续与书深讨论')
@@ -200,6 +206,189 @@ test(
       }
       return { page, start, submissions, cancelled, errors, result }
     }
+
+    await context.test(
+      'overview never displays citations while body citations retain their numbering',
+      async () => {
+        const { page, errors } = await fixture()
+        try {
+          const evidence = { page: 3, quote: 'Body evidence.', fragment_id: 'body' }
+          for (const showSources of [true, false]) {
+            for (const field of ['overview', 'text', 'contribution']) {
+              for (const suffix of ['[[S9]][[S13]].', '[[S13', '[[']) {
+                const overview = {
+                  text: 'Core finding' + suffix,
+                  evidence: [evidence],
+                  citations: [{ marker: 'S9', evidence: [evidence] }],
+                  source_warning: true,
+                }
+                await page.evaluate(
+                  ({ value, showSources }) =>
+                    Reflect.get(window, 'renderSummary')(value, showSources),
+                  {
+                    showSources,
+                    value: {
+                      ...SAVED.modules.summary,
+                      text: field === 'text' ? overview.text : '',
+                      overview: field === 'overview' ? overview : undefined,
+                      contribution:
+                        field === 'contribution' ? overview : { text: '', evidence: [] },
+                      sections: [
+                        {
+                          key: 's1',
+                          title: 'Body',
+                          items: [
+                            {
+                              text: 'Body finding[[S1]].',
+                              evidence: [evidence],
+                              citations: [{ marker: 'S1', evidence: [evidence] }],
+                            },
+                          ],
+                        },
+                      ],
+                    },
+                  }
+                )
+                await expect(
+                  page.getByText(suffix.endsWith('.') ? 'Core finding.' : 'Core finding', {
+                    exact: true,
+                  })
+                ).toBeVisible()
+                await expect(
+                  page.getByRole('button', { name: '查看引用：[1]', exact: true })
+                ).toHaveCount(showSources ? 1 : 0)
+                await expect(page.getByText(/\[\[S/)).toHaveCount(0)
+              }
+            }
+          }
+          assert.deepEqual(errors, [])
+        } finally {
+          await page.close()
+        }
+      }
+    )
+
+    await context.test(
+      'adaptive reading streams prose and mounts complete rich blocks with citations',
+      async () => {
+        const { page, errors } = await fixture()
+        try {
+          const stylesheet = join(DESKTOP, 'src/renderer/src/styles.css')
+          const compiled = await postcss([
+            tailwindcss({ base: join(DESKTOP, 'src/renderer') }),
+          ]).process(readFileSync(stylesheet, 'utf8'), { from: stylesheet })
+          await page.addStyleTag({ content: compiled.css })
+          const evidence = { page: 3, quote: 'The controlled comparison.', fragment_id: 'result' }
+          const lead = 'The mechanism is visible before its citation arrives.'
+          const table = '| Setup | Score |\n| --- | --- |\n| Matched | 12[[S1]] |'
+          const diagram = '```mermaid\nflowchart LR\nA[[Input]] --> B[Output]\n```'
+          const render = async (text: string, pending = true, cited = true, showSources = true) => {
+            await page.evaluate(
+              ({ value, showSources }) => Reflect.get(window, 'renderSummary')(value, showSources),
+              {
+                showSources,
+                value: {
+                  ...SAVED.modules.summary,
+                  overview: { text: 'Unchanged overview' },
+                  sections: [
+                    {
+                      key: 's1',
+                      title: 'A content-specific heading',
+                      items: [
+                        {
+                          text,
+                          pending,
+                          citations: cited ? [{ marker: 'S1', evidence: [evidence] }] : [],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              }
+            )
+          }
+          await render(lead, true, false)
+          await expect(page.getByText(lead, { exact: true })).toBeVisible()
+          await expect(page.getByText('Unchanged overview', { exact: true })).toBeVisible()
+          await expect(
+            page.getByRole('heading', { name: 'A content-specific heading' })
+          ).toBeVisible()
+          const section = page.getByTestId('reading-section-s1')
+          for (const pending of [true, false]) {
+            for (const show of [true, false]) {
+              await render('First:$$x=1$$[[S1]] Second:\n\n$$y=2$$[[S1]]', pending, true, show)
+              await expect(section.getByTestId('conversation-formula')).toHaveCount(2)
+              await expect(section.getByTestId('formula-references')).toHaveCount(show ? 2 : 0)
+              await expect(
+                section
+                  .getByTestId('conversation-formula')
+                  .getByRole('button', { name: '查看引用：[1]', exact: true })
+              ).toHaveCount(show ? 2 : 0)
+              await expect(section.getByText('Second:', { exact: true })).toBeVisible()
+              await expect(
+                section.getByRole('button', { name: '查看引用：[1]', exact: true })
+              ).toHaveCount(show ? 2 : 0)
+              if (show) {
+                await section
+                  .getByRole('button', { name: '查看引用：[1]', exact: true })
+                  .first()
+                  .click()
+                assert.deepEqual(
+                  await page.evaluate(() => Reflect.get(window, 'locatedSource')),
+                  evidence
+                )
+              }
+            }
+          }
+          await render('Before:$$x=1$$where $x$ is defined[[S1]].', false, true, true)
+          await expect(section.getByTestId('conversation-formula')).toHaveCount(1)
+          await expect(section.getByTestId('formula-references')).toHaveCount(0)
+          await expect(
+            section.getByRole('button', { name: '查看引用：[1]', exact: true })
+          ).toHaveCount(1)
+          await render('Before:\n\n$$\nx=1\n$$\n\n[[S1]]', false, true, true)
+          await expect(section.getByTestId('formula-references')).toHaveCount(1)
+          await expect(section.getByTestId('formula-references').getByRole('button')).toHaveCount(1)
+          await render(table + '\n\n[[S1]]', false, true, true)
+          await expect(section.locator('td').getByRole('button')).toHaveCount(1)
+          await expect(
+            section.getByRole('button', { name: '查看引用：[1]', exact: true })
+          ).toHaveCount(1)
+          for (const tail of ['| Setup', table, table + '\n']) {
+            await render(lead + '\n\n' + tail)
+            await expect(section.locator('table')).toHaveCount(0)
+            await expect(page.getByText(lead, { exact: true })).toBeVisible()
+          }
+          await render(lead + '\n\n' + table + '\n\n')
+          await expect(section.locator('table')).toHaveCount(1)
+          const marker = section.locator('td').getByRole('button')
+          await expect(marker).toHaveText('[1]')
+          await marker.hover()
+          await expect(page.getByText(evidence.quote, { exact: true })).toBeVisible()
+          await marker.click()
+          assert.deepEqual(
+            await page.evaluate(() => Reflect.get(window, 'locatedSource')),
+            evidence
+          )
+          const prefix = lead + '\n\n' + table + '\n\n'
+          await render(prefix + diagram.slice(0, -3))
+          await expect(section.getByTestId('conversation-diagram')).toHaveCount(0)
+          await expect(section.locator('table')).toHaveCount(1)
+          await render(prefix + diagram)
+          const figure = section.getByTestId('conversation-diagram').locator('img')
+          await expect(figure).toHaveAttribute('src', /^data:image\/svg\+xml/)
+          const image = await figure.getAttribute('src')
+          await render(prefix + diagram + '\n\nProcess explanation[[S1]].')
+          await expect(section.getByText('Process explanation', { exact: false })).toBeVisible()
+          await expect(figure).toHaveAttribute('src', image!)
+          await render(prefix + diagram.slice(0, -3), false)
+          await expect(section.getByTestId('conversation-diagram')).toHaveCount(0)
+          assert.deepEqual(errors, [])
+        } finally {
+          await page.close()
+        }
+      }
+    )
 
     await context.test(
       'failed reading hides fallback assets and collapses partial prose',

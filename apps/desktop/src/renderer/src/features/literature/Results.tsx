@@ -29,7 +29,7 @@ export function LiteratureResultTab({
   const review = state.tabs.find((tab) => tab.id === tabId)?.literatureReview
   if (review)
     return (
-      <div className="h-full min-w-0 overflow-auto p-[var(--vds-layout-page-padding)]">
+      <div className="h-full min-w-0 overflow-auto p-[var(--layout-page-padding)]">
         <LiteratureCard type="literature-review" content={review} cardId={tabId} detail />
       </div>
     )

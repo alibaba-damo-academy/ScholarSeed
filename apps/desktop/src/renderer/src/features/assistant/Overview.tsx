@@ -1,3 +1,4 @@
+import { MemoryUpdates } from '../memory/Updates'
 import React from 'react'
 import { ListTodo } from 'lucide-react'
 import { createPortal } from 'react-dom'
@@ -6,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import {
   OverviewActionsContext,
   SessionArtifacts,
+  OVERVIEW_CARD_CLASS,
 } from '../../components/business/SessionArtifacts'
 import {
   DropdownMenuSub,
@@ -48,11 +50,36 @@ export function TaskOverviewLayout({
   )
 }
 
-export function TaskOverviewBody({ children }: { children: React.ReactNode }): React.JSX.Element {
+export function TaskOverviewBody({
+  children,
+  scrollbarRef,
+}: {
+  children: React.ReactNode
+  scrollbarRef?: React.Ref<HTMLDivElement>
+}): React.JSX.Element {
   const host = React.useContext(OverviewLayoutContext)
   const reserved = host?.reserveSpace ?? false
+  const body = React.useRef<HTMLDivElement>(null)
+  const [overlay, setOverlay] = React.useState(false)
+  React.useLayoutEffect(() => {
+    const element = body.current
+    if (!reserved || !element) return
+    const update = (): void => {
+      const minimum = Number.parseFloat(
+        getComputedStyle(element).getPropertyValue('--task-overview-dock-min-width')
+      )
+      setOverlay(element.getBoundingClientRect().width < minimum)
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [reserved])
   return (
-    <div className={reserved ? 'flex min-h-0 min-w-0 flex-1' : 'contents'}>
+    <div
+      ref={body}
+      className={`relative flex min-h-0 min-w-0 flex-1${reserved ? '' : ' flex-col'}`}
+    >
       <div
         className={reserved ? 'flex min-h-0 min-w-0 flex-1 flex-col' : 'contents'}
         data-testid="task-overview-conversation"
@@ -63,29 +90,70 @@ export function TaskOverviewBody({ children }: { children: React.ReactNode }): R
         <div
           ref={host.setTarget}
           hidden={!host.open}
-          className="h-full min-h-0 w-[calc(var(--vds-task-overview-width)+var(--vds-space-8))] shrink-0 px-[var(--vds-space-4)] pb-[var(--vds-space-3)] pt-[var(--vds-space-4)]"
+          className={`h-full min-h-0 w-[calc(var(--task-overview-width)+var(--space-8))] max-w-full shrink-0 px-[var(--space-4)] pb-[var(--space-3)] pt-[var(--space-2)]${overlay ? ' pointer-events-none absolute inset-y-0 right-0 z-[var(--z-surface-panel)]' : ''}`}
           data-testid="task-overview-dock"
+          data-layout={overlay ? 'overlay' : 'docked'}
         />
       )}
+      <div ref={scrollbarRef} className="pointer-events-none absolute inset-0" />
     </div>
   )
 }
 
-export function TaskOverview({ menuItem = false }: { menuItem?: boolean }): React.JSX.Element {
-  const { state } = useApp()
-  return <Overview key={activeThread(state).id} menuItem={menuItem} />
+export function TaskOverview({
+  menuItem = false,
+  children,
+  icon = <ListTodo />,
+  openForSessionId,
+  openForSessionIds,
+}: {
+  menuItem?: boolean
+  children?: React.ReactNode
+  icon?: React.ReactNode
+  openForSessionId?: string | null
+  openForSessionIds?: readonly string[]
+}): React.JSX.Element {
+  return (
+    <Overview
+      menuItem={menuItem}
+      icon={icon}
+      openForSessionId={openForSessionId}
+      openForSessionIds={openForSessionIds}
+    >
+      {children}
+    </Overview>
+  )
 }
 
-function Overview({ menuItem }: { menuItem: boolean }): React.JSX.Element {
+function Overview({
+  menuItem,
+  children,
+  icon,
+  openForSessionId,
+  openForSessionIds,
+}: {
+  menuItem: boolean
+  children?: React.ReactNode
+  icon: React.ReactNode
+  openForSessionId?: string | null
+  openForSessionIds?: readonly string[]
+}): React.JSX.Element {
   const { state, act } = useApp()
   const thread = activeThread(state)
   const [directory, setDirectory] = React.useState<SessionArtifact | null>(null)
+  React.useEffect(() => setDirectory(null), [thread.sessionId])
   return (
     <>
       <OverviewPanel
+        sessionId={thread.sessionId}
+        openForSessionId={openForSessionId}
+        openForSessionIds={openForSessionIds}
         menuItem={menuItem}
+        icon={icon}
         onOpenDirectory={thread.sessionId ? setDirectory : undefined}
-      />
+      >
+        {children}
+      </OverviewPanel>
       {directory && thread.sessionId && (
         <ArtifactDirectory
           artifact={directory}
@@ -101,12 +169,29 @@ function Overview({ menuItem }: { menuItem: boolean }): React.JSX.Element {
 function OverviewPanel({
   menuItem,
   onOpenDirectory,
+  children,
+  icon,
+  sessionId,
+  openForSessionId,
+  openForSessionIds,
 }: {
   menuItem: boolean
   onOpenDirectory?: (artifact: SessionArtifact) => void
+  children?: React.ReactNode
+  icon: React.ReactNode
+  sessionId?: string | null
+  openForSessionId?: string | null
+  openForSessionIds?: readonly string[]
 }): React.JSX.Element {
+  const { act, set } = useApp()
   const { t } = useTranslation('components')
   const [open, setOpen] = React.useState(false)
+  const requested = Boolean(
+    sessionId && (sessionId === openForSessionId || openForSessionIds?.includes(sessionId))
+  )
+  React.useEffect(() => {
+    setOpen(requested)
+  }, [sessionId, requested])
   const host = React.useContext(OverviewLayoutContext)
   const reserved = Boolean(host?.reserveSpace && host.target && !menuItem)
   const setHostOpen = host?.setOpen
@@ -183,7 +268,7 @@ function OverviewPanel({
     if (!actionsOpen.current) setOpen(next)
   }
   const contentClassName =
-    'group/task-overview max-h-[var(--vds-task-overview-max-height)] w-[var(--vds-task-overview-width)] max-w-[var(--vds-popover-available-width)] gap-0 overflow-hidden border border-[var(--vds-border-default)] bg-[var(--vds-surface-raised)] !p-0 text-[var(--vds-text-primary)] shadow-[var(--vds-shadow-3-center)]'
+    'group/task-overview max-h-[var(--task-overview-max-height)] w-[var(--task-overview-width)] max-w-[var(--popover-available-width)] gap-0 overflow-hidden !border-0 !bg-transparent !p-0 !shadow-none text-[var(--text-primary)]'
   const content = (
     <OverviewActionsContext.Provider
       value={(next) => {
@@ -192,25 +277,37 @@ function OverviewPanel({
     >
       <ScrollArea
         shadow="auto"
-        className={reserved ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'max-h-[inherit]'}
-        viewportClassName={`${reserved ? 'min-h-0 max-h-none flex-1 ' : ''}![scrollbar-color:transparent_transparent] group-hover/task-overview:![scrollbar-color:var(--vds-scrollbar-thumb)_transparent] [&::-webkit-scrollbar-thumb]:!bg-transparent group-hover/task-overview:[&::-webkit-scrollbar-thumb]:!bg-[var(--vds-scrollbar-thumb)]`}
-        viewportProps={{ 'data-testid': 'task-overview-scroll' }}
+        overlay
+        overlayScrollOnly
+        verticalControls={{
+          previous: t('overview.scrollUp'),
+          next: t('overview.scrollDown'),
+          variant: 'disclosure',
+        }}
+        className={`[--scroll-area-vertical-control-inset:var(--space-2)] ${reserved ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'max-h-[inherit]'}`}
+        viewportClassName={reserved ? 'min-h-0 max-h-none flex-1' : undefined}
+        viewportProps={{
+          className: '[--scroll-area-track-inset:var(--space-2)]',
+          'data-testid': 'task-overview-scroll',
+          'aria-label': t('overview.title'),
+        }}
       >
-        <div ref={bindBoundary} className="px-[var(--vds-space-2)] py-[var(--vds-space-3)]">
-          <SessionArtifacts
-            boundaryRef={boundaryRef}
-            onOpenDirectory={onOpenDirectory}
-            onOpened={menuItem ? () => setOpen(false) : undefined}
-            renderActions={(file) => <OverviewFileActions file={file} boundaryRef={boundaryRef} />}
-            renderLiteratureActions={(document) => (
-              <OverviewLiteratureActions document={document} />
-            )}
-          />
-          <div
-            aria-hidden
-            className="mx-[var(--vds-space-2)] my-[var(--vds-space-2)] border-t border-[var(--vds-divider-default)]"
-          />
-          <section className="!gap-0" data-testid="task-overview-references">
+        <div ref={bindBoundary} className="grid gap-[var(--space-1)] py-[var(--space-2)]">
+          {children}
+          <div className={OVERVIEW_CARD_CLASS}>
+            <SessionArtifacts
+              boundaryRef={boundaryRef}
+              onOpenDirectory={onOpenDirectory}
+              onOpened={menuItem ? () => setOpen(false) : undefined}
+              renderActions={(file) => (
+                <OverviewFileActions file={file} boundaryRef={boundaryRef} />
+              )}
+              renderLiteratureActions={(document) => (
+                <OverviewLiteratureActions document={document} />
+              )}
+            />
+          </div>
+          <section className={OVERVIEW_CARD_CLASS} data-testid="task-overview-references">
             <OverviewReferences
               boundaryRef={boundaryRef}
               onOpened={() => {
@@ -218,6 +315,27 @@ function OverviewPanel({
               }}
             />
           </section>
+          <MemoryUpdates
+            sessionId={sessionId}
+            onOpenFile={(file) => {
+              set((current) => ({
+                workbenchLayout: {
+                  ...current.workbenchLayout,
+                  open: true,
+                  full: false,
+                  taskTab: false,
+                  conversationFull: false,
+                  swapped: false,
+                },
+              }))
+              act.openFilePreview({
+                path: file.path,
+                title: file.name,
+                source: { kind: 'memory', path: file.path },
+              })
+              if (menuItem) setOpen(false)
+            }}
+          />
         </div>
       </ScrollArea>
     </OverviewActionsContext.Provider>
@@ -232,7 +350,7 @@ function OverviewPanel({
             size="md"
             label={t('overview.title')}
             title={undefined}
-            icon={<ListTodo />}
+            icon={icon}
             aria-pressed={open}
             aria-expanded={open}
             aria-controls={panelId}
@@ -247,7 +365,7 @@ function OverviewPanel({
               aria-label={t('overview.panel')}
               data-testid="task-overview"
               data-presentation="reserved"
-              className={`flex !max-h-full flex-col rounded-[var(--vds-radius-6)] ${contentClassName}`}
+              className={`pointer-events-auto flex !max-h-full flex-col rounded-[var(--radius-6)] ${contentClassName}`}
             >
               {content}
             </section>,
@@ -259,7 +377,7 @@ function OverviewPanel({
     return (
       <DropdownMenuSub open={open} onOpenChange={changeOpen}>
         <DropdownMenuSubTrigger data-testid="task-overview-toggle">
-          <ListTodo />
+          {icon}
           {t('overview.title')}
         </DropdownMenuSubTrigger>
         <DropdownMenuSubContent
@@ -286,7 +404,7 @@ function OverviewPanel({
             size="md"
             title={undefined}
             label={t('overview.title')}
-            icon={<ListTodo />}
+            icon={icon}
             aria-pressed={open}
             data-testid="task-overview-toggle"
           />
@@ -302,15 +420,15 @@ function OverviewPanel({
         // Measured toolbar geometry keeps the expanded panel below its trigger.
         style={
           {
-            '--vds-task-overview-right-offset': `${rightOffset}px`,
+            '--task-overview-right-offset': `${rightOffset}px`,
             ...(anchorBottom === undefined
               ? {}
               : {
-                  '--vds-task-overview-max-height': `calc(100dvh - ${anchorBottom}px - var(--vds-space-6) - var(--vds-space-2))`,
+                  '--task-overview-max-height': `calc(100dvh - ${anchorBottom}px - var(--space-6) - var(--space-2))`,
                 }),
           } as React.CSSProperties
         }
-        className={`!z-[var(--vds-z-inline-flyout)] !right-[calc(var(--vds-task-overview-right-offset)+var(--vds-space-4))] mt-[var(--vds-space-4)] ${contentClassName}`}
+        className={`!z-[var(--z-inline-flyout)] !right-[calc(var(--task-overview-right-offset)+var(--space-4))] mt-[var(--space-4)] ${contentClassName}`}
       >
         {content}
       </PopoverContent>

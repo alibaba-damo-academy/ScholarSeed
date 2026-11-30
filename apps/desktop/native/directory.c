@@ -20,6 +20,7 @@
 #define PATH_UNITS 32760
 #else
 #include <errno.h>
+#include <copyfile.h>
 #include <dirent.h>
 #include <fcntl.h>
 #include <membership.h>
@@ -32,6 +33,7 @@
 #include <uuid/uuid.h>
 #include <unistd.h>
 #include "darwin-permissions.h"
+#include "shipit/persistent.h"
 #define PATH_UNITS 4096
 #endif
 
@@ -55,6 +57,7 @@ struct directory {
 static void failure(struct directory_error *error, const char *code, uint32_t system) {
   error->code = code;
   error->system = system;
+  error->identity_system = 0;
   error->native_status = 0;
   error->permission_reason = NULL;
   error->permission_mask = 0;
@@ -63,31 +66,43 @@ static void failure(struct directory_error *error, const char *code, uint32_t sy
 }
 
 #ifndef _WIN32
+_Static_assert(DIRECTORY_IDENTITY_BYTES >= SSPersistentIdentityBytes,
+               "Directory identity buffer must fit a Darwin persistent identity");
+
+// A lease may report a missing field as unsupported only when the volume
+// confirms it cannot supply every absent attribute. Malformed data stays fatal.
+static int check_volume_identity_attributes(file_handle descriptor, attrgroup_t missing, bool *unsupported) {
+  struct attrlist request = {.bitmapcount = ATTR_BIT_MAP_COUNT, .volattr = ATTR_VOL_INFO | ATTR_VOL_ATTRIBUTES};
+  struct { uint32_t length; vol_attributes_attr_t fields; } volume = {0};
+  // A failed capability query, including ENOTSUP, cannot establish that the
+  // volume lacks the missing object fields. Only a complete report can.
+  if (fgetattrlist(descriptor, &request, &volume, sizeof(volume), 0))
+    return SSPersistentVolumeError(errno);
+  if (volume.length != sizeof(volume)) {
+    // An omitted report has no syscall error. A partial report is malformed.
+    return volume.length == sizeof(volume.length) ? ENODATA : EIO;
+  }
+  // Native support is a subset of valid support. Even an inconsistent report
+  // advertising a missing field in only one set cannot authorize a fallback.
+  *unsupported = !((volume.fields.validattr.commonattr | volume.fields.nativeattr.commonattr) & missing);
+  return 0;
+}
+
 static bool persistent_file_identity(file_handle volume_handle, const struct stat *info,
                                      char identity[DIRECTORY_IDENTITY_BYTES],
                                      struct directory_error *error) {
-  struct attrlist attributes = { .bitmapcount = ATTR_BIT_MAP_COUNT,
-    .volattr = ATTR_VOL_INFO | ATTR_VOL_UUID };
-  struct { uint32_t length; uuid_t uuid; } volume = {0};
-  if (fgetattrlist(volume_handle, &attributes, &volume, sizeof(volume), 0)) {
-    failure(error, "ERR_LEASE_NATIVE", (uint32_t)errno);
-    return false;
+  attrgroup_t missing = 0;
+  int code = SSReadPersistentIdentity(volume_handle, info, identity, DIRECTORY_IDENTITY_BYTES, NULL, &missing);
+  if (!code) return true;
+  bool unsupported = code == ENOTSUP;
+  int probe_error = missing ? check_volume_identity_attributes(volume_handle, missing, &unsupported) : 0;
+  if (probe_error) {
+    failure(error, "ERR_LEASE_NATIVE", (uint32_t)probe_error);
+    error->identity_system = (uint32_t)code;
+  } else {
+    failure(error, unsupported ? "ERR_LEASE_UNSUPPORTED" : "ERR_LEASE_NATIVE", unsupported ? 0 : (uint32_t)code);
   }
-  if (volume.length != sizeof(volume) || uuid_is_null(volume.uuid) ||
-      !info->st_ino || info->st_birthtimespec.tv_sec <= 0 ||
-      info->st_birthtimespec.tv_nsec < 0 || info->st_birthtimespec.tv_nsec >= 1000000000) {
-    failure(error, "ERR_LEASE_UNSUPPORTED", 0);
-    return false;
-  }
-  char uuid[33];
-  for (size_t i = 0; i < sizeof(volume.uuid); i++)
-    snprintf(uuid + i * 2, 3, "%02x", volume.uuid[i]);
-  /* st_dev is a mount/session identity. Do not persist it across boots.
-     Birth time also fences reuse of an inode on the same persistent volume. */
-  snprintf(identity, DIRECTORY_IDENTITY_BYTES, "darwin:%s:%016" PRIx64 ":%016" PRIx64 ":%08" PRIx32,
-           uuid, (uint64_t)info->st_ino, (uint64_t)info->st_birthtimespec.tv_sec,
-           (uint32_t)info->st_birthtimespec.tv_nsec);
-  return true;
+  return false;
 }
 
 bool directory_persistent_identity(struct directory *directory,
@@ -158,14 +173,19 @@ const char *directory_ancestor(struct directory *directory, size_t index) {
   return index < directory->count ? directory->identities[index] : NULL;
 }
 
-static bool leaf_name(const char *name) {
+static bool valid_leaf_name(const char *name, bool mixed_case) {
   size_t length = strlen(name);
   if (!length || length > LEAF_BYTES || name[0] == '.' || name[length - 1] == '.') return false;
   for (size_t i = 0; i < length; i++) {
-    if (!((name[i] >= 'a' && name[i] <= 'z') || (name[i] >= '0' && name[i] <= '9') ||
+    if (!((name[i] >= 'a' && name[i] <= 'z') || (mixed_case && name[i] >= 'A' && name[i] <= 'Z') ||
+          (name[i] >= '0' && name[i] <= '9') ||
           name[i] == '-' || name[i] == '_' || name[i] == '.')) return false;
   }
   return true;
+}
+
+static bool leaf_name(const char *name) {
+  return valid_leaf_name(name, false);
 }
 
 static bool child_name(const char *name) {
@@ -448,14 +468,7 @@ static HANDLE cache_file(HANDLE parent, const char *name, DWORD access, DWORD sh
   return file;
 }
 
-bool directory_publish_cache(struct directory *directory, const char *staged, const char *name,
-                             struct directory_error *error) {
-  if (directory->role != DIRECTORY_PRIVATE || !leaf_name(staged) || !leaf_name(name)) {
-    failure(error, "ERR_LEASE_ARGUMENT", 0); return false;
-  }
-  HANDLE parent = directory->handles[directory->count - 1];
-  HANDLE file = cache_file(parent, staged, DELETE, 0, error);
-  if (file == INVALID_FILE) return false;
+static bool publish_file(HANDLE file, HANDLE parent, const char *name, struct directory_error *error) {
   bool valid = false;
   if (check_object(file, false, error)) {
     typedef NTSTATUS (NTAPI *set_information)(HANDLE, PIO_STATUS_BLOCK, PVOID, ULONG,
@@ -484,6 +497,18 @@ bool directory_publish_cache(struct directory *directory, const char *staged, co
     }
     free(rename);
   }
+  return valid;
+}
+
+bool directory_publish_cache(struct directory *directory, const char *staged, const char *name,
+                             struct directory_error *error) {
+  if (directory->role != DIRECTORY_PRIVATE || !leaf_name(staged) || !leaf_name(name)) {
+    failure(error, "ERR_LEASE_ARGUMENT", 0); return false;
+  }
+  HANDLE parent = directory->handles[directory->count - 1];
+  HANDLE file = cache_file(parent, staged, DELETE, 0, error);
+  if (file == INVALID_FILE) return false;
+  bool valid = publish_file(file, parent, name, error);
   uint32_t closed = close_handle(file);
   if (closed) { failure(error, "ERR_LEASE_RELEASE", closed); return false; }
   return valid;
@@ -764,11 +789,16 @@ failed:
   return NULL;
 }
 
-enum record_access { RECORD_READ, RECORD_LOCK, RECORD_LOCK_EXISTING, RECORD_CREATE };
+enum record_access { RECORD_READ, RECORD_LOCK, RECORD_LOCK_EXISTING, RECORD_CREATE, RECORD_STAGE };
 
 static file_handle open_relative_file(struct directory *directory, const char *name,
                                      enum record_access access, struct directory_error *error) {
-  if (!leaf_name(name)) { failure(error, "ERR_LEASE_ARGUMENT", 0); return INVALID_FILE; }
+  bool staging = access == RECORD_STAGE;
+  bool create = access == RECORD_CREATE || staging;
+  if ((staging && name[0] != '.') ||
+      !valid_leaf_name(staging ? name + 1 : name, access == RECORD_READ && directory->role == DIRECTORY_PROJECT)) {
+    failure(error, "ERR_LEASE_ARGUMENT", 0); return INVALID_FILE;
+  }
   size_t length = strlen(name);
   wchar_t wide[LEAF_BYTES + 1] = {0};
   for (size_t i = 0; i < length; i++) wide[i] = (wchar_t)name[i];
@@ -784,17 +814,17 @@ static file_handle open_relative_file(struct directory *directory, const char *n
   // Preserve synchronous IO and never truncate existing coordination files.
   NTSTATUS result = NtCreateFile(&file, (FILE_READ_DATA | FILE_READ_ATTRIBUTES | SYNCHRONIZE) |
                                 (directory->role == DIRECTORY_INSTALLATION || (directory->role == DIRECTORY_PROJECT && access != RECORD_READ) ? READ_CONTROL : 0) |
-                                (access != RECORD_READ ? GENERIC_WRITE : 0),
+                                (access != RECORD_READ ? GENERIC_WRITE : 0) | (staging ? DELETE : 0),
                                 &attributes, &status, NULL, FILE_ATTRIBUTE_NORMAL,
-                                FILE_SHARE_READ | ((access == RECORD_LOCK || access == RECORD_LOCK_EXISTING) ? FILE_SHARE_WRITE : 0),
-                                access == RECORD_CREATE ? FILE_CREATE : access == RECORD_LOCK ? FILE_OPEN_IF : FILE_OPEN,
+                                staging ? 0 : FILE_SHARE_READ | ((access == RECORD_LOCK || access == RECORD_LOCK_EXISTING) ? FILE_SHARE_WRITE : 0),
+                                create ? FILE_CREATE : access == RECORD_LOCK ? FILE_OPEN_IF : FILE_OPEN,
                                 FILE_NON_DIRECTORY_FILE | FILE_OPEN_REPARSE_POINT | FILE_SYNCHRONOUS_IO_NONALERT |
-                                (access == RECORD_CREATE ? FILE_WRITE_THROUGH : 0),
+                                (create ? FILE_WRITE_THROUGH : 0),
                                 NULL, 0);
   if (result < 0) {
     DWORD status = RtlNtStatusToDosError(result);
     const char *code = access == RECORD_READ && status == ERROR_FILE_NOT_FOUND ? "ERR_LEASE_MISSING" :
-      access == RECORD_CREATE && (status == ERROR_FILE_EXISTS || status == ERROR_ALREADY_EXISTS) ?
+      create && (status == ERROR_FILE_EXISTS || status == ERROR_ALREADY_EXISTS) ?
       "ERR_LEASE_EXISTS" : "ERR_LEASE_NATIVE";
     failure(error, code, status);
     return INVALID_FILE;
@@ -1202,8 +1232,8 @@ static bool identity_acl(const struct identity_attributes *attrs, struct directo
   return false;
 }
 
-bool directory_persistent_file_identity_at(struct directory *directory, const char *name,
-                                           const char *expected, char identity[IDENTITY_BYTES],
+bool directory_named_file_identity(struct directory *directory, const char *name,
+                                           const char *expected, bool persistent, char identity[IDENTITY_BYTES],
                                            struct directory_error *error) {
   if (!leaf_name(name)) { failure(error, "ERR_LEASE_ARGUMENT", 0); return false; }
   int parent = directory->handles[directory->count - 1];
@@ -1255,6 +1285,11 @@ bool directory_persistent_file_identity_at(struct directory *directory, const ch
   if (faccessat(parent, name, R_OK | W_OK, AT_SYMLINK_NOFOLLOW | AT_EACCESS)) {
     failure(error, "ERR_LEASE_NATIVE", (uint32_t)errno);
     return false;
+  }
+  if (!persistent) {
+    snprintf(identity, IDENTITY_BYTES, "posix:%016" PRIx64 ":%016" PRIx64,
+             (uint64_t)attrs.device, attrs.inode);
+    return true;
   }
   struct stat observed = { .st_ino = attrs.inode, .st_birthtimespec = attrs.birth };
   return persistent_file_identity(parent, &observed, identity, error);
@@ -1363,7 +1398,7 @@ bool directory_read(struct directory *directory, const char *name, unsigned char
                     size_t limit, size_t *length, bool *missing, struct directory_error *error) {
   *length = 0;
   *missing = false;
-  if (!leaf_name(name) || !limit || limit > DIRECTORY_READ_LIMIT) {
+  if (!valid_leaf_name(name, directory->role == DIRECTORY_PROJECT) || !limit || limit > DIRECTORY_READ_LIMIT) {
     failure(error, "ERR_LEASE_ARGUMENT", 0); return false;
   }
   int file = openat(directory->handles[directory->count - 1], name,
@@ -1409,8 +1444,162 @@ done:
 #endif
 
 
+#define COPY_BUFFER_BYTES (64 * 1024)
+#define COPY_STAGE_ATTEMPTS 8
+
+bool directory_copy(struct directory *source, struct directory *destination, const char *name,
+                    uint64_t limit, struct directory_error *error) {
+  if (!leaf_name(name) || !limit || limit > DIRECTORY_COPY_LIMIT || source->role != DIRECTORY_PRIVATE ||
+      destination->role != DIRECTORY_PRIVATE || !strcmp(directory_identity(source), directory_identity(destination))) {
+    failure(error, "ERR_LEASE_ARGUMENT", 0); return false;
+  }
+  file_handle input = INVALID_FILE, output = INVALID_FILE;
+  unsigned char *buffer = malloc(COPY_BUFFER_BYTES);
+  if (!buffer) { failure(error, "ERR_LEASE_ALLOCATION", 0); return false; }
+  uint64_t total = 0;
+  bool valid = false;
+#ifdef _WIN32
+  static LONG stage_sequence;
+  char staged[64];
+  input = open_relative_file(source, name, RECORD_READ, error);
+  if (input == INVALID_FILE) goto done;
+  FILE_BASIC_INFO before, after;
+  FILE_STANDARD_INFO size_before, size_after;
+  if (!GetFileInformationByHandleEx(input, FileBasicInfo, &before, sizeof(before)) ||
+      !GetFileInformationByHandleEx(input, FileStandardInfo, &size_before, sizeof(size_before))) {
+    failure(error, "ERR_LEASE_NATIVE", GetLastError()); goto done;
+  }
+  if (size_before.EndOfFile.QuadPart < 0 || (uint64_t)size_before.EndOfFile.QuadPart > limit) {
+    failure(error, "ERR_LEASE_SIZE", 0); goto done;
+  }
+  for (size_t attempt = 0; attempt < COPY_STAGE_ATTEMPTS; attempt++) {
+    snprintf(staged, sizeof(staged), ".scholarseed-copy-%lx-%lx", (unsigned long)GetCurrentProcessId(),
+             (unsigned long)InterlockedIncrement(&stage_sequence));
+    output = open_relative_file(destination, staged, RECORD_STAGE, error);
+    if (output != INVALID_FILE) break;
+    if (strcmp(error->code, "ERR_LEASE_EXISTS")) goto done;
+  }
+  if (output == INVALID_FILE) { failure(error, "ERR_LEASE_BUSY", ERROR_FILE_EXISTS); goto done; }
+  for (;;) {
+    DWORD count = 0;
+    if (!ReadFile(input, buffer, COPY_BUFFER_BYTES, &count, NULL)) {
+      failure(error, "ERR_LEASE_NATIVE", GetLastError()); goto done;
+    }
+    if (!count) break;
+    if (count > limit - total) { failure(error, "ERR_LEASE_SIZE", 0); goto done; }
+    total += count;
+    DWORD offset = 0;
+    while (offset < count) {
+      DWORD written = 0;
+      if (!WriteFile(output, buffer + offset, count - offset, &written, NULL)) {
+        failure(error, "ERR_LEASE_NATIVE", GetLastError()); goto done;
+      }
+      if (!written) { failure(error, "ERR_LEASE_NATIVE", ERROR_WRITE_FAULT); goto done; }
+      offset += written;
+    }
+  }
+  if (!GetFileInformationByHandleEx(input, FileBasicInfo, &after, sizeof(after)) ||
+      !GetFileInformationByHandleEx(input, FileStandardInfo, &size_after, sizeof(size_after))) {
+    failure(error, "ERR_LEASE_NATIVE", GetLastError()); goto done;
+  }
+  if (size_before.EndOfFile.QuadPart != size_after.EndOfFile.QuadPart ||
+      (uint64_t)size_after.EndOfFile.QuadPart != total || size_after.DeletePending ||
+      before.LastWriteTime.QuadPart != after.LastWriteTime.QuadPart ||
+      before.ChangeTime.QuadPart != after.ChangeTime.QuadPart ||
+      before.CreationTime.QuadPart != after.CreationTime.QuadPart ||
+      before.FileAttributes != after.FileAttributes) {
+    failure(error, "ERR_LEASE_CHANGED", 0); goto done;
+  }
+  if (!check_object(input, false, error) || !check_object(output, false, error) ||
+      !record_permissions(destination, output, error)) goto done;
+  if (!FlushFileBuffers(output)) { failure(error, "ERR_LEASE_NATIVE", GetLastError()); goto done; }
+  if (!publish_file(output, destination->handles[destination->count - 1], name, error)) goto done;
+#else
+  input = openat(source->handles[source->count - 1], name, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+  if (input < 0) { failure(error, "ERR_LEASE_NATIVE", (uint32_t)errno); goto done; }
+  struct stat before, after, target;
+  if (fstat(input, &before)) { failure(error, "ERR_LEASE_NATIVE", (uint32_t)errno); goto done; }
+  if (!S_ISREG(before.st_mode) || before.st_nlink != 1) { failure(error, "ERR_LEASE_FILE", 0); goto done; }
+  if (!role_permissions(input, false, source->role, error)) goto done;
+  if (before.st_size < 0 || (uint64_t)before.st_size > limit) { failure(error, "ERR_LEASE_SIZE", 0); goto done; }
+  int parent = destination->handles[destination->count - 1];
+  struct stat located;
+  if (!fstatat(parent, name, &located, AT_SYMLINK_NOFOLLOW)) { failure(error, "ERR_LEASE_EXISTS", EEXIST); goto done; }
+  if (errno != ENOENT) { failure(error, "ERR_LEASE_NATIVE", (uint32_t)errno); goto done; }
+  uuid_t identity;
+  char suffix[37], staged[64];
+  for (size_t attempt = 0; attempt < COPY_STAGE_ATTEMPTS; attempt++) {
+    uuid_generate_random(identity);
+    uuid_unparse_lower(identity, suffix);
+    snprintf(staged, sizeof(staged), ".scholarseed-copy-%s", suffix);
+    output = openat(parent, staged, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600);
+    if (output >= 0) break;
+    if (errno != EEXIST) { failure(error, "ERR_LEASE_NATIVE", (uint32_t)errno); goto done; }
+  }
+  if (output < 0) { failure(error, "ERR_LEASE_BUSY", EEXIST); goto done; }
+  for (;;) {
+    ssize_t count = read(input, buffer, COPY_BUFFER_BYTES);
+    if (count < 0) {
+      if (errno == EINTR) continue;
+      failure(error, "ERR_LEASE_NATIVE", (uint32_t)errno); goto done;
+    }
+    if (!count) break;
+    if ((uint64_t)count > limit - total) { failure(error, "ERR_LEASE_SIZE", 0); goto done; }
+    total += (uint64_t)count;
+    size_t offset = 0;
+    while (offset < (size_t)count) {
+      ssize_t written = write(output, buffer + offset, (size_t)count - offset);
+      if (written < 0 && errno == EINTR) continue;
+      if (written <= 0) { failure(error, "ERR_LEASE_NATIVE", written < 0 ? (uint32_t)errno : EIO); goto done; }
+      offset += (size_t)written;
+    }
+  }
+  if (fstat(input, &after) || fstat(output, &target)) { failure(error, "ERR_LEASE_NATIVE", (uint32_t)errno); goto done; }
+  if (before.st_dev != after.st_dev || before.st_ino != after.st_ino || before.st_size != after.st_size ||
+      (uint64_t)after.st_size != total || before.st_mode != after.st_mode || before.st_uid != after.st_uid ||
+      before.st_gid != after.st_gid || after.st_nlink != 1 ||
+      before.st_mtimespec.tv_sec != after.st_mtimespec.tv_sec || before.st_mtimespec.tv_nsec != after.st_mtimespec.tv_nsec ||
+      before.st_ctimespec.tv_sec != after.st_ctimespec.tv_sec || before.st_ctimespec.tv_nsec != after.st_ctimespec.tv_nsec ||
+      !S_ISREG(target.st_mode) || target.st_nlink != 1 || (uint64_t)target.st_size != total) {
+    failure(error, "ERR_LEASE_CHANGED", 0); goto done;
+  }
+  if (!role_permissions(input, false, source->role, error) || !permissions(output, false, error)) goto done;
+  if (fsync(output)) { failure(error, "ERR_LEASE_NATIVE", (uint32_t)errno); goto done; }
+  if (fstatat(parent, staged, &located, AT_SYMLINK_NOFOLLOW) || located.st_dev != target.st_dev ||
+      located.st_ino != target.st_ino) { failure(error, "ERR_LEASE_CHANGED", 0); goto done; }
+  if (renameatx_np(parent, staged, parent, name, RENAME_EXCL)) {
+    failure(error, errno == EEXIST ? "ERR_LEASE_EXISTS" : "ERR_LEASE_NATIVE", (uint32_t)errno); goto done;
+  }
+  if (fsync(parent) || fstatat(parent, name, &located, AT_SYMLINK_NOFOLLOW)) {
+    failure(error, "ERR_LEASE_SYNC", (uint32_t)errno); goto done;
+  }
+  if (located.st_dev != target.st_dev || located.st_ino != target.st_ino) {
+    failure(error, "ERR_LEASE_SYNC", 0); goto done;
+  }
+#endif
+  valid = true;
+done:
+  free(buffer);
+  if (output != INVALID_FILE) {
+#ifdef _WIN32
+    if (!valid) {
+      FILE_DISPOSITION_INFO disposition = {.DeleteFile = TRUE};
+      if (!SetFileInformationByHandle(output, FileDispositionInfo, &disposition, sizeof(disposition)))
+        failure(error, "ERR_LEASE_RELEASE", GetLastError());
+    }
+#endif
+    uint32_t closed = close_handle(output);
+    if (closed) { failure(error, "ERR_LEASE_RELEASE", closed); valid = false; }
+  }
+  if (input != INVALID_FILE) {
+    uint32_t closed = close_handle(input);
+    if (closed) { failure(error, "ERR_LEASE_RELEASE", closed); valid = false; }
+  }
+  return valid;
+}
+
 #ifdef __APPLE__
-static bool consume_namespace(struct directory *directory, struct directory_error *error) {
+static bool bound_namespace(struct directory *directory, struct directory_error *error) {
   struct directory *current = open_directory(directory->path, false, true, directory->role, error);
   if (!current) return false;
   bool valid = !strcmp(directory_identity(directory), directory_identity(current)) &&
@@ -1423,7 +1612,7 @@ static bool consume_namespace(struct directory *directory, struct directory_erro
   return valid;
 }
 
-static bool consume_same_record(const struct stat *before, const struct stat *after) {
+static bool same_record(const struct stat *before, const struct stat *after) {
   return before->st_dev == after->st_dev && before->st_ino == after->st_ino &&
     before->st_size == after->st_size && before->st_mode == after->st_mode &&
     before->st_uid == after->st_uid && before->st_gid == after->st_gid && after->st_nlink == 1 &&
@@ -1431,6 +1620,96 @@ static bool consume_same_record(const struct stat *before, const struct stat *af
     before->st_mtimespec.tv_nsec == after->st_mtimespec.tv_nsec &&
     before->st_ctimespec.tv_sec == after->st_ctimespec.tv_sec &&
     before->st_ctimespec.tv_nsec == after->st_ctimespec.tv_nsec;
+}
+
+bool directory_replace_project(struct directory *directory, const char *name,
+                               const unsigned char *expected, size_t expected_length,
+                               const unsigned char *next, size_t next_length,
+                               struct directory_error *error) {
+  if (directory->role != DIRECTORY_PROJECT || !valid_leaf_name(name, true) ||
+      !expected || !expected_length || expected_length > DIRECTORY_READ_LIMIT ||
+      !next || !next_length || next_length > DIRECTORY_READ_LIMIT) {
+    failure(error, "ERR_LEASE_ARGUMENT", 0); return false;
+  }
+  int parent = directory->handles[directory->count - 1];
+  if (flock(parent, LOCK_EX | LOCK_NB)) {
+    failure(error, errno == EWOULDBLOCK ? "ERR_LEASE_BUSY" : "ERR_LEASE_NATIVE", (uint32_t)errno);
+    return false;
+  }
+  int original = -1, staged = -1;
+  bool published = false, success = false;
+  struct stat before, after, located, stage_info;
+  char temporary[64] = {0};
+  unsigned char *observed = NULL;
+  if (!bound_namespace(directory, error)) goto done;
+  original = openat(parent, name, O_RDWR | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
+  if (original < 0) { failure(error, "ERR_LEASE_NATIVE", (uint32_t)errno); goto done; }
+  if (fstat(original, &before)) { failure(error, "ERR_LEASE_NATIVE", (uint32_t)errno); goto done; }
+  if (!S_ISREG(before.st_mode) || before.st_nlink != 1 || before.st_uid != geteuid() ||
+      !(before.st_mode & S_IWUSR) || (before.st_mode & (S_ISUID | S_ISGID | S_ISVTX)) || before.st_flags) {
+    failure(error, "ERR_LEASE_FILE", 0); goto done;
+  }
+  if (!permissions(original, false, error)) goto done;
+  if (before.st_size != (off_t)expected_length) {
+    failure(error, "ERR_LEASE_CHANGED", 0); goto done;
+  }
+  uuid_t identity;
+  char suffix[37];
+  uuid_generate_random(identity);
+  uuid_unparse_lower(identity, suffix);
+  snprintf(temporary, sizeof(temporary), ".scholarseed-replace-%s", suffix);
+  staged = openat(parent, temporary, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+  if (staged < 0) { failure(error, "ERR_LEASE_NATIVE", (uint32_t)errno); goto done; }
+  for (size_t offset = 0; offset < next_length;) {
+    ssize_t written = write(staged, next + offset, next_length - offset);
+    if (written <= 0) { failure(error, "ERR_LEASE_NATIVE", written < 0 ? (uint32_t)errno : EIO); goto done; }
+    offset += (size_t)written;
+  }
+  if (fchown(staged, (uid_t)-1, before.st_gid) || fchmod(staged, before.st_mode & 0777) ||
+      fcopyfile(original, staged, NULL, COPYFILE_ACL | COPYFILE_XATTR) || fsync(staged) ||
+      fstat(staged, &stage_info)) {
+    failure(error, "ERR_LEASE_NATIVE", (uint32_t)errno); goto done;
+  }
+  if (!S_ISREG(stage_info.st_mode) || stage_info.st_nlink != 1 || stage_info.st_size != (off_t)next_length) {
+    failure(error, "ERR_LEASE_CHANGED", 0); goto done;
+  }
+  if (!permissions(staged, false, error)) goto done;
+  observed = malloc(expected_length);
+  if (!observed) { failure(error, "ERR_LEASE_ALLOCATION", 0); goto done; }
+  for (size_t offset = 0; offset < expected_length;) {
+    ssize_t received = pread(original, observed + offset, expected_length - offset, (off_t)offset);
+    if (received <= 0) { failure(error, "ERR_LEASE_CHANGED", received < 0 ? (uint32_t)errno : 0); goto done; }
+    offset += (size_t)received;
+  }
+  if (memcmp(expected, observed, expected_length)) { failure(error, "ERR_LEASE_CHANGED", 0); goto done; }
+  if (!bound_namespace(directory, error)) goto done;
+  if (fstat(original, &after) || fstatat(parent, name, &located, AT_SYMLINK_NOFOLLOW) ||
+      !same_record(&before, &after) || !same_record(&after, &located) ||
+      fstatat(parent, temporary, &located, AT_SYMLINK_NOFOLLOW) || !same_record(&stage_info, &located)) {
+    failure(error, "ERR_LEASE_CHANGED", 0); goto done;
+  }
+  if (renameat(parent, temporary, parent, name)) {
+    failure(error, "ERR_LEASE_NATIVE", (uint32_t)errno); goto done;
+  }
+  published = true;
+  if (fsync(parent)) { failure(error, "ERR_LEASE_SYNC", (uint32_t)errno); goto done; }
+  success = bound_namespace(directory, error);
+done:
+  free(observed);
+  if (staged >= 0 && !published && !fstat(staged, &stage_info) &&
+      !fstatat(parent, temporary, &located, AT_SYMLINK_NOFOLLOW) &&
+      stage_info.st_dev == located.st_dev && stage_info.st_ino == located.st_ino &&
+      unlinkat(parent, temporary, 0)) {
+    failure(error, "ERR_LEASE_NATIVE", (uint32_t)errno);
+  }
+  uint32_t stage_close = staged < 0 ? 0 : close_handle(staged);
+  uint32_t original_close = original < 0 ? 0 : close_handle(original);
+  if (flock(parent, LOCK_UN) || stage_close || original_close) {
+    failure(error, "ERR_LEASE_RELEASE", stage_close ? stage_close : original_close ? original_close : (uint32_t)errno);
+    success = false;
+  }
+  if (published && !success) failure(error, "ERR_LEASE_RESULT_UNKNOWN", error->system);
+  return success;
 }
 
 /* Caller holds exclusive domain admission and occupancy. Use the pinned
@@ -1442,7 +1721,7 @@ bool directory_prune_lock_only(struct directory *directory, const char *name, bo
     failure(error, "ERR_LEASE_ARGUMENT", 0);
     return false;
   }
-  if (!consume_namespace(directory, error)) return false;
+  if (!bound_namespace(directory, error)) return false;
   int child = directory->handles[directory->count - 1];
   int parent = directory->handles[directory->count - 2];
   const char *leaf = strrchr(directory->path, '/') + 1;
@@ -1484,14 +1763,14 @@ bool directory_prune_lock_only(struct directory *directory, const char *name, bo
       goto done;
     }
     if (!S_ISREG(held.st_mode) || held.st_size || held.st_uid != geteuid() ||
-        !consume_same_record(&held, &located)) {
+        !same_record(&held, &located)) {
       failure(error, "ERR_LEASE_CHANGED", 0);
       goto done;
     }
-    if (!permissions(lock, false, error) || !consume_namespace(directory, error)) goto done;
+    if (!permissions(lock, false, error) || !bound_namespace(directory, error)) goto done;
     if (unlinkat(child, name, 0)) { failure(error, "ERR_LEASE_NATIVE", errno); goto done; }
   }
-  if (!consume_namespace(directory, error)) goto done;
+  if (!bound_namespace(directory, error)) goto done;
   if (unlinkat(parent, leaf, AT_REMOVEDIR)) {
     if (errno == ENOTEMPTY) valid = true;
     else failure(error, "ERR_LEASE_NATIVE", errno);
@@ -1519,7 +1798,7 @@ bool directory_consume(struct directory *directory, const char *name, const unsi
   if (!leaf_name(name) || !expected || !length || length > DIRECTORY_READ_LIMIT) {
     failure(error, "ERR_LEASE_ARGUMENT", 0); return false;
   }
-  if (!consume_namespace(directory, error)) return false;
+  if (!bound_namespace(directory, error)) return false;
   int parent = directory->handles[directory->count - 1];
   int file = openat(parent, name, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
   if (file < 0) {
@@ -1554,15 +1833,15 @@ bool directory_consume(struct directory *directory, const char *name, const unsi
     failure(error, "ERR_LEASE_CHANGED", 0); goto done;
   }
   if (fstat(file, &after)) { failure(error, "ERR_LEASE_NATIVE", (uint32_t)errno); goto done; }
-  if (!consume_same_record(&before, &after)) { failure(error, "ERR_LEASE_CHANGED", 0); goto done; }
-  if (!permissions(file, false, error) || !consume_namespace(directory, error)) goto done;
+  if (!same_record(&before, &after)) { failure(error, "ERR_LEASE_CHANGED", 0); goto done; }
+  if (!permissions(file, false, error) || !bound_namespace(directory, error)) goto done;
   if (fstatat(parent, name, &located, AT_SYMLINK_NOFOLLOW)) {
     failure(error, "ERR_LEASE_CHANGED", (uint32_t)errno); goto done;
   }
-  if (!consume_same_record(&after, &located)) { failure(error, "ERR_LEASE_CHANGED", 0); goto done; }
+  if (!same_record(&after, &located)) { failure(error, "ERR_LEASE_CHANGED", 0); goto done; }
   if (unlinkat(parent, name, 0)) { failure(error, "ERR_LEASE_NATIVE", (uint32_t)errno); goto done; }
   if (fsync(parent)) { failure(error, "ERR_LEASE_SYNC", (uint32_t)errno); goto done; }
-  valid = consume_namespace(directory, error);
+  valid = bound_namespace(directory, error);
 done:
   free(observed);
   {

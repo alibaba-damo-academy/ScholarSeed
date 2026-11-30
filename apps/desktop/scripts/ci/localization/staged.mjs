@@ -12,6 +12,9 @@ const INPUT_PATHS = [
   DESKTOP_PATH,
   'scripts',
   'packages/ui',
+  '.agents/skills/webmcp/scripts/page.mjs',
+  '.agents/skills/webmcp/scripts/page.d.mts',
+  'PDFE-iterations.json',
   'skills/community/literature-review/components/outline.json',
   'skills/community/literature-review/components/review.json',
 ]

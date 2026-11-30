@@ -1,46 +1,69 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { runInNewContext } from 'node:vm'
+import { runInNewContext as evaluateScript } from 'node:vm'
 import { transformSync } from 'esbuild'
 import { block } from '../../test-helpers/source-contract.ts'
 import { DEFAULT_RENDERER_PREFERENCES, defaultRendererPreferences } from '../../preferences.ts'
 import { defaultSelectionPrompts, sanitizeSelectionPrompts } from '../../prompts.ts'
 import { sanitizeOnboarding } from '../../onboarding.ts'
+import { PROJECT_PAGE_VIEWS } from '../../navigation.ts'
 
 import { StoreContext } from './storeContext.ts'
+import { SessionDeparture } from './departure.ts'
 import {
   composerDraftKey,
   createComposerDraftStore,
   readComposerDrafts,
   serializeComposerDrafts,
 } from './draft.ts'
-import { changeProjectLayout, DEFAULT_PROJECT_LAYOUT } from '../../layout.ts'
+import {
+  changeProjectLayout,
+  DEFAULT_PROJECT_LAYOUT,
+  projectWorkspacePresentation,
+} from '../../layout.ts'
 import {
   closeTab,
   mainViewForWorkbenchTab,
   newProjectTab,
   openFixedTab,
+  openWorkbenchTab,
   OVERVIEW_TAB,
   type WorkbenchTab,
   literatureNavigation,
   synchronizeWorkbenchTab,
   shouldRestoreDocumentFocus,
+  tabMatchesProject,
+  workbenchTabVisible,
 } from './features/workbench/tabs.ts'
 import {
   DocumentWorkspace,
   documentNavigationView,
   type DocumentLoader,
 } from './features/workbench/workspace.ts'
-import { resolveDocumentWorkspaceProject } from './features/workbench/scope.ts'
+import { pageProjectRole, resolveDocumentWorkspaceProject } from './features/workbench/scope.ts'
 import { LITERATURE_EXCERPT_VIEW_STATE_KEY } from './contracts/resources.ts'
 import { documentIdFor, isDocumentLoadFailure } from './features/workbench/api.ts'
 import { expandedResourceAncestors } from './features/resources/lifecycle.ts'
 import { observeNavigation, navigationDiagnostic, type NavigationCause } from './navigation.ts'
 import { findSessionNode, upsertSessionNode } from './tree.ts'
 import type { SessionNode, SessionStatus, Thread } from './model.ts'
+import { createAvailabilityPolicy } from './app/policy.ts'
 
 const storeSource = readFileSync(new URL('./store.tsx', import.meta.url), 'utf8')
+const browserPolicy = createAvailabilityPolicy(true)
+
+function runInNewContext(
+  source: string,
+  context: Record<string, unknown>,
+  options?: Parameters<typeof evaluateScript>[2]
+): ReturnType<typeof evaluateScript> {
+  return evaluateScript(
+    source,
+    { sessionDeparture: { current: new SessionDeparture() }, ...context },
+    options
+  )
+}
 
 test('opening an empty composer with attached context does not replace its draft identity', () => {
   const panel = readFileSync(new URL('./features/assistant/AiPanel.tsx', import.meta.url), 'utf8')
@@ -223,7 +246,7 @@ function sessionDraftHarness() {
   const listeners = new Map<string, () => void>()
   let restore = () => {}
   const result = {} as {
-    startPanelDraft: () => void
+    startPanelDraft: (seed?: { composerText?: string }) => void
     openPanelSession: (node: SessionNode) => void
     clearSessionSelection: () => void
     openWorkbenchView: (view: string) => void
@@ -298,6 +321,7 @@ function sessionDraftHarness() {
     assistantScopeReset: () => ({ activeSession: null, composerRefs: [] }),
     LITERATURE_SCOPE_KEY: 'literature',
     ASSISTANT_FALLBACK_VIEW: 'resource',
+    PROJECT_PAGE_VIEWS,
     SURFACE_RESET: {},
     COMPOSER_RESET: { composerRefs: [], composerSubmitRequested: false },
     HOME_RESET: { activeSession: null, composerRefs: [], composerSubmitRequested: false },
@@ -320,6 +344,223 @@ function sessionDraftHarness() {
     },
   }
 }
+
+test('discovery starts collapsed but an explicit paper discussion reveals its seeded draft', () => {
+  const harness = sessionDraftHarness()
+  const shellSource = readFileSync(new URL('./shell/WorkbenchShell.tsx', import.meta.url), 'utf8')
+  const panelVisibility = (): boolean =>
+    runInNewContext(
+      `${block(shellSource, 'const discoverySearch =', 'const modulePanelWidthValue =')}
+       assistantOpen`,
+      {
+        state: { ...harness.state, activeTab: 'discovery', tabs: [] },
+      }
+    )
+
+  harness.navigate(() => harness.result.openWorkbenchView('discovery'))
+  assert.equal(harness.state.mainView, 'discovery')
+  assert.equal(harness.state.aiPanel.open, false)
+  assert.equal(panelVisibility(), false)
+  assert.equal(
+    runInNewContext(
+      `${block(shellSource, 'const discoverySearch =', 'const modulePanelWidthValue =')} !discoverySearch`,
+      { state: { ...harness.state, activeTab: 'discovery', tabs: [] } }
+    ),
+    true,
+    'the collapsed discovery overview keeps the AI entry available'
+  )
+
+  const composerText = 'Discuss this paper: Does Reasoning Improve Psychological Depth?'
+  harness.navigate(() => harness.result.startPanelDraft({ composerText }))
+  assert.equal(harness.state.mainView, 'discovery')
+  assert.equal(harness.state.activeSession, null)
+  assert.equal(harness.composerDraft.getSnapshot(), composerText)
+  assert.equal(harness.state.composerSubmitRequested, false)
+  assert.equal(panelVisibility(), true)
+})
+
+test('a project-scoped prefill survives restoring a stale scope draft', () => {
+  const prefill = '我想创建一个论文推荐定时任务。'
+  const savedDrafts = [undefined, { text: '', refs: [] }, { text: 'OLD DRAFT', refs: [] }]
+  for (const saved of savedDrafts) {
+    for (const action of ['startDraft', 'startPanelDraft'] as const) {
+      let state = {
+        activeSession: null as string | null,
+        explicitSessionSelection: null as string | null,
+        mainView: 'discovery',
+        homeSelectedProjectId: null as string | null,
+        homeProjectLocked: false,
+        draftGeneration: 0,
+        composerRefs: [] as unknown[],
+        composerSubmitRequested: false,
+        composerTaskType: '',
+        workbenchReady: false,
+        tabs: [],
+        sessions: [],
+        threads: {},
+        recentSessions: [],
+        projects: [{ id: 'project', name: 'P', path: '/project' }],
+        aiPanel: {
+          open: false,
+          sessionMenuOpen: false,
+          refs: [],
+          projectPolicy: 'explicit_only',
+          searchScope: 'web',
+        },
+      }
+      const composerDraft = { current: createComposerDraftStore('') }
+      const result = {} as Record<
+        string,
+        (seed?: { projectId?: string; projectLocked?: boolean; composerText?: string }) => void
+      >
+      let restore = () => {}
+      const compiled = transformSync(
+        `${block(storeSource, 'function assistantSessionView', 'function currentScopeKey')}
+         ${block(storeSource, 'const sessionDrafts =', 'const expandedAssistantReturns')}
+         Object.assign(result, {
+           ${block(storeSource, 'startDraft: (seed = {}) => {', 'selectDraftModel:')}
+           ${block(storeSource, 'startPanelDraft: (seed = {}) => {', 'activateTab:')}
+         })`,
+        { loader: 'ts' }
+      ).code
+      runInNewContext(compiled, {
+        result,
+        composerDraft,
+        composerDraftKey,
+        readComposerDrafts,
+        serializeComposerDrafts,
+        INITIAL_PREFERENCES:
+          saved === undefined
+            ? {}
+            : { composerDrafts: JSON.stringify([[composerDraftKey(null, 'project'), saved]]) },
+        INITIAL_AI_PANEL_STATE: { projectPolicy: 'explicit_only', searchScope: 'web' },
+        preferenceWriter: { current: { submit: () => {} } },
+        window: {
+          localStorage: { getItem: () => null, setItem: () => {} },
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        },
+        state,
+        stateRef: {
+          get current() {
+            return state
+          },
+        },
+        useRef: (value: unknown) => ({ current: value }),
+        useCallback: (callback: unknown) => callback,
+        useEffect: (callback: () => unknown) => {
+          callback()
+        },
+        useLayoutEffect: (callback: () => void) => {
+          restore = callback
+        },
+        setState: (update: (current: typeof state) => typeof state) => {
+          update(state)
+          state = update(state)
+        },
+        actRef: { current: result },
+        sessionDeparture: { current: { defer: () => false } },
+        cancelStartupTask: () => {},
+        rememberScopeConversation: () => {},
+        assistantProject: (current: typeof state) => ({ projectId: current.homeSelectedProjectId }),
+        currentScopeKey: () => null,
+        pageProjectRole: () => undefined,
+        readContinuityRecord: () => ({}),
+        rememberContinuity: (record: Record<string, unknown>, key: string, value: unknown) => ({
+          ...record,
+          [key]: value,
+        }),
+        writeContinuityRecord: () => {},
+        upsertSessionNode: (sessions: unknown) => sessions,
+        sessionTitleFallback: () => null,
+        LITERATURE_SCOPE_KEY: 'literature',
+        ASSISTANT_FALLBACK_VIEW: 'resource',
+        PROJECT_PAGE_VIEWS,
+        SURFACE_RESET: {},
+        COMPOSER_RESET: { composerRefs: [], composerSubmitRequested: false, composerTaskType: '' },
+        HOME_RESET: {
+          activeSession: null,
+          explicitSessionSelection: null,
+          mainView: 'home',
+          composerSubmitRequested: false,
+          composerTaskType: '',
+          composerRefs: [],
+          homeSelectedProjectId: null,
+          homeProjectLocked: false,
+          turnLaunch: null,
+        },
+      })
+      result[action]({ projectId: 'project', projectLocked: true, composerText: prefill })
+      restore()
+      restore()
+      assert.equal(
+        composerDraft.current.getSnapshot(),
+        prefill,
+        `${action} with saved=${JSON.stringify(saved)}`
+      )
+    }
+  }
+})
+
+test('opening literature details can collapse the assistant without changing its draft or context', async () => {
+  for (const assistantOpen of [undefined, false]) {
+    let state = {
+      activeSession: 'existing-session',
+      tabs: [],
+      aiPanel: { open: true, refs: [{ id: 'existing-context' }] },
+      workbenchLayout: { open: false },
+      recentLiterature: [],
+    }
+    const originalPanel = state.aiPanel
+    const composerDraft = createComposerDraftStore('Existing unsent text')
+    const focused: Array<{ id: string; view?: 'reading' }> = []
+    const actions = {} as {
+      openLiteratureItem: (
+        id: string,
+        projectId: string,
+        options?: { assistantOpen?: boolean; detailView?: 'reading' }
+      ) => Promise<boolean>
+    }
+    runInNewContext(
+      transformSync(
+        `Object.assign(actions, {${block(storeSource, 'openLiteratureItem: async', 'markLiteratureFulltext:')}})`,
+        { loader: 'ts' }
+      ).code,
+      {
+        actions,
+        composerDraft,
+        beginNavigation: () => ({}),
+        stateRef: {
+          get current() {
+            return state
+          },
+        },
+        getLiterature: async () => ({}),
+        catalogue: {
+          scope: () => {},
+          focus: (id: string, view?: 'reading') => focused.push({ id, view }),
+        },
+        literatureNavigation,
+        touchRecentLiterature: (_current: unknown, item: unknown) => [item],
+        setState: (update: (current: typeof state) => typeof state) => {
+          state = update(state)
+        },
+      }
+    )
+    assert.equal(
+      await actions.openLiteratureItem('paper-record', '', {
+        assistantOpen,
+        detailView: 'reading',
+      }),
+      true
+    )
+    assert.deepEqual(focused, [{ id: 'paper-record', view: 'reading' }])
+    assert.equal(state.aiPanel.open, assistantOpen ?? true)
+    assert.equal(state.aiPanel.refs, originalPanel.refs)
+    assert.equal(state.activeSession, 'existing-session')
+    assert.equal(composerDraft.getSnapshot(), 'Existing unsent text')
+  }
+})
 
 test('leaving for a new task restores the same session draft and registered attachment without sending', () => {
   const harness = sessionDraftHarness()
@@ -391,6 +632,8 @@ test('project literature entry preserves conversation and opens the files litera
   runInNewContext(compiled, {
     availabilityPolicy: { routeAvailable: () => true },
     cancelStartupTask: () => {},
+    scopeRecoveryPredicate: () => () =>
+      assert.fail('Project navigation must not restore global literature'),
     rememberSessionDraft: () => {},
     literatureNavigation,
     SURFACE_RESET: {},
@@ -407,6 +650,107 @@ test('project literature entry preserves conversation and opens the files litera
   assert.deepEqual(state.tabs, literatureNavigation([], 'project').tabs)
 })
 
+test('background browser registration preserves the current view, project, layout and draft', () => {
+  const action = block(storeSource, 'openWorkbenchView: (view, options) =>', 'toggleModulePanel:')
+  const compiled = transformSync(
+    `const actions = {${action}}; actions.openWorkbenchView('browser', { browserPageId: 'download-page', browserPageOwned: true, keepVisibleWhenNarrow: true, background: true })`,
+    { loader: 'ts', format: 'cjs' }
+  ).code
+  const original = {
+    mainView: 'resource',
+    homeSelectedProjectId: 'other-project',
+    activeSession: 'other-session',
+    composerText: 'unsent draft',
+    tabs: [] as WorkbenchTab[],
+    activeTab: 'conversation',
+    workbenchLayout: { ...DEFAULT_PROJECT_LAYOUT, full: true, conversationFull: true },
+  }
+  let state = original
+  const context = {
+    availabilityPolicy: { routeAvailable: () => true },
+    cancelStartupTask: () =>
+      assert.fail('Background registration must not cancel startup recovery'),
+    scopeRecoveryPredicate: () => assert.fail('Background registration must not start recovery'),
+    rememberSessionDraft: () => assert.fail('Background registration must not touch the draft'),
+    fixedTabForView: () => ({ id: 'browser', kind: 'browser', title: 'Browser' }),
+    openFixedTab,
+    setState: (update: (current: typeof state) => typeof state) => {
+      state = update(state)
+    },
+  }
+  runInNewContext(compiled, { ...context })
+  runInNewContext(compiled, { ...context })
+  assert.equal(state.tabs.length, 1)
+  assert.equal(state.tabs[0].browserPageId, 'download-page')
+  assert.equal(state.tabs[0].browserPageOwned, true)
+  assert.equal(state.tabs[0].keepVisibleWhenNarrow, true)
+  assert.deepEqual({ ...state, tabs: [] }, original)
+  const backgroundLiterature = transformSync(
+    `const actions = {${action}}; actions.openWorkbenchView('literature', { preserveProject: true, background: true })`,
+    { loader: 'ts', format: 'cjs' }
+  ).code
+  runInNewContext(backgroundLiterature, { ...context, literatureNavigation })
+  assert.equal(state.tabs[1].libraryCategory, 'literature')
+  assert.deepEqual({ ...state, tabs: [] }, original)
+})
+
+test('foreground literature navigation cannot restore the startup session it just skipped', () => {
+  const action = block(storeSource, 'openWorkbenchView: (view, options) =>', 'toggleModulePanel:')
+  const recovery = block(
+    storeSource,
+    'const scopeRecoveryPredicate = useCallback(',
+    'const startupTask = useRef<'
+  )
+  const restore = block(
+    storeSource,
+    'function restoreScopeConversation(',
+    'type LanguageSwitchRequestResult'
+  )
+  const compiled = transformSync(
+    `${recovery}; ${restore}; const actions = {${action}}; actions.openWorkbenchView('literature')`,
+    { loader: 'ts' }
+  ).code
+  const current = {
+    mainView: 'literature',
+    homeSelectedProjectId: null,
+    activeSession: null,
+    tabs: [],
+    activeTab: 'literature',
+  }
+  const marker = {
+    locallySkippedSession: null as string | null,
+    manualRecovery: { needsManualAcknowledgement: false },
+  }
+  let reads = 0
+  runInNewContext(compiled, {
+    availabilityPolicy: { routeAvailable: () => true },
+    useCallback: (callback: unknown) => callback,
+    recoveryMarkerRef: { current: marker },
+    window: { localStorage: {}, scholarseed: { getTaskRecoveryStatus: () => {} } },
+    cancelStartupTask: (keepView: boolean) => {
+      assert.equal(keepView, false)
+      marker.locallySkippedSession = 'previous'
+    },
+    rememberSessionDraft: () => {},
+    rememberScopeConversation: () => {},
+    fixedTabForView: () => ({ id: 'literature', kind: 'literature' }),
+    openFixedTab,
+    documentWorkspaces: { forProject: () => ({ getSnapshot: () => ({ tabs: {} }) }) },
+    pageProjectRole,
+    SURFACE_RESET: {},
+    LITERATURE_SCOPE_KEY: 'literature',
+    readContinuityRecord: () => {
+      reads += 1
+      return { literature: 'previous' }
+    },
+    restoreContinuityCandidate: () => assert.fail('Skipped startup session must not be activated'),
+    setState: (update: (state: typeof current) => typeof current) => {
+      assert.equal(update(current).activeSession, null)
+    },
+  })
+  assert.equal(reads, 1)
+})
+
 test('browser navigation preserves layout for in-page links and reveals split layout for web sources', () => {
   const action = block(storeSource, 'openWorkbenchView: (view, options) =>', 'toggleModulePanel:')
   for (const [preserveLayout, swapped] of [
@@ -419,9 +763,11 @@ test('browser navigation preserves layout for in-page links and reveals split la
       `const actions = {${action}}; actions.openWorkbenchView('browser', { preserveProject: true, browserPageId: 'source-page', browserPageOwned: true ${preserveLayout ? ', preserveLayout: true' : ''} })`,
       { loader: 'ts', format: 'cjs' }
     ).code
-    for (const full of [false, true]) {
+    for (const { full, mainView } of [false, true].flatMap((full) =>
+      ['resource', 'literature', 'discovery'].map((mainView) => ({ full, mainView }))
+    )) {
       let state = {
-        mainView: 'resource',
+        mainView,
         homeSelectedProjectId: 'project',
         activeSession: 'session',
         composerText: 'unsent draft',
@@ -452,6 +798,8 @@ test('browser navigation preserves layout for in-page links and reveals split la
         },
       })
       assert.equal(state.workbenchLayout.open, true)
+      assert.equal(state.mainView, mainView)
+      assert.equal(state.tabs.find((tab) => tab.kind === 'browser')?.navigationView, mainView)
       assert.equal(state.workbenchLayout.full, preserveLayout && full)
       assert.equal(state.workbenchLayout.conversationFull, false)
       assert.equal(state.workbenchLayout.taskTab, preserveLayout && full)
@@ -462,6 +810,73 @@ test('browser navigation preserves layout for in-page links and reveals split la
       assert.equal(state.activeTab, 'browser')
       assert.equal(state.tabs[0].browserPageId, 'source-page')
     }
+  }
+})
+
+test('downloads keep the sidebar state from before the first download page was revealed', () => {
+  const action = block(storeSource, 'openWorkbenchView: (view, options) =>', 'toggleModulePanel:')
+  const compiled = transformSync(
+    `const actions = {${action}};
+     actions.openWorkbenchView('browser', { preserveProject: true, background: true, browserPageId: 'login-popup', downloadPage: true });
+     for (const browserPageId of ['download-page', 'login-popup', 'download-page'])
+       actions.openWorkbenchView('browser', { preserveProject: true, browserPageId, browserPageOwned: true, downloadPage: true, keepVisibleWhenNarrow: true });`,
+    { loader: 'ts', format: 'cjs' }
+  ).code
+  for (const layout of [
+    DEFAULT_PROJECT_LAYOUT,
+    { ...DEFAULT_PROJECT_LAYOUT, open: true },
+    { ...DEFAULT_PROJECT_LAYOUT, open: true, conversationFull: true },
+    { ...DEFAULT_PROJECT_LAYOUT, open: true, full: true, taskTab: true },
+  ]) {
+    let state = {
+      mainView: 'resource',
+      homeSelectedProjectId: 'project',
+      tabs: [
+        {
+          id: 'existing',
+          kind: 'browser',
+          title: 'Existing title',
+          browserPageId: 'download-page',
+        },
+      ] as WorkbenchTab[],
+      workbenchLayout: layout,
+    }
+    runInNewContext(compiled, {
+      availabilityPolicy: { routeAvailable: () => true },
+      cancelStartupTask: () => {},
+      rememberSessionDraft: () => {},
+      fixedTabForView: () => ({ id: 'browser', kind: 'browser', title: 'Browser' }),
+      openFixedTab,
+      tabMatchesProject,
+      documentWorkspaces: { forProject: () => ({ getSnapshot: () => ({ tabs: {} }) }) },
+      assistantProject: () => ({ projectId: 'project' }),
+      pageProjectRole,
+      SURFACE_RESET: {},
+      LITERATURE_SCOPE_KEY: 'literature',
+      crypto: globalThis.crypto,
+      setState: (update: (current: typeof state) => typeof state) => {
+        state = update(state)
+      },
+    })
+    assert.equal(state.workbenchLayout.open, true)
+    assert.equal(state.tabs.length, 2)
+    assert.equal(state.tabs[0].id, 'existing')
+    assert.equal(state.tabs[0].title, 'Existing title')
+    assert.equal(state.tabs[0].browserPageOwned, true)
+    assert.equal(state.tabs[0].keepVisibleWhenNarrow, true)
+    assert.ok(state.tabs.every((tab) => tab.projectId === 'project'))
+    const marker = state.tabs[0].downloadWorkbench
+    assert.ok(marker)
+    assert.deepEqual(marker, state.tabs[1].downloadWorkbench)
+    const temporarilyOpened =
+      !layout.open || layout.conversationFull || layout.full || layout.taskTab
+    assert.equal(marker.restore?.full, temporarilyOpened ? layout.full : undefined)
+    assert.equal(marker.restore?.taskTab, temporarilyOpened ? layout.taskTab : undefined)
+    assert.equal(marker.restore?.open, temporarilyOpened ? layout.open : undefined)
+    assert.equal(
+      marker.restore?.conversationFull,
+      temporarilyOpened ? layout.conversationFull : undefined
+    )
   }
 })
 
@@ -555,6 +970,64 @@ test('activating an existing literature tab preserves the current surface, draft
       documentNavigationView(snapshot.tabs[id], snapshot.sessions[snapshot.tabs[id].sessionId]),
       mainView
     )
+  }
+})
+
+test('switching a legacy browser and project explorer retains the project view', () => {
+  const workspace = new DocumentWorkspace(documentLoader)
+  const browser: WorkbenchTab = {
+    id: 'legacy-browser',
+    kind: 'browser',
+    title: 'Browser',
+    closable: true,
+  }
+  const explorer: WorkbenchTab = {
+    id: 'explorer',
+    kind: 'explorer',
+    title: 'Files',
+    closable: true,
+  }
+  const stateRef = {
+    current: {
+      mainView: 'resource',
+      homeSelectedProjectId: 'project',
+      activeTab: explorer.id,
+      tabs: [
+        browser,
+        explorer,
+        { id: 'literature', kind: 'literature', title: 'Library', closable: false } as WorkbenchTab,
+      ],
+      aiPanel: { cover: false },
+    },
+  }
+  const result = { actions: null as unknown as { activateTab: (id: string) => void } }
+  runInNewContext(
+    transformSync(
+      `result.actions = {${block(storeSource, 'activateTab: (id, options) => {', 'openVersionDiff:')}}`,
+      { loader: 'ts' }
+    ).code,
+    {
+      result,
+      stateRef,
+      availabilityPolicy: { tabIdAvailable: () => true, tabAvailable: () => true },
+      assistantProject: () => ({ projectId: 'project' }),
+      documentWorkspaces: { forProject: () => workspace },
+      mainViewForWorkbenchTab,
+      openWorkbenchTab,
+      OVERVIEW_TAB,
+      FIXED_TAB_BY_VIEW: {},
+      setState: (update: (current: typeof stateRef.current) => typeof stateRef.current) => {
+        stateRef.current = update(stateRef.current)
+      },
+    }
+  )
+  for (let pass = 0; pass < 3; pass += 1) {
+    for (const tab of [browser, explorer]) {
+      result.actions.activateTab(tab.id)
+      assert.equal(stateRef.current.mainView, 'resource')
+      assert.equal(stateRef.current.activeTab, tab.id)
+      assert.equal(stateRef.current.tabs.length, 3)
+    }
   }
 })
 
@@ -911,6 +1384,7 @@ test('closing a citation document returns to the fullscreen assistant without re
       tabs: [],
       resource: { selected: '' },
       aiPanel: { open: true, cover: true },
+      workbenchLayout: { open: false, taskTab: true, conversationFull: true },
     },
   }
   const result = {
@@ -939,6 +1413,9 @@ test('closing a citation document returns to the fullscreen assistant without re
   )
   result.actions.activateTab(citationId, { returnToExpandedAssistantOnClose: true })
   assert.equal(stateRef.current.aiPanel.cover, false)
+  assert.equal(stateRef.current.workbenchLayout.open, true)
+  assert.equal(stateRef.current.workbenchLayout.taskTab, false)
+  assert.equal(stateRef.current.workbenchLayout.conversationFull, false)
   const tabBar = readFileSync(new URL('./shell/TabBar.tsx', import.meta.url), 'utf8')
   const compiled = transformSync(
     block(tabBar, 'const focusedDocumentTabId', 'const documentTabIds'),
@@ -1018,6 +1495,7 @@ interface ClosingWorkbenchState {
   activeSession: string | null
   activeTab: string
   tabs: WorkbenchTab[]
+  workbenchLayout: typeof DEFAULT_PROJECT_LAYOUT
   resource: { webSearches: Record<string, unknown> }
 }
 
@@ -1036,12 +1514,16 @@ function closeWorkbenchForTest(
     {
       closingId,
       stateRef,
-      closeTab,
+      closeTab: (...[tabs, activeId, id, context]: Parameters<typeof closeTab>) =>
+        closeTab(tabs, activeId, id, context && { ...context, policy: browserPolicy }),
       mainViewForWorkbenchTab,
       newProjectTab,
       openFixedTab,
       OVERVIEW_TAB,
       documentNavigationView,
+      tabMatchesProject,
+      workbenchTabVisible: (...[tab, view, sessionId]: Parameters<typeof workbenchTabVisible>) =>
+        workbenchTabVisible(tab, view, sessionId, browserPolicy),
       assistantProject: () => ({ projectId: null }),
       documentWorkspaces: {
         forProject: (projectId: string | null) => {
@@ -1076,6 +1558,7 @@ function browserClosingState(
     activeSession: null,
     activeTab: closingBrowser.id,
     tabs,
+    workbenchLayout: { ...DEFAULT_PROJECT_LAYOUT, open: true },
     resource: { webSearches: {} },
   }
 }
@@ -1137,6 +1620,201 @@ test('closing the last browser without a document opens a scoped new tab instead
       false
     )
   }
+})
+
+test('closing an automatically opened download side panel removes its tabs without opening a blank tab', () => {
+  const workspace = new DocumentWorkspace(documentLoader)
+  const downloadWorkbench = {
+    restore: { open: false, full: false, taskTab: false, conversationFull: false },
+  }
+  const first = { ...closingBrowser, downloadWorkbench }
+  const second = {
+    ...first,
+    downloadWorkbench: structuredClone(downloadWorkbench),
+    id: 'second-download-page',
+  }
+  const existing: WorkbenchTab = {
+    id: 'existing',
+    kind: 'new_tab',
+    title: '',
+    closable: true,
+    projectId: 'project',
+  }
+  for (const retained of [[], [existing]]) {
+    const initial = browserClosingState([OVERVIEW_TAB, ...retained, first, second])
+    const workspaces = new Map([['project', workspace]])
+    const intermediate = closeWorkbenchForTest(workspaces, initial, first.id)
+    assert.equal(intermediate.activeTab, second.id)
+    assert.equal(intermediate.workbenchLayout.open, true)
+    const state = closeWorkbenchForTest(workspaces, intermediate, second.id)
+    assert.equal(state.workbenchLayout.open, false)
+    assert.equal(state.activeTab, OVERVIEW_TAB.id)
+    assert.deepEqual([...state.tabs], [OVERVIEW_TAB, ...retained])
+  }
+})
+
+test('closing a download preserves a sidebar and browser tab the user already had open', () => {
+  const existing: WorkbenchTab = {
+    ...closingBrowser,
+    id: 'existing-browser',
+    browserPageId: 'manual-page',
+  }
+  const download = { ...closingBrowser, downloadWorkbench: {} }
+  const sibling = { ...download, id: 'sibling-download' }
+  const withSibling = browserClosingState([OVERVIEW_TAB, sibling, existing, download])
+  const siblingWorkspace = new DocumentWorkspace(documentLoader)
+  for (const tab of [sibling, existing, download]) siblingWorkspace.openPageTab(tab.id)
+  const focus = closeWorkbenchForTest(
+    new Map([['project', siblingWorkspace]]),
+    withSibling,
+    download.id
+  )
+  assert.equal(focus.activeTab, sibling.id)
+  const initial = browserClosingState([OVERVIEW_TAB, existing, download])
+  const workspace = new DocumentWorkspace(documentLoader)
+  workspace.openPageTab(existing.id)
+  workspace.openPageTab(download.id)
+  const state = closeWorkbenchForTest(new Map([['project', workspace]]), initial, download.id)
+  assert.equal(state.workbenchLayout, initial.workbenchLayout)
+  assert.equal(state.activeTab, existing.id)
+  assert.deepEqual([...state.tabs], [OVERVIEW_TAB, existing])
+  const restored = { open: true, full: true, taskTab: true, conversationFull: false }
+  const fullPage = { ...download, downloadWorkbench: { restore: restored } }
+  const fullState = closeWorkbenchForTest(
+    new Map([['project', workspace]]),
+    browserClosingState([OVERVIEW_TAB, existing, fullPage]),
+    fullPage.id
+  )
+  assert.equal(fullState.activeTab, existing.id)
+  assert.deepEqual({ ...fullState.workbenchLayout }, { ...DEFAULT_PROJECT_LAYOUT, ...restored })
+})
+
+test('closing a download never activates one outside the current project and view', () => {
+  const download = {
+    ...closingBrowser,
+    projectId: 'project',
+    navigationView: 'resource' as const,
+    downloadWorkbench: {
+      restore: { open: false, full: false, taskTab: false, conversationFull: false },
+    },
+  }
+  const otherView = {
+    ...download,
+    id: 'literature-download',
+    navigationView: 'literature' as const,
+  }
+  const otherProject = { ...download, id: 'foreign-download', projectId: 'other-project' }
+  const ordinary = newProjectTab('project')
+  const initial = {
+    ...browserClosingState([OVERVIEW_TAB, otherView, otherProject, ordinary, download]),
+    mainView: 'resource',
+  }
+  const next = closeWorkbenchForTest(
+    new Map([['project', new DocumentWorkspace(documentLoader)]]),
+    initial,
+    download.id
+  )
+  assert.equal(next.activeTab, ordinary.id)
+  assert.equal(next.mainView, 'resource')
+  assert.equal(next.workbenchLayout.open, true)
+})
+
+test('narrow workbench stays available on tab switch but respects explicit conversation layout', () => {
+  const workspaceSource = readFileSync(new URL('./shell/Workspace.tsx', import.meta.url), 'utf8')
+  const projection = block(workspaceSource, 'const splitAvailable =', 'const singlePaneFallback =')
+  const openWorkspaceTabs = block(
+    workspaceSource,
+    'const openWorkspaceTabs =',
+    'const workspaceToggle ='
+  )
+  const source = transformSync(
+    `${projection}; result.layout = layout; ${openWorkspaceTabs}; if (reopen) openWorkspaceTabs()`,
+    { loader: 'ts' }
+  ).code
+  const ordinary = newProjectTab('project')
+  const download = {
+    ...closingBrowser,
+    projectId: 'project',
+    navigationView: 'resource' as const,
+    keepVisibleWhenNarrow: true,
+  }
+  for (const alternative of [
+    { tab: download, open: true, conversationFull: false, full: true, reopen: false },
+    { tab: download, open: false, conversationFull: false, full: false, reopen: true },
+    { tab: download, open: true, conversationFull: true, full: false, reopen: false },
+    {
+      tab: { ...download, projectId: 'other-project' },
+      open: true,
+      conversationFull: false,
+      full: false,
+      reopen: false,
+    },
+    {
+      tab: { ...download, navigationView: 'literature' },
+      open: true,
+      conversationFull: false,
+      full: false,
+      reopen: false,
+    },
+  ]) {
+    const result: { layout?: typeof DEFAULT_PROJECT_LAYOUT; reopened?: boolean } = {}
+    runInNewContext(source, {
+      canSplit: false,
+      openingNavigationWidth: null,
+      activeTab: ordinary,
+      state: {
+        workbenchLayout: {
+          ...DEFAULT_PROJECT_LAYOUT,
+          open: alternative.open,
+          conversationFull: alternative.conversationFull,
+        },
+        tabs: [ordinary, alternative.tab],
+        homeSelectedProjectId: 'project',
+        mainView: 'resource',
+        activeSession: null,
+      },
+      availabilityPolicy: browserPolicy,
+      tabMatchesProject,
+      workbenchTabVisible,
+      projectWorkspacePresentation,
+      result,
+      reopen: alternative.reopen,
+      hostRef: { current: { clientWidth: 420 } },
+      workspaceTabCount: 2,
+      openNewTab: () => {},
+      patch: () => {
+        result.reopened = true
+      },
+      SPLIT_MIN_WIDTH: 800,
+      MODULE_PANEL_DEFAULT_WIDTH: 200,
+      navigationRef: { current: { offsetWidth: 200 } },
+    })
+    assert.equal(result.layout?.full, alternative.full)
+    assert.equal(result.layout?.open, alternative.open)
+    assert.equal(result.reopened === true, alternative.reopen)
+  }
+})
+
+test('closing an inactive temporary download does not hide a tab the user switched to', () => {
+  const existing: WorkbenchTab = { ...closingBrowser, id: 'user-browser' }
+  const download = {
+    ...closingBrowser,
+    downloadWorkbench: {
+      restore: { open: false, full: false, taskTab: false, conversationFull: false },
+    },
+  }
+  const initial = {
+    ...browserClosingState([OVERVIEW_TAB, existing, download]),
+    activeTab: existing.id,
+  }
+  const state = closeWorkbenchForTest(
+    new Map([['project', new DocumentWorkspace(documentLoader)]]),
+    initial,
+    download.id
+  )
+  assert.equal(state.workbenchLayout, initial.workbenchLayout)
+  assert.equal(state.activeTab, existing.id)
+  assert.deepEqual([...state.tabs], [OVERVIEW_TAB, existing])
 })
 
 test('browser closing does not recover another project document', async () => {
@@ -1255,6 +1933,7 @@ test('an exact draft checks its source before changing the existing draft and se
         assistantSessionView: () => 'resource',
         rememberScopeConversation: () => {},
         rememberSessionDraft: () => {},
+        seedScopeDraft: () => {},
         currentScopeKey: () => null,
         setState: (update: (current: typeof state) => typeof state) => {
           state = update(state)
@@ -1452,6 +2131,7 @@ test('a skill task retains its description through workbench tab synchronization
       readContinuityRecord: () => ({}),
       rememberContinuity: () => ({}),
       rememberSessionDraft: () => {},
+      seedScopeDraft: () => {},
     })
     const result = state as typeof state & {
       homeSelectedProjectId: string

@@ -32,7 +32,7 @@ export const token = {
 
   // 圆角
   radius: 'var(--radius)',
-  cardRadius: 'var(--card-radius)'
+  cardRadius: 'var(--legacy-card-radius)',
 } as const
 
 export type TokenName = keyof typeof token

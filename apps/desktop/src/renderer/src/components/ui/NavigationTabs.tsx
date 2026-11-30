@@ -30,6 +30,8 @@ export interface NavigationTabItem {
   dirty?: boolean
   /** 是否允许关闭；未指定时默认允许。 */
   closable?: boolean
+  /** Content-sized tabs keep their label visible when other tabs compress. */
+  sizing?: 'content' | 'flex'
   icon?: ReactNode
   /** 拖拽排序时显示的插入位置。 */
   dropIndicator?: 'before' | 'after'
@@ -68,31 +70,31 @@ const DOCUMENT_TAB_LABEL_MIN_WIDTH = 80
 const NAVIGATION_TAB_MIME = 'application/x-scholarseed-navigation-tab'
 
 const navigationTabsRootClassName =
-  'vds-navigation-tabs relative flex h-[var(--vds-workbench-header-height)] w-full min-w-0 items-end overflow-x-auto overflow-y-hidden pt-[6px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+  'vds-navigation-tabs relative flex h-[var(--workbench-header-height)] w-full min-w-0 items-end overflow-x-auto overflow-y-hidden pt-[6px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
 
 const navigationTabsSeamClassName =
-  '[background:linear-gradient(to_bottom,transparent_calc(100%_-_var(--vds-navigation-tab-outline-width)),var(--vds-divider-default)_0),var(--vds-bg-gray-default)]'
+  '[background:linear-gradient(to_bottom,transparent_calc(100%_-_var(--navigation-tab-outline-width)),var(--divider-default)_0),var(--bg-gray-default)]'
 
 const navigationTabsTrackClassName =
-  'relative z-[var(--vds-z-local-raised)] flex w-full shrink-0 items-end pr-[calc(var(--vds-navigation-tab-foot-size)+var(--vds-navigation-tab-separator-gap)+var(--vds-navigation-tab-outline-width)*2)]'
+  'relative z-[var(--z-local-raised)] flex w-full shrink-0 items-end pr-[calc(var(--navigation-tab-foot-size)+var(--navigation-tab-separator-gap)+var(--navigation-tab-outline-width)*2)]'
 
 const navigationTabsMeasureClassName =
   'pointer-events-none invisible fixed left-[-10000px] top-[-10000px] flex h-12 w-max items-end overflow-hidden pt-[6px]'
 
 const navigationTabClassName =
-  'no-drag group relative mb-[6px] inline-flex h-9 items-center gap-[var(--vds-space-2)] border border-transparent px-[var(--vds-space-2)] py-2 text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-5 tracking-normal text-[var(--vds-icon-fill-default)] outline-none transition-colors data-[state=inactive]:hover:rounded-[var(--vds-navigation-tab-radius)] data-[state=inactive]:hover:bg-[var(--vds-bg-gray-hover)] data-[state=inactive]:hover:text-[var(--vds-text-secondary)] focus-visible:z-[var(--vds-z-elevated)] focus-visible:shadow-[var(--vds-focus-brand)] data-[state=active]:z-[var(--vds-z-elevated)] data-[state=active]:mb-0 data-[state=active]:h-[42px] data-[state=active]:rounded-t-[var(--vds-navigation-tab-radius)] data-[state=active]:bg-[var(--vds-bg-gray-default)] data-[state=active]:text-[var(--vds-text-primary)]'
+  'no-drag group relative mb-[6px] inline-flex h-9 items-center gap-[var(--space-2)] border border-transparent px-[var(--space-2)] py-2 text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] leading-5 tracking-normal text-[var(--icon-fill-default)] outline-none transition-colors data-[state=inactive]:hover:rounded-[var(--navigation-tab-radius)] data-[state=inactive]:hover:bg-[var(--bg-gray-hover)] data-[state=inactive]:hover:text-[var(--text-secondary)] focus-visible:z-[var(--z-elevated)] focus-visible:shadow-[var(--focus-brand)] data-[state=active]:z-[var(--z-elevated)] data-[state=active]:mb-0 data-[state=active]:h-[42px] data-[state=active]:rounded-t-[var(--navigation-tab-radius)] data-[state=active]:bg-[var(--bg-gray-default)] [[data-theme=dark]_&]:data-[state=active]:bg-[var(--bg-page)] data-[state=active]:text-[var(--text-primary)]'
 
 const navigationTabOutlineClassName =
-  'pointer-events-none absolute -inset-x-[var(--vds-navigation-tab-outline-width)] -top-[var(--vds-navigation-tab-outline-width)] bottom-[var(--vds-navigation-tab-radius)] rounded-t-[var(--vds-navigation-tab-radius)] border-[length:var(--vds-navigation-tab-outline-width)] border-b-0 border-[var(--vds-divider-default)]'
+  'pointer-events-none absolute -inset-x-[var(--navigation-tab-outline-width)] -top-[var(--navigation-tab-outline-width)] bottom-[var(--navigation-tab-radius)] rounded-t-[var(--navigation-tab-radius)] border-[length:var(--navigation-tab-outline-width)] border-b-0 border-[var(--divider-default)]'
 
 const navigationTabFootClassName =
-  'pointer-events-none absolute -bottom-[var(--vds-navigation-tab-outline-width)] size-[var(--vds-navigation-tab-foot-size)] border-b-[length:var(--vds-navigation-tab-outline-width)] border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-default)] [clip-path:inset(0)]'
+  'pointer-events-none absolute -bottom-[var(--navigation-tab-outline-width)] size-[var(--navigation-tab-foot-size)] border-b-[length:var(--navigation-tab-outline-width)] border-[var(--divider-default)] bg-transparent [clip-path:inset(0)]'
 
 const navigationTabLeftFootClassName =
-  '-left-[var(--vds-navigation-tab-foot-size)] rounded-br-[var(--vds-navigation-tab-radius)] border-r-[length:var(--vds-navigation-tab-outline-width)] [box-shadow:var(--vds-navigation-tab-radius)_var(--vds-navigation-tab-radius)_0_var(--vds-navigation-tab-radius)_var(--vds-bg-gray-default)]'
+  '-left-[var(--navigation-tab-foot-size)] rounded-br-[var(--navigation-tab-radius)] border-r-[length:var(--navigation-tab-outline-width)] [box-shadow:var(--navigation-tab-radius)_var(--navigation-tab-radius)_0_var(--navigation-tab-radius)_var(--bg-gray-default)] [[data-theme=dark]_&]:[box-shadow:var(--navigation-tab-radius)_var(--navigation-tab-radius)_0_var(--navigation-tab-radius)_var(--bg-page)]'
 
 const navigationTabRightFootClassName =
-  '-right-[var(--vds-navigation-tab-foot-size)] rounded-bl-[var(--vds-navigation-tab-radius)] border-l-[length:var(--vds-navigation-tab-outline-width)] [box-shadow:calc(-1_*_var(--vds-navigation-tab-radius))_var(--vds-navigation-tab-radius)_0_var(--vds-navigation-tab-radius)_var(--vds-bg-gray-default)]'
+  '-right-[var(--navigation-tab-foot-size)] rounded-bl-[var(--navigation-tab-radius)] border-l-[length:var(--navigation-tab-outline-width)] [box-shadow:calc(-1_*_var(--navigation-tab-radius))_var(--navigation-tab-radius)_0_var(--navigation-tab-radius)_var(--bg-gray-default)] [[data-theme=dark]_&]:[box-shadow:calc(-1_*_var(--navigation-tab-radius))_var(--navigation-tab-radius)_0_var(--navigation-tab-radius)_var(--bg-page)]'
 
 const overviewTabClassName = 'shrink-0 justify-start'
 
@@ -107,13 +109,13 @@ const navigationTabLabelClassName =
 const navigationTabDirtyClassName = 'relative group-data-[state=active]:-translate-y-[3px]'
 
 const navigationTabCloseClassName =
-  'no-drag flex size-[var(--vds-navigation-tab-close-size)] shrink-0 items-center justify-center rounded-[var(--vds-radius-4)] border-0 bg-transparent p-0 text-[14px] leading-none text-current opacity-80 outline-none group-data-[state=active]:-translate-y-[3px] hover:bg-[var(--vds-bg-white-hover-transparent)] hover:opacity-100 focus-visible:shadow-[var(--vds-focus-brand)]'
+  'no-drag flex size-[var(--navigation-tab-close-size)] shrink-0 items-center justify-center rounded-[var(--radius-4)] border-0 bg-transparent p-0 text-[14px] leading-none text-current opacity-80 outline-none group-data-[state=active]:-translate-y-[3px] hover:bg-[var(--bg-white-hover-transparent)] hover:opacity-100 focus-visible:shadow-[var(--focus-brand)]'
 
 const navigationTabDividerClassName =
-  'pointer-events-none absolute right-[calc(-1*(var(--vds-navigation-tab-separator-gap)+var(--vds-navigation-tab-outline-width)*2))] top-1/2 h-5 w-[var(--vds-navigation-tab-outline-width)] -translate-y-1/2 bg-[var(--vds-divider-default)]'
+  'pointer-events-none absolute right-[calc(-1*(var(--navigation-tab-separator-gap)+var(--navigation-tab-outline-width)*2))] top-1/2 h-5 w-[var(--navigation-tab-outline-width)] -translate-y-1/2 bg-[var(--divider-default)]'
 
 const navigationTabActiveMaskClassName =
-  'pointer-events-none absolute -bottom-[var(--vds-navigation-tab-outline-width)] -inset-x-[var(--vds-navigation-tab-outline-width)] h-[var(--vds-navigation-tab-outline-width)] bg-[var(--vds-bg-gray-default)]'
+  'pointer-events-none absolute -bottom-[var(--navigation-tab-outline-width)] -inset-x-[var(--navigation-tab-outline-width)] h-[var(--navigation-tab-outline-width)] bg-[var(--bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--bg-page)]'
 
 export function NavigationTabs({
   appearance = 'document',
@@ -366,7 +368,7 @@ export function NavigationTabs({
         navigationTabsRootClassName,
         navigationTabsSeamClassName,
         appearance === 'underline' &&
-          'bg-[var(--vds-surface-muted)] [&_[role=tab]]:!mb-0 [&_[role=tab]]:!h-[var(--vds-workbench-header-height)] [&_[role=tab]]:!rounded-b-none [&_[role=tab]>span[aria-hidden=true]]:hidden [&_[role=tab][data-state=active]]:!bg-[var(--vds-surface-active)] [&_[role=tab][data-state=active]]:shadow-[var(--vds-library-tab-shadow)] [&_[role=tab]>*]:!translate-y-0',
+          'bg-[var(--surface-muted)] [&_[role=tab]]:!mb-0 [&_[role=tab]]:!h-[var(--workbench-header-height)] [&_[role=tab]]:!rounded-b-none [&_[role=tab]>span[aria-hidden=true]]:hidden [&_[role=tab][data-state=active]]:!bg-[var(--surface-active)] [[data-theme=dark]_&]:[&_[role=tab][data-state=active]]:!bg-[var(--bg-page)] [&_[role=tab][data-state=active]]:shadow-[var(--library-tab-shadow)] [&_[role=tab]>*]:!translate-y-0',
         trailing && !compressed ? '!w-fit' : null,
         contextMenuOpenTabId || overflowing ? 'no-drag' : 'drag',
         className
@@ -394,6 +396,7 @@ export function NavigationTabs({
             active={false}
             curvedActive={appearance === 'document' && value === tab.id}
             compressed={false}
+            sizing={tab.sizing}
             closable={tab.closable}
             dirty={tab.dirty}
             hideDivider
@@ -425,9 +428,10 @@ export function NavigationTabs({
           <NavigationTabButton
             active={value === tab.id}
             curvedActive={appearance === 'document' && value === tab.id}
-            compressed={compressed}
-            compact={compact}
-            iconOnly={iconOnly}
+            compressed={tab.sizing === 'content' ? false : compressed}
+            compact={tab.sizing === 'content' ? false : compact}
+            iconOnly={tab.sizing === 'content' ? false : iconOnly}
+            sizing={tab.sizing}
             closable={tab.closable}
             dirty={tab.dirty}
             hideDivider={
@@ -472,9 +476,9 @@ export function NavigationTabs({
       {tablist}
       <div
         className={cx(
-          'relative z-[var(--vds-z-local-raised)] flex shrink-0 items-end self-stretch pb-[calc(var(--vds-space-1)*1.5)]',
+          'relative z-[var(--z-local-raised)] flex shrink-0 items-center self-stretch',
           hasTrailing &&
-            '-ml-[calc(var(--vds-navigation-tab-foot-size)+var(--vds-navigation-tab-separator-gap)+var(--vds-navigation-tab-outline-width)/2-var(--vds-space-1)*1.5)]'
+            '-ml-[calc(var(--navigation-tab-foot-size)+var(--navigation-tab-separator-gap)+var(--navigation-tab-outline-width)/2-var(--space-1)*1.5)]'
         )}
       >
         {trailing}
@@ -485,6 +489,7 @@ export function NavigationTabs({
 }
 
 interface NavigationTabButtonProps {
+  sizing?: NavigationTabItem['sizing']
   active: boolean
   curvedActive: boolean
   compressed?: boolean
@@ -509,6 +514,7 @@ interface NavigationTabButtonProps {
 }
 
 function NavigationTabButton({
+  sizing,
   active,
   curvedActive,
   compressed = false,
@@ -533,7 +539,8 @@ function NavigationTabButton({
 }: NavigationTabButtonProps): React.JSX.Element {
   const { t } = useTranslation('ui')
   const activatedOnPress = useRef(false)
-  const showClose = variant === 'document' && onClose && closable && (!compressed || active)
+  const [hovered, setHovered] = useState(false)
+  const showClose = variant === 'document' && onClose && closable && (active || hovered)
   const handleClose = (event: MouseEvent<HTMLButtonElement>): void => {
     event.stopPropagation()
     onClose?.(value)
@@ -552,15 +559,15 @@ function NavigationTabButton({
   const tabStyle =
     compressed && variant === 'document'
       ? ({
-          flex: '1 1 var(--vds-navigation-tab-min-width)',
-          maxWidth: 'var(--vds-navigation-tab-max-width)',
-          minWidth: 'var(--vds-navigation-tab-min-width)',
+          flex: '1 1 var(--navigation-tab-min-width)',
+          maxWidth: 'var(--navigation-tab-max-width)',
+          minWidth: 'var(--navigation-tab-min-width)',
         } as CSSProperties)
       : ({
-          flex: '0 1 auto',
+          flex: sizing === 'content' ? '0 0 auto' : '0 1 auto',
           width: variant === 'document' ? 'max-content' : undefined,
-          minWidth: variant === 'document' ? 'var(--vds-navigation-tab-min-width)' : undefined,
-          maxWidth: 'var(--vds-navigation-tab-max-width)',
+          minWidth: variant === 'document' ? 'var(--navigation-tab-min-width)' : undefined,
+          maxWidth: 'var(--navigation-tab-max-width)',
         } as CSSProperties)
 
   const tabContent = (
@@ -571,13 +578,21 @@ function NavigationTabButton({
       className={cx(
         navigationTabClassName,
         'group/navigation-tab',
-        active && variant === 'document' && '!px-[var(--vds-space-1)]',
+        active && variant === 'document' && '!px-[var(--space-1)]',
         variant === 'overview' ? overviewTabClassName : documentTabClassName,
         'w-full',
         elementProps?.className
       )}
       data-state={active ? 'active' : 'inactive'}
       data-first={first ? 'true' : undefined}
+      onPointerEnter={(event) => {
+        setHovered(true)
+        elementProps?.onPointerEnter?.(event)
+      }}
+      onPointerLeave={(event) => {
+        setHovered(false)
+        elementProps?.onPointerLeave?.(event)
+      }}
       onKeyDown={handleKeyDown}
       onPointerDown={(event) => {
         activatedOnPress.current = false
@@ -606,9 +621,9 @@ function NavigationTabButton({
         <span
           aria-hidden
           className={cx(
-            'pointer-events-none absolute inset-y-0 rounded-t-[var(--vds-navigation-tab-radius)] bg-[var(--vds-bg-gray-default)]',
+            'pointer-events-none absolute inset-y-0 rounded-t-[var(--navigation-tab-radius)] bg-inherit',
             curvedActive
-              ? '-inset-x-[calc(var(--vds-navigation-tab-separator-gap)+var(--vds-navigation-tab-outline-width)*2)]'
+              ? '-inset-x-[calc(var(--navigation-tab-separator-gap)+var(--navigation-tab-outline-width)*2)]'
               : 'inset-x-0'
           )}
           data-slot="navigation-tab-surface"
@@ -644,14 +659,13 @@ function NavigationTabButton({
           'w-full',
           variant === 'document' &&
             !compressed &&
+            active &&
             (onClose && closable
-              ? active
-                ? 'pr-[calc(var(--vds-navigation-tab-close-size)+var(--vds-space-4))]'
-                : 'pr-[calc(var(--vds-navigation-tab-close-size)+var(--vds-space-2))]'
-              : active && 'pr-[var(--vds-space-2)]'),
+              ? 'pr-[calc(var(--navigation-tab-close-size)+var(--space-4))]'
+              : 'pr-[var(--space-2)]'),
           showClose &&
             !iconOnly &&
-            '!text-clip [mask-image:linear-gradient(to_right,var(--vds-text-primary)_calc(100%_-_var(--vds-navigation-tab-close-size)_-_var(--vds-space-4)_+_var(--vds-space-half)),transparent_calc(100%_-_var(--vds-navigation-tab-close-size)_+_var(--vds-space-half)))]'
+            '!text-clip [mask-image:linear-gradient(to_right,var(--text-primary)_calc(100%_-_var(--navigation-tab-close-size)_-_var(--space-4)_+_var(--space-half)),transparent_calc(100%_-_var(--navigation-tab-close-size)_+_var(--space-half)))]'
         )}
         wrapperClassName={iconOnly ? '!hidden' : 'min-w-0 flex-1'}
         tooltipAlign="start"
@@ -666,23 +680,20 @@ function NavigationTabButton({
           aria-label={t('navigationTabs.unsaved')}
           className={cx(
             navigationTabDirtyClassName,
-            iconOnly && '!absolute right-0 top-[var(--vds-space-1)]',
+            iconOnly && '!absolute right-0 top-[var(--space-1)]',
             showClose &&
               !iconOnly &&
-              '-translate-x-[calc(var(--vds-navigation-tab-close-size)+var(--vds-space-2))]'
+              '-translate-x-[calc(var(--navigation-tab-close-size)+var(--space-2))]'
           )}
           data-slot="navigation-tab-dirty"
           role="img"
-          title={t('navigationTabs.unsaved')}
         />
       ) : null}
       {showClose && (
         <span
           className={cx(
             'absolute top-1/2 -translate-y-1/2',
-            active
-              ? 'right-[var(--vds-space-half)]'
-              : 'right-[calc(var(--vds-space-2)-var(--vds-space-half))]'
+            active ? 'right-[var(--space-half)]' : 'right-[calc(var(--space-2)-var(--space-half))]'
           )}
         >
           <NavigationTabClose label={label} onClick={handleClose} />
@@ -699,7 +710,7 @@ function NavigationTabButton({
         <span
           aria-hidden
           className={cx(
-            'pointer-events-none absolute bottom-[var(--vds-space-1)] top-[var(--vds-space-1)] z-[var(--vds-z-local-top)] w-[var(--vds-border-width-2)] rounded-full bg-[var(--vds-brand-bg-default)]',
+            'pointer-events-none absolute bottom-[var(--space-1)] top-[var(--space-1)] z-[var(--z-local-top)] w-[var(--border-width-2)] rounded-full bg-[var(--brand-bg-default)]',
             dropIndicator === 'before' ? 'left-0' : 'right-0'
           )}
           data-slot="navigation-tab-drop-indicator"
@@ -710,7 +721,7 @@ function NavigationTabButton({
   const tab = (
     <div
       data-slot="navigation-tab-slot"
-      className="mx-[calc(var(--vds-navigation-tab-separator-gap)+var(--vds-navigation-tab-outline-width)/2)]"
+      className="mx-[calc(var(--navigation-tab-separator-gap)+var(--navigation-tab-outline-width)/2)]"
       style={tabStyle}
     >
       <Tooltip content={label} disabled={!iconOnly} side="bottom" portalled className="!w-full">
@@ -761,16 +772,16 @@ export function NavigationTabsMenu({
       <DropdownMenuContent
         align="end"
         aria-label={t('navigationTabs.all')}
-        className="w-[var(--vds-navigation-tab-max-width)] max-w-[var(--vds-popover-available-width)] max-h-[var(--vds-dialog-list-max-height)] overflow-y-auto !bg-[var(--vds-surface-raised)] !p-[var(--vds-space-2)]"
+        className="w-[var(--navigation-tab-max-width)] max-w-[var(--popover-available-width)] max-h-[var(--dialog-list-max-height)] overflow-y-auto !bg-[var(--surface-raised)] !p-[var(--space-2)]"
       >
         {tabs.map((tab) => (
           <DropdownMenuItem
             key={tab.id}
             aria-current={tab.id === value ? 'page' : undefined}
-            className="!h-[var(--vds-control-height-md)] !gap-[var(--vds-space-2)] !text-[length:var(--vds-font-body-lv1)] !font-[var(--vds-fw-regular)] aria-[current=page]:bg-[var(--vds-surface-hover)]"
+            className="!h-[var(--control-height-md)] !gap-[var(--space-2)] !text-[length:var(--font-body-lv1)] !font-[var(--fw-regular)] aria-[current=page]:bg-[var(--surface-hover)]"
             onClick={() => onValueChange?.(tab.id)}
           >
-            <span className="flex size-[var(--vds-icon-8)] shrink-0 items-center justify-center [&_svg]:size-full">
+            <span className="flex size-[var(--icon-8)] shrink-0 items-center justify-center [&_svg]:size-full">
               {tab.icon ?? <File aria-hidden />}
             </span>
             <EllipsisText wrapperClassName="min-w-0 flex-1" tooltipPortalled>
@@ -797,7 +808,7 @@ export function NavigationTabClose({
       type="button"
       {...props}
     >
-      <X aria-hidden="true" className="size-[var(--vds-navigation-tab-close-icon-size)]" />
+      <X aria-hidden="true" className="size-[var(--navigation-tab-close-icon-size)]" />
     </button>
   )
 }

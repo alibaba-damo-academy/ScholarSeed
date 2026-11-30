@@ -37,20 +37,20 @@ export function CanvasPreview({
   const height = full
     ? 'min-h-0 flex-1'
     : fitContent
-      ? 'max-h-[var(--vds-canvas-preview-height)] overscroll-contain'
-      : 'h-[var(--vds-canvas-preview-height)] overscroll-y-contain'
+      ? 'max-h-[var(--canvas-preview-height)] overscroll-contain'
+      : 'h-[var(--canvas-preview-height)] overscroll-y-contain'
 
   return (
     <section
       data-testid={testId}
-      className={`flex min-h-0 min-w-0 flex-col ${full ? 'h-full' : 'overflow-hidden rounded-[var(--vds-radius-6)] border border-solid border-[var(--vds-border-default)] bg-[var(--vds-surface-raised)]'}`}
+      className={`flex min-h-0 min-w-0 flex-col ${full ? 'h-full' : 'overflow-hidden rounded-[var(--radius-6)] border border-solid border-[var(--border-default)] bg-[var(--surface-raised)]'}`}
     >
       {!full && (
         <header
-          className={`flex min-w-0 items-center justify-between gap-[var(--vds-space-2)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] ${expanded ? 'border-b border-[var(--vds-divider-default)]' : ''}`}
+          className={`flex min-w-0 items-center justify-between gap-[var(--space-2)] px-[var(--space-3)] py-[var(--space-2)] ${expanded ? 'border-b border-[var(--divider-default)]' : ''}`}
         >
-          <span className="min-w-0 break-words font-[var(--vds-fw-medium)]">{title}</span>
-          <div className="flex shrink-0 items-center gap-[var(--vds-space-2)]">
+          <span className="min-w-0 break-words font-[var(--fw-medium)]">{title}</span>
+          <div className="flex shrink-0 items-center gap-[var(--space-2)]">
             {onOpen && (
               <ArtifactOpenButton
                 onOpen={() => {
@@ -85,7 +85,7 @@ export function CanvasPreview({
       <div
         id={previewId}
         hidden={!showBody}
-        className={`min-h-0 min-w-0 flex-col gap-[var(--vds-space-3)] ${showBody ? 'flex' : 'hidden'} ${full ? 'flex-1' : 'mx-[var(--vds-space-3)] py-[var(--vds-space-3)]'}`}
+        className={`min-h-0 min-w-0 flex-col gap-[var(--space-3)] ${showBody ? 'flex' : 'hidden'} ${full ? 'flex-1' : 'mx-[var(--space-3)] py-[var(--space-3)]'}`}
       >
         {notice}
         <div

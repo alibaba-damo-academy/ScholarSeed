@@ -52,8 +52,8 @@ function OfficeComparison({ comparison }: { comparison: LoadedComparison }): Rea
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="version-office-diff">
-      <header className="flex min-w-0 items-center justify-between gap-[var(--vds-space-3)] border-b border-[var(--vds-border-default)] bg-[var(--vds-bg-component)] px-[var(--vds-space-4)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)]">
-        <span className="min-w-0 truncate text-[var(--vds-text-secondary)]">
+      <header className="flex min-w-0 items-center justify-between gap-[var(--space-3)] border-b border-[var(--divider-default)] bg-[var(--bg-component)] [[data-theme=dark]_&]:bg-[var(--bg-page)] px-[var(--space-4)] py-[var(--space-2)] text-[length:var(--font-body-lv2)]">
+        <span className="min-w-0 truncate text-[var(--text-secondary)]">
           {comparison.reference.path}
         </span>
         <SegmentedControl
@@ -112,12 +112,12 @@ export function VersionDiff({ tabId }: { tabId: string }): React.JSX.Element {
   const office = viewer === 'office' || viewer === 'spreadsheet'
   return (
     <div
-      className="flex h-full min-h-0 flex-col bg-[var(--vds-bg-app)]"
+      className="flex h-full min-h-0 flex-col bg-[var(--bg-page)]"
       data-testid="version-diff-view"
     >
       {!office && (
         <header
-          className="grid grid-cols-2 border-b border-[var(--vds-border-default)] bg-[var(--vds-bg-component)] text-[length:var(--vds-font-body-lv2)]"
+          className="grid grid-cols-2 border-b border-[var(--divider-default)] bg-[var(--bg-component)] [[data-theme=dark]_&]:bg-[var(--bg-page)] text-[length:var(--font-body-lv2)]"
           // Geometry comes from Monaco, including its sash position and reserved gutter.
           style={
             splitPosition === null
@@ -125,23 +125,23 @@ export function VersionDiff({ tabId }: { tabId: string }): React.JSX.Element {
               : { gridTemplateColumns: `${splitPosition}px minmax(0, 1fr)` }
           }
         >
-          <div className="flex min-w-0 items-center border-r border-[var(--vds-border-default)] px-[var(--vds-space-4)] py-[var(--vds-space-2)]">
+          <div className="flex min-w-0 items-center border-r border-[var(--divider-default)] px-[var(--space-4)] py-[var(--space-2)]">
             <strong className="shrink-0">
               {t('history.compare.historical', { sequence: reference?.historicalSequence ?? 0 })}
             </strong>
             <EllipsisText
-              wrapperClassName="ml-[var(--vds-space-2)] flex-1"
-              className="text-[var(--vds-text-secondary)]"
+              wrapperClassName="ml-[var(--space-2)] flex-1"
+              className="text-[var(--text-secondary)]"
               tooltipPortalled
             >
               {reference?.path ?? ''}
             </EllipsisText>
           </div>
-          <div className="flex min-w-0 items-center px-[var(--vds-space-4)] py-[var(--vds-space-2)]">
+          <div className="flex min-w-0 items-center px-[var(--space-4)] py-[var(--space-2)]">
             <strong className="shrink-0">{t('history.compare.current')}</strong>
             <EllipsisText
-              wrapperClassName="ml-[var(--vds-space-2)] flex-1"
-              className="text-[var(--vds-text-secondary)]"
+              wrapperClassName="ml-[var(--space-2)] flex-1"
+              className="text-[var(--text-secondary)]"
               tooltipPortalled
             >
               {reference?.path ?? ''}
@@ -151,7 +151,7 @@ export function VersionDiff({ tabId }: { tabId: string }): React.JSX.Element {
       )}
       {failed && <Alert tone="warning" title={t('history.compare.failed')} />}
       {!failed && !comparison && (
-        <div className="p-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-secondary)]">
+        <div className="p-[var(--space-4)] text-[length:var(--font-body-lv2)] text-[var(--text-secondary)]">
           {t('history.compare.loading')}
         </div>
       )}

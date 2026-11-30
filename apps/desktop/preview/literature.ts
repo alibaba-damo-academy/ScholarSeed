@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { LiteratureAttachmentSummary, LiteratureCounts, LiteratureDetail, LiteratureFacet, LiteratureFacets, LiteratureNote, LiteraturePage, LiteratureProjects, LiteratureQuery, LiteratureSummary, LiteratureTagFacet, LiteratureTagFacets } from '../src/renderer/src/contracts/literature.ts'
+import type { LiteratureAttachmentSummary, LiteratureCounts, LiteratureDetail, LiteratureFacet, LiteratureFacets, LiteratureNote, LiteraturePage, LiteratureProjects, LiteratureQuery, LiteratureSearchPaper, LiteratureSummary, LiteratureTagFacet, LiteratureTagFacets } from '../src/renderer/src/contracts/literature.ts'
 
 export const PREVIEW_LITERATURE = {
   delayMs: 2_000,
@@ -20,6 +20,7 @@ export const PREVIEW_LITERATURE = {
   notFound: 'LITERATURE_NOT_FOUND',
   projectNotFound: 'unknown_project',
   attachmentNotFound: 'literature_attachment_not_found',
+  fulltextFailure: 'FULLTEXT_TIMEOUT',
   noteNotFound: 'literature_note_not_found',
   noteBodyRequired: 'literature_note_body_required',
   noteTitleRequired: 'literature_note_title_required',
@@ -33,12 +34,14 @@ export interface PreviewLiteraturePolicy {
   read: 'normal' | 'delayed' | 'failed'
   detail: 'normal' | 'delayed' | 'failed'
   write: 'normal' | 'delayed' | 'fail-once'
+  fulltext?: 'success' | 'fail-once' | 'failed'
 }
 export interface PreviewLiteratureOptions {
   currentProjectId: string
   projects: () => readonly { id: string; name: string; archived_at?: number | null }[]
   pdf?: { path: string; name: string; size: number; revision: string; identity: string }
   policy?: PreviewLiteraturePolicy
+  savedPapers?: readonly LiteratureSearchPaper[]
 }
 export interface PreviewLiteratureAttachment {
   path: string
@@ -111,6 +114,7 @@ export function parsePreviewLiteratureQuery(params: URLSearchParams): Literature
 export class PreviewLiterature {
   private readonly policy: Readonly<PreviewLiteraturePolicy>
   private readonly items = new Map<string, Entry>()
+  private readonly curatedIds = new Map<string, Set<string>>()
   private readonly collectionRows: LiteratureFacet[] = []
   private readonly tagRows: LiteratureFacet[] = []
   private readonly pdf: PreviewLiteratureOptions['pdf']
@@ -120,6 +124,8 @@ export class PreviewLiterature {
   private disposed = false
   private writing = false
   private failedWrite = false
+  private readonly failedFulltext = new Set<string>()
+  private readonly fetchingFulltext = new Set<string>()
 
   constructor(options: PreviewLiteratureOptions) {
     this.policy = { ...(options.policy ?? DEFAULT_POLICY) }
@@ -128,6 +134,7 @@ export class PreviewLiterature {
     this.resolveProjects = options.projects
     this.currentProjectId = options.currentProjectId
     if (this.policy.seed === 'sample') this.seed()
+    for (const paper of options.savedPapers ?? []) this.admitCurated(paper, '', '')
   }
 
   private seed(): void {
@@ -295,6 +302,33 @@ export class PreviewLiterature {
     return structuredClone({ path: this.pdf!.path, availability: attachment.availability, revision: this.pdf!.revision, identity: this.pdf!.identity, summary: attachment })
   }
 
+  async fetchFulltext(id: string, signal?: AbortSignal): Promise<LiteratureDetail> {
+    this.active(signal)
+    const entry = this.entry(id)
+    if (entry.summary.attachments.some(item => item.role === 'primary' && item.availability === 'available'))
+      return structuredClone(this.detailProjection(entry))
+    if (this.fetchingFulltext.has(id)) fail(409, PREVIEW_LITERATURE.busy)
+    if (!this.pdf) fail(404, PREVIEW_LITERATURE.attachmentNotFound)
+    this.fetchingFulltext.add(id)
+    try {
+      await this.wait(true, signal)
+      if (this.policy.fulltext === 'failed' || (this.policy.fulltext === 'fail-once' && !this.failedFulltext.has(id))) {
+        this.failedFulltext.add(id)
+        fail(504, PREVIEW_LITERATURE.fulltextFailure)
+      }
+      const pdf = this.pdf
+      const now = new Date().toISOString()
+      const attachmentId = randomUUID()
+      for (const attachment of entry.summary.attachments) if (attachment.role === 'primary') attachment.role = 'supplementary'
+      entry.summary.attachments.push({ id: attachmentId, name: pdf.name, kind: 'pdf', availability: 'available', role: 'primary', media_type: 'application/pdf', size: pdf.size, annotation_count: 0, created_at: now, record_target: { owner: 'literature_attachment', scope_id: id, subject_id: attachmentId } })
+      entry.summary.updated_at = now
+      entry.summary.version += 1
+      return structuredClone(this.detailProjection(entry))
+    } finally {
+      this.fetchingFulltext.delete(id)
+    }
+  }
+
   private updateValue(value: unknown): Update {
     const body = record(value)
     if (Object.keys(body).some(key => !UPDATE_KEYS.includes(key))) fail(400, PREVIEW_LITERATURE.invalid)
@@ -330,6 +364,41 @@ export class PreviewLiterature {
       if (Object.keys(update.fields).length || update.relations.collection_ids || update.relations.tag_ids) this.touch(entry)
       return this.detailProjection(entry, projectId)
     }, signal)
+  }
+  admitCurated(paper: LiteratureSearchPaper, projectId: string, collectionId: string): LiteratureSummary {
+    this.active()
+    this.scope(projectId)
+    if (collectionId && !this.collectionRows.some(row => row.id === collectionId && (row.project_id ?? '') === projectId))
+      fail(404, PREVIEW_LITERATURE.invalid)
+    const now = new Date().toISOString()
+    const summary: LiteratureSummary = {
+      id: randomUUID(), item_type: 'article', bib_type: 'article', title: paper.title,
+      creators_display: paper.authors.join(', '), publication_display: paper.venue ?? '',
+      year: paper.year, abstract: paper.abstract ?? '', doi: paper.doi, arxiv: paper.arxiv_id,
+      url: paper.url, created_at: now, updated_at: now, published_date: null, last_read_at: null,
+      read_progress: 0, is_unread: true, primary_attachment: null, attachments: [], collections: [],
+      project_collections: [], tags: [], projects: [], version: 1,
+    }
+    this.items.set(summary.id, {
+      summary, notes: [],
+      relations: {
+        collection_ids: collectionId && !projectId ? [collectionId] : [],
+        project_collection_ids: collectionId && projectId ? [collectionId] : [],
+        project_ids: projectId ? [projectId] : [], tag_ids: [],
+      },
+    })
+    const admitted = this.curatedIds.get(paper.paper_id) ?? new Set<string>()
+    admitted.add(projectId)
+    this.curatedIds.set(paper.paper_id, admitted)
+    return summary
+  }
+  curatedStatus(ids: string[], projectId: string) {
+    this.active()
+    this.scope(projectId)
+    return { items: Object.fromEntries(ids.map(id => {
+      const projects = this.curatedIds.get(id)
+      return [id, { library: (projectId ? projects?.has(projectId) : projects?.size) ? 'matched' : 'absent' }]
+    })) }
   }
   private touch(entry: Entry): void { entry.summary.version += 1; entry.summary.updated_at = new Date().toISOString() }
   private noteBody(value: unknown, update = false): { title: string; text: string; version?: number } {
@@ -381,6 +450,7 @@ export class PreviewLiterature {
     this.disposed = true
     for (const cancel of this.pending) cancel()
     this.items.clear()
+    this.curatedIds.clear()
     this.collectionRows.length = 0
     this.tagRows.length = 0
   }

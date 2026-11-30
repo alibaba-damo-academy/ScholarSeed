@@ -11,7 +11,7 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
-  useState
+  useState,
 } from 'react'
 
 import {
@@ -21,9 +21,10 @@ import {
   tabsListClassName,
   tabsStyleClassName,
   tabsTriggerClassName,
-  type TabsOrientation
+  type TabsOrientation,
 } from './classes'
 import { cx } from './utils'
+import { Tooltip } from './Tooltip'
 
 export type { TabsOrientation }
 
@@ -48,8 +49,10 @@ function useTabsContext(component: string): TabsContextValue {
   return context
 }
 
-export interface TabsProps
-  extends Omit<HTMLAttributes<HTMLDivElement>, 'defaultValue' | 'onChange' | 'value'> {
+export interface TabsProps extends Omit<
+  HTMLAttributes<HTMLDivElement>,
+  'defaultValue' | 'onChange' | 'value'
+> {
   defaultValue?: string
   disabled?: boolean
   onValueChange?: (value: string) => void
@@ -59,10 +62,12 @@ export interface TabsProps
 
 export interface TabsListProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onKeyDown'> {
   onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void
+  appearance?: 'standard' | 'lightweight' | 'navigation'
 }
 
 export interface TabsTriggerProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'value'> {
   value: string
+  hint?: string
 }
 
 export interface TabsContentProps extends HTMLAttributes<HTMLDivElement> {
@@ -140,7 +145,8 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(
     const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue)
     const currentValue = value ?? uncontrolledValue
     const enabledValues = getEnabledTriggerValues(children)
-    const activeValue = currentValue && enabledValues.includes(currentValue) ? currentValue : enabledValues[0]
+    const activeValue =
+      currentValue && enabledValues.includes(currentValue) ? currentValue : enabledValues[0]
 
     const context = useMemo<TabsContextValue>(
       () => ({
@@ -161,12 +167,28 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(
         },
         value: currentValue,
       }),
-      [activeValue, currentValue, disabled, enabledValues, generatedId, onValueChange, orientation, value]
+      [
+        activeValue,
+        currentValue,
+        disabled,
+        enabledValues,
+        generatedId,
+        onValueChange,
+        orientation,
+        value,
+      ]
     )
 
     return (
       <TabsContext.Provider value={context}>
-        <div className={cx(tabsClassName({ className, orientation }), tabsStyleClassName({ orientation }))} ref={ref} {...props}>
+        <div
+          className={cx(
+            tabsClassName({ className, orientation }),
+            tabsStyleClassName({ orientation })
+          )}
+          ref={ref}
+          {...props}
+        >
           {children}
         </div>
       </TabsContext.Provider>
@@ -177,14 +199,14 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(
 Tabs.displayName = 'Tabs'
 
 export const TabsList = forwardRef<HTMLDivElement, TabsListProps>(
-  ({ children, className, onKeyDown, ...props }, ref) => {
+  ({ children, className, onKeyDown, appearance = 'standard', ...props }, ref) => {
     const context = useTabsContext('TabsList')
     const listRef = useRef<HTMLDivElement>(null)
     const [indicatorStyle, setIndicatorStyle] = useState<CSSProperties>({
       left: 0,
       opacity: 0,
       transform: 'translateX(0px)',
-      width: 0
+      width: 0,
     })
     const values = getTriggerValues(children)
     const activeValue =
@@ -197,7 +219,9 @@ export const TabsList = forwardRef<HTMLDivElement, TabsListProps>(
       if (!listElement || context.orientation !== 'horizontal') return undefined
 
       const updateIndicator = (): void => {
-        const activeTrigger = listElement.querySelector<HTMLElement>('[role="tab"][data-state="active"]')
+        const activeTrigger = listElement.querySelector<HTMLElement>(
+          '[role="tab"][data-state="active"]'
+        )
         if (!activeTrigger) {
           setIndicatorStyle((previousStyle) => ({ ...previousStyle, opacity: 0 }))
           return
@@ -206,8 +230,8 @@ export const TabsList = forwardRef<HTMLDivElement, TabsListProps>(
         setIndicatorStyle({
           left: 0,
           opacity: 1,
-          transform: `translateX(${activeTrigger.offsetLeft}px)`,
-          width: activeTrigger.offsetWidth
+          transform: `translateX(${activeTrigger.getBoundingClientRect().left - listElement.getBoundingClientRect().left}px)`,
+          width: activeTrigger.offsetWidth,
         })
       }
 
@@ -217,7 +241,7 @@ export const TabsList = forwardRef<HTMLDivElement, TabsListProps>(
       mutationObserver.observe(listElement, {
         attributeFilter: ['data-state'],
         attributes: true,
-        subtree: true
+        subtree: true,
       })
 
       const resizeObserver =
@@ -238,8 +262,10 @@ export const TabsList = forwardRef<HTMLDivElement, TabsListProps>(
       onKeyDown?.(event)
       if (event.defaultPrevented || context.disabled || values.length === 0) return
 
-      const nextKeys = context.orientation === 'vertical' ? VERTICAL_NEXT_KEYS : HORIZONTAL_NEXT_KEYS
-      const previousKeys = context.orientation === 'vertical' ? VERTICAL_PREVIOUS_KEYS : HORIZONTAL_PREVIOUS_KEYS
+      const nextKeys =
+        context.orientation === 'vertical' ? VERTICAL_NEXT_KEYS : HORIZONTAL_NEXT_KEYS
+      const previousKeys =
+        context.orientation === 'vertical' ? VERTICAL_PREVIOUS_KEYS : HORIZONTAL_PREVIOUS_KEYS
       const isNext = nextKeys.has(event.key)
       const isPrevious = previousKeys.has(event.key)
 
@@ -255,7 +281,15 @@ export const TabsList = forwardRef<HTMLDivElement, TabsListProps>(
     return (
       <div
         aria-orientation={context.orientation}
-        className={cx(tabsListClassName, className)}
+        className={cx(
+          tabsListClassName,
+          appearance === 'lightweight' &&
+            '!bg-transparent !p-0 [&>span]:hidden [&>[role=tab]]:!shadow-none [&>[role=tab][data-state=inactive]]:!bg-transparent [&>[role=tab][data-state=active]]:!bg-[var(--other-overlay-2)]',
+          appearance === 'navigation' &&
+            '!h-auto !justify-start !gap-[var(--space-5)] !rounded-none !border-b !border-solid !border-[var(--divider-menu)] !bg-transparent !p-0 [&>span]:hidden [&>[role=tab]]:!rounded-none [&>[role=tab]]:!border-b [&>[role=tab]]:!border-transparent [&>[role=tab]]:!bg-transparent [&>[role=tab]]:!shadow-none [&>[role=tab][data-state=active]]:!border-[var(--brand-bg-default)] [&>[role=tab][data-state=active]]:!text-[var(--brand-text-primary)]',
+          className
+        )}
+        data-appearance={appearance}
         ref={listRef}
         role="tablist"
         onKeyDown={handleKeyDown}
@@ -274,7 +308,7 @@ export const TabsList = forwardRef<HTMLDivElement, TabsListProps>(
               else if (childRef && 'current' in childRef) {
                 ;(childRef as { current: HTMLButtonElement | null }).current = node
               }
-            }
+            },
           }
 
           return cloneElement(child, triggerProps)
@@ -287,12 +321,12 @@ export const TabsList = forwardRef<HTMLDivElement, TabsListProps>(
 TabsList.displayName = 'TabsList'
 
 export const TabsTrigger = forwardRef<HTMLButtonElement, TabsTriggerProps>(
-  ({ className, disabled, type = 'button', value, onClick, ...props }, ref) => {
+  ({ className, disabled, hint, type = 'button', value, onClick, ...props }, ref) => {
     const context = useTabsContext('TabsTrigger')
     const selected = context.activeValue === value
     const isDisabled = context.disabled || disabled
 
-    return (
+    const trigger = (
       <button
         aria-controls={getPanelId(context.baseId, value)}
         aria-disabled={isDisabled || undefined}
@@ -311,6 +345,13 @@ export const TabsTrigger = forwardRef<HTMLButtonElement, TabsTriggerProps>(
         }}
         {...props}
       />
+    )
+    return hint ? (
+      <Tooltip className="h-full" content={hint}>
+        {trigger}
+      </Tooltip>
+    ) : (
+      trigger
     )
   }
 )

@@ -66,7 +66,7 @@ export function Failure({
             </Button>
           ) : null
         }
-        className="mb-[var(--vds-space-3)] w-full"
+        className="mb-[var(--space-3)] w-full"
         data-testid="turn-interrupted-notice"
         layout="stacked"
         title={failureText.title}
@@ -74,7 +74,7 @@ export function Failure({
       >
         <AlertDescription truncate={false}>{failureDescription}</AlertDescription>
         {actionError ? (
-          <span className="text-[var(--vds-error-text-primary)]">{actionError}</span>
+          <span className="text-[var(--error-text-primary)]">{actionError}</span>
         ) : null}
       </Alert>
     )
@@ -82,11 +82,11 @@ export function Failure({
   if (recoverableFailure) {
     return (
       <div
-        className="mb-[var(--vds-space-5)] grid grid-cols-[minmax(0,1fr)_auto] items-center gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]"
+        className="mb-[var(--space-5)] grid grid-cols-[minmax(0,1fr)_auto] items-center gap-[var(--space-2)] text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]"
         data-testid="turn-recoverable-notice"
         role="status"
       >
-        <div className="flex min-w-0 items-center gap-[var(--vds-space-2)]">
+        <div className="flex min-w-0 items-center gap-[var(--space-2)]">
           <IconFont type="fill-status-tips" className="shrink-0" />
           <span className="min-w-0 break-words">
             {item.failure?.kind === 'unknown'
@@ -109,7 +109,7 @@ export function Failure({
         ) : null}
         {actionError ? (
           <span
-            className="col-span-full break-words text-[var(--vds-error-text-primary)]"
+            className="col-span-full break-words text-[var(--error-text-primary)]"
             data-testid="turn-continue-error"
           >
             {actionError}
@@ -120,7 +120,7 @@ export function Failure({
   }
   return (
     <Alert
-      className="mb-[var(--vds-space-5)] w-full"
+      className="mb-[var(--space-5)] w-full"
       data-testid="turn-failure-card"
       layout="stacked"
       title={failureText.title}
@@ -172,19 +172,19 @@ export function Failure({
       {failureDescription ? (
         <p
           data-testid="turn-failure-description"
-          className="m-0 min-w-0 whitespace-pre-wrap break-words text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-secondary)]"
+          className="m-0 min-w-0 whitespace-pre-wrap break-words text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-secondary)]"
         >
           {failureDescription}
         </p>
       ) : null}
       {authenticationCheckFailed ? (
-        <p className="m-0 text-[var(--vds-error-text-primary)]" role="status">
+        <p className="m-0 text-[var(--error-text-primary)]" role="status">
           {t('composer.checkFailed')}
         </p>
       ) : null}
       {actionError ? (
         <div
-          className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-error-text-primary)]"
+          className="text-[length:var(--font-body-lv1)] text-[var(--error-text-primary)]"
           data-testid={
             item.runtimeAction === 'continue_turn'
               ? 'turn-continue-error'

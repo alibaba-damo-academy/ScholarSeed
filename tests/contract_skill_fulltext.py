@@ -29,7 +29,7 @@ SCRIPTS = SKILL / "scripts"
 OPEN_DOWNLOAD_ADAPTER = SKILL / "modules" / "open-download" / "adapter.py"
 PAID_ADAPTER_PATH = SKILL / "modules" / "paid-download" / "adapter.py"
 ESCALATION_TOKEN = "require_escalated"
-BRIDGE_COMMAND = "scholarseed-bridge"
+BRIDGE_COMMAND = "scholarseed-cli"
 SCANNED_SUFFIXES = {".py", ".md", ".json", ".yaml", ".yml", ".txt", ".toml"}
 FORBIDDEN_IMPORTS = {"urllib", "httpx", "requests", "socket", "ssl", "http"}
 
@@ -37,6 +37,7 @@ if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
 import download_recovery  # noqa: E402
+import l1  # noqa: E402
 import run_state as RUN_STATE  # noqa: E402
 from acquire_result import (  # noqa: E402
     ACQUIRE_RESULT_RELATIVE,
@@ -188,16 +189,33 @@ class SkillBoundaryContract(unittest.TestCase):
                     offenders.append(str(path.relative_to(REPO_ROOT)))
         self.assertEqual(offenders, [])
 
-    def test_no_skill_script_invokes_the_bridge_command(self) -> None:
-        # serve keeps the session bridge identity out of the sandbox environment, so a
-        # script-side CLI call can only fail; the model tool is the single channel.
-        offenders = [
+    def test_only_scoped_adapters_invoke_the_stateless_bridge_cli(self) -> None:
+        clients = [
             str(path.relative_to(SKILL))
             for path in sorted(SKILL.rglob("*.py"))
             if path.is_file()
             and BRIDGE_COMMAND in path.read_text(encoding="utf-8", errors="ignore")
         ]
-        self.assertEqual(offenders, [])
+        self.assertEqual(
+            clients, ["scripts/acquire_result.py", "scripts/l1.py", "scripts/task_binding.py"]
+        )
+        for relative in clients:
+            source = (SKILL / relative).read_text(encoding="utf-8")
+            self.assertNotIn("SCHOLARSEED_BRIDGE_TOKEN", source)
+            self.assertNotIn("shell=True", source)
+
+    def test_l1_client_requests_only_bound_evidence(self) -> None:
+        with mock.patch.object(l1, "run_cancellable", side_effect=InterruptedError) as run:
+            with self.assertRaises(InterruptedError):
+                l1.evidence_asset(
+                    Path("."), "run", "paper", "revision", "en", check_cancelled=mock.Mock()
+                )
+        (command,) = run.call_args.args
+        self.assertEqual(command[:-1], [BRIDGE_COMMAND, "literature", "l1", "--json"])
+        self.assertEqual(
+            json.loads(command[-1]),
+            {"run": "run", "paper_id": "paper", "revision": "revision", "language": "en"},
+        )
 
     def test_open_download_adapter_never_fetches_bytes(self) -> None:
         source = OPEN_DOWNLOAD_ADAPTER.read_text(encoding="utf-8")
@@ -236,7 +254,7 @@ class AcquireResultContract(unittest.TestCase):
             load_acquire_result(self.run)
         message = str(caught.exception)
         self.assertIn(ACQUIRE_RESULT_RELATIVE, message)
-        self.assertIn("scholarseed_bridge", message)
+        self.assertIn("scholarseed-cli", message)
         self.assertIn("acquire", message)
 
     def test_unsuccessful_or_non_managed_records_are_refused(self) -> None:
@@ -712,14 +730,18 @@ class FinalDeliveryEvidenceContract(ReadingFixture):
         self.write_reading(evidence="work-reading/p1.txt")
         self.assertFalse(self.no_readable())
 
-    def test_managed_paper_without_evidence_path_is_refused(self) -> None:
+    def test_unreadable_managed_paper_needs_no_local_copy(self) -> None:
+        self.write_reading(evidence=None)
+        self.assertTrue(self.no_readable())
+
+    def test_readable_legacy_managed_paper_without_evidence_path_is_refused(self) -> None:
         self.write_reading(evidence=None)
         outcome = json.loads((self.run / "reading-outcome.json").read_text(encoding="utf-8"))
-        outcome["papers"][0]["file_path"] = None
+        outcome["papers"][0].update(status="readable", reason=None)
         atomic_write_json(self.run / "reading-outcome.json", outcome)
         with self.assertRaises(ValueError) as caught:
             self.no_readable()
-        self.assertIn("run-contained text", str(caught.exception))
+        self.assertIn("run-contained evidence", str(caught.exception))
 
     def test_run_storage_paper_must_name_the_downloaded_file(self) -> None:
         self.write_reading(evidence="downloads/papers/p1.pdf", storage="run")

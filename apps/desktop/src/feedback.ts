@@ -5,10 +5,14 @@ export const FEEDBACK_SUBMIT_PATH = '/api/v1/feedback/submit'
 export const FEEDBACK_BUNDLE_PATH = '/api/serve/feedback/bundle'
 export const FEEDBACK_DEFAULT_BASE_URL = 'https://scholarseed.damo.alibaba.com'
 export const FEEDBACK_HTTP_RATE_LIMITED = 429
+export const FEEDBACK_HTTP_SERVER_ERROR = 500
+export const FEEDBACK_INTERACTION = 'feedback_submission'
+export const FEEDBACK_REQUEST_ID = /^feedback-[a-f0-9]{64}$/
 export const FEEDBACK_LIMITS = Object.freeze({
   description: 5000,
+  receiptId: 512,
   filename: 255,
-  images: 5,
+  images: 10,
   imageBytes: 20 * 1024 * 1024,
   imagesBytes: 40 * 1024 * 1024,
   reportBytes: 2 * 1024 * 1024,
@@ -31,6 +35,7 @@ export interface FeedbackSubmissionRequest {
   includeLogs: boolean
   includeTrace: boolean
   sessionId?: string | null
+  interactionId?: string
   images: FeedbackAttachment[]
   recordingReport?: Uint8Array
   rendererDiagnostics?: Uint8Array
@@ -42,7 +47,14 @@ export interface FeedbackSubmissionResult {
   id?: string
   code?: FeedbackSubmissionError
   rateLimited?: boolean
+  outcomeUnconfirmed?: boolean
   diagnostics?: 'complete' | 'partial' | 'not_requested'
+}
+
+export interface ConversationFeedbackReceipt {
+  status: 'submitted' | 'failed' | 'unconfirmed'
+  id?: string
+  diagnostics?: FeedbackSubmissionResult['diagnostics']
 }
 export function feedbackSubmissionForm(
   request: FeedbackSubmissionRequest,

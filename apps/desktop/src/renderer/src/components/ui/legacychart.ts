@@ -87,12 +87,11 @@ export function renderLegacyChartSVG(
 ): string {
   if (!validateLegacyChartExport(request)) throw new Error('plot_export_invalid')
   const { model, width, height } = request
-  const fontSize = parseFloat(theme.getPropertyValue('--vds-chart-font-size')) || EXPORT_FONT_SIZE
-  const color = theme.getPropertyValue('--vds-chart-text').trim() || theme.color
-  const border = theme.getPropertyValue('--vds-border-default').trim() || color
+  const fontSize = parseFloat(theme.getPropertyValue('--chart-font-size')) || EXPORT_FONT_SIZE
+  const color = theme.getPropertyValue('--chart-text').trim() || theme.color
+  const border = theme.getPropertyValue('--divider-default').trim() || color
   const fontFamily = theme.fontFamily
-  const fontWeight =
-    parseFloat(theme.getPropertyValue('--vds-chart-font-weight')) || EXPORT_FONT_WEIGHT
+  const fontWeight = parseFloat(theme.getPropertyValue('--chart-font-weight')) || EXPORT_FONT_WEIGHT
   const textStyle = { color, fontSize, fontFamily, fontWeight }
   const wrap = (text: string, available = width - EXPORT_PADDING * 2): string[] => {
     const limit = Math.max(1, Math.floor(available / fontSize))
@@ -192,11 +191,9 @@ export function renderLegacyChartSVG(
               ...prepared.option.visualMap,
               textStyle,
               inRange: {
-                color: [
-                  '--vds-chart-heat-low',
-                  '--vds-chart-heat-mid',
-                  '--vds-chart-heat-high',
-                ].map((token) => theme.getPropertyValue(token).trim()),
+                color: ['--chart-heat-low', '--chart-heat-mid', '--chart-heat-high'].map((token) =>
+                  theme.getPropertyValue(token).trim()
+                ),
               },
             },
           }
@@ -208,7 +205,7 @@ export function renderLegacyChartSVG(
         ...(series.type === 'boxplot'
           ? {
               itemStyle: {
-                color: theme.getPropertyValue('--vds-chart-surface').trim() || 'transparent',
+                color: theme.getPropertyValue('--chart-surface').trim() || 'transparent',
                 borderColor: palette[0],
               },
             }

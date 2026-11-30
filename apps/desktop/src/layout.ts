@@ -22,6 +22,14 @@ export const DEFAULT_PROJECT_LAYOUT: ProjectLayout = {
 
 export type ProjectLayouts = Record<string, ProjectLayout>
 
+export function projectWorkspacePresentation(
+  layout: ProjectLayout,
+  requiresSinglePane: boolean
+): ProjectLayout {
+  if (!requiresSinglePane || !layout.open || layout.full || layout.conversationFull) return layout
+  return { ...layout, full: true, taskTab: false }
+}
+
 export function projectConversationMode(
   layout: ProjectLayout,
   overlaysAllowed = true

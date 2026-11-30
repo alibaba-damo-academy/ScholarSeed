@@ -16,7 +16,6 @@ adapter —— adapter 不反向读产品目录（开源方案 §4 依赖方向�
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 
 from service.chat.prompts.skills import manual_skill_instructions
@@ -26,10 +25,6 @@ from service.chat.service.adapters import registrations, resolve_runtime_id
 BASE_PROMPT_FILE = Path(__file__).resolve().parent / "prompts" / "baseInstructions.md"
 DEVELOPER_PROMPT_FILE = Path(__file__).resolve().parent / "prompts" / "developerInstructions.md"
 TEXT_ENCODING = "utf-8"
-NETWORK_DOMAINS_KEY = "allowed_network_domains"
-NETWORK_DOMAIN_PATTERN = re.compile(
-    r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+"
-)
 OUTPUT_DIRECTORY_INSTRUCTIONS = (
     "\n\nThe session output directory, relative to the working directory, is {path}. "
 )
@@ -139,19 +134,6 @@ RUNTIME_FULL_ACCESS_SANDBOX = _required_permission("full_access_sandbox")
 RUNTIME_NO_APPROVAL_POLICY = _required_permission("no_approval_policy")
 
 
-def _allowed_network_domains() -> tuple[str, ...]:
-    values = _permission.get(NETWORK_DOMAINS_KEY, [])
-    if not isinstance(values, list) or any(
-        not isinstance(value, str) or NETWORK_DOMAIN_PATTERN.fullmatch(value) is None
-        for value in values
-    ):
-        raise ValueError(f"runtime {ACTIVE_RUNTIME_ID!r} has invalid {NETWORK_DOMAINS_KEY}")
-    return tuple(sorted(set(values)))
-
-
-RUNTIME_ALLOWED_NETWORK_DOMAINS = _allowed_network_domains()
-
-
 __all__ = [
     "ACTIVE_RUNTIME_ID",
     "BASE_PROMPT_FILE",
@@ -166,6 +148,5 @@ __all__ = [
     "RUNTIME_FULL_ACCESS_SANDBOX",
     "RUNTIME_ID",
     "RUNTIME_NO_APPROVAL_POLICY",
-    "RUNTIME_ALLOWED_NETWORK_DOMAINS",
     "RUNTIME_SERVICE_NAME",
 ]

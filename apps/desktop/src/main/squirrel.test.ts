@@ -1,10 +1,18 @@
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
 import { execFile, spawn } from 'node:child_process'
-import { activationCommitGuard, ActivationExpired } from './update-authorization.ts'
+import {
+  activationCommitGuard,
+  ActivationExpired,
+  commitWithActivation,
+} from './update-authorization.ts'
 import { EventEmitter, once } from 'node:events'
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import fs, { readFileSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
+import { runInNewContext } from 'node:vm'
+import { InstallationProgress } from './installation.ts'
+import { preparedFixturePath } from '../test-helpers/squirrel.ts'
 import {
   mkdtemp,
   mkdir,
@@ -15,13 +23,20 @@ import {
   truncate,
   access,
   realpath,
+  rename,
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { isDeepStrictEqual, promisify } from 'node:util'
 import { writeJson, writeRecord } from './journal.ts'
 import {
+  captureDirectory,
+  capturePreparedDirectory,
+  retryableSquirrelCopyObservation,
+  retryableSquirrelObservation,
+  squirrelCaptureMatches,
   SquirrelInstallation,
+  SquirrelPreparationProbeRetry,
   SquirrelSourceVerificationRetry,
   discardOnTerminalSquirrelFailure,
   readSquirrelHandoff,
@@ -31,12 +46,16 @@ import {
   SQUIRREL_HANDOFF_FAILED_EVENT,
   type SquirrelHandoff,
   type SquirrelArchive,
+  type SquirrelBinding,
   type SquirrelNativeRequest,
   type SquirrelRecordMutation,
   type SquirrelSourceVerifier,
   validSquirrelBinding,
 } from './squirrel.ts'
 import { assertSquirrelArchiveSize, MAX_SQUIRREL_ARCHIVE_BYTES } from './archive.ts'
+import { updaterFunctions } from './previewcache.fixture.ts'
+import { macRestartFailure } from './recovery.ts'
+import { updateHandoffAction } from '../updates.ts'
 import {
   inspectSquirrelIdle,
   inspectSquirrelStartup,
@@ -50,6 +69,7 @@ const identity: SquirrelHandoff = {
   at: 1,
   state: 'requested',
 }
+const validGrant = () => {}
 const run = promisify(execFile)
 const FEED_ASSERTION_TIMEOUT_MS = 10_000
 
@@ -67,6 +87,7 @@ async function fixture(t: { after: (callback: () => Promise<void>) => void }): P
 }> {
   const directory = await mkdtemp(join(tmpdir(), 'squirrel-'))
   t.after(() => rm(directory, { recursive: true, force: true }))
+  await mkdir(join(directory, 'Contents'))
   const bytes = Buffer.alloc(200_000, 'a')
   const path = join(directory, 'application.zip')
   await writeFile(path, bytes)
@@ -82,6 +103,10 @@ class Updater extends EventEmitter {
   headers?: Record<string, string>
   checks = 0
   quits = 0
+  grant = {
+    commit: (_binding: SquirrelBinding, admit: () => void) => admit(),
+    quit: () => this.quitAndInstall(),
+  }
   initializeError = false
   check = (): void => {}
   setFeedURL({ url, headers }: { url: string; headers?: Record<string, string> }): void {
@@ -326,6 +351,7 @@ class InstallationFixture extends SquirrelInstallation {
       const request = {
         source,
         target: { ...source, path: '/fixture/target' },
+        prepared: capturePreparedDirectory(preparedFixturePath(dirname(record))),
         binding: candidate.binding,
       }
       if (verifySource) await verifySource(source.path, request)
@@ -352,8 +378,8 @@ test('successor publication preserves the downloaded update until a guarded exac
   const candidate = {
     ...identity,
     alternate: true as const,
-    candidate: 'newer',
-    buildNumber: '202611260001',
+    candidate: first.candidate,
+    buildNumber: first.buildNumber,
   }
   const prepare = (verify: SquirrelSourceVerifier) =>
     successor.prepare(archive, candidate, authorize, false, undefined, verify)
@@ -376,7 +402,7 @@ test('successor publication preserves the downloaded update until a guarded exac
   const second = readSquirrelHandoff(sidecar)!
   const mutate = (fn: (write: (value: SquirrelHandoff) => void) => void) =>
     fn((value) => writeJson(record, value))
-  assert.throws(() => successor.quitAndInstall(), /not ready/)
+  assert.throws(() => successor.quitAndInstall(validGrant), /not ready/)
   assert.equal(next.quits, 0)
   assert.throws(
     () =>
@@ -398,11 +424,78 @@ test('successor publication preserves the downloaded update until a guarded exac
   previous.detach()
   assert.equal(source.listenerCount('error'), 0)
   assert.deepEqual(readSquirrelHandoff(record), second)
-  assert.throws(() => previous.quitAndInstall(), /not ready/)
-  successor.quitAndInstall()
+  assert.throws(() => previous.quitAndInstall(validGrant), /not ready/)
+  successor.quitAndInstall(validGrant)
   assert.equal(next.quits, 1)
   assert.equal(readSquirrelHandoff(record)?.state, 'installing')
   assert.deepEqual(readSquirrelHandoff(sidecar), second)
+})
+
+test('an interactive standby requires its own live root witness before promotion and final quit', async (t) => {
+  const { archive, record, directory } = await fixture(t)
+  const active = new Updater()
+  const previous = new InstallationFixture(active, record, () => {})
+  active.check = () => active.emit('update-downloaded')
+  const authorize = async () => validGrant
+  await previous.prepare(archive, identity, authorize)
+  const original = readSquirrelHandoff(record)!
+  const sidecar = join(directory, 'next.json')
+  const next = new Updater()
+  next.check = () => next.emit('update-downloaded')
+  let live: boolean | undefined
+  let binds = 0
+  const successor = new SquirrelInstallation(
+    next,
+    sidecar,
+    () => {},
+    undefined,
+    async (handoff, _verify, retain) => {
+      assert.equal(handoff.alternate, true)
+      binds++
+      retain!(() => live)
+      return {
+        source: { ...original.nativeRequest!.source, path: '/fixture/standby/source' },
+        target: original.nativeRequest!.target,
+        binding: handoff.binding,
+      }
+    },
+    undefined,
+    true
+  )
+  const candidate = { ...identity, alternate: true as const }
+  const prepare = () => successor.prepare(archive, candidate, authorize, true)
+  await assert.rejects(prepare(), /could not be confirmed/)
+  assert.equal(readSquirrelHandoff(sidecar)?.state, 'requested')
+  live = true
+  await prepare()
+  assert.equal(binds, 1)
+  assert.equal(next.checks, 1)
+  assert.equal(successor.ready, false)
+  assert.equal(successor.matches(archive, candidate), true)
+  const mutate = (operation: (write: (value: SquirrelHandoff) => void) => void) =>
+    operation((value) => writeJson(record, value))
+  live = undefined
+  assert.throws(
+    () => successor.promoteTo(record, mutate, original, () => assert.fail()),
+    SquirrelPreparationProbeRetry
+  )
+  assert.deepEqual(readSquirrelHandoff(record), original)
+  live = false
+  assert.throws(() => successor.promoteTo(record, mutate, original, () => {}), /changed/)
+  assert.deepEqual(readSquirrelHandoff(record), original)
+  live = true
+  successor.promoteTo(record, mutate, original, () => {})
+  const downloaded = readSquirrelHandoff(record)
+  live = undefined
+  assert.throws(() => successor.quitAndInstall(() => assert.fail()), SquirrelPreparationProbeRetry)
+  assert.deepEqual(readSquirrelHandoff(record), downloaded)
+  assert.equal(successor.installationRequested, false)
+  live = false
+  assert.throws(() => successor.quitAndInstall(validGrant), /prepared copy changed/)
+  assert.equal(next.quits, 0)
+  live = true
+  successor.quitAndInstall(validGrant)
+  assert.equal(next.quits, 1)
 })
 
 for (const fault of [
@@ -483,7 +576,7 @@ for (const fault of [
     if (fault === 'after-rename' || fault === 'release' || fault === 'interrupted-read') {
       promote()
       assert.ok(events.includes('handoff-promotion-observed-after-writer-error'))
-      assert.throws(() => successor.quitAndInstall(), /process exit/)
+      assert.throws(() => successor.quitAndInstall(validGrant), /process exit/)
       assert.deepEqual(readSquirrelHandoff(record), published)
       assert.deepEqual(readFileSync(record), verifiedBytes)
     } else if (fault === 'unreadable') {
@@ -495,11 +588,11 @@ for (const fault of [
       assert.ok(events.includes('handoff-promotion-requires-startup-reconciliation'))
       assert.equal(successor.ready, false)
       assert.equal(original.matches(archive, identity), false)
-      assert.throws(() => successor.quitAndInstall(), /not ready/)
+      assert.throws(() => successor.quitAndInstall(validGrant), /not ready/)
       assert.deepEqual(readFileSync(record), verifiedBytes)
     } else {
       assert.throws(promote, (actual) => actual === error)
-      assert.throws(() => successor.quitAndInstall(), /not ready/)
+      assert.throws(() => successor.quitAndInstall(validGrant), /not ready/)
       if (fault === 'before-write' || fault === 'before-rename')
         assert.deepEqual(readSquirrelHandoff(record), prior)
     }
@@ -518,7 +611,7 @@ test('retry of a restored installation requires a manual attempt, live proof and
   const previous = new InstallationFixture(previousUpdater, record, () => {})
   const authorize = async () => () => {}
   await previous.prepare(archive, identity, authorize)
-  previous.quitAndInstall()
+  previous.quitAndInstall(validGrant)
   const installing = readSquirrelHandoff(record)!
   assert.equal(installing.state, 'installing')
 
@@ -533,7 +626,8 @@ test('retry of a restored installation requires a manual attempt, live proof and
 
   const exited = await run(process.execPath, ['-p', 'process.pid'])
   const restored = { ...installing, sourcePid: Number(exited.stdout.trim()) }
-  const proof = (current: SquirrelHandoff) => isDeepStrictEqual(current, restored)
+  const proof = (current: SquirrelHandoff) =>
+    isDeepStrictEqual(current, restored) ? current.nativeRequest! : false
   const unbound = { ...restored, nativeRequest: undefined }
   await writeFile(record, JSON.stringify(unbound))
   await assert.rejects(
@@ -744,7 +838,7 @@ test('durable identity precedes official check; download completion alone never 
     /consumed/
   )
   const beforeQuit = Date.now()
-  owner.quitAndInstall()
+  owner.quitAndInstall(validGrant)
   assert.equal(readSquirrelHandoff(record)?.state, 'installing')
   assert.ok(readSquirrelHandoff(record)!.at >= beforeQuit)
   updater.emit('error', new Error('late ShipIt failure'))
@@ -777,6 +871,672 @@ test('a ready native request can resume the same candidate without repeating nat
   assert.equal(readSquirrelHandoff(record)?.state, 'downloaded')
 })
 
+for (const mode of ['interactive', 'automatic', 'missing-probe', 'refused'] as const) {
+  test(`an inaccessible candidate requires the interactive helper's live proof: ${mode}`, async (t) => {
+    const { record, directory, archive } = await fixture(t)
+    const source = captureDirectory(preparedFixturePath(directory))
+    const updater = new Updater()
+    updater.check = () => updater.emit('update-downloaded')
+    let available = mode !== 'refused'
+    let observations = 0
+    const owner = new SquirrelInstallation(
+      updater,
+      record,
+      () => {},
+      undefined,
+      async (identity, _verify, retain) => {
+        if (mode !== 'missing-probe')
+          retain?.(() => {
+            observations++
+            return available
+          })
+        return { source, target: source, binding: identity.binding }
+      }
+    )
+    const prepare = () =>
+      owner.prepare(archive, identity, async () => () => {}, mode !== 'automatic')
+    if (mode !== 'interactive') {
+      await assert.rejects(prepare(), /missing or changed/)
+      assert.equal(observations, mode === 'refused' ? 1 : 0)
+      assert.equal(owner.ready, false)
+      return
+    }
+    await prepare()
+    const downloaded = readSquirrelHandoff(record)!
+    assert.deepEqual(Object.keys(downloaded.nativeRequest!).sort(), ['binding', 'source', 'target'])
+    assert.equal(
+      new SquirrelInstallation(new Updater(), record, () => {}).matches(archive, identity),
+      false
+    )
+    assert.equal(owner.matches(archive, identity), true)
+    writeJson(record, {
+      ...downloaded,
+      nativeRequest: { ...downloaded.nativeRequest!, target: { ...source, path: '/changed' } },
+    })
+    assert.equal(owner.matches(archive, identity), false)
+    writeJson(record, downloaded)
+    available = false
+    await assert.rejects(prepare(), /consumed/)
+    assert.throws(() => owner.quitAndInstall(validGrant), /prepared copy changed/)
+    assert.equal(updater.quits, 0)
+    available = true
+    owner.quitAndInstall(validGrant)
+    assert.equal(updater.quits, 1)
+    assert.equal(observations >= 5, true)
+  })
+}
+
+for (const result of ['DMG ready', 'ZIP ready', 'scope changed'] as const) {
+  test(`a delayed privileged helper retries only its original request: ${result}`, async (t) => {
+    const { archive, record, directory } = await fixture(t)
+    const source = captureDirectory(preparedFixturePath(directory))
+    const updater = new Updater()
+    updater.check = () => updater.emit('update-downloaded')
+    let proof: boolean | undefined
+    let binds = 0
+    let grants = 0
+    let verifications = 0
+    const events: string[] = []
+    const owner = new SquirrelInstallation(
+      updater,
+      record,
+      (event) => events.push(event),
+      undefined,
+      async (identity, verify, retain) => {
+        binds++
+        const request = { source, target: source, binding: identity.binding }
+        await verify?.(source.path, request)
+        retain!(() => proof)
+        return request
+      }
+    )
+    const prepare = () =>
+      owner.prepare(
+        archive,
+        identity,
+        async () => {
+          grants++
+          return validGrant
+        },
+        true,
+        undefined,
+        result === 'ZIP ready'
+          ? async () => {
+              verifications++
+            }
+          : undefined
+      )
+    await assert.rejects(prepare(), /could not be confirmed/)
+    const requested = readFileSync(record)
+    assert.equal(readSquirrelHandoff(record)?.state, 'requested')
+    assert.equal(owner.ready, false)
+    assert.equal(owner.failedPreparation, false)
+    assert.equal(owner.canRetrySourceVerification(archive, identity), true)
+    assert.throws(() => owner.quitAndInstall(validGrant), /not ready/)
+    await assert.rejects(
+      owner.prepare(archive, { ...identity, candidate: 'other' }, async () => validGrant, true),
+      /already consumed/
+    )
+    await assert.rejects(prepare(), /could not be confirmed/)
+    assert.deepEqual(readFileSync(record), requested)
+    assert.equal(events.includes(SQUIRREL_HANDOFF_FAILED_EVENT), false)
+    proof = result !== 'scope changed'
+    if (proof) {
+      await prepare()
+      assert.equal(owner.matches(archive, identity), true)
+      proof = undefined
+      assert.equal(owner.preparationProof(archive, identity), undefined)
+      assert.equal(owner.matches(archive, identity), false)
+      assert.equal(owner.preparationProof(archive, { ...identity, candidate: 'other' }), false)
+      assert.throws(() => owner.quitAndInstall(validGrant), SquirrelPreparationProbeRetry)
+      proof = false
+      assert.equal(owner.preparationProof(archive, identity), false)
+      proof = true
+      assert.equal(owner.preparationProof(archive, identity), true)
+      owner.quitAndInstall(validGrant)
+      assert.equal(updater.quits, 1)
+    } else {
+      await assert.rejects(prepare(), /missing or changed/)
+      proof = true
+      await assert.rejects(prepare(), /already consumed/)
+      assert.equal(readSquirrelHandoff(record)?.state, 'failed')
+      assert.equal(updater.quits, 0)
+    }
+    assert.equal(binds, 1)
+    assert.equal(updater.checks, 1)
+    assert.equal(grants, 1)
+    assert.equal(verifications, result === 'ZIP ready' ? 1 : 0)
+  })
+}
+
+test('final authorization expiring during the helper check preserves the downloaded request for renewal', async (t) => {
+  const { record, directory, archive } = await fixture(t)
+  const source = captureDirectory(preparedFixturePath(directory))
+  const updater = new Updater()
+  updater.check = () => updater.emit('update-downloaded')
+  let now = 0
+  const clock = () => now
+  const owner = new SquirrelInstallation(
+    updater,
+    record,
+    () => {},
+    undefined,
+    async (identity, _verify, retain) => {
+      retain!(() => {
+        now += 100
+        return true
+      })
+      return { source, target: source, binding: identity.binding }
+    }
+  )
+  await owner.prepare(archive, identity, async () => validGrant, true)
+  const downloaded = readFileSync(record)
+  const install = (renewalBudget: number) => {
+    let attempt = 0
+    return commitWithActivation(
+      async () => {
+        assert.deepEqual(readFileSync(record), downloaded)
+        assert.equal(updater.quits, 0)
+        const budget = attempt++ === 0 ? 50 : renewalBudget
+        return activationCommitGuard(now + budget, clock, clock)
+      },
+      (guard) => owner.quitAndInstall(guard)
+    )
+  }
+  await assert.rejects(install(50), ActivationExpired)
+  assert.deepEqual(readFileSync(record), downloaded)
+  assert.equal(owner.ready, true)
+  await install(200)
+  assert.equal(updater.quits, 1)
+  assert.equal(readSquirrelHandoff(record)?.state, 'installing')
+})
+
+test('native disk pressure before admission keeps the downloaded request available for retry', async (t) => {
+  const { archive, record, directory } = await fixture(t)
+  const prepared = capturePreparedDirectory(preparedFixturePath(directory))
+  const updater = new Updater()
+  updater.check = () => updater.emit('update-downloaded')
+  const owner = new SquirrelInstallation(
+    updater,
+    record,
+    () => {},
+    undefined,
+    async (handoff) => ({ source: prepared, target: prepared, prepared, binding: handoff.binding })
+  )
+  await owner.prepare(archive, identity, async () => validGrant)
+  const downloaded = readFileSync(record)
+  const commit = updater.grant.commit
+  updater.grant.commit = () => {
+    throw Object.assign(new Error('Cannot stage installation grant'), { code: 'ENOSPC' })
+  }
+  assert.throws(() => owner.quitAndInstall(validGrant), { code: 'ENOSPC' })
+  assert.deepEqual(readFileSync(record), downloaded)
+  assert.equal(owner.ready, true)
+  assert.equal(updater.quits, 0)
+  updater.grant.commit = commit
+  owner.quitAndInstall(validGrant)
+  assert.equal(readSquirrelHandoff(record)?.state, 'installing')
+  assert.equal(updater.quits, 1)
+})
+
+test('expiration while persisting the install claim rolls back before native publication', async (t) => {
+  const { archive, record, directory } = await fixture(t)
+  const prepared = capturePreparedDirectory(preparedFixturePath(directory))
+  const updater = new Updater()
+  updater.check = () => updater.emit('update-downloaded')
+  let now = 0
+  let published = 0
+  updater.grant.commit = (_binding, admit) => {
+    admit()
+    published++
+  }
+  const owner = new SquirrelInstallation(
+    updater,
+    record,
+    () => {},
+    undefined,
+    async (handoff) => ({ source: prepared, target: prepared, prepared, binding: handoff.binding }),
+    (operation) =>
+      operation((handoff) => {
+        writeRecord(record, Buffer.from(JSON.stringify(handoff, null, 2)))
+        if (handoff.state === 'installing') now += 100
+      })
+  )
+  await owner.prepare(archive, identity, async () => validGrant)
+  const downloaded = readFileSync(record)
+  const guard = (budget: number) =>
+    activationCommitGuard(
+      now + budget,
+      () => now,
+      () => now
+    )
+  let checks = 0
+  assert.throws(
+    () =>
+      owner.quitAndInstall(() => {
+        if (++checks === 2)
+          throw Object.assign(new Error('policy read interrupted'), { code: 'EIO' })
+      }),
+    SquirrelPreparationProbeRetry
+  )
+  assert.deepEqual(readFileSync(record), downloaded)
+  assert.equal(owner.ready, true)
+  assert.equal(published, 0)
+  assert.throws(() => owner.quitAndInstall(guard(50)), ActivationExpired)
+  assert.deepEqual(readFileSync(record), downloaded)
+  assert.equal(published, 0)
+  assert.equal(updater.quits, 0)
+  owner.quitAndInstall(guard(200))
+  assert.equal(published, 1)
+  assert.equal(updater.quits, 1)
+  assert.throws(() => owner.quitAndInstall(guard(200)), /not ready/)
+})
+
+test('an unconfirmed restoration after a final policy read error keeps installation fenced', async (t) => {
+  const { archive, record } = await fixture(t)
+  const updater = new Updater()
+  updater.check = () => updater.emit('update-downloaded')
+  const owner = new InstallationFixture(updater, record, () => {})
+  await owner.prepare(archive, identity, async () => validGrant)
+  const readFailure = Object.assign(new Error('policy read interrupted'), { code: 'EIO' })
+  const restoreFailure = Object.assign(new Error('restoration write interrupted'), { code: 'EIO' })
+  const mutate = (operation: (write: (value: SquirrelHandoff) => void) => void) =>
+    operation((handoff) => {
+      if (handoff.state === 'downloaded') throw restoreFailure
+      writeJson(record, handoff)
+    })
+  let checks = 0
+  assert.throws(
+    () =>
+      owner.quitAndInstall(
+        () => {
+          if (++checks === 2) throw readFailure
+        },
+        () => mutate
+      ),
+    (error) => error === restoreFailure
+  )
+  assert.equal(readSquirrelHandoff(record)?.state, 'installing')
+  assert.equal(owner.ready, false)
+  assert.equal(updater.quits, 0)
+})
+
+for (const outcome of [
+  'ready DMG',
+  'ready ZIP',
+  'missing',
+  'replaced',
+  'rebound',
+  'publication error',
+  'release error',
+] as const) {
+  test(`the first ordinary preparation notification pins the interrupted copy: ${outcome}`, async (t) => {
+    const { archive, record, directory } = await fixture(t)
+    const bundle = preparedFixturePath(directory)
+    const source = captureDirectory(bundle)
+    const prepared = capturePreparedDirectory(bundle)
+    const updater = new Updater()
+    updater.check = () => updater.emit('update-downloaded')
+    let binds = 0
+    let grants = 0
+    let verifications = 0
+    let interrupted = false
+    let failWriter = false
+    const writerError = Object.assign(new Error(outcome), { code: 'EIO' })
+    const owner = new SquirrelInstallation(
+      updater,
+      record,
+      () => {},
+      undefined,
+      async (handoff, verify) => {
+        binds++
+        const request = { source, target: source, binding: handoff.binding }
+        await verify?.(source.path, request)
+        const current =
+          outcome === 'rebound' && binds > 1 ? capturePreparedDirectory(bundle) : prepared
+        return { ...request, prepared: current }
+      },
+      outcome === 'publication error' || outcome === 'release error'
+        ? (operation) => {
+            try {
+              operation((handoff) => {
+                writeJson(record, handoff)
+                if (failWriter && outcome === 'publication error') {
+                  failWriter = false
+                  throw writerError
+                }
+              })
+            } finally {
+              if (failWriter && outcome === 'release error') {
+                failWriter = false
+                throw writerError
+              }
+            }
+          }
+        : undefined
+    )
+    const lstat = fs.lstatSync
+    const read = t.mock.method(fs, 'lstatSync', (file: fs.PathLike, ...options: unknown[]) => {
+      if (!interrupted && file === prepared.path + '/Contents') {
+        interrupted = true
+        throw Object.assign(new Error('interrupted ordinary preparation read'), { code: 'EINTR' })
+      }
+      return Reflect.apply(lstat, fs, [file, ...options])
+    })
+    syncBuiltinESMExports()
+    t.after(() => {
+      read.mock.restore()
+      syncBuiltinESMExports()
+    })
+    const prepare = () =>
+      owner.prepare(
+        archive,
+        identity,
+        async () => {
+          grants++
+          return validGrant
+        },
+        false,
+        undefined,
+        outcome === 'ready ZIP'
+          ? async () => {
+              verifications++
+            }
+          : undefined
+      )
+    await assert.rejects(prepare(), SquirrelPreparationProbeRetry)
+    const requested = readSquirrelHandoff(record)!
+    assert.equal(interrupted, true)
+    assert.equal(requested.state, 'requested')
+    assert.equal(owner.failedPreparation, false)
+    assert.equal(owner.canRetrySourceVerification(archive, identity), true)
+    assert.throws(() => owner.quitAndInstall(validGrant), /not ready/)
+    await assert.rejects(
+      owner.prepare(archive, { ...identity, candidate: 'other' }, async () => validGrant),
+      /already consumed/
+    )
+    if (outcome === 'ready ZIP') {
+      const meta = {
+        id: identity.candidate,
+        version: identity.version,
+        build_number: identity.buildNumber,
+        sha512: archive.sha512,
+      }
+      const staged = { meta, archive }
+      let handoff: typeof requested | null = requested
+      let current: typeof staged | null = staged
+      let eligible = true
+      let writable: boolean | undefined = true
+      let fault = ''
+      const read = <T>(source: string, value: T): T => {
+        if (fault === source) throw Object.assign(new Error(source), { code: 'EINTR' })
+        return value
+      }
+      const { inspectMacPreparationHandoff: inspect, prepareMacUpdate: resume } = runInNewContext(
+        updaterFunctions([
+          'inspectMacPreparationHandoff',
+          'macSourceVerificationPending',
+          'observeMacSourceVerification',
+          'prepareMacUpdate',
+        ]) + '\n({ inspectMacPreparationHandoff, prepareMacUpdate })',
+        {
+          exports: {},
+          process: { platform: 'darwin' },
+          MACOS_PLATFORM: 'darwin',
+          squirrel: owner,
+          macLaunchObserver: { supportsInstallAdmission: () => true },
+          updateLog: undefined,
+          InstallationProgress,
+          app: { getVersion: () => identity.version },
+          logUpdateEvent: () => {},
+          macPreparationReady: () => owner.matches(archive, identity),
+          macRestartReadiness: () => (owner.matches(archive, identity) ? 'ready' : 'invalid'),
+          macZipSourceVerifier: () => async () => {
+            verifications++
+          },
+          authorizeActivation: () => assert.fail('verification must reuse its preparing grant'),
+          desktopHome: () => directory,
+          squirrelHandoffPath: () => record,
+          macHandoffCommitted: () => owner.committed,
+          canPrepareMacUpdateWithoutInteraction: () => writable,
+          logUpdateLine: () => {},
+          readSquirrelHandoff: () => read('handoff', handoff),
+          readStagedRecord: (strict: boolean) => {
+            assert.equal(strict, true)
+            return read('staged', current)
+          },
+          macArchiveReady: () => true,
+          updateCandidateEligible: () => read('eligibility', eligible),
+          macPrepared: {
+            receipt: {
+              archive,
+              matches: (candidate: typeof meta) =>
+                candidate.id === meta.id && candidate.sha512 === meta.sha512,
+            },
+          },
+          forgetMacCancellation: () => {},
+          retryableSquirrelCopyObservation,
+        }
+      )
+      const observe = () => inspect(() => {}, 'observe', meta)
+      const retry = (allowInteraction = true) =>
+        resume(
+          meta.id,
+          () => {},
+          () => {},
+          new AbortController().signal,
+          undefined,
+          allowInteraction,
+          staged
+        )
+      for (fault of ['handoff', 'staged', 'eligibility']) {
+        assert.equal(await observe(), 'probe-unavailable')
+        assert.equal((await retry()).errorFallback, 'preparation_probe_unavailable')
+      }
+      fault = ''
+      handoff = null
+      assert.equal(await observe(), null)
+      handoff = { ...requested, binding: { ...requested.binding!, requestId: 'f'.repeat(64) } }
+      assert.equal(await observe(), null)
+      assert.equal((await retry()).errorFallback, 'activation_recovery_required')
+      handoff = { ...requested, sourcePid: process.pid + 1 }
+      assert.equal(await observe(), null)
+      handoff = { ...requested, state: 'downloaded' }
+      assert.equal(await observe(), null)
+      handoff = requested
+      current = null
+      assert.equal(await observe(), null)
+      current = staged
+      eligible = false
+      assert.equal(await observe(), 'probe-unavailable')
+      assert.equal((await retry()).errorFallback, 'preparation_probe_unavailable')
+      assert.equal(await inspect(() => {}, 'observe', { ...meta, sha512: '0'.repeat(128) }), null)
+      eligible = true
+      const resumed = await inspect(() => {}, 'verify', meta)
+      assert.equal(resumed.verification, staged)
+      assert.equal(
+        resumed.publish(() => assert.fail('must not stage on a retained handle')),
+        false
+      )
+      assert.deepEqual(readSquirrelHandoff(record), requested)
+      writable = false
+      assert.equal((await retry(false)).errorFallback, 'preparation_failed')
+      writable = undefined
+      assert.equal((await retry(false)).errorFallback, 'preparation_probe_unavailable')
+      assert.deepEqual(readSquirrelHandoff(record), requested)
+      writable = true
+      assert.equal((await retry(false)).ok, true)
+      assert.equal(await inspect(() => {}, 'verify', meta), null)
+    }
+    if (outcome.startsWith('ready')) {
+      if (outcome === 'ready DMG') await prepare()
+      const downloaded = readSquirrelHandoff(record)!
+      assert.equal(downloaded.state, 'downloaded')
+      assert.deepEqual(downloaded.binding, requested.binding)
+      assert.deepEqual(downloaded.nativeRequest?.prepared, prepared)
+      assert.equal(owner.matches(archive, identity), true)
+      assert.equal(verifications, outcome === 'ready ZIP' ? 2 : 0)
+    } else if (outcome === 'publication error' || outcome === 'release error') {
+      failWriter = true
+      // A failed unlock must supersede even a retryable observation inside its callback.
+      if (outcome === 'release error') interrupted = false
+      await assert.rejects(prepare(), (error) => error === writerError)
+      assert.equal(readSquirrelHandoff(record)?.state, 'failed')
+      assert.equal(owner.canRetrySourceVerification(archive, identity), false)
+      await assert.rejects(prepare(), /already consumed/)
+      assert.throws(() => owner.quitAndInstall(validGrant), /not ready/)
+    } else {
+      const contents = join(directory, 'Contents')
+      await rename(contents, contents + '.original')
+      if (outcome !== 'missing') await mkdir(contents)
+      await assert.rejects(prepare(), /missing or changed|request changed/)
+      assert.equal(readSquirrelHandoff(record)?.state, 'failed')
+      assert.equal(owner.canRetrySourceVerification(archive, identity), false)
+      assert.throws(() => owner.quitAndInstall(validGrant), /not ready/)
+    }
+    assert.equal(binds, 2)
+    assert.equal(grants, 1)
+    assert.equal(updater.checks, 1)
+    assert.equal(updater.quits, 0)
+  })
+}
+
+test('a one-time interruption reading an ordinary prepared copy allows a readiness recheck', async (t) => {
+  const { archive, record, directory } = await fixture(t)
+  const prepared = capturePreparedDirectory(preparedFixturePath(directory))
+  const port = new Updater()
+  port.check = () => port.emit('update-downloaded')
+  const owner = new SquirrelInstallation(
+    port,
+    record,
+    () => {},
+    undefined,
+    async (handoff) => ({
+      source: prepared,
+      target: prepared,
+      prepared,
+      binding: handoff.binding,
+    })
+  )
+  await owner.prepare(archive, identity, async () => validGrant)
+  const meta = {
+    id: identity.candidate,
+    version: identity.version,
+    build_number: identity.buildNumber,
+  }
+  const readiness = runInNewContext(
+    updaterFunctions(['macRestartReadiness', 'macNativePreparationProof']) +
+      '\nmacRestartReadiness',
+    {
+      exports: {},
+      squirrel: owner,
+      readStagedRecord: () => ({ meta, archive }),
+      macArchiveReady: () => true,
+      updateCandidateEligible: () => true,
+      retryableSquirrelObservation,
+    }
+  )
+  const downloaded = readFileSync(record)
+  const lstat = fs.lstatSync
+  let interrupt = true
+  const read = t.mock.method(fs, 'lstatSync', (file: fs.PathLike, ...options: unknown[]) => {
+    if (interrupt && file === prepared.path + '/Contents') {
+      interrupt = false
+      throw Object.assign(new Error('interrupted directory read'), { code: 'EINTR' })
+    }
+    return Reflect.apply(lstat, fs, [file, ...options])
+  })
+  syncBuiltinESMExports()
+  try {
+    const status = readiness(meta)
+    assert.equal(interrupt, false)
+    assert.equal(status, 'probe-unavailable')
+    assert.equal(
+      updateHandoffAction(macRestartFailure(status, { committed: true, shutdown: false })),
+      'check'
+    )
+    assert.equal(readiness(meta), 'ready')
+    assert.deepEqual(readFileSync(record), downloaded)
+    assert.equal(port.quits, 0)
+  } finally {
+    read.mock.restore()
+    syncBuiltinESMExports()
+  }
+})
+
+for (const change of ['missing', 'replaced', 'replaced Contents'] as const) {
+  test(
+    `a ${change} recorded prepared copy blocks reuse and install across retries`,
+    {
+      skip: process.platform !== 'darwin',
+    },
+    async (t) => {
+      const { archive, record, directory } = await fixture(t)
+      const path = join(await realpath(directory), 'Prepared.app')
+      const changed = change === 'replaced Contents' ? join(path, 'Contents') : path
+      const moved = `${changed}.original`
+      await mkdir(join(path, 'Contents'), { recursive: true })
+      const prepared = capturePreparedDirectory(path)
+      const bundle = captureDirectory(path)
+      const updater = new Updater()
+      const owner = new InstallationFixture(
+        updater,
+        record,
+        () => {},
+        undefined,
+        async (candidate) => ({
+          source: { ...bundle, path: '/fixture/source' },
+          target: { ...bundle, path: '/fixture/target' },
+          prepared,
+          binding: candidate.binding,
+        })
+      )
+      updater.check = () => updater.emit('update-downloaded')
+      const authorize = async () => () => {}
+      await owner.prepare(archive, identity, authorize)
+      const downloaded = readSquirrelHandoff(record)!
+      assert.equal(owner.matches(archive, identity), true)
+      await rename(changed, moved)
+      if (change !== 'missing') await mkdir(changed)
+      for (let attempt = 0; attempt < 3; attempt++) {
+        assert.equal(owner.preparationProof(archive, identity), false)
+        assert.equal(owner.matches(archive, identity), false)
+        await assert.rejects(owner.prepare(archive, identity, authorize), /consumed/)
+        assert.throws(() => owner.quitAndInstall(validGrant), /prepared copy changed/)
+        assert.deepEqual(readSquirrelHandoff(record), downloaded)
+      }
+      assert.equal(updater.checks, 1)
+      assert.equal(updater.quits, 0)
+      assert.equal(owner.committed, true)
+      assert.equal(owner.installationRequested, false)
+      if (change !== 'missing') await rm(changed, { recursive: true })
+      await rename(moved, changed)
+      for (const legacy of [undefined, bundle]) {
+        writeJson(record, {
+          ...downloaded,
+          nativeRequest: { ...downloaded.nativeRequest!, prepared: legacy },
+        })
+        assert.equal(readSquirrelHandoff(record)?.state, 'downloaded')
+        assert.equal(owner.preparationProof(archive, identity), false)
+        assert.equal(owner.matches(archive, identity), false)
+        assert.throws(() => owner.quitAndInstall(validGrant), /prepared copy changed/)
+      }
+      writeJson(record, downloaded)
+      assert.equal(owner.matches(archive, identity), true)
+      owner.quitAndInstall(validGrant)
+      assert.equal(readSquirrelHandoff(record)?.state, 'installing')
+      assert.equal(owner.installationRequested, true)
+      for (let attempt = 0; attempt < 3; attempt++) {
+        assert.equal(owner.matches(archive, identity), false)
+        await assert.rejects(owner.prepare(archive, identity, authorize), /consumed/)
+        assert.throws(() => owner.quitAndInstall(validGrant), /not ready/)
+      }
+      assert.equal(updater.quits, 1)
+      assert.equal(updater.checks, 1)
+    }
+  )
+}
+
 test('native request binding precedes readiness and survives the installing record', async (t) => {
   const { archive, record } = await fixture(t)
   const updater = new Updater()
@@ -786,6 +1546,7 @@ test('native request binding precedes readiness and survives the installing reco
     item: { dev: 1, ino: 3, uid: 501 },
   }
   const binding: SquirrelNativeRequest = {
+    prepared: capturePreparedDirectory(preparedFixturePath(dirname(record))),
     source: capture,
     target: { ...capture, path: '/fixture/target' },
   }
@@ -813,10 +1574,10 @@ test('native request binding precedes readiness and survives the installing reco
   await started
   assert.equal(owner.ready, false)
   assert.equal(readSquirrelHandoff(record)?.state, 'requested')
-  assert.throws(() => owner.quitAndInstall(), /not ready/)
+  assert.throws(() => owner.quitAndInstall(validGrant), /not ready/)
   release!(binding)
   await preparing
-  owner.quitAndInstall()
+  owner.quitAndInstall(validGrant)
   assert.deepEqual(readSquirrelHandoff(record)?.nativeRequest, binding)
   assert.equal(readSquirrelHandoff(record)?.state, 'installing')
 })
@@ -844,6 +1605,7 @@ test('ZIP ticket retry reuses the native request and rejects a replaced extracti
             ? { ...source, item: { ...source.item, ino: 4 } }
             : source
         const request = {
+          prepared: capturePreparedDirectory(preparedFixturePath(dirname(record))),
           source: actual,
           target: { ...source, path: '/fixture/target' },
           binding: candidate.binding,
@@ -871,7 +1633,7 @@ test('ZIP ticket retry reuses the native request and rejects a replaced extracti
     )
     assert.equal(owner.ready, false)
     assert.equal(readSquirrelHandoff(record)?.state, 'requested')
-    assert.throws(() => owner.quitAndInstall(), /not ready/)
+    assert.throws(() => owner.quitAndInstall(validGrant), /not ready/)
     await assert.rejects(
       owner.prepare(
         { ...archive, size: archive.size + 1 },
@@ -888,12 +1650,12 @@ test('ZIP ticket retry reuses the native request and rejects a replaced extracti
       await assert.rejects(retry, /detached/)
       assert.equal(readSquirrelHandoff(record)?.state, 'requested')
       assert.equal(owner.canRetrySourceVerification(archive, identity), false)
-      assert.throws(() => owner.quitAndInstall(), /not ready/)
+      assert.throws(() => owner.quitAndInstall(validGrant), /not ready/)
     } else if (outcome === 'replaced') {
       await assert.rejects(retry, /request changed/)
       assert.equal(checks, 1)
       assert.equal(readSquirrelHandoff(record)?.state, 'failed')
-      assert.throws(() => owner.quitAndInstall(), /not ready/)
+      assert.throws(() => owner.quitAndInstall(validGrant), /not ready/)
     } else {
       await retry
       assert.equal(checks, 2)
@@ -973,12 +1735,13 @@ test('request binding rejection and timeout persist pregrant failure without gra
     assert.equal(owner.committed, true)
     assert.equal(owner.ready, false)
     assert.equal(readSquirrelHandoff(record)?.state, 'failed')
+    assert.equal(owner.failedPreparation, true)
     assert.equal(readSquirrelHandoff(record)?.nativeRequest, undefined)
     assert.equal(
       await inspectSquirrelStartup(readSquirrelHandoff(record)!, '/missing', 'fixture', '/missing'),
       'failed'
     )
-    assert.throws(() => owner.quitAndInstall(), /not ready/)
+    assert.throws(() => owner.quitAndInstall(validGrant), /not ready/)
   }
 })
 
@@ -1020,7 +1783,7 @@ test('a successful binder arriving after timeout cannot restore ready or issue a
   await new Promise<void>((resolve) => setImmediate(resolve))
   assert.equal(readSquirrelHandoff(record)?.state, 'failed')
   assert.equal(owner.ready, false)
-  assert.throws(() => owner.quitAndInstall(), /not ready/)
+  assert.throws(() => owner.quitAndInstall(validGrant), /not ready/)
   assert.equal(updater.quits, 0)
 })
 
@@ -1089,7 +1852,7 @@ test('native signature rejection before download completion never permits restar
   )
   assert.equal(owner.ready, false)
   assert.equal(owner.committed, true)
-  assert.throws(() => owner.quitAndInstall(), /not ready/)
+  assert.throws(() => owner.quitAndInstall(validGrant), /not ready/)
   assert.equal(updater.quits, 0)
 })
 
@@ -1115,7 +1878,7 @@ test('errors after download completion revoke readiness without releasing the ha
     assert.equal(owner.ready, false, timing)
     assert.equal(owner.committed, true, timing)
     assert.equal(readSquirrelHandoff(record)?.state, 'failed')
-    assert.throws(() => owner.quitAndInstall(), /not ready/)
+    assert.throws(() => owner.quitAndInstall(validGrant), /not ready/)
     assert.equal(updater.quits, 0)
     await assert.rejects(
       owner.prepare(archive, { ...identity, candidate: 'newer' }, async () => () => {}),
@@ -1157,7 +1920,7 @@ test('native error and timeout retain the consumed handoff; neither authorizes a
     )
     updater.emit('update-downloaded')
     assert.equal(owner.ready, false)
-    assert.throws(() => owner.quitAndInstall(), /not ready/)
+    assert.throws(() => owner.quitAndInstall(validGrant), /not ready/)
     assert.throws(() => owner.dispose(), /consumed/)
   }
 })
@@ -1238,6 +2001,25 @@ test(
   }
 )
 
+test('an unknown native outcome after admission cannot roll back or quit on the handoff', async (t) => {
+  const { archive, record } = await fixture(t)
+  const updater = new Updater()
+  updater.check = () => updater.emit('update-downloaded')
+  const owner = new InstallationFixture(updater, record, () => {})
+  await owner.prepare(archive, identity, async () => validGrant)
+  updater.grant.commit = (_binding, admit) => {
+    admit()
+    assert.equal(readSquirrelHandoff(record)?.state, 'installing')
+    throw new Error('native publication outcome is unknown')
+  }
+  assert.throws(() => owner.quitAndInstall(validGrant), /publication outcome is unknown/)
+  assert.equal(updater.quits, 0)
+  assert.equal(readSquirrelHandoff(record)?.state, 'installing')
+  assert.equal(owner.ready, false)
+  assert.equal(owner.installationRequested, false)
+  assert.throws(() => owner.quitAndInstall(validGrant), /not ready/)
+})
+
 test('native quit failure after a possible grant stays unresolved and cannot regain restart authority', async (t) => {
   const { archive, record } = await fixture(t)
   const updater = new Updater()
@@ -1247,11 +2029,12 @@ test('native quit failure after a possible grant stays unresolved and cannot reg
   }
   const owner = new InstallationFixture(updater, record, () => {})
   await owner.prepare(archive, identity, async () => () => {})
-  assert.throws(() => owner.quitAndInstall(), /quit failed/)
+  assert.throws(() => owner.quitAndInstall(validGrant), /quit failed/)
   assert.equal(owner.ready, false)
   assert.equal(owner.committed, true)
   assert.equal(readSquirrelHandoff(record)?.state, 'installing')
-  assert.throws(() => owner.quitAndInstall(), /not ready/)
+  assert.equal(owner.failedPreparation, false)
+  assert.throws(() => owner.quitAndInstall(validGrant), /not ready/)
 })
 
 test('failure recording cannot throw out of the native error listener', async (t) => {
@@ -1366,3 +2149,64 @@ for (const outcome of [
     }
   })
 }
+
+test('malformed directory captures fail identity comparison on either side', () => {
+  const capture = {
+    path: '/source',
+    parent: { dev: 2, ino: 3, uid: 4 },
+    item: { dev: 5, ino: 6, uid: 7 },
+  }
+  assert.equal(squirrelCaptureMatches(capture, capture), true)
+  for (const incomplete of [
+    null,
+    {},
+    { ...capture, parent: undefined },
+    { ...capture, item: {} },
+  ]) {
+    const malformed = incomplete as typeof capture
+    assert.equal(squirrelCaptureMatches(capture, malformed), false)
+    assert.equal(squirrelCaptureMatches(malformed, capture), false)
+    assert.equal(squirrelCaptureMatches(malformed, malformed), false)
+  }
+})
+
+test('historical requests may omit the private copy but a live handle cannot publish one', async (t) => {
+  const { archive, record } = await fixture(t)
+  const native = new Updater()
+  const directory = {
+    path: '/fixture/source',
+    parent: { dev: 1, ino: 2, uid: 3 },
+    item: { dev: 1, ino: 4, uid: 3 },
+  }
+  const owner = new InstallationFixture(
+    native,
+    record,
+    () => {},
+    undefined,
+    async (handoff) => ({
+      source: directory,
+      target: { ...directory, path: '/fixture/target' },
+      binding: handoff.binding,
+    })
+  )
+  native.check = () => native.emit('update-downloaded')
+  await assert.rejects(
+    owner.prepare(archive, identity, async () => () => {}),
+    /prepared copy is missing/
+  )
+  const failed = readSquirrelHandoff(record)!
+  assert.equal(failed.state, 'failed')
+  writeJson(record, {
+    ...failed,
+    state: 'downloaded',
+    nativeRequest: {
+      source: directory,
+      target: { ...directory, path: '/fixture/target' },
+      binding: failed.binding,
+    },
+  })
+  assert.equal(readSquirrelHandoff(record)?.state, 'downloaded')
+  assert.equal(owner.matches(archive, identity), false)
+  assert.throws(() => owner.quitAndInstall(validGrant), /not ready/)
+  assert.equal(native.quits, 0)
+})

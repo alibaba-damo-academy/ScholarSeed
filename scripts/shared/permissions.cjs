@@ -153,8 +153,7 @@ function protectWindowsDirectory(directory) {
 }
 
 function prepareBuildDirectoryPermissions(directory) {
-  if (process.platform === "win32") protectWindowsDirectory(directory);
-  else fs.chmodSync(directory, 0o700);
+  if (process.platform !== "win32") fs.chmodSync(directory, 0o700);
 }
 
 module.exports = { assertWindowsPermissions, protectWindowsDirectory, prepareBuildDirectoryPermissions };

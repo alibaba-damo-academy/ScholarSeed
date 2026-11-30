@@ -29,6 +29,20 @@ COMPILER_DESCRIPTION = {
 
 
 class ParentControlContracts(unittest.IsolatedAsyncioTestCase):
+    async def test_system_resume_wakes_the_scheduler_without_releasing_maintenance(self):
+        activities = Activities()
+        resumed = Mock()
+        control = ParentControl(activities, system_resumed=resumed)
+        try:
+            receipt = await control._command({"operation": "system_resumed"})
+            self.assertEqual(receipt, bytes([1]))
+            resumed.assert_called_once_with()
+            with self.assertRaises(ParentControlError):
+                await control._command({"operation": "system_resumed", "generation": None})
+            self.assertIsNone(activities.snapshot().generation)
+        finally:
+            await control.aclose()
+
     async def test_storage_refusal_reopens_before_session_preparation_and_allows_retry(self):
         activities = Activities()
         probe = AsyncMock(
@@ -1035,6 +1049,7 @@ class ParentControlContracts(unittest.IsolatedAsyncioTestCase):
         sessions = SessionService.__new__(SessionService)
         sessions._runtime = Mock(runtime_id="codex", interrupt_invocations_for_update=AsyncMock())
         sessions._logger = Mock()
+        sessions._preparation_cancellation = None
         interrupted = []
 
         class RunningSession:

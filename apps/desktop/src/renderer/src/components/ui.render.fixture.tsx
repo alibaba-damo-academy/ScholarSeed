@@ -36,6 +36,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
   Button,
+  Tag,
   NavigationButton,
   Card,
   CardContent,
@@ -169,10 +170,7 @@ function AnnotationSummaryDemo({ sentOnly = false }: { sentOnly?: boolean }): Re
     },
   ])
   return (
-    <section
-      className="grid bg-[var(--vds-surface-raised)]"
-      data-testid="render-annotation-workspace"
-    >
+    <section className="grid bg-[var(--surface-raised)]" data-testid="render-annotation-workspace">
       {!sentOnly && (
         <AnnotationSummary
           annotations={annotations}
@@ -189,9 +187,7 @@ function AnnotationSummaryDemo({ sentOnly = false }: { sentOnly?: boolean }): Re
         />
       )}
       <div
-        className={
-          sentOnly ? 'flex bg-[var(--vds-other-overlay-2)]' : 'bg-[var(--vds-other-overlay-2)]'
-        }
+        className={sentOnly ? 'flex bg-[var(--other-overlay-2)]' : 'bg-[var(--other-overlay-2)]'}
         data-testid="render-annotation-message"
       >
         <AnnotationSummary
@@ -311,6 +307,7 @@ function NavigationTabsReorderDemo(): React.JSX.Element {
 }
 
 function Fixture(): React.JSX.Element {
+  const [inputTags, setInputTags] = useState(['AI', 'Robotics'])
   const [controlledPopoverOpen, setControlledPopoverOpen] = useState(false)
   const controlledMenuRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -424,7 +421,7 @@ function Fixture(): React.JSX.Element {
   return (
     <main>
       <NavigationButton
-        className="w-[var(--vds-project-selector-width)]"
+        className="w-[var(--project-selector-width)]"
         data-testid="render-navigation-button"
         label="一个很长的项目名称用于验证省略与完整名称"
         onClick={() => setButtonClicks((value) => value + 1)}
@@ -463,10 +460,10 @@ function Fixture(): React.JSX.Element {
         保存
       </Button>
       <output data-testid="render-button-clicks">{buttonClicks}</output>
-      <EllipsisText className="max-w-[360px]" data-testid="render-ellipsis-short">
+      <EllipsisText wrapperClassName="w-[120px]" data-testid="render-ellipsis-short">
         短标题
       </EllipsisText>
-      <EllipsisText className="max-w-[120px]" data-testid="render-ellipsis-long">
+      <EllipsisText wrapperClassName="w-[120px]" data-testid="render-ellipsis-long">
         这是一段一定会超过容器宽度并被省略的长标题
       </EllipsisText>
       <EllipsisText
@@ -497,6 +494,18 @@ function Fixture(): React.JSX.Element {
         value={navigationValue}
       />
       <output data-testid="render-navigation-context-tab">{navigationContextTab}</output>
+      <NavigationTabs
+        data-testid="render-navigation-tabs-content"
+        showOverview={false}
+        value="search-0"
+        tabs={[
+          { id: 'discovery', label: 'Discover', sizing: 'content', closable: false },
+          ...Array.from({ length: 8 }, (_, index) => ({
+            id: `search-${index}`,
+            label: `Long literature search query ${index}`,
+          })),
+        ]}
+      />
       <NavigationTabs
         data-testid="render-navigation-tabs-without-overview"
         showOverview={false}
@@ -561,7 +570,7 @@ function Fixture(): React.JSX.Element {
         data-i18n-placeholder="examples:input.placeholder"
         error="请输入有效名称"
         label="名称"
-        labelClassName="text-[length:var(--vds-font-body-lv2)]"
+        labelClassName="text-[length:var(--font-body-lv2)]"
         placeholder="请输入名称"
         data-testid="render-input"
       />
@@ -570,6 +579,19 @@ function Fixture(): React.JSX.Element {
         label="辅助说明"
         placeholder="请输入项目公开名称"
         data-testid="render-input-helper"
+      />
+      <Input
+        label="Keyword tags"
+        data-testid="render-input-tags"
+        startContent={inputTags.map((value) => (
+          <Tag
+            key={value}
+            closeLabel={`Remove ${value}`}
+            onClose={() => setInputTags((tags) => tags.filter((tag) => tag !== value))}
+          >
+            {value}
+          </Tag>
+        ))}
       />
       <Input
         helperText="名称将展示给团队成员。"
@@ -637,29 +659,32 @@ function Fixture(): React.JSX.Element {
         <span>选项标题</span>
         <span>选项描述</span>
       </Checkbox>
+      <Checkbox size="small" data-testid="render-checkbox-small" label="Small selection" />
+      <Checkbox size="small" checked="mixed" data-testid="render-checkbox-small-mixed" />
+      <Checkbox size="small" disabled data-testid="render-checkbox-small-disabled" />
       <section
-        className="grid w-[var(--vds-conversation-content-width)] gap-[var(--vds-space-3)]"
+        className="grid w-[var(--conversation-content-width)] gap-[var(--space-3)]"
         data-testid="render-question-options"
       >
         <Radio
           align="first-line"
           checked
-          className="flex w-full gap-[var(--vds-space-2)]"
+          className="flex w-full gap-[var(--space-2)]"
           data-testid="render-question-option-radio"
         >
-          <span className="min-w-0 flex-1 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)]">
-            <span className="mr-[var(--vds-space-2)] font-medium">外置持久记忆系统</span>
+          <span className="min-w-0 flex-1 text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)]">
+            <span className="mr-[var(--space-2)] font-medium">外置持久记忆系统</span>
             跨会话、跨任务的外部记忆库：写入/压缩/检索/更新与遗忘机制（如 MemGPT、记忆增强 Agent
             一类工作）
           </span>
         </Radio>
         <Checkbox
           align="first-line"
-          className="flex w-full gap-[var(--vds-space-2)]"
+          className="flex w-full gap-[var(--space-2)]"
           data-testid="render-question-option-checkbox"
         >
-          <span className="min-w-0 flex-1 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)]">
-            <span className="mr-[var(--vds-space-2)] font-medium">外置持久记忆系统</span>
+          <span className="min-w-0 flex-1 text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)]">
+            <span className="mr-[var(--space-2)] font-medium">外置持久记忆系统</span>
             跨会话、跨任务的外部记忆库：写入/压缩/检索/更新与遗忘机制（如 MemGPT、记忆增强 Agent
             一类工作）
           </span>
@@ -722,6 +747,7 @@ function Fixture(): React.JSX.Element {
       />
       <Alert
         data-testid="render-alert-persistent"
+        actionLayout="responsive"
         layout="stacked"
         title="请求失败"
         description="请检查网络连接，然后重试。"
@@ -839,6 +865,14 @@ function Fixture(): React.JSX.Element {
         复制
       </CopyButton>
       <CopyButton
+        data-testid="render-copy-leading"
+        icon={<Copy />}
+        copiedIcon={<Check />}
+        idleLabel="复制代码"
+        value="code-value"
+        writeText={async () => undefined}
+      />
+      <CopyButton
         data-testid="render-copy-icon"
         iconOnly
         tooltip
@@ -846,7 +880,7 @@ function Fixture(): React.JSX.Element {
         copiedIcon={<Check size={14} />}
         feedbackDuration={3000}
         size="xs"
-        className="![--vds-icon-button-glyph:var(--vds-icon-7)]"
+        className="![--icon-button-glyph:var(--icon-7)]"
         variant="ghost"
         value="icon-copy-value"
       />
@@ -1161,6 +1195,7 @@ function Fixture(): React.JSX.Element {
         shadow="auto"
         orientation="both"
         data-testid="render-overlay-scroll"
+        verticalControls={{ previous: 'Overlay up', next: 'Overlay down', variant: 'image' }}
         horizontalControls={{ previous: 'Overlay previous', next: 'Overlay next' }}
         style={{ height: '80px', width: '160px' }}
         viewportClassName="h-full"
@@ -1423,11 +1458,11 @@ function Fixture(): React.JSX.Element {
 
       <ResizablePanelGroup defaultSizes={[60, 40]}>
         <ResizablePanel data-testid="render-resizable-offset-parent">
-          <div className="relative h-[var(--vds-space-10)] w-[var(--vds-floating-conversation-width)]">
+          <div className="relative h-[var(--space-10)] w-[var(--floating-conversation-width)]">
             <ResizableHandle
               aria-label="独立调整宽度"
               appearance="invisible"
-              className="!absolute inset-y-0 left-1/2 !h-auto !w-[var(--vds-space-3)]"
+              className="!absolute inset-y-0 left-1/2 !h-auto !w-[var(--space-3)]"
               data-testid="render-resizable-standalone"
               onOffsetChange={setResizeOffset}
             />
@@ -1931,7 +1966,9 @@ function Fixture(): React.JSX.Element {
             </Button>
           </DialogClose>
           <p>验证 asChild 合并属性。</p>
-          <DialogClose data-testid="render-dialog-cancel">取消</DialogClose>
+          <DialogClose variant="ghost" data-testid="render-dialog-cancel">
+            取消
+          </DialogClose>
           <Button
             data-testid="dialog-disable-focused-action"
             disabled={dialogActionDisabled}
@@ -2031,7 +2068,7 @@ function Fixture(): React.JSX.Element {
         <PopoverTrigger asChild>
           <Button data-testid="focus-popover-trigger">焦点弹出层</Button>
         </PopoverTrigger>
-        <PopoverContent data-testid="focus-popover-content">
+        <PopoverContent arrow data-testid="focus-popover-content">
           <Checkbox data-testid="focus-popover-checkbox" label="启用选项" />
           <HoverCard>
             <HoverCardTrigger asChild>

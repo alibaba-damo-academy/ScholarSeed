@@ -564,11 +564,28 @@ class PaperDlLibraryPathTests(unittest.TestCase):
         self.root = Path(self.directory.name).resolve()
         self.run_dir = self.root / "run"
         self.run_dir.mkdir()
+        self.work_root = self.root / "download-host"
+        self.work_root.mkdir(mode=0o700)
+        environment = mock.patch.dict(
+            os.environ,
+            {
+                "SCHOLARSEED_DOWNLOAD_BROWSER": json.dumps(
+                    {
+                        "workRoot": str(self.work_root),
+                        "legacyRoot": str(self.work_root.parent / "pool"),
+                        "port": 8123,
+                        "key": "a" * 64,
+                    }
+                )
+            },
+        )
+        environment.start()
+        self.addCleanup(environment.stop)
 
     def test_library_root_is_short_by_construction(self):
         root = paid_download_adapter.paper_dl_library_root()
         self.assertTrue(root.is_absolute())
-        self.assertEqual(root, Path.home().joinpath(*paid_download_adapter.LIBRARY_HOME_PARTS))
+        self.assertEqual(root, self.work_root / paid_download_adapter.LIBRARY_DIRECTORY)
         self.assertLess(len(str(root)), filesystem.WINDOWS_PATH_BUDGET)
 
     @unittest.skipUnless(os.name == "nt", "requires native Windows path budget")
@@ -698,6 +715,9 @@ class PostOpenGateRoutingTests(unittest.TestCase):
             "papers": [self._paper("p1", "2401.00001"), self._paper("p3", None)],
             "warnings": [],
         }
+        local_pdf = run_dir / "downloads/papers/p1.pdf"
+        filesystem.filesystem_path(local_pdf).parent.mkdir(parents=True, exist_ok=True)
+        filesystem.filesystem_path(local_pdf).write_bytes(b"%PDF-1.4 test")
         manifest = open_download_adapter.build_manifest(
             selection,
             metadata,
@@ -710,7 +730,8 @@ class PostOpenGateRoutingTests(unittest.TestCase):
                     {
                         "paper_id": "p1",
                         "ref": "paper:p1",
-                        "revision": "sha256:" + "a" * 64,
+                        "revision": "sha256:" + hashlib.sha256(b"%PDF-1.4 test").hexdigest(),
+                        "file_path": "downloads/papers/p1.pdf",
                         "source_kind": "arxiv",
                     }
                 ],

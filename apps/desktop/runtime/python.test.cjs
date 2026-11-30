@@ -6,7 +6,7 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { execFile } = require('node:child_process')
 const { promisify } = require('node:util')
-const { WINDOWS_PYTHON_BOOTSTRAP, SKILL_PYTHON_COMMAND, pythonExecutablePath, writeSkillPythonLauncher } = require('./python.cjs')
+const { WINDOWS_PYTHON_BOOTSTRAP, SKILL_PYTHON_COMMAND, pythonExecutablePath, writeSkillPythonLauncher, writeBridgeLauncher } = require('./python.cjs')
 
 const { consoleScriptLauncherCommand, skillPythonLauncherCommand } = require('./components.cjs')
 
@@ -46,6 +46,47 @@ test('Generated Skill launcher refuses managed execution without a valid bridge 
     assert.equal(result.status, 1, result.stderr)
     assert.match(result.stderr, /Skill unavailable/)
     assert.equal(result.stdout, '')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('Retired Bridge launcher directs callers to Go CLI help and exits nonzero', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'scholarseed-bridge-'))
+  try {
+    const launcher = writeBridgeLauncher(path.join(root, 'bin'), productPython())
+    const source = fs.readFileSync(launcher, 'utf8')
+    assert.match(source, /service\.cli\.bridge/)
+    assert.doesNotMatch(source, /BRIDGE_TOKEN/)
+    const command = process.platform === 'win32' ? process.env.ComSpec || 'cmd.exe' : launcher
+    const args = process.platform === 'win32' ? ['/d', '/s', '/c', `"${launcher}" --help`] : ['--help']
+    const help = spawnSync(command, args, { encoding: 'utf8' })
+    assert.equal(help.status, 1, help.stderr)
+    assert.equal(help.stdout, '')
+    assert.match(help.stderr, /scholarseed-cli --help/)
+    const invocation = process.platform === 'win32'
+      ? ['/d', '/s', '/c', `"${launcher}" resource list`]
+      : ['resource', 'list']
+    const denied = spawnSync(command, invocation, {
+      env: { ...process.env, SCHOLARSEED_BRIDGE_CONTEXT: '' }, encoding: 'utf8'
+    })
+    assert.equal(denied.status, 1, denied.stderr)
+    assert.equal(denied.stdout, '')
+    assert.match(denied.stderr, /scholarseed-cli --help/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('Windows Bridge launcher uses the quoted product Python boundary', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'scholarseed-bridge-windows-'))
+  try {
+    const launcher = writeBridgeLauncher(path.join(root, 'bin'), productPython(), 'win32')
+    const source = fs.readFileSync(launcher, 'utf8')
+    assert.equal(path.extname(launcher), '.cmd')
+    assert.match(source, /-B -P -s -m service\.cli\.bridge %\*/)
+    assert.match(source, /"%SS_SKILL_PY%" -I -B -c/)
+    assert.doesNotMatch(source, /BRIDGE_TOKEN/)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }

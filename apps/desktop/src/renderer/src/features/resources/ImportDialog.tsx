@@ -66,10 +66,10 @@ const IMPORT_CHOICES: readonly ImportChoice[] = [
 
 const IMPORT_CARD_CLASS_NAME = [
   'h-full w-full min-w-0 flex-col justify-start overflow-hidden',
-  'rounded-[var(--vds-radius-8)] [&&]:![border-width:var(--vds-border-width-1)] p-[var(--vds-space-6)] text-center !whitespace-normal !gap-0',
+  'rounded-[var(--radius-8)] [&&]:![border-width:var(--border-width-1)] p-[var(--space-6)] text-center !whitespace-normal !gap-0',
 ].join(' ')
 const IMPORT_ICON_CLASS_NAME =
-  'grid size-[var(--vds-control-height-lg)] place-items-center rounded-[var(--vds-radius-4)] border border-[var(--vds-fill-6)] bg-[var(--vds-bg-white-default)] text-[var(--vds-brand-text-primary)]'
+  'grid size-[var(--control-height-lg)] place-items-center rounded-[var(--radius-4)] border border-[var(--fill-6)] bg-[var(--bg-white-default)] text-[var(--brand-text-primary)]'
 type ImportBusyAction = ImportMode | ResourceImportDecisionAction
 
 /**
@@ -164,7 +164,7 @@ export function ImportDialog(): React.JSX.Element {
     >
       <DialogContent
         aria-label={resolving ? t('localImport.resolveLabel') : t('localImport.title')}
-        className={resolving ? undefined : 'w-[var(--vds-resource-dialog-width)]'}
+        className={resolving ? undefined : 'w-[var(--resource-dialog-width)]'}
         data-testid="resource-import-dialog"
         onDragOver={(event) => {
           if (!resolving && hasDraggedFiles(event.dataTransfer)) event.preventDefault()
@@ -186,23 +186,23 @@ export function ImportDialog(): React.JSX.Element {
               <AlertDescription truncate={false}>{t('localImport.replaceHint')}</AlertDescription>
             </Alert>
             <ScrollArea
-              className="mt-4 max-h-[260px] rounded-[10px] border border-[var(--vds-border-default)]"
+              className="mt-4 max-h-[260px] rounded-[10px] border border-[var(--divider-default)]"
               viewportClassName="max-h-[260px]"
             >
               <ul
-                className="divide-y divide-[var(--vds-border-default)]"
+                className="divide-y divide-[var(--divider-menu)]"
                 data-testid="resource-import-conflicts"
               >
                 {dialog.conflicts.map((conflict) => (
                   <li className="px-4 py-3" key={conflict.sourceIndex}>
-                    <div className="text-[13px] font-[var(--vds-fw-semibold)] text-[var(--vds-text-primary)]">
+                    <div className="text-[13px] font-[var(--fw-medium)] text-[var(--text-primary)]">
                       {conflict.sourceName}
                     </div>
-                    <div className="mt-1 break-all text-[11.5px] text-[var(--vds-text-secondary)]">
+                    <div className="mt-1 break-all text-[11.5px] text-[var(--text-secondary)]">
                       {t('localImport.renameTo', { name: conflict.suggestedName })}
                     </div>
                     {!conflict.canReplaceWithVersion && (
-                      <div className="mt-1 text-[11px] text-[var(--vds-status-warning-text)]">
+                      <div className="mt-1 text-[11px] text-[var(--status-warning-text)]">
                         {t('localImport.cannotReplace')}
                       </div>
                     )}
@@ -242,7 +242,7 @@ export function ImportDialog(): React.JSX.Element {
                 {t('localImport.description')}
               </DialogDescription>
             </DialogHeader>
-            <div className="grid grid-cols-[minmax(0,240px)] justify-center gap-[var(--vds-space-5)] sm:grid-cols-[repeat(2,240px)]">
+            <div className="grid grid-cols-[minmax(0,240px)] justify-center gap-[var(--space-5)] sm:grid-cols-[repeat(2,240px)]">
               {IMPORT_CHOICES.map((choice) => {
                 const dropActive = dropMode === choice.mode
                 const ChoiceIcon = choice.icon
@@ -296,13 +296,13 @@ export function ImportDialog(): React.JSX.Element {
                       {busy === choice.mode ? (
                         <Spinner size="sm" />
                       ) : (
-                        <ChoiceIcon className="size-[var(--vds-space-4)]" strokeWidth={1.8} />
+                        <ChoiceIcon className="size-[var(--space-4)]" strokeWidth={1.8} />
                       )}
                     </span>
-                    <span className="mt-[var(--vds-space-5)] w-full min-w-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-primary)]">
+                    <span className="mt-[var(--space-5)] w-full min-w-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--text-primary)]">
                       {t(choice.titleKey)}
                     </span>
-                    <span className="mt-[var(--vds-space-3)] w-full min-w-0 max-w-[360px] break-words text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-subhead)] text-[var(--vds-text-tertiary)]">
+                    <span className="mt-[var(--space-3)] w-full min-w-0 max-w-[360px] break-words text-[length:var(--font-body-lv2)] leading-[var(--lh-subhead)] text-[var(--text-tertiary)]">
                       {t(choice.detail)}
                     </span>
                   </Button>
@@ -313,7 +313,7 @@ export function ImportDialog(): React.JSX.Element {
                 return (
                   <DropdownMenu key={choice.mode}>
                     <DropdownMenuTrigger asChild>{choiceButton}</DropdownMenuTrigger>
-                    <DropdownMenuContent align="center" className="!z-[calc(var(--vds-z-modal)+1)]">
+                    <DropdownMenuContent align="center" className="!z-[calc(var(--z-modal)+1)]">
                       <DropdownMenuItem
                         data-testid={`import-${choice.mode}-file`}
                         onSelect={() => void pickAndImport(choice.mode, IMPORT_PICKER_TARGET.FILE)}
@@ -338,7 +338,7 @@ export function ImportDialog(): React.JSX.Element {
             {activeChoice ? (
               <p
                 aria-live="polite"
-                className="mb-0 text-center text-[length:var(--vds-font-subhead)] leading-[var(--vds-lh-subhead)] text-[var(--vds-brand-text-placeholder)]"
+                className="mb-0 text-center text-[length:var(--font-subhead)] leading-[var(--lh-subhead)] text-[var(--brand-text-placeholder)]"
                 data-testid="resource-import-drop-hint"
               >
                 {t(activeChoice.dropAction)}

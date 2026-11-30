@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 
 from markdown_it import MarkdownIt
 
@@ -22,17 +23,76 @@ FORMULA_GAP = 0.035
 SOURCE_BLOCK_CHARACTERS = 6_000
 ASSUMPTION_REFERENCE = re.compile(r"Assumptions?\s+([\d.]+(?:\s*(?:,|and)\s*[\d.]+)*)", re.I)
 ASSUMPTION_TITLE = re.compile(r"^Assumption\s+(\d+(?:\.\d+)+)\b", re.I)
+READING_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})[^\n]*$", re.M)
+DYNAMIC_SECTION = re.compile(r"s[1-9][0-9]*")
+
+
+def reading_fences(text: str) -> list[tuple[int, int]]:
+    """Locate complete and unfinished fenced blocks without interpreting their code."""
+    ranges, offset = [], 0
+    while opening := READING_FENCE.search(text, offset):
+        fence = opening[1]
+        closing = re.compile(
+            r"^ {0,3}" + re.escape(fence[0]) + "{" + str(len(fence)) + r",}[ \t]*$", re.M
+        )
+        end = closing.search(text, opening.end() + 1)
+        offset = end.end() if end else len(text)
+        ranges.append((opening.start(), offset))
+        if not end:
+            break
+    return ranges
+
+
+def map_reading_prose(text: str, transform: Callable[[str], str]) -> str:
+    """Citation/typography transforms must not edit fenced diagram source."""
+    parts, offset = [], 0
+    for start, end in reading_fences(text):
+        parts.extend((transform(text[offset:start]), text[start:end]))
+        offset = end
+    parts.append(transform(text[offset:]))
+    return "".join(parts)
+
+
+def incomplete_reading_fence(text: str) -> bool:
+    for start, end in reading_fences(text):
+        block = text[start:end]
+        opening = READING_FENCE.match(block)
+        if opening is None:
+            continue
+        fence = opening[1]
+        closing = re.compile(
+            r"^ {0,3}" + re.escape(fence[0]) + "{" + str(len(fence)) + r",}[ \t]*$", re.M
+        )
+        if closing.search(block, opening.end() + 1) is None:
+            return True
+    return False
+
+
+def reading_table(text: str) -> bool:
+    """Recognize Markdown tables, not pipe characters in prose or fenced code."""
+    return (
+        "|" in text
+        and "\n" in text
+        and any(
+            token.type == "table_open"
+            for token in MarkdownIt("commonmark").enable("table").parse(text)
+        )
+    )
 
 
 def join_reading_segments(parts: list[str]) -> str:
     """Keep Markdown block starts while joining source-bound prose continuations."""
-    parser = MarkdownIt("commonmark")
+    parser = MarkdownIt("commonmark").enable("table")
     joined = ""
+    ends_table = False
     for part in parts:
         tokens = parser.parse(part)
-        starts_block = bool(tokens) and tokens[0].type != "paragraph_open"
-        separator = "\n\n" if starts_block else " "
+        starts_block = part.lstrip().startswith("|") or (
+            bool(tokens) and tokens[0].type != "paragraph_open"
+        )
+        separator = "\n\n" if starts_block or ends_table else " "
         joined += (separator if joined else "") + part
+        ends_table = bool(tokens) and tokens[-1].type == "table_close"
     return joined
 
 

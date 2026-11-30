@@ -6,15 +6,15 @@ export interface CodeToken {
 }
 
 const TOKEN_CLASSES: Record<string, string> = {
-  'hljs-keyword': 'text-[var(--vds-code-keyword)]',
-  'hljs-built_in': 'text-[var(--vds-code-string)]',
-  'hljs-title': 'text-[var(--vds-code-identifier)]',
-  'hljs-string': 'text-[var(--vds-code-string)]',
-  'hljs-number': 'text-[var(--vds-code-identifier)]',
-  'hljs-literal': 'text-[var(--vds-code-keyword)]',
-  'hljs-comment': 'text-[var(--vds-code-comment)]',
-  'hljs-meta': 'text-[var(--vds-code-comment)]',
-  'hljs-attr': 'text-[var(--vds-text-primary)]',
+  'hljs-keyword': 'text-[var(--code-keyword)]',
+  'hljs-built_in': 'text-[var(--code-string)]',
+  'hljs-title': 'text-[var(--code-identifier)]',
+  'hljs-string': 'text-[var(--code-string)]',
+  'hljs-number': 'text-[var(--code-identifier)]',
+  'hljs-literal': 'text-[var(--code-keyword)]',
+  'hljs-comment': 'text-[var(--code-comment)]',
+  'hljs-meta': 'text-[var(--code-comment)]',
+  'hljs-attr': 'text-[var(--text-primary)]',
 }
 
 export function codeTokens(code: string, language?: string): CodeToken[][] {

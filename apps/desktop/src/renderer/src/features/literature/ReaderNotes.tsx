@@ -32,7 +32,8 @@ export function LiteratureNotesPanel({
   const literatureId = literatureIdFromDocument(context)
   return literatureId ? (
     <LiteratureNotesPanelContent
-      key={literatureId}
+      key={JSON.stringify([literatureId, context.memoryObject?.project_id ?? ''])}
+      projectId={context.memoryObject?.project_id ?? ''}
       itemId={literatureId}
       presentation={presentation}
     />
@@ -41,15 +42,17 @@ export function LiteratureNotesPanel({
 
 function LiteratureNotesPanelContent({
   itemId,
+  projectId,
   presentation,
 }: {
   itemId: string
+  projectId: string
   presentation?: DocumentPanelPresentation
 }): React.JSX.Element {
   const { t } = useTranslation('literature')
   const [state, setState] = useState<NotesState>(INITIAL_STATE)
   const [retryRevision, setRetryRevision] = useState(0)
-  const retainedDraft = catalogue.noteEditorSnapshot(itemId)?.draft
+  const retainedDraft = catalogue.noteEditorSnapshot(itemId, projectId)?.draft
 
   const reload = async (): Promise<void> => {
     try {
@@ -80,7 +83,7 @@ function LiteratureNotesPanelContent({
   if (state.loading && !retainedDraft) {
     return (
       <div
-        className="grid h-full min-h-0 place-items-center text-[var(--vds-text-tertiary)]"
+        className="grid h-full min-h-0 place-items-center text-[var(--text-tertiary)]"
         role="status"
       >
         <Spinner aria-label={t('readerNotes.loading')} />
@@ -89,9 +92,9 @@ function LiteratureNotesPanelContent({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[var(--vds-surface-muted)]">
+    <div className="flex h-full min-h-0 flex-col bg-[var(--surface-muted)]">
       {state.failed && (
-        <div className="p-[var(--vds-space-3)]">
+        <div className="p-[var(--space-3)]">
           <Alert
             layout="stacked"
             action={
@@ -111,6 +114,7 @@ function LiteratureNotesPanelContent({
       )}
       {(!state.failed || retainedDraft) && (
         <SharedLiteratureNotes
+          projectId={projectId}
           itemId={itemId}
           notes={state.notes}
           onReload={reload}

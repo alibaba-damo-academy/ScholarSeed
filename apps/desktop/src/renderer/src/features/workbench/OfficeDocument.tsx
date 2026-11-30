@@ -45,14 +45,14 @@ function OfficeSnapshotExport({ binding }: { binding: OfficeViewBinding }): Reac
   }
   return (
     <div
-      className="grid h-full min-h-0 place-items-center overflow-auto bg-[var(--vds-bg-page)] p-[var(--vds-space-6)]"
+      className="grid h-full min-h-0 place-items-center overflow-auto bg-[var(--bg-gray-default)] p-[var(--space-6)]"
       data-testid="office-unavailable"
     >
-      <div className="flex max-w-[var(--vds-modal-width-sm)] flex-col items-center gap-[var(--vds-space-3)] text-center">
-        <strong className="text-[length:var(--vds-font-title)] text-[var(--vds-text-primary)]">
+      <div className="flex max-w-[var(--modal-width-sm)] flex-col items-center gap-[var(--space-3)] text-center">
+        <strong className="text-[length:var(--font-title)] text-[var(--text-primary)]">
           {t('officeDocument.unavailableTitle')}
         </strong>
-        <p className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+        <p className="text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
           {t('officeDocument.unavailableDetail')}
         </p>
         <Button disabled={busy} loading={busy} variant="outline" onClick={() => void save()}>
@@ -98,14 +98,14 @@ function UnavailableOfficeDocument({ session }: { session: DocumentSession }): R
   const { t } = useTranslation('workbench')
   return (
     <div
-      className="grid h-full min-h-0 place-items-center overflow-auto bg-[var(--vds-bg-page)] p-[var(--vds-space-6)]"
+      className="grid h-full min-h-0 place-items-center overflow-auto bg-[var(--bg-gray-default)] p-[var(--space-6)]"
       data-testid="office-unavailable"
     >
-      <div className="flex max-w-[var(--vds-modal-width-sm)] flex-col items-center gap-[var(--vds-space-3)] text-center">
-        <strong className="text-[length:var(--vds-font-title)] text-[var(--vds-text-primary)]">
+      <div className="flex max-w-[var(--modal-width-sm)] flex-col items-center gap-[var(--space-3)] text-center">
+        <strong className="text-[length:var(--font-title)] text-[var(--text-primary)]">
           {t('officeDocument.unavailableTitle')}
         </strong>
-        <p className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+        <p className="text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
           {t('officeDocument.unavailableDetail')}
         </p>
         <DocumentFallbackActions session={session} />

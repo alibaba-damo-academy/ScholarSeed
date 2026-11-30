@@ -24,7 +24,7 @@ BINDING_SCHEMA_VERSION = "1.0"
 CAPABILITY = "task"
 OPERATION = "activate"
 ACTIVATION_HINT = (
-    "call the scholarseed_bridge model tool with this exact request once per turn, "
+    "call the scholarseed-cli CLI with this exact request once per turn, "
     "before any literature or pdf operation; the lease belongs to the turn that "
     "activated it and expires with it"
 )
@@ -71,7 +71,7 @@ def ensure_binding(run_dir: Path) -> dict:
             relative.is_absolute()
             or len(relative.parts) < RUN_PATH_PARTS
             or ".." in relative.parts
-            or current_run.parts[-len(relative.parts):] != relative.parts
+            or current_run.parts[-len(relative.parts) :] != relative.parts
         ):
             raise ValueError("stored activation workspace does not identify this run")
         work_dir = current_run.parents[len(relative.parts) - 1]

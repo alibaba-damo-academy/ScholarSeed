@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import type { InputHTMLAttributes } from 'react'
+import type { InputHTMLAttributes, ReactNode } from 'react'
 import { forwardRef, useId, useState } from 'react'
 
 import {
@@ -27,22 +27,26 @@ export interface InputProps
   labelVariant?: LabelVariant
   size?: InputSize
   unstyled?: boolean
+  /** Content before the editable text, wrapping inside the shared input outline. */
+  startContent?: ReactNode
+  /** Display the current length and maxLength inside the control. */
+  showCount?: boolean
 }
 
-export interface PasswordInputProps extends Omit<InputProps, 'type'> {
+export interface PasswordInputProps extends Omit<InputProps, 'type' | 'startContent'> {
   hideLabel?: string
   showLabel?: string
   toggleClassName?: string
 }
 
 const PASSWORD_INPUT_WRAP_CLASS_NAME = 'relative min-w-0'
-const PASSWORD_INPUT_CLASS_NAME = 'pr-[calc(var(--vds-space-8)+var(--vds-space-2))]'
+const PASSWORD_INPUT_CLASS_NAME = 'pr-[calc(var(--space-8)+var(--space-2))]'
 const PASSWORD_TOGGLE_CLASS_NAME = [
-  'absolute right-[var(--vds-space-2)] top-1/2 inline-flex size-7 -translate-y-1/2 items-center justify-center',
-  'rounded-[var(--vds-radius-2)] border-0 bg-transparent p-0',
-  'text-base leading-none text-[var(--vds-text-tertiary)]',
-  'hover:text-[var(--vds-text-primary)] focus-visible:outline-none focus-visible:shadow-[var(--vds-focus-brand)]',
-  'disabled:cursor-not-allowed disabled:text-[var(--vds-text-disabled)]',
+  'absolute right-[var(--space-2)] top-1/2 inline-flex size-7 -translate-y-1/2 items-center justify-center',
+  'rounded-[var(--radius-2)] border-0 bg-transparent p-0',
+  'text-base leading-none text-[var(--text-tertiary)]',
+  'hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:shadow-[var(--focus-brand)]',
+  'disabled:cursor-not-allowed disabled:text-[var(--text-disabled)]',
 ].join(' ')
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
@@ -58,11 +62,18 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
       labelVariant,
       size = 'md',
       unstyled = false,
+      startContent,
+      showCount = false,
       ...props
     },
     ref
   ) => {
     const generatedId = useId()
+    const [uncontrolledText, setUncontrolledText] = useState(props.defaultValue ?? '')
+    const counter =
+      showCount && props.maxLength !== undefined
+        ? `${String(props.value ?? uncontrolledText).length} / ${props.maxLength}`
+        : undefined
     const inputId = id ?? generatedId
     const message = error ?? helperText
     const labelSource = import.meta.env.DEV ? props['data-i18n-label'] : undefined
@@ -75,9 +86,10 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     const messageId = message ? `${inputId}-message` : undefined
 
     return (
-      <label className={fieldClassName({})} htmlFor={inputId}>
+      <div className={fieldClassName({})}>
         {label ? (
-          <span
+          <label
+            htmlFor={inputId}
             className={fieldLabelClassName({ className: labelClassName, variant: labelVariant })}
             {...(labelSource ? { 'data-i18n-text': labelSource } : {})}
           >
@@ -85,35 +97,72 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             {props.required ? (
               <span
                 aria-hidden="true"
-                className="ml-[var(--vds-space-1)] text-[var(--vds-error-text-primary)]"
+                className="ml-[var(--space-1)] text-[var(--error-text-primary)]"
               >
                 *
               </span>
             ) : null}
-          </span>
+          </label>
         ) : null}
-        <input
-          aria-describedby={messageId}
-          aria-invalid={isInvalid ? true : undefined}
-          className={cx(
-            inputClassName({ invalid: isInvalid, size }),
-            !unstyled && inputStyleClassName({ invalid: isInvalid, size }),
-            className
+        <div
+          className={
+            startContent !== undefined
+              ? cx(
+                  !unstyled && inputStyleClassName({ invalid: isInvalid, size }),
+                  'relative flex !h-auto flex-wrap items-center gap-[var(--space-1)] py-[var(--space-1)] focus-within:border-[var(--border-brand)]',
+                  props.disabled && 'pointer-events-none opacity-[var(--opacity-disabled)]'
+                )
+              : counter
+                ? 'relative min-w-0'
+                : 'contents'
+          }
+        >
+          {startContent}
+          <input
+            aria-invalid={isInvalid ? true : undefined}
+            className={cx(
+              inputClassName({ invalid: isInvalid, size }),
+              !unstyled &&
+                startContent === undefined &&
+                inputStyleClassName({ invalid: isInvalid, size }),
+              startContent !== undefined &&
+                'min-w-[var(--space-8)] flex-1 basis-[var(--space-8)] border-0 bg-transparent p-0 text-inherit [font:inherit] outline-none placeholder:text-[var(--text-placeholder)]',
+              className,
+              counter && 'pr-[calc(var(--space-10)+var(--space-8))]'
+            )}
+            id={inputId}
+            ref={ref}
+            {...props}
+            aria-describedby={
+              [props['aria-describedby'], messageId, counter ? `${inputId}-count` : undefined]
+                .filter(Boolean)
+                .join(' ') || undefined
+            }
+            onChange={(event) => {
+              setUncontrolledText(event.target.value)
+              props.onChange?.(event)
+            }}
+          />
+          {counter && (
+            <span
+              id={`${inputId}-count`}
+              data-slot="character-count"
+              className="pointer-events-none absolute right-[var(--space-3)] top-1/2 -translate-y-1/2 text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] tabular-nums text-[var(--text-placeholder)]"
+            >
+              {counter}
+            </span>
           )}
-          id={inputId}
-          ref={ref}
-          {...props}
-        />
+        </div>
         {message ? (
           <span
-            className={fieldMessageClassName({})}
+            className={cx(fieldMessageClassName({}), !isInvalid && '!text-[var(--text-secondary)]')}
             id={messageId}
             {...(messageSource ? { 'data-i18n-text': messageSource } : {})}
           >
             {message}
           </span>
         ) : null}
-      </label>
+      </div>
     )
   }
 )
@@ -137,6 +186,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
       size = 'md',
       toggleClassName,
       unstyled = false,
+      showCount = false,
       ...props
     },
     ref
@@ -149,6 +199,11 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
     const isInvalid = Boolean(error) || invalid
     const messageId = message ? `${inputId}-message` : undefined
     const [visible, setVisible] = useState(false)
+    const [uncontrolledText, setUncontrolledText] = useState(props.defaultValue ?? '')
+    const counter =
+      showCount && props.maxLength !== undefined
+        ? `${String(props.value ?? uncontrolledText).length} / ${props.maxLength}`
+        : undefined
     const toggleLabel = visible
       ? (hideLabel ?? t('password.hide'))
       : (showLabel ?? t('password.show'))
@@ -165,12 +220,12 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
         ) : null}
         <span className={PASSWORD_INPUT_WRAP_CLASS_NAME}>
           <input
-            aria-describedby={messageId}
             aria-invalid={isInvalid ? true : undefined}
             className={cx(
               inputClassName({ invalid: isInvalid, size }),
               !unstyled && inputStyleClassName({ invalid: isInvalid, size }),
               PASSWORD_INPUT_CLASS_NAME,
+              counter && 'pr-[calc(var(--space-10)*2+var(--space-8))]',
               className
             )}
             disabled={disabled}
@@ -178,7 +233,25 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
             ref={ref}
             type={visible ? 'text' : 'password'}
             {...props}
+            aria-describedby={
+              [props['aria-describedby'], messageId, counter ? `${inputId}-count` : undefined]
+                .filter(Boolean)
+                .join(' ') || undefined
+            }
+            onChange={(event) => {
+              setUncontrolledText(event.target.value)
+              props.onChange?.(event)
+            }}
           />
+          {counter && (
+            <span
+              id={`${inputId}-count`}
+              data-slot="character-count"
+              className="pointer-events-none absolute right-[var(--space-10)] top-1/2 -translate-y-1/2 text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] tabular-nums text-[var(--text-placeholder)]"
+            >
+              {counter}
+            </span>
+          )}
           <button
             aria-controls={inputId}
             aria-label={toggleLabel}

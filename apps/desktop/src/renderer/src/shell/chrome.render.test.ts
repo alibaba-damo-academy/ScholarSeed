@@ -11,6 +11,22 @@ test('workbench controls own their full hit area without the legacy app drag str
   const appSource = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8')
   const rootClasses = appSource.match(/className=\{`(vds-app-shell[^$]+)\$/)?.[1]
   assert.ok(rootClasses)
+  const startupSource = readFileSync(new URL('../app/Startup.tsx', import.meta.url), 'utf8')
+  assert.match(startupSource, /<WindowDragRegion \/>/)
+  assert.match(appSource, /!workspaceVisible && <WindowDragRegion \/>/)
+  const dragSource = readFileSync(new URL('./WindowDragRegion.tsx', import.meta.url), 'utf8')
+  const dragClasses = dragSource.match(/className="(vds-window-drag-region[^"]+)"/)?.[1]
+  assert.ok(dragClasses)
+  const landingSource = readFileSync(
+    new URL('../components/business/Landing.tsx', import.meta.url),
+    'utf8'
+  )
+  const landingToolbar = landingSource.match(/const WINDOW_BAR_CLASS_NAME =\s*'([^']+)'/)?.[1]
+  const landingDrag = landingSource.match(
+    /className="([^"]+)"\s+data-testid="landing-drag-region"/
+  )?.[1]
+  const landingLanguage = landingSource.match(/const LANGUAGE_CLASS_NAME =\s*'([^']+)'/)?.[1]
+  assert.ok(landingToolbar && landingDrag && landingLanguage)
   const compiled = await postcss([
     tailwindcss({ base: fileURLToPath(new URL('../../', import.meta.url)) }),
   ]).process(readFileSync(stylesheet, 'utf8'), { from: fileURLToPath(stylesheet) })
@@ -51,6 +67,56 @@ test('workbench controls own their full hit area without the legacy app drag str
             .evaluate((element) => getComputedStyle(element, '::before').display),
           'none'
         )
+        const recoveryRegion: {
+          legacy: string
+          appRegion: string
+          left: number
+          top: number
+          right: number
+          height: number
+        } = await page.locator('.vds-app-shell').evaluate((shell, classes) => {
+          const drag = document.createElement('div')
+          drag.className = classes
+          shell.replaceChildren(drag)
+          const bounds = drag.getBoundingClientRect()
+          return {
+            legacy: getComputedStyle(shell, '::before').display,
+            appRegion: getComputedStyle(drag).getPropertyValue('-webkit-app-region'),
+            left: bounds.left,
+            top: bounds.top,
+            right: bounds.right,
+            height: bounds.height,
+          }
+        }, dragClasses)
+        assert.deepEqual(recoveryRegion, {
+          legacy: 'none',
+          appRegion: 'drag',
+          left: 86,
+          top: 0,
+          right: width,
+          height: 48,
+        })
+        await page.setContent(
+          `<div class="${landingToolbar}"><div id="drag" class="${landingDrag}"></div><button class="${landingLanguage}" onclick="this.dataset.clicked='true'">简体中文</button></div>`
+        )
+        await page.addStyleTag({ content: `${compiled.css}\n${workbenchStyles}` })
+        const landingStrip = page.locator('#drag')
+        const landingButton = page.getByRole('button', { name: '简体中文' })
+        const stripBounds = await landingStrip.boundingBox()
+        const languageBounds = await landingButton.boundingBox()
+        assert.ok(stripBounds && languageBounds)
+        assert.equal(stripBounds.x, 94)
+        assert.equal(stripBounds.y, 0)
+        assert.equal(stripBounds.height, 48)
+        assert.equal(stripBounds.x + stripBounds.width, languageBounds.x)
+        assert.equal(
+          await landingStrip.evaluate((element) =>
+            getComputedStyle(element).getPropertyValue('-webkit-app-region')
+          ),
+          'drag'
+        )
+        await landingButton.click()
+        assert.equal(await landingButton.getAttribute('data-clicked'), 'true')
       }
     }
   } finally {

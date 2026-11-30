@@ -29,7 +29,9 @@ from scholarseed_runtime.contract.content import validate_content
 from scholarseed_runtime.contract.history import MessagePhase
 from scholarseed_runtime.contract.incident import RUNTIME_TURN_NOT_SUBMITTED
 from scholarseed_runtime.contract.session import (
+    RUNTIME_ACTIVITY_CHANGED,
     RUNTIME_CONFIRMATION_UNSUPPORTED,
+    RUNTIME_SUSPEND_STALE,
     RUNTIME_THREAD_REPLACEMENT_BUSY,
     RUNTIME_THREAD_REPLACEMENT_STALE,
     RUNTIME_THREAD_REPLACEMENT_UNSUPPORTED,
@@ -339,13 +341,19 @@ class RuntimeDriver:
         if consumer_error is not None:
             raise consumer_error
 
-    async def suspend(self, checkpoint: Callable[[int], Awaitable[None]]) -> SuspendReceipt:
+    async def suspend(self, checkpoint: Callable[[int], Awaitable[None]]) -> SuspendReceipt | None:
+        """Return None if activity changed before any native release was attempted."""
         if self._terminals or self._closed or self._consumer is None:
             raise RuntimeDriverError("runtime driver is not idle")
         ticket = self._suspend_ticket
         if ticket is None:
             snapshot = await self._session.activity()
-            ticket = await self._session.prepare_suspend(snapshot.revision)
+            try:
+                ticket = await self._session.prepare_suspend(snapshot.revision)
+            except Exception as error:
+                if getattr(error, "safe_error", None) == RUNTIME_SUSPEND_STALE:
+                    return None
+                raise
             self._suspend_ticket = ticket
         try:
             async with self._projection_changed:
@@ -370,6 +378,14 @@ class RuntimeDriver:
                 receipt = await self._session.commit_suspend(ticket, self._projected_sequence)
             if receipt.state is not SuspendState.RELEASED:
                 raise
+        if (
+            receipt.ticket == ticket
+            and receipt.state is SuspendState.ABORTED
+            and receipt.finished
+            and receipt.safe_error == RUNTIME_ACTIVITY_CHANGED
+        ):
+            self._suspend_ticket = None
+            return None
         if receipt.state is not SuspendState.RELEASED:
             raise RuntimeDriverError("runtime did not confirm lease release")
         self._closed = True
@@ -389,6 +405,15 @@ class RuntimeDriver:
             )
             if self._consumer_error is not None or self._closed or self._consumer is None:
                 raise RuntimeDriverError("runtime projection did not complete")
+
+    async def wait_for_projection(self, watermark: int) -> int:
+        """Wait until the current consumer durably projects an admitted event watermark."""
+        if type(watermark) is not int or watermark < 0:
+            raise RuntimeDriverError("runtime projection watermark must be a non-negative integer")
+        if self._closed or self._consumer is None or self._consumer.done():
+            raise RuntimeDriverError("runtime event consumer is unavailable")
+        await self._wait_projection(watermark)
+        return self._projected_sequence
 
     async def drain_observations(self) -> int:
         if self._closed or self._consumer is None:
@@ -560,6 +585,9 @@ class RuntimeDriver:
                 if ended:
                     raise RuntimeDriverError("runtime event stream ended before detach")
         except asyncio.CancelledError:
+            self._closed = True
+            async with self._projection_changed:
+                self._projection_changed.notify_all()
             raise
         except Exception as error:
             self._closed = True

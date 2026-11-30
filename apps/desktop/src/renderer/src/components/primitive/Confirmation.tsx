@@ -5,7 +5,7 @@ import { Button, EllipsisText, cx } from '../ui'
 import { IconFont } from './Iconfont'
 
 const AUTHORIZATION_BUTTON_CLASS_NAME =
-  '!h-auto min-h-[var(--vds-control-height-md)] min-w-0 !whitespace-normal !rounded-[var(--vds-radius-4)] [overflow-wrap:anywhere]'
+  '!h-auto min-h-[var(--control-height-md)] min-w-0 !whitespace-normal !rounded-[var(--radius-4)] [overflow-wrap:anywhere]'
 
 export type ConfirmationRisk = 'normal' | 'high'
 
@@ -70,47 +70,47 @@ export function ConfirmationCard({
       role="group"
       aria-label={title}
       className={cx(
-        '@container/confirmation flex w-full min-w-0 max-w-[var(--vds-conversation-content-width)] flex-col rounded-[var(--vds-radius-6)] border border-[var(--vds-divider-default)] bg-[var(--vds-bg-white-default)] px-[calc(var(--vds-space-4)-var(--vds-border-width-1))] py-[calc(var(--vds-space-3)-var(--vds-border-width-1))] text-[var(--vds-text-primary)]',
+        '@container/confirmation flex w-full min-w-0 max-w-[var(--conversation-content-width)] flex-col rounded-[var(--radius-6)] border border-[var(--card-border)] bg-[var(--bg-white-default)] px-[calc(var(--space-4)-var(--border-width-1))] py-[calc(var(--space-3)-var(--border-width-1))] text-[var(--text-primary)]',
         className
       )}
     >
-      <div className="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] gap-[var(--vds-space-3)] @md/confirmation:grid-cols-[minmax(0,1fr)_minmax(0,max-content)] [&>:not([data-confirmation-header],[data-confirmation-actions])]:col-span-full">
+      <div className="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] gap-[var(--space-3)] @md/confirmation:grid-cols-[minmax(0,1fr)_minmax(0,max-content)] [&>:not([data-confirmation-header],[data-confirmation-actions])]:col-span-full">
         <div data-confirmation-header className="flex w-full min-w-0 items-center">
           <div
             className={cx(
-              'flex min-w-[min(100%,calc(var(--vds-control-height-standard)*2+var(--vds-space-2)))] flex-1 gap-[var(--vds-space-2)]',
+              'flex min-w-[min(100%,calc(var(--control-height-standard)*2+var(--space-2)))] flex-1 gap-[var(--space-2)]',
               wrapDescription ? 'items-start basis-auto' : 'items-center'
             )}
           >
-            <span className="inline-flex size-[var(--vds-control-height-standard)] shrink-0 items-center justify-center rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] bg-[var(--vds-bg-white-default)]">
+            <span className="inline-flex size-[var(--control-height-standard)] shrink-0 items-center justify-center rounded-[var(--radius-4)] border border-[var(--card-border)] bg-[var(--icon-tile-background)]">
               {icon ??
                 (risk === 'high' ? (
                   <TriangleAlert
                     aria-hidden="true"
-                    className="size-[var(--vds-icon-8)] text-[var(--vds-warning-bg-default)]"
+                    className="size-[var(--icon-8)] text-[var(--warning-bg-default)]"
                   />
                 ) : (
-                  <IconFont type="qingqiupizhun" className="text-[length:var(--vds-icon-8)]" />
+                  <IconFont type="qingqiupizhun" className="text-[length:var(--icon-8)]" />
                 ))}
             </span>
             <div
               className={cx(
                 'min-w-0 flex-1',
                 wrapDescription ? 'max-w-full basis-auto' : 'basis-0',
-                compact && '-my-[calc(var(--vds-space-1)-var(--vds-border-width-1))]'
+                compact && '-my-[calc(var(--space-1)-var(--border-width-1))]'
               )}
             >
               <EllipsisText
                 tooltipPortalled
                 wrapperClassName="!block"
-                className="text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-control-label-line-height)]"
+                className="text-[length:var(--font-body-lv2)] font-[var(--fw-medium)] leading-[var(--control-label-line-height)]"
               >
                 {title}
               </EllipsisText>
               <div
                 className={cx(
-                  'mt-[var(--vds-space-1)] flex min-w-0 items-center gap-x-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] font-[number:var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]',
-                  wrapDescription && 'flex-wrap gap-y-[var(--vds-space-1)]'
+                  'mt-[var(--space-1)] flex min-w-0 items-center gap-x-[var(--space-1)] text-[length:var(--font-body-lv1)] font-[number:var(--fw-regular)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]',
+                  wrapDescription && 'flex-wrap gap-y-[var(--space-1)]'
                 )}
               >
                 {wrapDescription ? (
@@ -119,7 +119,7 @@ export function ConfirmationCard({
                   <EllipsisText
                     tooltipPortalled
                     wrapperClassName="flex-1"
-                    className="font-[number:var(--vds-fw-regular)]"
+                    className="font-[number:var(--fw-regular)]"
                   >
                     {description}
                   </EllipsisText>
@@ -130,17 +130,17 @@ export function ConfirmationCard({
           </div>
         </div>
         {details && details.length > 0 && (
-          <dl className="m-0 grid max-h-[var(--vds-access-body-max-height)] gap-[var(--vds-space-1)] overflow-auto overscroll-contain py-[var(--vds-space-2)] pl-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)]">
+          <dl className="m-0 grid max-h-[var(--access-body-max-height)] gap-[var(--space-1)] overflow-auto overscroll-contain py-[var(--space-2)] pl-[var(--space-2)] text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] leading-[var(--lh-body-lv1)]">
             {details.map((detail) => (
               <div
                 key={detail.id}
-                className="grid min-h-[var(--vds-control-height-sm)] min-w-0 grid-cols-[calc(var(--vds-space-10)+var(--vds-space-4))_minmax(0,1fr)] items-center gap-[var(--vds-space-3)]"
+                className="grid min-h-[var(--control-height-sm)] min-w-0 grid-cols-[calc(var(--space-10)+var(--space-4))_minmax(0,1fr)] items-center gap-[var(--space-3)]"
               >
-                <dt className="text-[var(--vds-text-tertiary)]">{detail.label}</dt>
+                <dt className="text-[var(--text-tertiary)]">{detail.label}</dt>
                 <dd
                   className={cx(
-                    'm-0 min-w-0 rounded-[var(--vds-radius-4)] px-[calc(var(--vds-space-2)+var(--vds-space-half))] py-[var(--vds-space-1)]',
-                    detail.highlighted && 'bg-[var(--vds-other-overlay-1)]'
+                    'm-0 min-w-0 rounded-[var(--radius-4)] px-[calc(var(--space-2)+var(--space-half))] py-[var(--space-1)]',
+                    detail.highlighted && 'bg-[var(--other-overlay-1)]'
                   )}
                 >
                   {detail.multiline ? (
@@ -161,7 +161,7 @@ export function ConfirmationCard({
         {!readOnly && (
           <div
             data-confirmation-actions
-            className="flex min-w-0 items-center justify-end gap-[var(--vds-space-3)] empty:hidden @max-md/confirmation:flex-col @max-md/confirmation:items-stretch @md/confirmation:col-start-2 @md/confirmation:row-start-1"
+            className="flex min-w-0 items-center justify-end gap-[var(--space-3)] empty:hidden @max-md/confirmation:flex-col @max-md/confirmation:items-stretch @md/confirmation:col-start-2 @md/confirmation:row-start-1"
           >
             {denyLabel && onDeny && (
               <Button
@@ -170,7 +170,7 @@ export function ConfirmationCard({
                 className={cx(
                   AUTHORIZATION_BUTTON_CLASS_NAME,
                   compact &&
-                    '![background:var(--vds-authorization-deny-background)] enabled:hover:![background:var(--vds-other-overlay-2)] enabled:active:![background:var(--vds-other-overlay-3)]'
+                    '![background:var(--authorization-deny-background)] enabled:hover:![background:var(--other-overlay-2)] enabled:active:![background:var(--other-overlay-3)]'
                 )}
                 disabled={disabled}
                 {...denyAttributes}
@@ -185,7 +185,7 @@ export function ConfirmationCard({
                 variant="primary"
                 className={cx(
                   AUTHORIZATION_BUTTON_CLASS_NAME,
-                  !compact && '!border-[var(--vds-brand-light-border)]'
+                  !compact && '!border-[var(--brand-light-border)]'
                 )}
                 disabled={disabled || allowDisabled}
                 {...allowAttributes}

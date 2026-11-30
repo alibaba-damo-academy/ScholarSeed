@@ -5,8 +5,8 @@ import test from 'node:test'
 test('search results use overlay scrollbars without asymmetric gutter compensation', () => {
   const source = readFileSync(new URL('./Matches.tsx', import.meta.url), 'utf8')
   assert.match(source, /<ScrollArea\s+overlay\s+overlayScrollOnly/)
-  assert.match(source, /viewportClassName="[^"]*px-\[var\(--vds-space-5\)\]/)
-  assert.doesNotMatch(source, /\[scrollbar-gutter:stable\]|--vds-native-scrollbar-size/)
+  assert.match(source, /viewportClassName="[^"]*px-\[var\(--space-5\)\]/)
+  assert.doesNotMatch(source, /\[scrollbar-gutter:stable\]|--native-scrollbar-size/)
 })
 
 test('recommendations and abstracts fill the available row height and remain scrollable', () => {
@@ -46,27 +46,27 @@ test('search results retain only selection actions above the table', () => {
     source.indexOf('data-testid="search-table-header"'),
     source.indexOf('<Checkbox', source.indexOf('data-testid="search-table-header"'))
   )
-  assert.match(tableHeader, /bg-\[var\(--vds-fill-4\)\]/)
-  assert.match(tableHeader, /text-\[length:var\(--vds-font-body-lv2\)\]/)
-  assert.match(tableHeader, /text-\[var\(--vds-text-tertiary\)\]/)
+  assert.match(tableHeader, /bg-\[var\(--bg-gray-hover\)\]/)
+  assert.match(tableHeader, /text-\[length:var\(--font-body-lv2\)\]/)
+  assert.match(tableHeader, /text-\[var\(--text-tertiary\)\]/)
   assert.match(source, /<section className="[^"]*bg-transparent"/)
   const bodyCell = source.slice(
     source.indexOf('const RESULT_BODY_CELL_CLASS'),
     source.indexOf('export type ResultColumnSet')
   )
-  assert.match(bodyCell, /text-\[length:var\(--vds-font-body-lv2\)\]/)
-  assert.match(bodyCell, /text-\[var\(--vds-text-primary\)\]/)
-  assert.match(bodyCell, /font-\[number:var\(--vds-fw-regular\)\]/)
+  assert.match(bodyCell, /text-\[length:var\(--font-body-lv2\)\]/)
+  assert.match(bodyCell, /text-\[var\(--text-primary\)\]/)
+  assert.match(bodyCell, /font-\[number:var\(--fw-regular\)\]/)
   const metadata = source.slice(
     source.indexOf('function PaperMetadata'),
     source.indexOf('function PaperSourceLink')
   )
   assert.match(metadata, /identifiers\.push\(/)
   assert.match(metadata, /data-testid="search-paper-identifiers"/)
-  assert.doesNotMatch(metadata, /text-\[var\(--vds-text-secondary\)\]/)
-  assert.match(metadata, /text-\[length:var\(--vds-font-body-lv1\)\]/)
+  assert.doesNotMatch(metadata, /text-\[var\(--text-secondary\)\]/)
+  assert.match(metadata, /text-\[length:var\(--font-body-lv1\)\]/)
   assert.match(
     source,
-    /<strong className="line-clamp-2 text-\[length:var\(--vds-font-body-lv2\)\] font-\[var\(--vds-fw-medium\)\] text-\[var\(--vds-text-primary\)\]"/
+    /<strong className="line-clamp-2 text-\[length:var\(--font-body-lv2\)\] font-\[var\(--fw-medium\)\] text-\[var\(--text-primary\)\]"/
   )
 })

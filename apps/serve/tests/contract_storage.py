@@ -12,7 +12,7 @@ import unittest
 from contextlib import closing
 from ctypes import wintypes
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from unittest.mock import Mock, patch
 
 from service.platform import storage, windows
@@ -55,6 +55,175 @@ def _identity(
 
 
 class StorageContract(unittest.TestCase):
+    def test_windows_context_search_crosses_unreadable_ancestors_but_reads_leaf(self) -> None:
+        root = PureWindowsPath(r"C:\Users\Administrator\.ss-debug\home\bridge-contexts\scope")
+        selected_os = Mock(wraps=os)
+        selected_os.name = storage.WINDOWS_PLATFORM
+        kernel = Mock(CloseHandle=Mock(return_value=True))
+        opened = []
+
+        def relative(parent, name, **options):
+            if name == "Administrator" and options["access"] != windows.DIRECTORY_SEARCH_ACCESS:
+                raise PermissionError("ancestor permits traversal, not reading")
+            opened.append((parent, name, options))
+            return len(opened) + 1
+
+        with (
+            patch.object(storage, "os", selected_os),
+            patch.object(storage, "Path", PureWindowsPath),
+            patch.object(storage, "_KERNEL32", kernel),
+            patch.object(storage, "_open_windows_directory", return_value=1),
+            patch.object(windows, "open_relative", side_effect=relative),
+            patch.object(windows, "close"),
+        ):
+            with self.assertRaises(PermissionError):
+                storage.open_private_directory(root, ())
+            opened.clear()
+            kernel.CloseHandle.reset_mock()
+            with closing(storage.open_private_directory(root, (), search_ancestors=True)) as handle:
+                self.assertEqual(handle.path, root)
+                self.assertEqual(handle.native_handles, tuple(range(1, len(root.parts) + 1)))
+            for parent, name, options in opened:
+                is_ancestor = name != "scope"
+                self.assertEqual(options["search_only"], is_ancestor)
+                self.assertEqual(
+                    options["access"],
+                    (
+                        windows.DIRECTORY_SEARCH_ACCESS
+                        if is_ancestor
+                        else windows.READ | windows.SYNCHRONIZE
+                    ),
+                )
+                self.assertEqual(parent, root.parts.index(name))
+            self.assertEqual(
+                [call.args[0] for call in kernel.CloseHandle.call_args_list],
+                list(reversed(range(1, len(root.parts) + 1))),
+            )
+            with self.assertRaises(ValueError):
+                storage.open_private_directory(root, ("new",), search_ancestors=True)
+
+    def test_windows_search_handles_reject_reparses_at_open_without_attribute_reads(self) -> None:
+        with patch.object(windows, "NT") as native, patch.object(windows, "KERNEL") as kernel:
+
+            def create(
+                handle,
+                access,
+                attributes,
+                _status,
+                _size,
+                _attrs,
+                share,
+                disposition,
+                options,
+                *_args,
+            ):
+                actual = ctypes.cast(attributes, ctypes.POINTER(windows.ObjectAttributes)).contents
+                self.assertEqual(actual.root, DEVICE)
+                self.assertEqual(access, windows.TRAVERSE)
+                self.assertEqual(disposition, windows.OPEN)
+                self.assertEqual(
+                    actual.attributes, windows.OBJECT_CASE_INSENSITIVE | windows.OBJECT_DONT_REPARSE
+                )
+                self.assertEqual(options, windows.DIRECTORY)
+                self.assertEqual(share, windows.SHARE_READ | windows.SHARE_WRITE)
+                ctypes.cast(handle, ctypes.POINTER(wintypes.HANDLE))[0] = INODE
+                return 0
+
+            native.NtCreateFile.side_effect = create
+            handle = windows.open_relative(
+                DEVICE,
+                "ancestor",
+                directory=True,
+                private=False,
+                access=windows.DIRECTORY_SEARCH_ACCESS,
+                share=windows.SHARE_READ | windows.SHARE_WRITE,
+                search_only=True,
+            )
+            self.assertEqual(handle, INODE)
+            kernel.GetFileInformationByHandleEx.assert_not_called()
+            kernel.GetFileInformationByHandle.assert_not_called()
+            windows.close(handle)
+            kernel.CloseHandle.assert_called_once_with(INODE)
+
+    def test_windows_search_rejects_creation_and_preserves_open_failures(self) -> None:
+        with patch.object(windows, "NT") as native, patch.object(windows, "KERNEL") as kernel:
+            valid = {
+                "directory": True,
+                "access": windows.DIRECTORY_SEARCH_ACCESS,
+                "search_only": True,
+            }
+            for invalid in (
+                {"directory": False},
+                {"directory": None},
+                {"disposition": windows.OPEN_IF},
+                {"disposition": windows.CREATE},
+                {"inherit_acl": True},
+                {"access": windows.READ},
+                {"access": windows.TRAVERSE | windows.SYNCHRONIZE},
+            ):
+                with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                    windows.open_relative(DEVICE, "ancestor", **{**valid, **invalid})
+            native.NtCreateFile.assert_not_called()
+            # Access denied, encountered reparse, and unsupported native options
+            # must all fail without retrying with broader rights or following links.
+            for code in (5, 1920, 87):
+                native.NtCreateFile.reset_mock()
+                native.NtCreateFile.return_value = -1
+                native.RtlNtStatusToDosError.return_value = code
+                with self.subTest(code=code), self.assertRaises(OSError):
+                    windows.open_relative(DEVICE, "ancestor", **valid)
+                native.NtCreateFile.assert_called_once()
+            kernel.GetFileInformationByHandleEx.assert_not_called()
+            kernel.CloseHandle.assert_not_called()
+
+    @unittest.skipUnless(os.name == "nt", "Windows search-only directory and junction admission")
+    def test_windows_search_opens_own_file_and_rejects_linked_ancestors_and_leaf(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            target = root / "target"
+            with closing(storage.open_private_directory(root, ("target", "scope"))) as directory:
+                with os.fdopen(
+                    directory.open_private("context.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL),
+                    "wb",
+                ) as stream:
+                    stream.write(PAYLOAD)
+            with closing(
+                storage.open_private_directory(target / "scope", (), search_ancestors=True)
+            ) as directory:
+                with os.fdopen(directory.open_private("context.json", os.O_RDONLY), "rb") as stream:
+                    self.assertEqual(stream.read(), PAYLOAD)
+            alias = root / "alias"
+            subprocess.run(
+                ["cmd", "/d", "/c", "mklink", "/J", str(alias), str(target)],
+                check=True,
+                capture_output=True,
+            )
+            try:
+                for path in (alias, alias / "scope"):
+                    with self.subTest(path=path), self.assertRaises(OSError):
+                        with closing(
+                            storage.open_private_directory(path, (), search_ancestors=True)
+                        ):
+                            pass
+            finally:
+                alias.rmdir()
+
+    @unittest.skipUnless(os.name == "posix", "POSIX search-only ancestor handles")
+    def test_search_only_ancestors_preserve_no_follow_and_cannot_create(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            leaf = root / "private" / "own"
+            leaf.mkdir(parents=True, mode=0o700)
+            with closing(storage.open_private_directory(leaf, (), search_ancestors=True)) as handle:
+                self.assertEqual(handle.path, leaf)
+            alias = root / "alias"
+            alias.symlink_to(leaf.parent, target_is_directory=True)
+            with self.assertRaises(OSError):
+                storage.open_private_directory(alias / leaf.name, (), search_ancestors=True)
+            with self.assertRaises(ValueError):
+                open_directory(root, ("new",), search_ancestors=True, create=True)
+            self.assertFalse((root / "new").exists())
+
     def test_copy_tree_owns_independent_bytes_and_preserves_relative_names(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()

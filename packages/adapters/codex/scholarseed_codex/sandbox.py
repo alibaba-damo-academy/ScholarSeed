@@ -7,6 +7,7 @@ import ctypes
 import hashlib
 import json
 import logging
+import os
 import sys
 import time
 import uuid
@@ -16,6 +17,8 @@ from typing import Any, Awaitable, Callable, Literal, Mapping
 from scholarseed_codex.diagnostic import (
     NATIVE_SETUP_CANCELLED,
     NATIVE_SETUP_CODES,
+    SANDBOX_FAILURE_REASON,
+    SANDBOX_SETUP_STAGE,
     SETUP_ACCOUNT_STAGE,
     WIN32_CODE_TYPE,
     WINDOWS_PASSWORD_POLICY_REJECTED,
@@ -25,6 +28,7 @@ from scholarseed_codex.diagnostic import (
 )
 from scholarseed_codex.protocol.session import CodexRuntimeLaunchArgument
 from scholarseed_codex.protocol.state import SANDBOX_EXECUTION_METHOD, AppServerError
+from scholarseed_codex.rpc import RPC_INTERNAL_ERROR
 from scholarseed_runtime.contract.incident import RuntimeRetryability
 from scholarseed_runtime.contract.resource import RESOURCE_LIFECYCLE_LOGGER
 from scholarseed_runtime.contract.sandbox import (
@@ -41,11 +45,21 @@ from scholarseed_runtime.contract.sandbox import (
     SandboxResources,
 )
 
+if sys.platform == "win32":
+    import winreg
+
 RESTRICTED_SANDBOX_POLICIES = frozenset({"workspace-write", "read-only"})
 SANDBOX_MODE = "elevated"
 SANDBOX_ARGUMENT = CodexRuntimeLaunchArgument(
     option="-c", value=f'windows.sandbox="{SANDBOX_MODE}"'
 )
+OFFLINE_MXC_ENV = "SCHOLARSEED_WINDOWS_MXC_OFFLINE"
+WINDOWS_11_FIRST_BUILD = 22000
+WINDOWS_WORKSTATION_PRODUCT = 1
+REGISTERED_CORE_KEY = r"SOFTWARE\OpenAI\Codex\WindowsSandboxService\RegisteredCore"
+OFFLINE_MXC_ARGUMENT = CodexRuntimeLaunchArgument(option="-c", value='windows.sandbox="mxc"')
+OFFLINE_NETWORK_CONFIG = "features.network_proxy.enabled=false"
+OFFLINE_NETWORK_ARGUMENT = CodexRuntimeLaunchArgument(option="-c", value=OFFLINE_NETWORK_CONFIG)
 SANDBOX_READONLY_PROFILE = ":read-only"
 SANDBOX_READONLY_ARGUMENT = CodexRuntimeLaunchArgument(
     option="-c", value=f'default_permissions="{SANDBOX_READONLY_PROFILE}"'
@@ -94,8 +108,61 @@ def _system_directory() -> Path:
     return Path(buffer.value)
 
 
+def is_confirmed_sandbox_setup_failure(error: AppServerError) -> bool:
+    """Match a native refusal during host startup, before admitting any turn."""
+    if (
+        error.safe_error != SANDBOX_SETUP_ERROR
+        or error.retryability is not RuntimeRetryability.USER_RETRYABLE
+    ):
+        return False
+    return error.method == SANDBOX_COMPLETED_METHOD or (
+        error.method == SANDBOX_EXECUTION_METHOD
+        and error.rpc_code == RPC_INTERNAL_ERROR
+        and error.native_reason == SANDBOX_FAILURE_REASON
+        and error.native_stage == SANDBOX_SETUP_STAGE
+    )
+
+
+def _has_registered_core() -> bool:
+    if sys.platform != "win32":
+        return False
+    try:
+        with winreg.OpenKey(
+            winreg.HKEY_LOCAL_MACHINE,
+            REGISTERED_CORE_KEY,
+            access=winreg.KEY_QUERY_VALUE | winreg.KEY_WOW64_64KEY,
+        ):
+            return True
+    except FileNotFoundError:
+        return False
+    except OSError as error:
+        LOGGER.warning(
+            "windows_registered_core_check_failed winerror=%s", getattr(error, "winerror", None)
+        )
+        return False
+
+
+def windows_offline_mxc() -> bool:
+    if sys.platform != WINDOWS_PLATFORM:
+        return False
+    override = os.environ.get(OFFLINE_MXC_ENV)
+    if override is not None:
+        return override == "1"
+    get_windows_version = getattr(sys, "getwindowsversion", None)
+    if get_windows_version is None:
+        return False
+    version = get_windows_version()
+    return (
+        version.product_type == WINDOWS_WORKSTATION_PRODUCT
+        and version.build >= WINDOWS_11_FIRST_BUILD
+        and _has_registered_core()
+    )
+
+
 def windows_sandbox_arguments(sandbox: str) -> tuple[CodexRuntimeLaunchArgument, ...]:
     if sys.platform == WINDOWS_PLATFORM and sandbox in RESTRICTED_SANDBOX_POLICIES:
+        if windows_offline_mxc():
+            return (OFFLINE_MXC_ARGUMENT, OFFLINE_NETWORK_ARGUMENT)
         return (SANDBOX_ARGUMENT,)
     return ()
 
@@ -152,6 +219,7 @@ class WindowsSandboxBootstrap:
         executable: Path | None = None,
     ) -> None:
         self.enabled = SANDBOX_ARGUMENT in arguments
+        self.execution_check_required = self.enabled or OFFLINE_MXC_ARGUMENT in arguments
         self._setup_lock = setup_lock if setup_lock is not None else asyncio.Lock()
         self._generation = 0
         self._resources = resources
@@ -166,11 +234,13 @@ class WindowsSandboxBootstrap:
 
     def initialization_cwd(self, fallback: Path) -> Path:
         return (
-            _system_directory() if self.enabled and sys.platform == WINDOWS_PLATFORM else fallback
+            _system_directory()
+            if self.execution_check_required and sys.platform == WINDOWS_PLATFORM
+            else fallback
         )
 
     async def verify_initialization_permissions(self, request: NativeRequest, cwd: Path) -> None:
-        if not self.enabled:
+        if not self.execution_check_required:
             return
         profiles = await request(SANDBOX_PERMISSION_METHOD, {"cwd": str(cwd)})
         if not any(
@@ -183,7 +253,7 @@ class WindowsSandboxBootstrap:
 
     async def ensure_execution_ready(self, request: NativeRequest) -> None:
         """Materialize the shared runner without any Thread's writable policy."""
-        if not self.enabled or sys.platform != WINDOWS_PLATFORM:
+        if not self.execution_check_required or sys.platform != WINDOWS_PLATFORM:
             return
         directory = _system_directory()
         native_policy = {"type": "readOnly", "networkAccess": False}
@@ -279,7 +349,7 @@ class WindowsSandboxBootstrap:
     async def ensure_thread_execution_ready(
         self, request: NativeRequest, cwd: Path, policy: dict[str, Any]
     ) -> None:
-        if not self.enabled or sys.platform != WINDOWS_PLATFORM:
+        if not self.execution_check_required or sys.platform != WINDOWS_PLATFORM:
             return
         directory = _system_directory()
         native_policy = {"type": "readOnly", "networkAccess": False}
@@ -290,7 +360,8 @@ class WindowsSandboxBootstrap:
         # Official credential rebuilding replaces its explicit directory ACL.
         # Re-establish host-owned private maintenance before each attachment,
         # while the caller holds the shared startup mutex. Never replay a turn.
-        await self._prepare_private_storage()
+        if self.enabled:
+            await self._prepare_private_storage()
         await self._check_execution(
             request, directory, execution_cwd, native_policy, probe="thread"
         )
@@ -483,6 +554,8 @@ class WindowsSandboxBootstrap:
             ) from error
 
     async def _prepare_probe_storage(self, kind: str, entry: int) -> None:
+        if not self.enabled:
+            return
         started_at = time.monotonic()
         try:
             await self._prepare_private_storage()
@@ -635,6 +708,7 @@ class WindowsSandboxBootstrap:
                             else SANDBOX_SETUP_ERROR
                         )
                     ),
+                    method=SANDBOX_COMPLETED_METHOD,
                 )
             stage = "readback"
             status = (await request(SANDBOX_READINESS_METHOD, None)).get("status")

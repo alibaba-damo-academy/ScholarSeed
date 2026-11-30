@@ -13,6 +13,7 @@ import {
 
 import {
   listAllSessions,
+  sessionCatalogPages,
   detachSession,
   reorderSession,
   restoreSessionParent,
@@ -22,6 +23,7 @@ import {
   type SessionOrderPlacement,
 } from '../../api'
 import { sessionDisplayTitle } from '../../session'
+import { currentShortcutPlatform, formatShortcut } from '../../shortcuts'
 import emptyFolder from '../../assets/empty_img.webp'
 import { createScrollbarVisibility } from '../../components/business/scroll'
 import { IconFont } from '../../components/primitive/Iconfont'
@@ -50,7 +52,6 @@ import {
 import { ProjectMenu } from '../../shell/ProjectMenu'
 import { selectedProject, useApp } from '../../store'
 import { findSessionNode, projectSessionNodes, serveSessionNode } from '../../tree'
-import { HOME_TASK_LIMIT } from '../home/catalog'
 import { Tasks } from './Tasks'
 import { projectLibraryNavigation, tabMatchesProject } from '../workbench/tabs'
 import {
@@ -64,7 +65,10 @@ import {
 } from './drag'
 import { SessionDropIndicator } from './Indicator'
 import { PROJECT_GUIDE_ANCHORS } from '../../contracts/onboarding'
+import type { SessionGroup, SessionGroupSource } from '../../contracts/features'
+import { groupSessions, unrepresentedGroups } from './grouping'
 
+const PROJECT_PAGE_SIZE = 60
 const PANEL_PERCENTAGE_TOTAL = 100
 const ARCHIVE_MAX_PERCENTAGE = 50
 const SESSION_CHANGE_MESSAGES = {
@@ -82,7 +86,13 @@ const SESSION_CHANGE_MESSAGES = {
 } as const
 type SessionChangeMessages = (typeof SESSION_CHANGE_MESSAGES)[keyof typeof SESSION_CHANGE_MESSAGES]
 
-export function ProjectNavigation(): React.JSX.Element {
+export function ProjectNavigation({
+  actions,
+  sessionGroups,
+}: {
+  actions?: React.ReactNode
+  sessionGroups?: SessionGroupSource[]
+}): React.JSX.Element {
   const { state, set, act } = useApp()
   const { t } = useTranslation('layout')
   const { t: shellText } = useTranslation('shell')
@@ -91,6 +101,7 @@ export function ProjectNavigation(): React.JSX.Element {
   const { t: assistantText } = useTranslation('assistant')
   const project = selectedProject(state)
   const projectPath = project?.path
+  const projectId = project?.id
   const [projectMenuOpen, setProjectMenuOpen] = useState(false)
   const [archiveOpen, setArchiveOpen] = useState(false)
   const [archiveSizes, setArchiveSizes] = useState<number[] | null>(null)
@@ -137,6 +148,15 @@ export function ProjectNavigation(): React.JSX.Element {
   const selectedArchive = useRef(state.archivedSession?.session_id)
   selectedArchive.current = state.archivedSession?.session_id
   const [rows, setRows] = useState<ServeSession[]>([])
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const moreButton = useRef<HTMLButtonElement>(null)
+  const loadMore = useRef<(() => void) | null>(null)
+  const loadedPages = useRef(1)
+  const [hasMore, setHasMore] = useState(false)
+  const [paging, setPaging] = useState(false)
+  const [groups, setGroups] = useState<SessionGroup[]>([])
+  const [openingGroup, setOpeningGroup] = useState<string | null>(null)
+  const [groupOpenFailed, setGroupOpenFailed] = useState(false)
   const [taskScrollbarVisible, setTaskScrollbarVisible] = useState(false)
   const [taskScrollbar] = useState(() =>
     createScrollbarVisibility(setTaskScrollbarVisible, window.setTimeout, window.clearTimeout)
@@ -177,7 +197,9 @@ export function ProjectNavigation(): React.JSX.Element {
     setChangeFeedback(null)
     setArchiveOpen(false)
     setArchiveSizes(null)
+    loadedPages.current = 1
     setRows([])
+    setGroups([])
     return () => {
       projectEpoch.current += 1
     }
@@ -186,29 +208,76 @@ export function ProjectNavigation(): React.JSX.Element {
     let alive = true
     const epoch = ++catalogEpoch.current
     setFailed(false)
-    if (!projectPath) return
-    void listAllSessions(
-      {
-        scope: 'project',
-        projectPath,
-        limit: HOME_TASK_LIMIT,
-      },
-      () => alive && epoch === catalogEpoch.current
-    ).then((catalog) => {
-      if (!alive || epoch !== catalogEpoch.current) return
-      setLoading(false)
-      setFailed(!catalog)
-      if (catalog) {
+    if (!projectPath || !projectId) return
+    const active = (): boolean => alive && epoch === catalogEpoch.current
+    const pages = sessionCatalogPages(
+      { scope: 'project', projectPath, limit: PROJECT_PAGE_SIZE, orderByReply: true },
+      active
+    )
+    const groupLoad = Promise.all((sessionGroups ?? []).map((source) => source.load(projectId)))
+    let busy = false
+    let pageNumber = 0
+    const read = async (through: number): Promise<void> => {
+      if (busy || !active()) return
+      busy = true
+      setPaging(true)
+      try {
+        const [first, loadedGroups] = await Promise.all([pages.next(), groupLoad])
+        let page = first
+        if (!active() || page.done) return
+        pageNumber++
+        while (page.value.hasMore && pageNumber < through) {
+          page = await pages.next()
+          if (!active() || page.done) return
+          pageNumber++
+        }
         restoreTaskFocus.current =
           [...taskActions.current].find(([, button]) => button === document.activeElement)?.[0] ??
           null
-        setRows(catalog)
+        loadedPages.current = pageNumber
+        setRows([...page.value.rows.values()])
+        setGroups(loadedGroups.flat())
+        setHasMore(page.value.hasMore)
+      } catch {
+        if (active()) setFailed(true)
+      } finally {
+        busy = false
+        if (active()) {
+          setLoading(false)
+          setPaging(false)
+        }
       }
+    }
+    setHasMore(false)
+    loadMore.current = () => void read(pageNumber + 1)
+    queueMicrotask(() => {
+      if (active()) void read(loadedPages.current)
     })
     return () => {
       alive = false
+      loadMore.current = null
+      void pages.return()
     }
-  }, [projectPath, state.activeSession, state.sessionCatalogRevision, revision])
+  }, [
+    projectPath,
+    projectId,
+    state.activeSession,
+    state.sessionCatalogRevision,
+    revision,
+    sessionGroups,
+  ])
+  useEffect(() => {
+    const button = moreButton.current
+    if (!button || !hasMore || paging || failed) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) loadMore.current?.()
+      },
+      { root: viewportRef.current }
+    )
+    observer.observe(button)
+    return () => observer.disconnect()
+  }, [hasMore, paging, failed])
   useEffect(() => {
     const refresh = (): void => setRevision((value) => value + 1)
     window.addEventListener('scholarseed:refresh-session-list', refresh)
@@ -330,21 +399,48 @@ export function ProjectNavigation(): React.JSX.Element {
     if (selectedArchive.current === row.session_id) act.openSession(row.session_id)
     window.dispatchEvent(new Event('scholarseed:refresh-session-list'))
   }
-  const visible = rows.map((row) => {
-    const live = findSessionNode(state.sessions, row.session_id)
-    if (!live) return row
-    return {
-      ...row,
-      title: live.title,
-      title_fallback: live.title_fallback,
-      running: live.status === 'running',
-      waiting: live.status === 'waiting',
+  const visible = groupSessions(
+    rows.map((row) => {
+      const live = findSessionNode(state.sessions, row.session_id)
+      if (!live) return row
+      return {
+        ...row,
+        title: live.title,
+        title_fallback: live.title_fallback,
+        running: live.status === 'running',
+        waiting: live.status === 'waiting',
+      }
+    }),
+    groups,
+    state.activeSession
+  )
+  const openGroup = async (group: SessionGroup): Promise<void> => {
+    if (!group.open || openingGroup !== null) return
+    const epoch = projectEpoch.current
+    setOpeningGroup(group.id)
+    setGroupOpenFailed(false)
+    try {
+      const sessionId = await group.open()
+      if (epoch !== projectEpoch.current) return
+      act.openSession(sessionId)
+      setRevision((value) => value + 1)
+    } catch {
+      if (epoch === projectEpoch.current) setGroupOpenFailed(true)
+    } finally {
+      setOpeningGroup(null)
     }
-  })
+  }
   const renderTasks = (items: ServeSession[]): React.JSX.Element => (
     <Tasks
       rows={items}
+      viewportRef={viewportRef}
       pending={pinning}
+      opening={openingGroup !== null}
+      onOpen={(row) => {
+        const group = groups.find((item) => item.id === row.navigationGroup)
+        if (group?.open) void openGroup(group)
+        else act.openSession(serveSessionNode(row, state.sessionActivitySeen, state.activeSession))
+      }}
       projectPath={projectPath}
       detaching={changingSession?.id}
       draggedSession={draggedSession}
@@ -391,13 +487,17 @@ export function ProjectNavigation(): React.JSX.Element {
   const taskGroups = projectSessionNodes(
     visible.map((row) => serveSessionNode(row, state.sessionActivitySeen, state.activeSession))
   ).map((node) => [node, ...(node.children ?? [])].map((member) => taskRows.get(member.id)!))
-  const pinnedTasks = taskGroups.filter((group) => group.some((row) => row.pinned)).flat()
-  const unpinnedTasks = taskGroups.filter((group) => !group.some((row) => row.pinned)).flat()
+  const pinnedTasks = taskGroups
+    .filter((group) => group.some((row) => row.pinned || row.display_group_pinned))
+    .flat()
+  const unpinnedTasks = taskGroups
+    .filter((group) => !group.some((row) => row.pinned || row.display_group_pinned))
+    .flat()
   const detachDropActive = Boolean(
     draggedSession && !changingSession && dropTarget?.kind === SESSION_DROP_KINDS.detach
   )
   const taskHeadingClassName =
-    'shrink-0 px-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-control-label-line-height)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]'
+    'shrink-0 px-[var(--space-3)] text-[length:var(--font-body-lv2)] leading-[var(--control-label-line-height)] !font-[var(--fw-regular)] !text-[var(--text-tertiary)]'
   return (
     <nav
       ref={navigationRef}
@@ -408,9 +508,9 @@ export function ProjectNavigation(): React.JSX.Element {
       <div
         ref={archiveHeightRef}
         aria-hidden="true"
-        className="pointer-events-none invisible absolute h-[var(--vds-project-archive-max-height)] w-0"
+        className="pointer-events-none invisible absolute h-[var(--project-archive-max-height)] w-0"
       />
-      <header className="flex h-[var(--vds-workbench-header-height)] shrink-0 items-center gap-[var(--vds-space-half)] border-b border-[var(--vds-divider-default)] px-[var(--vds-space-2)] [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag] [&_svg]:size-[var(--vds-icon-8)] [&_svg]:[stroke-width:var(--vds-project-header-icon-stroke)]">
+      <header className="flex h-[var(--workbench-header-height)] shrink-0 items-center gap-[var(--space-half)] border-b border-[var(--divider-default)] px-[var(--space-2)] [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag] [&_svg]:size-[var(--icon-8)] [&_svg]:[stroke-width:var(--project-header-icon-stroke)]">
         <Tooltip content={t('back')} side="bottom">
           <IconButton
             variant="ghostIcon"
@@ -423,7 +523,7 @@ export function ProjectNavigation(): React.JSX.Element {
             data-testid="project-navigation-home"
           />
         </Tooltip>
-        <span aria-hidden="true" className="shrink-0 text-[var(--vds-text-placeholder)]">
+        <span aria-hidden="true" className="shrink-0 text-[var(--text-placeholder)]">
           /
         </span>
         <Popover open={projectMenuOpen} onOpenChange={setProjectMenuOpen}>
@@ -456,7 +556,7 @@ export function ProjectNavigation(): React.JSX.Element {
       <ResizablePanelGroup
         ref={resizeGroupRef}
         direction="vertical"
-        className="min-h-0 flex-1 !gap-0 !rounded-none !border-0 !bg-transparent !opacity-[var(--vds-opacity-full)]"
+        className="min-h-0 flex-1 !gap-0 !rounded-none !border-0 !bg-transparent !opacity-[var(--opacity-full)]"
         sizes={
           archiveOpen
             ? (archiveSizes ?? [
@@ -473,27 +573,40 @@ export function ProjectNavigation(): React.JSX.Element {
           maxSize={PANEL_PERCENTAGE_TOTAL}
           className="flex min-h-0 flex-col !overflow-hidden !p-0"
         >
-          <div className="grid shrink-0 gap-[var(--vds-space-1)] px-[var(--vds-space-3)] pt-[var(--vds-space-4)]">
+          <div className="grid shrink-0 gap-[var(--space-1)] px-[var(--space-3)] pt-[var(--space-4)]">
             <Button
-              variant="secondary"
-              className="!h-[var(--vds-project-navigation-action-height)] !justify-start !gap-[var(--vds-space-2)] !px-[var(--vds-space-2)] !font-[var(--vds-fw-regular)] !leading-[var(--vds-control-label-line-height)]"
+              variant="ghost"
+              className="!h-[var(--project-navigation-action-height)] !justify-start !gap-[var(--space-2)] !px-[var(--space-2)] !font-[var(--fw-regular)] !leading-[var(--control-label-line-height)]"
               onClick={() => act.startPanelDraft()}
               data-testid="project-new-task"
               data-ob={PROJECT_GUIDE_ANCHORS.task}
             >
-              <Plus />
+              <Plus className="text-[var(--icon-outline-default)]" />
               {t('newTask')}
             </Button>
-            <Button
-              variant="ghost"
-              data-testid="project-search"
-              aria-expanded={state.globalSearchOpen}
-              className="w-full !h-[var(--vds-project-navigation-action-height)] !justify-start !gap-[var(--vds-navigation-button-gap)] !px-[var(--vds-space-2)] !font-[var(--vds-fw-regular)] !leading-[var(--vds-control-label-line-height)]"
-              onClick={() => set({ globalSearchOpen: true, globalSearchMode: 'all' })}
+            <Tooltip
+              content={shellText('chrome.projectSearchShortcut', {
+                shortcut: formatShortcut(
+                  { key: 'k', modifiers: ['primary'] },
+                  currentShortcutPlatform()
+                ),
+              })}
+              side="right"
+              portalled
+              className="!w-full"
             >
-              <Search className="text-[var(--vds-text-7)]" />
-              {shellText('chrome.search')}
-            </Button>
+              <Button
+                variant="ghost"
+                data-testid="project-search"
+                aria-expanded={state.globalSearchOpen}
+                className="w-full !h-[var(--project-navigation-action-height)] !justify-start !gap-[var(--navigation-button-gap)] !px-[var(--space-2)] !font-[var(--fw-regular)] !leading-[var(--control-label-line-height)]"
+                onClick={() => set({ globalSearchOpen: true, globalSearchMode: 'all' })}
+              >
+                <Search className="text-[var(--icon-outline-default)]" />
+                {shellText('chrome.search')}
+              </Button>
+            </Tooltip>
+            {actions}
             <Button
               variant="ghost"
               data-testid="project-library"
@@ -507,7 +620,7 @@ export function ProjectNavigation(): React.JSX.Element {
                     tabMatchesProject(tab, state.homeSelectedProjectId)
                 )
               }
-              className="w-full !h-[var(--vds-project-navigation-action-height)] !justify-start !gap-[var(--vds-navigation-button-gap)] !px-[var(--vds-space-2)] !font-[var(--vds-fw-regular)] !leading-[var(--vds-control-label-line-height)] aria-pressed:!bg-[var(--vds-surface-hover)]"
+              className="w-full !h-[var(--project-navigation-action-height)] !justify-start !gap-[var(--navigation-button-gap)] !px-[var(--space-2)] !font-[var(--fw-regular)] !leading-[var(--control-label-line-height)] aria-pressed:!bg-[var(--surface-hover)]"
               onClick={() =>
                 set((current) => {
                   return {
@@ -523,14 +636,14 @@ export function ProjectNavigation(): React.JSX.Element {
                 })
               }
             >
-              <Folders className="text-[var(--vds-text-7)]" />
+              <Folders className="text-[var(--icon-outline-default)]" />
               {t('projectFiles')}
             </Button>
           </div>
           <section
             data-ob={PROJECT_GUIDE_ANCHORS.tasks}
             aria-labelledby="project-task-list"
-            className="flex min-h-0 flex-1 flex-col gap-[var(--vds-space-3)] px-[var(--vds-space-3)] pt-[var(--vds-space-4)]"
+            className="flex min-h-0 flex-1 flex-col gap-[var(--space-3)] px-[var(--space-3)] pt-[var(--space-4)]"
           >
             {pinFailed && <Alert tone="error" role="alert" description={t('saveFailed')} />}
             {changeFeedback && (
@@ -546,12 +659,13 @@ export function ProjectNavigation(): React.JSX.Element {
               overlay
               shadow="auto"
               data-scrolling={taskScrollbarVisible}
-              className="flex min-h-0 flex-1 flex-col -mr-[var(--vds-space-3)] data-[scrolling=false]:[&>[role=scrollbar]]:invisible before:!-left-[var(--vds-space-3)] before:!h-0 before:![background:none] before:border-t before:border-[var(--vds-divider-default)] after:!-left-[var(--vds-space-3)] after:![background:linear-gradient(to_top,var(--vds-bg-gray-default),transparent)]"
-              viewportClassName="min-h-0 flex-1 pr-[var(--vds-space-3)]"
+              className="flex min-h-0 flex-1 flex-col -mr-[var(--space-3)] data-[scrolling=false]:[&>[role=scrollbar]]:invisible before:!-left-[var(--space-3)] before:!h-0 before:![background:none] before:border-t before:border-[var(--divider-default)] after:!-left-[var(--space-3)] after:![background:linear-gradient(to_top,var(--bg-gray-default),transparent)]"
+              viewportClassName="min-h-0 flex-1 pr-[var(--space-3)]"
+              viewportRef={viewportRef}
               viewportProps={{ onScroll: taskScrollbar.scroll, 'aria-label': t('tasks') }}
             >
               <div
-                className="flex min-h-full min-w-0 flex-col gap-[var(--vds-space-1)]"
+                className="flex min-h-full min-w-0 flex-col gap-[var(--space-1)]"
                 data-testid="project-task-list"
                 aria-busy={loading}
                 onDragOver={(event) => {
@@ -585,11 +699,11 @@ export function ProjectNavigation(): React.JSX.Element {
                   <section
                     aria-labelledby="project-pinned-task-heading"
                     data-testid="project-pinned-tasks"
-                    className="mb-[var(--vds-space-3)] flex shrink-0 flex-col gap-[var(--vds-space-1)]"
+                    className="mb-[var(--space-3)] flex shrink-0 flex-col gap-[var(--space-1)]"
                   >
                     <h2
                       id="project-pinned-task-heading"
-                      className={`${taskHeadingClassName} relative mb-[var(--vds-space-2)]`}
+                      className={`${taskHeadingClassName} relative mb-[var(--space-2)]`}
                     >
                       {t('pinnedTasks')}
                       {detachDropActive && draggedSession?.pinned && (
@@ -601,7 +715,7 @@ export function ProjectNavigation(): React.JSX.Element {
                 )}
                 <h2
                   id="project-task-list"
-                  className={`${taskHeadingClassName} relative mb-[var(--vds-space-2)]`}
+                  className={`${taskHeadingClassName} relative mb-[var(--space-2)]`}
                 >
                   {t('tasks')}
                   {detachDropActive && !draggedSession?.pinned && (
@@ -619,14 +733,40 @@ export function ProjectNavigation(): React.JSX.Element {
                     {t('loadFailed')}
                   </Button>
                 )}
-                {!loading && !failed && !visible.length && (
-                  <EmptyState
-                    image={{ src: emptyFolder, alt: '' }}
-                    title={t('emptyTasks')}
-                    className="[&_.vds-empty-state\_\_title]:text-[length:var(--vds-font-body-lv2)] [&_.vds-empty-state\_\_title]:font-[var(--vds-fw-medium)] [&_.vds-empty-state\_\_title]:text-[var(--vds-text-secondary)]"
-                  />
-                )}
+                {!loading &&
+                  !failed &&
+                  !visible.length &&
+                  !unrepresentedGroups(visible, groups).length && (
+                    <EmptyState
+                      image={{ src: emptyFolder, alt: '' }}
+                      title={t('emptyTasks')}
+                      className="[&_.vds-empty-state\_\_title]:text-[length:var(--font-body-lv2)] [&_.vds-empty-state\_\_title]:font-[var(--fw-medium)] [&_.vds-empty-state\_\_title]:text-[var(--text-secondary)]"
+                    />
+                  )}
                 {renderTasks(unpinnedTasks)}
+                {hasMore && !failed && (
+                  <Button
+                    ref={moreButton}
+                    variant="ghost"
+                    disabled={paging}
+                    onClick={() => loadMore.current?.()}
+                  >
+                    {t('loadMore')}
+                  </Button>
+                )}
+                {groupOpenFailed && <Alert tone="error" description={t('loadFailed')} />}
+                {unrepresentedGroups(visible, groups).map((group) => (
+                  <Button
+                    key={group.id}
+                    variant="ghost"
+                    className="w-full !h-[var(--project-task-height)] !justify-start !px-[var(--space-3)] !font-[var(--fw-regular)]"
+                    disabled={openingGroup !== null}
+                    onClick={() => void openGroup(group)}
+                  >
+                    {group.icon}
+                    <EllipsisText>{group.title}</EllipsisText>
+                  </Button>
+                ))}
               </div>
             </ScrollArea>
           </section>
@@ -635,19 +775,19 @@ export function ProjectNavigation(): React.JSX.Element {
           disabled={!archiveOpen}
           className={
             archiveOpen
-              ? '!basis-0 !h-0 !bg-transparent before:!left-0 before:!top-0 before:!h-[var(--vds-space-2)] before:!w-full before:!translate-x-0 before:!-translate-y-1/2 before:![background:none] before:!pointer-events-auto after:!hidden [&>span]:!hidden z-[var(--vds-z-local-control)]'
+              ? '!basis-0 !h-0 !bg-transparent before:!left-0 before:!top-0 before:!h-[var(--space-2)] before:!w-full before:!translate-x-0 before:!-translate-y-1/2 before:![background:none] before:!pointer-events-auto after:!hidden [&>span]:!hidden z-[var(--z-local-control)]'
               : '!hidden'
           }
         />
         <ResizablePanel
           minSize={archiveOpen ? archiveDefaultPercentage : 0}
           maxSize={archiveOpen ? archiveMaxPercentage : 0}
-          className={`!overflow-hidden !p-0${archiveOpen ? ' shadow-[var(--vds-project-archive-shadow)]' : ' !basis-auto shrink-0'}`}
+          className={`!overflow-hidden !p-0${archiveOpen ? ' shadow-[var(--project-archive-shadow)]' : ' !basis-auto shrink-0'}`}
         >
           <Collapsible
             open={archiveOpen}
             onOpenChange={setArchiveOpen}
-            className={`!flex min-h-0 flex-col !gap-[var(--vds-space-1)] border-t border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-default)] px-[var(--vds-space-3)]${archiveOpen ? ' h-full' : ''}`}
+            className={`!flex min-h-0 flex-col !gap-[var(--space-1)] border-t border-[var(--divider-default)] bg-[var(--bg-gray-default)] px-[var(--space-3)]${archiveOpen ? ' h-full' : ''}`}
             data-testid="project-archives"
           >
             <CollapsibleTrigger asChild>
@@ -655,24 +795,24 @@ export function ProjectNavigation(): React.JSX.Element {
                 variant="ghost"
                 size="content"
                 data-testid="project-archive-toggle"
-                className="!flex !h-[var(--vds-project-archive-header-height)] data-[state=closed]:!h-[var(--vds-project-archive-collapsed-height)] data-[state=closed]:!py-[var(--vds-space-4)] w-full shrink-0 !justify-start !gap-[var(--vds-navigation-button-gap)] !rounded-none !border-0 !px-[var(--vds-space-3)] !pt-[var(--vds-space-4)] !pb-[var(--vds-space-1)] text-left text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-control-label-line-height)] !font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)] hover:![background:transparent] focus-visible:shadow-[var(--vds-focus-brand)] [&_svg]:size-[var(--vds-icon-8)]"
+                className="!flex !h-[var(--project-archive-header-height)] data-[state=closed]:!h-[var(--project-archive-collapsed-height)] data-[state=closed]:!py-[var(--space-4)] w-full shrink-0 !justify-start !gap-[var(--navigation-button-gap)] !rounded-none !border-0 !px-[var(--space-3)] !pt-[var(--space-4)] !pb-[var(--space-1)] text-left text-[length:var(--font-body-lv2)] !leading-[var(--control-label-line-height)] !font-[var(--fw-regular)] text-[var(--text-primary)] hover:![background:transparent] focus-visible:shadow-[var(--focus-brand)] [&_svg]:size-[var(--icon-8)]"
               >
-                <Archive className="text-[var(--vds-text-tertiary)]" />
+                <Archive className="text-[var(--text-tertiary)]" />
                 <span className="min-w-0 flex-1">{t('archivedTasks')}</span>
-                <span className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
+                <span className="text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]">
                   {archivedRows ? archivedRows.length : archiveFailed ? null : <Spinner />}
                 </span>
                 <ChevronDown
                   className={
                     archiveOpen
-                      ? '!size-[var(--vds-icon-7)] rotate-180 text-[var(--vds-text-tertiary)]'
-                      : '!size-[var(--vds-icon-7)] text-[var(--vds-text-tertiary)]'
+                      ? '!size-[var(--icon-7)] rotate-180 text-[var(--text-tertiary)]'
+                      : '!size-[var(--icon-7)] text-[var(--text-tertiary)]'
                   }
                 />
               </Button>
             </CollapsibleTrigger>
             <CollapsibleContent
-              className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden !rounded-none !border-0 !bg-transparent !px-0 !pt-0 !pb-[var(--vds-space-3)] !animate-none [&>div+div]:mt-[var(--vds-space-1)]"
+              className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden !rounded-none !border-0 !bg-transparent !px-0 !pt-0 !pb-[var(--space-3)] !animate-none [&>div+div]:mt-[var(--space-1)]"
               data-testid="project-archived-list"
             >
               {archiveFailed && (
@@ -688,12 +828,12 @@ export function ProjectNavigation(): React.JSX.Element {
               {archivedRows?.map((row) => (
                 <div
                   key={row.session_id}
-                  className="group/archive relative flex h-[var(--vds-project-task-height)] min-w-0 items-center gap-[var(--vds-space-1)] rounded-[var(--vds-radius-3)] pr-[var(--vds-space-2)] hover:bg-[var(--vds-surface-hover)] [&:has([aria-current=true])]:bg-[var(--vds-surface-hover)]"
+                  className="group/archive relative flex min-h-[var(--project-task-height)] min-w-0 items-center gap-[var(--space-1)] rounded-[var(--radius-3)] pr-[var(--space-2)] hover:bg-[var(--surface-hover)] [&:has([aria-current=true])]:bg-[var(--surface-hover)]"
                   data-testid={`project-archived-task-${row.session_id}`}
                 >
                   <Button
                     variant="ghost"
-                    className="h-full min-w-0 flex-1 !justify-start !px-[var(--vds-space-3)] !bg-transparent text-[var(--vds-text-secondary)] hover:!bg-transparent active:!bg-transparent"
+                    className="!h-auto min-h-[var(--project-task-height)] min-w-0 flex-1 !justify-start !px-[var(--space-3)] !py-[var(--space-2)] !bg-transparent text-[var(--text-secondary)] hover:!bg-transparent active:!bg-transparent"
                     aria-current={state.archivedSession?.session_id === row.session_id}
                     onClick={() =>
                       set((current) => ({
@@ -732,11 +872,15 @@ export function ProjectNavigation(): React.JSX.Element {
                       }))
                     }
                   >
-                    <EllipsisText tooltipPortalled tooltipSide="right" tooltipAlign="center">
-                      {sessionDisplayTitle(row, assistantText)}
-                    </EllipsisText>
+                    {groups
+                      .find((group) => group.sessionIds.includes(row.session_id))
+                      ?.renderArchivedLabel?.(row) ?? (
+                      <EllipsisText tooltipPortalled tooltipSide="right" tooltipAlign="center">
+                        {sessionDisplayTitle(row, assistantText)}
+                      </EllipsisText>
+                    )}
                   </Button>
-                  <div className="pointer-events-none absolute right-[var(--vds-space-2)] flex shrink-0 items-center gap-[var(--vds-space-1)] opacity-0 group-hover/archive:static group-hover/archive:pointer-events-auto group-hover/archive:opacity-[var(--vds-opacity-full)] group-focus-within/archive:static group-focus-within/archive:pointer-events-auto group-focus-within/archive:opacity-[var(--vds-opacity-full)]">
+                  <div className="pointer-events-none absolute right-[var(--space-2)] flex shrink-0 items-center gap-[var(--space-1)] opacity-0 group-hover/archive:static group-hover/archive:pointer-events-auto group-hover/archive:opacity-[var(--opacity-full)] group-focus-within/archive:static group-focus-within/archive:pointer-events-auto group-focus-within/archive:opacity-[var(--opacity-full)]">
                     <Tooltip content={archiveText('taskArchive.restoreTask')} portalled>
                       <IconButton
                         size="sm"
@@ -754,12 +898,15 @@ export function ProjectNavigation(): React.JSX.Element {
                         variant="ghostIcon"
                         label={assistantText('panel.delete')}
                         title={undefined}
-                        icon={<ArchiveX className="text-[var(--vds-error-text-primary)]" />}
+                        icon={<ArchiveX className="text-[var(--error-text-primary)]" />}
                         disabled={restoring !== null}
                         onClick={() =>
                           set({
                             confirmDelete: {
                               label: row.title,
+                              description: groups
+                                .find((group) => group.sessionIds.includes(row.session_id))
+                                ?.renderDeleteDescription?.(row),
                               title_fallback: row.title_fallback,
                               sessionId: row.session_id,
                               surface: 'assistant',

@@ -55,15 +55,15 @@ export function LiteratureCollections({
     .filter((group) => group.items.length > 0)
   return (
     <div
-      className="grid min-w-0 gap-[var(--vds-space-2)]"
+      className="grid min-w-0 gap-[var(--space-2)]"
       data-testid="artifact-literature-collections"
     >
-      <div className="text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-primary)]">
+      <div className="text-[length:var(--font-body-lv2)] text-[var(--text-primary)]">
         {t('artifactEntry.collectionLocation')}
       </div>
       {collections === null ? (
         <div
-          className="flex items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-3)] border border-[var(--vds-border-default)] p-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]"
+          className="flex items-center gap-[var(--space-2)] rounded-[var(--radius-3)] border border-[var(--divider-default)] p-[var(--space-4)] text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]"
           role="status"
         >
           {failed ? (
@@ -85,7 +85,7 @@ export function LiteratureCollections({
           <SelectTrigger aria-label={t('artifactEntry.collectionLocation')}>
             <SelectValue placeholder={t('artifactEntry.unfiled')} />
           </SelectTrigger>
-          <SelectContent className={nested ? '!z-[var(--vds-z-modal-nested-flyout)]' : undefined}>
+          <SelectContent className={nested ? '!z-[var(--z-modal-nested-flyout)]' : undefined}>
             <SelectItem value="">{t('artifactEntry.unfiled')}</SelectItem>
             {groups.map((group) => (
               <SelectGroup key={group.projectId ?? 'global'} aria-label={group.label}>

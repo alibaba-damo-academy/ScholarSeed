@@ -24,6 +24,13 @@ disable native planning.
 <a id="提供什么"></a>
 ## What It Provides
 
+Session capabilities use the runtime version observed at successful open, before
+publishing the binding. Their read-only projection remains available during native
+detach and after close; it does not dereference an unloaded Thread's Host. This
+prevents concurrent product status/list reads from failing during suspend/resume.
+The retained declaration grants no authority to execute on a detached session;
+command admission and native resource gates still determine actual availability.
+
 `ModelCapabilities.native_agent_messages=False` constrains `multi_agent_version` on the corresponding frozen catalog row to official V1 and disables the V2 override in that model's Thread config.
 Other native metadata (including Lite, tool mode, instruction templates, and unknown extension fields) remains unchanged; unknown or supported connections do not change backend selection. V1's `fork_context=true` inherits context through native FullHistory; local spawn, send_input, and wait do not depend on managed AgentMessage. Existing V2 Threads retain their historical version; this projection does not migrate, delete, or textualize their encrypted history. When unsupported, the product capability terminal state still rejects explicitly.
 
@@ -156,12 +163,17 @@ Preparing runtime and discovery-isolation directories assigns private creation p
 - `environment.py`: runtime-directory and environment isolation. `runtime_home(environ=None)` only resolves the App Server storage path for pre-write directory protection and does not create directories. `prepare_codex_runtime_home` reuses that resolution to perform preparation; session recovery does not read or copy rollouts from Codex's private database.
 - `isolation.py`: the discovery Home and highest-priority configuration for managed App Servers. It prevents inheritance of instructions, Skills, Plugins, Hooks, and MCP from the user Home or project cwd; the user Home is passed back only to child shells. Managed startup sets `features.plugins=false` at highest priority; clearing only `plugins` / `marketplaces` does not disable synchronization of the official built-in marketplace. This switch prevents background Git network requests from non-product Plugins from delaying Windows process-tree cleanup after the main process exits; explicit product Skill roots remain. ScholarSeed does not provide ChatGPT Remote Control; managed processes disable it at startup to avoid repeatedly reloading authentication in the background when ChatGPT is not logged in. The host explicitly supplies model connections and authentication.
 - `permission.py`: maps unified permission intent, approval policy, and local-service authorization to native Codex configuration.
+  Exact read denials remain in restricted macOS and Windows profiles even when no nested read exception is requested. The pinned Windows executor accepts these rules; an older executor rejecting them is an execution blocker, not permission to silently discard protected paths. Explicit full access remains unsandboxed. Filesystem projection tests do not prove native ACL enforcement.
   The restricted local permission profile on Windows explicitly sets `features.network_proxy.enable_socks5_udp=false` and provides no SOCKS5 UDP forwarding; HTTP/HTTPS and SOCKS5 TCP configuration, domain, and Unix socket policies remain unchanged.
   macOS/Linux do not override the native UDP default, and this profile is not created in full-permission mode. This transport restriction affects every Windows session using this profile, not only precise search; passing configuration contracts does not mean real product acceptance of firewall prompts, search, or full-text retrieval has passed.
 - `sandbox.py`: official readiness/setup startup gates for restricted Windows execution. Acceptance of an initialization request does not mean the environment is ready; the completion notification must match the current generation, followed by a readiness query after success.
   Failure, rejection, disconnection, or timeout does not fall back to an unsandboxed or weaker backend. Waiters are released only after cleanup under the coordination lock completes, but actual Windows evidence is still needed for the external elevated helper's terminal state and exit of the entire process family.
   This does not establish that Windows initialization ran on macOS, in control without that parameter, or in an explicitly full-permission session.
   Do not infer readiness from private marker files or relax network, file-root, or local bridge permissions to reduce approvals; passing setup does not prove that the bridge, PDF, and model turn are all usable.
+
+On Windows 11 workstations with a machine-registered Codex Core, ScholarSeed selects the native offline MXC sandbox for its managed App Server. This avoids shared setup with the registered Core. The App Server uses the user's selected model connection from the host process. Sandboxed commands retain their workspace and protected-file policy and have no network access or approval-based escape from the sandbox. Startup and thread attachment still probe execution with the selected sandbox and fail closed if it cannot enforce the policy. Other hosts keep their existing selection. Windows operators can override detection with `SCHOLARSEED_WINDOWS_MXC_OFFLINE=1` for MXC or `SCHOLARSEED_WINDOWS_MXC_OFFLINE=0` for elevated mode.
+
+在有机器级 Codex Core 注册的 Windows 11 工作站，书深为其托管的 App Server 选用原生离线 MXC 沙箱，避免与已注册 Core 共用准备流程。App Server 从宿主进程连接用户选择的模型。沙箱命令保留工作区和受保护文件的权限，禁用网络访问以及通过审批离开沙箱执行。启动和会话接入仍会在所选沙箱内检查实际执行，无法执行权限策略时拒绝启动。其他宿主保留已有选择。Windows 运维人员可用 `SCHOLARSEED_WINDOWS_MXC_OFFLINE=1` 指定 MXC，或用 `SCHOLARSEED_WINDOWS_MXC_OFFLINE=0` 指定提权模式。
   The Provider can inject a fixed `sandbox_resources` host port. Only approved elevated Windows versions wait for it before creating or resuming each Thread, preparing tool metadata for the actual cwd.
   This port does not allocate native workspace capability. It runs for both an already-ready Host and a new process generation, and cannot be hot-swapped within one Provider; do not portray persistent tool access as a session-temporary permission.
   Port failure does not close sibling Hosts that share the process; cancellation must wait for the host-native operation to reach a terminal state. Official artifacts and discovery isolation are not modified.
@@ -285,6 +297,48 @@ Automated protection has three layers: `tests/contract_codex_adapter.py` checks 
 
 <a id="验证"></a>
 ## Verification
+
+`CodexRuntimeSession.observe_actor` implements Runtime's optional
+`RuntimeActorObservation` protocol. It verifies the target below the attached
+native root through scoped descendant listings and actual parent identities,
+then inspects the actor's loaded execution descendants through the existing
+native activity reader. Parent and sibling activity does not make the actor
+active. A native turn or background terminal in the actor's tree establishes
+active execution. An unchanged idle observation returns `inactive`; logical
+terminal outcomes remain product-owned. Missing ownership, unavailable native
+state, unloaded threads, changed actor ancestry/tree, or a changed generation
+or execution revision returns `unknown` with a safe diagnostic. The observation
+revision tracks actor-subtree execution and session provenance changes separately
+from ordinary text, reasoning, tool-output and usage deltas. Existing activity
+and drain revisions retain every notification. The returned watermark covers the
+latest admitted event, including concurrent content deltas. New sibling activity
+does not invalidate a stable target; target descendants and ancestry are rechecked.
+Cancellation propagates.
+The read uses the attached Host and generation and cannot start a replacement
+process. `tests/contract_codex_activity.py` covers these deterministic boundaries.
+
+`CodexRuntimeSession.observe_actor` 实现 Runtime 的可选协议
+`RuntimeActorObservation`。它通过限定原生根的后代列表及实际父线程身份验证目标，
+再复用原生活性读取器检查该 actor 已加载的执行后代。父线程和旁支活跃不使目标
+变为活跃。目标树中的原生 turn 或后台终端证明执行活跃，稳定的空闲观测返回
+`inactive`，逻辑终态由产品维护。归属缺失、原生状态不可用、线程未加载、actor
+祖先链及子树变化，以及代次或执行修订号变化均返回带安全诊断的 `unknown`。
+观测修订号跟踪 actor 子树执行和会话来源变化，普通文本、思考、工具输出和用量增量
+单独处理；原有活性及排空修订号仍保留每一条通知。返回水位覆盖最新已入队事件，
+包括并发到达的内容增量。旁支新增执行不使稳定目标失效，目标后代及祖先链仍会复核。
+取消继续向上传播。
+查询复用已附着的 Host 和代次，不启动替代进程。
+`tests/contract_codex_activity.py` 覆盖这些确定性边界。
+
+| Platform | Actor observation behavior | Acceptance |
+| --- | --- | --- |
+| macOS | Generation-pinned native metadata RPCs on the existing attachment | Deterministic contracts verified locally; real product acceptance remains required |
+| Windows | The same native RPC and ownership contracts | Native Windows product acceptance remains pending |
+
+| 平台 | Actor 观测行为 | 验收 |
+| --- | --- | --- |
+| macOS | 在已有附件上执行固定代次的原生元数据 RPC | 本机确定性契约已验证，仍需真实产品验收 |
+| Windows | 使用相同的原生 RPC 和归属契约 | 原生 Windows 产品验收待完成 |
 
 `tests/contract_codex_adapter.py` checks ABI mapping and capability declarations; `tests/contract_codex_isolation.py` checks discovery isolation using a real App Server and hostile parent directories; Serve contracts check product projection. Contract tests cannot replace acceptance of real Electron conversations, tool calls, and official session recovery.
 

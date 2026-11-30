@@ -17,12 +17,11 @@ Total: 15.
 
 ## Style debt
 
-Total: 225.
+Total: 175.
 
 | File | Raw color | Fixed Tailwind color | Visual inline style |
 | --- | ---: | ---: | ---: |
 | `src/renderer/src/components/business/AccountPanel.tsx` | 1 | 0 | 0 |
-| `src/renderer/src/components/business/Feedback.tsx` | 1 | 1 | 0 |
 | `src/renderer/src/components/business/Sidebar.tsx` | 0 | 0 | 4 |
 | `src/renderer/src/components/business/StatusStrip.tsx` | 0 | 0 | 2 |
 | `src/renderer/src/components/business/Stream.tsx` | 0 | 0 | 72 |
@@ -40,7 +39,7 @@ Total: 225.
 | `src/renderer/src/shell/layout.ts` | 1 | 0 | 0 |
 | `src/renderer/src/shell/Pending.tsx` | 0 | 0 | 7 |
 | `src/renderer/src/shell/workbench.css` | 26 | 0 | 0 |
-| `src/renderer/src/styles.css` | 58 | 0 | 0 |
+| `src/renderer/src/styles.css` | 10 | 0 | 0 |
 
 ## Architecture debt
 

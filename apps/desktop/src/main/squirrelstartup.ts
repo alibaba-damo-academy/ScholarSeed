@@ -16,6 +16,15 @@ import { constants as osConstants } from 'node:os'
 import { isDeepStrictEqual, promisify } from 'node:util'
 import { setTimeout as delay } from 'node:timers/promises'
 import {
+  captureDirectory,
+  capturePreparedDirectory,
+  observeSquirrelPreparedCopy,
+  validSquirrelNativeRequest,
+  retryableSquirrelCopyObservation,
+  retryableSquirrelObservation,
+  squirrelBundleContentsPath,
+  SquirrelPreparationChanged,
+  squirrelCaptureMatches,
   sameSquirrelBinding,
   squirrelJobLabel,
   squirrelPublisherExited,
@@ -24,10 +33,13 @@ import {
   type SquirrelNativeRequest,
   type SquirrelSourceVerifier,
   type SquirrelNativeCapture,
+  type SquirrelPreparedCapture,
+  type SquirrelPrivilegedPreparation,
+  type SquirrelPrivilegedProbe,
 } from './squirrel.ts'
 import { BUILD_NUMBER_PATTERN, isNewerRelease } from './version.ts'
 import { classifyMacosTrust, parseCodesignIdentity } from './codesign.ts'
-import { captureRecord, sameRecord } from './terminal.ts'
+import { captureRecord, sameRecord, type CapturedRecord } from './terminal.ts'
 
 export const SQUIRREL_INSTALLATION_WINDOW_MS = 10 * 60_000
 const NATIVE_SETTLE_TIMEOUT_MS = 5000
@@ -104,6 +116,9 @@ const SHIPIT_REQUEST_FLAGS = [
 ]
 const TERMINAL_ACK = '.scholarseed-prepare.plist'
 const TERMINAL_ACK_LIMIT = 4096
+const ROOT_FAILURE_RECEIPT_FIELDS = 7
+// SSReadinessRepublishCancellation publishes this six-field schema-2 ACK.
+const CANCELLATION_ACK_FIELDS = 6
 const UNSAFE_WRITE_MODE = 0o022
 const PRODUCT_CONFIG_BYTES = 64 * 1024
 const SIGNATURE_TIMEOUT_MS = 30_000
@@ -229,13 +244,24 @@ export async function inspectSquirrelIdle(
   application: string,
   handoff: SquirrelHandoff | null,
   verifyReplacement?: (application: string) => Promise<void>,
-  terminalRequest: boolean | 'restored' = false,
+  requiredOutcome?:
+    | 'cancelled-preparation'
+    | 'failed-preparation'
+    | 'failed-installation'
+    | 'terminal-failure'
+    | boolean
+    | 'restored',
   orphanedLaunch?: {
     candidate: string
     alternate?: boolean
     observedLaunch(source: string, target: string, alternate: boolean): boolean
-  }
+  },
+  missingAcknowledgement?: () => boolean,
+  retainCancellationScope?: (check: () => boolean) => void
 ): Promise<boolean> {
+  if (requiredOutcome === false) requiredOutcome = undefined
+  if (requiredOutcome === true) requiredOutcome = 'cancelled-preparation'
+  if (requiredOutcome === 'restored') requiredOutcome = 'failed-installation'
   if (process.platform !== 'darwin' || !process.getuid || !/^[A-Za-z0-9.-]+$/.test(bundle))
     return false
   const uid = process.getuid()
@@ -281,10 +307,10 @@ export async function inspectSquirrelIdle(
     const target = await realpath(application)
     if (target !== application) return false
     const replacement = captureDirectory(target)
-    const contents = captureDirectory(join(target, 'Contents'))
+    const contents = captureDirectory(squirrelBundleContentsPath(target))
     const replacementStable = () =>
       isDeepStrictEqual(replacement, captureDirectory(target)) &&
-      isDeepStrictEqual(contents, captureDirectory(join(target, 'Contents')))
+      isDeepStrictEqual(contents, captureDirectory(squirrelBundleContentsPath(target)))
     if (!handoff && orphanedLaunch && orphanedLaunch.alternate === undefined) {
       const slots = [false, true].map((slot) => {
         const owner = join(cache, squirrelJobLabel(bundle, slot))
@@ -307,7 +333,7 @@ export async function inspectSquirrelIdle(
             application,
             null,
             verifyOnce,
-            terminalRequest,
+            requiredOutcome,
             occupied.length ? { ...orphanedLaunch, alternate: slot } : undefined
           )
         )
@@ -333,7 +359,7 @@ export async function inspectSquirrelIdle(
       native?.source.path
     )
     const before = snapshot()
-    if ((terminalRequest || orphanedLaunch) && !before.bytes) return false
+    if (requiredOutcome && (!before.bytes || !native)) return false
     const options = {
       timeout: PROBE_TIMEOUT_MS,
       maxBuffer: PROBE_MAX_BYTES,
@@ -365,21 +391,28 @@ export async function inspectSquirrelIdle(
         if (
           !sameSquirrelBinding(request.binding, native.binding) ||
           source !== native.source.path ||
-          (terminalRequest &&
-            (request.installationAuthorized !== (terminalRequest === 'restored') ||
-              request.launchAfterInstallation !== (terminalRequest === 'restored'))) ||
+          ((requiredOutcome === 'cancelled-preparation' ||
+            requiredOutcome === 'failed-preparation') &&
+            (request.installationAuthorized || request.launchAfterInstallation)) ||
+          (requiredOutcome === 'failed-installation' &&
+            (!request.installationAuthorized || !request.launchAfterInstallation)) ||
+          (requiredOutcome === 'terminal-failure' &&
+            request.installationAuthorized !== request.launchAfterInstallation) ||
           (request.installationAuthorized && !request.launchAfterInstallation)
         )
           return false
         // Keep the historical failure bound to the original target.
-        terminal = () =>
-          readFailure(
-            request.updateBundleURL,
-            target,
-            native,
-            verifyReplacement ? replacement : undefined,
-            terminalRequest === true ? osConstants.errno.ECANCELED : undefined
-          )
+        terminal =
+          missingAcknowledgement ??
+          (() =>
+            readFailure(
+              request.updateBundleURL,
+              target,
+              native,
+              verifyReplacement ? replacement : undefined,
+              requiredOutcome === 'cancelled-preparation' ? osConstants.errno.ECANCELED : undefined,
+              retainCancellationScope
+            ))
       } else {
         if (
           !orphanedLaunch ||
@@ -406,7 +439,227 @@ export async function inspectSquirrelIdle(
   }
 }
 
-/** An exited source can be replaced only after its unauthorized request reached native cancellation. */
+export interface FinishedSquirrelRequest {
+  request: SquirrelNativeRequest
+  recheck(stateSha256?: string): boolean
+  ownerReleased?(rootFailureReceipt?: (descriptor: number) => boolean): boolean
+}
+
+// Only a root-owned denial can stand in for the root helper's private journal.
+async function ownerFailureScope(
+  ack: CapturedRecord,
+  state: CapturedRecord,
+  slot: string,
+  request: SquirrelNativeRequest,
+  log?: (line: string) => void
+): Promise<{ matches: () => boolean; candidate: string } | undefined> {
+  if (ack.snapshot.uid !== 0 || (ack.snapshot.mode & 0o7777) !== 0o644) return undefined
+  const conversion = run('/usr/bin/plutil', ['-convert', 'json', '-o', '-', '-'], {
+    timeout: PROBE_TIMEOUT_MS,
+    maxBuffer: TERMINAL_ACK_LIMIT,
+    encoding: 'utf8',
+  })
+  conversion.child.stdin?.end(ack.bytes)
+  const record = JSON.parse((await conversion).stdout)
+  const proof = record.ownerFailure
+  if (
+    !proof ||
+    typeof proof.candidate !== 'string' ||
+    !isAbsolute(proof.candidate) ||
+    resolve(proof.candidate) !== proof.candidate ||
+    basename(proof.candidate) !== basename(request.source.path)
+  )
+    return undefined
+  const original = JSON.parse(state.bytes.toString('utf8'))
+  if (
+    original.installationAuthorized !== false ||
+    original.launchAfterInstallation !== false ||
+    record.schema !== 1 ||
+    record.ready !== false ||
+    !Number.isSafeInteger(record.code) ||
+    !record.code ||
+    record.code === osConstants.errno.ECANCELED ||
+    !sameSquirrelBinding(record.binding, request.binding) ||
+    !isDeepStrictEqual(record.source, request.source) ||
+    !isDeepStrictEqual(record.target, request.target)
+  )
+    return undefined
+  if (Object.keys(record).length !== ROOT_FAILURE_RECEIPT_FIELDS) {
+    log?.('[update] unexpected root ShipIt failure receipt field count\n')
+    return undefined
+  }
+  const scope = () => {
+    const { sha256, device, inode, uid, changed } = state.snapshot
+    const parent = captureDirectory(slot).item
+    return isDeepStrictEqual(proof, {
+      state: { sha256, device, inode, uid, changed, parent },
+      candidate: proof.candidate,
+      sourceContents: captureDirectory(squirrelBundleContentsPath(request.source.path)).item,
+      targetContents: captureDirectory(squirrelBundleContentsPath(request.target.path)).item,
+    })
+  }
+  return scope() ? { matches: scope, candidate: proof.candidate } : undefined
+}
+
+/** Qualify the current native request, then an earlier request if publication was interrupted. */
+export async function inspectFinishedSquirrelRequest(
+  cache: string,
+  bundle: string,
+  application: string,
+  handoff: SquirrelHandoff,
+  mode: 'handoff' | 'failure' | 'cancellation' = 'handoff',
+  log?: (line: string) => void
+): Promise<FinishedSquirrelRequest | null> {
+  const { sourcePid } = handoff
+  const owner = join(cache, squirrelJobLabel(bundle, handoff.alternate))
+  const uid = process.getuid?.()
+  const recoverFailure = mode === 'failure'
+  const installing = handoff.state === 'installing'
+  const abandonedPreparation = () => !!sourcePid && squirrelPublisherExited(sourcePid)
+  // A native cancellation still needs an exited publisher when Desktop had
+  // already recorded its intent to install.
+  const publisherReleased = () =>
+    (installing && mode !== 'cancellation') ||
+    abandonedPreparation() ||
+    (recoverFailure && handoff.state === 'failed')
+  if (
+    process.platform !== 'darwin' ||
+    uid === undefined ||
+    !/^[A-Za-z0-9.-]+$/.test(bundle) ||
+    (mode === 'cancellation' &&
+      !sameSquirrelBinding(handoff.binding, handoff.nativeRequest?.binding)) ||
+    !publisherReleased()
+  )
+    return null
+  // ShipIt can publish before Desktop records the downloaded event. An older
+  // request is only a fallback and must still match the native state on disk.
+  const current =
+    handoff.nativeRequest ??
+    (['requested', 'failed'].includes(handoff.state)
+      ? await bindSquirrelRequest(cache, bundle, application, handoff).catch(() => undefined)
+      : undefined)
+  const outcomes = {
+    handoff: installing ? 'failed-installation' : 'cancelled-preparation',
+    failure: installing ? 'terminal-failure' : 'failed-preparation',
+    cancellation: 'cancelled-preparation',
+  } as const
+  const inspect = async (
+    nativeRequest: SquirrelNativeRequest | undefined,
+    expected: NonNullable<Parameters<typeof inspectSquirrelIdle>[5]>
+  ): Promise<FinishedSquirrelRequest | null> => {
+    try {
+      if (!nativeRequest || dirname(dirname(nativeRequest.source.path)) !== owner) return null
+      const owners = [0, uid]
+      const statePath = join(owner, SHIPIT_STATE)
+      const ackPath = join(dirname(nativeRequest.source.path), TERMINAL_ACK)
+      const state = captureRecord(statePath, PROBE_MAX_BYTES, owners)
+      const readAcknowledgement = () => {
+        try {
+          return captureRecord(ackPath, TERMINAL_ACK_LIMIT, owners)
+        } catch (error) {
+          if (recoverFailure && (error as NodeJS.ErrnoException).code === 'ENOENT') return null
+          throw error
+        }
+      }
+      const ack = readAcknowledgement()
+      const acknowledgementMissing = () => readAcknowledgement() === null
+      let cancellationScope: (() => boolean) | undefined
+      if (!validSquirrelBinding(nativeRequest.binding)) return null
+      const bound = {
+        ...handoff,
+        candidate: nativeRequest.binding.candidate,
+        binding: nativeRequest.binding,
+        nativeRequest,
+      }
+      if (
+        !(await inspectSquirrelIdle(
+          cache,
+          bundle,
+          application,
+          bound,
+          undefined,
+          expected,
+          undefined,
+          ack ? undefined : acknowledgementMissing,
+          (check) => {
+            cancellationScope = check
+          }
+        ))
+      )
+        return null
+      const recheck = (stateSha256?: string): boolean => {
+        try {
+          return (
+            publisherReleased() &&
+            (!cancellationScope || cancellationScope()) &&
+            (stateSha256 === state.snapshot.sha256 || (!!ack && stateSha256 === undefined)) &&
+            sameRecord(statePath, state, PROBE_MAX_BYTES, owners) &&
+            (ack
+              ? sameRecord(ackPath, ack, TERMINAL_ACK_LIMIT, owners)
+              : acknowledgementMissing()) &&
+            squirrelCaptureMatches(
+              nativeRequest.source,
+              captureDirectory(nativeRequest.source.path)
+            ) &&
+            squirrelCaptureMatches(nativeRequest.target, captureDirectory(application))
+          )
+        } catch {
+          return false
+        }
+      }
+      if (!recheck(state.snapshot.sha256)) return null
+      const scope =
+        !installing && recoverFailure && ack
+          ? await ownerFailureScope(ack, state, owner, nativeRequest, log)
+          : undefined
+      const ownerReleased =
+        scope && ack
+          ? (rootFailureReceipt?: (descriptor: number) => boolean) => {
+              if (!rootFailureReceipt) return false
+              let descriptor: number | undefined
+              try {
+                descriptor = openSync(
+                  ackPath,
+                  constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW
+                )
+                const stat = fstatSync(descriptor, { bigint: true })
+                if (
+                  String(stat.dev) !== ack.snapshot.device ||
+                  String(stat.ino) !== ack.snapshot.inode ||
+                  String(stat.ctimeNs) !== ack.snapshot.changed ||
+                  !rootFailureReceipt(descriptor)
+                )
+                  return false
+                return (
+                  (sourcePid === process.pid || abandonedPreparation()) &&
+                  scope.matches() &&
+                  restoredHelpersAbsent(
+                    application,
+                    nativeRequest.source.path,
+                    uid,
+                    scope.candidate
+                  ) &&
+                  recheck(state.snapshot.sha256) &&
+                  scope.matches()
+                )
+              } catch {
+                return false
+              } finally {
+                if (descriptor !== undefined) closeSync(descriptor)
+              }
+            }
+          : undefined
+      return { request: nativeRequest, recheck, ownerReleased }
+    } catch {
+      return null
+    }
+  }
+  return (
+    (await inspect(current, outcomes[mode])) ??
+    (recoverFailure ? await inspect(handoff.previousFailure, 'terminal-failure') : null)
+  )
+}
+
 export async function inspectCancelledSquirrelPreparation(
   cache: string,
   bundle: string,
@@ -414,7 +667,8 @@ export async function inspectCancelledSquirrelPreparation(
   handoff: SquirrelHandoff
 ): Promise<(() => boolean) | null> {
   if (!['requested', 'downloaded'].includes(handoff.state)) return null
-  return inspectTerminalSquirrelRequest(cache, bundle, application, handoff, 'cancelled')
+  const proof = await inspectFinishedSquirrelRequest(cache, bundle, application, handoff)
+  return proof ? () => proof.recheck() : null
 }
 
 export async function inspectRestoredSquirrelInstallation(
@@ -425,88 +679,41 @@ export async function inspectRestoredSquirrelInstallation(
   legacyPublisherAbsent?: () => boolean
 ): Promise<(() => boolean) | null> {
   if (handoff.state !== 'installing') return null
-  return inspectTerminalSquirrelRequest(
-    cache,
-    bundle,
-    application,
-    handoff,
-    'restored',
-    legacyPublisherAbsent
-  )
-}
-
-async function inspectTerminalSquirrelRequest(
-  cache: string,
-  bundle: string,
-  application: string,
-  handoff: SquirrelHandoff,
-  terminalRequest: 'cancelled' | 'restored',
-  legacyPublisherAbsent?: () => boolean
-): Promise<(() => boolean) | null> {
-  const { sourcePid } = handoff
-  if (process.platform !== 'darwin' || !process.getuid || !/^[A-Za-z0-9.-]+$/.test(bundle))
-    return null
-  const owner = join(cache, squirrelJobLabel(bundle, handoff.alternate))
-  const publisherExited = () =>
-    sourcePid === undefined
+  const publisherAbsent = () =>
+    handoff.sourcePid === undefined
       ? legacyPublisherAbsent?.() === true
-      : squirrelPublisherExited(sourcePid)
-  try {
-    if (!publisherExited()) return null
-    // A process can exit after ShipIt received the request but before the
-    // downloaded event let Desktop persist its capture.
-    const nativeRequest =
-      handoff.state === 'requested' && !handoff.nativeRequest
-        ? await bindSquirrelRequest(cache, bundle, application, handoff)
-        : handoff.nativeRequest
-    if (!nativeRequest || dirname(dirname(nativeRequest.source.path)) !== owner) return null
-    const uid = process.getuid()
-    const owners = [0, uid]
-    const statePath = join(owner, SHIPIT_STATE)
-    const ackPath = join(dirname(nativeRequest.source.path), TERMINAL_ACK)
-    const state = captureRecord(statePath, PROBE_MAX_BYTES, owners)
-    const ack = captureRecord(ackPath, TERMINAL_ACK_LIMIT, owners)
-    const ownerIdentity = captureDirectory(owner)
-    const contents = captureDirectory(join(application, 'Contents'))
-    const bound = { ...handoff, nativeRequest }
-    const requiredRequest = terminalRequest === 'cancelled' ? true : terminalRequest
-    if (!(await inspectSquirrelIdle(cache, bundle, application, bound, undefined, requiredRequest)))
-      return null
-    const current = (): boolean => {
-      try {
-        return (
-          publisherExited() &&
-          squirrelCaptureMatches(ownerIdentity, captureDirectory(owner)) &&
-          [cache, owner, dirname(nativeRequest.source.path)].every(
-            (path) => (lstatSync(path).mode & UNSAFE_WRITE_MODE) === 0
-          ) &&
-          squirrelCaptureMatches(contents, captureDirectory(contents.path)) &&
-          sameRecord(statePath, state, PROBE_MAX_BYTES, owners) &&
-          sameRecord(ackPath, ack, TERMINAL_ACK_LIMIT, owners) &&
-          squirrelCaptureMatches(
-            nativeRequest.source,
-            captureDirectory(nativeRequest.source.path)
-          ) &&
-          squirrelCaptureMatches(nativeRequest.target, captureDirectory(application))
-        )
-      } catch {
-        return false
-      }
+      : squirrelPublisherExited(handoff.sourcePid)
+  if (!publisherAbsent()) return null
+  const contents = captureDirectory(squirrelBundleContentsPath(application))
+  const proof = await inspectFinishedSquirrelRequest(cache, bundle, application, handoff)
+  if (!proof) return null
+  const recheck = () => {
+    try {
+      return (
+        publisherAbsent() &&
+        proof.recheck() &&
+        squirrelCaptureMatches(contents, captureDirectory(contents.path)) &&
+        restoredHelpersAbsent(application, proof.request.source.path, process.getuid!())
+      )
+    } catch {
+      return false
     }
-    if (!current()) return null
-    if (terminalRequest === 'cancelled') return current
-    return () => restoredHelpersAbsent(application, nativeRequest.source.path, uid) && current()
-  } catch {
-    return null
   }
+  return recheck() ? recheck : null
 }
 
 // The async admission already inspected all processes. Bound the repeat scan under the
 // handoff lock; a slow or unavailable process inventory leaves the previous request intact.
-function restoredHelpersAbsent(application: string, source: string, uid: number): boolean {
+function restoredHelpersAbsent(
+  application: string,
+  source: string,
+  uid: number,
+  preparedCandidate?: string
+): boolean {
   try {
     const candidate = join(source, ...SHIPIT_EXECUTABLE)
     const helpers = [realpathSync.native(join(application, ...SHIPIT_EXECUTABLE)), candidate]
+    if (preparedCandidate) helpers.push(join(preparedCandidate, ...SHIPIT_EXECUTABLE))
     try {
       helpers.push(realpathSync.native(candidate))
     } catch (error) {
@@ -591,7 +798,12 @@ export async function bindSquirrelRequest(
   application: string,
   handoff: SquirrelHandoff,
   applicationSupport?: string,
-  verifySource?: SquirrelSourceVerifier
+  verifySource?: SquirrelSourceVerifier,
+  privileged?: {
+    probe: SquirrelPrivilegedProbe
+    retain(check: SquirrelPrivilegedPreparation): void
+  },
+  ordinaryCopyCheck: 'observe' | 'before-publication' = 'observe'
 ): Promise<SquirrelNativeRequest> {
   if (!/^[A-Za-z0-9.-]+$/.test(bundle)) throw new Error('Invalid Squirrel request bundle')
   const owner = join(realpathSync(cache), squirrelJobLabel(bundle, handoff.alternate))
@@ -603,7 +815,9 @@ export async function bindSquirrelRequest(
   )
     throw new Error('Unsafe Squirrel request directory')
   const statePath = join(owner, SHIPIT_STATE)
-  const bytes = readNativeRecord(statePath, PROBE_MAX_BYTES)
+  const owners = [0, process.getuid!()]
+  const original = privileged ? captureRecord(statePath, PROBE_MAX_BYTES, owners) : undefined
+  const bytes = original?.bytes ?? readNativeRecord(statePath, PROBE_MAX_BYTES)
   const conversion = run('/usr/bin/plutil', ['-convert', 'json', '-o', '-', '-'], {
     timeout: PROBE_TIMEOUT_MS,
     maxBuffer: PROBE_MAX_BYTES,
@@ -649,30 +863,91 @@ export async function bindSquirrelRequest(
     }
   )
   versionResult.child.stdin?.end(
-    readNativeRecord(join(source, 'Contents', 'Info.plist'), PRODUCT_CONFIG_BYTES)
+    readNativeRecord(squirrelBundleContentsPath(source, 'Info.plist'), PRODUCT_CONFIG_BYTES)
   )
   const version = await versionResult
-  const requestUnchanged = () => {
+  const scopeUnchanged = () => {
     const currentOwner = lstatSync(owner)
     return (
       currentOwner.dev === ownerInfo.dev &&
       currentOwner.ino === ownerInfo.ino &&
       currentOwner.uid === ownerInfo.uid &&
       currentOwner.mode === ownerInfo.mode &&
-      readNativeRecord(statePath, PROBE_MAX_BYTES).equals(bytes) &&
       squirrelCaptureMatches(nativeRequest.source, captureDirectory(source)) &&
       squirrelCaptureMatches(nativeRequest.target, captureDirectory(target))
     )
   }
+  const requestUnchanged = () =>
+    scopeUnchanged() && readNativeRecord(statePath, PROBE_MAX_BYTES).equals(bytes)
   if (version.stdout.trim() !== handoff.version || product.build_number !== handoff.buildNumber)
     throw new Error('Squirrel request candidate changed or differs')
   if (verifySource) {
     if (!requestUnchanged()) throw new Error('Squirrel request candidate changed or differs')
     await verifySource(source, nativeRequest)
   }
-  const prepared = applicationSupport
-    ? await readPreparedCandidate(applicationSupport, bundle, nativeRequest, handoff.alternate)
-    : undefined
+  let prepared: SquirrelPreparedCapture | undefined
+  if (applicationSupport) {
+    const ackPath = join(dirname(source), TERMINAL_ACK)
+    if (process.getuid!() !== 0 && lstatSync(ackPath, { throwIfNoEntry: false })?.uid === 0) {
+      if (ordinaryCopyCheck === 'before-publication' && (!privileged || !original))
+        throw new SquirrelPreparationChanged(
+          'Privileged Squirrel readiness requires its bound live probe'
+        )
+      if (privileged && original) {
+        const ack = captureRecord(ackPath, TERMINAL_ACK_LIMIT, [0])
+        const conversion = run('/usr/bin/plutil', ['-convert', 'json', '-o', '-', '-'], {
+          timeout: PROBE_TIMEOUT_MS,
+          maxBuffer: TERMINAL_ACK_LIMIT,
+          encoding: 'utf8',
+        })
+        conversion.child.stdin?.end(ack.bytes)
+        const actual = JSON.parse((await conversion).stdout)
+        const preparation = actual?.preparation
+        const scope = { ...nativeRequest, preparation }
+        const expected = { schema: 1, ...scope, ready: true, code: 0 }
+        if (
+          typeof preparation !== 'string' ||
+          !/^[a-f0-9]{64}$/.test(preparation) ||
+          !isDeepStrictEqual(actual, expected)
+        )
+          throw new Error('Privileged Squirrel readiness does not match the native request')
+        const configuration = JSON.stringify(scope)
+        // The acknowledgement binds this helper's original request. Only its live
+        // observation can establish the current state of the inaccessible private copy.
+        privileged.retain(() => {
+          let live: boolean | undefined
+          try {
+            const result = privileged.probe(configuration)
+            if (result === true) live = true
+            else if (result === 'invalid') live = false
+          } catch {
+            // The native query could not establish readiness on this attempt.
+          }
+          try {
+            if (
+              !sameRecord(ackPath, ack, TERMINAL_ACK_LIMIT, [0]) ||
+              !sameRecord(statePath, original, PROBE_MAX_BYTES, owners) ||
+              !scopeUnchanged()
+            )
+              return false
+            return live
+          } catch (error) {
+            // A failed read does not invalidate the pinned records. A negative helper
+            // verdict or an observed structural/identity violation remains definitive.
+            return live !== false && retryableSquirrelObservation(error) ? undefined : false
+          }
+        })
+      }
+    } else {
+      prepared = await readPreparedCandidate(
+        applicationSupport,
+        bundle,
+        nativeRequest,
+        handoff.alternate,
+        ordinaryCopyCheck
+      )
+    }
+  }
   if (!requestUnchanged()) {
     throw new Error(
       verifySource
@@ -683,26 +958,13 @@ export async function bindSquirrelRequest(
   return prepared ? { ...nativeRequest, prepared } : nativeRequest
 }
 
-function squirrelCaptureMatches(
-  expected: SquirrelNativeCapture,
-  actual: SquirrelNativeCapture
-): boolean {
-  return (
-    expected.path === actual.path &&
-    (['parent', 'item'] as const).every((part) =>
-      (['dev', 'ino', 'uid'] as const).every(
-        (field) => expected[part]?.[field] === actual[part][field]
-      )
-    )
-  )
-}
-
 async function readPreparedCandidate(
   support: string,
   bundle: string,
   request: SquirrelNativeRequest,
-  alternate = false
-): Promise<SquirrelNativeCapture | undefined> {
+  alternate: boolean | undefined,
+  ordinaryCopyCheck: 'observe' | 'before-publication'
+): Promise<SquirrelPreparedCapture | undefined> {
   try {
     const owner = join(realpathSync(support), squirrelJobLabel(bundle, alternate))
     const directory = join(owner, PREPARATION_DIRECTORY)
@@ -729,36 +991,19 @@ async function readPreparedCandidate(
       !squirrelCaptureMatches(record.target, request.target)
     )
       return undefined
-    const candidate = captureDirectory(realpathSync(record.candidate.path))
+    const candidate = record.candidate
+    if (!candidate?.contents || !validSquirrelNativeRequest({ ...request, prepared: candidate }))
+      return undefined
     if (alternate && dirname(dirname(candidate.path)) !== directory) return undefined
-    return squirrelCaptureMatches(record.candidate, candidate) ? candidate : undefined
-  } catch {
+    // Publication pins the journal's identities and observes the copy under the handoff lock.
+    return ordinaryCopyCheck === 'before-publication'
+      ? candidate
+      : observeSquirrelPreparedCopy(candidate)
+  } catch (error) {
+    if (ordinaryCopyCheck === 'before-publication' && retryableSquirrelCopyObservation(error))
+      throw error
     return undefined
   }
-}
-
-export function squirrelPreparedDevice(
-  prepared: SquirrelNativeCapture | undefined
-): number | undefined {
-  try {
-    if (prepared && squirrelCaptureMatches(prepared, captureDirectory(realpathSync(prepared.path))))
-      return prepared.item.dev
-  } catch {
-    // The native copy has changed. Keep the conservative space check.
-  }
-  return undefined
-}
-
-function captureDirectory(path: string): SquirrelNativeCapture {
-  const identity = (value: string) => {
-    const info = lstatSync(value)
-    // /Applications can be admin-group writable. Its exact identity, rather
-    // than a private-cache permission policy, binds the replacement namespace.
-    if (!info.isDirectory() || ![0, process.getuid!()].includes(info.uid))
-      throw new Error('Unsafe Squirrel directory')
-    return { dev: info.dev, ino: info.ino, uid: info.uid }
-  }
-  return { path, parent: identity(dirname(path)), item: identity(path) }
 }
 
 export async function readSquirrelFailure(
@@ -774,7 +1019,8 @@ async function readFailure(
   application: string,
   expected?: SquirrelNativeRequest,
   replacement?: SquirrelNativeCapture,
-  failureCode?: number
+  failureCode?: number,
+  retainCancellationScope?: (check: () => boolean) => void
 ): Promise<boolean> {
   let descriptor: number | undefined
   try {
@@ -783,18 +1029,8 @@ async function readFailure(
     const parent = realpathSync(dirname(path))
     const sourcePath = join(parent, basename(path))
     const targetPath = realpathSync(application)
-    const identity = (value: string) => {
-      const info = lstatSync(value)
-      if (!info.isDirectory()) throw new Error('Invalid native acknowledgement identity')
-      return { dev: info.dev, ino: info.ino, uid: info.uid }
-    }
-    const capture = (value: string) => ({
-      path: value,
-      parent: identity(dirname(value)),
-      item: identity(value),
-    })
-    const expectedSource = capture(sourcePath)
-    const expectedTarget = capture(targetPath)
+    const expectedSource = captureDirectory(sourcePath)
+    const expectedTarget = captureDirectory(targetPath)
     const parentInfo = lstatSync(parent)
     if (
       (parentInfo.mode & UNSAFE_WRITE_MODE) !== 0 ||
@@ -849,8 +1085,27 @@ async function readFailure(
           observed[part]?.uid === expected[part].uid
         )
       })
-    return (
-      record.schema === 1 &&
+    // Missing-copy cancellations bind both Contents directories. Retain that exact
+    // scope for the synchronous handoff recheck after the async plist inspection.
+    const captureWithContents = (path: string) => {
+      const scope = capturePreparedDirectory(path)
+      for (const part of [scope.parent, scope.item, scope.contents]) {
+        if (!Object.values(part).every(Number.isSafeInteger))
+          throw new Error('Unrepresentable native cancellation identity')
+      }
+      return scope
+    }
+    const cancellationScope =
+      record.schema === 2
+        ? () =>
+            isDeepStrictEqual(record.source, captureWithContents(sourcePath)) &&
+            isDeepStrictEqual(record.target, captureWithContents(targetPath))
+        : undefined
+    const valid =
+      ((record.schema === 1 && !('contents' in record.source) && !('contents' in record.target)) ||
+        (record.schema === 2 &&
+          Object.keys(record).length === CANCELLATION_ACK_FIELDS &&
+          record.code === osConstants.errno.ECANCELED)) &&
       record.ready === false &&
       Number.isSafeInteger(record.code) &&
       record.code !== 0 &&
@@ -864,9 +1119,11 @@ async function readFailure(
         : matches(record.target, expectedTarget)) &&
       matches(record.source, expected.source) &&
       matches(record.target, expected.target) &&
-      same(expectedSource, capture(sourcePath)) &&
-      same(expectedTarget, capture(targetPath))
-    )
+      same(expectedSource, captureDirectory(sourcePath)) &&
+      same(expectedTarget, captureDirectory(targetPath)) &&
+      (!cancellationScope || cancellationScope())
+    if (valid && cancellationScope) retainCancellationScope?.(cancellationScope)
+    return valid
   } catch {
     return false
   } finally {
@@ -933,13 +1190,15 @@ export async function inspectSquirrelStartup(
   handoff: SquirrelHandoff,
   cache: string,
   bundle: string,
-  application: string
+  application: string,
+  inspectActivePreparation = false
 ): Promise<SquirrelStartupStatus> {
   if (handoff.state === 'failed')
     return validSquirrelBinding(handoff.binding) && handoff.binding.candidate === handoff.candidate
       ? 'failed'
       : 'unconfirmed'
   if (
+    !inspectActivePreparation &&
     validSquirrelBinding(handoff.binding) &&
     handoff.binding.candidate === handoff.candidate &&
     ['requested', 'downloaded'].includes(handoff.state)
