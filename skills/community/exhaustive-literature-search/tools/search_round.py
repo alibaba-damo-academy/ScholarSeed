@@ -139,7 +139,7 @@ def recover(session):
 def _fetch_active(session, segment_id, query, raw_dir, batch_id, deadline):
     current = state._read_state_file(session)
     state.ensure_active(current, segment_id=segment_id)
-    decision = scheduler.query_guard(current, query)
+    scheduler.query_guard(current, query)
     if scheduler.is_hydration(current, query):
         def reserve_hydration(value):
             scheduler.query_guard(value, query)

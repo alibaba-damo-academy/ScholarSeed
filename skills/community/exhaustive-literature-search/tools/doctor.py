@@ -38,8 +38,13 @@ def probe(source, raw_dir, deadline):
     query = ({"source": source, "mode": "papers", "ids": ["1706.03762"], "limit": 1}
              if source == "arxiv" else
              {"source": source, "mode": "title", "query": "Attention Is All You Need", "limit": 1})
-    result = sources.fetch(query, raw_dir, "doctor-" + source + "-" + uuid.uuid4().hex[:12],
-                           deadline, max_attempts=1)
+    try:
+        result = sources.fetch(query, raw_dir, "doctor-" + source + "-" + uuid.uuid4().hex[:12],
+                               deadline, max_attempts=1)
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        return {"ok": False, "status": "error", "http_status": None, "parsed_count": 0,
+                "attempts": None, "error_code": "probe_failed", "error_type": type(error).__name__,
+                "raw_path": None, "parsing_gaps": []}
     return {"ok": result["status"] in {"success", "partial"} and bool(result["papers"]),
             "status": result["status"], "http_status": result["http_status"],
             "parsed_count": result["parsed_count"], "attempts": result["attempts"],
@@ -71,7 +76,11 @@ def main():
             ok = ok and result["ok"]
     report = transport.redact_json(report)
     if args.live:
-        transport.atomic_json(Path(args.output_dir) / "doctor-report.json", report)
+        try:
+            transport.atomic_json(Path(args.output_dir) / "doctor-report.json", report)
+        except (OSError, ValueError) as error:
+            report["report_write_error"] = type(error).__name__
+            ok = False
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0 if ok else 1
 

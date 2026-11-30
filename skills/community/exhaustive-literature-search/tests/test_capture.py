@@ -15,6 +15,7 @@ from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import external_import
+import finalize
 import jev_pipeline
 import pipeline
 import search_round
@@ -36,6 +37,73 @@ class CaptureTests(unittest.TestCase):
     def capture(self, batch_id="fixture"):
         return transport.capture(self.query, self.spec, self.session / "raw",
                                  batch_id, self.key, time.time() + 8)
+
+    def test_detail_batches_report_unreturned_requested_ids(self):
+        atom = ('<feed xmlns="http://www.w3.org/2005/Atom"><entry>'
+                '<id>https://arxiv.org/abs/2401.00001v2</id><title>Paper one</title></entry></feed>')
+        openalex = json.dumps({"results": [{"id": "https://openalex.org/W123", "title": "Paper one"}]})
+        for source, ids, body in (
+                ("arxiv", ["2401.00001", "2401.00002"], atom),
+                ("openalex", ["w123", "https://openalex.org/W124"], openalex)):
+            with self.subTest(source=source):
+                query = sources.normalize_query({"source": source, "mode": "papers", "ids": ids})
+                result = sources.parse_envelope({"query": query, "complete": True,
+                                                 "attempts": [{"status": 200, "body": body}]})
+                self.assertEqual(result["parsed_count"], 1)
+                self.assertEqual(result["status"], "partial")
+                self.assertEqual(result["missing_ids"], ids[1:])
+                empty = sources.parse_envelope({"query": query, "complete": True, "attempts": [{
+                    "status": 200, "body": ('<feed xmlns="http://www.w3.org/2005/Atom"/>' if source == "arxiv"
+                                            else '{"results": []}'),
+                }]})
+                self.assertNotEqual(empty["status"], "success")
+                self.assertEqual(empty["missing_ids"], ids)
+
+    def test_native_web_binding_requires_the_owning_run_context(self):
+        result = external_import.import_envelope(self.session, {
+            "batch_id": "local-evidence", "source": "native_web", "parse_status": "complete",
+            "raw_response": "Fixture paper (https://example.org/paper)\nEvidence excerpt.",
+            "papers": [{"source_block": 0}],
+        })
+        paper_id, = result["paper_ids"]
+        snapshot = state.read_state(self.session)
+        paper = snapshot["pool"][paper_id]
+        self.assertEqual(paper["binding_status"], "bound")
+        self.assertTrue(state.confirmation_blocked(paper))
+        with state.binding_verification_context(self.session):
+            self.assertFalse(state.confirmation_blocked(paper))
+            with TemporaryDirectory() as separate_run, state.binding_verification_context(separate_run):
+                self.assertTrue(state.confirmation_blocked(paper))
+            self.assertFalse(state.confirmation_blocked(paper))
+        exported = finalize.build_results(snapshot, session_dir=self.session)
+        self.assertEqual(exported["source_binding_pending_ids"], [])
+
+    def test_native_summary_parses_one_capture_once(self):
+        separator = "\n" + "-" * 80 + "\n"
+        raw = separator.join(f"Paper {index} (https://example.org/papers/{index})\nCaptured evidence."
+                             for index in range(4))
+        external_import.import_envelope(self.session, {
+            "batch_id": "multiple-records", "source": "native_web", "raw_response": raw,
+            "papers": [{"source_block": index} for index in range(4)], "parse_status": "complete",
+        })
+        with patch.object(state.source_binding, "source_blocks", wraps=state.source_binding.source_blocks) as parse:
+            summary = state.summary(self.session)
+        self.assertEqual(summary["source_binding_pending_ids"], [])
+        self.assertEqual(parse.call_count, 1)
+
+    def test_identity_indexes_follow_updates_within_the_same_batch(self):
+        initial = state.add_papers(self.session, [{"doi": "10.1234/first"}])
+        first_id, = initial["paper_ids"]
+        change = state.add_papers(self.session, [
+            {"doi": "10.1234/first", "title": "Shared title"},
+            {"doi": "10.1234/distinct", "title": "Shared title"},
+            {"doi": "10.1234/distinct", "abstract": "Evidence for the second paper."},
+        ])
+        duplicate_id = change["paper_ids"][1]
+        self.assertEqual(change["paper_ids"], [first_id, duplicate_id, duplicate_id])
+        current = state.read_state(self.session)
+        self.assertEqual(current["duplicate_suggestions"], [sorted([first_id, duplicate_id])])
+        self.assertEqual(current["pool"][duplicate_id]["abstract"], "Evidence for the second paper.")
 
     def envelope(self, **fields):
         return {"batch_id": "external", "source": "user_supplied", "raw_response": "Offline source",

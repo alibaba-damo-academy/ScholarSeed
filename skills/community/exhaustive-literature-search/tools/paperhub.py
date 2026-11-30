@@ -12,10 +12,6 @@ def endpoint():
     return PAPERHUB_ENDPOINT
 
 
-def _api_key():
-    return transport.credential("paperhub")
-
-
 def _mget_id(value):
     value = str(value).strip()
     return value[len("unified_"):] if value.startswith("unified_") else value
@@ -112,31 +108,6 @@ def _normalize_paper(paper):
     }
 
 
-def _extract_data(body):
-    """Return v2 response data, or an explicit protocol error."""
-    if not isinstance(body, dict):
-        return None, "PaperHub response is not a JSON object"
-    if body.get("error"):
-        return None, str(body["error"])
-    if body.get("success") is not True:
-        return None, "PaperHub response is missing success=true"
-    data = body.get("data")
-    if isinstance(data, dict):
-        data = [data]
-    if not isinstance(data, list):
-        return None, "PaperHub response data is not a list"
-    return data, None
-
-
-def _failure(body, error, elapsed, **fields):
-    result = {"error": error, "elapsed": elapsed, **fields}
-    if isinstance(body, dict):
-        for key in ("error_code", "status"):
-            if key in body:
-                result[key] = body[key]
-    return result
-
-
 def _search_payload(limit, ensure_abstract, year_start=None, year_end=None):
     payload = {"limit": limit, "ensure_abstract": bool(ensure_abstract)}
     if year_start is not None:
@@ -163,8 +134,11 @@ def main():
     for name in ("year_start", "year_end"):
         if getattr(args, name) is not None:
             query[name] = getattr(args, name)
-    result = run_plan(args.session, {"queries": [query]})
-    print(json.dumps(result, ensure_ascii=False, indent=2))
+    try:
+        result = run_plan(args.session, {"queries": [query]})
+        print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        parser.exit(2, transport.redact(str(error)) + "\n")
     return 0
 
 

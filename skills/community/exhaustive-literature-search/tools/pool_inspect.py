@@ -29,17 +29,20 @@ def _rank(papers, concepts, limit, diversity_weight):
     remaining.sort(key=lambda item: (-item["_score"], item.get("title", "")))
 
     selected = []
+    similarities = [0] * len(remaining)
     while remaining and len(selected) < limit:
         best_index = 0
         best_value = -float("inf")
         for index, paper in enumerate(remaining):
-            similarity = max(
-                (compute_similarity(paper, prior) for prior in selected), default=0,
-            )
-            value = paper["_score"] - diversity_weight * similarity * 10
+            value = paper["_score"] - diversity_weight * similarities[index] * 10
             if value > best_value:
                 best_index, best_value = index, value
-        selected.append(remaining.pop(best_index))
+        latest = remaining.pop(best_index)
+        selected.append(latest)
+        similarities.pop(best_index)
+        if len(selected) < limit:
+            for index, paper in enumerate(remaining):
+                similarities[index] = max(similarities[index], compute_similarity(paper, latest))
     return selected
 
 
@@ -264,9 +267,11 @@ def _lookup(papers, ids, title_fragments, limit):
     }
     for paper_id in ids:
         paper = by_id.get(paper_id)
-        if paper is not None:
+        if paper is not None and id(paper) not in seen:
             selected.append({**paper, "_score": 0})
             seen.add(id(paper))
+            if len(selected) >= limit:
+                return selected
 
     for fragment in title_fragments:
         needle = _title_key(fragment)
@@ -298,8 +303,8 @@ def _exact_title_probe_hits(papers, limit):
         if not title_key:
             continue
         probes = []
-        for source in paper.get("found_by", []):
-            if not isinstance(source, str) or not source.startswith("title:"):
+        for source in _source_values(paper):
+            if not source.startswith("title:"):
                 continue
             probe = source.split(":", 1)[1].strip()
             if _title_key(probe) == title_key:
@@ -440,24 +445,24 @@ def main():
             citation_limit=args.citation_limit,
             diversity_weight=args.diversity_weight,
         )
-        json.dump(view, sys.stdout, ensure_ascii=False, indent=2)
-        print()
-        return
-    wanted = [value.strip() for value in (args.ids or "").split(",") if value.strip()]
-    view = build_view(
-        papers,
-        query=query,
-        scope=state.get("scope"),
-        concepts=concepts,
-        ids=wanted,
-        title_fragments=args.title_contains,
-        exact_title_probe_hits=args.exact_title_probe_hits,
-        limit=args.limit,
-        abstract_chars=args.abstract_chars,
-        diversity_weight=args.diversity_weight,
-    )
-    json.dump(view, sys.stdout, ensure_ascii=False, indent=2)
-    print()
+    else:
+        wanted = [value.strip() for value in (args.ids or "").split(",") if value.strip()]
+        view = build_view(
+            papers,
+            query=query,
+            scope=state.get("scope"),
+            concepts=concepts,
+            ids=wanted,
+            title_fragments=args.title_contains,
+            exact_title_probe_hits=args.exact_title_probe_hits,
+            limit=args.limit,
+            abstract_chars=args.abstract_chars,
+            diversity_weight=args.diversity_weight,
+        )
+    try:
+        print(json.dumps(view, ensure_ascii=False, indent=2, allow_nan=False))
+    except (ValueError, TypeError):
+        parser.error("pool view contains values that cannot be represented as JSON")
 
 
 if __name__ == "__main__":

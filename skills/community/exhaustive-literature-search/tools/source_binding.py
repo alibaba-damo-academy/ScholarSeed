@@ -103,7 +103,11 @@ def source_blocks(raw_response, raw_id):
     surfaces = _text_surfaces(raw_response)
     if not surfaces:
         return []
-    result, raw_hash, index = [], _raw_digest(raw_response), 0
+    try:
+        raw_hash = _raw_digest(raw_response)
+    except RecursionError:
+        raise ValueError("captured source JSON is nested too deeply") from None
+    result, index = [], 0
     for pointer, text in surfaces:
         bounds, cursor = [], 0
         for match in SEPARATOR.finditer(text):
@@ -132,25 +136,27 @@ def source_blocks(raw_response, raw_id):
     return result
 
 
-def observe_block(raw_response, raw_id, index):
-    """Select parsed metadata without retyping a paper title or identifier."""
-    if isinstance(index, bool) or not isinstance(index, int) or index < 0:
-        raise ValueError("source_block must be a nonnegative integer")
-    for block in source_blocks(raw_response, raw_id):
-        if block["block_index"] == index:
-            return {"source_block": index, "title": block["observed_title"],
-                    "url": block["observed_url"]}
-    raise ValueError("source_block does not identify a supported captured block")
+class CapturedBlocks:
+    def __init__(self, raw_response, raw_id):
+        self.blocks = source_blocks(raw_response, raw_id)
+        self.by_index = {block["block_index"]: block for block in self.blocks}
+
+    def select(self, index):
+        if type(index) is not int or index < 0:
+            raise ValueError("source_block must be a nonnegative integer")
+        if index not in self.by_index:
+            raise ValueError("source_block does not identify a supported captured block")
+        return self.by_index[index]
+
+    def observe(self, index):
+        block = self.select(index)
+        return {"source_block": index, "title": block["observed_title"], "url": block["observed_url"]}
+
+    def bind(self, record):
+        return _bind_record(record, self)
 
 
-def verify_binding(binding, raw_response, raw_id):
-    """Re-derive the block; a caller-supplied matching hash alone is insufficient."""
-    if not isinstance(binding, dict):
-        return False
-    return any(binding == observed for observed in source_blocks(raw_response, raw_id))
-
-
-def bind_record(record, raw_response, raw_id):
+def _bind_record(record, captured):
     if not isinstance(record, dict):
         raise ValueError("record must be an object")
     audit = copy.deepcopy(record)
@@ -159,18 +165,18 @@ def bind_record(record, raw_response, raw_id):
               "scoring_record": {"title": "", "url": "", "abstract": "", "aliases": [],
                                  "evidence_blocks": [], "extraction_notes": [],
                                  "binding_status": "pending", "confirmation_blocked": True}}
-    blocks = source_blocks(raw_response, raw_id)
+    blocks = captured.blocks
     if not blocks:
         output["reason_codes"].append("unsupported_or_empty_source_format")
     effective = copy.deepcopy(record)
     selection_invalid = False
     if "source_block" in record:
         try:
-            observed = observe_block(raw_response, raw_id, record["source_block"])
-            blocks = [b for b in blocks if b["block_index"] == record["source_block"]]
-            for field in ("title", "url"):
+            selected = captured.select(record["source_block"])
+            blocks = [selected]
+            for field, observed in (("title", selected["observed_title"]), ("url", selected["observed_url"])):
                 if field not in effective or effective[field] in (None, ""):
-                    effective[field] = observed[field]
+                    effective[field] = observed
         except ValueError:
             selection_invalid = True
             output["reason_codes"].append("unsupported_source_block")
@@ -240,15 +246,16 @@ def main():
                 envelope = json.load(stream)
         raw = envelope["raw_response"]
         raw_id = str(envelope.get("batch_id") or args.input)
+        captured = CapturedBlocks(raw, raw_id)
         if args.select is not None:
-            result = {"papers": [observe_block(raw, raw_id, index) for index in args.select]}
+            result = {"papers": [captured.observe(index) for index in args.select]}
         else:
             result = {"blocks": [{key: value for key, value in block.items() if key != "full_text"}
-                                 for block in source_blocks(raw, raw_id)],
+                                 for block in captured.blocks],
                       "note": "Index only; scoring bindings retain every selected source block in full."}
         print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
         return 0
-    except (ValueError, OSError, KeyError, TypeError) as error:
+    except (ValueError, OSError, KeyError, TypeError, RecursionError) as error:
         # No source text, request credentials or arbitrary exception string.
         print(json.dumps({"error_type": type(error).__name__, "error": "source block inspection failed"}), file=sys.stderr)
         return 1

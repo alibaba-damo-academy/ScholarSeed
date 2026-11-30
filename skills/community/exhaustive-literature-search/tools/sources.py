@@ -5,7 +5,6 @@ import json
 import re
 import math
 from pathlib import Path
-import time
 import urllib.parse
 import uuid
 import xml.etree.ElementTree as ET
@@ -160,7 +159,7 @@ def _paperhub(text, query):
         data = [data]
     if not isinstance(data, list):
         raise ValueError("PaperHub response has no record list")
-    records, gaps, missing = [], [], []
+    records, gaps = [], []
     for index, item in enumerate(data):
         if not isinstance(item, dict):
             gaps.append({"index": index, "reason": "record is not an object"})
@@ -185,9 +184,6 @@ def _paperhub(text, query):
                 records.append(record)
             else:
                 gaps.append({"index": index, "reason": "record has no identity or title"})
-    if query["mode"] == "papers":
-        received = {paperhub._mget_id(p["source_id"]) for p in records}
-        missing = [i for i in query["ids"] if paperhub._mget_id(i) not in received]
     followups = []
     if query["mode"] == "references":
         ids = list(dict.fromkeys(p["source_id"] for p in records))
@@ -195,7 +191,7 @@ def _paperhub(text, query):
     possibly_truncated = query["mode"] in {"keyword", "title"} and len(data) >= query["limit"]
     returned = sum(len(item.get("ids", [])) for item in data if isinstance(item, dict) and isinstance(item.get("ids"), list)) if query["mode"] == "references" else len(data)
     return {"papers": records, "returned_count": returned, "parsing_gaps": gaps,
-            "next_query": None, "followups": followups, "missing_ids": missing,
+            "next_query": None, "followups": followups, "missing_ids": [],
             "truncated": possibly_truncated, "cursor_supported": False,
             "protocol_error": body.get("success") is not True,
             "note": "PaperHub has no documented pagination; reaching the request limit leaves possible truncation." if possibly_truncated else None}
@@ -363,24 +359,27 @@ def parse_envelope(journal):
             text = re.sub(r"^https?://(?:export\.)?arxiv\.org/(?:abs|pdf)/", "", text)
             return re.sub(r"v\d+$", "", text.removesuffix(".pdf"))
         requested = {source_key(identifier) for identifier in query["ids"]}
-        kept = []
+        kept, received = [], set()
         for paper in papers:
             # generate by onesec-code-guardian skill
             try:
-                matches = source_key(paper.get("source_id", "")) in requested
+                identity = source_key(paper.get("source_id", ""))
             except (ValueError, TypeError):
-                matches = False
-            if matches:
+                identity = None
+            if identity in requested:
                 kept.append(paper)
+                received.add(identity)
             else:
                 gaps.append({"reason": "detail response identity was not requested"})
         papers = kept
+        if "returned_count" in final:
+            final["missing_ids"] = [identifier for identifier in query["ids"] if source_key(identifier) not in received]
     last = attempts[-1] if attempts else {}
     error_code = journal.get("error_code") or last.get("error_code")
     http_status = last.get("status")
     if not journal.get("error_code") and http_status is not None and http_status >= 400:
         error_code = "http_" + str(http_status)
-    status = "success" if successful else "error"
+    status = "success" if successful and not final.get("missing_ids") else "error"
     if papers and (gaps or not successful or final.get("missing_ids") or error_code):
         status = "partial"
     elif gaps and not papers:
@@ -426,10 +425,17 @@ def replay_openalex_identity(snapshot, session_dir):
     restored = 0
     for paper in snapshot["pool"].values():
         for observation in paper.get("observations", []):
+            if not isinstance(observation, dict):
+                gaps.append({"paper_id": paper.get("paper_id"), "error_type": "invalid_observation"})
+                continue
             records = records_by_batch.get(observation.get("batch_id"))
             if not records:
                 continue
-            record = observation["record"]
+            record = observation.get("record")
+            if not isinstance(record, dict):
+                gaps.append({"batch_id": observation["batch_id"], "paper_id": paper.get("paper_id"),
+                             "error_type": "invalid_observation"})
+                continue
             locations = records.get((record.get("source_id"), record.get("doi"), record.get("title")))
             if locations and not record.get("identity_locations"):
                 record["identity_locations"] = locations

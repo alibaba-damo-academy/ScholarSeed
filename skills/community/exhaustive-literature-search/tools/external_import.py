@@ -8,7 +8,6 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import state
-import source_binding
 from transport import atomic_json, redact, safe_batch_id
 
 RAW_IMPORT_LOCK_TIMEOUT = 1.0
@@ -58,9 +57,15 @@ def import_envelope(session_dir, envelope, expected_segment_id=None, *, recoveri
     parse_status = envelope.get('parse_status', 'partial')
     if parse_status not in ('complete', 'partial', 'unparsed'):
         raise ValueError('parse_status must be complete, partial or unparsed')
-    saved = scrub(envelope)
+    try:
+        saved = scrub(envelope)
+    except RecursionError:
+        raise ValueError("external response JSON is nested too deeply") from None
     saved['segment_id'] = captured_segment
-    raw_path = Path(session_dir).resolve() / 'raw-external' / (batch_id + '.json')
+    directory = state.external_raw_directory(session_dir)
+    raw_path = Path(directory) / (batch_id + '.json')
+    if not state.owns_external_raw_path(directory, str(raw_path)):
+        raise ValueError('external raw envelope must stay in the current run')
     with state.file_lock(str(raw_path) + '.lock', deadline=time.time() + RAW_IMPORT_LOCK_TIMEOUT):
         try:
             previous = json.loads(raw_path.read_text(encoding='utf-8'))
@@ -73,12 +78,7 @@ def import_envelope(session_dir, envelope, expected_segment_id=None, *, recoveri
     state.ensure_active(state._read_state_file(session_dir), segment_id=segment_id)
     papers = saved.get('papers', [])
     if source == 'native_web':
-        papers = []
-        for index, proposed in enumerate(saved.get('papers', [])):
-            if not isinstance(proposed, dict):
-                papers.append(proposed)
-                continue
-            papers.append(state.native_record(proposed, saved['raw_response'], str(raw_path), batch_id, index))
+        papers = state.native_records(saved, str(raw_path))
     return state.commit_batch(
         session_dir, batch_id, papers,
         provenance={'source': source, 'request': saved.get('request', {})},
@@ -94,12 +94,17 @@ def recover(session_dir):
     state.ensure_active(snapshot)
     segment_id = snapshot['budget']['segment_id']
     results = []
-    for path in sorted((Path(session_dir) / 'raw-external').glob('*.json')):
+    directory = Path(state.external_raw_directory(session_dir))
+    if directory.resolve() != directory:
+        raise ValueError('external raw directory must stay in the current run')
+    for path in sorted(directory.glob('*.json')):
         try:
+            if not state.owns_external_raw_path(str(directory), path):
+                raise ValueError('external raw envelope must stay in the current run')
             results.append({'raw_path': str(path), **import_envelope(
                 session_dir, json.loads(path.read_text(encoding='utf-8')), expected_segment_id=segment_id,
                 recovering=True)})
-        except (ValueError, OSError, TypeError) as exc:
+        except (ValueError, OSError, TypeError, RecursionError) as exc:
             results.append({'raw_path': str(path), 'error': redact(str(exc))})
     return {'operations': results}
 
@@ -122,7 +127,7 @@ def main():
                 envelope = json.loads(Path(args.input).read_text(encoding='utf-8'))
             result = import_envelope(args.session, envelope, expected_segment_id=args.segment_id)
         print(json.dumps(result, ensure_ascii=False, allow_nan=False))
-    except (ValueError, OSError, TypeError) as exc:
+    except (ValueError, OSError, TypeError, RecursionError) as exc:
         print(json.dumps({'error': redact(str(exc))}, ensure_ascii=False), file=sys.stderr)
         return 1
     return 0
