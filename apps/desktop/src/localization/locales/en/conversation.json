@@ -364,6 +364,10 @@
       "message": "The model response timed out. This response is incomplete.",
       "action": "Generated content, your question and context are preserved. Retry or switch models."
     },
+    "requestWriteTimeout": {
+      "message": "Sending the request timed out. The model service may have received it.",
+      "action": "Your question, context, and generated content have been preserved. Check your connection and retry, or switch models."
+    },
     "connection": {
       "message": "The connection was interrupted. This response is incomplete.",
       "action": "Generated content is preserved. Check your network before continuing."

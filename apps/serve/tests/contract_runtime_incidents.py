@@ -2884,6 +2884,35 @@ class RuntimeIncidentContract(unittest.IsolatedAsyncioTestCase):
         )
         self.assertFalse(record.payload["retryable"])
 
+    async def test_bridge_write_timeout_preserves_manual_retry_after_generic_codex_error(self):
+        client_turn_id = "client-write-timeout-turn"
+        self.live.active_product_turn_id = client_turn_id
+        self.live.trace_completion(
+            {
+                "client_user_message_id": client_turn_id,
+                "phase": "finished",
+                "upstream_end": "transport_error",
+                "transport_stage": "request",
+                "transport_category": "write_timeout",
+            }
+        )
+
+        await self.emit(
+            RuntimeEventKind.TURN_FAILED,
+            payload={
+                "error_code": "codex_provider_failed",
+                "safe_error": "The model provider rejected the request.",
+                "retryability": RuntimeRetryability.TERMINAL.value,
+            },
+        )
+        await self.settle_pending(client_turn_id)
+
+        record = self._settled_failure()
+        self.assertEqual(record.kind, PRODUCT_EVENT_TURN_FAILED)
+        self.assertEqual(record.payload["code"], "model_request_write_timeout")
+        self.assertTrue(record.payload["retryable"])
+        self.assertNotIn("automatic_retry_attempts", record.payload)
+
     async def test_exhausted_bridge_retry_count_reaches_product_failure(self) -> None:
         client_turn_id = "client-transient-failure-turn"
         self.live.active_product_turn_id = client_turn_id

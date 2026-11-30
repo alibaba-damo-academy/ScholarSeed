@@ -2167,6 +2167,41 @@ def test_permanent_dns_failure_does_not_retry() -> None:
     )
 
 
+def test_write_timeout_stops_native_request_replay() -> None:
+    diagnostics: list[tuple[str, dict]] = []
+    response, captured = forward_contract(
+        {"model": "alias", "stream": True, "input": "Continue with the previous image."},
+        b"",
+        wire_protocol=ModelWireProtocol.RESPONSES,
+        send_exc=httpx.WriteTimeout("private transport details"),
+        diagnostics=diagnostics,
+    )
+    check("bridge sends the request once on write timeout", len(captured) == 1)
+    check("write timeout uses Codex's non-replayed HTTP rejection", response.status_code == 400)
+    error = response.json()["error"]
+    check(
+        "write timeout carries a structured code",
+        error.get("code") == "model_request_write_timeout",
+    )
+    check(
+        "write timeout response hides transport detail",
+        "private transport details" not in response.text,
+    )
+    for _, fields in diagnostics:
+        if fields.get("phase") != "finished":
+            continue
+        failure = terminal_provider_failure(fields)
+        check(
+            "write timeout retains a user-retryable failure with no automatic attempts",
+            failure.get("error_code") == "model_request_write_timeout"
+            and failure.get("retryability") == "user_retryable"
+            and "automatic_retry_attempts" not in failure,
+        )
+        break
+    else:
+        check("write timeout emits a finished diagnostic", False)
+
+
 def test_transport_failure_is_attributable() -> None:
     payload = {
         "model": "alias",
@@ -3927,6 +3962,7 @@ def main() -> int:
     test_response_body_reset_does_not_replay_request()
     test_permanent_tls_failures_do_not_retry()
     test_permanent_dns_failure_does_not_retry()
+    test_write_timeout_stops_native_request_replay()
     test_transport_failure_is_attributable()
     test_function_only_calls_keep_chat_conversion()
     test_chat_protocol_rejects_native_tools_before_upstream()
