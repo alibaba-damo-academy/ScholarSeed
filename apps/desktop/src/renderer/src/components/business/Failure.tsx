@@ -34,6 +34,14 @@ export function Failure({
   const { t } = useTranslation('components')
   const { t: conversation } = useTranslation('conversation')
   const authenticationFailed = item.failure?.kind === 'auth'
+  const signedOut = item.failure?.authentication === 'signed_out'
+  const showAuthenticationRepair =
+    authenticationFailed &&
+    onRepair &&
+    (!signedOut || (recoveryAvailable && authenticationAction === 'login'))
+  const showContinue =
+    item.runtimeAction === 'continue_turn' &&
+    (authenticationFailed ? onRepair && (!signedOut || recoveryAvailable) : recoveryAvailable)
   const confirming = item.actionState === 'submitting'
   const continuing = item.runtimeAction === 'continue_turn' && item.actionState === 'submitting'
   const continueUnknown =
@@ -126,10 +134,9 @@ export function Failure({
       title={failureText.title}
       tone="error"
       action={
-        (authenticationFailed && onRepair) ||
-        (item.runtimeAction === 'continue_turn' && recoveryAvailable) ? (
+        showAuthenticationRepair || showContinue ? (
           <>
-            {authenticationFailed && onRepair ? (
+            {showAuthenticationRepair ? (
               <Button
                 data-testid="turn-authentication-repair"
                 disabled={authenticationChecking}
@@ -142,8 +149,7 @@ export function Failure({
                   : conversation('failure.auth.configure')}
               </Button>
             ) : null}
-            {item.runtimeAction === 'continue_turn' &&
-            (authenticationFailed ? onRepair : recoveryAvailable) ? (
+            {showContinue ? (
               <Button
                 data-testid="turn-continue"
                 disabled={
@@ -169,7 +175,7 @@ export function Failure({
         ) : null
       }
     >
-      {failureDescription ? (
+      {failureDescription && (!signedOut || recoveryAvailable) ? (
         <p
           data-testid="turn-failure-description"
           className="m-0 min-w-0 whitespace-pre-wrap break-words text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-secondary)]"

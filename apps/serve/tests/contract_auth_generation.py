@@ -186,6 +186,12 @@ class AuthRouteGenerationTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(retired, [original])
             self.assertEqual(holder.current(USER), second)
             self.assertEqual(
+                (await client.get("/api/auth/me", headers=first_headers)).status_code, 401
+            )
+            self.assertEqual(
+                (await client.get("/api/auth/me", headers=second_headers)).status_code, 200
+            )
+            self.assertEqual(
                 (await client.get("/api/probe", headers=second_headers)).json()["scope"], new
             )
         upstream.close()
@@ -213,6 +219,19 @@ class AuthRouteGenerationTests(unittest.IsolatedAsyncioTestCase):
 
 
 class CredentialGenerationTests(unittest.TestCase):
+    def test_unrelated_account_projection_does_not_drop_valid_login(self) -> None:
+        holder = AccountTokenHolder()
+        before = holder.revision
+        holder.remember("unrelated-account", FIRST)
+        self.assertTrue(holder.remember_if_unchanged(USER, SECOND, before))
+        self.assertEqual(holder.current(USER), SECOND)
+
+    def test_global_clear_fences_pending_projection(self) -> None:
+        holder = AccountTokenHolder()
+        before = holder.revision
+        holder.clear_all()
+        self.assertFalse(holder.remember_if_unchanged(USER, SECOND, before))
+
     def test_old_skill_request_does_not_clear_new_cache(self) -> None:
         holder = AccountTokenHolder()
         holder.remember(USER, SECOND)

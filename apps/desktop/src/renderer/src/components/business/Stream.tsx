@@ -1080,15 +1080,19 @@ export function Stream({
       return
     }
     releaseQueuedOutbox(sessionId, clientUserMessageId)
+    const retainsInterruption = failure.failure?.authentication === 'signed_out'
+    if (retainsInterruption) patchFailure({ actionState: 'confirmed' })
     patchThread(thread.id, (current) => ({
-      conversation: current.conversation.filter(
-        (item) =>
-          !(
-            item.kind === 'error' &&
-            item.runtimeAction === failure.runtimeAction &&
-            item.turnId === failure.turnId
-          )
-      ),
+      conversation: retainsInterruption
+        ? current.conversation
+        : current.conversation.filter(
+            (item) =>
+              !(
+                item.kind === 'error' &&
+                item.runtimeAction === failure.runtimeAction &&
+                item.turnId === failure.turnId
+              )
+          ),
       queuedMessages: settleOptimisticQueuedMessage(
         current.queuedMessages ?? [],
         clientUserMessageId,
@@ -3647,7 +3651,11 @@ function BrowserAwareHilCard(props: {
     const thread = activeThread(state)
     return (
       <>
-        {questionPolicy.renderInline({ item, sessionId: thread.sessionId, readOnly: thread.readOnly })}
+        {questionPolicy.renderInline({
+          item,
+          sessionId: thread.sessionId,
+          readOnly: thread.readOnly,
+        })}
       </>
     )
   }
@@ -8240,7 +8248,10 @@ function ErrorCard({
   const recoveryAvailable =
     item.runtimeAction === 'continue_turn' || item.runtimeAction === 'confirm_turn_unknown'
       ? (item.runtimeAction !== 'continue_turn' || !selectionBlocked) &&
-        canContinueFailedTurn(recoveryThread, { ...item, actionState: 'idle' })
+        canContinueFailedTurn(recoveryThread, {
+          ...item,
+          actionState: item.actionState === 'confirmed' ? 'confirmed' : 'idle',
+        })
       : canOfferTurnRecovery(recoveryThread)
   const { t: conversation } = useTranslation('conversation')
   const recoverAuthentication = async (continueRequested: boolean): Promise<void> => {

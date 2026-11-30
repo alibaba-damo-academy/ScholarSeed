@@ -268,6 +268,7 @@ export function canContinueFailedTurn(
         failure.turnId
     )
   }
+  const signedOut = failure.failure?.authentication === 'signed_out'
   if (
     !canOfferTurnRecovery(thread) ||
     thread.terminated ||
@@ -282,14 +283,20 @@ export function canContinueFailedTurn(
     !failure.turnId ||
     failure.runtimeAction !== 'continue_turn' ||
     failure.actionState === 'submitting' ||
+    failure.actionState === 'confirmed' ||
     failure.actionState === 'outcome_unknown' ||
-    thread.queuedMessages?.some((message) => message.state !== 'failed')
+    thread.queuedMessages?.some((message) =>
+      signedOut
+        ? message.state !== 'queued' || Boolean(message.purpose && message.purpose !== 'turn')
+        : message.state !== 'failed'
+    )
   )
     return false
   const latest = [...thread.conversation].reverse().find((item) => Boolean(item.turnId))
+  const outcome = thread.turnOutcomes?.[failure.turnId] ?? thread.status
   return (
     latest?.turnId === failure.turnId &&
-    (thread.turnOutcomes?.[failure.turnId] ?? thread.status) === 'failed'
+    (outcome === 'failed' || (signedOut && (outcome === 'interrupted' || outcome === 'abandon')))
   )
 }
 
