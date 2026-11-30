@@ -43,6 +43,8 @@ from scholarseed_runtime.contract.model import ModelCredential, ModelThinking, M
 from service.chat.service.namespaces import NAMESPACE_TOOL_TYPE, NamespaceTools
 from service.chat.service.provenance import ProvenanceStream, response_provenance
 from service.chat.service.rejections import (
+    MODEL_ACCOUNT_SESSION_ENDED,
+    MODEL_ACCOUNT_SESSION_ENDED_MESSAGE,
     MODEL_REQUEST_WRITE_TIMEOUT_CODE,
     MODEL_REQUEST_WRITE_TIMEOUT_MESSAGE,
     PRODUCT_PROVIDER_REJECTIONS,
@@ -461,6 +463,14 @@ class CompletionUpstream:
     created_at: float = field(default_factory=time.monotonic)
     last_used_at: float = field(default_factory=time.monotonic)
 
+    @property
+    def requires_account_credential(self) -> bool:
+        return (
+            self.token_provider is not None
+            and self.credential_resolver is None
+            and not self.api_key
+        )
+
     def bearer(self) -> str:
         """本次调用的 Authorization 凭据：有用户 token 先用它，否则回退到调用方 key。"""
 
@@ -710,6 +720,7 @@ class CompletionBridge:
         self._held_registration = held_registration
         self._probe_failures = 0
         self._upstreams: dict[str, CompletionUpstream] = {}
+        self._signed_out_turns: dict[str, str] = {}
         self._references: dict[str, CompletionReference] = {}
         self._calls: set[CompletionCall] = set()
         self._clients: dict[bool, httpx.AsyncClient] = {}
@@ -1132,6 +1143,46 @@ class CompletionBridge:
                 moved += 1
         return moved
 
+    def pause_account_turns(self, owner_id: str) -> dict[str, str]:
+        """Fence the current turns before allowing any new login to supply a bearer."""
+        paused: dict[str, str] = {}
+        for upstream in self._upstreams.values():
+            if (
+                upstream.owner_id == owner_id
+                and upstream.requires_account_credential
+                and upstream.session_id
+                and (turn_id := upstream.turn_id())
+            ):
+                self._signed_out_turns[upstream.session_id] = turn_id
+                paused[upstream.session_id] = turn_id
+        return paused
+
+    def account_turn_active(self, session_id: str) -> bool:
+        return any(
+            upstream.session_id == session_id
+            and upstream.requires_account_credential
+            and upstream.turn_id()
+            for upstream in self._upstreams.values()
+        )
+
+    def _account_session_ended(self, call: CompletionCall) -> JSONResponse | None:
+        diagnostic = call.diagnostic
+        paused_turn = self._signed_out_turns.get(diagnostic.session_id)
+        if paused_turn is None or (diagnostic.turn_id and diagnostic.turn_id != paused_turn):
+            return None
+        diagnostic.status_code = HTTPStatus.BAD_REQUEST
+        diagnostic.http_error_code = MODEL_ACCOUNT_SESSION_ENDED
+        diagnostic.failure_type = MODEL_ACCOUNT_SESSION_ENDED
+        return JSONResponse(
+            {
+                "error": {
+                    "code": MODEL_ACCOUNT_SESSION_ENDED,
+                    "message": MODEL_ACCOUNT_SESSION_ENDED_MESSAGE,
+                }
+            },
+            status_code=HTTPStatus.BAD_REQUEST,
+        )
+
     def release(self, session_id: str) -> int:
         """Drop every registration owned by one session (called when it closes).
 
@@ -1140,6 +1191,7 @@ class CompletionBridge:
         """
 
         owner = str(session_id or "")
+        self._signed_out_turns.pop(owner, None)
         if not owner:
             return 0
         stale = {key for key, up in self._upstreams.items() if up.session_id == owner} | {
@@ -1254,6 +1306,7 @@ class CompletionBridge:
         for key in self._upstreams.keys() | self._references.keys():
             self._invalidate(key)
         self._owner_epochs.clear()
+        self._signed_out_turns.clear()
         self._connection_epochs.clear()
         self._session_epochs.clear()
         await asyncio.gather(*(call.close() for call in calls), return_exceptions=True)
@@ -1406,6 +1459,9 @@ class CompletionBridge:
         self._calls.add(call)
         reason = StreamEnd.EOF.value
         try:
+            if (blocked := self._account_session_ended(call)) is not None:
+                reason = StreamEnd.HTTP_ERROR.value
+                return blocked
             if call.before_output is not None:
                 await call.before_output(upstream.session_id, diagnostic.turn_id, b"")
             result = await self._forward(bridge_id, upstream, payload, call, request_headers)
@@ -1787,6 +1843,8 @@ class CompletionBridge:
 
         try:
             while True:
+                if (blocked := self._account_session_ended(call)) is not None:
+                    return blocked
                 client.cookies.clear()
                 request = client.build_request(
                     "POST",

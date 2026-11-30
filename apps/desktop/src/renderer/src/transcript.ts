@@ -24,7 +24,11 @@ import {
 import { pendingAssistantContextRefs, type AssistantContextRef } from './contracts/assistant.ts'
 import type { DisplayCardSupersessionPosition } from './contracts/features'
 import { feedback } from './contracts/feedback.ts'
-import { describeTurnFailure, sameTurnFailureMessage } from './failures.ts'
+import {
+  ACCOUNT_SESSION_ENDED_CODE,
+  describeTurnFailure,
+  sameTurnFailureMessage,
+} from './failures.ts'
 import {
   browserApprovalResolution,
   browserHistoryApprovalResolution,
@@ -1608,6 +1612,20 @@ export function projectTurnInterruption(
   event: Extract<ProductEvent, { type: 'turn_interrupted' }>
 ): ConvItem[] {
   const settled = settleInterruptedActivities(items, event.turn_id, eventTimestampMs(event))
+  if (event.data.reason === ACCOUNT_SESSION_ENDED_CODE) {
+    if (
+      settled.some(
+        (item) =>
+          item.kind === 'error' && item.turnId === event.turn_id && item.eventSeq === event.seq
+      )
+    )
+      return settled
+    return insertTurnRuntimeItem(settled, {
+      ...describeTurnFailure({ code: ACCOUNT_SESSION_ENDED_CODE }),
+      turnId: event.turn_id,
+      eventSeq: event.seq,
+    })
+  }
   const existing = settled.find(
     (item) => item.kind === 'status' && item.turnId === event.turn_id && item.eventSeq === event.seq
   )

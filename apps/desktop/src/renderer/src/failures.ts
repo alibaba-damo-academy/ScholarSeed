@@ -13,6 +13,7 @@ const REQUEST_FAILURE = /status=400\b|badrequest|bad request|invalid.?request/i
 const PROVIDER_FRAME_EVENT = 'event:error'
 const PROVIDER_FRAME_DATA = 'data:'
 const ACCOUNT_AUTH_FAILURE_CODE = 'model_bridge_credential_required'
+export const ACCOUNT_SESSION_ENDED_CODE = 'model_account_session_ended'
 const GATEWAY_CREDENTIAL_REQUIRED_CODE = 'gateway_credential_required'
 export const SUBSCRIPTION_UNSUPPORTED_CAPABILITY_CODE =
   'subscription_sharing_unsupported_capability'
@@ -46,6 +47,7 @@ const FAILURE_KIND_BY_CODE: Readonly<Partial<Record<string, ProviderFailureKind>
   authentication_error: 'auth',
   invalid_api_key: 'auth',
   model_bridge_credential_required: 'auth',
+  [ACCOUNT_SESSION_ENDED_CODE]: 'auth',
   permission_denied: 'auth',
   runtime_not_authenticated: 'auth',
   unauthorized: 'auth',
@@ -162,6 +164,12 @@ export function describeTurnFailure(data: {
     ? FAILURE_KIND_BY_CODE[code.toLowerCase()]
     : undefined
   const kind = classified || fallbackKind(frame ? frame.message : rawMessage) || 'unknown'
+  const authentication =
+    code.toLowerCase() === ACCOUNT_SESSION_ENDED_CODE
+      ? 'signed_out'
+      : code.toLowerCase() === ACCOUNT_AUTH_FAILURE_CODE
+        ? 'account'
+        : 'model'
   const fallback = frame ? 'frame' : data.message ? 'raw' : 'runtime'
   const retry =
     kind === 'auth' || (data.retryable === true && RECOVERABLE_FAILURE_KINDS.has(kind))
@@ -182,14 +190,7 @@ export function describeTurnFailure(data: {
     failure: {
       kind,
       fallback,
-      ...(kind === 'auth'
-        ? {
-            authentication:
-              code.toLowerCase() === ACCOUNT_AUTH_FAILURE_CODE
-                ? ('account' as const)
-                : ('model' as const),
-          }
-        : {}),
+      ...(kind === 'auth' ? { authentication } : {}),
       ...(automaticRetryAttempts ? { automaticRetryAttempts } : {}),
     },
     ...retry,
@@ -236,6 +237,7 @@ export function authenticationRecoveryAction(
 ): 'login' | 'configure' | 'continue_turn' {
   if (
     model?.disabled_reason_code === GATEWAY_CREDENTIAL_REQUIRED_CODE ||
+    (!authenticated && failure.failure?.authentication === 'signed_out') ||
     (!model && !authenticated && failure.failure?.authentication === 'account')
   )
     return 'login'
@@ -248,6 +250,13 @@ export function formatTurnFailure(
   t: TFunction<'conversation'>
 ): { title: string; message: string; action: string } {
   if (!item.failure) return item
+  if (item.failure.authentication === 'signed_out') {
+    return {
+      title: t('failure.signedOut.title'),
+      message: t('failure.signedOut.message'),
+      action: t('failure.signedOut.action'),
+    }
+  }
   const labels = FAILURE_TEXT[item.failure.kind]
   const exhaustedKey = 'exhaustedKey' in labels ? labels.exhaustedKey : undefined
   const automaticRetryAttempts = exhaustedKey ? item.failure.automaticRetryAttempts : undefined

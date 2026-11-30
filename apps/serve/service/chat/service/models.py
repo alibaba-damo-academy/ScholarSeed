@@ -1297,6 +1297,9 @@ class ModelService:
 
         return self._completions.rebind_owner(session_id, user_id)
 
+    def account_turn_active(self, session_id: str) -> bool:
+        return self._completions.account_turn_active(session_id)
+
     async def suspend_session(self, session_id: str) -> None:
         await self._completions.suspend(session_id)
 

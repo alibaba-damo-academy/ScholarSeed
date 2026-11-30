@@ -3530,6 +3530,11 @@ declare module 'i18next' {
                 "login": "去登录",
                 "configure": "检查模型凭证"
             },
+            "signedOut": {
+                "title": "退出登录，任务已中断",
+                "message": "会话内容和任务进度已保留。",
+                "action": "请使用原账号登录，然后点击「继续任务」。"
+            },
             "unavailable": {
                 "message": "模型服务暂时不可用。",
                 "exhausted": "模型服务暂时不可用，已自动重试 {{count}} 次",
@@ -3584,6 +3589,7 @@ declare module 'i18next' {
             "failed": "请求失败",
             "authentication": "请先登录",
             "resourceReviewRequired": "本轮产生了待审阅的文件改动。请先处理待审阅改动，再重新生成。",
+            "originalAccountRequired": "请切回原账号，再继续这项任务。",
             "httpFailure": "请求失败（{{status}}），请稍后重试。",
             "diagnostic": "{{message}}\n{{detail}}"
         },

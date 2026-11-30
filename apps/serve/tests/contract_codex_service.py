@@ -107,6 +107,7 @@ from service.chat.active import (
 from service.chat.api.artifacts import register_artifact_routes
 from service.chat.api.settings import mount_setting_routes
 from service.chat.constants import (
+    ACCOUNT_CONTINUATION_OWNER_FIELD,
     PRODUCT_EVENT_ANSWER_SOURCES,
     PRODUCT_EVENT_FILE_CHANGED,
     PRODUCT_EVENT_MESSAGE_DELTA,
@@ -5357,6 +5358,7 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         payload: Mapping[str, Any],
         turn_id: str = "turn-1",
         item_id: str = "item-1",
+        correlation_id: str = "",
     ) -> None:
         data = dict(payload)
         if isinstance(kind, CallbackKind):
@@ -5396,6 +5398,7 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
                 kind=kind,
                 native_turn_id=turn_id,
                 native_item_id=item_id,
+                correlation_id=correlation_id,
                 sequence=sequence,
                 payload=data,
             )
@@ -8718,6 +8721,301 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(interruptions[0]["data"]["reason"], "user_requested")
         self.assertEqual(self.catalog.get(PRODUCT_SESSION_ID).status, SessionStatus.INTERRUPTED)
         self.assertEqual(self.live._user_interrupt_turn_id, "")
+
+    async def test_sign_out_during_native_start_interrupts_the_bound_turn(self) -> None:
+        product_turn, native_turn = "starting-product-turn", "starting-native-turn"
+        self.live.active_product_turn_id = product_turn
+        self.live.last_submission_id = product_turn
+        await self.live.interrupt(
+            signed_out_product_turn_id=product_turn, cleanup_background_processes=True
+        )
+        self.assertEqual(self.runtime_session.interrupt_requests, [])
+
+        requested = asyncio.Event()
+        interrupt = self.runtime_session.interrupt
+
+        async def observe_interrupt(request):
+            requested.set()
+            return await interrupt(request)
+
+        with patch.object(self.runtime_session, "interrupt", side_effect=observe_interrupt):
+            await self.emit(
+                RuntimeEventKind.TURN_STARTED,
+                sequence=1,
+                payload={},
+                turn_id=native_turn,
+                correlation_id=product_turn,
+            )
+            await asyncio.wait_for(requested.wait(), 2)
+        [request] = self.runtime_session.interrupt_requests
+        self.assertEqual(request.expected_turn_id, native_turn)
+        self.assertTrue(request.cleanup_background_processes)
+
+        await self.emit(
+            RuntimeEventKind.TURN_INTERRUPTED,
+            sequence=2,
+            payload={},
+            turn_id=native_turn,
+            correlation_id=product_turn,
+        )
+        pending = self.catalog.pending_turn_settlement(PRODUCT_SESSION_ID)
+        self.assertIsNotNone(pending)
+        self.assertTrue(
+            await self.live.settle_product_turn(pending.event, execution_tree_idle=True)
+        )
+        terminal = self.events.latest_kind(PRODUCT_SESSION_ID, PRODUCT_EVENT_TURN_INTERRUPTED)
+        self.assertEqual(terminal.payload["reason"], "model_account_session_ended")
+        turns = TurnService({}, self.logger, activities=Activities(), events=self.events)
+        self.assertTrue(
+            turns.continuation_account_matches(PRODUCT_SESSION_ID, native_turn, OWNER.user_id)
+        )
+
+    async def test_startup_interruption_replays_before_native_thread_exists(self) -> None:
+        session_id = "unbound-startup"
+        runtime, _provider = self.runtime_service()
+        live = await runtime.open(
+            session_id=session_id,
+            user_id=OWNER.user_id,
+            cwd=self.workdir,
+            project_path=None,
+            output_root=self.output_root,
+            resume_vendor_thread_id="",
+            model_id="gpt-5-codex",
+            permission_mode="ask",
+            executable="codex",
+        )
+        self.addAsyncCleanup(live.aclose)
+        self.catalog.allocate(
+            session_id,
+            OWNER,
+            runtime_id=RUNTIME_ID,
+            runtime_workdir=str(self.workdir),
+            project_path=None,
+            output_root=str(self.output_root),
+        )
+        await live.activate()
+        await live.ledger.record_startup_interruption(
+            "unbound-input", reason="model_account_session_ended", owner="private-owner"
+        )
+
+        self.assertIsNone(self.catalog.runtime_binding(session_id))
+        activity = EventService({}, ProductEventStore(self.database), self.logger)
+        [interrupted] = activity.activity_snapshot(session_id)
+        self.assertEqual(interrupted["type"], PRODUCT_EVENT_TURN_INTERRUPTED)
+        self.assertEqual(interrupted["turn_id"], "unbound-input")
+        self.assertEqual(interrupted["data"], {"reason": "model_account_session_ended"})
+        self.assertEqual(self.catalog.get(session_id).status, SessionStatus.INTERRUPTED)
+
+    async def test_signed_out_resource_wait_resumes_the_original_input_once(self) -> None:
+        startup_id, continuation_id = "starting-request", "startup-continuation"
+        startup_entered = asyncio.Event()
+        submitted = []
+
+        async def prepare(_live, *, request_id, deadline, on_wait):
+            if request_id == startup_id:
+                startup_entered.set()
+                await asyncio.Event().wait()
+
+        turns = TurnService(
+            {PRODUCT_SESSION_ID: self.live},
+            self.logger,
+            activities=Activities(),
+            events=self.events,
+            catalog=self.catalog,
+            prepare=prepare,
+        )
+        self.addAsyncCleanup(turns.aclose)
+
+        async def post(message_id, text, **body):
+            return await turns.post(
+                PRODUCT_SESSION_ID,
+                {
+                    "client_user_message_id": message_id,
+                    "input": [{"type": "text", "text": text}],
+                    **body,
+                },
+                side=False,
+            )
+
+        submit = self.runtime_session.submit
+
+        async def observe(request):
+            submitted.append((request.command_id, tuple(item["text"] for item in request.items)))
+            return await submit(request)
+
+        with patch.object(self.runtime_session, "submit", side_effect=observe):
+            payload, status = await post(startup_id, "Original startup input")
+            self.assertEqual(status, 202, payload)
+            await asyncio.wait_for(startup_entered.wait(), 2)
+            pending = self.live.resource_task
+            await turns.interrupt_starting_account_turns("another-account")
+            self.assertFalse(pending.done())
+            await turns.interrupt_starting_account_turns(OWNER.user_id)
+            await asyncio.wait_for(pending, 2)
+            self.assertEqual(submitted, [])
+
+            terminal = self.events.latest_kind(PRODUCT_SESSION_ID, PRODUCT_EVENT_TURN_INTERRUPTED)
+            self.assertEqual(LiveSession.event_envelope(terminal)["turn_id"], startup_id)
+            self.assertEqual(terminal.payload["reason"], "model_account_session_ended")
+            self.assertFalse(
+                turns.continuation_account_matches(
+                    PRODUCT_SESSION_ID, startup_id, "another-account"
+                )
+            )
+
+            payload, status = await post(
+                continuation_id,
+                "Synthetic continue request",
+                continue_turn_id=startup_id,
+                wait=True,
+            )
+            self.assertEqual(status, 202, payload)
+            self.assertTrue(payload["ok"], payload)
+            payload, status = await post(
+                continuation_id, "Synthetic continue request", continue_turn_id=startup_id
+            )
+            self.assertEqual(status, 202, payload)
+            self.assertEqual(submitted, [(continuation_id, ("Original startup input",))])
+
+    async def test_sign_out_continuation_runs_before_preserved_queued_messages(self) -> None:
+        product_turn, native_turn = "active-product-turn", "active-native-turn"
+        continuation_id = "signed-out-continuation"
+        follow_ups = ("first-followup", "second-followup")
+        turns = TurnService(
+            {PRODUCT_SESSION_ID: self.live},
+            self.logger,
+            activities=Activities(),
+            events=self.events,
+        )
+        self.addAsyncCleanup(turns.aclose)
+
+        async def post(message_id, **body):
+            return await turns.post(
+                PRODUCT_SESSION_ID,
+                {
+                    "client_user_message_id": message_id,
+                    "input": [{"type": "text", "text": message_id}],
+                    **body,
+                },
+                side=False,
+            )
+
+        self.live.active_product_turn_id = product_turn
+        self.live.last_submission_id = product_turn
+        await self.emit(
+            RuntimeEventKind.TURN_STARTED,
+            sequence=1,
+            payload={},
+            turn_id=native_turn,
+            correlation_id=product_turn,
+        )
+        for message_id in follow_ups:
+            payload, status = await post(message_id)
+            self.assertEqual(status, 202, payload)
+
+        await self.live.interrupt(signed_out_product_turn_id=product_turn)
+        await self.emit(
+            RuntimeEventKind.TURN_INTERRUPTED,
+            sequence=2,
+            payload={},
+            turn_id=native_turn,
+            correlation_id=product_turn,
+        )
+        pending = self.catalog.pending_turn_settlement(PRODUCT_SESSION_ID)
+        self.assertTrue(
+            await self.live.settle_product_turn(pending.event, execution_tree_idle=True)
+        )
+        await self.live.finish_turn_settlement(native_turn, RuntimeTurnOutcome.INTERRUPTED)
+        self.assertTrue(await self.live.release_product_turn(product_turn))
+
+        def queued_ids():
+            return tuple(
+                row.queued_message_id
+                for row in self.catalog.queued_messages(PRODUCT_SESSION_ID)
+                if row.state is QueuedMessageState.QUEUED
+            )
+
+        submitted = []
+        continuing = asyncio.Event()
+        release_continuation = asyncio.Event()
+        submit = self.runtime_session.submit
+
+        async def observe_submit(request):
+            submitted.append(request.command_id)
+            if request.command_id == continuation_id:
+                continuing.set()
+                await release_continuation.wait()
+            return await submit(request)
+
+        with (
+            patch.object(self.runtime_session, "submit", side_effect=observe_submit),
+            patch(
+                "service.chat.persistence.catalog.MAX_QUEUED_MESSAGES_PER_SESSION",
+                len(follow_ups),
+            ),
+        ):
+            try:
+                await turns._drain_next(self.live)
+                self.assertEqual(queued_ids(), follow_ups)
+                self.assertIsNone(self.live.resource_task)
+                payload, status = await post(continuation_id, continue_turn_id=native_turn)
+                self.assertEqual(status, 202, payload)
+                self.assertEqual(payload["disposition"], "direct")
+                await asyncio.wait_for(continuing.wait(), 2)
+                self.assertEqual(submitted, [continuation_id])
+                self.assertEqual(queued_ids(), follow_ups)
+                duplicate, duplicate_status = await post(
+                    "duplicate-continuation", continue_turn_id=native_turn
+                )
+                self.assertEqual(duplicate_status, 409, duplicate)
+                release_continuation.set()
+                async with asyncio.timeout(4):
+                    while any(
+                        self.catalog.queued_message(PRODUCT_SESSION_ID, item).state
+                        is not QueuedMessageState.COMPLETED
+                        for item in (continuation_id, *follow_ups)
+                    ):
+                        await asyncio.sleep(0.01)
+                self.assertEqual(submitted, [continuation_id, *follow_ups])
+            finally:
+                release_continuation.set()
+
+    async def test_signed_out_turn_can_only_be_continued_by_its_account(self) -> None:
+        product_turn = "product-signed-out-turn"
+        native_turn = "native-signed-out-turn"
+        self.live.active_product_turn_id = product_turn
+        await self.live.ledger.activate_turn(native_turn)
+        await self.live.interrupt(signed_out_product_turn_id="stale-turn")
+        self.assertEqual(self.runtime_session.interrupt_requests, [])
+        await self.live.interrupt(signed_out_product_turn_id=product_turn)
+        self.assertEqual(self.runtime_session.interrupt_requests[-1].expected_turn_id, native_turn)
+        await self.emit(
+            RuntimeEventKind.TURN_INTERRUPTED, sequence=1, payload={}, turn_id=native_turn
+        )
+        pending = self.catalog.pending_turn_settlement(PRODUCT_SESSION_ID)
+        self.assertIsNotNone(pending)
+        self.assertTrue(
+            await self.live.settle_product_turn(pending.event, execution_tree_idle=True)
+        )
+
+        reopened = ProductEventStore(self.database)
+        interrupted = reopened.latest_kind(PRODUCT_SESSION_ID, PRODUCT_EVENT_TURN_INTERRUPTED)
+        self.assertIsNotNone(interrupted)
+        self.assertEqual(interrupted.vendor_turn_id, native_turn)
+        self.assertEqual(interrupted.payload["reason"], "model_account_session_ended")
+        self.assertNotEqual(
+            interrupted.payload[ACCOUNT_CONTINUATION_OWNER_FIELD], self.live.user_id
+        )
+        self.assertNotIn(
+            ACCOUNT_CONTINUATION_OWNER_FIELD, LiveSession.event_envelope(interrupted)["data"]
+        )
+        turns = TurnService({}, self.logger, activities=Activities(), events=reopened)
+        self.assertTrue(
+            turns.continuation_account_matches(PRODUCT_SESSION_ID, native_turn, self.live.user_id)
+        )
+        self.assertFalse(
+            turns.continuation_account_matches(PRODUCT_SESSION_ID, native_turn, "other-account")
+        )
 
     async def test_turn_activity_snapshot_restores_duration_and_terminal_truth(self) -> None:
         client_turn_id = "client-turn-duration"
