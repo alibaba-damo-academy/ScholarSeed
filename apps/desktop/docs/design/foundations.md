@@ -87,6 +87,22 @@ no separate dark-theme reference was supplied.
 
 ## Ownership / Dependency
 
+### Markdown visual editing
+
+**Required (user screenshots, 2026-11-30):** Crepe's editing controls follow the
+application's semantic colors in light, dark, and system themes. Map its public
+theme variables at the Markdown integration boundary. SVG operation icons use
+the icon foreground independently of quiet borders; code text, syntax, gutters,
+caret, selection, active lines, menus, and search controls consume the existing
+text, code, surface, and state tokens. Do not retain a fixed third-party code theme.
+
+The code-language picker flips when needed and constrains its scrollable list to
+the available editor/viewport bounds, including after scroll and resize. Its
+search field remains visible. Pointer and keyboard language selection retain
+the vendor's document transaction, while Escape closes the picker and returns
+focus to its trigger. Deterministic render checks and real Desktop light/dark
+editing, language selection, and edge-placement screenshots are separate evidence.
+
 ### File format icons
 
 **Required (user reference, 2026-11-30):** The thirteen file-format assets retain

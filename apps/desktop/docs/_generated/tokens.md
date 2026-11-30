@@ -1030,6 +1030,8 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--loading-skeleton-sm` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--markdown-katex-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--markdown-language-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--markdown-language-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--markdown-slash-menu-group-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--markdown-slash-menu-heading-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--markdown-slash-menu-item-height` | `src/renderer/src/design/layout.css` · `:root` | single |
