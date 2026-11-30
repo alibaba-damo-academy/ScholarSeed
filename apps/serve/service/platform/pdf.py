@@ -61,6 +61,7 @@ PDF_WORKER_ENV_KEYS = ("PATH", "SYSTEMROOT", "LANG", "LC_ALL", "PYTHONPATH")
 class PdfNativeOperation(StrEnum):
     INFO = "info"
     TEXT = "text"
+    LINES = "lines"
     IMAGES = "images"
     RENDER = "render"
     PREVIEW = "preview"
@@ -477,6 +478,60 @@ def pdf_document_text(payload: bytes, page_numbers: Sequence[int] | None = None)
     if not isinstance(result, list) or not all(isinstance(page, str) for page in result):
         raise PdfDocumentError("pdf_worker_invalid_output")
     return tuple(result)
+
+
+@dataclass(frozen=True)
+class PdfLineLocation:
+    number: int
+    text: str
+    quads: tuple[tuple[float, ...], ...]
+
+
+@dataclass(frozen=True)
+class PdfPageLines:
+    page: int
+    text: str
+    lines: tuple[PdfLineLocation, ...]
+
+
+def pdf_document_lines(payload: bytes, page_numbers: Sequence[int]) -> tuple[PdfPageLines, ...]:
+    """Extract revision-local line numbers and normalized viewer coordinates."""
+    result = _native_pdf(payload, PdfNativeOperation.LINES, page_numbers=list(page_numbers))
+    try:
+        pages = tuple(
+            PdfPageLines(
+                page=int(page["page"]),
+                text=page["text"],
+                lines=tuple(
+                    PdfLineLocation(
+                        number=int(line["number"]),
+                        text=line["text"],
+                        quads=tuple(
+                            tuple(float(value) for value in quad) for quad in line["quads"]
+                        ),
+                    )
+                    for line in page["lines"]
+                ),
+            )
+            for page in result
+        )
+        if any(
+            line.number < 1
+            or not isinstance(line.text, str)
+            or any(
+                len(quad) != 4
+                or not all(math.isfinite(v) and 0 <= v <= 1 for v in quad)
+                or quad[0] >= quad[2]
+                or quad[1] >= quad[3]
+                for quad in line.quads
+            )
+            for page in pages
+            for line in page.lines
+        ):
+            raise ValueError("invalid_line_geometry")
+        return pages
+    except (KeyError, TypeError, ValueError, OverflowError) as error:
+        raise PdfDocumentError("pdf_worker_invalid_output") from error
 
 
 def pdf_image_bounds(
