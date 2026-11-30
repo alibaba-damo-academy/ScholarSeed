@@ -18,7 +18,7 @@ LOW_SCORE_INCLUSION = 25
 HIGH_SCORE_EXCLUSION = 75
 
 
-def queue_snapshot(value, now=None):
+def queue_snapshot(value, now=None, *, evidence_blocked_ids=None):
     """Pure scheduling view; returned work reserves papers, not execution slots."""
     now = time.time() if now is None else float(now)
     segment = value.get("budget", {}).get("segment_id")
@@ -73,6 +73,8 @@ def queue_snapshot(value, now=None):
     if correction_overdue:
         alerts.append({"reason": "validation_correction_overdue", "batch_ids": sorted(correction_overdue),
                        "oldest_correction_age_seconds": max(correction_ages)})
+    if evidence_blocked_ids is None:
+        evidence_blocked_ids = state.jev_evidence_blocks(value)
     return {"running_count": len(running), "running_ids": sorted(running),
             "awaiting_review_count": len(awaiting), "awaiting_review_ids": sorted(awaiting),
             "reserved_ids": sorted(reserved), "pending_review_ids": sorted(review_ids),
@@ -80,7 +82,7 @@ def queue_snapshot(value, now=None):
             "correction_count": len(correction_ids), "correction_ids": sorted(correction_ids),
             "correction_batch_ids": sorted(correction_batches),
             "oldest_correction_age_seconds": max(correction_ages, default=0),
-            "jev_evidence_blocked_count": len(state.jev_evidence_blocks(value)),
+            "jev_evidence_blocked_count": len(evidence_blocked_ids),
             "open_batch_count": len(open_batches), "open_batch_ids": sorted(open_batches),
             "capacity": dict(CAPACITY)}
 
@@ -893,7 +895,8 @@ def review_batch(session_dir, batch_id, decisions, *, review_id):
         if old:
             if old["digest"] != digest:
                 raise ValueError("review_id reused with different decisions")
-            return {**copy.deepcopy(old["result"]), "duplicate": True, "applied": 0}
+            return state.NoStateChange({**copy.deepcopy(old["result"]), "duplicate": True,
+                                        "applied": 0, "applied_ids": []})
         now, applied, outcomes, seen = time.time(), [], [], set()
         for decision in decisions:
             pid = decision.get("paper_id") if isinstance(decision, dict) else None

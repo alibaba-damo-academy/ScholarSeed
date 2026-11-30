@@ -12,6 +12,7 @@ import xml.etree.ElementTree as ET
 import paperhub
 import transport
 from identifiers import arxiv_identifier
+from settings import ARXIV_ENDPOINT, OPENALEX_QUOTA_ENDPOINT, OPENALEX_WORKS_ENDPOINT
 
 SOURCE_MODES = {"paperhub": {"keyword", "title", "papers", "references"},
                 "openalex": {"keyword", "title", "papers", "citations", "references"},
@@ -136,7 +137,7 @@ def request_spec(query):
             filters.append("to_publication_date:%s-12-31" % query["year_end"])
         if filters:
             params["filter"] = ",".join(filters)
-        return {"source": source, "method": "GET", "url": "https://api.openalex.org/works?" + urllib.parse.urlencode(params)}
+        return {"source": source, "method": "GET", "url": OPENALEX_WORKS_ENDPOINT + "?" + urllib.parse.urlencode(params)}
     params = {"start": int(query.get("cursor", "0")), "max_results": query["limit"]}
     if mode == "papers":
         params["id_list"] = ",".join(arxiv_identifier(value, include_version=True) for value in query["ids"])
@@ -149,7 +150,7 @@ def request_spec(query):
             text = "(" + text + ") AND submittedDate:[%s01010000 TO %s12312359]" % (query.get("year_start", 1000), query.get("year_end", 9999))
         params["search_query"] = text
         params.update(sortBy="relevance", sortOrder="descending")
-    return {"source": source, "method": "GET", "url": "https://export.arxiv.org/api/query?" + urllib.parse.urlencode(params),
+    return {"source": source, "method": "GET", "url": ARXIV_ENDPOINT + "?" + urllib.parse.urlencode(params),
             "accept": "application/atom+xml"}
 
 
@@ -457,7 +458,7 @@ def replay_openalex_identity(snapshot, session_dir):
 def _openalex_free_quota(query, raw_dir, batch_id, deadline, attempts):
     if not transport.credential("openalex"):
         return None, None
-    quota_spec = {"source": "openalex", "method": "GET", "url": "https://api.openalex.org/rate-limit"}
+    quota_spec = {"source": "openalex", "method": "GET", "url": OPENALEX_QUOTA_ENDPOINT}
     quota_id = "quota-" + hashlib.sha256((batch_id + ":" + uuid.uuid4().hex).encode()).hexdigest()[:32]
     journal, path = transport.capture({"source": "openalex", "mode": "quota"}, quota_spec,
                                       raw_dir, quota_id, request_key(quota_spec), deadline, max_attempts=1)

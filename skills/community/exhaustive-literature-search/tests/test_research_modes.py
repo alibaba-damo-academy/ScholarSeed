@@ -1,5 +1,7 @@
 """Offline tests of research presets, untimed work and explicit delivery."""
 from contextlib import redirect_stderr, redirect_stdout
+import hashlib
+import inspect
 import io
 import json
 import math
@@ -16,6 +18,7 @@ from urllib.error import HTTPError
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import delivery
 import doctor
+import handoff
 import jev_pipeline
 import jev_scoring
 import paperhub
@@ -84,6 +87,27 @@ class ResearchModeTests(unittest.TestCase):
         self.assertEqual(original["pipeline"]["initial_context_id"], current["pipeline"]["initial_context_id"])
         self.assertEqual(original["revision"], current["revision"])
 
+    def test_scope_replay_does_not_change_state_or_checkpoint(self):
+        session = self.session("quick")
+        stored = state.read_state(session)
+        path = Path(state.state_path(session))
+        before = path.read_bytes()
+        with patch.object(state, "_checkpoint") as checkpoint:
+            result = state.change_scope(session, stored["scope"], query=stored["query"])
+        checkpoint.assert_not_called()
+        self.assertEqual(result, {"changed": False, "scope_version": stored["scope_version"]})
+        self.assertEqual(path.read_bytes(), before)
+
+    def test_summary_uses_the_budget_from_its_candidate_snapshot(self):
+        session = self.session("quick")
+        stored = state.read_state(session)
+        newer = {**stored, "budget": {**stored["budget"], "segment_id": 2}, "stop_reason": "user_stop"}
+        with patch.object(state, "_read_state_file", side_effect=[stored, newer]) as read:
+            summary = state.summary(session)
+        read.assert_called_once()
+        self.assertEqual(summary["budget"]["segment_id"], stored["budget"]["segment_id"])
+        self.assertEqual(summary["stop_reason"], stored["stop_reason"])
+
     def test_supplied_only_scope_keeps_discovery_paused(self):
         scope = {"conditions": [{"id": "c1", "text": "fixture"}], "logic": "c1",
                  "source_restrictions": ["user_supplied"]}
@@ -137,6 +161,95 @@ class ResearchModeTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, 2)
         self.assertIn("--gpt-fallback requires enable", error.getvalue())
 
+    def test_pipeline_cli_preserves_each_default_and_explicit_limit(self):
+        cases = (("dispatch", scheduler.BATCH_SIZE), ("score", scheduler.BATCH_SIZE),
+                 ("gpt-fallback", scheduler.BATCH_SIZE), ("inbox", 10))
+        for action, default in cases:
+            handler = action.replace("-", "_")
+            signature = inspect.signature(getattr(pipeline, handler))
+            for options, limit in (([], default), (["--limit", "2"], 2)):
+                with (self.subTest(action=action, limit=limit),
+                      patch.object(pipeline, handler, return_value={}) as operation,
+                      patch.object(sys, "argv", ["pipeline", action, "--session", "fixture", *options]),
+                      redirect_stdout(io.StringIO())):
+                    pipeline.main()
+                    bound = signature.bind(*operation.call_args.args, **operation.call_args.kwargs)
+                    bound.apply_defaults()
+                    self.assertEqual(bound.arguments["limit"], limit)
+
+    def test_compact_status_preserves_continuation_counts_and_leaves_full_view_intact(self):
+        session = self.session("quick")
+        full = pipeline.status(session, full=True)
+        entries = [{"from_plan_id": f"plan-{index}"} for index in range(pipeline.COMPACT_CONTINUATION_LIMIT + 2)]
+        full["schedule"].update(continuations=entries, continuation_gaps=entries[:-1])
+        compact = pipeline.compact_status(full, {})
+        self.assertEqual(compact["schedule"]["continuation_count"], len(entries))
+        self.assertEqual(compact["schedule"]["continuation_gap_count"], len(entries) - 1)
+        self.assertEqual(compact["schedule"]["continuations"], entries[:pipeline.COMPACT_CONTINUATION_LIMIT])
+        self.assertEqual(len(full["schedule"]["continuations"]), len(entries))
+
+    def test_scheduler_projects_evidence_blocks_once_for_both_scorers(self):
+        session = self.session("quick")
+        snapshot = state.read_state(session)
+        for scorer in (None, "gpt"):
+            with patch.object(state, "jev_evidence_blocks", wraps=state.jev_evidence_blocks) as blocked:
+                result = scheduler.decide(snapshot, scorer=scorer)
+            blocked.assert_called_once()
+            self.assertEqual(result["queue"]["jev_evidence_blocked_count"], 0)
+
+    def test_handoff_boundaries_keep_the_exact_deterministic_worker_view(self):
+        session = self.session("quick")
+        paper_id, = state.add_papers(session, [{"title": "Fixture paper", "abstract": "Observed evidence."}])["paper_ids"]
+        bundle = scoring.assign_batch(session, "fixture-handoff", [paper_id], managed=True)
+        preparation = {"model": "fixture-model", "effort": "low", "now": bundle["deadline_epoch"] - 1}
+        packet = handoff.prepare(bundle, **preparation)
+        self.assertEqual(packet, handoff.prepare(bundle, **preparation))
+        encoded = packet["prompt"].rsplit("\n", 1)[1].encode("utf-8")
+        self.assertEqual(packet["content_bytes"], len(encoded))
+        self.assertEqual(packet["input_sha256"], hashlib.sha256(encoded).hexdigest())
+        self.assertEqual(packet["permissions"]["read_paths"], [])
+
+        bundle_path = Path(session) / "bundle.json"
+        bundle_path.write_text(json.dumps(bundle), encoding="utf-8")
+        view_path = Path(session) / "view.json"
+        view_path.write_bytes(encoded)
+        file_options = {"mode": "file", "bundle_path": bundle_path}
+        with self.assertRaisesRegex(ValueError, "explicit permitted read path"):
+            handoff.prepare(bundle, **preparation, **file_options)
+        file_packet = handoff.prepare(bundle, **preparation, **file_options,
+                                      allow_file_read=True, view_path=view_path)
+        self.assertEqual(file_packet["permissions"]["read_paths"], [str(view_path.resolve())])
+        self.assertEqual(file_packet["input_sha256"], packet["input_sha256"])
+        view_path.write_text("{}", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "deterministic view"):
+            handoff.prepare(bundle, **preparation, **file_options, allow_file_read=True, view_path=view_path)
+        bundle_path.write_text("{}", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "immutable bundle"):
+            handoff.prepare(bundle, **preparation, **file_options, allow_file_read=True)
+        with self.assertRaisesRegex(ValueError, "deadline"):
+            handoff.prepare(bundle, **{**preparation, "now": bundle["deadline_epoch"]})
+        with self.assertRaisesRegex(ValueError, "distinct"):
+            handoff.prepare({**bundle, "papers": bundle["papers"] * 2}, **preparation)
+
+    def test_review_replay_does_not_reapply_historical_ids_or_write_a_revision(self):
+        session = self.session("quick")
+        paper_id, = state.add_papers(session, [{"title": "Fixture paper", "abstract": "Observed evidence."}])["paper_ids"]
+        batch_id, review_id = "fixture-review", "already-applied"
+        scoring.assign_batch(session, batch_id, [paper_id], managed=True)
+        decisions = [{"paper_id": paper_id, "decision": "approve"}]
+        digest = hashlib.sha256(state._canonical(decisions).encode()).hexdigest()
+        def historical_receipt(value):
+            value["scoring_batches"][batch_id]["review_receipts"][review_id] = {
+                "digest": digest, "result": {"applied": 1, "applied_ids": [paper_id], "duplicate": False}}
+        state.mutate(session, historical_receipt)
+        path = Path(state.state_path(session))
+        original = path.read_bytes()
+        with patch.object(state, "_checkpoint") as checkpoint:
+            result = scoring.review_batch(session, batch_id, decisions, review_id=review_id)
+        checkpoint.assert_not_called()
+        self.assertEqual(result, {"applied": 0, "applied_ids": [], "duplicate": True})
+        self.assertEqual(path.read_bytes(), original)
+
     def test_pool_lookup_preserves_first_occurrence_and_legacy_title_probes(self):
         papers = [{"paper_id": "p1", "title": "Paper one", "found_by": "title:Paper one"},
                   {"paper_id": "p2", "title": "Paper two"}]
@@ -164,12 +277,20 @@ class ResearchModeTests(unittest.TestCase):
 
     def test_pool_ranking_updates_similarity_once_per_new_pick(self):
         papers = [{"title": title} for title in ("alpha first", "alpha second", "beta third", "gamma fourth")]
-        with (patch.object(pool_inspect, "compute_similarity", wraps=pool_inspect.compute_similarity) as compare,
+        with (patch.object(pool_inspect, "prepare_concepts", wraps=pool_inspect.prepare_concepts) as prepare,
+              patch.object(pool_inspect, "compute_similarity", wraps=pool_inspect.compute_similarity) as compare,
               patch.object(pool_inspect, "similarity_words", wraps=pool_inspect.similarity_words) as tokenize):
             ranked = pool_inspect._rank(papers, ["alpha"], 3, .25)
         self.assertEqual([paper["title"] for paper in ranked], ["alpha first", "alpha second", "beta third"])
         self.assertEqual(compare.call_count, 5)
         self.assertEqual(tokenize.call_count, len(papers))
+        prepare.assert_called_once()
+
+    def test_pool_accepts_missing_provenance_in_optional_found_by(self):
+        rows = [{"title": "Paper from older export", "found_by": None}]
+        view = pool_inspect.build_view(rows, exact_title_probe_hits=True)
+        self.assertEqual(view["pool_size"], 1)
+        self.assertEqual(view["papers"], [])
 
     def test_pool_ranks_whole_ascii_concepts_and_keeps_multilingual_matches(self):
         papers = [{"title": "Maintain HTML"},
@@ -785,6 +906,21 @@ class ResearchModeTests(unittest.TestCase):
             self.assertTrue(delivery.watch(session, 1, "watch-test")["delivered"])
         finish.assert_called_once_with(session, reason="user_stop", segment_id=1)
         self.assertEqual(report.call_count, 2)
+
+    def test_watch_records_a_structurally_invalid_state_and_stops_after_bounded_retries(self):
+        session = self.session("quick")
+        path = Path(state.state_path(session))
+        path.write_text('{"schema_version": 0}', encoding="utf-8")
+        original = path.read_bytes()
+        with (patch.object(delivery, "WATCHER_RETRY_LIMIT", 2),
+              patch.object(delivery.time, "sleep") as wait):
+            result = delivery.watch(session, 1, "fixture")
+        wait.assert_called_once()
+        self.assertEqual(result["phase"], "watch_failed")
+        self.assertFalse(result["delivered"])
+        error = json.loads((Path(session) / "delivery/last-error.json").read_bytes())
+        self.assertEqual(error["error"]["type"], "ValueError")
+        self.assertEqual(path.read_bytes(), original)
 
     def test_watch_persistent_read_failure_is_bounded(self):
         session = self.session("extreme")

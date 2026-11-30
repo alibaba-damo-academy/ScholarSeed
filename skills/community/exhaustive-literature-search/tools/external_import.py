@@ -61,6 +61,8 @@ def import_envelope(session_dir, envelope, expected_segment_id=None, *, recoveri
         try:
             previous = json.loads(raw_path.read_text(encoding='utf-8'))
         except FileNotFoundError:
+            if recovering:
+                raise
             atomic_json(raw_path, saved)
         else:
             if not isinstance(previous, dict):
@@ -99,8 +101,11 @@ def recover(session_dir):
         try:
             if not state.owns_external_raw_path(str(directory), path):
                 raise ValueError('external raw envelope must stay in the current run')
+            envelope = json.loads(path.read_text(encoding='utf-8'))
+            if not isinstance(envelope, dict) or envelope.get('batch_id') != path.stem:
+                raise ValueError('archived response batch_id does not match its filename')
             results.append({'raw_path': str(path), **import_envelope(
-                session_dir, json.loads(path.read_text(encoding='utf-8')), expected_segment_id=segment_id,
+                session_dir, envelope, expected_segment_id=segment_id,
                 recovering=True)})
         except (ValueError, OSError, TypeError, RecursionError) as exc:
             results.append({'raw_path': str(path), 'error': redact(str(exc))})

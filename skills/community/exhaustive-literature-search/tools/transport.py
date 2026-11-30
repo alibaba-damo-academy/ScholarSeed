@@ -13,10 +13,12 @@ import urllib.parse
 import urllib.request
 
 from settings import (
+    ARXIV_ORIGIN,
     BAILIAN_CREDENTIAL,
     DECISION_CREDENTIAL,
     JEV_CREDENTIAL,
     OPENALEX_CREDENTIAL,
+    OPENALEX_ENDPOINT,
     PAPERHUB_CREDENTIAL,
     PAPERHUB_ENDPOINT,
 )
@@ -141,10 +143,11 @@ def validate_endpoint(source, url):
         raise ValueError("source endpoint must be an HTTPS URL")
     if parsed.username or parsed.password or parsed.fragment:
         raise ValueError("source endpoint cannot contain credentials or fragments")
-    if source == "openalex" and (parsed.scheme != "https" or parsed.netloc != "api.openalex.org"):
-        raise ValueError("OpenAlex endpoint must be https://api.openalex.org")
-    if source == "arxiv" and (parsed.scheme != "https" or parsed.netloc != "export.arxiv.org"):
-        raise ValueError("arXiv endpoint must be https://export.arxiv.org")
+    origin = f"{parsed.scheme}://{parsed.netloc}"
+    if source == "openalex" and origin != OPENALEX_ENDPOINT:
+        raise ValueError(f"OpenAlex endpoint must be {OPENALEX_ENDPOINT}")
+    if source == "arxiv" and origin != ARXIV_ORIGIN:
+        raise ValueError(f"arXiv endpoint must be {ARXIV_ORIGIN}")
     if source == "paperhub" and url != PAPERHUB_ENDPOINT:
         raise ValueError("PaperHub endpoint must be the ScholarSeed gateway")
     if source not in INTERVALS:

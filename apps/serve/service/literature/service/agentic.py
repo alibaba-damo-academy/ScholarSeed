@@ -35,6 +35,7 @@ AGENTIC_OPEN_ACCESS = frozenset(("open", "yes", "true"))
 AGENTIC_CLOSED_ACCESS = frozenset(("closed", "no", "false", "paywalled"))
 AGENTIC_SOURCE_DEFAULT = "paperhub"
 AGENTIC_METADATA_TOO_LARGE = "agentic_search_metadata_too_large"
+AGENTIC_REPORT_TOO_LARGE = "agentic_search_report_too_large"
 AGENTIC_RANKED_PREVIEW_PAPERS = 20
 EXHAUSTIVE_RETRIEVAL_SKILL = "exhaustive-literature-search"
 
@@ -140,7 +141,7 @@ def project_agentic_papers(metadata: object, *, complete: bool = False) -> list[
 
 
 def prepare_agentic_search(workdir: Path, metadata_path: str) -> PreparedAgenticSearch:
-    """Read one agentic-search result directory named by its product-discovered metadata."""
+    """Read a result; ranked previews defer the full ordered set to the metadata artifact."""
 
     metadata_path = scoped_relative(metadata_path)
     try:
@@ -152,9 +153,13 @@ def prepare_agentic_search(workdir: Path, metadata_path: str) -> PreparedAgentic
     summary = _search_summary(metadata)
     ranked = _has_ranked_scores(summary)
     candidate_report_path = scoped_relative(scoped_parent(metadata_path), AGENTIC_REPORT_FILE)
+    warnings = []
     try:
         report = read_scoped_file(workdir, candidate_report_path, SEARCH_FILE_BYTES)
         report_sha256 = sha256(report).hexdigest() if report.strip() else None
+    except ScopedFileTooLargeError:
+        warnings.append(AGENTIC_REPORT_TOO_LARGE)
+        report_sha256 = None
     except (OSError, ValueError):
         report_sha256 = None
     report_path = candidate_report_path if report_sha256 is not None else None
@@ -180,7 +185,7 @@ def prepare_agentic_search(workdir: Path, metadata_path: str) -> PreparedAgentic
         deduplicated=_count(summary.get("pool_size")),
         retained=len(papers),
         papers=papers[:AGENTIC_RANKED_PREVIEW_PAPERS] if ranked else papers,
-        warnings=[],
+        warnings=warnings,
         origin=AGENTIC_SEARCH_ORIGIN,
     )
     return PreparedAgenticSearch(

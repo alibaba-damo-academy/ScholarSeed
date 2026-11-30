@@ -30,6 +30,7 @@ from service.platform.storage import (
 
 BATCH_NOT_OPEN = "literature_file_batch_not_open"
 INVALID_NAME = "literature_attachment_name_invalid"
+SCOPED_FILE_TOO_LARGE = "literature_scoped_file_too_large"
 INVALID_RELATIVE_PATH = "literature_relative_path_invalid"
 ROOT_WORKSPACE = "."
 READING_FILE_MODE = 0o600
@@ -233,10 +234,10 @@ def read_scoped_file(root: str | Path, relative: str, limit: int) -> bytes:
             if not stat.S_ISREG(metadata.st_mode):
                 raise ValueError(INVALID_NAME)
             if metadata.st_size > limit:
-                raise ScopedFileTooLargeError(INVALID_NAME)
+                raise ScopedFileTooLargeError(SCOPED_FILE_TOO_LARGE)
             data = handle.read(limit + 1)
             if len(data) > limit:
-                raise ScopedFileTooLargeError(INVALID_NAME)
+                raise ScopedFileTooLargeError(SCOPED_FILE_TOO_LARGE)
             return data
     finally:
         if directory is not None:

@@ -11,7 +11,7 @@ import jev_scoring
 import paperhub
 import sources
 import transport
-from settings import DEFAULT_SCORING_BACKEND
+from settings import ARXIV_ENDPOINT, DEFAULT_SCORING_BACKEND, OPENALEX_ENDPOINT
 
 
 def readiness(backend=DEFAULT_SCORING_BACKEND):
@@ -27,10 +27,10 @@ def readiness(backend=DEFAULT_SCORING_BACKEND):
             "paperhub": {"endpoint": paperhub.endpoint(),
                          "api_key_present": bool(transport.credential("paperhub"))},
             "decision": scoring,
-            "openalex": {"endpoint": "https://api.openalex.org",
+            "openalex": {"endpoint": OPENALEX_ENDPOINT,
                          "api_key_present": bool(transport.credential("openalex")),
                          "cost_policy": "verify free quota before each credentialed request; prepaid spillover disabled"},
-            "arxiv": {"endpoint": "https://export.arxiv.org/api/query", "api_key_required": False},
+            "arxiv": {"endpoint": ARXIV_ENDPOINT, "api_key_required": False},
             "native_web": "provided by the host agent; not tested by this Python process"}
 
 

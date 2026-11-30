@@ -299,6 +299,40 @@ class LiteratureSearchContract(unittest.IsolatedAsyncioTestCase):
         await self.service.delete(task["id"], owner_id=OWNER_ID)
         self.assertFalse(workspace.exists())
 
+    def test_fast_search_keeps_heuristics_out_of_display_scores(self) -> None:
+        task_id, workspace = self.service._create_workspace()
+        metadata = workspace / "metadata.json"
+        payload = {
+            "search_summary": {"query": "fixture"},
+            "papers": [
+                {"title": "Core result", "tier": 1, "relevance_score": 8.6},
+                {"title": "Supporting result", "tier": 3, "relevance_score": "not scored"},
+            ],
+        }
+        metadata.write_text(json.dumps(payload), encoding="utf-8")
+        original = metadata.read_bytes()
+        state = self.service._initial_state(task_id, "fixture", OWNER_ID)
+        state["status"] = "completed"
+        self.service._resolve_result(workspace, state)
+        self.assertEqual(state["result_status"], "ready")
+        self.service._write_state(workspace, state)
+        persisted = (workspace / "search.json").read_bytes()
+        for public in (
+            self.service._public(state),
+            self.service.get(task_id, owner_id=OWNER_ID),
+            self.service.list(owner_id=OWNER_ID)[0],
+        ):
+            self.assertEqual(
+                public["result"]["papers"],
+                [
+                    {"title": "Core result", "tier": 1},
+                    {"title": "Supporting result", "tier": 3},
+                ],
+            )
+        self.assertEqual(state["result"], payload)
+        self.assertEqual((workspace / "search.json").read_bytes(), persisted)
+        self.assertEqual(metadata.read_bytes(), original)
+
     async def test_output_keeps_only_user_visible_deltas(self) -> None:
         service = LiteratureSearchService(
             TranscriptInvocations(), root=self.root, activities=Activities()

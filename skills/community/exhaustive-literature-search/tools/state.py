@@ -64,6 +64,13 @@ class StaleRevisionError(ValueError):
     pass
 
 
+@dataclass(frozen=True)
+class NoStateChange:
+    """Return a replay or no-op without publishing a new revision."""
+
+    result: object
+
+
 @dataclass
 class _BindingContext:
     directory: str
@@ -280,6 +287,8 @@ def mutate(session_dir, change, expected_segment_id=None):
         original = copy.deepcopy(value)
         result = change(value)
         _research_guard(original, value)
+        if isinstance(result, NoStateChange):
+            return result.result
         _persist(session_dir, value, before_replace=lambda: _research_guard(original, value))
     _checkpoint(session_dir)
     return result
@@ -419,7 +428,10 @@ def validate_stop_time(budget, reason, now):
 
 
 def budget_status(session_dir, now=None):
-    value = _read_state_file(session_dir)
+    return _budget_status(_read_state_file(session_dir), now)
+
+
+def _budget_status(value, now=None):
     if value is None:
         return {"error": "State not initialized"}
     budget = value["budget"]
@@ -654,7 +666,7 @@ def change_scope(session_dir, scope, query=None):
         new_query = value["query"] if query is None else query
         proposed = validate_scope(scope, new_query)
         if proposed == value["scope"] and new_query == value["query"]:
-            return {"changed": False, "scope_version": value["scope_version"]}
+            return NoStateChange({"changed": False, "scope_version": value["scope_version"]})
         value["scope_history"].append({"scope": value["scope"], "query": value["query"],
                                         "scope_version": value["scope_version"], "time": _now_text()})
         value["scope"], value["query"] = proposed, new_query
@@ -1408,7 +1420,7 @@ def commit_batch(session_dir, batch_id, papers, *, provenance=None, raw_path=Non
     def change(value):
         existing = replay(value)
         if existing is not None:
-            return existing
+            return NoStateChange(existing)
         captured = bool(raw_path and request_key and _origin_source(provenance) in predicates.PROVIDERS)
         added, ids, gaps = _merge_papers(value, papers, provenance, batch_id, parsed_source=captured)
         value["batches"][batch_id] = {
@@ -1520,7 +1532,7 @@ def summary(session_dir):
                 "unresolved_identity_ids": unresolved_identity_ids(value),
                 "source_binding_pending_ids": binding_pending,
                 "queries_searched": len(value["searched_queries"]), "rounds_completed": value["rounds_completed"],
-                "budget": budget_status(session_dir), "stop_reason": value.get("stop_reason")}
+                "budget": _budget_status(value), "stop_reason": value.get("stop_reason")}
 
 
 def _input(path):

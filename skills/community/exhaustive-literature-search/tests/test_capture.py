@@ -466,6 +466,16 @@ class CaptureTests(unittest.TestCase):
         batches = state.read_state(self.session)["batches"]
         self.assertEqual(batches["replacement"]["provenance"]["request"]["api_key"], transport.REDACTED)
 
+    def test_recovery_reports_renamed_archive_without_creating_a_new_journal(self):
+        path = self.session / "raw-external/renamed.json"
+        transport.atomic_json(path, self.envelope())
+        original = path.read_bytes()
+        operation, = external_import.recover(self.session)["operations"]
+        self.assertIn("does not match its filename", operation["error"])
+        self.assertEqual(path.read_bytes(), original)
+        self.assertFalse((path.parent / "external.json").exists())
+        self.assertEqual(state.read_state(self.session)["batches"], {})
+
     def test_concurrent_capture_waits_for_one_finished_journal(self):
         entered, release, second_started = Event(), Event(), Event()
 

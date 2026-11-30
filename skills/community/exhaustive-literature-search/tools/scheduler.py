@@ -145,7 +145,7 @@ class QueryAdmission:
         return decision
 
 
-def _jev_timing(snapshot):
+def _jev_timing(snapshot, batch_slots):
     """Estimate one four-request lane from completed, validated Jev attempts."""
     samples = []
     for batch in snapshot.get("scoring_batches", {}).values():
@@ -166,7 +166,7 @@ def _jev_timing(snapshot):
     cost = max(.01, costs[index]) if recent else .75
     tail = max(.01, tails[index]) if recent else 3.0
     return {"seconds_per_paper_per_lane": cost, "request_tail_seconds": tail,
-            "papers_per_second": 3.0 / cost, "confidence": "observed" if recent else "cold_start",
+            "papers_per_second": batch_slots / cost, "confidence": "observed" if recent else "cold_start",
             "completed_attempts": len(recent)}
 
 
@@ -238,11 +238,12 @@ def decide(snapshot, now=None, *, scorer=None, _hydration=None):
     remaining = max(0., deadline - now)
     reserve = max(0., _finite(budget.get("selection_reserve_seconds")))
     headroom_seconds = max(0., remaining - reserve)
-    queue = scoring.queue_snapshot(snapshot, now)
+    blocked_ids = state.jev_evidence_blocks(snapshot)
+    queue = scoring.queue_snapshot(snapshot, now, evidence_blocked_ids=blocked_ids)
     reserved, returned = set(queue["reserved_ids"]), set(queue["pending_review_ids"])
     unreviewed = {pid for pid, paper in snapshot.get("pool", {}).items() if paper.get("status") == "unreviewed"}
     metadata_pending = {pid for pid, paper in snapshot.get("pool", {}).items() if not state.has_scoring_evidence(paper)}
-    evidence_blocked = set(state.jev_evidence_blocks(snapshot)) if scorer != "gpt" else set()
+    evidence_blocked = set(blocked_ids) if scorer != "gpt" else set()
     unassigned = unreviewed - reserved - metadata_pending - evidence_blocked
     allowed, source_reason = _source_policy(snapshot)
     rate = _throughput(snapshot, now)
@@ -254,7 +255,7 @@ def decide(snapshot, now=None, *, scorer=None, _hydration=None):
     outstanding = (unreviewed - metadata_pending - evidence_blocked) | reserved
     jev = None
     if (snapshot.get("pipeline") or {}).get("jev_runtime") and scorer != "gpt":
-        jev = _jev_timing(snapshot)
+        jev = _jev_timing(snapshot, capacity["max_running"])
         rate_per_second = jev["papers_per_second"]
         reserve = min(reserve, max(BATCH_SIZE, len(outstanding)) / rate_per_second
                       + jev["request_tail_seconds"] + JEV_SUBMISSION_SECONDS)
