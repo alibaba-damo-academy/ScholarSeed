@@ -10,6 +10,7 @@ import pipeline
 import scheduler
 import scoring
 import search_round
+import sources
 import state
 
 
@@ -45,14 +46,21 @@ def enqueue(session, plan):
     return {"plan_id": plan_id, "segment_id": segment, "queued": True}
 
 
-def _queue(snapshot):
+def _queue(snapshot, *, rejected=None):
     segment = snapshot["budget"]["segment_id"]
     for key, entry in snapshot.get("source_plans", {}).items():
         if entry.get("segment_id") != segment or not entry.get("queued_for_jev"):
             continue
         plan = {"batch_id": key.split(":", 1)[1], "queries": entry["queries"]}
-        pending, _ = search_round._unstarted_queries(
-            snapshot, plan["batch_id"], search_round._normalize_queries(plan))
+        try:
+            normalized = search_round._normalize_queries(plan)
+        except sources.UnsupportedYearFilterError as error:
+            if rejected is not None and any(
+                    batch_id not in snapshot.get("batches", {}) for batch_id in entry["batch_ids"]):
+                rejected.append({"operation": "search", "plan_id": plan["batch_id"],
+                                 "error_type": type(error).__name__, "error": str(error)})
+            continue
+        pending, _ = search_round._unstarted_queries(snapshot, plan["batch_id"], normalized)
         if pending:
             yield plan, [query for _, query, _ in pending]
 
@@ -170,7 +178,7 @@ def _run(session, queries, client, segment, papers_per_request, *, probe=False):
 
     snapshot = pipeline._snapshot(session)
     latest = pipeline._status(snapshot)
-    pending = [query for _, queries in _queue(snapshot) for query in queries]
+    pending = [query for _, queries in _queue(snapshot, rejected=errors) for query in queries]
     curve = None
     if (snapshot.get("pipeline") or {}).get("yield_policy") and snapshot["budget"]["segment_id"] == segment:
         import yield_stop

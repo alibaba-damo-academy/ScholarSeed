@@ -9,9 +9,12 @@ from threading import Event
 import time
 import unittest
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import external_import
+import jev_pipeline
+import pipeline
 import search_round
 import sources
 import state
@@ -35,6 +38,105 @@ class CaptureTests(unittest.TestCase):
     def envelope(self, **fields):
         return {"batch_id": "external", "source": "user_supplied", "raw_response": "Offline source",
                 "papers": [{"title": "Fixture paper"}], "parse_status": "complete", **fields}
+
+    def test_conflicting_archived_plan_is_rejected_without_registering_it_after_resume(self):
+        original = {"batch_id": "same", "queries": [{"source": "arxiv", "query": "original"}]}
+        replacement = {"batch_id": "same", "queries": [{"source": "arxiv", "query": "different"}]}
+        with patch.object(search_round, "_fetch_active", side_effect=PermissionError("offline fixture")):
+            search_round.run_plan(self.session, original)
+        archived = self.session / "plans/same.json"
+        before = archived.read_bytes()
+        state.stop_run(self.session, reason="user_stop")
+        state.resume_state(self.session)
+        with (patch.object(search_round, "_fetch_active") as fetch,
+              self.assertRaisesRegex(ValueError, "belongs to different plan content")):
+            search_round.run_plan(self.session, replacement)
+        fetch.assert_not_called()
+        self.assertNotIn("2:same", state.read_state(self.session)["source_plans"])
+        self.assertEqual(archived.read_bytes(), before)
+
+    def test_plan_id_leaves_room_for_generated_batch_suffix_before_registration(self):
+        query = {"source": "arxiv", "query": "fixture"}
+        long_id = "a" * 116
+        with (patch.object(search_round, "_fetch_active") as fetch,
+              self.assertRaisesRegex(ValueError, "generated query batch suffix")):
+            search_round.run_plan(self.session, {"batch_id": long_id, "queries": [query]})
+        fetch.assert_not_called()
+        self.assertFalse((self.session / "plans").exists())
+        self.assertEqual(state.read_state(self.session)["source_plans"], {})
+        max_id = "a" * 115
+        with patch.object(search_round, "_fetch_active", side_effect=PermissionError("offline fixture")):
+            result = search_round.run_plan(self.session, {"batch_id": max_id, "queries": [query]})
+        self.assertEqual(result["operations"][0]["batch_id"], max_id + "-0000")
+
+    def test_year_filters_rejected_in_unsupported_modes_before_plan_registration(self):
+        for source, mode, identifier, bound in (
+            ("paperhub", "references", "123", "year_start"),
+            ("paperhub", "papers", "123", "year_end"),
+            ("arxiv", "papers", "1706.03762", "year_start"),
+        ):
+            with self.subTest(source=source, mode=mode):
+                query = {"source": source, "mode": mode, "ids": [identifier], bound: 2020}
+                with self.assertRaisesRegex(ValueError, f"{source}/{mode} does not support year filters"):
+                    sources.request_spec(sources.normalize_query(query))
+                with (patch.object(search_round, "_fetch_active") as fetch,
+                      self.assertRaisesRegex(ValueError, "does not support year filters")):
+                    search_round.run_plan(self.session, {"batch_id": "dated", "queries": [query]})
+                fetch.assert_not_called()
+        self.assertEqual(state.read_state(self.session)["source_plans"], {})
+        self.assertFalse((self.session / "plans").exists())
+
+    def test_supported_year_filters_still_reach_provider_requests(self):
+        years = {"year_start": 2020, "year_end": 2022}
+        def request(query):
+            return sources.request_spec(sources.normalize_query({**query, **years}))
+
+        paperhub_request = request({"source": "paperhub", "mode": "title", "query": "fixture"})
+        self.assertEqual({key: paperhub_request["json"][key] for key in years}, years)
+        arxiv_request = request({"source": "arxiv", "query": "fixture"})
+        arxiv_query = parse_qs(urlsplit(arxiv_request["url"]).query)["search_query"][0]
+        self.assertIn("submittedDate:[202001010000 TO 202212312359]", arxiv_query)
+        openalex_request = request({"source": "openalex", "mode": "references", "ids": ["W123"]})
+        filters = parse_qs(urlsplit(openalex_request["url"]).query)["filter"][0]
+        self.assertIn("from_publication_date:2020-01-01,to_publication_date:2022-12-31", filters)
+
+    def test_legacy_queued_plan_with_unsupported_year_filter_reports_rejection(self):
+        pipeline.enable(self.session, "gpt-6", "low", yield_policy="off")
+        query = sources.normalize_query({"source": "arxiv", "mode": "papers",
+                                         "ids": ["1706.03762"], "year_start": 2020})
+        state.register_source_plan(self.session, "legacy-year", {
+            "queries": [query], "batch_ids": ["legacy-year-0000"],
+        }, 1, queued_for_jev=True)
+        with (patch.object(jev_pipeline.jev_scoring, "configured_client"),
+              patch.object(pipeline, "search", side_effect=AssertionError("unsupported plan reached dispatch")) as search):
+            result = jev_pipeline.run(self.session)
+        search.assert_not_called()
+        self.assertEqual(result["errors"][0]["plan_id"], "legacy-year")
+        self.assertIn("does not support year filters", result["errors"][0]["error"])
+        self.assertEqual(result["schedule"]["continuations"], [])
+        self.assertEqual(result["schedule"]["continuation_gaps"][0]["from_plan_id"], "1:legacy-year")
+
+    def test_recovery_preserves_legacy_unfiltered_journals_without_committing_them(self):
+        query = sources.normalize_query({"source": "arxiv", "mode": "papers",
+                                         "ids": ["1706.03762"], "year_start": 2020})
+        preserved = {}
+        for batch_id, complete in (("complete-old", True), ("partial-old", False)):
+            raw_path = self.session / "raw" / (batch_id + ".json")
+            transport.atomic_json(raw_path, {
+                "format_version": 1, "batch_id": batch_id, "query": query,
+                "request_key": batch_id, "complete": complete,
+                "attempts": [{"status": 200, "body": '<feed xmlns="http://www.w3.org/2005/Atom"/>'}],
+            })
+            preserved[raw_path] = raw_path.read_bytes()
+        with patch.object(sources, "parse_envelope") as parse:
+            recovered = search_round.recover(self.session)
+        parse.assert_not_called()
+        self.assertEqual(recovered["recovered"], [])
+        self.assertEqual([gap["error_type"] for gap in recovered["recovery_gaps"]],
+                         ["UnsupportedYearFilterError"] * 2)
+        self.assertTrue(all("does not support year filters" in gap["error"] for gap in recovered["recovery_gaps"]))
+        self.assertEqual(state.read_state(self.session)["batches"], {})
+        self.assertEqual({path: path.read_bytes() for path in preserved}, preserved)
 
     def test_normal_import_rejects_invalid_or_conflicting_segment(self):
         state.stop_run(self.session, reason="user_stop")

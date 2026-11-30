@@ -16,8 +16,14 @@ import transport
 SOURCE_MODES = {"paperhub": {"keyword", "title", "papers", "references"},
                 "openalex": {"keyword", "title", "papers", "citations", "references"},
                 "arxiv": {"keyword", "title", "papers"}}
+YEAR_FILTER_MODES = {"paperhub": {"keyword", "title"}, "openalex": SOURCE_MODES["openalex"],
+                     "arxiv": {"keyword", "title"}}
 ATOM = {"atom": "http://www.w3.org/2005/Atom", "arxiv": "http://arxiv.org/schemas/atom",
         "os": "http://a9.com/-/spec/opensearch/1.1/"}
+
+
+class UnsupportedYearFilterError(ValueError):
+    pass
 
 
 def _ids(value):
@@ -75,7 +81,17 @@ def _openalex_id(value):
     return value.upper()
 
 
+def validate_year_filters(query):
+    source, mode = query.get("source", "paperhub"), query.get("mode", "keyword")
+    if mode not in YEAR_FILTER_MODES.get(source, ()) and (
+            query.get("year_start") is not None or query.get("year_end") is not None):
+        raise UnsupportedYearFilterError(
+            f"{source}/{mode} does not support year filters; use a supported source mode "
+            "or enforce the date as a research-scope condition after retrieving explicit metadata")
+
+
 def request_spec(query):
+    validate_year_filters(query)
     source, mode = query["source"], query["mode"]
     if source == "paperhub":
         payload = {}

@@ -10,6 +10,8 @@ import json
 import math
 import time
 
+import sources
+
 BATCH_SIZE = 30
 RATE_WINDOW_SECONDS = 120.0
 SOURCES = {"paperhub", "arxiv", "openalex", "native_web"}
@@ -96,7 +98,6 @@ def _throughput(snapshot, now):
 
 
 def _query_key(query):
-    import sources
     return json.dumps(sources.normalize_query(query), sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
 
 
@@ -183,25 +184,33 @@ def _continuations(snapshot, allowed):
         for query, bid in zip(plan.get("queries", []), plan.get("batch_ids", [])):
             if (batches.get(bid, {}).get("outcome") or {}).get("status") == "success":
                 consumed.add(_query_key(query))
-    result, seen = [], set()
+    result, gaps, seen = [], [], set()
+
+    def add(query, origin):
+        if not isinstance(query, dict) or query.get("source") not in allowed:
+            return
+        key = _query_key(query)
+        if key in consumed or key in seen:
+            return
+        seen.add(key)
+        candidate = {**origin, "query": copy.deepcopy(query)}
+        try:
+            sources.validate_year_filters(query)
+        except sources.UnsupportedYearFilterError as error:
+            gaps.append({**candidate, "error_type": type(error).__name__, "error": str(error)})
+        else:
+            result.append(candidate)
+
     for plan_id, plan in snapshot.get("source_plans", {}).items():
         for query, bid in zip(plan.get("queries", []), plan.get("batch_ids", [])):
-            if bid not in batches and query.get("source") in allowed:
-                key = _query_key(query)
-                if key not in consumed and key not in seen:
-                    seen.add(key)
-                    result.append({"from_plan_id": plan_id, "query": copy.deepcopy(query)})
+            if bid not in batches:
+                add(query, {"from_plan_id": plan_id})
     for bid, batch in batches.items():
         outcome = batch.get("outcome") or {}
         queries = [batch.get("cursor"), outcome.get("next_query")] + list(outcome.get("followups") or [])
         for query in queries:
-            if not isinstance(query, dict) or query.get("source") not in allowed:
-                continue
-            key = _query_key(query)
-            if key not in consumed and key not in seen:
-                seen.add(key)
-                result.append({"from_batch_id": bid, "query": copy.deepcopy(query)})
-    return result
+            add(query, {"from_batch_id": bid})
+    return result, gaps
 
 
 def decide(snapshot, now=None, *, scorer=None):
@@ -268,7 +277,7 @@ def decide(snapshot, now=None, *, scorer=None):
     if queue["running_count"] >= capacity["max_running"]:
         reasons["followup"].append("worker_capacity_full")
     allow = {op: not values if enabled else True for op, values in reasons.items()}
-    continuations = _continuations(snapshot, allowed)
+    continuations, continuation_gaps = _continuations(snapshot, allowed)
     actions = []
     if remaining <= 0 or snapshot.get("stop_reason") or (snapshot.get("delivery") or {}).get("phase") == "frozen":
         actions.append({"action": "finalize"})
@@ -301,7 +310,7 @@ def decide(snapshot, now=None, *, scorer=None):
                         "returned_awaiting_review": len(returned), "outstanding_unique": len(outstanding)},
             "queue": queue, "rates": rate, "buffer_target": target, "candidate_headroom": candidate_headroom,
             "single_page_headroom": max(0, capacity["max_reserved"] - len(outstanding)),
-            "allowed_sources": allowed, "continuations": continuations,
+            "allowed_sources": allowed, "continuations": continuations, "continuation_gaps": continuation_gaps,
             "dispatch_limit": dispatch_limit, "estimated_seconds_per_paper": seconds_per_paper,
             "hydration_requests_remaining": max(0, HYDRATION_REQUEST_LIMIT - hydration_used),
             **({"jev_throughput": jev, "queued_scoring_seconds": len(outstanding) / jev["papers_per_second"]}
