@@ -9,7 +9,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from retrieval_priority import compute_similarity, lexical_priority, similarity_words  # noqa: E402
+from retrieval_priority import compute_similarity, lexical_priority, prepare_concepts, similarity_words  # noqa: E402
 from scoring import blocking_conditions  # noqa: E402
 import state as search_state  # noqa: E402
 
@@ -36,9 +36,10 @@ def _citation_order(paper):
 
 def _rank(papers, concepts, limit, diversity_weight):
     remaining = []
+    prepared_concepts = prepare_concepts(concepts)
     for paper in papers:
         item = dict(paper)
-        item["_score"] = lexical_priority(item, concepts)
+        item["_score"] = lexical_priority(item, prepared_concepts)
         remaining.append(item)
     remaining.sort(key=lambda item: (-item["_score"], item.get("title", "")))
 
@@ -142,6 +143,8 @@ def _source_values(paper):
     values = paper.get("found_by", [])
     if isinstance(values, str):
         values = [values]
+    if not isinstance(values, list):
+        return []
     return [value for value in values if isinstance(value, str)]
 
 

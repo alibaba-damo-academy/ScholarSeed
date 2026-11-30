@@ -575,13 +575,14 @@ def watch(session, segment_id, nonce):
                     return finish_result
             except state.SupersededSegmentError:
                 return {"superseded_segment": True}
-            except (OSError, json.JSONDecodeError) as exc:
+            except (OSError, ValueError) as exc:
                 _record_error(session, operation, exc)
                 consecutive_failures += 1
                 if consecutive_failures >= WATCHER_RETRY_LIMIT:
                     errors = [*(finish_result or {}).get("errors", []), _error(exc)]
                     return {"phase": operation + "_failed", "delivered": False, "supervised": False,
                             "segment_id": segment_id, "errors": errors}
+                snapshot = None
                 time.sleep(WATCHER_POLL_INTERVAL)
                 continue
             consecutive_failures = 0

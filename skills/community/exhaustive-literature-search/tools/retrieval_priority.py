@@ -3,15 +3,19 @@
 import re
 
 
-def lexical_priority(paper, concepts):
+def prepare_concepts(concepts):
+    terms = {term.strip().lower() for term in concepts if term.strip()}
+    return tuple((term, re.compile(r"(?<![a-z0-9])" + re.escape(term) + r"(?![a-z0-9])")
+                  if term.isascii() else None) for term in terms)
+
+
+def lexical_priority(paper, prepared_concepts):
     """Prioritize likely useful evidence for inspection without changing state."""
     title = str(paper.get("title") or "").lower()
     abstract = str(paper.get("abstract") or "").lower()
-    terms = {term.strip().lower() for term in concepts if term.strip()}
     priority = 0
-    for term in terms:
-        if term.isascii():
-            pattern = re.compile(r"(?<![a-z0-9])" + re.escape(term) + r"(?![a-z0-9])")
+    for term, pattern in prepared_concepts:
+        if pattern is not None:
             in_title, in_abstract = pattern.search(title), pattern.search(abstract)
         else:
             in_title, in_abstract = term in title, term in abstract

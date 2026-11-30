@@ -1615,6 +1615,22 @@ class LiteratureResultContract(unittest.TestCase):
         full = project_agentic_papers(json.loads(metadata.read_bytes()), complete=True)
         self.assertEqual([paper.id for paper in full], [paper["paper_id"] for paper in papers])
 
+    def test_agentic_card_keeps_metadata_when_optional_report_is_oversized(self) -> None:
+        metadata = self.root / "agentic-search-results/topic/metadata.json"
+        metadata.parent.mkdir(parents=True)
+        self.write(metadata, {"papers": [{"paper_id": "paper"}]})
+        report = metadata.with_name("report.md")
+        report.write_text("Oversized report\n" * 10, encoding="utf-8")
+        original = report.read_bytes()
+        with patch(
+            "service.literature.service.agentic.SEARCH_FILE_BYTES", len(metadata.read_bytes())
+        ):
+            prepared = prepare_agentic_search(self.root, metadata.relative_to(self.root).as_posix())
+        self.assertEqual(prepared.card.retained, 1)
+        self.assertIsNone(prepared.report_path)
+        self.assertIn("agentic_search_report_too_large", prepared.card.warnings)
+        self.assertEqual(report.read_bytes(), original)
+
     def test_agentic_metadata_size_and_count_limits_do_not_alter_exports(self) -> None:
         metadata = self.root / "agentic-search-results/topic/metadata.json"
         metadata.parent.mkdir(parents=True)

@@ -17,6 +17,8 @@ import state
 from transport import redact
 from settings import DEFAULT_SCORING_BACKEND, DISCOVERY_SOURCES, valid_source_list
 
+COMPACT_CONTINUATION_LIMIT = 10
+
 
 def _snapshot(session):
     value = state.read_state(session)
@@ -195,6 +197,11 @@ def compact_status(result, task_context):
     compact["queue"].update(reserved_count=len(queue["reserved_ids"]), pending_review_count=len(queue["pending_review_ids"]))
     compact["schedule"] = {key: val for key, val in result["schedule"].items()
                            if key not in ("queue", "revision", "segment_id", "note", "enabled")}
+    for key, count_key in (("continuations", "continuation_count"),
+                           ("continuation_gaps", "continuation_gap_count")):
+        entries = compact["schedule"][key]
+        compact["schedule"][key] = entries[:COMPACT_CONTINUATION_LIMIT]
+        compact["schedule"][count_key] = len(entries)
     compact["full_status"] = "pipeline.py status --session RUN --full"
     if result.get("yield") is not None:
         curve = result["yield"]
@@ -231,7 +238,7 @@ def _existing_ticket(bundle):
         "recovery": "Locate this exact segment/batch/attempt in the host registry. Do not start a second worker. If the host confirms no execution exists, record failure and explicitly recover the held assignment."}
 
 
-def dispatch(session, batch_id, model=None, effort=None, *, ids=None, limit=30,
+def dispatch(session, batch_id, model=None, effort=None, *, ids=None, limit=scheduler.BATCH_SIZE,
              mode="inline", allow_file_read=False, include_references=False, gpt_fallback=False):
     value = _snapshot(session)
     state.ensure_active(value)
@@ -265,7 +272,7 @@ def receive(session, batch_id, payload, *, attempt_id, receipt_id, execution_com
                                    receipt_id=receipt_id, execution_complete=execution_complete)
 
 
-def score(session, batch_id, *, paper_ids=None, limit=30, followup_attempt=None,
+def score(session, batch_id, *, paper_ids=None, limit=scheduler.BATCH_SIZE, followup_attempt=None,
           papers_per_request=jev_scoring.DEFAULT_PAPERS_PER_REQUEST):
     jev_scoring.validate_papers_per_request(papers_per_request)
     value = _snapshot(session)
@@ -324,7 +331,7 @@ def enqueue_plan(session, plan):
     return jev_pipeline.enqueue(session, plan)
 
 
-def gpt_fallback(session, batch_id=None, *, paper_ids=None, limit=30):
+def gpt_fallback(session, batch_id=None, *, paper_ids=None, limit=scheduler.BATCH_SIZE):
     if type(limit) is not int or not 1 <= limit <= scoring.MAX_BATCH_SIZE:
         raise ValueError(f"limit must be an integer from 1 to {scoring.MAX_BATCH_SIZE}")
     value = _snapshot(session)
@@ -554,7 +561,7 @@ def main():
     parser.add_argument("--receipt-id")
     parser.add_argument("--review-id")
     parser.add_argument("--paper-ids", nargs="+")
-    parser.add_argument("--limit", type=int, default=10)
+    parser.add_argument("--limit", type=int, help="Use the selected action's batch or preview limit by default")
     parser.add_argument("--jev-papers-per-request", type=int, metavar="N",
                         help=f"Maximum papers in one Jev request for run or score "
                              f"(default: {jev_scoring.DEFAULT_PAPERS_PER_REQUEST})")
@@ -579,6 +586,7 @@ def main():
         parser.error("--scoring-backend requires enable")
     if args.gpt_fallback and args.action != "enable":
         parser.error("--gpt-fallback requires enable; use the gpt-fallback action to dispatch review")
+    limit_args = {"limit": args.limit} if args.limit is not None else {}
     papers_per_request = (
         jev_scoring.DEFAULT_PAPERS_PER_REQUEST if args.jev_papers_per_request is None else args.jev_papers_per_request
     )
@@ -597,21 +605,21 @@ def main():
         elif args.action == "status":
             result = status(args.session, full=args.full, known_context=args.known_context)
         elif args.action == "dispatch":
-            result = dispatch(args.session, args.batch_id, ids=args.paper_ids, limit=args.limit,
+            result = dispatch(args.session, args.batch_id, ids=args.paper_ids,
                               mode=args.handoff_mode, allow_file_read=args.allow_file_read,
-                              include_references=args.include_references)
+                              include_references=args.include_references, **limit_args)
         elif args.action == "score":
-            result = score(args.session, args.batch_id, paper_ids=args.paper_ids, limit=args.limit,
-                           followup_attempt=args.attempt_id, papers_per_request=papers_per_request)
+            result = score(args.session, args.batch_id, paper_ids=args.paper_ids,
+                           followup_attempt=args.attempt_id, papers_per_request=papers_per_request, **limit_args)
         elif args.action == "gpt-fallback":
-            result = gpt_fallback(args.session, args.batch_id, paper_ids=args.paper_ids, limit=args.limit)
+            result = gpt_fallback(args.session, args.batch_id, paper_ids=args.paper_ids, **limit_args)
         elif args.action == "receive":
             raw = sys.stdin.read() if args.input in (None, "-") else Path(args.input).read_text(encoding="utf-8")
             result = receive(args.session, args.batch_id, raw, attempt_id=args.attempt_id,
                              receipt_id=args.receipt_id, execution_complete=not args.partial)
         elif args.action == "inbox":
-            result = inbox(args.session, args.batch_id, args.paper_ids, args.limit,
-                           full=args.full, proposal_digest=args.proposal_digest)
+            result = inbox(args.session, args.batch_id, args.paper_ids,
+                           full=args.full, proposal_digest=args.proposal_digest, **limit_args)
         elif args.action == "review":
             data = state._input(args.input)
             result = review(args.session, args.batch_id, data if isinstance(data, list) else data["decisions"], review_id=args.review_id)

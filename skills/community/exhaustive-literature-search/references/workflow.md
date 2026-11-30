@@ -46,7 +46,7 @@ Use the delivery receipt as the authority on the stop reason and the published r
 
 `pipeline.py status` returns a compact scheduling view by default: remaining time,
 status counts, execution/capacity information, unresolved work, admission decisions,
-actions and complete continuation requests. The queue is included once. Initialization
+actions and bounded previews of continuation requests and gaps, with total counts. The queue is included once. Initialization
 (`enable`) supplies full conditions, rubric, source/model context and budget.
 Use `status --full` (host tool `full:true`) for the complete status at any time.
 Each status/enable response includes a `context_id`. Changed task conditions, versions, source/model
