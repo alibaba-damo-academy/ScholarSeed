@@ -8,7 +8,7 @@ import { PREVIEW_DIAGNOSTIC_ACCESS_PLUGIN, type PreviewDiagnosticAuthorize } fro
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]'])
 const APP_ENTRY = '/src/main.tsx'
-const APP_HTML = fileURLToPath(new URL('../src/renderer/index.html', import.meta.url))
+const APP_HTML = fileURLToPath(new URL('../src/renderer/index.html', import.meta.url)).split(sep).join('/')
 const PREVIEW_ENTRY = `/@fs/${fileURLToPath(new URL('./entry.tsx', import.meta.url)).split(sep).join('/')}`
 const FORBIDDEN_STATUS = 403
 const HTTP_SCHEME = 'http:'
@@ -19,7 +19,7 @@ export function requirePreviewDevelopment(command: string): void {
 }
 
 export function previewEntryHtml(html: string, filename = APP_HTML): string {
-  if (filename !== APP_HTML) return html
+  if (filename.split(sep).join('/') !== APP_HTML) return html
   if (!html.includes(APP_ENTRY)) throw new Error('The shared renderer entry is missing; preview cannot replace it.')
   return html.replace(APP_ENTRY, PREVIEW_ENTRY)
 }

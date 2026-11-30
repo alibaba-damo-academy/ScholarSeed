@@ -406,6 +406,7 @@
   "dockWorkbench": "Dock in window",
   "detachWorkbench": "Open in separate window",
   "resizeWorkbench": "Resize workbench",
+  "moveWorkbench": "Move workbench toolbar",
   "contentRecovery": "Clear simulated document read fault",
   "contentRecoveryScope": "Clear the persistent content read fault for this instance's target file only. Do not change files, versions or real disk. Close these controls and retry in the original document; decoding and engine faults are separate.",
   "browsingRecovery": "Clear simulated directory read faults",

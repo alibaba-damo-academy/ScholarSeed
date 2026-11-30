@@ -53,6 +53,9 @@ import {
   pdfeDockWidth,
   pdfeWindowWidth,
   pdfeWorkbenchLayout,
+  pdfeFloatingToolbar,
+  type PdfeToolbarPosition,
+  type PdfeWorkbenchState,
   type PdfeDock,
   type PdfeDiagnosticStatus,
   type PdfeEnvironmentDiagnostic,
@@ -108,6 +111,7 @@ let workbenchOverlay = false
 let screenshotRequest = 0
 let screenshot: { id: number; width: number; height: number } | undefined
 let dockWidth: number = PDFE_CONTROL_SIZE.width
+let toolbarPosition: PdfeToolbarPosition | undefined
 let target: PdfeTarget = manifest.initial
 let navigating = false
 let quitting = false
@@ -174,25 +178,42 @@ function sender(event: IpcMainEvent | IpcMainInvokeEvent, expected?: PdfeSurface
   return role
 }
 
+function workbenchState(width: number, height: number): PdfeWorkbenchState {
+  return {
+    navigationVisible: controlsVisible,
+    navigationWidth: pdfeDockWidth(width, dockWidth),
+    overlayViewport: dock === 'docked' && workbenchOverlay ? { width, height } : undefined,
+    floatingToolbar:
+      dock === 'docked' && !controlsVisible
+        ? { ...pdfeFloatingToolbar(width, height, toolbarPosition), overlay: workbenchOverlay }
+        : undefined,
+  }
+}
+
 function layout(): void {
   const product = windows.get('product')
   const controls = windows.get('controls')
   if (!product || !controls || product.isDestroyed() || controls.isDestroyed()) return
   const [width, height] = product.getContentSize()
-  const bounds = pdfeWorkbenchLayout(width, height, dock, controlsVisible, dockWidth)
+  const bounds = pdfeWorkbenchLayout(
+    width,
+    height,
+    dock,
+    controlsVisible,
+    dockWidth,
+    workbenchOverlay,
+    toolbarPosition
+  )
   views.get('product')?.setBounds(bounds.product)
   if (dock === 'docked') {
     views.get('controls')?.setBounds(bounds.controls)
-    const foreground = views.get(workbenchOverlay ? 'controls' : 'product')
-    if (foreground) product.contentView.addChildView(foreground)
   } else {
     const [width, height] = controls.getContentSize()
     views.get('controls')?.setBounds({ x: 0, y: 0, width, height })
   }
-  views.get('controls')?.webContents.send(PDFE_CHANNEL.layoutChanged, {
-    navigationVisible: controlsVisible,
-    navigationWidth: pdfeDockWidth(width, dockWidth),
-  })
+  const workbench = workbenchState(width, height)
+  views.get('controls')?.webContents.send(PDFE_CHANNEL.layoutChanged, workbench)
+  views.get('product')?.webContents.send(PDFE_CHANNEL.layoutChanged, workbench)
 }
 
 function hideControls(): void {
@@ -224,21 +245,17 @@ function clearScreenshot(): void {
   screenshot = undefined
 }
 
-async function loadTarget(next: PdfeTarget): Promise<void> {
+async function loadProduct(next: PdfeTarget): Promise<void> {
   clearScreenshot()
-  workbenchOverlay = false
   target = next
-  await Promise.all(
-    [...views].map(([role, view]) =>
-      view.webContents.loadURL(pdfeTargetUrl(manifest, target, role).href)
-    )
-  )
+  await views.get('product')!.webContents.loadURL(pdfeTargetUrl(manifest, next, 'product').href)
 }
 
 ipcMain.on(PDFE_CHANNEL.boot, (event) => {
   try {
     const role = sender(event)
     const window = windows.get(role)!
+    const [width, height] = windows.get('product')!.getContentSize()
     event.returnValue = {
       kind: role,
       platform: process.platform,
@@ -246,10 +263,7 @@ ipcMain.on(PDFE_CHANNEL.boot, (event) => {
       version: app.getVersion(),
       fullscreen: window.isFullScreen(),
       dock,
-      workbench: {
-        navigationVisible: controlsVisible,
-        navigationWidth: pdfeDockWidth(windows.get('product')!.getContentSize()[0], dockWidth),
-      },
+      workbench: workbenchState(width, height),
       restartAvailable: role === 'controls' && restartAvailable,
       realFeedbackEnabled: role === 'product' && realFeedbackEnabled,
       iterationWritable:
@@ -315,7 +329,6 @@ ipcMain.handle(PDFE_CHANNEL.open, async (event, value: unknown) => {
   sender(event, 'controls')
   if (navigating) throw new Error('PDFE navigation already pending')
   const next = readPdfeTarget(manifest, value)
-  if (!confirmIterationDiscard()) return
   navigating = true
   try {
     const url = new URL(PDFE_RESET_PATH, manifest.origin)
@@ -329,7 +342,12 @@ ipcMain.handle(PDFE_CHANNEL.open, async (event, value: unknown) => {
     })
     if (!response.ok) throw new Error('PDFE scenario reset failed')
     await response.body?.cancel()
-    await loadTarget(next)
+    try {
+      await loadProduct(next)
+    } finally {
+      // The successful reset already made this the authoritative Mock target.
+      views.get('controls')?.webContents.send(PDFE_CHANNEL.targetChanged, next)
+    }
   } finally {
     navigating = false
   }
@@ -352,8 +370,13 @@ ipcMain.handle(PDFE_CHANNEL.copyScene, async (event, value: unknown, locale: unk
 })
 ipcMain.handle(PDFE_CHANNEL.reload, async (event) => {
   sender(event, 'controls')
-  if (!confirmIterationDiscard()) return
-  await loadTarget(target)
+  if (navigating) throw new Error('PDFE navigation already pending')
+  navigating = true
+  try {
+    await loadProduct(target)
+  } finally {
+    navigating = false
+  }
 })
 ipcMain.handle(PDFE_CHANNEL.copyComponent, (event, text: unknown) => {
   sender(event, 'product')
@@ -644,14 +667,27 @@ ipcMain.handle(PDFE_CHANNEL.dock, (event, mode: unknown) => {
   dock = mode
   view.setVisible(true)
   if (dock === 'docked') controls.hide()
-  else if (controlsVisible) controls.show()
+  else {
+    controlsVisible = true
+    controls.show()
+  }
   layout()
   view.webContents.send(PDFE_CHANNEL.dockChanged, dock)
+  views.get('product')?.webContents.send(PDFE_CHANNEL.dockChanged, dock)
   if (controlsVisible) view.webContents.focus()
 })
 ipcMain.handle(PDFE_CHANNEL.resize, (event, width: unknown) => {
   sender(event, 'controls')
   dockWidth = pdfeDockWidth(windows.get('product')!.getContentSize()[0], width)
+  layout()
+})
+ipcMain.handle(PDFE_CHANNEL.moveToolbar, (event, x: unknown, y: unknown) => {
+  sender(event, 'controls')
+  if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y))
+    throw new Error('Invalid PDFE toolbar position')
+  if (dock !== 'docked' || controlsVisible) return
+  const [width, height] = windows.get('product')!.getContentSize()
+  toolbarPosition = pdfeFloatingToolbar(width, height, { x, y })
   layout()
 })
 async function start(): Promise<void> {
@@ -678,7 +714,13 @@ async function start(): Promise<void> {
     const window = new BrowserWindow({
       ...options,
       ...(role === 'controls'
-        ? { ...PDFE_CONTROL_SIZE, titleBarStyle: 'default', trafficLightPosition: undefined }
+        ? {
+            ...PDFE_CONTROL_SIZE,
+            parent: windows.get('product')!,
+            acceptFirstMouse: true,
+            titleBarStyle: 'default',
+            trafficLightPosition: undefined,
+          }
         : { width: pdfeWindowWidth(screen.getPrimaryDisplay().workAreaSize.width) }),
       title: translate(role === 'product' ? 'productWindowTitle' : 'title'),
       webPreferences: {
@@ -781,7 +823,10 @@ async function start(): Promise<void> {
       window.on('closed', () => app.quit())
     }
   }
-  await loadTarget(target)
+  await Promise.all([
+    loadProduct(target),
+    views.get('controls')!.webContents.loadURL(pdfeTargetUrl(manifest, target, 'controls').href),
+  ])
   layout()
   const product = windows.get('product')!
   const controls = windows.get('controls')!

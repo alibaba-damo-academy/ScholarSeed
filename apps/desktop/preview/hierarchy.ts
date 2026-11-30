@@ -29,6 +29,7 @@ const VIEWS: Partial<Record<MainView, PageGroup>> = {
   writing: 'workspace',
 }
 const APPLICATION_SURFACES = new Set(['login', 'feedback', 'close', 'error'])
+const CONVERSATION_ENTRIES = new Set(['conversation', 'approval'])
 
 export function pdfeNavigationGroup(page: PreviewPage) {
   const id =
@@ -36,6 +37,8 @@ export function pdfeNavigationGroup(page: PreviewPage) {
       ? 'settings'
       : page.category === 'surface' && APPLICATION_SURFACES.has(page.entry)
         ? 'application'
-        : (VIEWS[page.target?.view ?? (page.entry as MainView)] ?? 'application'))
+        : CONVERSATION_ENTRIES.has(page.entry)
+          ? 'conversation'
+          : (VIEWS[page.target?.view ?? (page.entry as MainView)] ?? 'application'))
   return PDFE_PAGE_GROUPS.find((group) => group.id === id)!
 }

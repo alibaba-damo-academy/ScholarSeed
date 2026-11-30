@@ -14,6 +14,17 @@ export interface LabelProps extends LabelHTMLAttributes<HTMLLabelElement> {
   variant?: LabelVariant
 }
 
+export function RequiredMark({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cx('vds-label__required text-[var(--error-text-primary)]', className)}
+    >
+      *
+    </span>
+  )
+}
+
 export const Label = forwardRef<HTMLLabelElement, LabelProps>(
   (
     {
@@ -40,9 +51,7 @@ export const Label = forwardRef<HTMLLabelElement, LabelProps>(
         {...props}
       >
         <span className="vds-label__text">{children}</span>
-        {required ? (
-          <span className="vds-label__required text-[var(--error-text-primary)]">*</span>
-        ) : null}
+        {required && <RequiredMark />}
         {!required && optional ? (
           <span className="vds-label__optional text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] text-[var(--text-tertiary)]">
             {t('optional')}
