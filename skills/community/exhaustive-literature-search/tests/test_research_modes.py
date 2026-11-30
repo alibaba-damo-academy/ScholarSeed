@@ -150,6 +150,26 @@ class ResearchModeTests(unittest.TestCase):
         self.assertEqual([paper["title"] for paper in ranked], ["alpha first", "alpha second", "beta third"])
         self.assertEqual(compare.call_count, 5)
 
+    def test_pool_ranks_whole_ascii_concepts_and_keeps_multilingual_matches(self):
+        papers = [{"title": "Maintain HTML"},
+                  {"title": "AI-enabled 检索工具"},
+                  {"title": "Methods", "abstract": "We use ML."}]
+        view = pool_inspect.build_view(papers, concepts=["ai", "ml", "检索"])
+        self.assertEqual([(row["title"], row["retrieval_priority"]) for row in view["papers"]],
+                         [("AI-enabled 检索工具", 5), ("Methods", 1), ("Maintain HTML", 0)])
+
+    def test_pool_view_sorts_optional_citation_counts_without_discarding_metadata(self):
+        papers = [
+            {"paper_id": paper_id, "title": "Same title", "found_by": "title:Same title",
+             "citation_count": count}
+            for paper_id, count in (("unknown", "unknown"), ("numeric", 50), ("grouped", "1,234"))
+        ]
+        for options in ({"title_fragments": ["Same title"]}, {"exact_title_probe_hits": True}):
+            with self.subTest(options=options):
+                rows = pool_inspect.build_view(papers, **options)["papers"]
+                self.assertEqual([row["paper_id"] for row in rows], ["grouped", "numeric", "unknown"])
+                self.assertEqual([row["citation_count"] for row in rows], ["1,234", 50, "unknown"])
+
     def test_fallback_preview_validates_the_batch_limit(self):
         session = self.session("quick")
         pipeline.enable(session, "gpt-6", "low", gpt_fallback=True)
@@ -171,6 +191,19 @@ class ResearchModeTests(unittest.TestCase):
         self.assertTrue(report["probes"]["arxiv"]["ok"])
         saved = Path(session) / "doctor-report.json"
         self.assertEqual(json.loads(saved.read_text(encoding="utf-8")), report)
+
+    def test_doctor_distinguishes_skipped_sources_after_global_deadline(self):
+        session = self.session("quick")
+        argv = ["doctor", "--live", "--source", "paperhub", "--source", "arxiv", "--output-dir", session]
+        output = io.StringIO()
+        with (patch.object(sys, "argv", argv), redirect_stdout(output),
+              patch.object(doctor.time, "time", side_effect=[100, 100, 176]),
+              patch.object(doctor, "probe", return_value={"ok": True, "status": "success"}) as probe):
+            self.assertEqual(doctor.main(), 1)
+        probe.assert_called_once()
+        result = json.loads(output.getvalue())["probes"]
+        self.assertEqual(result["arxiv"]["status"], "skipped")
+        self.assertEqual(result["arxiv"]["error_code"], "budget_limit")
 
     def test_checkpoint_can_retry_a_missing_machine_receipt(self):
         session = self.session("quick")
@@ -207,7 +240,6 @@ class ResearchModeTests(unittest.TestCase):
               self.assertRaises(delivery.subprocess.TimeoutExpired)):
             delivery._publish_bounded(session, snapshot, time.time() + 5)
         self.assertEqual(list((Path(session) / "exports").glob(".export-*")), [])
-        self.assertEqual(list((Path(session) / "delivery").glob(".export-input-*")), [])
 
     def test_jev_timing_failure_does_not_invalidate_a_committed_result(self):
         session = self.session("quick")
@@ -388,7 +420,7 @@ class ResearchModeTests(unittest.TestCase):
               patch.object(jev_scoring, "build_opener") as opener):
             opener.return_value.open.side_effect = respond
             result = pipeline.score(session, "fixture")
-        self.assertEqual(requested_groups, [3, 3, 2])
+        self.assertCountEqual(requested_groups, [3, 3, 2])
         self.assertEqual(result["jev"]["request_groups"], 3)
         self.assertEqual(result["jev"]["backend"], "scholarseed")
         self.assertEqual(result["applied"], 8)

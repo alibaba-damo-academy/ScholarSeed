@@ -69,7 +69,12 @@ def main():
         deadline = time.time() + args.timeout_seconds
         report["probes"] = {}
         for source in dict.fromkeys(args.source or sources.SOURCE_MODES):
-            result = probe(source, Path(args.output_dir) / "doctor-raw", deadline)
+            if time.time() >= deadline:
+                result = {"ok": False, "status": "skipped", "error_code": "budget_limit",
+                          "http_status": None, "parsed_count": 0, "attempts": 0,
+                          "raw_path": None, "parsing_gaps": []}
+            else:
+                result = probe(source, Path(args.output_dir) / "doctor-raw", deadline)
             report["probes"][source] = result
             ok = ok and result["ok"]
     report = transport.redact_json(report)

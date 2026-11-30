@@ -10,7 +10,7 @@ from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
 from typing import get_args
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, patch
 
 _HOME = tempfile.mkdtemp(prefix="ss-result-")
 os.environ["SCHOLARSEED_HOME"] = _HOME
@@ -49,6 +49,7 @@ from service.literature.service.agentic import (  # noqa: E402
 from service.literature.service.result import (  # noqa: E402
     AGENTIC_SEARCH_ORIGIN,
     SEARCH_CARD,
+    SEARCH_STATUS_PAPERS,
     SEARCH_TEXT,
     AuthorizedFulltext,
     prepare_final_delivery,
@@ -212,11 +213,16 @@ class LiteratureResultContract(unittest.TestCase):
             ):
                 self.assertEqual(projected[0].model_dump()["arxiv_id"], "1706.03762")
 
-    def test_ranked_metadata_preserves_original_scores_and_no_tiers(self) -> None:
+    def test_agentic_projection_preserves_valid_scores_and_optional_tiers(self) -> None:
         scores = [87.5, 0, True, "85", 101]
         metadata = {
             "papers": [
-                {"paper_id": f"p-{index}", "title": f"Paper {index}", "relevance_score": score}
+                {
+                    "paper_id": f"p-{index}",
+                    "title": f"Paper {index}",
+                    "relevance_score": score,
+                    **({"tier": 2 - index * 2} if index < 2 else {}),
+                }
                 for index, score in enumerate(scores)
             ]
         }
@@ -225,7 +231,7 @@ class LiteratureResultContract(unittest.TestCase):
             self.assertEqual(
                 [paper.relevance_score for paper in papers], [87.5, 0, None, None, None]
             )
-            self.assertTrue(all(paper.tier is None for paper in papers))
+            self.assertEqual([paper.tier for paper in papers], [2, None, None, None, None])
 
     def test_precise_skill_requires_selected_list_before_one_click_authorization(self) -> None:
         skill = PRECISE_SKILL.read_text(encoding="utf-8")
@@ -1555,7 +1561,7 @@ class LiteratureResultContract(unittest.TestCase):
     def test_agentic_search_card_contains_all_papers_in_order(self) -> None:
         metadata = self.root / "agentic-search-results/topic/metadata.json"
         metadata.parent.mkdir(parents=True)
-        paper_ids = [f"p{index}" for index in range(8)]
+        paper_ids = [f"p{index}" for index in range(SEARCH_STATUS_PAPERS + 7)]
         self.write(
             metadata,
             {"papers": [{"paper_id": paper_id, "title": paper_id} for paper_id in paper_ids]},
@@ -1587,6 +1593,62 @@ class LiteratureResultContract(unittest.TestCase):
         )
         full = project_agentic_papers(json.loads(metadata.read_bytes()), complete=True)
         self.assertEqual([paper.id for paper in full], [paper["paper_id"] for paper in papers])
+
+    def test_agentic_metadata_size_and_count_limits_do_not_alter_exports(self) -> None:
+        metadata = self.root / "agentic-search-results/topic/metadata.json"
+        metadata.parent.mkdir(parents=True)
+        self.write(metadata, {"papers": [{"paper_id": paper_id} for paper_id in ("one", "two")]})
+        original = metadata.read_bytes()
+        for cap, smaller, boundary in (
+            ("SEARCH_FILE_BYTES", len(original) - 1, len(original)),
+            ("SEARCH_MAX_PAPERS", 1, 2),
+        ):
+            with self.subTest(limit=cap):
+                relative = metadata.relative_to(self.root).as_posix()
+                with (
+                    patch(f"service.literature.service.agentic.{cap}", smaller),
+                    self.assertRaisesRegex(ValueError, "^agentic_search_metadata_too_large$"),
+                ):
+                    prepare_agentic_search(self.root, relative)
+                with patch(f"service.literature.service.agentic.{cap}", boundary):
+                    self.assertEqual(prepare_agentic_search(self.root, relative).card.retained, 2)
+                self.assertEqual(metadata.read_bytes(), original)
+
+    def test_exhaustive_metadata_publication_explains_file_fallback_when_over_limit(self) -> None:
+        run = "exhaustive-literature-search-results/topic/exports/final"
+        metadata = self.root / run / "metadata.json"
+        metadata.parent.mkdir(parents=True)
+        self.write(metadata, {"papers": [{"paper_id": "one"}, {"paper_id": "two"}]})
+        app = FastAPI()
+        activities = Activities()
+        live = SimpleNamespace(
+            id="s1",
+            bridge_token="private",
+            publication_turn_id="t1",
+            runtime_workdir=self.root,
+            turn_activity=activities.enter(ActivityDomain.TURN),
+        )
+        self.addCleanup(live.turn_activity.close)
+        sessions = SimpleNamespace(bridge_caller=lambda key: live if key == live.id else None)
+        register_result_routes(
+            app, sessions, SimpleNamespace(), SimpleNamespace(), activities=activities
+        )
+        with (
+            TestClient(app) as client,
+            patch("service.literature.service.agentic.SEARCH_MAX_PAPERS", 1),
+        ):
+            result = client.post(
+                LITERATURE_RESULT_ROUTE,
+                headers={BRIDGE_SESSION_HEADER: live.id, BRIDGE_TOKEN_HEADER: live.bridge_token},
+                json={
+                    "run": run,
+                    "checkpoint": "metadata",
+                    "skill": "exhaustive-literature-search",
+                },
+            )
+        self.assertEqual(result.status_code, 400, result.text)
+        self.assertEqual(result.json()["reason"], "agentic_search_metadata_too_large")
+        self.assertIn("publish the verified file artifacts", result.json()["action"])
 
     def test_idea_candidates_checkpoint_waits_in_turn(self) -> None:
         topic = self.root / "agentic-search-results/topic"

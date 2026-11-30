@@ -13,6 +13,7 @@ import handoff
 import jev_scoring
 import scoring
 import state
+from transport import redact
 from settings import DEFAULT_SCORING_BACKEND, DISCOVERY_SOURCES, valid_source_list
 
 
@@ -629,7 +630,7 @@ def main():
         else:
             print(json.dumps(result, ensure_ascii=False, allow_nan=False))
     except (OSError, ValueError, KeyError, TypeError) as exc:
-        parser.exit(2, str(exc) + "\n")
+        parser.exit(2, redact(str(exc)) + "\n")
 
 
 if __name__ == "__main__":

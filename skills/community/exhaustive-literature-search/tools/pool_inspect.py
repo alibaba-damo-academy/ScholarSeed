@@ -20,6 +20,20 @@ def _concepts(args, query):
     return list(dict.fromkeys(re.findall(r"[a-zA-Z][a-zA-Z-]{3,}", query.lower())))
 
 
+def _citation_order(paper):
+    count = paper.get("citation_count")
+    if type(count) is int:
+        return max(0, count)
+    if isinstance(count, str):
+        count = count.strip()
+        if re.fullmatch(r"[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+", count):
+            try:
+                return int(count.replace(",", ""))
+            except ValueError:
+                return 0
+    return 0
+
+
 def _rank(papers, concepts, limit, diversity_weight):
     remaining = []
     for paper in papers:
@@ -163,7 +177,7 @@ def _title_probe_best_hits(papers, limit):
             candidates[key],
             key=lambda paper: (
                 -_title_match_score(probe, paper.get("title")),
-                -int(paper.get("citation_count", 0) or 0),
+                -_citation_order(paper),
                 _title_key(paper.get("title")),
                 str(paper.get("paper_id", "")),
             ),
@@ -284,7 +298,7 @@ def _lookup(papers, ids, title_fragments, limit):
         matches.sort(key=lambda paper: (
             _title_key(paper.get("title")) != needle,
             abs(len(_title_key(paper.get("title"))) - len(needle)),
-            -int(paper.get("citation_count", 0) or 0),
+            -_citation_order(paper),
             paper.get("title", ""),
         ))
         for paper in matches:
@@ -317,7 +331,7 @@ def _exact_title_probe_hits(papers, limit):
             })
     selected.sort(key=lambda paper: (
         _title_key(paper.get("title")),
-        -int(paper.get("citation_count", 0) or 0),
+        -_citation_order(paper),
     ))
     return selected[:limit]
 

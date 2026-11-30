@@ -142,6 +142,7 @@ def _fetch_active(session, segment_id, query, raw_dir, batch_id, deadline):
     state.ensure_active(current, segment_id=segment_id)
     admission = scheduler.QueryAdmission(current)
     admission.guard(query)
+    reserved = False
     if admission.is_hydration(query):
         def reserve_hydration(value):
             latest = scheduler.QueryAdmission(value)
@@ -150,10 +151,24 @@ def _fetch_active(session, segment_id, query, raw_dir, batch_id, deadline):
                 counts = value.setdefault("pipeline", {}).setdefault("hydration_requests", {})
                 key = str(segment_id)
                 counts[key] = counts.get(key, 0) + 1
-        state.mutate(session, reserve_hydration, expected_segment_id=segment_id)
+                return True
+            return False
+        reserved = state.mutate(session, reserve_hydration, expected_segment_id=segment_id)
     started = time.time()
     parsed = sources.fetch(query, raw_dir, batch_id, deadline)
     ended = time.time()
+    if reserved and parsed.get("attempts") == 0 and parsed.get("error_code") in transport.LOCAL_PRE_REQUEST_REJECTIONS:
+        def release_hydration(value):
+            counts = value["pipeline"]["hydration_requests"]
+            key = str(segment_id)
+            counts[key] = max(0, counts[key] - 1)
+        try:
+            state.mutate(session, release_hydration, expected_segment_id=segment_id)
+        except state.ResearchClosedError:
+            pass
+        except (OSError, ValueError, KeyError) as error:
+            parsed["parsing_gaps"].append({"reason": "local_hydration_reservation_not_released",
+                                           "error_type": type(error).__name__})
     parsed["timing"] = {"started_at_epoch": started, "finished_at_epoch": ended,
                         "wall_seconds": max(0., ended - started)}
     return parsed

@@ -890,21 +890,38 @@ def main() -> int:
             '"checkpoint":"metadata"' in document,
         )
         exhaustive = "exhaustive-literature-search"
+        manifest = target / exhaustive / "SKILL.md"
+        package_path = manifest.parent / ".scholarseed-package.json"
+        package = json.loads(package_path.read_bytes()) if package_path.is_file() else {}
+        check(
+            "compiled exhaustive search has a manifest and matching package identity",
+            manifest.is_file()
+            and package.get("name") == exhaustive
+            and package.get("version")
+            == (REPO_ROOT / "skills/community" / exhaustive / "VERSION").read_text().strip(),
+        )
         catalog = SkillCatalog(bundled_root=target, user_root=Path(temporary) / "user")
+        authenticated_user = "signed-in-fixture"
+        catalog.bind_authentication(lambda user_id: user_id == authenticated_user)
         inventory = SkillInventory(
             cwd=REPO_ROOT,
             revision="exhaustive-search-surface-contract",
-            skills=(_view(exhaustive, target / exhaustive / "SKILL.md"),),
+            skills=(_view(exhaustive, manifest),),
         )
         for surface in ("conversation", "settings"):
-            rows = catalog.payloads(inventory, SkillProductState(), surface=surface)
+            anonymous = catalog.payloads(inventory, SkillProductState(), surface=surface)
+            signed_in = catalog.payloads(
+                inventory, SkillProductState(), surface=surface, user_id=authenticated_user
+            )
             check(
-                f"{surface} lists exhaustive literature search with its login gate",
-                len(rows) == 1
-                and rows[0]["name"] == exhaustive
-                and rows[0]["requires_login"]
-                and not rows[0]["active"],
-                str(rows),
+                f"{surface} activates exhaustive literature search only when signed in",
+                len(anonymous) == len(signed_in) == 1
+                and anonymous[0]["name"] == signed_in[0]["name"] == exhaustive
+                and anonymous[0]["requires_login"]
+                and not anonymous[0]["active"]
+                and anonymous[0]["unavailable_reason"] == "login_required"
+                and signed_in[0]["active"],
+                str((anonymous, signed_in)),
             )
         for name in ("project-literature", "research-idea-partner"):
             package = json.loads((target / name / ".scholarseed-package.json").read_bytes())
