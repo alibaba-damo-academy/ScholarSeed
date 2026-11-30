@@ -197,7 +197,8 @@ def _continuations(snapshot, allowed):
         for query, bid in zip(plan.get("queries", []), plan.get("batch_ids", [])):
             if (batches.get(bid, {}).get("outcome") or {}).get("status") == "success":
                 consumed.add(_query_key(query))
-    result, gaps, seen = [], [], set()
+    result, gaps, seen, failures = [], [], set(), []
+    successful_requests = state.successful_source_request_keys(snapshot)
 
     def add(query, origin):
         if not isinstance(query, dict) or query.get("source") not in allowed:
@@ -215,15 +216,42 @@ def _continuations(snapshot, allowed):
             result.append(candidate)
 
     for plan_key, plan in snapshot.get("source_plans", {}).items():
+        origin = {"from_plan_id": state.source_plan_id(plan_key),
+                  "from_plan_segment_id": plan.get("segment_id")}
         for query, bid in zip(plan.get("queries", []), plan.get("batch_ids", [])):
-            if bid not in batches:
-                add(query, {"from_plan_id": state.source_plan_id(plan_key),
-                            "from_plan_segment_id": plan.get("segment_id")})
+            batch = batches.get(bid)
+            if batch is None:
+                add(query, origin)
+                continue
+            outcome = batch.get("outcome") or {}
+            status = outcome.get("status")
+            request_key = batch.get("request_key")
+            if (status not in (None, "success", "partial") and not batch.get("paper_ids")
+                    and request_key not in successful_requests
+                    and isinstance(query, dict) and query.get("source") in allowed):
+                failures.append((request_key, {**origin, "from_batch_id": bid, "query": query,
+                                               "reason": "source_batch_failed", "status": status,
+                                               "error_code": outcome.get("error_code")}))
     for bid, batch in batches.items():
         outcome = batch.get("outcome") or {}
         queries = [batch.get("cursor"), outcome.get("next_query")] + list(outcome.get("followups") or [])
         for query in queries:
             add(query, {"from_batch_id": bid})
+    if failures:
+        pending_requests = set()
+        for continuation in result:
+            try:
+                query = sources.normalize_query(continuation["query"])
+                pending_requests.add(sources.request_key(sources.request_spec(query)))
+            except ValueError:
+                continue
+        for request_key, failure in failures:
+            key = _query_key(failure["query"])
+            if key not in consumed and key not in seen and request_key not in pending_requests:
+                seen.add(key)
+                if request_key:
+                    pending_requests.add(request_key)
+                gaps.append(copy.deepcopy(failure))
     return result, gaps
 
 

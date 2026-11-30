@@ -800,6 +800,10 @@ def main():
     parser.add_argument("--review-reason")
     parser.add_argument("--gaps", help="JSON array of coverage gaps")
     args = parser.parse_args()
+    if not args.stop_reason:
+        for option in ("discovery_reason", "review_reason", "gaps"):
+            if getattr(args, option) is not None:
+                parser.error(f"--{option.replace('_', '-')} requires --stop-reason")
     try:
         snapshot = None
         if args.replay_identity:
@@ -813,7 +817,7 @@ def main():
             snapshot = replay_openalex_identity(snapshot, args.session)
         if args.stop_reason:
             gaps = None
-            if args.gaps:
+            if args.gaps is not None:
                 with open(args.gaps, encoding="utf-8") as handle:
                     gaps = json.load(handle)
                 if not isinstance(gaps, list):

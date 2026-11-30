@@ -622,6 +622,118 @@ class ResearchModeTests(unittest.TestCase):
             jev_pipeline.run(session)
         self.assertEqual(coordinator.call_args.args[2].backend, "jev")
 
+    def test_search_alias_accepts_the_jev_request_size(self):
+        plan = {"queries": [{"source": "arxiv", "query": "fixture"}]}
+        with (patch.object(sys, "argv", ["pipeline.py", "search", "--session", "run",
+                                        "--input", "-", "--jev-papers-per-request", "10"]),
+              patch.object(sys, "stdin", io.StringIO(json.dumps(plan))),
+              patch.object(pipeline, "run", return_value={}) as run,
+              redirect_stdout(io.StringIO())):
+            pipeline.main()
+        run.assert_called_once_with("run", plan, papers_per_request=10)
+
+    def test_coordinator_reports_held_scoring_batches_without_redispatching(self):
+        session = self.session("extreme")
+        pipeline.enable(session, "gpt-6", "low", yield_policy="off")
+        state.add_papers(session, [{"title": "Fixture paper", "arxiv_id": "2601.00001",
+                                    "abstract": "The paper matches the fixture."}])
+        scoring.assign_batch(session, "previous-run", managed=True, scorer="jev")
+        with (patch.object(jev_scoring, "configured_client"),
+              patch.object(pipeline, "_score_jev_bundle") as score):
+            result = jev_pipeline.run(session)
+        score.assert_not_called()
+        self.assertEqual(result["stop_reason"], "paused")
+        self.assertEqual(result["scoring_recovery"]["open_batch_ids"], ["previous-run"])
+        self.assertEqual(result["scoring_recovery"]["running_ids"], ["previous-run"])
+
+    def test_coordinator_errors_name_the_failed_plan_and_scoring_attempt(self):
+        session = self.session("extreme")
+        pipeline.enable(session, "gpt-6", "low", yield_policy="off")
+        state.add_papers(session, [{"title": "Fixture paper", "arxiv_id": "2601.00001",
+                                    "abstract": "The paper matches the fixture."}])
+        plan = {"queries": [{"source": "arxiv", "query": "fixture"}]}
+        with (patch.object(jev_scoring, "configured_client"),
+              patch.object(pipeline, "_score_jev_bundle", side_effect=OSError) as score,
+              patch.object(pipeline, "search", side_effect=OSError) as search):
+            result = jev_pipeline.run(session, plan)
+        score.assert_called_once()
+        search.assert_called_once()
+        bundle = score.call_args.args[1]
+        self.assertCountEqual(result["errors"], [
+            {"operation": "score", "batch_id": bundle["batch_id"],
+             "attempt_id": bundle["attempt_id"], "error_type": "OSError"},
+            {"operation": "search", "plan_id": search.call_args.args[1]["batch_id"], "error_type": "OSError"},
+        ])
+        self.assertEqual(result["scoring_recovery"]["open_batch_ids"], [bundle["batch_id"]])
+
+    def test_coordinator_does_not_claim_new_segment_work_during_resume(self):
+        session = self.session("extreme")
+        pipeline.enable(session, "gpt-6", "low", yield_policy="off")
+        state.add_papers(session, [{"title": "Fixture paper", "arxiv_id": "2601.00001",
+                                    "abstract": "The paper matches the fixture."}])
+        prior_plan = {"queries": [{"source": "arxiv", "query": "before resume"}]}
+        new_plan = {"queries": [{"source": "arxiv", "query": "after resume"}]}
+        assign_batch = scoring.assign_batch
+
+        def assign_after_resume(*args, **kwargs):
+            if state.read_state(session)["budget"]["segment_id"] == 1:
+                state.stop_run(session, "user_stop")
+                state.resume_state(session)
+                pipeline.enable(session, "gpt-6", "low", yield_policy="off")
+                jev_pipeline.enqueue(session, new_plan)
+            return assign_batch(*args, **kwargs)
+
+        with (patch.object(jev_scoring, "configured_client"),
+              patch.object(scoring, "assign_batch", side_effect=assign_after_resume),
+              patch.object(pipeline, "_score_jev_bundle", return_value={"invalid_ids": []}) as score,
+              patch.object(pipeline, "search", return_value={"not_started": []}) as search):
+            result = jev_pipeline.run(session, prior_plan)
+        score.assert_not_called()
+        search.assert_not_called()
+        self.assertEqual(result["stop_reason"], "research_closed")
+        self.assertEqual(result["not_started"], [])
+        self.assertNotIn("scoring_recovery", result)
+        self.assertFalse(result["needs_source_plan"])
+        self.assertEqual(state.read_state(session)["scoring_batches"], {})
+
+    def test_jev_worker_checks_its_assigned_segment_before_scoring(self):
+        session = self.session("extreme")
+        pipeline.enable(session, "gpt-6", "low", yield_policy="off")
+        state.add_papers(session, [{"title": "Fixture paper", "arxiv_id": "2601.00001",
+                                    "abstract": "The paper matches the fixture."}])
+        bundle = scoring.assign_batch(session, "prior-work", managed=True, scorer="jev")
+        state.stop_run(session, "user_stop")
+        state.resume_state(session)
+        with patch.object(jev_scoring, "evaluate") as evaluate:
+            with self.assertRaises(state.SupersededSegmentError):
+                pipeline._score_jev_bundle(session, bundle, None)
+        evaluate.assert_not_called()
+
+    def test_explicit_scoring_and_handoff_do_not_claim_work_after_resume(self):
+        for action in (pipeline.score, pipeline.dispatch):
+            with self.subTest(action=action.__name__):
+                session = self.session("extreme")
+                pipeline.enable(session, "gpt-6", "low", yield_policy="off")
+                state.add_papers(session, [{"title": "Fixture paper", "arxiv_id": "2601.00001",
+                                            "abstract": "The paper matches the fixture."}])
+                assign_batch = scoring.assign_batch
+
+                def assign_after_resume(*args, **kwargs):
+                    state.stop_run(session, "user_stop")
+                    state.resume_state(session)
+                    pipeline.enable(session, "gpt-6", "low", yield_policy="off")
+                    return assign_batch(*args, **kwargs)
+
+                with (patch.object(scoring, "assign_batch", side_effect=assign_after_resume),
+                      patch.object(jev_scoring, "configured_client"),
+                      patch.object(pipeline, "_score_jev_bundle") as score,
+                      patch.object(pipeline, "_packet", wraps=pipeline._packet) as packet,
+                      self.assertRaises(state.SupersededSegmentError)):
+                    action(session, "prior-work")
+                score.assert_not_called()
+                packet.assert_not_called()
+                self.assertEqual(state.read_state(session)["scoring_batches"], {})
+
     def test_grouped_scoring_uses_the_product_gateway_and_wire_contract(self):
         session = self.session("extreme")
         pipeline.enable(session, "gpt-6", "low")
@@ -919,7 +1031,8 @@ class ResearchModeTests(unittest.TestCase):
         prior.pop("delivery_deadline_epoch")
         path = Path(session) / "delivery/receipt-segment-1.json"
         state._atomic_json_write(path, prior)
-        self.assertIn("delivery_deadline_epoch", delivery.status(session)["receipt_error"]["message"])
+        self.assertEqual(delivery.status(session)["receipt_error"]["message"],
+                         "finished delivery receipt requires a finite delivery_deadline_epoch")
         repaired = delivery.finish(session, reason="user_stop")
         self.assertTrue(repaired["delivered"])
         self.assertIn("delivery_deadline_epoch", repaired)

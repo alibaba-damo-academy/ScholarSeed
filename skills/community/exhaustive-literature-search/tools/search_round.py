@@ -49,18 +49,12 @@ def _normalize_queries(plan):
     return result
 
 
-def _successful_requests(snapshot):
-    return {batch.get("request_key") for batch in snapshot.get("batches", {}).values()
-            if isinstance(batch, dict) and
-            (batch.get("outcome") or {}).get("status") == "success"}
-
-
 def _batch_id(plan_id, index):
     return f"{plan_id}-{index:04d}"
 
 
 def _unstarted_queries(snapshot, plan_id, normalized):
-    successful = _successful_requests(snapshot)
+    successful = state.successful_source_request_keys(snapshot)
     batches = snapshot.get("batches", {})
     pending, skipped = [], []
     for index, (query, key) in enumerate(normalized):
@@ -181,7 +175,7 @@ def _interruption(snapshot, segment_id):
         "budget_segment_changed" if snapshot["budget"]["segment_id"] != segment_id else None)
 
 
-def run_plan(session, plan, workers=3):
+def run_plan(session, plan, workers=3, *, expected_segment_id=None):
     session = str(Path(session).resolve())
     if not isinstance(plan, dict):
         raise ValueError("plan must be an object")
@@ -195,7 +189,7 @@ def run_plan(session, plan, workers=3):
     snapshot = state.read_state(session)
     if snapshot is None:
         raise ValueError("initialize the session with state.py before searching")
-    state.ensure_active(snapshot)
+    state.ensure_active(snapshot, segment_id=expected_segment_id)
     budget = snapshot.get("budget") or {}
     if not budget.get("enabled"):
         raise ValueError("an enabled research budget is required")

@@ -893,13 +893,33 @@ def main() -> int:
         manifest = target / exhaustive / "SKILL.md"
         package_path = manifest.parent / ".scholarseed-package.json"
         version_path = COMMUNITY_SKILLS_ROOT / exhaustive / "VERSION"
+        artifact_presence = {
+            path.name: path.is_file() for path in (manifest, package_path, version_path)
+        }
+        expected_version = (
+            version_path.read_text(encoding="utf-8").strip() if version_path.is_file() else None
+        )
         package = json.loads(package_path.read_bytes()) if package_path.is_file() else {}
         check(
-            "compiled exhaustive search has a manifest and matching package identity",
-            manifest.is_file()
-            and version_path.is_file()
-            and package.get("name") == exhaustive
-            and package.get("version") == version_path.read_text(encoding="utf-8").strip(),
+            "exhaustive search has the compiled manifest, package receipt, and source version file",
+            all(artifact_presence.values()),
+            str(artifact_presence),
+        )
+        check(
+            "compiled exhaustive search has matching package identity",
+            package.get("name") == exhaustive
+            and expected_version is not None
+            and package.get("version") == expected_version,
+            f"package name={package.get('name')!r}, version={package.get('version')!r}, expected version={expected_version!r}",
+        )
+        check(
+            "compiled exhaustive search declares its host dependencies",
+            package.get("dependencies")
+            == {
+                "skills": ["web-search"],
+                "executables": ["scholarseed-cli", "scholarseed-skill-python"],
+            },
+            str(package.get("dependencies")),
         )
         catalog = SkillCatalog(bundled_root=target, user_root=Path(temporary) / "user")
         authenticated_user = "signed-in-fixture"

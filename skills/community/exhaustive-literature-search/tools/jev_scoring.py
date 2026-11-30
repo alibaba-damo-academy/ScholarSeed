@@ -412,11 +412,6 @@ def evaluate_group(bundle, papers, client):
     return results, unfinished, audit
 
 
-def evaluate_paper(bundle, paper, client):
-    results, _, audit = evaluate_group(bundle, [paper], client)
-    return (results[0] if results else None), audit
-
-
 def evaluate(bundle, client, *, papers_per_request=DEFAULT_PAPERS_PER_REQUEST):
     validate_papers_per_request(papers_per_request)
     start = time.monotonic()
