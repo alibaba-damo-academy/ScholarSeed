@@ -9,7 +9,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from retrieval_priority import compute_similarity, lexical_priority  # noqa: E402
+from retrieval_priority import compute_similarity, lexical_priority, similarity_words  # noqa: E402
 from scoring import blocking_conditions  # noqa: E402
 import state as search_state  # noqa: E402
 
@@ -44,6 +44,7 @@ def _rank(papers, concepts, limit, diversity_weight):
 
     selected = []
     similarities = [0] * len(remaining)
+    words = [similarity_words(paper) for paper in remaining] if limit > 1 and diversity_weight else []
     while remaining and len(selected) < limit:
         best_index = 0
         best_value = -float("inf")
@@ -54,9 +55,11 @@ def _rank(papers, concepts, limit, diversity_weight):
         latest = remaining.pop(best_index)
         selected.append(latest)
         similarities.pop(best_index)
-        if len(selected) < limit:
-            for index, paper in enumerate(remaining):
-                similarities[index] = max(similarities[index], compute_similarity(paper, latest))
+        if words:
+            latest_words = words.pop(best_index)
+            if len(selected) < limit:
+                for index, candidate_words in enumerate(words):
+                    similarities[index] = max(similarities[index], compute_similarity(candidate_words, latest_words))
     return selected
 
 

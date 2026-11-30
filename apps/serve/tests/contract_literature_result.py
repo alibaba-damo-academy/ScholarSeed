@@ -43,13 +43,13 @@ from service.literature.persistence.files import LiteratureFileBatch, payload_re
 from service.literature.persistence.store import LiteratureRepository, connect  # noqa: E402
 from service.literature.schema import LiteratureItem  # noqa: E402
 from service.literature.service.agentic import (  # noqa: E402
+    AGENTIC_RANKED_PREVIEW_PAPERS,
     prepare_agentic_search,
     project_agentic_papers,
 )
 from service.literature.service.result import (  # noqa: E402
     AGENTIC_SEARCH_ORIGIN,
     SEARCH_CARD,
-    SEARCH_STATUS_PAPERS,
     SEARCH_TEXT,
     AuthorizedFulltext,
     prepare_final_delivery,
@@ -213,9 +213,10 @@ class LiteratureResultContract(unittest.TestCase):
             ):
                 self.assertEqual(projected[0].model_dump()["arxiv_id"], "1706.03762")
 
-    def test_agentic_projection_preserves_valid_scores_and_optional_tiers(self) -> None:
-        scores = [87.5, 0, True, "85", 101]
+    def test_exhaustive_projection_preserves_valid_scores_and_optional_tiers(self) -> None:
+        scores = [87.5, 0, 100, True, "85", 101]
         metadata = {
+            "search_summary": {"retrieval_skill": "exhaustive-literature-search"},
             "papers": [
                 {
                     "paper_id": f"p-{index}",
@@ -224,14 +225,33 @@ class LiteratureResultContract(unittest.TestCase):
                     **({"tier": 2 - index * 2} if index < 2 else {}),
                 }
                 for index, score in enumerate(scores)
-            ]
+            ],
         }
         for complete in (False, True):
             papers = project_agentic_papers(metadata, complete=complete)
             self.assertEqual(
-                [paper.relevance_score for paper in papers], [87.5, 0, None, None, None]
+                [paper.relevance_score for paper in papers], [87.5, 0, 100, None, None, None]
             )
-            self.assertEqual([paper.tier for paper in papers], [2, None, None, None, None])
+            self.assertEqual([paper.tier for paper in papers], [2, None, None, None, None, None])
+
+    def test_agentic_heuristics_remain_internal_to_unranked_metadata(self) -> None:
+        metadata = self.root / "agentic-search-results/topic/metadata.json"
+        metadata.parent.mkdir(parents=True)
+        original = {
+            "papers": [
+                {"paper_id": "core", "tier": 1, "relevance_score": 0.87},
+                {"paper_id": "supporting", "tier": 3, "relevance_score": 14.6},
+            ]
+        }
+        self.write(metadata, original)
+        card = prepare_agentic_search(self.root, metadata.relative_to(self.root).as_posix()).card
+        complete = project_agentic_papers(json.loads(metadata.read_bytes()), complete=True)
+        for papers in (card.papers, complete):
+            self.assertEqual(
+                [(paper.id, paper.tier) for paper in papers], [("core", 1), ("supporting", 3)]
+            )
+            self.assertEqual([paper.relevance_score for paper in papers], [None, None])
+        self.assertEqual(json.loads(metadata.read_bytes()), original)
 
     def test_precise_skill_requires_selected_list_before_one_click_authorization(self) -> None:
         skill = PRECISE_SKILL.read_text(encoding="utf-8")
@@ -1561,7 +1581,7 @@ class LiteratureResultContract(unittest.TestCase):
     def test_agentic_search_card_contains_all_papers_in_order(self) -> None:
         metadata = self.root / "agentic-search-results/topic/metadata.json"
         metadata.parent.mkdir(parents=True)
-        paper_ids = [f"p{index}" for index in range(SEARCH_STATUS_PAPERS + 7)]
+        paper_ids = [f"p{index}" for index in range(AGENTIC_RANKED_PREVIEW_PAPERS + 7)]
         self.write(
             metadata,
             {"papers": [{"paper_id": paper_id, "title": paper_id} for paper_id in paper_ids]},
@@ -1577,7 +1597,7 @@ class LiteratureResultContract(unittest.TestCase):
         metadata.parent.mkdir(parents=True)
         papers = [
             {"paper_id": f"p-{index}", "title": f"Paper {index}", "relevance_score": 99 - index}
-            for index in range(27)
+            for index in range(AGENTIC_RANKED_PREVIEW_PAPERS + 7)
         ]
         self.write(
             metadata,
@@ -1589,7 +1609,8 @@ class LiteratureResultContract(unittest.TestCase):
         result = prepare_agentic_search(self.root, metadata.relative_to(self.root).as_posix())
         self.assertEqual(result.card.retained, len(papers))
         self.assertEqual(
-            [paper.relevance_score for paper in result.card.papers], list(range(99, 79, -1))
+            [paper.relevance_score for paper in result.card.papers],
+            [paper["relevance_score"] for paper in papers[:AGENTIC_RANKED_PREVIEW_PAPERS]],
         )
         full = project_agentic_papers(json.loads(metadata.read_bytes()), complete=True)
         self.assertEqual([paper.id for paper in full], [paper["paper_id"] for paper in papers])

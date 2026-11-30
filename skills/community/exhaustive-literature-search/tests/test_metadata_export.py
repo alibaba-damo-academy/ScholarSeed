@@ -60,7 +60,10 @@ class MetadataExportTests(unittest.TestCase):
             old = finalize.export_snapshot(self.session, output_dir=root)
         old_manifest = Path(old["artifacts"]["manifest.json"])
         saved_bytes = old_manifest.read_bytes()
-        recovered = finalize.read_latest(self.session, output_dir=root)
+        with patch.object(finalize.paper_list, "build", wraps=build) as read_publication:
+            recovered = finalize.read_latest(self.session, output_dir=root)
+        read_publication.assert_called_once()
+        self.assertIs(read_publication.call_args.kwargs["expanded_pmc"], False)
         self.assertEqual(recovered["results_schema"], old_schema)
         self.assertEqual(recovered["export_id"], old["export_id"])
         self.assertEqual(recovered["preview"][0]["url"], url)

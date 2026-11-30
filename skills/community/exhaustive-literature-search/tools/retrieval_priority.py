@@ -19,10 +19,11 @@ def lexical_priority(paper, concepts):
     return priority
 
 
-def compute_similarity(paper_a, paper_b):
+def similarity_words(paper):
+    text = str(paper.get("title") or "") + " " + str(paper.get("abstract") or "")
+    return set(re.findall(r"[a-z]{3,}", text.lower()))
+
+
+def compute_similarity(left, right):
     """Return lexical overlap to vary inspection order, not to merge identities."""
-    def words(paper):
-        text = str(paper.get("title") or "") + " " + str(paper.get("abstract") or "")
-        return set(re.findall(r"[a-z]{3,}", text.lower()))
-    left, right = words(paper_a), words(paper_b)
     return len(left & right) / min(len(left), len(right)) if left and right else 0

@@ -25,6 +25,7 @@ from state import file_lock, sync_directory
 KEY_NAMES = (PAPERHUB_CREDENTIAL, DECISION_CREDENTIAL, OPENALEX_CREDENTIAL,
              BAILIAN_CREDENTIAL, JEV_CREDENTIAL)
 SECRET_FIELDS = {"api_key", "access_token", "authorization"}
+REDACTED = "[REDACTED]"
 MAX_BODY_BYTES = 24 * 1024 * 1024
 INTERVALS = {"paperhub": 0.4, "openalex": 0.2, "arxiv": 3.1}
 RETRYABLE = {429, 500, 502, 503, 504}
@@ -44,46 +45,63 @@ def _credential_spellings():
 def _redact(value, spellings):
     text = str(value)
     for spelling in spellings:
-        text = text.replace(spelling, "[REDACTED]")
+        text = text.replace(spelling, REDACTED)
     return re.sub(r'(?i)(api_key|access_token|authorization)([\s"\x27:=]+)(?:Bearer[ \t]+)?[^\s"\x27&,}]+',
-                  r'\1\2[REDACTED]', text)
+                  r'\1\2' + REDACTED, text)
 
 
 def redact(value):
     return _redact(value, _credential_spellings())
 
 
-def _redact_tree(value, spellings, *, word_index=False):
+def _redact_tree(value, spellings, *, word_index=False, preserve_word_indices=False):
     if isinstance(value, dict):
         result = {}
-        for key, item in value.items():
+        for raw_key, item in value.items():
+            key = str(raw_key)
             positions = word_index and isinstance(item, list) and all(type(i) is int and i >= 0 for i in item)
             # OpenAlex abstract index keys are words and their values are integer positions.
             # generate by onesec-code-guardian skill
             result[_redact(key, spellings)] = (
-                "[REDACTED]" if key.casefold() in SECRET_FIELDS and not positions else
-                _redact_tree(item, spellings, word_index=key == "abstract_inverted_index"))
+                REDACTED if key.casefold() in SECRET_FIELDS and not positions else
+                _redact_tree(item, spellings, preserve_word_indices=preserve_word_indices,
+                             word_index=preserve_word_indices and key == "abstract_inverted_index"))
         return result
-    if isinstance(value, list):
-        return [_redact_tree(item, spellings) for item in value]
+    if isinstance(value, (list, tuple)):
+        return [_redact_tree(item, spellings, preserve_word_indices=preserve_word_indices)
+                for item in value]
     return _redact(value, spellings) if isinstance(value, str) else value
 
 
-def redact_json(value, *, word_index=False):
-    return _redact_tree(value, _credential_spellings(), word_index=word_index)
+def redact_json(value):
+    return _redact_tree(value, _credential_spellings())
 
 
-def _redact_body(text, content_type):
+def _redact_incomplete_tail(text, spellings):
+    """Mask a possibly incomplete configured value at a truncated stream boundary."""
+    end = len(text.rstrip("\ufffd"))
+    matching_size = 0
+    for spelling in spellings:
+        for size in range(min(end, len(spelling) - 1), matching_size, -1):
+            if text.endswith(spelling[:size], 0, end):
+                matching_size = size
+                break
+    return text[:end - matching_size] + REDACTED if matching_size else text
+
+
+def _redact_body(text, content_type, *, incomplete=False, preserve_word_indices=False):
+    spellings = _credential_spellings()
     mime = content_type.partition(";")[0].strip().lower()
     if mime == "application/json" or mime.endswith("+json") or text.lstrip().startswith(("{", "[")):
         try:
             value = json.loads(text)
-            redacted = redact_json(value)
+            redacted = _redact_tree(value, spellings, preserve_word_indices=preserve_word_indices)
             return text if redacted == value else json.dumps(redacted, separators=(",", ":"))
         except (ValueError, RecursionError):
             # Preserve malformed responses as text for diagnostics.
             pass
-    return redact(text)
+    redacted = _redact(text, spellings)
+    return _redact_incomplete_tail(redacted, spellings) if incomplete else redacted
 
 
 def atomic_json(path, data):
@@ -212,7 +230,9 @@ def _open_once(spec, deadline):
             response = error
         with response:
             text, truncated, read_error = _read_response(response, deadline)
-            result = {"status": response.code, "body": _redact_body(text, response.headers.get("Content-Type", "")),
+            body = _redact_body(text, response.headers.get("Content-Type", ""), incomplete=truncated,
+                                preserve_word_indices=spec["source"] == "openalex")
+            result = {"status": response.code, "body": body,
                       "headers": {name: redact(response.headers[name]) for name in
                                   ("Content-Type", "Retry-After", "X-RateLimit-Remaining",
                                    "X-RateLimit-Credits-Used", "X-RateLimit-Reset")

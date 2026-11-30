@@ -1393,12 +1393,22 @@ def commit_batch(session_dir, batch_id, papers, *, provenance=None, raw_path=Non
     payload = {"papers": papers, "provenance": provenance, "request_key": request_key,
                "outcome": outcome, "cursor": cursor}
     digest = hashlib.sha256(_canonical(payload).encode()).hexdigest()
-    def change(value):
+    def replay(value):
         existing = value["batches"].get(batch_id)
+        if existing is None:
+            return None
+        if existing["digest"] != digest:
+            raise ValueError("batch_id reused with different content")
+        return {"added": 0, "total_pool": len(value["pool"]), "paper_ids": existing["paper_ids"], "duplicate": True}
+
+    existing = replay(initial)
+    if existing is not None:
+        return existing
+
+    def change(value):
+        existing = replay(value)
         if existing is not None:
-            if existing["digest"] != digest:
-                raise ValueError("batch_id reused with different content")
-            return {"added": 0, "total_pool": len(value["pool"]), "paper_ids": existing["paper_ids"], "duplicate": True}
+            return existing
         captured = bool(raw_path and request_key and _origin_source(provenance) in predicates.PROVIDERS)
         added, ids, gaps = _merge_papers(value, papers, provenance, batch_id, parsed_source=captured)
         value["batches"][batch_id] = {

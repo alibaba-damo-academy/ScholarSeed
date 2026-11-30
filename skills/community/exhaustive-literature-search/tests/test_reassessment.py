@@ -1,3 +1,4 @@
+import copy
 import sys
 import tempfile
 import unittest
@@ -23,8 +24,10 @@ class ReassessmentTests(unittest.TestCase):
                  "condition_evidence": [{"condition_id": "method", "verdict": "support"},
                                         *[{"condition_id": condition, "verdict": "unknown"}
                                           for condition in ("author", "population", "excluded")]]}
+        original = copy.deepcopy(paper)
         details = pool_inspect.build_view([paper], ids=["p_one"], scope=scope)["papers"][0]
-        self.assertEqual(details["aliases"], paper["aliases"])
+        self.assertEqual(details["aliases"], ["arxiv:2001.00101", "doi:10.1234/abc"])
+        self.assertEqual(paper, original)
         self.assertEqual([item["id"] for item in details["blocking_conditions"]], ["population", "excluded"])
         paper["condition_evidence"][2]["verdict"] = "refute"
         details = pool_inspect.build_view([paper], ids=["p_one"], scope=scope)["papers"][0]
