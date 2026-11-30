@@ -41,7 +41,7 @@ test('file names select the available design assets', () => {
     assert.equal(fileIconKind(name), kind, name)
 })
 
-test('shared file icons render imported assets and preserve the document fallback', () => {
+test('shared file icons render theme-aware assets and preserve literature and outline icons', () => {
   const compiled = buildSync({
     entryPoints: [fileURLToPath(new URL('./FileIcon.tsx', import.meta.url))],
     bundle: true,
@@ -49,7 +49,7 @@ test('shared file icons render imported assets and preserve the document fallbac
     format: 'cjs',
     platform: 'node',
     packages: 'external',
-    loader: { '.svg': 'dataurl' },
+    loader: { '.svg': 'text' },
     jsx: 'transform',
   }).outputFiles[0].text
   const loaded = { exports: {} as typeof FileIcons }
@@ -91,14 +91,16 @@ test('shared file icons render imported assets and preserve the document fallbac
         className: 'consumer-icon',
       })
     )
-    assert.match(markup, /<img[^>]+src="data:image\/svg\+xml[,;]/)
+    assert.match(markup, /<svg[^>]+viewBox=/)
+    assert.match(markup, /var\(--vds-file-icon-/)
+    assert.doesNotMatch(markup, /<img/)
     assert.match(markup, /width:20px;height:20px/)
     assert.match(markup, /consumer-icon/)
   }
   const directory = renderToStaticMarkup(
     createElement(loaded.exports.FileFormatIcon, { name: 'folder.pdf', kind: 'dir' })
   )
-  assert.match(directory, /<img[^>]+src="data:image\/svg\+xml[,;]/)
+  assert.match(directory, /var\(--vds-file-icon-amber-/)
   assert.notEqual(
     loaded.exports.fileIconForName('folder.pdf', 'dir'),
     loaded.exports.fileIconForName('folder.pdf')
@@ -106,7 +108,9 @@ test('shared file icons render imported assets and preserve the document fallbac
   for (const name of ['README', 'file.xyz', 'file.unknown']) {
     const markup = renderToStaticMarkup(createElement(loaded.exports.fileIconForName(name)))
     assert.doesNotMatch(markup, /<img/)
-    assert.match(markup, /lucide-file/)
+    assert.match(markup, /var\(--vds-file-icon-blue-/)
+    assert.equal(loaded.exports.hasFileFormatAsset(name), true)
+    assert.equal(loaded.exports.hasFileFormatAsset(name, 'file', 'literature'), false)
   }
   const literature = renderToStaticMarkup(
     createElement(loaded.exports.FileFormatIcon, {
@@ -123,11 +127,23 @@ test('shared file icons render imported assets and preserve the document fallbac
     renderToStaticMarkup(
       createElement(loaded.exports.FileFormatIcon, { name: 'paper.pdf', source: 'literature' })
     ),
-    /<img[^>]+src="data:image\/svg\+xml[,;]/
+    /var\(--vds-file-icon-red-/
   )
   assert.equal(
     loaded.exports.fileIconForName('paper.pdf', 'file', 'literature'),
     loaded.exports.fileIconForName('one.pdf')
   )
   assert.equal(loaded.exports.fileIconForName('one.pdf'), loaded.exports.fileIconForName('two.PDF'))
+  const repeated = renderToStaticMarkup(
+    createElement(
+      'div',
+      null,
+      createElement(loaded.exports.FileFormatIcon, { name: 'one.pdf' }),
+      createElement(loaded.exports.FileFormatIcon, { name: 'two.pdf' })
+    )
+  )
+  const ids = [...repeated.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1])
+  assert.equal(ids.length, 2)
+  assert.equal(new Set(ids).size, ids.length)
+  for (const id of ids) assert.ok(repeated.includes(`url(#${id})`))
 })

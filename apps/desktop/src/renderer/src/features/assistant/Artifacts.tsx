@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { EllipsisVertical, MoreHorizontal } from 'lucide-react'
 
 import finderIcon from '../../assets/finder.svg'
-import folderIcon from '../../assets/fileIcon/fill-file-folder-l.svg'
+import { FileFormatIcon } from '../../components/primitive/FileIcon'
 import { artifactVersionGroups, type ArtifactItem } from '../../activity'
 import {
   appsForFile,
@@ -748,13 +748,12 @@ export function ArtifactEntry({
       void download()
     },
     revealLabel,
-    revealIcon: (
-      <img
-        src={window.scholarseed?.platform === 'darwin' ? finderIcon : folderIcon}
-        alt=""
-        className="size-[var(--icon-8)] shrink-0"
-      />
-    ),
+    revealIcon:
+      window.scholarseed?.platform === 'darwin' ? (
+        <img src={finderIcon} alt="" className="size-[var(--icon-8)] shrink-0" />
+      ) : (
+        <FileFormatIcon name="" kind="dir" />
+      ),
   }
 
   const feedback = (

@@ -76,6 +76,31 @@ async function openComponent(entry, state, embedded = false) {
   return { page, errors, target }
 }
 
+test('bundled file icons retain inline geometry and follow the host theme', async () => {
+  const { page, errors } = await openComponent(null, { language: 'en', theme: 'light', status: 'resolved', data: {} })
+  try {
+    await page.evaluate(() => {
+      const { React, Conversation, mount } = window.scholarseedUI
+      mount(() => React.createElement('div', null,
+        React.createElement(Conversation.FileFormatIcon, { name: 'paper.pdf', size: 32 }),
+        React.createElement(Conversation.FileFormatIcon, { name: 'README', size: 24 })
+      ))
+    })
+    const icons = page.locator('#root svg')
+    await expect(icons).toHaveCount(2)
+    await expect(icons.first()).toHaveCSS('width', '32px')
+    await expect(icons.last()).toHaveCSS('width', '24px')
+    const paper = icons.first().locator('path').first()
+    const unknown = icons.last().locator('path').first()
+    await expect(paper).toHaveCSS('fill', 'rgb(247, 230, 230)')
+    await expect(unknown).toHaveCSS('fill', 'rgb(228, 241, 255)')
+    await page.evaluate(() => { window.fixture.state.theme = 'dark'; window.fixture.publish() })
+    await expect(paper).toHaveCSS('fill', 'rgb(42, 20, 20)')
+    await expect(unknown).toHaveCSS('fill', 'rgb(15, 35, 56)')
+    assert.deepEqual(errors, [])
+  } finally { await page.close() }
+})
+
 test('review detail and copied text retain published citation numbers rather than array positions', async () => {
   const content = JSON.parse(await fs.readFile(path.resolve(__dirname, '../../skills/community/literature-review/components/review.json'), 'utf8')).data
   content.references.rows = [

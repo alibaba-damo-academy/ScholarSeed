@@ -1030,6 +1030,8 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--loading-skeleton-sm` | `src/renderer/src/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--markdown-katex-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--markdown-language-max-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--markdown-language-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--markdown-slash-menu-group-gap` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--markdown-slash-menu-heading-font-size` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--markdown-slash-menu-item-height` | `src/renderer/src/design/layout.css` · `:root` | single |
@@ -1715,6 +1717,21 @@ Sources: `src/renderer/src/design/*.css` and the compatibility entry `src/render
 | `--user-message-collapsed-lines` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--user-message-fade-height` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--user-message-line-height` | `src/renderer/src/design/layout.css` · `:root` | single |
+| `--vds-file-icon-amber-outline` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-file-icon-amber-surface` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-file-icon-amber-symbol` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-file-icon-blue-outline` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-file-icon-blue-surface` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-file-icon-blue-symbol` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-file-icon-cyan-outline` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-file-icon-cyan-surface` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-file-icon-cyan-symbol` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-file-icon-green-outline` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-file-icon-green-surface` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-file-icon-green-symbol` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-file-icon-red-outline` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-file-icon-red-surface` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
+| `--vds-file-icon-red-symbol` | `src/renderer/src/design/tokens.css` · `:root`<br>`src/renderer/src/design/tokens.css` · `:root[data-theme='dark']`<br>`src/renderer/src/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--version-history-sheet-max-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--version-history-sheet-min-width` | `src/renderer/src/design/layout.css` · `:root` | single |
 | `--version-history-sheet-width` | `src/renderer/src/design/layout.css` · `:root` | single |
