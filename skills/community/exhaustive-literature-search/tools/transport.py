@@ -248,11 +248,13 @@ def _complete_journal(path, journal):
     atomic_json(path, journal)
 
 
-def recover_journal(path, deadline):
+def recover_journal(path, deadline, *, eligible=None):
     """Return saved evidence; finalize a terminal reply without requesting again."""
     path = Path(path)
     with _journal_lock(path, deadline):
         journal = _read_journal(path)
+        if eligible is not None and not eligible(journal):
+            return journal
         if not journal.get("complete") and not _needs_request(journal, journal.get("max_attempts")):
             _complete_journal(path, journal)
         return journal

@@ -15,6 +15,7 @@ import scheduler
 
 UNTIMED_CAPTURE_SECONDS = 60.0
 RECOVERY_LOCK_TIMEOUT = .2
+PLAN_ADMISSION_LOCK_TIMEOUT = 1.
 
 
 def _load_plan(path):
@@ -54,6 +55,10 @@ def _successful_requests(snapshot):
             (batch.get("outcome") or {}).get("status") == "success"}
 
 
+def _batch_id(plan_id, index):
+    return f"{plan_id}-{index:04d}"
+
+
 def _unstarted_queries(snapshot, plan_id, normalized):
     successful = _successful_requests(snapshot)
     batches = snapshot.get("batches", {})
@@ -61,7 +66,7 @@ def _unstarted_queries(snapshot, plan_id, normalized):
     for index, (query, key) in enumerate(normalized):
         if key in successful:
             skipped.append({"query": query, "reason": "identical_successful_request"})
-        elif f"{plan_id}-{index:04d}" in batches:
+        elif _batch_id(plan_id, index) in batches:
             skipped.append({"query": query, "reason": "source_batch_already_committed"})
         else:
             pending.append((index, query, key))
@@ -100,9 +105,18 @@ def recover(session):
     segment_id = snapshot["budget"]["segment_id"]
     committed = snapshot.get("batches", {})
     results, problems = [], []
+
+    def eligible(journal):
+        batch_id = transport.safe_batch_id(journal["batch_id"])
+        query = journal["query"]
+        if batch_id in committed or query.get("mode") == "quota":
+            return False
+        sources.validate_year_filters(query)
+        return True
+
     for path in sorted((Path(session) / "raw").glob("*.json")):
         try:
-            journal = transport.recover_journal(path, deadline=time.time() + RECOVERY_LOCK_TIMEOUT)
+            journal = transport.recover_journal(path, deadline=time.time() + RECOVERY_LOCK_TIMEOUT, eligible=eligible)
             batch_id = transport.safe_batch_id(journal["batch_id"])
             if batch_id in committed or journal.get("query", {}).get("mode") == "quota":
                 continue
@@ -114,6 +128,9 @@ def recover(session):
             parsed.update(raw_path=str(path.resolve()), request_key=journal["request_key"],
                           query=journal["query"])
             results.append(_commit(session, batch_id, parsed, expected_segment_id=segment_id))
+        except sources.UnsupportedYearFilterError as error:
+            problems.append({"raw_path": str(path.resolve()), "error_type": type(error).__name__,
+                             "error": transport.redact(str(error))})
         except (OSError, ValueError, TypeError, KeyError) as error:
             problems.append({"raw_path": str(path.resolve()), "error_type": type(error).__name__})
     return {"recovered": results, "recovery_gaps": problems}
@@ -140,35 +157,43 @@ def _fetch_active(session, segment_id, query, raw_dir, batch_id, deadline):
 
 def run_plan(session, plan, workers=3):
     session = str(Path(session).resolve())
+    if not isinstance(plan, dict):
+        raise ValueError("plan must be an object")
+    normalized = _normalize_queries(plan)
+    plan_id = transport.safe_batch_id(str(plan.get("batch_id") or ("round-" + uuid.uuid4().hex)))
+    try:
+        transport.safe_batch_id(_batch_id(plan_id, max(0, len(normalized) - 1)))
+    except ValueError as error:
+        raise ValueError("plan batch_id must leave room for the generated query batch suffix") from error
+    batch_ids = [_batch_id(plan_id, index) for index in range(len(normalized))]
     snapshot = state.read_state(session)
     if snapshot is None:
         raise ValueError("initialize the session with state.py before searching")
     state.ensure_active(snapshot)
-    if not isinstance(plan, dict):
-        raise ValueError("plan must be an object")
     budget = snapshot.get("budget") or {}
     if not budget.get("enabled"):
         raise ValueError("an enabled research budget is required")
     deadline = state.research_deadline(budget)
     segment_id = budget["segment_id"]
-    normalized = _normalize_queries(plan)
-    plan_id = transport.safe_batch_id(str(plan.get("batch_id") or ("round-" + uuid.uuid4().hex)))
     # Keep original indices when an earlier operation already committed: replay
     # must address the same raw journal, including after a mid-plan crash.
     pending, skipped = _unstarted_queries(snapshot, plan_id, normalized)
-    state.register_source_plan(session, plan_id, {
-        "queries": [q for q, _ in normalized],
-        "batch_ids": [plan_id + "-" + str(i).zfill(4) for i, _ in enumerate(normalized)]}, segment_id)
     plan_path = Path(session) / "plans" / (plan_id + ".json")
-    if plan_path.exists():
-        with plan_path.open(encoding="utf-8") as stream:
-            existing = json.load(stream)
-        if existing.get("input_plan") != plan:
-            raise ValueError("plan batch_id belongs to different plan content")
-    envelope = {"plan_id": plan_id, "input_plan": plan, "started_at_epoch": time.time(),
-                "queued_queries": [q for _, q, _ in pending], "skipped": skipped, "operations": [],
-                "not_started": []}
-    transport.atomic_json(plan_path, envelope)
+    with state.file_lock(str(plan_path) + ".lock", deadline=min(deadline, time.time() + PLAN_ADMISSION_LOCK_TIMEOUT)):
+        try:
+            with plan_path.open(encoding="utf-8") as stream:
+                existing = json.load(stream)
+        except FileNotFoundError:
+            pass
+        else:
+            if not isinstance(existing, dict) or existing.get("input_plan") != plan:
+                raise ValueError("plan batch_id belongs to different plan content")
+        state.register_source_plan(session, plan_id, {
+            "queries": [query for query, _ in normalized], "batch_ids": batch_ids}, segment_id)
+        envelope = {"plan_id": plan_id, "input_plan": plan, "started_at_epoch": time.time(),
+                    "queued_queries": [q for _, q, _ in pending], "skipped": skipped, "operations": [],
+                    "not_started": []}
+        transport.atomic_json(plan_path, envelope)
     workers = max(1, min(3, int(workers)))
     active = {}
     interrupted = None
@@ -213,8 +238,7 @@ def run_plan(session, plan, workers=3):
                 position, (index, query, key) = fitting[0]
                 pending.pop(position)
                 paused = None
-                batch_id = plan_id + "-" + str(index).zfill(4)
-                transport.safe_batch_id(batch_id)
+                batch_id = batch_ids[index]
                 capture_deadline = time.time() + UNTIMED_CAPTURE_SECONDS if state.is_unlimited(budget) else deadline
                 future = executor.submit(
                     _fetch_active, session, segment_id, query, Path(session) / "raw", batch_id, capture_deadline)
