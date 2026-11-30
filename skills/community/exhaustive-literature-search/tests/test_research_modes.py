@@ -174,6 +174,28 @@ class ResearchModeTests(unittest.TestCase):
                 self.assertEqual(result["applied"], 1)
                 self.assertEqual(result["jev"]["backend"], backend)
 
+    def test_decision_response_size_limit_is_distinct_from_json_errors(self):
+        client = SimpleNamespace(endpoint=JEV_ENDPOINT, key="fixture", product_gateway=False)
+        cases = (
+            (b"{}   ", "Jev API response exceeds size limit"),
+            (b'{"', "Jev API returned malformed JSON"),
+            (b"\xff", "Jev API returned malformed JSON"),
+        )
+        with (patch.object(jev_scoring, "DECISION_MAX_RESPONSE_BYTES", 4),
+              patch.object(jev_scoring, "build_opener") as opener):
+            response = opener.return_value.open.return_value
+            response.__enter__.return_value = response
+            response.read.return_value = b"{}  "
+            self.assertEqual(jev_scoring.call_api({}, client, deadline=None), {})
+            for body, message in cases:
+                with self.subTest(body=body), self.assertRaisesRegex(jev_scoring.JevError, message):
+                    response.read.return_value = body
+                    jev_scoring.call_api({}, client, deadline=None)
+            response.read.return_value = b"1234"
+            with (patch.object(jev_scoring.json, "loads", side_effect=ValueError("integer conversion limit")),
+                  self.assertRaisesRegex(jev_scoring.JevError, "Jev API returned malformed JSON")):
+                jev_scoring.call_api({}, client, deadline=None)
+
     def test_external_configuration_never_falls_back_to_another_credential_or_host(self):
         with patch.dict(os.environ, PRODUCT_ENV, clear=True):
             for backend, variable in (("bailian", BAILIAN_CREDENTIAL), ("jev", JEV_CREDENTIAL)):

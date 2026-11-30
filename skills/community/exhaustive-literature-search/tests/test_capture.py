@@ -1,14 +1,16 @@
 """Offline regression tests for segment admission and recoverable raw captures."""
 
 from concurrent.futures import ThreadPoolExecutor
+from http.client import BadStatusLine, IncompleteRead
 import json
+import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 from threading import Event
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
@@ -201,6 +203,50 @@ class CaptureTests(unittest.TestCase):
                 release.set()
             self.assertEqual(first.result(timeout=5), second.result(timeout=5))
         request.assert_called_once()
+
+    def test_http_protocol_error_finishes_its_batch_and_search_continues(self):
+        def respond(request, timeout):
+            query = parse_qs(urlsplit(request.full_url).query)["search_query"][0]
+            if "broken" in query:
+                raise BadStatusLine("fixture diagnostic not for the journal")
+            response = MagicMock(code=200, headers={}, _sock=None, fp=None, raw=None)
+            response.read1.side_effect = [b'<feed xmlns="http://www.w3.org/2005/Atom"/>', b""]
+            return response
+
+        plan = {"batch_id": "protocol-error", "queries": [
+            {"source": "arxiv", "query": "broken"},
+            {"source": "arxiv", "query": "healthy"},
+        ]}
+        with (patch.dict(transport.INTERVALS, {"arxiv": 0}),
+              patch.object(transport.urllib.request, "build_opener") as opener):
+            opener.return_value.open.side_effect = respond
+            result = search_round.run_plan(self.session, plan, workers=1)
+        failed, healthy = result["operations"]
+        self.assertEqual(failed["error_code"], "transport_error")
+        self.assertEqual(healthy["status"], "success")
+        self.assertEqual(result["stop_reason"], "batch_complete")
+        raw_text = Path(failed["raw_path"]).read_text(encoding="utf-8")
+        self.assertTrue(json.loads(raw_text)["complete"])
+        self.assertIn("BadStatusLine", raw_text)
+        self.assertNotIn("fixture diagnostic", raw_text)
+
+    def test_incomplete_http_read_keeps_received_body_in_journal(self):
+        secret = "redaction-fixture-secret"
+        prefix = b"received prefix "
+        partial = f"and partial {secret}".encode()
+        response = MagicMock(code=200, headers={}, _sock=None, fp=None, raw=None)
+        response.read1.side_effect = [prefix, IncompleteRead(partial + b" beyond limit")]
+        with (patch.dict(os.environ, {transport.DECISION_CREDENTIAL: secret}),
+              patch.object(transport, "MAX_BODY_BYTES", len(prefix) + len(partial) - 1),
+              patch.object(transport.urllib.request, "build_opener") as opener):
+            opener.return_value.open.return_value = response
+            journal, _ = self.capture()
+        self.assertTrue(journal["complete"])
+        reply, = journal["attempts"]
+        self.assertEqual(reply["status"], 200)
+        self.assertEqual(reply["body"], "received prefix and partial [REDACTED]")
+        self.assertTrue(reply["body_truncated"])
+        self.assertEqual(reply["error_code"], "response_read_error")
 
     def test_interrupted_capture_is_not_committed_and_retries_under_same_id(self):
         with patch.object(transport, "_paced_request", side_effect=PermissionError("fixture")):
