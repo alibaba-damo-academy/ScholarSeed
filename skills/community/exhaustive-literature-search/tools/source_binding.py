@@ -13,9 +13,10 @@ import sys
 import unicodedata
 from urllib.parse import unquote, urlsplit, urlunsplit
 
+from identifiers import ARXIV_HOSTS, ARXIV_IDENTIFIER
+
 HEADER = re.compile(r"^(?P<title>.+) \((?P<url>https?://[^\s()]+)\)$")
 SEPARATOR = re.compile(r"-{80}(?:\r?\n)?")
-ARXIV = re.compile(r"(?:[0-9]{4}\.[0-9]{4,5}|[a-z-]+(?:\.[A-Z]{2})?/[0-9]{7})(?:v[0-9]+)?", re.I)
 DOI = re.compile(r"10\.[0-9]{4,9}/\S+", re.I)
 
 
@@ -65,10 +66,10 @@ def locator(value):
         raise ValueError("invalid_url")
     host = parsed.hostname.lower()
     path = unquote(parsed.path)
-    if host in ("arxiv.org", "www.arxiv.org", "export.arxiv.org"):
+    if host in ARXIV_HOSTS:
         match = re.fullmatch(r"/(?:abs|pdf)/(.+?)(?:\.pdf)?", path)
         identifier = match.group(1) if match else ""
-        if not identifier.isascii() or not ARXIV.fullmatch(identifier):
+        if not ARXIV_IDENTIFIER.fullmatch(identifier):
             raise ValueError("invalid_arxiv_locator")
         return "arxiv:" + re.sub(r"v[0-9]+$", "", identifier, flags=re.I).lower()
     if host in ("doi.org", "dx.doi.org"):

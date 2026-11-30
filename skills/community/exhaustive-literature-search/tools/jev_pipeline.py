@@ -166,9 +166,10 @@ def _run(session, queries, client, segment, papers_per_request, *, probe=False):
                     decision = scheduler.decide(snapshot)
 
                 if search_plan is None:
+                    admission = scheduler.QueryAdmission(snapshot, decision=decision)
                     for plan, pending in _queue(snapshot):
                         if plan["batch_id"] not in settled_plans and any(
-                                _can_search(snapshot, decision, query) for query in pending):
+                                _can_search(admission, query) for query in pending):
                             futures[executor.submit(pipeline.search, session, plan)] = "search"
                             search_plan = plan["batch_id"]
                             break
@@ -207,10 +208,10 @@ def _run(session, queries, client, segment, papers_per_request, *, probe=False):
             "stop_reason": reason, **({"yield": curve} if curve is not None else {})}
 
 
-def _can_search(snapshot, decision, query):
+def _can_search(admission, query):
     try:
-        scheduler.query_guard(snapshot, query)
+        decision = admission.guard(query)
     except scheduler.SchedulingPaused:
         return False
-    return (scheduler.is_hydration(snapshot, query)
+    return (admission.is_hydration(query)
             or query.get("limit", 40) <= decision["single_page_headroom"])

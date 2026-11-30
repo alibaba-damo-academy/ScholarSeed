@@ -106,19 +106,20 @@ def recover(session):
     committed = snapshot.get("batches", {})
     results, problems = [], []
 
-    def eligible(journal):
+    def research_capture(journal):
         batch_id = transport.safe_batch_id(journal["batch_id"])
         query = journal["query"]
-        if batch_id in committed or query.get("mode") == "quota":
+        if batch_id in committed or query.get("mode") == "quota" or sources.is_legacy_diagnostic_capture(journal):
             return False
         sources.validate_year_filters(query)
         return True
 
     for path in sorted((Path(session) / "raw").glob("*.json")):
         try:
-            journal = transport.recover_journal(path, deadline=time.time() + RECOVERY_LOCK_TIMEOUT, eligible=eligible)
+            journal = transport.recover_journal(path, deadline=time.time() + RECOVERY_LOCK_TIMEOUT,
+                                                eligible=research_capture)
             batch_id = transport.safe_batch_id(journal["batch_id"])
-            if batch_id in committed or journal.get("query", {}).get("mode") == "quota":
+            if not research_capture(journal):
                 continue
             if not journal.get("complete"):
                 problems.append({"raw_path": str(path.resolve()), "error_type": "capture_incomplete",
@@ -139,13 +140,16 @@ def recover(session):
 def _fetch_active(session, segment_id, query, raw_dir, batch_id, deadline):
     current = state._read_state_file(session)
     state.ensure_active(current, segment_id=segment_id)
-    scheduler.query_guard(current, query)
-    if scheduler.is_hydration(current, query):
+    admission = scheduler.QueryAdmission(current)
+    admission.guard(query)
+    if admission.is_hydration(query):
         def reserve_hydration(value):
-            scheduler.query_guard(value, query)
-            counts = value.setdefault("pipeline", {}).setdefault("hydration_requests", {})
-            key = str(segment_id)
-            counts[key] = counts.get(key, 0) + 1
+            latest = scheduler.QueryAdmission(value)
+            latest.guard(query)
+            if latest.is_hydration(query):
+                counts = value.setdefault("pipeline", {}).setdefault("hydration_requests", {})
+                key = str(segment_id)
+                counts[key] = counts.get(key, 0) + 1
         state.mutate(session, reserve_hydration, expected_segment_id=segment_id)
     started = time.time()
     parsed = sources.fetch(query, raw_dir, batch_id, deadline)
@@ -153,6 +157,13 @@ def _fetch_active(session, segment_id, query, raw_dir, batch_id, deadline):
     parsed["timing"] = {"started_at_epoch": started, "finished_at_epoch": ended,
                         "wall_seconds": max(0., ended - started)}
     return parsed
+
+
+def _interruption(snapshot, segment_id):
+    if snapshot is None:
+        return "state_missing"
+    return snapshot.get("stop_reason") or (
+        "budget_segment_changed" if snapshot["budget"]["segment_id"] != segment_id else None)
 
 
 def run_plan(session, plan, workers=3):
@@ -202,30 +213,28 @@ def run_plan(session, plan, workers=3):
     try:
         while pending or active:
             current = state._read_state_file(session)
-            if current.get("stop_reason"):
-                interrupted = current["stop_reason"]
-            elif current["budget"]["segment_id"] != segment_id:
-                interrupted = "budget_segment_changed"
+            interrupted = _interruption(current, segment_id)
             while pending and not interrupted and len(active) < workers and time.time() < deadline:
                 current = state._read_state_file(session)
-                if current.get("stop_reason") or current["budget"]["segment_id"] != segment_id:
-                    interrupted = current.get("stop_reason") or "budget_segment_changed"
+                interrupted = _interruption(current, segment_id)
+                if interrupted:
                     break
-                decision = scheduler.decide(current)
+                admission = scheduler.QueryAdmission(current)
+                decision = admission.decision
                 eligible = []
                 for position, item in enumerate(pending):
                     try:
-                        scheduler.query_guard(current, item[1])
+                        admission.guard(item[1])
                         eligible.append((position, item))
                     except scheduler.SchedulingPaused as reason:
                         paused = reason.reason
                 available = decision["candidate_headroom"] - sum(
                     item[2].get("limit", 40) for item in active.values()
-                    if not scheduler.is_hydration(current, item[2]))
+                    if not admission.is_hydration(item[2]))
                 if not eligible:
                     break
                 fitting = [(i, item) for i, item in eligible
-                           if not decision["enabled"] or scheduler.is_hydration(current, item[1])
+                           if not decision["enabled"] or admission.is_hydration(item[1])
                            or item[1].get("limit", 40) <= available]
                 if not fitting and not active:
                     # One intact source page may exceed the soft target. It runs alone,
@@ -272,11 +281,10 @@ def run_plan(session, plan, workers=3):
         # Captures have finite deadlines. Stop waiting cannot cancel a remote request.
         executor.shutdown(wait=False)
     current = state._read_state_file(session)
-    interrupted = (interrupted or current.get("stop_reason") or
-                   ("budget_segment_changed" if current["budget"]["segment_id"] != segment_id else None))
+    interrupted = interrupted or _interruption(current, segment_id)
     envelope["not_started"] = [q for _, q, _ in pending]
     envelope["pause_reason"] = paused if pending else None
-    envelope["scheduler"] = scheduler.decide(current)
+    envelope["scheduler"] = scheduler.decide(current) if current is not None else None
     envelope["finished_at_epoch"] = time.time()
     envelope["stop_reason"] = (interrupted or ("budget_limit" if time.time() >= deadline else
                                "selection_reserve" if paused == "selection_reserve" else

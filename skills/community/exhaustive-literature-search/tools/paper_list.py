@@ -81,7 +81,7 @@ def _nonpaper_material(paper):
     return None
 
 
-def _article_locator(url):
+def _article_locator(url, *, expanded_pmc=True):
     """Recognize article routes that carry the same identifier across alternate views."""
     parsed = urlsplit(url)
     host, path = parsed.netloc.lower(), parsed.path
@@ -89,6 +89,10 @@ def _article_locator(url):
         match = re.fullmatch(r"/articles/(PMC[0-9]+)/?", path)
         if match:
             return "pmc:" + match[1]
+    if expanded_pmc and host == "europepmc.org":
+        match = re.fullmatch(r"/(?:articles/PMC|article/PMC/(?:PMC)?)([0-9]+)/?", path, re.IGNORECASE)
+        if match:
+            return "pmc:PMC" + match[1]
     if host == "pubmed.ncbi.nlm.nih.gov":
         match = re.fullmatch(r"/([0-9]+)/?", path)
         if match:
@@ -101,7 +105,7 @@ def _article_locator(url):
     return ""
 
 
-def _openalex_aliases(paper, aliases, title):
+def _openalex_aliases(paper, aliases, title, *, expanded_pmc):
     """Read only provider-recorded identity links for this work."""
     for observation in paper.get("observations", []):
         record = observation["record"]
@@ -117,7 +121,7 @@ def _openalex_aliases(paper, aliases, title):
             if key.startswith("arxiv:"):
                 yield key
             elif key.startswith("url:"):
-                article = _article_locator(url)
+                article = _article_locator(url, expanded_pmc=expanded_pmc)
                 if article.startswith(("pmc:", "pmid:")):
                     yield article
                 else:
@@ -127,16 +131,16 @@ def _openalex_aliases(paper, aliases, title):
                         yield "pmc:PMC" + pmc[1]
 
 
-def _identity(paper, title):
+def _identity(paper, title, *, expanded_pmc):
     # These keys come from validated top-level metadata, never proposed web fields.
     aliases = set(state._aliases(paper))
-    aliases |= set(_openalex_aliases(paper, aliases, title))
+    aliases |= set(_openalex_aliases(paper, aliases, title, expanded_pmc=expanded_pmc))
     locator = ""
     try:
         locator = source_binding.locator(paper.get("url"))
     except ValueError:
         pass
-    article = _article_locator(paper["url"]) if locator.startswith("url:") else ""
+    article = _article_locator(paper["url"], expanded_pmc=expanded_pmc) if locator.startswith("url:") else ""
     if article:
         aliases.add(article)
     elif locator.startswith(("doi:", "arxiv:")):
@@ -210,7 +214,7 @@ def _prefer_publications(review, members, identities, pool, blocked):
     return preferred
 
 
-def build(papers, run, safe_url, *, prefer_publications=True, filter_materials=True):
+def build(papers, run, safe_url, *, prefer_publications=True, filter_materials=True, expanded_pmc=True):
     """Return a deterministic publication view and keep decisions traceable to candidate IDs."""
     pool = {p["paper_id"]: p for p in papers if not p["confirmation_blocked"]}
     excluded = {}
@@ -230,7 +234,7 @@ def build(papers, run, safe_url, *, prefer_publications=True, filter_materials=T
         title = source_binding.title_key(_title(paper))
         if title:
             titles[title].append(pid)
-        aliases[pid], keys = _identity(paper, title)
+        aliases[pid], keys = _identity(paper, title, expanded_pmc=expanded_pmc)
         for key in keys:
             buckets[key].append(pid)
 

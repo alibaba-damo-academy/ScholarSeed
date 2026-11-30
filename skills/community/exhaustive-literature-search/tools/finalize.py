@@ -23,11 +23,13 @@ import scoring
 import paper_list
 
 STATUSES = ("relevant", "possible", "unreviewed", "irrelevant")
-RESULTS_SCHEMA = "agentic-search-mvp.results.v4"
+EXPORT_STAGING_PREFIX = ".export-"
+RESULTS_SCHEMA = "agentic-search-mvp.results.v5"
 CURATED_SCHEMAS = {
     "agentic-search-mvp.results.v2": 2,
     "agentic-search-mvp.results.v3": 3,
-    RESULTS_SCHEMA: 4,
+    "agentic-search-mvp.results.v4": 4,
+    RESULTS_SCHEMA: 5,
 }
 PAPER_LIST_FIELDS = ("revision", "run_id", "paper_id", "title", "authors", "date", "year", "url",
                      "doi", "arxiv_id", "status", "relevance_score", "reason", "evidence_level")
@@ -433,13 +435,13 @@ def _write_text(path, content):
         os.fsync(handle.fileno())
 
 
-def _fsync_directory(path):
-    if os.name != "nt":
-        descriptor = os.open(str(path), os.O_RDONLY)
-        try:
-            os.fsync(descriptor)
-        finally:
-            os.close(descriptor)
+def _load_export_json(text):
+    def finite_number(value):
+        number = float(value)
+        if not math.isfinite(number):
+            raise ValueError("export JSON numbers must be finite")
+        return number
+    return json.loads(text, parse_float=finite_number, parse_constant=finite_number)
 
 
 def _snapshot_time(snapshot):
@@ -472,6 +474,7 @@ def _receipt(results, manifest, target, session_dir, preview_limit, recovered=Fa
     pending_ids = sorted({pid for bid in pending_batches
                           for pid in run["scoring_batches"][bid].get("pending_ids",
                                      run["scoring_batches"][bid].get("paper_ids", []))})
+    queue_state = {**run, "pool": {paper["paper_id"]: paper for paper in results["papers"]}}
     manifest_hash = hashlib.sha256((target / "manifest.json").read_bytes()).hexdigest()
     _check_deadline(deadline)
     return {
@@ -492,7 +495,7 @@ def _receipt(results, manifest, target, session_dir, preview_limit, recovered=Fa
                     "identity": results["counts"]["identity_pending"],
                     "source_binding": results["counts"]["source_binding_pending"],
                     "scoring_batch_ids": pending_batches, "scoring_paper_ids": pending_ids,
-                    "scoring_at_snapshot": scoring.queue_snapshot(run, now=(run.get("delivery") or {}).get(
+                    "scoring_at_snapshot": scoring.queue_snapshot(queue_state, now=(run.get("delivery") or {}).get(
                         "research_stopped_at_epoch", results["snapshot_at_epoch"]))},
         "pending_scoring_ids": pending_ids,
         "session_dir": str(Path(session_dir).resolve()),
@@ -520,7 +523,7 @@ def _read_export(root, export_id, run_id, session_dir, preview_limit=20, locatio
     manifest_path = directory / "manifest.json"
     if manifest_path.is_symlink() or not manifest_path.is_file() or manifest_path.resolve().parent != directory.resolve():
         raise ValueError("invalid export manifest path")
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest = _load_export_json(manifest_path.read_text(encoding="utf-8"))
     _check_deadline(deadline)
     if not isinstance(manifest, dict):
         raise ValueError("manifest is not an object")
@@ -548,7 +551,7 @@ def _read_export(root, export_id, run_id, session_dir, preview_limit=20, locatio
             raise ValueError("export checksum mismatch: " + name)
         content[name] = data.decode("utf-8")
         _check_deadline(deadline)
-    results = json.loads(content["results.json"])
+    results = _load_export_json(content["results.json"])
     if not isinstance(results, dict) or not isinstance(results.get("run"), dict):
         raise ValueError("exported snapshot is not an object")
     if segment_id is not None and (results["run"].get("budget") or {}).get("segment_id") != segment_id:
@@ -576,7 +579,8 @@ def _read_export(root, export_id, run_id, session_dir, preview_limit=20, locatio
         _check_deadline(deadline)
         schema = CURATED_SCHEMAS[results["schema_version"]]
         publication = paper_list.build(papers, results["run"], _safe_url,
-                                       prefer_publications=schema >= 3, filter_materials=schema >= 4)
+                                       prefer_publications=schema >= 3, filter_materials=schema >= 4,
+                                       expanded_pmc=schema >= 5)
         if (publication != results["paper_list"]
                 or len(publication["confirmed"]) != results["counts"]["deliverable_confirmed"]
                 or (schema >= 4 and len(publication["excluded_materials"]) != results["counts"]["excluded_materials"])):
@@ -652,7 +656,7 @@ def read_latest(session_dir, output_dir=None, preview_limit=20, run_id=None,
     try:
         if (root / "latest.json").is_symlink():
             raise ValueError("latest pointer cannot be a symlink")
-        pointer = json.loads((root / "latest.json").read_text(encoding="utf-8"))
+        pointer = _load_export_json((root / "latest.json").read_text(encoding="utf-8"))
         _check_deadline(deadline)
         if not isinstance(pointer, dict):
             raise ValueError("latest pointer is not an object")
@@ -691,12 +695,28 @@ def _publish_latest(root, receipt, deadline):
             os.fsync(handle.fileno())
         _check_deadline(deadline)
         os.replace(temporary, root / "latest.json")
+        search_state.sync_directory(root, replacement_visible=True)
     finally:
         if temporary is not None and temporary.exists():
             temporary.unlink()
 
 
-def export_snapshot(session_dir, output_dir=None, preview_limit=20, snapshot=None, deadline=None):
+def export_directory(session_dir, output_dir=None):
+    return Path(output_dir or Path(session_dir) / "exports").resolve()
+
+
+def _staging_path(root, directory):
+    if directory is None:
+        return Path(tempfile.mkdtemp(prefix=EXPORT_STAGING_PREFIX, dir=str(root)))
+    staging = Path(directory)
+    if (staging.parent != root or not staging.name.startswith(EXPORT_STAGING_PREFIX)
+            or staging.resolve(strict=True) != staging or not staging.is_dir() or any(staging.iterdir())):
+        raise ValueError("export staging must be a fresh directory inside the export root")
+    return staging
+
+
+def export_snapshot(session_dir, output_dir=None, preview_limit=20, snapshot=None, deadline=None, *,
+                    staging_directory=None):
     """Publish one immutable revision; explicit snapshots never re-read live state."""
     if type(preview_limit) is not int or preview_limit < 0:
         raise ValueError("preview_limit must be a nonnegative integer")
@@ -713,11 +733,11 @@ def export_snapshot(session_dir, output_dir=None, preview_limit=20, snapshot=Non
     results = build_results(snapshot, session_dir=session_dir)
     results.update(snapshot_sha256=fingerprint, snapshot_at_epoch=_snapshot_time(snapshot))
     _check_deadline(deadline)
-    root = Path(output_dir or Path(session_dir) / "exports").resolve()
+    root = export_directory(session_dir, output_dir)
     root.mkdir(parents=True, exist_ok=True)
     export_id = f"r{results['revision']:08d}-{uuid.uuid4().hex[:12]}"
     target = root / export_id
-    staging = Path(tempfile.mkdtemp(prefix=".export-", dir=str(root)))
+    staging = _staging_path(root, staging_directory)
     try:
         for name, render in (("results.json", lambda: json.dumps(results, ensure_ascii=False, indent=2, allow_nan=False) + "\n"),
                              ("papers.csv", lambda: render_csv(results)),
@@ -735,7 +755,7 @@ def export_snapshot(session_dir, output_dir=None, preview_limit=20, snapshot=Non
             "files": {name: hashlib.sha256((staging / name).read_bytes()).hexdigest() for name in EXPORT_FILES},
         }
         _write_text(staging / "manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2, allow_nan=False) + "\n")
-        _fsync_directory(staging)
+        search_state.sync_directory(staging)
         _read_export(root, export_id, results["run_id"], session_dir, preview_limit, location=staging, deadline=deadline)
         with search_state.file_lock(str(root / ".export.lock"), deadline=deadline):
             _check_deadline(deadline)
@@ -757,7 +777,7 @@ def export_snapshot(session_dir, output_dir=None, preview_limit=20, snapshot=Non
                     return current
             _check_deadline(deadline)
             os.replace(staging, target)
-            _fsync_directory(root)
+            search_state.sync_directory(root, replacement_visible=True)
             receipt = _read_export(root, export_id, results["run_id"], session_dir, preview_limit, deadline=deadline)
             _check_deadline(deadline)
             _publish_latest(root, receipt, deadline)

@@ -35,9 +35,7 @@ def readiness(backend=DEFAULT_SCORING_BACKEND):
 
 
 def probe(source, raw_dir, deadline):
-    query = ({"source": source, "mode": "papers", "ids": ["1706.03762"], "limit": 1}
-             if source == "arxiv" else
-             {"source": source, "mode": "title", "query": "Attention Is All You Need", "limit": 1})
+    query = sources.diagnostic_query(source)
     try:
         result = sources.fetch(query, raw_dir, "doctor-" + source + "-" + uuid.uuid4().hex[:12],
                                deadline, max_attempts=1)
@@ -71,7 +69,7 @@ def main():
         deadline = time.time() + args.timeout_seconds
         report["probes"] = {}
         for source in dict.fromkeys(args.source or sources.SOURCE_MODES):
-            result = probe(source, Path(args.output_dir) / "raw", deadline)
+            result = probe(source, Path(args.output_dir) / "doctor-raw", deadline)
             report["probes"][source] = result
             ok = ok and result["ok"]
     report = transport.redact_json(report)
