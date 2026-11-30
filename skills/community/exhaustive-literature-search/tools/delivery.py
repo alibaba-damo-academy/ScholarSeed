@@ -298,13 +298,13 @@ def _pending(snapshot, session):
 
 def _receipt_times(receipt, ended_at):
     if not isinstance(receipt, dict) or receipt.get("phase") != "finished":
-        raise ValueError("record_completion requires a finished receipt")
+        raise ValueError("delivery requires a finished receipt")
     times = {field: receipt.get(field) for field in (
         "started_at_epoch", "research_stopped_at_epoch", "delivery_deadline_epoch")}
     times["ended_at_epoch"] = ended_at
     for field, value in times.items():
         if type(value) not in (int, float) or not math.isfinite(value):
-            raise ValueError("record_completion requires a finite " + field)
+            raise ValueError("finished delivery receipt requires a finite " + field)
     return times
 
 

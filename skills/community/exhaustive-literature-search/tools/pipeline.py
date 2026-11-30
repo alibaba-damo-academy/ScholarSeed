@@ -55,7 +55,7 @@ def _matches_active_context(old, proposed, allowed_sources, gpt_fallback):
             and old.get("yield_policy") == proposed.get("yield_policy"))
 
 
-def enable(session, model, effort, *, allowed_sources=None, readiness=None, gpt_fallback=False,
+def enable(session, model, effort, *, allowed_sources=None, gpt_fallback=False,
            yield_policy=None, yield_threshold=None, scoring_backend=None):
     """Bind a prepared host context once; never initialize or reset its clock."""
     if not isinstance(model, str) or not model.strip() or not isinstance(effort, str) or not effort.strip():
@@ -92,9 +92,6 @@ def enable(session, model, effort, *, allowed_sources=None, readiness=None, gpt_
         if not _matches_active_context(old, proposed, allowed_sources, gpt_fallback):
             raise ValueError("active pipeline context differs; do not silently change model or source permissions")
         return _status(initial, full=True)
-    safe_readiness = {key: readiness[key] for key in
-                      ("gate", "passed", "report_path", "checked_at_epoch", "context_fingerprint", "sources")
-                      if isinstance(readiness, dict) and key in readiness}
     def change(value):
         prior = value.get("pipeline") or {}
         if _bound_scoring_backend(prior, scoring_backend) != proposed["scoring_backend"]:
@@ -103,8 +100,7 @@ def enable(session, model, effort, *, allowed_sources=None, readiness=None, gpt_
             if not _matches_active_context(prior, proposed, allowed_sources, gpt_fallback):
                 raise ValueError("pipeline was enabled concurrently with a different context")
             return state.NoStateChange(False)
-        value["pipeline"] = {**proposed, "prepared_at_epoch": time.time(),
-                             "readiness": safe_readiness}
+        value["pipeline"] = {**proposed, "prepared_at_epoch": time.time()}
         value["pipeline"]["initial_context_id"] = _context_id(value)
         return True
     if state.mutate(session, change, expected_segment_id=proposed["segment_id"]):
@@ -257,7 +253,8 @@ def dispatch(session, batch_id, model=None, effort=None, *, ids=None, limit=sche
         raise ValueError("worker model and effort must equal the resolved parent configuration")
     if mode == "file" and allow_file_read is not True:
         raise ValueError("file-only handoff without read permission is prohibited; use inline")
-    bundle = scoring.assign_batch(session, batch_id, ids, limit, managed=True, gpt_fallback=gpt_fallback)
+    bundle = scoring.assign_batch(session, batch_id, ids, limit, managed=True, gpt_fallback=gpt_fallback,
+                                  expected_segment_id=value["budget"]["segment_id"])
     if bundle.get("assignment_reused"):
         return _existing_ticket(bundle)
     try:
@@ -287,7 +284,8 @@ def score(session, batch_id, *, paper_ids=None, limit=scheduler.BATCH_SIZE, foll
     context = _context(value)
     client = jev_scoring.configured_client(context["scoring_backend"])
     if followup_attempt is None:
-        bundle = scoring.assign_batch(session, batch_id, paper_ids, limit, managed=True, scorer="jev")
+        bundle = scoring.assign_batch(session, batch_id, paper_ids, limit, managed=True, scorer="jev",
+                                      expected_segment_id=value["budget"]["segment_id"])
     else:
         bundle = scoring.start_followup(session, batch_id, attempt_id=followup_attempt,
                                         paper_ids=paper_ids, scorer="jev")
@@ -299,6 +297,7 @@ def score(session, batch_id, *, paper_ids=None, limit=scheduler.BATCH_SIZE, foll
 def _score_jev_bundle(session, bundle, client, *, papers_per_request=jev_scoring.DEFAULT_PAPERS_PER_REQUEST):
     batch_id = bundle["batch_id"]
     attempt_id = bundle["attempt_id"]
+    state.ensure_active(_snapshot(session), segment_id=bundle["segment_id"])
     event = {"segment_id": bundle["segment_id"], "batch_id": batch_id, "attempt_id": attempt_id}
     note_event(session, "worker_dispatched", **event)
     try:
@@ -388,7 +387,7 @@ def followup(session, batch_id, *, paper_ids=None, attempt_id=None,
     return packet
 
 
-def search(session, plan):
+def search(session, plan, *, expected_segment_id=None):
     if not isinstance(plan, dict) or not (
             isinstance(plan.get("queries"), list) and bool(plan["queries"]) or
             isinstance(plan.get("citation_ids"), (str, list)) and bool(plan["citation_ids"])):
@@ -396,14 +395,14 @@ def search(session, plan):
                          '{"queries":[{"source":"paperhub","query":"topic"}]}, or citation_ids; '
                          'top-level query/sources and operations are not search plans')
     value = _snapshot(session)
-    state.ensure_active(value)
+    state.ensure_active(value, segment_id=expected_segment_id)
     _context(value)
     import search_round
     operation_id = uuid.uuid4().hex
     segment = value["budget"]["segment_id"]
     note_event(session, "search_started", segment_id=segment, operation_id=operation_id)
     try:
-        return search_round.run_plan(session, plan)
+        return search_round.run_plan(session, plan, expected_segment_id=segment)
     finally:
         note_event(session, "search_finished", segment_id=segment, operation_id=operation_id)
 
@@ -567,7 +566,7 @@ def main():
     parser.add_argument("--paper-ids", nargs="+")
     parser.add_argument("--limit", type=int, help="Use the selected action's batch or preview limit by default")
     parser.add_argument("--jev-papers-per-request", type=int, metavar="N",
-                        help=f"Maximum papers in one Jev request for run or score "
+                        help=f"Maximum papers in one Jev request for run, search, or score "
                              f"(default: {jev_scoring.DEFAULT_PAPERS_PER_REQUEST})")
     parser.add_argument("--input")
     parser.add_argument("--queued", action="store_true", help="Run previously queued source plans without a new input")
@@ -582,8 +581,8 @@ def main():
     args = parser.parse_args()
     if args.queued and (args.action != "run" or args.input is not None):
         parser.error("--queued requires run without --input")
-    if args.jev_papers_per_request is not None and args.action not in ("run", "score"):
-        parser.error("--jev-papers-per-request requires run or score")
+    if args.jev_papers_per_request is not None and args.action not in ("run", "search", "score"):
+        parser.error("--jev-papers-per-request requires run, search, or score")
     if (args.yield_policy is not None or args.yield_threshold is not None) and args.action != "enable":
         parser.error("--yield-policy and --yield-threshold require enable")
     if args.scoring_backend is not None and args.action != "enable":

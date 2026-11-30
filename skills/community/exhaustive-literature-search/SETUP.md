@@ -19,7 +19,9 @@ fresh run to switch. Missing credentials or unsupported questions do not trigger
 a switch or make unscored results confirmed.
 
 `scholarseed-skill-python <skill-dir>/tools/doctor.py --scoring-backend <backend>`
-checks configuration offline. It does not prove that the endpoint accepts a request.
+reports scoring configuration in `decision.credential_ready`. The offline exit
+status indicates Python compatibility, not credential readiness. `--live`
+probes discovery sources only; neither mode tests the scoring endpoint.
 Record unavailable discovery sources and use other allowed ones. Credentialed OpenAlex
 checks free quota; arXiv needs no key. Use `web-search` for public-web searches.
 

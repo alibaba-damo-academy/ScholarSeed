@@ -16,7 +16,9 @@
 凭证缺失或题型不受支持时，不自动切换后端，也不把未评分论文标为已确认。
 
 `scholarseed-skill-python <skill-dir>/tools/doctor.py --scoring-backend <backend>`
-可离线确认配置是否就绪，不代表请求一定成功。检索来源不可用时保留失败记录，
+在 `decision.credential_ready` 中报告评分配置是否就绪。离线退出码只表示
+Python 版本是否受支持；`--live` 只探测检索来源。两种模式都不调用评分端点。
+检索来源不可用时保留失败记录，
 并使用其他允许来源。OpenAlex 带凭证时检查免费配额；arXiv 无需密钥。
 公网搜索使用 `web-search` 技能。
 

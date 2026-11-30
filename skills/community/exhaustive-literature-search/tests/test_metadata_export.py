@@ -1,6 +1,8 @@
 """Verify the standard metadata artifact through the normal export path."""
+from contextlib import redirect_stderr, redirect_stdout
 import csv
 import hashlib
+import io
 import json
 from pathlib import Path
 import sys
@@ -20,6 +22,19 @@ class MetadataExportTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.session = directory.name
         state.init_state(self.session, "Panel tracking", time_budget_minutes=5)
+
+    def test_finalize_rejects_stop_details_without_a_stop_reason(self):
+        for flag in ("--discovery-reason", "--review-reason", "--gaps"):
+            with self.subTest(flag=flag):
+                stderr = io.StringIO()
+                with (patch.object(sys, "argv", ["finalize.py", "--session", self.session, flag, ""]),
+                      patch.object(finalize, "export_snapshot", return_value={}) as export,
+                      redirect_stdout(io.StringIO()), redirect_stderr(stderr),
+                      self.assertRaises(SystemExit) as raised):
+                    finalize.main()
+                self.assertEqual(raised.exception.code, 2)
+                self.assertIn(f"{flag} requires --stop-reason", stderr.getvalue())
+                export.assert_not_called()
 
     def test_export_receipt_counts_evidence_blocks_bound_to_the_snapshot(self):
         saved = state.add_papers(self.session, [{"title": "Fixture paper", "doi": "10.1234/evidence"}])

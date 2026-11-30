@@ -303,7 +303,7 @@ def _reassessment_key(paper, value):
 
 
 def assign_batch(session_dir, batch_id, paper_ids=None, limit=30, now=None, managed=False, attempt_id=None,
-                 gpt_fallback=False, scorer=None):
+                 gpt_fallback=False, scorer=None, *, expected_segment_id=None):
     if not isinstance(batch_id, str) or not batch_id.strip():
         raise ValueError("batch_id must be nonempty")
     if isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0:
@@ -320,6 +320,7 @@ def assign_batch(session_dir, batch_id, paper_ids=None, limit=30, now=None, mana
             raise ValueError("enable GPT fallback for this research segment first")
         existing = value["scoring_batches"].get(batch_id)
         if existing:
+            state.ensure_active(value, now=active_now, segment_id=existing["segment_id"])
             if scorer is not None and existing.get("scorer") not in (None, scorer):
                 raise ValueError("batch_id already has a different scorer")
             if bool(existing.get("gpt_fallback")) != gpt_fallback:
@@ -407,7 +408,8 @@ def assign_batch(session_dir, batch_id, paper_ids=None, limit=30, now=None, mana
         if managed:
             result["assignment_reused"] = False
         return result
-    return state.mutate(session_dir, change, expected_segment_id=_batch_segment(session_dir, batch_id))
+    segment = _batch_segment(session_dir, batch_id) if expected_segment_id is None else expected_segment_id
+    return state.mutate(session_dir, change, expected_segment_id=segment)
 
 
 def import_results(session_dir, batch_id, payload, now=None):

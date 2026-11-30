@@ -1377,6 +1377,12 @@ def _merge_papers(value, papers, provenance=None, batch_id=None, *, parsed_sourc
     return added, assigned, gaps
 
 
+def successful_source_request_keys(snapshot):
+    return {key for batch in snapshot.get("batches", {}).values()
+            if isinstance(batch, dict) and (batch.get("outcome") or {}).get("status") == "success"
+            and (key := batch.get("request_key"))}
+
+
 def commit_batch(session_dir, batch_id, papers, *, provenance=None, raw_path=None,
                  request_key=None, outcome=None, cursor=None, expected_segment_id=None):
     initial = _read_state_file(session_dir)

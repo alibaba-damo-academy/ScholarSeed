@@ -51,10 +51,13 @@ def probe(source, raw_dir, deadline):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog="Check decision.credential_ready in the report for scoring configuration. "
+               "Exit status covers Python support and, with --live, discovery probes and writing the report.")
     parser.add_argument("--scoring-backend", choices=tuple(jev_scoring.SCORING_ROUTES),
                         default=DEFAULT_SCORING_BACKEND)
-    parser.add_argument("--live", action="store_true")
+    parser.add_argument("--live", action="store_true", help="Probe discovery sources, not scoring")
     parser.add_argument("--source", action="append", choices=tuple(sources.SOURCE_MODES))
     parser.add_argument("--output-dir", help="required for live probes; retains raw response journals")
     parser.add_argument("--timeout-seconds", type=float, default=75)

@@ -392,6 +392,64 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual(gap["from_plan_id"], "legacy-year")
         self.assertEqual(gap["from_plan_segment_id"], 1)
 
+    def test_committed_source_failure_remains_visible_until_a_new_plan_succeeds(self):
+        plan = {"batch_id": "failed-source", "queries": [self.query]}
+        with patch.object(transport, "_paced_request", return_value={"status": 400, "body": ""}):
+            failed = search_round.run_plan(self.session, plan)["operations"][0]
+        self.assertEqual(failed["error_code"], "http_400")
+        raw = Path(failed["raw_path"])
+        original = raw.read_bytes()
+        decision = scheduler.decide(state.read_state(self.session))
+        self.assertEqual(decision["continuations"], [])
+        self.assertEqual(decision["continuation_gaps"], [{
+            "query": self.query, "from_plan_id": "failed-source", "from_plan_segment_id": 1,
+            "from_batch_id": "failed-source-0000", "reason": "source_batch_failed",
+            "status": "error", "error_code": "http_400",
+        }])
+        with patch.object(transport, "_paced_request") as request:
+            replay = search_round.run_plan(self.session, plan)
+            search_round.recover(self.session)
+        request.assert_not_called()
+        self.assertEqual(replay["skipped"][0]["reason"], "source_batch_already_committed")
+        self.assertEqual(raw.read_bytes(), original)
+        reply = {"status": 200, "body": '<feed xmlns="http://www.w3.org/2005/Atom"/>'}
+        with patch.object(transport, "_paced_request", return_value=reply) as request:
+            retried = search_round.run_plan(self.session, {**plan, "batch_id": "new-plan"})
+        request.assert_called_once()
+        self.assertEqual(retried["operations"][0]["status"], "success")
+        self.assertEqual(scheduler.decide(state.read_state(self.session))["continuation_gaps"], [])
+        self.assertEqual(raw.read_bytes(), original)
+
+    def test_source_failure_is_not_offered_again_when_the_same_wire_query_is_queued(self):
+        pipeline.enable(self.session, "gpt-6", "low", yield_policy="off")
+        query = {"source": "arxiv", "mode": "papers", "ids": ["2401.00001"]}
+        alias = {**query, "ids": ["https://arxiv.org/abs/2401.00001"]}
+        with patch.object(transport, "_paced_request", return_value={"status": 400, "body": ""}):
+            search_round.run_plan(self.session, {"batch_id": "failed-source", "queries": [query]})
+        self.assertEqual(len(scheduler.decide(state.read_state(self.session))["continuation_gaps"]), 1)
+        jev_pipeline.enqueue(self.session, {"queries": [alias]})
+        decision = scheduler.decide(state.read_state(self.session))
+        self.assertEqual([entry["query"]["ids"] for entry in decision["continuations"]], [alias["ids"]])
+        self.assertEqual(decision["continuation_gaps"], [])
+
+    def test_pipeline_search_does_not_register_an_old_plan_after_resume(self):
+        pipeline.enable(self.session, "gpt-6", "low", yield_policy="off")
+        plan = {"batch_id": "prior-plan", "queries": [self.query]}
+
+        def resume_after_snapshot(session, kind, **metadata):
+            if kind == "search_started":
+                state.stop_run(session, "user_stop")
+                state.resume_state(session)
+                pipeline.enable(session, "gpt-6", "low", yield_policy="off")
+
+        reply = {"status": 200, "body": '<feed xmlns="http://www.w3.org/2005/Atom"/>'}
+        with (patch.object(pipeline, "note_event", side_effect=resume_after_snapshot),
+              patch.object(transport, "_paced_request", return_value=reply) as request):
+            with self.assertRaises(state.SupersededSegmentError):
+                pipeline.search(self.session, plan)
+        request.assert_not_called()
+        self.assertEqual(state.read_state(self.session)["source_plans"], {})
+
     def test_recovery_preserves_legacy_unfiltered_journals_without_committing_them(self):
         query = sources.normalize_query({"source": "arxiv", "mode": "papers",
                                          "ids": ["1706.03762"], "year_start": 2020})
