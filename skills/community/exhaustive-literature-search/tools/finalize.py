@@ -103,8 +103,8 @@ def validate_snapshot(snapshot):
     json.dumps(snapshot, allow_nan=False)
 
 
-def build_results(snapshot):
-    with search_state.binding_verification_context():
+def build_results(snapshot, *, session_dir=None):
+    with search_state.binding_verification_context(session_dir):
         return _build_results(snapshot)
 
 
@@ -710,7 +710,7 @@ def export_snapshot(session_dir, output_dir=None, preview_limit=20, snapshot=Non
             or type(snapshot.get("revision")) is not int or snapshot["revision"] < 0):
         raise ValueError("snapshot needs a run_id and nonnegative revision")
     fingerprint = _canonical_hash(snapshot)
-    results = build_results(snapshot)
+    results = build_results(snapshot, session_dir=session_dir)
     results.update(snapshot_sha256=fingerprint, snapshot_at_epoch=_snapshot_time(snapshot))
     _check_deadline(deadline)
     root = Path(output_dir or Path(session_dir) / "exports").resolve()

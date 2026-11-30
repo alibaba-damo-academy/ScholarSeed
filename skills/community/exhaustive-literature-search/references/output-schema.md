@@ -20,6 +20,8 @@
 }
 ~~~
 
+Discovery intersects any explicit pipeline source list with nonempty scope `source_restrictions`. Use the discovery identifiers `paperhub`, `arxiv`, `openalex` or `native_web`; `user_supplied` and `fulltext` are local evidence routes, not discovery sources. An omitted or empty scope list creates no additional discovery restriction. An invalid restriction is not treated as permission to discover.
+
 Leaves are condition IDs. Operators are `{"and":[...]}`, `{"or":[...]}` and `{"not":expression}`. For an exclusion, define the positive prohibited property and negate it; an unknown property remains unknown under NOT. Keep original query and scope versions. Scope changes require state invalidation, not ad-hoc edits.
 
 Keep each structured predicate atomic; a condition without a predicate is semantic. Do not duplicate the same factual requirement as a semantic condition or hide it inside a semantic clause.
@@ -76,7 +78,7 @@ Supported raw formats are captured search text with `Title (https://main-url)` r
 
 Receipt binding states are `bound/pending/conflict/invalid`. Only bound source metadata enters the scoring record; unsupported proposed URLs and identifiers stay in the audit record and cannot become clickable paper links or identity aliases. A binding establishes traceability to captured text, not independent authenticity or research eligibility. Missing/conflicting bindings prevent confirmation even if a worker supplies a high score. For explicit correction or supplemental evidence use a new batch and optional `target_paper_id` on the record to identify an existing local candidate; preserve the prior record and re-score after its evidence changes.
 
-At paper level, `binding_status: primary_supported` means unverified web evidence was isolated while independently supported API/user-provided identity and evidence remain available for fresh review; it does not mean the web receipt is bound. `source_binding_receipt` and `source_binding_receipts` refer to saved raw envelopes and are rechecked centrally. `legacy_source_history` preserves isolated metadata, evidence and prior judgments. `source_binding_pending_ids` and `counts.source_binding_pending` are separate from duplicate-identity conflicts.
+At paper level, `binding_status: primary_supported` means unverified web evidence was isolated while independently supported API/user-provided identity and evidence remain available for fresh review; it does not mean the web receipt is bound. `source_binding_receipt` and `source_binding_receipts` refer to saved raw envelopes in the owning run's `raw-external/` directory and are rechecked centrally. `legacy_source_history` preserves isolated metadata, evidence and prior judgments. `source_binding_pending_ids` and `counts.source_binding_pending` are separate from duplicate-identity conflicts.
 
 Native-web summaries are not original abstracts. The scoring assignment carries complete bound `evidence_blocks`; `abstract` remains empty for these search excerpts. Agent-authored abstract text is retained as a typed extraction note, marked unsupported unless it is a checkable excerpt from the bound block. Even a verbatim search excerpt retains its search-evidence type. Evaluate conditions from the source block and any separately retrieved primary evidence, not from repeated summaries or metadata in audit history.
 

@@ -16,8 +16,10 @@ import sys
 import tempfile
 import time
 import uuid
+from collections import defaultdict
 from contextlib import contextmanager
 from contextvars import ContextVar
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from urllib.parse import unquote
 
@@ -30,13 +32,15 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import predicates
 import search_policy
 import source_binding
+from settings import SCOPE_SOURCES, valid_source_list
 
 STATUSES = ("unreviewed", "relevant", "possible", "irrelevant")
 STOP_REASONS = ("budget_limit", "user_stop", "finite_scope_complete", "no_executable_paths",
                 "agent_exit", "agent_error", "preparation_failed", "low_marginal_gain")
 JUDGMENT_FIELDS = ("status", "relevance_score", "reason", "condition_evidence",
                    "evidence_level", "needs_fulltext", "scope_version", "rubric_version")
-_BINDING_CACHE = ContextVar("binding_verification_cache", default=None)
+EXTERNAL_RAW_DIRECTORY = "raw-external"
+_BINDING_CONTEXT = ContextVar("binding_verification_context", default=None)
 
 
 class ResearchClosedError(ValueError):
@@ -51,18 +55,37 @@ class StaleRevisionError(ValueError):
     pass
 
 
+@dataclass
+class _BindingContext:
+    directory: str
+    captures: dict = field(default_factory=dict)
+    bindings: dict = field(default_factory=dict)
+
+
+def external_raw_directory(session_dir):
+    return os.path.join(os.path.realpath(session_dir), EXTERNAL_RAW_DIRECTORY)
+
+
+def owns_external_raw_path(directory, path):
+    if isinstance(path, os.PathLike):
+        path = os.fspath(path)
+    return (isinstance(path, str) and os.path.normcase(os.path.dirname(path)) == os.path.normcase(directory)
+            and os.path.normcase(os.path.realpath(path)) == os.path.normcase(path))
+
+
 @contextmanager
-def binding_verification_context():
-    existing = _BINDING_CACHE.get()
-    if existing is not None:
+def binding_verification_context(session_dir=None):
+    existing = _BINDING_CONTEXT.get()
+    directory = external_raw_directory(session_dir) if session_dir is not None else None
+    if directory is None or (existing is not None and existing.directory == directory):
         yield existing
         return
-    cache = {}
-    token = _BINDING_CACHE.set(cache)
+    context = _BindingContext(directory)
+    token = _BINDING_CONTEXT.set(context)
     try:
-        yield cache
+        yield context
     finally:
-        _BINDING_CACHE.reset(token)
+        _BINDING_CONTEXT.reset(token)
 
 
 def _checkpoint(session_dir, force=False):
@@ -123,8 +146,11 @@ def _load_state_locked(session_dir, expected_segment_id=None):
     if value is not None and expected_segment_id is not None:
         ensure_active(value, segment_id=expected_segment_id)
     if value is not None and not _research_closed(value):
-        original = copy.deepcopy(value)
-        if _migrate_unverified_web(value):
+        original = None
+        def preserve_original():
+            nonlocal original
+            original = copy.deepcopy(value)
+        if _migrate_unverified_web(value, preserve_original):
             try:
                 _persist(session_dir, value, before_replace=lambda: _research_guard(original, value))
             except ResearchClosedError:
@@ -198,7 +224,7 @@ def file_lock(path, deadline=None):
 
 @contextmanager
 def _lock(session_dir, deadline=None):
-    with file_lock(os.path.join(session_dir, ".state.lock"), deadline=deadline):
+    with file_lock(os.path.join(session_dir, ".state.lock"), deadline=deadline), binding_verification_context(session_dir):
         yield
 
 
@@ -258,6 +284,8 @@ def validate_scope(scope, query=""):
     scope = copy.deepcopy(scope)
     if not isinstance(scope, dict) or not isinstance(scope.get("conditions"), list):
         raise ValueError("scope requires conditions and logic")
+    if not valid_source_list(scope.get("source_restrictions", []), SCOPE_SOURCES):
+        raise ValueError("source_restrictions must be a list of supported sources")
     ids = []
     for condition in scope["conditions"]:
         if not isinstance(condition, dict) or not isinstance(condition.get("id"), str) or not condition["id"]:
@@ -770,10 +798,8 @@ def structured_evidence(condition, paper):
     return predicates.evidence(condition, records)
 
 
-def native_record(proposed, raw_response, raw_path, batch_id, index):
-    """Build the only accepted native-web input shape from a saved raw envelope."""
-    raw_path = os.path.realpath(raw_path)
-    binding = source_binding.bind_record(proposed, raw_response, raw_path)
+def _native_record(proposed, captured, raw_path, batch_id, index):
+    binding = captured.bind(proposed)
     receipt = {"raw_path": raw_path, "batch_id": batch_id, "record_index": index, "binding": binding}
     record = copy.deepcopy(binding["scoring_record"])
     record.update(source="native_web", source_binding=binding, source_binding_receipt=receipt,
@@ -783,45 +809,56 @@ def native_record(proposed, raw_response, raw_path, batch_id, index):
     return record
 
 
-def _verify_receipt(receipt, cache=None):
+def native_records(envelope, raw_path):
+    """Build the only accepted native-web input shape from a saved raw envelope."""
+    raw_path = os.path.realpath(raw_path)
+    captured = source_binding.CapturedBlocks(envelope["raw_response"], raw_path)
+    return [_native_record(record, captured, raw_path, envelope["batch_id"], index)
+            if isinstance(record, dict) else record for index, record in enumerate(envelope.get("papers", []))]
+
+
+def _verify_receipt(receipt):
     """Re-parse the persisted raw and proposed record; self-reported hashes are insufficient."""
-    shared = _BINDING_CACHE.get()
-    cache = shared if shared is not None else ({} if cache is None else cache)
+    context = _BINDING_CONTEXT.get()
+    if context is None:
+        return False
     try:
         path = receipt["raw_path"]
         index = receipt["record_index"]
-        if (not isinstance(path, str) or os.path.realpath(path) != path or
-                os.path.basename(os.path.dirname(path)) != "raw-external" or
-                not isinstance(index, int) or isinstance(index, bool) or index < 0):
+        batch_id = receipt["batch_id"]
+        if (not owns_external_raw_path(context.directory, path)
+                or not isinstance(batch_id, str) or os.path.basename(path) != batch_id + ".json"
+                or type(index) is not int or index < 0):
             return False
-        if path not in cache:
-            try:
-                with open(path, encoding="utf-8") as stream:
-                    cache[path] = json.load(stream)
-            except (OSError, ValueError):
-                cache[path] = None
-        saved = cache[path]
-        if not isinstance(saved, dict):
+        if path not in context.captures:
+            context.captures[path] = None
+            with open(path, encoding="utf-8") as stream:
+                saved = json.load(stream)
+            if (isinstance(saved, dict) and saved.get("source") == "native_web"
+                    and saved.get("batch_id") == batch_id):
+                context.captures[path] = (saved["papers"], source_binding.CapturedBlocks(saved["raw_response"], path))
+        capture = context.captures[path]
+        if capture is None:
             return False
-        if saved.get("source") != "native_web" or saved.get("batch_id") != receipt["batch_id"]:
-            return False
-        proposed = saved["papers"][index]
-        expected = native_record(proposed, saved["raw_response"], path, saved["batch_id"], index)
-        return expected["source_binding"] == receipt["binding"]
-    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError):
+        key = (path, index)
+        if key not in context.bindings:
+            records, blocks = capture
+            context.bindings[key] = blocks.bind(records[index])
+        return context.bindings[key] == receipt["binding"]
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RecursionError):
         return False
 
 
-def _verified_web_state(paper, cache=None):
+def _verified_web_state(paper):
     current = paper.get("source_binding_receipt")
-    if not isinstance(current, dict) or not _verify_receipt(current, cache):
+    if not isinstance(current, dict) or not _verify_receipt(current):
         return False
     if current["binding"] != paper.get("source_binding"):
         return False
     receipts = paper.get("source_binding_receipts", []) or [current]
     if current not in receipts:
         return False
-    valid = [receipt for receipt in receipts if _verify_receipt(receipt, cache)]
+    valid = [receipt for receipt in receipts if _verify_receipt(receipt)]
     blocks = _unique([block for receipt in valid for block in receipt["binding"]["bindings"]])
     if any(block not in blocks for block in paper.get("evidence_blocks", [])):
         return False
@@ -850,11 +887,11 @@ def _verified_web_state(paper, cache=None):
     return True
 
 
-def _verified_blocks(paper, cache=None):
+def _verified_blocks(paper):
     receipts = list(paper.get("source_binding_receipts", []))
     if paper.get("source_binding_receipt"):
         receipts.append(paper["source_binding_receipt"])
-    return _unique([block for receipt in receipts if _verify_receipt(receipt, cache)
+    return _unique([block for receipt in receipts if _verify_receipt(receipt)
                     for block in receipt["binding"]["bindings"]])
 
 
@@ -869,15 +906,15 @@ def _primary_passages(paper):
     return _unique(passages)
 
 
-def _unverified_web_evidence(paper, cache=None):
-    verified = _verified_blocks(paper, cache)
+def _unverified_web_evidence(paper):
+    verified = _verified_blocks(paper)
     if any(block not in verified for block in paper.get("evidence_blocks", [])):
         return True
     if any(passage not in _primary_passages(paper) for passage in paper.get("evidence", [])):
         return True
     current = paper.get("source_binding_receipt")
     return bool(paper.get("source_binding") is not None and
-                (not isinstance(current, dict) or not _verify_receipt(current, cache) or
+                (not isinstance(current, dict) or not _verify_receipt(current) or
                  current["binding"] != paper["source_binding"]))
 
 
@@ -890,20 +927,23 @@ def confirmation_blocked(paper):
     return not (_verified_web_state(paper) and paper["source_binding"]["binding_status"] == "bound")
 
 
-def _migrate_unverified_web(value):
+def _migrate_unverified_web(value, preserve_original):
     """Quarantine old/forged web metadata once; caller owns the state-file lock."""
-    changed, cache = False, {}
+    changed = False
     for pid, paper in value["pool"].items():
         if not has_native_web(paper):
             continue
         primary = _independent_primary(paper)
-        if primary is not None and not _unverified_web_evidence(paper, cache):
+        if primary is not None and not _unverified_web_evidence(paper):
             continue
-        if primary is None and _verified_web_state(paper, cache):
+        if primary is None and _verified_web_state(paper):
             continue
         if (paper.get("source_binding_quarantined") and paper.get("status") != "relevant" and
                 not paper.get("aliases") and not paper.get("url") and not paper.get("evidence_blocks")):
             continue
+        if not changed:
+            preserve_original()
+            changed = True
         prior = copy.deepcopy(paper)
         prior.pop("legacy_source_history", None)
         paper.setdefault("legacy_source_history", []).append(prior)
@@ -912,13 +952,13 @@ def _migrate_unverified_web(value):
                 "change_reason": "unverified_native_web_quarantined"})
         if primary is not None:
             paper["evidence_blocks"] = [block for block in paper.get("evidence_blocks", [])
-                                        if block in _verified_blocks(paper, cache)]
+                                        if block in _verified_blocks(paper)]
             paper["evidence"] = [passage for passage in paper.get("evidence", [])
                                  if passage in _primary_passages(paper)]
             current = paper.get("source_binding_receipt")
-            if not isinstance(current, dict) or not _verify_receipt(current, cache):
+            if not isinstance(current, dict) or not _verify_receipt(current):
                 valid_receipts = [receipt for receipt in paper.get("source_binding_receipts", [])
-                                  if _verify_receipt(receipt, cache)]
+                                  if _verify_receipt(receipt)]
                 for key in ("source_binding", "source_binding_receipt"):
                     paper.pop(key, None)
                 paper["source_binding_receipts"] = valid_receipts
@@ -933,7 +973,6 @@ def _migrate_unverified_web(value):
             _invalidate_scoring(value, "unverified_native_web_quarantined", [pid])
             value["coverage_gaps"] = _unique(value.get("coverage_gaps", []) + [
                 "Unverified legacy web evidence was isolated from primary-supported candidate " + pid + "; re-review required"])
-            changed = True
             continue
         paper["proposed_record"] = {key: copy.deepcopy(prior.get(key)) for key in
             ("title", "url", "abstract", "authors", "doi", "arxiv_id", "openalex_id", "source_id", "aliases")}
@@ -949,7 +988,6 @@ def _migrate_unverified_web(value):
         _invalidate_scoring(value, "unverified_native_web_quarantined", [pid])
         gap = "Source binding requires re-verification for legacy or unverified native-web candidate " + pid
         value["coverage_gaps"] = _unique(value.get("coverage_gaps", []) + [gap])
-        changed = True
     return changed
 
 
@@ -1165,6 +1203,15 @@ def _merge_papers(value, papers, provenance=None, batch_id=None, *, parsed_sourc
     if not isinstance(papers, list):
         raise ValueError("papers must be a list")
     pool, assigned, gaps, added = value["pool"], [], [], 0
+    if not papers:
+        return added, assigned, gaps
+    by_alias, by_title = defaultdict(set), defaultdict(set)
+    pool_order = {paper_id: index for index, paper_id in enumerate(pool)}
+    for paper_id, stored in pool.items():
+        for alias in stored["aliases"]:
+            by_alias[alias].add(paper_id)
+        by_title[_title_key(stored.get("title"))].add(paper_id)
+    suggestions = {tuple(pair) for pair in value["duplicate_suggestions"]}
     for index, incoming in enumerate(papers):
         if not isinstance(incoming, dict):
             gaps.append({"record_index": index, "reason": "not an object", "record": incoming})
@@ -1177,7 +1224,8 @@ def _merge_papers(value, papers, provenance=None, batch_id=None, *, parsed_sourc
         if not native and not aliases and not (isinstance(title, str) and title.strip()):
             gaps.append({"record_index": index, "reason": "no recognizable identity", "record": incoming})
             continue
-        candidates = [p for p in pool.values() if set(p["aliases"]) & set(aliases)]
+        matches = {paper_id for alias in aliases for paper_id in by_alias.get(alias, ())}
+        candidates = [pool[paper_id] for paper_id in sorted(matches, key=pool_order.__getitem__)]
         compatible = [p for p in candidates if not _conflicting(p["aliases"], aliases)]
         paper = compatible[0] if len(compatible) == len(candidates) == 1 else None
         target = incoming.get("target_paper_id") if native else None
@@ -1191,22 +1239,27 @@ def _merge_papers(value, papers, provenance=None, batch_id=None, *, parsed_sourc
             others = [p["paper_id"] for p in candidates if p is not paper]
             if others:
                 value["identity_conflicts"].append({"paper_ids": [target] + others, "aliases": aliases, "batch_id": batch_id})
+        original_aliases = set() if paper is None else set(paper["aliases"])
+        original_title = None if paper is None else _title_key(paper.get("title"))
         if paper is None:
             paper_id = "p_" + uuid.uuid4().hex[:20]
             paper = {"paper_id": paper_id, "aliases": [], "title": title or "", "authors": [],
                      "date": None, "url": None, "abstract": "", "found_by": [], "observations": [],
                      "judgment_history": [], "evidence_revision": 0}
             _reset_judgment(paper, value)
+            pool_order[paper_id] = len(pool)
             pool[paper_id] = paper
             added += 1
             if candidates:
                 value["identity_conflicts"].append({"paper_ids": [p["paper_id"] for p in candidates] + [paper_id],
                                                      "aliases": aliases, "batch_id": batch_id})
-            for other in pool.values():
-                if other is not paper and title and _title_key(title) == _title_key(other.get("title", "")):
-                    pair = sorted([paper_id, other["paper_id"]])
-                    if pair not in value["duplicate_suggestions"]:
-                        value["duplicate_suggestions"].append(pair)
+            if title:
+                matching_titles = by_title.get(_title_key(title), ())
+                for other_id in sorted(matching_titles, key=pool_order.__getitem__):
+                    pair = tuple(sorted((paper_id, other_id)))
+                    if pair not in suggestions:
+                        value["duplicate_suggestions"].append(list(pair))
+                        suggestions.add(pair)
         before = _evidence_key(paper)
         paper["aliases"] = sorted(set(paper["aliases"]) | set(aliases))
         reserved = set(JUDGMENT_FIELDS) | {"paper_id", "aliases", "found_by", "observations", "judgment_history", "evidence_revision",
@@ -1225,6 +1278,15 @@ def _merge_papers(value, papers, provenance=None, batch_id=None, *, parsed_sourc
                     paper[field] = _unique(list(paper.get(field, [])) + content)
         if native:
             _apply_binding(paper, incoming, value)
+        paper_id, current_aliases, current_title = paper["paper_id"], set(paper["aliases"]), _title_key(paper.get("title"))
+        for alias in original_aliases - current_aliases:
+            by_alias[alias].discard(paper_id)
+        for alias in current_aliases - original_aliases:
+            by_alias[alias].add(paper_id)
+        if original_title != current_title:
+            if original_title is not None:
+                by_title[original_title].discard(paper_id)
+            by_title[current_title].add(paper_id)
         if not paper.get("date"):
             paper["date"] = incoming.get("publication_date")
         observation = {"record": incoming, "batch_id": batch_id, "provenance": provenance}
@@ -1261,16 +1323,15 @@ def commit_batch(session_dir, batch_id, papers, *, provenance=None, raw_path=Non
     native = ((isinstance(provenance, dict) and provenance.get("source") == "native_web") or
               any(has_native_web(paper) for paper in papers if isinstance(paper, dict)))
     if native:
-        directory = os.path.realpath(os.path.join(session_dir, "raw-external"))
-        if (not raw_path or os.path.dirname(os.path.realpath(raw_path)) != directory or
+        directory = external_raw_directory(session_dir)
+        if (not owns_external_raw_path(directory, raw_path) or
                 not isinstance(provenance, dict) or provenance.get("source") != "native_web"):
             raise ValueError("native_web writes require external_import and an existing raw-external envelope")
         with open(raw_path, encoding="utf-8") as stream:
             saved = json.load(stream)
         if saved.get("source") != "native_web" or saved.get("batch_id") != batch_id:
             raise ValueError("native_web raw envelope does not match this batch")
-        expected = [native_record(record, saved["raw_response"], raw_path, batch_id, index)
-                    if isinstance(record, dict) else record for index, record in enumerate(saved.get("papers", []))]
+        expected = native_records(saved, raw_path)
         if papers != expected:
             raise ValueError("native_web records or receipts do not match the re-parsed saved raw envelope")
     payload = {"papers": papers, "provenance": provenance, "request_key": request_key,
@@ -1357,32 +1418,39 @@ def snapshot_counts(value):
     return counts
 
 
-def evaluation_counts(value):
+def _binding_pending_ids(value):
+    return [pid for pid, paper in value["pool"].items() if confirmation_blocked(paper)]
+
+
+def evaluation_counts(value, *, binding_pending=None):
     """Separate record counts from identity-cleared distinct candidate counts."""
     pending = set(unresolved_identity_ids(value))
+    blocked = set(_binding_pending_ids(value) if binding_pending is None else binding_pending)
     reviewed = {pid for pid, paper in value["pool"].items() if paper["status"] != "unreviewed"}
     relevant = {pid for pid, paper in value["pool"].items()
-                if paper["status"] == "relevant" and not confirmation_blocked(paper)}
+                if paper["status"] == "relevant" and pid not in blocked}
     return {"raw_n": len(reviewed), "raw_R": len(relevant),
             "n": len(reviewed - pending), "R": len(relevant - pending),
             "identity_pending": len(pending), "identity_pending_reviewed": len(reviewed & pending),
             "identity_pending_relevant": len(relevant & pending),
-            "source_binding_pending": sum(confirmation_blocked(p) for p in value["pool"].values())}
+            "source_binding_pending": len(blocked)}
 
 
 def summary(session_dir):
-    value = read_state(session_dir)
-    if value is None:
-        return {"error": "State not initialized"}
-    counts = snapshot_counts(value)
-    return {"query": value["query"], "run_id": value["run_id"], "revision": value["revision"],
-            "pool_size": len(value["pool"]), "counts": counts, **evaluation_counts(value),
-            "scope_version": value["scope_version"],
-            "identity_revision": value.get("identity_revision", 1),
-            "unresolved_identity_ids": unresolved_identity_ids(value),
-            "source_binding_pending_ids": [pid for pid, paper in value["pool"].items() if confirmation_blocked(paper)],
-            "queries_searched": len(value["searched_queries"]), "rounds_completed": value["rounds_completed"],
-            "budget": budget_status(session_dir), "stop_reason": value.get("stop_reason")}
+    with binding_verification_context(session_dir):
+        value = read_state(session_dir)
+        if value is None:
+            return {"error": "State not initialized"}
+        counts, binding_pending = snapshot_counts(value), _binding_pending_ids(value)
+        return {"query": value["query"], "run_id": value["run_id"], "revision": value["revision"],
+                "pool_size": len(value["pool"]), "counts": counts,
+                **evaluation_counts(value, binding_pending=binding_pending),
+                "scope_version": value["scope_version"],
+                "identity_revision": value.get("identity_revision", 1),
+                "unresolved_identity_ids": unresolved_identity_ids(value),
+                "source_binding_pending_ids": binding_pending,
+                "queries_searched": len(value["searched_queries"]), "rounds_completed": value["rounds_completed"],
+                "budget": budget_status(session_dir), "stop_reason": value.get("stop_reason")}
 
 
 def _input(path):

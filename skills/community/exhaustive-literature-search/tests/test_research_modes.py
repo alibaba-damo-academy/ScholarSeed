@@ -1,5 +1,5 @@
 """Offline tests of research presets, untimed work and explicit delivery."""
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
 import math
@@ -20,6 +20,8 @@ import jev_pipeline
 import jev_scoring
 import paperhub
 import pipeline
+import pool_inspect
+import scheduler
 import search_policy
 import search_round
 import state
@@ -71,6 +73,114 @@ class ResearchModeTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         state.init_state(directory.name, "Find fixture papers", mode=mode, **budget)
         return directory.name
+
+    def test_source_permissions_are_an_unordered_context(self):
+        session = self.session("quick")
+        pipeline.enable(session, "gpt-6", "low", allowed_sources=["paperhub", "arxiv"])
+        original = state.read_state(session)
+        pipeline.enable(session, "gpt-6", "low", allowed_sources=["arxiv", "paperhub", "arxiv"])
+        current = state.read_state(session)
+        self.assertEqual(original["pipeline"]["initial_context_id"], current["pipeline"]["initial_context_id"])
+        self.assertEqual(original["revision"], current["revision"])
+
+    def test_supplied_only_scope_keeps_discovery_paused(self):
+        scope = {"conditions": [{"id": "c1", "text": "fixture"}], "logic": "c1",
+                 "source_restrictions": ["user_supplied"]}
+        normalized = state.validate_scope(scope)
+        allowed, reason = scheduler._source_policy(
+            {"scope": normalized, "pipeline": {"allowed_sources": ["arxiv"]}})
+        self.assertEqual(allowed, [])
+        self.assertEqual(reason, "no_allowed_sources")
+        invalid = {**scope, "source_restrictions": "supplied only"}
+        with self.assertRaisesRegex(ValueError, "source_restrictions"):
+            state.validate_scope(invalid)
+        self.assertEqual(scheduler._source_policy({"scope": invalid}), ([], "source_policy_unresolved"))
+
+    def test_paperhub_cli_reports_invalid_input_without_traceback(self):
+        session = self.session("quick")
+        error = io.StringIO()
+        argv = ["paperhub", "references", "fixture", "--year-start", "2020", "--session", session]
+        with patch.object(sys, "argv", argv), redirect_stderr(error), self.assertRaises(SystemExit) as raised:
+            paperhub.main()
+        self.assertEqual(raised.exception.code, 2)
+        self.assertIn("does not support year filters", error.getvalue())
+
+    def test_pipeline_metrics_accepts_explicit_timestamp_without_observation_time(self):
+        session = self.session("quick")
+        budget = state.read_state(session)["budget"]
+        event = {"segment_id": budget["segment_id"], "operation_id": "fixture"}
+        events = Path(session) / "pipeline-events"
+        for kind, offset in (("search_started", 1), ("search_finished", 3)):
+            transport.atomic_json(events / (kind + ".json"), {
+                **event, "kind": kind, "at_epoch": budget["started_at_epoch"] + offset,
+            })
+        with patch.object(pipeline.time, "time", return_value=budget["started_at_epoch"] + 5):
+            metrics = pipeline.metrics(session)
+        self.assertEqual(metrics["search_wall_seconds"], 2)
+
+    def test_pool_lookup_preserves_first_occurrence_and_legacy_title_probes(self):
+        papers = [{"paper_id": "p1", "title": "Paper one", "found_by": "title:Paper one"},
+                  {"paper_id": "p2", "title": "Paper two"}]
+        matched = pool_inspect._lookup(papers, ["p1", "p1", "p2"], [], 2)
+        self.assertEqual([row["paper_id"] for row in matched], ["p1", "p2"])
+        hits = pool_inspect._exact_title_probe_hits(papers, 2)
+        self.assertEqual([row["paper_id"] for row in hits], ["p1"])
+
+    def test_pool_views_never_publish_nonfinite_json(self):
+        session = self.session("quick")
+        pool = Path(session) / "legacy.json"
+        pool.write_text('[{"paper_id":"p1","title":"Paper one","year":NaN,"found_by":["title:Paper one"]}]',
+                        encoding="utf-8")
+        for option in (["--ids", "p1"], ["--provenance-audit"]):
+            with self.subTest(option=option):
+                output = io.StringIO()
+                error = io.StringIO()
+                argv = ["pool_inspect", "--pool", str(pool), *option]
+                with (patch.object(sys, "argv", argv), redirect_stdout(output), redirect_stderr(error),
+                      self.assertRaises(SystemExit) as raised):
+                    pool_inspect.main()
+                self.assertEqual(raised.exception.code, 2)
+                self.assertEqual(output.getvalue(), "")
+                self.assertIn("cannot be represented as JSON", error.getvalue())
+
+    def test_pool_ranking_updates_similarity_once_per_new_pick(self):
+        papers = [{"title": title} for title in ("alpha first", "alpha second", "beta third", "gamma fourth")]
+        with patch.object(pool_inspect, "compute_similarity", wraps=pool_inspect.compute_similarity) as compare:
+            ranked = pool_inspect._rank(papers, ["alpha"], 3, .25)
+        self.assertEqual([paper["title"] for paper in ranked], ["alpha first", "alpha second", "beta third"])
+        self.assertEqual(compare.call_count, 5)
+
+    def test_fallback_preview_validates_the_batch_limit(self):
+        session = self.session("quick")
+        pipeline.enable(session, "gpt-6", "low", gpt_fallback=True)
+        with self.assertRaisesRegex(ValueError, "limit"):
+            pipeline.gpt_fallback(session, limit=-1)
+
+    def test_doctor_reports_local_probe_failure_and_continues(self):
+        session = self.session("quick")
+        output = io.StringIO()
+        argv = ["doctor", "--live", "--source", "paperhub", "--source", "arxiv", "--output-dir", session]
+        success = {"status": "success", "papers": [{}], "http_status": 200, "parsed_count": 1,
+                   "attempts": 1, "error_code": None, "raw_path": None, "parsing_gaps": []}
+        with (patch.object(sys, "argv", argv), redirect_stdout(output),
+              patch.object(doctor.sources, "fetch", side_effect=[PermissionError("fixture"), success])):
+            self.assertEqual(doctor.main(), 1)
+        report = json.loads(output.getvalue())
+        self.assertFalse(report["probes"]["paperhub"]["ok"])
+        self.assertEqual(report["probes"]["paperhub"]["error_type"], "PermissionError")
+        self.assertTrue(report["probes"]["arxiv"]["ok"])
+        saved = Path(session) / "doctor-report.json"
+        self.assertEqual(json.loads(saved.read_text(encoding="utf-8")), report)
+
+    def test_jev_timing_failure_does_not_invalidate_a_committed_result(self):
+        session = self.session("quick")
+        bundle = {"segment_id": 1, "batch_id": "batch", "attempt_id": "attempt"}
+        with (patch.object(jev_scoring, "evaluate", return_value=({"unfinished": []}, {})),
+              patch.object(pipeline.scoring, "receive_results", return_value={"applied": 1}),
+              patch.object(pipeline.scoring, "fail_attempt") as fail_attempt,
+              patch.object(state, "mutate", side_effect=KeyError("timing fixture"))):
+            self.assertEqual(pipeline._score_jev_bundle(session, bundle, None)["applied"], 1)
+        fail_attempt.assert_not_called()
 
     def test_mode_presets_and_explicit_minutes(self):
         for mode, minutes in ((None, 15), ("quick", 5), ("standard", 15), ("deep", 30), ("extreme", None)):

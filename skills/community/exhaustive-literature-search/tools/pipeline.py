@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 import sys
 import time
@@ -12,7 +13,7 @@ import handoff
 import jev_scoring
 import scoring
 import state
-from settings import DEFAULT_SCORING_BACKEND
+from settings import DEFAULT_SCORING_BACKEND, DISCOVERY_SOURCES, valid_source_list
 
 
 def _snapshot(session):
@@ -42,6 +43,8 @@ def _bound_scoring_backend(context, requested=None):
 
 def _matches_active_context(old, proposed, allowed_sources, gpt_fallback):
     stored = {**old, "scoring_backend": _bound_scoring_backend(old)}
+    if valid_source_list(stored.get("allowed_sources"), DISCOVERY_SOURCES):
+        stored["allowed_sources"] = sorted(set(stored["allowed_sources"]))
     return (all(stored.get(key) == value for key, value in proposed.items())
             and not (allowed_sources is None and "allowed_sources" in old)
             and bool(old.get("gpt_fallback")) == gpt_fallback
@@ -56,10 +59,11 @@ def enable(session, model, effort, *, allowed_sources=None, readiness=None, gpt_
     if gpt_fallback and not model.startswith("gpt-"):
         raise ValueError("GPT fallback requires a resolved GPT model")
     if allowed_sources is not None:
-        if (not isinstance(allowed_sources, (list, tuple)) or
-                any(s not in {"paperhub", "arxiv", "openalex", "native_web"} for s in allowed_sources)):
+        if isinstance(allowed_sources, tuple):
+            allowed_sources = list(allowed_sources)
+        if not valid_source_list(allowed_sources, DISCOVERY_SOURCES):
             raise ValueError("allowed_sources must be an explicit supported source list")
-        allowed_sources = list(dict.fromkeys(allowed_sources))
+        allowed_sources = sorted(set(allowed_sources))
     initial = _snapshot(session)
     state.ensure_active(initial)
     old = initial.get("pipeline") or {}
@@ -202,15 +206,6 @@ def status(session, *, full=False, known_context=None):
     return _status(_snapshot(session), full=full, known_context=known_context)
 
 
-def _guard(session, operation):
-    import scheduler
-    value = _snapshot(session)
-    state.ensure_active(value)
-    _context(value)
-    scheduler.guard(value, operation)
-    return value
-
-
 def _packet(session, bundle, context, *, mode="inline", allow_file_read=False, include_references=False):
     directory = Path(session) / "scoring" / "assignments"
     # User/model identifiers never become path components.
@@ -291,27 +286,28 @@ def _score_jev_bundle(session, bundle, client, *, papers_per_request=jev_scoring
     event = {"segment_id": bundle["segment_id"], "batch_id": batch_id, "attempt_id": attempt_id}
     note_event(session, "worker_dispatched", **event)
     try:
-        payload, timing = jev_scoring.evaluate(bundle, client, papers_per_request=papers_per_request)
-        blocked = {row["paper_id"] for row in payload["unfinished"]
-                   if row.get("code") == jev_scoring.EVIDENCE_LIMIT_CODE}
-        result = scoring.receive_results(session, batch_id, payload, attempt_id=attempt_id,
-                                         receipt_id="jev-" + attempt_id, _jev_evidence_blocked=blocked)
+        try:
+            payload, timing = jev_scoring.evaluate(bundle, client, papers_per_request=papers_per_request)
+            blocked = {row["paper_id"] for row in payload["unfinished"]
+                       if row.get("code") == jev_scoring.EVIDENCE_LIMIT_CODE}
+            result = scoring.receive_results(session, batch_id, payload, attempt_id=attempt_id,
+                                             receipt_id="jev-" + attempt_id, _jev_evidence_blocked=blocked)
+        except (Exception, KeyboardInterrupt):
+            try:
+                scoring.fail_attempt(session, batch_id, attempt_id=attempt_id, reason="jev_worker_interrupted")
+            except (OSError, ValueError, KeyError, TypeError) as error:
+                note_event(session, "jev_cleanup_unavailable", error_type=type(error).__name__, **event)
+            raise
         def record_timing(value):
             attempt = value["scoring_batches"][batch_id]["attempts"][attempt_id]
             attempt["jev_metrics"] = {**timing, "committed": result["applied"]}
         try:
             state.mutate(session, record_timing, expected_segment_id=bundle["segment_id"])
-        except (OSError, ValueError):
-            pass
-    except (Exception, KeyboardInterrupt):
-        try:
-            scoring.fail_attempt(session, batch_id, attempt_id=attempt_id, reason="jev_worker_interrupted")
-        except (OSError, ValueError):
-            pass
-        raise
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            note_event(session, "jev_metrics_unavailable", error_type=type(error).__name__, **event)
+        return {**result, "jev": timing}
     finally:
         note_event(session, "worker_completed", **event)
-    return {**result, "jev": timing}
 
 
 def run(session, plan=None, *, papers_per_request=jev_scoring.DEFAULT_PAPERS_PER_REQUEST):
@@ -327,6 +323,8 @@ def enqueue_plan(session, plan):
 
 
 def gpt_fallback(session, batch_id=None, *, paper_ids=None, limit=30):
+    if type(limit) is not int or not 1 <= limit <= scoring.MAX_BATCH_SIZE:
+        raise ValueError(f"limit must be an integer from 1 to {scoring.MAX_BATCH_SIZE}")
     value = _snapshot(session)
     state.ensure_active(value)
     if not _context(value).get("gpt_fallback"):
@@ -405,7 +403,7 @@ def note_event(session, kind, **metadata):
     undo an already committed review or suppress its result.
     """
     allowed = {"segment_id", "batch_id", "attempt_id", "worker_thread_id", "review_id",
-               "operation_id", "paper_count", "content_bytes", "bundle_sha256", "at_epoch"}
+               "operation_id", "paper_count", "content_bytes", "bundle_sha256", "at_epoch", "error_type"}
     data = {key: value for key, value in metadata.items() if key in allowed}
     data.update(kind=kind, observed_at_epoch=time.time())
     path = Path(session) / "pipeline-events" / (uuid.uuid4().hex + ".json")
@@ -435,18 +433,30 @@ def metrics(session):
     events, errors = [], 0
     for path in (Path(session) / "pipeline-events").glob("*.json"):
         try:
-            event = json.loads(path.read_text())
-            if event.get("segment_id") == segment:
-                events.append(event)
-        except (OSError, ValueError):
+            event = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(event, dict):
+                raise ValueError("invalid pipeline event")
+            if event.get("segment_id") != segment:
+                continue
+            stamp = event.get("at_epoch", event.get("observed_at_epoch"))
+            kind = event.get("kind")
+            if type(stamp) not in (int, float) or not math.isfinite(stamp) or not isinstance(kind, str):
+                raise ValueError("invalid pipeline event time or kind")
+            if kind in {"search_started", "search_finished"} and not isinstance(event.get("operation_id"), str):
+                raise ValueError("search timing event requires an operation ID")
+            if kind in {"worker_dispatched", "worker_returned", "worker_completed"} and any(
+                    not isinstance(event.get(key), str) for key in ("batch_id", "attempt_id")):
+                raise ValueError("worker timing event requires batch and attempt IDs")
+            events.append((stamp, event))
+        except (OSError, ValueError, OverflowError):
             errors += 1
     # A host can observe a fast worker return before turn/start replies. Its
     # dispatch event is then persisted later, with the actual send timestamp.
     # These clocks are measurement only; they never authorize state writes.
-    events.sort(key=lambda e: e.get("at_epoch", e["observed_at_epoch"]))
+    events.sort(key=lambda item: item[0])
     searches, workers, search_spans, worker_spans = {}, {}, [], []
-    for event in events:
-        at = min(end, max(start, event.get("at_epoch", event["observed_at_epoch"])))
+    for stamp, event in events:
+        at = min(end, max(start, stamp))
         kind = event["kind"]
         worker_key = (event.get("batch_id"), event.get("attempt_id"))
         if kind == "search_started":

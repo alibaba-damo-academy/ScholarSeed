@@ -655,8 +655,6 @@ def _commit_received(value, batch, proposals, now, *, _jev_evidence_blocked=()):
             if pid not in value["pool"] or value["pool"][pid]["evidence_revision"] != proposal["evidence_revision"]:
                 raise ValueError("evidence changed since assignment; targeted followup required")
             judgment = validate_judgment(proposal["judgment"], value["scope"], value["pool"][pid])
-            if batch.get("gpt_fallback"):
-                judgment["relevance_score"] = value["pool"][pid]["relevance_score"]
             _apply_judgment(value, batch, pid, judgment, digest, now)
             batch["reserved_ids"].remove(pid)
             batch["followup"].pop(pid, None)
@@ -870,6 +868,8 @@ def _check_grounding(judgment, original, scope):
 
 def _apply_judgment(value, batch, pid, judgment, digest, now):
     paper = value["pool"][pid]
+    if batch.get("gpt_fallback"):
+        judgment = {**judgment, "relevance_score": paper["relevance_score"]}
     if paper["status"] != "unreviewed":
         previous = {k: copy.deepcopy(paper.get(k)) for k in state.JUDGMENT_FIELDS}
         paper["judgment_history"].append({**previous, "superseded_by_batch": batch["batch_id"]})
@@ -1056,7 +1056,7 @@ def review_inbox(session_dir, batch_id=None, paper_ids=None, limit=10, *, full=F
     snapshot = state._read_state_file(session_dir)
     if snapshot is None:
         raise ValueError("state not initialized")
-    with state.binding_verification_context():
+    with state.binding_verification_context(session_dir):
         return inbox_snapshot(snapshot, batch_id, paper_ids, limit, full=full, proposal_digest=proposal_digest)
 
 

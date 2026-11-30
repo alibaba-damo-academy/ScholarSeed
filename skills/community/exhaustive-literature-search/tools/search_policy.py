@@ -35,7 +35,7 @@ def mode_for_budget(time_budget_minutes):
     return "standard"
 
 
-def default_selection_reserve(total_seconds, mode):
+def default_selection_reserve(total_seconds):
     return min(60.0, total_seconds * 0.1)
 
 
@@ -53,7 +53,7 @@ def resolve(mode=None, time_budget_minutes=None, selection_reserve_seconds=None,
     if total is None:
         reserve = 0.0 if selection_reserve_seconds is None else float(selection_reserve_seconds)
     else:
-        reserve = (default_selection_reserve(total, resolved_mode)
+        reserve = (default_selection_reserve(total)
                    if selection_reserve_seconds is None else float(selection_reserve_seconds))
     if not math.isfinite(reserve) or reserve < 0 or (total is not None and
             (not math.isfinite(total) or reserve >= total)):
@@ -63,17 +63,6 @@ def resolve(mode=None, time_budget_minutes=None, selection_reserve_seconds=None,
         raise ValueError("delivery_window_seconds must be between 0 and 120")
     policy.update(time_budget_minutes=minutes, selection_reserve_seconds=reserve, delivery_window_seconds=window)
     return policy
-
-
-def from_state(state):
-    # Keep existing deadlines, but do not revive quotas from older snapshots.
-    budget = state.get("budget") if isinstance(state, dict) else None
-    if isinstance(budget, dict) and budget.get("enabled"):
-        total = budget["total_seconds"]
-        return resolve(mode=state.get("mode", "standard"), time_budget_minutes=None if total is None else float(total) / 60.0,
-                       selection_reserve_seconds=budget.get("selection_reserve_seconds"),
-                       delivery_window_seconds=budget.get("delivery_window_seconds", 120))
-    return resolve()
 
 
 def main():

@@ -157,7 +157,8 @@ def settle(session, snapshot, schedule, *, unsettled, failed):
         batch["outcome"]["status"] == "success" and not batch.get("parsing_gaps") for batch in batches)
     finalized = False
     if clean:
-        n, confirmed, aliases = measurement(snapshot)
+        with state.binding_verification_context(session):
+            n, confirmed, aliases = measurement(snapshot)
         prior = {aliases.get(pid, pid) for pid in
                  (state.canonical_paper_id(snapshot, old_id) for old_id in current["confirmed_ids"])}
         new_confirmed = {aliases.get(pid, pid) for pid in confirmed} - prior
@@ -223,7 +224,7 @@ def render_svg(report):
     if report is None or not report["points"]:
         raise ValueError("no settled yield observations")
     points, fit = report["points"], report["fit"]
-    first, last = points[0], points[-1]
+    last = points[-1]
     projected = last["confirmed"] + (fit["guarded_forecast"] if fit else 0)
     xmax = max(1, max(p["reviewed"] for p in points), last["reviewed"] + (HORIZON if fit else 0))
     ymax = max(1, math.ceil(max(projected, *(p["confirmed"] for p in points))))

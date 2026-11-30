@@ -11,10 +11,10 @@ import math
 import time
 
 import sources
+from settings import DISCOVERY_SOURCES, SCOPE_SOURCES, valid_source_list
 
 BATCH_SIZE = 30
 RATE_WINDOW_SECONDS = 120.0
-SOURCES = {"paperhub", "arxiv", "openalex", "native_web"}
 HYDRATION_REQUEST_LIMIT = 6
 DETAIL_BATCH_LIMIT = 50
 JEV_BUFFER_SECONDS = 30.0
@@ -35,18 +35,13 @@ def _source_policy(snapshot):
     pipeline = snapshot.get("pipeline") or {}
     restriction = (snapshot.get("scope") or {}).get("source_restrictions", [])
     explicit = pipeline.get("allowed_sources")
-    if explicit is not None:
-        if not isinstance(explicit, list) or any(not isinstance(s, str) or s not in SOURCES for s in explicit):
-            return [], "source_policy_unresolved"
-        allowed = set(explicit)
-        if isinstance(restriction, list) and restriction and all(isinstance(s, str) and s in SOURCES for s in restriction):
-            allowed &= set(restriction)
-        return sorted(allowed), None if allowed else "no_allowed_sources"
-    if not restriction:
-        return sorted(SOURCES), None
-    if isinstance(restriction, list) and all(isinstance(s, str) and s in SOURCES for s in restriction):
-        return sorted(set(restriction)), None
-    return [], "source_policy_unresolved"
+    if not valid_source_list(restriction, SCOPE_SOURCES) or (
+            explicit is not None and not valid_source_list(explicit, DISCOVERY_SOURCES)):
+        return [], "source_policy_unresolved"
+    allowed = set(DISCOVERY_SOURCES if explicit is None else explicit)
+    if restriction:
+        allowed.intersection_update(restriction)
+    return sorted(allowed), None if allowed else "no_allowed_sources"
 
 
 def _canonical_id(snapshot, pid):
@@ -124,7 +119,7 @@ def query_guard(snapshot, query, now=None):
         raise SchedulingPaused("detail_batch_limit", decision)
     if operation == "discover" and decision["retrieval_headroom_seconds"] == 0:
         raise SchedulingPaused("selection_reserve", decision)
-    if decision["enabled"] and query["source"] not in decision["allowed_sources"]:
+    if query["source"] not in decision["allowed_sources"]:
         raise SchedulingPaused("source_restricted", decision)
     if (decision["enabled"] and query.get("mode") == "references"
             and decision["backlog"]["metadata_pending"]):

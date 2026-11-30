@@ -1,5 +1,8 @@
 """Product-owned routes and credential slots for the bundled search."""
 
+DISCOVERY_SOURCES = frozenset({"paperhub", "arxiv", "openalex", "native_web"})
+SCOPE_SOURCES = DISCOVERY_SOURCES | {"user_supplied", "fulltext"}
+
 PAPERHUB_ENDPOINT = "https://scholarseed.damo.alibaba.com/paperhub/papersearch/"
 PAPERHUB_CREDENTIAL = "SCHOLARSEED_API_KEY"
 DECISION_ENDPOINT = "https://scholarseed.damo.alibaba.com/v1/decisions"
@@ -21,3 +24,7 @@ BAILIAN_MODELS = (DECISION_MODEL, "decision-model-preview")
 JEV_ENDPOINT = "https://api.typesafe.ai/v1/systemone"
 JEV_CREDENTIAL = "JEV_API_KEY"
 JEV_MODEL = "jev-latest"
+
+
+def valid_source_list(value, allowed):
+    return isinstance(value, list) and all(isinstance(source, str) and source in allowed for source in value)
