@@ -144,7 +144,7 @@ export function PdfeNavigation(props: {
   }, [activePage, scene, props.revealActive])
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set([
     'group:' + pdfeNavigationGroup(selected).id,
-    ...selected.scenarios.map(candidate => 'location:' + pdfeNavigationGroup(selected).id + ':' + location(selected, candidate, translate)),
+    ...selected.scenarios.map(candidate => 'location:' + pdfeNavigationGroup(selected).id + ':' + location(selected, candidate, navigationKey)),
   ]))
   const [filtered, setFiltered] = useState({ key: autoExpandKey, collapsed: new Set<string>() })
   if (filtered.key !== autoExpandKey) setFiltered({ key: autoExpandKey, collapsed: new Set() })
@@ -158,7 +158,7 @@ export function PdfeNavigation(props: {
       const entries = pages.filter(page => pdfeNavigationGroup(page).id === group.id)
       const locations = new Map<string, { page: PreviewPage; scenario: PreviewScenario }[]>()
       for (const page of entries) for (const scenario of pdfeNavigationScenarios(page, activePage, scene, props.query ?? '', translate)) {
-        const key = location(page, scenario, translate)
+        const key = location(page, scenario, navigationKey)
         locations.set(key, [...(locations.get(key) ?? []), { page, scenario }])
       }
       if (!locations.size) return null
@@ -169,9 +169,10 @@ export function PdfeNavigation(props: {
           <span className="flex-1 text-left">{translate(group.title)}</span><Badge aria-hidden="true" variant="outline" size="sm">{locations.size}</Badge>
         </Button></CollapsibleTrigger>
         <CollapsibleContent className={CONTENT_CLASS}><div className={CHILDREN_CLASS}>
-          {[...locations].map(([name, items]) => {
-            const key = 'location:' + group.id + ':' + name
+          {[...locations].map(([locationKey, items]) => {
+            const key = 'location:' + group.id + ':' + locationKey
             const [{ page, scenario }] = items
+            const name = location(page, scenario, translate)
             const testId = page.navigationCollection
               ? 'preview-collection-' + group.id + '-' + page.navigationCollection.id
               : 'preview-location-' + page.id + '-' + scenario.id
@@ -190,6 +191,8 @@ export function PdfeNavigation(props: {
     })}
   </nav>
 }
+
+const navigationKey: PdfeTranslate = key => key
 
 function location(page: PreviewPage, scenario: PreviewScenario, translate: PdfeTranslate): string {
   if (page.navigationCollection) return translate(page.navigationCollection.titleKey)

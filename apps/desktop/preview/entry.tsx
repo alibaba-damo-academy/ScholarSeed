@@ -1,11 +1,46 @@
 import { installPreviewBridge, PREVIEW_DIAGNOSTIC_EVENT, previewInstanceGeneration } from './bridge.ts'
-import { isPdfeEnvironmentDiagnostic } from '../src/pdfe.ts'
+import { isPdfeEnvironmentDiagnostic, type PdfeNativeBridge } from '../src/pdfe.ts'
 import { PREVIEW_CATALOG } from './catalog.ts'
 import zh from './locales/zh.json'
 import en from './locales/en.json'
 import { previewPdfFrames } from './pdf.ts'
 
 const ALLOWED_NAVIGATION_PROTOCOLS = new Set(['http:', 'https:'])
+const PRODUCT_GUTTER_CLASS = 'bg-[var(--bg-gray-active)]'
+const PRODUCT_CORNERS_CLASS = '[clip-path:inset(0_round_0_var(--radius-6)_var(--radius-6)_0)]'
+
+function applyProductLayout(native: PdfeNativeBridge): void {
+  let dock = native.dock
+  let workbench = native.workbench
+  // Electron can route a click to window dragging before it reaches the overlaid native view.
+  const toolbarExclusion = document.createElement('div')
+  toolbarExclusion.setAttribute('aria-hidden', 'true')
+  toolbarExclusion.className = 'fixed pointer-events-none [-webkit-app-region:no-drag]'
+  document.body.append(toolbarExclusion)
+  const update = (): void => {
+    const split = dock === 'docked' && workbench.navigationVisible
+    document.documentElement.classList.toggle(PRODUCT_GUTTER_CLASS, split)
+    document.body.classList.toggle(PRODUCT_CORNERS_CLASS, split)
+    const toolbar = dock === 'docked' && !split ? workbench.floatingToolbar : undefined
+    toolbarExclusion.hidden = !toolbar
+    if (toolbar)
+      Object.assign(toolbarExclusion.style, {
+        left: `${toolbar.x}px`,
+        top: `${toolbar.y}px`,
+        width: `${toolbar.width}px`,
+        height: `${toolbar.height}px`,
+      })
+  }
+  update()
+  native.onDockChange((mode) => {
+    dock = mode
+    update()
+  })
+  native.onWorkbenchChange((next) => {
+    workbench = next
+    update()
+  })
+}
 
 export function protectPreviewNavigation(): void {
   document.addEventListener(
@@ -54,8 +89,12 @@ async function startPreview(): Promise<void> {
     if (isPdfeEnvironmentDiagnostic(code)) void native.recordDiagnosticEnvironment(generation, code)
       .catch(() => console.warn('[pdfe] environment diagnostic rejected'))
   })
-  if (window.pdfe?.kind === 'product') {
+  if (native.kind === 'product') {
     const { mountPreviewHost } = await import('./host')
+    applyProductLayout(native)
+    document.getElementById('root')?.classList.add(
+      'motion-safe:animate-[vds-answer-in_var(--duration-normal)_var(--ease-standard)]'
+    )
     mountPreviewHost(pageId)
     return
   }

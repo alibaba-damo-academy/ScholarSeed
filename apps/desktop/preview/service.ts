@@ -61,6 +61,7 @@ import {
 } from './home.ts'
 import {
   PREVIEW_PROJECT_ID,
+  PREVIEW_SESSION_ID,
   PREVIEW_SCHEDULE_RECOVERY,
   PREVIEW_FOLLOW_UP,
   PREVIEW_INSTANCE_PATTERN,
@@ -133,7 +134,7 @@ const CONFIG = {
   origin: 'http://preview.local',
   root: '/preview/workspace',
   project: PREVIEW_PROJECT_ID,
-  session: 'preview-session',
+  session: PREVIEW_SESSION_ID,
   componentSession: 'composer-preview',
   sessionDirectoryUnavailable: 'preview_session_directory_unavailable',
   sessionFileUnavailable: 'preview_session_file_unavailable',
@@ -643,11 +644,10 @@ function createInstance(
         [project.id]: { ...DEFAULT_PROJECT_LAYOUT, open: true },
       }
     if (page.target.view === 'resource') preferences.lastLocation.projectId = project.id
-    if (page.target.view === 'conversation') {
-      preferences.lastLocation.projectId = project.id
+    if (page.target.sessionId === CONFIG.session) {
       preferences.lastLocation.sessionProjectId = project.id
-      preferences.lastLocation.sessionId = CONFIG.session
-      if (scenario?.simulation?.schedules || conversation.editing) preferences.lastLocation.view = 'resource'
+      if (scenario?.simulation?.schedules || conversation.editing)
+        preferences.lastLocation.aiPanelOpen = false
     }
   }
   if (conversation.draftReferences && preferences.lastLocation) {
@@ -3347,6 +3347,21 @@ export function createPreviewService(authorizeDiagnostics?: PreviewDiagnosticAut
         )
           requestAuthorization(session)
         send(result)
+        return
+      }
+    }
+    if (method === 'GET') {
+      const enabled = { global: false, project: false }
+      if (exact('/api/serve/memory/libraries')) {
+        send({ ok: true, enabled, groups: [] })
+        return
+      }
+      if (exact('/api/serve/perception/groups')) {
+        send({ enabled, captureEnabled: false, groups: [] })
+        return
+      }
+      if (exact('/api/serve/perception/settings')) {
+        send({ enabled: false, delivery_scope: instance.epoch })
         return
       }
     }
