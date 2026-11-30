@@ -852,7 +852,14 @@ class SessionLedger:
                 },
             )
             return
-        self._runtime_incidents[incident.incident_id] = incident
+        provider_retry = (
+            incident.kind is RuntimeIncidentKind.PROVIDER_RETRY
+            and incident.state is RuntimeIncidentState.RETRYING
+        )
+        if provider_retry and self._runtime_incidents.get(incident.incident_id) == incident:
+            return
+        # Retry counters can repeat after a transition back to waiting for the network.
+        revision = event.event_id if provider_retry else incident.attempt
         incident_payload = self._incident_payload(incident)
         if incident.kind == RuntimeIncidentKind.TERMINAL_CONFLICT:
             payload = event.payload if isinstance(event.payload, Mapping) else {}
@@ -884,9 +891,10 @@ class SessionLedger:
             ),
             idempotency_key=(
                 f"{RUNTIME_INCIDENT_IDEMPOTENCY_PREFIX}:{incident.incident_id}:"
-                f"{incident.state.value}:{incident.attempt}"
+                f"{incident.state.value}:{revision}"
             ),
         )
+        self._runtime_incidents[incident.incident_id] = incident
 
     async def terminal(
         self,

@@ -793,6 +793,30 @@ class CodexWatchContract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(terminal.payload["safe_error"], PROVIDER_MODEL_CONFIG_MESSAGE)
         self.assertEqual(terminal.payload["retryability"], RuntimeRetryability.TERMINAL.value)
 
+    async def test_provider_retry_progress_uses_the_native_notification(self) -> None:
+        self.state.active_turn_id = "retry-progress-turn"
+        cases = (
+            ("Reconnecting... 1/5", True, (1, 5)),
+            ("Reconnecting... 4/5", True, (4, 5)),
+            ("Reconnecting... waiting for network", True, (0, 0)),
+            ("Reconnecting... 6/5", True, (0, 0)),
+            ("Reconnecting... 5/5", False, (0, 0)),
+        )
+        for message, will_retry, expected in cases:
+            with self.subTest(message=message, will_retry=will_retry):
+                await self.state.notification(
+                    "error",
+                    {
+                        "turnId": "retry-progress-turn",
+                        "willRetry": will_retry,
+                        "error": {"message": message},
+                    },
+                    generation=1,
+                )
+                payload = self.events[-1].payload
+                self.assertEqual((payload["attempt"], payload["max_attempts"]), expected)
+                self.assertNotIn(message, repr(payload))
+
     async def test_recovered_provider_retry_does_not_contaminate_later_failure(self) -> None:
         self.state.active_turn_id = "retry-turn"
         await self.state.notification(

@@ -465,7 +465,10 @@ export function hasVisibleTurnProgress(rows: readonly ActivityRow[], turnId?: st
         (row.kind === 'item' &&
           row.item.turnId === turnId &&
           row.item.kind === 'status' &&
-          row.item.compactionPhase === 'started')
+          (row.item.compactionPhase === 'started' ||
+            (typeof row.item.text !== 'string' &&
+              (row.item.text.key === 'runtime.providerRetrying' ||
+                row.item.text.key === 'runtime.providerRetryingCount'))))
     )
   )
     return true

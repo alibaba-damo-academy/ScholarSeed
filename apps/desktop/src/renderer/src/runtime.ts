@@ -672,8 +672,8 @@ export function formatRuntimeStatus(
           ? t(INCIDENT_MESSAGE_KEYS[reason as keyof typeof INCIDENT_MESSAGE_KEYS])
           : undefined
   const text =
-    message.key === 'runtime.retryingCount'
-      ? t('runtime.retryingCount', message)
+    message.key === 'runtime.retryingCount' || message.key === 'runtime.providerRetryingCount'
+      ? t(message.key, message)
       : message.key === 'resume.retrying'
         ? t('resume.retrying', message)
         : message.key === 'runtime.recoveryFailed' &&
@@ -691,7 +691,18 @@ function runtimeIncidentText(data: RuntimeIncidentData): {
   const reason = compatibleContinuationCode(data.provider_error_code) || data.safe_error
   if (data.state === 'retrying') {
     if (data.kind === 'provider_retry' || data.strategy === 'vendor_retry') {
-      return { text: { key: 'runtime.providerRetrying', reason }, tone: 'inference' }
+      return {
+        text:
+          data.attempt > 0 && data.attempt <= data.max_attempts
+            ? {
+                key: 'runtime.providerRetryingCount',
+                reason,
+                attempt: data.attempt,
+                maximum: data.max_attempts,
+              }
+            : { key: 'runtime.providerRetrying', reason },
+        tone: 'inference',
+      }
     }
     return {
       text:
