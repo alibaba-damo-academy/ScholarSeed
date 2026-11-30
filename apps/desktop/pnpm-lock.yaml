@@ -17,6 +17,9 @@ importers:
       '@babel/core':
         specifier: 7.29.7
         version: 7.29.7(supports-color@7.2.0)
+      '@codemirror/language':
+        specifier: 6.13.1
+        version: 6.13.1
       '@codemirror/view':
         specifier: 6.43.10
         version: 6.43.10
@@ -29,6 +32,9 @@ importers:
       '@eslint/js':
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.13.0(jiti@2.7.0)(supports-color@7.2.0))
+      '@floating-ui/dom':
+        specifier: 1.8.0
+        version: 1.8.0
       '@fontsource/ibm-plex-mono':
         specifier: ^5.0.18
         version: 5.3.0
@@ -38,6 +44,9 @@ importers:
       '@fontsource/noto-serif-sc':
         specifier: ^5.3.0
         version: 5.3.1
+      '@lezer/highlight':
+        specifier: 1.2.5
+        version: 1.2.5
       '@milkdown/crepe':
         specifier: ^7.22.1
         version: 7.22.3(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6)(supports-color@7.2.0)(typescript@5.9.3)
