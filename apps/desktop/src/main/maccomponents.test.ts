@@ -23,6 +23,7 @@ import { zipSync } from 'fflate'
 import { MACOS_UPDATE_ZIP } from '../updates.ts'
 import { assertSquirrelArchiveSize } from './archive.ts'
 import { InstallationProgress } from './installation.ts'
+import { ActivationCandidateChanged } from './update-authorization.ts'
 import { PreparedArchive } from './prepared.ts'
 import { samePreviewArtifact } from './preview.ts'
 import { setupPreviewCache, updaterFunctions } from './previewcache.fixture.ts'
@@ -417,6 +418,7 @@ test('recover space in the sibling lane before giving up on a warm component bui
       PREVIEW_CANDIDATE_DIRNAME: 'preview',
       macPrepared: null,
       activeReadyAlternate: false,
+      ActivationCandidateChanged,
       readReadyState: () => null,
       macHandoffCommitted: () => false,
       getDownloadInfo: () => ({

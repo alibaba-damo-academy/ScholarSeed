@@ -17,12 +17,14 @@
 @@ -723 +727 @@
 -			SQRLDirectoryManager *directoryManager = [[SQRLDirectoryManager alloc] initWithApplicationIdentifier:SQRLShipItLauncher.shipItJobLabel];
 +			SQRLDirectoryManager *directoryManager = [[SQRLDirectoryManager alloc] initWithApplicationIdentifier:[self.ss_launcherClass shipItJobLabel]];
-@@ -855,2 +859,2 @@
+@@ -840,0 +845 @@
++            SSRememberPrimaryUpdater(self);
+@@ -855,2 +860,2 @@
 -- (RACSignal *)relaunchToInstallUpdate {
 -	return [[[[[[[[SQRLShipItRequest
 +- (RACSignal *)ss_authorizeRelaunch {
 +	return [[[SQRLShipItRequest
-@@ -871 +875,5 @@
+@@ -871 +876,5 @@
 -		}]
 +		}];
 +}

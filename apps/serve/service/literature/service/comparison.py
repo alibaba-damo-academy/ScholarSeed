@@ -36,9 +36,6 @@ CROSS_REFERENCE = re.compile(
     r"\b(Definition|Theorem|Lemma|Proposition|Corollary|Remark|Section|Figure|Table|Eq\.)\s+\d+(?:\.\d+)*",
     re.IGNORECASE,
 )
-FORMULA_NUMBER = re.compile(r"^\(\d+(?:\.\d+)*\)$")
-INLINE_FORMULA_NUMBER = re.compile(r"\s+\(\d+(?:\.\d+)*\)$")
-FORMULA_OPERATORS = frozenset("∼⇒∈≤≥∫⊆≈")
 SENTENCE_BREAK = re.compile(r"(?<=[.!?。！？])\s+(?=[A-Z\u3400-\u9fff])")
 BODY_KIND = "body"
 CORE_SECTIONS = {
@@ -112,6 +109,25 @@ METHOD_OR_CONCLUSION = re.compile(
 RESULTS_HEADING = re.compile(r"\b(?:results?|findings?)\b|结果")
 DIFF_METHOD_HEADING = re.compile(r"\b(?:kernels?|hyper[- ]?parameters?|optimization)\b")
 DIFF_SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+(?=[A-Z])|(?<=[。！？])\s*")
+RESULT_EVIDENCE = re.compile(
+    r"\b(?:experiment|evaluation|simulation|test|error|failure|benchmark|ranking)\w*\b",
+    re.IGNORECASE,
+)
+REPRODUCIBILITY_EVIDENCE = re.compile(
+    r"\b(?:code|software|implementation|package|artifacts?)\b.{0,120}"
+    r"\b(?:available|released|published|provided)\b|\bimplemented (?:in|as part of)\b",
+    re.IGNORECASE,
+)
+ANALYSIS_EVIDENCE = re.compile(
+    r"\b(?:(?:one|two|[1-9])[- ]sample|goodness[- ]of[- ]fit|"
+    r"statistically significant|confidence interval|"
+    r"(?:test|experiment|simulation)s? (?:was|were) (?:performed|run|conducted)|"
+    r"(?:observed|found|compared|evaluated) (?:that|at|under)|"
+    r"(?:was|were) (?:evaluated|compared|assessed)|"
+    r"(?:results|simulations|experiments) (?:show|indicate|demonstrate)|"
+    r"we (?:find|found|note|observe)|(?:more|less) powerful|indistinguishable)\b",
+    re.IGNORECASE,
+)
 
 
 class VersionDifference(TypedDict):
@@ -122,14 +138,11 @@ class VersionDifference(TypedDict):
     new_context: NotRequired[str]
 
 
-def _line(raw: str) -> str:
-    normalized = unicodedata.normalize("NFKC", raw)
-    text = " ".join(
+def normalize_pdf_text(raw: str) -> str:
+    normalized = unicodedata.normalize("NFKC", raw).replace("\u00ad", "-")
+    return " ".join(
         "".join(char for char in normalized if char.isprintable() or char.isspace()).split()
     )
-    if not FORMULA_OPERATORS.isdisjoint(text):
-        return INLINE_FORMULA_NUMBER.sub("", text)
-    return text
 
 
 def _key(title: str) -> str:
@@ -161,6 +174,7 @@ class Part:
     kind: str
     level: int
     lines: list[str] = field(default_factory=list)
+    scope: tuple[str, ...] = ()
 
     @property
     def key(self) -> str:
@@ -172,7 +186,7 @@ class Part:
 
 
 def body_page_lines(pages: Sequence[str]) -> list[list[str]]:
-    lines = [list(filter(None, map(_line, page.split("\n")))) for page in pages]
+    lines = [list(filter(None, map(normalize_pdf_text, page.split("\n")))) for page in pages]
     edges = Counter(line for page in lines for line in {*page[:1], *page[-1:]})
     return [
         [
@@ -189,8 +203,6 @@ def _sections(pages: Sequence[str]) -> list[Part]:
     sections = [Part("", BODY_KIND, 0)]
     for page in body_page_lines(pages):
         for line in page:
-            if FORMULA_NUMBER.fullmatch(line):
-                continue
             numbered = NUMBERED_HEADING.fullmatch(line)
             title = numbered[2] if numbered else line
             key = _key(title)
@@ -211,7 +223,7 @@ def _sections(pages: Sequence[str]) -> list[Part]:
                 line.startswith("Appendix ")
                 or _key(appendix[1]).startswith("proof")
                 or (
-                    sections[-1].kind in {"ignore", "appendix"}
+                    sections[-1].kind == "appendix"
                     and len(appendix[1]) <= MAX_HEADING_LENGTH
                     and not appendix[1].endswith((".", ",", ";", ":"))
                 )
@@ -232,7 +244,16 @@ def _sections(pages: Sequence[str]) -> list[Part]:
                 else:
                     kind = "topic"
             if kind != BODY_KIND:
-                sections.append(Part(title, kind, level, [body] if body else []))
+                parent = next((part for part in reversed(sections) if part.level < level), None)
+                scope: tuple[str, ...] = ()
+                if kind == "case" and parent:
+                    # Studies often rename the experiments section while retaining its cases.
+                    scope = (
+                        (parent.kind,)
+                        if parent.kind == "case_group"
+                        else (*parent.scope, parent.key)
+                    )
+                sections.append(Part(title, kind, level, [body] if body else [], scope))
             else:
                 sections[-1].lines.append(line)
     return [section for section in sections if section.kind != "ignore"]
@@ -350,15 +371,22 @@ def version_abstract(pages: Sequence[str]) -> str:
     )
 
 
+SectionKey = tuple[tuple[str, ...], str, int]
+
+
 def _difference_parts(
     parts: Sequence[Part], counterparts: Sequence[Part]
-) -> dict[tuple[str, int], Part]:
+) -> dict[SectionKey, Part]:
     headings = {part.key: part.title for part in counterparts if part.title}
-    counts: Counter[str] = Counter()
+    counts: Counter[tuple[tuple[str, ...], str]] = Counter()
     indexed = {}
     for original in parts:
         part = original
-        if part.kind == "framing" and not METHOD_OR_CONCLUSION.search(part.key):
+        if (
+            part.kind == "framing"
+            and not METHOD_OR_CONCLUSION.search(part.key)
+            and not REPRODUCIBILITY_EVIDENCE.search(part.text)
+        ):
             continue
         if part.kind == BODY_KIND and len(parts) > 1:
             continue
@@ -366,15 +394,33 @@ def _difference_parts(
             part.kind == "appendix"
             and part.key not in headings
             and not METHOD_OR_CONCLUSION.search(part.key)
+            and (part.key.startswith("proof") or not RESULT_EVIDENCE.search(part.text))
         ):
             continue
         if part.title and part.lines and part.key not in headings:
             expanded = _key(f"{part.title} {part.lines[0]}")
             if expanded in headings:
-                part = Part(headings[expanded], part.kind, part.level, part.lines[1:])
-        counts[part.key] += 1
-        indexed[part.key, counts[part.key]] = part
+                part = Part(headings[expanded], part.kind, part.level, part.lines[1:], part.scope)
+        identity = (part.scope, part.key)
+        counts[identity] += 1
+        indexed[*identity, counts[identity]] = part
     return indexed
+
+
+def _excerpt_chunks(sentences: Sequence[str]) -> list[str]:
+    chunks: list[str] = []
+    current = ""
+    for sentence in sentences:
+        if current and len(current) + len(sentence) + 1 > DIFF_EXCERPT_CHARS:
+            chunks.append(current)
+            current = ""
+        if len(sentence) > DIFF_EXCERPT_CHARS:
+            chunks.extend(textwrap.wrap(sentence, DIFF_EXCERPT_CHARS, break_on_hyphens=False))
+        else:
+            current = f"{current} {sentence}" if current else sentence
+    if current:
+        chunks.append(current)
+    return chunks
 
 
 def _sentence_differences(old: Part, new: Part) -> list[VersionDifference]:
@@ -389,13 +435,13 @@ def _sentence_differences(old: Part, new: Part) -> list[VersionDifference]:
     for operation, a, b, c, d in matcher.get_opcodes():
         if operation == "equal":
             continue
-        left = textwrap.wrap(" ".join(before[a:b]), DIFF_EXCERPT_CHARS, break_on_hyphens=False)
-        right = textwrap.wrap(" ".join(after[c:d]), DIFF_EXCERPT_CHARS, break_on_hyphens=False)
+        left = _excerpt_chunks(before[a:b])
+        right = _excerpt_chunks(after[c:d])
         for former, revised in zip_longest(left, right, fillvalue=""):
             excerpt = VersionDifference(section=new.title or old.title, old=former, new=revised)
-            if not former and before:
+            if before:
                 excerpt["old_context"] = _nearby_sentence(before, a)
-            if not revised and after:
+            if after:
                 excerpt["new_context"] = _nearby_sentence(after, c)
             excerpts.append(excerpt)
     return excerpts
@@ -408,18 +454,80 @@ def _nearby_sentence(sentences: list[str], position: int) -> str:
 
 
 def _neighbor_context(
-    key: tuple[str, int],
-    sections: dict[tuple[str, int], Part],
-    counterparts: dict[tuple[str, int], Part],
+    key: SectionKey,
+    sections: dict[SectionKey, Part],
+    counterparts: dict[SectionKey, Part],
+    excerpt: str,
 ) -> str:
+    terms = _topic_terms(excerpt)
+    if REPRODUCIBILITY_EVIDENCE.search(excerpt):
+        statements = [
+            sentence
+            for part in counterparts.values()
+            for sentence in DIFF_SENTENCE_BREAK.split(" ".join(part.lines))
+            if len(sentence) <= DIFF_EXCERPT_CHARS and REPRODUCIBILITY_EVIDENCE.search(sentence)
+        ]
+        related = max(statements, key=lambda value: len(terms & _topic_terms(value)), default="")
+        if related and terms & _topic_terms(related):
+            return related
+    if key not in counterparts:
+        generic = {
+            "method",
+            "setting",
+            "result",
+            "experiment",
+            "evaluation",
+            "simulation",
+            "validation",
+            "discussion",
+            "proof",
+            "overview",
+            "analysis",
+        }
+        topic = _topic_terms(key[1]) - generic
+        statements = [
+            sentence
+            for part in counterparts.values()
+            for sentence in DIFF_SENTENCE_BREAK.split(" ".join(part.lines))
+            if len(sentence) <= DIFF_EXCERPT_CHARS
+        ]
+        frequency = Counter(word for sentence in statements for word in _topic_terms(sentence))
+        # A rare topic in body prose outranks generic headings such as kernel methods.
+        related = max(
+            statements,
+            key=lambda value: (
+                sum(1 / frequency[word] for word in topic & _topic_terms(value)),
+                len(terms & _topic_terms(value)),
+            ),
+            default="",
+        )
+        if related and len(topic & _topic_terms(related)) >= 2:
+            return related
+    scope = key[0]
+    if scope and excerpt:
+        terms = {word for word in _tokens(excerpt) if len(word) > 3}
+        comparisons = (
+            sentence
+            for part in counterparts.values()
+            if part.scope == scope
+            for sentence in DIFF_SENTENCE_BREAK.split(" ".join(part.lines))
+            if len(sentence) <= DIFF_EXCERPT_CHARS and ANALYSIS_EVIDENCE.search(sentence)
+        )
+        related = max(
+            comparisons,
+            key=lambda sentence: len(terms.intersection(_tokens(sentence))),
+            default="",
+        )
+        if related and terms.intersection(_tokens(related)):
+            return textwrap.shorten(related, width=DIFF_CONTEXT_CHARS, placeholder="")
     ordered = list(sections)
     position = ordered.index(key)
     neighbors = sorted(enumerate(ordered), key=lambda item: abs(item[0] - position))
     nearby = (counterparts.get(item) for _, item in neighbors)
-    for part in (*nearby, *counterparts.values()):
-        if part and part.lines:
+    for neighbor in (*nearby, *counterparts.values()):
+        if neighbor and neighbor.lines:
             context = textwrap.shorten(
-                " ".join(part.lines), width=DIFF_CONTEXT_CHARS, placeholder=""
+                " ".join(neighbor.lines), width=DIFF_CONTEXT_CHARS, placeholder=""
             )
             if context:
                 return context
@@ -437,24 +545,34 @@ def version_differences(previous: Sequence[str], updated: Sequence[str]) -> list
         former, revised = old.get(key, empty), new.get(key, empty)
         if excerpts := _sentence_differences(former, revised):
             if not former.lines and key in new:
-                context = _neighbor_context(key, new, old)
                 for excerpt in excerpts:
-                    excerpt["old_context"] = context
+                    excerpt["old_context"] = _neighbor_context(key, new, old, excerpt["new"])
             if not revised.lines and key in old:
-                context = _neighbor_context(key, old, new)
                 for excerpt in excerpts:
-                    excerpt["new_context"] = context
-            title = key[0]
+                    excerpt["new_context"] = _neighbor_context(key, old, new, excerpt["old"])
+            title = key[1]
             priority = (
                 METHOD_OR_CONCLUSION.search(title)
                 or RESULTS_HEADING.search(title)
                 or DIFF_METHOD_HEADING.search(title)
                 or former.kind in {"case", "case_group"}
                 or revised.kind in {"case", "case_group"}
+                or any(
+                    REPRODUCIBILITY_EVIDENCE.search(excerpt["old"])
+                    or REPRODUCIBILITY_EVIDENCE.search(excerpt["new"])
+                    for excerpt in excerpts
+                )
+            )
+            excerpts.sort(
+                key=lambda excerpt: (
+                    -len(ANALYSIS_EVIDENCE.findall(excerpt["new"])),
+                    -len(RESULT_EVIDENCE.findall(excerpt["new"])),
+                    -len(REPRODUCIBILITY_EVIDENCE.findall(excerpt["new"])),
+                )
             )
             groups.append((bool(priority), excerpts))
 
-    changes = []
+    changes: list[VersionDifference] = []
     remaining = DIFF_CHARS
     for priority in (True, False):
         matching = [excerpts for relevant, excerpts in groups if relevant == priority]
@@ -464,7 +582,7 @@ def version_differences(previous: Sequence[str], updated: Sequence[str]) -> list
                     continue
                 size = sum(map(len, excerpt.values()))
                 if size > remaining:
-                    return changes
+                    continue
                 changes.append(excerpt)
                 remaining -= size
     return changes

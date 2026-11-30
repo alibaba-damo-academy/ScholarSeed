@@ -156,6 +156,12 @@
   "feedback": {
     "title": "Report a problem",
     "received": "Received. Thank you for your feedback.",
+    "submitted": "Feedback submitted.",
+    "cancelled": "Feedback submission cancelled.",
+    "cancel": "Cancel",
+    "cancelFailed": "Could not cancel feedback. Please try again.",
+    "unavailable": "This feedback request is unavailable in the current view.",
+    "unconfirmed": "Feedback submission could not be confirmed. Check its status before sending it again.",
     "partialDiagnostics": "Feedback submitted. The local service was unavailable; only available desktop diagnostics, screenshots and action logs were attached. Full runtime logs and conversation records could not be included.",
     "ticket": "Feedback ID",
     "ticketLine": "Feedback ID: {{ticket}}",

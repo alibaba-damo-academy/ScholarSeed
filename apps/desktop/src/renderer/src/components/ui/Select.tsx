@@ -49,7 +49,7 @@ import { cx } from './utils'
 import { useFocusScope, visibleContent } from './focus'
 import { ScrollArea } from './ScrollArea'
 import type { LocalizationMetadata } from './metadata'
-import type { LabelVariant } from './Label'
+import { RequiredMark, type LabelVariant } from './Label'
 
 export type SelectSize = ControlSize
 
@@ -68,6 +68,7 @@ interface SelectContextValue {
   size: SelectSize
   contentRef: React.RefObject<HTMLDivElement | null>
   disabled: boolean
+  required: boolean
   labels: Record<string, ReactNode>
   open: boolean
   registerLabel: (value: string, label: ReactNode) => void
@@ -160,6 +161,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
         contentRef,
         size,
         disabled: props.disabled === true,
+        required: props.required === true,
         labels,
         open,
         registerLabel: (itemValue, itemLabel) => {
@@ -189,6 +191,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
         onValueChange,
         open,
         props.disabled,
+        props.required,
         selectId,
         size,
         staticLabels,
@@ -212,6 +215,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
                 {...(labelSource ? { 'data-i18n-text': labelSource } : {})}
               >
                 {label}
+                {props.required && <RequiredMark className="ml-[var(--space-1)]" />}
               </span>
             ) : null}
             <div className={selectCompatClassName}>{children}</div>
@@ -237,6 +241,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
             {...(labelSource ? { 'data-i18n-text': labelSource } : {})}
           >
             {label}
+            {props.required && <RequiredMark className="ml-[var(--space-1)]" />}
           </span>
         ) : null}
         <span className={selectShellClassName}>
@@ -348,6 +353,7 @@ const SelectTriggerInner = forwardRef<HTMLButtonElement, SelectTriggerProps>(
       <button
         aria-expanded={context?.open ?? false}
         aria-haspopup="listbox"
+        aria-required={context?.required || undefined}
         aria-controls={context?.contentId}
         className={cx(
           selectClassName({ className, size: context?.size ?? 'md' }),

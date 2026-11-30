@@ -25,9 +25,7 @@ if (SKILL_SCRIPTS := str(Path(__file__).resolve().parents[2] / "scripts")) not i
     sys.path.insert(0, SKILL_SCRIPTS)
 
 from download_access import download_access
-from embedded import ZOTERO_MODE
-from embedded import EmbeddedBrowserPool as BrowserPool
-from embedded import abandon, browser_work_root, validate_config
+from embedded import ZOTERO_MODE, abandon, browser_work_root, prepare_download, validate_config
 from filesystem import (
     WINDOWS,
     WINDOWS_PATH_BUDGET,
@@ -915,11 +913,11 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
                     )
                     last_wait_notice[0] = time.monotonic()
 
-            lease = BrowserPool().acquire(run_dir, on_wait=waiting_for_slot)
             startup_timeout = float(os.getenv("PAPER_DL_CDP_STARTUP_TIMEOUT", "15"))
             if not math.isfinite(startup_timeout) or startup_timeout <= 0:
                 raise ValueError("PAPER_DL_CDP_STARTUP_TIMEOUT must be a positive number")
-            lease.ensure_browser(timeout=startup_timeout)
+            lease = prepare_download(run_dir)
+            lease.ensure_browser(timeout=startup_timeout, on_wait=waiting_for_slot)
             endpoint = lease.endpoint
             report_dir = Path(lease.state["embedded_scratch"]) / "report"
             ensure_paper_dl_paths_fit_budget(storage_dir, attempt_root, report_dir=report_dir)
@@ -1116,22 +1114,18 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
         status, result, error = "failed", 2, str(exc)
     finally:
         if lease:
-            cleanup_confirmed = True
-            for cleanup in (lease.release, lease.close):
-                try:
-                    cleanup()
-                except ChildProcessCancelled as exc:
-                    cleanup_confirmed = False
-                    if status != "cancelled":
-                        status, result = "cancelled", 128 + exc.signum
-                        error = f"paper-dl cancelled during browser cleanup by signal {exc.signum}"
-                except (OSError, ValueError, subprocess.TimeoutExpired) as cleanup_error:
-                    cleanup_confirmed = False
-                    print(
-                        f"Browser slot retained: {cleanup_error}. Use embedded.py abandon --run-dir {run_dir}",
-                        file=sys.stderr,
-                    )
-            if cleanup_confirmed:
+            try:
+                lease.release()
+            except ChildProcessCancelled as exc:
+                if status != "cancelled":
+                    status, result = "cancelled", 128 + exc.signum
+                    error = f"paper-dl cancelled during browser cleanup by signal {exc.signum}"
+            except (OSError, ValueError, subprocess.TimeoutExpired) as cleanup_error:
+                print(
+                    f"Browser cleanup unconfirmed: {cleanup_error}. Use embedded.py abandon --run-dir {run_dir}",
+                    file=sys.stderr,
+                )
+            else:
                 browser_release = BROWSER_RELEASED
     if manifest is not None:
         manifest["status"] = status

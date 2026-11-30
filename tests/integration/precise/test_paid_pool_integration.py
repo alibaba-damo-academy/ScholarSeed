@@ -14,10 +14,9 @@ from pathlib import Path
 from unittest import mock
 
 from browser_pool_support import EmbeddedService, pool_environment
-from embedded import EmbeddedBrowserPool as BrowserPool
-from embedded import EmbeddedLease, abandon
+from embedded import EmbeddedLease, abandon, worker_receipt
 from io_utils import atomic_write_json, utc_now
-from leases import group_members
+from leases import worker_active
 from process_control import ChildProcessCancelled
 from run_state import increment_search_round, initialize_run, update_status
 from stage_guard import authorize_download
@@ -50,9 +49,8 @@ class PaidPoolIntegrationTests(unittest.TestCase):
                 ),
             }
         )
-        with mock.patch.dict(os.environ, self.environment):
-            self.pool = BrowserPool()
         self.processes = []
+        self.runs = []
 
     def tearDown(self):
         for p in self.processes:
@@ -61,14 +59,14 @@ class PaidPoolIntegrationTests(unittest.TestCase):
         for p in self.processes:
             p.communicate(timeout=15)
         with mock.patch.dict(os.environ, self.environment, clear=True):
-            for state in self.pool.status():
-                if state:
-                    abandon(Path(state["run_dir"]))
+            for run in self.runs:
+                abandon(run)
         self.service.close()
         self.temp.cleanup()
 
     def prepare_run(self, paper_ids, *, auto_delegated=False):
         run = initialize_run(self.root, "Find papers")
+        self.runs.append(run)
         workflow = json.loads((run / "workflow.json").read_text())
         workflow["auto_delegated"] = auto_delegated
         atomic_write_json(run / "workflow.json", workflow)
@@ -184,6 +182,7 @@ class PaidPoolIntegrationTests(unittest.TestCase):
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             env=env,
+            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0,
         )
         self.processes.append(p)
         return run, p
@@ -191,7 +190,11 @@ class PaidPoolIntegrationTests(unittest.TestCase):
     def wait_for_downloads(self, count):
         deadline = time.monotonic() + 10
         while time.monotonic() < deadline:
-            states = [s for s in self.pool.status() if s and s.get("download")]
+            states = [
+                {**state, "run_dir": str(run)}
+                for run in self.runs
+                if (state := worker_receipt(run)) and state.get("download")
+            ]
             if len(states) == count:
                 return states
             time.sleep(0.05)
@@ -200,8 +203,8 @@ class PaidPoolIntegrationTests(unittest.TestCase):
     def test_batches_serialize_on_the_same_profile_and_isolate_outputs(self):
         first = self.launch(0, delay="2")
         initial = self.wait_for_downloads(1)[0]
-        self.assertEqual(initial["slot"], 1)
         self.assertNotIn("endpoint", initial)
+        self.assertFalse(self.service.legacy_root.exists())
         endpoint = self.service.leases[initial["lease_id"]]["endpoint"]
         later = self.launch(1, delay="0", mode="autodev")
         for index, (run, process) in enumerate((first, later)):
@@ -218,25 +221,29 @@ class PaidPoolIntegrationTests(unittest.TestCase):
             if index:
                 self.assertIn("Waiting for an available non-arXiv browser slot", out)
         self.assertEqual(self.service.leases, {})
-        self.assertEqual(self.pool.status(), [None, None, None])
+        self.assertTrue(all(worker_receipt(run) is None for run in self.runs))
 
     def test_cancel_releases_the_profile_for_the_waiting_batch(self):
         run_first, first = self.launch(0, delay="60", mode="autodev")
         own = self.wait_for_downloads(1)[0]
         self.assertEqual(own["run_dir"], str(run_first))
         run_next, waiting = self.launch(1, delay="60")
-        first.send_signal(signal.SIGTERM)
+        if os.name == "nt":
+            first.send_signal(signal.CTRL_BREAK_EVENT)
+            expected_signal = signal.SIGBREAK
+        else:
+            first.send_signal(signal.SIGTERM)
+            expected_signal = signal.SIGTERM
         out, err = first.communicate(timeout=15)
-        self.assertEqual(first.returncode, 143, out + err)
+        self.assertEqual(first.returncode, 128 + expected_signal, out + err)
         progress = json.loads((run_first / "progress.json").read_text())
         self.assertEqual(
             (progress["status"], progress["browser_release"]), ("cancelled", "released")
         )
         other = self.wait_for_downloads(1)[0]
         self.assertEqual(other["run_dir"], str(run_next))
-        self.assertEqual(other["slot"], own["slot"])
         self.assertNotIn(own["lease_id"], self.service.leases)
-        self.assertFalse(group_members(own["download"]["pid"]))
+        self.assertFalse(worker_active(own["download"]))
         self.assertIsNone(waiting.poll())
 
     def test_two_login_groups_use_the_original_pipe_and_lease(self):
@@ -292,7 +299,7 @@ class PaidPoolIntegrationTests(unittest.TestCase):
         self.assertNotIn("completion_notice", manifest)
         self.assertIn("browser_release=unconfirmed", out)
 
-    def test_unused_browser_requires_a_positive_pool_check(self):
+    def test_unused_browser_requires_confirmed_run_cleanup(self):
         spec = importlib.util.spec_from_file_location("paid_pool_ack_test", ADAPTER)
         adapter = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(adapter)
@@ -305,7 +312,7 @@ class PaidPoolIntegrationTests(unittest.TestCase):
                 atomic_write_json(path, original)
                 with mock.patch.object(adapter, "abandon", wraps=abandon) as verify:
                     if uncertain:
-                        verify.side_effect = ValueError("pool unavailable")
+                        verify.side_effect = ValueError("cleanup unconfirmed")
                     result, manifest = self.run_adapter(run, adapter)
                 verify.assert_called_once_with(run)
                 self.assertEqual(result, 0)
@@ -345,17 +352,8 @@ class PaidPoolIntegrationTests(unittest.TestCase):
         adapter = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(adapter)
         run = self.prepare_run(["paper"])
-        close = EmbeddedLease.close
-
-        def unconfirmed_close(lease):
-            close(lease)
-            raise OSError("close not confirmed")
-
-        with (
-            mock.patch.object(
-                EmbeddedLease, "release", side_effect=ChildProcessCancelled(signal.SIGTERM)
-            ),
-            mock.patch.object(EmbeddedLease, "close", unconfirmed_close),
+        with mock.patch.object(
+            EmbeddedLease, "release", side_effect=ChildProcessCancelled(signal.SIGTERM)
         ):
             result, manifest = self.run_adapter(run, adapter)
         self.assertEqual(result, 128 + signal.SIGTERM)
@@ -466,7 +464,7 @@ class PaidPoolIntegrationTests(unittest.TestCase):
         self.assertIn("[FAKE CDP] attached to", out)
         self.assertNotIn("[ACTION REQUIRED]", out)
         self.assertTrue(manifest["completion_notice"]["browser_pool_released"])
-        self.assertEqual(self.pool.status(), [None, None, None])
+        self.assertTrue(all(worker_receipt(run) is None for run in self.runs))
 
     def test_partial_batch_releases_tabs_and_preserves_success_on_retry(self):
         spec = importlib.util.spec_from_file_location("paid_pool_recovery_test", ADAPTER)
@@ -491,7 +489,7 @@ class PaidPoolIntegrationTests(unittest.TestCase):
             before = (pdf.read_bytes(), pdf.stat().st_ino, pdf.stat().st_mtime_ns)
             self.assertTrue(before[0].startswith(b"%PDF-"))
             self.assertEqual(self.service.leases, {})
-            self.assertEqual(self.pool.status(), [None, None, None])
+            self.assertIsNone(worker_receipt(run))
             args.resume = True
             self.assertEqual(adapter._run_locked(args, run), 0)
             resumed = json.loads(output.read_text())

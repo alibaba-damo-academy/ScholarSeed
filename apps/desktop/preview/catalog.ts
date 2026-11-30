@@ -1,6 +1,6 @@
 import type { RendererPreferences } from '../src/preferences.ts'
 import type { AccountSettingsPage, MainView } from '../src/navigation.ts'
-import { PREVIEW_PROJECT_ID } from './constants.ts'
+import { PREVIEW_PROJECT_ID, PREVIEW_SESSION_ID } from './constants.ts'
 import { PREVIEW_DOCUMENTS } from './documents.ts'
 import type { PreviewDeveloperPolicy } from './developer.ts'
 import type { PreviewConversationPolicy } from './conversation.ts'
@@ -129,30 +129,30 @@ const FIXED_VIEWERS: Readonly<Record<string, MainView>> = {
   literature: 'literature',
 }
 const SURFACE_ENTRIES: Readonly<
-  Record<string, { readonly view: MainView; readonly instructions: readonly string[] }>
+  Record<string, { readonly target: PreviewTarget; readonly instructions: readonly string[] }>
 > = {
   'project-form': {
-    view: 'home',
+    target: location('home'),
     instructions: ['打开场景后点击首页“新建项目”，显示真实项目表单。'],
   },
   menus: {
-    view: 'resource',
+    target: { ...location('resource'), projectId: PREVIEW_PROJECT_ID },
     instructions: [
       '打开场景后点击项目顶栏的项目名称，展开真实项目菜单；其他文件及会话菜单仍需从所属控件触发。',
     ],
   },
   approval: {
-    view: 'conversation',
+    target: projectConversationLocation(),
     instructions: [
       '打开场景后在真实会话输入框提交消息，等待模拟审批，再通过真实审批控件允许或拒绝。',
     ],
   },
   feedback: {
-    view: 'home',
+    target: location('home'),
     instructions: [zh['dialogEntry_feedback-form']],
   },
   login: {
-    view: 'home',
+    target: location('home'),
     instructions: [
       '打开场景后点击侧栏底部头像，在真实账号菜单中选择登录；当前账号地址未配置，只展示真实无登录入口通知，不模拟授权成功。',
     ],
@@ -182,6 +182,16 @@ function location(view: MainView, settingsPage: AccountSettingsPage | null = nul
     aiPanelOpen: false,
     aiPanelCover: false,
     target: null,
+  }
+}
+
+function projectConversationLocation(): PreviewTarget {
+  return {
+    ...location('resource'),
+    projectId: PREVIEW_PROJECT_ID,
+    sessionId: PREVIEW_SESSION_ID,
+    sessionProjectId: PREVIEW_PROJECT_ID,
+    aiPanelOpen: true,
   }
 }
 
@@ -2250,7 +2260,9 @@ const PRODUCT_PREVIEW_CATALOG: readonly PreviewPage[] = [
     requirementSource: REQUIREMENT_SOURCE,
     target:
       availability === PENDING
-        ? { ...location(view), ...(view === 'resource' ? { projectId: PREVIEW_PROJECT_ID } : {}) }
+        ? view === 'conversation'
+          ? projectConversationLocation()
+          : { ...location(view), ...(view === 'resource' ? { projectId: PREVIEW_PROJECT_ID } : {}) }
         : null,
     ...(view === 'browser'
       ? {
@@ -2477,12 +2489,7 @@ const PRODUCT_PREVIEW_CATALOG: readonly PreviewPage[] = [
     entry: id,
     category: 'surface',
     availability: PENDING,
-    target: SURFACE_ENTRIES[id]
-      ? {
-          ...location(SURFACE_ENTRIES[id].view),
-          ...(SURFACE_ENTRIES[id].view === 'resource' ? { projectId: PREVIEW_PROJECT_ID } : {}),
-        }
-      : null,
+    target: SURFACE_ENTRIES[id]?.target ?? null,
     ...(SURFACE_ENTRIES[id] ? { entryInstructions: SURFACE_ENTRIES[id].instructions } : {}),
     ...(id === 'feedback' ? { entryInstructionKeys: ['dialogEntry_feedback-form'] as const } : {}),
     ...(id === 'close' || id === 'error'

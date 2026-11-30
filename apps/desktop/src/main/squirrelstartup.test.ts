@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { test, type TestContext } from 'node:test'
 import childProcess, { spawn, execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { syncBuiltinESMExports } from 'node:module'
-import { once } from 'node:events'
+import { EventEmitter, once } from 'node:events'
 import { mkdtemp, mkdir, chmod, copyFile, symlink, writeFile, rm, rename } from 'node:fs/promises'
 import { constants as osConstants, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { captureRecord } from './terminal.ts'
 import { pathToFileURL } from 'node:url'
-import { lstatSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import fs, { lstatSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import {
   classifySquirrelStartup,
   inspectSquirrelStartup,
@@ -24,9 +26,18 @@ import {
   squirrelHelpersAbsent,
   squirrelLaunchSuperseded,
   legacySquirrelPublisherAbsent,
-  squirrelPreparedDevice,
 } from './squirrelstartup.ts'
-import type { SquirrelHandoff } from './squirrel.ts'
+import {
+  captureDirectory,
+  capturePreparedDirectory,
+  readSquirrelHandoff,
+  SquirrelInstallation,
+  SquirrelPreparationChanged,
+  SquirrelPreparationProbeRetry,
+  squirrelPreparedDevice,
+  type SquirrelHandoff,
+  type SquirrelPrivilegedPreparation,
+} from './squirrel.ts'
 
 const now = 1_800_000_000_000
 
@@ -174,6 +185,26 @@ const evidence = {
   uid: 501,
   target: pathToFileURL(application).href + '/',
   processes: `  501 ${join(application, 'Contents', 'Frameworks', 'Squirrel.framework', 'Resources', 'ShipIt')}\n`,
+}
+
+// Only the fixture inode's owner is modeled. File contents, stable stat observations,
+// plist conversion, directory captures and process inventory use the ordinary OS calls.
+function modelFileOwner(t: TestContext, path: string, uid = 0): () => void {
+  const inode = lstatSync(path, { bigint: true })
+  const mocks = (['fstatSync', 'lstatSync'] as const).map((name) => {
+    const original = fs[name]
+    return t.mock.method(fs, name, (...args: unknown[]) => {
+      const stat = Reflect.apply(original, fs, args)
+      if (stat && BigInt(stat.dev) === inode.dev && BigInt(stat.ino) === inode.ino)
+        stat.uid = typeof stat.uid === 'bigint' ? BigInt(uid) : uid
+      return stat
+    })
+  })
+  syncBuiltinESMExports()
+  return () => {
+    for (const method of mocks) method.mock.restore()
+    syncBuiltinESMExports()
+  }
 }
 
 function terminalRecord(source: string, target: string) {
@@ -509,7 +540,7 @@ test(
     assert.equal(nextBound.source.path, realpathSync(alternateSource))
     const nextPreparation = join(alternateOwner, 'CandidatePreparation')
     const nextCandidate = join(nextPreparation, 'shipit-candidate.fixture', 'Example.app')
-    await mkdir(nextCandidate, { recursive: true, mode: 0o700 })
+    await mkdir(join(nextCandidate, 'Contents'), { recursive: true, mode: 0o700 })
     const nextCapture = (path: string) => {
       const { dev, ino, uid } = lstatSync(path)
       return { dev, ino, uid }
@@ -522,7 +553,12 @@ test(
           binding,
           source: nextBound.source,
           target: nextBound.target,
-          candidate: { path, item: nextCapture(path), parent: nextCapture(dirname(path)) },
+          candidate: {
+            path,
+            item: nextCapture(path),
+            parent: nextCapture(dirname(path)),
+            contents: nextCapture(join(path, 'Contents')),
+          },
         },
       })
     const nextJournal = join(nextPreparation, 'journal.plist')
@@ -547,7 +583,7 @@ test(
     const owner = join(dirname(state), 'CandidatePreparation')
     const prepared = join(directory, 'native-copy', 'Example.app')
     await mkdir(owner, { mode: 0o700 })
-    await mkdir(prepared, { recursive: true })
+    await mkdir(join(prepared, 'Contents'), { recursive: true })
     const identity = (path: string) => {
       const { dev, ino, uid } = lstatSync(path)
       return { dev, ino, uid }
@@ -561,6 +597,7 @@ test(
         path: realpathSync(prepared),
         parent: identity(dirname(prepared)),
         item: identity(prepared),
+        contents: identity(join(prepared, 'Contents')),
       },
     }
     const journal = join(owner, 'journal.plist')
@@ -568,12 +605,302 @@ test(
     execFileSync('/usr/bin/plutil', ['-convert', 'binary1', journal])
     const ready = await bindSquirrelRequest(directory, bundle, target, current, directory)
     assert.equal(squirrelPreparedDevice(ready.prepared), identity(prepared).dev)
+    assert.deepEqual(ready.prepared?.contents, native.candidate.contents)
+    assert.equal(squirrelPreparedDevice(captureDirectory(prepared)), undefined)
+    const contents = join(prepared, 'Contents')
+    for (const outcome of [
+      'ready',
+      'ready ZIP',
+      'rebound',
+      'missing journal',
+      'missing handoff',
+      'replaced handoff',
+      'missing copy',
+      'source verification failed',
+      'unbound',
+      'unbound handoff',
+    ] as const)
+      await t.test(
+        `ordinary publication preserves only its bound request across interrupted reads: ${outcome}`,
+        async (t) => {
+          const record = join(directory, `handoff-${outcome}.json`)
+          const path = join(directory, 'source.zip')
+          const bytes = Buffer.from('bound archive')
+          await writeFile(path, bytes)
+          const archive = {
+            path,
+            size: bytes.length,
+            sha512: createHash('sha512').update(bytes).digest('hex'),
+          }
+          const originalState = readFileSync(state)
+          const originalJournal = readFileSync(journal)
+          let checks = 0
+          const port = Object.assign(new EventEmitter(), {
+            setFeedURL() {},
+            checkForUpdates() {
+              checks++
+              const binding = readSquirrelHandoff(record)!.binding
+              writeFileSync(
+                state,
+                JSON.stringify({ ...JSON.parse(originalState.toString()), binding })
+              )
+              writeFileSync(
+                journal,
+                JSON.stringify({ schema: '1', record: { ...native, binding } })
+              )
+              if (outcome === 'unbound handoff') interruptPath = record
+              port.emit('update-downloaded')
+            },
+          })
+          const installation = new SquirrelInstallation(
+            port,
+            record,
+            () => {},
+            undefined,
+            (handoff, verify) =>
+              bindSquirrelRequest(
+                directory,
+                bundle,
+                target,
+                handoff,
+                directory,
+                verify,
+                undefined,
+                'before-publication'
+              )
+          )
+          const originalLstat = fs.lstatSync
+          const originalOpen = fs.openSync
+          let interruptPath: string | undefined = outcome === 'unbound' ? owner : contents
+          let interruptions = 0
+          const read = t.mock.method(
+            fs,
+            'lstatSync',
+            (file: fs.PathLike, ...options: unknown[]) => {
+              if (file === interruptPath) {
+                interruptPath = undefined
+                interruptions++
+                throw Object.assign(new Error('interrupted'), { code: 'EINTR' })
+              }
+              return Reflect.apply(originalLstat, fs, [file, ...options])
+            }
+          )
+          const open = t.mock.method(fs, 'openSync', (file: fs.PathLike, ...options: unknown[]) => {
+            if (file === record && file === interruptPath && options[0] === fs.constants.O_RDONLY) {
+              interruptPath = undefined
+              interruptions++
+              throw Object.assign(new Error('interrupted handoff read'), { code: 'EINTR' })
+            }
+            return Reflect.apply(originalOpen, fs, [file, ...options])
+          })
+          syncBuiltinESMExports()
+          t.after(() => {
+            read.mock.restore()
+            open.mock.restore()
+            syncBuiltinESMExports()
+            writeFileSync(state, originalState)
+            writeFileSync(journal, originalJournal)
+          })
+          let refuseSource = false
+          const prepare = () =>
+            installation.prepare(
+              archive,
+              { ...current, state: 'requested' },
+              async () => () => {},
+              false,
+              undefined,
+              outcome === 'source verification failed' || outcome === 'ready ZIP'
+                ? async () => {
+                    if (refuseSource)
+                      throw Object.assign(new Error('source verification failed'), { code: 'EIO' })
+                  }
+                : undefined
+            )
+          if (outcome === 'unbound' || outcome === 'unbound handoff') {
+            await assert.rejects(
+              prepare(),
+              (error) => !(error instanceof SquirrelPreparationProbeRetry)
+            )
+            assert.equal(interruptions, 1)
+            assert.equal(readSquirrelHandoff(record)?.state, 'failed')
+            assert.equal(installation.canRetrySourceVerification(archive, current), false)
+            assert.equal(checks, 1)
+            return
+          }
+          await assert.rejects(prepare(), SquirrelPreparationProbeRetry)
+          const requested = readFileSync(record)
+          for (const unavailable of [owner, dirname(state), record]) {
+            interruptPath = unavailable
+            await assert.rejects(prepare(), SquirrelPreparationProbeRetry)
+            assert.deepEqual(readFileSync(record), requested)
+            assert.equal(installation.canRetrySourceVerification(archive, current), true)
+            assert.equal(installation.ready, false)
+          }
+          if (outcome === 'rebound') {
+            const next = JSON.parse(readFileSync(journal, 'utf8'))
+            next.record.candidate = capturePreparedDirectory(source)
+            writeFileSync(journal, JSON.stringify(next))
+          } else if (outcome === 'missing journal') fs.unlinkSync(journal)
+          else if (outcome === 'missing handoff') fs.unlinkSync(record)
+          else if (outcome === 'replaced handoff') {
+            const changed = JSON.parse(requested.toString())
+            changed.binding.requestId = 'f'.repeat(64)
+            writeFileSync(record, JSON.stringify(changed))
+          } else if (outcome === 'missing copy') {
+            await rename(contents, contents + '.saved')
+            t.after(() => rename(contents + '.saved', contents))
+          } else if (outcome === 'source verification failed') refuseSource = true
+          if (outcome === 'ready' || outcome === 'ready ZIP') {
+            await prepare()
+            const downloaded = readSquirrelHandoff(record)!
+            assert.equal(downloaded.state, 'downloaded')
+            assert.deepEqual(downloaded.nativeRequest?.prepared, native.candidate)
+            assert.equal(installation.ready, true)
+          } else {
+            await assert.rejects(
+              prepare(),
+              /request changed|missing or changed|source verification failed|handoff changed/
+            )
+            if (outcome === 'missing handoff') assert.equal(readSquirrelHandoff(record), null)
+            else if (outcome === 'replaced handoff') {
+              const replacement = readSquirrelHandoff(record)
+              assert.equal(replacement?.state, 'requested')
+              assert.equal(replacement.binding?.requestId, 'f'.repeat(64))
+            } else assert.equal(readSquirrelHandoff(record)?.state, 'failed')
+            assert.equal(installation.canRetrySourceVerification(archive, current), false)
+            await assert.rejects(prepare(), /already consumed/)
+          }
+          assert.equal(interruptions, 4)
+          assert.equal(checks, 1)
+          assert.equal(installation.installationRequested, false)
+        }
+      )
+    await rename(contents, contents + '.original')
+    await mkdir(contents)
+    assert.equal(squirrelPreparedDevice(ready.prepared), undefined)
+    assert.equal(
+      (await bindSquirrelRequest(directory, bundle, target, current, directory)).prepared,
+      undefined
+    )
+    // A scheduling acknowledgement can outlive the private copy it reported as ready.
+    const readyAck = join(dirname(source), '.scholarseed-prepare.plist')
+    await writeFile(readyAck, JSON.stringify({ schema: 1, ...bound, ready: true, code: 0 }))
+    execFileSync('/usr/bin/plutil', ['-convert', 'binary1', readyAck])
     await rename(prepared, prepared + '.old')
     await mkdir(prepared)
     assert.equal(squirrelPreparedDevice(ready.prepared), undefined)
     assert.equal(
       (await bindSquirrelRequest(directory, bundle, target, current, directory)).prepared,
       undefined
+    )
+    await t.test(
+      'the privileged proof pins the exact acknowledgement, request and helper response',
+      async (t) => {
+        let recheck: SquirrelPrivilegedPreparation | undefined
+        let live: boolean | Error | 'invalid' = true
+        const preparation = 'd'.repeat(64)
+        const observer = {
+          probe(input: string) {
+            assert.deepEqual(JSON.parse(input), { ...bound, preparation })
+            if (live instanceof Error) throw live
+            return live
+          },
+          retain(check: SquirrelPrivilegedPreparation) {
+            recheck = check
+          },
+        }
+        const bind = () =>
+          bindSquirrelRequest(directory, bundle, target, current, directory, undefined, observer)
+        await bind()
+        assert.equal(recheck, undefined)
+        if (process.getuid!() === 0)
+          t.mock.method(process as { getuid(): number }, 'getuid', () => 501)
+        const restoreOwner = modelFileOwner(t, readyAck)
+        try {
+          assert.equal(
+            (await bindSquirrelRequest(directory, bundle, target, current, directory)).prepared,
+            undefined
+          )
+          await assert.rejects(
+            bindSquirrelRequest(
+              directory,
+              bundle,
+              target,
+              current,
+              directory,
+              undefined,
+              undefined,
+              'before-publication'
+            ),
+            SquirrelPreparationChanged
+          )
+          await assert.rejects(bind(), /does not match the native request/)
+          await writeFile(
+            readyAck,
+            JSON.stringify({ schema: 1, ...bound, ready: true, code: 0, preparation })
+          )
+          await bind()
+          const currentProof = () => recheck?.()
+          assert.equal(currentProof(), true)
+          live = false
+          assert.equal(currentProof(), undefined)
+          live = 'invalid'
+          assert.equal(currentProof(), false)
+          live = new Error('helper query unavailable')
+          assert.equal(currentProof(), undefined)
+          await rename(state, state + '.prior')
+          assert.equal(currentProof(), undefined)
+          live = 'invalid'
+          assert.equal(currentProof(), false)
+          live = true
+          await copyFile(state + '.prior', state)
+          assert.equal(currentProof(), false)
+          live = true
+          await bind()
+          assert.equal(currentProof(), true)
+          await rename(readyAck, readyAck + '.prior')
+          await copyFile(readyAck + '.prior', readyAck)
+          assert.equal(currentProof(), false)
+        } finally {
+          restoreOwner()
+        }
+      }
+    )
+    await t.test(
+      'the interactive alternate slot rejects the primary root acknowledgement',
+      async (t) => {
+        await writeFile(alternateState, JSON.stringify(nextState))
+        const ack = join(dirname(alternateSource), '.scholarseed-prepare.plist')
+        const preparation = 'f'.repeat(64)
+        const receipt = (request: typeof bound) =>
+          JSON.stringify({ schema: 1, ...request, ready: true, code: 0, preparation })
+        await writeFile(ack, receipt(bound))
+        if (process.getuid!() === 0)
+          t.mock.method(process as { getuid(): number }, 'getuid', () => 501)
+        const restoreOwner = modelFileOwner(t, ack)
+        let proof: SquirrelPrivilegedPreparation | undefined
+        const bind = () =>
+          bindSquirrelRequest(directory, bundle, target, next, directory, undefined, {
+            probe(configuration) {
+              assert.deepEqual(JSON.parse(configuration), { ...nextBound, preparation })
+              return true
+            },
+            retain(check) {
+              proof = check
+            },
+          })
+        try {
+          await assert.rejects(bind(), /does not match the native request/)
+          await writeFile(ack, receipt(nextBound))
+          await bind()
+          assert.equal(proof?.(), true)
+          await rename(alternateState, alternateState + '.pinned')
+          await writeFile(alternateState, JSON.stringify(nextState))
+          assert.equal(proof?.(), false)
+        } finally {
+          restoreOwner()
+        }
+      }
     )
     await assert.rejects(
       bindSquirrelRequest(directory, bundle, target, {
@@ -672,22 +999,85 @@ test(
     const ack = { ...native, code: osConstants.errno.ECANCELED }
     const inspect = (entry = current) =>
       inspectFinishedSquirrelRequest(cache, bundle, application, entry)
+    const installing = { ...current, state: 'installing' as const }
+    const cancellation = (entry: SquirrelHandoff = installing) =>
+      inspectFinishedSquirrelRequest(cache, bundle, application, entry, 'cancellation')
     const requested = { ...current, state: 'requested' as const, nativeRequest: undefined }
 
     await writeFile(statePath, JSON.stringify(request), { mode: 0o600 })
     assert.equal(await inspect(), null)
     assert.equal(await inspect(requested), null)
+    assert.equal(await cancellation(), null)
     await writeFile(ackPath, JSON.stringify(ack), { mode: 0o600 })
     assert.equal(await inspect({ ...current, sourcePid: process.pid }), null)
     assert.equal(await inspect({ ...current, state: 'installing' }), null)
+    assert.equal((await cancellation())?.recheck(), true)
+    assert.equal(await cancellation({ ...installing, sourcePid: process.pid }), null)
+    assert.equal(
+      await cancellation({ ...installing, nativeRequest: undefined, previousFailure: native }),
+      null
+    )
     const proof = await inspect()
     assert.equal(proof?.recheck(), true)
     assert.equal((await inspect(requested))?.recheck(), true)
     assert.equal(await inspect({ ...requested, binding: undefined }), null)
 
+    const scoped = {
+      ...ack,
+      schema: 2,
+      source: { ...native.source, contents: captureDirectory(join(source, 'Contents')).item },
+      target: { ...native.target, contents: captureDirectory(join(application, 'Contents')).item },
+    }
+    const read = () => readSquirrelFailure(request.updateBundleURL, application, native)
+    const foreignUid = process.getuid!() + 1
+    const restoreContentsOwner = modelFileOwner(t, join(source, 'Contents'), foreignUid)
+    try {
+      const foreignSource = {
+        ...scoped.source,
+        contents: { ...scoped.source.contents, uid: foreignUid },
+      }
+      await writeFile(ackPath, JSON.stringify({ ...scoped, source: foreignSource }))
+      assert.equal(await read(), false)
+    } finally {
+      restoreContentsOwner()
+    }
+    for (const malformed of [
+      { ...scoped, extra: true },
+      { ...scoped, schema: 3 },
+      { ...scoped, schema: 1 },
+      { ...scoped, code: osConstants.errno.EIO },
+      { ...scoped, ready: true },
+      { ...scoped, binding: { ...scoped.binding, extra: true } },
+      { ...scoped, source: native.source },
+      {
+        ...scoped,
+        target: { ...scoped.target, contents: { ...scoped.target.contents, extra: true } },
+      },
+    ]) {
+      await writeFile(ackPath, JSON.stringify(malformed))
+      assert.equal(await read(), false)
+    }
+    await writeFile(ackPath, JSON.stringify(scoped))
+    for (const root of [source, application]) {
+      const qualified = await inspect()
+      assert.equal(qualified?.recheck(), true)
+      const contents = join(root, 'Contents')
+      const moved = join(root, 'Contents.before')
+      await rename(contents, moved)
+      await mkdir(contents)
+      assert.equal(qualified?.recheck(), false)
+      assert.equal(await read(), false)
+      assert.equal(await inspect(), null)
+      await rm(contents, { recursive: true })
+      await rename(moved, contents)
+      assert.equal(await read(), true)
+    }
+    await writeFile(ackPath, JSON.stringify(ack))
+    const restoredProof = await inspect()
+    assert.equal(restoredProof?.recheck(), true)
     await writeFile(statePath + '.replacement', JSON.stringify(request), { mode: 0o600 })
     await rename(statePath + '.replacement', statePath)
-    assert.equal(proof?.recheck(), false)
+    assert.equal(restoredProof?.recheck(), false)
     for (const authorization of [
       { installationAuthorized: true, launchAfterInstallation: true },
       { installationAuthorized: false, launchAfterInstallation: true },
@@ -695,12 +1085,14 @@ test(
       await writeFile(statePath, JSON.stringify({ ...request, ...authorization }))
       assert.equal(await inspect(), null)
       assert.equal(await inspect(requested), null)
+      assert.equal(await cancellation(), null)
     }
     await writeFile(statePath, JSON.stringify(request))
     await writeFile(ackPath, JSON.stringify({ ...ack, code: osConstants.errno.EIO }))
     assert.equal(await inspect(), null)
-    const recover = (entry: SquirrelHandoff) =>
-      inspectFinishedSquirrelRequest(cache, bundle, application, entry, true)
+    assert.equal(await cancellation(), null)
+    const recover = (entry: SquirrelHandoff, log?: (line: string) => void) =>
+      inspectFinishedSquirrelRequest(cache, bundle, application, entry, 'failure', log)
     const earlier = {
       ...native,
       binding: { ...native.binding!, requestId: 'e'.repeat(64) },
@@ -715,6 +1107,110 @@ test(
     assert.equal(
       (await recover({ ...requested, state: 'failed', sourcePid: process.pid }))?.recheck(),
       true
+    )
+    await t.test(
+      'root failure releases only the original ungranted preparation in either session',
+      async (t) => {
+        const { sha256, device, inode, uid, changed } = captureRecord(statePath, 65536, [
+          process.getuid!(),
+        ]).snapshot
+        const denial = {
+          ...ack,
+          code: osConstants.errno.EPERM,
+          ownerFailure: {
+            state: { sha256, device, inode, uid, changed, parent: captureDirectory(owner).item },
+            candidate: join(cache, 'private-preparation', 'Candidate.app'),
+            sourceContents: captureDirectory(join(source, 'Contents')).item,
+            targetContents: captureDirectory(join(application, 'Contents')).item,
+          },
+        }
+        const sameSession = { ...current, state: 'failed' as const, sourcePid: process.pid }
+        const reopened = { ...sameSession, sourcePid: exited.pid }
+        await chmod(ackPath, 0o644)
+        await writeFile(ackPath, JSON.stringify(denial))
+        if (process.getuid!() !== 0)
+          assert.equal((await recover(sameSession))?.ownerReleased, undefined)
+        let activeHelper = ''
+        const originalRun = childProcess.execFileSync
+        const inventory = t.mock.method(
+          childProcess,
+          'execFileSync',
+          (file: string, ...args: unknown[]) =>
+            file === '/bin/ps'
+              ? `${process.getuid!()} ${process.execPath}\n${activeHelper}`
+              : Reflect.apply(originalRun, childProcess, [file, ...args])
+        )
+        const restoreOwner = modelFileOwner(t, ackPath)
+        try {
+          const diagnostics: string[] = []
+          await writeFile(ackPath, JSON.stringify({ ...denial, unexpected: true }))
+          const invalid = await recover(sameSession, (line) => diagnostics.push(line))
+          assert.equal(invalid?.recheck(), true)
+          assert.equal(invalid?.ownerReleased, undefined)
+          assert.deepEqual(diagnostics, [
+            '[update] unexpected root ShipIt failure receipt field count\n',
+          ])
+          await writeFile(ackPath, JSON.stringify(denial))
+          for (const entry of [sameSession, reopened]) {
+            const outcome = await recover(entry)
+            assert.equal(
+              outcome?.ownerReleased?.(() => true),
+              true,
+              entry === sameSession ? 'same process' : 'reopened process'
+            )
+          }
+          assert.equal(
+            (await recover({ ...current, state: 'installing' }))?.ownerReleased,
+            undefined
+          )
+          const retained = await recover(reopened)
+          assert.equal(retained?.ownerReleased?.(), false)
+          assert.equal(
+            retained?.ownerReleased?.(() => false),
+            false
+          )
+          activeHelper = `0 ${join(denial.ownerFailure.candidate, 'Contents/Frameworks/Squirrel.framework/Resources/ShipIt')}\n`
+          assert.equal(
+            retained?.ownerReleased?.(() => true),
+            false
+          )
+          activeHelper = ''
+          await fs.promises.link(ackPath, ackPath + '.link')
+          assert.equal(
+            retained?.ownerReleased?.(() => true),
+            false
+          )
+          assert.equal(await recover(reopened), null)
+          await rm(ackPath + '.link')
+          const contents = join(source, 'Contents')
+          await rename(contents, contents + '.saved')
+          await mkdir(contents)
+          assert.equal(
+            retained?.ownerReleased?.(() => true),
+            false
+          )
+          await rm(contents, { recursive: true })
+          await rename(contents + '.saved', contents)
+          await writeFile(ackPath, JSON.stringify({ ...ack, code: osConstants.errno.EPERM }))
+          assert.equal((await recover(sameSession))?.ownerReleased, undefined)
+          await writeFile(ackPath, JSON.stringify(denial))
+          await writeFile(statePath + '.copy', JSON.stringify(request), { mode: 0o600 })
+          await rename(statePath + '.copy', statePath)
+          assert.equal((await recover(reopened))?.ownerReleased, undefined)
+          await writeFile(
+            statePath,
+            JSON.stringify({
+              ...request,
+              installationAuthorized: true,
+              launchAfterInstallation: true,
+            })
+          )
+          assert.equal(await recover(sameSession), null)
+        } finally {
+          inventory.mock.restore()
+          restoreOwner()
+        }
+      }
     )
     await writeFile(statePath, JSON.stringify({ ...request, launchAfterInstallation: true }))
     assert.equal(await recover({ ...current, state: 'installing' }), null)

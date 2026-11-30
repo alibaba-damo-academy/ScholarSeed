@@ -15,6 +15,7 @@ import { copyFile, mkdir, mkdtemp, open, readFile, rm, writeFile, rename } from 
 import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { redactDiagnosticError } from './redaction.ts'
+import { UpdateTransportError } from './retry.ts'
 import updateTimeouts from '../../updater/handoff/timeouts.json' with { type: 'json' }
 import {
   prepareWindowsToolGroup,
@@ -30,8 +31,9 @@ import {
 } from './components.ts'
 import { RUNTIME_MANIFEST_LIMIT } from '../../runtime/components.cjs'
 import type { LatestVersionMeta } from '../updates.ts'
-import type { HandoffAuthorization } from './update-authorization.ts'
+import type { HandoffAdmission, HandoffAuthorization } from './update-authorization.ts'
 import {
+  PackageValidationError,
   VELOPACK_POLICY,
   assertNewerPackage,
   updateCacheDirectory,
@@ -104,7 +106,7 @@ export interface PreparedWindowsVelopack {
   lock(restartArgs: string[], signal?: AbortSignal): Promise<void>
   verify(signal?: AbortSignal): Promise<void>
   /** Acquire authorization after UAC; after commit the caller must quit. */
-  apply(authorize: HandoffAuthorization): Promise<void>
+  apply(authorize: HandoffAuthorization, admit: HandoffAdmission): Promise<void>
   close(): Promise<void>
 }
 function officialAsset(asset: PackageAsset, appId: string): VelopackAsset {
@@ -191,7 +193,9 @@ export async function downloadVelopackAsset(
     httpStatus = response.status
     if (!response.ok || !response.body || new URL(response.url).protocol !== 'https:') {
       await response.body?.cancel().catch(() => {})
-      throw new Error(`Velopack asset request failed (${response.status})`)
+      const message = `Velopack asset request failed (${response.status})`
+      if (!response.ok) throw new UpdateTransportError(response.status, message)
+      throw new Error(message)
     }
     stage = 'file-open'
     const file = await open(destination, 'wx').catch(async (error: unknown) => {
@@ -204,7 +208,8 @@ export async function downloadVelopackAsset(
       for await (const chunk of response.body) {
         signal.throwIfAborted()
         receivedBytes += chunk.length
-        if (receivedBytes > asset.Size) throw new Error('Velopack asset exceeds signed size')
+        if (receivedBytes > asset.Size)
+          throw new PackageValidationError('asset exceeds signed size')
         stage = 'file-write'
         let offset = 0
         while (offset < chunk.length) {
@@ -314,8 +319,8 @@ export async function prepareWindowsVelopack(
     let verified = false
     let handedOff = false
     let transfer: WindowsTransfer | null = null
-    const verifyPrepared = async (verificationSignal?: AbortSignal) => {
-      await verifyPackageInventory(packagePath, manifest, [], verificationSignal)
+    const verifyPrepared = async (verificationSignal?: AbortSignal, expectedCopySize?: number) => {
+      await verifyPackageInventory(packagePath, manifest, [], verificationSignal, expectedCopySize)
       verified = true
     }
     options.onStage?.('package-cache')
@@ -387,7 +392,7 @@ export async function prepareWindowsVelopack(
         )
         options.onStage?.('package-verification')
         await manager.downloadUpdateAsync({ ...target, BaseRelease: undefined, DeltasToTarget: [] })
-        await verifyPrepared(signal)
+        await verifyPrepared(signal, full.Size)
       }
       options.onStage?.('release-receipt')
       await writeReceipt(receipt, envelope)
@@ -443,11 +448,11 @@ export async function prepareWindowsVelopack(
         verified = false
         await verifyPrepared(signal)
       },
-      async apply(authorize) {
+      async apply(authorize, admit) {
         if (!verified || handedOff || !transfer)
           throw new Error('Velopack update is not verified or already handed off')
         options.signal?.throwIfAborted()
-        await transfer.start(authorize)
+        await transfer.start(authorize, admit)
         handedOff = true
       },
       async close() {

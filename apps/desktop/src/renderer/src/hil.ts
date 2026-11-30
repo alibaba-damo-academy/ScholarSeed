@@ -1,4 +1,5 @@
 import type { ProductHilData } from './api'
+import { FEEDBACK_INTERACTION } from '../../feedback.ts'
 import { OPENUI_LIMITS, OPENUI_SLOT } from '../../../../../packages/ui/document.ts'
 import {
   isPublicComponentFingerprint,
@@ -18,6 +19,10 @@ import type {
 } from './model'
 
 export type HilItem = Extract<ConvItem, { kind: 'hil' }>
+
+export function isFeedbackQuestion(questions: readonly HilQuestion[] = []): boolean {
+  return questions.length === 1 && questions[0].presentation?.kind === FEEDBACK_INTERACTION
+}
 
 export function submittedPluginValues(
   question: HilQuestion,
@@ -645,7 +650,9 @@ export function pendingPermissionItems(items: ConvItem[]): HilItem[] {
 }
 
 export function pendingQuestionItems(items: ConvItem[]): HilItem[] {
-  return pendingHilItems(items).filter(isQuestionHil)
+  return pendingHilItems(items).filter(
+    (item) => isQuestionHil(item) && !isFeedbackQuestion(item.questions)
+  )
 }
 
 /**
@@ -665,6 +672,7 @@ export function pendingQuestionItems(items: ConvItem[]): HilItem[] {
 export function transcriptPresentationItems(items: ConvItem[]): ConvItem[] {
   return items.flatMap((item): ConvItem[] => {
     if (item.kind !== 'hil') return [item]
+    if (isFeedbackQuestion(item.questions)) return [item]
     if (item.blocking === false) return [item]
     if (item.hilKind === 'browser_approval' || item.hilKind === 'browser_history_approval')
       return isTerminalHil(item) ? [item] : []

@@ -6,7 +6,7 @@ import json
 import re
 import sys
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +16,7 @@ from scholarseed_codex.protocol.session import (
     CodexSessionOpenRequest,
 )
 from scholarseed_codex.protocol.state import CODEX_DEFAULT_SANDBOX_MODE, CODEX_SANDBOX_MODES
+from scholarseed_codex.sandbox import OFFLINE_NETWORK_CONFIG
 from scholarseed_runtime.contract import RuntimePermissionMode, RuntimeValue
 
 DANGER_FULL_ACCESS_SANDBOX = "danger-full-access"
@@ -77,6 +78,17 @@ CODEX_PERMISSION_POLICIES = {
 }
 
 
+def codex_permission_policy(
+    mode: RuntimePermissionMode, *, offline_mxc: bool
+) -> CodexPermissionPolicy:
+    policy = CODEX_PERMISSION_POLICIES[mode]
+    if not offline_mxc:
+        return policy
+    if policy.sandbox == DANGER_FULL_ACCESS_SANDBOX:
+        raise ValueError("offline Windows sandbox does not allow full access")
+    return replace(policy, approval_policy="never", approval_reviewer=None)
+
+
 LOCAL_PERMISSION_PROFILE = "local-services"
 LOCAL_PERMISSION_PARENTS = {"workspace-write": ":workspace", "read-only": ":read-only"}
 CONFIG_OPTION = "-c"
@@ -99,6 +111,7 @@ def local_socket_permissions(
     network_domains: tuple[str, ...] = (),
     deny_read_roots: tuple[Path, ...] = (),
     read_only_roots: tuple[Path, ...] = (),
+    offline_mxc: bool = False,
 ) -> tuple[str, tuple[CodexRuntimeLaunchArgument, ...]]:
     """Project network and filesystem permissions into a native profile."""
 
@@ -110,8 +123,10 @@ def local_socket_permissions(
         if sys.platform in {DARWIN_PLATFORM, WINDOWS_PLATFORM} or read_only_roots
         else ()
     )
+    if offline_mxc and sandbox == DANGER_FULL_ACCESS_SANDBOX:
+        raise ValueError("offline Windows sandbox does not allow full access")
     if sandbox == DANGER_FULL_ACCESS_SANDBOX or not (
-        sockets or network_access or network_domains or enforced_denials
+        offline_mxc or sockets or network_access or network_domains or enforced_denials
     ):
         return "", ()
     parent = LOCAL_PERMISSION_PARENTS[sandbox]
@@ -165,6 +180,14 @@ def local_socket_permissions(
         f"permissions.{profile}.network.unix_sockets={{ {allowed} }}",
         *filesystem_values,
     )
+    if offline_mxc:
+        values = (
+            f"default_permissions={json.dumps(profile)}",
+            OFFLINE_NETWORK_CONFIG,
+            f"permissions.{profile}.extends={json.dumps(parent)}",
+            f"permissions.{profile}.network.enabled=false",
+            *filesystem_values,
+        )
     return profile, (
         CodexRuntimeLaunchArgument(option=STRICT_CONFIG_OPTION),
         *(CodexRuntimeLaunchArgument(option=CONFIG_OPTION, value=value) for value in values),
@@ -179,6 +202,7 @@ def thread_permission_config(
     network_domains: tuple[str, ...] = (),
     deny_read_roots: tuple[Path, ...] = (),
     read_only_roots: tuple[Path, ...] = (),
+    offline_mxc: bool = False,
 ) -> tuple[str, dict[str, RuntimeValue]]:
     profile, arguments = local_socket_permissions(
         sandbox,
@@ -187,6 +211,7 @@ def thread_permission_config(
         network_domains=network_domains,
         deny_read_roots=deny_read_roots,
         read_only_roots=read_only_roots,
+        offline_mxc=offline_mxc,
     )
     values: dict[str, RuntimeValue] = {}
     definition: dict[str, Any] = {}

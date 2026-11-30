@@ -28,6 +28,7 @@ import {
   PRODUCT_DATA_SCOPE_LITERATURE,
   PRODUCT_DATA_SCOPE_RESOURCES,
   type BackendFailureDetail,
+  admitSessionWorkspace,
   classifySessionResumeFailure,
   getSharedRuntimeReconfiguration,
   requestFailureFeedback,
@@ -1487,9 +1488,7 @@ export function useLiveSession(): void {
 
         const runtimeRoot = opened.runtime_workdir || opened.workdir
         if (runtimeRoot) {
-          const authorized = await window.scholarseed
-            .addAuthorizedRoot('session', runtimeRoot)
-            .catch(() => false)
+          const authorized = await admitSessionWorkspace(runtimeRoot)
           if (!current()) {
             diagnostic('superseded')
             return

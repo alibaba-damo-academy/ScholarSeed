@@ -128,6 +128,7 @@ import {
   hilSubmissionFailure,
   isQuestionHil,
   pendingHilItems,
+  isFeedbackQuestion,
   permissionDecisionOptions,
   transcriptPresentationItems,
   questionDraft,
@@ -1933,7 +1934,7 @@ export function PendingHilDock({
   const interactions =
     confirmations.length > 0 || floating || thread.readOnly
       ? confirmations
-      : pendingHilItems(thread.conversation)
+      : pendingHilItems(thread.conversation).filter((item) => !isFeedbackQuestion(item.questions))
   const focus = state.aiPanel.messageFocus
   const requestedId = focus?.sessionId === thread.sessionId ? focus.requestId : null
   const [selected, setSelected] = useState<{ sessionId: string | null; requestId: string } | null>(
@@ -3642,6 +3643,14 @@ function BrowserAwareHilCard(props: {
   const questionPolicy = isQuestionHil(item)
     ? interactionPolicies.find((policy) => policy.matches(questions))
     : undefined
+  if (questionPolicy?.renderInline && props.presentation !== 'dock') {
+    const thread = activeThread(state)
+    return (
+      <>
+        {questionPolicy.renderInline({ item, sessionId: thread.sessionId, readOnly: thread.readOnly })}
+      </>
+    )
+  }
   if (item.hilState === 'cancelled' && questionPolicy?.renderReply)
     return (
       <div

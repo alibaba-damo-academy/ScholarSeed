@@ -1295,6 +1295,53 @@ test('update manual entry preserves release notes, download, failure and confirm
   }, '/components/update.render.fixture.html')
 })
 
+test('a failed preparation that requires reopening explains how to recover', async () => {
+  await withFixture(async (page) => {
+    await page.evaluate(() =>
+      Reflect.get(window, 'updateFixture').publish({
+        phase: 'failed',
+        errorOrigin: 'preparation',
+        errorFallback: 'preparation_restart_required',
+      })
+    )
+    await page.getByTestId('activity-update').click()
+    const panel = page.getByTestId('update-panel')
+    await expect(panel.getByTestId('update-panel-error')).toContainText('正常退出并重新打开书深')
+    await expect(panel.getByTestId('update-panel-action')).toHaveCount(0)
+    await expect(page.getByTestId('update-actions')).toBeEmpty()
+  }, '/components/update.render.fixture.html')
+})
+
+test('a delayed readiness check offers a recheck and requires a new restart confirmation', async () => {
+  await withFixture(async (page) => {
+    await page.evaluate(() => {
+      const fixture = (
+        window as unknown as { updateFixture: { publish(next: Record<string, unknown>): void } }
+      ).updateFixture
+      fixture.publish({
+        phase: 'failed',
+        errorOrigin: 'preparation',
+        errorFallback: 'preparation_probe_unavailable',
+      })
+      window.scholarseed.checkUpdate = async () => {
+        fixture.publish({ phase: 'ready', errorFallback: undefined, errorOrigin: undefined })
+        return window.scholarseed.getUpdateState()
+      }
+    })
+    await page.getByTestId('activity-update').click()
+    const panel = page.getByTestId('update-panel')
+    const action = panel.getByTestId('update-panel-action')
+    await expect(panel).toContainText('更新已下载。请再次检查')
+    await expect(action).toHaveText('检查更新')
+    await action.click()
+    await expect(action).toHaveText('重启客户端')
+    await expect(page.getByTestId('update-restart-confirm')).toHaveCount(0)
+    await action.click()
+    await expect(page.getByTestId('update-restart-confirm')).toBeVisible()
+    await expect(page.getByTestId('update-actions')).toHaveText('')
+  }, '/components/update.render.fixture.html')
+})
+
 test('update background preparation stays quiet and the manual panel shows indeterminate work', async () => {
   await withFixture(async (page) => {
     const dialog = page.getByRole('dialog', { name: '更新内容' })
@@ -1510,7 +1557,7 @@ test('restart confirmation follows language, rejects stale releases and submits 
       ).updateFixture
       fixture.publish({
         candidate: { ...candidate!, id: 'promoted', build_number: '2' },
-        readyOrigin: candidate!.id,
+        readyOrigin: { id: candidate!.id, sha512: candidate!.sha512 },
         latestCandidate: undefined,
       })
     })
@@ -1585,6 +1632,32 @@ test('persistent alerts stack actions below the text in narrow cards and closabl
   })
 })
 
+test('required form fields expose one decorative marker and preserve focus and selection', async () => {
+  await withFixture(async (page) => {
+    const fields = page.getByTestId('render-required-fields')
+    await expect(fields.locator('.vds-label__required')).toHaveCount(5)
+    for (const marker of await fields.locator('.vds-label__required').all()) {
+      await expect(marker).toHaveAttribute('aria-hidden', 'true')
+    }
+    const password = fields.getByLabel(/^Required password/)
+    await fields.locator('label', { hasText: 'Required password' }).click()
+    await expect(password).toBeFocused()
+    await password.fill('field-regression')
+    await fields.getByRole('button', { name: '显示', exact: true }).click()
+    await expect(password).toHaveAttribute('type', 'text')
+    await expect(password).toHaveValue('field-regression')
+    const selection = fields.getByRole('combobox', {
+      name: 'Required composed selection',
+      exact: true,
+    })
+    await expect(selection).toHaveAttribute('aria-required', 'true')
+    await selection.focus()
+    await page.keyboard.press('ArrowDown')
+    await page.getByRole('listbox').getByRole('option', { name: 'Ready', exact: true }).click()
+    await expect(selection).toContainText('Ready')
+  })
+})
+
 test('form and display labels use regular weight and eight pixel field gaps', async () => {
   await withFixture(async (page) => {
     for (const [id, size] of [
@@ -1598,10 +1671,7 @@ test('form and display labels use regular weight and eight pixel field gaps', as
       await field.locator('.vds-label').click()
       await expect(field.locator('input')).toBeFocused()
     }
-    const label = page
-      .getByTestId('render-input-display-label')
-      .locator('..')
-      .locator('.vds-field__label')
+    const label = page.getByText('简单表单', { exact: true })
     await expect(label).toHaveCSS('font-size', '12px')
     await expect(label).toHaveCSS('font-weight', '400')
   })

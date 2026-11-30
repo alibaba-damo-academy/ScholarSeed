@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { PreviewPolicyReadError } from './preview.ts'
 import { redactDiagnosticError, redactUpdateLog } from './redaction.ts'
 
 test('startup error evidence preserves native codes and bounded causes without private properties', () => {
   for (const path of ['/Users/Alice/workspace', 'C:\\Users\\Alice\\workspace']) {
-    const cause = Object.assign(new Error(`EACCES ${path} access_token=private`), {
+    const cause = Object.assign(new Error(`EACCES ${path} access_token=exampleTokenValue`), {
       code: 'EACCES',
       systemCode: 5,
       env: { password: 'hidden' },
@@ -15,8 +16,8 @@ test('startup error evidence preserves native codes and bounded causes without p
     assert.match(output, /EACCES/)
     assert.match(output, /"systemCode":5/)
     assert.match(output, /stack/)
-    assert.doesNotMatch(output, /Alice|private|hidden|password|"env"/)
-    assert.equal(cause.message.includes('private'), true)
+    assert.doesNotMatch(output, /Alice|exampleTokenValue|hidden|password|"env"/)
+    assert.equal(cause.message.includes('exampleTokenValue'), true)
   }
   const cycle = new Error('cyclic cause')
   cycle.cause = cycle
@@ -35,6 +36,26 @@ test('startup error evidence preserves native codes and bounded causes without p
   assert.match(aggregate, /ERR_DOMAIN_BUSY/)
   assert.match(aggregate, /release uncertain/)
   assert.equal(redactDiagnosticError('Bearer credential'), 'Bearer <REDACTED>')
+})
+
+test('directory identity diagnostics preserve the native errno alongside the volume probe errno', () => {
+  const error = Object.assign(new Error('directory identity unavailable'), { systemCode: 96 })
+  Object.defineProperty(error, 'identitySystemCode', { value: 22 })
+  assert.match(JSON.stringify(redactDiagnosticError(error)), /"identitySystemCode":22/)
+  assert.match(JSON.stringify(redactDiagnosticError(error)), /"systemCode":96/)
+  assert.doesNotMatch(
+    JSON.stringify(redactDiagnosticError({ identitySystemCode: 'private' })),
+    /private/
+  )
+})
+
+test('preview policy diagnostics identify the read failure and preserve its error code', () => {
+  const cause = Object.assign(new Error('read interrupted'), { code: 'EINTR' })
+  const error = new PreviewPolicyReadError(cause)
+  const diagnostic = redactDiagnosticError(error) as { name: string; code: string }
+  assert.equal(diagnostic.name, 'PreviewPolicyReadError')
+  assert.equal(diagnostic.code, 'EINTR')
+  assert.equal(error.cause, cause)
 })
 
 test('update diagnostic output removes transport secrets and user home identities', () => {

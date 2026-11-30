@@ -382,10 +382,13 @@ export const uploadLiteratureAttachment = (
 ): Promise<unknown> => {
   const body = new FormData()
   body.append('file', file, file.name)
-  return request(`/literatures/${encodeURIComponent(id)}/attachments?primary=${String(primary)}&version=${String(version)}`, {
-    method: 'POST',
-    body,
-  })
+  return request(
+    `/literatures/${encodeURIComponent(id)}/attachments?primary=${String(primary)}&version=${String(version)}`,
+    {
+      method: 'POST',
+      body,
+    }
+  )
 }
 export const deleteLiteratureAttachment = (itemId: string, attachmentId: string): Promise<void> =>
   request(
@@ -1203,7 +1206,10 @@ export async function attachHeldFulltext(
 export interface LiteratureVersionPassage {
   page: number
   text: string
-  segments?: readonly { page: number; text: string }[]
+  line_start?: number
+  line_end?: number
+  quads?: readonly number[][]
+  segments?: readonly LiteratureVersionPassage[]
 }
 
 export interface LiteratureVersionPreviewPoint {
@@ -1250,20 +1256,31 @@ export const activateLiteratureVersion = (item: string, target: string): Promise
   request(versionPath(item, target, 'activate'), { method: 'POST' })
 
 export const compareLiteratureVersion = (
-  item: string, source: string, target: string, language: LiteratureVersionLanguage, regenerate = false
-): Promise<LiteratureVersionPreview> => request(versionPath(item, source, target, 'preview'), {
-  method: 'POST',
-  body: JSON.stringify({ language, regenerate }),
-})
+  item: string,
+  source: string,
+  target: string,
+  language: LiteratureVersionLanguage,
+  regenerate = false
+): Promise<LiteratureVersionPreview> =>
+  request(versionPath(item, source, target, 'preview'), {
+    method: 'POST',
+    body: JSON.stringify({ language, regenerate }),
+  })
 
 export const getSavedLiteratureVersionPreview = (
-  item: string, source: string, target: string, language: LiteratureVersionLanguage
-): Promise<LiteratureVersionPreview | null> => request(
-  `${versionPath(item, source, target, 'saved-preview')}?${new URLSearchParams({ language })}`,
-  { cache: 'no-store' },
-)
+  item: string,
+  source: string,
+  target: string,
+  language: LiteratureVersionLanguage
+): Promise<LiteratureVersionPreview | null> =>
+  request(
+    `${versionPath(item, source, target, 'saved-preview')}?${new URLSearchParams({ language })}`,
+    { cache: 'no-store' }
+  )
 
-export const checkLiteratureVersions = (item: string): Promise<{
+export const checkLiteratureVersions = (
+  item: string
+): Promise<{
   state: 'unsupported' | 'cached' | 'unavailable' | 'unchanged' | 'found'
 }> => request(versionPath(item, 'check'), { method: 'POST' })
 

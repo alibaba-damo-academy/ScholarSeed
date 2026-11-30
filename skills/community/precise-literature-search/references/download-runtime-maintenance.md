@@ -21,14 +21,14 @@ For interactive development, source [the bash/zsh preset](../config/paid-downloa
 or dot-source [the PowerShell preset](../config/paid-download.ps1). Both clear retired
 external-browser overrides in the current shell only; neither stores credentials.
 
-## Profiles and leases
+## Browser session and download ownership
 
-A single leased download profile reuses the persistent Electron partition
-under the current Desktop profile. The authenticated Desktop transport
-provides a private lease pool for this profile. Its slot records identify the
-run, lease, Desktop generation and registered download worker. CDP endpoints,
-credentials and scratch paths are not stored in these records. The paper-dl
-library cache and working files stay in temporary directories.
+Each authorized batch uses the same dedicated, persistent Electron partition
+under the current Desktop profile, so login cookies survive between batches.
+Desktop grants one active lease at a time in memory. A receipt within the run
+keeps the attempt ID, profile fingerprint and registered worker until cleanup
+is confirmed. CDP endpoints, credentials and scratch paths stay out of the
+receipt. The paper-dl library cache and working files stay in temporary directories.
 The Skill does not write to `~/.paper-dl`. When the sandbox restricts Desktop
 loopback, submit the confirmed batch's bundled download command for one-time
 host approval before its first execution. Approval covers the command and its
@@ -63,7 +63,7 @@ URLs; a timed-out login does not record that an institution lacks access.
 Completion, cancellation and explicit abandonment release only the registered
 processes, owned pages, CDP connections and temporary files. This leaves
 login state, the Desktop window, and ordinary tabs in place. Uncertain
-cleanup retains the lease instead of force-reusing it.
+cleanup keeps the task receipt and blocks that run until recovery.
 
 Download pages and cookies are excluded from ordinary Agent and public CDP
 targets. Browser downloads pass through a private staging directory and a
@@ -78,7 +78,7 @@ staged reports before publishing them to the run.
 | Downloader cancellation | Registered process group | Registered Job/process ownership |
 | Login and finish input | Inherited private stdin pipe (no TTY) | Inherited private stdin pipe (no console) |
 | File handoff | Descriptor-relative no-follow copy | Handle-relative copy, no reparse traversal |
-| Resume | Same slot; fresh connection when necessary | Same slot; fresh connection when necessary |
+| Resume | Fresh authorization and connection; retain verified PDFs | Same behavior |
 
 Native Windows build, download, login and cancellation must be verified on
 Windows; macOS tests do not establish Windows acceptance.
@@ -88,38 +88,28 @@ Windows; macOS tests do not establish Windows acceptance.
 Run inside the same Desktop environment:
 
 ```bash
-scholarseed-skill-python "$SKILL_DIR/scripts/embedded.py" status
+scholarseed-skill-python "$SKILL_DIR/scripts/embedded.py" status --run-dir "$RUN_DIR"
 scholarseed-skill-python "$SKILL_DIR/scripts/embedded.py" abandon --run-dir "$RUN_DIR"
 ```
 
 Abandon only when explicitly requested and after the active adapter stops.
-Never delete locks, profiles or private state to force capacity. Use
-`download_recovery.py` for verified manual PDFs, retries or skipping the
-remainder; it uses the same embedded lease owner. Successful PDFs and saved
-per-paper actions survive connection failures.
+Use `download_recovery.py` for verified manual PDFs, retries or skipping the
+remainder. Successful PDFs and saved per-paper actions survive connection
+failures. A paused run requests fresh authorization and a new browser connection
+when retried. It reuses the partition's login cookies and retries only eligible
+papers without verified PDFs. An interrupted run needs explicit cleanup from
+the same Desktop profile, with permission from the current task. Recovery can
+stop its verified worker and waits for the browser's cleanup acknowledgement.
 
-While the original Desktop process is running, a Serve or download transport
-restart does not change the Desktop owner. To resume a cleanly paused run,
-the same Desktop must hold the profile lock, the previous adapter must have
-released the execution lock, and the current Serve session must reauthorize
-the same run. An interrupted run requires explicit abandonment in that Desktop;
-only its verified, registered worker can be stopped.
-
-Relaunching Desktop creates a different owner, even with the same profile.
-It cannot resume or abandon an old lease or claim that cleanup succeeded.
-A legacy or damaged ownership record is not enough either. If the original
-Desktop is still running, return to it; otherwise keep the old run, verified
-PDFs, references and locks intact. Neither `verify-manual` nor `skip-and-read`
-can confirm release in another Desktop. Starting a new task does not free a
-reserved slot in the same profile.
+When an older run has a pool reference, the adapter checks its matching slot
+record, execution lock and registered worker before continuing. Keep those
+older records for diagnosis. If cleanup cannot be verified, close the original
+Desktop and worker through their own controls and retry that run's recovery.
+Other runs can use the browser independently of these older records.
 
 The old `browser_pool.py` CLI is only for explicit maintenance of pre-existing
 external-browser leases. It must not create a browser or login template for
-an embedded run. Old data stays untouched; migration requires a separate decision.
-On macOS, a legacy command line and start time cannot authorize stopping a
-live process group. If you recognize the original task, stop it through its
-own controls and retry abandonment; an empty group requires no signal.
-Otherwise keep the lease reserved. Do not signal a PID or delete its receipt or locks.
+an embedded run. Preserve legacy records and locks during recovery.
 
 ## Optional translators
 

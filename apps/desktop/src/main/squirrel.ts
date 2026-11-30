@@ -1,8 +1,8 @@
 // Squirrel owns installation after checkForUpdates. There is no public cancellation API.
 import { randomBytes, createHash } from 'node:crypto'
-import { constants } from 'node:fs'
+import { constants, lstatSync, realpathSync } from 'node:fs'
 import { open, readdir, lstat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join, posix } from 'node:path'
 import { createServer } from 'node:http'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -15,14 +15,40 @@ import { assertSquirrelArchiveSize, MAX_SQUIRREL_ARCHIVE_BYTES } from './archive
 
 const LOOPBACK = '127.0.0.1'
 const HANDOFF_TIMEOUT_MS = 10 * 60_000
-const INTERACTION_HEADER = 'X-ScholarSeed-Update-Interaction'
+export const SQUIRREL_INTERACTION_HEADER = 'X-ScholarSeed-Update-Interaction'
 const RECORD_MAX_BYTES = 4096
 const TRANSIENT_READ_ERRORS = new Set(['EINTR', 'EAGAIN', 'EBUSY'])
+const RETRYABLE_OBSERVATION_CODES = new Set([
+  'EACCES',
+  'EAGAIN',
+  'EBUSY',
+  'EINTR',
+  'EIO',
+  'EMFILE',
+  'ENFILE',
+  'ENOENT',
+  'EPERM',
+  'ERR_LEASE_BUSY',
+  'ERR_RECORD_CHANGED',
+  'ESTALE',
+  'ETIMEDOUT',
+])
 export const UPDATE_STATE_DIRECTORY = 'updates'
 const HANDOFF_FILE = 'squirrel.json'
 
 export function squirrelHandoffRecordPath(home: string): string {
   return join(home, UPDATE_STATE_DIRECTORY, HANDOFF_FILE)
+}
+
+export function retryableSquirrelObservation(error: unknown): boolean {
+  return RETRYABLE_OBSERVATION_CODES.has((error as NodeJS.ErrnoException | null)?.code ?? '')
+}
+
+export function retryableSquirrelCopyObservation(error: unknown): boolean {
+  return (
+    (error as NodeJS.ErrnoException | null)?.code !== 'ENOENT' &&
+    retryableSquirrelObservation(error)
+  )
 }
 
 export class SquirrelHandoffConflict extends Error {}
@@ -102,10 +128,102 @@ export interface SquirrelNativeCapture {
   parent: { dev: number; ino: number; uid: number }
   item: { dev: number; ino: number; uid: number }
 }
+export interface SquirrelPreparedCapture extends SquirrelNativeCapture {
+  // Older Desktop handoffs lack this field and remain readable for startup recovery.
+  contents?: SquirrelNativeCapture['item']
+}
+
+function sameDirectoryIdentity(
+  expected: SquirrelNativeCapture['item'] | undefined,
+  actual: SquirrelNativeCapture['item'] | undefined
+): boolean {
+  return (
+    !!expected &&
+    (['dev', 'ino', 'uid'] as const).every(
+      (key) =>
+        Number.isSafeInteger(expected[key]) && expected[key] >= 0 && expected[key] === actual?.[key]
+    )
+  )
+}
+
+export function squirrelCaptureMatches(
+  expected: SquirrelNativeCapture,
+  actual: SquirrelNativeCapture
+): boolean {
+  return (
+    typeof expected?.path === 'string' &&
+    expected.path === actual?.path &&
+    sameDirectoryIdentity(expected.parent, actual.parent) &&
+    sameDirectoryIdentity(expected.item, actual.item)
+  )
+}
+
+function matchingPreparedCopy(
+  prepared: SquirrelPreparedCapture | undefined
+): SquirrelPreparedCapture | undefined {
+  if (!prepared?.contents) return undefined
+  const current = capturePreparedDirectory(realpathSync(prepared.path))
+  if (
+    squirrelCaptureMatches(prepared, current) &&
+    sameDirectoryIdentity(prepared.contents, current.contents)
+  )
+    return current
+}
+
+function ordinaryPreparationProof(
+  prepared: SquirrelPreparedCapture | undefined
+): boolean | undefined {
+  try {
+    return matchingPreparedCopy(prepared) !== undefined
+  } catch (error) {
+    return retryableSquirrelCopyObservation(error) ? undefined : false
+  }
+}
+
+export function observeSquirrelPreparedCopy(
+  prepared: SquirrelPreparedCapture | undefined
+): SquirrelPreparedCapture | undefined {
+  try {
+    return matchingPreparedCopy(prepared)
+  } catch {
+    return undefined
+  }
+}
+
+export function squirrelPreparedDevice(
+  prepared: SquirrelPreparedCapture | undefined
+): number | undefined {
+  return observeSquirrelPreparedCopy(prepared)?.item.dev
+}
+
+export function squirrelBundleContentsPath(path: string, ...parts: string[]): string {
+  return posix.join(path, 'Contents', ...parts)
+}
+
+export function capturePreparedDirectory(path: string): Required<SquirrelPreparedCapture> {
+  const bundle = captureDirectory(path)
+  const contents = captureDirectory(squirrelBundleContentsPath(path))
+  if (!sameDirectoryIdentity(bundle.item, contents.parent))
+    throw new Error('Squirrel prepared bundle changed during capture')
+  return { ...bundle, contents: contents.item }
+}
+
+export function captureDirectory(path: string): SquirrelNativeCapture {
+  const identity = (value: string) => {
+    const info = lstatSync(value)
+    // /Applications can be admin-group writable. Its exact identity, rather
+    // than a private-cache permission policy, binds the replacement namespace.
+    if (!info.isDirectory() || ![0, process.getuid!()].includes(info.uid))
+      throw new Error('Unsafe Squirrel directory')
+    return { dev: info.dev, ino: info.ino, uid: info.uid }
+  }
+  return { path, parent: identity(dirname(path)), item: identity(path) }
+}
+
 export interface SquirrelNativeRequest {
   source: SquirrelNativeCapture
   target: SquirrelNativeCapture
-  prepared?: SquirrelNativeCapture
+  prepared?: SquirrelPreparedCapture
   binding?: SquirrelBinding
 }
 export function validSquirrelNativeRequest(value: unknown): value is SquirrelNativeRequest {
@@ -118,13 +236,15 @@ export function validSquirrelNativeRequest(value: unknown): value is SquirrelNat
   const keys = ['source', 'target']
   if ((value as SquirrelNativeRequest).prepared !== undefined) keys.push('prepared')
   return keys.every((key) => {
-    const capture = (value as Record<string, SquirrelNativeCapture>)[key]
+    const capture = (value as Record<string, SquirrelPreparedCapture>)[key]
+    const parts: ('parent' | 'item' | 'contents')[] = ['parent', 'item']
+    if (key === 'prepared' && capture?.contents !== undefined) parts.push('contents')
     return (
       capture &&
       typeof capture.path === 'string' &&
       capture.path.startsWith('/') &&
-      ['parent', 'item'].every((part) => {
-        const identity = capture[part as 'parent' | 'item']
+      parts.every((part) => {
+        const identity = capture[part]
         return (
           identity &&
           ['dev', 'ino', 'uid'].every(
@@ -137,10 +257,15 @@ export function validSquirrelNativeRequest(value: unknown): value is SquirrelNat
     )
   })
 }
+export interface SquirrelGrantPort {
+  commit(binding: SquirrelBinding, admit: () => void): void
+  quit(): void
+}
+
 export interface SquirrelUpdater extends Pick<EventEmitter, 'on' | 'once' | 'removeListener'> {
   setFeedURL(options: { url: string; headers?: Record<string, string> }): void
   checkForUpdates(): void
-  quitAndInstall(): void
+  readonly grant?: SquirrelGrantPort
 }
 
 /** A committed handoff was durably recorded as failed. */
@@ -207,6 +332,23 @@ function unstartedSquirrelRequest(handoff: SquirrelHandoff): boolean {
     !handoff.nativeRequest &&
     validSquirrelBinding(handoff.binding) &&
     handoff.binding.candidate === handoff.candidate
+  )
+}
+
+function sameRequestedHandoff(
+  requested: SquirrelHandoff | null,
+  identity: SquirrelHandoff
+): requested is SquirrelHandoff {
+  return (
+    !!requested &&
+    unstartedSquirrelRequest(requested) &&
+    requested.sourcePid === process.pid &&
+    requested.at === identity.at &&
+    requested.alternate === identity.alternate &&
+    requested.candidate === identity.candidate &&
+    requested.version === identity.version &&
+    requested.buildNumber === identity.buildNumber &&
+    sameSquirrelBinding(requested.binding, identity.binding)
   )
 }
 
@@ -364,6 +506,8 @@ export type SquirrelRecordMutation = (operation: (write: SquirrelRecordWrite) =>
 export function squirrelRecordWriter(replace: (bytes: Buffer) => void): SquirrelRecordWrite {
   return (handoff, onAttempt) => {
     const bytes = Buffer.from(JSON.stringify(handoff) + '\n')
+    if (bytes.length > RECORD_MAX_BYTES)
+      throw new Error('Squirrel handoff exceeds its record limit')
     onAttempt?.(bytes)
     replace(bytes)
   }
@@ -380,6 +524,22 @@ function readPublishedHandoff(read: () => Buffer): Buffer {
 }
 
 export class SquirrelSourceVerificationRetry extends Error {}
+export class SquirrelPreparationProbeRetry extends Error {
+  /** Only classify read failures before native authorization is published or after a confirmed rollback. */
+  static fromObservation(error: unknown): unknown {
+    return retryableSquirrelObservation(error)
+      ? new SquirrelPreparationProbeRetry('Squirrel preparation could not be confirmed', {
+          cause: error,
+        })
+      : error
+  }
+}
+export class SquirrelPreparationChanged extends Error {}
+
+// A bound denial from the helper or a change to the pinned request invalidates readiness.
+// An unavailable helper supplies no readiness proof and may be checked again.
+export type SquirrelPrivilegedPreparation = () => boolean | undefined
+export type SquirrelPrivilegedProbe = (configuration: string) => boolean | 'invalid'
 
 export type SquirrelSourceVerifier = (
   source: string,
@@ -393,9 +553,16 @@ export class SquirrelInstallation {
   private installRequested = false
   private binding: SquirrelBinding | undefined
   private downloadedHandoff?: SquirrelHandoff
+  private privilegedPreparation?: SquirrelPrivilegedPreparation
+  private interactivePreparation = false
   private detached = false
   private stopWaiting?: () => void
-  private pendingVerification?: { identity: SquirrelHandoff; request: SquirrelNativeRequest }
+  private pendingVerification?: {
+    identity: SquirrelHandoff
+    source?: SquirrelNativeRequest
+    bound?: SquirrelNativeRequest
+    privileged?: SquirrelPrivilegedPreparation
+  }
   private running: Promise<void> | null = null
   private readonly nativeError = (error: unknown): void => {
     if (this.detached) return
@@ -410,12 +577,12 @@ export class SquirrelInstallation {
       this.diagnostic(terminal ? SQUIRREL_HANDOFF_FAILED_EVENT : 'native-outcome-unknown')
     }
   }
-  private recordFailure(): boolean {
+  private recordFailure(mutate = this.mutateRecord): boolean {
     this.nativeFailed = true
     this.pendingVerification = undefined
     try {
       let recorded = false
-      this.mutateRecord((write) => {
+      mutate((write) => {
         const handoff = readSquirrelHandoff(this.recordPath)
         if (!handoff) throw new Error('Squirrel handoff missing')
         if (!sameSquirrelBinding(handoff.binding, this.binding))
@@ -438,12 +605,16 @@ export class SquirrelInstallation {
     private readonly timeoutMs = HANDOFF_TIMEOUT_MS,
     private readonly bindNativeRequest?: (
       identity: SquirrelHandoff,
-      verifySource?: SquirrelSourceVerifier
+      verifySource?: SquirrelSourceVerifier,
+      retainPrivileged?: (probe: SquirrelPrivilegedPreparation) => void
     ) => Promise<SquirrelNativeRequest>,
     private mutateRecord: SquirrelRecordMutation = (operation) =>
       operation(squirrelRecordWriter((bytes) => writeRecord(recordPath, bytes))),
     private requiresPromotion = false,
-    private readonly mayReplaceHandoff?: (prior: SquirrelHandoff) => boolean | SquirrelNativeRequest
+    private readonly mayReplaceHandoff?: (
+      prior: SquirrelHandoff
+    ) => boolean | SquirrelNativeRequest,
+    private readonly nativeGrant: SquirrelGrantPort | undefined = updater.grant
   ) {
     // A late error revokes readiness without restoring candidate replacement.
     // The durable handoff remains consumed until startup reconciles the installed build.
@@ -453,7 +624,7 @@ export class SquirrelInstallation {
     return this.handedOff
   }
   private get nativeReady(): boolean {
-    return this.downloaded && !this.nativeFailed && !this.detached
+    return this.downloaded && !this.nativeFailed && !this.detached && !this.installRequested
   }
   get ready(): boolean {
     return this.nativeReady && !this.requiresPromotion
@@ -478,7 +649,7 @@ export class SquirrelInstallation {
     return true
   }
 
-  preparedCandidate(): SquirrelNativeCapture | undefined {
+  preparedCandidate(): SquirrelPreparedCapture | undefined {
     if (!this.nativeReady) return undefined
     const request = readSquirrelHandoff(this.recordPath)?.nativeRequest
     return request && sameSquirrelBinding(request.binding, this.binding)
@@ -486,10 +657,23 @@ export class SquirrelInstallation {
       : undefined
   }
 
+  private matchesPreparedCapture(request: SquirrelNativeRequest | undefined): boolean | undefined {
+    if (!request || !isDeepStrictEqual(request, this.downloadedHandoff?.nativeRequest)) return false
+    if (this.privilegedPreparation) return this.privilegedPreparation()
+    return ordinaryPreparationProof(request.prepared)
+  }
+
   matches(
     archive: SquirrelArchive,
     identity: Pick<SquirrelHandoff, 'candidate' | 'version' | 'buildNumber'>
   ): boolean {
+    return this.preparationProof(archive, identity) === true
+  }
+
+  preparationProof(
+    archive: SquirrelArchive,
+    identity: Pick<SquirrelHandoff, 'candidate' | 'version' | 'buildNumber'>
+  ): boolean | undefined {
     if (!this.nativeReady || !this.binding) return false
     const handoff = readSquirrelHandoff(this.recordPath)
     return (
@@ -502,13 +686,15 @@ export class SquirrelInstallation {
       archive.sha512.toLowerCase() === this.binding.sha512 &&
       validSquirrelNativeRequest(handoff.nativeRequest) &&
       sameSquirrelBinding(handoff.binding, this.binding) &&
-      sameSquirrelBinding(handoff.nativeRequest.binding, this.binding)
+      sameSquirrelBinding(handoff.nativeRequest.binding, this.binding) &&
+      this.matchesPreparedCapture(handoff.nativeRequest)
     )
   }
 
   canRetrySourceVerification(
     archive: SquirrelArchive,
-    identity: Pick<SquirrelHandoff, 'candidate' | 'version' | 'buildNumber'>
+    identity: Pick<SquirrelHandoff, 'candidate' | 'version' | 'buildNumber'>,
+    requested?: SquirrelHandoff | null
   ): boolean {
     const pending = this.pendingVerification?.identity
     return (
@@ -519,7 +705,8 @@ export class SquirrelInstallation {
       pending.version === identity.version &&
       pending.buildNumber === identity.buildNumber &&
       pending.binding.size === archive.size &&
-      pending.binding.sha512 === archive.sha512.toLowerCase()
+      pending.binding.sha512 === archive.sha512.toLowerCase() &&
+      (requested === undefined || sameRequestedHandoff(requested, pending))
     )
   }
 
@@ -535,7 +722,10 @@ export class SquirrelInstallation {
     if (this.running) return this.running
     if (this.matches(archive, identity)) return Promise.resolve()
     const pending = this.pendingVerification
-    const retry = pending && verifySource && this.canRetrySourceVerification(archive, identity)
+    const retry =
+      pending &&
+      (pending.privileged || verifySource || (pending.bound && !pending.source)) &&
+      this.canRetrySourceVerification(archive, identity)
     if (this.handedOff && !retry)
       return Promise.reject(new Error('Squirrel handoff already consumed'))
     this.running = (
@@ -567,45 +757,81 @@ export class SquirrelInstallation {
     onReady?: () => void
   ): Promise<void> {
     let captured: SquirrelNativeRequest | undefined
+    let observingRequest = false
     try {
       this.diagnostic('handoff-binding-request')
-      const expected = this.pendingVerification?.request
-      const nativeRequest = await this.bindNativeRequest?.(
-        identity,
-        verifySource &&
-          (async (source, request) => {
-            if (expected && !isDeepStrictEqual(request, expected))
-              throw new Error('Squirrel request changed before source verification retry')
-            captured = request
-            await verifySource(source, request)
-          })
-      )
+      const pending = this.pendingVerification
+      let privileged = pending?.privileged
+      // Preserve the original ACK, state and helper scope across an inconclusive probe.
+      observingRequest = true
+      const nativeRequest = pending?.privileged
+        ? pending.bound
+        : await this.bindNativeRequest?.(
+            identity,
+            verifySource &&
+              (async (source, request) => {
+                if (pending?.source && !isDeepStrictEqual(request, pending.source))
+                  throw new Error('Squirrel request changed before source verification retry')
+                captured = request
+                observingRequest = false
+                await verifySource(source, request)
+                observingRequest = true
+              }),
+            this.interactivePreparation
+              ? (probe) => {
+                  privileged = probe
+                }
+              : undefined
+          )
+      observingRequest = false
       if (!isActive()) return
       if (this.detached) throw new Error('Squirrel handoff detached')
       if (
         !nativeRequest ||
         !validSquirrelNativeRequest(nativeRequest) ||
         !sameSquirrelBinding(nativeRequest.binding, identity.binding) ||
-        (verifySource && !captured)
+        (verifySource && !captured && !pending?.privileged)
       )
         throw new Error('Squirrel request binding unavailable')
+      if (pending?.bound && !isDeepStrictEqual(nativeRequest, pending.bound))
+        throw new SquirrelPreparationChanged(
+          'Squirrel request changed before prepared copy recheck'
+        )
       if (this.nativeFailed) throw new Error('Squirrel native readiness revoked')
       this.mutateRecord((write) => {
-        const pending = readSquirrelHandoff(this.recordPath)
-        if (
-          pending?.state !== 'requested' ||
-          pending.sourcePid !== process.pid ||
-          !sameSquirrelBinding(pending.binding, identity.binding)
-        )
+        let requested: SquirrelHandoff | null
+        try {
+          requested = readSquirrelHandoff(this.recordPath)
+        } catch (error) {
+          // Only a previously bound request may retry this read before publication.
+          throw pending?.bound ? SquirrelPreparationProbeRetry.fromObservation(error) : error
+        }
+        if (!sameRequestedHandoff(requested, identity))
           throw new Error('Squirrel handoff changed during request binding')
+        const proof = privileged ? privileged() : ordinaryPreparationProof(nativeRequest.prepared)
+        if (proof === undefined) {
+          this.pendingVerification = {
+            identity,
+            source: captured ?? pending?.source,
+            bound: nativeRequest,
+            privileged,
+          }
+          throw new SquirrelPreparationProbeRetry('Squirrel prepared copy could not be confirmed')
+        }
+        if (!proof) {
+          if (privileged)
+            throw new SquirrelPreparationChanged('Privileged prepared copy is missing or changed')
+          throw new Error('Squirrel prepared copy is missing or changed')
+        }
         const downloadedHandoff: SquirrelHandoff = {
           ...identity,
-          sourcePid: pending.sourcePid,
+          sourcePid: requested.sourcePid,
           nativeRequest,
           state: 'downloaded',
         }
         write(downloadedHandoff)
         this.downloadedHandoff = downloadedHandoff
+        this.privilegedPreparation = privileged
       })
       this.pendingVerification = undefined
       this.downloaded = true
@@ -614,8 +840,23 @@ export class SquirrelInstallation {
     } catch (error) {
       if (!isActive()) return
       if (this.detached) throw new Error('Squirrel handoff detached')
-      if (error instanceof SquirrelSourceVerificationRetry && captured && !this.nativeFailed) {
-        this.pendingVerification = { identity, request: captured }
+      if (
+        observingRequest &&
+        this.pendingVerification?.bound?.prepared?.contents &&
+        !this.nativeFailed &&
+        retryableSquirrelCopyObservation(error)
+      )
+        error = new SquirrelPreparationProbeRetry('Squirrel request could not be rechecked', {
+          cause: error,
+        })
+      if (error instanceof SquirrelPreparationProbeRetry && !this.nativeFailed) {
+        this.diagnostic('handoff-preparation-probe-retry')
+      } else if (
+        error instanceof SquirrelSourceVerificationRetry &&
+        captured &&
+        !this.nativeFailed
+      ) {
+        this.pendingVerification ??= { identity, source: captured }
         this.diagnostic('handoff-source-verification-retry')
       } else {
         this.diagnostic('handoff-binding-failed')
@@ -634,6 +875,7 @@ export class SquirrelInstallation {
     verifySource?: SquirrelSourceVerifier
   ): Promise<void> {
     this.nativeFailed = false
+    this.interactivePreparation = allowInteraction
     identity = {
       ...identity,
       binding: {
@@ -656,7 +898,7 @@ export class SquirrelInstallation {
       try {
         this.updater.setFeedURL(
           allowInteraction
-            ? { url: feed.url, headers: { [INTERACTION_HEADER]: '1' } }
+            ? { url: feed.url, headers: { [SQUIRREL_INTERACTION_HEADER]: '1' } }
             : { url: feed.url }
         )
       } finally {
@@ -697,8 +939,6 @@ export class SquirrelInstallation {
             sourcePid: process.pid,
           }
           if (typeof replacement === 'object') requested.previousFailure = replacement
-          if (Buffer.byteLength(JSON.stringify(requested)) + 1 > RECORD_MAX_BYTES)
-            throw new Error('Squirrel handoff exceeds its record limit')
           write(requested)
         })
         this.handedOff = true
@@ -807,11 +1047,16 @@ export class SquirrelInstallation {
           !sameSquirrelBinding(successor.binding, this.binding) ||
           !sameSquirrelBinding(successor.nativeRequest?.binding, this.binding) ||
           current.alternate === successor.alternate ||
-          current.candidate === successor.candidate ||
           current.binding!.requestId === successor.binding!.requestId ||
           !isDeepStrictEqual(current.nativeRequest?.target, successor.nativeRequest?.target)
         )
           throw new Error('Squirrel handoff changed before promotion')
+        const proof = this.matchesPreparedCapture(successor.nativeRequest)
+        if (proof === undefined)
+          throw new SquirrelPreparationProbeRetry('Successor preparation probe unavailable')
+        if (proof === false && this.privilegedPreparation)
+          throw new SquirrelPreparationChanged('Privileged successor preparation changed')
+        if (!proof) throw new Error('Squirrel successor preparation changed before promotion')
         guard()
         write(successor, (bytes) => {
           attempted = Buffer.from(bytes)
@@ -839,11 +1084,23 @@ export class SquirrelInstallation {
     this.mutateRecord = mutateRecord
     this.requiresPromotion = false
   }
-  quitAndInstall(): void {
+  quitAndInstall(
+    assertAuthorized: () => void,
+    selectedWriter?: (path: string) => SquirrelRecordMutation
+  ): void {
     if (!this.ready) throw new Error('Squirrel installation is not ready')
+    const grant = this.nativeGrant
+    if (!grant) throw new Error('Native Squirrel installation admission unavailable')
+    let claiming = false
+    const mutate = selectedWriter?.(this.recordPath) ?? this.mutateRecord
     try {
-      this.mutateRecord((write) => {
-        const handoff = readSquirrelHandoff(this.recordPath)
+      mutate((write) => {
+        let handoff: SquirrelHandoff | null
+        try {
+          handoff = readSquirrelHandoff(this.recordPath)
+        } catch (error) {
+          throw SquirrelPreparationProbeRetry.fromObservation(error)
+        }
         if (!handoff || handoff.state !== 'downloaded')
           throw new Error('Squirrel handoff is not downloaded')
         if (!validSquirrelBinding(handoff.binding)) throw new Error('Squirrel binding missing')
@@ -852,15 +1109,43 @@ export class SquirrelInstallation {
           !sameSquirrelBinding(handoff.nativeRequest?.binding, this.binding)
         )
           throw new Error('Squirrel request binding changed')
-        write({ ...handoff, state: 'installing', at: Date.now() })
+        grant.commit(handoff.binding, () => {
+          // Native owns the coordinated state file. Check the private copy and the
+          // grant here, after any wait for coordination, while holding both Desktop locks.
+          let proof: boolean | undefined
+          try {
+            proof = this.matchesPreparedCapture(handoff.nativeRequest)
+            if (proof) assertAuthorized()
+          } catch (error) {
+            throw SquirrelPreparationProbeRetry.fromObservation(error)
+          }
+          if (proof === undefined)
+            throw new SquirrelPreparationProbeRetry('Squirrel preparation probe unavailable')
+          if (!proof)
+            throw new SquirrelHandoffConflict('Squirrel prepared copy changed before installation')
+          claiming = true
+          write({ ...handoff, state: 'installing', at: Date.now() })
+          try {
+            assertAuthorized()
+          } catch (error) {
+            // Native has not submitted its atomic write. Restore a retryable request.
+            write(handoff)
+            claiming = false
+            throw SquirrelPreparationProbeRetry.fromObservation(error)
+          }
+        })
+        this.installRequested = true
       })
-      this.diagnostic('quit-and-install')
-      this.installRequested = true
-      this.updater.quitAndInstall()
     } catch (error) {
-      this.recordFailure()
-      throw error
+      if (!this.installRequested) {
+        if (claiming && !(error instanceof SquirrelHandoffConflict)) this.recordFailure(mutate)
+        throw error
+      }
+      this.diagnostic('handoff-lock-release-failed-after-native-grant')
     }
+    this.diagnostic('quit-and-install')
+    // Both slots have already committed their grant. Closing windows only exits.
+    grant.quit()
   }
 }
 

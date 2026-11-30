@@ -1,4 +1,4 @@
-"""Persistent slot leases and owned downloader processes."""
+"""Owned downloader processes and the standalone browser-slot allocator."""
 
 from __future__ import annotations
 
@@ -87,7 +87,7 @@ def run_lock(run_dir, *, blocking=True):
             lock_file(handle, blocking=blocking)
         except BlockingIOError as exc:
             raise PoolError(
-                "Run is executing; stop its adapter before abandoning its browser slot"
+                "Run is executing; stop its adapter before download recovery"
             ) from exc
         yield
 
@@ -159,6 +159,10 @@ def stop_process(record, timeout=5):
                 return
             time.sleep(0.1)
     raise PoolError("Registered process group did not exit; slot remains reserved")
+
+
+def worker_active(record):
+    return record_active(record) if WINDOWS else bool(group_members(record["pid"]))
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -312,33 +316,20 @@ class LeasePool:
             return [self.state(slot) for slot in range(1, CAPACITY + 1)]
 
 
-class ProcessLease:
-    def __init__(self, pool, run_dir, state, handle):
-        self.pool, self.run_dir, self.state, self.handle = pool, run_dir, state, handle
+class DownloadProcess:
+    def __init__(self, run_dir, state):
+        self.run_dir, self.state = run_dir, state
         self.children = []
 
     @property
     def endpoint(self):
         return self.state.get("endpoint")
 
-    def save(self, **changes):
-        with self.pool.locked():
-            if self.handle.closed:
-                raise PoolError("Stale browser lease; execution lock is no longer held")
-            current = self.pool.state(self.state["slot"])
-            if not current or current["lease_id"] != self.state["lease_id"]:
-                raise PoolError("Stale browser lease; refusing mutation")
-            self.state.update(changes)
-            self.pool.write_state(self.state)
-
     def worker_request(self, kind, command, cwd):
         request = {"command": command, "cwd": str(cwd) if cwd else None}
         if self.state.get("embedded_scratch"):
             request["embedded_scratch"] = self.state["embedded_scratch"]
         return request
-
-    def release_browser(self):
-        pass
 
     def worker_stdio(self, kind):
         if kind == "browser":
@@ -449,17 +440,32 @@ class ProcessLease:
         process = self.spawn("download", command, cwd)
         self.save(phase="running")
         returncode = self.wait_download(process, timeout)
-        if WINDOWS:
-            descendants = record_active(self.state["download"])
-        else:
-            descendants = bool(group_members(process.pid))
-        if descendants:
-            raise PoolError("Download descendants still exist; slot remains reserved")
+        if worker_active(self.state["download"]):
+            raise PoolError("Download descendants still exist; cleanup is required")
         self.save(download=None)
         return subprocess.CompletedProcess(command, returncode)
 
     def wait_download(self, process, timeout):
         return wait_for_exit(process, timeout=timeout)
+
+
+class ProcessLease(DownloadProcess):
+    def __init__(self, pool, run_dir, state, handle):
+        super().__init__(run_dir, state)
+        self.pool, self.handle = pool, handle
+
+    def save(self, **changes):
+        with self.pool.locked():
+            if self.handle.closed:
+                raise PoolError("Stale browser lease; execution lock is no longer held")
+            current = self.pool.state(self.state["slot"])
+            if not current or current["lease_id"] != self.state["lease_id"]:
+                raise PoolError("Stale browser lease; refusing mutation")
+            self.state.update(changes)
+            self.pool.write_state(self.state)
+
+    def release_browser(self):
+        pass
 
     def pause(self):
         if self.state.get("download"):

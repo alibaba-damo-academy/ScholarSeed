@@ -343,7 +343,7 @@ def settle_recovery(run_dir, path, manifest, result):
     manifest["warnings"].remove(RELEASE_PENDING)
     manifest["completion_notice"] = {
         "type": "paid_download_finished",
-        "message": "Browser pool cleanup completed; no browser action is needed.",
+        "message": "Download browser cleanup completed; no browser action is needed.",
         "browser_pool_released": True,
         "safe_to_close_cdp_browser": False,
     }

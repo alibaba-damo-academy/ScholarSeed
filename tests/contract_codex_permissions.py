@@ -19,6 +19,7 @@ from scholarseed_codex.permission import (
     DANGER_FULL_ACCESS_SANDBOX,
     LOCAL_PERMISSION_PROFILE,
     STRICT_CONFIG_OPTION,
+    codex_permission_policy,
     local_socket_permissions,
     thread_permission_config,
 )
@@ -40,6 +41,30 @@ def platform(name: str):
 
 
 class DenyReadProjection(unittest.TestCase):
+    def test_offline_mxc_keeps_file_denials_and_disables_command_network(self) -> None:
+        with platform("win32"):
+            profile, config = thread_permission_config(
+                WORKSPACE_WRITE,
+                (),
+                network_access=True,
+                network_domains=("example.com",),
+                deny_read_roots=(self.managed,),
+                offline_mxc=True,
+            )
+        self.assertIs(config["features.network_proxy.enabled"], False)
+        self.assertEqual(config[f"permissions.{profile}"]["network"], {"enabled": False})
+        self.assertEqual(
+            config[f"permissions.{profile}"]["filesystem"], {str(self.managed): "deny"}
+        )
+
+    def test_offline_mxc_does_not_allow_commands_to_escalate(self) -> None:
+        policy = codex_permission_policy(RuntimePermissionMode.ASK, offline_mxc=True)
+        self.assertEqual(policy.sandbox, WORKSPACE_WRITE)
+        self.assertEqual(policy.approval_policy, "never")
+        self.assertIsNone(policy.approval_reviewer)
+        with self.assertRaises(ValueError):
+            codex_permission_policy(RuntimePermissionMode.BYPASS, offline_mxc=True)
+
     def test_paired_scope_is_never_dropped_on_other_platforms(self) -> None:
         scope = self.managed / "own"
         for name in PLATFORMS:
