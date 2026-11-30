@@ -2824,6 +2824,34 @@ test('provider retries are not presented as agent connection recovery', async ()
     formatRuntimeStatus(status.text, locale.getFixedT(null, 'conversation')),
     /连接中断/
   )
+  let state = { ...thread(), ...update }
+  for (const attempt of [1, 5]) {
+    state = {
+      ...state,
+      ...reportRuntimeIncident(
+        state,
+        { ...providerRetry, attempt, max_attempts: 5 },
+        'turn-provider'
+      ),
+    }
+    const statuses = state.conversation.filter((item) => item.kind === 'status')
+    assert.equal(statuses.length, 1)
+    const progress = statuses[0]
+    assert.ok(progress?.kind === 'status' && typeof progress.text !== 'string')
+    assert.equal(
+      formatRuntimeStatus(progress.text, locale.getFixedT(null, 'conversation')),
+      `正在重新连接 ${attempt}/5`
+    )
+    assert.equal(
+      formatRuntimeStatus(progress.text, locale.getFixedT('en', 'conversation')),
+      `Reconnecting ${attempt}/5`
+    )
+  }
+  const waiting = reportRuntimeIncident(state, providerRetry, 'turn-provider')
+  assert.equal(waiting.conversation?.length, 1)
+  const waitingStatus = waiting.conversation?.[0]
+  assert.ok(waitingStatus?.kind === 'status')
+  assert.deepEqual(waitingStatus.text, status.text)
   const recovered = {
     ...providerRetry,
     state: 'recovered' as const,
@@ -2831,7 +2859,7 @@ test('provider retries are not presented as agent connection recovery', async ()
     retryability: 'terminal' as const,
     safe_error: 'codex_provider_recovered',
   }
-  const active = { ...thread(), ...update, running: true, status: 'running' as const }
+  const active = { ...state, ...waiting, running: true, status: 'running' as const }
   const recovery = applyRuntimeIncident({ threads: { [active.id]: active } }, active.id, {
     data: recovered,
     turn_id: 'turn-provider',
