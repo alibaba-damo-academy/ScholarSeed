@@ -16,7 +16,12 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from starlette.status import HTTP_400_BAD_REQUEST, HTTP_403_FORBIDDEN, HTTP_408_REQUEST_TIMEOUT
 
-from service.chat.api.bridge import bridge_caller, session_bridge_admission
+from service.chat.api.bridge import (
+    bridge_caller,
+    callback_headers,
+    invalid_bridge_request,
+    session_bridge_admission,
+)
 from service.chat.persistence.catalog import (
     BrowserActionCapacityError,
     BrowserActionStatus,
@@ -212,10 +217,8 @@ def register_browser_routes(
             payload = request_entry.request_type.model_validate(json.loads(raw)).model_dump(
                 exclude_none=True
             )
-        except (ValueError, ValidationError):
-            return JSONResponse(
-                {"ok": False, "error": "bridge_invalid_parameters"}, HTTP_400_BAD_REQUEST
-            )
+        except (ValueError, ValidationError) as error:
+            return invalid_bridge_request(request, error)
         raw.clear()
         if not current():
             return JSONResponse({"ok": False, "error": "bridge_access_denied"}, HTTP_403_FORBIDDEN)
@@ -238,8 +241,8 @@ def register_browser_routes(
             and not durable_action
         ):
             return JSONResponse({"ok": False, "error": BROWSER_ACTION_UNAVAILABLE})
-        request_id = request.headers.get(BRIDGE_CALLBACK_REQUEST_HEADER, "")
-        callback_turn_id = request.headers.get(BRIDGE_CALLBACK_TURN_HEADER, "")
+        request_id = callback_headers(request).get(BRIDGE_CALLBACK_REQUEST_HEADER, "")
+        callback_turn_id = callback_headers(request).get(BRIDGE_CALLBACK_TURN_HEADER, "")
         if (
             not request_id
             or len(request_id) > BRIDGE_CALLBACK_REQUEST_CHARS

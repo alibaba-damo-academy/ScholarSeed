@@ -10,9 +10,11 @@ export const SKILL_REF_KIND = 'skill'
 export function ComposerSkillRefs({
   refs,
   onRemove,
+  variant = 'text',
 }: {
   refs: ComposerReference[]
   onRemove?: (index: number) => void
+  variant?: 'default' | 'text'
 }): React.JSX.Element | null {
   const { t } = useTranslation('components')
   const skillRefs = refs
@@ -25,11 +27,12 @@ export function ComposerSkillRefs({
       {skillRefs.map(({ ref, index }) => (
         <div key={ref.type + ref.id} className="box-border flex max-w-full shrink-0 items-center">
           <ReferenceAttachment
-            variant="text"
+            variant={variant}
             title={ref.title}
             icon={<Hammer size={12} strokeWidth={1.5} />}
             label={ref.title}
             closeLabel={t('skills.removeNamed', { title: ref.title })}
+            allowTextRemoval
             onClose={onRemove ? () => onRemove(index) : undefined}
           />
         </div>

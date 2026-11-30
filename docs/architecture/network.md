@@ -1,9 +1,7 @@
-<a id="出网与凭据接收方边界"></a>
 # Network Egress and Credential Recipient Boundaries
 
 Read this page when changing connection addresses, retrieval transport, supply-chain sources, or egress configuration. It identifies Owners and security verification requirements; it is not a repository-wide endpoint inventory and does not prove zero runtime egress. Actual defaults, override precedence, and enablement conditions are defined by the relevant configuration and consumers. Do not copy historical hosts, fixed dependency counts, or obsolete paths.
 
-<a id="两个独立问题"></a>
 ## Two Separate Questions
 
 The fact that a connection target is configurable does not mean it is allowed to receive account tokens, model keys, cookies, or other credentials.
@@ -11,7 +9,6 @@ When evaluating a change, separately identify: request purpose and trigger condi
 
 **Requirements to preserve**: send credentials only to explicitly authorized recipients; changing a default URL must not automatically expand trust. Determine behavior from protocols and capabilities, not hostname substrings used to infer keys or features. Address-shape validation, HTTPS, access authorization, and recipient trust are separate checks; passing one does not substitute for the others.
 
-<a id="当前-owner-与核验起点"></a>
 ## Current Owners and Verification Entry Points
 
 | Egress surface | Current entry points | Conclusions that must not be inferred |
@@ -23,7 +20,6 @@ When evaluating a change, separately identify: request purpose and trigger condi
 | Account signature verification, revocation, and feedback submission | [AccountTrust](../../apps/serve/service/identity/service/account.py), [feedback service](../../apps/serve/service/chat/service/feedback.py) | An HTTP local-auth mode does not mean an account token is valid; feedback log bundles are deliberate egress data and still require review when submitted anonymously |
 | Runtime, Trace, and product Skill distribution | [separate ownership](ownership.md), [Skill source of truth](skills.md), and the relevant package guides | Static product review does not prove that upstream binaries have zero telemetry; local services and bundled assets do not mean all their consumers have zero egress |
 
-<a id="文献全文下载预算"></a>
 ### Literature Full-Text Download Budget
 
 The literature domain's [transport](../../apps/serve/service/literature/service/transport.py)
@@ -35,7 +31,6 @@ Each request phase is capped by the remaining budget. Fallback does not reset th
 Connection/read/total-budget timeouts and upstream 408/504 use `FULLTEXT_TIMEOUT` with API status 504; Desktop displays the timeout message in Chinese and English. A 404, missing primary PDF address, and similar cases retain their existing classifications.
 The budget constrains network operations; it does not guarantee hard termination of operating-system DNS threads or every process-cleanup call. Passing deterministic contracts does not prove actual download results under the original Windows network conditions.
 
-<a id="desktop-本地与发行凭据配置"></a>
 ## Desktop Local and Distribution Credential Configuration
 
 [Product resources](../../apps/desktop/resources/product.json) declare credential_profiles separately for
@@ -46,7 +41,6 @@ the [refresh-credential Owner](../../apps/desktop/src/main/auth-refresh.ts) does
 not persist a nonempty token when safeStorage encryption is unavailable. A development key is not equivalent to system key protection. Do not change distribution configuration to mock to avoid prompts, and do not infer from optional accounts or local HTTP auth-off that refresh credentials or model authentication are unnecessary.
 A source-code branch is not acceptance evidence for a signed distribution or real sign-in/refresh. Namespace isolation does not authorize migration or deletion of old user assets.
 
-<a id="社区认证入口与历史身份保留"></a>
 ## Community Authentication Entry Points and Historical Identity Retention
 
 [The identity-provider catalog](../../apps/serve/service/identity/catalog.py) currently assembles only local authentication;
@@ -61,7 +55,6 @@ projects and sessions across signed-in accounts. It does not prove account-token
 Changes to these integration points must check retention of historical assets, rejection of old entry points, existing local/account handoff, and a real product turn. Fixtures in the
 [community authentication contract](../../apps/serve/tests/contract_community_auth.py) do not substitute for real-device acceptance.
 
-<a id="模型表单预置的接收方登记"></a>
 ## Recipient Registry for Model-Form Presets
 
 [The Serve model-form preset recipient registry](../../apps/serve/docs/network.md) is the sole registry;
@@ -71,7 +64,6 @@ The credential hint in local presets is not a business rule that "loopback addre
 credential or protocol checks for candidate connections based on address shape. The model catalog is fetched from `/models` by the candidate connection's
 [probe Owner](../../apps/serve/service/chat/service/probe.py); it is not a static list of model names here. Catalog lookup does not persist data, change the current selection, or prove that a session is usable.
 
-<a id="codex-模型传输不能一概视为本机桥"></a>
 ## Codex Model Transport Must Not Be Treated Uniformly as a Local Bridge
 
 [Model assembly](../../apps/serve/service/chat/service/models.py) registers some connections with Serve's
@@ -79,7 +71,6 @@ completion bridge, then passes a loopback address to Codex. Current trigger cond
 
 The direct branch still declares the Responses protocol and, when an API key is present, passes it to the executor through a named environment variable; custom headers also have a separate environment projection. Therefore, the old generalization that "all real addresses and credentials never leave the Serve process" is not a security guarantee. When changing transport, verify the selected branch, secret projection, and recipient; do not extend bridged-path constraints to direct paths. An Adapter must not infer product gateway identity on its own. The relevant Owner must still perform real network and child-process verification; a static assembly branch does not prove the executor's actual requests or upstream safety.
 
-<a id="用量与积分的消费边界"></a>
 ## Usage and Credit Consumption Boundaries
 
 The enterprise gateway owns billing, quotas, and credit redemption. This repository's model calls, correlation identifiers, and error projections are not a second balance ledger. Historical daily quotas, signup credits, expiration periods, and deployment policies are not current defaults; they do not authorize implementing external issuance/settlement here or overriding server-side balances with local token estimates.
@@ -90,7 +81,6 @@ the session identifier; a turn identifier is obtained per call, and the two must
 and an empty cost; this is not evidence of zero actual spend, a credit balance, or a pricing basis.
 When changing these consumers, verify the actual recipient, identity/session/turn correlation, and error redaction. Do not apply historical fail-open metering proposals to authentication, and do not treat a public-origin change as authorization to forward cookies/tokens to model vendors.
 
-<a id="托管-mcp-与内置浏览器是独立边界"></a>
 ## Managed MCP and the Built-In Browser Have Separate Boundaries
 
 The [Codex Adapter guide](../../packages/adapters/codex/README.md) and
@@ -105,7 +95,6 @@ The built-in browser is not the unimplemented `capabilities.browser` configurati
 credential sessions, and native overlays each have separate constraints; see the
 [Desktop browser documentation](../../apps/desktop/docs/browser.md). The existence of source and documentation does not mean acceptance is complete on all platforms or in the real product, nor does it authorize changing the switch or a user's running instance as part of knowledge maintenance.
 
-<a id="必须保留的当前缺口"></a>
 ## Current Gaps That Must Remain Explicit
 
 The current PaperHub tool reads `SCHOLARSEED_API_KEY` from the environment and attaches a Bearer header. The target comes from
@@ -113,7 +102,6 @@ The current PaperHub tool reads `SCHOLARSEED_API_KEY` from the environment and a
 while preserving custom/tunnel addresses. The verified request branches use urllib's default opener or an opener that only replaces ProxyHandler; this does not prove a fixed credential-origin allowlist or disabled authenticated redirects.
 The two guarantees stated on the old network page must not continue to be treated as current security facts. This section records the gap between implementation and requirements; it does not authorize expanding credential recipients or changing product Skills or transport policy as part of knowledge maintenance.
 
-<a id="权限意图与审批身份"></a>
 ## Permission Intent and Approval Identity
 
 Permission intent is a Runtime-neutral contract; vendor policy mapping belongs to
@@ -123,32 +111,24 @@ is the approver. Do not compare only sandbox settings or interpret "approve for 
 Full access is a separate danger-full-access/never policy, not an alias for automatic approval.
 Approval-field propagation, UI mode, and actual tool authorization are different kinds of evidence. Changes to the mapping require verification of real boundary-crossing operations, handoff to a human, rejection, and recovery; three-tier labels or contract fixtures do not establish complete permission acceptance.
 
-<a id="全文门禁与沙箱是不同边界"></a>
 ## Full-Text Gates and Sandbox Are Separate Boundaries
 
-<a id="固定域名放行与命令升级不互相替代"></a>
-### Fixed-Domain Allowlisting and Command Escalation Do Not Substitute for Each Other
+### Agent Shell Network Access
 
-[Product default-authorization resolution](../../apps/serve/service/chat/active.py) reads
-`default_permission.allowed_network_domains` from the manifest and accepts only exact lowercase hostnames. The current root and
-Desktop resource manifests declare the same fixed host; new authorization is not derived from an overridable service URL.
-[Session composition](../../apps/serve/service/chat/runtime/composition.py) passes the domains to the neutral
-PermissionIntent; internal read_only does not project this set. Product origins belong to the product Owner. The Adapter
-only maps to the host and must not hard-code business origins or silently ignore restrictions in vendor implementations.
+[Serve session policy](../../apps/serve/service/chat/runtime/permission.py) enables outbound network
+access for interactive Agent modes without a product hostname allowlist. Internal read-only sessions
+keep external network access disabled.
 
-[The native Codex profile](../../packages/adapters/codex/scholarseed_codex/permission.py)
-combines exact hostnames with named local-socket authorization. The `full` field in network mode does not mean the domain table is `*`;
-the latter is generated only by explicit network_access. A generated profile does not prove acceptance of real proxy behavior, subagent inheritance,
-rebinding, or Windows egress. Allowlisting a fixed host also does not grant separate egress permission to redirect hosts, browsers, MCP, or
-managed search. Credential recipients and data transfers still require their own checks.
+The [Codex Adapter](../../packages/adapters/codex/scholarseed_codex/permission.py) maps explicit
+network access to the native proxy profile. The network grant applies even when the caller has no Unix
+socket, as on Windows. Local socket grants, filesystem rights and command approvals remain separate
+from network access. Callers that supply an explicit set of hostnames still get that scoped grant.
 
-Native approval for ask/safe_auto covers the entire escalated command, not only that domain or network request. Escalation may cross
-file and network execution boundaries; it does not change the session to full access or permanently register an approved host. Preserve default command
-network restrictions and approval-failure semantics. The historical investigation into deny-read preventing escalation from taking effect explains the tradeoff in removing hard read restrictions; it does not authorize restoring the withdrawn PaperHub Bridge migration or opening all network access.
-For changes, verify separately that allowlisted requests work by default, non-allowlisted requests are denied by default, the actual target responds after approval, and later default
-requests remain restricted. A successful proxy CONNECT, generated configuration, or historical screenshot is not acceptance of the current version.
+Use the real Agent shell to verify a previously blocked public hostname and a download that redirects
+to another host. Check the sandbox mode and tool result on each platform. Browser navigation, MCP,
+credential handling and full-text retrieval use their own authorization boundaries.
 
-See the [Download Owner](../features/downloads.md#全文同意与有效授权范围) for full-text authorization and retrieval/read entry points;
+See the [Download Owner](../features/downloads.md#full-text-consent-and-effective-authorization-scope) for full-text authorization and retrieval/read entry points;
 do not maintain a second authorization flow on the network page.
 The [Serve session policy](../../apps/serve/service/chat/runtime/permission.py) currently provides `deny_read_roots` only in the internal
 `read_only` mode; `ask` and `safe_auto` do not provide these hard read restrictions.
@@ -163,7 +143,6 @@ Historical built-in profiles, custom profiles, different versions, and non-inter
 Do not generalize a timeout or a failure on one OS version into a claim that all Windows versions are unsupported; nor does a configuration field prove that real tools cannot bypass it. For verification, pin the actual version, mode, input channel, target path, tool executor,
 and platform, and retain runtime startup and recovery results. Knowledge maintenance must not change sandbox policy or user configuration.
 
-<a id="文献取回的决策与验证"></a>
 ## Literature Retrieval Decisions and Verification
 
 Current DOI full-text lookup uses only OpenAlex `primary_location.pdf_url` and does not silently select another candidate. Lookup and retrieval are not retried, preserving the source consistency and rate-limit semantics of the interactive button. The request client does not explicitly set account-authentication headers; downloads may include a source Referer. Do not describe anonymous requests as having no headers or user information at all.
@@ -178,7 +157,6 @@ and the sync streaming path checks the monotonic deadline between chunks and sto
 interrupted). Timeouts are treated like "no response" and folded into existing outcome classifications; no new user-visible failure code is added. If retries are added later,
 their budget must fit within total and must not increase actual elapsed time.
 
-<a id="单条题录查询与覆盖通道"></a>
 ## Single-Record Lookup and Supplementary Channel
 
 [The papermeta API](../../apps/serve/service/literature/api/papermeta.py) selects exactly one nonempty **bibliographic-record** lookup dimension in this order: DOI, arXiv,
@@ -211,10 +189,8 @@ separate responsibilities. Preserve the actionable 429 failure semantics for ups
 See the [papermeta contract](../../apps/serve/tests/contract_literature_papermeta.py) for deterministic evidence;
 fixtures do not prove real-network behavior, credential safety, or product acceptance.
 
-<a id="身份缓存与反馈失败边界"></a>
 ## Identity Caching and Feedback Failure Boundaries
 
-<a id="桌面登录交接与本机协调"></a>
 ### Desktop Sign-In Handoff and Local Coordination
 
 When the new Desktop initiates sign-in, it listens only on `127.0.0.1` at a system-assigned ephemeral port.
@@ -279,7 +255,6 @@ it is not a complete Trace, and HTTP 429 cannot reveal quota or the vendor's act
 access permissions; the bundler's session_id argument and checkbox record do not independently prove authorization. Diagnostic fields do not change
 retry policy, terminal state, or frontend error cards. Do not recollect vendor raw text, URLs, or user input to fill evidence gaps.
 
-<a id="本地资产与安装期网络不能混算"></a>
 ## Local Assets and Installation-Time Network Must Be Counted Separately
 
 Office previews use local format readers, fonts are imported through npm CSS, and citation styles reference vendored files through
@@ -302,7 +277,6 @@ guarantee. Follow the independent package Owner for paths, storage, and evidence
 paths. Builds/installations may also access locked dependencies and artifact sources; verify those separately from runtime downloads.
 Follow the build guide and lockfile. Do not copy an old fixed registry count, switch sources, regenerate the lockfile, or install tools without authorization.
 
-<a id="更新与停止条件"></a>
 ## Update and Stop Conditions
 
 When adding egress or changing a source, document its purpose, configuration, data/credentials, failure behavior, security, and

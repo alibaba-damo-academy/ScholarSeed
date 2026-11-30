@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
   LibraryAction,
+  LibraryGridRow,
+  LibraryGridHeader,
   LIBRARY_HEADER_ACTION_CLASS,
   LibraryLoading,
   LibrarySelectionChange,
@@ -11,6 +13,7 @@ import {
   LibraryToolbarTarget,
 } from '../../components/business/Library'
 import { Groups } from './Groups'
+import { hasNewLiteratureVersion } from './Versions'
 import { RowTags, TagFilter } from './Tags'
 import { listLiteratureCollections, type LibraryCollection } from './api'
 
@@ -144,23 +147,21 @@ const SORT_STORAGE_KEY = 'scholarseed.literature.sort.v1'
 // 既是附件有无的标识，也是展开附件行的唯一入口，不能被隐藏或拖走。
 const ATTACHMENT_SORT: NonNullable<LiteratureQuery['sort']> = 'attachment'
 const EMPTY_CELL = '—'
-const CHIP_CELL_CLASS = 'flex items-center gap-[var(--vds-space-1)]'
+const CHIP_CELL_CLASS = 'flex items-center gap-[var(--space-1)]'
 // 芯片不参与压缩: 否则它们会先自己缩小并内部省略, 单元格就不再溢出, tooltip 也无法判定展示不全。
 const CHIP_CLASS = 'shrink-0 max-w-none'
 // 折叠计数芯片: 同样不参与压缩, 数字宽度稳定避免列表滚动时跳动。
 const MORE_CHIP_CLASS = 'shrink-0 max-w-none tabular-nums'
 // 行元素类名: 既是样式钩子, 也是「这次按下是否落在行上」的判定依据, 只此一处定义。
 const ROW_SELECTOR_CLASS = 'lit-row'
-const ROW_CLASS =
-  'lit-row relative grid min-w-[var(--literature-grid-width)] library-narrow:min-w-[max(var(--vds-library-table-narrow-min-width),var(--literature-grid-width))] items-center min-h-[var(--vds-library-row-height)] text-[length:var(--vds-font-body-lv2)] border-b border-[var(--vds-border-default)] cursor-default bg-[var(--vds-bg-gray-default)] hover:bg-[var(--vds-bg-gray-hover)] [&.is-focused]:bg-[var(--vds-bg-gray-hover)] [&.is-selected]:bg-[var(--vds-brand-light-bg-default)] [&>span]:px-[var(--vds-library-table-cell-padding-inline)] [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap'
 const ATTACHMENT_ROW_CLASS =
-  'lit-attachment-row flex min-w-[var(--literature-grid-width)] library-narrow:min-w-[max(var(--vds-library-table-narrow-min-width),var(--literature-grid-width))] min-h-[var(--vds-library-attachment-row-min-height)] cursor-pointer items-center gap-[var(--vds-space-2)] bg-[var(--vds-bg-gray-default)] py-0 pr-[var(--vds-library-attachment-row-padding-inline-end)] pl-[var(--vds-library-attachment-row-padding-inline-start)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-primary)] font-[var(--vds-fw-regular)] [&+.lit-row]:border-t [&+.lit-row]:border-[var(--vds-border-default)] [&_span]:overflow-hidden [&_span]:text-ellipsis [&_span]:whitespace-nowrap'
-const STICKY_CELLS_CLASS = String.raw`lit-sticky-cells sticky left-0 z-[var(--vds-z-local-decoration)] grid h-full grid-cols-[var(--vds-library-sticky-cells-columns)] items-center gap-[var(--vds-library-sticky-cells-gap)] bg-inherit px-[var(--vds-library-sticky-cells-padding-inline)] [&_.vds-checkbox\_\_label]:hidden [&_.vds-checkbox]:min-h-[var(--vds-control-height-xs)]`
-const STICKY_HEADER_CELLS_CLASS = `${STICKY_CELLS_CLASS} z-[var(--vds-z-local-top)]`
+  'lit-attachment-row flex min-w-[var(--literature-grid-width)] library-narrow:min-w-[max(var(--library-table-narrow-min-width),var(--literature-grid-width))] min-h-[var(--library-attachment-row-min-height)] cursor-pointer items-center gap-[var(--space-2)] bg-[var(--bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--bg-page)] py-0 pr-[var(--library-attachment-row-padding-inline-end)] pl-[var(--library-attachment-row-padding-inline-start)] text-[length:var(--font-body-lv1)] text-[var(--text-primary)] font-[var(--fw-regular)] [&+.lit-row]:border-t [&+.lit-row]:border-[var(--divider-default)] [&_span]:overflow-hidden [&_span]:text-ellipsis [&_span]:whitespace-nowrap'
+const STICKY_CELLS_CLASS = String.raw`lit-sticky-cells sticky left-0 z-[var(--z-local-decoration)] grid h-full grid-cols-[var(--library-sticky-cells-columns)] items-center gap-[var(--library-sticky-cells-gap)] bg-inherit px-[var(--library-sticky-cells-padding-inline)] [&_.vds-checkbox\_\_label]:hidden [&_.vds-checkbox]:min-h-[var(--control-height-xs)]`
+const STICKY_HEADER_CELLS_CLASS = `${STICKY_CELLS_CLASS} z-[var(--z-local-top)]`
 const TABLE_EMPTY_STATE_CLASS =
-  '[&>.vds-empty-state]:[--vds-empty-state-gap:var(--vds-space-1)] [&>.vds-empty-state]:flex [&>.vds-empty-state]:flex-col [&>.vds-empty-state]:items-center [&>.vds-empty-state]:justify-center [&>.vds-empty-state]:min-h-[var(--vds-library-list-empty-min-height)] [&>.vds-empty-state]:text-[var(--vds-text-primary)]'
+  '[&>.vds-empty-state]:[--empty-state-gap:var(--space-1)] [&>.vds-empty-state]:flex [&>.vds-empty-state]:flex-col [&>.vds-empty-state]:items-center [&>.vds-empty-state]:justify-center [&>.vds-empty-state]:min-h-[var(--library-list-empty-min-height)] [&>.vds-empty-state]:text-[var(--text-primary)]'
 const COLUMN_RESIZER_CLASS =
-  'absolute right-[var(--vds-library-column-resizer-right)] top-[var(--vds-library-column-resizer-top)] z-[var(--vds-z-local-control)] h-[var(--vds-library-column-resizer-height)] w-[var(--vds-library-column-resizer-width)] cursor-col-resize hover:border-r-[var(--vds-border-width-2)] hover:border-r-[var(--vds-brand-bg-default)]'
+  'absolute right-[var(--library-column-resizer-right)] top-[var(--library-column-resizer-top)] z-[var(--z-local-control)] h-[var(--library-column-resizer-height)] w-[var(--library-column-resizer-width)] cursor-col-resize hover:border-r-[var(--border-width-2)] hover:border-r-[var(--brand-bg-default)]'
 // 虚拟化只渲染视口内的条目, 行高是首屏估算值: 真实高度由 measureElement 逐条回填,
 // 估算值与 literature.css 的 .lit-row / .lit-attachment-row min-height 同源, 改样式时同步。
 const LIST_ROW_HEIGHT = 45
@@ -391,18 +392,23 @@ function Row({
         key={key}
         tooltip={item.title}
         tooltipPortalled
-        wrapperClassName="lit-title-cell text-[var(--vds-text-primary)]"
+        wrapperClassName="lit-title-cell text-[var(--text-primary)]"
       >
-        <span className="inline-flex max-w-full items-center gap-[var(--vds-space-2)] align-middle">
+        <span className="inline-flex max-w-full items-center gap-[var(--space-2)] align-middle">
           {primaryAttachment ? <FileFormatIcon name={primaryAttachment.name} /> : null}
-          <span className="truncate font-[var(--vds-fw-regular)]">{item.title}</span>
+          <span className="truncate font-[var(--fw-regular)]">{item.title}</span>
+          {hasNewLiteratureVersion(item) ? (
+            <Badge tone="brand" className="shrink-0">
+              {literature('versions.newVersion')}
+            </Badge>
+          ) : null}
         </span>
       </EllipsisText>
     ) : key === 'creator' ? (
       <EllipsisText
         key={key}
         tooltipPortalled
-        tooltipContentClassName="[--vds-tooltip-max-height:var(--vds-literature-author-tooltip-max-height)]"
+        tooltipContentClassName="[--tooltip-max-height:var(--literature-author-tooltip-max-height)]"
       >
         {item.creators_display || EMPTY_CELL}
       </EllipsisText>
@@ -436,7 +442,7 @@ function Row({
                   })}
                   className={MORE_CHIP_CLASS}
                   size="sm"
-                  tone="neutral"
+                  tone="brand"
                 >
                   +{item.projects.length - 1}
                 </Badge>
@@ -481,8 +487,8 @@ function Row({
     )
   return (
     <LiteratureRowMenu actions={menu} item={item} projectId={projectId}>
-      <div
-        className={`${ROW_CLASS} group/literature font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)] [&_.vds-badge]:!text-[var(--vds-text-tertiary)] [&_.vds-badge]:!font-[var(--vds-fw-regular)] [&_.vds-tag]:!font-[var(--vds-fw-regular)] [&_.vds-tag>span]:!text-[var(--vds-text-tertiary)]${checked ? ' is-selected' : ''}${focused ? ' is-focused' : ''}`}
+      <LibraryGridRow
+        className={`group/literature font-[var(--fw-regular)] text-[var(--text-tertiary)] [&_.vds-tag]:!font-[var(--fw-regular)] [&_.vds-tag>span]:!text-[var(--text-tertiary)]${checked ? ' is-selected' : ''}${focused ? ' is-focused' : ''}`}
         style={{ gridTemplateColumns: grid }}
         data-index={entryIndex}
         ref={rowRef}
@@ -496,8 +502,7 @@ function Row({
       >
         <div className={STICKY_CELLS_CLASS}>
           <span
-            className={`size-[var(--vds-library-unread-indicator-size)] rounded-full${isNew ? ' is-on bg-[var(--vds-brand-bg-default)]' : ''}`}
-            title={isNew ? literature('list.newImport') : undefined}
+            className={`size-[var(--library-unread-indicator-size)] rounded-full${isNew ? ' is-on bg-[var(--brand-bg-default)]' : ''}`}
           />
           <span
             onClick={(event) => event.stopPropagation()}
@@ -510,7 +515,7 @@ function Row({
             />
           </span>
           <span
-            className="lit-pdf-cell grid place-items-center text-[var(--vds-text-tertiary)]"
+            className="lit-pdf-cell grid place-items-center text-[var(--text-tertiary)]"
             onClick={(event) => event.stopPropagation()}
             onDoubleClick={(event) => event.stopPropagation()}
           >
@@ -530,7 +535,7 @@ function Row({
           </span>
         </div>
         {columns.filter((column) => column.visible).map((column) => cell(column.key))}
-      </div>
+      </LibraryGridRow>
     </LiteratureRowMenu>
   )
 }
@@ -564,7 +569,7 @@ function ZoteroTreeNode({
   return (
     <div role="treeitem" aria-expanded={hasChildren ? open : undefined} aria-level={depth + 1}>
       <div
-        className="flex min-h-8 items-center gap-[var(--vds-space-1)] rounded-[var(--vds-radius-sm)] pl-[calc(var(--zotero-depth)*var(--vds-space-4))] pr-[var(--vds-space-2)] hover:bg-[var(--vds-surface-hover)]"
+        className="flex min-h-8 items-center gap-[var(--space-1)] rounded-[var(--radius-1)] pl-[calc(var(--zotero-depth)*var(--space-4))] pr-[var(--space-2)] hover:bg-[var(--surface-hover)]"
         style={{ '--zotero-depth': depth } as React.CSSProperties}
       >
         {hasChildren ? (
@@ -590,13 +595,10 @@ function ZoteroTreeNode({
             if (node.key === ZOTERO_LIBRARY_ROOT_KEY) onToggleUnfiled(checked)
           }}
         />
-        <span
-          className="min-w-0 flex-1 truncate text-xs text-[var(--vds-text-primary)]"
-          title={node.name}
-        >
+        <span className="min-w-0 flex-1 truncate text-xs text-[var(--text-primary)]">
           {node.name}
         </span>
-        <span className="flex-none text-[11px] text-[var(--vds-text-secondary)]">
+        <span className="flex-none text-[11px] text-[var(--text-secondary)]">
           {literature('zotero.items', { count: node.subtree_item_count })}
         </span>
       </div>
@@ -616,7 +618,7 @@ function ZoteroTreeNode({
           ))}
           {node.key === ZOTERO_LIBRARY_ROOT_KEY ? (
             <div
-              className="flex min-h-8 items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-sm)] pl-[calc((var(--zotero-depth)+1)*var(--vds-space-4)+var(--vds-space-8))] pr-[var(--vds-space-2)] hover:bg-[var(--vds-surface-hover)]"
+              className="flex min-h-8 items-center gap-[var(--space-2)] rounded-[var(--radius-1)] pl-[calc((var(--zotero-depth)+1)*var(--space-4)+var(--space-8))] pr-[var(--space-2)] hover:bg-[var(--surface-hover)]"
               style={{ '--zotero-depth': depth } as React.CSSProperties}
               role="treeitem"
               aria-level={depth + 2}
@@ -628,10 +630,10 @@ function ZoteroTreeNode({
                 )}
                 onCheckedChange={onToggleUnfiled}
               />
-              <span className="min-w-0 flex-1 text-xs text-[var(--vds-text-primary)]">
+              <span className="min-w-0 flex-1 text-xs text-[var(--text-primary)]">
                 {literature('zotero.unfiled')}
               </span>
-              <span className="text-[11px] text-[var(--vds-text-secondary)]">
+              <span className="text-[11px] text-[var(--text-secondary)]">
                 {literature('zotero.items', { count: node.direct_item_count })}
               </span>
             </div>
@@ -684,6 +686,7 @@ export function LiteratureList({
     selected,
     focusedId,
     focusedAttachmentId,
+    detailRequest,
     itemsReady,
     reload,
     importRequest,
@@ -717,7 +720,13 @@ export function LiteratureList({
   /** 列表取数只认查询内容: 见 literatureQueryKey 的说明。 */
   const queryKey = useMemo(() => literatureQueryKey(query), [query])
   const [items, setItems] = useState<LiteratureSummary[]>(() => catalogue.getSnapshot().items)
-  const [search, setSearch] = useState(query.q ?? '')
+  const appliedSearch = query.q ?? ''
+  const [previousAppliedSearch, setPreviousAppliedSearch] = useState(appliedSearch)
+  const [search, setSearch] = useState(appliedSearch)
+  if (previousAppliedSearch !== appliedSearch) {
+    setPreviousAppliedSearch(appliedSearch)
+    setSearch(appliedSearch)
+  }
   // 导入落点 = 左侧当前选择; PDF / Bib-RIS / Zotero 三条渠道共用这一份推导。
   const destination = importDestination(query)
   const importDestinationOverride = useRef<typeof destination | null>(null)
@@ -809,7 +818,7 @@ export function LiteratureList({
   const columnWidths = visibleColumns.map((column) =>
     column.key === 'tags' ? Math.max(column.width, tagMinimum) : column.width
   )
-  const grid = `var(--vds-library-sticky-cells-width) ${columnWidths.map((width) => `${width}px`).join(' ')}`
+  const grid = `var(--library-sticky-cells-width) ${columnWidths.map((width) => `${width}px`).join(' ')}`
   const gridWidth = columnWidths.reduce((total, width) => total + width, LEADING_COLUMN_WIDTH)
   const saveColumns = (next: ColumnSetting[]): void => {
     setColumns(next)
@@ -1308,7 +1317,7 @@ export function LiteratureList({
         return [
           <div
             key={value.id}
-            className="flex items-center gap-[var(--vds-space-1)] pl-[calc(var(--tree-depth)*var(--vds-space-4))]"
+            className="flex items-center gap-[var(--space-1)] pl-[calc(var(--tree-depth)*var(--space-4))]"
             style={{ '--tree-depth': depth } as React.CSSProperties}
           >
             {children.length > 0 ? (
@@ -1624,7 +1633,7 @@ export function LiteratureList({
             icon={
               <IconFont
                 type="icon-line-operation-add"
-                className="inline-flex shrink-0 items-center justify-center size-[var(--vds-icon-7)] !text-[length:var(--vds-icon-7)] !leading-none"
+                className="inline-flex shrink-0 items-center justify-center size-[var(--icon-7)] !text-[length:var(--icon-7)] !leading-none"
               />
             }
           >
@@ -1632,7 +1641,7 @@ export function LiteratureList({
           </Button>
         )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-[var(--vds-library-import-menu-width)]">
+      <DropdownMenuContent className="w-[var(--library-import-menu-width)]">
         {scopeProjectId ? (
           <>
             <DropdownMenuItem
@@ -1667,7 +1676,7 @@ export function LiteratureList({
   )
   return (
     <section
-      className="lit-page h-full flex flex-col bg-[var(--vds-bg-gray-default)] text-[var(--vds-text-primary)] [--lit-muted:var(--vds-text-tertiary)] [--lit-green:var(--vds-brand-bg-default)] [--lit-muted-bg:var(--vds-bg-gray-default)] [--lit-text:var(--vds-text-primary)] [--lit-line:var(--vds-border-default)]"
+      className="lit-page h-full flex flex-col bg-[var(--bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--bg-page)] text-[var(--text-primary)] [--lit-muted:var(--text-tertiary)] [--lit-green:var(--brand-bg-default)] [--lit-muted-bg:var(--bg-gray-default)] [--lit-text:var(--text-primary)] [--lit-line:var(--divider-default)]"
       data-testid="literature-overview"
     >
       <Input
@@ -1708,37 +1717,34 @@ export function LiteratureList({
           if (open || !importing) setPdfImportOpen(open)
         }}
       >
-        <DialogContent className="w-[min(720px,calc(100vw-48px))] !gap-[var(--vds-space-2)]">
+        <DialogContent className="w-[min(720px,calc(100vw-48px))] !gap-[var(--space-2)]">
           <DialogHeader>
             <DialogTitle>{literature('panel.importPdf')}</DialogTitle>
             <DialogDescription>{literature('pdfImport.description')}</DialogDescription>
           </DialogHeader>
           <ScrollArea
             className="max-h-[min(420px,55vh)]"
-            viewportClassName="space-y-[var(--vds-space-2)] pr-[var(--vds-space-2)]"
+            viewportClassName="space-y-[var(--space-2)] pr-[var(--space-2)]"
           >
             {pdfImports.map((record) => (
               <div
                 key={record.id}
-                className="rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-4)]"
+                className="rounded-[var(--radius-6)] border border-[var(--border-default)] bg-[var(--bg-white-default)] p-[var(--space-4)]"
               >
-                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-[var(--vds-space-3)]">
-                  <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-[calc(var(--vds-space-3)/2)]">
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-[var(--space-3)]">
+                  <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-[calc(var(--space-3)/2)]">
                     <div className="contents">
                       {React.createElement(fileIconForName(record.name), {
-                        className: 'shrink-0 text-[var(--vds-icon-outline-default)]',
+                        className: 'shrink-0 text-[var(--icon-outline-default)]',
                         size: 15,
                         strokeWidth: 1.8,
                       })}
-                      <strong
-                        className="block min-w-0 truncate text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]"
-                        title={record.name}
-                      >
+                      <strong className="block min-w-0 truncate text-[length:var(--font-body-lv2)] font-[var(--fw-medium)] leading-[var(--lh-body-lv2)] text-[var(--text-primary)]">
                         {record.name}
                       </strong>
                     </div>
                     {!['completed', 'failed'].includes(record.status) ? (
-                      <span className="col-start-2 mt-[var(--vds-space-1)] block text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]">
+                      <span className="col-start-2 mt-[var(--space-1)] block text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)]">
                         {record.status === 'pending'
                           ? literature('pdfImport.pending')
                           : record.status === 'uploading'
@@ -1761,17 +1767,14 @@ export function LiteratureList({
                 </div>
                 {record.status !== 'failed' ? (
                   <ProgressBar
-                    className="mt-[var(--vds-space-2)]"
+                    className="mt-[var(--space-2)]"
                     indeterminate={record.status === 'parsing'}
                     value={record.progress}
                   />
                 ) : null}
                 {record.title ? (
-                  <p
-                    className="m-0 mt-[var(--vds-space-3)] truncate text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]"
-                    title={record.title}
-                  >
-                    <span className="text-[var(--vds-text-secondary)]">
+                  <p className="m-0 mt-[var(--space-3)] truncate text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-primary)]">
+                    <span className="text-[var(--text-secondary)]">
                       {literature('pdfImport.title')}
                     </span>
                     {record.title}
@@ -1779,7 +1782,7 @@ export function LiteratureList({
                 ) : null}
                 {record.error ? (
                   <Alert
-                    className="mt-[var(--vds-space-3)] rounded-[var(--vds-radius-4)] !px-[var(--vds-space-4)] !py-[var(--vds-space-3)]"
+                    className="mt-[var(--space-3)] rounded-[var(--radius-4)] !px-[var(--space-4)] !py-[var(--space-3)]"
                     tone="error"
                     title={literature('pdfImport.failure')}
                     description={record.error.detail ?? literature(record.error.key)}
@@ -1789,7 +1792,7 @@ export function LiteratureList({
             ))}
           </ScrollArea>
           <DialogFooter>
-            <span className="mr-auto text-xs text-[var(--vds-text-secondary)]">
+            <span className="mr-auto text-xs text-[var(--text-secondary)]">
               {literature(
                 pdfImports.some((record) => record.status === 'failed')
                   ? 'pdfImport.summaryWithFailures'
@@ -1826,7 +1829,7 @@ export function LiteratureList({
           </DialogHeader>
           <div className="flex min-h-40 flex-col gap-3 py-3">
             {zoteroLoading ? (
-              <div className="flex flex-1 items-center justify-center gap-2 text-[var(--vds-text-secondary)]">
+              <div className="flex flex-1 items-center justify-center gap-2 text-[var(--text-secondary)]">
                 <Spinner size="sm" />
                 {literature('zotero.connecting')}
               </div>
@@ -1838,11 +1841,11 @@ export function LiteratureList({
               />
             ) : zoteroPreview ? (
               <>
-                <div className="flex items-center gap-3 rounded-md border border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)] px-3 py-2">
+                <div className="flex items-center gap-3 rounded-md border border-[var(--divider-default)] bg-[var(--surface-muted)] px-3 py-2">
                   <Icon name="plug" size={16} />
                   <div className="min-w-0 flex-1">
                     <strong className="block text-sm">{literature('zotero.connected')}</strong>
-                    <span className="text-xs text-[var(--vds-text-secondary)]">
+                    <span className="text-xs text-[var(--text-secondary)]">
                       {literature('zotero.summary', {
                         items: zoteroPreview.items,
                         pdfs: zoteroPreview.pdfs,
@@ -1852,9 +1855,9 @@ export function LiteratureList({
                   </div>
                 </div>
                 <ScrollArea
-                  className="max-h-[min(360px,45vh)] rounded-md border border-[var(--vds-border-default)]"
+                  className="max-h-[min(360px,45vh)] rounded-md border border-[var(--divider-default)]"
                   shadow
-                  viewportClassName="p-[var(--vds-space-2)]"
+                  viewportClassName="p-[var(--space-2)]"
                   viewportProps={{
                     role: 'tree',
                     'aria-label': literature('zotero.tree'),
@@ -1870,9 +1873,9 @@ export function LiteratureList({
                     parentSelected={false}
                   />
                 </ScrollArea>
-                <div className="rounded-md border border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)] p-3">
+                <div className="rounded-md border border-[var(--divider-default)] bg-[var(--surface-muted)] p-3">
                   {zoteroDestination ? (
-                    <p className="m-0 mb-[var(--vds-space-2)] truncate text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-primary)]">
+                    <p className="m-0 mb-[var(--space-2)] truncate text-[length:var(--font-body-lv1)] leading-[var(--lh-caption)] text-[var(--text-primary)]">
                       {literature('panel.importDestination', {
                         target: zoteroDestination,
                       })}
@@ -1883,7 +1886,7 @@ export function LiteratureList({
                     label={literature('zotero.preserve')}
                     onCheckedChange={setZoteroCollections}
                   />
-                  <p className="m-0 mt-1 pl-6 text-[11px] text-[var(--vds-text-secondary)]">
+                  <p className="m-0 mt-1 pl-6 text-[11px] text-[var(--text-secondary)]">
                     {zoteroCollections
                       ? literature('zotero.withCollections')
                       : literature('zotero.withoutCollections')}
@@ -1895,7 +1898,7 @@ export function LiteratureList({
           </div>
           <DialogFooter>
             <Button
-              variant="outline"
+              variant="ghost"
               onClick={() => {
                 setZoteroOpen(false)
                 importDestinationOverride.current = null
@@ -1922,9 +1925,9 @@ export function LiteratureList({
         className={
           projectPresentation
             ? returnProject
-              ? 'shrink-0 p-[var(--vds-space-5)] pb-0'
+              ? 'shrink-0 p-[var(--space-5)] pb-0'
               : 'contents'
-            : 'lit-toolbar min-h-[var(--vds-workbench-content-toolbar-height)] py-[var(--vds-library-toolbar-padding-block)] px-[var(--vds-library-toolbar-padding-inline)] border-b border-[var(--vds-border-default)] flex items-center justify-end gap-[var(--vds-space-2)] min-w-0 flex-wrap'
+            : 'lit-toolbar min-h-[var(--workbench-content-toolbar-height)] py-[var(--library-toolbar-padding-block)] px-[var(--library-toolbar-padding-inline)] border-b border-[var(--divider-default)] flex items-center justify-end gap-[var(--space-2)] min-w-0 flex-wrap'
         }
         data-workbench-divider
       >
@@ -1949,11 +1952,11 @@ export function LiteratureList({
               data-testid="literature-selection-toolbar"
               className={
                 projectPresentation
-                  ? 'flex min-w-max flex-1 items-center justify-end gap-[var(--vds-space-2)] whitespace-nowrap text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-primary)]'
-                  : 'flex min-w-0 flex-1 flex-wrap items-center justify-end gap-[var(--vds-space-2)] whitespace-nowrap text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-primary)]'
+                  ? 'flex min-w-max flex-1 items-center justify-end gap-[var(--space-2)] whitespace-nowrap text-[length:var(--font-body-lv2)] text-[var(--text-primary)]'
+                  : 'flex min-w-0 flex-1 flex-wrap items-center justify-end gap-[var(--space-2)] whitespace-nowrap text-[length:var(--font-body-lv2)] text-[var(--text-primary)]'
               }
             >
-              <span className="font-[var(--vds-fw-regular)]">
+              <span className="font-[var(--fw-regular)]">
                 {literature('batch.selected', { count: selected.length })}
               </span>
               <MetadataBatch
@@ -2020,7 +2023,7 @@ export function LiteratureList({
                   <AlertDialogFooter>
                     <AlertDialogCancel>{ui('cancel')}</AlertDialogCancel>
                     <AlertDialogAction
-                      className="![background:var(--vds-error-bg-default)] ![color:var(--vds-static-white)]"
+                      className="![background:var(--error-bg-default)] ![color:var(--static-white)]"
                       onClick={(event) => {
                         event.preventDefault()
                         void deletePicked()
@@ -2085,7 +2088,7 @@ export function LiteratureList({
         )}
       </header>
       {task ? (
-        <div className="lit-task flex items-center gap-[var(--vds-library-list-gap)] border-b border-[var(--vds-border-default)] p-[var(--vds-library-list-task-padding)] text-[length:var(--vds-font-body-lv1)]">
+        <div className="lit-task flex items-center gap-[var(--library-list-gap)] border-b border-[var(--divider-default)] p-[var(--library-list-task-padding)] text-[length:var(--font-body-lv1)]">
           <span>
             {literature('list.importTask')} · {literature(literatureTaskStatusMessage(task.status))}
           </span>
@@ -2103,7 +2106,7 @@ export function LiteratureList({
       ) : null}
       {collectionsFailed ? (
         <div
-          className="lit-error m-[var(--vds-library-list-error-margin)] flex items-center justify-between gap-[var(--vds-library-list-gap)] p-[var(--vds-library-list-error-padding)]"
+          className="lit-error m-[var(--library-list-error-margin)] flex items-center justify-between gap-[var(--library-list-gap)] p-[var(--library-list-error-padding)]"
           role="alert"
         >
           <span>{layoutText('readFailed')}</span>
@@ -2113,7 +2116,7 @@ export function LiteratureList({
         </div>
       ) : null}
       {error ? (
-        <div className="lit-error m-[var(--vds-library-list-error-margin)] flex items-center justify-between gap-[var(--vds-library-list-gap)] p-[var(--vds-library-list-error-padding)]">
+        <div className="lit-error m-[var(--library-list-error-margin)] flex items-center justify-between gap-[var(--library-list-gap)] p-[var(--library-list-error-padding)]">
           <span>{error.detail ?? literature(error.key)}</span>
           <Button size="sm" variant="ghost" onClick={() => catalogue.reload()}>
             {ui('retry')}
@@ -2121,7 +2124,7 @@ export function LiteratureList({
         </div>
       ) : null}
       <div
-        className={`lit-body relative flex flex-1 min-h-0 items-stretch overflow-hidden${focusedId ? ' has-detail' : ''} isolate ${projectPresentation ? 'p-[var(--vds-space-4)]' : 'p-4'}`}
+        className={`lit-body relative flex flex-1 min-h-0 items-stretch overflow-hidden${focusedId ? ' has-detail' : ''} isolate ${projectPresentation ? 'p-[var(--space-4)]' : 'p-4'}`}
       >
         <div
           className="relative flex flex-1 min-w-0"
@@ -2165,14 +2168,11 @@ export function LiteratureList({
           }}
         >
           <div
-            className={`lit-table ${TABLE_EMPTY_STATE_CLASS} flex-1 w-full min-w-0 overflow-x-auto overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-[var(--vds-radius-6)] border border-solid border-[var(--vds-line-1)] ${projectPresentation ? '[&>.lit-table-head]:min-w-[max(var(--vds-library-paper-width),var(--literature-grid-width))] [&>.lit-row]:min-w-[max(var(--vds-library-paper-width),var(--literature-grid-width))] [&>.lit-attachment-row]:min-w-[max(var(--vds-library-paper-width),var(--literature-grid-width))] [&_.lit-table-head]:bg-[var(--vds-library-header-background)]' : ''} bg-[var(--vds-bg-gray-default)]`}
+            className={`lit-table ${TABLE_EMPTY_STATE_CLASS} flex-1 w-full min-w-0 overflow-x-auto overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-[var(--radius-6)] border border-solid border-[var(--divider-default)] ${projectPresentation ? '[&>.lit-table-head]:min-w-[max(var(--library-paper-width),var(--literature-grid-width))] [&>.lit-row]:min-w-[max(var(--library-paper-width),var(--literature-grid-width))] [&>.lit-attachment-row]:min-w-[max(var(--library-paper-width),var(--literature-grid-width))] [&_.lit-table-head]:bg-[var(--library-header-background)]' : ''} bg-[var(--bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--bg-page)]`}
             style={{ '--literature-grid-width': `${gridWidth}px` } as React.CSSProperties}
             ref={tableScroll}
           >
-            <div
-              className="lit-table-head sticky top-0 z-[var(--vds-z-local-top)] h-[var(--vds-library-header-height)] relative grid min-w-[var(--literature-grid-width)] library-narrow:min-w-[max(var(--vds-library-table-narrow-min-width),var(--literature-grid-width))] items-center border-b border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-hover)] text-[var(--vds-text-tertiary)] text-[length:var(--vds-font-body-lv2)] [&>span]:px-[var(--vds-library-table-cell-padding-inline)] [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap"
-              style={{ gridTemplateColumns: grid }}
-            >
+            <LibraryGridHeader style={{ gridTemplateColumns: grid }}>
               <div className={STICKY_HEADER_CELLS_CLASS}>
                 <span />
                 <Checkbox
@@ -2185,7 +2185,7 @@ export function LiteratureList({
                     )
                   }
                 />
-                <span className="lit-pdf-cell grid place-items-center text-[var(--vds-text-tertiary)]">
+                <span className="lit-pdf-cell grid place-items-center text-[var(--text-tertiary)]">
                   <IconButton
                     label={literature('list.sortByAttachment')}
                     variant="ghostIcon"
@@ -2198,7 +2198,7 @@ export function LiteratureList({
               {visibleColumns.map((column) => (
                 <span
                   key={column.key}
-                  className={`lit-column-head relative flex h-full items-center p-0 font-[var(--vds-fw-regular)] [&_button]:!font-[var(--vds-fw-regular)]${column.key === 'title' ? ' text-[var(--vds-text-primary)]' : ''}`}
+                  className={`lit-column-head relative flex h-full items-center p-0 font-[var(--fw-regular)] [&_button]:!font-[var(--fw-regular)] [&_button]:text-left${column.key === 'title' ? ' text-[var(--text-primary)]' : ''}`}
                   draggable
                   onDragStart={() => setDraggedColumn(column.key)}
                   onDragOver={(event) => event.preventDefault()}
@@ -2219,7 +2219,7 @@ export function LiteratureList({
                     <Button
                       variant="ghost"
                       size="md"
-                      className={`${LIBRARY_HEADER_ACTION_CLASS} !mx-[var(--vds-space-2)] !w-[calc(100%-var(--vds-space-2)-var(--vds-space-2))]`}
+                      className={`${LIBRARY_HEADER_ACTION_CLASS} !mx-[var(--space-2)] !w-[calc(100%-var(--space-2)-var(--space-2))]`}
                       onClick={() => applySort(COLUMN_META[column.key].sort!)}
                     >
                       <EllipsisText
@@ -2238,7 +2238,7 @@ export function LiteratureList({
                       ) : null}
                     </Button>
                   ) : (
-                    <span className="flex h-full min-w-0 items-center px-[var(--vds-space-2)]">
+                    <span className="flex h-full min-w-0 items-center px-[calc(var(--space-2)*2+var(--border-width-1))] text-left">
                       <EllipsisText
                         tooltipPortalled
                         tooltipSide="bottom"
@@ -2254,12 +2254,12 @@ export function LiteratureList({
                   />
                 </span>
               ))}
-            </div>
+            </LibraryGridHeader>
             {loading ? (
               projectPresentation ? (
                 <LibraryLoading />
               ) : (
-                <div className="grid min-h-[var(--vds-library-loading-min-height)] place-items-center">
+                <div className="grid min-h-[var(--library-loading-min-height)] place-items-center">
                   <Spinner aria-label={literature('list.loading')} />
                 </div>
               )
@@ -2291,10 +2291,10 @@ export function LiteratureList({
                         data-index={virtual.index}
                         ref={rowVirtualizer.measureElement}
                         data-testid={`literature-reading-${entry.item.id}`}
-                        className={`${ATTACHMENT_ROW_CLASS} w-full text-left focus-visible:ring-2 focus-visible:ring-[var(--vds-brand-border-default)]`}
+                        className={`${ATTACHMENT_ROW_CLASS} w-full text-left focus-visible:ring-2 focus-visible:ring-[var(--brand-border-default)]`}
                         onClick={() => openDetail(entry.item, 'reading')}
                       >
-                        <Sparkles aria-hidden="true" className="size-[var(--vds-icon-8)]" />
+                        <Sparkles aria-hidden="true" className="size-[var(--icon-8)]" />
                         <span>{literature('reading.title')}</span>
                       </Button>
                     )
@@ -2405,17 +2405,17 @@ export function LiteratureList({
           </div>
           {pdfDropActive ? (
             <div
-              className="pointer-events-none absolute inset-0 z-[var(--vds-z-local-control)] flex items-center justify-center rounded-[var(--vds-radius-6)] border-2 border-dashed border-[var(--vds-brand-border-default)] bg-[var(--vds-brand-light-bg-default)] text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-subhead)] text-[var(--vds-brand-text-primary)]"
+              className="pointer-events-none absolute inset-0 z-[var(--z-local-control)] flex items-center justify-center rounded-[var(--radius-6)] border-2 border-dashed border-[var(--brand-border-default)] bg-[var(--brand-light-bg-default)] text-[length:var(--font-subhead)] font-[var(--fw-medium)] leading-[var(--lh-subhead)] text-[var(--brand-text-primary)]"
               role="status"
             >
-              <span className="flex items-center gap-[var(--vds-space-2)]">
+              <span className="flex items-center gap-[var(--space-2)]">
                 <MonitorDown size={18} strokeWidth={1.8} />
                 {literature('pdfImport.drop')}
               </span>
             </div>
           ) : null}
           <div
-            className={`lit-column-actions absolute top-0 right-0 z-[var(--vds-z-scroll-control)] w-[var(--vds-library-column-actions-width)] h-[var(--vds-library-header-height)] flex items-center justify-center bg-[var(--vds-bg-gray-hover)] border-t border-r border-[var(--vds-line-1)] rounded-tr-[var(--vds-radius-6)] ${projectPresentation ? 'opacity-0 hover:opacity-[var(--vds-opacity-full)] focus-within:opacity-[var(--vds-opacity-full)]' : ''}`}
+            className={`lit-column-actions absolute top-0 right-0 z-[var(--z-scroll-control)] w-[var(--library-column-actions-width)] h-[var(--library-header-height)] flex items-center justify-center bg-[var(--bg-gray-hover)] border-t border-r border-[var(--divider-default)] rounded-tr-[var(--radius-6)] ${projectPresentation ? 'opacity-0 hover:opacity-[var(--opacity-full)] focus-within:opacity-[var(--opacity-full)]' : ''}`}
           >
             <Popover>
               <PopoverTrigger asChild>
@@ -2427,10 +2427,10 @@ export function LiteratureList({
                 />
               </PopoverTrigger>
               <PopoverContent className="w-72 p-3">
-                <strong className="block text-sm text-[var(--vds-text-primary)]">
+                <strong className="block text-sm text-[var(--text-primary)]">
                   {literature('list.customizeColumns')}
                 </strong>
-                <span className="mb-3 block text-xs text-[var(--vds-text-tertiary)]">
+                <span className="mb-3 block text-xs text-[var(--text-tertiary)]">
                   {literature('list.columnsDescription')}
                 </span>
                 <ScrollArea
@@ -2475,14 +2475,18 @@ export function LiteratureList({
           }}
         >
           <LiteratureDetail
+            noteProjectId={scopeProjectId}
             id={focusedId ?? retainedFocus.current.id}
             attachmentId={focusedId ? focusedAttachmentId : retainedFocus.current.attachmentId}
-            intent={detailIntent}
+            intent={detailRequest?.id === focusedId ? detailRequest : detailIntent}
             onClose={() => {
               catalogue.focus(null)
               setDetailIntent(null)
             }}
-            onIntentConsumed={clearDetailIntent}
+            onIntentConsumed={() => {
+              clearDetailIntent()
+              catalogue.consumeDetailRequest()
+            }}
             onItemUpdated={updateVisibleItem}
           />
         </Sheet>
@@ -2545,21 +2549,21 @@ export function LiteratureList({
             />
           ) : null}
           {batchDialog === 'collection' && collectionOptions.length === 0 ? (
-            <p className="m-0 text-xs leading-5 text-[var(--vds-text-secondary)]">
+            <p className="m-0 text-xs leading-5 text-[var(--text-secondary)]">
               {literature('batch.noCustom')}
             </p>
           ) : batchDialog === 'project' && batchProjects.length === 0 ? null : batchDialog ===
               'project' && collectionOptions.length === 0 ? (
-            <p className="m-0 text-xs leading-5 text-[var(--vds-text-secondary)]">
+            <p className="m-0 text-xs leading-5 text-[var(--text-secondary)]">
               {literature('batch.noProjectCollections')}
             </p>
           ) : batchDialog === 'tag' && visibleBatchTags.length === 0 ? (
-            <p className="m-0 text-xs leading-5 text-[var(--vds-text-secondary)]">
+            <p className="m-0 text-xs leading-5 text-[var(--text-secondary)]">
               {literature('batch.noTags')}
             </p>
           ) : (
             <ScrollArea
-              className="max-h-[min(360px,50vh)] rounded-md border border-[var(--vds-border-default)]"
+              className="max-h-[min(360px,50vh)] rounded-md border border-[var(--divider-default)]"
               viewportClassName={
                 batchDialog === 'tag' ? 'flex flex-wrap items-center gap-x-3 gap-y-2 p-3' : 'p-3'
               }
@@ -2577,7 +2581,7 @@ export function LiteratureList({
             </ScrollArea>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setBatchDialog(null)}>
+            <Button variant="ghost" onClick={() => setBatchDialog(null)}>
               {literature('batch.cancel')}
             </Button>
             <Button
@@ -2618,7 +2622,7 @@ export function LiteratureList({
           <AlertDialogFooter>
             <AlertDialogCancel disabled={removing}>{ui('cancel')}</AlertDialogCancel>
             <AlertDialogAction
-              className="![background:var(--vds-error-bg-default)] ![color:var(--vds-static-white)]"
+              className="![background:var(--error-bg-default)] ![color:var(--static-white)]"
               disabled={removing}
               onClick={(event) => {
                 event.preventDefault()

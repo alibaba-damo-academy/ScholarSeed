@@ -16,7 +16,6 @@ from service.literature.service.comprehension import (
     extract_asset,
     prepare_reading,
 )
-from service.paths import SERVICE_LITERATURE_DATABASE
 from service.workbench.service.extraction import EXTRACTOR_VERSION, extract
 
 INPUT_LIMIT = 4_100_000
@@ -37,25 +36,27 @@ def cached_material(store: MaterialAssets, revision: str, language: str):
 
 
 def prepare_pdf(
-    payload: bytes, title: str = "", abstract: str = "", language: str = "en"
+    payload: bytes, title: str = "", abstract: str = "", language: str = "en", *, database=None
 ) -> ReadingInput:
-    revision = hashlib.sha256(payload).hexdigest()
-    cached = cached_material(MaterialAssets(SERVICE_LITERATURE_DATABASE), revision, language)
-    if cached:
-        snapshot = cached["source_snapshot"]
-        content = "\n".join(
-            f'#{number} {fragment["text"]}' for number, fragment in snapshot["fragments"].items()
-        )
-        return ReadingInput(
-            revision,
-            title,
-            abstract,
-            content,
-            snapshot,
-            cached["metadata"]["coverage"],
-            language,
-            INPUT_LIMIT,
-        )
+    if database is not None:
+        revision = hashlib.sha256(payload).hexdigest()
+        cached = cached_material(MaterialAssets(database), revision, language)
+        if cached:
+            snapshot = cached["source_snapshot"]
+            content = "\n".join(
+                f'#{number} {fragment["text"]}'
+                for number, fragment in snapshot["fragments"].items()
+            )
+            return ReadingInput(
+                revision,
+                title,
+                abstract,
+                content,
+                snapshot,
+                cached["metadata"]["coverage"],
+                language,
+                INPUT_LIMIT,
+            )
     index = extract(payload)
     return prepare_reading(
         index,
@@ -125,22 +126,30 @@ async def material_asset(
     database=None,
     paper=None,
     pdf_payload=None,
+    require_current=None,
+    run_in_thread=asyncio.to_thread,
 ) -> dict:
-    store = MaterialAssets(database or SERVICE_LITERATURE_DATABASE)
-    if pdf_payload is not None and paper:
-        await asyncio.to_thread(
+    """Extract task-local content, using a shared cache only when its owner supplies the database."""
+    store = MaterialAssets(database) if database is not None else None
+    if store is not None and pdf_payload is not None and paper:
+        if require_current is not None:
+            await require_current()
+        await run_in_thread(
             store.save_source, source.snapshot["source_revision"], paper, pdf_payload
         )
-    saved = await asyncio.to_thread(
-        cached_material, store, source.snapshot["source_revision"], source.language
-    )
-    if saved:
-        return saved
+    if store is not None:
+        saved = await run_in_thread(
+            cached_material, store, source.snapshot["source_revision"], source.language
+        )
+        if saved:
+            return saved
     try:
         result = await extract_asset(source, client, paper_type=paper_type)
     except ComprehensionError as error:
-        if error.diagnostics:
-            await asyncio.to_thread(
+        if store is not None and error.diagnostics:
+            if require_current is not None:
+                await require_current()
+            await run_in_thread(
                 store.save_failure,
                 source.snapshot["source_revision"],
                 source.language,
@@ -155,5 +164,8 @@ async def material_asset(
         "response_language": source.language,
     }
     asset = json.loads(json.dumps(asset, ensure_ascii=False))
-    await asyncio.to_thread(store.save, asset)
+    if store is not None:
+        if require_current is not None:
+            await require_current()
+        await run_in_thread(store.save, asset)
     return asset

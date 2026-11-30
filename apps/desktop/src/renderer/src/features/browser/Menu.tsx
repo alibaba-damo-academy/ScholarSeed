@@ -22,8 +22,8 @@ import {
 } from '../../../../menu'
 import { AccountMenuPanel } from '../../components/business/AccountMenuPanel'
 import { accountMenuText } from '../../components/business/accountview'
-import { FindPanel } from './Find'
-import type { FindState } from '../../../../browser'
+import { FindPanel } from '../../components/primitive/FindPanel'
+import { PAGE_LIMIT, type FindState } from '../../../../browser'
 import { createLocalization } from '../../../../localization/engine'
 import english from '../../../../localization/locales/en/browser.json'
 import chinese from '../../../../localization/locales/zh/browser.json'
@@ -305,6 +305,8 @@ export function Menu({ bridge }: { bridge: MenuViewBridge }): React.JSX.Element 
       <FindPanel
         key={model.sessionId}
         anchor={model.anchor}
+        testId="browser-find"
+        maxLength={PAGE_LIMIT.text}
         input={input}
         text={text}
         labels={{
@@ -361,7 +363,7 @@ export function Menu({ bridge }: { bridge: MenuViewBridge }): React.JSX.Element 
                   title={undefined}
                   icon={<Icon />}
                   size="sm"
-                  variant="outline"
+                  variant="tertiary"
                   disabled={action.disabled}
                   onClick={(event) => {
                     event.preventDefault()
@@ -386,14 +388,14 @@ export function Menu({ bridge }: { bridge: MenuViewBridge }): React.JSX.Element 
             key={item.id}
             role="group"
             aria-label={item.label}
-            className="flex items-center justify-between gap-[var(--vds-space-2)] px-[var(--vds-space-2)] py-[var(--vds-space-1)]"
+            className="flex items-center justify-between gap-[var(--space-2)] px-[var(--space-2)] py-[var(--space-1)]"
           >
             <DropdownMenuLabel className="shrink-0 whitespace-nowrap !p-0">
               {item.label}
             </DropdownMenuLabel>
-            <div className="flex shrink-0 items-center gap-[var(--vds-space-2)]">
+            <div className="flex shrink-0 items-center gap-[var(--space-2)]">
               {controls[0]}
-              <span className="min-w-[var(--vds-space-10)] text-center tabular-nums text-[var(--vds-text-secondary)]">
+              <span className="min-w-[var(--space-10)] text-center tabular-nums text-[var(--text-secondary)]">
                 {item.percentage}%
               </span>
               {controls[1]}
@@ -447,7 +449,7 @@ export function Menu({ bridge }: { bridge: MenuViewBridge }): React.JSX.Element 
         align={account ? 'start' : 'end'}
         aria-label={account ? accountMenuText(account.locale)('accountMenu.title') : undefined}
         data-testid={account ? 'account-menu' : undefined}
-        className="w-[var(--vds-popover-width-md)]"
+        className="w-[var(--popover-width-md)]"
         position={{
           kind: 'anchor',
           left: anchor.x,

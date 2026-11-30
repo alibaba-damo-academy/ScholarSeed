@@ -5,95 +5,7 @@
 @source '../../../../../packages/ui/painter.tsx';
 @source '../../../../../packages/ui/preview/page.jsx';
 @source '../../../../../packages/ui/preview/bindings.jsx';
-
-:root[data-theme='dark'] {
-  --bg: oklch(0.205 0.012 250);
-  --bg-2: oklch(0.245 0.014 250);
-  --bg-3: oklch(0.29 0.016 250);
-  --border: oklch(0.32 0.014 250);
-  --border-soft: oklch(0.285 0.01 250);
-  --text: oklch(0.94 0.006 245);
-  --text-1: oklch(0.94 0.006 245);
-  --text-2: oklch(0.84 0.004 90);
-  --text-3: oklch(0.74 0.004 90);
-  --text-4: oklch(0.54 0.004 90);
-  --hover-bg: #303a3f;
-  --accent: #718793;
-  --accent-soft: #29343a;
-  --accent-ink: oklch(0.94 0.006 245);
-  --icon: oklch(0.94 0.006 245);
-  --active-bg: #526873;
-  --active-border: #718994;
-  --active-text: oklch(0.94 0.006 245);
-  --on-accent: oklch(0.16 0.012 245);
-  --c-fact: oklch(0.74 0.01 245);
-  --c-inference: oklch(0.72 0.07 300);
-  --c-opinion: oklch(0.76 0.1 75);
-  --c-experience: oklch(0.72 0.08 155);
-  --c-tension: oklch(0.72 0.1 32);
-  --desktop: oklch(0.17 0.012 250);
-  --sidebar-surface: oklch(0.225 0.012 250);
-  --sidebar-divider: linear-gradient(
-    to bottom,
-    transparent 0%,
-    oklch(0.38 0.016 250) 10%,
-    oklch(0.47 0.02 250) 50%,
-    oklch(0.38 0.016 250) 90%,
-    transparent 100%
-  );
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.25), 0 6px 20px rgb(0 0 0 / 0.22);
-  /* Dark mode is an approximation this iteration (light is the acceptance
-     target); the paper canvas maps onto the existing dark surfaces. */
-  --paper: oklch(0.205 0.012 250);
-  --paper-2: oklch(0.245 0.014 250);
-  --bubble-user: oklch(0.29 0.016 250);
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.25), 0 6px 20px rgb(0 0 0 / 0.2);
-}
-
-:root[data-theme='light'] {
-  --bg: #ffffff;
-  --bg-2: #ffffff;
-  --bg-3: #f3f3f2;
-  --hover-bg: #e0e7df;
-  --border: #dededb;
-  --border-soft: #ececea;
-  --text: #171716;
-  --text-1: #171716;
-  --text-2: #30302e;
-  --text-3: #4d4d49;
-  --text-4: #aaa8a0;
-  --accent: #b9cbd4;
-  --accent-soft: #eaf1f4;
-  --accent-ink: #171716;
-  --icon: #171716;
-  --active-bg: #e0e7df;
-  --active-border: #bfccbd;
-  --active-text: #171716;
-  --on-accent: #171716;
-  --c-fact: #525754;
-  --c-inference: #66566f;
-  --c-opinion: #87662f;
-  --c-experience: #43634f;
-  --c-tension: #a14436;
-  --desktop: #efefed;
-  --sidebar-surface: #f3f0e9;
-  --sidebar-divider: linear-gradient(
-    to bottom,
-    transparent 0%,
-    #d6dcde 10%,
-    #c3d1d6 50%,
-    #d6dcde 90%,
-    transparent 100%
-  );
-  --sidebar-selected: #e0e7df;
-  --sidebar-row-icon: #a29f98;
-  --sidebar-waiting: #d9b95d;
-  --shadow: 0 1px 2px rgb(0 0 0 / 7%), 0 8px 24px rgb(0 0 0 / 8%);
-  --paper: #faf7f3;
-  --paper-2: #fdfcfa;
-  --bubble-user: #f0eae2;
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 4%), 0 6px 20px rgb(0 0 0 / 5%);
-}
+@source not '../../../scripts/ci';
 
 * {
   box-sizing: border-box;
@@ -205,7 +117,7 @@ a:active {
 .answer-selection-preview {
   overflow: hidden;
   max-width: 300px;
-  color: var(--text-2);
+  color: var(--legacy-text-2);
   font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -217,7 +129,7 @@ a:active {
 }
 .answer-selection-notice {
   max-width: 280px;
-  color: var(--text-3);
+  color: var(--legacy-text-3);
   font-size: 11px;
 }
 .answer-annotation-marker.vds-button {
@@ -232,7 +144,7 @@ a:active {
   vertical-align: super;
 }
 .message-rewind-button {
-  color: color-mix(in srgb, var(--text-3) 82%, transparent);
+  color: color-mix(in srgb, var(--legacy-text-3) 82%, transparent);
 }
 
 @keyframes tool-run-enter {
@@ -262,7 +174,7 @@ a:active {
 }
 .turn-artifacts-label {
   margin-bottom: 7px;
-  color: var(--text-3);
+  color: var(--legacy-text-3);
   font-size: 10px;
   font-weight: 650;
   letter-spacing: 0.08em;
@@ -324,12 +236,12 @@ a:active {
   font-weight: 650;
 }
 .turn-artifact-meta {
-  color: var(--text-3);
+  color: var(--legacy-text-3);
   font-size: 9.5px;
 }
 .turn-artifact-open {
   display: inline-flex;
-  color: var(--text-3);
+  color: var(--legacy-text-3);
 }
 
 @container conversation-stream (max-width: 44rem) {
@@ -483,7 +395,7 @@ a:active {
 .chip {
   background: transparent;
   border: 1px solid transparent;
-  color: var(--text-3);
+  color: var(--legacy-text-3);
   border-radius: 5px;
   padding: 3px 8px;
   font-size: 10px;
@@ -493,7 +405,7 @@ a:active {
 }
 .chip:hover {
   background: var(--hover-bg);
-  color: var(--text-2);
+  color: var(--legacy-text-2);
 }
 
 /* keyframes (verbatim from comp; petSpark uses the 2nd/centered definition) */
@@ -706,7 +618,7 @@ a:active {
 .vds-control {
   border: 1px solid var(--border-soft);
   background: var(--bg-2);
-  color: var(--text-2);
+  color: var(--legacy-text-2);
   border-radius: var(--radius);
   box-shadow:
     0 1px 1.5px rgb(70 56 30 / 0.08),
@@ -721,7 +633,7 @@ a:active {
   border-radius: var(--radius);
   border: 1px solid var(--border-soft);
   background: var(--bg-2);
-  color: var(--text-3);
+  color: var(--legacy-text-3);
   box-shadow:
     0 1px 1.5px rgb(70 56 30 / 0.08),
     inset 0 1px 0 rgb(255 255 255 / 0.45);
@@ -788,7 +700,7 @@ a:active {
   border: 1px solid var(--border-soft);
   border-radius: 8px;
   background: var(--bg);
-  color: var(--text-2);
+  color: var(--legacy-text-2);
 }
 .sidebar-project-name {
   flex: 1;
@@ -817,7 +729,7 @@ a:active {
   padding: 7px 8px;
   border: 0;
   border-radius: 7px;
-  color: var(--text-2);
+  color: var(--legacy-text-2);
   text-align: left;
 }
 .sidebar-project-option-name {
@@ -872,13 +784,13 @@ a:active {
 .projects-heading h1 {
   margin: 0;
   color: var(--text);
-  font-family: var(--font-serif);
+  font-family: var(--legacy-font-serif);
   font-size: clamp(27px, 2.5vw, 35px);
   font-weight: 500;
   letter-spacing: -0.02em;
 }
 .projects-heading > span {
-  color: var(--text-3);
+  color: var(--legacy-text-3);
   font-size: 12px;
 }
 .projects-scope {
@@ -897,7 +809,7 @@ a:active {
   border: 1px solid var(--border-soft);
   border-radius: 8px;
   background: var(--bg-2);
-  color: var(--text-3);
+  color: var(--legacy-text-3);
   box-sizing: border-box;
   -webkit-app-region: no-drag;
 }
@@ -912,7 +824,7 @@ a:active {
   font-size: 12px;
 }
 .projects-search input::placeholder {
-  color: var(--text-3);
+  color: var(--legacy-text-3);
 }
 .projects-create {
   min-height: 36px;
@@ -1001,7 +913,7 @@ a:active {
 .project-card-description {
   min-height: 40px;
   margin-top: 13px;
-  color: var(--text-2);
+  color: var(--legacy-text-2);
   font-size: 11.5px;
   line-height: 1.65;
 }
@@ -1009,7 +921,7 @@ a:active {
   overflow: hidden;
   margin-top: auto;
   padding: 10px 0 9px;
-  color: var(--text-3);
+  color: var(--legacy-text-3);
   font-family: var(--font-mono);
   font-size: 10.5px;
   text-overflow: ellipsis;
@@ -1022,7 +934,7 @@ a:active {
   justify-content: space-between;
   gap: 12px;
   border-top: 1px solid var(--border-soft);
-  color: var(--text-3);
+  color: var(--legacy-text-3);
   font-size: 10.5px;
 }
 .project-card-edit {
@@ -1036,7 +948,7 @@ a:active {
   border: 0;
   border-radius: 7px;
   background: transparent;
-  color: var(--text-3);
+  color: var(--legacy-text-3);
 }
 .project-card-add {
   min-height: 178px;
@@ -1047,11 +959,11 @@ a:active {
   gap: 9px;
   border-style: dashed;
   background: transparent;
-  color: var(--text-3);
+  color: var(--legacy-text-3);
   font: inherit;
 }
 .project-card-add strong {
-  color: var(--text-2);
+  color: var(--legacy-text-2);
   font-size: 14px;
 }
 .project-card-add span {
@@ -1062,7 +974,7 @@ a:active {
   min-height: 180px;
   display: grid;
   place-items: center;
-  color: var(--text-3);
+  color: var(--legacy-text-3);
   font-size: 12px;
 }
 @media (max-width: 860px) {
@@ -1090,7 +1002,7 @@ a:active {
   border: 0;
   border-radius: 7px;
   background: transparent;
-  color: var(--text-4);
+  color: var(--legacy-text-4);
   font-size: 12px;
   text-align: left;
   cursor: pointer;
@@ -1126,7 +1038,7 @@ a:active {
   border-bottom: 0;
   border-radius: 8px 8px 0 0;
   background: transparent;
-  color: var(--text-2);
+  color: var(--legacy-text-2);
 }
 .file-preview-tab.is-active {
   border-color: var(--border-soft);
@@ -1172,12 +1084,12 @@ a:active {
   display: grid;
   place-items: center;
   border-radius: 5px;
-  color: var(--text-3);
+  color: var(--legacy-text-3);
 }
 .file-preview-tab-close:hover,
 .file-preview-tab-close:focus-visible {
   background: var(--hover-bg);
-  color: var(--text-2);
+  color: var(--legacy-text-2);
   outline: none;
 }
 .file-preview-tabbar-spacer {
@@ -1194,7 +1106,7 @@ a:active {
   border: 0;
   border-radius: 7px;
   background: transparent;
-  color: var(--text-2);
+  color: var(--legacy-text-2);
 }
 .file-preview-header {
   flex: none;
@@ -1221,7 +1133,7 @@ a:active {
 .file-preview-meta {
   margin-top: 3px;
   overflow: hidden;
-  color: var(--text-3);
+  color: var(--legacy-text-3);
   font-size: 10.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1234,7 +1146,7 @@ a:active {
   border: 0;
   border-radius: 7px;
   background: transparent;
-  color: var(--text-2);
+  color: var(--legacy-text-2);
 }
 .file-preview-body {
   flex: 1;
@@ -1356,7 +1268,7 @@ a:active {
    原先写在 Icon 组件的内联 style 里，导致外部 CSS 永远覆盖不了；
    移到这里后外观不变，但父元素/更具体的选择器可以正常覆盖。 */
 .vds-icon {
-  color: var(--text-3);
+  color: var(--legacy-text-3);
 }
 .vds-selection-action-result {
   display: grid;
@@ -1371,6 +1283,6 @@ a:active {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  color: var(--text-2);
+  color: var(--legacy-text-2);
   font-size: 13px;
 }

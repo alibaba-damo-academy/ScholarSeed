@@ -53,7 +53,12 @@ from service.chat.constants import (
     SessionTitleFallback,
 )
 from service.chat.persistence import journal
-from service.chat.persistence.utils import begin_write, validate_transaction
+from service.chat.persistence.utils import (
+    ATTENTION_COMPLETED_KIND,
+    ATTENTION_TABLE,
+    begin_write,
+    validate_transaction,
+)
 from service.paths import MANAGED_OUTPUT_CONFLICT, SESSION_CATALOG_DB, managed_output_directory
 from service.persistence.limits import SQLITE_VALUE_BYTES
 from service.persistence.notifications import NotificationConnection
@@ -72,6 +77,7 @@ from service.platform.bridge import (
     BRIDGE_CALLBACK_REQUEST_CHARS,
     BRIDGE_CALLBACK_REQUEST_PATTERN,
 )
+from service.platform.content import BuiltinProjectRole
 
 SESSION_CATALOG_TABLE = "session_catalog"
 CAPABILITY_SNAPSHOT_ENTRIES = "entries"
@@ -114,7 +120,7 @@ QUEUE_RECOVERY_UNKNOWN_ERROR = "runtime_submission_outcome_unknown"
 QUEUE_RECOVERY_WAIT_INTERRUPTED = "runtime_resource_wait_interrupted"
 INITIAL_ATTACHMENT_GENERATION = 0
 PORTABLE_HISTORY_ROLES = frozenset(("user", "assistant"))
-SESSION_SCHEMA_REVISION = 2
+SESSION_SCHEMA_REVISION = 3
 SESSION_SCHEMA_OWNER = "session_catalog"
 LEGACY_SESSION_TABLE = "session_access"
 LEGACY_RUNTIME_ID = "legacy_damoagent"
@@ -230,6 +236,7 @@ CATALOG_ADDITIVE_COLUMNS = {
     "todo_product_seq": "INTEGER NOT NULL DEFAULT 0",
     "todo_explanation": "TEXT",
     "updated_at": "REAL NOT NULL DEFAULT 0",
+    "last_final_reply_at": "REAL",
 }
 
 
@@ -239,6 +246,8 @@ class SessionListScope(str, Enum):
     ALL = "all"
     PROJECT = "project"
     UNASSIGNED = "unassigned"
+    LITERATURE = BuiltinProjectRole.LITERATURE.value
+    DISCOVERY = BuiltinProjectRole.DISCOVERY.value
 
 
 class SessionOrderPlacement(str, Enum):
@@ -460,12 +469,19 @@ class SessionCatalogRecord:
     fork_title_number: int | None = None
     next_turn_mode: str | None = None
     pinned: bool = False
+    display_group_pinned: bool = False
+    display_child_count: int = 0
     archived: bool = False
     display_parent_session_id: str | None = None
     detached_parent_session_id: str | None = None
     display_order: int | None = None
+    last_final_reply_at: float | None = None
     output_policy: SessionOutputPolicy = SessionOutputPolicy.LEGACY
     managed_output_path: str | None = None
+
+    @property
+    def reply_order_at(self) -> float:
+        return self.created_at if self.last_final_reply_at is None else self.last_final_reply_at
 
     @property
     def runtime_workdir_path(self) -> Path | None:
@@ -541,6 +557,16 @@ class SessionListState:
     binding: RuntimeBinding | None
     model: SessionModelState
     pending: PendingTurnSettlement | None
+
+
+@dataclass(frozen=True)
+class SessionStatusRecord:
+    record: SessionCatalogRecord
+    state: SessionListState
+    hil: tuple[SessionHilRecord, ...]
+    uncertainties: tuple[SessionUncertaintyRecord, ...]
+    queue: tuple[QueuedMessageRecord, ...]
+    acknowledged_queue_ids: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -799,13 +825,35 @@ class SessionCatalogStore:
             SESSION_SCHEMA_OWNER,
             (
                 Migration(1, 0, cls._initialize_structure),
-                Migration(SESSION_SCHEMA_REVISION, 1, cls._migrate_output),
+                Migration(2, 1, cls._migrate_output),
+                Migration(SESSION_SCHEMA_REVISION, 2, cls._migrate_reply_order),
             ),
         )
 
     @classmethod
     def _migrate_output(cls, connection: sqlite3.Connection) -> None:
         cls._add_catalog_columns(connection, cls._columns(connection, SESSION_CATALOG_TABLE))
+
+    @classmethod
+    def _migrate_reply_order(cls, connection: sqlite3.Connection) -> None:
+        cls._initialize_structure(connection)
+        if ATTENTION_TABLE not in cls._tables(connection):
+            return
+        # Completion reminders already record a summary of the final answer.
+        # Read acknowledgements leave those summaries and completion times intact.
+        connection.execute(
+            f"""
+            WITH replies AS (
+                SELECT session_id, MAX(created_at) AS completed_at
+                FROM {ATTENTION_TABLE} WHERE kind = ? AND body != '' GROUP BY session_id
+            )
+            UPDATE {SESSION_CATALOG_TABLE}
+            SET last_final_reply_at = replies.completed_at
+            FROM replies WHERE {SESSION_CATALOG_TABLE}.session_id = replies.session_id
+                AND last_final_reply_at IS NULL
+            """,
+            (ATTENTION_COMPLETED_KIND,),
+        )
 
     @classmethod
     def _inspect_structure(cls, connection: sqlite3.Connection) -> SessionSchema:
@@ -1340,6 +1388,7 @@ class SessionCatalogStore:
                 todo_explanation TEXT,
                 created_at REAL NOT NULL,
                 updated_at REAL NOT NULL,
+                last_final_reply_at REAL,
                 UNIQUE(runtime_id, vendor_thread_id)
             )
             """)
@@ -3495,6 +3544,8 @@ class SessionCatalogStore:
                 int(row["fork_title_number"]) if row["fork_title_number"] is not None else None
             ),
             pinned=bool(row["pinned"]),
+            display_group_pinned="group_pinned" in row.keys() and bool(row["group_pinned"]),
+            display_child_count=int(row["child_count"]) if "child_count" in row.keys() else 0,
             archived=bool(row["archived"]),
             display_parent_session_id=cls._optional(row, "display_parent_session_id"),
             detached_parent_session_id=cls._optional(row, "detached_parent_session_id"),
@@ -3509,6 +3560,11 @@ class SessionCatalogStore:
             todo_explanation=cls._optional(row, "todo_explanation"),
             created_at=float(row["created_at"]),
             updated_at=float(row["updated_at"]),
+            last_final_reply_at=(
+                float(row["last_final_reply_at"])
+                if row["last_final_reply_at"] is not None
+                else None
+            ),
         )
 
     @classmethod
@@ -4664,6 +4720,107 @@ class SessionCatalogStore:
             raise SessionAccessError("session not found")
         return self._model_state(row)
 
+    def status_records(
+        self,
+        session_ids: Sequence[str],
+        principal: SessionPrincipal,
+        queued_ids: Mapping[str, Sequence[str]],
+        *,
+        default_model_id: str,
+    ) -> dict[str, SessionStatusRecord]:
+        """Batch status reads; missing sessions are skipped, foreign sessions still fail."""
+        ids = tuple(dict.fromkeys(session_ids))
+        if not ids:
+            return {}
+        placeholders = ",".join("?" for _ in ids)
+        with reader(self._database) as connection:
+            connection.execute("BEGIN")
+            records = {
+                record.session_id: record
+                for row in connection.execute(
+                    f"SELECT * FROM {SESSION_CATALOG_TABLE} WHERE session_id IN ({placeholders})",
+                    ids,
+                )
+                if (record := self._record(row)) is not None
+            }
+            if not self._shared_ownership and any(
+                record.principal_id != principal.user_id for record in records.values()
+            ):
+                raise SessionAccessError("session not found")
+            hil: dict[str, list[SessionHilRecord]] = {identity: [] for identity in records}
+            uncertainties: dict[str, list[SessionUncertaintyRecord]] = {
+                identity: [] for identity in records
+            }
+            queue: dict[str, list[QueuedMessageRecord]] = {identity: [] for identity in records}
+            for row in _materialize_rows(
+                connection,
+                connection.execute(
+                    f"SELECT * FROM {SESSION_HIL_TABLE} WHERE session_id IN ({placeholders}) "
+                    "AND status = ? ORDER BY created_at, product_request_id",
+                    (*ids, HilStatus.PENDING.value),
+                ).fetchall(),
+            ):
+                item = self._hil_record(row)
+                if item is not None and item.session_id in hil:
+                    hil[item.session_id].append(item)
+            for row in _materialize_rows(
+                connection,
+                connection.execute(
+                    f"SELECT * FROM {SESSION_UNCERTAINTY_TABLE} WHERE session_id IN ({placeholders}) "
+                    "AND state IN (?, ?, ?) ORDER BY created_at, kind, correlation_id",
+                    (
+                        *ids,
+                        UncertaintyState.EXECUTING.value,
+                        UncertaintyState.UNKNOWN.value,
+                        UncertaintyState.STALE.value,
+                    ),
+                ).fetchall(),
+            ):
+                uncertain = self._uncertainty_record(row)
+                if uncertain is not None and uncertain.session_id in uncertainties:
+                    uncertainties[uncertain.session_id].append(uncertain)
+            for row in _materialize_rows(
+                connection,
+                connection.execute(
+                    f"SELECT * FROM {SESSION_MESSAGE_QUEUE_TABLE} WHERE session_id IN ({placeholders}) "
+                    f"AND state IN ({','.join('?' for _ in QUEUE_PENDING_STATES)}) ORDER BY enqueue_seq",
+                    (*ids, *(state.value for state in QUEUE_PENDING_STATES)),
+                ).fetchall(),
+            ):
+                message = self._queued_message(row)
+                if message is not None and message.session_id in queue:
+                    queue[message.session_id].append(message)
+            requested = tuple(
+                {value for identity in records for value in queued_ids.get(identity, ())}
+            )
+            acknowledged = set()
+            if requested:
+                acknowledged = {
+                    (str(row["session_id"]), str(row["queued_message_id"]))
+                    for row in connection.execute(
+                        f"SELECT session_id, queued_message_id FROM {SESSION_MESSAGE_QUEUE_TABLE} "
+                        f"WHERE session_id IN ({placeholders}) "
+                        f"AND queued_message_id IN ({','.join('?' for _ in requested)})",
+                        (*ids, *requested),
+                    )
+                }
+        states = self.list_states(tuple(records), default_model_id=default_model_id)
+        return {
+            identity: SessionStatusRecord(
+                record,
+                states[identity],
+                tuple(hil[identity]),
+                tuple(uncertainties[identity]),
+                tuple(queue[identity]),
+                tuple(
+                    value
+                    for value in queued_ids.get(identity, ())
+                    if (identity, value) in acknowledged
+                ),
+            )
+            for identity, record in records.items()
+        }
+
     def list_states(
         self, session_ids: Sequence[str], *, default_model_id: str
     ) -> dict[str, SessionListState]:
@@ -5326,7 +5483,7 @@ class SessionCatalogStore:
         return self.hil(product_request_id)
 
     def update_pending_hil_decision(
-        self, product_request_id: str, decision: dict[str, Any]
+        self, product_request_id: str, decision: dict[str, Any], *, only_if_empty: bool = False
     ) -> bool:
         encoded = json.dumps(decision, ensure_ascii=False, separators=(",", ":"))
         with closing(self._connect()) as connection, connection:
@@ -5335,8 +5492,14 @@ class SessionCatalogStore:
                 f"""
                 UPDATE {SESSION_HIL_TABLE} SET decision = '', decision_ref = ?
                 WHERE product_request_id = ? AND status = ?
+                  AND (NOT ? OR (decision_ref IS NULL AND COALESCE(decision, '') = ''))
                 """,
-                (_store_body(connection, encoded), product_request_id, HilStatus.PENDING.value),
+                (
+                    _store_body(connection, encoded),
+                    product_request_id,
+                    HilStatus.PENDING.value,
+                    only_if_empty,
+                ),
             )
         return cursor.rowcount == 1
 
@@ -6048,41 +6211,74 @@ class SessionCatalogStore:
         return (
             record.display_order is None,
             record.display_order or 0,
-            -record.updated_at,
+            -record.reply_order_at,
             record.session_id,
         )
 
-    @classmethod
-    def _project_records(
-        cls, records: Sequence[SessionCatalogRecord]
+    def _project_page(
+        self,
+        clauses: Sequence[str],
+        params: Sequence[str | int | float],
+        limit: int | None,
+        after: tuple[float, str, bool | None] | None,
+        order_by_reply: bool,
     ) -> tuple[SessionCatalogRecord, ...]:
-        by_id = {record.session_id: record for record in records}
-        groups: dict[str, list[SessionCatalogRecord]] = {}
-        roots: list[SessionCatalogRecord] = []
-        for record in records:
-            parent = by_id.get(record.display_parent_session_id or "")
-            if (
-                parent is not None
-                and parent.session_id != record.session_id
-                and not parent.display_parent_session_id
-            ):
-                groups.setdefault(parent.session_id, []).append(record)
-            else:
-                roots.append(record)
-        roots.sort(
-            key=lambda record: (
-                not (
-                    record.pinned
-                    or any(child.pinned for child in groups.get(record.session_id, ()))
-                ),
-                *cls._display_key(record),
-            )
-        )
-        return tuple(
-            member
-            for root in roots
-            for member in (root, *sorted(groups.get(root.session_id, ()), key=cls._display_key))
-        )
+        # Rank narrow keys within the authorized scope. A pinned child moves its
+        # whole family; only a root in the same scope can be a display parent.
+        anchor = after[1] if after else None
+        sort_time = "COALESCE(last_final_reply_at, created_at)" if order_by_reply else "updated_at"
+        anchor_params: list[str | float] = []
+        start = ""
+        if after:
+            anchor_filter = "session_id = ?"
+            anchor_params.append(after[1])
+            if order_by_reply:
+                anchor_filter += " AND sort_time = ?"
+                anchor_params.append(after[0])
+            start = f"WHERE position >= (SELECT position FROM ranked WHERE {anchor_filter})"
+        page_params = [
+            *params,
+            *anchor_params,
+            -1 if limit is None else limit + int(bool(anchor)),
+        ]
+        with reader(self._database) as connection:
+            rows = connection.execute(
+                f"""
+                WITH scoped AS (
+                    SELECT session_id, NULLIF(TRIM(display_parent_session_id), '') AS parent_id,
+                           display_order, pinned, {sort_time} AS sort_time
+                    FROM {SESSION_CATALOG_TABLE} WHERE {" AND ".join(clauses)}
+                ), members AS (
+                    SELECT s.*, COALESCE(p.session_id, s.session_id) AS root_id
+                    FROM scoped s LEFT JOIN scoped p
+                      ON p.session_id = s.parent_id AND p.parent_id IS NULL
+                ), families AS (
+                    SELECT root_id, MAX(pinned) AS pinned, COUNT(*) - 1 AS children
+                    FROM members GROUP BY root_id
+                ), ranked AS (
+                    SELECT m.session_id, m.sort_time, f.pinned AS group_pinned,
+                        CASE WHEN m.session_id = r.session_id THEN f.children ELSE 0 END AS child_count,
+                        ROW_NUMBER() OVER (ORDER BY
+                        f.pinned DESC, r.display_order IS NULL, r.display_order,
+                        r.sort_time DESC, r.session_id, m.session_id != r.session_id,
+                        m.display_order IS NULL, m.display_order, m.sort_time DESC, m.session_id
+                    ) AS position
+                    FROM members m JOIN scoped r ON r.session_id = m.root_id
+                    JOIN families f ON f.root_id = m.root_id
+                ), page AS (
+                    SELECT session_id, position, group_pinned, child_count
+                    FROM ranked {start} ORDER BY position LIMIT ?
+                )
+                SELECT c.*, page.group_pinned, page.child_count FROM page JOIN {SESSION_CATALOG_TABLE} c USING (session_id)
+                ORDER BY page.position
+                """,
+                page_params,
+            ).fetchall()
+        if anchor:
+            if not rows or rows[0]["session_id"] != anchor:
+                raise SessionListCursorError("session list anchor unavailable")
+            rows = rows[1:]
+        return tuple(record for row in rows if (record := self._record(row)) is not None)
 
     def reorder(
         self,
@@ -6162,8 +6358,20 @@ class SessionCatalogStore:
             )
             return dataclasses.replace(source, display_order=reordered.index(session_id))
 
+    def principals_for_sessions(self, session_ids):
+        if not session_ids:
+            return {}
+        with reader(self._database) as db:
+            placeholders = ",".join("?" for _ in session_ids)
+            return dict(
+                db.execute(
+                    f"SELECT session_id,principal_id FROM {SESSION_CATALOG_TABLE} WHERE session_id IN ({placeholders})",
+                    session_ids,
+                )
+            )
+
     def get(self, session_id: str) -> SessionCatalogRecord | None:
-        with closing(self._connect()) as connection, connection:
+        with reader(self._database) as connection:
             row = connection.execute(
                 f"SELECT * FROM {SESSION_CATALOG_TABLE} WHERE session_id = ?",
                 (session_id,),
@@ -6202,6 +6410,7 @@ class SessionCatalogStore:
         created_before: float | None = None,
         after: tuple[float, str, bool | None] | None = None,
         archived: bool | None = None,
+        order_by_reply: bool = False,
     ) -> tuple[SessionCatalogRecord, ...]:
         """List one catalog scope with all filters applied before ``LIMIT``."""
 
@@ -6223,14 +6432,23 @@ class SessionCatalogStore:
         if scope is SessionListScope.PROJECT:
             clauses.append("project_path = ?")
             params.append(project_path or "")
-        elif scope is SessionListScope.UNASSIGNED:
+            return self._project_page(clauses, params, limit, after, order_by_reply)
+        if scope is SessionListScope.UNASSIGNED:
             clauses.append("project_path IS NULL")
-        if after is not None and scope is not SessionListScope.PROJECT:
+        elif scope is SessionListScope.LITERATURE:
+            clauses.append("(project_path = ? OR project_path IS NULL)")
+            params.append(project_path or "")
+        elif scope is SessionListScope.DISCOVERY:
+            if project_path is None:
+                return ()
+            clauses.append("project_path = ?")
+            params.append(project_path)
+        if after is not None:
             activity_after = "(updated_at < ? OR (updated_at = ? AND session_id > ?))"
             clauses.append(activity_after)
             params.extend((after[0], after[0], after[1]))
         limit_clause = ""
-        if limit is not None and scope is not SessionListScope.PROJECT:
+        if limit is not None:
             limit_clause = "LIMIT ?"
             params.append(limit)
         order = "updated_at DESC, session_id"
@@ -6244,24 +6462,7 @@ class SessionCatalogStore:
                 """,
                 tuple(params),
             ).fetchall()
-        records = tuple(record for row in rows if (record := self._record(row)) is not None)
-        if scope is SessionListScope.PROJECT:
-            records = self._project_records(records)
-            if after is not None:
-                anchor = next(
-                    (
-                        index
-                        for index, record in enumerate(records)
-                        if record.session_id == after[1]
-                    ),
-                    None,
-                )
-                if anchor is None:
-                    raise SessionListCursorError("session list anchor unavailable")
-                records = records[anchor + 1 :]
-            if limit is not None:
-                records = records[:limit]
-        return records
+        return tuple(record for row in rows if (record := self._record(row)) is not None)
 
     def owned_session_ids(self, principal: SessionPrincipal) -> frozenset[str]:
         return frozenset(self.owned(principal))

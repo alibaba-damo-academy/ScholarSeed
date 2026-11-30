@@ -9,6 +9,9 @@ import {
   LogOut,
   MessageCircleQuestionMark,
   Settings,
+  Sun,
+  Moon,
+  Monitor,
 } from 'lucide-react'
 import type { AccountMenuAction, AccountMenuView, MenuItem, MenuValue } from '../../../../menu'
 import { MENU_ACTION } from '../../../../menu'
@@ -25,7 +28,8 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from '../ui'
-import { accountMenuItems, accountMenuText } from './accountview'
+import { accountAppearanceText, accountMenuItems, accountMenuText } from './accountview'
+import { useAppliedTheme } from '../../theme'
 
 const ACCOUNT_ICONS = {
   [MENU_ACTION.login]: GraduationCap,
@@ -47,9 +51,10 @@ export function AccountMenuPanel({
   view: AccountMenuView
   onAction(action: AccountMenuAction, value: MenuValue): void
 }): React.JSX.Element {
-  const [languageOpen, setLanguageOpen] = useState(false)
+  const [openSubmenu, setOpenSubmenu] = useState<string | null>(null)
   const languageTrigger = useRef<HTMLButtonElement | null>(null)
   const translate = accountMenuText(view.locale)
+  const appliedTheme = useAppliedTheme()
   const credits = view.credits
   const balance =
     credits.phase === 'loading'
@@ -65,36 +70,49 @@ export function AccountMenuPanel({
     <>
       {accountMenuItems(view).map((item) => {
         if (item.kind === 'separator') return <DropdownMenuSeparator key={item.id} />
-        if (item.kind === 'submenu')
+        if (item.kind === 'submenu') {
+          const appearance = item.id === MENU_ACTION.appearance
+          const selected = item.items.find(
+            (option): option is Extract<MenuItem, { kind: 'action' }> =>
+              option.kind === 'action' && option.checked
+          )
+          const AppearanceIcon =
+            view.theme === 'dark' ? Moon : view.theme === 'system' ? Monitor : Sun
           return (
-            <DropdownMenuSub key={item.id} open={languageOpen} onOpenChange={setLanguageOpen}>
+            <DropdownMenuSub
+              key={item.id}
+              open={openSubmenu === item.id}
+              onOpenChange={(open) =>
+                setOpenSubmenu((current) => (open ? item.id : current === item.id ? null : current))
+              }
+            >
               <DropdownMenuSubTrigger
-                data-testid="account-menu-language"
-                className="min-w-0 [&>svg:last-child]:hidden"
+                data-testid={appearance ? 'account-menu-appearance' : 'account-menu-language'}
+                className="min-w-0"
                 disabled={view.logoutBusy}
+                showArrow={false}
                 onFocus={(event) => {
                   languageTrigger.current = event.currentTarget
                 }}
               >
-                <Globe size={ACCOUNT_ICON_SIZE} />
-                <span className="min-w-0 flex-1 text-left">
-                  {translate('preferences.language')}
+                {appearance ? (
+                  <AppearanceIcon size={ACCOUNT_ICON_SIZE} />
+                ) : (
+                  <Globe size={ACCOUNT_ICON_SIZE} />
+                )}
+                <span className="min-w-0 flex-1 truncate text-left">
+                  {translate(appearance ? 'preferences.appearance' : 'preferences.language')}
                 </span>
-                <span className="flex-none text-[var(--vds-text-tertiary)]">
-                  {
-                    item.items.find(
-                      (option): option is Extract<MenuItem, { kind: 'action' }> =>
-                        option.kind === 'action' && option.checked
-                    )?.label
-                  }
+                <span className="min-w-0 truncate text-right text-[var(--text-tertiary)]">
+                  {appearance ? accountAppearanceText(view, appliedTheme) : selected?.label}
                 </span>
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent
-                className="w-max min-w-[var(--vds-account-language-menu-min-width)]!"
+                className="w-max min-w-[var(--account-language-menu-min-width)]!"
                 onKeyDown={(event) => {
                   if (event.key !== 'ArrowLeft') return
                   event.preventDefault()
-                  setLanguageOpen(false)
+                  setOpenSubmenu(null)
                   languageTrigger.current?.focus({ preventScroll: true })
                 }}
               >
@@ -105,19 +123,27 @@ export function AccountMenuPanel({
                         key={option.id}
                         role="menuitemradio"
                         aria-checked={option.checked}
-                        className="h-auto! whitespace-nowrap p-[var(--vds-space-2)]! aria-checked:bg-[var(--vds-surface-hover)]"
+                        className="h-auto! whitespace-nowrap p-[var(--space-2)]! aria-checked:bg-[var(--surface-hover)]"
                         disabled={option.disabled}
                         onClick={(event) => {
                           event.preventDefault()
                           if (option.disabled) return
-                          onAction(MENU_ACTION.language, option.value)
-                          setLanguageOpen(false)
+                          onAction(option.actionId as AccountMenuAction, option.value)
+                          setOpenSubmenu(null)
                           languageTrigger.current?.focus({ preventScroll: true })
                         }}
                       >
-                        {option.value.kind === 'choice' &&
-                        option.value.value === SYSTEM_LANGUAGE_MODE ? (
-                          <Globe className="size-[var(--vds-icon-8)] shrink-0 text-[var(--vds-text-tertiary)]" />
+                        {appearance ? (
+                          option.value.kind === 'choice' && option.value.value === 'dark' ? (
+                            <Moon size={ACCOUNT_ICON_SIZE} />
+                          ) : option.value.kind === 'choice' && option.value.value === 'system' ? (
+                            <Monitor size={ACCOUNT_ICON_SIZE} />
+                          ) : (
+                            <Sun size={ACCOUNT_ICON_SIZE} />
+                          )
+                        ) : option.value.kind === 'choice' &&
+                          option.value.value === SYSTEM_LANGUAGE_MODE ? (
+                          <Globe className="size-[var(--icon-8)] shrink-0 text-[var(--text-tertiary)]" />
                         ) : (
                           <IconFont
                             type={
@@ -125,7 +151,7 @@ export function AccountMenuPanel({
                                 ? 'icon-yingwen'
                                 : 'icon-zhongwen'
                             }
-                            className="inline-flex size-[var(--vds-icon-8)] shrink-0 items-center justify-center text-[length:var(--vds-icon-8)] leading-none text-[var(--vds-text-tertiary)]"
+                            className="inline-flex size-[var(--icon-8)] shrink-0 items-center justify-center text-[length:var(--icon-8)] leading-none text-[var(--text-tertiary)]"
                           />
                         )}
                         {option.label}
@@ -135,6 +161,7 @@ export function AccountMenuPanel({
               </DropdownMenuSubContent>
             </DropdownMenuSub>
           )
+        }
         const IconComponent = ACCOUNT_ICONS[item.actionId as keyof typeof ACCOUNT_ICONS]
         return (
           <DropdownMenuItem
@@ -155,7 +182,7 @@ export function AccountMenuPanel({
             {item.actionId === MENU_ACTION.profile ? (
               <span
                 aria-hidden
-                className="grid size-[var(--vds-space-7)] place-items-center rounded-[var(--vds-radius-circle)] bg-[var(--vds-brand-light-bg-default)] text-[var(--vds-brand-text-primary)]"
+                className="grid size-[var(--space-7)] place-items-center rounded-[var(--radius-circle)] bg-[var(--brand-light-bg-default)] text-[var(--brand-text-primary)]"
               >
                 {view.avatar}
               </span>
@@ -178,7 +205,7 @@ export function AccountMenuPanel({
             {item.actionId === MENU_ACTION.credits && (
               <span
                 data-testid="account-menu-credits-value"
-                className="flex-none tabular-nums text-[var(--vds-text-secondary)]"
+                className="flex-none tabular-nums text-[var(--text-secondary)]"
               >
                 {balance}
               </span>
@@ -188,7 +215,7 @@ export function AccountMenuPanel({
       })}
       {!view.alias && <DropdownMenuLabel>{translate('accountMenu.loginHint')}</DropdownMenuLabel>}
       {view.logoutError && (
-        <div role="alert" className="px-[var(--vds-space-2)] text-[var(--vds-error-text-primary)]">
+        <div role="alert" className="px-[var(--space-2)] text-[var(--error-text-primary)]">
           {view.logoutError}
         </div>
       )}

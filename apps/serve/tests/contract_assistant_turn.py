@@ -57,6 +57,7 @@ from service.chat.constants import (  # noqa: E402
     PRODUCT_EVENT_USER_MESSAGE,
     PRODUCT_SESSION_STATE_CLOSED,
     PRODUCT_TURN_OUTCOME_UNKNOWN,
+    TurnSource,
 )
 from service.chat.persistence.artifacts import SessionArtifactStore  # noqa: E402
 from service.chat.persistence.catalog import (  # noqa: E402
@@ -80,7 +81,7 @@ from scholarseed_runtime.contract.incident import RUNTIME_TURN_NOT_SUBMITTED  # 
 from service.chat.runtime.live import LiveSession  # noqa: E402
 from service.chat.runtime.projection import queued_message_payload  # noqa: E402
 from service.chat.runtime.ledger import SessionLedger  # noqa: E402
-from service.chat.service.turns import TurnResult, TurnService  # noqa: E402
+from service.chat.service.turns import QUEUED_TURN_SOURCE, TurnResult, TurnService  # noqa: E402
 from service.chat.service.sessions import (  # noqa: E402
     SessionService,
     TURN_UNKNOWN_CONFIRM_DECISION,
@@ -232,11 +233,77 @@ class ReadyProvider:
 
 
 class AssistantTurnContract(unittest.TestCase):
+    def test_memory_prepares_before_first_snapshot_without_holding_session_lock(self) -> None:
+        remembered = [""]
+        locks = []
+        assistant = AssistantService(self.store, memory_summary=lambda *_args: remembered[0])
+        turns = TurnService(
+            {SESSION_ID: self.live},
+            self.live._logger,
+            context_source=assistant,
+            activities=self.activities,
+        )
+
+        async def prepare(*_args):
+            locks.append(self.live.lifecycle_lock.locked())
+            remembered[0] = "Fresh memory: compare 4-bit and 8-bit"
+
+        turns.bind_memory_prepare(prepare)
+        result, status = asyncio.run(turns.post(SESSION_ID, self.body(0), side=False))
+        self.assertEqual(status, 202, result)
+        snapshot = self.store.snapshot_for_turn(SESSION_ID, CLIENT_TURN)
+        assert snapshot is not None
+        self.assertTrue(any("Fresh memory" in item.excerpt_text for item in snapshot.items))
+        self.assertEqual(locks, [False])
+
+    def test_interruption_during_memory_preparation_prevents_late_submission(self) -> None:
+        async def scenario():
+            entered, release = asyncio.Event(), asyncio.Event()
+
+            async def prepare(*_args):
+                entered.set()
+                await release.wait()
+
+            self.turns.bind_memory_prepare(prepare)
+            sending = asyncio.create_task(self.turns.post(SESSION_ID, self.body(0), side=False))
+            await asyncio.wait_for(entered.wait(), 1)
+            sessions = self.session_service()
+            sessions.bind_preparation_cancellation(self.turns.cancel_memory_preparation)
+            stopped = await asyncio.wait_for(sessions.interrupt(SESSION_ID), 1)
+            self.assertTrue(stopped["cancelled_waiting"])
+            result, status = await asyncio.wait_for(sending, 1)
+            self.assertEqual(status, 409, result)
+            self.assertFalse(self.adapter.inputs)
+            self.assertIsNone(self.store.snapshot_for_turn(SESSION_ID, CLIENT_TURN))
+
+        asyncio.run(scenario())
+
     def test_stop_inspects_native_activity_after_product_turn_has_ended(self) -> None:
         async def scenario() -> None:
             self.assertFalse(self.live.running)
             sessions = self.session_service()
             sessions._runtime = SimpleNamespace(runtime_id=RUNTIME_ID)
+            activity = RuntimeActivitySnapshot("fixture", 0, 0, True, ("native_turn_active",))
+            with (
+                patch.object(
+                    self.live.runtime_session, "activity", new=AsyncMock(return_value=activity)
+                ),
+                patch.object(self.live, "interrupt", new=AsyncMock()) as interrupt,
+            ):
+                result = await sessions.interrupt(SESSION_ID)
+            self.assertTrue(result["ok"])
+            self.assertFalse(result["idle"])
+            interrupt.assert_awaited_once_with(
+                cleanup_background_processes=True, user_requested=True
+            )
+
+        asyncio.run(scenario())
+
+    def test_cancelled_memory_preparation_still_checks_native_activity(self) -> None:
+        async def scenario() -> None:
+            sessions = self.session_service()
+            sessions._runtime = SimpleNamespace(runtime_id=RUNTIME_ID)
+            sessions.bind_preparation_cancellation(AsyncMock(return_value=True))
             activity = RuntimeActivitySnapshot("fixture", 0, 0, True, ("native_turn_active",))
             with (
                 patch.object(
@@ -2394,6 +2461,64 @@ class AssistantTurnContract(unittest.TestCase):
         )
         self.assertEqual(decorated[0]["text"], USER_TEXT)
         self.assertNotIn(ASSISTANT_CONTEXT_HEADER, decorated[0]["text"])
+
+    def test_scheduled_source_is_model_visible_for_only_the_submitted_turn(self) -> None:
+        async def submit_pair() -> None:
+            scheduled = self.body(0, client_turn_id="scheduled-run")
+            payload, status = await self.turns.post(
+                SESSION_ID, scheduled, side=False, source=TurnSource.SCHEDULED_EXECUTION
+            )
+            self.assertEqual(status, 202, payload)
+            ordinary = self.body(0, client_turn_id="user-follow-up")
+            _, rejected = await self.turns.post(
+                SESSION_ID, {**ordinary, QUEUED_TURN_SOURCE: "scheduled_execution"}, side=False
+            )
+            self.assertEqual(rejected, 400)
+            payload, status = await self.turns.post(SESSION_ID, ordinary, side=False)
+            self.assertEqual(status, 202, payload)
+
+        asyncio.run(submit_pair())
+        scheduled_items, ordinary_items = [
+            [item["text"] for item in request.items] for request in self.adapter.inputs
+        ]
+        self.assertEqual(scheduled_items[1:], [USER_TEXT])
+        self.assertIn("existing scheduled task", scheduled_items[0])
+        self.assertEqual(ordinary_items, [USER_TEXT])
+        displayed = [
+            event.payload["text"]
+            for event in self.events.replay(SESSION_ID)
+            if event.kind == PRODUCT_EVENT_USER_MESSAGE
+        ]
+        self.assertTrue(displayed)
+        self.assertEqual(set(displayed), {USER_TEXT})
+
+    def test_queued_scheduled_run_keeps_its_source_on_retry(self) -> None:
+        async def retry() -> None:
+            turns = TurnService(
+                {SESSION_ID: self.live},
+                self.live._logger,
+                prepare=AsyncMock(
+                    side_effect=[SessionActivationError(RESOURCE_WAIT_TIMEOUT), None]
+                ),
+                activities=self.activities,
+            )
+            body = self.body(0)
+            body.pop("assistant_context_revision")
+            failed, _ = await turns.post(
+                SESSION_ID, body, side=False, source=TurnSource.SCHEDULED_EXECUTION
+            )
+            self.assertFalse(failed["ok"])
+            self.assertFalse(self.adapter.inputs)
+            queued = self.catalog.queued_message(SESSION_ID, CLIENT_TURN)
+            self.assertEqual(queued_message_payload(queued)["input"], body["input"])
+            receipt, status = await turns.send_queued(SESSION_ID, CLIENT_TURN)
+            self.assertEqual(status, 202, receipt)
+            await self.live.resource_task
+            items = self.adapter.inputs[0].items
+            self.assertIn("existing scheduled task", items[0]["text"])
+            self.assertEqual([item["text"] for item in items[1:]], [USER_TEXT])
+
+        asyncio.run(retry())
 
     def test_default_web_scope_sends_only_user_text_without_revision(self) -> None:
         body = self.body(0, client_turn_id="default-web-turn")

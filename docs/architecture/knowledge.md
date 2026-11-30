@@ -14,10 +14,8 @@ code_refs:
   - "scripts/"
 ---
 
-<a id="项目知识体系设计与治理"></a>
 # Project Knowledge System Design and Governance
 
-<a id="1-定位目标与适用场景"></a>
 ## 1. Purpose, Goals, and Applicable Situations
 
 This page defines principles for organizing, discovering, maintaining, and governing project knowledge. It does not orchestrate routine development tasks. Its goal is to help AI and developers locate needed information accurately, understand constraints as needed, invoke tools efficiently, and write useful experience back to the correct Owner. Historical cleanup is a means of reducing retrieval noise, not an end in itself.
@@ -28,7 +26,6 @@ Read this page when governing knowledge or changing its organization or entry po
 
 The current implementation is established by source code, configuration, and actual verification results. Documents explain and provide navigation; filenames, dates, IDs, `active`, `implemented`, or historical claims of success do not prove that content is valid. When a standard conflicts with the implementation, investigate and report why; do not automatically waive safety constraints based on the code's current state.
 
-<a id="2-职责边界与组织方式"></a>
 ## 2. Responsibility Boundaries and Organization
 
 **AGENTS governs mandatory constraints and routing; docs governs knowledge and decisions; Skills govern task workflows; tools govern deterministic execution; work records provide work summaries.**
@@ -46,7 +43,6 @@ Determine whether a rule is mandatory by asking whether omitting it could cause 
 
 Organize project knowledge primarily by feature and code Owner. Root docs provides a unified knowledge map and holds genuinely cross-domain shared knowledge. Feature entry points link to shared contracts and client- and server-side knowledge according to the change scope. Maintain mechanisms, constraints, decision rationale, and verification basis near their Owners by default, rather than scattering one domain's knowledge across architecture, runbooks, and decisions. Connect valid existing subsystem docs or package READMEs through navigation; do not force migration or duplication. Split pages only when content size and independent maintenance needs justify it, and create directories as needed. Documents explain “what it is, why, and what constraints apply”; Skills orchestrate “the steps for the current task.” Do not maintain two copies of the same workflow; have the Skill refer to the relevant commands and mechanism descriptions.
 
-<a id="知识组织架构图"></a>
 ### Knowledge Organization Diagram
 
 The diagram below shows the knowledge entry points in the current repository; it is not a directory template to create. Navigate directly from the root rules or a matching Skill to the actual Owner first; consult `docs/index.md` only when the Owner is unclear. Consult `docs/runbooks/triage.md` when symptom-based troubleshooting needs finer routing. Create only pages that are actually needed; do not migrate or duplicate content merely to match the diagram.
@@ -88,7 +84,6 @@ Record key decisions alongside the corresponding plan: the current choice, ratio
 
 When modifying Desktop, read the applicable general standards, relevant product requirements and evaluation points, applicable contracts in the overall plan, and Desktop technical knowledge. For a purely visual adjustment, add only the related requirements and evaluation points; do not scan all requirements. When changing IPC, APIs, data structures, or security boundaries, also read the knowledge and implementation of affected Owners; “client-only” work does not exempt cross-platform invariants. Select each branch according to the task; do not load everything. When no Skill matches, follow the Owner entry point.
 
-<a id="各层读取与更新规则"></a>
 ### Read and Update Rules by Layer
 
 The table below is a maintenance contract for the organizational structure, not a requirement to perform every step on every occasion. If an example path does not exist, use the actual Owner entry point; do not create a shell or assume body text exists. Reading rules do not add operational permissions. An update trigger means the knowledge impact must be checked; any actual write remains subject to the authorization for the current task.
@@ -121,7 +116,6 @@ Maintain only one body-text source of truth for each knowledge item; navigation 
 
 Maintain project rules directly in the `AGENTS.md` files at each level. Maintain project development Skills with the source under `.agents/skills/`. Follow the [Skill ownership and discovery boundary](skills.md#development-workflow-boundary).
 
-<a id="3-知识发现与渐进加载"></a>
 ## 3. Knowledge Discovery and Progressive Loading
 
 Applicable entry points and matching Skills determine the reading path; not every task is required to traverse the same document chain:
@@ -145,7 +139,6 @@ When shortening entry points, first distinguish global stop conditions, local ha
 
 Prefer existing tools for repeatable, deterministic actions. Tool contracts describe inputs, outputs, prerequisites, side effects, permissions, exit status, and failure handling; Skills select and check execution workflows, and scripts must not be treated as opaque black boxes. Put cross-system tools under a shared Owner and domain scripts under their module or Skill; do not create a general-purpose platform solely to promote reuse.
 
-<a id="4-知识内容与决策要素"></a>
 ## 4. Knowledge Content and Decision Elements
 
 Architecture and design documents supplement intent that code cannot clearly express: goals, division of responsibilities, key choices and tradeoffs,
@@ -171,14 +164,12 @@ For extracted summaries, lessons, and review conclusions, retain their sources, 
 failure evidence, or treat model self-evaluation, a voting majority, or confidence thresholds as verification of actual behavior. A successful retrieval does not prove
 that a constraint was loaded or followed. Before choosing text, indexes, or relationship graphs, demonstrate an actual discovery gap and maintenance benefit; do not create a memory runtime, graph, or second knowledge service merely because an external system uses a particular format.
 
-<a id="markdown-图片引用"></a>
 ### Markdown Image References
 
 When adding or modifying local image references in repository Markdown, always make paths explicitly start with `./` and resolve them relative to that Markdown file: use `![说明](./reference.png)` (where the alt text means “description”) in the same directory, `./assets/image.png` for a subdirectory, and `./../assets/image.png` across directory levels. The same applies to local `src` values for HTML images. Do not use a bare filename, an absolute repository-root path, or a developer worktree path. Check that the target file exists and verify that the published site resolves the path relative to the document; the path format alone does not prove that online rendering was verified.
 
 Preserve the source URL of external HTTPS images; do not download them without authorization just to satisfy the local-path format. Runtime reports displayed only locally and not committed use absolute local image paths according to the client rendering contract; do not use that convention for repository requirements or design documents. Apply this rule to references touched in future work; do not bulk-rewrite frozen historical inputs or original reports.
 
-<a id="5-开发过程中的知识回写"></a>
 ## 5. Knowledge Write-Back During Development
 
 `work-records/` stores only plans, Prompts, and work summaries: what was done, verification conclusions, commit or MR
@@ -201,7 +192,6 @@ Requirement ID or Check ID in its corresponding PRD. Evaluation machine contract
 Test must not be the sole basis for passing, and deterministic checks must not include product-semantic decision rules. Document migration carries forward only
 confirmed requirements and links; it must not change product goals, lower evaluation standards, or state goals or gaps as current facts without authorization.
 
-<a id="6-定期治理权限边界与验收"></a>
 ## 6. Periodic Governance, Permission Boundaries, and Acceptance
 
 Periodic governance is triggered only by an explicitly authorized task or schedule; no interval or default whole-repository scan is established. Governance is constrained by the current task's workspace, scope, read/write mode, and permissions for external actions; past commands and authorizations do not carry over. This section defines decision, permission, and acceptance principles. The execution order is maintained only in the [governance engineering standard](knowledge.md).
@@ -252,7 +242,6 @@ Governance acceptance checks both correctness and discoverability:
 
 Perform remediation only within the authorized scope, and report completed items, evidence, outstanding items, and blockers. Finding a problem does not automatically authorize bulk deletion, product changes, tool installation, user-configuration changes, commits, pushes, merges, or releases.
 
-<a id="当前检查范围"></a>
 ### Current Check Scope
 
 The source of truth for the metadata schema is [frontmatter](../../scripts/ci/docs/frontmatter.py); the controlled vocabulary is [keywords](../../scripts/ci/docs/keywords.yaml); and alias and keyword validation is owned by [vocabulary](../../scripts/ci/docs/vocabulary.py). Knowledge pages must not duplicate fields, status enums, or vocabularies.

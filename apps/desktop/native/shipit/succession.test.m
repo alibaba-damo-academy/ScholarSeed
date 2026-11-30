@@ -1,5 +1,6 @@
 #import "preparation.h"
 #import "cleanup.h"
+#import "readiness.h"
 #import "observation.h"
 #include <assert.h>
 #include <sys/stat.h>
@@ -99,6 +100,87 @@ static void TrustRefusals(void) {
   error = nil;
   Check(!SSVerifySuccession(request, [NSURL URLWithString:@"https://invalid/state"], label, SSSuccessionRollbackKey, &error) && error.code == EINVAL, @"succession requires a local state URL");
 }
+static void PublishedConflict(void) {
+  NSString *fixture = Directory([Root stringByAppendingPathComponent:@"published-conflict"]);
+  NSString *store = Directory([fixture stringByAppendingPathComponent:@"preparation"]);
+  NSString *cleanup = Directory([fixture stringByAppendingPathComponent:@"cleanup"]);
+  NSURL *source = Bundle([fixture stringByAppendingPathComponent:@"cache/update.old/ScholarSeed.app"]);
+  NSURL *target = Bundle([fixture stringByAppendingPathComponent:@"installed/ScholarSeed.app"]);
+  NSURL *next = Bundle([fixture stringByAppendingPathComponent:@"cache/update.new/ScholarSeed.app"]);
+  NSDictionary *binding = Binding(@"a"), *nextBinding = Binding(@"c");
+  assert(SSCleanupOpenDirectory(cleanup, NULL) && SSPreparationOpenDirectory(store, NULL));
+  NSURL *candidate = SSPreparationCopy(source, target, binding, NULL);
+  assert(candidate && SSPreparationRecordFailure(source, target, binding, ETIMEDOUT, NULL));
+  NSURL *state = UnauthorizedRequest(fixture, next, target, nextBinding);
+  NSData *request = [NSData dataWithContentsOfURL:state];
+  SSPreparationActivity (^idle)(void) = ^SSPreparationActivity {return SSPreparationActivityAbsent;};
+  Check(!SSPreparationOrphanPlan(next, target, nextBinding, state, NULL), @"uncommitted historical failure does not qualify");
+  assert(SSPreparationFinishFailure(source, target, binding, NO, nil, nil, NULL));
+  assert([Manager moveItemAtPath:target.path toPath:[target.path stringByAppendingString:@".previous"] error:NULL]);
+  Bundle(target.path);
+  NSData *historical = Bytes(store);
+  Check(!SSPreparationReconcile(next, target, nextBinding, ^BOOL(__unused NSError **error) {return YES;}, NULL), @"automatic legacy reconciliation does not consume conflict");
+  Check(!SSPreparationOrphanSnapshot(next, target, nextBinding, state, nil, ^SSPreparationActivity {return SSPreparationActivityActive;}, NULL), @"active processes block mixed recovery");
+  NSMutableDictionary *authorized = [[NSJSONSerialization JSONObjectWithData:request options:0 error:NULL] mutableCopy];
+  authorized[@"installationAuthorized"] = @YES;
+  authorized[@"launchAfterInstallation"] = @YES;
+  NSData *grant = [NSJSONSerialization dataWithJSONObject:authorized options:0 error:NULL];
+  assert([grant writeToURL:state atomically:NO]);
+  Check(!SSPreparationOrphanPlan(next, target, nextBinding, state, NULL), @"a granted newer native request must remain untouched");
+  assert([request writeToURL:state atomically:NO]);
+  NSMutableArray *entries = [NSMutableArray array];
+  for (NSUInteger i = 0; i < 127; i++)
+    [entries addObject:@{@"operation":[NSString stringWithFormat:@"%064lx", (unsigned long)i],
+      @"request":SSObservationDigest(request), @"journal":SSObservationDigest(historical), @"source":source.path, @"target":target.path}];
+  NSString *ledger = [store stringByAppendingPathComponent:@"retired.plist"];
+  NSData *full = [NSPropertyListSerialization dataWithPropertyList:@{@"schema":@"1", @"entries":entries} format:NSPropertyListBinaryFormat_v1_0 options:0 error:NULL];
+  assert([full writeToFile:ledger atomically:YES] && chmod(ledger.fileSystemRepresentation, 0600) == 0);
+  NSError *capacity = nil;
+  Check(!SSPreparationOrphanPlan(next, target, nextBinding, state, &capacity) && capacity.code == ENOSPC,
+    @"both retirements must fit before either transaction is changed");
+  Check([Bytes(store) isEqual:historical] && [[NSData dataWithContentsOfURL:state] isEqual:request],
+    @"blocked repair leaves both originals intact");
+  assert([Manager removeItemAtPath:ledger error:NULL]);
+  NSDictionary *proof = SSPreparationOrphanSnapshot(next, target, nextBinding, state, nil, idle, NULL);
+  assert(proof);
+  NSString *oldArchive = [store stringByAppendingPathComponent:[NSString stringWithFormat:@"superseded-%@.plist", SSObservationDigest(historical)]];
+  NSError *changed = nil;
+  Check(!SSPreparationRepair(next, target, nextBinding, state, proof, idle, ^BOOL(__unused NSError **error) {
+    assert([grant writeToURL:state atomically:YES] && chmod(state.path.fileSystemRepresentation, 0600) == 0);
+    return YES;
+  }, &changed) && changed.code == ESTALE, @"authorization during signature verification invalidates the observation");
+  Check([Bytes(store) isEqual:historical] && [[NSData dataWithContentsOfURL:state] isEqual:grant] &&
+      ![Manager fileExistsAtPath:oldArchive] && ![Manager fileExistsAtPath:ledger],
+      @"late authorization preserves both live records without starting retirement");
+  assert([request writeToURL:state atomically:NO]);
+  proof = SSPreparationOrphanSnapshot(next, target, nextBinding, state, nil, idle, NULL);
+  assert(proof);
+  __block BOOL activated = NO;
+  Check(!SSPreparationRepair(next, target, nextBinding, state, proof, ^SSPreparationActivity {
+    return activated ? SSPreparationActivityActive : SSPreparationActivityAbsent;
+  }, ^BOOL(__unused NSError **error) { activated = YES; return YES; }, NULL),
+      @"late process activity blocks retirement after signature verification");
+  Check([Bytes(store) isEqual:historical] && ![Manager fileExistsAtPath:oldArchive] &&
+      ![Manager fileExistsAtPath:ledger], @"late activity leaves retirement untouched");
+  BOOL (^verify)(NSError **) = ^BOOL(__unused NSError **error) {return YES;};
+  NSString *archive = [store stringByAppendingPathComponent:[NSString stringWithFormat:@"superseded-state-%@.plist", SSObservationDigest(request)]];
+  Directory(archive);
+  Check(!SSPreparationRepair(next, target, nextBinding, state, proof, idle, verify, NULL), @"state archive failure leaves new request intact");
+  Check([[NSData dataWithContentsOfURL:state] isEqual:request], @"the remaining request retains original bytes");
+  assert([Manager removeItemAtPath:archive error:NULL]);
+  SSPreparationClose();
+  assert(SSPreparationOpenDirectory(store, NULL));
+  Check(SSPreparationRepair(next, target, nextBinding, state, proof, idle, verify, NULL), @"repair resumes after the historical journal was retired");
+  Check(![Manager fileExistsAtPath:state.path], @"retired unauthorized state was consumed");
+  Check([[NSData dataWithContentsOfFile:archive] isEqual:request], @"new request archive preserves bytes");
+  Check([[NSData dataWithContentsOfFile:oldArchive] isEqual:historical], @"historical archive preserves bytes");
+  Check(SSPreparationRepair(next, target, nextBinding, state, proof, idle, verify, NULL), @"complete native recovery is retryable for Desktop intent");
+  Check(!SSPreparationCopy(source, target, binding, NULL) && !SSPreparationCopy(next, target, nextBinding, NULL), @"both retired sources are denied replay");
+  NSURL *fresh = Bundle([fixture stringByAppendingPathComponent:@"cache/update.fresh/ScholarSeed.app"]);
+  Check(SSPreparationCopy(fresh, target, Binding(@"d"), NULL) != nil, @"a separately bound fresh source can prepare normally");
+  SSPreparationClose();
+  SSCleanupClose();
+}
 int main(int argc, const char **argv) {
   @autoreleasepool {
     assert(argc == 2 && geteuid() != 0);
@@ -107,8 +189,9 @@ int main(int argc, const char **argv) {
     assert(realpath(Directory(@(argv[1])).fileSystemRepresentation, canonical));
     Root = @(canonical);
     TrustRefusals();
+    PublishedConflict();
     for (NSString *name in @[@"cleanup-history-auto", @"cleanup-history-repair", @"cleanup-awaiting-launch", @"cleanup-pending", @"cleanup-race",
-        @"machine", @"repair-resume", @"source-live", @"candidate-live", @"source-link", @"candidate-link", @"signature", @"target-race", @"journal-race", @"ownership", @"archive-link", @"archive-corrupt", @"save", @"same-binding", @"different-target", @"new-protocol", @"partial-archive"]) {
+        @"machine", @"repair-resume", @"source-live", @"candidate-live", @"source-link", @"candidate-link", @"signature", @"target-race", @"journal-race", @"ownership", @"archive-link", @"archive-corrupt", @"save", @"same-binding", @"different-target", @"new-protocol", @"unversioned-persistent", @"partial-archive"]) {
       NSString *fixture = Directory([Root stringByAppendingPathComponent:name]);
       NSString *store = Directory([fixture stringByAppendingPathComponent:@"preparation"]);
       NSString *cleanup = Directory([fixture stringByAppendingPathComponent:@"cleanup"]);
@@ -135,7 +218,11 @@ int main(int argc, const char **argv) {
       assert(SSPreparationRecordFailure(source, target, binding, ETIMEDOUT, NULL));
       SSPreparationClose();
       NSMutableDictionary *journal = [NSPropertyListSerialization propertyListWithData:Bytes(store) options:NSPropertyListMutableContainers format:NULL error:NULL];
-      if (![name isEqual:@"new-protocol"]) [journal[@"record"] removeObjectForKey:@"terminalVersion"];
+      if (![name isEqual:@"new-protocol"]) {
+        [journal[@"record"] removeObjectForKey:@"terminalVersion"];
+        if ([name isEqual:@"unversioned-persistent"]) journal[@"record"][@"persistent"] = journal[@"record"][@"persistent"] ?: @{};
+        else [journal[@"record"] removeObjectForKey:@"persistent"];
+      }
       if ([name isEqual:@"ownership"]) journal[@"record"][@"ownership"] = @YES;
       Write(store, journal);
       NSString *oldDirectory = candidate.path.stringByDeletingLastPathComponent;

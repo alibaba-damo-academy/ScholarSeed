@@ -43,7 +43,7 @@ export function DisplayCardView({
   const contribution = cards.get(card.type)
   if (card.type === PLUGIN_DISPLAY_TYPE && card.component)
     return (
-      <div className="mb-[var(--vds-conversation-block-gap)] min-w-0">
+      <div className="mb-[var(--conversation-block-gap)] min-w-0">
         <PluginInteraction
           reference={card.component}
           data={card.content}
@@ -78,8 +78,15 @@ export function usePostDeliveryCardTypes(): ReadonlySet<string> {
   const cards = useContext(DisplayCardsContext)
   return new Set(
     [...cards.values()]
-      .filter((card) => card.placement === 'after-artifacts')
+      .filter((card) => card.placement === 'after-artifacts' || card.placement === 'answer')
       .map((card) => card.type)
+  )
+}
+
+export function useAnswerCardTypes(): ReadonlySet<string> {
+  const cards = useContext(DisplayCardsContext)
+  return new Set(
+    [...cards.values()].filter((card) => card.placement === 'answer').map((card) => card.type)
   )
 }
 

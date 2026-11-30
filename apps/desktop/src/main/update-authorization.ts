@@ -5,6 +5,7 @@ import { UpdateTransportError } from './retry.ts'
 
 export type ActivationKeys = Readonly<Record<string, string>>
 export type HandoffAuthorization = () => Promise<() => void>
+export type HandoffAdmission = (commit: () => void) => void
 const MAX_HANDOFF_AUTHORIZATION_ATTEMPTS = 2
 
 export class ActivationExpired extends Error {
@@ -152,7 +153,35 @@ export function activationCommitGuard(
   }
 }
 
-export class ActivationCandidateChanged extends Error {}
+interface ActivationConflictEvidence extends ErrorOptions {
+  isCurrent?: () => boolean
+  recorded?: boolean
+  policyChanged?: boolean
+}
+
+export class ActivationCandidateChanged extends Error {
+  static readonly httpStatus = 409
+  readonly evidence?: ActivationConflictEvidence
+  constructor(message: string, evidence?: ActivationConflictEvidence) {
+    super(message, evidence)
+    this.evidence = evidence
+  }
+}
+
+export class ActivationPolicyChanged extends ActivationCandidateChanged {
+  constructor() {
+    super('Preview policy changed before activation', { policyChanged: true })
+  }
+}
+
+export async function discardUpdateErrorBody(response: Response): Promise<void> {
+  try {
+    await response.body?.cancel()
+  } catch (error) {
+    // A disconnect during cleanup cannot invalidate the refusal received in the headers.
+    if (response.status !== ActivationCandidateChanged.httpStatus) throw error
+  }
+}
 
 export async function requestActivationGrant(
   url: string,
@@ -177,8 +206,8 @@ export async function requestActivationGrant(
     signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
   })
   if (!response.ok) {
-    await response.body?.cancel()
-    if (response.status === 409)
+    await discardUpdateErrorBody(response)
+    if (response.status === ActivationCandidateChanged.httpStatus)
       throw new ActivationCandidateChanged('update release changed before handoff')
     throw new UpdateTransportError(response.status)
   }

@@ -60,6 +60,7 @@ import { revealLabelKey } from '../../fileOpen'
 import { selectedProject, useApp } from '../../store'
 import { fetchResourceTree, resolveRevealTarget } from '../resources/api'
 import { resourceFileIcon } from '../resources/icons'
+import { refreshesResourceTree } from '../resources/lifecycle'
 import { resourceNameError } from '../resources/state'
 import { setFileDragPreview } from '../../components/business/DragPreview'
 import { writeProjectEntryDrag } from '../../drag'
@@ -252,9 +253,7 @@ export function Directory({
     }
   }
   const creationRow = creation?.parent === path ? creation.row : null
-  const pendingRow = creationRow ? (
-    <div className="pl-[var(--vds-space-5)]">{creationRow}</div>
-  ) : null
+  const pendingRow = creationRow ? <div className="pl-[var(--space-5)]">{creationRow}</div> : null
   if (loading && !page) return <>{pendingRow}</>
   const failure = readFailed ? (
     <Alert
@@ -283,7 +282,7 @@ export function Directory({
       </>
     )
   return (
-    <div className="flex min-w-0 flex-col gap-[var(--vds-space-1)] pl-[var(--vds-space-5)]">
+    <div className="flex min-w-0 flex-col gap-[var(--space-1)] pl-[var(--space-5)]">
       {creationRow}
       {failure}
       {page.nodes.map((node) => {
@@ -293,9 +292,8 @@ export function Directory({
         return (
           <React.Fragment key={node.path}>
             <div
-              className={`group/explorer-row relative flex h-[var(--vds-space-9)] min-w-0 shrink-0 items-center gap-[calc(var(--vds-space-1)+var(--vds-space-half))] rounded-[var(--vds-radius-4)] px-[var(--vds-space-1)] hover:bg-[var(--vds-bg-white-active)] ${!isDir && selected === node.path ? 'bg-[var(--vds-bg-white-active)]' : ''} ${dragTarget === node.path ? 'ring-2 ring-[var(--vds-border-brand)]' : ''}`}
+              className={`group/explorer-row relative flex h-[var(--space-9)] min-w-0 shrink-0 items-center gap-[calc(var(--space-1)+var(--space-half))] rounded-[var(--radius-4)] px-[var(--space-1)] hover:bg-[var(--bg-white-active)] ${!isDir && selected === node.path ? 'bg-[var(--bg-white-active)]' : ''} ${dragTarget === node.path ? 'ring-2 ring-[var(--border-brand)]' : ''}`}
               data-testid={`explorer-node-${node.path}`}
-              title={node.path}
               onContextMenu={(event) => {
                 event.preventDefault()
                 onMenu(node, event.clientX, event.clientY)
@@ -319,7 +317,7 @@ export function Directory({
                 <IconButton
                   variant="ghostIcon"
                   size="xs"
-                  className="!size-[var(--vds-space-5)] !min-w-[var(--vds-space-5)] [--vds-icon-button-glyph:var(--vds-icon-8)]"
+                  className="!size-[var(--space-5)] !min-w-[var(--space-5)] [--icon-button-glyph:var(--icon-8)]"
                   icon={
                     open && loadingDirectories.has(node.path) ? (
                       <Spinner size="sm" data-testid={`explorer-directory-loading-${node.path}`} />
@@ -337,14 +335,14 @@ export function Directory({
                   onClick={() => onToggle(node.path)}
                 />
               ) : (
-                <span className="w-[var(--vds-space-5)] shrink-0" />
+                <span className="w-[var(--space-5)] shrink-0" />
               )}
               <Button
                 variant="ghost"
                 disabled={!node.available}
                 draggable={node.available}
                 data-testid={`explorer-select-${node.path}`}
-                className="!h-[var(--vds-space-9)] min-w-0 flex-1 !justify-start !gap-[calc(var(--vds-space-1)+var(--vds-space-half))] !px-0 !text-left !font-[var(--vds-fw-regular)] !leading-[var(--vds-control-label-line-height)] !text-[var(--vds-text-tertiary)] hover:![background:transparent]"
+                className="!h-[var(--space-9)] min-w-0 flex-1 !justify-start !gap-[calc(var(--space-1)+var(--space-half))] !px-0 !text-left !font-[var(--fw-regular)] !leading-[var(--control-label-line-height)] !text-[var(--text-tertiary)] hover:![background:transparent]"
                 onClick={() => {
                   if (isDir) onToggle(node.path)
                   else onSelect(node)
@@ -372,7 +370,7 @@ export function Directory({
                 variant="ghostIcon"
                 size="sm"
                 icon={<MoreVertical />}
-                className="pointer-events-none absolute right-[var(--vds-space-1)] opacity-0 group-hover/explorer-row:pointer-events-auto group-hover/explorer-row:static group-hover/explorer-row:opacity-[var(--vds-opacity-full)] group-focus-within/explorer-row:pointer-events-auto group-focus-within/explorer-row:static group-focus-within/explorer-row:opacity-[var(--vds-opacity-full)] aria-expanded:pointer-events-auto aria-expanded:static aria-expanded:opacity-[var(--vds-opacity-full)]"
+                className="pointer-events-none absolute right-[var(--space-1)] opacity-0 group-hover/explorer-row:pointer-events-auto group-hover/explorer-row:static group-hover/explorer-row:opacity-[var(--opacity-full)] group-focus-within/explorer-row:pointer-events-auto group-focus-within/explorer-row:static group-focus-within/explorer-row:opacity-[var(--opacity-full)] aria-expanded:pointer-events-auto aria-expanded:static aria-expanded:opacity-[var(--opacity-full)]"
                 aria-haspopup="menu"
                 aria-expanded={menuPath === node.path}
                 label={`${node.name} ${t('explorerActions')}`}
@@ -838,10 +836,10 @@ export function Explorer({
           parent: creationParent,
           row: (
             <div
-              className="flex h-[var(--vds-space-9)] min-w-0 shrink-0 items-center gap-[calc(var(--vds-space-1)+var(--vds-space-half))] rounded-[var(--vds-radius-4)] px-[var(--vds-space-1)]"
+              className="flex h-[var(--space-9)] min-w-0 shrink-0 items-center gap-[calc(var(--space-1)+var(--space-half))] rounded-[var(--radius-4)] px-[var(--space-1)]"
               data-testid="explorer-create-row"
             >
-              <span className="w-[var(--vds-space-5)] shrink-0" />
+              <span className="w-[var(--space-5)] shrink-0" />
               {nameAction === 'create_folder' ? (
                 <Folder size={16} className="shrink-0" />
               ) : (
@@ -886,11 +884,11 @@ export function Explorer({
   const tree = (
     <aside
       id="project-explorer-tree"
-      className="flex h-full min-w-0 flex-col gap-[var(--vds-space-3)] bg-[var(--vds-bg-gray-default)] px-[var(--vds-space-3)] py-[var(--vds-space-4)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-control-label-line-height)] text-[var(--vds-text-tertiary)]"
+      className="flex h-full min-w-0 flex-col gap-[var(--space-3)] bg-[var(--bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--bg-page)] px-[var(--space-3)] py-[var(--space-4)] text-[length:var(--font-body-lv2)] leading-[var(--control-label-line-height)] text-[var(--text-tertiary)]"
       data-testid="explorer-tree"
     >
-      <header className="flex h-[var(--vds-space-7)] shrink-0 items-center gap-[var(--vds-space-1)] pl-[var(--vds-space-1)]">
-        <span className="min-w-0 flex-1 font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)]">
+      <header className="flex h-[var(--space-7)] shrink-0 items-center gap-[var(--space-1)] pl-[var(--space-1)]">
+        <span className="min-w-0 flex-1 font-[var(--fw-regular)] text-[var(--text-primary)]">
           {t('fileTree')}
         </span>
         {[
@@ -931,7 +929,6 @@ export function Explorer({
               size="sm"
               icon={icon}
               label={label}
-              title=""
               ref={id === 'explorer-search' ? searchButtonRef : undefined}
               aria-expanded={id === 'explorer-search' ? searchOpen : undefined}
               aria-controls={id === 'explorer-search' ? 'explorer-search-input' : undefined}
@@ -971,7 +968,7 @@ export function Explorer({
         />
       )}
       <div
-        className="flex min-h-0 flex-1 flex-col gap-[var(--vds-space-1)] overflow-auto"
+        className="flex min-h-0 flex-1 flex-col gap-[var(--space-1)] overflow-auto"
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => {
           const source = event.dataTransfer.getData('text/x-scholarseed-project-path')
@@ -980,7 +977,7 @@ export function Explorer({
       >
         {searching && (
           <div
-            className="flex min-w-0 flex-col gap-[var(--vds-space-1)]"
+            className="flex min-w-0 flex-col gap-[var(--space-1)]"
             data-testid="explorer-search-results"
             aria-busy={!currentSearch}
           >
@@ -997,7 +994,7 @@ export function Explorer({
                 }
               />
             ) : matches?.length === 0 ? (
-              <span role="status" className="p-[var(--vds-space-2)]">
+              <span role="status" className="p-[var(--space-2)]">
                 {t('explorerNoFiles')}
               </span>
             ) : (
@@ -1008,15 +1005,14 @@ export function Explorer({
                     key={node.path}
                     variant="ghost"
                     disabled={!node.available}
-                    title={node.path}
                     data-testid={`explorer-search-result-${node.path}`}
-                    className="!h-auto min-h-[var(--vds-space-9)] min-w-0 !justify-start !gap-[var(--vds-space-2)] !px-[var(--vds-space-2)] !text-left"
+                    className="!h-auto min-h-[var(--space-9)] min-w-0 !justify-start !gap-[var(--space-2)] !px-[var(--space-2)] !text-left"
                     onClick={() => choose(node)}
                   >
                     <FileIcon className="shrink-0" size={16} />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <EllipsisText>{node.name}</EllipsisText>
-                      <EllipsisText className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
+                      <EllipsisText className="text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]">
                         {node.path}
                       </EllipsisText>
                     </span>
@@ -1028,8 +1024,7 @@ export function Explorer({
         )}
         <div className={searching ? 'hidden' : 'contents'}>
           <div
-            className="flex h-[var(--vds-space-9)] shrink-0 items-center gap-[calc(var(--vds-space-1)+var(--vds-space-half))] rounded-[var(--vds-radius-4)] px-[var(--vds-space-1)] hover:bg-[var(--vds-bg-white-active)]"
-            title={project.path}
+            className="flex h-[var(--space-9)] shrink-0 items-center gap-[calc(var(--space-1)+var(--space-half))] rounded-[var(--radius-4)] px-[var(--space-1)] hover:bg-[var(--bg-white-active)]"
             data-testid="explorer-root"
             onContextMenu={(event) => {
               event.preventDefault()
@@ -1039,7 +1034,7 @@ export function Explorer({
             <IconButton
               variant="ghostIcon"
               size="xs"
-              className="!size-[var(--vds-space-5)] !min-w-[var(--vds-space-5)] [--vds-icon-button-glyph:var(--vds-icon-8)]"
+              className="!size-[var(--space-5)] !min-w-[var(--space-5)] [--icon-button-glyph:var(--icon-8)]"
               icon={
                 rootExpanded && loadingDirectories.has('') ? (
                   <Spinner size="sm" data-testid="explorer-directory-loading-/" />
@@ -1058,7 +1053,7 @@ export function Explorer({
             />
             <Button
               variant="ghost"
-              className="!h-[var(--vds-space-9)] min-w-0 flex-1 !justify-start !px-0 !font-[var(--vds-fw-regular)] !leading-[var(--vds-control-label-line-height)] !text-[var(--vds-text-tertiary)] hover:![background:transparent]"
+              className="!h-[var(--space-9)] min-w-0 flex-1 !justify-start !px-0 !font-[var(--fw-regular)] !leading-[var(--control-label-line-height)] !text-[var(--text-tertiary)] hover:![background:transparent]"
               onClick={() => setRootExpanded((value) => !value)}
             >
               {rootExpanded ? (
@@ -1100,15 +1095,14 @@ export function Explorer({
     </aside>
   )
   const toolbar = (
-    <header className="flex shrink-0 items-center gap-[var(--vds-space-2)] border-b border-[var(--vds-divider-default)] px-[var(--vds-space-3)] py-[var(--vds-space-2)]">
+    <header className="bg-[var(--bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--bg-page)] flex shrink-0 items-center gap-[var(--space-2)] border-b border-[var(--divider-default)] px-[var(--space-3)] py-[var(--space-2)]">
       <Tooltip content={collapsed ? t('explorerExpandTree') : t('explorerHideTree')} side="bottom">
         <IconButton
           variant="ghostIcon"
           size="sm"
           icon={<FolderTree />}
           label={collapsed ? t('explorerExpandTree') : t('explorerHideTree')}
-          className="aria-pressed:!bg-[var(--vds-explorer-tree-active-bg)]"
-          title=""
+          className="aria-pressed:!bg-[var(--explorer-tree-active-bg)]"
           aria-expanded={!collapsed}
           aria-pressed={!collapsed}
           aria-controls="project-explorer-tree"
@@ -1120,7 +1114,6 @@ export function Explorer({
         ref={breadcrumbRef}
         className="relative min-w-0 flex-1 overflow-hidden"
         label={t('explorerPath')}
-        title={breadcrumbPath || project.path}
       >
         <BreadcrumbList
           ref={breadcrumbMeasureRef}
@@ -1129,11 +1122,11 @@ export function Explorer({
         >
           {breadcrumbParts.map((part, index, parts) => (
             <BreadcrumbItem key={`${index}-${part}`} className="shrink-0">
-              {index > 0 && <BreadcrumbSeparator className="!text-[var(--vds-text-placeholder)]" />}
+              {index > 0 && <BreadcrumbSeparator className="!text-[var(--text-placeholder)]" />}
               {index === parts.length - 1 ? (
                 <BreadcrumbPage>{part}</BreadcrumbPage>
               ) : (
-                <span className="text-[var(--vds-text-placeholder)]">{part}</span>
+                <span className="text-[var(--text-placeholder)]">{part}</span>
               )}
             </BreadcrumbItem>
           ))}
@@ -1145,14 +1138,14 @@ export function Explorer({
               className={part === null || !breadcrumbOverflow ? 'shrink-0' : 'min-w-0 shrink'}
             >
               {index > 0 && (
-                <BreadcrumbSeparator className="shrink-0 !text-[var(--vds-text-placeholder)]" />
+                <BreadcrumbSeparator className="shrink-0 !text-[var(--text-placeholder)]" />
               )}
               {part === null ? (
-                <BreadcrumbEllipsis className="!text-[var(--vds-text-placeholder)]" />
+                <BreadcrumbEllipsis className="!text-[var(--text-placeholder)]" />
               ) : index === parts.length - 1 ? (
                 <BreadcrumbPage className="truncate">{part}</BreadcrumbPage>
               ) : (
-                <span className="truncate text-[var(--vds-text-placeholder)]">{part}</span>
+                <span className="truncate text-[var(--text-placeholder)]">{part}</span>
               )}
             </BreadcrumbItem>
           ))}
@@ -1162,12 +1155,12 @@ export function Explorer({
       {tab && currentPath && (
         <div
           data-testid="explorer-open-control"
-          className="inline-flex shrink-0 items-center gap-[var(--vds-space-half)] rounded-[var(--vds-radius-4)] border border-[var(--vds-divider-default)] bg-[var(--vds-bg-white-default)] p-[calc(var(--vds-space-half)/2)]"
+          className="inline-flex shrink-0 items-center gap-[var(--space-half)] rounded-[var(--radius-4)] border border-[var(--divider-default)] bg-[var(--bg-white-default)] p-[calc(var(--space-half)/2)]"
         >
           <IconButton
             variant="ghostIcon"
             size="sm"
-            className="[--vds-icon-button-glyph:var(--vds-icon-7)]"
+            className="[--icon-button-glyph:var(--icon-7)]"
             icon={
               openInTab ? (
                 <ExternalLink />
@@ -1183,14 +1176,14 @@ export function Explorer({
           />
           <span
             aria-hidden="true"
-            className="h-[var(--vds-space-3)] border-l border-[var(--vds-border-default)]"
+            className="h-[var(--space-3)] border-l border-[var(--divider-default)]"
           />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <IconButton
                 variant="ghostIcon"
                 size="sm"
-                className="[--vds-icon-button-glyph:var(--vds-icon-7)]"
+                className="[--icon-button-glyph:var(--icon-7)]"
                 icon={<ChevronDown />}
                 label={t('explorerOpenWith')}
                 data-testid="explorer-open-menu"
@@ -1198,12 +1191,12 @@ export function Explorer({
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="end"
-              className="!w-[var(--vds-explorer-open-menu-width)] !min-w-0 rounded-[var(--vds-radius-6)] p-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-control-label-line-height)] font-[number:var(--vds-fw-regular)] !shadow-[var(--vds-shadow-2-center)]"
+              className="!w-[var(--explorer-open-menu-width)] !min-w-0 rounded-[var(--radius-6)] p-[var(--space-1)] text-[length:var(--font-body-lv2)] leading-[var(--control-label-line-height)] font-[number:var(--fw-regular)] !shadow-[var(--shadow-2-center)]"
             >
               <DropdownMenuItem
                 role="menuitemradio"
                 aria-checked={!openInTab}
-                className="!h-[var(--vds-control-height-standard)] !py-[var(--vds-space-2)] aria-checked:!bg-[var(--vds-brand-light-bg-default)]"
+                className="!h-[var(--control-height-standard)] !py-[var(--space-2)] aria-checked:!bg-[var(--brand-light-bg-default)]"
                 data-testid="explorer-reveal-file"
                 onSelect={() => {
                   rememberOpenInTab(false)
@@ -1211,7 +1204,7 @@ export function Explorer({
                 }}
               >
                 {window.scholarseed?.platform === 'darwin' ? (
-                  <img className="size-[var(--vds-icon-8)] shrink-0" src={finderIcon} alt="" />
+                  <img className="size-[var(--icon-8)] shrink-0" src={finderIcon} alt="" />
                 ) : (
                   <FolderOpen />
                 )}
@@ -1219,13 +1212,13 @@ export function Explorer({
                   {resourceText(revealLabelKey())}
                 </span>
                 {!openInTab && (
-                  <Check className="size-[var(--vds-icon-8)] shrink-0 text-[var(--vds-brand-text-primary)]" />
+                  <Check className="size-[var(--icon-8)] shrink-0 text-[var(--brand-text-primary)]" />
                 )}
               </DropdownMenuItem>
               <DropdownMenuItem
                 role="menuitemradio"
                 aria-checked={openInTab}
-                className="!h-[var(--vds-control-height-standard)] !py-[var(--vds-space-2)] aria-checked:!bg-[var(--vds-brand-light-bg-default)]"
+                className="!h-[var(--control-height-standard)] !py-[var(--space-2)] aria-checked:!bg-[var(--brand-light-bg-default)]"
                 data-testid="explorer-open-tab"
                 onSelect={() => {
                   rememberOpenInTab(true)
@@ -1235,7 +1228,7 @@ export function Explorer({
                 <ExternalLink />
                 <span className="min-w-0 flex-1 whitespace-nowrap">{t('explorerOpenInTab')}</span>
                 {openInTab && (
-                  <Check className="size-[var(--vds-icon-8)] shrink-0 text-[var(--vds-brand-text-primary)]" />
+                  <Check className="size-[var(--icon-8)] shrink-0 text-[var(--brand-text-primary)]" />
                 )}
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -1246,7 +1239,7 @@ export function Explorer({
   )
   const previewPane = (
     <div
-      className="flex h-full min-w-0 flex-col bg-[var(--vds-bg-gray-default)] [&_:is(.vds-markdown-header,.vds-document-toolbar,.vds-image-toolbar,.vds-pdf-tools,[data-testid=source-document-toolbar])]:min-h-[calc(var(--vds-space-7)+var(--vds-space-4)*2)] [&_:is(.vds-markdown-header,.vds-document-toolbar,.vds-image-toolbar,.vds-pdf-tools,[data-testid=source-document-toolbar])]:py-[var(--vds-space-4)] [&_:is(.vds-markdown-header,.vds-document-toolbar,.vds-image-toolbar,.vds-pdf-tools,.vds-code-actions,[data-testid=source-document-toolbar])]:bg-[var(--vds-bg-gray-default)] [&_.vds-code-actions]:py-0"
+      className="flex h-full min-w-0 flex-col bg-[var(--bg-gray-default)] [[data-theme=dark]_&]:bg-[var(--bg-page)] [&_:is(.vds-markdown-header,.vds-document-toolbar,.vds-image-toolbar,.vds-pdf-tools,[data-testid=source-document-toolbar])]:min-h-[calc(var(--space-7)+var(--space-4)*2)] [&_:is(.vds-markdown-header,.vds-document-toolbar,.vds-image-toolbar,.vds-pdf-tools,[data-testid=source-document-toolbar])]:py-[var(--space-4)] [&_:is(.vds-markdown-header,.vds-document-toolbar,.vds-image-toolbar,.vds-pdf-tools,.vds-code-actions,[data-testid=source-document-toolbar])]:bg-[var(--bg-gray-default)] [[data-theme=dark]_&]:[&_:is(.vds-markdown-header,.vds-document-toolbar,.vds-image-toolbar,.vds-pdf-tools,.vds-code-actions,[data-testid=source-document-toolbar])]:bg-[var(--bg-page)] [&_.vds-code-actions]:py-0"
       data-testid="explorer-preview"
     >
       <div className="vds-document-view-slot relative min-h-0 flex-1 [&>.vds-document-view:not(.is-viewer-toolbar)]:grid-rows-[auto_minmax(0,1fr)]">
@@ -1272,7 +1265,7 @@ export function Explorer({
   )
   return (
     <section
-      className="relative flex h-full min-h-0 min-w-0 flex-col"
+      className="relative flex h-full min-h-0 min-w-0 flex-col [[data-theme=dark]_&]:bg-[var(--bg-page)]"
       data-testid="project-explorer"
     >
       {toolbar}
@@ -1457,9 +1450,7 @@ export function Explorer({
             <DialogTitle>{t('explorerPathFailed')}</DialogTitle>
             <DialogDescription>{t('explorerPathRetry')}</DialogDescription>
           </DialogHeader>
-          <p className="select-text break-all text-[length:var(--vds-font-body-lv2)]">
-            {pathFailure}
-          </p>
+          <p className="select-text break-all text-[length:var(--font-body-lv2)]">{pathFailure}</p>
           <DialogFooter>
             <Button variant="secondary" onClick={() => setPathFailure(null)}>
               {t('explorerCancel')}

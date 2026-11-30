@@ -48,7 +48,7 @@ static void SSDeliverSuccessor(napi_env env, napi_value callback, void *context,
   napi_call_function(env, receiver, callback, 1, &argument, NULL);
 }
 
-static napi_value SSPrepareSuccessor(napi_env env, napi_callback_info info) {
+static napi_value SSStartSuccessor(napi_env env, napi_callback_info info, BOOL interactive) {
   @autoreleasepool {
     size_t count = 4, length;
     napi_value arguments[4], name, identifier;
@@ -62,7 +62,8 @@ static napi_value SSPrepareSuccessor(napi_env env, napi_callback_info info) {
         napi_typeof(env, arguments[2], &type) != napi_ok || type != napi_function)
       return SSSuccessorError(env, "Invalid update preparation arguments");
     Class<SSSuccessorFactory> factory = (Class<SSSuccessorFactory>)NSClassFromString(@"SQRLUpdater");
-    if (![factory respondsToSelector:@selector(ss_prepareSuccessor:alternate:completion:)])
+    SEL selector = interactive ? @selector(ss_prepareInteractiveSuccessor:alternate:completion:) : @selector(ss_prepareSuccessor:alternate:completion:);
+    if (![factory respondsToSelector:selector])
       return SSSuccessorError(env, "The running Squirrel framework does not support another update candidate");
     if (SSNextHandle == UINT32_MAX) return SSSuccessorError(env, "Update handle limit exceeded");
     SSSuccessorHandle *handle = [SSSuccessorHandle new];
@@ -75,7 +76,7 @@ static napi_value SSPrepareSuccessor(napi_env env, napi_callback_info info) {
       return SSSuccessorError(env, "Could not register update preparation callback");
     handle.callback = callback;
     @try {
-      handle.updater = [factory ss_prepareSuccessor:[NSURL URLWithString:@(feed)] alternate:alternate completion:^(NSError *error) {
+      void (^completion)(NSError *) = ^(NSError *error) {
         if (handle.disposed || !handle.callback) return;
         handle.error = error;
         void *pending = (__bridge_retained void *)handle;
@@ -83,7 +84,10 @@ static napi_value SSPrepareSuccessor(napi_env env, napi_callback_info info) {
           (void)CFBridgingRelease(pending);
         napi_release_threadsafe_function(handle.callback, napi_tsfn_release);
         handle.callback = NULL;
-      }];
+      };
+      NSURL *url = [NSURL URLWithString:@(feed)];
+      handle.updater = interactive ? [factory ss_prepareInteractiveSuccessor:url alternate:alternate completion:completion]
+                                   : [factory ss_prepareSuccessor:url alternate:alternate completion:completion];
     } @catch (NSException *exception) {
       SSCloseSuccessor((__bridge void *)handle);
       return SSSuccessorError(env, exception.reason.UTF8String);
@@ -98,15 +102,26 @@ static napi_value SSPrepareSuccessor(napi_env env, napi_callback_info info) {
   }
 }
 
-static SSSuccessorHandle *SSLookupSuccessor(napi_env env, napi_callback_info info) {
-  size_t count = 2;
-  napi_value arguments[2];
+static napi_value SSPrepareSuccessor(napi_env env, napi_callback_info info) {
+  return SSStartSuccessor(env, info, NO);
+}
+static napi_value SSPrepareInteractiveSuccessor(napi_env env, napi_callback_info info) {
+  return SSStartSuccessor(env, info, YES);
+}
+
+static SSSuccessorHandle *SSFindSuccessor(napi_env env, napi_value argument) {
   double identifier;
-  if (!NSThread.isMainThread || napi_get_cb_info(env, info, &count, arguments, NULL, NULL) != napi_ok || count != 1 ||
-      napi_get_value_double(env, arguments[0], &identifier) != napi_ok || !(identifier > 0 && identifier <= UINT32_MAX) ||
+  if (!NSThread.isMainThread || napi_get_value_double(env, argument, &identifier) != napi_ok || !(identifier > 0 && identifier <= UINT32_MAX) ||
       (double)(uint32_t)identifier != identifier) return nil;
   SSSuccessorHandle *handle = SSHandles[@((uint32_t)identifier)];
   return handle.environment == env && !handle.disposed ? handle : nil;
+}
+
+static SSSuccessorHandle *SSLookupSuccessor(napi_env env, napi_callback_info info) {
+  size_t count = 2;
+  napi_value arguments[2];
+  return napi_get_cb_info(env, info, &count, arguments, NULL, NULL) == napi_ok && count == 1
+    ? SSFindSuccessor(env, arguments[0]) : nil;
 }
 
 static napi_value SSInstallSuccessor(napi_env env, napi_callback_info info) {

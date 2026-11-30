@@ -1,8 +1,14 @@
 import { createLocalization } from '../../../../localization/engine.ts'
 import english from '../../../../localization/locales/en/components.json' with { type: 'json' }
 import chinese from '../../../../localization/locales/zh/components.json' with { type: 'json' }
+import englishShell from '../../../../localization/locales/en/shell.json' with { type: 'json' }
+import chineseShell from '../../../../localization/locales/zh/shell.json' with { type: 'json' }
 import { LOCALES } from '../../../../localization/catalog.ts'
-import { SYSTEM_LANGUAGE_MODE } from '../../../../preferences.ts'
+import {
+  SYSTEM_LANGUAGE_MODE,
+  PREFERENCE_THEMES,
+  DEFAULT_RENDERER_PREFERENCES,
+} from '../../../../preferences.ts'
 import {
   MENU_ACTION,
   type AccountMenuAction,
@@ -11,11 +17,29 @@ import {
 } from '../../../../menu.ts'
 
 const localizations = {
-  en: createLocalization('en', { en: { components: english }, zh: { components: chinese } }),
-  'zh-CN': createLocalization('zh', { en: { components: english }, zh: { components: chinese } }),
+  en: createLocalization('en', {
+    en: { components: english, shell: englishShell },
+    zh: { components: chinese, shell: chineseShell },
+  }),
+  'zh-CN': createLocalization('zh', {
+    en: { components: english, shell: englishShell },
+    zh: { components: chinese, shell: chineseShell },
+  }),
 }
 export const accountMenuText = (locale: AccountMenuView['locale']) =>
   localizations[locale].getFixedT(null, 'components')
+
+export function accountAppearanceText(
+  view: AccountMenuView,
+  appliedTheme: 'light' | 'dark'
+): string {
+  const translate = accountMenuText(view.locale)
+  const theme = view.theme ?? DEFAULT_RENDERER_PREFERENCES.theme
+  if (theme !== 'system') return translate(`preferences.${theme}`)
+  return localizations[view.locale].getFixedT(null, 'shell')('accountMenu.systemAppearance', {
+    appearance: translate(`preferences.${appliedTheme}`),
+  })
+}
 export interface AccountMenuLease {
   identityRevision: number
   menuRevision: number
@@ -66,6 +90,22 @@ export function accountMenuItems(view: AccountMenuView): Exclude<MenuItem, { kin
   if (view.availableActions.includes(MENU_ACTION.creditsMore))
     items.push(action(MENU_ACTION.creditsMore, translate('accountMenu.creditsMore')))
   items.push({ kind: 'separator', id: 'account.preferences.separator' })
+  if (view.availableActions.includes(MENU_ACTION.appearance)) {
+    items.push({
+      kind: 'submenu',
+      id: MENU_ACTION.appearance,
+      label: translate('preferences.appearance'),
+      items: PREFERENCE_THEMES.map((theme) => ({
+        kind: 'action',
+        id: `${MENU_ACTION.appearance}.${theme}`,
+        actionId: MENU_ACTION.appearance,
+        label: translate(theme === 'system' ? 'accountMenu.system' : `preferences.${theme}`),
+        disabled: view.logoutBusy,
+        checked: theme === (view.theme ?? DEFAULT_RENDERER_PREFERENCES.theme),
+        value: { kind: 'choice', value: theme },
+      })),
+    })
+  }
   if (view.availableActions.includes(MENU_ACTION.language)) {
     const system = view.languageMode === SYSTEM_LANGUAGE_MODE
     const systemLabel = translate('preferences.followSystemLanguage')

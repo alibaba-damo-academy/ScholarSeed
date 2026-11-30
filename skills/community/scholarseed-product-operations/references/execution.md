@@ -48,6 +48,6 @@ use a generous wait window (e.g., `yield_time_ms` >= 30000, backing off to
 
 Verify the requested result, not only the process exit code. Report incomplete
 execution or validation honestly. Follow the [project guide](project.md) for
-project changes/tests and the [file-artifacts guide](scholarseed-bridge/guides/artifacts.md)
+project changes/tests and the [file-artifacts guide](scholarseed-cli/guides/artifacts.md)
 when delivering generated files. Research methods, evidence interpretation and
 business checkpoints remain with the relevant research/task skill.

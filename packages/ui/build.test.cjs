@@ -46,6 +46,37 @@ test('isolated clipboard defaults reject all writes without using ambient host o
 const ARCHIVE_TIMEZONES = ['UTC', 'America/Los_Angeles', 'Asia/Shanghai', 'Pacific/Kiritimati']
 const ARCHIVE_BUILD_TIMEOUT_MS = 120000
 
+test('bundled fixed-layout compiler rejects recovered syntax and binds data as literals', async () => {
+  const temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'official-openui-template-'))
+  try {
+    await buildOfficialUI(temporary)
+    const { compileLayout } = require(path.join(temporary, 'openui-template.cjs'))
+    const catalog = JSON.parse(await fs.readFile(path.join(temporary, 'conversation.json'), 'utf8'))
+    const source = 'root = Conversation([TextContent(summary)])\nsummary = ""'
+    const bindings = { summary: 'result' }
+    const samples = [{ result: 'first' }, { result: 'second "\\n root = Mutation("unsafe")' }]
+    assert.deepEqual(compileLayout({ source, bindings, samples, catalog }), {
+      component: 'Conversation', args: [[{ component: 'TextContent', args: [{ field: 'result' }] }]],
+    })
+    for (const invalid of [
+      source + '\ntrailing',
+      source + '\nsummary = "repeated"',
+      source + ' trailing',
+      source + '\n💥',
+      source + ' + "expression"',
+      source.replace('TextContent', 'Unregistered'),
+      source.replace('summary = ""', 'summary = root'),
+      source.replace('summary = ""', 'summary = Query("unsafe")'),
+    ]) assert.throws(() => compileLayout({ source: invalid, bindings, samples, catalog }), /openui_/)
+    assert.throws(() => compileLayout({ source, bindings: { missing: 'result' }, samples, catalog }),
+      /openui_template_binding_missing/)
+    assert.throws(() => compileLayout({ source, bindings, samples: [{ result: 9 }], catalog }),
+      /openui_template_registry_validation/)
+  } finally {
+    await fs.rm(temporary, { recursive: true, force: true })
+  }
+})
+
 test('chat UI reference generation and drift detection use the official registry', async () => {
   const temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'chat-ui-reference-'))
   const run = mode => spawnSync(process.execPath, [path.join(__dirname, 'build.cjs'), mode, temporary], { encoding: 'utf8' })
@@ -102,16 +133,16 @@ test('official UI compiles shared card interaction states and image gallery layo
     })
     const expected = [
       ['group-hover/conversation-card:pointer-events-auto', 'pointer-events', 'auto'],
-      ['group-hover/conversation-card:opacity-[var(--vds-opacity-full)]', 'opacity', 'var(--vds-opacity-full)'],
+      ['group-hover/conversation-card:opacity-[var(--opacity-full)]', 'opacity', 'var(--opacity-full)'],
       ['group-focus-within/conversation-card:pointer-events-auto', 'pointer-events', 'auto'],
-      ['group-focus-within/conversation-card:opacity-[var(--vds-opacity-full)]', 'opacity', 'var(--vds-opacity-full)'],
+      ['group-focus-within/conversation-card:opacity-[var(--opacity-full)]', 'opacity', 'var(--opacity-full)'],
       ['[@media(hover:none)]:pointer-events-auto', 'pointer-events', 'auto', '(hover:none)'],
-      ['[@media(hover:none)]:opacity-[var(--vds-opacity-full)]', 'opacity', 'var(--vds-opacity-full)', '(hover:none)'],
-      ['top-[var(--vds-image-preview-stage-top)]', 'top', 'var(--vds-image-preview-stage-top)'],
-      ['bottom-[var(--vds-image-preview-stage-bottom)]', 'bottom', 'var(--vds-image-preview-stage-bottom)'],
-      ['inset-x-[var(--vds-image-preview-stage-inset)]', 'inset-inline', 'var(--vds-image-preview-stage-inset)'],
-      ['!size-[var(--vds-image-preview-navigation-size)]', 'width', 'var(--vds-image-preview-navigation-size)'],
-      ['!size-[var(--vds-image-preview-navigation-size)]', 'height', 'var(--vds-image-preview-navigation-size)'],
+      ['[@media(hover:none)]:opacity-[var(--opacity-full)]', 'opacity', 'var(--opacity-full)', '(hover:none)'],
+      ['top-[var(--image-preview-stage-top)]', 'top', 'var(--image-preview-stage-top)'],
+      ['bottom-[var(--image-preview-stage-bottom)]', 'bottom', 'var(--image-preview-stage-bottom)'],
+      ['inset-x-[var(--image-preview-stage-inset)]', 'inset-inline', 'var(--image-preview-stage-inset)'],
+      ['!size-[var(--image-preview-navigation-size)]', 'width', 'var(--image-preview-navigation-size)'],
+      ['!size-[var(--image-preview-navigation-size)]', 'height', 'var(--image-preview-navigation-size)'],
     ]
     assert.deepEqual(expected.filter(expectation => !hasDeclaration(...expectation)), [])
   } finally {

@@ -35,6 +35,7 @@ const { buildShipIt } = require('./shipit.cjs')
 const { buildSquirrel } = require('./squirrel.cjs')
 const engine = require('./engine.cjs')
 const { prepareHandoff, policyFor } = require('./handoff.cjs')
+const { prepareCLI } = require('./cli.cjs')
 const VERIFICATION_DIRECTORY = 'velopack-install'
 let dependencies
 
@@ -859,7 +860,7 @@ async function main(argv = process.argv.slice(2)) {
     const notices = stageNotices(REPO, resourceRoot)
     const backend = path.join(resourceRoot, 'backend')
     fs.mkdirSync(backend, { recursive: true })
-    run(nativeTar(), ['-xzf', runtime.archive, '-C', backend])
+    run(nativeTar(), ['-xzf', runtime.archive, '-C', backend], { windowsHide: true })
     const python = resourcePath(backend, args.target.pythonRelative)
     verify.preflightDirectories({ platform: args.platform, repo: REPO, runDirectory, verificationRoot: args['verification-root'] ? path.resolve(args['verification-root']) : null }, python)
     const binaries = await runtimeBinaries(args.target)
@@ -938,10 +939,18 @@ async function main(argv = process.argv.slice(2)) {
     // 其它平台保持 -I 不变。
     const productLibs = path.join(backend, PYLIBS_DIRNAME)
     const productFlags = args.platform === 'win32' ? ['-s', '-B'] : ['-I', '-B']
-    // 技能依赖门禁（prebundle --provision/verify）用 shutil.which 解析产品 console script
-    // （如 scholarseed-bridge）。P2a 组件化后这些 launcher 在 backend/bin，不在宿主 PATH
-    // （CI 不激活仓库 venv），故把产品自有 launcher 目录前置进门禁 PATH，不依赖宿主环境。
     const productBinDir = path.join(backend, 'bin')
+    const productCLI = await timedAsync('cli.build', () => prepareCLI({
+      repo: REPO, bin: productBinDir, runDirectory, goArchive: args['go-archive'], environment,
+    }))
+    if (args.platform === 'win32' && args.signed) {
+      const signing = require('./windows-sign.cjs')
+      await signing.signFile(productCLI)
+      signing.verify(productCLI, context.product.config.expected_windows_publisher)
+    }
+    context.cli = {sha256: await verify.sha256(productCLI)}
+    if (args.platform === 'darwin')
+      context.cli.executableSha256 = await executableDigest(productCLI)
     // Codex ships separately from the Python console scripts; skill checks must
     // discover the staged executable without relying on a host installation.
     const codexBinDir = path.join(backend, 'codex-runtime', 'bin')
@@ -969,6 +978,8 @@ async function main(argv = process.argv.slice(2)) {
           '-m',
           'service.cli.prebundle',
           '--build',
+          '--cli-catalog',
+          path.join(REPO, 'apps', 'cli', 'internal', 'catalog', 'operations.json'),
           '--source',
           context.skillSource,
           '--lock',

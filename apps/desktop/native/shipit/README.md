@@ -94,24 +94,70 @@ writable installation and never requests administrator interaction.
 The selected request in `squirrel.json` identifies the matching staged metadata
 in `ready.json` or `ready.next.json`. Desktop changes that selection under the
 handoff lock only after binding the newer native readiness receipt to the same
-installed app. If a download, copy or check fails, the earlier selection can
-still be installed. Restart claims the selected request before asynchronous
+installed app. If a download, copy or check fails, the earlier selection stays
+in place. It can be installed while it remains eligible. Restart claims the selected request before asynchronous
 authorization and shutdown. Only its ShipIt receives installation authorization.
 The selected helper performs the usual final signature check and recovery.
 
 等待重启期间，桌面端继续检查当前渠道。开启自动下载后，新版本在另一套 ShipIt
 目录和助手中静默准备。两个版本各自保留绑定来源、准备记录和私有副本。新版本取得
-原生就绪凭据后，客户端才在交接锁内切换。下载、复制、校验失败或需要管理员交互时，
-原版本仍可重启安装。点击确认会先锁定当时已就绪的版本，再执行在线授权、退出和最终验签。
+原生就绪凭据后，客户端才在交接锁内切换。后台下载、复制或校验失败，以及准备需要管理员权限时，
+客户端保留原候选。它仍有资格时可确认重启安装。点击确认会先锁定对应安装包，再执行在线授权、退出和最终验签。
+
+After a retained candidate is withdrawn, an explicit replacement action can use
+the interactive successor factory on the other slot. This factory sets the same
+preparation interaction header as a manual primary update. The background
+factory always creates a request without that header. An older framework must
+expose the interactive selector before Desktop can request this operation.
+Both factories use the selected slot's native request, helper and readiness
+checks. If the user changes preview lines, online readmission of the old
+artifact leaves the new selection in effect.
+
+At restart, the primary and successor updater use the same coordinated write
+to the selected ShipIt state file. Squirrel matches the original ungranted
+request and readiness receipt inside the file coordinator. It stages and flushes
+the new state in the same directory with the existing permissions. Desktop rechecks
+the prepared copy, shared preview selection, rejection history and grant
+expiry while holding the rejection and handoff locks. If staging the grant runs out
+of space before admission, the same downloaded request can be retried after the
+user frees space. Squirrel publishes the
+authorized request by atomic rename before Desktop closes any windows. A temporary privileged
+probe failure before shutdown keeps the existing request available for a
+manual or scheduled recheck. Restart requires a fresh confirmation.
 
 The small source-parent readiness acknowledgement is readable by the initiating
-user even when ShipIt runs privileged. It controls exit timing only: it cannot
-supply the installer candidate path or authorize installation. Squirrel waits
+user even when ShipIt runs privileged. For an interactive privileged update,
+Desktop pins that receipt and checks the running helper before publishing
+readiness, retrying or handing off. The helper verifies its original private
+copy and returns a response bound to the request, both apps, and the receipt's
+digest of the private directory and bundle identities. A restarted helper reuses the
+original receipt inode only for those same identities. A live helper returns a distinct, scope-bound denial for a missing or replaced
+copy. A timeout, an unreachable helper, or a legacy helper's silence keeps the
+original request pending. On a denial, Desktop asks the user to quit normally
+and reopen. A fresh request can become ready while an earlier confirmed launch
+still has deferred deletion work. The helper qualifies a cancellation receipt
+only if cleanup was idle when it published readiness and is still idle when
+it records the failure. At normal exit, the helper can publish a terminal receipt for a
+missing copy only under its original parent, with the original ungranted state,
+unchanged source and target, and empty rollback state. Desktop checks that
+receipt and helper exit before preparing again. A substituted copy remains
+blocked for native recovery. Endpoint setup failures publish the bound
+error through the preparation journal. The client
+checks the helper's kernel-reported UID. Only ShipIt selects the candidate,
+and installation requires a separate online grant. Squirrel waits
 asynchronously with a bound, reports errors without exiting, and preserves the
 source once it may be owned by the helper. The helper removes the acknowledgement
 after application termination. An interrupted acknowledgement write uses one fixed
 next-file name, reclaimed only after ownership, type, size and inode checks plus
 an exclusive lock. Active writers and substituted objects are never swept.
+
+New packages require schema-3 ShipIt inputs with the live-probe header and
+schema-2 Squirrel inputs. Each records the patch order used to build its binary.
+Offline checks support older ShipIt receipts that include the retirement overlay.
+They use the package's original external build context to verify its native
+binaries, receipt and licenses. Historical schema-1 Squirrel receipts have no
+patch order. Installed-helper maintenance separately checks the signed app's
+sealed ShipIt receipt and the helper's Mach-O fingerprint.
 
 After termination the installer rechecks quarantine, per-member ownership and
 the strict signature of the actual candidate against the current designated
@@ -516,6 +562,33 @@ captures remain bound; extant identities must match and known collection must be
 proved through the owning no-follow namespace checks, not inferred from a failed
 read. Permission failures or changed namespaces remain Unknown.
 
+The installed Desktop uses the read-only `retry` qualification when replacing a
+failed handoff. It holds the existing Cleanup and Preparation locks during the
+handoff write. If the cache acknowledgement is absent, this observer can use a
+committed terminal publication together with freshly revalidated native state
+and the restored target. A present invalid acknowledgement still refuses.
+Standalone terminal inspection requires the acknowledgement. The restored
+Desktop may be running, while the observer still checks for ShipIt in the
+installed, original source and privately prepared application trees.
+
+For an ungranted privileged preparation, a witness startup failure can also
+produce an owner-qualified denial. ShipIt holds the private Preparation and
+Cleanup locks, verifies the terminal publication and restored target, and checks
+that its rollback store and cleanup journal are idle. It binds the denial to the
+original ungranted request bytes, inode, change time, slot and both bundles'
+physical identities, including Contents. Reopening the same journal preserves
+the published receipt. ShipIt disables ACL inheritance when it creates the receipt.
+For protected receipts, ShipIt addresses the locked parent directory through
+`/.vol/<volume-id>/<directory-id>` so a concurrent directory rename cannot
+redirect the write. Protected publication fails on volumes that do not support
+this macOS object-ID lookup.
+Desktop pins the inode and checks through its open descriptor that it is a
+root-owned, single-link file with mode 0644 and no extended ACL. It then
+rechecks the request, directories and absence of ShipIt under the handoff lock.
+This permits a fresh preparation after the privileged helper exits. Installation
+still requires the new request's own authorization. A legacy notification does
+not carry this proof.
+
 While the failed record remains current, its same-source request cannot resume an
 old installation. An independently authorized new source may advance preparation;
 this is not a permanent replay ledger across all subsequent journal replacements.
@@ -528,6 +601,15 @@ recovery; neither clearing an arbitrary journal nor rebuilding an acknowledgemen
 is permitted. Signed-source update acceptance remains independent of native contracts.
 
 ## Automatic legacy orphan supersession
+
+The independently confirmed repair flow also handles a published historical
+failure followed by a different unauthorized request for the same installed
+application. It validates the historical publication and ownership state, checks
+the old and new application trees for activity, and verifies the selected
+installed app and pending source. It archives the exact journal and request
+bytes and records both source retirements before removing the pending request.
+The existing Desktop intent resumes with the same archives and retirement
+entries. The automatic legacy supersession path still uses its legacy predicate.
 
 **current (source)**: before installation authorization, ShipIt may supersede an
 exactly qualified legacy failed preparation while handling a fresh request. This
@@ -595,23 +677,105 @@ ready request, not a new preparation or replayed grant. Signature, binding and
 transaction failures do not enter transport retry. HTTP/network/read contention
 retries are bounded to three attempts; cancellation interrupts backoff.
 
-The repair action uses the native App picker to select an independent official
-signed App. Its sealed product policy must advertise `update_repair_protocol: 1`,
-the expected Team/bundle and distribution lane. Before interrupting the running
-client it checks signature/capability and an `orphan-plan` observation under the
-existing native locks. This plan permits a live source family, has a different
-proof kind, exposes no mutation method, and is never execution authority. The
-independent worker reacquires full unexempted qualification after normal shutdown.
+The ordinary update path can continue after a bound preparation failure. For a
+preparation failure other than ordinary cancellation, as for a terminal installation
+failure, the native terminal observer qualifies the previous request before Desktop
+replaces its handoff. The observer checks terminal publication, the restored target,
+and helper absence. The new handoff retains the previous native request until the
+new request is published.
 
-An independently opened newer App cannot acknowledge an unbound transaction or
-one belonging to another installation. Before storage admission the refusal surface
-offers the native repair wizard; `--repair-update` explicitly selects the same
-wizard. It requires the installed target and all three original existing roots,
-then calls the same interrupted-transaction recovery core. No renderer, default
-profile or backend is opened by this route. Busy qualification permits at most
-three explicit checks; partial mutation, uncertain release, signature and binding
-failures stop. Success means update capability was recovered, not that an update
-was installed; the original App is reopened to use its normal update path.
+Desktop's `installing` record precedes the native grant. After interruption the
+native request may still be unauthorized. Retry accepts either consistent native
+grant state only after the same terminal proof. If a successor was published
+before Desktop recorded its receipt, retry observes the successor before using
+the previous-failure binding as a fallback.
+
+Startup and a fresh preparation can also abandon a matching old prepared
+request whose publisher has exited without granting installation. Desktop
+rechecks the handoff under its record lock. The native owner verifies the
+unauthorized request, the signed applications, absence of rollback state, and
+the ready preparation journal before stopping the job. A running helper must
+also have published bound readiness.
+It stops only the matching user launchd job, if present, before acquiring the
+Cleanup and Preparation locks. It then rechecks process absence, signed scope
+and the same preparation journal, and records a terminal cancellation through
+the normal journal protocol. The next request retains the cancelled binding
+until its own native request is published, so interruption can resume normally.
+An existing native grant, system job, invalid journal or another live publisher
+does not qualify for this path.
+
+When Desktop itself observes an abandoned preparation, the process check
+recognizes the installed caller and its same-user descendants inside that app.
+This applies to both a requested preparation and a downloaded handoff with its
+private copy intact. Cancellation of a missing copy has additional requirements.
+It verifies executable paths, process start times and parent identities up to
+the caller. A separate app instance, ShipIt or a process whose ancestry cannot
+be verified still blocks cancellation.
+
+If a downloaded or installing handoff retains its original ungranted native request
+and both launchd domains have no matching job, cancellation can also use a ready journal
+whose private app copy is absent. It confirms the original source, installed app
+and private directory's parent, and records cancellation without moving either app. New journals
+persist the volume UUID, inode and creation time for these directories. A changed
+mount device number can be reconciled only with those identities and when the
+entire private directory is absent. Desktop can record `installing` just before
+the native grant is published. After an interruption in that window, recovery
+requires the bound cancellation receipt and native qualification before retrying.
+If the volume remounts again after a
+cancellation, the journal pins the exact previous cancellation receipt before
+publishing its replacement. An interruption between those writes can resume
+under the same checks. Older journals with a changed device number
+require the separate signed retirement flow. Windows continues to use Velopack.
+
+若已下载或已记为 `installing` 的交接保留了原始未授权请求，且用户和系统 launchd 域都没有对应任务，私有应用副本缺失时也可依据就绪日志取消。
+取消会核对原缓存应用、已安装应用和私有目录的父目录，并保留这两个应用。新日志记录这些目录所在卷的
+UUID、inode 和创建时间。仅在整个私有目录都已消失且这些持久身份仍匹配时，才能接管设备号变化后的记录。
+若在 Desktop 记录 `installing` 后、原生授权发布前中断，重试时须验证绑定的取消回执并重新取得原生资格。
+取消后卷再次挂载时，日志先记录上一张取消回执的摘要，再发布当前回执。两次写入之间中断时，可在相同校验下重试。
+Desktop 执行检查时会核对可执行文件路径、进程启动时间和父子关系，以识别当前实例及其包内同用户子进程。
+另一实例、ShipIt 或归属无法确认的进程仍会阻止取消。缺少持久身份且设备号已变化的旧日志需要使用独立签名修复流程。Windows 继续使用 Velopack。
+
+After a pre-grant timeout or error, ordinary update checks and preparation
+retries may observe terminal state again in the current Desktop process. Once
+the native observer confirms the exact failed request under the existing
+locks, Desktop detaches its failed updater and can prepare a fresh request. The
+durable record remains in place until normal guarded replacement.
+
+Manual and scheduled preparation inspect the retained request before staging the
+next download. A live matching request shows a wait status. An unresolved request
+pauses preparation and offers a prefilled feedback form in the update panel and
+About settings. Subsequent checks observe the request again. Replacing a proven
+failed request requires a fresh check under the handoff lock at publication.
+
+手动准备和后台准备都会在下载前核对旧请求。已确认仍在进行的请求显示等待状态。
+结果不明时会暂停准备，更新面板和“关于书深”提供预填好的反馈表单。后续更新检查会再次核对原生状态。
+替换已确认失败的旧请求之前，程序会在交接记录锁内重新核验。
+
+The signed maintenance entry accepts an explicit target. Opening the app on the official
+installer image automatically checks the matching installation in `/Applications`.
+When the retained launch context or orphan-recovery intent and native evidence identify
+an idle request eligible for recovery, the app repairs it and opens the original workspace.
+Resuming a previously requested manual retirement still requires confirmation of that operation.
+If verification fails, the image offers to send a bounded diagnostic report and
+displays the reference returned by support after a successful submission.
+Ordinary startup admission exits before opening product storage when the update
+outcome is unresolved.
+
+When `context.json` survives without `squirrel.json`, independent repair reads
+the exact native request from the occupied ShipIt slot. It checks the other slot,
+the signed installed app, the original storage identities and the native journals.
+An unauthorized orphan and an authorized, terminally failed installation with
+its original app restored require different native proof. In the latter case
+the failure receipt and request remain intact. The durable repair intent lets
+a later attempt finish consuming the same context after interruption. It also
+preserves the original Home, profile and workspace for relaunch.
+
+从官方安装映像在访达中打开书深时，应用会检查 `/Applications` 下同名安装的启动上下文和修复记录。
+修复程序会自动核对签名、原存储目录、两个 ShipIt 槽和请求的实际结果。确认旧请求可安全恢复时，会直接修复并打开原工作区。
+如果检测到之前手动发起的旧更新记录清理中断，界面会询问是否继续该次清理。
+仅剩 `context.json` 时，程序从原生记录读取请求。安装已授权、失败且旧版已恢复时，会保留原生请求和失败回执。
+修复中断后可以从已记录的步骤继续，并用原来的数据目录、用户配置和工作区重新打开应用。
+仍无法确认结果时，用户可在安装映像内发送修复报告，发送成功后会显示反馈编号。
 
 The source UI reports non-modal preparation, saving/exit and handoff, never a
 premature restart. Cancellation disappears once handoff begins. A context-bound
@@ -771,7 +935,8 @@ target and its processes can remain stopped:
 
 The target must already contain the ledger-capable helper. The tool verifies its
 Developer ID signature and sealed receipt, including the actual helper Mach-O
-fingerprint and retirement overlay. An older target must first be replaced by the
+fingerprint and the full set of frozen inputs for its receipt schema. An older
+target without the retirement overlay must first be replaced by the
 new signed CI package. No local signing or installer replacement is performed by
 recovery. If the launch context is absent, supply all three explicit original
 storage selections described above; the tool never guesses a profile.

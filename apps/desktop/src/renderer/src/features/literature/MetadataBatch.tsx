@@ -100,13 +100,13 @@ function MetadataBatchView({
         )}
       </Button>
       <Dialog open={open && hasBatch} onOpenChange={setOpen}>
-        <DialogContent className="!flex max-h-[calc(100dvh-var(--vds-space-8))] !flex-col !gap-[var(--vds-space-4)] !overflow-hidden whitespace-normal">
+        <DialogContent className="!flex max-h-[calc(100dvh-var(--space-8))] !flex-col !gap-[var(--space-4)] !overflow-hidden whitespace-normal">
           <DialogHeader className="shrink-0">
             <DialogTitle>{t('batchSync.title')}</DialogTitle>
             <DialogDescription>{t('batchSync.description')}</DialogDescription>
           </DialogHeader>
           <div className="min-w-0 shrink-0" aria-live="polite">
-            <p className="text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-primary)]">
+            <p className="text-[length:var(--font-body-lv2)] text-[var(--text-primary)]">
               {t(
                 snapshot.cancelling && snapshot.running
                   ? 'batchSync.cancelling'
@@ -124,7 +124,7 @@ function MetadataBatchView({
               }
               label={t('batchSync.progressTitle')}
             />
-            <div className="mt-[var(--vds-space-3)] flex flex-wrap gap-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+            <div className="mt-[var(--space-3)] flex flex-wrap gap-[var(--space-3)] text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
               {RESULT_STATUSES.map((status) => (
                 <span key={status}>
                   {t(STATUS_KEYS[status])}:{' '}
@@ -134,22 +134,19 @@ function MetadataBatchView({
             </div>
           </div>
           <ScrollArea
-            className="flex min-h-0 min-w-0 max-h-[var(--vds-dialog-list-max-height)] flex-1 flex-col overflow-hidden"
+            className="flex min-h-0 min-w-0 max-h-[var(--dialog-list-max-height)] flex-1 flex-col overflow-hidden"
             viewportClassName="min-h-0 min-w-0 w-full flex-1"
           >
-            <div className="grid gap-[var(--vds-space-2)]">
+            <div className="grid gap-[var(--space-2)]">
               {snapshot.entries.map((entry) => (
                 <div
                   key={entry.id}
-                  className="flex min-w-0 items-center gap-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)]"
+                  className="flex min-w-0 items-center gap-[var(--space-3)] text-[length:var(--font-body-lv1)]"
                 >
-                  <span
-                    className="min-w-0 flex-1 truncate text-[var(--vds-text-primary)]"
-                    title={entry.title}
-                  >
+                  <span className="min-w-0 flex-1 truncate text-[var(--text-primary)]">
                     {entry.title}
                   </span>
-                  <span className="shrink-0 text-[var(--vds-text-secondary)]">
+                  <span className="shrink-0 text-[var(--text-secondary)]">
                     {t(STATUS_KEYS[entry.status])}
                   </span>
                 </div>

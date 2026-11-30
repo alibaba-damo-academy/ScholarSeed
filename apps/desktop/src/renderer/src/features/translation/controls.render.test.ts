@@ -38,7 +38,7 @@ test('compact translation changes keep selectors readable and wait for explicit 
           const [result, setResult] = useState('Existing translated text')
           const [refreshes, setRefreshes] = useState(0)
           return <I18nextProvider i18n={createLocalization('zh', resources)}><TranslationProvider backend={backend}>
-            <div style={{ width: ${COMPACT_WIDTH}, fontWeight: 'var(--vds-fw-medium)' }}>
+            <div style={{ width: ${COMPACT_WIDTH}, fontWeight: 'var(--fw-medium)' }}>
               <TranslationControls compact value={choice} changed={translationDirty(choice, applied)} appliedTarget={applied.target} onChange={setChoice}
                 onRefresh={() => { setApplied(choice); setRefreshes(value => value + 1); setResult('Regenerated text') }}
                 trailingActions={<><IconButton label="Comment" icon={<MessageSquareText />} size="sm" /><IconButton label="Copy" icon={<Copy />} size="sm" /><IconButton label="Settings" icon={<SlidersHorizontal />} size="sm" /></>} />
@@ -107,7 +107,7 @@ test('compact translation changes keep selectors readable and wait for explicit 
       await expect(status).toHaveCSS('font-weight', '400')
       const placeholderColor = await status.evaluate((element) => {
         const probe = document.createElement('span')
-        probe.style.color = 'var(--vds-text-placeholder)'
+        probe.style.color = 'var(--text-placeholder)'
         element.append(probe)
         const color = getComputedStyle(probe).color
         probe.remove()

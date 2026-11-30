@@ -29,11 +29,15 @@ def launcher(data: bytes) -> bytes | None:
             return data
         # pip and uv quote long interpreter paths with the standard distlib
         # shell/Python preamble. Preserve the installed script body and flags.
-        words = shlex.split(os.fsdecode(command[len(EXEC):]))
-        if len(words) < 3 or words[-2:] != ["$0", "$@"] or not re.fullmatch(PYTHON, os.fsencode(words[0])):
+        words = shlex.split(os.fsdecode(command[len(EXEC) :]))
+        if (
+            len(words) < 3
+            or words[-2:] != ["$0", "$@"]
+            or not re.fullmatch(PYTHON, os.fsencode(words[0]))
+        ):
             return None
         flags = words[1:-2]
-        body = body[len(END):]
+        body = body[len(END) :]
     else:
         match = re.fullmatch(rb"#!(" + PYTHON + rb")(?:[ \t]+([^\r\n]+))?\r?", line)
         if not match:

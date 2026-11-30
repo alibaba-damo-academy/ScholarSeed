@@ -99,7 +99,7 @@ class _PermissionSession:
         self.model_switches: list[str] = []
         self.writable_roots: tuple[Path, ...] = ()
         self.local_sockets: tuple[Path, ...] = ()
-        self.network_domains: tuple[str, ...] = ()
+        self.network_access = False
 
     async def reconfigure(self, request: Any) -> AppliedState:
         if request.model is not None:
@@ -109,7 +109,7 @@ class _PermissionSession:
             self.mode = target
             self.writable_roots = request.permission.writable_roots
             self.local_sockets = request.permission.local_sockets
-            self.network_domains = request.permission.network_domains
+            self.network_access = request.permission.network_access
             return AppliedState(request.revision, request.revision, CommandState.APPLIED)
         return AppliedState(request.revision, "", CommandState.RESTART_REQUIRED)
 
@@ -170,7 +170,7 @@ class _Live:
         self.suspensions = 0
         self.writable_roots: tuple[Path, ...] = ()
         self.local_socket = None
-        self.network_domains = ()
+        self.cli_context = None
         self.lifecycle_lock = asyncio.Lock()
 
     async def suspend_runtime(self) -> bool:
@@ -199,6 +199,9 @@ class _Runtime:
         self.quiescence_deadlines: list[float | None] = []
         self.catalog: SessionCatalogStore | None = None
         self._fail = fail
+
+    def memory_changed(self, live: _Live) -> bool:
+        return False
 
     def held_binding_state(self, session_id: str) -> dict[str, object]:
         return {"bridge_backed": False, "bridge_id": "", "alive": False}
@@ -280,7 +283,7 @@ class _Runtime:
         permission = live.permission_intent(RuntimePermissionMode(record.policy_id))
         live.runtime_session.writable_roots = permission.writable_roots
         live.runtime_session.local_sockets = permission.local_sockets
-        live.runtime_session.network_domains = permission.network_domains
+        live.runtime_session.network_access = permission.network_access
         live.applied_permission_mode = record.policy_id
         if self.catalog.model_state(live.id).active_model_id != selected:
             self.model_switches.append(selected)
@@ -789,7 +792,6 @@ class PermissionActivationTests(unittest.IsolatedAsyncioTestCase):
     async def test_mode_change_preserves_product_permissions(self) -> None:
         live = _Live(environment=CURRENT, running=True)
         live.local_socket = Path("/permission-capability.sock")
-        live.network_domains = ("scholarseed.damo.alibaba.com",)
         service, _runtime, _catalog = _service(live, _Credentials(CURRENT))
         live.writable_roots = (live.runtime_workdir / "granted",)
         captured = []
@@ -807,7 +809,7 @@ class PermissionActivationTests(unittest.IsolatedAsyncioTestCase):
         self.assertIs(captured[0].mode, RuntimePermissionMode.SAFE_AUTO)
         self.assertEqual(captured[0].writable_roots, live.writable_roots)
         self.assertEqual(captured[0].local_sockets, (live.local_socket,))
-        self.assertEqual(captured[0].network_domains, live.network_domains)
+        self.assertTrue(captured[0].network_access)
         # Hard denial is reserved for READ_ONLY; SAFE_AUTO retains native escalation.
         self.assertEqual(captured[0].deny_read_roots, ())
 
@@ -882,6 +884,19 @@ class PermissionActivationTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNot(live.runtime_session, old)
         self.assertEqual(live.writable_roots, (live.runtime_workdir,))
         await service.prepare_turn(live)
+        self.assertEqual(live.suspensions, 1)
+
+    async def test_changed_memory_replaces_attachment_once(self) -> None:
+        live = _Live(environment=CURRENT)
+        service, runtime, _catalog = _service(live, _Credentials(CURRENT))
+        old = live.runtime_session
+        with patch.object(runtime, "memory_changed", side_effect=[True, False]):
+            await service.prepare_turn(live)
+            self.assertIsNotNone(live.runtime_session)
+            self.assertIsNot(live.runtime_session, old)
+            refreshed = live.runtime_session
+            await service.prepare_turn(live)
+        self.assertIs(live.runtime_session, refreshed)
         self.assertEqual(live.suspensions, 1)
 
     async def test_roots_changed_during_admission_refuse_execution(self) -> None:
@@ -1385,19 +1400,18 @@ def test_gateway_writable_roots_reconfigure_permission_intent() -> None:
     service, _runtime, catalog = _service(live, _Credentials(CURRENT))
     target = (Path(tempfile.mkdtemp(prefix="linked-root-")),)
     live.local_socket = target[0] / "capability.sock"
-    live.network_domains = ("scholarseed.damo.alibaba.com",)
     service.bind_writable_roots(lambda _scope: target)
     asyncio.run(service.prepare_turn(live))
     check("本地 applied state 与 Runtime intent 一致", live.writable_roots == target)
     check("Runtime session 收到完整可写根", live.runtime_session.writable_roots == target)
     check("更新可写根保留本地能力声明", live.runtime_session.local_sockets == (live.local_socket,))
-    check("更新可写根保留域名授权", live.runtime_session.network_domains == live.network_domains)
+    check("更新可写根保留外网授权", live.runtime_session.network_access)
     live.applied_permission_mode = RuntimePermissionMode.READ_ONLY.value
     live.runtime_session.mode = RuntimePermissionMode.READ_ONLY
     catalog.set_policy(live.id, OWNER, RuntimePermissionMode.READ_ONLY.value)
     live.writable_roots = ()
     asyncio.run(service.prepare_turn(live))
-    check("只读模式不延续外网域名授权", not live.runtime_session.network_domains)
+    check("只读模式不延续外网授权", not live.runtime_session.network_access)
 
 
 def test_turn_admission_refreshes_roots_after_activation() -> None:

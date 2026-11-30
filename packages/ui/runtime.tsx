@@ -38,7 +38,7 @@ const diagrams = new Promise<void>((resolve, reject) => {
 })
 diagram.src = new URL('mermaid.js', (document.currentScript as HTMLScriptElement).src).href
 document.head.append(diagram)
-document.body.classList.add('m-0', 'bg-transparent', '[font-family:var(--vds-font-main)]', 'text-[length:var(--vds-font-body-lv2)]', 'leading-[var(--vds-lh-body-lv2)]', 'font-[var(--vds-fw-medium)]', 'text-[var(--vds-text-primary)]', 'antialiased')
+document.body.classList.add('m-0', 'bg-transparent', '[font-family:var(--font-main)]', 'text-[length:var(--font-body-lv2)]', 'leading-[var(--lh-body-lv2)]', 'font-[var(--fw-medium)]', 'text-[var(--text-primary)]', 'antialiased')
 document.documentElement.dataset.uiVersion = manifest.version
 
 function mount(render: (state: CardState) => React.ReactNode): () => void {

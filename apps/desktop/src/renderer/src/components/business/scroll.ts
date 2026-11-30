@@ -18,7 +18,7 @@ export function conversationInlinePadding(viewport: {
   clientWidth: number
 }): string {
   const reservedInlineGutter = (viewport.offsetWidth - viewport.clientWidth) / 2
-  return `calc(var(--vds-space-4) - ${reservedInlineGutter}px)`
+  return `calc(var(--conversation-inline-gutter) - ${reservedInlineGutter}px)`
 }
 
 export function createScrollbarVisibility(

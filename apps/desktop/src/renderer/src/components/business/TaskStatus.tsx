@@ -9,7 +9,7 @@ export function TaskPausedIcon({ className }: { className?: string }): React.JSX
     <Clock3
       aria-hidden="true"
       strokeWidth={1.5}
-      className={cx('size-[var(--vds-icon-8)] text-[var(--vds-warning-bg-default)]', className)}
+      className={cx('size-[var(--icon-8)] text-[var(--warning-bg-default)]', className)}
     />
   )
 }
@@ -45,21 +45,21 @@ export function TaskStatus({
       <span
         aria-label={label}
         className={cx(
-          'inline-flex size-[var(--vds-icon-8)] shrink-0 items-center justify-center',
+          'inline-flex size-[var(--icon-8)] shrink-0 items-center justify-center',
           variant === 'badge'
-            ? 'rounded-[var(--vds-radius-circle)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] [&>svg]:size-[var(--vds-icon-6)]'
-            : '[&>svg]:size-[var(--vds-icon-8)]',
+            ? 'rounded-[var(--radius-circle)] border border-[var(--border-default)] bg-[var(--bg-white-default)] [&>svg]:size-[var(--icon-6)]'
+            : '[&>svg]:size-[var(--icon-8)]',
           className
         )}
       >
         {node.status === 'running' ? (
-          <LoaderCircle className="animate-spin text-[var(--vds-text-tertiary)]" />
+          <LoaderCircle className="animate-spin text-[var(--text-tertiary)]" />
         ) : node.status === 'waiting' ? (
           <TaskPausedIcon />
         ) : node.status === 'failed' ? (
-          <CircleX className="text-[var(--vds-error-bg-default)]" />
+          <CircleX className="text-[var(--error-bg-default)]" />
         ) : (
-          <BadgeDot tone="neutral" className="text-[var(--vds-success-bg-default)]" />
+          <BadgeDot tone="neutral" className="text-[var(--success-bg-default)]" />
         )}
       </span>
     </Tooltip>

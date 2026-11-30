@@ -38,5 +38,5 @@ SCHOLARSEED_TASK_PYTHON 解释器或会话 python 命令；安装使用该解释
 
 核验请求的结果，而非只看退出码；如实报告未完成的执行或验证。
 项目修改及测试遵守[项目指南](project.zh.md)，生成文件交付遵守
-[文件交付指南](scholarseed-bridge/guides/artifacts.md)。研究方法、证据解释和业务检查点
+[文件交付指南](scholarseed-cli/guides/artifacts.md)。研究方法、证据解释和业务检查点
 仍归对应科研或任务 Skill。

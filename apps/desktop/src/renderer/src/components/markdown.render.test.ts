@@ -35,6 +35,93 @@ async function reservePort(): Promise<number> {
   })
 }
 
+test('numeric radicals preserve clipboard text, source offsets and partial annotations', async (context) => {
+  const server = await servers.create({
+    cacheKey: 'markdown-radicals',
+    configFile: false,
+    root: ROOT_DIR,
+    plugins: [react()],
+    server: { host: '127.0.0.1', port: 0, hmr: false },
+  })
+  await server.listen()
+  const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL })
+  try {
+    const page = await browser.newPage({ permissions: ['clipboard-read', 'clipboard-write'] })
+    page.on('pageerror', (error) => context.diagnostic(error.message))
+    await page.goto(
+      new URL('/components/markdown/radicals.render.fixture.html', server.resolvedUrls!.local[0])
+        .href
+    )
+    const sample = page.getByTestId('numeric-radicals')
+    await expect(sample).toBeVisible()
+    const summary = page.getByTestId('answer-annotation-summary')
+    await expect(summary.locator('.katex')).toHaveCount(3)
+    await summary.hover()
+    const details = page.getByTestId('answer-annotation-details-root')
+    await expect(details.locator('.katex')).toHaveCount(3)
+    await expect(details).toContainText('根式排版验收')
+    await page.mouse.move(0, 0)
+    assert.equal(await sample.locator('.katex').count(), 3, await sample.innerHTML())
+    await expect(sample.locator('mark')).toHaveText('2')
+    const mapping = await sample.evaluate((element) =>
+      Array.from(element.querySelectorAll<HTMLElement>('[data-md-source-start]'), (leaf) => ({
+        start: Number(leaf.dataset.mdSourceStart),
+        end: Number(leaf.dataset.mdSourceEnd),
+        text: leaf.textContent,
+      }))
+    )
+    for (const leaf of mapping)
+      assert.equal('例如√2是无理数，另有√123和√12.5。'.slice(leaf.start, leaf.end), leaf.text)
+    await sample.locator('p').evaluate((element) => {
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      const selection = window.getSelection()!
+      selection.removeAllRanges()
+      selection.addRange(range)
+    })
+    await page.keyboard.press('ControlOrMeta+c')
+    assert.equal(
+      await page.evaluate(() => navigator.clipboard.readText()),
+      '例如√2是无理数，另有√123和√12.5。'
+    )
+    await expect(sample.locator('.katex-html .sqrt')).toHaveCount(3)
+    await expect(sample.locator('.katex-html .sqrt svg').first()).toBeVisible()
+    const layout = await sample.locator('[data-md-radical-visual]').evaluateAll((nodes) =>
+      nodes.map((node) => ({
+        font: getComputedStyle(node.querySelector('.katex')!).fontSize,
+        body: getComputedStyle(node.parentElement!).fontSize,
+        height: node.parentElement!.getBoundingClientRect().height,
+        line: Number.parseFloat(getComputedStyle(node.closest('p')!).lineHeight),
+        fits:
+          node.querySelector('.katex-html')!.getBoundingClientRect().width <=
+          node.parentElement!.getBoundingClientRect().width,
+      }))
+    )
+    for (const item of layout) {
+      assert.equal(item.font, item.body)
+      assert.ok(Math.abs(item.height - item.line) < 0.02)
+      assert.equal(item.fits, true)
+    }
+    const multiline = page.getByTestId('numeric-radicals-multiline')
+    await multiline.evaluate((element) => {
+      const range = document.createRange()
+      range.selectNodeContents(element.querySelector('div')!)
+      const selection = window.getSelection()!
+      selection.removeAllRanges()
+      selection.addRange(range)
+    })
+    await page.keyboard.press('ControlOrMeta+c')
+    assert.equal(
+      await page.evaluate(() => navigator.clipboard.readText()),
+      '首段√2。\n\n第二段 **√123**。'
+    )
+    await expect(page.getByTestId('numeric-radicals-disabled').locator('msqrt')).toHaveCount(0)
+  } finally {
+    await browser.close()
+    await server.close()
+  }
+})
+
 test('formula selection copy removes layout breaks without expanding the selection', async () => {
   const port = await reservePort()
   const server = await servers.create({
@@ -403,7 +490,7 @@ test('Tabulation uses the design typography, spacing and dividers', async (conte
           padding: style.padding,
           borderRightWidth: style.borderRightWidth,
           borderBottomWidth: style.borderBottomWidth,
-          dividerWidth: style.getPropertyValue('--vds-conversation-table-divider-width').trim(),
+          dividerWidth: style.getPropertyValue('--conversation-table-divider-width').trim(),
         }
       })
     assert.deepEqual(appearance, {
@@ -464,7 +551,9 @@ test('citation hover preserves previews while clicks navigate directly and missi
     await page.waitForTimeout(350)
     const geometry = await groupedPreview.evaluate((element) => {
       const style = getComputedStyle(element)
-      const title = element.querySelector('button[title="Source 1.pdf"]')!
+      const title = Array.from(element.querySelectorAll('button')).find(
+        (button) => button.textContent === 'Source 1.pdf'
+      )!
       const excerpt = element.querySelector('[data-citation-excerpt]')!
       const navigation = element.firstElementChild!
       const count = navigation.lastElementChild!
@@ -1010,7 +1099,7 @@ test('Markdown renders GFM safely and preserves AI answer annotations', async (c
     const sourceType = namedSource.locator('.vds-badge')
     await expect(sourceType).toHaveText('网页')
     await expect(sourceType).toHaveCSS('height', '20px')
-    await expect(sourceType).toHaveAttribute('title', '网页搜索来源')
+    await expect(sourceType).not.toHaveAttribute('title')
     const originalBridge = await page.evaluateHandle(() => window.scholarseed)
     await page.evaluate(() => {
       Object.assign(window, {

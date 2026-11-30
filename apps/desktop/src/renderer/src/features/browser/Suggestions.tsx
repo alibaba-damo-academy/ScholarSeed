@@ -56,7 +56,7 @@ export function SuggestionsPanel({
     <div
       ref={panel}
       data-testid="browser-address-suggestions"
-      className="flex max-h-full min-h-0 flex-col overflow-hidden rounded-[var(--vds-radius-3)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] text-[var(--vds-text-primary)] shadow-[var(--vds-shadow-2-center)]"
+      className="flex max-h-full min-h-0 flex-col overflow-hidden rounded-[var(--radius-3)] border border-[var(--border-default)] bg-[var(--bg-white-default)] text-[var(--text-primary)] shadow-[var(--shadow-2-center)]"
       onKeyDownCapture={(event) => {
         if (!onEvent || event.nativeEvent.isComposing) return
         if (event.key === 'Escape' || event.key === 'Tab') {
@@ -94,7 +94,7 @@ export function SuggestionsPanel({
                 >
                   <span className="min-w-0 truncate">
                     <span className="block truncate">{item.title}</span>
-                    <span className="block truncate text-[var(--vds-text-tertiary)]">
+                    <span className="block truncate text-[var(--text-tertiary)]">
                       {item.detail}
                     </span>
                   </span>

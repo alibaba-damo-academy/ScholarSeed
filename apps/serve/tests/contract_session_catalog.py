@@ -45,10 +45,15 @@ from service.assistant.service.authorization import (
 from service.chat.constants import (
     PRODUCT_DECISION_SOURCE,
     PRODUCT_DECISION_USER,
+    PRODUCT_EVENT_MESSAGE_DELTA,
+    PRODUCT_EVENT_TOOL_COMPLETED,
+    PRODUCT_EVENT_TURN_COMPLETED,
+    PRODUCT_EVENT_TURN_INTERRUPTED,
     PRODUCT_EVENT_VERSION,
     SESSION_TITLE_DEFAULT,
     SessionTitleFallback,
 )
+from service.chat.persistence import catalog as catalog_persistence
 from service.chat.persistence.catalog import (
     CATALOG_COLUMNS,
     LEGACY_RUNTIME_ID,
@@ -75,6 +80,7 @@ from service.chat.persistence.catalog import (
 )
 from service.chat.persistence.events import ProductEventRecord, ProductEventStore
 from service.chat.runtime.interaction import SessionInteractions
+from service.chat.service.sessions import SessionService
 from service.chat.service.turns import TurnService
 from service.platform.activity import Activities, ActivityDomain
 
@@ -181,6 +187,73 @@ def register_session(
 
 
 class SessionCatalogContract(unittest.TestCase):
+    def test_status_batch_preserves_records_and_uses_bounded_reads(self) -> None:
+        catalog = SessionCatalogStore(self.database)
+        ids = [f"status-{index}" for index in range(18)]
+        for identity in ids:
+            register_session(catalog, identity, f"thread-{identity}")
+        catalog.enqueue_message(ids[0], "queued", {"text": "keep"})
+        catalog.enqueue_message(ids[0], "removed", {"text": "cancel"})
+        catalog.remove_queued_message(ids[0], "removed")
+        catalog.claim_uncertainty(ids[0], UncertaintyKind.TURN, "pending-turn")
+        catalog.record_hil(
+            product_request_id="status-hil",
+            session_id=ids[0],
+            vendor_request_id="rpc",
+            vendor_turn_id="turn",
+            vendor_item_id=None,
+            method="item/commandExecution/requestApproval",
+            payload={"command": "test"},
+        )
+        expected = {
+            identity: (
+                catalog.get(identity),
+                catalog.list_states([identity], default_model_id="fallback")[identity],
+                catalog.pending_hil(identity, blocking_only=False),
+                catalog.uncertainties(identity, unresolved_only=True),
+                catalog.queued_messages(identity),
+            )
+            for identity in ids
+        }
+        with (
+            patch.object(catalog, "_connect", side_effect=AssertionError("per-session connection")),
+            patch.object(catalog_persistence, "reader", wraps=catalog_persistence.reader) as reads,
+        ):
+            result = catalog.status_records(
+                ids + ["missing"],
+                OWNER,
+                {ids[0]: ["queued", "removed", "absent"], ids[1]: ["queued"]},
+                default_model_id="fallback",
+            )
+        self.assertLessEqual(reads.call_count, 2)
+        self.assertEqual(set(result), set(ids))
+        for identity, row in result.items():
+            self.assertEqual(
+                (row.record, row.state, row.hil, row.uncertainties, row.queue), expected[identity]
+            )
+        self.assertEqual(result[ids[0]].acknowledged_queue_ids, ("queued", "removed"))
+        self.assertEqual(result[ids[1]].acknowledged_queue_ids, ())
+        with self.assertRaises(SessionAccessError):
+            catalog.status_records(ids, OTHER_OWNER, {}, default_model_id="fallback")
+        shared = SessionCatalogStore(self.database, shared_ownership=True)
+        self.assertEqual(
+            set(shared.status_records(ids, OTHER_OWNER, {}, default_model_id="fallback")), set(ids)
+        )
+
+    def test_status_service_uses_batch_reads_and_preserves_requested_order(self) -> None:
+        catalog = SessionCatalogStore(self.database)
+        for identity in ("first", "second"):
+            register_session(catalog, identity, f"thread-{identity}")
+        service = object.__new__(SessionService)
+        service._access = catalog
+        service._sessions = {}
+        service._runtime = SimpleNamespace(gateway_capabilities=CapabilitySet(()))
+        with patch.object(catalog, "_connect", side_effect=AssertionError("per-session connection")):
+            rows = service.status(["second", "missing", "first", "second"], OWNER, {})["sessions"]
+        self.assertEqual([row["session_id"] for row in rows], ["second", "first", "second"])
+        self.assertTrue(all(row["queued_messages"] == [] and row["pending_hil"] == [] for row in rows))
+        self.assertTrue(all(row["running"] is False for row in rows))
+
     def local_rejection(self):
         catalog = SessionCatalogStore(self.database)
         allocate_session(catalog, "local-rejection")
@@ -594,6 +667,84 @@ class SessionCatalogContract(unittest.TestCase):
                 archived=False,
                 after=after,
             )
+
+    def test_project_order_advances_only_when_a_turn_delivers_a_final_answer(self) -> None:
+        catalog = SessionCatalogStore(self.database)
+        events = ProductEventStore(self.database)
+        for session_id in ("a", "b", "c"):
+            register_session(catalog, session_id, f"thread-{session_id}")
+
+        def publish(session_id, turn_id, kind, at, payload):
+            events.append(
+                session_id=session_id,
+                runtime_id=RUNTIME_ID,
+                vendor_thread_id=f"thread-{session_id}",
+                vendor_turn_id=turn_id,
+                vendor_item_id="answer" if kind == PRODUCT_EVENT_MESSAGE_DELTA else None,
+                kind=kind,
+                payload=payload,
+                idempotency_key=f"{turn_id}:{kind}:{at}",
+                created_at=at,
+            )
+
+        def listed(after=None, limit=None, scope=SessionListScope.PROJECT):
+            return catalog.listed(
+                OWNER,
+                runtime_id=RUNTIME_ID,
+                scope=scope,
+                project_path="/research",
+                limit=limit,
+                after=after,
+                archived=False,
+                order_by_reply=scope is SessionListScope.PROJECT,
+            )
+
+        def order():
+            return [row.session_id for row in listed()]
+
+        self.assertEqual(order(), ["a", "b", "c"])
+        publish("c", "first", PRODUCT_EVENT_TOOL_COMPLETED, 101.0, {})
+        publish("b", "first", PRODUCT_EVENT_MESSAGE_DELTA, 102.0, {"delta": "Answer"})
+        self.assertEqual(order(), ["a", "b", "c"])
+        self.assertEqual(listed(scope=SessionListScope.ALL)[0].session_id, "b")
+
+        publish("b", "first", PRODUCT_EVENT_TURN_COMPLETED, 103.0, {})
+        publish(
+            "c",
+            "first",
+            PRODUCT_EVENT_MESSAGE_DELTA,
+            104.0,
+            {"delta": "Progress only", "phase": "commentary"},
+        )
+        publish("c", "first", PRODUCT_EVENT_TURN_COMPLETED, 105.0, {})
+        publish("a", "first", PRODUCT_EVENT_MESSAGE_DELTA, 106.0, {"delta": "Partial"})
+        publish("a", "first", PRODUCT_EVENT_TURN_INTERRUPTED, 107.0, {})
+        publish("c", "second", PRODUCT_EVENT_MESSAGE_DELTA, 108.0, {"delta": " "})
+        publish("c", "second", PRODUCT_EVENT_TURN_COMPLETED, 109.0, {})
+        self.assertEqual(order(), ["b", "a", "c"])
+
+        anchor = listed(limit=1)[0]
+        self.assertEqual(anchor.session_id, "b")
+        publish("c", "third", PRODUCT_EVENT_TOOL_COMPLETED, 110.0, {})
+        after = (anchor.reply_order_at, anchor.session_id, anchor.pinned)
+        self.assertEqual([row.session_id for row in listed(after=after)], ["a", "c"])
+
+        publish("c", "third", PRODUCT_EVENT_MESSAGE_DELTA, 111.0, {"delta": "Final answer"})
+        publish("c", "third", PRODUCT_EVENT_TURN_COMPLETED, 112.0, {})
+        self.assertEqual(order(), ["c", "b", "a"])
+        catalog.set_pinned("a", OWNER, True)
+        catalog.reorder("b", OWNER, target_session_id="c", placement="before")
+        self.assertEqual(order(), ["a", "b", "c"])
+
+        with closing(sqlite3.connect(self.database)) as connection, connection:
+            connection.execute(
+                f"ALTER TABLE {SESSION_CATALOG_TABLE} DROP COLUMN last_final_reply_at"
+            )
+            connection.execute(f"UPDATE {catalog._revisions().table} SET revision=2")
+        reopened = SessionCatalogStore(self.database)
+        self.assertIsNone(require_present(reopened.get("a")).last_final_reply_at)
+        self.assertEqual(require_present(reopened.get("b")).last_final_reply_at, 103.0)
+        self.assertEqual(require_present(reopened.get("c")).last_final_reply_at, 112.0)
 
     def test_display_order_is_durable_scoped_and_independent_of_activity(self) -> None:
         catalog = SessionCatalogStore(self.database)

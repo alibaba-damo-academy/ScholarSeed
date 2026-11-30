@@ -23,6 +23,11 @@ class FollowUpMode(str, Enum):
     STEER = "steer"
 
 
+class TurnSource(str, Enum):
+    CHAT = "chat"
+    SCHEDULED_EXECUTION = "scheduled_execution"
+
+
 FOLLOW_UP_MODE_KEY = "follow_up_mode"
 FOLLOW_UP_REVISION_KEY = "follow_up_revision"
 FOLLOW_UP_CONFLICT = "follow_up_revision_conflict"
@@ -240,6 +245,7 @@ SESSION_LIST_ID_KEY = "session_id"
 SESSION_LIST_WAITING_KEY = "waiting"
 SESSION_LIST_PROJECT_REQUIRED_ERROR = "project_path_required_for_project_scope"
 SESSION_LIST_PROJECT_UNEXPECTED_ERROR = "project_path_only_allowed_for_project_scope"
+SESSION_LIST_REPLY_ORDER_UNEXPECTED_ERROR = "reply_order_only_allowed_for_project_scope"
 SESSION_PROJECT_PATH_KEY = "project_path"
 SESSION_PROJECT_NOT_AUTHORIZED_ERROR = "project_path_not_authorized"
 SESSION_PROJECT_NOT_REGISTERED_ERROR = "project_path_not_registered"

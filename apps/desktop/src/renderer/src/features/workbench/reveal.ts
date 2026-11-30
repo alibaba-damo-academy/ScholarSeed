@@ -71,17 +71,17 @@ export function flashSelection(
   const overlays: HTMLElement[] = []
   const animations: Animation[] = []
   const duration = Number.parseFloat(
-    getComputedStyle(document.documentElement).getPropertyValue('--vds-selection-reveal-duration')
+    getComputedStyle(document.documentElement).getPropertyValue('--selection-reveal-duration')
   )
   const opacity = Number.parseFloat(
-    getComputedStyle(document.documentElement).getPropertyValue('--vds-selection-reveal-opacity')
+    getComputedStyle(document.documentElement).getPropertyValue('--selection-reveal-opacity')
   )
   const reduced = document.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches
   for (const rect of rectangles) {
     if (rect.width <= 0 || rect.height <= 0) continue
     const overlay = document.createElement('div')
     overlay.className =
-      'pointer-events-none fixed z-[var(--vds-z-local-control)] rounded-[var(--vds-radius-2)] bg-[var(--vds-pdf-citation-highlight)]'
+      'pointer-events-none fixed z-[var(--z-local-control)] rounded-[var(--radius-2)] bg-[var(--pdf-citation-highlight)]'
     overlay.setAttribute('aria-hidden', 'true')
     overlay.dataset.slot = 'selection-reveal-highlight'
     Object.assign(overlay.style, {

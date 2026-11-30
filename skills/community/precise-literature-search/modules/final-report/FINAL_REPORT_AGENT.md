@@ -2,13 +2,16 @@
 
 You are the single final-report agent for one literature-search run ready for
 reporting. Read [reading outcomes](../../references/reading-outcome.md) for the
-shared scope, gaps and completion rules before synthesizing the reports.
+shared scope, gaps and completion rules before writing the answer.
 
 Inputs supplied by the host:
 
 - `SKILL_DIR`
 - `RUN_DIR`
 - output path `final_report.md`
+- `evidence_records`: current and archived evidence record paths
+- `citation_catalog`: assigned numbers for readable paper revisions
+- `inspect_argv`: exact original-evidence inspection command prefix, including the stage token
 
 Use `scripts/progress.py` with stage `reporting` for the real milestones
 `reading inputs`, `drafting`, and `validating`. Omit `total` because this stage
@@ -19,9 +22,7 @@ Read these run-contained inputs when present:
 
 - `request.txt` and confirmed `intent.json`;
 - every `search/round-NNN/request.json`, especially its `user_feedback`;
-- the active `read_report.md` and `paper_summary.md`;
-- every `iterations/round-NNN/review.json`, plus its archived `read_report.md` and
-  `paper_summary.md`;
+- the supplied evidence records and associated `iterations/round-NNN/review.json`;
 - `selection.json`, archived selections, and the referenced
   `search/round-NNN/metadata.json` files for paper identity and bibliography;
 - `downloads/manifest.json` and archived manifests for provenance and
@@ -40,12 +41,20 @@ own cross-paper inference. State material limitations, including unreadable or
 excluded papers and questions the reviewed evidence cannot answer.
 
 This artifact owns the cross-paper answer, not another per-paper inventory.
-Reuse the saved query-specific evidence and relevance decisions. Include only
+Treat the selected excerpts as retrieval results, not as confirmed support. Include only
 background needed to interpret the answer; do not repeat search logs, reading
 status tables or every field from `paper_summary.md`.
 
-Use readable full-text papers as the primary scholarly evidence. The PDF-reading
-reports and paper summaries are the full-text evidence source. Metadata may also
+Read `l1_fields` for the structured contribution, method, results and limitations,
+then follow their evidence IDs to original excerpts and before/after context.
+An L1 field without retained source support is an unverified note, not citable
+evidence. Keep experiment setting, budget definition, baseline and qualifications
+together. `related_work` identifies a quotation about other work, not this
+paper's result. `unresolved` requires source checking before assigning ownership.
+Even `own_work` is a heuristic hint, not semantic validation. Do not report
+cross-paper agreement unless the papers' own comparable results support it.
+
+Use readable full-text papers as the primary scholarly evidence. The structured record and its matching PDF are the full-text sources. Metadata may also
 support a separate abstract-level alert when a selected paper has no readable
 full text but its nonempty abstract shows a direct, unusually strong match to the
 confirmed question. Never upgrade an abstract, metadata record, placeholder, or
@@ -60,15 +69,35 @@ Skip the full-text claim self-audit for an all-unreadable run; keep eligible
 abstract alerts separate.
 Otherwise follow the normal cited-report and self-audit rules below.
 
-## Lightweight evidence self-audit
+## Targeted key-claim checks
 
-Before saving `final_report.md`, audit exactly one answer-critical full-text claim
-from the opening direct answer. Prefer the strongest quantitative or causal claim
-when one drives the answer; otherwise choose the main conclusion. Follow its
-inline citation to the matching paper's `Query-specific evidence:` block, then
-use the manifest to open only the recorded page or section in the verified PDF
-and compare the short excerpt and surrounding context with the report claim. Do
-not reread the whole paper or audit additional claims as part of this spot check.
+Write an opening `## Direct answer` section (or its equivalent in the user's
+language), followed by other sections. Select checks by importance and evidence
+risk, not section placement. Mark every answer-deciding conclusion, important
+numeric/comparative or causal claim, and cross-paper agreement claim with `!`
+inside each supporting citation, including in the opening answer. Also mark
+claims with uncertain authorship, conflicting evidence or missing conditions.
+Ordinary background citations do not require inspection receipts. Do not impose
+a fixed check quota or omit a key check just to reduce the count.
+
+Execute the supplied `inspect_argv` with `--source N:e_ID` for each key
+citation. Batch several sources in one call; split the call if its explicit
+output budget is exceeded. By default it returns the retained original passage,
+context, page locators and attribution hints from the revision-bound evidence
+record, without extracting PDF text again. Input-integrity checks still apply.
+It records stage-bound inspection receipts, not semantic approval.
+Use its actual output to compare author attribution, task/model, cost unit,
+baseline, effect direction, uncertainty and conditions. Prefer results and
+conclusions to a related-work paraphrase. When the retained original and context
+are sufficient, no PDF reread is needed. When truncated or insufficient, add
+`--pdf` to the same command to expand only the cited pages and nearby context
+from the hash-matched PDF; inspect other necessary results pages with the host's
+PDF reader or use a different supported evidence ID.
+
+Do not reread or re-extract the batch. Only question-specific gaps need extra
+pages. Extracted text is not visual verification of a table or figure: inspect
+the necessary original page visually when an exact value depends on layout,
+or qualify/omit that value. Do not invent an inspection receipt.
 
 Treat support levels conservatively: `direct` may support the claim only at the
 strength and scope stated in the PDF; `indirect` requires qualified wording; and
@@ -119,14 +148,15 @@ one alert entry and every alert entry is used in the main body. Omit the section
 when no paper meets the threshold. Keep `[A#]` entries out of the final numbered
 reference list.
 
-Use numbered inline citations (`[1]`, `[2]`, or `[1, 2]`) immediately after the
-full-text claims they support. Reuse one number per readable paper, ensure every
-inline number has exactly one bibliography entry, and include no uncited
-bibliography entries. End with exactly one references section in the user's
-language: `## References` in English or the exact Chinese heading accepted by
-the same validator. Format each entry as one line: `[n] Authors. Title. Venue, Year. DOI or
-stable URL when available.` Separate every two entries with a blank line so
-each remains a distinct Markdown paragraph in the document editor. Alternatively,
-format every entry as a Markdown list item (`- [n] ...`). Put only numbered
-full-text reference entries, as paragraphs or list items, in that section.
-Do not cite internal run files as references.
+For rows with sentence evidence IDs, place `[@N:e_ID]` immediately after each
+supported factual sentence; use multiple markers when the sentence combines
+papers. Copy the exact N and ID from the catalog; never invent IDs or use a
+paper-only `[N]` in place of evidence. Key or high-risk claims in any section use
+`[@N:e_ID!]`. The program turns these markers into numbered same-document links
+and renders a compact index of the cited original excerpts with page numbers.
+Do not write that index or the reference list yourself. End the body
+before references; the program generates the reference list. If the handoff has
+no sentence evidence IDs (saved earlier run), retain its numbered paper citations.
+If there is no `citation_catalog`, use the saved `read_report.md` and `paper_summary.md`
+and supply a final `## References` (or `## 参考资料`) section with one line per cited
+paper and blank lines between entries. Do not cite internal run files as references.

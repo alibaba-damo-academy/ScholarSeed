@@ -197,8 +197,8 @@ test('file groups keep two columns and show permitted import actions', async () 
     await expect(cards.first().getByTestId('artifact-import-resources')).toBeVisible()
     await cards.first().getByTestId('artifact-import-resources').click()
     await expect(page.getByTestId('preview-feedback')).toContainText('import')
-    await cards.first().getByTestId('artifact-more-actions').click()
-    await page.getByRole('menuitem', { name: '在右侧标签页打开', exact: true }).click()
+    await cards.first().click({ button: 'right' })
+    await page.getByTestId('artifact-context-menu').getByRole('menuitem', { name: '打开', exact: true }).click()
     await expect(page.getByTestId('preview-feedback')).toContainText('preview')
     const first = await cards.nth(0).boundingBox()
     const second = await cards.nth(1).boundingBox()
@@ -319,20 +319,7 @@ test('file, search and review receipts preserve their preview and keyboard behav
       const receipt = page.getByTestId('preview-component').locator('[data-artifact-receipt]')
       await expect(receipt).toBeVisible()
       const preview = page.getByTestId('preview-component').getByTestId('receipt-preview')
-      if (name === 'Review') {
-        await expect(preview).toBeVisible()
-        const viewport = await preview.evaluate((el) => ({
-          height: el.clientHeight,
-          content: el.scrollHeight,
-        }))
-        assert.ok(viewport.content > viewport.height)
-        await receipt.getByTestId('artifact-more-actions').click()
-        await page.getByTestId('receipt-toggle').click()
-        await expect(preview).toHaveCount(0)
-        await receipt.getByTestId('artifact-more-actions').click()
-        await page.getByTestId('receipt-toggle').click()
-        await expect(preview).toBeVisible()
-      } else if (name === 'Results') {
+      if (name === 'Results') {
         await expect(preview).toBeVisible()
         await expect(receipt.getByTestId('artifact-more-actions')).toHaveCount(0)
       } else {
@@ -343,7 +330,11 @@ test('file, search and review receipts preserve their preview and keyboard behav
         await expect(receipt.getByTestId('artifact-open-default')).toHaveCount(0)
       else await expect(receipt.getByTestId('artifact-open-default')).toBeVisible()
       if (name === 'Artifact') {
-        await expect(receipt.getByTestId('artifact-more-actions')).toBeVisible()
+        await receipt.click({ button: 'right' })
+        const menu = page.getByTestId('artifact-context-menu')
+        await expect(menu).toBeVisible()
+        await page.keyboard.press('Escape')
+        await expect(menu).toHaveCount(0)
       }
       if (name !== 'Artifact') {
         await receipt.getByTestId('artifact-open').focus()
@@ -363,6 +354,21 @@ test('research results use a receipt and preserve full payloads for host-side de
     await choose(page, 'Results')
     const preview = page.getByTestId('preview-component')
     const open = preview.getByTestId('artifact-open')
+    const receipt = preview.locator('[data-artifact-receipt]')
+    await page.mouse.move(0, 0)
+    await expect(preview.getByText('文献检索', { exact: true })).toBeVisible()
+    const idleShadow = await receipt.evaluate((element) => getComputedStyle(element).boxShadow)
+    const idleBounds = await receipt.boundingBox()
+    await open.hover()
+    await expect(preview.getByText('查看详情', { exact: true })).toBeVisible()
+    await expect(preview.getByText('文献检索', { exact: true })).toBeHidden()
+    await expect(receipt).toHaveCSS('box-shadow', idleShadow)
+    assert.deepEqual(await receipt.boundingBox(), idleBounds)
+    await page.mouse.move(0, 0)
+    await expect(preview.getByText('文献检索', { exact: true })).toBeVisible()
+    await open.focus()
+    await expect(preview.getByText('查看详情', { exact: true })).toBeVisible()
+    await open.evaluate((element) => element.blur())
     await expect(preview.getByTestId('literature-preview-toggle')).toHaveCount(0)
     await expect(open).toBeVisible()
     await expect(preview.getByRole('button', { name: /打开文献/ })).toHaveCount(0)
@@ -408,16 +414,20 @@ test('research results use a receipt and preserve full payloads for host-side de
           }
         })
         assert.equal(heights.viewport, heights.fiveRows)
-        const fade = (edge) => list.evaluate((element, side) =>
-          getComputedStyle(element).getPropertyValue(`--preview-fade-${side}`).trim(), edge)
-        assert.equal(await fade('top'), '0px')
-        assert.notEqual(await fade('bottom'), '0px')
+        const scroll = () => list.evaluate((element) => ({
+          top: element.scrollTop,
+          end: element.scrollHeight - element.clientHeight,
+        }))
+        assert.equal((await scroll()).top, 0)
+        assert.ok((await scroll()).end > 0)
         await list.focus()
         await page.keyboard.press('End')
-        await expect.poll(() => fade('bottom')).toBe('0px')
-        assert.notEqual(await fade('top'), '0px')
+        await expect.poll(async () => {
+          const { top, end } = await scroll()
+          return Math.abs(end - top)
+        }).toBeLessThan(2)
         await page.keyboard.press('Home')
-        await expect.poll(() => fade('top')).toBe('0px')
+        await expect.poll(async () => (await scroll()).top).toBe(0)
       }
     }
     assert.deepEqual(errors, [])
@@ -447,7 +457,7 @@ test('only results and review switch between conversation receipts and shared ho
       await expect(details).toContainText('模拟宿主')
       const title = `${name} 侧窗 JSON 更新`
       if (name === 'Results') data.content.papers[0].title = title
-      else data.content.title = title
+      else data.content.scope.topic = title
       await editor.fill(JSON.stringify(data))
       await expect(details).toContainText(title)
       await editor.fill('{')
@@ -479,7 +489,9 @@ test('only results and review switch between conversation receipts and shared ho
     await choose(page, 'Artifact')
     const artifact = page.getByTestId('preview-component')
     await expect(artifact.locator('[data-artifact-receipt]')).toHaveCount(1)
-    await expect(artifact.getByTestId('artifact-more-actions')).toBeVisible()
+    await artifact.getByTestId('artifact-open').click({ button: 'right' })
+    await expect(page.getByTestId('artifact-context-menu')).toBeVisible()
+    await page.keyboard.press('Escape')
     await expect(artifact.getByTestId('artifact-open')).toBeVisible()
     assert.deepEqual(errors, [])
     assert.deepEqual(remote, [])
@@ -517,9 +529,9 @@ test('document examples render file types and states, image groups and real revi
     await page.getByTestId('artifact-open').hover()
     await expect(page.getByTestId('artifact-import-resources')).toHaveCount(0)
     await page.getByRole('button', { name: '文件已删除', exact: true }).click()
-    await page.getByTestId('artifact-more-actions').click()
+    await page.getByTestId('artifact-open').click({ button: 'right' })
     await expect(
-      page.getByTestId('artifact-dropdown-menu').getByText('复制路径', { exact: true })
+      page.getByTestId('artifact-context-copy-path')
     ).toBeDisabled()
     await page.keyboard.press('Escape')
     await choose(page, 'ArtifactGroup')
@@ -653,7 +665,7 @@ test('citation badges follow actual origin rather than bibliography, extension o
       await expect(sourceTag).toHaveCSS('color', 'rgb(76, 76, 76)')
       await expect(sourceTag).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.03)')
       await expect(sourceTag).toHaveCSS('border-top-width', '0px')
-      await expect(sourceTag).toHaveCSS('box-shadow', /rgb\(223, 223, 223\) 0px 0px 0px 1px inset$/)
+      await expect(sourceTag).toHaveCSS('box-shadow', /rgb\(232, 232, 232\) 0px 0px 0px 1px inset$/)
       await expect(preview).not.toContainText('本地文件')
       await page.keyboard.press('Escape')
     }
@@ -732,10 +744,12 @@ test('Markdown merges same-type references across prose only within their paragr
     await expect(second.getByRole('button')).toHaveCount(1)
     const single = second.getByRole('button', { name: '查看引用：研究记录.md', exact: true })
     await expect(single).toHaveText('研究记录.md')
-    assert.equal(await literature.getAttribute('class'), await marker.getAttribute('class'))
-    assert.equal(await single.getAttribute('class'), await marker.getAttribute('class'))
+    for (const source of [literature, single]) {
+      await expect(source).toHaveCSS('height', await marker.evaluate(el => getComputedStyle(el).height))
+      await expect(source).toHaveCSS('font-size', await marker.evaluate(el => getComputedStyle(el).fontSize))
+    }
     await marker.hover()
-    await expect(page.getByLabel('引用预览', { exact: true })).toContainText('共引用 4 处')
+    await expect(page.getByLabel('引用预览', { exact: true })).toContainText('3 个来源')
     await page.mouse.move(0, 0)
     await expect(page.getByLabel('引用预览', { exact: true })).toBeHidden()
     await single.hover()
@@ -783,7 +797,7 @@ test('citation presets distinguish web, literature and local files while the dir
     await choose(page, 'CitationLink')
     for (const [label, title, icon] of [
       ['网页来源', 'example', 'web'],
-      ['文献来源', 'example', 'paper'],
+      ['文献来源', '示例作者', 'paper'],
       ['文件来源', '阅读笔记', 'file'],
     ]) {
       await page
@@ -825,10 +839,11 @@ test('citation presets distinguish web, literature and local files while the dir
         await marker.hover()
         const preview = page.getByLabel('引用预览', { exact: true })
         await expect(preview).toContainText(icon === 'paper' ? '合成文献' : '阅读笔记.md')
-        await expect(preview.locator('[data-citation-excerpt]')).toHaveCSS('-webkit-line-clamp', 'none')
-        await expect(preview.getByRole('button')).toHaveCount(1)
+        const excerpts = preview.locator('[data-citation-excerpt]')
+        await expect(excerpts).toHaveCount(icon === 'paper' ? 3 : 1)
+        for (const excerpt of await excerpts.all()) await expect(excerpt).toHaveCSS('-webkit-line-clamp', '3')
         await expect(preview).toContainText('合成摘录')
-        await preview.getByRole('button').click()
+        await preview.getByRole('button', { name: icon === 'paper' ? /合成文献/ : '阅读笔记.md' }).click()
         await expect(preview).toHaveCount(0)
         await expect(page.getByRole('dialog')).toHaveCount(0)
         await expect(page.getByTestId('preview-feedback')).toContainText('onOpen')
@@ -1376,7 +1391,7 @@ test('wide tables and long formulas scroll inside the answer instead of widening
         .locator('th')
         .first()
         .evaluate((element) => getComputedStyle(element).fontWeight),
-      '400'
+      '500'
     )
     const scroll = table.getByTestId('table-scroll')
     assert.ok(await scroll.evaluate((element) => element.scrollWidth > element.clientWidth))
@@ -1400,8 +1415,8 @@ test('wide tables and long formulas scroll inside the answer instead of widening
         probe.remove()
         return color
       }, token)
-    assert.equal(rowBackground, await resolvedFill('--vds-fill-2'))
-    assert.equal(headerBackground, await resolvedFill('--vds-fill-4'))
+    assert.equal(rowBackground, await resolvedFill('--bg-white-default'))
+    assert.equal(headerBackground, await resolvedFill('--bg-gray-hover'))
     const before = await first.boundingBox()
     const headerBefore = await table.locator('thead th').first().boundingBox()
     await scroll.evaluate((element) => {
@@ -1444,16 +1459,34 @@ test('the Tabulation vertical scrollbar stays below the sticky header', async ()
   try {
     await page.setViewportSize({ width: 1200, height: 650 })
     await choose(page, 'Tabulation')
+    const editor = page.getByRole('textbox', { name: '数据 JSON', exact: true })
+    const data = JSON.parse(await editor.inputValue())
+    const rows = data.dataset.rows
+    data.dataset.rows = [
+      ...rows,
+      ...Array.from({ length: 48 }, (_, index) => ({
+        ...rows[index % rows.length],
+        id: `scroll-row-${index}`,
+      })),
+    ]
+    await editor.fill(JSON.stringify(data))
     const table = page.getByTestId('conversation-table')
+    await expect(table.locator('tbody tr')).toHaveCount(rows.length + 48)
     const header = table.locator('thead th').first()
     const verticalBar = table.locator('[role="scrollbar"][aria-orientation="vertical"]')
     await expect(verticalBar).toBeVisible()
     const track = await verticalBar.boundingBox()
     const headerBefore = await header.boundingBox()
-    assert.ok(Math.abs(track.y - (headerBefore.y + headerBefore.height)) < 2)
+    const viewport = table.getByTestId('table-scroll')
+    const viewportBefore = await viewport.boundingBox()
+    const inset = await viewport.evaluate(element =>
+      Number.parseFloat(getComputedStyle(element).getPropertyValue('--scroll-area-track-inset'))
+    )
+    assert.ok(Math.abs(track.y - (headerBefore.y + headerBefore.height + inset)) < 2)
     await verticalBar.press('End')
     await expect(verticalBar).toHaveCSS('outline-style', 'none')
-    const widths = await table.getByTestId('table-scroll').evaluate((viewport) => ({
+    await expect(verticalBar).toHaveAttribute('aria-valuenow', await verticalBar.getAttribute('aria-valuemax'))
+    const widths = await viewport.evaluate((viewport) => ({
       visible: viewport.clientWidth,
       outer: viewport.offsetWidth,
       table: viewport.querySelector('table').offsetWidth,
@@ -1462,10 +1495,12 @@ test('the Tabulation vertical scrollbar stays below the sticky header', async ()
     assert.equal(widths.table, widths.visible)
     await expect.poll(async () => {
       const thumb = await verticalBar.locator('[data-scroll-thumb]').boundingBox()
-      return Math.abs(thumb.y + thumb.height - (track.y + track.height))
+      const currentTrack = await verticalBar.boundingBox()
+      return Math.abs(thumb.y + thumb.height - (currentTrack.y + currentTrack.height))
     }).toBeLessThan(2)
     const headerAfter = await header.boundingBox()
-    assert.ok(Math.abs(headerAfter.y - headerBefore.y) < 2)
+    const viewportAfter = await viewport.boundingBox()
+    assert.ok(Math.abs((headerAfter.y - viewportAfter.y) - (headerBefore.y - viewportBefore.y)) < 2)
   } finally {
     await page.close()
   }
@@ -1570,7 +1605,7 @@ test('registered OpenUI charts share the original plot frame and preserve every 
       await expect(plot.getByTestId('plot-header')).toContainText(data.title)
       const figure = plot.getByRole('tabpanel', { name: '查看图形', exact: true })
       await expect(figure).toBeVisible()
-      const colors = await figure.locator('[stroke^="var(--vds-chart-series-"], [fill^="var(--vds-chart-series-"], [style*="var(--vds-chart-series-"]').count()
+      const colors = await figure.locator('[stroke^="var(--chart-series-"], [fill^="var(--chart-series-"], [style*="var(--chart-series-"]').count()
       assert.ok(colors > 0, `${name} uses the shared chart palette`)
       await plot.getByTestId('plot-header').hover()
       await plot.getByRole('tab', { name: '查看原始数据', exact: true }).click()

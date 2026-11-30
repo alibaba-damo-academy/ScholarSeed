@@ -4,6 +4,154 @@ import { fileURLToPath } from 'node:url'
 import { expect } from '@playwright/test'
 import { renderFixture } from '../../../../test-helpers/render.ts'
 
+test('template drafts support whole-editor selection and removal at the inline field boundary', async (context) => {
+  const fixture = await renderFixture(fileURLToPath(new URL('../..', import.meta.url)))
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  await page.goto(new URL('/components/business/editor.render.fixture.html', fixture.url).href)
+  const prefix = page.getByTestId('composer-template-prefix')
+  const field = page.getByRole('textbox', { name: 'Topic' })
+  const suffix = page.getByTestId('composer-template-suffix')
+  const plain = page.getByTestId('editor')
+  const openTemplate = async (): Promise<void> => {
+    await page.evaluate(() =>
+      Reflect.get(window, 'editorDraft').setTemplate({
+        prefix: 'Study: ',
+        suffix: ', with citations.',
+        label: 'Topic',
+        placeholder: 'Enter a topic',
+      })
+    )
+    await field.click()
+    await page.keyboard.insertText('Forests')
+    await expect(field).toHaveText('Forests')
+  }
+
+  await openTemplate()
+  const blank = await suffix.evaluate((element) => {
+    const lastLine = Array.from(element.getClientRects()).at(-1)!
+    return { x: lastLine.right + 12, y: lastLine.top + lastLine.height / 2 }
+  })
+  await page.mouse.click(blank.x, blank.y)
+  await page.keyboard.insertText('!')
+  await expect(suffix).toHaveText(', with citations.!')
+  await page.keyboard.press('Backspace')
+  await suffix.click()
+  await page.keyboard.press('Meta+a')
+  await expect
+    .poll(() => page.evaluate(() => getSelection()?.toString()))
+    .toBe('Study: Forests, with citations.')
+  await page.keyboard.press('Backspace')
+  await expect(plain).toBeFocused()
+  await expect(plain).toHaveValue('')
+
+  await openTemplate()
+  const start = await prefix.boundingBox()
+  const end = await suffix.boundingBox()
+  assert.ok(start && end)
+  await page.mouse.move(start.x + 0.5, start.y + start.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(end.x + end.width - 0.5, end.y + end.height / 2, { steps: 12 })
+  await page.mouse.up()
+  await expect
+    .poll(() => page.evaluate(() => getSelection()?.toString()))
+    .toBe('Study: Forests, with citations.')
+  await page.keyboard.press('Delete')
+  await expect(plain).toBeFocused()
+  await expect(plain).toHaveValue('')
+
+  await openTemplate()
+  await suffix.click({ position: { x: 0.5, y: end.height / 2 } })
+  await page.keyboard.press('Backspace')
+  await expect(plain).toBeFocused()
+  await expect(plain).toHaveValue('Study: , with citations.')
+  assert.equal(await plain.evaluate((el: HTMLTextAreaElement) => el.selectionStart), 7)
+})
+
+test('template replacement across a field boundary preserves the insertion point after plain-text fallback', async (context) => {
+  const fixture = await renderFixture(fileURLToPath(new URL('../..', import.meta.url)))
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  await page.goto(new URL('/components/business/editor.render.fixture.html', fixture.url).href)
+  for (const replacement of ['森林', '森林\n生态', 'y: Forests, ']) {
+    await page.evaluate(() =>
+      Reflect.get(window, 'editorDraft').setTemplate({
+        prefix: 'Study: ',
+        suffix: ', with citations.',
+        label: 'Topic',
+        placeholder: 'Enter a topic',
+      })
+    )
+    const field = page.getByRole('textbox', { name: 'Topic' })
+    await field.click()
+    await page.keyboard.insertText('Forests')
+    await field.evaluate((element) => {
+      const range = document.createRange()
+      range.setStart(element.previousElementSibling!.firstChild!, 4)
+      range.setEnd(element.nextElementSibling!.firstChild!, 2)
+      const selection = document.getSelection()!
+      selection.removeAllRanges()
+      selection.addRange(range)
+    })
+    await page.keyboard.insertText(replacement)
+    const plain = page.getByTestId('editor')
+    await expect(plain).toBeFocused()
+    await expect(plain).toHaveValue(`Stud${replacement}with citations.`)
+    assert.equal(
+      await plain.evaluate((el: HTMLTextAreaElement) => el.selectionStart),
+      4 + replacement.length
+    )
+    await page.keyboard.insertText('生态')
+    await expect(plain).toHaveValue(`Stud${replacement}生态with citations.`)
+  }
+})
+
+test('editing and clearing only the template field retains its background and editable slot', async (context) => {
+  const fixture = await renderFixture(fileURLToPath(new URL('../..', import.meta.url)))
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  await page.goto(new URL('/components/business/editor.render.fixture.html', fixture.url).href)
+  await page.evaluate(() =>
+    Reflect.get(window, 'editorDraft').setTemplate({
+      prefix: 'Study: ',
+      suffix: ', with citations.',
+      label: 'Topic',
+      placeholder: 'Enter a topic',
+    })
+  )
+  const field = page.getByRole('textbox', { name: 'Topic' })
+  const background = await field.evaluate((element) => getComputedStyle(element).backgroundColor)
+  await field.click()
+  await page.keyboard.press('Backspace')
+  await expect(field).toBeVisible()
+  await expect(field).toHaveCSS('background-color', background)
+  await page.keyboard.type('fe')
+  await expect(field).toHaveText('fe')
+  await page.keyboard.press('Backspace')
+  await page.keyboard.press('Backspace')
+  await expect(field).toHaveAttribute('data-placeholder', 'Enter a topic')
+  await page.keyboard.insertText('森林')
+  await field.evaluate((element) => {
+    const range = document.createRange()
+    range.selectNodeContents(element)
+    const selection = document.getSelection()!
+    selection.removeAllRanges()
+    selection.addRange(range)
+  })
+  await page.keyboard.insertText('生态')
+  await expect(field).toHaveText('生态')
+  await page.keyboard.press('Backspace')
+  await page.keyboard.press('Backspace')
+  const ime = await page.context().newCDPSession(page)
+  await ime.send('Input.imeSetComposition', { text: 'sen', selectionStart: 3, selectionEnd: 3 })
+  await ime.send('Input.insertText', { text: '森' })
+  await ime.detach()
+  await expect(field).toHaveText('森')
+  await expect(field).toHaveCSS('background-color', background)
+  await expect(page.getByTestId('composer-template-prefix')).toHaveText('Study: ')
+  await expect(page.getByTestId('composer-template-suffix')).toHaveText(', with citations.')
+})
+
 test('empty composer hints do not resize the editor or move its toolbar', async (context) => {
   const fixture = await renderFixture(fileURLToPath(new URL('../..', import.meta.url)))
   context.after(() => fixture.close())
@@ -139,6 +287,136 @@ test('session and skill text share the editor typography and line position on bo
         .toBe(true)
     }
   }
+})
+
+test('template skills have no remove buttons and Backspace preserves the draft', async (context) => {
+  const fixture = await renderFixture(fileURLToPath(new URL('../..', import.meta.url)))
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  await page.goto(
+    new URL('/components/business/editor.render.fixture.html?references', fixture.url).href
+  )
+  await expect(page.getByTestId('editor')).toBeVisible()
+  await page.evaluate(() =>
+    Reflect.get(window, 'editorDraft').setTemplate({
+      prefix: 'Study: ',
+      suffix: ', with citations.',
+      label: 'Topic',
+      placeholder: 'Enter a topic',
+    })
+  )
+  const field = page.getByRole('textbox', { name: 'Topic' })
+  await field.click()
+  await page.keyboard.insertText('Forests')
+  await expect(field).toHaveText('Forests')
+
+  const buttons = page.getByTestId('composer-template').locator('[data-slot="attachment-remove"]')
+  await page.getByText('精确检索文献', { exact: true }).hover()
+  await expect(buttons).toHaveCount(0)
+  await page.getByTestId('composer-template-prefix').evaluate((element) => {
+    element.parentElement?.focus()
+    window.getSelection()?.collapse(element.firstChild, 0)
+  })
+  await expect(buttons).toHaveCount(0)
+  await page.keyboard.press('Backspace')
+  await expect(page.getByText('书深产品操作', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('精确检索文献', { exact: true })).toBeVisible()
+  await expect(field).toHaveText('Forests')
+  await expect(page.getByTestId('composer-template')).toContainText(
+    'Study: Forests, with citations.'
+  )
+})
+
+test('template caret moves between skills and returns to the start of the draft', async (context) => {
+  const fixture = await renderFixture(fileURLToPath(new URL('../..', import.meta.url)))
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  await page.goto(
+    new URL('/components/business/editor.render.fixture.html?references', fixture.url).href
+  )
+  await expect(page.getByTestId('editor')).toBeVisible()
+  await page.evaluate(() =>
+    Reflect.get(window, 'editorDraft').setTemplate({
+      prefix: 'Study: ',
+      suffix: ', with citations.',
+      label: 'Topic',
+      placeholder: 'Enter a topic',
+    })
+  )
+  const field = page.getByRole('textbox', { name: 'Topic' })
+  await field.click()
+  await page.keyboard.insertText('Forests')
+  await expect(field).toHaveText('Forests')
+  const prefix = page.getByTestId('composer-template-prefix')
+  await prefix.evaluate((element) => {
+    element.parentElement?.focus()
+    window.getSelection()?.collapse(element.firstChild, 1)
+  })
+  await page.keyboard.press('ArrowLeft')
+  expect(
+    await prefix.evaluate((element) => element.contains(window.getSelection()?.anchorNode ?? null))
+  ).toBe(true)
+  const gaps = page.getByTestId('composer-reference-boundary')
+  await page.keyboard.press('ArrowLeft')
+  await expect(gaps.nth(2)).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect(gaps.nth(1)).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect(gaps.nth(2)).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect
+    .poll(() =>
+      prefix.evaluate((element) => {
+        const selection = window.getSelection()
+        return element.contains(selection?.anchorNode ?? null) && selection?.anchorOffset === 0
+      })
+    )
+    .toBe(true)
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Backspace')
+  await expect(page.getByText('精确检索文献', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('书深产品操作', { exact: true })).toBeVisible()
+  await expect(field).toHaveText('Forests')
+  await expect(gaps.nth(1)).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.insertText('Please ')
+  await expect(prefix).toHaveText('Please Study:')
+  await gaps.nth(1).click()
+  await page.keyboard.insertText('Now ')
+  await expect(prefix).toHaveText('Now Please Study:')
+  await expect
+    .poll(() =>
+      prefix.evaluate((element) => element.contains(window.getSelection()?.anchorNode ?? null))
+    )
+    .toBe(true)
+  await page.keyboard.insertText('we can ')
+  await expect(prefix).toHaveText('Now we can Please Study:')
+  await expect(field).toHaveText('Forests')
+})
+
+test('plain draft arrow navigation and Backspace work without skill remove buttons', async (context) => {
+  const fixture = await renderFixture(fileURLToPath(new URL('../..', import.meta.url)))
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  await page.goto(
+    new URL('/components/business/editor.render.fixture.html?references', fixture.url).href
+  )
+  const input = page.getByTestId('editor')
+  const buttons = page.locator('[data-slot="attachment-remove"]')
+  await input.fill('Draft text')
+  await page.getByText('精确检索文献', { exact: true }).hover()
+  await expect(buttons).toHaveCount(0)
+  await input.evaluate((element: HTMLTextAreaElement) => element.setSelectionRange(0, 0))
+  await expect(buttons).toHaveCount(0)
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.getByTestId('composer-reference-boundary').nth(2)).toBeFocused()
+  await expect(buttons).toHaveCount(0)
+  await page.keyboard.press('ArrowRight')
+  await expect(input).toBeFocused()
+  await page.keyboard.press('Backspace')
+  await expect(page.getByText('书深产品操作', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('精确检索文献', { exact: true })).toBeVisible()
+  await expect(input).toHaveValue('Draft text')
 })
 
 test('reference gaps accept a caret and delete only the adjacent reference', async (context) => {

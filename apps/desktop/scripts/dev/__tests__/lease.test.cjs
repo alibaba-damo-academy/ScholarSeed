@@ -10,6 +10,7 @@ const { acquire } = require('../../../../../scripts/shared/lease.cjs')
 const { PROCESS_TREE_UNCONFIRMED_EXIT } = require('../../../../../scripts/shared/execution.cjs')
 const python = require('../../../../../scripts/shared/python.cjs')
 const toolchain = require('../../../../../scripts/pre/toolchain.cjs')
+const cli = require('../../cd/cli.cjs')
 const { command, desktopPythonPrefix, main, windowsShutdownConfirmed } = require('../runner.cjs')
 
 test('Desktop runner resolves locked package executables', () => {
@@ -19,6 +20,22 @@ test('Desktop runner resolves locked package executables', () => {
 test('development host is a fixed internal entry requiring the full Desktop lease', () => {
   assert.equal(command('development', []), path.resolve(__dirname, '../supervision.mjs'))
   assert.throws(() => main(['modules', 'development']), /full Desktop environment lease/)
+})
+
+test('interrupting asynchronous CLI preparation releases the lease without starting a child', async context => {
+  context.mock.method(cli, 'prepareDevelopmentCLI', async () => { process.emit('SIGINT') })
+  let spawned = false
+  let releases = 0
+  context.mock.method(childProcess, 'spawn', () => {
+    spawned = true
+    throw new Error('development must not start after cancellation')
+  })
+  delete require.cache[require.resolve('../runner.cjs')]
+  context.after(() => { delete require.cache[require.resolve('../runner.cjs')] })
+  const { start } = require('../runner.cjs')
+  assert.equal(await start('/unused/entry', [], { release() { releases++ } }, true), 130)
+  assert.equal(spawned, false)
+  assert.equal(releases, 1)
 })
 
 test('development shutdown uncertainty retains the environment lease', async context => {
@@ -58,6 +75,8 @@ test('development shutdown receipt proves interrupted Windows cleanup without we
 })
 
 test('Windows development accepts only its private final receipt and forwards explicit stop over IPC', async context => {
+  let cliPreparations = 0
+  context.mock.method(cli, 'prepareDevelopmentCLI', async () => { cliPreparations++ })
   const platform = Object.getOwnPropertyDescriptor(process, 'platform')
   context.after(() => { Object.defineProperty(process, 'platform', platform) })
   Object.defineProperty(process, 'platform', { ...platform, value: 'win32' })
@@ -110,7 +129,10 @@ test('Windows development accepts only its private final receipt and forwards ex
     const code = await start(path.resolve(__dirname, '../supervision.mjs'), [], {
       completion() { return { id: 'unit-lease' } },
       release() { assert.fail('the terminating Windows runner must not reopen global admission') }
-    }, () => { admissions++ })
+    }, true, () => {
+      assert.equal(cliPreparations, 1)
+      admissions++
+    })
     assert.equal(admissions, 1)
     assert.equal(code, 143)
   } finally {

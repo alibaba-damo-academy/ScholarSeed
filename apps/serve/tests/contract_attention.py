@@ -194,6 +194,22 @@ class AttentionContract(unittest.TestCase):
         self.events.observe = self.catalog.observe
         self.attention = AttentionStore(self.catalog)
 
+    def test_completed_summary_is_scoped_to_the_requested_session_and_logical_turn(self):
+        self.emit(PRODUCT_EVENT_USER_MESSAGE, "bound", client_turn_id="scheduled-run")
+        self.emit(PRODUCT_EVENT_MESSAGE_DELTA, "answer", delta="Three papers found.")
+        self.emit(PRODUCT_EVENT_TURN_COMPLETED, "done")
+        self.emit(PRODUCT_EVENT_MESSAGE_DELTA, "follow-up", turn="later", delta="Another answer.")
+        self.emit(PRODUCT_EVENT_TURN_COMPLETED, "later-done", turn="later")
+        self.attention.read(OWNER, through_revision=self.attention.snapshot(OWNER)["revision"])
+        requested = {"scheduled-run": SESSION_ID, "unknown": SESSION_ID, "later": "other-session"}
+        self.assertEqual(
+            self.attention.completed_turn_summaries(OWNER, requested),
+            {"scheduled-run": "Three papers found."},
+        )
+        self.assertEqual(
+            self.attention.completed_turn_summaries(SessionPrincipal("other"), requested), {}
+        )
+
     def test_notifications_follow_final_commit_and_skip_text_deltas(self) -> None:
         self.emit(PRODUCT_EVENT_MESSAGE_DELTA, "text", delta="message", role="assistant")
         self.assertEqual(self.notifications, [])

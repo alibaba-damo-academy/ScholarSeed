@@ -56,7 +56,114 @@ Literature material extraction and AI reading share the block contract, parser, 
 
 Cross-domain protocols live in `platform/`, and implementations are injected by the composition root. Project paths are resolved through `ContentPort`; project business databases are opened uniformly through `persistence/project.py`.
 
+## Project-Scoped Scheduled Tasks
+
+Serve owns project-scoped scheduled tasks under `/api/serve/projects/{project_id}/schedules`. The API lists, saves, deletes, and manually runs schedules, and exposes their conversation groups and history. Requests are scoped to the authenticated owner and an available, non-archived project. Schedule revisions prevent stale updates; a task cannot be deleted while it is running.
+
+The session Bridge uses the same store and scheduler for `schedule list`,
+`history`, `update`, `enable`, `disable`, `delete`, and `run`. It resolves the
+project and owner from the active turn. Deletion and manual execution wait for
+the Desktop confirmation. Manual execution returns a run ID that can be
+retrieved through history.
+
+Schedules support one-time, interval, hourly, daily, weekly, monthly, and custom cron frequencies in an explicit IANA time zone. The lifespan-owned scheduler persists task and run state, allows overlapping automatic batches while atomically claiming each scheduled deadline once, and records completed, failed, interrupted, or missed runs. Each run opens a product session and submits the configured prompt through the normal session and turn services; the conversation endpoint only reopens an available execution session and never creates one. Scheduled execution does not bypass normal model, credential, or turn admission. Manual runs remain blocked while another batch of that task is running. Existing databases drop the former single-running-batch index without removing history.
+
+The scheduler reads the active projects on startup and waits for the earliest enabled deadline across them. An empty schedule has no timer. Committed schedule edits and project catalog changes invalidate only the affected project. At a deadline, the scheduler rechecks eligibility and claims due runs in the existing database transactions. Desktop forwards system resume over its private backend channel so Serve can compare wall-clock deadlines again. Database and filesystem access for scheduling runs on worker threads.
+
+At scheduler startup, an overdue deadline less than 300 seconds before the fixed startup boundary is replayed once through the normal execution flow. Deadlines at least 300 seconds overdue are recorded as missed without creating sessions. Recovery duration does not change this admission decision. Scheduled execution waits for the existing toolchain readiness gate before opening a session; failed preparation fails the batch, and shutdown can cancel the wait. The next deadline retains the original cadence; a deadline at the startup boundary remains eligible. Recording the batch and advancing the plan are atomic, and recovery runs once per project per scheduler instance. Missed records expose their reason in the execution history. The existing online lateness allowance remains unchanged.
+
 <a id="thread-completion-accounting--线程完成计数"></a>
+## Editable Memory and Daily Reflection
+
+Memory uses the existing personalization database. The latest Markdown files live in
+`<ScholarSeed Home>/memory/` for personal background and `<project>/memory/` for the
+other four dimensions, alongside the project's `sessions/` directory. New sessions
+from Paper Discovery use its registered project (论文发现). Other new sessions
+without an explicit project use Literature Overview (文献全览). Both roles survive
+display-name changes. Project lists and pickers hide these registered roles. A user-created
+project with the same display name remains visible. Each page searches its own project's session history. Literature
+Overview also lists unassigned historical sessions. Resuming or branching one attaches
+it to Literature Overview while preserving its working and output directories.
+
+The first question pins one global and one project file index. Resuming a session,
+switching tabs, five-turn synchronization and explicit remember requests keep those
+indexes. New sessions use the latest synchronized files. Local Markdown edits take
+precedence over automatic changes; confirmed deletions leave the current index, while
+unreadable files retain their last readable revision and show an unreadable preview.
+Settings and conversation previews show current files, independently of session pins.
+The task overview ends with a separate Memory card for the current conversation's
+committed additions and text modifications. Its session-authorized changes endpoint
+reads immutable consolidation snapshots, including the exact before/after content;
+it does not reconstruct history from the latest file or the last contributing session.
+Repeated edits remain separate changes under one dimension file. Evidence-only
+updates are omitted, and clearing a library also removes its historical changes.
+Settings continue to preview current documents; the task card previews saved changes.
+Structured entry headings preserve per-entry edits and deletions; free-form Markdown
+is retained as user-authored content. Automatic independent additions can still append.
+
+Serve checks registered memory sessions every 30 seconds. Each session becomes
+eligible after 30 minutes without conversation activity and submits its unprocessed
+completed turns, even below five turns. The idle clock uses durable user-message,
+turn-terminal (including failure/interruption), and confirmation-response events.
+Sending another message or finishing a turn restarts that session's clock; viewing
+history, renaming a session and switching tabs do not. Running, queued,
+confirmation-blocked, recovering, read-only and unauthorized sessions are skipped.
+The five-turn and explicit-remember triggers remain enabled. All triggers deduplicate
+completed, queued and running work per memory scope; enabling project memory does
+not repeat already processed global turns. Restart and restored authentication use
+the same persisted activity clock and job receipts, so eligible work catches up
+without resetting the 30-minute wait or duplicating processed turns. Idle updates
+preserve session pins and do not wait for model completion. Failed attempts are not
+resubmitted by idle polling until at least 30 minutes after their recorded finish.
+The retired fixed-window checkpoints are no longer read or written.
+
+Each extraction receives the same session's completed conversation history through
+the trigger, with `new_message_ids` identifying the unprocessed messages for that
+batch. The prompt uses earlier messages as context and extracts new information
+from the marked messages. Processing progress records only the batch's new turns.
+
+When global memory is enabled, every batch also checks Personal Background with a
+separate maintenance prompt, even without new background entries. Existing background
+queries the current batch's other extracted dimensions using lexical BM25. Matched raw
+evidence can revise existing background, but cannot independently create background
+entries or import project details. Only evidence cited by the maintenance result and its
+full source messages are retained in the global library for independent provenance;
+project maintenance still follows its own switch. In both libraries, unchanged consolidated
+results complete the batch without increasing the library revision. Overview reuse continues
+to follow the existing generation-input comparison. Global and project overviews
+remain separate. After extraction, the enabled global and project maintenance/overview
+chains run concurrently under their existing per-library writer locks. All child work
+settles before the batch returns; successful scopes are reused on retry. Database
+transactions and file publication retain their existing serialization. The other
+dimensions retain their existing maintenance behavior.
+
+At local 02:00, Serve flushes completed conversations below the five-turn threshold,
+consolidates each enabled library through the session's selected model and existing
+usage-accounting path, then releases idle session pins. Active tasks keep their old
+indexes and release after completion, before their next question. Startup catches up
+with the latest missed daily boundary; conversation records are retained. When a user
+confirms installation, Serve stops the scan and interrupts queued and running memory
+jobs before acknowledging update preparation. After restart, or when an update is
+cancelled, the scanner picks up interrupted sessions as soon as access and session
+activity permit. It rechecks current memory settings and reuses saved extraction and
+committed library revisions. Ordinary shutdown joins ongoing memory work.
+
+File bodies are immutable, content-addressed revisions. Current indexes and session
+pins share them; garbage collection keeps current and referenced file revisions.
+Raw extraction evidence and its provenance remain in their existing tables. No database
+merge or historical-data migration is performed.
+
+| File operation | macOS | Windows |
+| --- | --- | --- |
+| Read and publish | Existing native private-directory handles; reject symlink redirection | Existing native private-directory handles; reject reparse redirection |
+| Local edits | UTF-8 Markdown; LF and CRLF accepted; compare observed text before replacement | Same text and conflict semantics; native sharing rules remain authoritative |
+| Missing/unreadable file | Confirmed absence removes the current entry; other read failures retain it | Same distinction, including access/sharing failures |
+| Clock | Local calendar boundary at 02:00, persisted completion date | Same local calendar and startup catch-up semantics |
+
+Deterministic coverage lives in `contract_memory_versions`, `contract_builtin_projects`
+and the existing memory, session and content suites. Native platform and real-model
+product acceptance remain separate from these contracts.
+
 ## Thread Completion Accounting
 
 `Activities.observe_thread` and `Activities.to_thread` release their reservations
@@ -179,14 +286,9 @@ Request sampling starts only if DEBUG or WARNING is enabled when the request is 
 | --- | --- |
 | `scholarseed` / `scholarseed-desktop` | Launch the Electron desktop product |
 | `scholarseed-serve` | Launch the backend, bound to the local loopback address by default |
-| `scholarseed-bridge` | Compatibility CLI for use when the host has provided an authenticated scope; ordinary Agents use the `scholarseed_bridge` model tool |
+| `scholarseed-cli` | Stateless CLI for product operations in the current host-authorized turn |
 
-The wheel retains this CLI. Desktop bundles place its relocatable launcher in
-`backend/compat/`, outside the Agent PATH; other launchers remain in `backend/bin/`.
-Compatibility callers must supply a valid host-owned scope. The CLI does not supply
-model callback identity and cannot replace operations that require it. Never copy credentials.
-
-The wheel retains this CLI. Desktop bundles place its relocatable launcher in `backend/compat/`, outside the Agent PATH; other launchers remain in `backend/bin/`. Compatibility callers must have a valid host-provided scope. The CLI does not provide model callback identity and cannot replace operations that require it. Do not copy credentials.
+Desktop places its relocatable launcher in `backend/bin/` on the Agent PATH. Each admitted turn receives only a private context-file locator through its Thread execution environment. The CLI reads that immutable file for each invocation, sends one request, and exits. It does not read tokens from environment variables or accept credentials as command arguments. Serve binds authorization to the live session, turn, attachment and permissions; completion or cancellation revokes the grant. The dedicated native `update_plan` and `publish_artifacts` tools remain available.
 
 Desktop always starts with `auth-mode=off` and `ownership-axis=machine`; standalone Serve supports an explicitly configured authentication mode. Model connection credentials are independent of the local HTTP access mode.
 
@@ -234,7 +336,7 @@ Downloads retain the anonymous Cookie issued by the service; after same-origin r
 Installation reuses the user skill installer and rejects cross-platform path traversal, symlinks, and overwriting an existing name. It stores the marketplace URL, slug, and version in `.origin.json` at the user skill root, then refreshes discovery through the existing native inventory configuration chain.
 Installation channel and the package's upstream source are independent. The upload, marketplace-install, creation, and GitHub-import entry points record `installationSources` in product skill state; listings return `installationSource`. An old `.origin.json` inside an uploaded ZIP does not change the channel of that upload. If no trusted history exists, return `unknown`; do not infer that an item was uploaded because its source record is missing. Deleting a user skill also removes its channel record. System-provided cards always display “官方” (“Official”).
 Installed items belong under “我添加的” (“Added by me”), are not mixed with bundled skills, and do not bypass later dependency or third-party authorization requirements. “我添加的” reads metadata from mapped SkillHub sources in the UI language and reuses their `displayName` as the title, keeping it consistent with the marketplace. If the remote title is missing or unavailable, retain the local name; do not change the skill identity or installation record.
-The built-in `find-skill` is based on the deployed `skillhub-registry`, retains upstream sources, and uses the `scholarseed_bridge` model tool's `skill/search`, `detail`, `list`, and `document` operations to read marketplace and local skills. `install`, `enable`, `disable`, `update`, and `delete` reuse the same capabilities management service. No external CLI installation is required, and the model cannot choose a registry or installation directory or publish remotely.
+The built-in `find-skill` is based on the deployed `skillhub-registry`, retains upstream sources, and uses the `scholarseed-cli skill` CLI's `search`, `detail`, `list`, and `document` operations to read marketplace and local skills. `install`, `enable`, `disable`, `update`, and `delete` reuse the same capabilities management service. The CLI is bundled, and the model cannot choose a registry or installation directory or publish remotely.
 Write operations must pass through a real confirmation card in the current turn and recheck permissions and context before execution. Retrying the same `client_op_id` in the same turn reuses the completed receipt; a different target or parameters require a new ID. Installation uses a fixed version. Updates check the original source and expected previous version. The constraints that preinstalled skills cannot be deleted and required skills cannot be disabled remain unchanged.
 After writing, verify local state through `skill/list`; do not conflate installed, enabled, currently available, and loaded in the current turn. An item is shown as installed only when both source URL and slug match. Serve provides `registryAliases` for the supported default registry addresses, ignoring trailing slashes to prevent duplicate installations after an address change. Other environment-overridden addresses and different subpaths on the same origin remain distinct; do not merge by hostname or skill name. Existing source records are not rewritten; new installation records store the normalized full base URL. Source equivalence does not expand download-origin or allowlist trust.
 
@@ -283,6 +385,34 @@ persistent mount or unscoped source URL is created. File replacement fails close
 `resource/read` remains project-relative and directs absolute paths to this operation.
 
 `resource/read-external` accepts one absolute local path and reads bounded text/base64 chunks. It reuses the product HIL ledger: `ask` waits for a user decision; `safe_auto` automatically approves ordinary document paths explicitly named in the current user message and asks otherwise. Hidden or sensitive paths are not eligible for automatic document approval. Full-access mode skips manual confirmation but not protected-path or file-identity checks; product-private files remain forbidden. Grants and denials are bound to the current execution and exact file version. Chunks reuse the decision, but it is not inherited by another file, turn, or restarted session. Cancellation invalidates access. The operation grants no parent-directory or write permission, creates no persistent mount, and generates no unscoped source link. File replacement fails closed. `resource/read` retains project-relative path semantics; absolute paths should use this new operation.
+
+<a id="subtask-observation--子任务观察"></a>
+## Subtask Observation / 子任务观察
+
+Task status observation is owned by `chat/service/subtasks.py` and `chat/api/tasks.py`.
+Activation exposes a public context pinned to the current turn, generation and lease
+revision; a unique annotation `execution_ref` binds to the actual native spawn. The
+purpose-only `task observe` CLI uses separate TOOL credentials and the existing local
+transport. It reads status only, validates scope/actor/attachment before and after the
+Runtime actor observation, and never treats unknown or inactive native state as a
+completed logical task. Reused references and superseded attempts are rejected.
+The current Runtime driver is pinned with the attachment. After observing the actor,
+Serve waits for that driver's durable projection through the returned watermark,
+rechecks all task/owner/attachment fences, then reads the exact execution again.
+An initially missing spawn permits one full-session drain and exact lookup; ambiguous
+or superseded executions are never retried or followed to a successor. Projection
+failure returns an unavailable observation, and cancellation propagates.
+
+
+任务状态观察由 `chat/service/subtasks.py` 与 `chat/api/tasks.py` 负责。激活只公开固定当前 turn、
+generation 与 lease revision 的 context；首行唯一 `execution_ref` 绑定真实原生派发。
+专用 `task observe` CLI 使用独立 TOOL 凭据及既有本机传输，仅查询状态，读取 Runtime actor 前后
+校验 scope、actor 和 attachment。未知或 inactive 原生状态不等于任务完成；复用引用与已替换执行被拒绝。
+当前 Runtime driver 与 attachment 一起固定；读取 actor 后，Serve 等待该 driver 的持久投影
+达到返回水位，再次检查全部任务、归属和附件屏障，并重读精确执行。首次派发记录缺失时仅允许
+一次整个会话的 drain 后精确查找；歧义或已替换执行不重试，也不追随继任执行。投影失败返回
+观测不可用，取消则继续传播。
+
 
 <a id="全文授权桥"></a>
 ## Full-Text Authorization Bridge
@@ -354,7 +484,18 @@ The packaged default configuration source for a Windows per-user installation us
 <a id="windows-会话目录属性权限"></a>
 ## Windows Session Directory Attribute Permissions
 
-Default sessions continue to use Home/service/sessions/session-ID; neither old nor new sessions are migrated. The composition root passes only the three product directories Home, service, and sessions to sandbox permission preparation, adding non-inheritable read-attributes permission to each directory itself. It does not grant permissions recursively, expose directory listing or private file contents, or change UAC. Private-directory validation accepts this exact metadata permission; file permissions and inherited/content permissions remain strictly rejected. Home/projects remains in use for Trace ledger lookup and is not repurposed as the session workspace.
+Historical unassigned sessions continue to use Home/service/sessions/session-ID after acquiring Literature Overview project membership. Their branches receive independent session directories in the project. New unassigned sessions use the registered Literature Overview project. The composition root passes only the three product directories Home, service, and sessions to sandbox permission preparation, adding non-inheritable read-attributes permission to each directory itself. It does not grant permissions recursively, expose directory listing or private file contents, or change UAC. Private-directory validation accepts this exact metadata permission; file permissions and inherited/content permissions remain strictly rejected. Home/projects remains in use for Trace ledger lookup and is not repurposed as the session workspace.
+
+Bridge execution contexts use the OS-resolved ProgramData account/profile namespace
+on Windows. Resource preparation grants the verified sandbox group shared read
+access to live contexts and traversal within the product-owned namespace; it does
+not repair ProgramData or user-profile permissions. Only trusted host authorities
+may write these files, and the server still enforces live-turn authority and
+revocation. This policy does not provide peer-session credential confidentiality.
+macOS retains its private Home store and per-execution read scope. See the
+[Bridge authorization contract](../../docs/architecture/serve.md#product-tool-contract-discovery-and-bounded-correction)
+for the platform boundaries and required real-runtime verification.
+
 <a id="启动健康与能力"></a>
 ## Startup Health and Capabilities
 

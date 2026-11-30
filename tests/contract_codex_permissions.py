@@ -1,9 +1,7 @@
 """Codex permission profile projection contracts; not product acceptance.
 
-The read denials are the sandbox half of proposal 116 P4: serve names the roots it
-owns, the adapter decides whether its sandbox can enforce them. Measured on
-codex-cli 0.155.1: darwin denies by path (roots that do not exist yet included),
-Windows refuses to start a sandbox carrying a filesystem table at all.
+Serve names protected roots; the pinned official executor accepts exact read
+denials on macOS and Windows. Projection checks do not prove native ACL enforcement.
 """
 
 from __future__ import annotations
@@ -21,6 +19,7 @@ from scholarseed_codex.permission import (
     DANGER_FULL_ACCESS_SANDBOX,
     LOCAL_PERMISSION_PROFILE,
     STRICT_CONFIG_OPTION,
+    codex_permission_policy,
     local_socket_permissions,
     thread_permission_config,
 )
@@ -42,6 +41,52 @@ def platform(name: str):
 
 
 class DenyReadProjection(unittest.TestCase):
+    def test_offline_mxc_keeps_file_denials_and_disables_command_network(self) -> None:
+        with platform("win32"):
+            profile, config = thread_permission_config(
+                WORKSPACE_WRITE,
+                (),
+                network_access=True,
+                network_domains=("example.com",),
+                deny_read_roots=(self.managed,),
+                offline_mxc=True,
+            )
+        self.assertIs(config["features.network_proxy.enabled"], False)
+        self.assertEqual(config[f"permissions.{profile}"]["network"], {"enabled": False})
+        self.assertEqual(
+            config[f"permissions.{profile}"]["filesystem"], {str(self.managed): "deny"}
+        )
+
+    def test_offline_mxc_does_not_allow_commands_to_escalate(self) -> None:
+        policy = codex_permission_policy(RuntimePermissionMode.ASK, offline_mxc=True)
+        self.assertEqual(policy.sandbox, WORKSPACE_WRITE)
+        self.assertEqual(policy.approval_policy, "never")
+        self.assertIsNone(policy.approval_reviewer)
+        with self.assertRaises(ValueError):
+            codex_permission_policy(RuntimePermissionMode.BYPASS, offline_mxc=True)
+
+    def test_paired_scope_is_never_dropped_on_other_platforms(self) -> None:
+        scope = self.managed / "own"
+        for name in PLATFORMS:
+            with self.subTest(platform=name), platform(name):
+                profile, config = thread_permission_config(
+                    WORKSPACE_WRITE, (), deny_read_roots=(self.managed,), read_only_roots=(scope,)
+                )
+                self.assertEqual(
+                    config[f"permissions.{profile}"]["filesystem"],
+                    {
+                        str(self.managed): "deny",
+                        str(scope): "read",
+                    },
+                )
+
+    def test_read_exception_cannot_escape_or_replace_denial(self) -> None:
+        for scope in (self.managed, self.root / "outside", Path("relative")):
+            with self.subTest(scope=scope), self.assertRaises(ValueError):
+                local_socket_permissions(
+                    WORKSPACE_WRITE, (), deny_read_roots=(self.managed,), read_only_roots=(scope,)
+                )
+
     def setUp(self) -> None:
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
@@ -87,7 +132,7 @@ class DenyReadProjection(unittest.TestCase):
         self.assertIn(f'"{self.managed}" = "deny"', table)
         self.assertFalse(self.managed.exists())
 
-    def test_only_darwin_enforces_denials(self) -> None:
+    def test_macos_and_windows_keep_denials_without_a_nested_read_exception(self) -> None:
         for name in PLATFORMS:
             with self.subTest(platform=name), platform(name):
                 profile, arguments = local_socket_permissions(
@@ -95,10 +140,10 @@ class DenyReadProjection(unittest.TestCase):
                 )
             projected = values(arguments)
             enforced = any(value.startswith(FILESYSTEM_KEY) for value in projected)
-            self.assertEqual(enforced, name == "darwin")
+            self.assertEqual(enforced, name in {"darwin", "win32"})
             # A profile carrying nothing but unenforceable denials is not created at all.
-            self.assertEqual(bool(profile), name == "darwin")
-            self.assertEqual(bool(projected), name == "darwin")
+            self.assertEqual(bool(profile), name in {"darwin", "win32"})
+            self.assertEqual(bool(projected), name in {"darwin", "win32"})
 
     def test_bypass_mode_projects_no_profile(self) -> None:
         with platform("darwin"):

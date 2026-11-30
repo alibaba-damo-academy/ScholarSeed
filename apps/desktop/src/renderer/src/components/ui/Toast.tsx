@@ -69,40 +69,38 @@ const TOAST_ICON_BY_TONE: Record<ToastTone, string> = {
   warning: 'fill-status-warning',
 }
 const TOASTER_STYLE_CLASS_NAME = [
-  'fixed left-1/2 -translate-x-1/2 z-[var(--vds-toast-z-index)] block w-[min(var(--vds-toast-width),calc(100%-var(--vds-toast-viewport-gap)*2))]',
-  // 多条提示垂直流式排列, 上下间距统一取 --vds-toast-stack-gap。
-  'flex flex-col gap-[var(--vds-toast-stack-gap)] m-0 p-0 list-none pointer-events-none',
-  '[&.vds-toaster--top-right]:top-[var(--vds-toast-viewport-top-offset)]',
-  '[&.vds-toaster--top-left]:top-[var(--vds-toast-viewport-top-offset)]',
-  '[&.vds-toaster--bottom-right]:bottom-[var(--vds-toast-viewport-gap)]',
-  '[&.vds-toaster--bottom-left]:bottom-[var(--vds-toast-viewport-gap)]',
+  'fixed left-1/2 -translate-x-1/2 z-[var(--toast-z-index)] block w-[min(var(--toast-width),calc(100%-var(--toast-viewport-gap)*2))]',
+  // 多条提示垂直流式排列, 上下间距统一取 --toast-stack-gap。
+  'flex flex-col gap-[var(--toast-stack-gap)] m-0 p-0 list-none pointer-events-none',
+  '[&.vds-toaster--top-right]:top-[var(--toast-viewport-top-offset)]',
+  '[&.vds-toaster--top-left]:top-[var(--toast-viewport-top-offset)]',
+  '[&.vds-toaster--bottom-right]:bottom-[var(--toast-viewport-gap)]',
+  '[&.vds-toaster--bottom-left]:bottom-[var(--toast-viewport-gap)]',
 ].join(' ')
 // icon 与标题首行顶对齐: 不加额外 margin, 直接随行顶排列。
 const TOAST_ICON_CLASS_NAME =
-  'vds-toast__icon [width:16px] [height:16px] [font-size:16px] [line-height:var(--vds-lh-body-lv1)]'
+  'vds-toast__icon inline-flex w-[var(--icon-6)] h-[var(--lh-body-lv1)] items-center justify-center !text-[length:var(--icon-6)] !leading-none'
 const TOAST_ICON_TONE_CLASS_NAMES: Record<ToastTone, string> = {
-  error: 'text-[var(--vds-error-bg-default)]',
-  info: 'text-[var(--vds-notice-bg-default)]',
-  success: 'text-[var(--vds-success-bg-default)]',
-  warning: 'text-[var(--vds-warning-bg-default)]',
+  error: 'text-[var(--error-bg-default)]',
+  info: 'text-[var(--notice-bg-default)]',
+  success: 'text-[var(--success-bg-default)]',
+  warning: 'text-[var(--warning-bg-default)]',
 }
-const TOAST_BODY_CLASS_NAME = 'vds-toast__body grid min-w-0 gap-[var(--vds-toast-text-gap)]'
+const TOAST_BODY_CLASS_NAME = 'vds-toast__body grid min-w-0 gap-[var(--toast-text-gap)]'
 const TOAST_TITLE_CLASS_NAME =
-  'vds-toast__title text-[length:var(--vds-font-body-lv1)] font-semibold leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]'
+  'vds-toast__title text-[length:var(--font-body-lv1)] font-[var(--fw-medium)] leading-[var(--lh-body-lv1)] text-[var(--text-primary)]'
 const TOAST_TEXT_CLASS_NAME =
-  'line-clamp-2 overflow-hidden text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]'
+  'line-clamp-2 overflow-hidden text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)]'
 const TOAST_ACTION_CLASS_NAME =
-  'vds-toast__action mt-[var(--vds-space-1)] flex flex-wrap gap-[var(--vds-space-2)]'
-// 关闭按钮与弹窗(Dialog)关闭按钮同尺寸: 32px 命中区 + 14px 字形,
-// 绝对定位右上角; top-[4px] 使字形顶边(盒顶+9px=13px)与 icon 字形顶边
-// (12px padding 行顶)齐平。字形尺寸经 IconFont style 内联下发,
-// 覆盖无层级 .iconfont 基础类的 16px(Tailwind v4 层内 utilities 压不过它)。
+  'vds-toast__action mt-[var(--space-1)] flex flex-wrap gap-[var(--space-2)]'
+// Center the compact close hit area on the first title line. IconFont's unlayered
+// vendor size is overridden explicitly to retain the compact glyph.
 const TOAST_CLOSE_CLASS_NAME =
-  'vds-toast__close absolute top-[var(--vds-space-1)] right-[var(--vds-space-2)] inline-grid place-items-center [width:var(--vds-toast-close-size)] [height:var(--vds-toast-close-size)] [padding:0] [border:0] [border-radius:var(--vds-radius-3)] [background:transparent] [color:var(--vds-text-tertiary)] [line-height:1] cursor-pointer hover:[background:var(--vds-surface-hover)] hover:[color:var(--vds-text-primary)] focus-visible:outline-none focus-visible:shadow-[var(--vds-focus-brand)]'
-const TOAST_CLOSE_GLYPH_STYLE = { fontSize: 'var(--vds-icon-7)' }
+  'vds-toast__close absolute top-[calc(var(--space-3)+(var(--lh-body-lv1)-var(--toast-close-size))/2)] right-[var(--space-2)] inline-grid place-items-center [width:var(--toast-close-size)] [height:var(--toast-close-size)] [padding:0] [border:0] [border-radius:var(--radius-3)] [background:transparent] [color:var(--text-tertiary)] [line-height:1] cursor-pointer hover:[background:var(--surface-hover)] hover:[color:var(--text-primary)] focus-visible:outline-none focus-visible:shadow-[var(--focus-brand)]'
+const TOAST_CLOSE_GLYPH_STYLE = { fontSize: 'var(--icon-6)' }
 // 带关闭按钮时正文预留右侧空间, 避免文本钻到按钮下方。
 const TOAST_CLOSEABLE_PADDING_CLASS_NAME =
-  '[padding-right:calc(var(--vds-space-2)+var(--vds-toast-close-size))]'
+  '[padding-right:calc(var(--space-2)+var(--toast-close-size))]'
 
 function createToastId(): string {
   return `toast-${Date.now().toString(TOAST_ID_RADIX)}-${Math.random().toString(TOAST_ID_RADIX).slice(2)}`
@@ -128,7 +126,10 @@ export function useToast(): ToastContextValue {
   return context
 }
 
-export function ToastProvider({ children, defaultToasts = [] }: ToastProviderProps): React.JSX.Element {
+export function ToastProvider({
+  children,
+  defaultToasts = [],
+}: ToastProviderProps): React.JSX.Element {
   const [toasts, setToasts] = useState<ToastData[]>(defaultToasts)
   const toastsRef = useRef(toasts)
 

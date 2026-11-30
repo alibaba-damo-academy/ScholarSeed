@@ -29,10 +29,10 @@ from scholarseed_codex.launch import model_connection, validate_model_connection
 from scholarseed_codex.loop import ToolLoopGuard
 from scholarseed_codex.mailbox import ObservationMailbox
 from scholarseed_codex.permission import (
-    CODEX_PERMISSION_POLICIES,
     PERMISSION_SCOPE_NEXT_TURN,
     PERMISSION_SCOPE_SESSION,
     PermissionUpdate,
+    codex_permission_policy,
     local_socket_permissions,
     reviewer_only_update,
     thread_permission_config,
@@ -80,7 +80,7 @@ from scholarseed_codex.protocol.state import (
     AppServerError,
     CodexActivationStage,
 )
-from scholarseed_codex.sandbox import windows_sandbox_arguments
+from scholarseed_codex.sandbox import OFFLINE_MXC_ARGUMENT, windows_sandbox_arguments
 from scholarseed_codex.skill import session_skill_config, session_skill_inventory
 from scholarseed_codex.thread import CODEX_THREAD_RESTORE_FAILED, CodexThreadSession
 from scholarseed_codex.utils import json_value
@@ -142,10 +142,15 @@ from scholarseed_runtime.contract.input import (
     TurnInput,
 )
 from scholarseed_runtime.contract.mcp import McpTrustDecision
-from scholarseed_runtime.contract.permission import PermissionIntent, PermissionUpdateScope
+from scholarseed_runtime.contract.permission import (
+    PermissionIntent,
+    PermissionUpdateScope,
+    RuntimePermissionMode,
+)
 from scholarseed_runtime.contract.resource import ResourceEvidence
 from scholarseed_runtime.contract.session import (
     RUNTIME_ACTIVITY_CHANGED,
+    RUNTIME_ACTOR_OBSERVATION_CHANGED,
     RUNTIME_CONFIRMATION_BUSY,
     RUNTIME_CONFIRMATION_STALE,
     RUNTIME_CONFIRMATION_UNPERSISTED,
@@ -158,6 +163,8 @@ from scholarseed_runtime.contract.session import (
     RUNTIME_THREAD_REPLACEMENT_BUSY,
     RUNTIME_THREAD_REPLACEMENT_STALE,
     RUNTIME_THREAD_REPLACEMENT_UNPERSISTED,
+    ActorActivityState,
+    ActorObservation,
     RuntimeActivitySnapshot,
     SuspendReceipt,
     SuspendState,
@@ -208,6 +215,28 @@ GENERATION_ONLY_REJECTED_EVENTS = frozenset(
     }
 )
 ACTIVITY_COMMAND_PENDING = "runtime_command_pending"
+ACTOR_PROVENANCE_EVENTS = frozenset(
+    {
+        CodexSessionEventKind.OPENED,
+        CodexSessionEventKind.ATTACHED,
+        CodexSessionEventKind.RESUMED,
+        CodexSessionEventKind.CLOSED,
+        CodexSessionEventKind.SNAPSHOT,
+        CodexSessionEventKind.INTERRUPTED,
+        CodexSessionEventKind.TURN_STARTED,
+        CodexSessionEventKind.TURN_COMPLETED,
+        CodexSessionEventKind.TURN_FAILED,
+        CodexSessionEventKind.TURN_INTERRUPTED,
+        CodexSessionEventKind.TURN_UNKNOWN,
+        CodexSessionEventKind.RUNTIME_ERROR,
+        CodexSessionEventKind.RUNTIME_STATUS,
+        CodexSessionEventKind.RUNTIME_WARNING,
+        CodexSessionEventKind.RUNTIME_INCIDENT,
+        CodexSessionEventKind.MODEL_REROUTED,
+        CodexSessionEventKind.CONTEXT_COMPACTED,
+        CodexSessionEventKind.SKILLS_CHANGED,
+    }
+)
 ACTIVITY_OPERATION_PENDING = "runtime_operation_pending"
 SUBAGENT_LIFECYCLE_KINDS = frozenset(
     {
@@ -235,11 +264,13 @@ def _admitted(method):
                 raise AppServerError(RUNTIME_SUSPEND_BUSY, safe_error=RUNTIME_SUSPEND_BUSY)
             self._active_operations += 1
             self._activity_revision += 1
+            self._actor_observation_revision += 1
         try:
             return await method(self, *args, **kwargs)
         finally:
             self._active_operations -= 1
             self._activity_revision += 1
+            self._actor_observation_revision += 1
 
     return guarded
 
@@ -377,6 +408,7 @@ class CodexRuntimeSession:
         self._interrupt_lock = asyncio.Lock()
         self._active_operations = 0
         self._activity_revision = 0
+        self._actor_observation_revision = 0
         self._watermark = 0
         self._suspend_receipt: SuspendReceipt | None = None
         self._confirmation_ticket: TurnConfirmationTicket | None = None
@@ -409,6 +441,7 @@ class CodexRuntimeSession:
             request.optional_capabilities, self._required_capabilities
         )
         self._enabled_capabilities = self._required_capabilities
+        self._runtime_version = ""
         self._events = ObservationMailbox()
         self._tasks: set[asyncio.Task[Any]] = set()
         self._sequence = 0
@@ -425,15 +458,20 @@ class CodexRuntimeSession:
         executable = configured_codex_executable()
         validate_model_connection(request.model)
         runtime_home = self._host_pool.prepare_home()
-        permission_policy = CODEX_PERMISSION_POLICIES[request.permission.mode]
+        launch_arguments = windows_sandbox_arguments(CODEX_DEFAULT_SANDBOX_MODE)
+        self._offline_mxc = OFFLINE_MXC_ARGUMENT in launch_arguments
+        permission_policy = codex_permission_policy(
+            request.permission.mode, offline_mxc=self._offline_mxc
+        )
         permissions_profile, self._permission_config = thread_permission_config(
             permission_policy.sandbox,
             request.permission.local_sockets,
             network_access=request.permission.network_access,
             network_domains=request.permission.network_domains,
             deny_read_roots=request.permission.deny_read_roots,
+            read_only_roots=request.permission.read_only_roots,
+            offline_mxc=self._offline_mxc,
         )
-        launch_arguments = windows_sandbox_arguments(CODEX_DEFAULT_SANDBOX_MODE)
         process_environment, launch_arguments = managed_codex_launch(
             runtime_home,
             dict(launch_environment or {}),
@@ -483,7 +521,7 @@ class CodexRuntimeSession:
                 skill_policy=request.skill_policy,
                 skill_roots=request.skill_roots,
                 writable_roots=request.permission.writable_roots,
-                network_access=request.permission.network_access,
+                network_access=request.permission.network_access and not self._offline_mxc,
                 timing=request.timing,
             ),
             on_event=self._on_native_event,
@@ -569,6 +607,36 @@ class CodexRuntimeSession:
                 (native.complete and revision_changed)
                 or NativeActivityBlocker.LOADED_THREADS_CHANGED.value in native.blockers
             ),
+        )
+
+    async def observe_actor(self, actor_id: str) -> ActorObservation:
+        native = self._native
+        host = native.host
+        root = native.session_id
+        generation = f"{self._event_namespace}:{host.process_generation}"
+        revision = self._actor_observation_revision
+        observed = await NativeActivity(host, root, known_roots=host.known_roots).inspect_actor(
+            actor_id, activity_revision=host.actor_activity_revision
+        )
+        state = ActorActivityState.UNKNOWN
+        reason = next(iter(observed.blockers), "")
+        if (
+            self._native is not native
+            or self._native.host is not host
+            or self._native.session_id != root
+            or generation != f"{self._event_namespace}:{host.process_generation}"
+            or revision != self._actor_observation_revision
+        ):
+            reason = RUNTIME_ACTOR_OBSERVATION_CHANGED
+        elif observed.complete:
+            state = (
+                ActorActivityState.ACTIVE
+                if observed.execution_tree_blockers
+                else ActorActivityState.INACTIVE
+            )
+            reason = ""
+        return ActorObservation(
+            actor_id, state, generation, revision + observed.revision, self._watermark, reason
         )
 
     def _confirmation_idle(self) -> bool:
@@ -911,19 +979,26 @@ class CodexRuntimeSession:
                     self._commit_release(ticket, generation, retry=True)
                 )
             if self._suspend_task is None:
+                generation = self._native.host.process_generation
                 snapshot = await self.activity()
-                if (
-                    not snapshot.idle
-                    or snapshot.generation != ticket.generation
-                    or snapshot.revision != ticket.revision
-                ):
+                same_generation = (
+                    snapshot.generation == ticket.generation
+                    and self._native.host.process_generation == generation
+                )
+                if not snapshot.idle or not same_generation or snapshot.revision != ticket.revision:
+                    if same_generation and (snapshot.complete or snapshot.execution_tree_transient):
+                        # The release has not started, so admission can reopen.
+                        receipt = SuspendReceipt(
+                            ticket, SuspendState.ABORTED, RUNTIME_ACTIVITY_CHANGED, finished=True
+                        )
+                        self._suspend_receipt = receipt
+                        return receipt
                     raise AppServerError(RUNTIME_SUSPEND_STALE, safe_error=RUNTIME_SUSPEND_STALE)
                 if persisted_watermark < ticket.watermark:
                     raise AppServerError(
                         RUNTIME_SUSPEND_UNPERSISTED, safe_error=RUNTIME_SUSPEND_UNPERSISTED
                     )
                 self._suspend_receipt = SuspendReceipt(ticket, SuspendState.COMMITTING)
-                generation = self._native.host.process_generation
                 self._suspend_generation = generation
                 self._suspend_task = asyncio.create_task(self._commit_release(ticket, generation))
             task = self._suspend_task
@@ -989,6 +1064,7 @@ class CodexRuntimeSession:
                     await self._host_pool.aclose()
             raise
         readiness = self._native.host.readiness
+        self._runtime_version = readiness.version
         self._binding = RuntimeBinding(
             product_session_id=self._request.product_session_id,
             runtime_id=CODEX_RUNTIME_ID,
@@ -1097,14 +1173,14 @@ class CodexRuntimeSession:
         return capabilities(
             enabled,
             text_sample=(
-                self._binding is not None
-                and (_parse_codex_version(self._native.host.version) or ())
-                >= CODEX_SAMPLE_MIN_VERSION
+                (_parse_codex_version(self._runtime_version) or ()) >= CODEX_SAMPLE_MIN_VERSION
             ),
         )
 
     async def _on_native_event(self, event: CodexSessionEvent) -> None:
         self._activity_revision += 1
+        if event.kind in ACTOR_PROVENANCE_EVENTS:
+            self._actor_observation_revision += 1
         await self._observe_evidence(event)
         process_exit_unknown = (
             event.kind is CodexSessionEventKind.TURN_UNKNOWN
@@ -1450,6 +1526,7 @@ class CodexRuntimeSession:
         if admission is not None:
             self._check_turn_admission(admission)
         self._activity_revision += 1
+        self._actor_observation_revision += 1
         if admission is not None:
             admission = replace(admission, revision=self._current_activity_revision())
             fence = admission
@@ -1796,16 +1873,23 @@ class CodexRuntimeSession:
             return True
 
     def _permission_candidate(self, intent: PermissionIntent) -> CodexSessionOpenRequest | None:
-        if self._permission.deny_read_roots != intent.deny_read_roots:
+        if (
+            self._permission.deny_read_roots != intent.deny_read_roots
+            or self._permission.read_only_roots != intent.read_only_roots
+        ):
             return None
-        current_policy = CODEX_PERMISSION_POLICIES[self._permission.mode]
-        requested_policy = CODEX_PERMISSION_POLICIES[intent.mode]
+        current_policy = codex_permission_policy(
+            self._permission.mode, offline_mxc=self._offline_mxc
+        )
+        requested_policy = codex_permission_policy(intent.mode, offline_mxc=self._offline_mxc)
         current_profile, current_arguments = local_socket_permissions(
             current_policy.sandbox,
             self._permission.local_sockets,
             network_access=self._permission.network_access,
             network_domains=self._permission.network_domains,
             deny_read_roots=self._permission.deny_read_roots,
+            read_only_roots=self._permission.read_only_roots,
+            offline_mxc=self._offline_mxc,
         )
         requested_profile, requested_arguments = local_socket_permissions(
             requested_policy.sandbox,
@@ -1813,6 +1897,8 @@ class CodexRuntimeSession:
             network_access=intent.network_access,
             network_domains=intent.network_domains,
             deny_read_roots=intent.deny_read_roots,
+            read_only_roots=intent.read_only_roots,
+            offline_mxc=self._offline_mxc,
         )
         if current_profile != requested_profile or current_arguments != requested_arguments:
             return None
@@ -1822,10 +1908,12 @@ class CodexRuntimeSession:
             approval_policy=requested_policy.approval_policy,
             approval_reviewer=requested_policy.approval_reviewer,
             writable_roots=intent.writable_roots,
-            network_access=intent.network_access,
+            network_access=intent.network_access and not self._offline_mxc,
         )
 
     def permission_update_scope(self, intent: PermissionIntent) -> PermissionUpdateScope:
+        if self._offline_mxc and intent.mode is RuntimePermissionMode.BYPASS:
+            return PermissionUpdateScope.NEXT_TURN
         candidate = self._permission_candidate(intent)
         if candidate is not None and reviewer_only_update(self._native.request, candidate):
             return PermissionUpdateScope.TURN
@@ -1834,7 +1922,6 @@ class CodexRuntimeSession:
     @_admitted
     async def reconfigure(self, request: RuntimeConfigurationIntent) -> AppliedState:
         if request.permission is not None:
-            requested_policy = CODEX_PERMISSION_POLICIES[request.permission.mode]
             candidate = self._permission_candidate(request.permission)
             if candidate is not None:
                 roots_only = (
@@ -1861,11 +1948,11 @@ class CodexRuntimeSession:
                 self._request = replace(self._request, permission=request.permission)
                 self._native_base_request = replace(
                     self._native_base_request,
-                    sandbox=requested_policy.sandbox,
-                    approval_policy=requested_policy.approval_policy,
-                    approval_reviewer=requested_policy.approval_reviewer,
+                    sandbox=candidate.sandbox,
+                    approval_policy=candidate.approval_policy,
+                    approval_reviewer=candidate.approval_reviewer,
                     writable_roots=request.permission.writable_roots,
-                    network_access=request.permission.network_access,
+                    network_access=candidate.network_access,
                 )
                 return AppliedState(
                     requested_revision=request.revision,

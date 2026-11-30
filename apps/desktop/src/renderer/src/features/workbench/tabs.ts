@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next'
+import type { ProjectLayout } from '../../../../layout.ts'
 import { availabilityPolicy, type AvailabilityPolicy } from '../../app/policy.ts'
 
 import {
@@ -80,6 +81,7 @@ export type TabKind =
   | 'projects'
   | 'browser'
   | 'literature'
+  | 'discovery'
   | 'literature_search'
   | 'web_search'
   | 'review'
@@ -96,6 +98,10 @@ export interface WorkbenchTab {
   pageTitle?: string
   browserPageId?: string
   browserPageOwned?: boolean
+  downloadWorkbench?: {
+    restore?: Pick<ProjectLayout, 'open' | 'full' | 'taskTab' | 'conversationFull'>
+  }
+  keepVisibleWhenNarrow?: boolean
   favicon?: string
   titleFallback?:
     | 'literatureResult'
@@ -112,7 +118,7 @@ export interface WorkbenchTab {
   projectId?: string | null
   canvasSessionId?: string
   restoreCanvas?: boolean
-  navigationView?: 'resource' | 'literature'
+  navigationView?: 'resource' | 'literature' | 'discovery'
 }
 
 const VIEWER_BY_EXTENSION: Record<string, ViewerKind> = {
@@ -186,6 +192,7 @@ export const LITERATURE_TAB: WorkbenchTab = {
  * 反向标注类型会成环。
  */
 export const FIXED_TAB_BY_VIEW: Record<string, WorkbenchTab> = {
+  discovery: { id: 'discovery', kind: 'discovery', title: '', closable: false },
   browser: { id: 'browser', kind: 'browser', title: BROWSER_TAB_TITLE, closable: true },
   projects: PROJECTS_TAB,
   literature: LITERATURE_TAB,
@@ -534,7 +541,8 @@ export function openReviewTab(
 export function literatureSearchTab(
   id: string,
   query: string,
-  projectId?: string | null
+  projectId?: string | null,
+  origin?: 'discovery'
 ): WorkbenchTab {
   return {
     id: `literature-search:${id}`,
@@ -543,22 +551,32 @@ export function literatureSearchTab(
     titleFallback: { kind: 'literatureSearch', query },
     closable: true,
     projectId: projectId ?? null,
+    ...(origin === 'discovery' ? { navigationView: origin } : {}),
   }
 }
 
 export function openLiteratureSearchTabs(
   tabs: WorkbenchTab[],
-  tasks: ReadonlyArray<{ id: string; query: string; projectId?: string | null }>
+  tasks: ReadonlyArray<{
+    id: string
+    query: string
+    projectId?: string | null
+    origin?: 'discovery'
+  }>
 ): WorkbenchTab[] {
-  if (tasks.length > 0) tabs = openFixedTab(tabs, LITERATURE_TAB)
+  if (tasks.some((task) => task.origin !== 'discovery')) tabs = openFixedTab(tabs, LITERATURE_TAB)
+  if (tasks.some((task) => task.origin === 'discovery'))
+    tabs = openFixedTab(tabs, FIXED_TAB_BY_VIEW.discovery)
   const existing = new Set(tabs.map((tab) => tab.id))
   const additions = tasks
-    .map((task) => literatureSearchTab(task.id, task.query, task.projectId))
+    .map((task) => literatureSearchTab(task.id, task.query, task.projectId, task.origin))
     .filter((tab) => !existing.has(tab.id))
   if (additions.length === 0) return tabs
   const lastLiteratureIndex = tabs.reduce(
     (last, tab, index) =>
-      tab.kind === 'literature' || tab.kind === 'literature_search' ? index : last,
+      tab.kind === 'literature' || tab.kind === 'literature_search' || tab.kind === 'discovery'
+        ? index
+        : last,
     -1
   )
   const insertion = lastLiteratureIndex + 1
@@ -573,7 +591,12 @@ export function openLiteratureSearchTabs(
  * 视图键用 string 而非 MainView：store 依赖本模块，反向标注类型会成环。
  */
 export function documentTabsVisibleInView(mainView: string): boolean {
-  return mainView === 'resource' || mainView === 'literature' || mainView === 'browser'
+  return (
+    mainView === 'resource' ||
+    mainView === 'literature' ||
+    mainView === 'discovery' ||
+    mainView === 'browser'
+  )
 }
 
 export function tabVisibleInCurrentView(
@@ -582,10 +605,12 @@ export function tabVisibleInCurrentView(
   policy: AvailabilityPolicy = availabilityPolicy
 ): boolean {
   if (!policy.routeAvailable(mainView) || !policy.tabAvailable({ kind, id: kind })) return false
-  if (kind === 'browser') return mainView === 'browser' || mainView === 'resource'
+  if (kind === 'browser') return documentTabsVisibleInView(mainView)
   if (mainView === 'browser') return tabVisibleInCurrentView(kind, 'resource', policy)
   if (kind === 'overview') return false
   if (mainView === 'projects') return kind === 'projects'
+  if (mainView === 'discovery') return kind === 'discovery'
+  if (kind === 'discovery') return false
   if (mainView === 'literature') return kind === 'literature' || kind === 'literature_search'
   if (mainView === 'resource')
     return (
@@ -662,7 +687,7 @@ export function closeTab(
   const [nearest] = sameViewNeighbours(next, index, context)
   if (nearest !== undefined) return { tabs: next, activeId: next[nearest].id }
   if (context.viewFallbackId) return { tabs: next, activeId: context.viewFallbackId }
-  const fixed = context.view === 'literature' ? LITERATURE_TAB : OVERVIEW_TAB
+  const fixed = FIXED_TAB_BY_VIEW[context.view] ?? OVERVIEW_TAB
   return { tabs: next, activeId: fixed.id }
 }
 
@@ -689,12 +714,15 @@ export function isLiteratureResultTab(tabId: string): boolean {
 }
 
 export function mainViewForWorkbenchTab(
-  tab: WorkbenchTab | undefined
-): 'projects' | 'browser' | 'literature' | 'resource' | null {
+  tab: WorkbenchTab | undefined,
+  currentView?: string
+): 'projects' | 'browser' | 'literature' | 'discovery' | 'resource' | null {
   if (!tab || tab.kind === 'overview') return null
   if (tab.navigationView) return tab.navigationView
   if (tab.kind === 'projects') return 'projects'
-  if (tab.kind === 'browser') return 'browser'
+  if (tab.kind === 'discovery') return 'discovery'
+  if (tab.kind === 'browser')
+    return currentView === 'literature' || currentView === 'discovery' ? currentView : 'resource'
   if (['literature', 'literature_search'].includes(tab.kind)) return 'literature'
   return 'resource'
 }

@@ -56,6 +56,7 @@ from service.literature.service.attachment import LiteratureAttachmentContent
 from service.literature.service.context import LiteratureContextProvider
 from service.literature.service.pdf import LiteraturePdf
 from service.platform.activity import Activities
+from service.platform.content import BuiltinProjectRole
 from service.platform.context import (
     AssistantContextBudget,
     AssistantContextResolveRequest,
@@ -1018,7 +1019,7 @@ class ContentContextProviderContract(unittest.TestCase):
         assert context is not None
         card = json.loads(context.model_context.splitlines()[1])
         self.assertEqual(card["current_document"]["locator"], "notes.md")
-        self.assertEqual(card["current_document"]["read_tool"], "scholarseed_bridge resource read")
+        self.assertEqual(card["current_document"]["read_tool"], "scholarseed-cli resource read")
         self.assertNotIn("private document body", context.model_context)
         self.assertEqual(context.surface_refs, ())
 
@@ -1262,6 +1263,56 @@ class ContentContextProviderContract(unittest.TestCase):
         assert result.failure is not None
         self.assertEqual(result.failure.issues[0].reason, "literature_item_missing")
 
+    def test_literature_overview_can_reference_another_projects_paper(self) -> None:
+        paper = LiteratureItem(id="project-paper", title="Project paper")
+        other = self.content.create_project("Research")
+        self.literature_repository.save(paper, other.id)
+        with pdf_fixture.open() as pdf:
+            pdf.new_page().insert_text((72, 72), "Evidence from the project paper")
+            payload = pdf.tobytes()
+        attachment = self.stage_attachment(
+            paper.id, "paper.pdf", payload, role=AttachmentRole.PRIMARY, media_type=PDF_MEDIA_TYPE
+        )
+        ref = self.ref(ContextRefKind.LITERATURE, paper.id)
+        selection = self.assistant.replace_selection(
+            session_id=SESSION_ID,
+            expected_revision=0,
+            project_policy=ProjectContextPolicy.EXPLICIT_ONLY,
+            search_scope=SearchScope.DISABLED,
+            refs=(ref,),
+        )
+        with patch.object(
+            self.content,
+            "builtin_project_roles",
+            return_value={self.project.id: BuiltinProjectRole.LITERATURE},
+        ):
+            result = self.assistant.freeze(
+                session_id=SESSION_ID,
+                client_turn_id="overview-turn",
+                expected_revision=selection.revision,
+                question="Read this reference",
+                active_document={
+                    "kind": "literature",
+                    "literature_id": paper.id,
+                    "attachment_id": attachment["id"],
+                },
+            )
+            self.assertIsNone(result.failure)
+            assert result.context is not None
+            self.assertEqual(result.context.snapshot.project_id, self.project.id)
+            self.assertEqual(
+                {
+                    item.ref.origin
+                    for item in result.context.snapshot.items
+                    if item.state is ContextResolutionState.READY
+                },
+                {ContextOrigin.EXPLICIT, ContextOrigin.CURRENT_DOCUMENT},
+            )
+            self.assertEqual(
+                self.literature_provider.citation_document(self.project.id, ref).payload, payload
+            )
+        self.assertEqual(self.literature_repository.projects(paper.id), (other.id,))
+
     def test_global_active_literature_accepts_library_but_not_project_files(self) -> None:
         self.literature_repository.save(LiteratureItem(id="global-paper", title="Global Paper"))
         document = pdf_fixture.open()
@@ -1463,7 +1514,7 @@ class ContentContextProviderContract(unittest.TestCase):
         self.assertEqual(model_payload["evidence"][0]["content_level"], "selection")
         self.assertEqual(model_payload["evidence"][0]["locator"], "literature:paper-selection-id")
         surrounding_policy = model_payload["evidence"][0]["surrounding_context_policy"]
-        self.assertIn("scholarseed_bridge literature read", surrounding_policy)
+        self.assertIn("scholarseed-cli literature read", surrounding_policy)
         self.assertNotIn("pdf read/search", surrounding_policy)
         self.assertEqual(model_payload["evidence"][0]["page"], 1)
         self.assertEqual(
@@ -1802,7 +1853,7 @@ class ContentContextProviderContract(unittest.TestCase):
         self.assertIsNone(result.failure)
         assert result.context is not None
         self.assertNotIn("nonce-session", result.context.model_context)
-        self.assertIn("scholarseed_bridge history", result.context.model_context)
+        self.assertIn("scholarseed-cli history", result.context.model_context)
 
     def test_session_provider_uses_product_events_without_portable_cache(self) -> None:
         target_id = "context-provider-product-events-target"

@@ -24,6 +24,7 @@ import * as nodePath from 'node:path'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
+import * as registry from '../../native/registry.cjs'
 import * as journal from './journal.ts'
 import * as storageRecord from './storage-record.ts'
 import type { StorageSelection, StorageNative } from './storage.ts'
@@ -118,8 +119,7 @@ function fixture(
             },
           }
         if (name === './storage-record.ts') return storageRecord
-        if (name === '../../native/registry.cjs')
-          return { REGISTRY_DIRECTORY: '.scholarseed-locks-v2' }
+        if (name === '../../native/registry.cjs') return registry
         if (name === './writer') return { desktopDirectoryWriter: () => ({ close() {} }) }
         if (name === './journal.ts')
           return {
@@ -696,6 +696,38 @@ test('default Chromium profile retains existing lane data without moving or copy
     assert.equal(fx.select('local').sessionData, existingSession)
     assert.equal(readFileSync(join(existingSession, 'retained'), 'utf8'), 'existing data')
     assert.deepEqual(readdirSync(defaultProfile), [])
+  } finally {
+    fx.cleanup()
+  }
+})
+
+test('older download records follow Chromium storage and its canonical home partition', () => {
+  const fx = fixture()
+  try {
+    const pool = fx.mod.legacyDownloadPoolRoot as (storage: Readonly<StorageSelection>) => string
+    fx.setEnv(fx.documents)
+    const first = fx.select('local')
+    const expected = pool(first)
+    assert.equal(pool(first), expected)
+    assert.match(expected.slice(first.sessionData.length + 1), /^download-pools[/\\][0-9a-f]{64}$/)
+    assert.notEqual(pool(fx.select('distribution')), expected)
+    fx.setEnv(fx.userData)
+    const otherHome = fx.select('local')
+    assert.equal(otherHome.sessionData, first.sessionData)
+    assert.notEqual(pool(otherHome), expected)
+    const freshHome = join(fx.documents, 'new', 'home')
+    fx.setEnv(freshHome)
+    const fresh = fx.select('local')
+    const planned = pool(fresh)
+    assert.equal(existsSync(freshHome), false)
+    mkdirSync(freshHome, { recursive: true })
+    assert.equal(pool(fresh), planned)
+    if (process.platform === 'darwin') {
+      const alias = join(fx.userData, 'home-alias')
+      symlinkSync(fx.documents, alias, 'dir')
+      fx.setEnv(alias)
+      assert.equal(pool(fx.select('local')), expected)
+    }
   } finally {
     fx.cleanup()
   }

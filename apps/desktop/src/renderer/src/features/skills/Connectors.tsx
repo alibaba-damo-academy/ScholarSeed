@@ -86,14 +86,13 @@ import {
   useToast,
 } from '../../components/ui'
 
-const CONTENT_CLASS =
-  'mx-auto w-full max-w-[var(--vds-skills-content-width)] [@media(width>1600px)]:max-w-none'
+const CONTENT_CLASS = 'catalog-content'
 const SEARCH_EMPTY_CLASS =
-  'min-h-[var(--vds-skills-empty-height)] flex-1 w-full content-center [&_.vds-empty-state\\_\\_title]:text-[length:var(--vds-font-body-lv2)] [&_.vds-empty-state\\_\\_title]:text-[var(--vds-text-secondary)]'
+  'min-h-[var(--skills-empty-height)] flex-1 w-full content-center [&_.vds-empty-state\\_\\_title]:text-[length:var(--font-body-lv2)] [&_.vds-empty-state\\_\\_title]:text-[var(--text-secondary)]'
 const GRID_CLASS =
-  'grid grid-cols-1 gap-x-[var(--vds-space-4)] gap-y-[var(--vds-space-3)] md:grid-cols-2 lg:grid-cols-3 [@media(width>1600px)]:[&>*]:max-w-[var(--vds-skills-card-max-width)] [@media(width>1600px)]:grid-cols-[repeat(auto-fill,minmax(var(--vds-skills-card-min-width),1fr))]'
+  'grid grid-cols-1 gap-x-[var(--space-4)] gap-y-[var(--space-3)] md:grid-cols-2 lg:grid-cols-3 [@media(width>1600px)]:[&>*]:max-w-[var(--skills-card-max-width)] [@media(width>1600px)]:grid-cols-[repeat(auto-fill,minmax(var(--skills-card-min-width),1fr))]'
 const CARD_CLASS =
-  'group relative isolate flex flex-col gap-[var(--vds-space-3)] !rounded-[var(--vds-radius-6)] !bg-transparent hover:!bg-[var(--vds-bg-gray-default-transparent)] py-[var(--vds-space-3)] !shadow-none'
+  'group relative isolate flex flex-col gap-[var(--space-3)] !rounded-[var(--radius-6)] !bg-transparent hover:!bg-[var(--bg-gray-default-transparent)] py-[var(--space-3)] !shadow-none'
 const POLL_INTERVAL = 2000
 const COPY_FEEDBACK_DURATION_MS = 3000
 const MASKED_CREDENTIAL_PLACEHOLDER = '••••••'
@@ -430,7 +429,7 @@ export function Connectors({
     compact = false,
     part: 'all' | 'activation' | 'action' = 'all'
   ): React.JSX.Element => (
-    <div className="pointer-events-auto relative z-[var(--vds-z-local-control)] flex shrink-0 items-center gap-[var(--vds-space-2)]">
+    <div className="pointer-events-auto relative z-[var(--z-local-control)] flex shrink-0 items-center gap-[var(--space-2)]">
       {compact ? (
         item.installed ? (
           <Tooltip content={t('marketplace.installedShort')}>
@@ -438,25 +437,30 @@ export function Connectors({
               role="img"
               aria-label={t('marketplace.installedShort')}
               tabIndex={0}
-              className="inline-flex size-[var(--vds-control-height-xs)] items-center justify-center text-[var(--vds-brand-text-primary)]"
+              className="inline-flex size-[var(--control-height-xs)] items-center justify-center text-[var(--brand-text-primary)]"
             >
               <IconFont
                 type="line-operation-select"
-                className="inline-flex size-[var(--vds-icon-6)] items-center justify-center !text-[length:var(--vds-icon-6)] leading-none"
+                className="inline-flex size-[var(--icon-6)] items-center justify-center !text-[length:var(--icon-6)] leading-none"
               />
             </span>
           </Tooltip>
         ) : (
-          <IconButton
-            size="xs"
-            variant="tertiary"
-            label={t(installing === item.id ? 'upload.installing' : 'connectors.install')}
-            icon={<IconFont type="line-operation-add" />}
-            loading={installing === item.id}
-            disabled={busy}
-            onClick={() => void install(item)}
-            data-testid={`connector-install-${item.id}`}
-          />
+          <Tooltip
+            portalled
+            content={t(installing === item.id ? 'upload.installing' : 'connectors.install')}
+          >
+            <IconButton
+              size="xs"
+              variant="tertiary"
+              label={t(installing === item.id ? 'upload.installing' : 'connectors.install')}
+              icon={<IconFont type="line-operation-add" />}
+              loading={installing === item.id}
+              disabled={busy}
+              onClick={() => void install(item)}
+              data-testid={`connector-install-${item.id}`}
+            />
+          </Tooltip>
         )
       ) : !item.installed && part !== 'activation' ? (
         <Button size="md" variant="primary" disabled={busy} onClick={() => void install(item)}>
@@ -531,7 +535,7 @@ export function Connectors({
         onChange={(event) => setQuery(event.target.value)}
         placeholder={t('connectors.search')}
         aria-label={t('connectors.search')}
-        containerClassName="w-[var(--vds-skills-search-width)]"
+        containerClassName="w-[var(--skills-search-width)]"
       />
       {scope === 'market' && (
         <Button
@@ -541,12 +545,12 @@ export function Connectors({
             setQuery('')
           }}
         >
-          <Package aria-hidden="true" className="size-[var(--vds-icon-6)]" />
+          <Package aria-hidden="true" className="size-[var(--icon-6)]" />
           {t('connectors.mine')} {items.filter((item) => item.installed).length}
         </Button>
       )}
       <Button variant="primary" onClick={() => setCustom('new')} disabled={busy}>
-        <Plus className="size-[var(--vds-icon-6)]" aria-hidden="true" />
+        <Plus className="size-[var(--icon-6)]" aria-hidden="true" />
         {t('connectors.custom.add')}
       </Button>
     </>
@@ -564,34 +568,34 @@ export function Connectors({
       >
         <DialogPortal>
           <DialogContent
-            className="!w-[var(--vds-skills-detail-viewport-width)] !max-w-none max-h-[var(--vds-skills-connector-detail-max-height)] !flex flex-col !gap-[var(--vds-space-3)] !px-[var(--vds-space-5)] !pt-[var(--vds-space-3)] !pb-[var(--vds-space-5)] overflow-hidden font-[var(--vds-fw-regular)] [&_*]:!font-[var(--vds-fw-regular)]"
+            className="!w-[var(--skills-detail-viewport-width)] !max-w-none max-h-[var(--skills-connector-detail-max-height)] !flex flex-col !gap-[var(--space-3)] !px-[var(--space-5)] !pt-[var(--space-3)] !pb-[var(--space-5)] overflow-hidden font-[var(--fw-regular)] [&_*]:!font-[var(--fw-regular)]"
             data-testid="connector-detail"
             overlayProps={{ onClick: () => setDetail(null) }}
             aria-label={selected?.name}
-            closeButtonClassName="!top-[var(--vds-space-3)] !right-[var(--vds-space-2)] !p-0"
+            closeButtonClassName="!top-[var(--space-3)] !right-[var(--space-2)] !p-0"
           >
             {selected && (
               <>
-                <DialogHeader className="shrink-0 !gap-[var(--vds-space-1)] !text-left">
-                  <div className="flex min-w-0 items-center justify-between gap-[var(--vds-space-4)] pr-[calc(var(--vds-control-height-md)+var(--vds-space-1)+var(--vds-space-2)-var(--vds-space-5))]">
-                    <DialogTitle className="flex min-h-[var(--vds-control-height-md)] min-w-0 flex-1 items-center overflow-hidden !text-[length:var(--vds-font-subhead)] !leading-[var(--vds-lh-subhead)]">
+                <DialogHeader className="shrink-0 !gap-[var(--space-1)] !text-left">
+                  <div className="flex min-w-0 items-center justify-between gap-[var(--space-4)] pr-[calc(var(--control-height-md)+var(--space-1)+var(--space-2)-var(--space-5))]">
+                    <DialogTitle className="flex min-h-[var(--control-height-md)] min-w-0 flex-1 items-center overflow-hidden !text-[length:var(--font-subhead)] !leading-[var(--lh-subhead)]">
                       <EllipsisText wrapperClassName="min-w-0 flex-1" tooltipPortalled tabIndex={0}>
                         {selected.name}
                       </EllipsisText>
                     </DialogTitle>
                     {selected.installed && (
                       <div
-                        className="flex shrink-0 items-center gap-[var(--vds-space-2)]"
+                        className="flex shrink-0 items-center gap-[var(--space-2)]"
                         data-testid="connector-detail-preference"
                       >
-                        <span className="text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-secondary)]">
+                        <span className="text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] leading-[var(--lh-body-lv2)] text-[var(--text-secondary)]">
                           {t('taskPreference')}
                         </span>
                         {controls(selected, false, 'activation')}
                       </div>
                     )}
                   </div>
-                  <DialogDescription className="flex flex-wrap items-center gap-[var(--vds-space-2)] !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]">
+                  <DialogDescription className="flex flex-wrap items-center gap-[var(--space-2)] !text-[length:var(--font-body-lv1)] !leading-[var(--lh-body-lv1)] !font-[var(--fw-regular)] !text-[var(--text-tertiary)]">
                     <span>
                       {URL.canParse(selected.source_url)
                         ? new URL(selected.source_url).hostname
@@ -599,23 +603,23 @@ export function Connectors({
                     </span>
                     <span
                       aria-hidden="true"
-                      className="h-[var(--vds-space-3)] w-[var(--vds-border-width-1)] bg-[var(--vds-divider-default)]"
+                      className="h-[var(--space-3)] w-[var(--border-width-1)] bg-[var(--divider-default)]"
                     />
-                    <span className="inline-flex items-center gap-[var(--vds-space-1)]">
+                    <span className="inline-flex items-center gap-[var(--space-1)]">
                       <Folders
                         aria-hidden="true"
-                        className="size-[var(--vds-icon-7)] shrink-0"
+                        className="size-[var(--icon-7)] shrink-0"
                         data-testid="detail-version-icon"
                       />
                       {t('version', { version: CONNECTOR_DISPLAY_VERSION })}
                     </span>
                   </DialogDescription>
                 </DialogHeader>
-                <div className="grid min-h-0 gap-[var(--vds-space-3)] overflow-y-auto text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] [overflow-wrap:anywhere]">
-                  <p className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+                <div className="grid min-h-0 gap-[var(--space-3)] overflow-y-auto text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] [overflow-wrap:anywhere]">
+                  <p className="text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]">
                     {describe(selected)}
                   </p>
-                  <dl className="grid gap-[var(--vds-space-3)]">
+                  <dl className="grid gap-[var(--space-3)]">
                     {[
                       [t('connectors.protocolLabel'), selected.transport.toUpperCase()],
                       [
@@ -633,20 +637,20 @@ export function Connectors({
                         selected.url,
                       ],
                     ].map(([label, value, copyValue]) => (
-                      <div key={label} className="grid gap-[var(--vds-space-1)]">
-                        <dt className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
+                      <div key={label} className="grid gap-[var(--space-1)]">
+                        <dt className="text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-placeholder)]">
                           {label}
                         </dt>
-                        <dd className="m-0 flex min-w-0 items-start gap-[var(--vds-space-1)]">
+                        <dd className="m-0 flex min-w-0 items-start gap-[var(--space-1)]">
                           <span className="min-w-0">{value}</span>
                           {copyValue && (
                             <CopyButton
                               iconOnly
                               size="xs"
                               variant="ghost"
-                              icon={<Copy className="size-[var(--vds-icon-7)]" />}
+                              icon={<Copy className="size-[var(--icon-7)]" />}
                               value={copyValue}
-                              copiedIcon={<Check className="size-[var(--vds-icon-7)]" />}
+                              copiedIcon={<Check className="size-[var(--icon-7)]" />}
                               feedbackDuration={COPY_FEEDBACK_DURATION_MS}
                               idleLabel={t('connectors.copy')}
                               className="shrink-0"
@@ -664,7 +668,7 @@ export function Connectors({
                           ` · ${t(selected.method === 'key' ? 'connectors.apiKey' : 'connectors.oauth')}`}
                       </p>
                       {(!selected.custom || selected.method === 'oauth') && (
-                        <div className="grid gap-[var(--vds-space-2)]">
+                        <div className="grid gap-[var(--space-2)]">
                           {selected.account_context && <p>{selected.account_context}</p>}
                           {selected.scopes && (
                             <p>{t('connectors.scopes', { scopes: selected.scopes })}</p>
@@ -682,21 +686,21 @@ export function Connectors({
                         </div>
                       )}
                       <section
-                        className="grid min-w-0 gap-[var(--vds-space-2)]"
+                        className="grid min-w-0 gap-[var(--space-2)]"
                         data-testid="connector-tools"
                       >
-                        <div className="flex shrink-0 flex-wrap items-center justify-between gap-[var(--vds-space-2)]">
-                          <h3 className="text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)]">
+                        <div className="flex shrink-0 flex-wrap items-center justify-between gap-[var(--space-2)]">
+                          <h3 className="text-[length:var(--font-body-lv2)] font-[var(--fw-medium)]">
                             {selected.tools === null
                               ? t('connectors.toolsUnknown')
                               : t('connectors.tools', { count: selected.tools.length })}
                           </h3>
-                          <div className="flex items-center gap-[var(--vds-space-1)]">
+                          <div className="flex items-center gap-[var(--space-1)]">
                             <IconButton
                               variant="ghostIcon"
                               size="xs"
                               icon={<ChevronLeft strokeWidth={1.5} />}
-                              className="!size-[var(--vds-icon-8)] !min-w-0 !border-0 !p-0 [&_svg]:!size-[var(--vds-icon-8)]"
+                              className="!size-[var(--icon-8)] !min-w-0 !border-0 !p-0 [&_svg]:!size-[var(--icon-8)]"
                               label={ui('pagination.previous')}
                               disabled={busy || currentToolPage === 1}
                               onClick={() => setToolPage(currentToolPage - 1)}
@@ -705,7 +709,7 @@ export function Connectors({
                               variant="ghostIcon"
                               size="xs"
                               icon={<ChevronRight strokeWidth={1.5} />}
-                              className="!size-[var(--vds-icon-8)] !min-w-0 !border-0 !p-0 [&_svg]:!size-[var(--vds-icon-8)]"
+                              className="!size-[var(--icon-8)] !min-w-0 !border-0 !p-0 [&_svg]:!size-[var(--icon-8)]"
                               label={ui('pagination.next')}
                               disabled={busy || currentToolPage === toolPageCount}
                               onClick={() => setToolPage(currentToolPage + 1)}
@@ -713,7 +717,7 @@ export function Connectors({
                           </div>
                         </div>
                         <div
-                          className="grid min-w-0 grid-cols-1 gap-[var(--vds-space-2)]"
+                          className="grid min-w-0 grid-cols-1 gap-[var(--space-2)]"
                           data-testid="connector-tools-content"
                         >
                           {selected.error && (
@@ -751,7 +755,7 @@ export function Connectors({
                                 >
                                   <div
                                     tabIndex={0}
-                                    className="min-w-0 w-full max-w-full truncate rounded-[var(--vds-radius-4)] bg-[var(--vds-other-overlay-1)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]"
+                                    className="min-w-0 w-full max-w-full truncate rounded-[var(--radius-4)] bg-[var(--other-overlay-1)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)]"
                                     data-testid="connector-tool"
                                   >
                                     {tool.name}: {tool.description || t('connectors.noDescription')}
@@ -761,7 +765,7 @@ export function Connectors({
                           )}
                         </div>
                       </section>
-                      <div className="flex flex-wrap gap-[var(--vds-space-2)]">
+                      <div className="flex flex-wrap gap-[var(--space-2)]">
                         {selected.error && (
                           <Button
                             variant="outline"
@@ -812,7 +816,7 @@ export function Connectors({
                 </div>
                 <DialogFooter className="shrink-0">
                   {!selected.authorized && (
-                    <Button variant="outline" onClick={() => setDetail(null)}>
+                    <Button variant="ghost" onClick={() => setDetail(null)}>
                       {t('connectors.cancel')}
                     </Button>
                   )}
@@ -863,13 +867,13 @@ export function Connectors({
       {
         <>
           <div
-            className={`${CONTENT_CLASS} mb-[var(--vds-space-4)] flex shrink-0 flex-wrap items-center justify-between gap-[var(--vds-space-2)]`}
+            className={`${CONTENT_CLASS} mb-[var(--space-4)] flex shrink-0 flex-wrap items-center justify-between gap-[var(--space-2)]`}
           >
             {scope === 'market' && navigation}
             {scope === 'mine' && (
               <Button
                 variant="ghost"
-                className="!pl-0 !text-[length:var(--vds-font-body-lv2)] !font-[var(--vds-fw-medium)] !text-[var(--vds-text-primary)]"
+                className="!pl-0 !text-[length:var(--font-body-lv2)] !font-[var(--fw-medium)] !text-[var(--text-primary)]"
                 onClick={() => {
                   setScope('market')
                   setQuery('')
@@ -877,12 +881,12 @@ export function Connectors({
               >
                 <ArrowLeft
                   aria-hidden="true"
-                  className="size-[var(--vds-icon-6)] text-[var(--vds-text-tertiary)]"
+                  className="size-[var(--icon-6)] text-[var(--text-tertiary)]"
                 />
                 {t('connectors.addedTitle')}
               </Button>
             )}
-            <div className="ml-auto flex items-center gap-[var(--vds-space-2)]">{actions}</div>
+            <div className="ml-auto flex items-center gap-[var(--space-2)]">{actions}</div>
           </div>
           {error && (
             <Alert
@@ -913,7 +917,7 @@ export function Connectors({
                 <div
                   role="status"
                   data-testid="connectors-loading"
-                  className="flex flex-col items-center gap-[var(--vds-space-3)] font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]"
+                  className="flex flex-col items-center gap-[var(--space-3)] font-[var(--fw-regular)] text-[var(--text-tertiary)]"
                 >
                   <Spinner size="md" role="presentation" aria-hidden="true" />
                   <span>{t('connectors.loading')}</span>
@@ -924,14 +928,14 @@ export function Connectors({
                   variant={emptyMine ? 'compact' : 'default'}
                   className={
                     emptyMine
-                      ? 'min-h-[var(--vds-skills-empty-height)] w-full rounded-[var(--vds-radius-6)] bg-[var(--vds-surface-hover)] [&>[aria-hidden]]:bg-[var(--vds-surface-active)]'
+                      ? 'min-h-[var(--skills-empty-height)] w-full rounded-[var(--radius-6)] bg-[var(--surface-hover)] [&>[aria-hidden]]:bg-[var(--surface-active)]'
                       : SEARCH_EMPTY_CLASS
                   }
                   image={emptyMine ? undefined : { src: emptyImage, alt: '' }}
                   icon={emptyMine ? <Hammer strokeWidth={1.45} /> : undefined}
                   title={
                     emptyMine ? (
-                      <span className="text-[var(--vds-text-primary)]">
+                      <span className="text-[var(--text-primary)]">
                         {t('connectors.mineEmpty')}
                       </span>
                     ) : (
@@ -941,7 +945,7 @@ export function Connectors({
                   action={
                     emptyMine ? (
                       <Button variant="outline" onClick={() => setCustom('new')}>
-                        <Plus className="size-[var(--vds-icon-6)]" aria-hidden="true" />
+                        <Plus className="size-[var(--icon-6)]" aria-hidden="true" />
                         {t('connectors.custom.add')}
                       </Button>
                     ) : undefined
@@ -956,34 +960,39 @@ export function Connectors({
                       data-testid={`connector-${item.id}`}
                       className={CARD_CLASS}
                     >
-                      <Tooltip content={describe(item)} className="!absolute inset-0 !w-full">
-                        <Button
-                          unstyled
-                          ref={(element) => {
-                            if (element) cardTriggers.current.set(item.id, element)
-                            else cardTriggers.current.delete(item.id)
-                          }}
-                          className="absolute inset-0 cursor-pointer rounded-[var(--vds-radius-6)] border-0 bg-transparent p-0 focus-visible:shadow-[var(--vds-focus-brand)]"
-                          aria-label={t('connectors.open', { name: item.name })}
-                          onClick={() => setDetail(item.id)}
-                        />
-                      </Tooltip>
-                      <CardHeader className="pointer-events-none min-h-0 flex-1 !mb-0 !gap-[var(--vds-space-2)] px-[var(--vds-space-4)]">
-                        <div className="flex min-h-[var(--vds-control-height-sm)] min-w-0 items-center gap-[var(--vds-space-2)]">
-                          <CardTitle className="flex-1 truncate !text-[length:var(--vds-font-body-lv2)] !leading-[var(--vds-lh-body-lv2)]">
-                            {item.name}
+                      <Button
+                        unstyled
+                        ref={(element) => {
+                          if (element) cardTriggers.current.set(item.id, element)
+                          else cardTriggers.current.delete(item.id)
+                        }}
+                        className="absolute inset-0 cursor-pointer rounded-[var(--radius-6)] border-0 bg-transparent p-0 focus-visible:shadow-[var(--focus-brand)]"
+                        aria-label={t('connectors.open', { name: item.name })}
+                        onClick={() => setDetail(item.id)}
+                      />
+                      <CardHeader className="pointer-events-none min-h-0 flex-1 content-start !mb-0 !gap-[var(--space-2)] px-[var(--space-4)]">
+                        <div className="flex min-h-[var(--control-height-sm)] min-w-0 items-center gap-[var(--space-2)]">
+                          <CardTitle className="min-w-0 flex-1 !text-[length:var(--font-body-lv2)] !leading-[var(--lh-body-lv2)]">
+                            <EllipsisText
+                              tooltipPortalled
+                              wrapperClassName="block"
+                              className="pointer-events-auto relative z-[var(--z-local-control)] cursor-pointer"
+                              onClick={() => setDetail(item.id)}
+                            >
+                              {item.name}
+                            </EllipsisText>
                           </CardTitle>
                           {scope === 'mine' && (
-                            <div className="pointer-events-auto relative z-[var(--vds-z-local-control)] flex shrink-0 items-center">
+                            <div className="pointer-events-auto relative z-[var(--z-local-control)] flex shrink-0 items-center">
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
                                   <IconButton
                                     size="xs"
                                     variant="ghost"
                                     label={t('more', { name: item.name })}
-                                    icon={<Ellipsis className="size-[var(--vds-icon-6)]" />}
+                                    icon={<Ellipsis className="size-[var(--icon-6)]" />}
                                     disabled={busy}
-                                    className="hover:!bg-[var(--vds-bg-gray-active)]"
+                                    className="hover:!bg-[var(--bg-gray-active)]"
                                     data-testid={`connector-more-${item.id}`}
                                   />
                                 </DropdownMenuTrigger>
@@ -1022,7 +1031,7 @@ export function Connectors({
                                 {item.authorized ? (
                                   controls(item, false, 'activation')
                                 ) : (
-                                  <div className="pointer-events-auto relative z-[var(--vds-z-local-control)] flex items-center">
+                                  <div className="pointer-events-auto relative z-[var(--z-local-control)] flex items-center">
                                     <Button
                                       size="sm"
                                       variant="outline"
@@ -1051,15 +1060,23 @@ export function Connectors({
                             controls(item, true, 'action')
                           )}
                         </div>
-                        <CardDescription className="line-clamp-2 font-[var(--vds-fw-regular)] !text-[var(--vds-text-tertiary)]">
-                          {describe(item)}
+                        <CardDescription className="min-h-[calc(2*var(--lh-body-lv1))] font-[var(--fw-regular)] !text-[var(--text-tertiary)]">
+                          <EllipsisText
+                            multiline
+                            tooltipPortalled
+                            wrapperClassName="block"
+                            className="pointer-events-auto relative z-[var(--z-local-control)] line-clamp-2 cursor-pointer"
+                            onClick={() => setDetail(item.id)}
+                          >
+                            {describe(item)}
+                          </EllipsisText>
                         </CardDescription>
                       </CardHeader>
-                      <CardFooter className="pointer-events-none !mt-0 mx-[var(--vds-space-4)] !flex-nowrap !justify-start gap-[var(--vds-space-1)] border-t border-[var(--vds-divider-default)] pt-[var(--vds-space-3)]">
+                      <CardFooter className="pointer-events-none !mt-0 mx-[var(--space-4)] !flex-nowrap !justify-start gap-[var(--space-1)]">
                         <Badge
                           size="sm"
                           variant="secondary"
-                          className="!rounded-[var(--vds-radius-2)] !bg-[var(--vds-bg-gray-default-transparent)] !text-[length:var(--vds-font-caption)]"
+                          className="!rounded-[var(--radius-2)] !bg-[var(--bg-gray-default-transparent)] !text-[length:var(--font-caption)]"
                         >
                           {item.authorized || !item.methods.length
                             ? t(AUTHORIZATION_STATUS_KEYS[authorizationStatus(item)])
@@ -1102,8 +1119,8 @@ export function Connectors({
             <DialogHeader>
               <DialogTitle>{t('connectors.useTitle', { name: useItem?.name ?? '' })}</DialogTitle>
             </DialogHeader>
-            <div className="grid gap-[var(--vds-space-4)]">
-              <div className="grid gap-[var(--vds-space-2)]">
+            <div className="grid gap-[var(--space-4)]">
+              <div className="grid gap-[var(--space-2)]">
                 <Label htmlFor="connector-use-project">{t('try.project')}</Label>
                 <Select value={useProject} onValueChange={setUseProject}>
                   <SelectTrigger id="connector-use-project">
@@ -1118,7 +1135,7 @@ export function Connectors({
                   </SelectContent>
                 </Select>
               </div>
-              <div className="grid gap-[var(--vds-space-2)]">
+              <div className="grid gap-[var(--space-2)]">
                 <Label htmlFor="connector-use-description" required>
                   {t('try.description')}
                 </Label>
@@ -1136,7 +1153,7 @@ export function Connectors({
               {error && <Alert tone="error" description={errorText(error.code)} />}
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setUsing(null)}>
+              <Button variant="ghost" onClick={() => setUsing(null)}>
                 {t('connectors.cancel')}
               </Button>
               <Button
@@ -1179,8 +1196,8 @@ export function Connectors({
       >
         <DialogPortal>
           <DialogContent
-            className={`!flex max-h-[calc(100dvh-var(--vds-space-6)-var(--vds-space-6))] flex-col overflow-hidden font-[var(--vds-fw-regular)] [&_*]:!font-[var(--vds-fw-regular)] ${selected ? '!z-[var(--vds-z-dialog-nested)]' : ''}`}
-            overlayClassName={selected ? '!z-[var(--vds-z-dialog-nested-overlay)]' : undefined}
+            className={`!flex max-h-[calc(100dvh-var(--space-6)-var(--space-6))] flex-col overflow-hidden font-[var(--fw-regular)] [&_*]:!font-[var(--fw-regular)] ${selected ? '!z-[var(--z-dialog-nested)]' : ''}`}
+            overlayClassName={selected ? '!z-[var(--z-dialog-nested-overlay)]' : undefined}
             headerLayout="aligned"
           >
             <DialogHeader className="shrink-0">
@@ -1190,7 +1207,7 @@ export function Connectors({
                 })}
               </DialogTitle>
             </DialogHeader>
-            <div className="grid min-h-0 gap-[var(--vds-space-3)] overflow-y-auto">
+            <div className="grid min-h-0 gap-[var(--space-3)] overflow-y-auto">
               <Tabs
                 value={method}
                 disabled={busy || Boolean(attempt)}
@@ -1210,29 +1227,26 @@ export function Connectors({
                     </TabsTrigger>
                   ))}
                 </TabsList>
-                <TabsContent value={method} className="grid gap-[var(--vds-space-3)]">
+                <TabsContent value={method} className="grid gap-[var(--space-3)]">
                   {method === 'key' ? (
                     <>
-                      <div className="flex flex-wrap items-center gap-[var(--vds-space-2)]">
+                      <div className="flex flex-wrap items-center gap-[var(--space-2)]">
                         <Label
                           required
                           htmlFor={credentialId}
-                          className="text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)]"
+                          className="text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)]"
                         >
                           {t('connectors.apiKey')}
                         </Label>
                         {authItem?.help_url && (
                           <Button
                             variant="link"
-                            className="group !gap-0 !no-underline !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)]"
+                            className="group !gap-0 !no-underline !text-[length:var(--font-body-lv1)] !leading-[var(--lh-body-lv1)]"
                             onClick={() => void openExternal(authItem.help_url)}
                           >
-                            <span className="inline-flex items-center gap-[var(--vds-space-half)] border-b border-transparent group-hover:border-current group-focus-visible:border-current">
+                            <span className="inline-flex items-center gap-[var(--space-half)] border-b border-transparent group-hover:border-current group-focus-visible:border-current">
                               {t('connectors.getKey')}
-                              <ExternalLink
-                                className="!size-[var(--vds-icon-6)]"
-                                aria-hidden="true"
-                              />
+                              <ExternalLink className="!size-[var(--icon-6)]" aria-hidden="true" />
                             </span>
                           </Button>
                         )}
@@ -1247,8 +1261,8 @@ export function Connectors({
                               ? MASKED_CREDENTIAL_PLACEHOLDER
                               : t('connectors.keyPlaceholder')
                           }
-                          className="!pr-[calc(var(--vds-space-8)+var(--vds-space-8))]"
-                          toggleClassName="!right-[var(--vds-space-8)]"
+                          className="!pr-[calc(var(--space-8)+var(--space-8))]"
+                          toggleClassName="!right-[var(--space-8)]"
                           disabled={busy}
                           required
                           autoComplete="off"
@@ -1263,12 +1277,12 @@ export function Connectors({
                             icon={
                               <IconFont
                                 type="line-operation-close"
-                                className="!text-[length:var(--vds-icon-6)]"
+                                className="!text-[length:var(--icon-6)]"
                               />
                             }
                             label={t('connectors.clearKey')}
                             disabled={busy}
-                            className="absolute right-[var(--vds-space-2)] top-1/2 -translate-y-1/2"
+                            className="absolute right-[var(--space-2)] top-1/2 -translate-y-1/2"
                             onClick={() => {
                               setKey('')
                               setCredentialPreview(false)
@@ -1292,10 +1306,10 @@ export function Connectors({
                   ) : (
                     <div
                       data-testid="connector-oauth-panel"
-                      className="flex flex-col items-center justify-center gap-[var(--vds-space-3)] rounded-[var(--vds-radius-4)] bg-[var(--vds-connector-oauth-background)] px-[var(--vds-space-4)] py-[var(--vds-space-8)] text-center"
+                      className="flex flex-col items-center justify-center gap-[var(--space-3)] rounded-[var(--radius-4)] bg-[var(--connector-oauth-background)] px-[var(--space-4)] py-[var(--space-8)] text-center"
                     >
-                      <span className="inline-flex size-[var(--vds-space-8)] items-center justify-center rounded-[var(--vds-radius-4)] bg-[var(--vds-bg-gray-default-transparent)] text-[var(--vds-icon-outline-default)]">
-                        <KeyRound className="size-[var(--vds-icon-8)]" aria-hidden="true" />
+                      <span className="inline-flex size-[var(--space-8)] items-center justify-center rounded-[var(--radius-4)] bg-[var(--bg-gray-default-transparent)] text-[var(--icon-outline-default)]">
+                        <KeyRound className="size-[var(--icon-8)]" aria-hidden="true" />
                       </span>
                       <p>{t('connectors.oauthDescription')}</p>
                     </div>
@@ -1305,7 +1319,7 @@ export function Connectors({
               {authError && <Alert tone="error" description={errorText(authError)} />}
             </div>
             <DialogFooter className="shrink-0">
-              <Button variant="outline" disabled={busy} onClick={() => void closeAuth()}>
+              <Button variant="ghost" disabled={busy} onClick={() => void closeAuth()}>
                 {t('connectors.cancel')}
               </Button>
               {(!attempt || method === 'oauth') && (
@@ -1326,7 +1340,7 @@ export function Connectors({
                         : 'connectors.oauthStart'
                   )}
                   {method === 'oauth' && (
-                    <ExternalLink className="size-[var(--vds-icon-7)]" aria-hidden="true" />
+                    <ExternalLink className="size-[var(--icon-7)]" aria-hidden="true" />
                   )}
                 </Button>
               )}
@@ -1342,14 +1356,14 @@ export function Connectors({
       >
         <AlertDialogPortal>
           <AlertDialogContent
-            className={selected ? '!z-[var(--vds-z-dialog-nested)]' : undefined}
-            overlayClassName={selected ? '!z-[var(--vds-z-dialog-nested-overlay)]' : undefined}
+            className={selected ? '!z-[var(--z-dialog-nested)]' : undefined}
+            overlayClassName={selected ? '!z-[var(--z-dialog-nested-overlay)]' : undefined}
           >
-            <AlertDialogTitle className="flex items-center gap-[var(--vds-space-2)]">
+            <AlertDialogTitle className="flex items-center gap-[var(--space-2)]">
               {confirm?.operation === 'remove' && (
                 <IconFont
                   type="fill-status-warning"
-                  className="inline-flex size-[var(--vds-icon-8)] shrink-0 items-center justify-center !text-[length:var(--vds-icon-8)] text-[var(--vds-warning-text-primary)]"
+                  className="inline-flex size-[var(--icon-8)] shrink-0 items-center justify-center !text-[length:var(--icon-8)] text-[var(--warning-text-primary)]"
                 />
               )}
               {t(
@@ -1360,7 +1374,7 @@ export function Connectors({
               )}
             </AlertDialogTitle>
             <AlertDialogDescription
-              className={confirm?.operation === 'remove' ? 'pl-[var(--vds-space-6)]' : undefined}
+              className={confirm?.operation === 'remove' ? 'pl-[var(--space-6)]' : undefined}
             >
               {t(
                 confirm?.operation === 'revoke'
@@ -1372,7 +1386,11 @@ export function Connectors({
               <Alert tone="error" description={errorText(error.code)} />
             )}
             <AlertDialogFooter>
-              <Button variant="outline" disabled={busy} onClick={() => setConfirm(null)}>
+              <Button
+                variant={confirm?.operation === 'remove' ? 'outline' : 'ghost'}
+                disabled={busy}
+                onClick={() => setConfirm(null)}
+              >
                 {t('connectors.cancel')}
               </Button>
               <Button

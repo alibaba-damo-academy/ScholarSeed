@@ -18,6 +18,7 @@ struct directory;
 enum directory_role { DIRECTORY_PRIVATE, DIRECTORY_PROJECT, DIRECTORY_INSTALLATION };
 #define DIRECTORY_IDENTITY_BYTES 96
 #define DIRECTORY_READ_LIMIT (1024 * 1024)
+#define DIRECTORY_COPY_LIMIT (512U * 1024 * 1024)
 #define DIRECTORY_RECORD_LIMIT 4096
 #define DIRECTORY_NAME_BYTES 128
 struct directory_record {
@@ -32,6 +33,8 @@ struct directory_records {
 struct directory_error {
   const char *code;
   uint32_t system;
+  /* Original identity errno when system reports a subsequent volume probe failure. */
+  uint32_t identity_system;
   /* Raw NTSTATUS before Win32 mapping; 0 when unavailable. Several NTSTATUS values
      collapse to one Win32 code, so occupancy and permission loss stay separable. */
   int32_t native_status;
@@ -58,8 +61,8 @@ file_handle directory_bound_file(struct directory *directory, const char *name,
                                  const char *identity, struct directory_error *error);
 bool directory_file_identity(file_handle file, char *identity, struct directory_error *error);
 #ifndef _WIN32
-bool directory_persistent_file_identity_at(struct directory *directory, const char *name,
-                                           const char *expected,
+bool directory_named_file_identity(struct directory *directory, const char *name,
+                                           const char *expected, bool persistent,
                                            char identity[DIRECTORY_IDENTITY_BYTES],
                                            struct directory_error *error);
 #endif
@@ -84,9 +87,20 @@ bool directory_list(struct directory *directory, size_t entries, size_t limit,
 void directory_records_free(struct directory_records *records);
 bool directory_create(struct directory *directory, const char *name, const unsigned char *buffer,
                       size_t length, struct directory_error *error);
+/* Synchronously hand off one regular leaf across distinct pinned PRIVATE roots.
+   limit bounds total bytes. Publish only after validating the complete staging
+   file, without replacing the destination. ERR_LEASE_SYNC after publication
+   forbids rollback or retry. A failed Darwin stage stays under the lease-owned
+   temporary root for retirement; never unlink a potentially rebound pathname. */
+bool directory_copy(struct directory *source, struct directory *destination, const char *name,
+                    uint64_t limit, struct directory_error *error);
 bool directory_consume(struct directory *directory, const char *name, const unsigned char *expected,
                        size_t length, uint64_t device, uint64_t inode, struct directory_error *error);
 #ifdef __APPLE__
+bool directory_replace_project(struct directory *directory, const char *name,
+                               const unsigned char *expected, size_t expected_length,
+                               const unsigned char *next, size_t next_length,
+                               struct directory_error *error);
 bool directory_prune_lock_only(struct directory *directory, const char *name, bool *removed,
                                struct directory_error *error);
 #endif

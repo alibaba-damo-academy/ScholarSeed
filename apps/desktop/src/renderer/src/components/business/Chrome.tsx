@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { accountDisplayText } from '../../account'
 import {
   isUpdateEntryVisible,
+  updateDisplayPhase,
   updateFailureOf,
   useUpdateAnnouncement,
   useUpdateEntryPopup,
@@ -35,14 +36,14 @@ import { UpdatePanel } from './UpdatePanel'
 const CHROME_ACCOUNT_CLASS_NAME =
   'relative flex flex-none items-center gap-[2px] border-t border-[var(--border-soft)] px-[10px] py-[8px]'
 const CHROME_ACCOUNT_IDENTITY_CLASS_NAME =
-  'flex min-w-0 flex-1 items-center justify-start gap-[var(--vds-space-2)] rounded-[var(--vds-radius-3)] border-0 bg-transparent px-[6px] py-[var(--vds-space-1)] text-left shadow-none transition-[background,color,border-color] duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--text)] focus-visible:bg-[var(--hover-bg)]'
-const CHROME_ACCOUNT_NAME_CLASS_NAME = 'grid min-w-0 gap-[var(--vds-space-0)]'
+  'flex min-w-0 flex-1 items-center justify-start gap-[var(--space-2)] rounded-[var(--radius-3)] border-0 bg-transparent px-[6px] py-[var(--space-1)] text-left shadow-none transition-[background,color,border-color] duration-150 hover:bg-[var(--hover-bg)] hover:text-[var(--text)] focus-visible:bg-[var(--hover-bg)]'
+const CHROME_ACCOUNT_NAME_CLASS_NAME = 'grid min-w-0 gap-[var(--space-0)]'
 const CHROME_ACCOUNT_LABEL_CLASS_NAME =
-  'overflow-hidden text-ellipsis whitespace-nowrap text-[11.5px] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv1)] text-[var(--text)]'
+  'overflow-hidden text-ellipsis whitespace-nowrap text-[11.5px] font-[var(--fw-medium)] leading-[var(--lh-body-lv1)] text-[var(--text)]'
 const CHROME_ACCOUNT_VERSION_CLASS_NAME =
-  'text-[9px] leading-[var(--vds-lh-caption)] tabular-nums text-[var(--text-3)]'
+  'text-[9px] leading-[var(--lh-caption)] tabular-nums text-[var(--legacy-text-3)]'
 const CHROME_UPDATE_CONTROL_CLASS_NAME =
-  'no-drag vds-control relative flex items-center p-[var(--vds-space-0)]'
+  'no-drag vds-control relative flex items-center p-[var(--space-0)]'
 const CHROME_UPDATE_ENTRY_CLASS_NAME =
   'no-drag flex items-center gap-[6px] border-0 bg-transparent px-[11px] py-[5px] shadow-none hover:bg-transparent'
 const CHROME_UPDATE_DOT_CLASS_NAME = 'size-[7px] flex-none rounded-full motion-reduce:animate-none'
@@ -54,15 +55,15 @@ const CHROME_UPDATE_LABEL_CLASS_NAME = 'text-[11.5px]'
 const CHROME_UPDATE_PROGRESS_CLASS_NAME =
   'inline-block h-[4px] w-[42px] overflow-hidden rounded-[2px] bg-[var(--border)]'
 const CHROME_UPDATE_PROGRESS_BAR_CLASS_NAME =
-  'block h-full bg-[var(--accent)] transition-[width] duration-200 ease-[var(--vds-ease-standard)]'
+  'block h-full bg-[var(--accent)] transition-[width] duration-200 ease-[var(--ease-standard)]'
 // 位置保持侧栏原有行为（药丸上方、左缘对齐）；宽度不定，由 UpdatePanel 按版式自己
 // 决定（360 / 展开后 480），absolute 容器会自适应内容宽。底色/圆角/投影同样归浮窗自己，
 // 容器再画一层会双重投影，overflow-hidden 还会把 elevation 投影切掉。
 const CHROME_UPDATE_POPOVER_CLASS_NAME =
-  'absolute bottom-[36px] left-[var(--vds-space-0)] z-[90] animate-[cardIn_0.14s_ease_both]'
+  'absolute bottom-[36px] left-[var(--space-0)] z-[90] animate-[cardIn_0.14s_ease_both]'
 const CHROME_SETTINGS_ICON_CLASS_NAME = 'text-[15px]'
-const CHROME_SCRIM_CLASS_NAME = 'fixed inset-[var(--vds-space-0)] z-[70]'
-const CHROME_UPDATE_SCRIM_CLASS_NAME = 'fixed inset-[var(--vds-space-0)] z-[80]'
+const CHROME_SCRIM_CLASS_NAME = 'fixed inset-[var(--space-0)] z-[70]'
+const CHROME_UPDATE_SCRIM_CLASS_NAME = 'fixed inset-[var(--space-0)] z-[80]'
 
 export function Chrome(): React.JSX.Element {
   const { state, set, act, closeMenus } = useApp()
@@ -103,7 +104,7 @@ export function Chrome(): React.JSX.Element {
     state.newChooser,
   ])
 
-  const phase = update?.phase ?? 'idle'
+  const phase = updateDisplayPhase(update)
   const percent = update?.percent ?? 0
   const upVisible = isUpdateEntryVisible(update)
   const upBusy =
@@ -161,20 +162,19 @@ export function Chrome(): React.JSX.Element {
             }}
             className={CHROME_UPDATE_ENTRY_CLASS_NAME}
             size="content"
-            title={t('update.cardTitle')}
             variant="ghost"
           >
             <span
               className={cx(
                 CHROME_UPDATE_DOT_CLASS_NAME,
                 upBusy && CHROME_UPDATE_DOT_BUSY_CLASS_NAME,
-                upFailed ? 'bg-[var(--vds-error-bg-default)]' : 'bg-[var(--accent)]'
+                upFailed ? 'bg-[var(--error-bg-default)]' : 'bg-[var(--accent)]'
               )}
             />
             <span
               className={cx(
                 CHROME_UPDATE_LABEL_CLASS_NAME,
-                phase === 'available' ? 'text-[var(--accent-ink)]' : 'text-[var(--text-2)]'
+                phase === 'available' ? 'text-[var(--accent-ink)]' : 'text-[var(--legacy-text-2)]'
               )}
             >
               {upPillLabel}
@@ -235,7 +235,7 @@ export function Chrome(): React.JSX.Element {
         }}
       />
 
-      {state.feedbackOpen && (
+      {state.feedbackOpen && !window.pdfe?.onFeedbackRequested && (
         <Feedback
           phone={profile?.phone || ''}
           sessionId={state.activeSession}
@@ -253,7 +253,6 @@ export function Chrome(): React.JSX.Element {
         aria-controls="account-menu"
         onClick={toggleAccountMenu}
         size="content"
-        title={user ? displayName : t('chrome.brand')}
         variant="ghost"
       >
         {user ? (
@@ -279,7 +278,6 @@ export function Chrome(): React.JSX.Element {
           closeMenus()
           act.openSettings('account')
         }}
-        title={t('chrome.settings')}
         aria-label={t('chrome.openSettings')}
         size="icon"
         variant="ghostIcon"

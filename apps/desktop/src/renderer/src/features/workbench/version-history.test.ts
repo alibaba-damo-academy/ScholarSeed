@@ -86,10 +86,8 @@ test('text comparison headers constrain long paths without shrinking version lab
   assert.equal((textHeader.match(/className="flex min-w-0 items-center/g) ?? []).length, 2)
   assert.equal((textHeader.match(/<strong className="shrink-0">/g) ?? []).length, 2)
   assert.equal(
-    (
-      textHeader.match(/<EllipsisText\s+wrapperClassName="ml-\[var\(--vds-space-2\)\] flex-1"/g) ??
-      []
-    ).length,
+    (textHeader.match(/<EllipsisText\s+wrapperClassName="ml-\[var\(--space-2\)\] flex-1"/g) ?? [])
+      .length,
     2
   )
   assert.equal((textHeader.match(/tooltipPortalled/g) ?? []).length, 2)

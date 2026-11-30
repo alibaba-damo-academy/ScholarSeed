@@ -12,16 +12,20 @@ import { TodoPanel } from './TodoPanel'
 export function TaskMonitor({ onToggle }: { onToggle: () => void }): React.JSX.Element {
   const { t } = useTranslation('components')
   return (
-    <aside className="relative z-[var(--vds-z-surface-panel)] flex w-[288px] flex-none flex-col border-l border-[var(--border-soft)] bg-[var(--paper)]" data-testid="task-monitor">
+    <aside
+      className="relative z-[var(--z-surface-panel)] flex w-[288px] flex-none flex-col border-l border-[var(--border-soft)] bg-[var(--paper)]"
+      data-testid="task-monitor"
+    >
       <div className="flex min-h-[48px] flex-none items-center gap-[8px] border-b border-[var(--border-soft)] px-[14px] [-webkit-app-region:drag]">
-        <span className="flex-none text-[12px] font-[650] text-[var(--text)]">{t('todo.monitor')}</span>
+        <span className="flex-none text-[12px] font-[var(--fw-medium)] text-[var(--text)]">
+          {t('todo.monitor')}
+        </span>
         <span className="min-w-0 flex-1" />
         <Button
           unstyled
           className="no-drag relative grid size-[30px] flex-none place-items-center rounded-[6px] border-0 bg-[var(--active-bg)] p-[0] text-[var(--active-text)] hover:bg-[var(--hover-bg)] hover:text-[var(--text)] focus-visible:bg-[var(--hover-bg)] focus-visible:text-[var(--text)] focus-visible:outline-none disabled:cursor-default disabled:opacity-50"
           data-testid="task-monitor-toggle"
           onClick={onToggle}
-          title={t('todo.hide')}
           aria-label={t('todo.hide')}
           aria-pressed
         >

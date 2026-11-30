@@ -35,8 +35,8 @@ export function ImageThumbnail({
       aria-label={item.title}
       onClick={onOpen}
       className={cx(
-        'flex w-full items-center justify-center overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-line-2)] bg-[var(--vds-surface-muted)]',
-        large ? 'min-h-[var(--vds-space-8)]' : 'aspect-square'
+        'flex w-full items-center justify-center overflow-hidden rounded-[var(--radius-6)] border border-[var(--line-2)] bg-[var(--surface-muted)]',
+        large ? 'min-h-[var(--space-8)]' : 'aspect-square'
       )}
     >
       {failed || item.failed ? (
@@ -48,7 +48,7 @@ export function ImageThumbnail({
           onError={() => setFailed(true)}
           className={
             large
-              ? 'max-h-[var(--vds-preview-content-max-height)] w-full object-contain'
+              ? 'max-h-[var(--preview-content-max-height)] w-full object-contain'
               : item.fit === 'contain'
                 ? 'h-full w-full object-contain'
                 : 'h-full w-full object-cover'
@@ -94,7 +94,7 @@ export function Images({
       {thumbnails && (
         <ScrollArea
           orientation="horizontal"
-          className="w-full max-w-[var(--vds-preview-width)]"
+          className="w-full max-w-[var(--preview-width)]"
           viewportClassName="![scrollbar-width:none] [&::-webkit-scrollbar]:!hidden"
           viewportProps={{ 'data-slot': 'conversation-images-viewport' }}
           horizontalControls={
@@ -109,13 +109,13 @@ export function Images({
               : undefined
           }
         >
-          <div className="flex w-full gap-[var(--vds-space-4)]">
+          <div className="flex w-full gap-[var(--space-4)]">
             {items.map((item) => (
               <div
                 key={item.id}
                 className="group/image relative min-w-0 shrink-0"
                 style={{
-                  width: `calc((100% - ${Math.min(VISIBLE_IMAGES, items.length) - 1} * var(--vds-space-4)) / ${Math.min(VISIBLE_IMAGES, items.length)})`,
+                  width: `calc((100% - ${Math.min(VISIBLE_IMAGES, items.length) - 1} * var(--space-4)) / ${Math.min(VISIBLE_IMAGES, items.length)})`,
                 }}
               >
                 <div className={hoverActions ? 'relative' : 'contents'}>
@@ -131,10 +131,10 @@ export function Images({
                     <div
                       className={
                         hoverActions
-                          ? 'pointer-events-none absolute bottom-[var(--vds-space-2)] right-[var(--vds-space-2)] z-[var(--vds-z-local-control)] opacity-0 group-hover/image:pointer-events-auto group-hover/image:opacity-[var(--vds-opacity-full)] group-focus-within/image:pointer-events-auto group-focus-within/image:opacity-[var(--vds-opacity-full)] has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-[var(--vds-opacity-full)] [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-[var(--vds-opacity-full)]'
+                          ? 'pointer-events-none absolute bottom-[var(--space-2)] right-[var(--space-2)] z-[var(--z-local-control)] opacity-0 group-hover/image:pointer-events-auto group-hover/image:opacity-[var(--opacity-full)] group-focus-within/image:pointer-events-auto group-focus-within/image:opacity-[var(--opacity-full)] has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-[var(--opacity-full)] [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-[var(--opacity-full)]'
                           : compact
-                            ? 'absolute right-[var(--vds-space-1)] top-[var(--vds-space-1)] opacity-0 group-hover/image:opacity-[var(--vds-opacity-full)] group-focus-within/image:opacity-[var(--vds-opacity-full)]'
-                            : 'absolute right-[var(--vds-space-1)] top-[var(--vds-space-1)]'
+                            ? 'absolute right-[var(--space-1)] top-[var(--space-1)] opacity-0 group-hover/image:opacity-[var(--opacity-full)] group-focus-within/image:opacity-[var(--opacity-full)]'
+                            : 'absolute right-[var(--space-1)] top-[var(--space-1)]'
                       }
                     >
                       {renderActions(item)}
@@ -142,9 +142,7 @@ export function Images({
                   )}
                 </div>
                 {captions && !compact && (
-                  <div className="truncate text-[var(--vds-text-secondary)]" title={item.title}>
-                    {item.title}
-                  </div>
+                  <div className="truncate text-[var(--text-secondary)]">{item.title}</div>
                 )}
               </div>
             ))}
@@ -218,7 +216,10 @@ export function ImageAttachments({
   if (!images.length) return null
   return (
     <div
-      className="group/images relative flex w-max shrink-0 gap-[var(--vds-composer-attachment-gap)] py-[var(--vds-space-1)]"
+      className={cx(
+        'group/images relative flex w-max shrink-0 gap-[var(--composer-attachment-gap)] py-[var(--space-1)]',
+        onRemove && 'px-[var(--space-1)]'
+      )}
       data-testid="attachment-images"
     >
       {images.map((item, imageIndex) => (
@@ -232,10 +233,10 @@ export function ImageAttachments({
             <Button
               unstyled
               className={cx(
-                'relative block overflow-hidden rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)]',
+                'relative block overflow-hidden rounded-[var(--radius-4)] border border-solid border-[var(--divider-default)] bg-[var(--surface-muted)]',
                 item.error
-                  ? 'h-[var(--vds-attachment-thumbnail-size)] w-[var(--vds-attachment-card-width)] text-left'
-                  : 'size-[var(--vds-attachment-thumbnail-size)]'
+                  ? 'h-[var(--attachment-thumbnail-size)] w-[var(--attachment-card-width)] text-left'
+                  : 'size-[var(--attachment-thumbnail-size)]'
               )}
               aria-description={item.error ? t('imagePreview.loadFailed') : undefined}
               aria-label={t('imageAttachments.open', {
@@ -253,7 +254,7 @@ export function ImageAttachments({
                   onError={() => onImageError?.(imageIndex)}
                 />
               ) : item.error ? (
-                <span className="block min-w-0 p-[var(--vds-space-1)] text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-secondary)]">
+                <span className="block min-w-0 p-[var(--space-1)] text-[length:var(--font-caption)] leading-[var(--lh-caption)] text-[var(--text-secondary)]">
                   <span className="block">{t('imagePreview.loadFailed')}</span>
                   <span className="block truncate">{item.name}</span>
                 </span>

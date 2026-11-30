@@ -64,9 +64,11 @@ test(
     peer.write(JSON.stringify({ token: bootstrap.token }) + '\n')
     await pending
     await control.toolchain(false)
+    await control.systemResumed()
     assert.deepEqual(commands, [
       { operation: 'toolchain', ready: true, resources: COMPILER_RESOURCES },
       { operation: 'toolchain', ready: false, resources: null },
+      { operation: 'system_resumed' },
     ])
   }
 )

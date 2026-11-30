@@ -71,7 +71,7 @@ CURRENT_DOCUMENT_POLICY = (
     "Explicitly named or attached sources take precedence. Read the exact locator with the "
     "matching product tool before making claims about document content. For literature "
     "knowledge/read, pass the locator verbatim as ref_id and include attachment_id when present. "
-    "For literature, prefer saved L1 via scholarseed_bridge literature knowledge; request "
+    "For literature, prefer saved L1 via scholarseed-cli literature knowledge; request "
     "only material needed for this question, optionally with query terms. Use its original fragments "
     "directly when sufficient; do not reread for uncited summaries or unrelated partial coverage. "
     "Answer only what was asked, without extra numbers, configurations or formulas. Read pages "
@@ -89,11 +89,11 @@ SELECTED_MATERIAL_NOTICE = (
     "substitute ls, find, cat, or a filesystem scan."
 )
 LITERATURE_SELECTION_CONTEXT_NOTICE = (
-    "For surrounding pages from this project literature item, use scholarseed_bridge literature "
+    "For surrounding pages from this project literature item, use scholarseed-cli literature "
     "read with this item's locator."
 )
 PDF_SELECTION_CONTEXT_NOTICE = (
-    "For surrounding context from this selected PDF, use scholarseed_bridge pdf read/search "
+    "For surrounding context from this selected PDF, use scholarseed-cli pdf read/search "
     "with this item's locator."
 )
 USER_FEEDBACK_INDEX_FIELD = "feedback_index"
@@ -140,7 +140,7 @@ SCOPE_INSTRUCTION = (
     "Scopes are user-authorized sources, not pre-read evidence. Use the locator and the "
     "source kind to choose the matching product tool, and inspect only what the question "
     "needs. For filesystem scopes, identify the files actually read. For literature scopes, "
-    "prefer scholarseed_bridge literature knowledge with the supplied literature ref locator, "
+    "prefer scholarseed-cli literature knowledge with the supplied literature ref locator, "
     "with question terms when useful. Use returned original fragments directly and read pages only "
     "for question-specific gaps; unrelated pagination or partial coverage is not a reason to reread. "
     "Do not add unasked numerical or mathematical claims. Never regenerate L1 automatically. Do not "
@@ -187,7 +187,9 @@ class AssistantService:
         project_for_session: Callable[[str], str | None] | None = None,
         providers: Mapping[ContextRefKind, AssistantContextProvider] | None = None,
         active_document_resolvers: Mapping[ContextRefKind, ActiveDocumentResolver] | None = None,
+        memory_summary: Callable[[str, str | None, str, tuple[str, ...]], str] | None = None,
     ) -> None:
+        self._memory_summary = memory_summary
         self._store = store
         self._project_for_session = project_for_session or (lambda _session_id: None)
         self._providers = dict(providers or {})
@@ -535,6 +537,42 @@ class AssistantService:
             active_item = self._active_item(project_id, active_identity)
             if active_item is not None:
                 items = (*items, replace(active_item, evidence_id=f"e_{len(items) + 1:02d}"))
+            if self._memory_summary is not None:
+                literature_ids = tuple(
+                    dict.fromkeys(
+                        [
+                            *selected_ids,
+                            *(
+                                item.ref.source_id
+                                for item in items
+                                if item.ref.kind is ContextRefKind.LITERATURE
+                            ),
+                        ]
+                    )
+                )
+                memory = self._memory_summary(session_id, project_id, question, literature_ids)
+                if memory:
+                    digest = hashlib.sha256(memory.encode()).hexdigest()
+                    items = (
+                        *items,
+                        AssistantTurnItem(
+                            evidence_id=f"e_{len(items) + 1:02d}",
+                            ref=ContextRef(
+                                ref_id="work-memory",
+                                kind=ContextRefKind.NOTE,
+                                source_id="work-memory",
+                                label="Work memory",
+                                source_revision=digest,
+                                origin=ContextOrigin.IMPLICIT_RETRIEVAL,
+                            ),
+                            state=ContextResolutionState.READY,
+                            role=ContextItemRole.MATERIAL,
+                            surface={"memory_summary": True},
+                            excerpt_text=memory,
+                            excerpt_hash=digest,
+                            used_chars=len(memory),
+                        ),
+                    )
             provisional = AssistantTurnSnapshot(
                 snapshot_id=uuid.uuid4().hex,
                 session_id=session_id,
@@ -791,12 +829,12 @@ class AssistantService:
                 "media_type": media_type,
                 "attachment_id": attachment_id or None,
                 "read_tool": (
-                    "scholarseed_bridge literature knowledge"
+                    "scholarseed-cli literature knowledge"
                     if active.ref.kind is ContextRefKind.LITERATURE
                     else (
-                        "scholarseed_bridge pdf read/search"
+                        "scholarseed-cli pdf read/search"
                         if media_type == "application/pdf"
-                        else "scholarseed_bridge resource read"
+                        else "scholarseed-cli resource read"
                     )
                 ),
                 "pdf_ref_id": (
@@ -855,7 +893,7 @@ class AssistantService:
                 rendered["input_type"] = ContextItemRole.IMAGE.value
             if item.ref.project_id:
                 rendered["project_id"] = item.ref.project_id
-                rendered["read_tool"] = "scholarseed_bridge resource read"
+                rendered["read_tool"] = "scholarseed-cli resource read"
                 rendered["read_request"] = {
                     "project_id": item.ref.project_id,
                     "path": item.ref.source_id,
@@ -899,6 +937,8 @@ class AssistantService:
         refs: list[MessageReferencePayload] = []
         projected_ref_ids: set[str] = set()
         for item in snapshot.items:
+            if item.surface.get("memory_summary"):
+                continue
             if item.ref.origin in (ContextOrigin.CURRENT_DOCUMENT, ContextOrigin.CURRENT_SELECTION):
                 continue
             # A provider may resolve one user selection into many evidence items

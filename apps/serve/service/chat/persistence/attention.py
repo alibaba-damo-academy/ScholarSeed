@@ -28,10 +28,9 @@ from service.chat.persistence.catalog import (
     SessionCatalogStore,
     SessionPrincipal,
 )
-from service.chat.persistence.utils import begin_write
+from service.chat.persistence.utils import ATTENTION_COMPLETED_KIND, ATTENTION_TABLE, begin_write
 from service.persistence.project import reader, sql_tokens, table_clauses
 
-ATTENTION_TABLE = "session_attention"
 ATTENTION_CLOCK_TABLE = "session_attention_clock"
 ATTENTION_CLOCK_ID = 1
 ATTENTION_PROJECTION_TRIGGERS = ("attention_title_changed", "attention_session_deleted")
@@ -47,6 +46,7 @@ ATTENTION_INDEX_SQL = (
 ATTENTION_REDACTION = "[redacted]"
 ATTENTION_RECOVERY = "recovery"
 ATTENTION_RECOVERY_PREFIX = f"{ATTENTION_RECOVERY}:"
+TERMINAL_ID_PREFIX = "terminal:"
 ATTENTION_SUMMARY_FIELDS = (
     "intent",
     "reason",
@@ -65,7 +65,7 @@ ATTENTION_SENSITIVE = re.compile(
 
 class AttentionKind(str, Enum):
     WAITING = "waiting"
-    COMPLETED = "completed"
+    COMPLETED = ATTENTION_COMPLETED_KIND
     FAILED = "failed"
 
 
@@ -291,7 +291,7 @@ def project(
         identity = (
             f"{ATTENTION_RECOVERY_PREFIX}{logical_turn_id or turn_id}:{payload.get('incident_id') or turn_id}"
             if blocked
-            else f"terminal:{logical_turn_id or turn_id}"
+            else f"{TERMINAL_ID_PREFIX}{logical_turn_id or turn_id}"
         )
         if reminder_kind is AttentionKind.FAILED:
             summary = safe_text(payload.get("reason") if blocked else payload.get("message"))
@@ -398,6 +398,28 @@ class AttentionStore:
         with reader(self._database) as connection:
             connection.execute("BEGIN")
             return self._snapshot(connection, principal)
+
+    def completed_turn_summaries(
+        self, principal: SessionPrincipal, sessions_by_turn: dict[str, str]
+    ) -> dict[str, str]:
+        if not sessions_by_turn:
+            return {}
+        scope, parameters = self._scope(principal)
+        with reader(self._database) as connection:
+            rows = connection.execute(
+                f"""SELECT turn.key, reminder.body FROM json_each(?) AS turn
+                    JOIN {ATTENTION_TABLE} reminder ON reminder.session_id = turn.value
+                        AND reminder.identity = (? || turn.key)
+                    WHERE reminder.kind=? AND reminder.body != ''
+                        AND reminder.session_id IN ({scope})""",
+                (
+                    json.dumps(sessions_by_turn),
+                    TERMINAL_ID_PREFIX,
+                    AttentionKind.COMPLETED.value,
+                    *parameters,
+                ),
+            )
+            return dict(rows)
 
     def get(self, principal: SessionPrincipal, identity: str) -> dict[str, Any] | None:
         query, parameters = self._scope(principal)

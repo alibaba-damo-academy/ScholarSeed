@@ -20,12 +20,14 @@ import { TabBar } from './TabBar'
 import { modulePanelForView } from './panels'
 
 const TOPBAR_LEFT_GROUP_CLASS_NAME =
-  'vds-topbar-left-group relative flex h-[var(--vds-workbench-header-height)] w-full flex-none items-center gap-[var(--vds-space-2)] border-y border-l border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-default)] [padding-left:var(--vds-window-controls-left-space)] pr-[var(--vds-space-1)]'
+  'vds-topbar-left-group relative flex h-[var(--workbench-header-height)] w-full flex-none items-center gap-[var(--space-2)] border-y border-l border-[var(--divider-default)] bg-[var(--bg-gray-default)] [padding-left:var(--window-controls-left-space)] pr-[var(--space-1)]'
 const TOPBAR_RIGHT_DIVIDER_CLASS_NAME =
-  ' after:pointer-events-none after:absolute after:right-0 after:top-0 after:h-full after:w-[var(--vds-border-width-1)] after:bg-[var(--vds-divider-default)] after:content-[""]'
+  ' after:pointer-events-none after:absolute after:right-0 after:top-0 after:h-full after:w-[var(--border-width-1)] after:bg-[var(--divider-default)] after:content-[""]'
 const TOPBAR_ICON_BUTTON_CLASS_NAME =
-  '!flex !size-[var(--vds-control-height-sm)] !items-center !justify-center !p-0 !leading-none'
-const TOPBAR_ACTIONS_WIDTH_PROPERTY = '--vds-top-bar-actions-width'
+  '!flex !size-[var(--control-height-sm)] !items-center !justify-center !p-0 !leading-none'
+const TOPBAR_ACTIONS_WIDTH_PROPERTY = '--top-bar-actions-width'
+const AI_ENTRY_CLASS_NAME =
+  'rounded-[var(--radius-4)] !border-0 ![background:var(--bg-gray-default-transparent)] enabled:hover:![background:var(--bg-gray-hover-transparent)] enabled:active:![background:var(--bg-gray-active-transparent)] !text-[var(--brand-bg-default)]'
 
 /**
  * 顶栏（对齐原型截图）：左上项目切换 / 搜索 / 侧栏折叠，右侧 AI 助手。
@@ -41,8 +43,11 @@ export function TopBarLeft({
   const { state, set, act } = useApp()
   const { t } = useTranslation('shell')
   const { t: layoutText } = useTranslation('layout')
-  const isLiteratureOverview = state.mainView === 'literature' && !state.homeSelectedProjectId
-  const compactLiteratureHeader = isLiteratureOverview && !state.modulePanelOpen
+  const isLiteratureOverview =
+    (state.mainView === 'literature' || state.mainView === 'discovery') &&
+    !state.homeSelectedProjectId
+  const compactLiteratureHeader =
+    isLiteratureOverview && (state.mainView === 'discovery' || !state.modulePanelOpen)
   const projectLabel =
     (state.mainView === 'home'
       ? t('chrome.projectOverview')
@@ -51,16 +56,21 @@ export function TopBarLeft({
         : undefined) ??
     selectedProject(state)?.name ??
     t('chrome.selectProject')
-  const showGlobalSearch = state.mainView !== 'literature' || Boolean(state.homeSelectedProjectId)
+  const showGlobalSearch = !isLiteratureOverview
+  const projectNavigationLabel =
+    state.mainView !== 'home' && selectedProject(state)
+      ? `${layoutText('projects')} / ${projectLabel}`
+      : projectLabel
 
   return (
     <div
       className={`${TOPBAR_LEFT_GROUP_CLASS_NAME}${showRightBorder && !compactLiteratureHeader ? TOPBAR_RIGHT_DIVIDER_CLASS_NAME : ''}${compactLiteratureHeader ? ' !border-t-0 !border-l-0' : ''}`}
     >
       {isLiteratureOverview ? (
-        state.modulePanelOpen && (
+        state.modulePanelOpen &&
+        state.mainView !== 'discovery' && (
           <h1
-            className={`min-w-0 flex-1 truncate text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-semibold)]${window.scholarseed?.platform === 'darwin' ? ' pl-[calc(var(--vds-layout-window-controls-end)+var(--vds-space-3)-var(--vds-window-controls-left-space))]' : ''}`}
+            className={`min-w-0 flex-1 truncate text-[length:var(--font-body-lv2)] font-[var(--fw-medium)]${window.scholarseed?.platform === 'darwin' ? ' pl-[calc(var(--layout-window-controls-end)+var(--space-3)-var(--window-controls-left-space))]' : ''}`}
             data-testid="topbar-literature-title"
           >
             {layoutText('literature')}
@@ -71,11 +81,13 @@ export function TopBarLeft({
           open={state.homeProjectMenuOpen}
           onOpenChange={(open) => set({ homeProjectMenuOpen: open })}
         >
-          <div className="vds-project-switch shrink-0">
+          <div className="vds-project-switch min-w-0 flex-1">
             <PopoverTrigger asChild>
               <NavigationButton
-                label={projectLabel}
-                className="w-[var(--vds-project-selector-width)]"
+                label={projectNavigationLabel}
+                icon={null}
+                contentSized
+                disclosureOnHover
                 data-testid="topbar-project"
                 data-ob="project-switcher"
                 aria-haspopup="menu"
@@ -89,7 +101,7 @@ export function TopBarLeft({
       )}
 
       <div
-        className={`flex h-[var(--vds-control-height-md)] shrink-0 items-center gap-[var(--vds-space-1)]${compactLiteratureHeader ? '' : ' ml-auto'}`}
+        className={`flex h-[var(--control-height-md)] shrink-0 items-center gap-[var(--space-1)]${compactLiteratureHeader ? '' : ' ml-auto'}`}
       >
         {showGlobalSearch ? (
           <Tooltip content={t('chrome.search')} side="bottom">
@@ -137,7 +149,7 @@ export function TopBarLeft({
   )
 }
 
-export function TopBarRight(): React.JSX.Element {
+function TopBarRight({ assistantAvailable }: { assistantAvailable: boolean }): React.JSX.Element {
   const { state, act } = useApp()
   const documents = useDocumentWorkspace()
   const { t } = useTranslation('shell')
@@ -164,7 +176,7 @@ export function TopBarRight(): React.JSX.Element {
   const aiIcon = (
     <img
       alt=""
-      className="size-[var(--vds-icon-7)]"
+      className="size-[var(--icon-7)] [filter:var(--ai-assistant-icon-filter)]"
       draggable={false}
       height={14}
       src={aiAssistantIcon}
@@ -174,18 +186,19 @@ export function TopBarRight(): React.JSX.Element {
   return (
     <div
       ref={rootRef}
-      className="vds-top-bar vds-top-bar-right relative flex w-0 min-w-0 !flex-1 !items-stretch !gap-0 !pr-0 !h-[var(--vds-workbench-header-height)]"
+      className="vds-top-bar vds-top-bar-right relative flex w-0 min-w-0 !flex-1 !items-stretch !gap-0 !pr-0 !h-[var(--workbench-header-height)]"
     >
       <TabBar />
       <div
         ref={actionsRef}
-        className="vds-top-bar-actions no-drag absolute end-0 top-0 z-[var(--vds-z-elevated)] flex h-[var(--vds-workbench-header-height)] flex-none items-center gap-[var(--vds-space-3)] border-0 border-b border-solid border-[var(--vds-divider-default)] bg-[var(--vds-bg-gray-default)] pe-[var(--vds-top-bar-inline-end)]"
+        className="vds-top-bar-actions no-drag absolute end-0 top-0 z-[var(--z-elevated)] flex h-[var(--workbench-header-height)] flex-none items-center gap-[var(--space-3)] border-0 border-b border-solid border-[var(--divider-default)] bg-[var(--bg-gray-default)] pe-[var(--top-bar-inline-end)]"
       >
-        {!state.aiPanel.open &&
+        {assistantAvailable &&
+          !state.aiPanel.open &&
           (compactAiEntry ? (
             <Tooltip content={t('chrome.aiAssistant')} side="bottom" portalled>
               <IconButton
-                className="!size-[28px] !min-h-[28px] !min-w-[28px] !p-0 [&_.vds-icon-button__content]:!size-[28px]"
+                className={`${AI_ENTRY_CLASS_NAME} !size-[var(--control-height-sm)] !min-h-[var(--control-height-sm)] !min-w-[var(--control-height-sm)] !p-0 [&_.vds-icon-button__content]:!size-[var(--control-height-sm)]`}
                 data-testid="topbar-ai"
                 data-ob="ai-entry"
                 icon={aiIcon}
@@ -193,14 +206,14 @@ export function TopBarRight(): React.JSX.Element {
                 onClick={act.toggleAiPanel}
                 size="sm"
                 title={undefined}
-                variant="ghostIcon"
+                variant="tertiary"
               />
             </Tooltip>
           ) : (
             <Button
               variant="tertiary"
               size="sm"
-              className="gap-[var(--vds-space-1)] rounded-[var(--vds-radius-4)] !text-[var(--vds-brand-bg-default)]"
+              className={`${AI_ENTRY_CLASS_NAME} !gap-[calc(var(--space-1)+var(--space-half))] !px-[var(--space-3)] !py-0 !text-[length:var(--font-body-lv1)] !leading-[var(--lh-body-lv1)]`}
               aria-label={t('chrome.aiAssistant')}
               data-testid="topbar-ai"
               data-ob="ai-entry"
@@ -217,23 +230,27 @@ export function TopBarRight(): React.JSX.Element {
 
 interface TopBarProps {
   leftWidth: string
+  assistantAvailable: boolean
 }
 
-export function TopBar({ leftWidth }: TopBarProps): React.JSX.Element {
+export function TopBar({ leftWidth, assistantAvailable }: TopBarProps): React.JSX.Element {
   const { state } = useApp()
   const compactLiteratureHeader =
     state.mainView === 'literature' && !state.homeSelectedProjectId && !state.modulePanelOpen
   const leftStyle = {
-    '--vds-collapsed-sidebar-width': compactLiteratureHeader
-      ? 'calc(var(--vds-window-controls-left-space) + var(--vds-control-height-sm) + var(--vds-space-1))'
-      : leftWidth,
+    '--collapsed-sidebar-width':
+      state.mainView === 'discovery'
+        ? 'var(--window-controls-left-space)'
+        : compactLiteratureHeader
+          ? 'calc(var(--window-controls-left-space) + var(--control-height-sm) + var(--space-1))'
+          : leftWidth,
   } as CSSProperties
   return (
     <header className="vds-top-bar vds-top-bar-root w-full min-w-0 !gap-0 !pr-0" style={leftStyle}>
-      <div className="vds-top-bar-collapsed-left transition-[width,flex-basis] duration-[var(--vds-duration-normal)] ease-[var(--vds-ease-standard)] motion-reduce:transition-none">
+      <div className="vds-top-bar-collapsed-left transition-[width,flex-basis] duration-[var(--duration-normal)] ease-[var(--ease-standard)] motion-reduce:transition-none">
         <TopBarLeft />
       </div>
-      <TopBarRight />
+      <TopBarRight assistantAvailable={assistantAvailable} />
     </header>
   )
 }

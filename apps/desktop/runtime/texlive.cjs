@@ -374,7 +374,7 @@ function extractArchive(executable, archive, destination, signal) {
 // backend/texlive/, matching the archive's top-level member.
 function stageTexlive(backendDirectory, selected) {
   fs.mkdirSync(backendDirectory, { recursive: true })
-  execFileSync(nativeTar(), ['-xzf', selected.archive, '-C', backendDirectory], { stdio: 'pipe' })
+  execFileSync(nativeTar(), ['-xzf', selected.archive, '-C', backendDirectory], { stdio: 'pipe', windowsHide: true })
   return binDirectory(backendDirectory, selected)
 }
 

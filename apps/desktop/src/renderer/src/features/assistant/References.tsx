@@ -1,3 +1,4 @@
+import { registeredProjects } from '../../project'
 import React, { useState } from 'react'
 import { AppWindow, BookOpen, File, Folder, Globe, Link, MessageSquare, Plug } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -56,7 +57,7 @@ export function OverviewReferences({
   const [detail, setDetail] = useState<TaskSource | null>(null)
   const [opening, setOpening] = useState(false)
   const thread = activeThread(state)
-  const project = state.projects.find((project) => project.path === thread.projectPath)
+  const project = registeredProjects(state).find((project) => project.path === thread.projectPath)
   const sources = sharedTaskSources(thread.conversation, project?.id ?? '')
   const open = async (reference: MessageReference): Promise<void> => {
     if (opening) return
@@ -125,10 +126,14 @@ export function OverviewReferences({
     }
   }
   return (
-    <OverviewSection title={text('overview.references')} collapsible={sources.length > 0}>
-      <div className="grid gap-[var(--vds-space-1)]">
+    <OverviewSection
+      key={thread.sessionId}
+      title={text('overview.references')}
+      defaultOpen={sources.length > 0}
+    >
+      <div className="grid gap-[var(--space-1)]">
         {sources.length === 0 && (
-          <p className="m-0 px-[var(--vds-space-2)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+          <p className="m-0 px-[var(--space-2)] py-[var(--space-2)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-placeholder)]">
             {text('overview.empty')}
           </p>
         )}
@@ -191,7 +196,7 @@ export function OverviewReferences({
             <DialogHeader>
               <DialogTitle>{detail?.title}</DialogTitle>
             </DialogHeader>
-            <pre className="max-h-[var(--vds-dialog-list-max-height)] overflow-auto whitespace-pre-wrap break-words text-[length:var(--vds-font-body-lv1)]">
+            <pre className="max-h-[var(--dialog-list-max-height)] overflow-auto whitespace-pre-wrap break-words text-[length:var(--font-body-lv1)]">
               {detail?.tools
                 ?.map((tool) =>
                   JSON.stringify(

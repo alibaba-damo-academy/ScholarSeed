@@ -152,7 +152,7 @@ function Fixture(): React.JSX.Element {
           </div>
           <div
             data-testid="draft-alignment"
-            className="flex items-center gap-[var(--vds-composer-attachment-gap)]"
+            className="flex items-center gap-[var(--composer-attachment-gap)]"
           >
             <DraftAttachments refs={[references[2]]} onRemove={() => {}} />
             <ReferenceAttachment

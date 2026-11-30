@@ -1,4 +1,5 @@
 import fingerprints from '../../native/shipit/fingerprint.cjs'
+import overlays from '../../native/shipit/overlays.cjs'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
@@ -10,7 +11,7 @@ import {
   readSync,
   realpathSync,
 } from 'node:fs'
-import { dirname, isAbsolute, join, normalize, relative } from 'node:path'
+import { dirname, isAbsolute, join, normalize, relative, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { classifyMacosTrust, parseCodesignIdentity } from './codesign.ts'
@@ -21,6 +22,7 @@ import {
   sameSquirrelBinding,
   validSquirrelBinding,
   squirrelHandoffRecordPath,
+  type SquirrelBinding,
   type SquirrelNativeCapture,
 } from './squirrel.ts'
 
@@ -75,7 +77,16 @@ export interface TerminalRecoveryOptions {
   toolDirectory: string
   expectedTeam: string
   recovery?: 'orphan' | 'retire'
+  contextRequest?: ContextRequest
   selection?: RepairRoots
+}
+export interface ContextRequest {
+  binding: SquirrelBinding
+  source: string
+  authorized: boolean
+  state: RecordSnapshot
+  otherSlot: ReturnType<typeof observeAbsentRecord>
+  absentHandoff: ReturnType<typeof observeAbsentRecord>
 }
 export type RepairSelection = Omit<UpdateLaunchContext, 'at'>
 export type RepairRoots = Pick<RepairSelection, 'home' | 'userData' | 'workspace'>
@@ -107,22 +118,24 @@ export interface TerminalRecoveryDependencies {
   selection?: RepairSelection
 }
 
-type InspectionErrorCode =
-  | 'unsupported_platform'
-  | 'invalid_scope'
-  | 'unsafe_record'
-  | 'invalid_records'
-  | 'source_identity_differs'
-  | 'signature_refused'
-  | 'native_preflight_refused'
-  | 'native_evidence_differs'
-  | 'evidence_changed'
+export const INSPECTION_ERROR_CODES = [
+  'unsupported_platform',
+  'invalid_scope',
+  'unsafe_record',
+  'invalid_records',
+  'source_identity_differs',
+  'signature_refused',
+  'native_preflight_refused',
+  'native_evidence_differs',
+  'evidence_changed',
+] as const
+type InspectionErrorCode = (typeof INSPECTION_ERROR_CODES)[number]
 
 export class RecoveryInspectionError extends Error {
   readonly code: InspectionErrorCode
 
-  constructor(code: InspectionErrorCode) {
-    super(code)
+  constructor(code: InspectionErrorCode, options?: ErrorOptions) {
+    super(code, options)
     this.name = 'RecoveryInspectionError'
     this.code = code
   }
@@ -169,6 +182,107 @@ function absolute(path: string): string {
 
 function canonicalDirectory(path: string): void {
   if (realpathSync.native(path) !== path || !lstatSync(path).isDirectory()) reject('invalid_scope')
+}
+
+/** Freeze the two parent directories when establishing that a record is absent. */
+export function observeAbsentRecord(path: string, uid: number) {
+  const identity = (directory: string) => {
+    const stat = lstatSync(directory, { bigint: true })
+    if (!stat.isDirectory() || ![0n, BigInt(uid)].includes(stat.uid) || stat.mode & 0o022n)
+      reject('unsafe_record')
+    canonicalDirectory(directory)
+    return { device: String(stat.dev), inode: String(stat.ino) }
+  }
+  const directory = dirname(path)
+  const cache = identity(dirname(directory))
+  let slot
+  try {
+    slot = identity(directory)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    slot = null
+  }
+  if (slot && !absentRecord(path)) reject('evidence_changed')
+  return { path, cache, slot }
+}
+
+export function readContextRequest(
+  record: CapturedRecord,
+  context: UpdateLaunchContext,
+  otherSlot: ContextRequest['otherSlot']
+): ContextRequest {
+  const request = object(JSON.parse(record.bytes.toString('utf8')))
+  if (
+    context.admittedHandoff !== undefined ||
+    context.targetBuild <= context.sourceBuild ||
+    !validSquirrelBinding(request.binding) ||
+    request.binding.candidate !== context.candidate ||
+    request.bundleIdentifier !== context.bundleId ||
+    typeof request.installationAuthorized !== 'boolean' ||
+    request.launchAfterInstallation !== request.installationAuthorized ||
+    typeof request.useUpdateBundleName !== 'boolean' ||
+    typeof request.updateBundleURL !== 'string' ||
+    typeof request.targetBundleURL !== 'string' ||
+    realpathSync.native(fileURLToPath(request.targetBundleURL)) !== context.application
+  )
+    reject('invalid_records')
+  const source = realpathSync.native(fileURLToPath(request.updateBundleURL))
+  return {
+    binding: request.binding,
+    source,
+    authorized: request.installationAuthorized,
+    state: record.snapshot,
+    otherSlot,
+    absentHandoff: observeAbsentRecord(squirrelHandoffRecordPath(context.home), context.uid),
+  }
+}
+
+export async function verifyContextApplications(
+  options: TerminalRecoveryOptions,
+  context: RepairSelection,
+  runtime: Pick<TerminalRecoveryDependencies, 'uid' | 'verifyApplication'>
+): Promise<void> {
+  for (const [application, build] of [
+    [options.application, context.sourceBuild],
+    [options.contextRequest!.source, context.targetBuild],
+  ]) {
+    const path = join(application, ...PRODUCT_FILE)
+    const record = captureRecord(path, PRODUCT_BYTES, [0, runtime.uid])
+    assertRecoveryProduct(
+      object(JSON.parse(record.bytes.toString('utf8'))),
+      context,
+      options.expectedTeam,
+      build
+    )
+    await runtime.verifyApplication(application, context.bundleId, options.expectedTeam)
+    if (!sameRecord(path, record, PRODUCT_BYTES, [0, runtime.uid])) reject('evidence_changed')
+  }
+}
+
+export function verifyContextProof(
+  value: unknown,
+  request: ContextRequest,
+  context: RepairSelection
+) {
+  const observed = object(value, 'native_evidence_differs')
+  const sha256 = (name: string) => object(observed[name], 'native_evidence_differs').sha256
+  const selection = object(observed.selection, 'native_evidence_differs')
+  if (
+    observed.kind !== (request.authorized ? NATIVE_OBSERVATION_KIND : ORPHAN_OBSERVATION_KIND) ||
+    observed.bundleIdentifier !== context.bundleId ||
+    !sameSquirrelBinding(observed.binding, request.binding) ||
+    object(observed.source).path !== request.source ||
+    object(observed.target).path !== context.application ||
+    sha256('state') !== request.state.sha256 ||
+    !HASH_PATTERN.test(String(sha256('journal'))) ||
+    selection.schema !== context.schema ||
+    !HASH_PATTERN.test(String(selection.sha256)) ||
+    (request.authorized &&
+      (!Number.isSafeInteger(observed.code) ||
+        !observed.code ||
+        !HASH_PATTERN.test(String(sha256('ack')))))
+  )
+    reject('native_evidence_differs')
 }
 
 export function captureRecord(
@@ -333,7 +447,7 @@ export function orphanSource(
     reject('invalid_records')
   return absolute(
     options.recovery === 'retire'
-      ? fileURLToPath(state.updateBundleURL)
+      ? resolve(absolute(fileURLToPath(state.updateBundleURL)))
       : realpathSync.native(fileURLToPath(state.updateBundleURL))
   )
 }
@@ -661,9 +775,12 @@ export async function verifyRetirementCapability(application: string, uid: numbe
   const receipt = captureRecord(receiptPath, PRODUCT_BYTES, [0, uid])
   const helper = captureRecord(helperPath, 32 * 1024 * 1024, [0, uid])
   const value = object(JSON.parse(receipt.bytes.toString('utf8')))
+  try {
+    overlays.validateShipItInputs(value, true)
+  } catch (cause) {
+    throw new RecoveryInspectionError('signature_refused', { cause })
+  }
   if (
-    value.schema !== 1 ||
-    !HASH_PATTERN.test(String(object(value.overlays)['retirement.h'])) ||
     !HASH_PATTERN.test(String(value.executableDigest)) ||
     fingerprints.fingerprint(helperPath) !== value.executableDigest ||
     !sameRecord(receiptPath, receipt, PRODUCT_BYTES, [0, uid]) ||

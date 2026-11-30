@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import gzip
 import io
 import json
@@ -28,16 +29,36 @@ from typing import Any
 from unittest.mock import patch
 
 import httpx
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 
 from scholarseed_runtime.contract.session import RuntimeExecutionThread
 from service.capabilities.service.source import compile_source_skills
-from service.chat.api.feedback import mount_feedback_routes
+from service.chat.api.feedback import mount_feedback_bridge, mount_feedback_routes
+from service.chat.constants import (
+    PRODUCT_EVENT_HIL_REQUESTED,
+    PRODUCT_EVENT_HIL_RESOLVED,
+    PRODUCT_EVENT_TURN_FAILED,
+    PRODUCT_EVENT_USER_MESSAGE,
+    USER_MESSAGE_BINDING_BOUND,
+    USER_MESSAGE_ORIGIN_TURN,
+)
 from service.chat.persistence.catalog import SessionAccessError
+from service.chat.persistence.events import ProductEventStore
+from service.chat.runtime.interaction import SessionInteractions
 from service.chat.service import feedback as fb
 from service.chat.service.update import MIN_BUDGET, collect_update_diagnostics
-from service.platform.activity import Activities
+from service.identity.utils import HOST_PROCESS_HEADER, HOST_PROCESS_KEY_ENV
+from service.platform.activity import Activities, ActivityDomain
+from service.platform.bridge import BRIDGE_CALLBACK_TURN_HEADER, FEEDBACK_ROUTE_PREFIX
+from service.platform.vocabulary import BRIDGE_SESSION_HEADER, BRIDGE_TOKEN_HEADER
+from tests.contract_product_events import (
+    OWNER,
+    RUNTIME_ID,
+    SESSION_ID,
+    VENDOR_THREAD_ID,
+    register_session,
+)
 
 PASS = 0
 FAIL = 0
@@ -418,6 +439,31 @@ def test_recording_report_route() -> None:
                 "bundle preparation retains the recording report",
                 archive.read(fb.RECORDING_REPORT_ARCNAME) == report,
             )
+        images = [("images", (f"{i}.png", b"image", "image/png")) for i in range(11)]
+        overflow = client.post(
+            "/api/serve/feedback",
+            data={"description": "image limit contract"},
+            files=images,
+        )
+        check(
+            "the feedback endpoint rejects eleven images before forwarding",
+            overflow.status_code == 422
+            and overflow.json().get("detail") == "at most 10 images"
+            and not feedback.submitted,
+            overflow.text,
+        )
+        accepted = client.post(
+            "/api/serve/feedback",
+            data={"description": "image limit contract"},
+            files=images[:10],
+        )
+        check(
+            "the feedback endpoint passes all ten images to the service",
+            accepted.status_code == 200
+            and feedback.submission is not None
+            and len(feedback.submission.images) == 10,
+            accepted.text,
+        )
         response = client.post(
             "/api/serve/feedback",
             data={"description": "route report"},
@@ -558,6 +604,161 @@ def test_feedback_route_scopes_execution_tree_to_owned_session() -> None:
         and feedback.submissions[1].vendor_thread_id == ""
         and not feedback.submissions[1].execution_threads,
     )
+
+
+def test_conversation_feedback_bridge() -> None:
+    async def scenario(directory: str) -> None:
+        database = Path(directory) / "sessions.db"
+        catalog = register_session(database)
+        events = ProductEventStore(database)
+        activities = Activities()
+        requested = asyncio.Event()
+        previous_turn = "previous-turn"
+        active_turn = "feedback-turn"
+
+        def emit(kind, data, *, turn_id, idempotency_key):
+            return events.append(
+                session_id=SESSION_ID,
+                runtime_id=RUNTIME_ID,
+                vendor_thread_id=VENDOR_THREAD_ID,
+                vendor_turn_id=turn_id,
+                vendor_item_id=None,
+                kind=kind,
+                payload=data,
+                idempotency_key=idempotency_key,
+            )
+
+        failure = emit(
+            PRODUCT_EVENT_TURN_FAILED, {}, turn_id=previous_turn, idempotency_key="previous"
+        )
+        emit(
+            PRODUCT_EVENT_USER_MESSAGE,
+            {
+                "binding": USER_MESSAGE_BINDING_BOUND,
+                "origin": USER_MESSAGE_ORIGIN_TURN,
+                "text": "Submit feedback about the previous failure.",
+            },
+            turn_id=active_turn,
+            idempotency_key="feedback-user",
+        )
+
+        async def publish(kind, data, *, turn_id, item_id, idempotency_key):
+            event = emit(kind, data, turn_id=turn_id, idempotency_key=idempotency_key)
+            if kind == PRODUCT_EVENT_HIL_REQUESTED:
+                requested.set()
+            return event
+
+        interactions = SessionInteractions(SESSION_ID, catalog, publish)
+        app = FastAPI()
+
+        @app.middleware("http")
+        async def identity(request: Request, call_next):
+            request.state.user_id = OWNER.user_id
+            return await call_next(request)
+
+        with activities.enter(ActivityDomain.TURN, root=True) as activity:
+            live = SimpleNamespace(
+                id=SESSION_ID,
+                active_product_turn_id=active_turn,
+                ledger=SimpleNamespace(active_turn_id=active_turn),
+                bridge_token="contract-turn-token",
+                turn_activity=activity,
+                interactions=interactions,
+            )
+            sessions = SimpleNamespace(
+                bridge_caller=lambda session_id: live if session_id == SESSION_ID else None
+            )
+            mount_feedback_bridge(app, sessions, catalog, events, activities)
+            headers = {
+                BRIDGE_SESSION_HEADER: SESSION_ID,
+                BRIDGE_TOKEN_HEADER: live.bridge_token,
+                BRIDGE_CALLBACK_TURN_HEADER: active_turn,
+            }
+            host = {HOST_PROCESS_HEADER: "contract-host-key"}
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://test"
+            ) as client:
+                prepared = await client.post(
+                    FEEDBACK_ROUTE_PREFIX + "prepare", json={}, headers=headers
+                )
+                check(
+                    "feedback prepares evidence from the previous product turn",
+                    prepared.status_code == 200
+                    and prepared.json()["target_turn_id"] == previous_turn
+                    and prepared.json()["evidence"]
+                    == [{"kind": PRODUCT_EVENT_TURN_FAILED, "event_id": failure.event_id}],
+                    prepared.text,
+                )
+                request = asyncio.create_task(
+                    client.post(
+                        FEEDBACK_ROUTE_PREFIX + "submit",
+                        json={"description": "The previous turn failed."},
+                        headers=headers,
+                    )
+                )
+                try:
+                    async with asyncio.timeout(5):
+                        await requested.wait()
+                    pending = catalog.pending_hil(SESSION_ID)[0]
+                    request_id = pending.product_request_id
+                    claim = f"/api/serve/sessions/{SESSION_ID}/feedback/{request_id}/claim"
+                    check("feedback waits for desktop confirmation", not request.done())
+                    answer = json.dumps({"status": "submitted", "id": "upstream-id"})
+                    try:
+                        await interactions.resolve(
+                            None,
+                            request_id,
+                            {"answers": {request_id: answer}},
+                            active_turn_id=active_turn,
+                        )
+                    except ValueError as error:
+                        check(
+                            "feedback rejects a receipt before the desktop claim",
+                            str(error) == "feedback_receipt_invalid",
+                        )
+                    else:
+                        check("feedback rejects a receipt before the desktop claim", False)
+                    check(
+                        "feedback claim rejects callers outside Desktop Main",
+                        (await client.post(claim)).status_code == 403,
+                    )
+                    check(
+                        "feedback claim cannot use a different session",
+                        (
+                            await client.post(
+                                claim.replace(SESSION_ID, "other-session"), headers=host
+                            )
+                        ).status_code
+                        == 404,
+                    )
+                    check(
+                        "feedback claim can authorize only one upload",
+                        (await client.post(claim, headers=host)).status_code == 200
+                        and (await client.post(claim, headers=host)).status_code == 409,
+                    )
+                    await interactions.resolve(
+                        None,
+                        request_id,
+                        {"answers": {request_id: answer}},
+                        active_turn_id=active_turn,
+                    )
+                    response = await asyncio.wait_for(request, 5)
+                    resolved = events.replay(SESSION_ID, kinds=(PRODUCT_EVENT_HIL_RESOLVED,))[-1]
+                    check(
+                        "feedback persists the actual tool receipt in the original turn",
+                        response.json()["id"] == "upstream-id"
+                        and resolved.vendor_turn_id == active_turn
+                        and resolved.payload["answers"][request_id] == answer,
+                        response.text,
+                    )
+                finally:
+                    if not request.done():
+                        request.cancel()
+                    await asyncio.gather(request, return_exceptions=True)
+
+    with tempfile.TemporaryDirectory() as directory:
+        with patch.dict(os.environ, {HOST_PROCESS_KEY_ENV: "contract-host-key"}):
+            asyncio.run(scenario(directory))
 
 
 def test_bundle_filename() -> None:
@@ -1405,6 +1606,51 @@ def test_subagent_tail_and_budget_remain_parseable() -> None:
             fb.LOG_TAIL_BYTES = original_tail
 
 
+def test_session_error_summary_projects_tool_failure_metadata() -> None:
+    tool = {
+        "session_id": "mine",
+        "name": "codex.event.tool.completed",
+        "kind": "tool.exec",
+        "status": "error",
+        "span_id": "f" * 32,
+        "attributes": {
+            "vendor_turn_id": "target-turn",
+            "tool_name": "read",
+            "tool_status": "failed",
+            "exit_code": 1,
+            "path": "/private/test-file",
+        },
+        "outputs": {"stdout": "private test output"},
+    }
+    success = {**tool, "status": "ok", "span_id": "e" * 32}
+    other = {
+        **tool,
+        "span_id": "d" * 32,
+        "attributes": {**tool["attributes"], "vendor_turn_id": "other-turn"},
+    }
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        (root / "scholarseed-codex-mine.jsonl").write_text(
+            "".join(json.dumps(row) + "\n" for row in (success, tool, other)), encoding="utf-8"
+        )
+        with patch.object(fb, "TRACE_DIR", root):
+            result = json.loads(fb.session_error_summary("mine", turn_id="target-turn"))
+        check(
+            "tool failure summary keeps only the selected turn and machine fields",
+            result["events"]
+            == [
+                {
+                    "kind": "tool_failure",
+                    "span_id": "f" * 32,
+                    "tool_name": "read",
+                    "tool_status": "failed",
+                    "exit_code": 1,
+                }
+            ],
+            str(result),
+        )
+
+
 def test_session_error_summary_is_additive() -> None:
     with tempfile.TemporaryDirectory() as directory:
         trace_dir = Path(directory)
@@ -1416,6 +1662,7 @@ def test_session_error_summary_is_additive() -> None:
                     "name": "runtime.incident.detected",
                     "attributes": {
                         "session_id": "mine",
+                        "vendor_turn_id": "previous-turn",
                         "incident_kind": "rpc_rejected",
                         "incident_state": "detected",
                         "provider_error_code": "rate_limit_exceeded",
@@ -1430,6 +1677,12 @@ def test_session_error_summary_is_additive() -> None:
         previous_trace_dir = fb.TRACE_DIR
         fb.TRACE_DIR = trace_dir
         try:
+            check(
+                "conversation feedback filters diagnostics to the selected turn",
+                not fb.session_error_summary("mine", turn_id="another-turn")
+                and b'"http_status":429'
+                in fb.session_error_summary("mine", turn_id="previous-turn"),
+            )
             original = fb._build_log_bundle_contents(
                 include_trace=True, session_id="mine", include_diagnostics=False
             )
@@ -1812,6 +2065,7 @@ def main() -> int:
     test_renderer_diagnostics_bundle()
     test_recording_report_route()
     test_feedback_route_scopes_execution_tree_to_owned_session()
+    test_conversation_feedback_bridge()
     test_bundle_filename()
     test_validation_and_upstream_failures()
     _check_bundle_budget_is_hard()
@@ -1822,6 +2076,7 @@ def main() -> int:
     test_historical_roots_are_scoped_and_indexed()
     test_subagent_tail_and_budget_remain_parseable()
     test_session_error_summary_is_additive()
+    test_session_error_summary_projects_tool_failure_metadata()
     print(f"passed={PASS} failed={FAIL}")
     return 1 if FAIL else 0
 

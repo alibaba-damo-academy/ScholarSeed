@@ -3,7 +3,13 @@ import { createRoot } from 'react-dom/client'
 import { I18nextProvider } from 'react-i18next'
 import { createLocalization } from '../../../localization/engine'
 import { resources } from '../../../localization/resources'
-import { updateCandidateKey, type StartUpdateResult, type UpdateSnapshot } from '../../../updates'
+import {
+  sameUpdateArtifactIdentity,
+  updateCandidateKey,
+  type StartUpdateResult,
+  type UpdateInstallConfirmation,
+  type UpdateSnapshot,
+} from '../../../updates'
 import { UpdateEntry } from './business/UpdateEntry'
 import { UpdateOverlay } from './business/UpdateOverlay'
 import { AccountPanel } from './business/AccountPanel'
@@ -65,8 +71,17 @@ Object.assign(window, {
       publish({ ...snapshot, phase: 'downloading', percent: 40, errorFallback: undefined })
       return { ok: true }
     },
-    installUpdate: async (confirmedId: string) => {
-      recordAction(`install:${confirmedId}`)
+    installUpdate: async (confirmation: UpdateInstallConfirmation): Promise<StartUpdateResult> => {
+      if (
+        !sameUpdateArtifactIdentity(confirmation, snapshot.candidate) &&
+        !(
+          confirmation.followNativePromotion &&
+          sameUpdateArtifactIdentity(confirmation, snapshot.readyOrigin)
+        )
+      )
+        return { ok: false, error: 'no staged update to install' }
+      const { id } = confirmation
+      recordAction(`install:${id}`)
       publish({ ...snapshot, phase: 'installing', errorFallback: undefined })
       return { ok: true }
     },
@@ -88,8 +103,8 @@ function SettingsFixture(): React.JSX.Element {
         <DialogPortal>
           <DialogContent
             aria-label="Settings"
-            className="!z-[var(--vds-z-modal)]"
-            overlayClassName="!z-[var(--vds-z-overlay)]"
+            className="!z-[var(--z-modal)]"
+            overlayClassName="!z-[var(--z-overlay)]"
           >
             <Button
               onClick={() =>

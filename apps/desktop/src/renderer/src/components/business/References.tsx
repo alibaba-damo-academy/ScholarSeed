@@ -6,9 +6,11 @@ import {
   Layers2,
   ListTree,
   MailQuestionMark,
+  MessageCircle,
   Search,
   SearchX,
   X,
+  type LucideIcon,
 } from 'lucide-react'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
@@ -19,7 +21,8 @@ import type { AssistantBrowseNode, AssistantSourceBrowse } from '../../contracts
 import { renderFeedback } from '../../contracts/feedback'
 import { fetchResourceCandidatePage, RESOURCE_CONTEXT_KIND } from '../../features/assistant/api'
 import { candidateLabel, useAssistantContextText } from '../../features/assistant/text'
-import { Icon } from '../../icons'
+import { Icon, type IconName } from '../../icons'
+import { selectFirstMenuItem } from './Selection'
 import { FileFormatIcon } from '../primitive'
 import { LIBRARY_TABLE_CLASS } from './Library'
 import { fetchResourceListing } from '../../features/resources/api'
@@ -32,7 +35,16 @@ import {
   BreadcrumbSeparator,
   Button,
   Checkbox,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogPortal,
+  DialogTitle,
   DropdownMenuArrow,
+  DropdownMenuItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   EllipsisText,
   EmptyState,
   IconButton,
@@ -49,6 +61,116 @@ import {
 
 const REFERENCE_PAGE_SIZE = 10
 const REFERENCE_SELECT_ALL_KEY = 'a'
+
+const sourceIcons: Partial<Record<IconName, LucideIcon>> = {
+  folder: Folder,
+  books: BookOpenText,
+  quote: MessageCircle,
+}
+
+export function isReferenceLibrary(sourceId: string): boolean {
+  return sourceId === RESOURCE_CONTEXT_KIND || sourceId === 'literature'
+}
+
+export function ReferenceMenuEntry({
+  sourceId,
+  icon,
+  label,
+  open,
+  onOpenChange,
+  onLibrarySelect,
+  onLibraryFocus,
+  submenuClassName,
+  children,
+}: {
+  sourceId: string
+  icon: IconName
+  label: string
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onLibrarySelect: () => void
+  onLibraryFocus: () => void
+  submenuClassName?: string
+  children: React.ReactNode
+}): React.JSX.Element {
+  const SourceIcon = sourceIcons[icon]
+  const entry = (
+    <>
+      {SourceIcon ? <SourceIcon size={15} /> : <Icon name={icon} size={15} />}
+      <span className="min-w-0 flex-1 truncate text-left">{label}</span>
+    </>
+  )
+  const testId = `composer-add-${sourceId}-context`
+  if (isReferenceLibrary(sourceId))
+    return (
+      <DropdownMenuItem data-testid={testId} onFocus={onLibraryFocus} onSelect={onLibrarySelect}>
+        {entry}
+      </DropdownMenuItem>
+    )
+  return (
+    <DropdownMenuSub open={open} onOpenChange={onOpenChange}>
+      <DropdownMenuSubTrigger data-testid={testId} openOnHover>
+        {entry}
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent
+        coordinateNavigation
+        data-testid="composer-plus-submenu"
+        className={submenuClassName}
+        onKeyDown={selectFirstMenuItem}
+      >
+        <div
+          className="max-h-[var(--composer-reference-picker-max-height)] min-h-0 w-[var(--composer-selection-width)] flex-none overflow-hidden bg-[var(--bg-2)]"
+          data-testid="ai-context-picker"
+        >
+          {children}
+        </div>
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
+  )
+}
+
+export function ReferenceLibraryDialog({
+  sourceId,
+  onClose,
+  nested = false,
+  children,
+}: {
+  sourceId: string
+  onClose: () => void
+  nested?: boolean
+  children: React.ReactNode
+}): React.JSX.Element {
+  const { t } = useTranslation('assistant')
+  const title = t(
+    sourceId === RESOURCE_CONTEXT_KIND
+      ? 'referencePicker.resourcesTitle'
+      : 'referencePicker.literatureTitle'
+  )
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
+      <DialogPortal>
+        <DialogContent
+          headerLayout="aligned"
+          aria-label={title}
+          aria-describedby={undefined}
+          className={`!flex h-[var(--feedback-dialog-height)] !w-[var(--feedback-dialog-width)] min-h-0 flex-col ${nested ? '!z-[var(--z-dialog-nested)]' : ''}`}
+          overlayClassName={nested ? '!z-[var(--z-dialog-nested-overlay)]' : undefined}
+          data-testid="reference-library-dialog"
+        >
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+          </DialogHeader>
+          {children}
+        </DialogContent>
+      </DialogPortal>
+    </Dialog>
+  )
+}
 
 function TruncatedTitleTooltip({
   children,
@@ -109,7 +231,8 @@ export function ReferencePicker({
   const { t } = useTranslation('components')
   const { t: layoutText } = useTranslation('layout')
   const modal = Boolean(onCancel)
-  const immediate = sourceId === 'session'
+  const showTypeColumn = sourceId !== 'session'
+  const immediate = !modal && sourceId === 'session'
   const firstTaskRef = React.useRef<HTMLButtonElement>(null)
   const taskSearchRef = React.useRef<HTMLInputElement>(null)
   const taskFocused = React.useRef(false)
@@ -451,7 +574,7 @@ export function ReferencePicker({
   const browseNodeRow = (nodeId: string, label: string, nested: boolean): React.JSX.Element => {
     const candidate = browseNodes.find((node) => node.id === nodeId)?.candidate
     return (
-      <div className="flex min-w-0 items-center gap-[var(--vds-space-1)]" key={nodeId}>
+      <div className="flex min-w-0 items-center gap-[var(--space-1)]" key={nodeId}>
         {candidate && (
           <Checkbox
             aria-label={assistantText('referencePicker.select', { name: label })}
@@ -463,7 +586,7 @@ export function ReferencePicker({
           />
         )}
         <Button
-          className={`!h-auto min-w-0 flex-1 justify-start gap-[var(--vds-space-2)] px-[var(--vds-space-2)] py-[var(--vds-space-2)] text-left ${nested ? 'pl-[var(--vds-space-5)]' : ''}`}
+          className={`!h-auto min-w-0 flex-1 justify-start gap-[var(--space-2)] px-[var(--space-2)] py-[var(--space-2)] text-left ${nested ? 'pl-[var(--space-5)]' : ''}`}
           data-testid={`reference-picker-group-${nodeId}`}
           icon={
             nodeId === browse?.ungrouped.id ? <MailQuestionMark size={15} /> : <Layers2 size={15} />
@@ -485,7 +608,7 @@ export function ReferencePicker({
       className={
         modal
           ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
-          : 'flex max-h-[var(--vds-reference-picker-max-height)] min-h-0 flex-col overflow-hidden'
+          : 'flex max-h-[var(--reference-picker-max-height)] min-h-0 flex-col overflow-hidden'
       }
       data-testid="reference-picker"
       onKeyDown={(event) => {
@@ -494,7 +617,6 @@ export function ReferencePicker({
           (event.target.isContentEditable || event.target.closest('input, textarea') !== null)
         if (
           modal &&
-          !immediate &&
           !editing &&
           !event.defaultPrevented &&
           (event.metaKey || event.ctrlKey) &&
@@ -525,15 +647,13 @@ export function ReferencePicker({
       <div
         className={
           modal
-            ? 'grid flex-none gap-[var(--vds-space-2)] pb-[var(--vds-space-4)]'
-            : 'grid flex-none gap-[var(--vds-space-2)] border-b border-[var(--border-soft)] bg-[var(--bg-2)] px-[var(--vds-space-2)] pb-[var(--vds-space-3)] pt-[var(--vds-space-2)]'
+            ? 'grid flex-none gap-[var(--space-2)] pb-[var(--space-4)]'
+            : 'grid flex-none gap-[var(--space-2)] border-b border-[var(--divider-menu)] bg-[var(--bg-2)] px-[var(--space-2)] pb-[var(--space-3)] pt-[var(--space-2)]'
         }
       >
         <div
           className={
-            modal
-              ? 'relative ml-auto w-full max-w-[var(--vds-library-list-search-width)]'
-              : 'relative'
+            modal ? 'relative ml-auto w-full max-w-[var(--library-list-search-width)]' : 'relative'
           }
         >
           <SearchBox
@@ -547,7 +667,7 @@ export function ReferencePicker({
           />
           {query && (
             <IconButton
-              className="absolute right-[var(--vds-space-1)] top-1/2 -translate-y-1/2"
+              className="absolute right-[var(--space-1)] top-1/2 -translate-y-1/2"
               data-testid="reference-picker-clear"
               icon={<X size={13} />}
               label={t('composer.clearSearch')}
@@ -658,17 +778,17 @@ export function ReferencePicker({
           : {})}
         className={
           modal
-            ? 'flex min-h-0 flex-1 flex-col overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] [&_[role=scrollbar]]:!top-[var(--vds-library-header-height)]'
+            ? 'flex min-h-0 flex-1 flex-col overflow-hidden rounded-[var(--radius-4)] border border-[var(--divider-default)] [&_[role=scrollbar]]:!top-[var(--library-header-height)]'
             : immediate
-              ? 'flex min-h-0 flex-col gap-[var(--vds-space-1)] overflow-x-hidden overflow-y-auto p-[var(--vds-space-1)]'
-              : 'flex min-h-0 basis-[var(--vds-reference-picker-list-height)] flex-col gap-[var(--vds-space-1)] overflow-x-hidden overflow-y-auto px-[var(--vds-space-1)] pb-[var(--vds-space-1)] pt-[var(--vds-space-1)]'
+              ? 'flex min-h-0 flex-col gap-[var(--space-1)] overflow-x-hidden overflow-y-auto p-[var(--space-1)]'
+              : 'flex min-h-0 basis-[var(--reference-picker-list-height)] flex-col gap-[var(--space-1)] overflow-x-hidden overflow-y-auto px-[var(--space-1)] pb-[var(--space-1)] pt-[var(--space-1)]'
         }
         data-testid="reference-picker-list"
       >
         {browsing && !activeBrowseNodeId && browse && !browseNodesFailed && !browseNodesLoading && (
           <>
             <div
-              className="flex items-center gap-[var(--vds-space-2)] px-[var(--vds-space-2)] pt-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-secondary)]"
+              className="flex items-center gap-[var(--space-2)] px-[var(--space-2)] pt-[var(--space-1)] text-[length:var(--font-body-lv2)] font-[var(--fw-medium)] text-[var(--text-secondary)]"
               data-testid="reference-picker-categories-heading"
             >
               <ListTree size={15} />
@@ -692,12 +812,12 @@ export function ReferencePicker({
         )}
         {modal && !initialLoading && displayedCandidates.length > 0 ? (
           <Table
-            className={`${LIBRARY_TABLE_CLASS} self-start min-w-[var(--vds-library-material-width)]`}
+            className={`${LIBRARY_TABLE_CLASS} self-start ${showTypeColumn ? 'min-w-[var(--library-material-width)]' : ''}`}
           >
             <TableHeader>
               <TableRow>
                 <TableHead>
-                  <div className="flex items-center gap-[var(--vds-space-2)]">
+                  <div className="flex items-center gap-[var(--space-2)]">
                     <Checkbox
                       aria-label={assistantText('referencePicker.selectAll')}
                       checked={allSelected ? true : someSelected ? 'mixed' : false}
@@ -708,7 +828,7 @@ export function ReferencePicker({
                     {layoutText('fileName')}
                   </div>
                 </TableHead>
-                <TableHead>{layoutText('fileType')}</TableHead>
+                {showTypeColumn && <TableHead>{layoutText('fileType')}</TableHead>}
                 <TableHead>{layoutText('fileSource')}</TableHead>
                 <TableHead>{layoutText('updatedAt')}</TableHead>
               </TableRow>
@@ -726,8 +846,8 @@ export function ReferencePicker({
                   <TableRow key={`${item.kind}:${item.source_id}`} className="last:!border-b-0">
                     <TableCell>
                       <div
-                        className="flex min-w-0 items-center gap-[var(--vds-space-2)] pl-[calc(var(--vds-library-tree-depth)*var(--vds-material-tree-indent))]"
-                        style={{ '--vds-library-tree-depth': depth } as React.CSSProperties}
+                        className="flex min-w-0 items-center gap-[var(--space-2)] pl-[calc(var(--library-tree-depth)*var(--material-tree-indent))]"
+                        style={{ '--library-tree-depth': depth } as React.CSSProperties}
                       >
                         <Checkbox
                           aria-label={assistantText('referencePicker.select', {
@@ -753,14 +873,14 @@ export function ReferencePicker({
                             } else toggle(item)
                           }}
                           icon={
-                            <span className="inline-flex shrink-0 items-center gap-[var(--vds-space-1)]">
+                            <span className="inline-flex shrink-0 items-center gap-[var(--space-1)]">
                               {sourceId === RESOURCE_CONTEXT_KIND && (
                                 <ChevronRight
                                   aria-hidden
                                   className={
                                     item.kind !== 'dir'
-                                      ? 'invisible size-[var(--vds-icon-6)]'
-                                      : `size-[var(--vds-icon-6)] ${expandedFolders.has(item.source_id) ? 'rotate-90' : ''}`
+                                      ? 'invisible size-[var(--icon-6)]'
+                                      : `size-[var(--icon-6)] ${expandedFolders.has(item.source_id) ? 'rotate-90' : ''}`
                                   }
                                 />
                               )}
@@ -791,11 +911,13 @@ export function ReferencePicker({
                         </Button>
                       </div>
                     </TableCell>
-                    <TableCell>
-                      {item.kind === 'dir'
-                        ? layoutText('folderType')
-                        : resource?.fileType || fileType || '—'}
-                    </TableCell>
+                    {showTypeColumn && (
+                      <TableCell>
+                        {item.kind === 'dir'
+                          ? layoutText('folderType')
+                          : resource?.fileType || fileType || '—'}
+                      </TableCell>
+                    )}
                     <TableCell>
                       {source === 'imported'
                         ? layoutText('sourceImported')
@@ -814,7 +936,7 @@ export function ReferencePicker({
         ) : initialLoading ? (
           <div
             role="status"
-            className="px-[var(--vds-space-3)] py-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv2)] text-[var(--text-3)]"
+            className="px-[var(--space-3)] py-[var(--space-3)] text-[length:var(--font-body-lv2)] text-[var(--legacy-text-3)]"
           >
             {t('composer.loadingProject')}
           </div>
@@ -846,19 +968,19 @@ export function ReferencePicker({
                     role="menuitem"
                     variant="ghost"
                     size="content"
-                    className="!h-auto w-full min-w-0 justify-start !whitespace-normal px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-left focus:!bg-[var(--vds-bg-white-hover-transparent)] focus-visible:!outline-none focus-visible:!shadow-none"
+                    className="!h-auto w-full min-w-0 justify-start !whitespace-normal px-[var(--space-3)] py-[var(--space-2)] text-left focus:!bg-[var(--bg-white-hover-transparent)] focus-visible:!outline-none focus-visible:!shadow-none"
                     disabled={submitting || Boolean(item.unavailable_reason)}
                     onClick={() => {
                       setSubmitting(true)
                       void onConfirm([item]).finally(() => setSubmitting(false))
                     }}
                   >
-                    <span className="grid min-w-0 flex-1 gap-[var(--vds-space-1)]">
-                      <span className="line-clamp-2 break-words text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv2)]">
+                    <span className="grid min-w-0 flex-1 gap-[var(--space-1)]">
+                      <span className="line-clamp-2 break-words text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] leading-[var(--lh-body-lv2)]">
                         {candidateLabel(item, assistantText)}
                       </span>
                       {metadata && (
-                        <small className="text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+                        <small className="text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]">
                           {metadata}
                         </small>
                       )}
@@ -883,19 +1005,19 @@ export function ReferencePicker({
                 )
               const row = (
                 <div
-                  className={`flex min-w-0 ${firstLineAligned ? 'items-start' : 'items-center'} gap-[var(--vds-space-1)] rounded-[var(--vds-radius-3)] pl-[calc(var(--vds-space-3)/2)] hover:bg-[var(--vds-bg-white-hover-transparent)]`}
+                  className={`flex min-w-0 ${firstLineAligned ? 'items-start' : 'items-center'} gap-[var(--space-1)] rounded-[var(--radius-3)] pl-[calc(var(--space-3)/2)] hover:bg-[var(--bg-white-hover-transparent)]`}
                 >
                   <span
                     className={
                       firstLineAligned
-                        ? 'inline-flex h-[calc(var(--vds-space-2)+var(--vds-border-width-1)+var(--vds-lh-body-lv1))] shrink-0 items-end'
+                        ? 'inline-flex h-[calc(var(--space-2)+var(--border-width-1)+var(--lh-body-lv1))] shrink-0 items-end'
                         : 'inline-flex shrink-0'
                     }
                   >
                     <span
                       className={
                         firstLineAligned
-                          ? 'inline-flex h-[var(--vds-lh-body-lv1)] items-center'
+                          ? 'inline-flex h-[var(--lh-body-lv1)] items-center'
                           : 'inline-flex'
                       }
                     >
@@ -911,12 +1033,12 @@ export function ReferencePicker({
                     </span>
                   </span>
                   <Button
-                    className={`!h-auto min-h-[var(--vds-control-height-md)] w-full min-w-0 flex-1 ${firstLineAligned ? '!items-start' : ''} justify-start gap-[var(--vds-space-2)] !whitespace-normal px-[var(--vds-space-2)] py-[var(--vds-space-2)] text-left hover:!bg-transparent`}
+                    className={`!h-auto min-h-[var(--control-height-md)] w-full min-w-0 flex-1 ${firstLineAligned ? '!items-start' : ''} justify-start gap-[var(--space-2)] !whitespace-normal px-[var(--space-2)] py-[var(--space-2)] text-left hover:!bg-transparent`}
                     data-testid={`ai-context-option-${item.kind}-${item.source_id}`}
                     disabled={Boolean(item.unavailable_reason)}
                     icon={
                       firstLineAligned ? (
-                        <span className="inline-flex h-[var(--vds-lh-body-lv1)] shrink-0 items-center">
+                        <span className="inline-flex h-[var(--lh-body-lv1)] shrink-0 items-center">
                           {candidateIcon}
                         </span>
                       ) : (
@@ -934,18 +1056,18 @@ export function ReferencePicker({
                   >
                     <span className="grid min-w-0 flex-1 text-left">
                       <span
-                        className={`${clampedTitle ? 'line-clamp-2' : 'whitespace-normal'} break-words ${sourceId === RESOURCE_CONTEXT_KIND ? 'text-[length:var(--vds-font-body-lv2)]' : 'text-[length:var(--vds-font-body-lv1)]'} font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv1)]`}
+                        className={`${clampedTitle ? 'line-clamp-2' : 'whitespace-normal'} break-words ${sourceId === RESOURCE_CONTEXT_KIND ? 'text-[length:var(--font-body-lv2)]' : 'text-[length:var(--font-body-lv1)]'} font-[var(--fw-medium)] leading-[var(--lh-body-lv1)]`}
                       >
                         {candidateLabel(item, assistantText)}
                       </span>
                       {metadata && (
-                        <small className="whitespace-normal break-words text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+                        <small className="whitespace-normal break-words text-[length:var(--font-caption)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]">
                           {metadata}
                         </small>
                       )}
                     </span>
                     {item.kind === 'dir' && (
-                      <span className="inline-flex h-[var(--vds-lh-body-lv1)] items-center">
+                      <span className="inline-flex h-[var(--lh-body-lv1)] items-center">
                         <DropdownMenuArrow />
                       </span>
                     )}
@@ -967,7 +1089,7 @@ export function ReferencePicker({
               <Button
                 key="reference-picker-more"
                 data-testid="reference-picker-more"
-                className="flex w-full items-center justify-center border-0 px-[var(--vds-space-2)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] text-[var(--text-3)] hover:bg-[var(--vds-bg-white-hover)] hover:text-[var(--text)]"
+                className="flex w-full items-center justify-center border-0 px-[var(--space-2)] py-[var(--space-2)] text-[length:var(--font-body-lv2)] text-[var(--legacy-text-3)] hover:bg-[var(--bg-white-hover)] hover:text-[var(--text)]"
                 onClick={() => setVisibleCount((count) => count + REFERENCE_PAGE_SIZE)}
                 size="content"
                 variant="ghost"
@@ -979,7 +1101,7 @@ export function ReferencePicker({
         ) : !browsing || browseFailed || (activeBrowseNodeId && childBrowseNodes.length === 0) ? (
           <EmptyState
             variant="compact"
-            className="min-h-[var(--vds-layout-search-row-max-height)] self-center"
+            className="min-h-[var(--layout-search-row-max-height)] self-center"
             icon={immediate ? <Search strokeWidth={1.5} /> : <SearchX size={18} />}
             title={
               browseFailed || folderFailed
@@ -998,7 +1120,7 @@ export function ReferencePicker({
         ) : null}
         {folder && !folderLoading && (folderFailed || nextOffset !== null) && (
           <Button
-            className="hover:!bg-[var(--vds-bg-white-hover)]"
+            className="hover:!bg-[var(--bg-white-hover)]"
             onClick={() => {
               setFolderLoading(true)
               setFolderFailed(false)
@@ -1025,16 +1147,20 @@ export function ReferencePicker({
         <div
           className={
             modal
-              ? 'flex flex-none items-center justify-between gap-[var(--vds-space-2)] pt-[var(--vds-space-4)]'
-              : 'flex flex-none items-center justify-between gap-[var(--vds-space-2)] border-t border-[var(--border-soft)] bg-[var(--bg-2)] px-[var(--vds-space-3)] py-[var(--vds-space-2)]'
+              ? 'flex flex-none items-center justify-between gap-[var(--space-2)] pt-[var(--space-4)]'
+              : 'flex flex-none items-center justify-between gap-[var(--space-2)] border-t border-[var(--divider-menu)] bg-[var(--bg-2)] px-[var(--space-3)] py-[var(--space-2)]'
           }
         >
-          <span className="text-[length:var(--vds-font-body-lv1)] text-[var(--text-3)]">
+          <span className="text-[length:var(--font-body-lv1)] text-[var(--legacy-text-3)]">
             {assistantText('referencePicker.selected', { count: selectedCount })}
           </span>
-          <div className="flex items-center gap-[var(--vds-space-2)]">
+          <div className="flex items-center gap-[var(--space-2)]">
             {onCancel && (
-              <Button variant="outline" disabled={submitting} onClick={onCancel}>
+              <Button
+                variant={modal ? 'ghost' : 'outline'}
+                disabled={submitting}
+                onClick={onCancel}
+              >
                 {assistantText('referencePicker.cancel')}
               </Button>
             )}

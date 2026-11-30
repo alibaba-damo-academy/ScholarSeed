@@ -79,22 +79,24 @@ export function WebSearchRecord({
     <Collapsible
       open={detailsOpen}
       onOpenChange={setDetailsOpen}
-      className="min-w-0 !gap-0 font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)]"
+      className="min-w-0 !gap-0 font-[var(--fw-regular)] text-[var(--text-tertiary)]"
     >
       <CollapsibleTrigger asChild>
         <Button
           unstyled
           disabled={!hasDetails}
           tabIndex={groupOpen ? 0 : -1}
-          className={`${TOOL_RUN_STEP_TRIGGER_CLASS} ${
+          className={`${TOOL_RUN_STEP_TRIGGER_CLASS} ${TOOL_ACTIVITY_LABEL_CLASS} ${
             showKeywordCount
-              ? '!min-h-[var(--vds-control-height-sm)] !py-[0px]'
-              : `${TOOL_ACTIVITY_LABEL_CLASS} !py-[var(--vds-space-half)]`
+              ? '!min-h-[var(--control-height-sm)] !py-[0px]'
+              : '!py-[var(--space-half)]'
           }`}
           data-testid="web-search-node"
         >
           {statusIcon}
-          <span className="min-w-0 flex-1 break-words">{title}</span>
+          <span className="min-w-0 flex-1 break-words text-[length:var(--font-body-lv1)]">
+            {title}
+          </span>
           {statusLabel ? <span className="sr-only">{statusLabel}</span> : null}
           {hasDetails ? (
             <span className={TOOL_RUN_STEP_CARET_CLASS}>
@@ -104,11 +106,11 @@ export function WebSearchRecord({
         </Button>
       </CollapsibleTrigger>
       <CollapsibleContent
-        className={`${TOOL_ACTIVITY_DETAIL_INSET_CLASS} group/record-card min-w-0 !p-0 !pb-[calc(var(--vds-space-2)+var(--vds-space-half))] !bg-transparent !rounded-[var(--vds-radius-6)] !border-[var(--vds-divider-default)] text-[length:var(--vds-font-caption)] !text-[var(--vds-text-tertiary)] leading-[var(--vds-lh-caption)]`}
+        className={`${TOOL_ACTIVITY_DETAIL_INSET_CLASS} group/record-card min-w-0 !p-0 !pb-[calc(var(--space-2)+var(--space-half))] !bg-transparent !rounded-[var(--radius-6)] !border-[var(--divider-default)] text-[length:var(--font-caption)] !text-[var(--text-tertiary)] leading-[var(--lh-caption)]`}
         data-testid="web-search-step"
       >
         <div
-          className="grid min-h-[var(--vds-control-height-lg)] min-w-0 content-center whitespace-normal px-[calc(var(--vds-space-2)+var(--vds-space-half))] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] [overflow-wrap:anywhere]"
+          className="grid min-h-[var(--control-height-lg)] min-w-0 content-center whitespace-normal px-[calc(var(--space-2)+var(--space-half))] py-[var(--space-2)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] [overflow-wrap:anywhere]"
           data-testid="web-search-summary"
         >
           {summary}
@@ -116,89 +118,81 @@ export function WebSearchRecord({
         <ScrollArea
           overlay
           shadow="auto"
-          className="!rounded-none before:!bg-[linear-gradient(to_bottom,var(--vds-bg-gray-default),transparent)] after:!bg-[linear-gradient(to_top,var(--vds-bg-gray-default),transparent)] [&>[role=scrollbar]]:pointer-events-none [&>[role=scrollbar]]:opacity-0 group-hover/record-card:[&>[role=scrollbar]]:pointer-events-auto group-hover/record-card:[&>[role=scrollbar]]:opacity-[var(--vds-opacity-full)] [&>[role=scrollbar]:focus-visible]:opacity-[var(--vds-opacity-full)]"
-          viewportClassName="max-h-[var(--vds-execution-detail-height)] px-[calc(var(--vds-space-2)+var(--vds-space-half))]"
+          className="!rounded-none before:!bg-[linear-gradient(to_bottom,var(--bg-gray-default),transparent)] after:!bg-[linear-gradient(to_top,var(--bg-gray-default),transparent)] [&>[role=scrollbar]]:pointer-events-none [&>[role=scrollbar]]:opacity-0 group-hover/record-card:[&>[role=scrollbar]]:pointer-events-auto group-hover/record-card:[&>[role=scrollbar]]:opacity-[var(--opacity-full)] [&>[role=scrollbar]:focus-visible]:opacity-[var(--opacity-full)]"
+          viewportClassName="max-h-[var(--execution-detail-height)] px-[calc(var(--space-2)+var(--space-half))]"
           viewportProps={{ 'aria-label': summary, tabIndex: groupOpen ? 0 : -1 }}
         >
-          <div className="grid min-w-0 gap-[var(--vds-space-1)]">
+          <div className="grid min-w-0 gap-[var(--space-1)]">
             {queries.length ? (
               <ul
-                className="m-0 grid list-none gap-[var(--vds-space-1)] p-0"
+                className="m-0 grid list-none gap-[var(--space-1)] p-0"
                 aria-label={t('stream.search.query')}
               >
                 {queries.map((query, index) => (
                   <li
                     key={index}
-                    className="flex min-w-0 items-center gap-[var(--vds-space-1)] rounded-[var(--vds-radius-2)] bg-[var(--vds-other-overlay-1)] px-[var(--vds-space-2)] py-[var(--vds-space-1)]"
+                    className="flex min-w-0 items-center gap-[var(--space-1)] rounded-[var(--radius-2)] bg-[var(--other-overlay-1)] px-[var(--space-2)] py-[var(--space-1)]"
                   >
                     <Icon
                       name="search"
                       size={12}
-                      className="shrink-0 !text-[var(--vds-icon-outline-muted)]"
+                      className="shrink-0 !text-[var(--icon-outline-muted)]"
                     />
-                    <span className="min-w-0 truncate" title={query}>
-                      {query}
-                    </span>
+                    <span className="min-w-0 truncate">{query}</span>
                   </li>
                 ))}
               </ul>
             ) : null}
             {page ? (
               <div>
-                <span className="text-[var(--vds-text-tertiary)]">{t('stream.search.page')}</span>
+                <span className="text-[var(--text-tertiary)]">{t('stream.search.page')}</span>
                 <div className="whitespace-pre-wrap break-all">{page}</div>
               </div>
             ) : null}
             {pattern ? (
               <div>
-                <span className="text-[var(--vds-text-tertiary)]">
-                  {t('stream.search.pattern')}
-                </span>
+                <span className="text-[var(--text-tertiary)]">{t('stream.search.pattern')}</span>
                 <div className="whitespace-pre-wrap break-words">{pattern}</div>
               </div>
             ) : null}
             {results.length ? (
               <div
                 id={resultsId}
-                className="grid min-w-0 gap-[var(--vds-space-1)]"
+                className="grid min-w-0 gap-[var(--space-1)]"
                 data-testid="web-search-results"
               >
                 {displayedResults.map((result) => (
-                  <div key={result.id} className="grid min-w-0 gap-[var(--vds-space-1)]">
-                    <div className="flex min-w-0 items-center gap-[var(--vds-space-1)] rounded-[var(--vds-radius-2)] bg-[var(--vds-other-overlay-1)] px-[var(--vds-space-2)] py-[var(--vds-space-1)]">
+                  <div key={result.id} className="grid min-w-0 gap-[var(--space-1)]">
+                    <div className="flex min-w-0 items-center gap-[var(--space-1)] rounded-[var(--radius-2)] bg-[var(--other-overlay-1)] px-[var(--space-2)] py-[var(--space-1)]">
                       <Icon
                         name="globe"
                         size={12}
-                        className="shrink-0 !text-[var(--vds-icon-outline-muted)]"
+                        className="shrink-0 !text-[var(--icon-outline-muted)]"
                       />
                       <Button
                         unstyled
                         type="button"
                         tabIndex={groupOpen ? 0 : -1}
                         disabled={!result.url || !onOpenResult || opening !== null}
-                        title={result.title || result.url}
                         aria-label={result.title || result.url}
                         onClick={() => void openResult(result)}
-                        className="block min-w-0 flex-1 truncate text-left !font-[var(--vds-fw-regular)] text-[var(--vds-text-tertiary)] hover:underline"
+                        className="block min-w-0 flex-1 truncate text-left !font-[var(--fw-regular)] text-[var(--text-tertiary)] hover:underline"
                       >
                         {result.title || result.url}
                       </Button>
                       {result.site ? (
-                        <span
-                          className="max-w-[var(--vds-retrieval-site-width)] shrink-0 truncate text-[var(--vds-text-placeholder)]"
-                          title={result.site}
-                        >
+                        <span className="max-w-[var(--retrieval-site-width)] shrink-0 truncate text-[var(--text-placeholder)]">
                           {result.site}
                         </span>
                       ) : null}
                     </div>
                     {(result.publishedDate || result.contentType) && (
-                      <div className="min-w-0 break-words px-[var(--vds-space-2)] text-[var(--vds-text-secondary)]">
+                      <div className="min-w-0 break-words px-[var(--space-2)] text-[var(--text-secondary)]">
                         {[result.publishedDate, result.contentType].filter(Boolean).join(' · ')}
                       </div>
                     )}
                     {failed === result.id ? (
-                      <div role="alert" className="text-[var(--vds-error-text-primary)]">
+                      <div role="alert" className="text-[var(--error-text-primary)]">
                         {t('stream.search.openFailed')}
                       </div>
                     ) : null}
@@ -216,7 +210,7 @@ export function WebSearchRecord({
             aria-expanded={expanded}
             aria-controls={resultsId}
             onClick={() => setExpanded((previous) => !previous)}
-            className="mx-[calc(var(--vds-space-2)+var(--vds-space-half))] mt-[var(--vds-space-1)] text-[var(--vds-text-tertiary)] hover:underline focus-visible:underline"
+            className="mx-[calc(var(--space-2)+var(--space-half))] mt-[var(--space-1)] text-[var(--text-tertiary)] hover:underline focus-visible:underline"
           >
             {expanded
               ? t('stream.search.collapse')

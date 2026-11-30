@@ -32,7 +32,17 @@
     "close": "Close tag"
   },
   "calendar": {
-    "caption": "September 2026"
+    "caption": "September 2026",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "year": "Year",
+    "month": "Month",
+    "clear": "Clear",
+    "today": "Today",
+    "previousYear": "Previous year",
+    "nextYear": "Next year",
+    "previousYears": "Previous years",
+    "nextYears": "Next years"
   },
   "otp": {
     "slot": "Verification code digit {{position}}"
@@ -182,5 +192,8 @@
     "remove": "Remove image {{name}}",
     "scrollPrevious": "Scroll images left",
     "scrollNext": "Scroll images right"
+  },
+  "onboarding": {
+    "progress": "Step {{current}} of {{total}}"
   }
 }

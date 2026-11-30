@@ -46,7 +46,7 @@ export function AnswerTable({
 }): JSX.Element {
   return (
     <figure className="group/table relative m-0 min-w-0" data-testid="answer-table">
-      <div className="mb-[var(--vds-space-1)] flex justify-end opacity-0 group-hover/table:opacity-[var(--vds-opacity-full)] group-focus-within/table:opacity-[var(--vds-opacity-full)] [@media(hover:none)]:opacity-[var(--vds-opacity-full)]">
+      <div className="mb-[var(--space-1)] flex justify-end opacity-0 group-hover/table:opacity-[var(--opacity-full)] group-focus-within/table:opacity-[var(--opacity-full)] [@media(hover:none)]:opacity-[var(--opacity-full)]">
         <CopyButton
           iconOnly
           icon={<Copy />}
@@ -58,10 +58,10 @@ export function AnswerTable({
           writeText={writeClipboard}
         />
       </div>
-      <div className="overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)]">
+      <div className="overflow-hidden rounded-[var(--radius-6)] border border-[var(--divider-default)]">
         <ScrollArea orientation="horizontal" viewportProps={{ tabIndex: 0 }}>
           <Table density="compact" className="w-full">
-            <TableHeader className="bg-[var(--vds-surface-muted)]">
+            <TableHeader className="bg-[var(--surface-muted)]">
               <TableRow>
                 {columns.map((column, index) => (
                   <TableHead
@@ -69,7 +69,7 @@ export function AnswerTable({
                     className={cx(
                       'whitespace-nowrap',
                       index === 0 &&
-                        'sticky left-0 z-[var(--vds-z-sticky-header)] bg-[var(--vds-surface-muted)]',
+                        'sticky left-0 z-[var(--z-sticky-header)] bg-[var(--surface-muted)]',
                       column.numeric && '!text-right'
                     )}
                   >
@@ -87,7 +87,7 @@ export function AnswerTable({
                       className={cx(
                         'align-top',
                         index === 0 &&
-                          'sticky left-0 z-[var(--vds-z-sticky-header)] bg-[var(--vds-bg-white-default)]',
+                          'sticky left-0 z-[var(--z-sticky-header)] bg-[var(--bg-white-default)]',
                         columns[index].numeric && '!text-right tabular-nums'
                       )}
                     >
@@ -101,7 +101,7 @@ export function AnswerTable({
         </ScrollArea>
       </div>
       {caption && (
-        <figcaption className="mt-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+        <figcaption className="mt-[var(--space-2)] text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
           {caption}
         </figcaption>
       )}
@@ -132,33 +132,33 @@ export function AnswerSearchResults({
   const [expanded, setExpanded] = useState(false)
   return (
     <section className="min-w-0" data-testid="answer-search">
-      <h3 className="mb-[var(--vds-space-3)] mt-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)]">
+      <h3 className="mb-[var(--space-3)] mt-0 text-[length:var(--font-subhead)] font-[var(--fw-medium)]">
         {title}
       </h3>
       {queries?.length ? (
-        <div className="mb-[var(--vds-space-3)] grid gap-[var(--vds-space-2)]">
+        <div className="mb-[var(--space-3)] grid gap-[var(--space-2)]">
           {queries.map((query) => (
             <div
               key={query}
-              className="flex items-start gap-[var(--vds-space-2)] text-[var(--vds-text-secondary)]"
+              className="flex items-start gap-[var(--space-2)] text-[var(--text-secondary)]"
             >
-              <Search className="size-[var(--vds-icon-7)] shrink-0" />
+              <Search className="size-[var(--icon-7)] shrink-0" />
               <span>{query}</span>
             </div>
           ))}
         </div>
       ) : null}
-      <div className="grid gap-[var(--vds-space-4)]">
+      <div className="grid gap-[var(--space-4)]">
         {(expanded ? results : results.slice(0, SEARCH_PREVIEW_COUNT)).map((result) => (
           <article key={result.id} className="min-w-0">
-            <div className="mb-[var(--vds-space-1)] flex items-center gap-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]">
-              <Globe className="size-[var(--vds-icon-6)]" />
+            <div className="mb-[var(--space-1)] flex items-center gap-[var(--space-2)] text-[length:var(--font-caption)] text-[var(--text-tertiary)]">
+              <Globe className="size-[var(--icon-6)]" />
               {result.site}
             </div>
             <Tooltip content={result.title}>
               <Link
                 href={result.url}
-                className="block truncate font-[var(--vds-fw-medium)]"
+                className="block truncate font-[var(--fw-medium)]"
                 onClick={(event) => {
                   event.preventDefault()
                   onOpen(result)
@@ -167,7 +167,7 @@ export function AnswerSearchResults({
                 {result.title}
               </Link>
             </Tooltip>
-            <p className="mb-0 mt-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+            <p className="mb-0 mt-[var(--space-1)] text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
               {result.description}
             </p>
           </article>
@@ -175,7 +175,7 @@ export function AnswerSearchResults({
       </div>
       {results.length > SEARCH_PREVIEW_COUNT && (
         <Button
-          className="mt-[var(--vds-space-3)]"
+          className="mt-[var(--space-3)]"
           variant="ghost"
           size="sm"
           aria-expanded={expanded}
@@ -209,10 +209,10 @@ export function AnswerCanvas({
   return (
     <section
       data-testid="answer-canvas"
-      className="min-w-0 overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)]"
+      className="min-w-0 overflow-hidden rounded-[var(--radius-6)] border border-[var(--divider-default)]"
     >
-      <header className="flex min-w-0 items-center gap-[var(--vds-space-2)] px-[var(--vds-space-3)] py-[var(--vds-space-2)]">
-        <span className="shrink-0 text-[var(--vds-text-secondary)] [&>svg]:size-[var(--vds-icon-7)]">
+      <header className="flex min-w-0 items-center gap-[var(--space-2)] px-[var(--space-3)] py-[var(--space-2)]">
+        <span className="shrink-0 text-[var(--text-secondary)] [&>svg]:size-[var(--icon-7)]">
           {icon}
         </span>
         <Tooltip content={title}>
@@ -245,12 +245,12 @@ export function AnswerCanvas({
           />
         </Tooltip>
       </header>
-      <div hidden={!expanded} className="border-t border-[var(--vds-divider-default)]">
+      <div hidden={!expanded} className="border-t border-[var(--divider-default)]">
         <ScrollArea
-          className="max-h-[var(--vds-layout-search-row-max-height)]"
+          className="max-h-[var(--layout-search-row-max-height)]"
           viewportProps={{ tabIndex: 0, 'aria-label': title }}
         >
-          <div className="p-[var(--vds-space-4)]">{children}</div>
+          <div className="p-[var(--space-4)]">{children}</div>
         </ScrollArea>
       </div>
     </section>

@@ -11,17 +11,22 @@ const ICON_GLYPHS = new Map(
   ])
 )
 const ICON_CLASS_NAME =
-  'iconfont ![font-family:var(--vds-font-icon)] text-[length:var(--vds-font-icon-size)] not-italic antialiased before:content-[attr(data-icon-glyph)]'
+  'iconfont ![font-family:var(--font-icon)] text-[length:var(--font-icon-size)] not-italic antialiased before:content-[attr(data-icon-glyph)]'
 
 const MISSING_ICON_CLASS_NAME =
-  'inline-flex items-center justify-center rounded-[2px] bg-[#ff00ff] text-black font-bold leading-none align-middle'
+  'inline-flex items-center justify-center rounded-[2px] bg-[#ff00ff] text-black font-[var(--fw-medium)] leading-none align-middle'
 
 export interface IconFontProps extends HTMLAttributes<HTMLSpanElement> {
   type: string
   style?: CSSProperties
 }
 
-export function IconFont({ type, className = '', style, ...props }: IconFontProps): React.JSX.Element {
+export function IconFont({
+  type,
+  className = '',
+  style,
+  ...props
+}: IconFontProps): React.JSX.Element {
   const iconClassName = type.startsWith('icon-') ? type : `icon-${type}`
   const mergedClassName = [ICON_CLASS_NAME, iconClassName, className].filter(Boolean).join(' ')
 
@@ -65,7 +70,6 @@ export function MissingIcon({
         fontSize: Math.round(size * 0.6),
         ...style,
       }}
-      title={missingLabel}
       {...props}
     >
       {t('icon.missingMark')}

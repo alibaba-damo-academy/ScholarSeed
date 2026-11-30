@@ -4,10 +4,14 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+from hashlib import sha256
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
+from pydantic import ValidationError
 from starlette.status import (
+    HTTP_403_FORBIDDEN,
     HTTP_404_NOT_FOUND,
     HTTP_422_UNPROCESSABLE_CONTENT,
     HTTP_503_SERVICE_UNAVAILABLE,
@@ -15,11 +19,26 @@ from starlette.status import (
 
 from damoatrace.recording.diagnostics import DIAGNOSTIC_MEDIA_TYPE
 from scholarseed_runtime.contract.session import RuntimeExecutionThread
+from service.chat.api.bridge import (
+    bridge_caller,
+    callback_headers,
+    invalid_bridge_request,
+    session_bridge_admission,
+)
+from service.chat.constants import (
+    PRODUCT_EVENT_TURN_FAILED,
+    PRODUCT_EVENT_TURN_INTERRUPTED,
+    PRODUCT_EVENT_TURN_UNKNOWN,
+    PRODUCT_INTERACTION_MANUAL,
+)
 from service.chat.persistence.catalog import (
+    HilStatus,
     SessionAccessError,
     SessionCatalogStore,
     SessionPrincipal,
+    SessionStateConflictError,
 )
+from service.chat.persistence.events import ProductEventStore
 from service.chat.runtime.composition import LiveSessionService
 from service.chat.service.diagnostics import DIAGNOSTIC_FILENAME, export_diagnostics
 from service.chat.service.feedback import (
@@ -33,14 +52,33 @@ from service.chat.service.feedback import (
     FeedbackSubmission,
     FeedbackValidationError,
     ThreadEvidenceStatus,
+    session_error_summary,
     session_thread_history,
 )
+from service.chat.service.sessions import SessionService
 from service.identity.service.skill_credentials import (
     SKILL_API_KEY_ENV,
     SkillCredentialService,
 )
-from service.identity.utils import bearer_or_cookie, request_owner_id, request_user_id
+from service.identity.utils import (
+    HOST_PROCESS_KEY_ENV,
+    bearer_or_cookie,
+    request_owner_id,
+    request_user_id,
+    require_host_process,
+)
 from service.platform.activity import Activities, ActivityDomain, MaintenanceActive
+from service.platform.bridge import (
+    BRIDGE_CALLBACK_TURN_HEADER,
+    FEEDBACK_CLAIMED,
+    FEEDBACK_INTERACTION,
+    FEEDBACK_PREPARE,
+    FEEDBACK_ROUTE_PREFIX,
+    FEEDBACK_SUBMIT,
+    FeedbackDraft,
+    FeedbackPrepare,
+    FeedbackReceipt,
+)
 
 logger = logging.getLogger(__name__)
 FEEDBACK_BUNDLE_PATH = "/api/serve/feedback/bundle"
@@ -52,6 +90,147 @@ RECORDING_REPORT_SCHEMA_VERSION = 1
 # 上游按 IP 限频, 超限是最可能被用户撞上的一种失败, 原样透出状态码让前端能给出
 # 「稍后再试」而不是笼统的「提交失败」。
 UPSTREAM_RATE_LIMITED = 429
+FEEDBACK_CONFIRM_SECONDS = 600
+FEEDBACK_CLAIM_PATH = "/api/serve/sessions/{session_id}/feedback/{request_id}/claim"
+
+
+def previous_feedback_evidence(events: ProductEventStore, session_id: str, turn_id: str) -> dict:
+    user_message = events.original_user_message_for_turn(session_id, turn_id)
+    target = (
+        events.continuation_terminal(session_id, through_seq=user_message.product_seq - 1)
+        if user_message
+        else ""
+    )
+    summary = session_error_summary(session_id, turn_id=target) if target else b""
+    evidence = json.loads(summary)["events"] if summary else []
+    if target and not evidence:
+        terminals = events.turn_records(
+            session_id,
+            target,
+            target,
+            kinds=(
+                PRODUCT_EVENT_TURN_FAILED,
+                PRODUCT_EVENT_TURN_INTERRUPTED,
+                PRODUCT_EVENT_TURN_UNKNOWN,
+            ),
+        )
+        if terminals:
+            terminal = terminals[-1]
+            evidence = [{"kind": terminal.kind, "event_id": terminal.event_id}]
+    return {
+        "ok": True,
+        "target_turn_id": target,
+        "evidence_status": "available" if evidence else "unavailable",
+        "evidence": evidence,
+    }
+
+
+def mount_feedback_bridge(
+    app: FastAPI,
+    sessions: SessionService,
+    catalog: SessionCatalogStore,
+    events: ProductEventStore,
+    activities: Activities,
+) -> APIRouter:
+    router = APIRouter(dependencies=[Depends(session_bridge_admission(sessions, activities))])
+
+    def denied() -> JSONResponse:
+        return JSONResponse({"ok": False, "error": "bridge_access_denied"}, HTTP_403_FORBIDDEN)
+
+    def active(request: Request):
+        live = bridge_caller(request, sessions)
+        if (
+            live is None
+            or not live.active_product_turn_id
+            or not live.ledger.active_turn_id
+            or callback_headers(request).get(BRIDGE_CALLBACK_TURN_HEADER)
+            != live.ledger.active_turn_id
+        ):
+            return None
+        return live, live.ledger.active_turn_id
+
+    @router.post(FEEDBACK_ROUTE_PREFIX + FEEDBACK_PREPARE)
+    async def prepare(request: Request):
+        caller = active(request)
+        if caller is None:
+            return denied()
+        live, turn_id = caller
+        try:
+            FeedbackPrepare.model_validate_json(await request.body())
+        except ValidationError as error:
+            return invalid_bridge_request(request, error)
+        result = await activities.to_thread(
+            ActivityDomain.BRIDGE, previous_feedback_evidence, events, live.id, turn_id
+        )
+        if active(request) != (live, turn_id):
+            return denied()
+        return result
+
+    @router.post(FEEDBACK_ROUTE_PREFIX + FEEDBACK_SUBMIT)
+    async def submit(request: Request):
+        caller = active(request)
+        if caller is None:
+            return denied()
+        live, turn_id = caller
+        if not os.environ.get(HOST_PROCESS_KEY_ENV, "").strip():
+            return {"ok": False, "status": "desktop_unavailable"}
+        try:
+            draft = FeedbackDraft.model_validate_json(await request.body())
+        except ValidationError as error:
+            return invalid_bridge_request(request, error)
+        if active(request) != (live, turn_id):
+            return denied()
+        identity = json.dumps([live.id, live.active_product_turn_id])
+        request_id = f"feedback-{sha256(identity.encode()).hexdigest()}"
+        question = {
+            "id": request_id,
+            "question": draft.description,
+            "presentation": {"kind": FEEDBACK_INTERACTION},
+            PRODUCT_INTERACTION_MANUAL: True,
+        }
+        try:
+            decision = await live.interactions.request_product_input(
+                question, turn_id=turn_id, timeout_seconds=FEEDBACK_CONFIRM_SECONDS
+            )
+        except SessionStateConflictError:
+            return {"ok": False, "status": "request_already_exists", "request_id": request_id}
+        raw = decision.get("answers", {}).get(request_id)
+        if raw is None:
+            return {"ok": False, "status": "cancelled", "request_id": request_id}
+        result = FeedbackReceipt.model_validate_json(raw)
+        return {
+            "ok": result.status == "submitted",
+            "request_id": request_id,
+            **result.model_dump(exclude_defaults=True),
+        }
+
+    @app.post(FEEDBACK_CLAIM_PATH, dependencies=[Depends(require_host_process)])
+    async def claim(request: Request, session_id: str, request_id: str):
+        try:
+            catalog.require(session_id, SessionPrincipal(user_id=request_owner_id(request)))
+            record = catalog.hil(request_id)
+        except SessionAccessError as error:
+            raise HTTPException(404, "feedback_request_not_found") from error
+        live = sessions.bridge_caller(session_id)
+        questions = record.payload.get("questions", [])
+        if (
+            live is None
+            or record.session_id != session_id
+            or record.vendor_turn_id != live.ledger.active_turn_id
+            or record.status is not HilStatus.PENDING
+            or len(questions) != 1
+            or not isinstance(questions[0], dict)
+            or questions[0].get("presentation") != {"kind": FEEDBACK_INTERACTION}
+        ):
+            raise HTTPException(409, "feedback_request_unavailable")
+        if not catalog.update_pending_hil_decision(
+            request_id, {FEEDBACK_CLAIMED: True}, only_if_empty=True
+        ):
+            raise HTTPException(409, "feedback_submission_in_progress")
+        return {"ok": True}
+
+    app.include_router(router)
+    return router
 
 
 def _total_exceeded_detail() -> str:
@@ -151,8 +330,8 @@ def mount_feedback_routes(
         owner_id = request_owner_id(request)
         actor_id = request_user_id(request)
         attachments: list[FeedbackImage] = []
-        # 总量在边读边累加时就卡, 而不是先把 5 张全读进内存再回头判定 —— 否则
-        # 拒绝之前已经把 100MB 吃进去了, 闸也就白卡了。峰值因此收在总量+一张。
+        # 逐张累加大小，已知会超出总量时在读取前拒绝；读取后再按实际字节数核对。
+        # 这样遇到超限就能停止，无需先把整批图片读入内存。
         total = 0
         for upload in images:
             declared = upload.size if isinstance(upload.size, int) else None

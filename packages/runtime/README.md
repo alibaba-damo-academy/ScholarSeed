@@ -24,6 +24,39 @@ Product manifest enablement policy, user authentication, message queues, SSE, an
 <a id="接入一个-harness"></a>
 ## Integrating a Harness
 
+The optional `contract.session.RuntimeActorObservation` protocol exposes
+`observe_actor(actor_id)` for a verified native descendant and its execution
+descendants. Its frozen `ActorObservation` carries `actor_id`, `state`,
+`generation`, `revision`, `watermark`, and `safe_error`. `ActorActivityState`
+declares `active`, `inactive`, and `unknown`. The executor checks native ownership
+before observing activity and invalidates the observation when its attachment,
+generation, execution revision, or verified actor ancestry/tree changes during
+the read. Known content deltas may advance the returned watermark to the latest
+admitted event without invalidating execution evidence. This watermark remains
+the product's projection barrier. Inactive execution
+leaves logical completion to the product's durable terminal facts. The product
+still validates the current task and attempt before and after observation.
+This additive protocol preserves the required Session SPI and ABI 6.
+`RuntimeDriver.wait_for_projection(watermark)` waits for durable product projection
+through the actor observation's admitted event watermark without taking another
+native activity snapshot. It rejects invalid watermarks, missing or closed consumers,
+and consumer failure/cancellation. Cancelling the waiter does not cancel event
+consumption. `drain_observations()` retains its full-session activity snapshot barrier.
+
+
+可选协议 `contract.session.RuntimeActorObservation` 提供 `observe_actor(actor_id)`，
+观测已验证的原生后代及其执行后代。冻结的 `ActorObservation` 包含 `actor_id`、
+`state`、`generation`、`revision`、`watermark` 和 `safe_error`，状态枚举为
+`active`、`inactive`、`unknown`。执行器先验证原生归属，读取期间附件、代次、
+执行修订号或已验证的 actor 祖先链及子树变化时使观测失效。已知内容增量可使返回
+水位推进至最新已入队事件，同时保留执行证据的有效性；该水位仍是产品的投影屏障。
+空闲执行的逻辑完成结果由产品持久终态决定。
+产品仍须在观测前后验证当前任务及执行归属。该增量协议保留必需的 Session SPI 和 ABI 6。
+`RuntimeDriver.wait_for_projection(watermark)` 等待产品持久投影达到 actor 观测返回的
+已入队事件水位，不重新读取原生活动快照。水位无效、消费者缺失或已关闭、消费失败或被取消
+均会拒绝；取消等待者不会取消事件消费。`drain_observations()` 保持整个会话的活动快照屏障。
+
+
 `ResourcePolicy.refresh_before_turn` is an explicit Provider opt-in, not an operating-system switch. Healthy session attachments are reused by default; only a Provider that declares it needs reattachment requests safe suspension before admission of a new Turn on an idle Thread, and the suspension and subsequent resource request use the same deadline. Codex does not enable this on either macOS or Windows.
 
 The optional `contract.provider.RuntimeHostRetirement` allows a host, when revoking a verified login identity, to synchronously fence off the old shared domain; it does not interrupt admitted operations or return a process-release receipt. The Adapter must still confirm physical release through safe draining.
@@ -62,6 +95,8 @@ The factory descriptor's runtime ID must match the entry point name, and its ABI
 The optional `process_sharing_scope` in an Open/Resume request is a process-sharing authorization domain declared by the trusted host; it does not replace `execution_scope`, the product session, or native session identity. An empty value does not authorize sharing across execution scopes; a non-empty value is not a mandatory sharing requirement either. The Provider must still check platform, authentication, and process-configuration compatibility, and must remain exclusive if sharing is unsupported. The shared domain is not a credential and must not be used to infer or combine permissions; credential-value changes must still be resolved through the existing security port and admitted again. This additive intent does not require older Providers to implement reuse; the ABI is unchanged.
 
 `execution_environment` in Open/Resume carries only non-sensitive session-tool configuration (for example, a session-private compilation cache). It does not change the Host startup environment or grant directory or network permissions. Credentials are still passed through `launch_secrets` and `secret_port`. The Provider must preserve execution configuration during recovery and the existing security semantics for environment inheritance.
+
+`PermissionIntent.read_only_roots` declares narrow readable exceptions strictly inside `deny_read_roots`. Providers must enforce these paired rules together or reject execution; silently ignoring the denials is not supported. This is separate from optional legacy deny-only intent. The official Codex adapter projects the pair through each Thread's filesystem profile, preserving a shared Host; changing the scope requires a new attachment. Explicit full-access mode retains its authorized unsandboxed semantics.
 
 `OpenSessionRequest` distinguishes `required_capabilities` (reject if unavailable) from `optional_capabilities` (negotiate according to the actual model/vendor and do not enable if unsupported). The two must not overlap; cancellation, credential failures, and process failures are not “unsupported” and must still be propagated and cleaned up. The Session binding's capability set records the actually enabled state, while the separate `optional_capabilities` preserves the strength of the requirement; recovery must not upgrade it to required.
 

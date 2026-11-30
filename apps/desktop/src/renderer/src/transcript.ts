@@ -10,6 +10,7 @@ import type {
 import type { HistoryProjectionCaller } from './app/api/timing'
 import {
   isTurnBoundary,
+  SUBAGENT_UNCONFIRMED,
   USER_INTERRUPT_REASON,
   type ConvItem,
   type ModelRun,
@@ -31,6 +32,7 @@ import {
   reviseHilCard,
   hilEventResolution,
   hilTimestamp,
+  isFeedbackQuestion,
   isQuestionHil,
   type HilItem,
 } from './hil.ts'
@@ -840,7 +842,11 @@ export function resolveHilItem(
     return items
   const resolved = { ...previous, ...patch }
   const hasAnswer = isQuestionHil(resolved) && resolved.hilState === 'resolved'
-  if (!hasAnswer || (eventSeq === undefined && previous.hilState === 'resolved')) {
+  if (
+    !hasAnswer ||
+    isFeedbackQuestion(previous.questions) ||
+    (eventSeq === undefined && previous.hilState === 'resolved')
+  ) {
     return items.map((item) => (item === previous ? resolved : item))
   }
   const remaining = items.filter((item) => item !== previous)
@@ -1193,13 +1199,16 @@ export function projectNativeActivityEvent(
   if (index >= 0) {
     const current = items[index]
     if (current.kind !== 'native_activity') return items
-    const terminal = current.status === 'done' || current.status === 'error'
+    const terminal =
+      (current.status === 'done' || current.status === 'error') &&
+      !(completed && current.nativeStatus === SUBAGENT_UNCONFIRMED)
     const next = [...items]
     next[index] = {
       ...current,
       activityType: event.data.activity_type || current.activityType,
       category: event.data.category,
       details: { ...current.details, ...event.data.details },
+      ...(event.data.subtask ? { subtask: event.data.subtask } : {}),
       progress: progress
         ? upsertSubagentProgress(current.progress ?? [], progress)
         : current.progress,
@@ -1223,6 +1232,7 @@ export function projectNativeActivityEvent(
     status,
     nativeStatus: event.data.status,
     details: event.data.details,
+    ...(event.data.subtask ? { subtask: event.data.subtask } : {}),
     progress: progress ? [progress] : undefined,
     turnId: event.turn_id,
     itemId: event.item_id,
@@ -1580,7 +1590,15 @@ export function settleInterruptedActivities(
     if (item.kind !== 'tool' && item.kind !== 'native_activity') return item
     if (item.status !== 'running') return item
     if (item.kind === 'tool') return { ...item, status: 'cancelled', completedAt }
-    if (item.kind === 'native_activity') return { ...item, status: 'error', completedAt }
+    if (item.kind === 'native_activity') {
+      return {
+        ...item,
+        status: 'error',
+        completedAt,
+        nativeStatus:
+          item.activityType === 'subagent_activity' ? SUBAGENT_UNCONFIRMED : item.nativeStatus,
+      }
+    }
     return item
   })
 }

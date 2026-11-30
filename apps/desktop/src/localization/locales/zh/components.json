@@ -49,6 +49,8 @@
     "sourceWeb": "网页",
     "title": "任务概览",
     "panel": "任务概览面板",
+    "scrollUp": "向上滚动",
+    "scrollDown": "向下滚动",
     "artifacts": "产物",
     "outputs": "输出产物",
     "process": "过程产物",
@@ -60,7 +62,7 @@
     "sourceUnavailable": "无法打开来源，来源可能已删除或不可用。",
     "empty": "暂无",
     "directory": "在文件夹中打开",
-    "directoryMac": "在访达中打开",
+    "directoryMac": "在访达打开",
     "directoryFailed": "无法打开产物工作目录，请重试。"
   },
   "loginPrompt": {
@@ -105,6 +107,7 @@
     "builtin": "内置",
     "empty": "后端未返回模型。",
     "unavailable": "{{model}}（不可用）",
+    "restoredUnavailable": "此会话原用的模型当前不可用。请在输入框底部的模型菜单中选择一个可用模型。",
     "switchingTo": "正在切换至 {{model}}",
     "deferred": "模型与思考深度将在下一轮生效。",
     "defaultEffort": "模型默认",
@@ -153,6 +156,12 @@
   "feedback": {
     "title": "问题反馈",
     "received": "已收到，谢谢你的反馈。",
+    "submitted": "反馈已提交。",
+    "cancelled": "已取消提交反馈。",
+    "cancel": "取消",
+    "cancelFailed": "无法取消反馈，请重试。",
+    "unavailable": "当前视图无法处理这条反馈请求。",
+    "unconfirmed": "无法确认反馈是否已提交。请先核对结果再重新发送。",
     "partialDiagnostics": "反馈已提交。未能连接本地服务，仅附带可用的桌面诊断、截图和操作记录；完整运行日志及会话记录未能附带。",
     "ticket": "反馈编号",
     "ticketLine": "反馈编号：{{ticket}}",
@@ -353,7 +362,6 @@
     },
     "errors": {
       "reportTooLarge": "操作记录仍超过 2 MiB，反馈尚未提交。请减少操作步骤后重试；这不是截图大小限制。",
-      "screenshotLimit": "本次反馈最多添加 5 张截图。",
       "capture_failed": "页面截图失败，请重试。",
       "capture_empty": "页面截图为空，请重试。",
       "capture_too_large": "页面截图超过大小限制。",
@@ -550,6 +558,7 @@
     "openSettings": "打开设置"
   },
   "accountMenu": {
+    "system": "系统",
     "unlimited": "不限",
     "avatar": "{{name}} 的头像",
     "profile": "个人信息",
@@ -637,7 +646,6 @@
     "autoPermission": "帮我批准",
     "autoHint": "仅对检测到的风险操作请求批准",
     "fullPermission": "完全访问",
-    "modeMenuTitle": "应如何批准 AI 执行",
     "modeDeferred": "{{active}} · 下一轮：{{selected}}",
     "modeNextTurnShort": "下一轮生效",
     "modeLiveBoundary": "切换不改变已挂起的审批、已开始的步骤或子会话。",
@@ -841,6 +849,7 @@
     "predictionsDescription": "每轮回复后生成灰色建议，按 Tab 或右方向键接受为草稿，不自动发送。会产生额外模型用量。"
   },
   "stream": {
+    "history": "会话内容",
     "navigation": {
       "label": "对话轮次导航",
       "turn": "跳转到第 {{number}} 轮",
@@ -886,6 +895,13 @@
     "rewind": "回退",
     "copyReply": "复制消息",
     "forkTask": "创建分支",
+    "editMessage": "在新分支中编辑",
+    "editDiscardTitle": "放弃当前修改？",
+    "editDiscardDescription": "切换会话将丢弃尚未提交的消息修改。原对话不会改变。",
+    "editDiscardCancel": "继续编辑",
+    "editDiscardConfirm": "放弃并切换",
+    "editBranchHint": "修改内容将在新分支直接发送。原对话保留，文件和外部操作不会回滚。",
+    "editBranchSend": "在新分支发送",
     "forkFailed": "创建分支失败，原会话未改变。请检查运行时状态后重试。",
     "reconnect": "重新连接",
     "continueUnconfirmed": "Service 未确认继续操作。",
@@ -1194,7 +1210,8 @@
       "storage": "数据存储",
       "archives": "归档管理",
       "about": "关于书深",
-      "prompts": "AI 提示词"
+      "prompts": "AI 提示词",
+      "memory": "记忆"
     },
     "archives": {
       "title": "归档管理",

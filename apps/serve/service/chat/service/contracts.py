@@ -51,11 +51,8 @@ def operation_choices(capability: str, *, product_plan: bool = True) -> dict[str
         "valid_operations": operations,
         "describe_choices": [contract_query(capability, operation) for operation in operations],
         "next_action": (
-            "The capability above is the requested target, including inside contract/describe. "
-            "Use one of describe_choices unchanged to obtain a registered operation's contract. "
-            "Choose a registered capability/operation pair, then use contract/describe "
-            "for its request contract. Outer operation selects the endpoint; "
-            "request.operation, when present, selects a mutation inside it."
+            "Run scholarseed-cli --help to find a capability and "
+            "scholarseed-cli <capability> --help to find its operations."
         ),
     }
 
@@ -91,6 +88,8 @@ def describe_contract(
         "response_schema": entry.response_type.model_json_schema() if entry.response_type else None,
         "response_schema_status": REGISTERED if entry.response_type else NOT_DECLARED,
     }
+    if entry.cli_only:
+        contract["cli_only"] = True
     encoded = json.dumps(
         contract, sort_keys=True, separators=(",", ":"), ensure_ascii=False
     ).encode()
@@ -142,7 +141,9 @@ def list_contracts(
 
 def bundled_contracts() -> dict[str, bytes]:
     groups: dict[str, list[str]] = {}
-    for capability, operation in sorted(BRIDGE_REQUESTS):
+    for (capability, operation), entry in sorted(BRIDGE_REQUESTS.items()):
+        if not entry.cli_exposed:
+            continue
         contract = describe_contract(capability, operation)
         if not contract["ok"]:
             raise ValueError(

@@ -1174,9 +1174,11 @@ def restrict_private_directory(root: Path) -> None:
         directory.close()
 
 
-def open_private_directory(root: Path, parts: tuple[str, ...]) -> DirectoryHandle:
+def open_private_directory(
+    root: Path, parts: tuple[str, ...], *, search_ancestors: bool = False
+) -> DirectoryHandle:
     if os.name != WINDOWS_PLATFORM:
-        directory = open_directory(root, ())
+        directory = open_directory(root, (), search_ancestors=search_ancestors)
         try:
             validate_private_descriptor(directory.fileno(), directory=True)
             for name in parts:
@@ -1204,20 +1206,28 @@ def open_private_directory(root: Path, parts: tuple[str, ...]) -> DirectoryHandl
             raise
     if not root.is_absolute():
         raise ValueError(DIRECTORY_PATH_INVALID)
+    if search_ancestors and parts:
+        raise ValueError("search-only ancestors cannot authorize private directory creation")
     handles: list[int] = []
     path = Path(root.anchor)
     try:
         handles.append(_open_windows_directory(path))
-        for name in root.parts[1:]:
+        for index, name in enumerate(root.parts[1:]):
             _validate_part(name)
+            search_only = search_ancestors and index < len(root.parts) - 2
             handles.append(
                 windows.open_relative(
                     handles[-1],
                     name,
                     directory=True,
                     private=False,
-                    access=windows.READ | windows.SYNCHRONIZE,
+                    access=(
+                        windows.DIRECTORY_SEARCH_ACCESS
+                        if search_only
+                        else windows.READ | windows.SYNCHRONIZE
+                    ),
                     share=windows.SHARE_READ | windows.SHARE_WRITE,
+                    search_only=search_only,
                 )
             )
             path /= name
@@ -1448,6 +1458,7 @@ def open_directory(
     *,
     create: bool = False,
     final_access: int = FILE_READ_ATTRIBUTES | SYNCHRONIZE,
+    search_ancestors: bool = False,
 ) -> DirectoryHandle:
     """Open every ancestor without following a symlink or Windows reparse point.
 
@@ -1457,14 +1468,24 @@ def open_directory(
     """
     if not root.is_absolute():
         raise ValueError(DIRECTORY_PATH_INVALID)
+    if search_ancestors and create:
+        raise ValueError("search-only ancestors cannot authorize creation")
     steps = tuple((part, False) for part in root.parts[1:]) + tuple(
         (part, create) for part in parts
     )
     if os.name != WINDOWS_PLATFORM:
-        descriptor = os.open(root.anchor, os.O_RDONLY | DIRECTORY | NOFOLLOW)
+        # Search-only pins retain no-follow traversal without requiring directory
+        # enumeration above a narrowly readable sandbox exception. The leaf stays
+        # an ordinary readable directory; this does not authorize listing parents.
+        ancestor_access = (
+            (getattr(os, "O_SEARCH") if sys.platform == DARWIN else getattr(os, "O_PATH"))
+            if search_ancestors
+            else os.O_RDONLY
+        )
+        descriptor = os.open(root.anchor, ancestor_access | DIRECTORY | NOFOLLOW)
         path = Path(root.anchor)
         try:
-            for part, may_create in steps:
+            for index, (part, may_create) in enumerate(steps):
                 _validate_part(part)
                 if may_create:
                     try:
@@ -1472,7 +1493,8 @@ def open_directory(
                         os.fsync(descriptor)
                     except FileExistsError:
                         pass
-                child = os.open(part, os.O_RDONLY | DIRECTORY | NOFOLLOW, dir_fd=descriptor)
+                access = os.O_RDONLY if index == len(steps) - 1 else ancestor_access
+                child = os.open(part, access | DIRECTORY | NOFOLLOW, dir_fd=descriptor)
                 os.close(descriptor)
                 descriptor = child
                 path /= part
@@ -1651,6 +1673,42 @@ class _WinGuid(ctypes.Structure):
 
 
 _WIN_PROFILE_FOLDER = UUID("5e6c858f-0e22-4760-9afe-ea3317b67173")
+_WIN_PROGRAM_DATA_FOLDER = UUID("62ab5d82-fdc1-4dc3-a9dd-070d1d495d97")
+
+
+def common_data_directory() -> str:
+    """Resolve Windows ProgramData through the OS, never an inherited environment."""
+    return _windows_known_directory(_WIN_PROGRAM_DATA_FOLDER)
+
+
+def _windows_known_directory(folder: UUID) -> str:
+    if _WIN_DLL is None:
+        raise LeaseError("ERR_LEASE_UNSUPPORTED")
+    shell = _WIN_DLL("shell32", use_last_error=True)
+    ole = _WIN_DLL("ole32", use_last_error=True)
+    shell.SHGetKnownFolderPath.argtypes = [
+        ctypes.POINTER(_WinGuid),
+        ctypes.c_uint32,
+        ctypes.c_void_p,
+        ctypes.POINTER(ctypes.c_void_p),
+    ]
+    shell.SHGetKnownFolderPath.restype = ctypes.c_int32
+    ole.CoTaskMemFree.argtypes = [ctypes.c_void_p]
+    ole.CoTaskMemFree.restype = None
+    identifier = _WinGuid.from_buffer_copy(folder.bytes_le)
+    pointer = ctypes.c_void_p()
+    try:
+        result = shell.SHGetKnownFolderPath(
+            ctypes.byref(identifier), 0, None, ctypes.byref(pointer)
+        )
+        if result < 0 or not pointer.value:
+            raise LeaseError("ERR_LEASE_ACCOUNT", result)
+        value = ctypes.wstring_at(pointer)
+    finally:
+        ole.CoTaskMemFree(pointer)
+    if not value or "\0" in value or not os.path.isabs(value):
+        raise LeaseError("ERR_LEASE_ACCOUNT")
+    return value
 
 
 def account_directory() -> str:
@@ -1660,29 +1718,7 @@ def account_directory() -> str:
     No fallback, directory creation, permission repair or user-data IO occurs.
     """
     if sys.platform == "win32" and _WIN_DLL is not None:
-        shell = _WIN_DLL("shell32", use_last_error=True)
-        ole = _WIN_DLL("ole32", use_last_error=True)
-        shell.SHGetKnownFolderPath.argtypes = [
-            ctypes.POINTER(_WinGuid),
-            ctypes.c_uint32,
-            ctypes.c_void_p,
-            ctypes.POINTER(ctypes.c_void_p),
-        ]
-        shell.SHGetKnownFolderPath.restype = ctypes.c_int32
-        ole.CoTaskMemFree.argtypes = [ctypes.c_void_p]
-        ole.CoTaskMemFree.restype = None
-        identifier = _WinGuid.from_buffer_copy(_WIN_PROFILE_FOLDER.bytes_le)
-        pointer = ctypes.c_void_p()
-        try:
-            result = shell.SHGetKnownFolderPath(
-                ctypes.byref(identifier), 0, None, ctypes.byref(pointer)
-            )
-            if result < 0 or not pointer.value:
-                raise LeaseError("ERR_LEASE_ACCOUNT", result)
-            value = ctypes.wstring_at(pointer)
-        finally:
-            # The API can allocate even when it reports failure.
-            ole.CoTaskMemFree(pointer)
+        value = _windows_known_directory(_WIN_PROFILE_FOLDER)
     elif sys.platform in {"darwin", "linux"} and pwd is not None:
         try:
             value = pwd.getpwuid(getattr(os, "geteuid")()).pw_dir
@@ -2012,7 +2048,9 @@ class _DarwinSecurity:
         finally:
             self.lib.acl_free(acl)
 
-    def persistent_identity_at(self, parent: int, name: str, expected: str | None) -> str:
+    def named_file_identity(
+        self, parent: int, name: str, expected: str | None, *, persistent: bool
+    ) -> str:
         # A raw close on the SQLite inode would release this process's POSIX locks.
         volume = _DarwinMount()
         self._check(self.mount(parent, ctypes.byref(volume)))
@@ -2077,7 +2115,7 @@ class _DarwinSecurity:
             name, os.R_OK | os.W_OK, dir_fd=parent, effective_ids=True, follow_symlinks=False
         ):
             raise LeaseError("ERR_LEASE_NATIVE", errno.EACCES)
-        return self.persistent_identity(parent, info)
+        return self.persistent_identity(parent, info) if persistent else _lease_identity(info)
 
 
 @dataclass(eq=False)
@@ -2724,9 +2762,10 @@ class DarwinDirectoryNative(_PosixDirectoryNative):
     def file_identity_at(self, pin: object, name: str) -> str:
         with self._operation():
             parent = self._pin(pin)
-            descriptor = self._file(parent, name, os.O_RDWR)
-            with self._temporary([descriptor]):
-                return _lease_identity(self._regular(descriptor))
+            self._name(name)
+            return self._darwin_security.named_file_identity(
+                parent.leaf, name, None, persistent=False
+            )
 
     def persistent_file_identity_at(
         self, pin: object, name: str, expected: str | None = None
@@ -2734,7 +2773,9 @@ class DarwinDirectoryNative(_PosixDirectoryNative):
         with self._operation():
             parent = self._pin(pin)
             self._name(name)
-            return self._darwin_security.persistent_identity_at(parent.leaf, name, expected)
+            return self._darwin_security.named_file_identity(
+                parent.leaf, name, expected, persistent=True
+            )
 
     def publish_registry_binding(self, pin: object, name: str, data: bytes) -> None:
         """Publish under the registry write transaction shared with Desktop."""

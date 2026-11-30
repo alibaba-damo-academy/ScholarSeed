@@ -132,9 +132,9 @@ export function Capture({
         ref={setDragSurface}
         style={{
           ...floating.style,
-          width: `min(var(${i18n.resolvedLanguage === 'en' ? '--vds-feedback-recorder-width-expanded' : '--vds-feedback-recorder-width'}), calc(100vw - var(--vds-space-8)))`,
+          width: `min(var(${i18n.resolvedLanguage === 'en' ? '--feedback-recorder-width-expanded' : '--feedback-recorder-width'}), calc(100vw - var(--space-8)))`,
         }}
-        className="pointer-events-auto fixed bottom-[var(--vds-space-4)] right-[var(--vds-space-4)] grid touch-none cursor-move gap-[var(--vds-space-2)] !rounded-[var(--vds-radius-6)] border-[var(--vds-border-brand)] ![background:var(--vds-surface-raised)] p-[var(--vds-space-3)] shadow-[var(--vds-shadow-3-center)] will-change-transform"
+        className="pointer-events-auto fixed bottom-[var(--space-4)] right-[var(--space-4)] grid touch-none cursor-move gap-[var(--space-2)] !rounded-[var(--radius-6)] border-[var(--border-brand)] ![background:var(--surface-raised)] p-[var(--space-3)] shadow-[var(--shadow-3-center)] will-change-transform"
         data-feedback-recorder-root="controls"
         data-testid="feedback-recorder-controls"
         onLostPointerCapture={floating.handleProps.onLostPointerCapture}
@@ -154,10 +154,10 @@ export function Capture({
       >
         <div
           data-testid="feedback-recorder-status-bar"
-          className="flex min-w-0 flex-wrap items-center gap-[var(--vds-space-2)]"
+          className="flex min-w-0 flex-wrap items-center gap-[var(--space-2)]"
         >
           <span
-            className="me-auto inline-flex items-center gap-[var(--vds-space-2)] whitespace-nowrap text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-secondary)]"
+            className="me-auto inline-flex items-center gap-[var(--space-2)] whitespace-nowrap text-[length:var(--font-body-lv2)] font-[var(--fw-medium)] text-[var(--text-secondary)]"
             aria-live="off"
           >
             <span data-testid="feedback-recorder-header-count">
@@ -168,7 +168,7 @@ export function Capture({
             <>
               <Tooltip
                 content={t(paused ? 'feedbackRecorder.resume' : 'feedbackRecorder.pause')}
-                contentClassName="!z-[var(--vds-z-feedback-recorder-nested-dialog)]"
+                contentClassName="!z-[var(--z-feedback-recorder-nested-dialog)]"
                 side="top"
               >
                 <IconButton
@@ -184,7 +184,7 @@ export function Capture({
                 content={t('feedbackRecorder.screenshotShortcutHint', {
                   shortcut: screenshotShortcut,
                 })}
-                contentClassName="!z-[var(--vds-z-feedback-recorder-nested-dialog)]"
+                contentClassName="!z-[var(--z-feedback-recorder-nested-dialog)]"
               >
                 <Button
                   size="sm"
@@ -210,10 +210,10 @@ export function Capture({
             setStepsExpanded(expanded)
           }}
         >
-          <div className="flex items-center justify-between gap-[var(--vds-space-2)]">
+          <div className="flex items-center justify-between gap-[var(--space-2)]">
             <CollapsibleTrigger asChild>
               <Button
-                className="!px-0 !gap-[calc(var(--vds-space-1)+var(--vds-space-half))] !text-[length:var(--vds-font-body-lv1)] !font-[var(--vds-fw-regular)]"
+                className="!px-0 !gap-[calc(var(--space-1)+var(--space-half))] !text-[length:var(--font-body-lv1)] !font-[var(--fw-regular)]"
                 data-floating-drag-ignore
                 data-testid="feedback-recorder-steps-toggle"
                 size="sm"
@@ -227,7 +227,7 @@ export function Capture({
               <div
                 data-floating-drag-ignore
                 data-testid="feedback-recorder-step-pager"
-                className="flex items-center gap-[var(--vds-space-1)]"
+                className="flex items-center gap-[var(--space-1)]"
               >
                 <IconButton
                   label={t('feedbackRecorder.previousSteps')}
@@ -254,7 +254,7 @@ export function Capture({
             aria-live="polite"
             className="overflow-hidden"
           >
-            <ol className="m-0 grid list-none gap-[var(--vds-space-1)] p-0">
+            <ol className="m-0 grid list-none gap-[var(--space-1)] p-0">
               {visibleSteps.map((step, offset) => {
                 const index = stepsExpanded
                   ? activePage * STEPS_PER_PAGE + offset
@@ -278,19 +278,19 @@ export function Capture({
                 return (
                   <li
                     key={stepsExpanded ? step.stepId : 'latest'}
-                    className="flex min-w-0 cursor-default items-center gap-[var(--vds-space-2)] overflow-hidden rounded-[var(--vds-radius-3)] bg-[var(--vds-surface-muted)] px-[var(--vds-space-2)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] text-[var(--vds-text-secondary)]"
+                    className="flex min-w-0 cursor-default items-center gap-[var(--space-2)] overflow-hidden rounded-[var(--radius-3)] bg-[var(--surface-muted)] px-[var(--space-2)] py-[var(--space-2)] text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] text-[var(--text-secondary)]"
                   >
                     <div
                       key={step.stepId}
                       className={
                         stepsExpanded
                           ? 'min-w-0 flex-1'
-                          : 'min-w-0 flex-1 motion-safe:[animation:vds-carousel-slide-up_var(--vds-duration-normal)_var(--vds-ease-standard)]'
+                          : 'min-w-0 flex-1 motion-safe:[animation:vds-carousel-slide-up_var(--duration-normal)_var(--ease-standard)]'
                       }
                     >
                       <EllipsisText
                         tooltipPortalled
-                        tooltipContentClassName="!z-[var(--vds-z-feedback-recorder-nested-dialog)] max-w-[var(--vds-feedback-recorder-width)] whitespace-pre-wrap break-words"
+                        tooltipContentClassName="!z-[var(--z-feedback-recorder-nested-dialog)] max-w-[var(--feedback-recorder-width)] whitespace-pre-wrap break-words"
                       >
                         {text}
                       </EllipsisText>
@@ -298,7 +298,7 @@ export function Capture({
                     {details.length ? (
                       <Tooltip
                         content={details.join('\n\n')}
-                        contentClassName="!z-[var(--vds-z-feedback-recorder-nested-dialog)] max-w-[var(--vds-feedback-recorder-width)] whitespace-pre-wrap break-words"
+                        contentClassName="!z-[var(--z-feedback-recorder-nested-dialog)] max-w-[var(--feedback-recorder-width)] whitespace-pre-wrap break-words"
                         side="top"
                       >
                         <IconButton
@@ -316,8 +316,8 @@ export function Capture({
             </ol>
           </div>
         </Collapsible>
-        <div className="pt-[var(--vds-space-2)]" data-testid="feedback-recorder-note-section">
-          <div className="cursor-text overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-control-border)] bg-[var(--vds-bg-white-default)] focus-within:border-[var(--vds-border-brand)]">
+        <div className="pt-[var(--space-2)]" data-testid="feedback-recorder-note-section">
+          <div className="cursor-text overflow-hidden rounded-[var(--radius-4)] border border-[var(--control-border)] bg-[var(--bg-white-default)] focus-within:border-[var(--border-brand)]">
             <Textarea
               aria-label={t('feedbackRecorder.note.label')}
               data-testid="feedback-recorder-note"
@@ -325,12 +325,12 @@ export function Capture({
               maxLength={RECORDER_NOTE_MAX_LENGTH}
               rows={3}
               placeholder={t('feedbackRecorder.note.placeholder')}
-              className="!min-h-0 !resize-none !overflow-y-auto !border-0 !bg-transparent !shadow-none !font-[var(--vds-fw-regular)] placeholder:!font-[var(--vds-fw-regular)]"
+              className="!min-h-0 !resize-none !overflow-y-auto !border-0 !bg-transparent !shadow-none !font-[var(--fw-regular)] placeholder:!font-[var(--fw-regular)]"
               value={note}
               onChange={(event) => onNoteChange(event.currentTarget.value)}
             />
-            <div className="flex items-center justify-end gap-[var(--vds-space-3)] px-[var(--vds-space-3)] pb-[var(--vds-space-2)]">
-              <span className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
+            <div className="flex items-center justify-end gap-[var(--space-3)] px-[var(--space-3)] pb-[var(--space-2)]">
+              <span className="text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]">
                 {note.length}/{RECORDER_NOTE_MAX_LENGTH}
               </span>
             </div>
@@ -338,13 +338,13 @@ export function Capture({
           {error && (
             <p
               role="alert"
-              className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-error-text-primary)]"
+              className="text-[length:var(--font-body-lv1)] text-[var(--error-text-primary)]"
             >
               {error}
             </p>
           )}
         </div>
-        <div data-floating-drag-ignore className="flex justify-end gap-[var(--vds-space-3)]">
+        <div data-floating-drag-ignore className="flex justify-end gap-[var(--space-3)]">
           <Button
             size="sm"
             variant="outline"
@@ -366,7 +366,7 @@ export function Capture({
         </div>
       </Card>
       <Tooltip anchorRef={dragSurfaceRef} open={dragTooltipOpen} portalled side="top">
-        <TooltipContent className="!z-[var(--vds-z-feedback-recorder-nested-dialog)]">
+        <TooltipContent className="!z-[var(--z-feedback-recorder-nested-dialog)]">
           {t('feedbackRecorder.dragHint')}
         </TooltipContent>
       </Tooltip>

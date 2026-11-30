@@ -21,12 +21,23 @@ BOOL SSPreparationRetirementRepair(NSURL *source, NSURL *target, NSDictionary *b
 BOOL SSPreparationArchiveSnapshot(NSDictionary *proof, NSError **error);
 NSDictionary *SSPreparationFailureSnapshot(NSURL *source, NSURL *target, NSDictionary *binding,
     NSURL *state, SSPreparationActivity (^activity)(void), NSError **error);
+NSDictionary *SSPreparationRetrySnapshot(NSURL *source, NSURL *target, NSDictionary *binding,
+    NSURL *state, SSPreparationActivity (^activity)(void), NSError **error);
 // Prepare before waiting for termination. Reuse does not replace signature validation.
 NSURL *SSPreparationCopy(NSURL *source, NSURL *target, NSDictionary *binding, NSError **error);
 // After a bound candidate fails signature verification during this ownership
 // operation, copy its original source once. The installer must verify the result.
 NSURL *SSPreparationRebuildCandidate(NSURL *source, NSURL *target, NSDictionary *binding, NSURL *candidate, NSError **error);
 BOOL SSPreparationValidate(NSURL *source, NSURL *target, NSDictionary *binding, NSURL *candidate, NSError **error);
+// A waiting helper exposes only a read-only check of its own prepared candidate.
+FOUNDATION_EXPORT NSString *const SSPreparationWitnessDirectory;
+dispatch_block_t SSPreparationWatch(NSURL *source, NSURL *target, NSDictionary *binding, NSURL *candidate, NSString *socketDirectory, NSError **error);
+typedef NS_ENUM(NSInteger, SSPreparationProof) {
+    SSPreparationProofUnavailable,
+    SSPreparationProofReady,
+    SSPreparationProofInvalid,
+};
+SSPreparationProof SSPreparationPrivilegedProof(NSDictionary *scope);
 // A fresh file-security read may avoid rewriting already-normalized metadata.
 BOOL SSPreparationFileSecurityMatches(CFFileSecurityRef security);
 // Persist intent before any ownership mutation; an interrupted intent can only fail.
@@ -52,6 +63,11 @@ BOOL SSPreparationRepair(NSURL *source, NSURL *target, NSDictionary *binding, NS
 // A successful launch is durable; callbacks never grant installation authority.
 BOOL SSPreparationFinishFailure(NSURL *source, NSURL *target, NSDictionary *binding, BOOL authorized,
     BOOL (^running)(void), BOOL (^launch)(void), NSError **error);
+BOOL SSPreparationAbandon(NSURL *source, NSURL *target, NSDictionary *binding,
+    NSDictionary *snapshot, SSPreparationActivity (^activity)(void), NSDictionary *(^verify)(NSError **), NSError **error);
+BOOL SSPreparationAbandonScopeMatches(NSDictionary *previous, NSDictionary *current);
+NSDictionary *SSPreparationAbandonSnapshot(NSString *directory, NSURL *source, NSURL *target,
+    NSDictionary *binding, BOOL allowMissingCandidate, NSError **error);
 BOOL SSPreparationRetire(NSURL *source, NSURL *target, NSError **error);
 void SSPreparationClose(void);
 BOOL SSPreparationCloseChecked(NSError **error);

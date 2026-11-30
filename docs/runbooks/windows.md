@@ -1,11 +1,15 @@
-<a id="windows-问题收集与解决方法"></a>
 # Collecting and Resolving Windows Issues
 
 This page records problems encountered in Windows development, startup, and troubleshooting, including symptoms, evidence, handling, and verification boundaries. It is not a permission-relaxation whitelist or a one-click repair script that applies to every machine.
 
-Use the [build guide](build.md), [development entry point](development.md#工具链与支持入口), and actual Owner source as the authority for versions, toolchain sources, and build mechanisms. Real-product checks follow the [Desktop debugging engineering specification](development.md).
+Use the [build guide](build.md), [development entry point](development.md#toolchain-and-support-entry-points), and actual Owner source as the authority for versions, toolchain sources, and build mechanisms. Real-product checks follow the [Desktop debugging engineering specification](development.md).
 
-<a id="1-先判断卡在哪一层"></a>
+Current Windows build caches, Python source-build staging, and development dependency
+leases no longer audit or rewrite ACLs. Shared writable directories are accepted subject
+to actual filesystem access and the remaining integrity checks. ACL failures in the
+historical cases below describe the policy at that time; installer acceptance and native
+product permission checks remain separate.
+
 ## 1. First Identify Which Layer Is Stuck
 
 | Last observed symptom | Check first | What you must not conclude from it |
@@ -20,10 +24,8 @@ Use the [build guide](build.md), [development entry point](development.md#工具
 
 Preserve the actual order of reported errors while troubleshooting. After handling each layer, observe the next one; do not treat later errors as the same problem, and do not report startup completion as acceptance of the model, tools, HIL, or original product Bug.
 
-<a id="2-本次完整案例开发版从无法启动到显示主窗口"></a>
 ## 2. Complete Case: From a Development Build That Would Not Start to a Visible Main Window
 
-<a id="环境与结论"></a>
 ### Environment and Conclusion
 
 - Date: 2026-10-17; Windows x64; ran root `npm run dev` from `D:\DeepR_D`.
@@ -32,7 +34,6 @@ Preserve the actual order of reported errors while troubleshooting. After handli
 - Startup recovery used **environment variables scoped only to the startup process** to place the build cache, temporary root, and default workspace in dedicated directories that passed existing checks. It did not modify system language policy, existing shared-directory ACLs, or authorization rules.
 - Preserved the original `C:\Users\gaoquan\.scholarseed` data and model configuration. No sign-in credentials were copied or injected, and no historical projects were migrated or existing sessions modified.
 
-<a id="win-001默认-nodenpm-与仓库要求不一致"></a>
 ### WIN-001: Default Node/npm Does Not Match Repository Requirements
 
 **Symptom**: The launcher reported actual Node 24.21.0, while the repository then declared 24.16.0; the default npm version also differed.
@@ -43,7 +44,6 @@ Preserve the actual order of reported errors while troubleshooting. After handli
 
 **Verification**: The check reported actual Node/npm/uv paths and match results, then proceeded to `predev` and Python preparation.
 
-<a id="win-002旧构建-acl-脚本不兼容-constrainedlanguage"></a>
 ### WIN-002: Legacy Build ACL Script Is Incompatible with ConstrainedLanguage
 
 **Symptom**: `native.compile` in an early standalone Worktree called methods such as `WindowsIdentity.GetCurrent()` and returned `MethodInvocationNotSupportedInConstrainedLanguage`.
@@ -54,7 +54,6 @@ Preserve the actual order of reported errors while troubleshooting. After handli
 
 Do not obtain a green result by changing ExecutionPolicy, removing host restrictions, or deleting ACL checks. If the old implementation is still present, its Owner should fix compatibility and verify it separately. This run was not a clean baseline or complete acceptance of those pre-existing changes.
 
-<a id="win-003默认构建缓存的父目录含额外写入主体"></a>
 ### WIN-003: The Default Build Cache Has an Additional Write Principal in a Parent Directory
 
 **Symptom**: After the main workspace passed the language-mode error, the error changed to:
@@ -69,7 +68,6 @@ writable or replaceable build state ACL: C:\Users\gaoquan\AppData\Local ...
 
 **Verification**: `toolchains.cache-build` / `toolchains.cache-verify` passed and native tests began. The path is a local example; it does not mean every `.cache` or C-drive directory is safe. Recheck each machine.
 
-<a id="win-004原生目录测试仍使用不合格的系统-temp"></a>
 ### WIN-004: Native Directory Tests Still Use an Unqualified System Temp
 
 **Symptom**: After addressing the cache issue, the build continued to report `Command failed: ...\directory-test.exe 0`.
@@ -80,7 +78,6 @@ writable or replaceable build state ACL: C:\Users\gaoquan\AppData\Local ...
 
 **Verification**: After rerunning root `npm run dev`, `native.compile` reported `status=passed`, then the main process and preload builds completed. This shows that the environment adjustment worked in this case. No finer-grained internal test error was collected for the original failure, so do not attribute every `directory-test.exe` failure to Temp permissions.
 
-<a id="win-005后端启动前创建默认开发工作目录被拒绝"></a>
 ### WIN-005: Creating the Default Development Workspace Before Backend Startup Is Denied
 
 **Symptom**: Electron showed the splash screen, but still reported:
@@ -96,7 +93,6 @@ backend startup failed pid=null ... failure=startupFailed
 
 **Verification**: Startup logs showed, in order, an explicit workspace/home, the fixed Codex path, the Serve process, `backend healthy`, and `backend ready`; the window log then recorded main-window `visible=true`. `ERR_LEASE_PERMISSION` may also come from other directories or steps; locate the failing stage rather than applying this fix mechanically.
 
-<a id="win-006把个人连接文件缺失误判为没有模型"></a>
 ### WIN-006: Mistaking a Missing Personal-Connection File for No Available Models
 
 **Symptom**: The model field in root `config.json` was empty, and `model_profiles.json` did not exist.
@@ -105,10 +101,9 @@ backend startup failed pid=null ... failure=startupFailed
 
 This troubleshooting corrected the premature conclusion that a missing file meant missing models; it did not ask the user to provide keys again or overwrite configuration. Startup recovery preserved the original configuration, but did not thereby prove that an upstream model request would succeed.
 
-<a id="3-本例启动方法"></a>
 ## 3. Startup Procedure Used in This Case
 
-The following commands apply only to **the current PowerShell process and its child processes**. Before running them, exit other instances that use the same Home normally; do not restart Serve during a real conversation. First confirm that the code includes the applicable build-check implementation, and verify tool sources using the [toolchain entry point](development.md#工具链与支持入口).
+The following commands apply only to **the current PowerShell process and its child processes**. Before running them, exit other instances that use the same Home normally; do not restart Serve during a real conversation. First confirm that the code includes the applicable build-check implementation, and verify tool sources using the [toolchain entry point](development.md#toolchain-and-support-entry-points).
 
 Set `$NodeDirectory` and `$UvDirectory` to locally verified tool directories. Do not install tools or resolve tools from unknown sources; use versions declared by the repository, and do not copy fixed versions from this case as future requirements. The two `Read-Host` prompts retain their original Chinese literals: “已核验的 Node 工具目录” means “verified Node tool directory,” and “已核验的 uv 工具目录” means “verified uv tool directory.” The `throw` messages likewise remain unchanged: “工具链校验失败，停止启动” means “Toolchain check failed; stopping startup,” and “目录资格检查失败，停止启动” means “Directory qualification failed; stopping startup.”
 
@@ -139,7 +134,6 @@ Directory helper methods may protect only directories newly created for this tas
 
 These paths were not written to system environment variables, the registry, or user settings; closing the startup terminal does not make them configuration for the next independent terminal. Close this instance normally; do not kill other Python/Electron processes by process name. Do not clean the cache, temporary root, or work files while the application is using them.
 
-<a id="4-本次验证到什么程度"></a>
 ## 4. What Was Verified in This Case
 
 The successful run on 2026-10-17 can be checked in `logs/window.log` under the original user's Home:
@@ -153,7 +147,6 @@ This evidence supports the conclusion that “the development build's main windo
 
 Diagnostic logs previously added for Bug 87807033 remain on a separate diagnostic branch. Do not report successful startup from the main workspace as a fix for that Bug or assume that unmerged logs are present in the current process.
 
-<a id="5-后续问题如何补充"></a>
 ## 5. Adding Future Cases
 
 Give each new case its own identifier and record the following; mark unknown items as “待确认” (pending confirmation) instead of inventing a root cause.
@@ -170,7 +163,6 @@ Give each new case its own identifier and record the following; mark unknown ite
 
 Maintain reusable long-term conclusions on this page. Do not commit detailed raw logs, credentials, screenshots, or runtime-state files to documentation.
 
-<a id="win-007沙箱就绪但-powershell-cwd-回落到盘符根"></a>
 ### WIN-007: Sandbox Is Ready but PowerShell CWD Falls Back to the Drive Root
 
 **Distinguish two permission layers**: A Windows development instance without a bundled tool manifest still needs non-inherited `FILE_READ_ATTRIBUTES` on its admitted workspace itself. Fixed-tool installation-admission SID checks must not wrongly block this preparation of an empty asset. At the same time, private ancestors outside the workspace may still prevent the sandbox from reading attributes. Both problems can appear as an OS cwd that is correct while `Get-Location` returns `C:\`, along with relative-path write, `Rename-Item`, or `Remove-Item` access-denied errors. Initialization readiness does not prove these operations work.

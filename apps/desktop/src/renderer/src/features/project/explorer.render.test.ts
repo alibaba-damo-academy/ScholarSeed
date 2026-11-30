@@ -316,7 +316,7 @@ test(
       await expect(folder.getByRole('button').first()).toHaveAttribute('aria-expanded', 'false')
       assert.equal(
         await folder.evaluate((element) =>
-          element.classList.contains('bg-[var(--vds-bg-white-active)]')
+          element.classList.contains('bg-[var(--bg-white-active)]')
         ),
         false
       )

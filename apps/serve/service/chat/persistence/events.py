@@ -1119,6 +1119,46 @@ class ProductEventStore:
             )
             return max(answers, key=lambda record: record.product_seq, default=None)
 
+    def latest_times(self, session_ids, kinds):
+        """Latest per-kind event by sequence, matching latest_kind without loading bodies."""
+        if not session_ids:
+            return {}
+        ids = ",".join("?" for _ in session_ids)
+        types = ",".join("?" for _ in kinds)
+        with reader(self._database) as db:
+            return dict(
+                db.execute(
+                    f"""SELECT session_id, MAX(created_at) FROM (
+                    SELECT session_id, created_at, ROW_NUMBER() OVER (
+                        PARTITION BY session_id,kind ORDER BY product_seq DESC
+                    ) AS position FROM {PRODUCT_EVENT_TABLE}
+                    WHERE session_id IN ({ids}) AND kind IN ({types})
+                ) WHERE position=1 GROUP BY session_id""",
+                    (*session_ids, *kinds),
+                )
+            )
+
+    def activity_changes(self, after, kinds, limit):
+        """Read only new event headers. A new consumer checks existing sessions separately."""
+        with reader(self._database) as db:
+            db.execute("BEGIN")
+            latest = db.execute(
+                f"SELECT COALESCE(MAX(event_id),0) FROM {PRODUCT_EVENT_TABLE}"
+            ).fetchone()[0]
+            if after is None or after > latest:
+                return latest, {}, latest
+            rows = db.execute(
+                f"SELECT event_id,session_id,kind,created_at FROM {PRODUCT_EVENT_TABLE} WHERE event_id>? ORDER BY event_id LIMIT ?",
+                (after, limit),
+            ).fetchall()
+            changes = {}
+            for row in rows:
+                if row["kind"] in kinds:
+                    sid = row["session_id"]
+                    changes[sid] = max(row["created_at"], changes.get(sid, 0))
+            cursor = rows[-1]["event_id"] if rows else after
+            return cursor, changes, latest
+
     def last_agent_reply_at(self, session_id: str) -> float | None:
         """Timestamp of the latest nonempty user-visible assistant message."""
 
@@ -1469,6 +1509,13 @@ class ProductEventStore:
                     if kind == PRODUCT_EVENT_TURN_COMPLETED and vendor_turn_id
                     else None
                 )
+                answer = str(message.payload.get("delta") or "") if message else ""
+                if answer.strip():
+                    connection.execute(
+                        f"UPDATE {SESSION_CATALOG_TABLE} SET last_final_reply_at = ? "
+                        "WHERE session_id = ? AND (last_final_reply_at IS NULL OR last_final_reply_at < ?)",
+                        (timestamp, session_id, timestamp),
+                    )
                 attention.project(
                     connection,
                     session_id=session_id,
@@ -1478,7 +1525,7 @@ class ProductEventStore:
                     payload=payload,
                     source_seq=product_seq,
                     created_at=timestamp,
-                    summary=str(message.payload.get("delta") or "") if message else "",
+                    summary=answer,
                     logical_turn_id=(
                         str(binding_event.payload.get("client_turn_id") or vendor_turn_id or "")
                         if binding_event

@@ -6,12 +6,16 @@ import {
   checkboxClassName,
   checkboxMarkClassName,
   checkboxStyleClassName,
-  controlLabelClassName
+  controlLabelClassName,
 } from './classes'
 import { cx } from './utils'
 
-export interface CheckboxProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onChange' | 'role'> {
+export interface CheckboxProps extends Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  'onChange' | 'role'
+> {
   align?: 'center' | 'first-line'
+  size?: 'small' | 'medium'
   checked?: boolean | 'mixed'
   defaultChecked?: boolean
   label?: string
@@ -19,7 +23,22 @@ export interface CheckboxProps extends Omit<ButtonHTMLAttributes<HTMLButtonEleme
 }
 
 export const Checkbox = forwardRef<HTMLButtonElement, CheckboxProps>(
-  ({ align = 'center', checked, children, className, defaultChecked = false, disabled, label, onCheckedChange, type = 'button', ...props }, ref) => {
+  (
+    {
+      align = 'center',
+      size = 'medium',
+      checked,
+      children,
+      className,
+      defaultChecked = false,
+      disabled,
+      label,
+      onCheckedChange,
+      type = 'button',
+      ...props
+    },
+    ref
+  ) => {
     const [internalChecked, setInternalChecked] = useState(defaultChecked)
     const isChecked = checked ?? internalChecked
 
@@ -27,7 +46,13 @@ export const Checkbox = forwardRef<HTMLButtonElement, CheckboxProps>(
       <button
         aria-checked={isChecked}
         aria-label={label}
-        className={cx(checkboxClassName({ checked: isChecked, className }), checkboxStyleClassName(), align === 'first-line' && 'items-start')}
+        className={cx(
+          checkboxClassName({ checked: isChecked, className }),
+          checkboxStyleClassName(),
+          align === 'first-line' && 'items-start',
+          size === 'small' &&
+            '[--checkbox-size:var(--space-3)] [&_.vds-checkbox__mark]:scale-[calc(var(--space-3)/var(--space-4))]'
+        )}
         disabled={disabled}
         ref={ref}
         role="checkbox"
@@ -40,10 +65,18 @@ export const Checkbox = forwardRef<HTMLButtonElement, CheckboxProps>(
         }}
         {...props}
       >
-        <span aria-hidden="true" className={cx(checkboxBoxClassName, align === 'first-line' && 'mt-[calc((var(--vds-lh-body-lv2)_-_var(--vds-checkbox-size))_/_2)]')}>
+        <span
+          aria-hidden="true"
+          className={cx(
+            checkboxBoxClassName,
+            align === 'first-line' && 'mt-[calc((var(--lh-body-lv2)_-_var(--checkbox-size))_/_2)]'
+          )}
+        >
           <span aria-hidden="true" className={checkboxMarkClassName} />
         </span>
-        {label ? <span className={cx('vds-checkbox__label', controlLabelClassName)}>{label}</span> : null}
+        {label ? (
+          <span className={cx('vds-checkbox__label', controlLabelClassName)}>{label}</span>
+        ) : null}
         {children}
       </button>
     )

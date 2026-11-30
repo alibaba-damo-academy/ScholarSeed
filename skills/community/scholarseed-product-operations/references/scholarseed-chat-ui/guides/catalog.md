@@ -7,7 +7,7 @@ an executable custom plugin needs sandbox exports. Do not query the catalog
 before using valid same-release bundled signatures.
 
 Use the actual `component/catalog` contract through the
-[Bridge protocol](../../scholarseed-bridge/README.md).
+[Bridge protocol](../../scholarseed-cli/README.md).
 For declarative display request `{"include_ui":true}`.
 For Canvas request `{"slot":"canvas.ui","include_ui":true,"ui_mode":"canvas"}`.
 Do not infer capabilities from examples or inspect host source to replace discovery.

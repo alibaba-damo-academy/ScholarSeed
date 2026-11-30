@@ -1,4 +1,6 @@
+import { registeredProjects } from '../../project'
 import { PROJECT_GUIDE_ANCHORS } from '../../contracts/onboarding'
+import { pageProjectRole } from '../workbench/scope'
 import { sessionDisplayTitle } from '../../session'
 import { useTranslation } from 'react-i18next'
 import { referenceBaseLabel, referenceLabel, sessionTimeLabel } from './text'
@@ -11,6 +13,7 @@ import React, {
   useRef,
   useState,
 } from 'react'
+import { createPortal } from 'react-dom'
 import {
   Copy,
   EllipsisVertical,
@@ -21,6 +24,7 @@ import {
   Minimize2,
   Pencil,
   RotateCcwClock,
+  Search,
   Trash,
   X,
 } from 'lucide-react'
@@ -69,6 +73,8 @@ import { SESSION_TITLE_MAX_LENGTH } from '../../model'
 import { focusComposer } from '../../reference'
 import { SKILL_SURFACE_SETTINGS } from '../../../../skills'
 import { activeThread, assistantProject, useApp, type ComposerReference } from '../../store'
+import { currentShortcutPlatform } from '../../shortcuts'
+import { searchIsBlocked, searchShortcut } from '../search/keyboard'
 import { DraftAttachments } from './Images'
 import { findSessionNode, serveSessionNode } from '../../tree'
 import { useAttention } from './attention'
@@ -83,6 +89,7 @@ import { assistantHeadingScope, truncateProjectName } from './heading'
 import { listTaskHistory } from './history'
 import {
   AI_TASK_STARTERS,
+  TASK_STARTER_FIELD,
   AI_TASK_STARTER_SKILL_NAMES,
   resolveTaskStarterSkill,
   type TaskStarterSkillFailure,
@@ -97,44 +104,42 @@ const FLOATING_PANEL_MIN_HEIGHT_PX = 420
  * 历史对话浮层：与「打开项目」浮层同族 —— 白底气泡 + 顶部搜索 + 单行列表。
  *
  * 行高、字号、内边距取设计 token；列表滚动高度由 CommandList 自己的
- * --vds-command-list-max-height 拥有，这里不重复声明。
+ * --command-list-max-height 拥有，这里不重复声明。
  * 水平方向不再用固定宽度：与输入框同宽同左（浮层收在会话区域内、
  * 宽度随区域自适应，区域过宽时同输入框一起被内容列宽封顶并居中），
  * 经 PopoverContent 的 inline style 覆盖定位层；垂直方向仍贴历史按钮下方（side="bottom"）。
  */
-const SESSION_FLYOUT_CLASS_NAME =
-  'gap-[var(--vds-space-1)] ![padding:var(--vds-space-2)] !max-w-none'
-/* 行 hover/选中背景与左侧菜单（lit-nav-row 等）对齐：同取 --vds-bg-gray-hover，
+const SESSION_FLYOUT_CLASS_NAME = 'gap-[var(--space-1)] ![padding:var(--space-2)] !max-w-none'
+/* 行 hover/选中背景与左侧菜单（lit-nav-row 等）对齐：同取 --bg-gray-hover，
    不用品牌浅绿底，避免浮层内颜色突兀。 */
 const SESSION_ROW_CLASS_NAME =
-  'group relative flex min-w-0 items-center gap-[var(--vds-space-1)] rounded-[var(--vds-radius-3)] hover:[background:var(--vds-bg-gray-hover)]'
+  'group relative flex min-w-0 items-center gap-[var(--space-1)] rounded-[var(--radius-3)] hover:[background:var(--bg-gray-hover)]'
 const SESSION_ROW_ACTIVE_CLASS_NAME =
-  '![background:var(--vds-bg-gray-hover)] hover:![background:var(--vds-bg-gray-hover)]'
+  '![background:var(--bg-gray-hover)] hover:![background:var(--bg-gray-hover)]'
 const SESSION_ITEM_CLASS_NAME =
-  'min-w-0 flex-1 !bg-transparent ![min-height:var(--vds-control-height-standard)]'
+  'min-w-0 flex-1 !bg-transparent ![min-height:var(--control-height-standard)]'
 const SESSION_TITLE_CLASS_NAME =
-  'text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]'
-const SESSION_TITLE_ACTIVE_CLASS_NAME = '!text-[var(--vds-brand-bg-default)]'
+  'text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-primary)]'
+const SESSION_TITLE_ACTIVE_CLASS_NAME = '!text-[var(--brand-bg-default)]'
 const SESSION_TIME_CLASS_NAME =
-  'flex-none text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)] transition-[opacity] duration-[var(--vds-duration-fast)] ease-[var(--vds-ease-standard)] group-hover:opacity-0'
+  'flex-none text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)] transition-[opacity] duration-[var(--duration-fast)] ease-[var(--ease-standard)] group-hover:opacity-0'
 /** 该行操作菜单展开时，时间与悬停态同样让位给「更多」。 */
 const SESSION_TIME_HIDDEN_CLASS_NAME = 'opacity-0'
 /** 行内「更多」绝对叠在时间槽上：默认不占位也不可见，悬停/聚焦/菜单展开才显现并替换时间。 */
 const SESSION_MORE_CLASS_NAME = [
   'absolute right-0 top-1/2 -translate-y-1/2',
   'opacity-0 pointer-events-none transition-[opacity]',
-  'duration-[var(--vds-duration-fast)] ease-[var(--vds-ease-standard)]',
-  'group-hover:[opacity:var(--vds-opacity-full)] group-hover:pointer-events-auto',
-  'focus-visible:[opacity:var(--vds-opacity-full)] focus-visible:pointer-events-auto',
-  'aria-expanded:[opacity:var(--vds-opacity-full)] aria-expanded:pointer-events-auto',
+  'duration-[var(--duration-fast)] ease-[var(--ease-standard)]',
+  'group-hover:[opacity:var(--opacity-full)] group-hover:pointer-events-auto',
+  'focus-visible:[opacity:var(--opacity-full)] focus-visible:pointer-events-auto',
+  'aria-expanded:[opacity:var(--opacity-full)] aria-expanded:pointer-events-auto',
 ].join(' ')
-const SESSION_MORE_VISIBLE_CLASS_NAME = '![opacity:var(--vds-opacity-full)] !pointer-events-auto'
-const SESSION_ACTION_MENU_CLASS_NAME = `${PRODUCT_MENU_CONTENT_CLASS} gap-[var(--vds-space-1)]`
+const SESSION_MORE_VISIBLE_CLASS_NAME = '![opacity:var(--opacity-full)] !pointer-events-auto'
+const SESSION_ACTION_MENU_CLASS_NAME = `${PRODUCT_MENU_CONTENT_CLASS} gap-[var(--space-1)]`
 const SESSION_ACTION_ITEM_CLASS_NAME = 'w-full justify-start'
-const SESSION_ACTION_DANGER_CLASS_NAME =
-  '!text-[var(--vds-error-text-primary)] [&_svg]:!text-current'
+const SESSION_ACTION_DANGER_CLASS_NAME = '!text-[var(--error-text-primary)] [&_svg]:!text-current'
 const SESSION_ERROR_CLASS_NAME =
-  'px-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-error-text-primary)]'
+  'px-[var(--space-2)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--error-text-primary)]'
 
 type FloatingDrag = {
   pointerId: number
@@ -188,9 +193,15 @@ export function AiPanel({
   inlineComposer = false,
   externalConfirmation = false,
   hideHeader = false,
+  findActionTarget,
   headerCollapsed = false,
   workspaceLeading,
   workspaceActions,
+  headerContent,
+  titlePrefix,
+  titleActions,
+  renderTitle = (title) => title,
+  renderReadonlyNotice = (notice) => notice,
   onToggleContent,
   floatingContent,
 }: {
@@ -200,9 +211,15 @@ export function AiPanel({
   inlineComposer?: boolean
   externalConfirmation?: boolean
   hideHeader?: boolean
+  findActionTarget?: HTMLElement | null
   headerCollapsed?: boolean
   workspaceLeading?: React.ReactNode
-  workspaceActions?: React.ReactNode
+  workspaceActions?: (openFind: () => void) => React.ReactNode
+  headerContent?: React.ReactNode
+  titlePrefix?: React.ReactNode
+  titleActions?: React.ReactNode
+  renderTitle?: (title: React.ReactNode) => React.ReactNode
+  renderReadonlyNotice?: (notice: React.ReactNode) => React.ReactNode
   onToggleContent?: () => void
   floatingContent?: {
     side: 'top' | 'bottom'
@@ -248,6 +265,52 @@ export function AiPanel({
   const floatingDrag = useRef<FloatingDrag | null>(null)
   const floatingResize = useRef<FloatingResize | null>(null)
   const panelRef = useRef<HTMLElement | null>(null)
+  const [findRequest, setFindRequest] = useState(0)
+  const [findOpen, setFindOpen] = useState(false)
+  const [findHeaderTarget, setFindHeaderTarget] = useState<HTMLDivElement | null>(null)
+  const openFind = useCallback(() => {
+    setFindOpen(true)
+    setFindRequest((request) => request + 1)
+  }, [])
+  const findAction = !inlineComposer && !compact && state.activeSession && (
+    <HeadAction
+      label={t('find.shortcut', {
+        shortcut: currentShortcutPlatform() === 'mac' ? '⌘F' : 'Ctrl+F',
+      })}
+      data-testid="conversation-find-open"
+      icon={<Search strokeWidth={1.7} />}
+      aria-pressed={findOpen}
+      onClick={() => {
+        if (findOpen) setFindOpen(false)
+        else openFind()
+      }}
+    />
+  )
+  useEffect(() => {
+    setFindOpen(false)
+  }, [thread.id, thread.sessionId])
+  useEffect(() => {
+    if (compact) setFindOpen(false)
+  }, [compact])
+  useEffect(() => {
+    const handleSearch = (event: KeyboardEvent) => {
+      const panel = panelRef.current
+      if (
+        searchShortcut(event) !== 'conversation' ||
+        compact ||
+        !panel?.getClientRects().length ||
+        searchIsBlocked()
+      )
+        return
+      const target = event.target instanceof Node ? event.target : null
+      if (!panel.contains(target) && !embedded) return
+      if (!state.activeSession && !state.turnLaunch) return
+      event.preventDefault()
+      openFind()
+    }
+    window.addEventListener('keydown', handleSearch)
+    return () => window.removeEventListener('keydown', handleSearch)
+  }, [compact, embedded, state.activeSession, state.turnLaunch, openFind])
   const previousCompact = useRef(compact)
   useEffect(() => {
     if (previousCompact.current && !compact && !inlineComposer) focusComposer()
@@ -255,6 +318,7 @@ export function AiPanel({
   }, [compact, inlineComposer])
   // 输入框所在的会话内容列（由 Composer 透传）：历史浮层据此对齐，做到与输入框同宽同左。
   const [scrollControlTarget, setScrollControlTarget] = useState<HTMLDivElement | null>(null)
+  const [scrollbarTarget, setScrollbarTarget] = useState<HTMLDivElement | null>(null)
   const composerInputBoxRef = useRef<HTMLDivElement | null>(null)
   const [sessionFlyoutBounds, setSessionFlyoutBounds] = useState<{
     left: number
@@ -262,16 +326,16 @@ export function AiPanel({
   } | null>(null)
   const sessionListRequest = useRef(0)
   const sessionSearchRef = useRef<HTMLInputElement | null>(null)
-  const sessionListScope = useRef<{ projectPath: string | null; query: string }>({
-    projectPath: null,
-    query: '',
-  })
+  const sessionListScope = useRef<{ scope: string; query: string } | null>(null)
   const taskStarterRequest = useRef(0)
   const [taskStarterPending, setTaskStarterPending] = useState<string | null>(null)
   const [loginSkill, setLoginSkill] = useState<string | null>(null)
   const renameCancelled = useRef(false)
   const projectPath = assistantProject(state).projectPath
-  const projectName = state.projects.find((project) => project.path === projectPath)?.name ?? null
+  const pageRole = pageProjectRole(state.mainView, state.homeSelectedProjectId)
+  const historyScope = pageRole ?? projectPath ?? 'unassigned'
+  const projectName =
+    registeredProjects(state).find((project) => project.path === projectPath)?.name ?? null
   const headingScope = assistantHeadingScope(
     ai.cover || embedded,
     sidebarVisible && (!embedded || state.modulePanelOpen),
@@ -328,6 +392,14 @@ export function AiPanel({
       return
     }
     act.askAiFromPanel(t(starter.promptKey), 'taskType' in starter ? starter.taskType : undefined)
+    const [prefix, suffix] = t(starter.promptKey).split(TASK_STARTER_FIELD)
+    composerDraft.setTemplate({
+      prefix,
+      suffix: suffix ?? '',
+      label: t(starter.fieldLabelKey),
+      placeholder: t(starter.fieldPlaceholderKey),
+      defaultValue: t(starter.fieldDefaultKey),
+    })
     set((current) => ({
       composerRefs: [
         ...current.composerRefs.filter(
@@ -355,16 +427,16 @@ export function AiPanel({
   useLayoutEffect(() => {
     sessionListRequest.current += 1
     if (
-      sessionListScope.current.projectPath !== projectPath ||
+      sessionListScope.current?.scope !== historyScope ||
       sessionListScope.current.query !== sessionQuery
     ) {
-      sessionListScope.current = { projectPath, query: sessionQuery }
+      sessionListScope.current = { scope: historyScope, query: sessionQuery }
       setSessionRows([])
     }
     return () => {
       sessionListRequest.current += 1
     }
-  }, [projectPath, sessionQuery, ai.open, ai.sessionMenuOpen])
+  }, [historyScope, sessionQuery, ai.open, ai.sessionMenuOpen])
 
   const fetchSessions = useCallback(
     async (query: string): Promise<void> => {
@@ -372,7 +444,7 @@ export function AiPanel({
       sessionListRequest.current = requestId
       setSessionListState('loading')
       const sessions = await listTaskHistory(
-        projectPath
+        !pageRole && projectPath
           ? {
               limit: PROJECT_SESSION_LIMIT,
               scope: 'project',
@@ -381,7 +453,7 @@ export function AiPanel({
             }
           : {
               limit: PROJECT_SESSION_LIMIT,
-              scope: 'unassigned',
+              scope: pageRole ?? 'unassigned',
               query,
             },
         () => requestId === sessionListRequest.current
@@ -394,7 +466,7 @@ export function AiPanel({
       setSessionRows(sessions)
       setSessionListState('ready')
     },
-    [projectPath]
+    [pageRole, projectPath]
   )
 
   const loadProjectSessions = useCallback(
@@ -687,7 +759,6 @@ export function AiPanel({
           return (
             <ReferenceAttachment
               variant="text"
-              className="[&>span:last-of-type]:!text-[var(--vds-brand-bg-default)] hover:[&>span:last-of-type]:!text-[var(--vds-brand-bg-hover)]"
               icon={<MessageCircle size={12} strokeWidth={1.5} />}
               label={
                 <Button unstyled onClick={() => void act.openSession(ref.source_id)}>
@@ -821,7 +892,7 @@ export function AiPanel({
           <HoverCard key={ref.ref_id}>
             {tag}
             <SelectionPreview side="top">
-              <div className="grid gap-[var(--vds-space-1)]">
+              <div className="grid gap-[var(--space-1)]">
                 {group.map((selection) => (
                   <AssistantContextQuote
                     key={selection.ref_id}
@@ -872,7 +943,7 @@ export function AiPanel({
     <div className="contents" data-testid="ai-context-workspace">
       {ai.contextError && (
         <div
-          className="vds-ai-context-empty px-[var(--vds-space-1)] py-[calc(var(--vds-space-3)+var(--vds-space-half))] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-ai-context-empty-line-height)] text-[var(--wb-muted)] is-error"
+          className="vds-ai-context-empty px-[var(--space-1)] py-[calc(var(--space-3)+var(--space-half))] text-[length:var(--font-body-lv1)] leading-[var(--ai-context-empty-line-height)] text-[var(--wb-muted)] is-error"
           data-testid="ai-context-error"
         >
           {'raw' in ai.contextError
@@ -883,18 +954,53 @@ export function AiPanel({
     </div>
   )
 
+  const taskInitialization = (
+    <div
+      data-ob={
+        embedded && state.homeSelectedProjectId ? PROJECT_GUIDE_ANCHORS.capabilities : undefined
+      }
+    >
+      <h3 className="m-0 mb-[var(--space-2)] font-[family-name:var(--font-serif)] text-[length:var(--assistant-stream-empty-heading-size)] font-[var(--fw-medium)] leading-[var(--space-8)] text-[var(--text-primary)]">
+        {t('panel.startTitle')}
+      </h3>
+      <p className="m-0 text-[length:var(--assistant-stream-empty-description-size)] font-[var(--fw-regular)] leading-[var(--assistant-stream-empty-line-height)] text-[var(--text-tertiary)]">
+        {t('panel.startDescription')}
+      </p>
+      <div className="vds-ai-task-starters mt-[var(--space-4)] grid w-full grid-cols-[minmax(0,1fr)] gap-[var(--ai-task-starters-gap)]">
+        {AI_TASK_STARTERS.map((starter) => (
+          <Button
+            key={starter.titleKey}
+            variant="ghost"
+            size="content"
+            className="vds-ai-task-starter !flex !min-h-[var(--ai-task-starter-min-height)] !min-w-0 !flex-col !items-start !justify-center !gap-[var(--ai-task-starter-content-gap)] !rounded-[var(--ai-task-starter-radius)] !border !border-[var(--border-default)] !bg-[var(--bg-white-default)] !px-[var(--space-4)] !py-[var(--space-3)] !text-left !text-[var(--text-primary)] !whitespace-normal hover:!bg-[var(--bg-white-hover)] active:!bg-[var(--bg-white-active)] [&>span]:text-[length:var(--font-body-lv1)] [&>span]:leading-[var(--lh-body-lv1)] [&>span]:text-[var(--text-tertiary)]"
+            data-testid={`ai-task-starter-${starter.taskType}`}
+            disabled={thread.readOnly}
+            loading={taskStarterPending === starter.skillName}
+            aria-busy={taskStarterPending === starter.skillName}
+            onClick={() => void startTask(starter)}
+          >
+            <strong className="text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] font-[var(--fw-medium)]">
+              {t(starter.titleKey)}
+            </strong>
+            <span>{t(starter.descriptionKey)}</span>
+          </Button>
+        ))}
+      </div>
+    </div>
+  )
+
   return (
     <aside
       className={
         embedded
-          ? 'vds-ai-panel flex flex-col min-w-0 bg-[var(--vds-bg-gray-default)] is-docked !relative !inset-auto !h-full !w-full !min-w-0 !max-w-none !flex-1 !rounded-none !border-0 !shadow-none'
-          : `vds-ai-panel flex flex-col min-w-0 bg-[var(--vds-bg-gray-default)]${ai.docked ? ' is-docked flex-1 w-full h-full' : ' is-floating fixed z-[var(--vds-z-floating-panel)] top-[var(--vds-assistant-floating-panel-top)] right-[var(--vds-assistant-floating-panel-right)] w-[var(--vds-assistant-floating-panel-width)] h-[var(--vds-assistant-floating-panel-height)] min-w-[var(--vds-assistant-floating-panel-min-width)] min-h-[var(--vds-assistant-floating-panel-min-height)] max-w-[var(--vds-assistant-floating-panel-max-width)] max-h-[var(--vds-assistant-floating-panel-max-height)] border border-[var(--vds-border-default)] rounded-[var(--vds-assistant-floating-panel-radius)] shadow-[var(--vds-assistant-floating-panel-shadow)] overflow-hidden resize-none'}${ai.cover ? ' is-cover flex-1' : ''}`
+          ? 'vds-ai-panel flex flex-col min-w-0 bg-[var(--bg-gray-default)] is-docked !relative !inset-auto !h-full !w-full !min-w-0 !max-w-none !flex-1 !rounded-none !border-0 !shadow-none'
+          : `vds-ai-panel flex flex-col min-w-0 bg-[var(--bg-gray-default)]${ai.docked ? ' is-docked flex-1 w-full h-full' : ' is-floating fixed z-[var(--z-floating-panel)] top-[var(--assistant-floating-panel-top)] right-[var(--assistant-floating-panel-right)] w-[var(--assistant-floating-panel-width)] h-[var(--assistant-floating-panel-height)] min-w-[var(--assistant-floating-panel-min-width)] min-h-[var(--assistant-floating-panel-min-height)] max-w-[var(--assistant-floating-panel-max-width)] max-h-[var(--assistant-floating-panel-max-height)] border border-[var(--divider-default)] rounded-[var(--assistant-floating-panel-radius)] shadow-[var(--assistant-floating-panel-shadow)] overflow-hidden resize-none'}${ai.cover ? ' is-cover flex-1' : ''}`
       }
       data-testid="ai-panel"
       ref={panelRef}
       style={
         floatingContent && !compact
-          ? { minHeight: floatingContent.anchorHeight || 'var(--vds-floating-composer-height)' }
+          ? { minHeight: floatingContent.anchorHeight || 'var(--floating-composer-height)' }
           : !embedded && !ai.docked
             ? { ...floatingPosition, ...floatingSize }
             : undefined
@@ -910,7 +1016,7 @@ export function AiPanel({
       <div
         className={
           floatingContent && !compact
-            ? `absolute inset-x-0 flex flex-col overflow-hidden rounded-[var(--vds-radius-10)] bg-[var(--vds-bg-white-default)] shadow-[var(--vds-shadow-aidialog-2)] outline outline-[length:var(--vds-border-width-1)] outline-[var(--vds-border-default)] ${floatingContent.side === 'top' ? 'bottom-0' : 'top-[calc(var(--vds-space-9)*-1)]'}`
+            ? `absolute inset-x-0 flex flex-col overflow-hidden rounded-[var(--radius-10)] bg-[var(--bg-white-default)] shadow-[var(--shadow-aidialog-2)] outline outline-[length:var(--border-width-1)] outline-[var(--border-default)] ${floatingContent.side === 'top' ? 'bottom-0' : 'top-[calc(var(--space-9)*-1)]'}`
             : 'contents'
         }
         style={
@@ -927,7 +1033,7 @@ export function AiPanel({
         data-workbench-motion={floatingContent && !compact ? 'conversation' : undefined}
       >
         <div
-          className={`vds-ai-head box-border flex h-[var(--vds-ai-header-height)] items-center justify-between gap-[var(--vds-ai-header-gap)] border-b border-[var(--vds-border-default)] bg-[var(--vds-bg-gray-default)] p-[var(--vds-ai-header-padding)] transition-[max-height,opacity] duration-[var(--vds-duration-normal)] ease-[var(--vds-ease-standard)] motion-reduce:transition-none ${!embedded && !ai.docked ? 'cursor-grab touch-none active:cursor-grabbing' : ai.docked ? 'h-[var(--vds-workbench-header-height)]' : ''} ${headerCollapsed ? '!max-h-0 !overflow-hidden opacity-0 pointer-events-none' : 'max-h-[var(--vds-workbench-header-height)] opacity-[var(--vds-opacity-full)]'}`}
+          className={`vds-ai-head box-border flex h-[var(--ai-header-height)] items-center justify-between gap-[var(--ai-header-gap)] has-[[data-presentation=inline]]:gap-[var(--ai-header-actions-gap)] border-b border-[var(--divider-default)] bg-[var(--bg-gray-default)] p-[var(--ai-header-padding)] transition-[max-height,opacity] duration-[var(--duration-normal)] ease-[var(--ease-standard)] motion-reduce:transition-none ${!embedded && !ai.docked ? 'cursor-grab touch-none active:cursor-grabbing' : ai.docked ? 'h-[var(--workbench-header-height)]' : ''} ${headerCollapsed ? '!max-h-0 !overflow-hidden opacity-0 pointer-events-none' : 'max-h-[var(--workbench-header-height)] opacity-[var(--opacity-full)]'}`}
           aria-hidden={headerCollapsed || undefined}
           ref={(element) => {
             if (element) element.inert = headerCollapsed
@@ -941,66 +1047,100 @@ export function AiPanel({
         >
           {workspaceLeading}
           <div
-            className={`vds-ai-session flex min-w-0 flex-[1_1_auto] items-center gap-[var(--vds-ai-session-gap)] p-0 font-[family-name:var(--vds-font-main)] text-[length:var(--vds-ai-session-font-size)] [font-weight:var(--vds-ai-session-font-weight)] tracking-[var(--vds-ai-session-letter-spacing)] text-[var(--vds-brand-text-primary)] [&_span]:min-w-0 [&_span]:overflow-hidden [&_span]:text-ellipsis [&_span]:whitespace-nowrap${onToggleContent ? ' relative self-stretch' : ''}`}
+            className={`vds-ai-session flex min-w-0 flex-[1_1_auto] items-center gap-[var(--ai-session-gap)] p-0 font-[family-name:var(--font-main)] text-[length:var(--ai-session-font-size)] [font-weight:var(--ai-session-font-weight)] tracking-[var(--ai-session-letter-spacing)] text-[var(--text-primary)] [&_span]:min-w-0 [&_span]:overflow-hidden [&_span]:text-ellipsis [&_span]:whitespace-nowrap${onToggleContent ? ' relative self-stretch' : ''}`}
             data-testid="ai-session-title"
           >
-            {inlineComposer && currentSession && (
+            <div
+              className="group/session-title flex min-w-0 items-center gap-[var(--space-1)]"
+              data-testid="ai-session-title-region"
+            >
+              {inlineComposer && currentSession && (
+                <div
+                  className="flex shrink-0 items-center empty:hidden"
+                  data-testid="floating-title-status"
+                >
+                  <TaskStatus
+                    node={currentSession}
+                    unread={sessionNeedsAttention(reminders.by_session[currentSession.id] ?? 0)}
+                  />
+                </div>
+              )}
+              {titlePrefix}
               <div
-                className="flex shrink-0 items-center empty:hidden"
-                data-testid="floating-title-status"
+                className="min-w-0 truncate text-[var(--text-primary)]"
+                data-testid="ai-session-title-text"
               >
-                <TaskStatus
-                  node={currentSession}
-                  unread={sessionNeedsAttention(reminders.by_session[currentSession.id] ?? 0)}
-                />
-              </div>
-            )}
-            {headingScope ? (
-              <Breadcrumb className="min-w-0" data-testid="ai-scope-breadcrumb">
-                <BreadcrumbList className="min-w-0 flex-nowrap gap-[var(--vds-space-2)]">
-                  <BreadcrumbItem className="min-w-0 shrink">
-                    <Tooltip content={headingScope} portalled side="bottom" className="min-w-0">
-                      <span
-                        className="flex min-w-0 items-center gap-[var(--vds-space-2)] text-[var(--vds-text-secondary)]"
-                        data-testid="ai-scope-name"
-                        tabIndex={0}
-                      >
-                        <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
-                          {projectName ? truncateProjectName(headingScope) : headingScope}
-                        </span>
-                      </span>
-                    </Tooltip>
-                  </BreadcrumbItem>
-                  <BreadcrumbSeparator />
-                  <BreadcrumbItem className="min-w-0 flex-1">
-                    <BreadcrumbPage className="truncate text-[var(--vds-text-primary)]">
+                {renderTitle(
+                  headingScope ? (
+                    <Breadcrumb className="min-w-0" data-testid="ai-scope-breadcrumb">
+                      <BreadcrumbList className="min-w-0 flex-nowrap gap-[var(--space-2)]">
+                        <BreadcrumbItem className="min-w-0 shrink">
+                          <Tooltip
+                            content={headingScope}
+                            portalled
+                            side="bottom"
+                            className="min-w-0"
+                          >
+                            <span
+                              className="flex min-w-0 items-center gap-[var(--space-2)] text-[var(--text-secondary)]"
+                              data-testid="ai-scope-name"
+                              tabIndex={0}
+                            >
+                              <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
+                                {projectName ? truncateProjectName(headingScope) : headingScope}
+                              </span>
+                            </span>
+                          </Tooltip>
+                        </BreadcrumbItem>
+                        <BreadcrumbSeparator />
+                        <BreadcrumbItem className="min-w-0 flex-1">
+                          <BreadcrumbPage className="truncate text-[var(--text-primary)]">
+                            {sessionTitle}
+                          </BreadcrumbPage>
+                        </BreadcrumbItem>
+                      </BreadcrumbList>
+                    </Breadcrumb>
+                  ) : (
+                    <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[var(--text-primary)]">
                       {sessionTitle}
-                    </BreadcrumbPage>
-                  </BreadcrumbItem>
-                </BreadcrumbList>
-              </Breadcrumb>
-            ) : (
-              <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[var(--vds-text-primary)]">
-                {sessionTitle}
-              </span>
-            )}
-            {!inlineComposer && window.scholarseed.developerToolsEnabled && thread.sessionId && (
-              <Tooltip content={t('panel.copyId')} side="bottom" portalled className="shrink-0">
-                <IconButton
-                  data-testid="ai-copy-session-id"
-                  icon={<Copy strokeWidth={1.7} />}
-                  label={t('panel.copyId')}
-                  title={undefined}
-                  onClick={() => void window.scholarseed.writeClipboard(thread.sessionId ?? '')}
-                  size="md"
-                  variant="ghostIcon"
-                />
-              </Tooltip>
-            )}
+                    </span>
+                  )
+                )}
+              </div>
+              <div
+                className="pointer-events-none flex shrink-0 items-center gap-[var(--space-1)] opacity-0 empty:hidden group-hover/session-title:pointer-events-auto group-hover/session-title:opacity-[var(--opacity-full)] group-focus-within/session-title:pointer-events-auto group-focus-within/session-title:opacity-[var(--opacity-full)]"
+                data-testid="ai-session-title-actions"
+              >
+                {titleActions}
+                {!inlineComposer &&
+                  window.scholarseed.developerToolsEnabled &&
+                  thread.sessionId && (
+                    <Tooltip
+                      content={t('panel.copyId')}
+                      side="bottom"
+                      portalled
+                      className="shrink-0"
+                    >
+                      <IconButton
+                        data-testid="ai-copy-session-id"
+                        icon={<Copy strokeWidth={1.7} />}
+                        label={t('panel.copyId')}
+                        title={undefined}
+                        onClick={() =>
+                          void window.scholarseed.writeClipboard(thread.sessionId ?? '')
+                        }
+                        size="md"
+                        variant="ghostIcon"
+                      />
+                    </Tooltip>
+                  )}
+              </div>
+            </div>
+            {headerContent}
             {onToggleContent && (
               <Button
                 unstyled
-                className="absolute inset-0 w-full cursor-pointer rounded-[var(--vds-radius-2)] focus-visible:shadow-[var(--vds-focus-brand)]"
+                className="absolute inset-0 w-full cursor-pointer rounded-[var(--radius-2)] focus-visible:shadow-[var(--focus-brand)]"
                 aria-label={layoutText(compact ? 'expandConversation' : 'collapseConversation')}
                 aria-expanded={!compact}
                 aria-controls={contentId}
@@ -1009,10 +1149,20 @@ export function AiPanel({
                 onClick={onToggleContent}
               />
             )}
+            {!inlineComposer && !hideHeader && (
+              <div
+                ref={setFindHeaderTarget}
+                data-testid="conversation-find-header"
+                className="flex min-w-0 flex-1 justify-end [-webkit-app-region:no-drag]"
+              />
+            )}
           </div>
-          <div className="vds-ai-head-actions flex flex-none items-center gap-[var(--vds-ai-header-actions-gap)]">
+          <div className="vds-ai-head-actions flex flex-none items-center gap-[var(--ai-header-actions-gap)]">
             <div className="contents">
-              {!inlineComposer && (
+              {hideHeader
+                ? findActionTarget && createPortal(findAction, findActionTarget)
+                : findAction}
+              {!inlineComposer && (!embedded || state.activeSession) && (
                 <HeadAction
                   label={t('panel.new')}
                   data-testid="ai-new-session"
@@ -1065,7 +1215,7 @@ export function AiPanel({
                       加载占位与旧行同时渲染（那会把气泡撑高再缩回，就是闪动）。 */}
                       {sessionNodes.length === 0 && listPending && (
                         <div
-                          className="vds-ai-context-empty px-[var(--vds-space-1)] py-[calc(var(--vds-space-3)+var(--vds-space-half))] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-ai-context-empty-line-height)] text-[var(--wb-muted)]"
+                          className="vds-ai-context-empty px-[var(--space-1)] py-[calc(var(--space-3)+var(--space-half))] text-[length:var(--font-body-lv1)] leading-[var(--ai-context-empty-line-height)] text-[var(--wb-muted)]"
                           data-testid="ai-session-loading"
                         >
                           {t('panel.loadingSessions')}
@@ -1280,7 +1430,7 @@ export function AiPanel({
                 </PopoverContent>
               </Popover>
             </div>
-            {workspaceActions}
+            {workspaceActions?.(openFind)}
             <div className={embedded ? 'hidden' : 'contents'}>
               <HeadAction
                 label={ai.docked ? t('panel.float') : t('panel.dock')}
@@ -1303,7 +1453,7 @@ export function AiPanel({
           </div>
         </div>
 
-        <TaskOverviewBody>
+        <TaskOverviewBody scrollbarRef={setScrollbarTarget}>
           <div className={compact || inlineComposer || thread.readOnly ? 'hidden' : 'contents'}>
             <Translation />
           </div>
@@ -1315,51 +1465,26 @@ export function AiPanel({
                 ? 'hidden'
                 : floatingContent
                   ? 'vds-ai-stream flex min-h-0 flex-1 flex-col overflow-hidden'
-                  : 'flex vds-ai-stream min-h-0 flex-1 flex-col overflow-hidden has-[[data-scroll-control-overlay]]:overflow-visible pt-0 pb-[var(--vds-space-2)] [&>.conversation-stream]:!pt-[var(--vds-space-4)] [&>.conversation-stream]:!pb-0'
+                  : 'flex vds-ai-stream min-h-0 flex-1 flex-col overflow-hidden has-[[data-scroll-control-overlay]]:overflow-visible pt-0 pb-[var(--space-2)] [&>.conversation-stream]:!pt-[var(--space-4)] [&>.conversation-stream]:!pb-0'
             }
             id={contentId}
             data-testid="ai-stream"
           >
             {state.activeSession === null && !state.turnLaunch ? (
               <div
-                className={`vds-ai-stream-empty mx-auto w-[calc(100%-2*(var(--vds-conversation-inline-gutter)+var(--vds-conversation-scrollbar-width)))] flex flex-col !px-0 py-[calc(var(--vds-space-3)+var(--vds-space-half))] px-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-assistant-stream-empty-line-height)] text-[var(--vds-text-tertiary)] ${floatingContent ? '!w-[calc(100%-var(--vds-space-8))] min-h-0 overflow-y-auto !justify-start !pt-[var(--vds-space-10)] pb-[var(--vds-space-4)]' : embedded ? '!w-[calc(100%-2*(var(--vds-conversation-inline-gutter)+var(--vds-conversation-scrollbar-width)))] min-h-full max-w-[var(--vds-conversation-content-width)] !justify-start !pt-[var(--vds-project-welcome-top)] pb-[var(--vds-space-8)]' : 'min-h-full max-w-[var(--vds-conversation-content-width)] justify-center pt-[26px] pb-[34px]'}`}
+                className={`vds-ai-stream-empty mx-auto w-[calc(100%-2*(var(--conversation-inline-gutter)+var(--conversation-scrollbar-width)))] flex flex-col !px-0 py-[calc(var(--space-3)+var(--space-half))] px-[var(--space-1)] text-[length:var(--font-body-lv1)] leading-[var(--assistant-stream-empty-line-height)] text-[var(--text-tertiary)] ${floatingContent ? '!w-[calc(100%-var(--space-8))] min-h-0 overflow-y-auto !justify-start !pt-[var(--space-10)] pb-[var(--space-4)]' : embedded ? '!w-[calc(100%-2*(var(--conversation-inline-gutter)+var(--conversation-scrollbar-width)))] min-h-full max-w-[var(--conversation-content-width)] !justify-start !pt-[var(--project-welcome-top)] pb-[var(--space-8)]' : 'min-h-full max-w-[var(--conversation-content-width)] justify-center pt-[26px] pb-[34px]'}`}
               >
-                <div
-                  data-ob={
-                    embedded && state.homeSelectedProjectId
-                      ? PROJECT_GUIDE_ANCHORS.capabilities
-                      : undefined
-                  }
-                >
-                  <h3 className="m-0 mb-[var(--vds-space-2)] font-[family-name:var(--vds-font-serif)] text-[length:var(--vds-assistant-stream-empty-heading-size)] font-[var(--vds-fw-semibold)] text-[var(--vds-text-primary)]">
-                    {t('panel.startTitle')}
-                  </h3>
-                  <p className="m-0 text-[length:var(--vds-assistant-stream-empty-description-size)] leading-[var(--vds-assistant-stream-empty-line-height)] text-[var(--vds-text-tertiary)]">
-                    {t('panel.startDescription')}
-                  </p>
-                  <div className="vds-ai-task-starters mt-[var(--vds-space-4)] grid w-full grid-cols-[minmax(0,1fr)] gap-[var(--vds-ai-task-starters-gap)]">
-                    {AI_TASK_STARTERS.map((starter) => (
-                      <Button
-                        key={starter.titleKey}
-                        variant="ghost"
-                        size="content"
-                        className="vds-ai-task-starter !flex !min-h-[var(--vds-ai-task-starter-min-height)] !min-w-0 !flex-col !items-start !justify-center !gap-[var(--vds-ai-task-starter-content-gap)] !rounded-[var(--vds-ai-task-starter-radius)] !border !border-[var(--vds-border-default)] !bg-[var(--vds-bg-white-default)] !px-[var(--vds-space-4)] !py-[var(--vds-space-3)] !text-left !text-[var(--vds-text-primary)] !whitespace-normal hover:!bg-[var(--vds-bg-white-hover-transparent)] [&>span]:text-[length:var(--vds-font-body-lv1)] [&>span]:leading-[var(--vds-lh-body-lv1)] [&>span]:text-[var(--vds-text-tertiary)]"
-                        data-testid={`ai-task-starter-${starter.taskType}`}
-                        loading={taskStarterPending === starter.skillName}
-                        aria-busy={taskStarterPending === starter.skillName}
-                        onClick={() => void startTask(starter)}
-                      >
-                        <strong className="text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-medium">
-                          {t(starter.titleKey)}
-                        </strong>
-                        <span>{t(starter.descriptionKey)}</span>
-                      </Button>
-                    ))}
-                  </div>
-                </div>
+                {taskInitialization}
               </div>
             ) : (
               <Stream
+                scrollbarTarget={scrollbarTarget}
+                emptyContent={taskInitialization}
+                findBoundaryRef={panelRef}
+                findHeaderTarget={findHeaderTarget}
+                findOpen={findOpen}
+                findRequest={findRequest}
+                onFindClose={() => setFindOpen(false)}
                 scrollControlTarget={
                   externalConfirmation || thread.readOnly ? null : scrollControlTarget
                 }
@@ -1372,7 +1497,7 @@ export function AiPanel({
             {inlineComposer && !compact && (
               <div
                 aria-hidden="true"
-                className="mx-[var(--vds-space-3)] h-[var(--vds-border-width-1)] shrink-0 bg-[var(--vds-divider-default)]"
+                className="mx-[var(--space-3)] h-[var(--border-width-1)] shrink-0 bg-[var(--divider-menu)]"
               />
             )}
             <ConversationControls
@@ -1380,8 +1505,8 @@ export function AiPanel({
               floatingComposer={inlineComposer}
             >
               {thread.readOnly && (
-                <p className="mx-auto w-full max-w-[var(--vds-conversation-content-width)] px-[var(--vds-conversation-inline-gutter)] text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]">
-                  {componentText('taskArchive.readonly')}
+                <p className="mx-auto w-full max-w-[var(--conversation-content-width)] px-[var(--conversation-inline-gutter)] text-[length:var(--font-caption)] text-[var(--text-tertiary)]">
+                  {renderReadonlyNotice(componentText('taskArchive.readonly'))}
                 </p>
               )}
               <fieldset
@@ -1397,10 +1522,10 @@ export function AiPanel({
                   header={({ continueTurn, continueDisabled }) =>
                     !compact &&
                     !inlineComposer && (
-                      <div className="box-border px-[var(--vds-conversation-inline-gutter)]">
+                      <div className="box-border px-[var(--conversation-inline-gutter)]">
                         <div
                           ref={setScrollControlTarget}
-                          className="relative z-[var(--vds-z-scroll-control)] mx-auto box-border w-full min-w-0 max-w-[var(--vds-conversation-content-width)] [&_[data-testid=todo-toggle]]:pointer-events-auto"
+                          className="relative z-[var(--z-scroll-control)] mx-auto box-border w-full min-w-0 max-w-[var(--conversation-content-width)] [&_[data-testid=todo-toggle]]:pointer-events-auto"
                         >
                           <TodoPanel
                             compact
@@ -1424,7 +1549,7 @@ export function AiPanel({
         <>
           <div
             aria-hidden="true"
-            className="absolute bottom-0 left-0 z-[var(--vds-z-local-control)] size-[var(--vds-space-5)] cursor-sw-resize touch-none"
+            className="absolute bottom-0 left-0 z-[var(--z-local-control)] size-[var(--space-5)] cursor-sw-resize touch-none"
             data-testid="ai-resize-bottom-left"
             onPointerDown={(event) => startFloatingResize(event, 'left')}
             onPointerMove={resizeFloatingPanel}
@@ -1433,7 +1558,7 @@ export function AiPanel({
           />
           <div
             aria-hidden="true"
-            className="absolute bottom-0 right-0 z-[var(--vds-z-local-control)] size-[var(--vds-space-5)] cursor-se-resize touch-none"
+            className="absolute bottom-0 right-0 z-[var(--z-local-control)] size-[var(--space-5)] cursor-se-resize touch-none"
             data-testid="ai-resize-bottom-right"
             onPointerDown={(event) => startFloatingResize(event, 'right')}
             onPointerMove={resizeFloatingPanel}

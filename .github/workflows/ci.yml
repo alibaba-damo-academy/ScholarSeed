@@ -73,11 +73,17 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Verify native product CLI
+        run: node apps/desktop/scripts/cd/cli.cjs --check
+
       - name: Build application and prepare Python
         env:
           # The renderer exceeds V8's default ~2 GiB heap on the 7 GiB macOS runner.
           NODE_OPTIONS: --max-old-space-size=4096
         run: pnpm run ops --package-manager pnpm cd build local --stage app
+
+      - name: Verify CLI catalog and compare Python and Go wire behavior
+        run: SCHOLARSEED_TEST_CLI="$PWD/output/desktop-backend/bin/scholarseed-cli" .venv/bin/python -m apps.serve.tests.contract_cli
 
       - name: Run distribution contracts
         env:

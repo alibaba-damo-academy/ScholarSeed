@@ -146,7 +146,7 @@ test('source picker inserts real candidate snapshots, stays flat and survives mo
     await expect(previous).toBeDisabled()
     await next.click()
     await expect(group.getByTestId('note-source-position')).toHaveText('2 / 4')
-    await expect(current).toHaveAttribute('title', /Long annotation excerpt 1/)
+    await expect(current).not.toHaveAttribute('title')
     await expect(current).toHaveCSS('font-size', '12px')
     await expect(current).toHaveCSS('font-weight', '400')
     await expect(group.getByTestId('note-source-position')).toHaveCSS('font-size', '16px')

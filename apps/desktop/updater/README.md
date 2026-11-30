@@ -560,7 +560,7 @@ preparation evidence separate from application replacement and delta/full eviden
 maintenance generation means admission remains closed and business shutdown
 preparation succeeded; it is not an attachment-drain or process-exit receipt.
 Serve's business marker, bounded failure handling and typed diagnostic failure
-handling belong to the [Serve lifecycle contract](../../../docs/architecture/serve.md#已确认更新的关闭准备).
+handling belong to the [Serve lifecycle contract](../../../docs/architecture/serve.md#confirmed-update-shutdown-preparation).
 Ordinary quiesce, idle maintenance and normal suspension retain their existing
 Trace checkpoint requirements.
 

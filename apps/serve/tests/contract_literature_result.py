@@ -34,7 +34,6 @@ from service.chat.service.cards import (  # noqa: E402
     DisplayCardError,
 )
 from service.chat.service.tasks import ProductTaskLease  # noqa: E402
-from service.cli.bridge import BLOCKING_CHECKPOINTS, parser  # noqa: E402
 from service.literature.api.gate import FulltextGate  # noqa: E402
 from service.literature.api.result import register_result_routes  # noqa: E402
 from service.literature.domain.model import LIBRARY_UNAVAILABLE, LiteratureError  # noqa: E402
@@ -73,6 +72,8 @@ from service.platform.vocabulary import (  # noqa: E402 - requires SCHOLARSEED_H
     BRIDGE_SESSION_HEADER,
     BRIDGE_TOKEN_HEADER,
 )
+
+from .bridge_baseline import BLOCKING_CHECKPOINTS, parser  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -232,8 +233,12 @@ class LiteratureResultContract(unittest.TestCase):
         self.assertIn("ends the current turn immediately", skill)
         phase_four = skill.index("## Phase 4: authorize and download")
         skill_stage = skill.index('stage.py" authorize-download', phase_four)
-        skill_publication = skill.index("`scholarseed_bridge` model tool", skill_stage)
+        skill_publication = skill.index(
+            '`scholarseed-cli` CLI with `{"capability":"literature","operation":"result",',
+            skill_stage,
+        )
         skill_download = skill.index('stage.py" download', skill_publication)
+        self.assertIn('"checkpoint":"selection"', skill[skill_publication:skill_download])
         self.assertLess(skill_stage, skill_publication)
         self.assertLess(skill_publication, skill_download)
 
@@ -383,8 +388,7 @@ class LiteratureResultContract(unittest.TestCase):
         claim_gate = skill.index("Claim delivery only", checkpoint)
         self.assertLess(checkpoint, claim_gate)
         self.assertIn("final_report.md", skill[checkpoint:])
-        self.assertIn("paper_summary.md", skill[checkpoint:])
-        self.assertIn("read_report.md", skill[checkpoint:])
+        self.assertIn("only `final_report.md`", skill[checkpoint:])
         self.assertNotIn('"checkpoint":"final"', prompt)
 
     @staticmethod
@@ -533,6 +537,52 @@ class LiteratureResultContract(unittest.TestCase):
         self.assertEqual(
             before, {str(path): path.read_bytes() for path in self.run.rglob("*") if path.is_file()}
         )
+
+    def test_final_checkpoint_keeps_structured_reading_evidence_private(self) -> None:
+        self.write_final_delivery()
+        canonical_outcome = self.run / "reading-outcome.json"
+        for spelling in (
+            "reading-outcome.json",
+            "./reading-outcome.json",
+            "iterations/round-001/reading-outcome.json",
+        ):
+            with self.subTest(spelling=spelling):
+                canonical_outcome.unlink(missing_ok=True)
+                (self.run / spelling).parent.mkdir(parents=True, exist_ok=True)
+                self.write(self.run / spelling, {})
+                self.state["paths"]["report"] = spelling
+                self.write(self.run / "state.json", self.state)
+                result = prepare_final_delivery(self.root, "run", authorized=AUTHORIZED)
+                self.assertEqual(
+                    [(artifact.path, artifact.role) for artifact in result.artifacts],
+                    [("run/final_report.md", "final")],
+                )
+        self.state["paths"]["report"] = "reading-outcome.json"
+        self.write(self.run / "state.json", self.state)
+        canonical_outcome.unlink(missing_ok=True)
+        with self.assertRaises(FileNotFoundError):
+            prepare_final_delivery(self.root, "run", authorized=AUTHORIZED)
+
+    def test_publication_binds_the_final_role_and_uses_the_canonical_reading_mode(self):
+        self.write_final_delivery()
+        self.write(self.run / "reading-outcome.json", {"evidence_mode": "structured"})
+        delivery = prepare_final_delivery(self.root, "run", authorized=AUTHORIZED)
+        self.assertEqual(
+            [(item.path, item.role) for item in delivery.artifacts],
+            [("run/final_report.md", "final")],
+        )
+        self.state["paths"]["final_report"] = "reading-outcome.json"
+        self.write(self.run / "state.json", self.state)
+        with self.assertRaisesRegex(ValueError, "artifact_role_invalid"):
+            prepare_final_delivery(self.root, "run", authorized=AUTHORIZED)
+
+    def test_invalid_reading_evidence_does_not_fall_back_to_public_delivery(self) -> None:
+        self.write_final_delivery()
+        for payload in ("{", "[]"):
+            with self.subTest(payload=payload):
+                (self.run / "reading-outcome.json").write_text(payload, encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    prepare_final_delivery(self.root, "run", authorized=AUTHORIZED)
 
     def test_final_checkpoint_rejects_incomplete_empty_or_unsafe_delivery(self) -> None:
         with self.assertRaisesRegex(ValueError, "run_incomplete"):

@@ -4,24 +4,25 @@ import type { BrowserBridge } from '../../../../browser.ts'
 export function subscribeBrowserReveal(
   bridge: Pick<BrowserBridge, 'subscribeReveal' | 'page'>,
   currentSession: () => string | null,
-  reveal: (tabId: string) => void
+  reveal: (tabId: string, owned: boolean) => void
 ): () => void {
   let active = true
   let generation = 0
   const unsubscribe = bridge.subscribeReveal?.((request) => {
+    const inScope = () => request.sessionId === currentSession()
+    if (!bridge.page || !inScope()) return
     const captured = ++generation
-    if (!bridge.page || request.sessionId !== currentSession()) return
     void bridge
       .page({ kind: 'target', tabId: request.target.tabId })
       .then((reply) => {
         if (
           active &&
           captured === generation &&
-          request.sessionId === currentSession() &&
+          inScope() &&
           reply.ok &&
           samePageTarget(reply.target, request.target)
         )
-          reveal(request.target.tabId)
+          reveal(request.target.tabId, request.source === 'download')
       })
       .catch((error) => console.error('Browser reveal failed', error))
   })

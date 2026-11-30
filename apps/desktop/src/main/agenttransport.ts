@@ -1,10 +1,18 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import type { renderComponent } from './componentcheck.ts'
 import type { AgentPreparedAction, AgentReadElement, AgentReadSnapshot } from './agent.ts'
 import { agentFailureCode, OBSERVATION_READ_REQUIRED } from './agent.ts'
 import type { BrowserNavigateProof, BrowserReadProof } from './grant.ts'
 import type { BrowserHistoryPage } from '../browser.ts'
 import type { HistoryAgentProof } from './history.ts'
+import {
+  WORKBENCH_TOOL_FAILURE,
+  isWorkbenchCapability,
+  type WorkbenchOperation,
+  type WorkbenchToolResult,
+  type WorkbenchTurn,
+} from '../workbenchtools.ts'
 
 const FAILURE_CODES = {
   browserUnavailable: 'browser_unavailable',
@@ -25,6 +33,10 @@ const FAILURE_CODES = {
 
 const HOST = '127.0.0.1'
 const ROUTE = '/agent/browser'
+const WORKBENCH_ROUTE = '/agent/workbench'
+const COMPONENT_CHECK_ROUTE = '/agent/component-check'
+const COMPONENT_CHECK_LIMIT = 64 * 1024 * 1024
+const COMPONENT_CHECK_TIMEOUT_MS = 35_000
 const OPEN_ACTION = 'open'
 const CLOSE_ACTION = 'close'
 const KEY_HEADER = 'x-scholarseed-agent-key'
@@ -236,10 +248,15 @@ interface BrowserHistoryActions {
   waitForLeases(scope: AgentScope, signal: AbortSignal): Promise<void>
 }
 
-function respond(response: ServerResponse, status: number, payload: unknown): void {
+function respond(
+  response: ServerResponse,
+  status: number,
+  payload: unknown,
+  maxBytes = MAX_RESPONSE_BYTES
+): void {
   if (response.destroyed || response.writableEnded) return
   const body = JSON.stringify(payload)
-  if (Buffer.byteLength(body) > MAX_RESPONSE_BYTES) {
+  if (Buffer.byteLength(body) > maxBytes) {
     response
       .writeHead(500, { 'Content-Type': 'application/json' })
       .end('{"ok":false,"error":"response_too_large"}')
@@ -250,7 +267,7 @@ function respond(response: ServerResponse, status: number, payload: unknown): vo
     .end(body)
 }
 
-function validId(value: unknown): boolean {
+function validId(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= MAX_ID_CHARS
 }
 
@@ -303,7 +320,18 @@ export async function createAgentTransport(
   {
     advancedEnabled = true,
     navigationEnabled = false,
-  }: { advancedEnabled?: boolean; navigationEnabled?: boolean } = {}
+    workbench,
+    componentCheck,
+  }: {
+    advancedEnabled?: boolean
+    navigationEnabled?: boolean
+    workbench?: (
+      turn: WorkbenchTurn,
+      operation: WorkbenchOperation,
+      requestId: string
+    ) => Promise<WorkbenchToolResult>
+    componentCheck?: typeof renderComponent
+  } = {}
 ): Promise<AgentTransport> {
   const key = randomBytes(32).toString('hex')
   const scopes = new Map<string, ScopeRecord>()
@@ -332,6 +360,7 @@ export async function createAgentTransport(
   const listDenied = { status: 503, body: { ok: false, error: FAILURE_CODES.browserUnavailable } }
   const activeControllers = new Set<AbortController>()
   const invocations = new Set<Promise<void>>()
+  let checkingComponent = false
   const server = createServer(async (request: IncomingMessage, response: ServerResponse) => {
     request.setTimeout(REQUEST_TIMEOUT_MS, () => request.destroy())
     if (closed) {
@@ -342,7 +371,14 @@ export async function createAgentTransport(
       respond(response, 403, { ok: false, error: FAILURE_CODES.forbidden })
       return
     }
-    if (request.method !== 'POST' || request.url !== ROUTE) {
+    const workbenchRequest = request.url === WORKBENCH_ROUTE
+    const checkRequest = request.url === COMPONENT_CHECK_ROUTE
+    if (
+      request.method !== 'POST' ||
+      (request.url !== ROUTE &&
+        !(workbenchRequest && workbench) &&
+        !(checkRequest && componentCheck))
+    ) {
       respond(response, 404, { ok: false, error: FAILURE_CODES.notFound })
       return
     }
@@ -352,6 +388,57 @@ export async function createAgentTransport(
     const actual = Buffer.from(suppliedKey)
     if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
       respond(response, 401, { ok: false, error: FAILURE_CODES.unauthorized })
+      return
+    }
+    if (checkRequest && componentCheck) {
+      if (checkingComponent) {
+        respond(response, 503, { ok: false, error: FAILURE_CODES.requestCapacityExhausted })
+        return
+      }
+      checkingComponent = true
+      const abort = new AbortController()
+      const onClose = () => abort.abort()
+      const deadline = setTimeout(() => {
+        abort.abort()
+        if (!request.complete) request.destroy()
+      }, COMPONENT_CHECK_TIMEOUT_MS)
+      activeControllers.add(abort)
+      response.once('close', onClose)
+      request.setTimeout(COMPONENT_CHECK_TIMEOUT_MS)
+      const job = (async () => {
+        const chunks: Buffer[] = []
+        let length = 0
+        try {
+          for await (const chunk of request) {
+            length += chunk.length
+            if (length > COMPONENT_CHECK_LIMIT) {
+              respond(response, 413, { ok: false, error: FAILURE_CODES.requestTooLarge })
+              return
+            }
+            chunks.push(chunk)
+          }
+          const input: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+          const { receipt, screenshot } = await componentCheck(input, abort.signal)
+          respond(
+            response,
+            200,
+            { receipt, screenshot: screenshot.toString('base64') },
+            COMPONENT_CHECK_LIMIT
+          )
+        } catch {
+          respond(response, 502, { ok: false, error: 'component_render_failed' })
+        }
+      })()
+      invocations.add(job)
+      try {
+        await job
+      } finally {
+        clearTimeout(deadline)
+        response.removeListener('close', onClose)
+        activeControllers.delete(abort)
+        invocations.delete(job)
+        checkingComponent = false
+      }
       return
     }
     const chunks: Buffer[] = []
@@ -381,6 +468,58 @@ export async function createAgentTransport(
       payload = decoded as Record<string, unknown>
     } catch {
       respond(response, 400, { ok: false, error: FAILURE_CODES.invalidRequest })
+      return
+    }
+    if (workbenchRequest && workbench) {
+      const { session_id, product_turn_id, operation, capability, name, input, request_id } =
+        payload
+      let command: WorkbenchOperation
+      if (
+        operation === 'list_tools' &&
+        Object.keys(payload).length === 4 &&
+        capability === undefined
+      ) {
+        command = { operation }
+      } else if (
+        operation === 'list_tools' &&
+        Object.keys(payload).length === 5 &&
+        isWorkbenchCapability(capability)
+      ) {
+        command = { operation, capability }
+      } else if (
+        operation === 'invoke_tool' &&
+        Object.keys(payload).length === 6 &&
+        validId(name) &&
+        input &&
+        typeof input === 'object' &&
+        !Array.isArray(input)
+      ) {
+        command = { operation, name, input: input as Record<string, unknown> }
+      } else {
+        respond(response, 400, { ok: false, error: FAILURE_CODES.invalidRequest })
+        return
+      }
+      if (!validId(session_id) || !validId(product_turn_id) || !validId(request_id)) {
+        respond(response, 400, { ok: false, error: FAILURE_CODES.invalidRequest })
+        return
+      }
+      if (activeRequests >= MAX_ACTIVE_REQUESTS) {
+        respond(response, 503, { ok: false, error: FAILURE_CODES.requestCapacityExhausted })
+        return
+      }
+      activeRequests++
+      try {
+        const result = await workbench(
+          { sessionId: session_id, productTurnId: product_turn_id },
+          command,
+          request_id
+        )
+        respond(response, 200, result)
+      } catch {
+        respond(response, 503, { status: 'failed', error: WORKBENCH_TOOL_FAILURE.toolUnavailable })
+      } finally {
+        activeRequests--
+      }
       return
     }
     const action = payload.action

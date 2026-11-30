@@ -1,3 +1,4 @@
+import { registeredProjects } from '../project'
 import { sessionDisplayTitle } from '../session'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
@@ -28,45 +29,44 @@ const HEADER_TITLE_MAX_CHARS = 15
 const CONVERSATION_COLUMN_CLASS_NAME =
   'relative flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[var(--paper)]'
 const CONVERSATION_DRAG_STRIP_CLASS_NAME =
-  'absolute left-[var(--vds-space-0)] right-[var(--vds-space-0)] top-[var(--vds-space-0)] z-[var(--vds-z-local-control)] h-[15px] [-webkit-app-region:drag]'
+  'absolute left-[var(--space-0)] right-[var(--space-0)] top-[var(--space-0)] z-[var(--z-local-control)] h-[15px] [-webkit-app-region:drag]'
 const CONVERSATION_CONTENT_CLASS_NAME =
   'flex h-full min-h-0 min-w-0 flex-[1_1_auto] overflow-hidden'
-const CONVERSATION_WITH_MONITOR_CLASS_NAME = 'flex-row gap-[var(--vds-space-0)]'
+const CONVERSATION_WITH_MONITOR_CLASS_NAME = 'flex-row gap-[var(--space-0)]'
 const CONVERSATION_MAIN_CLASS_NAME =
   'flex h-full min-h-0 min-w-0 flex-[1_1_auto] flex-col overflow-hidden'
 const CONVERSATION_FILE_PREVIEW_CLASS_NAME =
   'flex-[0_0_clamp(var(--conversation-split-min-width),34%,620px)] border-r border-[var(--border-soft)]'
 const CONVERSATION_HEADER_CLASS_NAME =
-  'relative z-[var(--vds-z-sticky-header)] flex h-[58px] flex-none items-center border-b border-[var(--border-soft)] bg-[var(--paper)] px-[20px] [-webkit-app-region:drag] [.vds-app-shell.is-sidebar-collapsed_&]:pl-[174px] [.vds-app-shell.is-sidebar-collapsed_&]:[-webkit-app-region:no-drag]'
+  'relative z-[var(--z-sticky-header)] flex h-[58px] flex-none items-center border-b border-[var(--border-soft)] bg-[var(--paper)] px-[20px] [-webkit-app-region:drag] [.vds-app-shell.is-sidebar-collapsed_&]:pl-[174px] [.vds-app-shell.is-sidebar-collapsed_&]:[-webkit-app-region:no-drag]'
 const CONVERSATION_HEADER_IDENTITY_CLASS_NAME =
-  'relative top-[-3px] flex min-w-0 flex-[1_1_auto] items-center gap-[var(--vds-space-2)] overflow-hidden whitespace-nowrap'
+  'relative top-[-3px] flex min-w-0 flex-[1_1_auto] items-center gap-[var(--space-2)] overflow-hidden whitespace-nowrap'
 const CONVERSATION_HEADER_DOT_CLASS_NAME =
-  'size-[6px] flex-none rounded-[var(--vds-radius-circle)] bg-[var(--accent)]'
+  'size-[6px] flex-none rounded-[var(--radius-circle)] bg-[var(--accent)]'
 const CONVERSATION_HEADER_BUSY_DOT_CLASS_NAME =
   'animate-[progress-beacon_1.35s_ease-out_infinite] shadow-[0_0_0_0_color-mix(in_oklch,var(--accent)_48%,transparent)]'
 const CONVERSATION_HEADER_TITLE_CLASS_NAME =
-  'min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[12px] leading-[var(--vds-lh-body-lv1)] text-[var(--text)] [-webkit-app-region:no-drag]'
+  'min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[12px] leading-[var(--lh-body-lv1)] text-[var(--text)] [-webkit-app-region:no-drag]'
 const CONVERSATION_HEADER_META_CLASS_NAME =
-  'flex-none overflow-hidden text-ellipsis whitespace-nowrap text-[9.5px] leading-[var(--vds-lh-caption)] text-[var(--text-3)]'
+  'flex-none overflow-hidden text-ellipsis whitespace-nowrap text-[9.5px] leading-[var(--lh-caption)] text-[var(--legacy-text-3)]'
 const CONVERSATION_HEADER_SESSION_CLASS_NAME = 'font-[var(--font-mono)]'
 const CONVERSATION_HEADER_ICON_CLASS_NAME = 'no-drag'
 const CONVERSATION_MAIN_BODY_CLASS_NAME =
   'flex min-h-0 min-w-0 flex-[1_1_auto] flex-col overflow-hidden'
 const RUNTIME_PREFLIGHT_CLASS_NAME =
-  'absolute inset-[var(--vds-space-0)] z-[var(--vds-z-surface-gate)] grid place-items-center bg-[color-mix(in_oklch,var(--bg)_88%,transparent)] p-[24px]'
+  'absolute inset-[var(--space-0)] z-[var(--z-surface-gate)] grid place-items-center bg-[color-mix(in_oklch,var(--bg)_88%,transparent)] p-[24px]'
 const RUNTIME_PREFLIGHT_CARD_CLASS_NAME =
   'w-[min(430px,92%)] rounded-[14px] border border-[var(--border)] bg-[var(--surface)] px-[24px] py-[22px] shadow-[0_18px_48px_rgb(0_0_0_/_18%)]'
 const RUNTIME_PREFLIGHT_TITLE_ROW_CLASS_NAME = 'mb-[10px] flex items-center gap-[9px]'
 const RUNTIME_PREFLIGHT_DOT_CLASS_NAME =
-  'size-[9px] rounded-[var(--vds-radius-circle)] bg-[var(--c-tension)]'
-const RUNTIME_PREFLIGHT_TITLE_CLASS_NAME =
-  'text-[14px] font-[var(--vds-fw-semibold)] text-[var(--text)]'
+  'size-[9px] rounded-[var(--radius-circle)] bg-[var(--c-tension)]'
+const RUNTIME_PREFLIGHT_TITLE_CLASS_NAME = 'text-[14px] font-[var(--fw-medium)] text-[var(--text)]'
 const RUNTIME_PREFLIGHT_CODE_CLASS_NAME =
-  'mb-[6px] text-[10px] leading-[var(--vds-lh-caption)] text-[var(--text-3)]'
+  'mb-[6px] text-[10px] leading-[var(--lh-caption)] text-[var(--legacy-text-3)]'
 const RUNTIME_PREFLIGHT_MESSAGE_CLASS_NAME =
-  'mb-[var(--vds-space-2)] text-[12px] leading-[1.55] text-[var(--text-2)]'
+  'mb-[var(--space-2)] text-[12px] leading-[1.55] text-[var(--legacy-text-2)]'
 const RUNTIME_PREFLIGHT_ACTION_CLASS_NAME =
-  'mb-[var(--vds-space-4)] text-[11px] leading-[1.5] text-[var(--text-3)]'
+  'mb-[var(--space-4)] text-[11px] leading-[1.5] text-[var(--legacy-text-3)]'
 
 function displayHeaderTitle(title: string): string {
   const chars = Array.from(title)
@@ -95,7 +95,7 @@ export function Conversation(): React.JSX.Element {
   const blockedReadiness = blocksRuntimePreflight(surfaceReadiness) ? surfaceReadiness : null
   const [taskMonitorOpen, setTaskMonitorOpen] = React.useState(true)
   const threadProject = thread.projectPath
-    ? state.projects.find((project) => project.path === thread.projectPath)?.name
+    ? registeredProjects(state).find((project) => project.path === thread.projectPath)?.name
     : null
   const openDelivery = (member: DeliveryCardMember): void => {
     if (!member.workspacePath) return
@@ -138,10 +138,7 @@ export function Conversation(): React.JSX.Element {
                       resuming && CONVERSATION_HEADER_BUSY_DOT_CLASS_NAME
                     )}
                   />
-                  <span
-                    className={CONVERSATION_HEADER_TITLE_CLASS_NAME}
-                    title={sessionDisplayTitle(thread, assistantText)}
-                  >
+                  <span className={CONVERSATION_HEADER_TITLE_CLASS_NAME}>
                     {displayHeaderTitle(sessionDisplayTitle(thread, assistantText))}
                   </span>
                   <span className={CONVERSATION_HEADER_META_CLASS_NAME}>

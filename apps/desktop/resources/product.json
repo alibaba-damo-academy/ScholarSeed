@@ -14,7 +14,7 @@
   "features": {
     "browser": true,
     "browser_agent_navigation": true,
-    "browser_advanced_settings": false,
+    "browser_advanced_settings": true,
     "feedback_recorder": true
   },
   "credential_profiles": {
@@ -44,8 +44,7 @@
         "sandbox": "workspace-write",
         "approval_policy": "on-request",
         "full_access_sandbox": "danger-full-access",
-        "no_approval_policy": "never",
-        "allowed_network_domains": ["scholarseed.damo.alibaba.com"]
+        "no_approval_policy": "never"
       },
       "distribution": "official-vendored",
       "configuration": {

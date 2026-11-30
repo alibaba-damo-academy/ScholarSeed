@@ -13,7 +13,7 @@ const { verifyAsarClosure } = require('../scripts/cd/closure.cjs')
 const policy = require('./toolchain.json')
 const { DatabaseSync } = require('node:sqlite')
 const { LIBRARIES, BUNDLED_LIBRARIES } = require('./libraries.cjs')
-const { beginDomains, createDirectory, ensureDirectories } = require('./domains.cjs')
+const { SERIALIZED_WRITE, beginDomains, createDirectory, ensureDirectories } = require('./domains.cjs')
 const { bindRegistry, REGISTRY_DIRECTORY, removeLegacyCoordination } = require('./registry.cjs')
 const texlive = require('../runtime/texlive.cjs')
 
@@ -29,6 +29,68 @@ const holder = path.join(__dirname, 'holder.cjs')
 const PROCESS_TIMEOUT = 20000
 assert.equal(process.versions.node, policy.node, 'run native contracts with the reviewed Node')
 
+test('Darwin identity inspection retains file type, access and binding rejection', {
+  skip: process.platform !== 'darwin',
+}, (t) => {
+  const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ss-identity-policy-'))
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  const target = path.join(root, 'target')
+  fs.writeFileSync(target, 'preserve', { mode: 0o600 })
+  const pin = api.pin(root, false)
+  try {
+    const original = api.fileIdentityAt(pin, 'target', null)
+    for (const mode of [0o000, 0o400, 0o666]) {
+      fs.chmodSync(target, mode)
+      assert.throws(() => api.fileIdentityAt(pin, 'target', null))
+    }
+    fs.chmodSync(target, 0o600)
+    fs.symlinkSync(target, path.join(root, 'link'))
+    assert.throws(() => api.fileIdentityAt(pin, 'link', null))
+    fs.linkSync(target, path.join(root, 'hard'))
+    assert.throws(() => api.fileIdentityAt(pin, 'target', null))
+    fs.unlinkSync(path.join(root, 'hard'))
+    assert.throws(() => api.fileIdentityAt(pin, 'target', 'posix:wrong'))
+    assert.equal(api.fileIdentityAt(pin, 'target', null), original)
+    assert.equal(fs.readFileSync(target, 'utf8'), 'preserve')
+  } finally {
+    fs.chmodSync(target, 0o600)
+    api.release(pin)
+  }
+})
+
+test('Darwin file identity inspection preserves a live SQLite writer lock', {
+  skip: process.platform !== 'darwin',
+}, (t) => {
+  const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ss-identity-lock-'))
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  const file = path.join(root, 'registry.sqlite')
+  const database = new DatabaseSync(file)
+  const pin = api.pin(root, false)
+  try {
+    database.exec('CREATE TABLE item(value); BEGIN IMMEDIATE')
+    for (const persistent of [false, true]) {
+      if (persistent) api.fileIdentityAt(pin, 'registry.sqlite', null)
+      else api.fileIdentityAt(pin, 'registry.sqlite')
+      const output = execFileSync(process.execPath, ['-e', `
+        const { DatabaseSync } = require('node:sqlite')
+        const database = new DatabaseSync(process.argv[1], { timeout: 0 })
+        try {
+          database.exec('BEGIN IMMEDIATE')
+          console.log('acquired')
+        } catch (error) {
+          if (error.errcode !== 5) throw error
+          console.log('busy')
+        } finally { database.close() }
+      `, file], { encoding: 'utf8', timeout: PROCESS_TIMEOUT })
+      assert.equal(output.trim(), 'busy')
+      assert.equal(database.isTransaction, true)
+    }
+  } finally {
+    database.close()
+    api.release(pin)
+  }
+})
+
 test('startup removes only the legacy coordination path', (t) => {
   const account = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ss-registry-'))
   t.after(() => fs.rmSync(account, { recursive: true, force: true }))
@@ -43,6 +105,120 @@ test('startup removes only the legacy coordination path', (t) => {
   fs.symlinkSync(coordinator, legacy, 'junction')
   removeLegacyCoordination(coordinator)
   assert.deepEqual(fs.readdirSync(account), [REGISTRY_DIRECTORY])
+})
+
+test('file handoff streams large files through admitted roots without overwriting destinations', (context) => {
+  const { home: source, sibling: destination, coordinator } = domainFixture(context)
+  const multiChunkSize = 4 * 1024 * 1024 + 1
+  const bytes = crypto.randomBytes(multiChunkSize)
+  fs.writeFileSync(path.join(source, 'paper'), bytes, { mode: 0o600 })
+  const domains = beginDomains(api, coordinator, [source, destination])
+  try {
+    assert.throws(() => domains.copy(source, destination, 'paper', bytes.length), /admitted writer/)
+    domains.occupy()
+    domains.admit()
+    domains.copy(source, destination, 'paper', bytes.length)
+    assert.deepEqual(fs.readFileSync(path.join(destination, 'paper')), bytes)
+    assert.throws(() => domains.copy(source, destination, 'paper', bytes.length), {
+      code: 'ERR_LEASE_EXISTS',
+    })
+    assert.deepEqual(fs.readFileSync(path.join(destination, 'paper')), bytes)
+  } finally {
+    domains.close()
+  }
+  assert.throws(() => domains.copy(source, destination, 'paper', bytes.length), /admitted writer/)
+})
+
+test('file handoff continues a batch after an individual size or destination refusal', (context) => {
+  const { home: source, sibling: destination, coordinator } = domainFixture(context)
+  for (const name of ['large', 'existing', 'next']) {
+    fs.writeFileSync(path.join(source, name), name, { mode: 0o600 })
+  }
+  fs.writeFileSync(path.join(destination, 'existing'), 'original', { mode: 0o600 })
+  const domains = beginDomains(api, coordinator, [source, destination])
+  try {
+    domains.occupy()
+    domains.admit()
+    assert.throws(() => domains.copy(source, destination, 'large', 1), { code: 'ERR_LEASE_SIZE' })
+    assert.equal(fs.existsSync(path.join(destination, 'large')), false)
+    assert.throws(() => domains.copy(source, destination, 'existing', 100), { code: 'ERR_LEASE_EXISTS' })
+    assert.equal(fs.readFileSync(path.join(destination, 'existing'), 'utf8'), 'original')
+    domains.copy(source, destination, 'next', 100)
+    assert.equal(fs.readFileSync(path.join(destination, 'next'), 'utf8'), 'next')
+  } finally {
+    domains.close()
+  }
+})
+
+test('file handoff refuses excessive files, linked sources, unselected and changed roots', (context) => {
+  for (const scenario of ['oversize', 'link', 'unselected', 'replacement']) {
+    const { home: source, sibling: destination, coordinator, child } = domainFixture(context)
+    const original = path.join(source, 'original')
+    fs.writeFileSync(original, 'original', { mode: 0o600 })
+    if (scenario === 'link') fs.linkSync(original, path.join(source, 'paper'))
+    else fs.renameSync(original, path.join(source, 'paper'))
+    const domains = beginDomains(api, coordinator, [source, destination])
+    try {
+      domains.occupy()
+      domains.admit()
+      if (scenario === 'replacement') {
+        if (process.platform === 'win32') {
+          assert.throws(() => fs.renameSync(destination, `${destination}-moved`))
+          assert.equal(fs.existsSync(`${destination}-moved`), false)
+          domains.copy(source, destination, 'paper', 100)
+          assert.equal(fs.readFileSync(path.join(destination, 'paper'), 'utf8'), 'original')
+          continue
+        }
+        fs.renameSync(destination, `${destination}-moved`)
+        fs.mkdirSync(destination)
+      }
+      const reasons = {
+        oversize: { code: 'ERR_LEASE_SIZE' },
+        link: { code: process.platform === 'win32' ? 'ERR_LEASE_DIRECTORY' : 'ERR_LEASE_FILE' },
+        replacement: { code: 'ERR_DOMAIN_CHANGED' },
+        unselected: /requires selected roots/,
+      }
+      assert.throws(
+        () => domains.copy(source, scenario === 'unselected' ? child : destination, 'paper', scenario === 'oversize' ? 1 : 100),
+        reasons[scenario]
+      )
+      assert.equal(fs.existsSync(path.join(destination, 'paper')), false)
+      assert.equal(fs.existsSync(path.join(child, 'paper')), false)
+      if (scenario === 'unselected' || scenario === 'replacement')
+        assert.throws(() => domains.copy(source, destination, 'paper', 100), /admitted writer/)
+      if (scenario === 'replacement')
+        assert.equal(fs.existsSync(path.join(`${destination}-moved`, 'paper')), false)
+    } finally {
+      domains.close()
+    }
+  }
+})
+
+test('file handoff rejects the same directory even through separate pins', (context) => {
+  const root = directory(context)
+  const first = api.pin(root, false)
+  const other = api.pin(root, false)
+  try {
+    for (const destination of [first, other])
+      assert.throws(() => api.copyAt(first, destination, 'paper', 8), { code: 'ERR_LEASE_ARGUMENT' })
+  } finally {
+    api.release(other)
+    api.release(first)
+  }
+})
+
+test('file handoff rejects byte budgets above the product limit before opening the source', (context) => {
+  const { home, sibling } = domainFixture(context)
+  const source = api.pin(home, false)
+  const destination = api.pin(sibling, false)
+  try {
+    assert.throws(() => api.copyAt(source, destination, 'paper', 512 * 1024 * 1024 + 1), {
+      code: 'ERR_LEASE_ARGUMENT',
+    })
+  } finally {
+    api.release(destination)
+    api.release(source)
+  }
 })
 
 test('macOS registry holds independent slot locks in this process and across processes', {
@@ -1137,9 +1313,9 @@ test('lineage comes from retained ancestor handles and rejects invalid leases', 
   api.release(parent)
 })
 
-function domainFixture(t) {
+function domainFixture(t, coordinatorName = 'coordination') {
   const root = directory(t)
-  const coordinator = path.join(root, 'coordination')
+  const coordinator = path.join(root, coordinatorName)
   const home = path.join(root, 'home')
   const child = path.join(home, 'profile')
   const sibling = path.join(root, 'other-home')
@@ -1520,6 +1696,63 @@ test('ordinary writers may overlap; maintenance is conservatively serialized', (
   const second = beginDomains(api, fx.coordinator, [fx.sibling], true)
   second.occupy()
   second.close()
+})
+
+test('serialized writers exclude same-root writers and maintenance while siblings can proceed', (t) => {
+  const fx = domainFixture(t, REGISTRY_DIRECTORY)
+  function withOccupancy(root, mode, action) {
+    const domains = beginDomains(api, fx.coordinator, [root], mode)
+    try {
+      domains.occupy()
+      if (mode !== true) domains.admit()
+      action?.()
+    } finally {
+      domains.close()
+    }
+  }
+  for (const [held, requested] of [
+    [SERIALIZED_WRITE, SERIALIZED_WRITE],
+    [SERIALIZED_WRITE, false],
+    [false, SERIALIZED_WRITE],
+    [SERIALIZED_WRITE, true],
+    [true, SERIALIZED_WRITE],
+  ]) {
+    withOccupancy(fx.home, held, () => {
+      assert.throws(() => withOccupancy(fx.home, requested), { code: 'ERR_LEASE_BUSY' })
+      withOccupancy(fx.sibling, requested)
+    })
+  }
+  for (const [writerRoot, maintenanceRoot] of [[fx.home, fx.child], [fx.child, fx.home]]) {
+    withOccupancy(writerRoot, SERIALIZED_WRITE, () => {
+      assert.throws(() => withOccupancy(maintenanceRoot, true), { code: 'ERR_LEASE_BUSY' })
+      withOccupancy(maintenanceRoot, SERIALIZED_WRITE)
+    })
+    withOccupancy(maintenanceRoot, true, () => {
+      assert.throws(() => withOccupancy(writerRoot, SERIALIZED_WRITE), { code: 'ERR_LEASE_BUSY' })
+    })
+  }
+})
+
+test('domain admission rejects unsupported mode values', (t) => {
+  const fx = domainFixture(t)
+  for (const mode of ['exclusive', 'shared', null])
+    assert.throws(() => beginDomains(api, fx.coordinator, [fx.home], mode), TypeError)
+})
+
+test('serialized admission retains ordinary writer permissions', (t) => {
+  const fx = domainFixture(t, REGISTRY_DIRECTORY)
+  const domains = beginDomains(api, fx.coordinator, [fx.home], SERIALIZED_WRITE)
+  try {
+    domains.occupy()
+    assert.throws(() => domains.clearCache(fx.home), /requires exclusive/)
+    assert.throws(() => domains.reserveMutation('owner'), /requires exclusive/)
+    domains.admit()
+    domains.create(fx.home, 'record', Buffer.from('before'))
+    domains.replace(fx.home, 'record', Buffer.from('after'))
+    assert.equal(fs.readFileSync(path.join(fx.home, 'record'), 'utf8'), 'after')
+  } finally {
+    domains.close()
+  }
 })
 
 for (const boundary of ['begin', 'occupy', 'admit']) {
@@ -2467,6 +2700,69 @@ test('project role accepts shared data while private pins and coordination remai
     lease.check()
     lease.admit()
   } finally { lease.close() }
+})
+
+test('project bound reads allow mixed-case safe leaves without changing private or mutation grammar', (t) => {
+  const root = directory(t)
+  const filename = 'PDFE-iterations.json'
+  const bytes = Buffer.from('iteration evidence')
+  fs.writeFileSync(path.join(root, filename), bytes)
+  const project = api.pin(root, false, 'project')
+  const privatePin = api.pin(root, false)
+  try {
+    assert.deepEqual(api.readAt(project, filename, 1024), bytes)
+    assert.throws(() => api.readAt(privatePin, filename, 1024), { code: 'ERR_LEASE_ARGUMENT' })
+    assert.throws(() => api.createAt(project, 'Other.JSON', bytes), { code: 'ERR_LEASE_ARGUMENT' })
+    assert.throws(() => api.readAt(project, '../Other.JSON', 1024), { code: 'ERR_LEASE_ARGUMENT' })
+    assert.throws(() => api.readAt(project, 'Other.JSON:stream', 1024), { code: 'ERR_LEASE_ARGUMENT' })
+  } finally {
+    api.release(privatePin)
+    api.release(project)
+  }
+})
+
+test('project replacement compares bytes and never follows swapped directories or leaf links', { skip: process.platform !== 'darwin' }, (t) => {
+  const root = directory(t)
+  const worktree = path.join(root, 'worktree')
+  const outside = path.join(root, 'outside')
+  const moved = path.join(root, 'moved')
+  const leaf = 'PDFE-iterations.json'
+  const original = Buffer.from('original')
+  const next = Buffer.from('next')
+  const external = Buffer.from('external')
+  fs.mkdirSync(worktree)
+  fs.mkdirSync(outside)
+  fs.writeFileSync(path.join(worktree, leaf), original, { mode: 0o644 })
+  fs.writeFileSync(path.join(outside, leaf), external)
+  const pin = api.pin(worktree, false, 'project')
+  const privatePin = api.pin(worktree, false)
+  try {
+    assert.throws(() => api.replaceProjectAt(privatePin, leaf, original, next), { code: 'ERR_LEASE_ARGUMENT' })
+    assert.throws(() => api.replaceProjectAt(pin, '../outside/' + leaf, original, next), { code: 'ERR_LEASE_ARGUMENT' })
+    assert.throws(() => api.replaceProjectAt(pin, leaf, external, next), { code: 'ERR_LEASE_CHANGED' })
+    assert.deepEqual(fs.readFileSync(path.join(worktree, leaf)), original)
+    api.replaceProjectAt(pin, leaf, original, next)
+    assert.deepEqual(fs.readFileSync(path.join(worktree, leaf)), next)
+    assert.deepEqual(fs.readdirSync(worktree), [leaf])
+    fs.chmodSync(path.join(worktree, leaf), 0o444)
+    assert.throws(() => api.replaceProjectAt(pin, leaf, next, original))
+    assert.deepEqual(fs.readFileSync(path.join(worktree, leaf)), next)
+    fs.chmodSync(path.join(worktree, leaf), 0o644)
+    fs.unlinkSync(path.join(worktree, leaf))
+    fs.symlinkSync(path.join(outside, leaf), path.join(worktree, leaf))
+    assert.throws(() => api.replaceProjectAt(pin, leaf, external, next))
+    assert.equal(fs.lstatSync(path.join(worktree, leaf)).isSymbolicLink(), true)
+    fs.unlinkSync(path.join(worktree, leaf))
+    fs.writeFileSync(path.join(worktree, leaf), original)
+    fs.renameSync(worktree, moved)
+    fs.symlinkSync(outside, worktree)
+    assert.throws(() => api.replaceProjectAt(pin, leaf, original, next))
+    assert.deepEqual(fs.readFileSync(path.join(moved, leaf)), original)
+    assert.deepEqual(fs.readFileSync(path.join(outside, leaf)), external)
+  } finally {
+    api.release(privatePin)
+    api.release(pin)
+  }
 })
 
 

@@ -6,7 +6,7 @@ import { Button } from '../ui'
 export type ProgressSurface = 'screen' | 'workspace' | 'conversation'
 
 const PROGRESS_BASE_CLASS_NAME = [
-  'progress-transition relative isolate grid flex-auto min-w-0 min-h-0 place-items-center overflow-hidden p-8',
+  'progress-transition relative isolate grid grid-cols-[minmax(0,1fr)] flex-auto min-w-0 min-h-0 place-items-center overflow-hidden p-8',
   'bg-[radial-gradient(circle_at_50%_42%,color-mix(in_oklch,var(--accent-soft)_62%,transparent)_0,transparent_34%),linear-gradient(145deg,color-mix(in_oklch,var(--paper)_96%,var(--bg-2)),var(--paper))]',
   'animate-[progress-surface-in_240ms_ease-out_both]',
   'motion-reduce:animate-none',
@@ -23,7 +23,7 @@ const PROGRESS_SURFACE_CLASS_NAMES: Record<ProgressSurface, string> = {
   conversation: 'bg-[var(--paper)]',
 }
 const PROGRESS_CARD_BASE_CLASS_NAME = [
-  'progress-transition-card flex w-[min(440px,84vw)] flex-col items-center rounded-[20px]',
+  'progress-transition-card flex min-w-0 max-w-full w-[min(440px,84vw)] flex-col items-center rounded-[20px]',
   'border border-[color-mix(in_oklch,var(--border-soft)_86%,var(--accent))] px-[34px] pb-7 pt-[30px]',
   'bg-[color-mix(in_oklch,var(--bg-2)_92%,transparent)] shadow-[0_24px_64px_rgb(35_53_44_/_0.08),inset_0_1px_0_rgb(255_255_255_/_0.46)]',
   'backdrop-saturate-[1.04] animate-[progress-card-in_360ms_cubic-bezier(0.2,0.8,0.2,1)_both]',
@@ -58,10 +58,10 @@ const PROGRESS_SPARK_CLASS_NAME = [
 ].join(' ')
 const PROGRESS_ERROR_SPARK_CLASS_NAME = 'animate-none bg-[var(--c-tension)]'
 const PROGRESS_COPY_CLASS_NAME =
-  'progress-transition-copy grid justify-items-center gap-[7px] text-center'
+  'progress-transition-copy grid w-full min-w-0 justify-items-center gap-[7px] break-words text-center'
 const PROGRESS_TITLE_CLASS_NAME =
-  'font-[var(--serif-display)] text-lg font-bold tracking-[0.015em] text-[var(--text)]'
-const PROGRESS_DETAIL_CLASS_NAME = 'text-[11.5px] leading-[1.6] text-[var(--text-3)]'
+  'font-[var(--serif-display)] text-lg font-[var(--fw-medium)] tracking-[0.015em] text-[var(--text)]'
+const PROGRESS_DETAIL_CLASS_NAME = 'text-[11.5px] leading-[1.6] text-[var(--legacy-text-3)]'
 const PROGRESS_TRACK_CLASS_NAME =
   'progress-transition-track relative mt-5 h-0.5 w-[min(224px,72%)] overflow-hidden rounded-full bg-[color-mix(in_oklch,var(--brand-ink)_10%,var(--border-soft))]'
 const PROGRESS_TRACK_VALUE_CLASS_NAME = [

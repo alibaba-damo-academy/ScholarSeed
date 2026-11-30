@@ -71,6 +71,9 @@ agentic-search。标准模式的绘图 SA 只在计划包含图片时启动。LS
 不增加逐段事实审计或独立科学复核。框架原子能力生成卡片、通用字段和来源映射，
 跳过人类阅读正文及展示摘要；综述仅消费纯内容投影和普通论文引用键。
 
+标准综述获授权后，技能在任务工作区暂存 PDF。Serve 在 `materials` 检查点逐篇校验授权、
+复用或生成卡片并保存成功的抽取。技能从工作区读取返回的卡片，独立运行时使用任务本地结果。
+
 框架缓存以原文版本区分资产，不依赖可见文献记录。有效卡片直接复用；没有或抽取失败时
 才生成，成功后保存，失败不替换有效结果。缓存本身不自动入库；用户后续显式导入题录或
 PDF时关联匹配原文和既有L1，之后阅读可从同一资产生成，不重新抽卡。
@@ -214,6 +217,31 @@ macOS 使用绑定 slr，Windows 使用绑定 slr.cmd 或产品 Python argv。�
 验证依次覆盖任务与决定、来源与引用、两种生成策略、各交付格式、pack 一致性和
 真实 Desktop 路径。真实产品验收需要最终版本、真实模型、授权交互和已检查截图；
 确定性 fixture 不替代这些证据。两个平台分别记录结果。
+
+Standard 配图依据已确认的计划和授权证据独立生成，不等待生成的正文。当前 preparation
+的元数据验证通过且渲染进程确实运行后，正文启动未完成章节，与渲染并行。
+若全部章节已完成，则直接等待完整图产物，不等待派发或声称正文并行。组装和精修仍等待
+完整图产物。两次等待都有时限，失败、超时或
+取消均保留已完成工作。恢复会复用已完成章节和检查完备的图产物，包括没有 preparation ID
+的历史成功回执；陈旧的活动回执不能放行正文。macOS 与 Windows 使用同一 preparation
+协议，并复用现有进程 Owner 处理渲染启动、存活检查和取消；两个平台仍须分别完成运行验收。
+Main 在派生制图 actor 前选择唯一的非 secret execution_ref，同时传入子任务 annotation、
+初始委派消息，以及 `manuscript generate --execution-ref` 和 `figures plan-generate --execution-ref`。
+同一 actor 的命令重试沿用引用，新 actor 使用新引用。激活回执的公开 observation_context
+保存于 binding，每次 manuscript 入场即冻结，不进入科学 packet 或缓存身份。专用只读 Host
+观察新鲜确认该精确 actor 仍活跃时，协调命令保留原始命令错误并等待正常权限流程下的重试；
+观察期间 actor 完成时，同 preparation/reference 的有效成功回执与全资产仍可正常 join；
+缺少该成功证据才在终态或未知时退出。过期、被替代或观察不可用均明确退出。退出后安排受支持的重试，及时恢复前台
+协调命令；最终组装仍等待完整图产物。
+新 turn 恢复时，先激活原任务，再以本次新激活返回的 receipt 执行
+`writing plan-packet --receipt` 刷新公开上下文。冻结来源未变时保留原批准计划、大纲和已完成工作，
+已批准计划不重开确认；旧激活 receipt 不能刷新新 turn 上下文，冻结来源变化仍明确报冲突。
+真实 renderer 在执行及清理期间持有 preparation/reference/nonce 绑定的 FileLock 租约。
+文件存在、父 CLI 的锁或外部 PID 不证明正在渲染。租约探测要求声明的已审计 filelock 版本，
+权限拒绝或未知状态不放行。macOS 和 Windows 使用相同协议及现有进程 Owner 处理启动与取消，
+Windows 的实际运行验收仍独立记录。每个正文/图片调用 attempt 保留 elapsed_sec 与 UTC epoch
+started_at/completed_at；只有成功调用区间的实际交集证明模型并行，委派或租约存续本身不证明
+调用重叠或提速。
 
 
 ## 出版选项

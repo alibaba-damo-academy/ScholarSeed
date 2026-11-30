@@ -5,11 +5,13 @@ import test, { type TestContext } from 'node:test'
 import { PREVIEW_CATALOG } from './catalog.ts'
 import { homeSeed, homeSessionPage, PreviewHomeRead, PREVIEW_HOME } from './home.ts'
 import { createPreviewService } from './service.ts'
+import { MEMORY_REVIEW_SESSIONS } from './fixtures/memories.ts'
 import { pdfeNavigationGroup, PDFE_PAGE_GROUPS } from './hierarchy.ts'
 import { PROJECT_NAME_MAX } from '../src/renderer/src/contracts/content.ts'
 import { PREVIEW_LOGIN } from './accounts.ts'
 import {
   pdfeTitle,
+  pdfeSceneClipboard,
   pdfePageMatches,
   pdfePageIdentityMatches,
   pdfeScenarioMatches,
@@ -91,8 +93,7 @@ test('project center task read failure is isolated, retryable and rearmed by res
   const runtime = await centerRuntime(context)
   const instance = 'center-task-retry'
   const other = 'center-task-normal'
-  const listing =
-    '/api/serve/sessions?scope=all&include_last_agent_reply=true&limit=' + PREVIEW_HOME.sessionPage
+  const listing = '/api/serve/sessions?scope=all&limit=' + PREVIEW_HOME.sessionPage
   const setup = await runtime.call(instance, '/__preview/reset', {
     pageId: 'page-home',
     scene: 'home-task-retry',
@@ -106,7 +107,10 @@ test('project center task read failure is isolated, retryable and rearmed by res
   assert.equal((await runtime.call(instance, '/api/serve/sessions?scope=project')).status, 422)
   const projectListing = '/api/serve/sessions?scope=project&project_path=' + encodeURIComponent(setup.body.projects[0].root)
   assert.equal((await runtime.call(instance, projectListing)).status, 200)
+  assert.equal((await runtime.call(instance, '/api/serve/sessions?scope=all')).status, 200)
   assert.equal((await runtime.call(instance, listing)).status, 503)
+  assert.equal((await runtime.call(instance, listing)).status, 503)
+  assert.equal((await runtime.call(instance, PREVIEW_HOME.taskRecoveryPath, {})).status, 200)
   const retried = await runtime.call(instance, listing)
   assert.equal(retried.status, 200)
   assert.equal(retried.body.sessions.length, 1)
@@ -377,6 +381,15 @@ test('project-center labels and search use localized resources and counts from t
       zh: { preview: zh },
       en: { preview: en },
     }).getFixedT(null, 'preview' as never) as unknown as PdfeTranslate
+    const standard = page.scenarios.find((scene) => scene.id === 'home-states')!
+    const titleOnly = { ...standard, titleKey: undefined, title: 'Scene' }
+    const compact = pdfeSceneClipboard(page, standard, translate).split('\n')
+    const extra = pdfeSceneClipboard(page, titleOnly, translate).split('\n')
+    assert.equal(compact.length, 3)
+    assert.equal(extra.length, 4)
+    assert.ok(extra[1].includes(translate('sceneCopyHomeData', { projects: 1, tasks: 1 })))
+    assert.deepEqual(extra.slice(-2), compact.slice(-2))
+    assert.equal(pdfeSceneClipboard(page, { ...titleOnly, home: undefined }, translate).split('\n').length, 3)
     assert.equal(
       pdfeTitle(page, translate),
       language === 'zh' ? zh.pageProjectCenter : en.pageProjectCenter
@@ -385,11 +398,16 @@ test('project-center labels and search use localized resources and counts from t
       assert.ok(scenario.titleKey, scenario.id)
       const title = pdfeTitle(scenario, translate)
       assert.ok(!title.includes('{{'), title)
-      assert.ok(title.includes(String(scenario.home!.projects)), title)
-      assert.ok(title.includes(String(scenario.home!.tasks)), title)
+      if (scenario.home) {
+        assert.ok(title.includes(String(scenario.home.projects)), title)
+        assert.ok(title.includes(String(scenario.home.tasks)), title)
+      } else {
+        assert.equal(scenario.simulation?.memory, 'review', scenario.id)
+        assert.equal(title, translate('memoryReview'))
+      }
       assert.ok(pdfePageMatches(page, title, 'all', translate))
     }
-    const changed = { ...page.scenarios[0], home: { projects: 99, tasks: 88 } }
+    const changed = { ...standard, home: { projects: 99, tasks: 88 } }
     assert.ok(pdfeTitle(changed, translate).includes('99'))
     assert.ok(pdfeTitle(changed, translate).includes('88'))
     assert.equal(pdfeTitle({ title: 'unchanged' }, translate), 'unchanged')
@@ -414,7 +432,7 @@ test('project-center labels and search use localized resources and counts from t
             .map((scene) => scene.group ?? scene.id)
         ),
       ],
-      ['homeRegularGroup', 'home-empty', 'home-no-tasks']
+      ['home-memory-review', 'homeRegularGroup', 'home-empty', 'home-no-tasks']
     )
     assert.ok(
       pdfeNavigationScenarios(page, page.id, 'home-create', '', translate).some(
@@ -548,13 +566,27 @@ test('every project center button seeds the declared real HTTP project and task 
   try {
     const page = PREVIEW_CATALOG.find((page) => page.id === 'page-home')!
     for (const scene of page.scenarios) {
-      assert.ok(scene.home, scene.id)
       await read('/__preview/reset', { pageId: page.id, scene: scene.id })
+      if (scene.simulation?.memory === 'review') {
+        const { sessions } = await read('/api/serve/sessions')
+        assert.deepEqual(
+          sessions.map((session: { session_id: string }) => session.session_id).sort(),
+          MEMORY_REVIEW_SESSIONS.map((session) => session.id).sort()
+        )
+        continue
+      }
+      assert.ok(scene.home, scene.id)
       if (scene.home.projectRead === 'failed') {
         assert.deepEqual(await read('/api/content/projects', undefined, 503), {
           detail: PREVIEW_HOME.projectReadFailure,
         })
         await read(PREVIEW_HOME.recoveryPath, {})
+      }
+      if (scene.home.read === 'failed') {
+        assert.deepEqual(await read('/api/serve/sessions?scope=all&limit=' + PREVIEW_HOME.sessionPage, undefined, 503), {
+          detail: PREVIEW_HOME.readFailure,
+        })
+        await read(PREVIEW_HOME.taskRecoveryPath, {})
       }
       const projects = (await read('/api/content/projects')).projects
       assert.equal(projects.length, scene.home.projects, scene.id)

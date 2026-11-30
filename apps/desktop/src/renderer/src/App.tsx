@@ -70,10 +70,12 @@ import {
 import { Conversation } from './shell/ConversationSurface'
 import { Progress } from './components/primitive/Progress'
 import { WorkbenchShell } from './shell/WorkbenchShell'
+import { WindowDragRegion } from './shell/WindowDragRegion'
 import { LITERATURE_TAB, OVERVIEW_TAB, PROJECTS_TAB } from './features/workbench/tabs'
 import { INITIAL_AI_PANEL_STATE } from './features/assistant/state'
 import { INITIAL_LITERATURE_STATE } from './features/literature/state'
 import { INITIAL_RESOURCE_STATE } from './features/resources/state'
+import { MemoryProvider } from './features/memory/Provider'
 import { featureRegistry } from './app/composition'
 import { ErrorBoundary } from './app/Error'
 import { projectBackendAvailability } from './runtime'
@@ -86,7 +88,11 @@ const WORKBENCH_VIEWS: MainView[] = [
   'projects',
   'resource',
   'literature',
+  'discovery',
   'writing',
+  ...featureRegistry.panels
+    .filter((panel) => panel.slot === 'project-page')
+    .map((panel) => panel.key as MainView),
 ]
 
 /** 等 Composer 注册提交入口的轮询间隔与上限。 */
@@ -1019,7 +1025,7 @@ function AppMain({
     state.startupTaskRecovery === 'waiting' ? act.skipStartupTaskRecovery : undefined
   const recoveryAlertClass =
     window.scholarseed?.platform === 'darwin'
-      ? '!pl-[calc(var(--vds-layout-window-controls-end)+var(--vds-space-3))]'
+      ? '!pl-[calc(var(--layout-window-controls-end)+var(--space-3))]'
       : undefined
   useUpdateHealth(workspaceReady && state.backendReady && state.runtimeReadiness !== null)
   const workspaceFailed = state.workspaceLoadState === 'error'
@@ -1046,157 +1052,162 @@ function AppMain({
       : { label: t('workspaceLoading.reload'), run: retryWorkspaceLoad }
 
   return (
-    <div
-      onCompositionStart={stopRecoveryForComposition}
-      className={`vds-app-shell h-[var(--vds-app-shell-viewport-height)] min-h-[var(--vds-app-shell-viewport-height)] flex flex-col relative overflow-hidden bg-[var(--vds-bg-white-default)] text-[var(--vds-text-primary)] has-[.vds-workbench]:before:hidden before:fixed before:inset-x-0 before:top-0 before:z-[var(--vds-app-shell-drag-region-z-index)] before:h-[var(--vds-app-shell-drag-region-height)] before:content-[''] before:[-webkit-app-region:drag]${!state.sidebarOpen ? ' is-sidebar-collapsed' : ''}`}
-    >
-      {/* PRD 2.1.1: no full-width titlebar — the sidebar owns the window row
+    <MemoryProvider ready={workspaceReady && state.backendReady}>
+      <div
+        onCompositionStart={stopRecoveryForComposition}
+        className={`vds-app-shell h-[var(--app-shell-viewport-height)] min-h-[var(--app-shell-viewport-height)] flex flex-col relative overflow-hidden bg-[var(--bg-white-default)] text-[var(--text-primary)] has-[.vds-workbench]:before:hidden has-[>.vds-window-drag-region]:before:hidden before:fixed before:inset-x-0 before:top-0 before:z-[var(--app-shell-drag-region-z-index)] before:h-[var(--app-shell-drag-region-height)] before:content-[''] before:[-webkit-app-region:drag]${!state.sidebarOpen ? ' is-sidebar-collapsed' : ''}`}
+      >
+        {!workspaceVisible && <WindowDragRegion />}
+        {/* PRD 2.1.1: no full-width titlebar — the sidebar owns the window row
         and the account chrome, the composer owns the model pill. */}
-      {!workspaceVisible && workspaceFailed ? (
-        <FeedbackRecovery
-          title={workspaceTitle}
-          detail={workspaceDetail}
-          actionLabel={workspaceAction?.label}
-          onAction={workspaceAction?.run}
-          actions={
-            <Button disabled={!state.projectsLoaded} onClick={act.returnHome}>
-              {t('navigation.returnHome')}
-            </Button>
-          }
-        />
-      ) : !workspaceVisible ? (
-        <Progress
-          surface="screen"
-          title={workspaceTitle}
-          detail={workspaceDetail}
-          error={workspaceFailed}
-          actionLabel={workspaceAction?.label}
-          onAction={workspaceAction?.run}
-          actions={
-            <Button disabled={!state.projectsLoaded} onClick={act.returnHome}>
-              {t('navigation.returnHome')}
-            </Button>
-          }
-        />
-      ) : (
-        <div className="vds-workspace-body flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
-          {startupTaskPending && (
-            <Alert
-              role="status"
-              className={recoveryAlertClass}
-              data-testid="startup-task-restoring"
-              description={t(
-                state.startupViewRecovery ? 'taskRecovery.restoringView' : 'taskRecovery.restoring'
-              )}
-              action={
-                <Button size="sm" variant="secondary" onClick={act.skipStartupTaskRecovery}>
-                  {t('taskRecovery.skip')}
-                </Button>
-              }
-            />
-          )}
-          {state.startupTaskRecovery === 'skipped' && (
-            <Alert
-              role="status"
-              className={recoveryAlertClass}
-              data-testid="startup-task-skipped"
-              closable
-              description={t(
-                state.startupViewRecovery ? 'taskRecovery.skippedView' : 'taskRecovery.skipped'
-              )}
-              onClose={act.dismissStartupTaskRecovery}
-            />
-          )}
-          {workspaceFailed && (
-            <Alert
-              tone="error"
-              title={workspaceTitle}
-              description={workspaceDetail}
-              action={
-                <Button variant="secondary" onClick={workspaceAction?.run}>
-                  {workspaceAction?.label}
-                </Button>
-              }
-            />
-          )}
-          <div className="flex min-h-0 min-w-0 flex-1">
-            {WORKBENCH_VIEWS.includes(state.mainView) ? (
-              <WorkbenchShell />
-            ) : (
-              <>
-                <Sidebar />
-                <ErrorBoundary embedded key={state.activeSession ?? 'draft'}>
-                  <Conversation key={state.activeSession ?? 'draft'} />
-                </ErrorBoundary>
-              </>
+        {!workspaceVisible && workspaceFailed ? (
+          <FeedbackRecovery
+            title={workspaceTitle}
+            detail={workspaceDetail}
+            actionLabel={workspaceAction?.label}
+            onAction={workspaceAction?.run}
+            actions={
+              <Button disabled={!state.projectsLoaded} onClick={act.returnHome}>
+                {t('navigation.returnHome')}
+              </Button>
+            }
+          />
+        ) : !workspaceVisible ? (
+          <Progress
+            surface="screen"
+            title={workspaceTitle}
+            detail={workspaceDetail}
+            error={workspaceFailed}
+            actionLabel={workspaceAction?.label}
+            onAction={workspaceAction?.run}
+            actions={
+              <Button disabled={!state.projectsLoaded} onClick={act.returnHome}>
+                {t('navigation.returnHome')}
+              </Button>
+            }
+          />
+        ) : (
+          <div className="vds-workspace-body flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
+            {startupTaskPending && (
+              <Alert
+                role="status"
+                className={recoveryAlertClass}
+                data-testid="startup-task-restoring"
+                description={t(
+                  state.startupViewRecovery
+                    ? 'taskRecovery.restoringView'
+                    : 'taskRecovery.restoring'
+                )}
+                action={
+                  <Button size="sm" variant="secondary" onClick={act.skipStartupTaskRecovery}>
+                    {t('taskRecovery.skip')}
+                  </Button>
+                }
+              />
             )}
-          </div>
-        </div>
-      )}
-
-      {workspaceVisible && (
-        <NativeSettingsPortal
-          open={Boolean(state.accountSettingsPage)}
-          onFailure={() => act.openSettings(null)}
-        >
-          <Dialog
-            open={Boolean(state.accountSettingsPage)}
-            onOpenChange={(open) => {
-              if (!open) act.openSettings(null)
-            }}
-          >
-            <DialogContent
-              aria-label={accountText('settings.title')}
-              className="!z-[var(--vds-z-modal)] !h-[min(720px,calc(100vh-48px))] !w-[min(920px,calc(100vw-48px))] !max-w-none overflow-hidden !p-0"
-              closeButtonClassName="z-[6] !right-3 !top-3"
-              overlayClassName="!z-[var(--vds-z-overlay)]"
-            >
-              {state.accountSettingsPage && (
-                <AccountPanel
-                  embedded
-                  page={state.accountSettingsPage}
-                  browserSettingsSection={state.browserSettingsSection}
-                  isBrowserSettingsCurrent={act.captureSettingsSurface()}
-                  onPage={act.openSettings}
-                  onClose={() => act.openSettings(null)}
-                  onLogin={onLogin}
-                  onLogout={async () => {
-                    const result = await onLogout()
-                    if (result.ok) act.openSettings(null)
-                    return result
-                  }}
-                />
+            {state.startupTaskRecovery === 'skipped' && (
+              <Alert
+                role="status"
+                className={recoveryAlertClass}
+                data-testid="startup-task-skipped"
+                closable
+                description={t(
+                  state.startupViewRecovery ? 'taskRecovery.skippedView' : 'taskRecovery.skipped'
+                )}
+                onClose={act.dismissStartupTaskRecovery}
+              />
+            )}
+            {workspaceFailed && (
+              <Alert
+                tone="error"
+                title={workspaceTitle}
+                description={workspaceDetail}
+                action={
+                  <Button variant="secondary" onClick={workspaceAction?.run}>
+                    {workspaceAction?.label}
+                  </Button>
+                }
+              />
+            )}
+            <div className="flex min-h-0 min-w-0 flex-1">
+              {WORKBENCH_VIEWS.includes(state.mainView) ? (
+                <WorkbenchShell />
+              ) : (
+                <>
+                  <Sidebar />
+                  <ErrorBoundary embedded key={state.activeSession ?? 'draft'}>
+                    <Conversation key={state.activeSession ?? 'draft'} />
+                  </ErrorBoundary>
+                </>
               )}
-            </DialogContent>
-          </Dialog>
-        </NativeSettingsPortal>
-      )}
+            </div>
+          </div>
+        )}
 
-      {workspaceReady && state.projectForm && <ProjectFormHost />}
+        {workspaceReady && (
+          <NativeSettingsPortal
+            open={Boolean(state.accountSettingsPage)}
+            onFailure={() => act.openSettings(null)}
+          >
+            <Dialog
+              open={Boolean(state.accountSettingsPage)}
+              onOpenChange={(open) => {
+                if (!open) act.openSettings(null)
+              }}
+            >
+              <DialogContent
+                aria-label={accountText('settings.title')}
+                className="!z-[var(--z-modal)] !h-[min(720px,calc(100vh-48px))] !w-[min(920px,calc(100vw-48px))] !max-w-none overflow-hidden !p-0"
+                closeButtonClassName="z-[6] !right-3 !top-3"
+                overlayClassName="!z-[var(--z-overlay)]"
+              >
+                {state.accountSettingsPage && (
+                  <AccountPanel
+                    embedded
+                    page={state.accountSettingsPage}
+                    browserSettingsSection={state.browserSettingsSection}
+                    isBrowserSettingsCurrent={act.captureSettingsSurface()}
+                    onPage={act.openSettings}
+                    onClose={() => act.openSettings(null)}
+                    onLogin={onLogin}
+                    onLogout={async () => {
+                      const result = await onLogout()
+                      if (result.ok) act.openSettings(null)
+                      return result
+                    }}
+                  />
+                )}
+              </DialogContent>
+            </Dialog>
+          </NativeSettingsPortal>
+        )}
 
-      {workspaceReady && <ProjectManageDialogs />}
+        {workspaceReady && state.projectForm && <ProjectFormHost />}
 
-      {workspaceReady && state.confirmDelete && <ConfirmDialog />}
-      {workspaceReady && state.sessionArchive && <ArchiveDialog />}
-      {workspaceReady && state.sessionRename?.mode === 'dialog' && (
-        <SessionRenameDialog key={state.sessionRename.sessionId} />
-      )}
+        {workspaceReady && <ProjectManageDialogs />}
 
-      <LanguageSwitchDialog />
+        {workspaceReady && state.confirmDelete && <ConfirmDialog />}
+        {workspaceReady && state.sessionArchive && <ArchiveDialog />}
+        {workspaceReady && state.sessionRename?.mode === 'dialog' && (
+          <SessionRenameDialog key={state.sessionRename.sessionId} />
+        )}
 
-      {workspaceReady && state.foregroundNotice && <ForegroundNotice />}
-      {workspaceReady && state.resource.notice && <ResourceNoticeToast />}
-      {workspaceReady && state.foregroundError && <ForegroundError />}
+        <LanguageSwitchDialog />
 
-      {/* 安装/重启遮罩挂在视图分支之外：安装可从活动栏、0.1 侧栏或「关于书深」任一处
+        {workspaceReady && state.foregroundNotice && <ForegroundNotice />}
+        {workspaceReady && state.resource.notice && <ResourceNoticeToast />}
+        {workspaceReady && state.foregroundError && <ForegroundError />}
+
+        {/* 安装/重启遮罩挂在视图分支之外：安装可从活动栏、0.1 侧栏或「关于书深」任一处
         发起，而那些表面按 mainView 互斥挂载。 */}
-      <UpdateOverlay />
-      {/* 积分预警同理挂在视图分支之外：对话轮在工作台与会话视图都会发生。 */}
-      <CreditsWarningToast />
-      {featureRegistry.globalSurfaces.map((surface) => (
-        <React.Fragment key={surface.id}>{surface.render()}</React.Fragment>
-      ))}
-    </div>
+        <UpdateOverlay />
+        {/* 积分预警同理挂在视图分支之外：对话轮在工作台与会话视图都会发生。 */}
+        <CreditsWarningToast />
+        {featureRegistry.globalSurfaces.map((surface) => (
+          <React.Fragment key={surface.id}>{surface.render()}</React.Fragment>
+        ))}
+      </div>
+    </MemoryProvider>
   )
 }
 
@@ -1263,12 +1274,12 @@ function ForegroundError(): React.JSX.Element {
           onClose={() => set({ foregroundError: null })}
           tone="error"
         >
-          <div className="grid gap-[var(--vds-space-2)]">
+          <div className="grid gap-[var(--space-2)]">
             <AlertTitle>{t('foreground.title')}</AlertTitle>
-            <div className="text-xs leading-5 text-[var(--vds-text-secondary)]">
+            <div className="text-xs leading-5 text-[var(--text-secondary)]">
               {t('foreground.hint')}
             </div>
-            <div className="overflow-x-auto whitespace-pre-wrap break-words rounded-[var(--vds-radius-3)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-3)] text-xs leading-5 text-[var(--vds-text-secondary)]">
+            <div className="overflow-x-auto whitespace-pre-wrap break-words rounded-[var(--radius-3)] bg-[var(--bg-white-default)] p-[var(--space-3)] text-xs leading-5 text-[var(--text-secondary)]">
               {message}
             </div>
           </div>
@@ -1455,6 +1466,7 @@ function ConfirmDialog(): React.JSX.Element {
     if (r.ok) {
       documentWorkspaces.discardTaskDocuments(cd.sessionId)
       act.removeSession(cd.sessionId, cd.surface) // 从本地树/线程剔除 + 关对话框
+      if (state.activeSession === cd.sessionId && !state.archivedSession) cd.onRemoved?.()
       window.dispatchEvent(new Event('scholarseed:refresh-session-list'))
       return
     }
@@ -1474,12 +1486,14 @@ function ConfirmDialog(): React.JSX.Element {
           <AlertDialogHeader>
             <AlertDialogTitle>{t('delete.title')}</AlertDialogTitle>
             <AlertDialogDescription>
-              <Trans
-                t={t}
-                ns="shell"
-                i18nKey="delete.irreversible"
-                components={{ name: <b>{title}</b> }}
-              />
+              {cd.description ?? (
+                <Trans
+                  t={t}
+                  ns="shell"
+                  i18nKey="delete.irreversible"
+                  components={{ name: <b>{title}</b> }}
+                />
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {children.count !== null && children.count > 0 && (

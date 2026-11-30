@@ -851,7 +851,7 @@ class EmptyReplacementLifecycleContracts(unittest.IsolatedAsyncioTestCase):
                 live.persistence.run.assert_not_awaited()
                 live.runtime_driver.close.assert_not_awaited()
 
-    async def test_activation_revision_fences_closing_and_archiving(self):
+    async def test_activation_revision_fences_closing_archiving_and_memory_changes(self):
         record = SimpleNamespace(policy_id="ask", archived=False)
         model = SimpleNamespace(
             selected_model_id="model", selected_reasoning_effort="", selected_thinking=None
@@ -863,6 +863,7 @@ class EmptyReplacementLifecycleContracts(unittest.IsolatedAsyncioTestCase):
             runtime_binding=Mock(return_value=binding()),
         )
         service._skills = SimpleNamespace(availability_revision=Mock(return_value=("policy",)))
+        service._memory_revision = Mock(return_value=())
         live = SimpleNamespace(
             id="product",
             runtime_workdir=Path.cwd(),
@@ -880,6 +881,11 @@ class EmptyReplacementLifecycleContracts(unittest.IsolatedAsyncioTestCase):
         live.closing = False
         record.archived = True
         self.assertNotEqual(service._activation_revision(live), original)
+        record.archived = False
+        self.assertEqual(service._activation_revision(live), original)
+        service._memory_revision.return_value = ("project", 1)
+        self.assertNotEqual(service._activation_revision(live), original)
+        service._memory_revision.assert_called_with(live.id)
 
 
 if __name__ == "__main__":

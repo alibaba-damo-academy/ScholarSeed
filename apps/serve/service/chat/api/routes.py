@@ -121,6 +121,7 @@ def create_chat_app(
     notifications: ChangeHub | None = None,
     runtime_discovery: RuntimeDiscovery | None = None,
     runtime_descriptors: Callable[[], AbstractContextManager[tuple[int, ...]]] | None = None,
+    output_run_starts: Callable[[str, str, tuple[str, ...]], dict[str, float]] | None = None,
 ) -> FastAPI:
     """Create the Service-owned product shell around typed Codex sessions."""
 
@@ -236,6 +237,8 @@ def create_chat_app(
                             raise result
 
                     await close(close_diagnostics)
+                if memory_jobs := getattr(_app.state, "memory_imports", None):
+                    await close(memory_jobs.aclose)
                 await close(turn_service.aclose)
                 await close(runtime_service.aclose)
                 await close(connector_broker.aclose)
@@ -498,6 +501,7 @@ def create_chat_app(
     app.state.session_catalog = access_store
     app.state.resume_resource_finalization = turn_service.resume_resource_finalization
     app.state.product_events = event_store
+    app.state.event_service = event_service
     app.state.session_artifacts = artifact_store
     app.state.artifact_service = artifact_service
     app.state.session_workspaces = session_workspaces
@@ -527,6 +531,7 @@ def create_chat_app(
         events=event_service,
         artifacts=artifact_service,
         credentials=skill_credentials,
+        output_run_starts=output_run_starts,
     )
     mount_notification_routes(app, session_service)
     mount_attention_routes(

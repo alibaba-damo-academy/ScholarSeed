@@ -9,7 +9,38 @@ Only component selection, business semantics, and consumption boundaries are spe
 
 ## Source of truth
 
+Vertical `Carousel` instances can set `itemHeight` with a design-token expression.
+The slide, viewport, and translation use the same geometry so each advance shows
+one complete card. Native and composed `Select` controls share indicator sizes
+and trailing insets within each size: 14px for small, 16px for standard and large.
+
+`Tag size="tab"` shares its font, padding, minimum height, and corner radius with
+`TabsTrigger`, while retaining tag content and close-button semantics. Use it for
+removable chips that must align with secondary tabs; it does not create a tab role.
+
 `components/ui/registry.ts` is the source of truth for intents and family metadata, and `components/ui/index.ts` is the sole consumption entry point. Refer to implementation source for specific props and behavior; `ComponentsPage.tsx` provides the coverage preview.
+
+## Example size notation
+
+The catalogue uses uppercase size grades and dimension-specific pixel mappings from
+`components/examples/Sizes.ts`. These are presentation aliases: example code and
+production consumers retain their existing component prop values.
+
+| Dimension | Size grades and pixels |
+| --- | --- |
+| Control height / avatar diameter | XS 20, S 24, M 28, L 32, XL 36, XXL 40 |
+| Icon / loading glyph and checkbox box | S 12, M 14, L 16, XL 20, XXL 24, XXXL 32, XXXXL 48 |
+| Typography | S 12, M 14, L 16 |
+| Skeleton row height | S 16, M 24 |
+| Textarea minimum height | S 60, M 120 |
+| Dialog preferred width | S 360, M 480, L 640, XL 960 |
+
+Only supported sizes appear; gaps do not renumber the scale. Button `standard`
+and Avatar `xl` both appear as XL (36px). Dialog widths remain constrained by the
+viewport. Legacy IconButton `mini` (26px) remains API-compatible but is outside
+the standard catalogue size choices. Textarea's duplicate 60px aliases and
+Select's duplicate 36px aliases each share one choice. Size controls show grade
+labels; hover or focus shows only the pixel size (for example, `36px`).
 
 ## Current / Required / Gap / Advisory
 
@@ -22,6 +53,13 @@ Only component selection, business semantics, and consumption boundaries are spe
 <a id="resizable-独立拖拽"></a>
 ## Resizable Independent Dragging
 
+The divider handle's hover/focus pill consumes `--bg-gray-default`,
+`--divider-default`, and `--icon-outline-default`. While dragging it consumes
+`--brand-light-bg-default`, `--brand-light-border`, and
+`--brand-text-primary`, including the guide line. These semantic aliases apply
+to light, explicit dark, and system dark themes; fixed light palette values must
+not be used for the handle surface or drag feedback (user feedback, 2026-11-23).
+
 An explicit `onOffsetChange` on `ResizableHandle` selects independent pixel-offset mode. Even inside a panel group, it does not resize an ancestor panel; the ancestor group's disabled constraint still applies. Without this callback, the handle continues to resize its owning group. Independent mode reuses pointer capture, cancellation cleanup, and arrow-key entry points; consumers maintain the geometry.
 
 An explicit `ResizableHandle.onOffsetChange` selects independent pixel offsets, even inside a panel group. It does not resize the ancestor group and still respects its disabled state. Without that callback, the handle resizes its group. Consumers own geometry; pointer capture, cancellation cleanup and arrow keys remain shared.
@@ -29,14 +67,95 @@ An explicit `ResizableHandle.onOffsetChange` selects independent pixel offsets, 
 <a id="label-与字段间距"></a>
 ## Label and Field Spacing
 
+`Checkbox size="small"` uses a 12px box and proportionally scaled check/mixed
+marks. The default `medium` retains the 16px box. Both sizes preserve the shared
+keyboard, disabled, controlled-state, and first-line alignment behavior.
+
 Use `form` (the default) for required fields or complex forms, and `display` for simple forms or field-value display.
 Prefer `FormField` / `FormLabel` or built-in control labels to reuse default styles and spacing.
+
+`form` labels use the shared 14px regular primary-text tokens; `display` labels use
+12px regular tertiary-text tokens. The component examples expose these as Medium
+and Small, with an independent required-field control.
+
+## Navigation and Input Examples
+
+Conversation and business detail pages share the top preview layout in `Showcase` and
+the stage in `ExampleCard`. A named container query switches at 800px of content
+width. The wide layout allocates the remaining space after the 32px gap in a 2:3
+ratio, with 280px for the description and 480px for the stage as minimums; the stage
+minimum takes priority. Narrow containers stack both regions at full width.
+The stage uses 32px padding, a 240px minimum height and the shared 12px radius.
+Content determines its height without an aspect ratio or transform scaling, and
+components are centered by default. Usage examples and their controls keep their
+own layout. Conversation stages use the supplied local `showcase-background.png`
+image, centered with cover sizing in both themes. Business stages use the same
+theme surface as atomic examples. Only the decorative background is
+cropped; the component is never scaled. Code mode removes the brand image from
+the entire stage and uses `--bg-gray-default`; preview mode restores the image.
+Transparent samples opt into the shared content-sized `Card` surface through
+`surfaceComponentExamples`. It stays centered, uses 16px horizontal and 12px
+vertical padding, a 12px radius, `--bg-gray-default` (fill-2 in light mode),
+and a 1px `--border-default` outline as explicitly requested for these previews.
+Opaque components keep their existing surfaces; usage examples are unaffected.
+Wide panel samples fill the available stage content width, while compact samples
+use content sizing. Centering must not replace a panel's available width with
+intrinsic shrink-to-fit sizing, which can collapse nested percentage-based layouts.
+
+`Input`, `PasswordInput`, `SearchBox` and `Textarea` support optional `showCount`
+with `maxLength`. The count stays inside the control, reserves editing space, and
+remains visible alongside external error messages. Controlled and uncontrolled
+values update the count through the same API. Project creation/editing uses this
+shared capability instead of separate count overlays.
+
+The data-display examples use seven Badge states (including `info`) and five Tag
+tones, with independent size/content or close controls. The Badge composition
+shows all seven states in compact cards for text, dot with text, leading icon and
+trailing icon. Badge sizes reuse the Tag small/default height, typography and padding.
+Badge `appearance="filled"` provides the stronger
+filled surfaces from the reference image; the default subtle appearance preserves
+existing consumers. `Card` adds `emphasis` and `plain` surfaces while
+preserving existing consumers of `bordered`, `elevated`, `flat` and `tinted`.
+Example shadows are off by default. Removing Page, Attachments and Markdown from
+the atomic directory does not remove their public APIs or conversation examples.
+
+The table examples share `LibraryGridHeader` and `LibraryGridRow` with the actual
+literature list. Selection, nested attachments, fixed-column scrolling and
+pagination operate on isolated scientific Mock records. Chart examples reuse the
+conversation chart samples and palette. Vertical dividers in the typography
+examples are four pixels shorter than the inherited font size. Independent
+resize handles update visible pane geometry, with pointer and keyboard support.
+
+`Breadcrumb size="small"` preserves its existing default. `large` uses the settings
+header's subhead typography. `TabsList appearance` supports `standard` (default),
+`lightweight` (neutral reading controls), and `navigation` (underlined categories).
+The examples independently switch between text, icons, and icons with text.
+`Toggle variant="normal"` uses a neutral selected surface; `tab` uses the research
+category chip surface with spaced items. Primary items use a white outlined surface
+when unselected and the brand fill when selected, matching scheduled-task weekdays.
+The Toggle examples classify Primary, Normal and Tab, with shared single/multiple
+selection and Small/Large controls. Document navigation examples use the workbench's Plus action,
+closable tabs and an overflow menu, with default and multiple-tab configurations.
+
+Dropdown and context-menu examples follow shadcn's documented example categories
+while retaining the local components and themes. Dropdown panels start open inside
+an isolated preview document. Actions operate on Mock materials. The Command
+example uses the shared project-search panel surface and explicitly enables
+outside-pointer dismissal without changing Dialog's default. Both Command cards
+occupy a full row, the trigger sizes to its content, and the modal portals outside
+the preview card so opening it cannot change the card or trigger height.
+
+The PDFE atomic directory marks NavigationMenu, Menubar and InputOTP as under
+construction because the audited renderer has no product consumer for those
+families outside UI implementations, examples and test fixtures. A runnable
+example alone does not count as a product integration.
 
 <a id="alert-图标关闭与会话提示"></a>
 ## Alert Icons, Dismissal, and Persistent Session Notices
 
 For persistent in-session notices, choose `layout="stacked"`. Use `warning` for recoverable or non-blocking issues and `error` for blocking errors.
 Business logic determines whether dismissal is allowed, the recovery action, and submission state; the shared component handles presentation.
+Use `actionLayout="responsive"` to place actions below the notice text at the same container breakpoint as `ConfirmationCard`. In narrow cards, each action occupies its own row. Pass multiple actions as sibling elements or as a fragment.
 
 <a id="link-语义链接"></a>
 ## Link Semantics
@@ -65,7 +184,7 @@ The answer-empty state reuses this variant and the existing action slot. Consume
 ## Navigation Tab Separator Spacing
 
 **required**: Keep equal spacing between the `NavigationTabs` hover background and the separators on both sides, defined by design's
-`--vds-navigation-tab-separator-gap`. Account for line width and transparent borders when positioning tab slots and separators.
+`--navigation-tab-separator-gap`. Account for line width and transparent borders when positioning tab slots and separators.
 Do not compensate by changing the tabs' internal padding. This is based on the user's screenshot and the spacing confirmed in this round, and does not constitute new MasterGo evidence.
 
 **required (latest user interaction adjustment)**: Document tabs adapt to their name length by default, retain the existing maximum width and long-title truncation, and keep the right-side close button visible with space reserved for it.
@@ -87,6 +206,12 @@ Align the curved selected state's visual spacing with the tab body's side and th
 
 <a id="tooltip-边界定位"></a>
 ## Tooltip Boundary Positioning
+
+Caller width utilities on Tooltip replace its default content width. EllipsisText
+uses the resulting constrained width to detect actual overflow: fitting text has
+no tooltip, while truncated text ends in an ellipsis and exposes its full content
+on hover. The component examples compare short and long text within the same
+fixed width and retain the full-text tooltip only while overflow exists.
 
 `consumeEscape` defaults to `true`, preserving tooltip-first dismissal. A persistent tool's hint may explicitly set it to `false`: dismiss the hint without consuming Escape, allowing the host to cancel the operation according to its own input and overlay boundaries. This does not change the dismissal priority of Popover, Menu, or Dialog.
 
@@ -143,6 +268,22 @@ Real navigation regressions must show both that dragging is disabled when archiv
 <a id="scrollarea-高度契约"></a>
 ## ScrollArea Height Contract
 
+`ScrollAreaScrollbar` reuses the overlay track, thumb, dragging and keyboard behavior
+for an existing viewport. Pass `viewport`, `orientation`, and an optional `container`
+when the track is mounted outside that viewport; the container owns track length,
+while scroll position and page movement remain bound to the viewport. The caller
+hides the native scrollbar and provides a labeled viewport with a stable ID.
+
+Horizontal edge gradients default to the theme-aware page surface (`--bg-gray-default`). Hosts on a different surface override `--scroll-area-horizontal-fade`, as the Composer does. Both edges retain overflow-based visibility; fixed light palette fills must not be used as the theme fallback.
+
+`verticalControls={{ previous, next }}` adds top/bottom arrow buttons only where content
+remains in that direction. Buttons scroll one viewport height and respect reduced motion;
+labels are supplied by the consumer. Task overview uses these controls for overflowing content.
+Set `verticalControls.variant="image"` to reuse the 24px image-attachment arrow
+surface, border, and shadow. The default retains the compact controls.
+Task overview uses the `disclosure` variant for execution-disclosure sizing and a
+visible surface over the cards. Its overlay scrollbar is inset from both ends.
+
 **current**: The optional `overlay` mode hides the native scrollbar and draws an absolutely positioned scrollbar at the viewport edge without taking content width. It retains native wheel and trackpad scrolling and supports dragging, track clicks, arrow keys, PageUp/PageDown, and Home/End.
 ResizeObserver synchronizes size and content changes; the default mode retains the native scrollbar. Callers provide an accessible name for the viewport.
 The overlay viewport's content wrapper uses a grid with minimum full height: direct children can stretch to fill a short-content viewport, while long lists grow naturally. Avoid relying only on nested `min-height: 100%` to propagate height, which can make loading or empty states jump to the top.
@@ -150,7 +291,7 @@ The overlay viewport's content wrapper uses a grid with minimum full height: dir
 **current**: By default, the viewport inherits the root node's `max-height` and `min-height`. When callers explicitly pass `max-h-*` or `min-h-*`, only the corresponding default group is replaced; this does not depend on Tailwind output order.
 Responsive or state variants retain the unconditional defaults.
 
-**required**: In a flex dialog with a fixed header and footer, the root node owns the maximum height, shrinking, and clipping; the viewport scrolls in the remaining space through `flex-1 min-h-0`. The list height limit consumes `--vds-dialog-list-max-height`; `max-height` alone does not ensure that the viewport shrinks with the root.
+**required**: In a flex dialog with a fixed header and footer, the root node owns the maximum height, shrinking, and clipping; the viewport scrolls in the remaining space through `flex-1 min-h-0`. The list height limit consumes `--dialog-list-max-height`; `max-height` alone does not ensure that the viewport shrinks with the root.
 Do not change ScrollArea's global layout or clipping defaults, to preserve compatibility with ordinary content flow and horizontal scrolling.
 
 `shadow="auto"` uses the viewport, content size, and scroll position to show a gradient only on sides where content remains above or below. It fades at the boundary and switches immediately when reduced motion is preferred. The gradient uses semantic surface colors: white in light mode and the overlay surface in dark mode. The mask does not receive pointer events. `shadow=true` retains the existing two-sided mask semantics.
@@ -174,9 +315,76 @@ const Save = () => <button>保存</button>
 
 Update when a component family, barrel, registry field, reuse strategy, ownership, or component maturity changes.
 
+### Activity navigation collapse
+
+The activity rail reuses `resizableHandleClassName` through the UI barrel for its boundary
+toggle. The toggle uses the divider's pill geometry and semantic surface, outline, and
+foreground colors, replacing the grip dots with a solid directional triangle colored
+with `--icon-outline-default`. Its centering area includes an immediately preceding
+workbench header so the toggle aligns with the adjacent full-height divider. It appears on
+boundary hover or keyboard focus. The shell owns the collapsed state in window session
+storage: navigation and renderer reloads retain the latest choice, while a full client
+restart defaults to the expanded rail. Collapsed entries retain their accessible names,
+tooltips, and selected state.
+The triangle uses the 8px rail-toggle icon token, centered inside the unchanged handle.
+The shared Tooltip announces the next action: shrink navigation or expand navigation.
+Rail width, item geometry, label height/opacity, and triangle rotation transition together
+using the standard motion duration and easing. Labels remain mounted during the transition
+and become hidden from assistive technology when collapsed. Reduced-motion preferences
+disable these transitions, and an interrupted transition can reverse from its current frame.
+The labeled and icon-only widths consume the rail tokens in `design/layout.css`.
+This interaction follows the user-provided reference screenshots of 2026-11-23; dark mode
+uses the existing divider theme semantics rather than a separate supplied design.
+
 ## Stop condition
 
 Once an existing family is identified, read its implementation and types directly. If no match exists, stop at the owner determination; do not first write a replacement inside a feature.
+
+## Feedback and Overlay Presentation
+
+Execution-record specimens use the real `Stream` transcript projection. Terminal
+command permissions are hidden in production history, so the authorization
+sample includes the subsequent tool result, or an expiry notice without tool
+execution. Confirmed clarification answers use the production read-only replay;
+cancelled and expired questions retain their corresponding terminal states.
+Record specimens omit the unrelated composer and grow with expanded content.
+Public link examples and web-search results use verified destinations from
+`components/examples/Sources.ts`, with matching publication titles for results.
+
+Avatar sizes XS/S/M/L/XL/XXL map to 20/24/28/32/36/40px and share a 1px
+`border-default` outline. The example size controls show the size name; their
+hover/focus hints show the pixel value. The bundled portrait sample comes from
+[Joseph Gonzalez's portrait](https://unsplash.com/photos/man-wearing-white-v-neck-shirt-iFgRcqHznqg)
+under the [Unsplash License](https://unsplash.com/license), which permits free
+commercial use, modification and redistribution. The original page explicitly
+labels the image free to download and use. The locally bundled `portrait.jpg`
+is a 96×96 grayscale face crop of `photo-1507003211169-0a1dd7228f2d`; preview
+does not depend on third-party image requests. The photograph is a sample identity
+and does not represent a product user or endorsement.
+
+Progress tracks use `other-overlay-2`. Indeterminate rings animate unless reduced
+motion is requested, and progress percentages use ordinary tertiary text.
+Titleless Alert icons align with the first description line. Dialog descriptions
+use regular weight. Toast uses a compact close control aligned to the first
+title line, a 12px status icon, and a 4px icon-to-text gap.
+
+Horizontal Popovers constrain their width to the available side of the anchor;
+they may use the opposite horizontal side when the requested side cannot fit.
+The arrow follows the resulting placement. Examples isolate overlays in compact,
+transparent documents so they stay within their own specimen without clipping
+other examples. Production Popovers retain their normal portal and focus scope.
+
+`TabsTrigger.hint` provides shared hover/focus help without changing tab discovery
+or keyboard selection. Example categories with a single option omit the
+nonfunctional tab bar, and examples without configuration put Reset in the header.
+
+`OnboardingDialog` demonstrates welcome and feature layouts, optional visuals,
+and consumer-controlled steps. It is currently a catalog component; existing
+business onboarding still composes Dialog with its own navigation, spotlight and
+project-creation policies. Its catalog presence does not establish product integration.
+Conversation loading examples directly reuse the message stream's `Working`
+component, including its animated image, copy, dimensions and spacing.
+LoadingOverlay is a Loading composition rather than a separate atomic directory item.
 
 <a id="mastergo-组件对齐入口"></a>
 ## MasterGo Component Alignment Entry Point
@@ -190,10 +398,12 @@ Once an existing family is identified, read its implementation and types directl
 <a id="表单尺寸兼容"></a>
 ## Form Size Compatibility
 
+`SelectTrigger variant="toolbar"` reuses the outline Button background and border states for selectors placed beside toolbar buttons. The project-file category selector uses this variant beside the literature group filter. The default form variant remains unchanged; the language selector in ComponentsPage demonstrates the toolbar variant.
+
 **current**: Composed `SelectContent` is left-aligned by default; `align="end"` aligns it with the trigger's right edge. The overlay's width and horizontal position are constrained to the viewport. The Markdown view-mode selector uses right alignment without changing the mode value or keyboard selection behavior.
 
 Cancel actions default to `outline`: `DialogClose` and `AlertDialogCancel` retain a neutral surface instead of using the brand-light `secondary`. When Input has `required` and a label, it also displays the required-field asterisk.
-The selected Select item and its hover/focus states use `--vds-brand-light-bg-default`, distinct from the hover background of an unselected item.
+Selected Select items have no persistent background. Selected and unselected items share the `--bg-gray-default-transparent` background on hover and keyboard focus; the selection indicator remains visible independently of those interaction states.
 
 **current**: Button, Input (including PasswordInput), and Select support `size="standard"`, with a height of 36px and a label line height of 20px. The design basis is the current HTTP properties of file 203335358980331, nodes 25:36281/25:36288/25:36297. Button sizes `md/sm/xs` correspond to design sizes M/S/XS: heights 32/28/24px, body text 14/14/12px, and icons 16/14/12px. Select's existing md size was already 36px; md on the other form controls remains 32px. The composed Select Trigger inherits its size from the root.
 
@@ -204,9 +414,9 @@ Evidence, implementation, and runtime status for the 19 foundational component f
 <a id="iconbutton几何与状态"></a>
 ## IconButton Geometry and States
 
-**required (user-confirmed, 2026-11-10)**: Disabled and loading `danger` / `destructive` variants of `Button` continue to use the `--vds-static-white` foreground and retain the existing disabled danger background. Generic disabled text colors must not override danger buttons; other variants retain their existing disabled rules.
+**required (user-confirmed, 2026-11-10)**: Disabled and loading `danger` / `destructive` variants of `Button` continue to use the `--static-white` foreground and retain the existing disabled danger background. Generic disabled text colors must not override danger buttons; other variants retain their existing disabled rules.
 
-**Required (user-confirmed, 2026-11-10)**: Disabled and loading `danger` / `destructive` buttons retain the `--vds-static-white` foreground and their existing disabled danger background. Generic disabled text colors must not override these variants; other variants keep their existing disabled styling.
+**Required (user-confirmed, 2026-11-10)**: Disabled and loading `danger` / `destructive` buttons retain the `--static-white` foreground and their existing disabled danger background. Generic disabled text colors must not override these variants; other variants keep their existing disabled styling.
 
 IconButton supports the mini/xs/sm/md/lg API, with actual square side lengths of 26/24/28/32/40px and icon sizes of 12/12/14/16/16px. mini corresponds to the user's supplemental Tertiary/Mini screenshot (12px icon, 7px padding on each side). Do not add text Button padding on top of these sizes. Explicitly override the icon font's unlayered vendor default size and retain normal weight so it does not inherit the text button's weight and thicken the strokes. md/sm/xs match the M/S/XS button contract at content-action node 5:027657; the 40px ghost still corresponds to node 5:81200. Use an 8px radius. In light mode, hover/selected use surface-hover/active (#F4F1EB/#EAE6DD); derive dark mode from the same semantics. Loading replaces the icon instead of squeezing in two pieces of content at once.
 
@@ -226,6 +436,6 @@ CopyButton's `copiedIcon` applies in both text and `iconOnly` modes; consumers c
 <a id="card按设计组合"></a>
 ## Card Composition by Design
 
-**current**: Card's default 8px radius remains for compatibility. The existing API can express the container geometry of 25:58306: use `padding="md"` with `className="grid gap-[var(--vds-space-3)] [--vds-card-radius:var(--vds-radius-6)]"`, which yields 16px padding, 12px gap, and a 12px radius. ComponentsPage's “Design Container” provides a copyable example; light and dark checks at 480px showed no horizontal overflow.
+**current**: Card's default 8px radius remains for compatibility. The existing API can express the container geometry of 25:58306: use `padding="md"` with `className="grid gap-[var(--space-3)] [--card-radius:var(--radius-6)]"`, which yields 16px padding, 12px gap, and a 12px radius. ComponentsPage's “Design Container” provides a copyable example; light and dark checks at 480px showed no horizontal overflow.
 
 **required**: 430×148 is the size of a project-card composition, not the default size for every Card; determine width and height from the page layout. Override only Card's existing custom property locally; do not add CSS selectors or duplicate card components. Whether business interactions and hover apply depends on the specific design role.

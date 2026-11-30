@@ -75,12 +75,12 @@ export function VersionScope(props: Props): React.JSX.Element {
     ]),
   ]
   return (
-    <div className="grid gap-[var(--vds-space-6)]">
-      <div className="grid gap-[var(--vds-space-4)]" data-testid="file-version-scope">
+    <div className="grid gap-[var(--space-6)]">
+      <div className="grid gap-[var(--space-4)]" data-testid="file-version-scope">
         <RadioGroup
           value={props.mode}
           onValueChange={(value) => props.onMode(value as Props['mode'])}
-          className="grid grid-cols-1 gap-[var(--vds-space-2)] sm:grid-cols-2 [&>button]:rounded-[var(--vds-radius-4)] [&>button]:border [&>button]:border-[var(--vds-border-default)] [&>button]:p-[var(--vds-space-3)]"
+          className="grid grid-cols-1 gap-[var(--space-2)] sm:grid-cols-2 [&>button]:rounded-[var(--radius-4)] [&>button]:border [&>button]:border-[var(--border-default)] [&>button]:p-[var(--space-3)]"
         >
           <RadioGroupItem
             value="whitelist"
@@ -96,12 +96,12 @@ export function VersionScope(props: Props): React.JSX.Element {
           />
         </RadioGroup>
         {props.mode === 'whitelist' ? (
-          <p className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-control-label-line-height)] text-[var(--vds-text-tertiary)]">
+          <p className="text-[length:var(--font-body-lv1)] leading-[var(--control-label-line-height)] text-[var(--text-tertiary)]">
             {t('fileSettings.whitelistHelp')}
           </p>
         ) : (
           <div
-            className="grid gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] bg-[var(--vds-surface-hover)] p-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-control-label-line-height)] text-[var(--vds-text-tertiary)]"
+            className="grid gap-[var(--space-2)] rounded-[var(--radius-4)] bg-[var(--surface-hover)] p-[var(--space-3)] text-[length:var(--font-body-lv1)] leading-[var(--control-label-line-height)] text-[var(--text-tertiary)]"
             data-testid="file-version-blacklist-help"
           >
             <p>{t('fileSettings.blacklistHelp')}</p>
@@ -113,16 +113,16 @@ export function VersionScope(props: Props): React.JSX.Element {
         <>
           <div>
             <strong>{t('fileSettings.scenes')}</strong>
-            <p className="text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-secondary)]">
+            <p className="text-[length:var(--font-body-lv2)] text-[var(--text-secondary)]">
               {t('fileSettings.scenesHelp')}
             </p>
           </div>
-          <div className="grid grid-cols-1 gap-[var(--vds-space-3)] sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-[var(--space-3)] sm:grid-cols-2 xl:grid-cols-4">
             {VERSION_SCENES.map((scene) => (
               <div
                 key={scene.id}
                 data-selected={scenes.includes(scene.id)}
-                className="rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] p-[var(--vds-space-3)] data-[selected=true]:border-[var(--vds-brand-bg-default)] data-[selected=true]:bg-[var(--vds-surface-hover)]"
+                className="rounded-[var(--radius-4)] border border-[var(--divider-default)] p-[var(--space-3)] data-[selected=true]:border-[var(--brand-bg-default)] data-[selected=true]:bg-[var(--surface-hover)]"
               >
                 <Checkbox
                   label={t(scene.titleKey)}
@@ -137,28 +137,28 @@ export function VersionScope(props: Props): React.JSX.Element {
                     setScenes(next)
                   }}
                 />
-                <p className="mt-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-secondary)]">
+                <p className="mt-[var(--space-2)] text-[length:var(--font-body-lv2)] text-[var(--text-secondary)]">
                   {t(scene.descriptionKey)}
                 </p>
               </div>
             ))}
           </div>
           {!scenes.length && (
-            <p className="text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-secondary)]">
+            <p className="text-[length:var(--font-body-lv2)] text-[var(--text-secondary)]">
               {t('fileSettings.customized')}
             </p>
           )}
         </>
       )}
-      <div className="grid gap-[var(--vds-space-3)]" data-testid="file-version-rules">
+      <div className="grid gap-[var(--space-3)]" data-testid="file-version-rules">
         <strong>
           {t(props.mode === 'whitelist' ? 'fileSettings.types' : 'fileSettings.exclusions')}
         </strong>
         <div
           className={
             props.mode === 'whitelist'
-              ? 'flex flex-wrap gap-[var(--vds-space-2)]'
-              : 'grid gap-[var(--vds-space-2)]'
+              ? 'flex flex-wrap gap-[var(--space-2)]'
+              : 'grid gap-[var(--space-2)]'
           }
         >
           {props.mode === 'whitelist'
@@ -178,18 +178,18 @@ export function VersionScope(props: Props): React.JSX.Element {
                 <div
                   key={group.patterns[0]}
                   data-testid="file-version-exclusion-group"
-                  className="grid grid-cols-[160px_minmax(0,1fr)] items-start gap-[var(--vds-space-3)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] p-[var(--vds-space-3)]"
+                  className="grid grid-cols-[160px_minmax(0,1fr)] items-start gap-[var(--space-3)] rounded-[var(--radius-4)] border border-[var(--divider-default)] p-[var(--space-3)]"
                 >
-                  <div className="min-w-0 leading-[var(--vds-lh-title)]">
+                  <div className="min-w-0 leading-[var(--lh-title)]">
                     <strong>{t(group.explanation.titleKey)}</strong>
                   </div>
-                  <div className="flex min-w-0 flex-wrap items-start content-start gap-[var(--vds-space-2)]">
+                  <div className="flex min-w-0 flex-wrap items-start content-start gap-[var(--space-2)]">
                     {group.patterns.map((pattern) => (
                       <Button
                         key={pattern}
                         size="sm"
                         variant="secondary"
-                        className="max-w-full !h-[var(--vds-control-height-sm)] !min-h-[var(--vds-control-height-sm)] break-all whitespace-normal !px-[var(--vds-space-2)]"
+                        className="max-w-full !h-[var(--control-height-sm)] !min-h-[var(--control-height-sm)] break-all whitespace-normal !px-[var(--space-2)]"
                         disabled={props.disabled}
                         aria-label={t('fileSettings.removeRule', { rule: pattern })}
                         onClick={() => write(patterns.filter((item) => item !== pattern))}
@@ -201,20 +201,20 @@ export function VersionScope(props: Props): React.JSX.Element {
                 </div>
               ))}
           {!patterns.length && (
-            <p className="text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-secondary)]">
+            <p className="text-[length:var(--font-body-lv2)] text-[var(--text-secondary)]">
               {t(props.mode === 'whitelist' ? 'fileSettings.noTypes' : 'fileSettings.noExclusions')}
             </p>
           )}
         </div>
       </div>
-      <div className="grid gap-[var(--vds-space-2)]">
+      <div className="grid gap-[var(--space-2)]">
         <Collapsible open={adjusting} onOpenChange={setAdjusting} disabled={props.disabled}>
           <CollapsibleTrigger>
             {t(props.mode === 'whitelist' ? 'fileSettings.adjustTypes' : 'fileSettings.addType')}
           </CollapsibleTrigger>
           <CollapsibleContent>
             <div
-              className="grid grid-cols-2 gap-[var(--vds-space-2)] sm:grid-cols-3"
+              className="grid grid-cols-2 gap-[var(--space-2)] sm:grid-cols-3"
               data-testid="file-version-type-picker"
             >
               {types.map((pattern) => (
@@ -245,7 +245,7 @@ export function VersionScope(props: Props): React.JSX.Element {
           </Button>
         )}
         {addingFolder && (
-          <div className="grid gap-[var(--vds-space-2)]">
+          <div className="grid gap-[var(--space-2)]">
             <Input
               label={t('fileSettings.folderLabel')}
               helperText={t('fileSettings.folderHelp')}
@@ -314,7 +314,7 @@ export function VersionScope(props: Props): React.JSX.Element {
           </CollapsibleContent>
         </Collapsible>
       </div>
-      <p className="text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-secondary)]">
+      <p className="text-[length:var(--font-body-lv2)] text-[var(--text-secondary)]">
         {t('fileSettings.manualHelp')}
       </p>
     </div>

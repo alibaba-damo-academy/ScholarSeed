@@ -9,6 +9,7 @@ import type { ForegroundMessage } from './contracts/feedback'
 import type { PreferenceLanguage, PreferenceTheme } from '../../preferences'
 import type { LiteratureDocumentSource, SessionFileSource } from './contracts/workbench'
 import type { ProjectDocumentSource } from './features/workbench/api'
+import type { MemoryDocumentSource } from './features/memory/memories'
 import type { ActiveDocument, GenerationPreviewData, SubmissionMode, TurnInputItem } from './api'
 
 /**
@@ -180,7 +181,8 @@ export interface FilePreviewTarget {
   renderKind?: 'markdown' | 'html' | 'text' | 'json' | 'code' | 'image'
   size?: number
   content?: string
-  source?: LiteratureDocumentSource | SessionFileSource | ProjectDocumentSource
+  source?:
+    LiteratureDocumentSource | SessionFileSource | ProjectDocumentSource | MemoryDocumentSource
 }
 
 export interface RuntimeReadiness {
@@ -222,6 +224,30 @@ export interface RuntimeSnapshot {
   model_id?: string
   reasoning_effort?: string
   active_reasoning_effort?: string
+}
+
+export interface SubtaskIdentity {
+  id: string
+  title: string
+  attempt_id: string
+}
+
+export type SubtaskAttemptStatus =
+  'running' | 'interrupted' | 'failed' | 'completed' | 'unconfirmed'
+
+export const SUBAGENT_UNCONFIRMED = 'unconfirmed'
+
+interface NativeActivityFields {
+  kind: 'native_activity'
+  activityId: string
+  activityType: string
+  category: NativeActivityCategory
+  status: 'running' | 'done' | 'error'
+  nativeStatus: string
+  details: Record<string, unknown>
+  progress?: SubagentProgress[]
+  subtask?: SubtaskIdentity
+  priorAttempts?: (TurnOwned & NativeActivityFields)[]
 }
 
 /** A durable file attributable to exactly one product session and Codex item. */
@@ -578,6 +604,7 @@ export type RuntimeStatusMessage = (
         | 'resume.modelSelectionUnknown'
         | 'runtime.retrying'
         | 'runtime.providerRetrying'
+        | 'runtime.providerRecovered'
         | 'runtime.recovered'
         | 'runtime.recoveryFailed'
         | 'runtime.failed'
@@ -722,16 +749,7 @@ export type ConvItem = TurnOwned &
         nativeStatus: string
         estimate?: SkillDurationEstimate
       }
-    | {
-        kind: 'native_activity'
-        activityId: string
-        activityType: string
-        category: NativeActivityCategory
-        status: 'running' | 'done' | 'error'
-        nativeStatus: string
-        details: Record<string, unknown>
-        progress?: SubagentProgress[]
-      }
+    | NativeActivityFields
     | {
         kind: 'hil'
         decisionSource?: string

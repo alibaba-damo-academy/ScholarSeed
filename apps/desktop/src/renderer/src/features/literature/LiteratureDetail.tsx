@@ -56,6 +56,7 @@ import {
   getLiterature,
   getLiteratureFacets,
   getLiteratureProjects,
+  literatureDocumentSource,
   updateLiterature,
   uploadLiteratureAttachment,
 } from './api'
@@ -86,35 +87,36 @@ import { beginDetailRead } from './detail'
 import { AttachmentImportDialog } from './Import'
 import { latestLiteratureSummary } from './projection'
 import { literatureTasks } from './tasks'
+import { LiteratureVersions } from './Versions'
+import { setVersionComparison, VERSION_COMPARISON_PANEL } from './placement'
 import { subscribePdfRecords, type PdfRecordSnapshot } from '../workbench/api'
 import type { LiteratureDocumentSource } from '../../contracts/workbench'
 
 const DETAIL_SHEET_CLASS = [
-  '!absolute !m-0 !w-[min(var(--vds-sheet-side-width),100%)] !min-w-0 flex-none flex flex-col text-[var(--vds-text-primary)]',
-  '!gap-0 !overflow-hidden !rounded-none !border-0 !bg-[var(--vds-bg-gray-default)] !p-0',
-  '!shadow-[var(--vds-shadow-3-left)]',
+  '!absolute !m-0 !w-[min(var(--sheet-side-width),100%)] !min-w-0 flex-none flex flex-col text-[var(--text-primary)]',
+  '!gap-0 !overflow-hidden !rounded-none !border-0 !bg-[var(--bg-gray-default)] !p-0',
+  '!shadow-[var(--shadow-3-left)]',
 ].join(' ')
 const DETAIL_VALUE_ROW_CLASS =
-  'flex items-start gap-[var(--vds-library-detail-value-gap)] border-b border-[var(--vds-border-default)] py-[var(--vds-library-detail-value-padding-block)] text-[length:var(--vds-font-body-lv2)]'
+  'flex items-start gap-[var(--library-detail-value-gap)] border-b border-[var(--divider-default)] py-[var(--library-detail-value-padding-block)] text-[length:var(--font-body-lv2)]'
 const DETAIL_VALUE_LABEL_CLASS =
-  'min-w-[var(--vds-library-detail-label-width)] max-w-[var(--vds-library-detail-label-max-width)] flex-[0_0_auto] overflow-hidden text-ellipsis whitespace-nowrap pt-[var(--vds-library-detail-label-padding-top)] text-[var(--vds-text-tertiary)]'
+  'min-w-[var(--library-detail-label-width)] max-w-[var(--library-detail-label-max-width)] flex-[0_0_auto] overflow-hidden text-ellipsis whitespace-nowrap pt-[var(--library-detail-label-padding-top)] text-[var(--text-tertiary)]'
 const DETAIL_VALUE_CONTENT_CLASS =
-  'min-w-0 flex-[1_1_auto] break-words font-[var(--vds-library-detail-value-weight)] leading-[var(--vds-library-detail-value-line-height)] [overflow-wrap:anywhere]'
+  'min-w-0 flex-[1_1_auto] break-words font-[var(--library-detail-value-weight)] leading-[var(--library-detail-value-line-height)] [overflow-wrap:anywhere]'
 const DETAIL_SECTION_CLASS =
-  'mx-[var(--vds-library-detail-section-margin-inline)] border-b border-[var(--vds-border-default)] px-[var(--vds-library-detail-section-padding-inline)] py-[var(--vds-library-detail-section-padding-block)]'
+  'mx-[var(--library-detail-section-margin-inline)] border-b border-[var(--divider-default)] px-[var(--library-detail-section-padding-inline)] py-[var(--library-detail-section-padding-block)]'
 const DETAIL_SECTION_HEADING_CLASS =
-  'mb-[var(--vds-library-detail-section-heading-margin-bottom)] mt-0 text-[length:var(--vds-font-body-lv2)]'
+  'mb-[var(--library-detail-section-heading-margin-bottom)] mt-0 text-[length:var(--font-body-lv2)]'
 const DETAIL_HEADER_CLASS =
-  'flex items-start gap-[var(--vds-space-2)] border-b border-[var(--vds-border-default)] px-[var(--vds-library-detail-header-padding-inline)] pt-[var(--vds-library-detail-header-padding-top)] pb-[var(--vds-library-detail-header-padding-bottom)]'
+  'flex items-start gap-[var(--space-2)] border-b border-[var(--divider-default)] px-[var(--library-detail-header-padding-inline)] pt-[var(--library-detail-header-padding-top)] pb-[var(--library-detail-header-padding-bottom)]'
 const DETAIL_HEADER_CONTENT_CLASS =
-  'flex min-w-0 flex-1 flex-col gap-[var(--vds-library-detail-header-content-gap)]'
-const DETAIL_HEADER_TITLE_CLASS =
-  'block max-w-full text-[length:var(--vds-library-detail-header-size)]'
-const DETAIL_MUTED_CLASS = 'text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-tertiary)]'
+  'flex min-w-0 flex-1 flex-col gap-[var(--library-detail-header-content-gap)]'
+const DETAIL_HEADER_TITLE_CLASS = 'block max-w-full text-[length:var(--library-detail-header-size)]'
+const DETAIL_MUTED_CLASS = 'text-[length:var(--font-body-lv2)] text-[var(--text-tertiary)]'
 const DETAIL_LOADING_CLASS =
-  'grid min-h-0 place-items-center p-[var(--vds-library-detail-loading-padding)]'
+  'grid min-h-0 place-items-center p-[var(--library-detail-loading-padding)]'
 const DETAIL_BODY_CLASS =
-  'overflow-auto px-[var(--vds-library-detail-body-padding-inline)] pt-[var(--vds-library-detail-body-padding-top)] pb-[var(--vds-space-6)]'
+  'overflow-auto px-[var(--library-detail-body-padding-inline)] pt-[var(--library-detail-body-padding-top)] pb-[var(--space-6)]'
 const DETAIL_TAB = {
   info: 'info',
   attachments: 'attachments',
@@ -134,12 +136,11 @@ export interface LiteratureDetailIntent {
 type DetailFailureKind = 'fulltext' | 'upload'
 type IdentifierField = 'doi' | 'arxiv'
 const DETAIL_TAB_TRIGGER_CLASS =
-  'min-w-0 flex-1 overflow-hidden whitespace-nowrap px-[var(--vds-space-1)]'
+  'min-w-0 flex-1 overflow-hidden whitespace-nowrap px-[var(--space-1)]'
 
-const SYNC_PREVIEW_LABEL_CLASS =
-  'text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-tertiary)]'
+const SYNC_PREVIEW_LABEL_CLASS = 'text-[length:var(--font-body-lv2)] text-[var(--text-tertiary)]'
 const SYNC_PREVIEW_VALUE_CLASS = [
-  'min-w-0 text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-primary)]',
+  'min-w-0 text-[length:var(--font-body-lv2)] text-[var(--text-primary)]',
   '[overflow-wrap:anywhere]',
 ].join(' ')
 const PANEL_AFFECTING_FIELDS = new Set(['item_type', 'publication', 'year'])
@@ -172,18 +173,18 @@ function PaperMetaDiffView({
 }): React.JSX.Element {
   const { t: literature } = useTranslation('literature')
   return (
-    <div className="grid gap-[var(--vds-space-2)]" data-testid="literature-sync-match">
+    <div className="grid gap-[var(--space-2)]" data-testid="literature-sync-match">
       {rows.map((row) => (
         <div
           key={row.field}
-          className="grid gap-[var(--vds-space-1)] rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-2)]"
+          className="grid gap-[var(--space-1)] rounded-[var(--radius-4)] border border-[var(--border-default)] bg-[var(--bg-white-default)] p-[var(--space-2)]"
         >
           <Checkbox
             checked={selected.has(row.field)}
             label={literature(row.labelKey as 'columns.title')}
             onCheckedChange={(checked) => onToggle(row.field, checked)}
           />
-          <dl className="m-0 grid grid-cols-[76px_minmax(0,1fr)] gap-x-[var(--vds-space-2)] gap-y-[var(--vds-space-1)]">
+          <dl className="m-0 grid grid-cols-[76px_minmax(0,1fr)] gap-x-[var(--space-2)] gap-y-[var(--space-1)]">
             <dt className={SYNC_PREVIEW_LABEL_CLASS}>{literature('detail.sync.currentValue')}</dt>
             <dd className={`${SYNC_PREVIEW_VALUE_CLASS} m-0`}>{row.current || '—'}</dd>
             <dt className={SYNC_PREVIEW_LABEL_CLASS}>{literature('detail.sync.nextValue')}</dt>
@@ -196,7 +197,7 @@ function PaperMetaDiffView({
 }
 
 const STATUS_CARD_CLASS =
-  'flex items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] border p-[var(--vds-space-3)]'
+  'flex items-center gap-[var(--space-2)] rounded-[var(--radius-4)] border p-[var(--space-3)]'
 /**
  * 卡片配色沿用设计系统的状态语义: notice 是「提示」, warning 才是「需要处理的异常」。
  * 同步元数据是随时可用的常规操作, 因此走 info(notice) 而不是黄色 warning。
@@ -204,21 +205,21 @@ const STATUS_CARD_CLASS =
  */
 type StatusCardTone = 'default' | 'info' | 'warning'
 const STATUS_CARD_TONE_CLASS: Record<StatusCardTone, string> = {
-  default: 'border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)]',
-  info: 'border-[var(--vds-notice-light-border)] bg-[var(--vds-notice-light-bg-default)]',
-  warning: 'border-[var(--vds-warning-light-border)] bg-[var(--vds-warning-light-bg-default)]',
+  default: 'border-[var(--border-default)] bg-[var(--bg-white-default)]',
+  info: 'border-[var(--notice-light-border)] bg-[var(--notice-light-bg-default)]',
+  warning: 'border-[var(--warning-light-border)] bg-[var(--warning-light-bg-default)]',
 }
 const STATUS_CARD_ICON_TONE_CLASS: Record<StatusCardTone, string> = {
-  default: 'text-[var(--vds-text-secondary)]',
-  info: 'text-[var(--vds-notice-text-primary)]',
-  warning: 'text-[var(--vds-warning-text-primary)]',
+  default: 'text-[var(--text-secondary)]',
+  info: 'text-[var(--notice-text-primary)]',
+  warning: 'text-[var(--warning-text-primary)]',
 }
 const FULLTEXT_ROW_CLASS =
-  'grid min-w-0 max-w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-[var(--vds-space-2)] overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] p-[var(--vds-space-3)]'
+  'grid min-w-0 max-w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-[var(--space-2)] overflow-hidden rounded-[var(--radius-4)] border border-[var(--border-default)] bg-[var(--bg-white-default)] p-[var(--space-3)]'
 const FULLTEXT_NAME_CLASS =
-  'flex min-w-0 flex-1 items-baseline overflow-hidden whitespace-nowrap text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]'
+  'flex min-w-0 flex-1 items-baseline overflow-hidden whitespace-nowrap text-[length:var(--font-body-lv1)] font-[var(--fw-medium)] text-[var(--text-primary)]'
 const STATUS_CARD_REASON_CLASS =
-  'block text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-tertiary)] [overflow-wrap:anywhere]'
+  'block text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] text-[var(--text-tertiary)] [overflow-wrap:anywhere]'
 const attachmentNameParts = (name: string): { basename: string; suffix: string } => {
   const dot = name.lastIndexOf('.')
   if (dot <= 0 || dot === name.length - 1) return { basename: name, suffix: '' }
@@ -259,7 +260,7 @@ function StatusCard({
         iconNode
       )}
       <div className="min-w-0 flex-1">
-        <strong className="block text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)] [overflow-wrap:anywhere]">
+        <strong className="block text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-primary)] [overflow-wrap:anywhere]">
           {title}
         </strong>
         {failure ? <small className={STATUS_CARD_REASON_CLASS}>{failure}</small> : null}
@@ -273,9 +274,7 @@ function StatusCard({
         ) : null}
       </div>
       {children ? (
-        <div className="flex shrink-0 flex-wrap justify-end gap-[var(--vds-space-1)]">
-          {children}
-        </div>
+        <div className="flex shrink-0 flex-wrap justify-end gap-[var(--space-1)]">{children}</div>
       ) : null}
     </div>
   )
@@ -355,20 +354,6 @@ function DeleteAttachmentDialog({
   )
 }
 
-function literatureDocumentSource(
-  literatureId: string,
-  attachment: LiteratureAttachmentSummary
-): LiteratureDocumentSource {
-  return {
-    kind: 'literature',
-    literatureId,
-    attachmentId: attachment.id,
-    recordTarget: attachment.record_target,
-    path: attachment.name,
-    mediaType: attachment.media_type,
-  }
-}
-
 function AttachmentMarks({
   source,
   onOpen,
@@ -425,7 +410,7 @@ function AttachmentMarks({
   const marks = snapshot.records.marks
   const comments = snapshot.records.comments
   return (
-    <div className="lit-attachment-marks grid gap-[var(--vds-space-2)]">
+    <div className="lit-attachment-marks grid gap-[var(--space-2)]">
       {marks.length ? (
         marks.map((mark) => {
           const expanded = expandedMarks.has(mark.id)
@@ -434,11 +419,11 @@ function AttachmentMarks({
           const hasComments = markComments.length > 0
           return (
             <article
-              className="lit-attachment-mark-card w-full min-w-0 p-[var(--vds-space-3)] border border-[var(--vds-border-default)] rounded-[var(--vds-radius-5)] bg-[var(--vds-bg-white-default)] text-left whitespace-normal"
+              className="lit-attachment-mark-card w-full min-w-0 p-[var(--space-3)] border border-[var(--border-default)] rounded-[var(--radius-5)] bg-[var(--bg-white-default)] text-left whitespace-normal"
               key={mark.id}
             >
               <Button
-                className="lit-attachment-mark-open !h-auto w-full min-w-0 !justify-start !items-stretch !flex-col gap-[var(--vds-space-2)] !p-0 !text-left whitespace-normal"
+                className="lit-attachment-mark-open !h-auto w-full min-w-0 !justify-start !items-stretch !flex-col gap-[var(--space-2)] !p-0 !text-left whitespace-normal"
                 variant="ghost"
                 disabled={mark.anchor_state === 'stale'}
                 onClick={() => onOpen(mark.page)}
@@ -449,19 +434,19 @@ function AttachmentMarks({
                     : literature('attachment.page', { page: mark.page })}
                 </Badge>
                 {hasComments ? (
-                  <span className="lit-attachment-mark-label block w-full text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-tertiary)]">
+                  <span className="lit-attachment-mark-label block w-full text-[length:var(--font-body-lv2)] text-[var(--text-tertiary)]">
                     {literature('attachment.sourceLabel')}
                   </span>
                 ) : null}
                 <span
-                  className={`lit-attachment-mark-text line-clamp-4 min-w-0 w-full whitespace-pre-wrap [overflow-wrap:anywhere] [word-break:break-word] leading-[var(--vds-library-attachment-mark-line-height)] text-[var(--vds-text-primary)] [&.is-source]:pl-[var(--vds-space-2)] [&.is-source]:border-l-2 [&.is-source]:border-[var(--vds-border-default)] [&.is-expanded]:block [&.is-expanded]:overflow-visible [&.is-expanded]:[-webkit-line-clamp:unset]${hasComments ? ' is-source' : ''}${expanded ? ' is-expanded' : ''}`}
+                  className={`lit-attachment-mark-text line-clamp-4 min-w-0 w-full whitespace-pre-wrap [overflow-wrap:anywhere] [word-break:break-word] leading-[var(--library-attachment-mark-line-height)] text-[var(--text-primary)] [&.is-source]:pl-[var(--space-2)] [&.is-source]:border-l-2 [&.is-source]:border-[var(--divider-default)] [&.is-expanded]:block [&.is-expanded]:overflow-visible [&.is-expanded]:[-webkit-line-clamp:unset]${hasComments ? ' is-source' : ''}${expanded ? ' is-expanded' : ''}`}
                 >
                   {mark.text}
                 </span>
               </Button>
               {expandable ? (
                 <Button
-                  className="lit-attachment-mark-toggle mt-[var(--vds-space-2)] px-0"
+                  className="lit-attachment-mark-toggle mt-[var(--space-2)] px-0"
                   size="sm"
                   variant="ghost"
                   onClick={() => toggleExpanded(mark.id)}
@@ -477,20 +462,20 @@ function AttachmentMarks({
                   comment.body.length > 96 || comment.body.split(/\r?\n/u).length > 4
                 return (
                   <div
-                    className="lit-attachment-mark-comment mt-[var(--vds-space-3)] p-[var(--vds-space-3)] rounded-[var(--vds-radius-5)] bg-[var(--vds-brand-light-bg-default)]"
+                    className="lit-attachment-mark-comment mt-[var(--space-3)] p-[var(--space-3)] rounded-[var(--radius-5)] bg-[var(--brand-light-bg-default)]"
                     key={comment.id}
                   >
-                    <span className="lit-attachment-mark-label block w-full text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-tertiary)]">
+                    <span className="lit-attachment-mark-label block w-full text-[length:var(--font-body-lv2)] text-[var(--text-tertiary)]">
                       {literature('attachment.commentLabel')}
                     </span>
                     <span
-                      className={`lit-attachment-mark-comment-text mt-[var(--vds-space-1)] line-clamp-4 whitespace-pre-wrap [overflow-wrap:anywhere] [word-break:break-word] leading-[var(--vds-library-attachment-mark-line-height)] text-[var(--vds-text-primary)] [&.is-expanded]:block [&.is-expanded]:overflow-visible [&.is-expanded]:[-webkit-line-clamp:unset]${commentExpanded ? ' is-expanded' : ''}`}
+                      className={`lit-attachment-mark-comment-text mt-[var(--space-1)] line-clamp-4 whitespace-pre-wrap [overflow-wrap:anywhere] [word-break:break-word] leading-[var(--library-attachment-mark-line-height)] text-[var(--text-primary)] [&.is-expanded]:block [&.is-expanded]:overflow-visible [&.is-expanded]:[-webkit-line-clamp:unset]${commentExpanded ? ' is-expanded' : ''}`}
                     >
                       {comment.body}
                     </span>
                     {commentExpandable ? (
                       <Button
-                        className="lit-attachment-mark-toggle mt-[var(--vds-space-2)] px-0"
+                        className="lit-attachment-mark-toggle mt-[var(--space-2)] px-0"
                         size="sm"
                         variant="ghost"
                         onClick={() => toggleCommentExpanded(comment.id)}
@@ -616,7 +601,7 @@ function RelationDialog({
       }}
     >
       <DialogPortal>
-        <DialogContent className="lit-relation-dialog w-[var(--vds-library-relation-dialog-width)] max-h-[var(--vds-library-relation-dialog-max-height)]">
+        <DialogContent className="lit-relation-dialog w-[var(--library-relation-dialog-width)] max-h-[var(--library-relation-dialog-max-height)]">
           <DialogHeader>
             <DialogTitle>
               {kind === 'projects'
@@ -628,7 +613,7 @@ function RelationDialog({
             <DialogDescription>{literature('relations.description')}</DialogDescription>
           </DialogHeader>
           <ScrollArea
-            className="max-h-[min(420px,55vh)] rounded-lg border border-[var(--vds-border-default)]"
+            className="max-h-[min(420px,55vh)] rounded-lg border border-[var(--divider-default)]"
             viewportClassName="flex flex-col gap-2 p-3"
           >
             {facets.length === 0 ? (
@@ -654,7 +639,7 @@ function RelationDialog({
             )}
           </ScrollArea>
           <DialogFooter>
-            <Button variant="outline" onClick={onClose}>
+            <Button variant="ghost" onClick={onClose}>
               {ui('cancel')}
             </Button>
             <Button
@@ -692,10 +677,12 @@ export function LiteratureDetail({
   onIntentConsumed,
   onItemUpdated,
   presentation = 'detail',
+  noteProjectId,
   headerActionsHost,
 }: {
   headerActionsHost?: HTMLElement | null
   presentation?: 'detail' | 'reader'
+  noteProjectId?: string | null
   id: string | null
   attachmentId: string | null
   intent?: LiteratureDetailIntent | null
@@ -872,7 +859,6 @@ export function LiteratureDetail({
   }, [onIntentConsumed])
   useEffect(() => {
     if (item?.id !== id || detailTab !== DETAIL_TAB.reading) return
-    if (!readingAttachment) setDetailTab(DETAIL_TAB.info)
     if (pendingIntent?.action === 'reading') consumeIntent()
   }, [id, pendingIntent, item, detailTab, readingAttachment, consumeIntent])
   // 附件意图要等 tab 真正挂上: 隐藏的 file input 只活在附件页里, 早一步 click 打在空 ref 上。
@@ -1204,7 +1190,7 @@ export function LiteratureDetail({
     const nameParts = attachmentNameParts(attachment.name)
     return (
       <div className={FULLTEXT_ROW_CLASS} data-testid="literature-fulltext-row">
-        <FileText size={18} className="shrink-0 text-[var(--vds-text-secondary)]" />
+        <FileText size={18} className="shrink-0 text-[var(--text-secondary)]" />
         <span className={FULLTEXT_NAME_CLASS}>
           <EllipsisText
             className="text-inherit"
@@ -1269,7 +1255,7 @@ export function LiteratureDetail({
   const attachmentSource: LiteratureDocumentSource | null =
     item && attachment ? literatureDocumentSource(item.id, attachment) : null
   const detailStatus = error ? (
-    <div className="grid content-start gap-[var(--vds-space-3)] p-[var(--vds-space-4)]">
+    <div className="grid content-start gap-[var(--space-3)] p-[var(--space-4)]">
       <Alert tone="error" title={literature(error.key)} description={error.detail} />
       <Button variant="secondary" onClick={() => setLoadRevision((value) => value + 1)}>
         {literature('detail.retry')}
@@ -1316,7 +1302,7 @@ export function LiteratureDetail({
       }}
     >
       <DialogPortal>
-        <DialogContent className="max-h-[var(--vds-library-relation-dialog-max-height)] grid-rows-[auto_minmax(0,1fr)_auto]">
+        <DialogContent className="max-h-[var(--library-relation-dialog-max-height)] grid-rows-[auto_minmax(0,1fr)_auto]">
           <DialogHeader>
             <DialogTitle>{literature('detail.sync.confirmTitle')}</DialogTitle>
             <DialogDescription>{literature('detail.sync.confirmDescription')}</DialogDescription>
@@ -1339,7 +1325,7 @@ export function LiteratureDetail({
             </div>
           ) : null}
           <DialogFooter>
-            <Button variant="outline" disabled={syncing} onClick={() => setSyncMatch(null)}>
+            <Button variant="ghost" disabled={syncing} onClick={() => setSyncMatch(null)}>
               {ui('cancel')}
             </Button>
             <Button
@@ -1363,7 +1349,7 @@ export function LiteratureDetail({
   if (presentation === 'reader')
     return (
       <div
-        className="flex h-full min-h-0 min-w-0 flex-col bg-[var(--vds-bg-gray-default)]"
+        className="flex h-full min-h-0 min-w-0 flex-col bg-[var(--bg-gray-default)]"
         data-testid="reader-information"
       >
         {headerActionsHost && item
@@ -1383,7 +1369,7 @@ export function LiteratureDetail({
         {!item ? (
           detailStatus
         ) : (
-          <div className={`${DETAIL_BODY_CLASS} min-h-0 flex-1 !px-[var(--vds-space-4)] !pt-0`}>
+          <div className={`${DETAIL_BODY_CLASS} min-h-0 flex-1 !px-[var(--space-4)] !pt-0`}>
             {error ? (
               <Alert
                 tone="error"
@@ -1409,11 +1395,7 @@ export function LiteratureDetail({
         <header className={DETAIL_HEADER_CLASS}>
           <div className={DETAIL_HEADER_CONTENT_CLASS}>
             <Tooltip content={attachment.name} side="bottom">
-              <strong
-                id={titleId}
-                className={`${DETAIL_HEADER_TITLE_CLASS} truncate`}
-                title={attachment.name}
-              >
+              <strong id={titleId} className={`${DETAIL_HEADER_TITLE_CLASS} truncate`}>
                 {attachment.name}
               </strong>
             </Tooltip>
@@ -1432,7 +1414,7 @@ export function LiteratureDetail({
         <div className={DETAIL_BODY_CLASS}>
           {isAttachmentAvailable(attachment) ? null : (
             <Alert
-              className="mb-[var(--vds-space-3)]"
+              className="mb-[var(--space-3)]"
               tone="warning"
               title={literature('attachment.missingTitle')}
               description={literature('attachment.missingDescription')}
@@ -1459,7 +1441,7 @@ export function LiteratureDetail({
             <IconButton
               label={literature('relations.deleteAttachment')}
               variant="ghostIcon"
-              className="enabled:hover:!text-[var(--vds-error-text-primary)] enabled:active:!text-[var(--vds-error-text-primary)] enabled:hover:[&_.vds-icon]:!text-[var(--vds-error-text-primary)] enabled:active:[&_.vds-icon]:!text-[var(--vds-error-text-primary)]"
+              className="enabled:hover:!text-[var(--error-text-primary)] enabled:active:!text-[var(--error-text-primary)] enabled:hover:[&_.vds-icon]:!text-[var(--error-text-primary)] enabled:active:[&_.vds-icon]:!text-[var(--error-text-primary)]"
               icon={<Trash size={16} />}
               onClick={() => setDeleteTarget(attachment)}
             />
@@ -1538,18 +1520,49 @@ export function LiteratureDetail({
       </SheetContent>
     )
   return (
-    <SheetContent aria-labelledby={titleId} className={DETAIL_SHEET_CLASS} side="right">
+    <SheetContent
+      aria-labelledby={titleId}
+      className={DETAIL_SHEET_CLASS}
+      data-literature-detail-id={item?.id === id ? id : undefined}
+      side="right"
+    >
       <header className={DETAIL_HEADER_CLASS}>
         <div className="min-w-0 flex-1">
           <Tooltip content={item?.title ?? literature('detail.title')} side="bottom">
             <strong
               id={titleId}
-              className="line-clamp-2 block max-w-full overflow-hidden text-[length:var(--vds-library-detail-header-size)] leading-[var(--vds-lh-body-lv1)] [overflow-wrap:anywhere]"
+              className="line-clamp-2 block max-w-full overflow-hidden text-[length:var(--library-detail-header-size)] leading-[var(--lh-body-lv1)] [overflow-wrap:anywhere]"
             >
               {item?.title ?? literature('detail.title')}
             </strong>
           </Tooltip>
         </div>
+        {item ? (
+          <LiteratureVersions
+            key={item.id}
+            item={item}
+            projectId={state.homeSelectedProjectId}
+            onChange={async () => acceptFulltext(await getLiterature(item.id, projectId))}
+            onOpenComparison={async (origin, destination, summary) => {
+              const opened = await act.openLiteratureComparison(
+                item.id,
+                origin.id,
+                destination.id,
+                {
+                  documentPanel: VERSION_COMPARISON_PANEL,
+                  onOpenedTabs: (originalTab, revisedTab) =>
+                    setVersionComparison({
+                      originalTab,
+                      revisedTab,
+                      summary,
+                    }),
+                }
+              )
+              if (opened) onClose()
+              return opened
+            }}
+          />
+        ) : null}
         <IconButton
           label={literature('detail.close')}
           variant="ghostIcon"
@@ -1564,7 +1577,7 @@ export function LiteratureDetail({
         onValueChange={(value) => setDetailTab(value as DetailTab)}
       >
         <TabsList
-          className="mx-[var(--vds-space-3)] mt-[var(--vds-space-3)] mb-0 w-auto self-stretch"
+          className="mx-[var(--space-3)] mt-[var(--space-3)] mb-0 w-auto self-stretch"
           aria-label={literature('detail.views')}
         >
           <TabsTrigger className={DETAIL_TAB_TRIGGER_CLASS} value={DETAIL_TAB.info}>
@@ -1579,7 +1592,7 @@ export function LiteratureDetail({
           <TabsTrigger
             className={DETAIL_TAB_TRIGGER_CLASS}
             value={DETAIL_TAB.reading}
-            disabled={!readingAttachment}
+            disabled={!item}
           >
             {literature('reading.title')}
           </TabsTrigger>
@@ -1596,6 +1609,11 @@ export function LiteratureDetail({
               literatureId={item.id}
               attachmentId={readingAttachment.id}
               showSources={false}
+              onOpenPdf={() =>
+                void act.openLiteratureAttachment(item.id, readingAttachment.id, undefined, {
+                  openReading: true,
+                })
+              }
               onSaved={() => catalogue.reload()}
               onChat={async (text) => {
                 const ready = await act.prepareContextConversation(
@@ -1618,15 +1636,16 @@ export function LiteratureDetail({
               }}
             />
           ) : (
-            <EmptyState
-              title={literature('reading.needsPdf')}
-              description={literature('reading.needsPdfDescription')}
-            />
+            <div className={DETAIL_BODY_CLASS}>
+              <EmptyState title={literature('reading.needsPdf')} />
+              {fulltextCard(item, false)}
+            </div>
           )}
         </TabsContent>
         <TabsContent className="min-h-0 overflow-hidden" value={DETAIL_TAB.notes}>
           {item ? (
             <LiteratureNotes
+              projectId={noteProjectId === undefined ? (projectId ?? '') : (noteProjectId ?? '')}
               itemId={item.id}
               notes={item.notes ?? []}
               startNew={pendingIntent?.action === 'note' ? pendingIntent.nonce : 0}
@@ -1648,14 +1667,14 @@ export function LiteratureDetail({
             <div className={`${DETAIL_BODY_CLASS} h-full`}>
               {failureKind === 'upload' && arxivError ? (
                 <Alert
-                  className="mb-[var(--vds-space-3)]"
+                  className="mb-[var(--space-3)]"
                   tone="error"
                   title={literature('detail.uploadFailed')}
                   description={arxivError.detail ?? literature(arxivError.key)}
                 />
               ) : null}
-              <div className="mb-[var(--vds-space-3)] flex items-center justify-between gap-[var(--vds-space-2)]">
-                <small className="min-w-0 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-tertiary)]">
+              <div className="mb-[var(--space-3)] flex items-center justify-between gap-[var(--space-2)]">
+                <small className="min-w-0 text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv2)] text-[var(--text-tertiary)]">
                   {literature('detail.attachmentTypes')}
                 </small>
                 <Button
@@ -1682,7 +1701,7 @@ export function LiteratureDetail({
               />
               {item.attachments.length ? (
                 <div
-                  className="grid gap-[var(--vds-space-2)]"
+                  className="grid gap-[var(--space-2)]"
                   data-testid="literature-detail-attachments"
                 >
                   {item.attachments.map((candidate) => {
@@ -1690,7 +1709,7 @@ export function LiteratureDetail({
                     return (
                       <div
                         key={candidate.id}
-                        className="lit-detail-attachment-row group/detail-attachment flex min-w-0 items-center gap-[var(--vds-space-3)] rounded-[var(--vds-radius-4)] px-[var(--vds-space-1)] py-[var(--vds-space-2)] transition-colors hover:bg-[var(--vds-bg-gray-hover)]"
+                        className="lit-detail-attachment-row group/detail-attachment flex min-w-0 items-center gap-[var(--space-3)] rounded-[var(--radius-4)] px-[var(--space-1)] py-[var(--space-2)] transition-colors hover:bg-[var(--bg-gray-hover)]"
                         data-testid={`literature-detail-attachment-${candidate.id}`}
                         onDoubleClick={
                           isAttachmentAvailable(candidate)
@@ -1700,10 +1719,10 @@ export function LiteratureDetail({
                       >
                         <FileFormatIcon
                           name={candidate.name}
-                          className="size-[var(--vds-library-detail-attachment-icon-size)] shrink-0"
+                          className="size-[var(--library-detail-attachment-icon-size)] shrink-0"
                         />
                         <div className="min-w-0 flex-1">
-                          <div className="flex min-w-0 max-w-full items-baseline text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-primary)]">
+                          <div className="flex min-w-0 max-w-full items-baseline text-[length:var(--font-body-lv2)] font-[var(--fw-medium)] leading-[var(--lh-body-lv2)] text-[var(--text-primary)]">
                             <EllipsisText
                               className="text-inherit"
                               tooltip={candidate.name}
@@ -1717,11 +1736,11 @@ export function LiteratureDetail({
                               <span className="shrink-0">{nameParts.suffix}</span>
                             ) : null}
                           </div>
-                          <div className="mt-[var(--vds-library-detail-attachment-meta-margin-top)] flex min-w-0 flex-wrap items-center gap-x-[var(--vds-space-2)] gap-y-[var(--vds-library-detail-attachment-meta-row-gap)] text-[length:var(--vds-library-detail-attachment-meta-font-size)] leading-[var(--vds-library-detail-attachment-meta-line-height)] text-[var(--vds-text-tertiary)]">
+                          <div className="mt-[var(--library-detail-attachment-meta-margin-top)] flex min-w-0 flex-wrap items-center gap-x-[var(--space-2)] gap-y-[var(--library-detail-attachment-meta-row-gap)] text-[length:var(--library-detail-attachment-meta-font-size)] leading-[var(--library-detail-attachment-meta-line-height)] text-[var(--text-tertiary)]">
                             <span
                               className={
                                 candidate.role === 'primary'
-                                  ? 'font-[var(--vds-fw-medium)] text-[var(--vds-success-text-primary)]'
+                                  ? 'font-[var(--fw-medium)] text-[var(--success-text-primary)]'
                                   : ''
                               }
                             >
@@ -1734,7 +1753,7 @@ export function LiteratureDetail({
                               <span>{format.bytes(candidate.size)}</span>
                             )}
                             {isAttachmentAvailable(candidate) ? null : (
-                              <span className="font-[var(--vds-fw-medium)] text-[var(--vds-error-text-primary)]">
+                              <span className="font-[var(--fw-medium)] text-[var(--error-text-primary)]">
                                 {literature('detail.attachmentMissing')}
                               </span>
                             )}
@@ -1748,7 +1767,7 @@ export function LiteratureDetail({
                           </div>
                         </div>
                         <span
-                          className="lit-row-actions ml-auto flex shrink-0 items-center gap-[var(--vds-space-1)] [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/detail-attachment:opacity-[var(--vds-opacity-full)] [@media(hover:hover)]:group-focus-within/detail-attachment:opacity-[var(--vds-opacity-full)]"
+                          className="lit-row-actions ml-auto flex shrink-0 items-center gap-[var(--space-1)] [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/detail-attachment:opacity-[var(--opacity-full)] [@media(hover:hover)]:group-focus-within/detail-attachment:opacity-[var(--opacity-full)]"
                           onDoubleClick={(event) => event.stopPropagation()}
                         >
                           <Button
@@ -1770,7 +1789,7 @@ export function LiteratureDetail({
                             label={literature('relations.deleteAttachment')}
                             variant="ghostIcon"
                             size="sm"
-                            className="enabled:hover:!text-[var(--vds-error-text-primary)] enabled:active:!text-[var(--vds-error-text-primary)] enabled:hover:[&_.vds-icon]:!text-[var(--vds-error-text-primary)] enabled:active:[&_.vds-icon]:!text-[var(--vds-error-text-primary)]"
+                            className="enabled:hover:!text-[var(--error-text-primary)] enabled:active:!text-[var(--error-text-primary)] enabled:hover:[&_.vds-icon]:!text-[var(--error-text-primary)] enabled:active:[&_.vds-icon]:!text-[var(--error-text-primary)]"
                             icon={<Trash size={15} />}
                             onClick={() => setDeleteTarget(candidate)}
                           />
@@ -1809,7 +1828,7 @@ export function LiteratureDetail({
             <div className={`${DETAIL_BODY_CLASS} h-full`}>
               {error ? (
                 <Alert
-                  className="mb-[var(--vds-space-3)]"
+                  className="mb-[var(--space-3)]"
                   tone="error"
                   title={literature('detail.saveFailed')}
                   description={
@@ -1818,7 +1837,7 @@ export function LiteratureDetail({
                   }
                 />
               ) : null}
-              <div className="mb-[var(--vds-space-3)] grid gap-[var(--vds-space-2)]">
+              <div className="mb-[var(--space-3)] grid gap-[var(--space-2)]">
                 {showSync && syncQuery ? (
                   <StatusCard
                     testId="literature-sync-banner"
@@ -1846,24 +1865,24 @@ export function LiteratureDetail({
                 {!fulltextAvailable ? fulltextCard(item, showSync) : null}
                 {fulltextRow(item)}
               </div>
-              <Input
-                ref={primaryInput}
-                className="hidden"
-                type="file"
-                accept="application/pdf,.pdf"
-                aria-label={literature('detail.uploadPdf')}
-                disabled={uploading !== null}
-                onChange={(event) => {
-                  const file = event.target.files?.[0]
-                  if (file) void upload([file], true)
-                  event.target.value = ''
-                }}
-              />
               {information}
             </div>
           )}
         </TabsContent>
       </Tabs>
+      <Input
+        ref={primaryInput}
+        className="hidden"
+        type="file"
+        accept="application/pdf,.pdf"
+        aria-label={literature('detail.uploadPdf')}
+        disabled={uploading !== null}
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          if (file) void upload([file], true)
+          event.target.value = ''
+        }}
+      />
       {relationDialog}
       {metadataDialog}
     </SheetContent>

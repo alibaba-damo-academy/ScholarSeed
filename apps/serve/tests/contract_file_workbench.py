@@ -119,7 +119,7 @@ def check(name: str, ok: bool, detail: str = "") -> None:
         print(f"  FAIL {name}: {detail}")
 
 
-def _client(project: Path) -> TestClient:
+def _client(project: Path, prepare_artifact_edit=None) -> TestClient:
     app = FastAPI()
     app.state.workspace = str(project)
     catalog = ContentCatalog(project.parent / f"{project.name}-content.sqlite3")
@@ -146,8 +146,39 @@ def _client(project: Path) -> TestClient:
     app.state.resource_versions.bind_admission_policy(app.state.resource_version_supervisor)
     register_version_routes(app)
     register_cross_origin_isolation(app)
-    register_workbench_routes(app)
+    register_workbench_routes(app, prepare_artifact_edit=prepare_artifact_edit)
     return TestClient(app)
+
+
+def test_registered_artifact_capture_only_follows_successful_workbench_save():
+    with tempfile.TemporaryDirectory() as directory:
+        project = Path(directory) / "project"
+        project.mkdir()
+        target = project / "registered.md"
+        target.write_bytes(b"before")
+        saved = []
+
+        def prepare(owner, project_id, path):
+            return lambda payload: saved.append(payload) if path == "registered.md" else None
+
+        client = _client(project, prepare_artifact_edit=prepare)
+        revision = client.get("/api/workbench/open", params={"path": target.name}).json()[
+            "revision"
+        ]
+        headers = {"Content-Type": "application/octet-stream", "If-Match": revision}
+        response = client.put(
+            "/api/workbench/content",
+            params={"path": target.name},
+            content=b"after",
+            headers=headers,
+        )
+        assert response.status_code == 204, response.text
+        assert saved == [b"after"]
+        conflict = client.put(
+            "/api/workbench/content", params={"path": target.name}, content=b"lost", headers=headers
+        )
+        assert conflict.status_code == 412, conflict.text
+        assert saved == [b"after"]
 
 
 def test_manual_raw_versioning_does_not_invent_preview_capabilities() -> None:
@@ -1662,6 +1693,7 @@ def test_html_read_permission_failure_and_retry() -> None:
 
 
 if __name__ == "__main__":
+    test_registered_artifact_capture_only_follows_successful_workbench_save()
     test_html_read_permission_failure_and_retry()
     test_lean_source_extracts_as_text_without_changing_bytes()
     test_bmp_images_are_preview_only()

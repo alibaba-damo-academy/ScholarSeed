@@ -10,6 +10,7 @@ const policy = require('../../native/toolchain.json')
 const cache = require('../cd/cache.cjs')
 const { ensurePrivateDirectory } = require('./build-state.cjs')
 const { LIBRARIES } = require('../../native/libraries.cjs')
+const { SHIPIT_OVERLAYS } = require('../../native/shipit/overlays.cjs')
 const { SUPPORT_UNITS, REPAIR_FLAGS } = require('../../native/shipit/compilation.cjs')
 
 const NATIVE = path.resolve(__dirname, '../../native')
@@ -18,6 +19,7 @@ const BUILD_SCHEMA = 2
 const COMPILER_TIMEOUT = 120000
 const COMMAND_OUTPUT_LIMIT = 4 * 1024 * 1024
 const OUTPUT_LIMIT_ERROR_CODE = 'ENOBUFS'
+const DETERMINISTIC_WINDOWS_PE_LINKER_FLAG = '-Wl,--no-insert-timestamp'
 const DIRECTORY_CLOSE_BOUNDARIES = 6
 const NATIVE_BUILD_ROOT = 'scholarseed-native-build'
 const CONTRACT_STATUS = Object.freeze({ passed: 'passed', notRequested: 'not-requested' })
@@ -113,11 +115,12 @@ function nativeSourceFiles(platform) {
       ? ['darwin-permissions.h', 'notarization.c', 'notarization.test.cjs', 'notarization.fixture.json']
       : []),
     ...(platform === 'darwin' ? [
-      'shipit/bridge.m', 'shipit/preflight.m', 'shipit/preparation.m', 'shipit/preparation.h',
-      'shipit/cleanup.m', 'shipit/cleanup.h', 'shipit/readiness.m', 'shipit/readiness.h',
-      'shipit/binding.h', 'shipit/observation.h', 'shipit/succession.h',
-      'shipit/parking.h', 'shipit/successor.h', 'shipit/successorbridge.h',
-      'shipit/compilation.cjs',
+      // admission.patch includes admission.h in SQRLInstaller and ShipIt-main; repair.node does not import it.
+      ...SHIPIT_OVERLAYS
+        .filter(name => !name.endsWith('.patch') && name !== 'admission.h')
+        .map(name => `shipit/${name}`),
+      'shipit/bridge.m', 'shipit/preflight.m', 'shipit/parking.h', 'shipit/successor.h',
+      'shipit/successorbridge.h', 'shipit/overlays.cjs', 'shipit/compilation.cjs',
       'shipit/repair.test.cjs', 'shipit/repair.fixture.m', 'shipit/preflight.test.m',
     ] : []),
     'startup.h',
@@ -228,7 +231,7 @@ async function compileNative({
         path.join(NATIVE, 'hook.c'),
         library,
         '-Wl,--delayload=node.exe',
-        '-Wl,--no-insert-timestamp',
+        DETERMINISTIC_WINDOWS_PE_LINKER_FLAG,
         '-ldelayimp',
         '-ladvapi32',
         '-lntdll',
@@ -295,6 +298,9 @@ async function compileNative({
         [
           ...contractArguments,
           path.join(NATIVE, 'installation.test.c'),
+          DETERMINISTIC_WINDOWS_PE_LINKER_FLAG,
+          // Assertion diagnostics embed __FILE__ in the executable.
+          `-fmacro-prefix-map=${NATIVE}=.`,
           '-o',
           installationContract,
         ],

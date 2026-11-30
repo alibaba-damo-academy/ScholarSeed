@@ -200,7 +200,7 @@ test('real Markdown selection opens the shared menu and adds a pending source qu
     const settingsLayer = await settingsDialog.evaluate((element) => ({
       actual: Number.parseInt(getComputedStyle(element).zIndex, 10),
       modal: Number.parseInt(
-        getComputedStyle(document.documentElement).getPropertyValue('--vds-z-modal'),
+        getComputedStyle(document.documentElement).getPropertyValue('--z-modal'),
         10
       ),
     }))

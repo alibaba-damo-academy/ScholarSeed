@@ -7,7 +7,13 @@ import {
   type ProcessFamily,
   type FamilyNative,
 } from './family.ts'
-import { desktopDirectoryMaintenance, desktopDirectoryWriter, type DirectoryWriter } from './writer'
+import {
+  assertDirectoryOwnership,
+  desktopDirectoryMaintenance,
+  desktopFileHandoff,
+  desktopDirectoryWriter,
+  type DirectoryWriter,
+} from './writer'
 import { BackendControl } from './backend-control.ts'
 // backend.ts — spawn + supervise the Python agent backend (`service.cli.serve`).
 //
@@ -36,6 +42,7 @@ import {
 } from 'fs'
 import { tmpdir } from 'os'
 import { dirname, join, resolve, toNamespacedPath } from 'path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { app } from 'electron'
 import {
   TOOL_RESOURCES_ENV,
@@ -44,6 +51,7 @@ import {
   bundledToolResources,
 } from './toolchain.ts'
 import { browserEnvironment } from '../../runtime/browser.cjs'
+import { cliExecutablePath, developmentBin } from '../../runtime/cli.cjs'
 import {
   inspectPythonAsync,
   verifyDevelopmentPythonAsync,
@@ -81,11 +89,14 @@ import {
   SCHOLARSEED_HOME_ENV,
   SCHOLARSEED_DEFAULT_WORKSPACE_ENV,
   desktopStorage,
+  legacyDownloadPoolRoot,
   desktopHome,
 } from './storage'
 import {
   pythonExecutablePath,
+  bridgeLauncherPath,
   skillPythonLauncherPath,
+  writeBridgeLauncher,
   writeSkillPythonLauncher,
 } from '../../runtime/python.cjs'
 import {
@@ -106,6 +117,13 @@ import { isFirstRun, resolveStartupBudgetMs, writeStartupMarker } from './startu
 import { clientVersion, STARTUP_BUILD_NUMBER } from './version'
 import { clientReleaseEnvironment } from './release-report'
 import { createAgentTransport, type AgentTransport } from './agenttransport'
+import {
+  createDownloadBrowserTransport,
+  DOWNLOAD_BROWSER_ENV,
+  DOWNLOAD_CLEANUP_PENDING,
+  DOWNLOAD_SCOPE_KEY_ENV,
+} from './paperdownload.ts'
+import type { DownloadBrowserPort, DownloadBrowserTransport } from './paperdownload.ts'
 import type { StorageLaunchProjection } from './vaultstorage'
 import { stopChildProcess } from './subprocess'
 import type { StorageSelection } from './storage'
@@ -135,6 +153,7 @@ const BACKEND_STARTUP_PHASE = Object.freeze({
   environment: 'environment',
   log: 'backend-log',
   agent: 'agent-transport',
+  download: 'download-transport',
   browser: 'browser-environment',
   texlive: 'texlive-environment',
   control: 'control-listen',
@@ -362,6 +381,7 @@ export interface BackendHandle {
   error: BackendFailure | null
   stopping: boolean
   agentTransport: AgentTransport | null
+  downloadTransport?: DownloadBrowserTransport
   storageLaunch: StorageLaunchProjection | null
 }
 
@@ -386,6 +406,10 @@ export interface BackendStartOptions {
   browserActionActions?: NonNullable<Parameters<typeof createAgentTransport>[5]>
   browserHistoryActions?: NonNullable<Parameters<typeof createAgentTransport>[6]>
   browserSearchAction?: NonNullable<Parameters<typeof createAgentTransport>[7]>
+  workbenchToolAction?: NonNullable<Parameters<typeof createAgentTransport>[8]>['workbench']
+  downloadBrowser?: () => DownloadBrowserPort | null
+  downloadReveal?: (tabId: string, sessionId: string) => void
+  componentCheck?: NonNullable<Parameters<typeof createAgentTransport>[8]>['componentCheck']
 }
 
 function pickPort(): Promise<number> {
@@ -461,7 +485,6 @@ const BACKEND_DIR = 'backend'
 const BUNDLED_SKILL_LOCK_FILE = 'skills.lock.json'
 const BUNDLED_SKILL_LOCK_ENV = 'SCHOLARSEED_BUNDLED_SKILL_LOCK'
 const HOOK_BIN_DIR = 'bin'
-const DEV_SKILL_BIN_DIRECTORY = ['tmp', 'desktop-backend', 'bin'] as const
 const NODE_SHIM = process.platform === 'win32' ? 'node.cmd' : 'node'
 const SCHOLARSEED_CODEX_EXECUTABLE_ENV = 'SCHOLARSEED_CODEX_EXECUTABLE'
 const SCHOLARSEED_PYTHON_ENV = 'SCHOLARSEED_PYTHON'
@@ -472,7 +495,7 @@ const PYTHONPATH_ENV = 'PYTHONPATH'
 const ELECTRON_EXECUTABLE_ENV = 'SCHOLARSEED_ELECTRON_EXECUTABLE'
 // Absolute path to the packaged product-shell directory (backend/bin/). serve
 // composition_ prefers this over PATH scanning when spawning subprocess
-// scopes that need to call `scholarseed-bridge`.
+// scopes that need to call `scholarseed-cli`.
 const SCHOLARSEED_BRIDGE_DIR_ENV = 'SCHOLARSEED_BRIDGE_DIR'
 /**
  * 主进程独有的密钥（proposal 47 §6.6）。
@@ -484,6 +507,8 @@ const SCHOLARSEED_BRIDGE_DIR_ENV = 'SCHOLARSEED_BRIDGE_DIR'
 const SCHOLARSEED_HOST_PROCESS_KEY_ENV = 'SCHOLARSEED_HOST_PROCESS_KEY'
 const SCHOLARSEED_AGENT_BROWSER_PORT_ENV = 'SCHOLARSEED_AGENT_BROWSER_PORT'
 const SCHOLARSEED_AGENT_BROWSER_KEY_ENV = 'SCHOLARSEED_AGENT_BROWSER_KEY'
+const SCHOLARSEED_AGENT_WORKBENCH_PORT_ENV = 'SCHOLARSEED_AGENT_WORKBENCH_PORT'
+const SCHOLARSEED_AGENT_WORKBENCH_KEY_ENV = 'SCHOLARSEED_AGENT_WORKBENCH_KEY'
 const WINDOWS_PYTHON = ['python', 'python.exe'] as const
 const WINDOWS_TEXLIVE_ENTRY = 'xelatex.exe'
 const POSIX_PYTHON = ['python', 'bin', 'python3'] as const
@@ -578,7 +603,7 @@ export async function resolveBackendPaths(): Promise<BackendPaths> {
     python: process.env[SCHOLARSEED_PYTHON_ENV] || join(repoRoot, ...venvPython),
     cwd: repoRoot,
     hookBin: null,
-    skillBin: join(repoRoot, ...DEV_SKILL_BIN_DIRECTORY),
+    skillBin: developmentBin(repoRoot),
   }
 }
 
@@ -722,7 +747,10 @@ export async function waitForHealth(
     const probe = healthTimer(probeDeadline - startedAt, signal)
     attempt++
     try {
-      const health = await Promise.race([readHealth(url, probe.signal, probeDeadline), probe.elapsed])
+      const health = await Promise.race([
+        readHealth(url, probe.signal, probeDeadline),
+        probe.elapsed,
+      ])
       if (!probe.signal.aborted && health?.ok) {
         const remote = validateBrowserFeatureReadiness(health, browserEnabled, mode)
         if (remote === null)
@@ -761,6 +789,73 @@ function releaseBackendTexCache(handle: BackendHandle): void {
   backendTexCacheGuards.get(handle)?.close()
   backendTexCacheGuards.delete(handle)
 }
+
+async function drainBackendResources(
+  ...steps: Array<() => void | Promise<unknown>>
+): Promise<void> {
+  const failures = new Set<unknown>()
+  for (const step of steps) {
+    try {
+      await step()
+    } catch (error) {
+      failures.add(error)
+    }
+  }
+  if (failures.size > 1) throw new AggregateError(failures, 'Backend resource cleanup failed')
+  if (failures.size === 1) throw failures.values().next().value
+}
+
+interface DownloadRetirement {
+  pending?: Promise<void>
+  cleanupOnly: boolean
+}
+
+const retiringBackendDownloads = new Map<DownloadBrowserTransport, DownloadRetirement>()
+
+export function retireBackendDownloadTransport(
+  transport: DownloadBrowserTransport | undefined
+): Promise<void> {
+  if (!transport) return Promise.resolve()
+  const retirement = retiringBackendDownloads.get(transport) ?? { cleanupOnly: false }
+  if (retirement.pending) return retirement.pending
+  retirement.pending = Promise.resolve()
+    .then(() => transport.close())
+    .then((result) => {
+      if (result === DOWNLOAD_CLEANUP_PENDING) retirement.cleanupOnly = true
+      else retiringBackendDownloads.delete(transport)
+    })
+    .finally(() => {
+      delete retirement.pending
+    })
+  retiringBackendDownloads.set(transport, retirement)
+  return retirement.pending
+}
+
+export function drainRetiringBackendDownloads(): Promise<void> {
+  return drainBackendResources(
+    ...[...retiringBackendDownloads].map(([transport, retirement]) => () => {
+      const retry = retireBackendDownloadTransport(transport)
+      if (!retirement.cleanupOnly) return retry
+      void retry.catch(() => console.warn('[download-browser] temporary cleanup retry failed'))
+    })
+  )
+}
+
+async function waitForDownloadRetirementBeforeStartup(): Promise<void> {
+  if (!retiringBackendDownloads.size) return
+  const deadline = new AbortController()
+  try {
+    await Promise.race([
+      drainRetiringBackendDownloads(),
+      sleep(SHUTDOWN_DEADLINE_MS, undefined, { signal: deadline.signal, ref: false }).then(() => {
+        throw new Error('Previous download transport retirement timed out')
+      }),
+    ])
+  } finally {
+    deadline.abort()
+  }
+}
+
 export enum BackendStopKind {
   Clean = 'clean',
   FailedExit = 'failed-exit',
@@ -1003,12 +1098,17 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
     }
     enterPhase(BACKEND_STARTUP_PHASE.skillLauncher)
     try {
-      if (app.isPackaged && !existsSync(skillPythonLauncherPath(skillBin))) {
-        throw new Error(
-          `packaged Skill Python launcher missing: ${skillPythonLauncherPath(skillBin)}`
-        )
+      const cli = cliExecutablePath(skillBin)
+      if (!existsSync(cli)) throw new Error(`ScholarSeed CLI missing: ${cli}`)
+      if (app.isPackaged) {
+        for (const launcher of [skillPythonLauncherPath(skillBin), bridgeLauncherPath(skillBin)]) {
+          if (!existsSync(launcher))
+            throw new Error(`packaged product launcher missing: ${launcher}`)
+        }
+      } else {
+        writeSkillPythonLauncher(skillBin, python)
+        writeBridgeLauncher(skillBin, python)
       }
-      if (!app.isPackaged) writeSkillPythonLauncher(skillBin, python)
     } catch (error) {
       startupError = error
       const detail = error instanceof Error ? error.message : String(error)
@@ -1139,23 +1239,46 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
 
     persist(`[shell] spawning backend: ${python} ${args.join(' ')}\n[shell] cwd=${cwd}\n`)
     enterPhase(BACKEND_STARTUP_PHASE.agent)
-    const agentTransport = productConfig.features.browser
-      ? await createAgentTransport(
-          options.browserList ?? (() => []),
-          options.browserPrepareRead,
-          options.browserReadActions,
-          options.browserListAuthority,
-          options.browserNavigateActions,
-          options.browserActionActions,
-          options.browserHistoryActions,
-          options.browserSearchAction,
-          {
-            advancedEnabled: productConfig.features.browserAdvancedSettings,
-            navigationEnabled: productConfig.features.browserAgentNavigation,
-          }
-        )
-      : null
+    const agentTransport =
+      productConfig.features.browser || options.workbenchToolAction || options.componentCheck
+        ? await createAgentTransport(
+            options.browserList ?? (() => []),
+            options.browserPrepareRead,
+            options.browserReadActions,
+            options.browserListAuthority,
+            options.browserNavigateActions,
+            options.browserActionActions,
+            options.browserHistoryActions,
+            options.browserSearchAction,
+            {
+              advancedEnabled: productConfig.features.browserAdvancedSettings,
+              navigationEnabled: productConfig.features.browserAgentNavigation,
+              workbench: options.workbenchToolAction,
+              componentCheck: options.componentCheck,
+            }
+          )
+        : null
     handle.agentTransport = agentTransport
+    if (productConfig.features.browser && options.downloadBrowser) {
+      enterPhase(BACKEND_STARTUP_PHASE.download)
+      try {
+        await waitForDownloadRetirementBeforeStartup()
+        handle.downloadTransport = await createDownloadBrowserTransport({
+          registry: options.downloadBrowser,
+          reveal: (tabId, sessionId) => options.downloadReveal?.(tabId, sessionId),
+          log,
+          handoff: desktopFileHandoff,
+          legacyRoot: legacyDownloadPoolRoot(),
+        })
+      } catch (error) {
+        persist(`[shell] download browser unavailable: ${String(error)}\n`)
+        assertDirectoryOwnership()
+      } finally {
+        log(
+          `[shell] download transport preparation elapsedMs=${Math.round(performance.now() - phaseStartedAt)}\n`
+        )
+      }
+    }
     enterPhase(BACKEND_STARTUP_PHASE.browser)
     const env: NodeJS.ProcessEnv = {
       ...browserEnvironment(
@@ -1262,10 +1385,22 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
       }
     }
     delete env[SCHOLARSEED_AGENT_BROWSER_PORT_ENV]
+    delete env[DOWNLOAD_BROWSER_ENV]
+    delete env[DOWNLOAD_SCOPE_KEY_ENV]
+    if (handle.downloadTransport) {
+      env[DOWNLOAD_BROWSER_ENV] = handle.downloadTransport.environment
+      env[DOWNLOAD_SCOPE_KEY_ENV] = handle.downloadTransport.scopeKey
+    }
     delete env[SCHOLARSEED_AGENT_BROWSER_KEY_ENV]
-    if (agentTransport) {
+    delete env[SCHOLARSEED_AGENT_WORKBENCH_PORT_ENV]
+    delete env[SCHOLARSEED_AGENT_WORKBENCH_KEY_ENV]
+    if (agentTransport && productConfig.features.browser) {
       env[SCHOLARSEED_AGENT_BROWSER_PORT_ENV] = String(agentTransport.port)
       env[SCHOLARSEED_AGENT_BROWSER_KEY_ENV] = agentTransport.key
+    }
+    if (agentTransport && (options.workbenchToolAction || options.componentCheck)) {
+      env[SCHOLARSEED_AGENT_WORKBENCH_PORT_ENV] = String(agentTransport.port)
+      env[SCHOLARSEED_AGENT_WORKBENCH_KEY_ENV] = agentTransport.key
     }
     if (hookBin) {
       env[ELECTRON_EXECUTABLE_ENV] = process.execPath
@@ -1300,6 +1435,7 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
     args.push(
       '--parent-control',
       '--await-toolchain',
+      '--await-schedule-credentials',
       '--await-skill-python',
       '--shutdown-timeout-seconds',
       String(SHUTDOWN_SECONDS)
@@ -1372,9 +1508,16 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
     }
     proc.stdout?.setEncoding('utf8').on('data', onData)
     proc.stderr?.setEncoding('utf8').on('data', onData)
-    proc.once('error', (error) => {
+    proc.on('error', (error) => {
+      if (proc.pid !== undefined && proc.exitCode === null && proc.signalCode === null) {
+        persist('[shell] backend child error before observed exit\n')
+        return
+      }
       control.close()
       void agentTransport?.close()
+      void retireBackendDownloadTransport(handle.downloadTransport).catch(() =>
+        persist('[download-browser] cleanup failed\n')
+      )
       const detail = String(error)
       startupDiagnostic = (startupDiagnostic + detail).slice(-BACKEND_STARTUP_DIAGNOSTIC_CHARS)
       persist(`[shell] backend spawn error: ${detail}\n`)
@@ -1384,6 +1527,9 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
       control.close()
       if (activeBackendLaunch === launch) activeBackendLaunch = null
       void agentTransport?.close()
+      void retireBackendDownloadTransport(handle.downloadTransport).catch(() =>
+        persist('[download-browser] cleanup failed\n')
+      )
       persist(`[shell] backend exited code=${code} signal=${signal}\n`)
       resolveExit({ code, signal })
     })
@@ -1542,14 +1688,13 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
     })
     .finally(async () => {
       if (handle.error) diagnostic('failed')
-      if (!handle.proc || handle.stopping) await handle.agentTransport?.close()
-      if (!handle.proc) {
-        try {
-          releaseBackendTexCache(handle)
-        } finally {
-          await finish()
-        }
-      }
+      if (handle.proc) return
+      await drainBackendResources(
+        () => handle.agentTransport?.close(),
+        () => retireBackendDownloadTransport(handle.downloadTransport),
+        () => releaseBackendTexCache(handle),
+        finish
+      )
     })
 
   return handle
@@ -1597,19 +1742,21 @@ async function finishBackendStop(handle: BackendHandle): Promise<BackendStopResu
       backendFamilyResults.set(handle, familyClean)
       backendFamilies.delete(handle)
     }
-    if (stopError) throw stopError
+    if (proc && proc.pid !== undefined && proc.exitCode === null && proc.signalCode === null)
+      throw stopError ?? new Error('backend process exit was not observed')
     // Also join provisioning that was in flight when stop was requested. Its
     // stopping check forbids a late spawn, and its finally closes any early log.
-    await handle.ready
-    await backendDrains.get(handle)
-    await handle.agentTransport?.close()
-    if (!proc || proc.pid === undefined) {
-      releaseBackendTexCache(handle)
-      return NO_BACKEND_STOP
-    }
-    if (proc.exitCode === null && proc.signalCode === null)
-      throw new Error('backend process exit was not observed')
-    releaseBackendTexCache(handle)
+    await drainBackendResources(
+      () => handle.ready,
+      () => backendDrains.get(handle),
+      () => handle.agentTransport?.close(),
+      () => retireBackendDownloadTransport(handle.downloadTransport),
+      () => releaseBackendTexCache(handle),
+      () => {
+        if (stopError) throw stopError
+      }
+    )
+    if (!proc || proc.pid === undefined) return NO_BACKEND_STOP
     const result: BackendStopResult = Object.freeze({
       kind:
         familyClean && proc.exitCode === 0 && proc.signalCode === null

@@ -99,6 +99,22 @@ test('closing a workspace tab while creation is pending closes only its late pag
   assert.deepEqual(closed, ['late-page'])
 })
 
+test('an unmounted background tab closes exactly its native page without creating another', async () => {
+  const closed: string[] = []
+  const pages = new BrowserPages({
+    dispatch: async (command) => {
+      assert.equal(command.kind, 'close')
+      if (command.kind === 'close') closed.push(command.tabId)
+      return {
+        ok: true,
+        snapshot: { tabs: [], activeTabId: null, automation: { enabled: false, port: null } },
+      }
+    },
+  })
+  await pages.release('background-workbench-tab', 'download-page')
+  assert.deepEqual(closed, ['download-page'])
+})
+
 test('already-open manual pages can be owned while externally-closed pages are forgotten', async () => {
   const closed: string[] = []
   const pages = new BrowserPages({

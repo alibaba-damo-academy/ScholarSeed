@@ -260,6 +260,15 @@ export function createPreviewBridge(
   }
   return {
     ...browser,
+    feedbackRecorderEnabled: options.native?.kind === 'product',
+    ...(options.native?.onFeedbackShortcut
+      ? { onFeedbackShortcut: options.native.onFeedbackShortcut }
+      : {}),
+    ...(options.native?.captureFeedbackScreenshot
+      ? { captureFeedbackScreenshot: options.native.captureFeedbackScreenshot }
+      : {}),
+    ...(options.native?.submitFeedback ? { submitFeedback: options.native.submitFeedback } : {}),
+    browserEnabled: options.simulation?.browser?.surface?.paperPdf === true,
     ...(options.simulation?.browser
       ? {
           browserAdvancedSettingsEnabled: true,

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { createRequire } from 'node:module'
 import {
   mkdirSync,
   mkdtempSync,
@@ -18,7 +19,8 @@ import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import test from 'node:test'
 import fingerprints from '../../native/shipit/fingerprint.cjs'
-import { retirementOperation } from './terminal.ts'
+import overlays from '../../native/shipit/overlays.cjs'
+import { retirementOperation, verifyRetirementCapability } from './terminal.ts'
 import {
   applyTerminalRecovery,
   TerminalRestorationError,
@@ -27,20 +29,61 @@ import {
 } from './restoration.ts'
 import {
   repairInstalledUpdate,
+  planInstalledUpdate,
   updateRepairTarget,
   updateRepairSelection,
   UPDATE_REPAIR_ARGUMENT,
   UPDATE_REPAIR_SELECTION,
   updateRepairMode,
   UPDATE_REPAIR_MODE,
-  planInstalledUpdate,
-  verifyRepairApplication,
-  UPDATE_REPAIR_PROTOCOL,
 } from './repair.ts'
 import { updateLaunchContextPath } from './relaunch.ts'
 import { squirrelHandoffRecordPath } from './squirrel.ts'
 
 const macosTest = process.platform === 'darwin' ? test : test.skip
+const { metadata } = createRequire(import.meta.url)('../../native/shipit/artifact.cjs')
+
+function retirementReceipt(
+  helper: string,
+  schema = overlays.SHIPIT_RECEIPT_SCHEMA,
+  absentInputs: readonly string[] = []
+) {
+  const digest = createHash('sha256').update(readFileSync(helper)).digest('hex')
+  const hashes = (names: readonly string[]) =>
+    Object.fromEntries(
+      names.filter((name) => !absentInputs.includes(name)).map((name) => [name, digest])
+    )
+  const helperInputs = schema === 3 ? overlays.SHIPIT_OVERLAYS : overlays.LEGACY_SHIPIT_OVERLAYS
+  const binary = {
+    schema: 1,
+    arch: process.arch,
+    electronVersion: '44.3.0',
+    sha256: digest,
+    executableDigest: fingerprints.fingerprint(helper),
+    patchSha256: digest,
+    headerSha256: digest,
+    sources: [{ name: 'squirrel', commit: 'a'.repeat(40) }],
+    licenses: [{ path: 'LICENSE', sha256: digest }],
+  }
+  return metadata(
+    {
+      arch: process.arch,
+      shipit: {
+        ...binary,
+        schema,
+        overlays: hashes(helperInputs),
+        ...(schema === 1
+          ? {}
+          : {
+              patchOrder:
+                schema === 2 ? overlays.LEGACY_SHIPIT_PATCH_ORDER : overlays.SHIPIT_PATCH_ORDER,
+            }),
+      },
+      squirrel: { ...binary, overlays: hashes(overlays.SQUIRREL_OVERLAYS) },
+    },
+    { allowLegacy: true }
+  )
+}
 
 function fixture(context: test.TestContext) {
   const root = mkdtempSync(join(realpathSync(tmpdir()), 'terminal-restoration-'))
@@ -200,6 +243,10 @@ function fixture(context: test.TestContext) {
         }
       },
     }),
+    ensureLaunchDirectory: (_native: unknown, coordinator: string, directory: string) => {
+      mkdirSync(coordinator, { recursive: true, mode: 0o700 })
+      mkdirSync(directory, { recursive: true, mode: 0o700 })
+    },
     begin: () => ({
       occupy: () => {
         events.push('occupy')
@@ -297,12 +344,17 @@ function orphanFixture(
   const owner = alternate ? `${selection.bundleId}.ShipIt.next` : `${selection.bundleId}.ShipIt`
   for (const path of [repairApplication, join(applicationSupport, owner), join(cache, owner)])
     mkdirSync(path, { recursive: true, mode: 0o700 })
+  const repairProduct = join(repairApplication, 'Contents/Resources/product.json')
+  mkdirSync(dirname(repairProduct), { recursive: true, mode: 0o700 })
+  writeFileSync(repairProduct, JSON.stringify({ ...policy, update_repair_protocol: 1 }), {
+    mode: 0o600,
+  })
   const nativeState = join(cache, owner, 'ShipItState.plist')
   const state = Buffer.from(
     JSON.stringify({
       binding: handoff.binding,
       bundleIdentifier: selection.bundleId,
-      updateBundleURL: pathToFileURL(source).href,
+      updateBundleURL: pathToFileURL(source + '/').href,
       targetBundleURL: pathToFileURL(current.options.application).href,
       installationAuthorized: false,
       launchAfterInstallation: false,
@@ -333,15 +385,7 @@ function orphanFixture(
     bytes.writeUInt32LE(128, 112)
     bytes.writeUInt32LE(16, 116)
     writeFileSync(helper, bytes, { mode: 0o700 })
-    writeFileSync(
-      receipt,
-      JSON.stringify({
-        schema: 1,
-        executableDigest: fingerprints.fingerprint(helper),
-        overlays: { 'retirement.h': 'a'.repeat(64) },
-      }),
-      { mode: 0o600 }
-    )
+    writeFileSync(receipt, JSON.stringify(retirementReceipt(helper)), { mode: 0o600 })
     writeFileSync(
       join(current.options.application, 'Contents/Resources/product.json'),
       JSON.stringify({ ...policy, build_number: '202611091703' }),
@@ -352,6 +396,7 @@ function orphanFixture(
   const proof = {
     ...current.proof,
     kind: retirement ? 'retired-preparation-observation' : 'orphan-preparation-observation',
+    state: { sha256: createHash('sha256').update(state).digest('hex') },
     ...(retirement ? { binding: retirementOperation(readFileSync(current.handoff)) } : {}),
     stateBytes: state.toString('base64'),
     journalBytes: Buffer.from('legacy native journal').toString('base64'),
@@ -397,6 +442,7 @@ function orphanFixture(
     scope,
     runtime,
     nativeState,
+    repairProduct,
     selection,
     interruptNative: () => {
       interruptNative = true
@@ -406,6 +452,127 @@ function orphanFixture(
     },
   }
 }
+
+macosTest(
+  'automatic repair requires the signed distribution repair capability',
+  async (context) => {
+    const current = orphanFixture(context)
+    const policy = JSON.parse(readFileSync(current.repairProduct, 'utf8'))
+    const scope = { ...current.scope, automatic: true as const }
+    for (const wrong of [
+      { update_repair_protocol: 2 },
+      { release_lane: 'development' },
+      { bundle_id: 'another.product' },
+      { expected_team_id: 'OTHERTEAM1' },
+    ]) {
+      writeFileSync(current.repairProduct, JSON.stringify({ ...policy, ...wrong }))
+      await assert.rejects(
+        repairInstalledUpdate(scope, current.runtime),
+        /ERR_UPDATE_REPAIR_CAPABILITY/
+      )
+    }
+    writeFileSync(current.repairProduct, JSON.stringify(policy))
+    await assert.rejects(
+      repairInstalledUpdate(scope, {
+        ...current.runtime,
+        verifyApplication: async (path) => {
+          assert.equal(path, scope.repairApplication)
+          throw new Error('untrusted image')
+        },
+      }),
+      /untrusted image/
+    )
+    await assert.rejects(
+      repairInstalledUpdate(scope, {
+        ...current.runtime,
+        verifyApplication: async () => {
+          renameSync(current.repairProduct, current.repairProduct + '.previous')
+          writeFileSync(current.repairProduct, JSON.stringify(policy))
+        },
+      }),
+      /ERR_UPDATE_REPAIR_CAPABILITY/
+    )
+    assert.equal(current.events.includes('native-open'), false)
+    assert.equal(existsSync(current.contextPath), true)
+  }
+)
+
+macosTest(
+  'automatic repair requalifies a manual orphan intent without changing its identity',
+  async (context) => {
+    const current = orphanFixture(context)
+    const configurations: Record<string, unknown>[] = []
+    let refuse = false
+    const runtime: TerminalRestorationRuntime = {
+      ...current.runtime,
+      load: (directory) => {
+        const tools = current.runtime.load(directory)
+        return {
+          ...tools,
+          open: (configuration) => {
+            const config = JSON.parse(configuration)
+            configurations.push(config)
+            if (refuse)
+              throw Object.assign(new Error('automatic inspection refused'), {
+                code: 'ERR_TERMINAL_OPEN',
+              })
+            return tools.open(configuration)
+          },
+        }
+      },
+    }
+    current.interruptNative()
+    await assert.rejects(repairInstalledUpdate(current.scope, runtime))
+    current.resumeNative()
+    assert.equal(Object.hasOwn(configurations[0], 'automatic'), false)
+    const path = join(current.recoveryDirectory, current.options.requestId + '.intent')
+    const intent = readFileSync(path)
+    const config = {
+      ...current.scope,
+      automatic: true as const,
+      resumeRequestId: current.options.requestId,
+    }
+    refuse = true
+    await assert.rejects(repairInstalledUpdate(config, runtime))
+    assert.equal(configurations.at(-1)?.automatic, true)
+    assert.deepEqual(readFileSync(path), intent)
+    assert.equal(existsSync(current.contextPath), true)
+    refuse = false
+    const result = await repairInstalledUpdate(config, runtime)
+    assert.equal(result.requestId, config.resumeRequestId)
+    assert.equal(configurations.at(-1)?.automatic, true)
+    assert.equal(configurations.at(-1)?.park, true)
+    assert.equal(configurations.at(-1)?.mode, 'orphan')
+    assert.deepEqual(readFileSync(path), intent)
+    assert.equal(Object.hasOwn(JSON.parse(intent.toString()).options, 'automatic'), false)
+  }
+)
+
+macosTest('automatic repair cannot start or resume retirement', async (context) => {
+  const current = orphanFixture(context, true)
+  const scope = { ...current.scope, automatic: true as const }
+  await assert.rejects(repairInstalledUpdate(scope, current.runtime), /ERR_UPDATE_REPAIR_SCOPE/)
+  assert.equal(current.events.includes('native-open'), false)
+  current.interruptNative()
+  await assert.rejects(repairInstalledUpdate(current.scope, current.runtime))
+  current.resumeNative()
+  const opened = current.events.filter((event) => event === 'native-open').length
+  for (const recovery of ['retire', 'orphan'] as const) {
+    await assert.rejects(
+      repairInstalledUpdate(
+        {
+          ...scope,
+          recovery,
+          resumeRequestId: current.options.requestId,
+        },
+        current.runtime
+      ),
+      /ERR_UPDATE_REPAIR_SCOPE/
+    )
+  }
+  assert.equal(current.events.filter((event) => event === 'native-open').length, opened)
+  assert.equal(existsSync(current.contextPath), true)
+})
 
 macosTest(
   'external repair entry preserves the original profile and reopens the old source for a normal update',
@@ -434,98 +601,220 @@ macosTest(
 )
 
 macosTest(
-  'repair planning is read-only and its observation is not installation or retirement authority',
+  'automatic repair opens a fresh context-only orphan under stricter native checks',
   async (context) => {
     const current = orphanFixture(context)
-    const before = readFileSync(current.handoff)
-    const binding = JSON.parse(before.toString()).binding
-    let closed = false
-    await planInstalledUpdate(
-      { ...current.scope, selection: current.selection },
+    unlinkSync(current.handoff)
+    let qualified = false
+    const result = await repairInstalledUpdate(
+      { ...current.scope, automatic: true },
       {
         ...current.runtime,
-        load: (directory) => ({
-          native: current.runtime.load(directory).native,
-          open: (configuration) => {
-            const config = JSON.parse(configuration)
-            assert.equal(config.mode, 'orphan-plan')
-            assert.equal(config.park, undefined)
-            assert.equal(config.expected, undefined)
-            return {
-              observe: () =>
-                JSON.stringify({ proof: { kind: 'orphan-preparation-plan', binding } }),
-              close: () => {
-                closed = true
-              },
-            }
-          },
-        }),
+        load: (directory) => {
+          const tools = current.runtime.load(directory)
+          return {
+            ...tools,
+            open: (configuration) => {
+              const { mode, park, automatic, expected } = JSON.parse(configuration)
+              assert.deepEqual(
+                { mode, park, automatic, expected },
+                {
+                  mode: 'orphan',
+                  park: true,
+                  automatic: true,
+                  expected: undefined,
+                }
+              )
+              qualified = true
+              return tools.open(configuration)
+            },
+          }
+        },
       }
     )
-    assert.equal(closed, true)
-    assert.deepEqual(readFileSync(current.handoff), before)
+    assert.equal(qualified, true)
+    assert.equal(result.requestId, current.options.requestId)
+    const intent = JSON.parse(
+      readFileSync(join(current.recoveryDirectory, result.requestId + '.intent'), 'utf8')
+    )
+    assert.equal(Object.hasOwn(intent.options, 'automatic'), false)
+  }
+)
+
+for (const alternate of [false, true]) {
+  macosTest(
+    `repair resumes a context without a Desktop handoff using its exact native slot (alternate=${alternate})`,
+    async (context) => {
+      const current = orphanFixture(context, false, false, alternate)
+      unlinkSync(current.handoff)
+      if (alternate) rmSync(dirname(current.handoff), { recursive: true })
+      current.interruptNative()
+      await assert.rejects(
+        repairInstalledUpdate(current.scope, current.runtime),
+        TerminalRestorationError
+      )
+      assert.equal(existsSync(current.nativeState), false)
+      assert.equal(existsSync(current.contextPath), true)
+      current.resumeNative()
+      const result = await repairInstalledUpdate(current.scope, current.runtime)
+      assert.equal(result.requestId, current.options.requestId)
+      assert.equal(result.startup.home, current.selection.home)
+      assert.equal(result.startup.workspace, current.selection.workspace)
+      assert.deepEqual(result.arguments, [`--user-data-dir=${current.selection.userData}`])
+      assert.equal(existsSync(current.contextPath), false)
+      assert.equal(existsSync(current.handoff), false)
+      if (alternate) assert.equal(existsSync(dirname(current.handoff)), false)
+      assert.equal(current.events.includes('consume:squirrel.json'), false)
+    }
+  )
+}
+
+macosTest(
+  'context-only repair preserves ambiguous slots and unrelated candidates',
+  async (context) => {
+    const current = orphanFixture(context)
+    unlinkSync(current.handoff)
+    const state = readFileSync(current.nativeState)
+    const other = join(
+      current.scope.cache,
+      current.scope.bundleId + '.ShipIt.next',
+      'ShipItState.plist'
+    )
+    mkdirSync(dirname(other))
+    writeFileSync(other, state, { mode: 0o600 })
+    await assert.rejects(repairInstalledUpdate(current.scope, current.runtime))
+    unlinkSync(other)
+    const unrelated = JSON.parse(state.toString())
+    unrelated.binding.candidate = 'unrelated'
+    writeFileSync(current.nativeState, JSON.stringify(unrelated))
+    await assert.rejects(repairInstalledUpdate(current.scope, current.runtime))
+    assert.equal(current.events.includes('native-repair'), false)
     assert.equal(existsSync(current.contextPath), true)
-    assert.equal(existsSync(current.nativeState), true)
+  }
+)
+
+macosTest(
+  'a restored authorized request keeps the failed native transaction and resumes the original profile',
+  async (context) => {
+    const current = orphanFixture(context)
+    unlinkSync(current.handoff)
+    const state = JSON.parse(readFileSync(current.nativeState, 'utf8'))
+    state.installationAuthorized = true
+    state.launchAfterInstallation = true
+    const bytes = Buffer.from(JSON.stringify(state))
+    writeFileSync(current.nativeState, bytes)
+    const proof = {
+      ...current.proof,
+      state: { sha256: createHash('sha256').update(bytes).digest('hex') },
+    }
+    let automatic: true | undefined
+    const runtime = {
+      ...current.runtime,
+      load: (directory: string) => ({
+        ...current.runtime.load(directory),
+        open: (configuration: string) => {
+          const config = JSON.parse(configuration)
+          assert.equal(config.mode, 'restored')
+          assert.equal(config.automatic, automatic)
+          assert.deepEqual(config.binding, state.binding)
+          assert.equal(config.target, current.scope.application)
+          assert.deepEqual(config.selection.paths, [
+            current.selection.home,
+            current.selection.userData,
+            current.selection.workspace,
+          ])
+          return {
+            observe: () => JSON.stringify({ schema: 1, mode: 'inspect', proof }),
+            close() {},
+          }
+        },
+      }),
+    }
+    // A parked service alone cannot establish terminal restoration.
+    const terminalCode = proof.code
+    proof.code = 0
+    await assert.rejects(repairInstalledUpdate(current.scope, runtime))
+    assert.equal(existsSync(current.contextPath), true)
+    proof.code = terminalCode
+    current.interrupt()
+    await assert.rejects(repairInstalledUpdate(current.scope, runtime))
+    assert.equal(existsSync(current.contextPath), false)
+    current.resume()
+    automatic = true
+    const result = await repairInstalledUpdate({ ...current.scope, automatic }, runtime)
+    assert.equal(result.startup.workspace, current.selection.workspace)
+    assert.deepEqual(readFileSync(current.nativeState), bytes)
+    assert.equal(existsSync(current.handoff), false)
+    assert.equal(current.events.includes('native-repair'), false)
     assert.equal(
-      current.events.some(
-        (event) => event.startsWith('consume:') || event === 'native-repair' || event === 'reserve'
-      ),
-      false
+      (await repairInstalledUpdate({ ...current.scope, automatic }, runtime)).requestId,
+      result.requestId
     )
   }
 )
 
 macosTest(
-  'an official signature alone cannot make an older application a repair helper',
+  'a new Desktop handoff or native slot during repair preserves the original context',
+  async (context) => {
+    for (const newRecord of ['handoff', 'slot', 'same-bytes-state']) {
+      const current = orphanFixture(context)
+      unlinkSync(current.handoff)
+      const original = readFileSync(current.contextPath)
+      const runtime = {
+        ...current.runtime,
+        load: (directory: string) => {
+          const tools = current.runtime.load(directory)
+          return {
+            ...tools,
+            open: (configuration: string) => {
+              const holder = tools.open(configuration)
+              if (newRecord === 'handoff')
+                writeFileSync(current.handoff, '{"later":true}', { mode: 0o600 })
+              else if (newRecord === 'slot') {
+                const sibling = join(current.scope.cache, current.scope.bundleId + '.ShipIt.next')
+                mkdirSync(sibling)
+                writeFileSync(join(sibling, 'ShipItState.plist'), readFileSync(current.nativeState))
+              } else {
+                const old = readFileSync(current.nativeState)
+                renameSync(current.nativeState, current.nativeState + '.fixture-backup')
+                writeFileSync(current.nativeState, old, { mode: 0o600 })
+              }
+              return holder
+            },
+          }
+        },
+      }
+      await assert.rejects(repairInstalledUpdate(current.scope, runtime))
+      assert.deepEqual(readFileSync(current.contextPath), original)
+      assert.equal(current.events.includes('native-repair'), false)
+    }
+  }
+)
+
+macosTest(
+  'context-only repair verifies the signed installed and candidate builds before parking a job',
   async (context) => {
     const current = orphanFixture(context)
-    const resources = join(current.scope.repairApplication, 'Contents', 'Resources')
-    mkdirSync(resources, { recursive: true, mode: 0o700 })
-    const policy = {
-      bundle_id: current.scope.bundleId,
-      expected_team_id: current.scope.expectedTeam,
-      release_lane: 'distribution',
+    unlinkSync(current.handoff)
+    for (const bundle of [current.scope.application, current.proof.source.path]) {
+      const product = join(bundle, 'Contents', 'Resources', 'product.json')
+      const original = readFileSync(product)
+      const metadata = JSON.parse(original.toString())
+      metadata.build_number = '202611010001'
+      writeFileSync(product, JSON.stringify(metadata))
+      await assert.rejects(repairInstalledUpdate(current.scope, current.runtime))
+      writeFileSync(product, original)
+      await assert.rejects(
+        repairInstalledUpdate(current.scope, {
+          ...current.runtime,
+          verifyApplication: async (path) => {
+            if (path === bundle) throw new Error('signature refused')
+          },
+        })
+      )
+      assert.equal(current.events.includes('native-open'), false)
+      assert.equal(existsSync(current.contextPath), true)
     }
-    const product = join(resources, 'product.json')
-    writeFileSync(product, JSON.stringify(policy), { mode: 0o600 })
-    await assert.rejects(
-      verifyRepairApplication(
-        current.scope.repairApplication,
-        current.scope.bundleId,
-        current.scope.expectedTeam,
-        current.runtime
-      ),
-      /CAPABILITY/
-    )
-    writeFileSync(
-      product,
-      JSON.stringify({ ...policy, update_repair_protocol: UPDATE_REPAIR_PROTOCOL }),
-      { mode: 0o600 }
-    )
-    await verifyRepairApplication(
-      current.scope.repairApplication,
-      current.scope.bundleId,
-      current.scope.expectedTeam,
-      current.runtime
-    )
-    writeFileSync(
-      product,
-      JSON.stringify({
-        ...policy,
-        update_repair_protocol: UPDATE_REPAIR_PROTOCOL,
-        release_lane: 'local',
-      }),
-      { mode: 0o600 }
-    )
-    await assert.rejects(
-      verifyRepairApplication(
-        current.scope.repairApplication,
-        current.scope.bundleId,
-        current.scope.expectedTeam,
-        current.runtime
-      ),
-      /CAPABILITY/
-    )
   }
 )
 
@@ -644,6 +933,47 @@ macosTest(
 )
 
 macosTest(
+  'a manually installed newer app recovers an unbound failed handoff with no coordination or launch directory',
+  async (context) => {
+    const current = orphanFixture(context)
+    const original = readFileSync(current.handoff)
+    const product = join(current.scope.application, 'Contents', 'Resources', 'product.json')
+    writeFileSync(
+      product,
+      JSON.stringify({
+        ...JSON.parse(readFileSync(product, 'utf8')),
+        build_number: '202611230951',
+      }),
+      { mode: 0o600 }
+    )
+    rmSync(dirname(current.contextPath), { recursive: true })
+    rmSync(current.scope.coordinator, { recursive: true })
+    const { home, userData, workspace } = current.selection
+    const project = join(workspace, 'existing-project')
+    writeFileSync(project, 'existing research data')
+    const scope = { ...current.scope, selection: { home, userData, workspace } }
+    current.interruptNative()
+    await assert.rejects(
+      repairInstalledUpdate(scope, current.runtime),
+      (error) =>
+        error instanceof TerminalRestorationError &&
+        error.phase === 'native-retirement' &&
+        error.mutationPerformed
+    )
+    assert.deepEqual(readFileSync(current.handoff), original)
+    assert.equal(existsSync(current.contextPath), false)
+    current.resumeNative()
+    const result = await repairInstalledUpdate(scope, current.runtime)
+    assert.equal(result.outcome, 'recovered')
+    assert.equal(result.sourceBuild, '202611230951')
+    assert.deepEqual(result.startup, { application: scope.application, home, userData, workspace })
+    assert.equal(readFileSync(project, 'utf8'), 'existing research data')
+    assert.equal(existsSync(current.handoff), false)
+    assert.equal(existsSync(current.contextPath), false)
+  }
+)
+
+macosTest(
   'handoff-only repair rejects nonnumeric target builds before native mutation',
   async (context) => {
     const current = orphanFixture(context)
@@ -665,10 +995,11 @@ macosTest(
 )
 
 macosTest(
-  'repair entry classifies missing handoff and missing scope directories',
+  'repair entry classifies missing Desktop and native requests and missing scope directories',
   async (context) => {
     const current = orphanFixture(context)
     unlinkSync(current.handoff)
+    unlinkSync(current.nativeState)
     await assert.rejects(
       repairInstalledUpdate(current.scope, current.runtime),
       /ERR_UPDATE_REPAIR_STATE/
@@ -804,6 +1135,41 @@ macosTest(
   }
 )
 
+for (const parkBeforeBusy of [false, true])
+  macosTest(
+    `native lock exhaustion preserves repair mutation evidence after parking=${parkBeforeBusy}`,
+    async (context) => {
+      const current = orphanFixture(context)
+      let opens = 0
+      const runtime = {
+        ...current.runtime,
+        load: (directory: string) => ({
+          ...current.runtime.load(directory),
+          open: () => {
+            const park = ++opens === 1 && parkBeforeBusy
+            throw Object.assign(new Error('native qualification busy'), {
+              code: park ? 'ERR_TERMINAL_PARK' : 'ERR_TERMINAL_OPEN',
+              systemCode: park ? constants.errno.EBUSY : constants.errno.EWOULDBLOCK,
+            })
+          },
+        }),
+      }
+      await assert.rejects(
+        repairInstalledUpdate(current.scope, runtime),
+        (error) =>
+          error instanceof TerminalRestorationError &&
+          error.phase === 'qualification' &&
+          error.code === (parkBeforeBusy ? 'recovery_incomplete' : 'qualification_refused') &&
+          error.nativeCode === 'ERR_TERMINAL_OPEN' &&
+          error.systemCode === constants.errno.EWOULDBLOCK &&
+          error.mutationPerformed === parkBeforeBusy
+      )
+      assert.equal(opens, 3)
+      assert.equal(existsSync(current.handoff), true)
+      assert.equal(current.events.includes('create:intent'), false)
+    }
+  )
+
 for (const legacy of [false, true])
   macosTest(
     `explicit retirement resumes a newer installed app with missing source and legacy=${legacy}`,
@@ -828,6 +1194,50 @@ for (const legacy of [false, true])
   )
 
 macosTest(
+  'retirement checks the packaged helper formats and rejects mismatched inventories, order or fingerprint',
+  async (context) => {
+    const current = orphanFixture(context, true)
+    const { application } = current.options
+    const receipt = join(application, 'Contents/Resources/shipit/build.json')
+    const helper = join(application, 'Contents/Frameworks/Squirrel.framework/Resources/ShipIt')
+    const verify = () => verifyRetirementCapability(application, process.getuid!())
+    const successor = ['successor.h', 'successor.m', 'successor.patch']
+    for (const [schema, absentInputs] of [
+      [1, ['persistent.h', 'metadata.patch', 'interaction.patch', ...successor]],
+      [1, ['persistent.h', ...successor]],
+      [1, ['persistent.h']],
+      [1, []],
+      [2, []],
+      [3, []],
+    ] as const) {
+      const valid = retirementReceipt(helper, schema, absentInputs)
+      writeFileSync(receipt, JSON.stringify(valid))
+      await verify()
+      const invalid = [
+        { ...valid, schema: 4 },
+        { ...valid, executableDigest: '0'.repeat(64) },
+        { ...valid, overlays: { ...valid.overlays, 'retirement.h': 'invalid' } },
+        { ...valid, patchOrder: [...overlays.SHIPIT_PATCH_ORDER].reverse() },
+      ]
+      if (schema === 3) {
+        const missing = { ...valid.overlays }
+        delete missing['witness.h']
+        invalid.push({ ...valid, overlays: missing })
+      }
+      for (const changed of invalid) {
+        writeFileSync(receipt, JSON.stringify(changed))
+        await assert.rejects(verify(), (error: Error) => {
+          assert.equal(error.message, 'signature_refused')
+          if (changed.executableDigest === valid.executableDigest)
+            assert.ok(error.cause instanceof Error)
+          return true
+        })
+      }
+    }
+  }
+)
+
+macosTest(
   'retirement refuses a helper without sealed ledger capability before native mutation',
   async (context) => {
     const current = orphanFixture(context, true)
@@ -837,6 +1247,28 @@ macosTest(
     assert.equal(current.events.includes('native-open'), false)
     assert.equal(existsSync(current.handoff), true)
     assert.equal(existsSync(current.contextPath), true)
+  }
+)
+
+macosTest(
+  'Finder resume cannot turn a disappeared or changed intent into a new retirement',
+  async (context) => {
+    const current = orphanFixture(context, true)
+    const requestId = current.options.requestId
+    const resume = (resumeRequestId: string) =>
+      repairInstalledUpdate({ ...current.scope, resumeRequestId }, current.runtime)
+    // A valid native transaction is present, but Finder obtained consent only for a prior intent.
+    await assert.rejects(resume(requestId), /ERR_UPDATE_REPAIR_STATE/)
+    assert.equal(current.events.includes('native-open'), false)
+    current.interruptNative()
+    await assert.rejects(repairInstalledUpdate(current.scope, current.runtime))
+    const original = readFileSync(current.contextPath)
+    const opened = current.events.filter((event) => event === 'native-open').length
+    await assert.rejects(resume('f'.repeat(64)), /ERR_UPDATE_REPAIR_STATE/)
+    assert.deepEqual(readFileSync(current.contextPath), original)
+    assert.equal(current.events.filter((event) => event === 'native-open').length, opened)
+    current.resumeNative()
+    assert.equal((await resume(requestId)).requestId, requestId)
   }
 )
 

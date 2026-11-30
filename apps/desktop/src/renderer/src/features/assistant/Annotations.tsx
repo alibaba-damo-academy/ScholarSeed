@@ -1,3 +1,4 @@
+import { registeredProjects } from '../../project'
 import { assistantFailureDetail } from './failure'
 import { sessionFileRawUrl } from '../../api'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -11,7 +12,7 @@ import type { AnswerCoverage, AnswerSource } from '../../model'
 import { activeThread, useApp } from '../../store'
 import { Markdown } from '../../components/primitive/Markdown'
 import { writeClipboard } from '../../components/primitive/clipboard'
-import { mappedSourceBoundary } from '../../components/markdown/source'
+import { mappedSourceBoundary, selectedRadicalSource } from '../../components/markdown/source'
 import { Button, Divider, FloatingToolbar, Portal, useToast } from '../../components/ui'
 import { expandedResourceAncestors } from '../../contracts/resources'
 import { citationSources, fetchResourceDirectoryTree, saveAnswerSelectionToResource } from './api'
@@ -40,7 +41,7 @@ import { answerIdentifier, ITEM_ID_PREFIX } from './bindings'
 // 零宽行内锚点不参与文字排版, 浮层相对锚点抬升到当前行上方。
 const INLINE_MARKER_ANCHOR_CLASS = 'relative inline-block h-0 w-0'
 const INLINE_MARKER_FLOAT_CLASS =
-  'absolute bottom-full left-0 z-[var(--vds-z-local-top)] mb-[var(--vds-space-3)] -translate-x-1/2'
+  'absolute bottom-full left-0 z-[var(--z-local-top)] mb-[var(--space-3)] -translate-x-1/2'
 const ANSWER_ANNOTATION_FOCUS_DURATION_MS = 2400
 const CONVERSATION_STREAM_SELECTOR = '.conversation-stream'
 const SELECTION_TOOLBAR_VIEWPORT_MARGIN_PX = 16
@@ -53,7 +54,7 @@ const ANNOTATION_SAVE_FALLBACK_MESSAGE = 'remaining.annotationFailed'
 const ANSWER_ANNOTATION_SAVE_TOAST_ID = 'answer-annotation-save-failed'
 // 选区菜单项共用一套样式：默认不上底色，仅 hover 时高亮，避免某一项看起来像已选中。
 const SELECTION_ACTION_CLASS =
-  'shrink-0 whitespace-nowrap !gap-[calc(var(--vds-space-1)+var(--vds-space-half))] rounded-[var(--vds-radius-3)] !border-0 px-[var(--vds-space-3)] !text-[length:var(--vds-font-body-lv1)] !leading-[var(--vds-lh-body-lv1)] !text-[var(--vds-text-primary)] !shadow-none hover:!bg-[var(--vds-surface-hover)]'
+  'shrink-0 whitespace-nowrap !gap-[calc(var(--space-1)+var(--space-half))] rounded-[var(--radius-3)] !border-0 px-[var(--space-3)] !text-[length:var(--font-body-lv1)] !leading-[var(--lh-body-lv1)] !text-[var(--text-primary)] !shadow-none hover:!bg-[var(--surface-hover)]'
 
 interface SelectionDraft {
   clientAnnotationId: string
@@ -356,12 +357,13 @@ export function AnnotatedAnswer({
   const [targetProjectId, setTargetProjectId] = useState('')
   const thread = activeThread(state)
   const sessionProject =
-    state.projects.find((project) => project.path === thread.projectPath) ?? null
+    registeredProjects(state).find((project) => project.path === thread.projectPath) ?? null
   const observedSources = useMemo(
     () => (sessionProject ? sharedTaskSources(thread.conversation, sessionProject.id) : []),
     [thread.conversation, sessionProject]
   )
-  const targetProject = state.projects.find((project) => project.id === targetProjectId) ?? null
+  const targetProject =
+    registeredProjects(state).find((project) => project.id === targetProjectId) ?? null
   const answerId = answerIdentifier(messageId, eventSeq)
   const resolvedCitationSources = useAnswerCitationSources(
     thread.sessionId,
@@ -436,7 +438,7 @@ export function AnnotatedAnswer({
       return
     const range = selection.getRangeAt(0)
     if (!root.contains(range.commonAncestorContainer)) return
-    const clipboardText = selection.toString()
+    const clipboardText = selectedRadicalSource(root, range, text) ?? selection.toString()
     const previewText = clipboardText.trim()
     if (!previewText) return
     let start = sourceBoundary(range.startContainer, range.startOffset, root, 'start')
@@ -727,7 +729,9 @@ export function AnnotatedAnswer({
         className={markdownClassName ?? 'md-agent'}
         evidence={evidence}
         renderSourceLink={(href, children) => {
-          const project = state.projects.find((candidate) => candidate.path === thread.projectPath)
+          const project = registeredProjects(state).find(
+            (candidate) => candidate.path === thread.projectPath
+          )
           const source = project && answerProjectSource(href, project, observedSources)
           if (!source || !project) return undefined
           const name = projectSourceName(source, observedSources)
@@ -744,7 +748,7 @@ export function AnnotatedAnswer({
           return (
             <Button
               unstyled
-              className="inline text-[var(--vds-link)] underline hover:text-[var(--vds-link-hover)]"
+              className="inline text-[var(--link)] underline hover:text-[var(--link-hover)]"
               data-testid="project-source-link"
               onClick={() => {
                 if (source.kind === 'resource') act.openResourceFile(source.path, project.id)
@@ -910,7 +914,7 @@ export function AnnotatedAnswer({
       {draft ? (
         <Portal hosted>
           <div
-            className={`answer-selection-anchor !z-[var(--vds-z-inline-flyout)] !fixed flex w-max flex-col items-center -translate-x-1/2 ${
+            className={`answer-selection-anchor !z-[var(--z-inline-flyout)] !fixed flex w-max flex-col items-center -translate-x-1/2 ${
               toolbarPosition.placement === 'above' ? '-translate-y-full pb-2' : 'pt-2'
             }`}
             ref={bindToolbar}
@@ -919,7 +923,7 @@ export function AnnotatedAnswer({
           >
             <FloatingToolbar
               actions={
-                <div className="flex w-max flex-nowrap items-center gap-[var(--vds-space-half)]">
+                <div className="flex w-max flex-nowrap items-center gap-[var(--space-half)]">
                   <Button
                     className={SELECTION_ACTION_CLASS}
                     icon={<MessageCirclePlus size={14} />}
@@ -933,7 +937,7 @@ export function AnnotatedAnswer({
                   <Button
                     className={SELECTION_ACTION_CLASS}
                     icon={<Plus size={14} />}
-                    disabled={state.projects.length === 0}
+                    disabled={!sessionProject && state.projects.length === 0}
                     onClick={openSaveDialog}
                     size="sm"
                     variant="ghost"
@@ -942,7 +946,7 @@ export function AnnotatedAnswer({
                   </Button>
                   <Divider
                     orientation="vertical"
-                    className="!h-[var(--vds-space-4)] !min-h-0 !self-center !m-0"
+                    className="!h-[var(--space-4)] !min-h-0 !self-center !m-0"
                   />
                   <Button
                     className={SELECTION_ACTION_CLASS}
@@ -955,7 +959,7 @@ export function AnnotatedAnswer({
                   </Button>
                 </div>
               }
-              className="w-max max-w-none [&_[role=toolbar]]:!p-[calc(var(--vds-space-2)-var(--vds-border-width-1))]"
+              className="w-max max-w-none [&_[role=toolbar]]:!p-[calc(var(--space-2)-var(--border-width-1))]"
               label={a('remaining.selectionActions')}
             />
           </div>

@@ -10,6 +10,24 @@ import type {
   LiteratureTagFacet,
 } from '../../contracts/literature'
 import type { NoteEditingSession, NoteEditorSnapshot } from './editor'
+import type { DiscoveryPeriod } from './recommendations'
+import type { HotPaper } from './hotpapers'
+
+interface DiscoverySnapshot {
+  paperId: string | null
+  topic: string
+  period: DiscoveryPeriod
+  scroll: number
+  hotPaper: HotPaper | null
+}
+
+const DEFAULT_DISCOVERY: DiscoverySnapshot = {
+  paperId: null,
+  topic: 'all',
+  period: 'week',
+  scroll: 0,
+  hotPaper: null,
+}
 
 interface LiteraturePanelSnapshot {
   counts: LiteratureCounts
@@ -18,6 +36,10 @@ interface LiteraturePanelSnapshot {
 }
 
 interface CatalogueState {
+  detailRequest?: { id: string; action: 'reading' | 'note'; nonce: number } | null
+  discovery: DiscoverySnapshot
+  showRecommendations: boolean
+  discoveryInterests: string[]
   projectId: string | null
   query: LiteratureQuery
   selected: string[]
@@ -51,6 +73,9 @@ export interface ImportDestination {
 const DEFAULT_QUERY: LiteratureQuery = { attachment: 'any', order: 'desc', sort: 'created_at' }
 
 let state: CatalogueState = {
+  discovery: { ...DEFAULT_DISCOVERY },
+  showRecommendations: false,
+  discoveryInterests: [],
   projectId: null,
   query: { ...DEFAULT_QUERY },
   selected: [],
@@ -78,6 +103,7 @@ const update = (patch: Partial<CatalogueState>): void => {
 }
 const replaceQuery = (query: LiteratureQuery): void =>
   update({
+    showRecommendations: false,
     query: { ...DEFAULT_QUERY, project_id: state.projectId ?? undefined, ...query },
     selected: [],
     focusedId: null,
@@ -121,20 +147,31 @@ export function useCatalogue(): CatalogueState {
 }
 
 export const catalogue = {
-  noteEditorSnapshot(itemId: string): NoteEditorSnapshot | null {
-    return noteEditors.get(itemId)?.getSnapshot() ?? null
+  discovery(patch: Partial<DiscoverySnapshot>): void {
+    update({ discovery: { ...state.discovery, ...patch } })
+  },
+  interests(values: string[]): void {
+    update({ discoveryInterests: [...values] })
+  },
+  recommendations(): void {
+    update({ showRecommendations: true })
+  },
+  noteEditorSnapshot(itemId: string, projectId = ''): NoteEditorSnapshot | null {
+    return noteEditors.get(JSON.stringify([itemId, projectId]))?.getSnapshot() ?? null
   },
   getSnapshot: (): CatalogueState => state,
   noteEditor(
     itemId: string,
-    create: (onUnused: () => void) => NoteEditingSession
+    create: (onUnused: () => void) => NoteEditingSession,
+    projectId = ''
   ): NoteEditingSession {
-    const existing = noteEditors.get(itemId)
+    const key = JSON.stringify([itemId, projectId])
+    const existing = noteEditors.get(key)
     if (existing) return existing
     const editor = create(() => {
-      if (noteEditors.get(itemId) === editor) noteEditors.delete(itemId)
+      if (noteEditors.get(key) === editor) noteEditors.delete(key)
     })
-    noteEditors.set(itemId, editor)
+    noteEditors.set(key, editor)
     return editor
   },
   selectedForTurn(projectId: string | null, visible: boolean): string[] {
@@ -159,6 +196,7 @@ export const catalogue = {
       saved
         ? {
             ...saved,
+            showRecommendations: false,
             importRequest: null,
             itemsLoadedAt: 0,
             panelLoadedAt: 0,
@@ -166,6 +204,8 @@ export const catalogue = {
             reload: state.reload + 1,
           }
         : {
+            discovery: { ...DEFAULT_DISCOVERY },
+            showRecommendations: false,
             projectId,
             query: { ...DEFAULT_QUERY, project_id: projectId ?? undefined },
             selected: [],
@@ -186,6 +226,7 @@ export const catalogue = {
   },
   query(patch: Partial<LiteratureQuery>): void {
     update({
+      showRecommendations: false,
       query: {
         ...state.query,
         ...patch,
@@ -215,6 +256,7 @@ export const catalogue = {
    */
   filter(patch: Partial<LiteratureQuery>): void {
     update({
+      showRecommendations: false,
       query: {
         ...state.query,
         ...patch,
@@ -251,18 +293,29 @@ export const catalogue = {
    * 过去: 交给 store, 列表挂载后自己消费, 由面板负责把标签切回列表。
    */
   requestImport(source: string, destination: ImportDestination | null = null): void {
-    update({ importRequest: { source, destination, token: (state.importRequest?.token ?? 0) + 1 } })
+    update({
+      showRecommendations: false,
+      importRequest: { source, destination, token: (state.importRequest?.token ?? 0) + 1 },
+    })
   },
   consumeImportRequest(): void {
     if (state.importRequest === null) return
     update({ importRequest: null })
   },
-  focus(focusedId: string | null): void {
-    update({ focusedId, focusedAttachmentId: null })
+  focus(focusedId: string | null, view?: 'reading' | 'note'): void {
+    update({
+      showRecommendations: false,
+      focusedId,
+      focusedAttachmentId: null,
+      detailRequest: focusedId && view ? { id: focusedId, action: view, nonce: Date.now() } : null,
+    })
     recordOpen(focusedId)
   },
+  consumeDetailRequest(): void {
+    update({ detailRequest: null })
+  },
   focusAttachment(focusedId: string, focusedAttachmentId: string): void {
-    update({ focusedId, focusedAttachmentId })
+    update({ showRecommendations: false, focusedId, focusedAttachmentId, detailRequest: null })
     recordOpen(focusedId)
   },
   items(items: LiteratureSummary[]): void {

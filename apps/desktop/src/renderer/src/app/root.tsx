@@ -1,14 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
 
-import '@fontsource/ibm-plex-mono/400.css'
-import '@fontsource/ibm-plex-mono/500.css'
-import '@fontsource/ibm-plex-mono/600.css'
-import '@fontsource/noto-serif-sc/600.css'
-
-import '../browser'
-import '../styles.css'
-import '../shell/workbench.css'
 import { featureRegistry } from './composition'
 import { ErrorBoundary } from './Error'
 import { Startup } from './Startup'
@@ -23,9 +14,9 @@ import { Toaster, ToastProvider } from '../components/ui'
 import { NativeSettingsProvider } from '../shell/Settings'
 import { resolveDocumentWorkspaceProject } from '../features/workbench/scope'
 import { DocumentWorkspaceContext, documentWorkspaces } from '../features/workbench/workspace'
-import { installRendererDiagnostics } from '../diagnostics'
 import { assistantProject, StoreProvider, useApp } from '../store'
 import { NavigationRecoveryContext } from '../contracts/navigation'
+import { ScheduleCreationProvider } from '../features/schedules/Creation'
 import { CanvasProvider } from '../features/canvas/Scope'
 
 function ProjectWorkspaceProvider({ children }: { children: React.ReactNode }): React.JSX.Element {
@@ -67,7 +58,11 @@ export function RendererProviders({ children }: { children: React.ReactNode }): 
                       >
                         <InteractionPolicyProvider policies={featureRegistry.interactionPolicies}>
                           <AnswerCopyContext.Provider value={copyAnswer}>
-                            <CanvasProvider>{children}</CanvasProvider>
+                            <CanvasProvider>
+                              <ScheduleCreationProvider sources={featureRegistry.assistantSources}>
+                                {children}
+                              </ScheduleCreationProvider>
+                            </CanvasProvider>
                           </AnswerCopyContext.Provider>
                         </InteractionPolicyProvider>
                       </DisplayCardProvider>
@@ -82,19 +77,4 @@ export function RendererProviders({ children }: { children: React.ReactNode }): 
       </NavigationRecoveryContext.Provider>
     </LocalizationProvider>
   )
-}
-
-export function mountRenderer(
-  content: React.ReactNode,
-  element = document.getElementById('root')
-): Root {
-  if (!element) throw new Error('Renderer root element is missing')
-  installRendererDiagnostics()
-  const root = createRoot(element)
-  root.render(
-    <React.StrictMode>
-      <RendererProviders>{content}</RendererProviders>
-    </React.StrictMode>
-  )
-  return root
 }

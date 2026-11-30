@@ -10,6 +10,233 @@ import { ANSWER_SOURCES_CHANGED_EVENT } from '../../contracts/citations.ts'
 const ROOT = path.resolve(import.meta.dirname, '../..')
 const FIXTURE = '/components/business/conversation.render.fixture.html'
 
+test('named subtasks share the execution batch while tool details collapse and attempts keep their own clocks', async (context) => {
+  const fixture = await renderFixture(ROOT, {
+    launch: () => chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL }),
+  })
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  // Keep CSS transitions independent of the fake wall clock used for attempt timing.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.clock.install({ time: 12000 })
+  for (const state of ['completed', 'interrupted', 'unconfirmed', 'retry', 'running']) {
+    await page.clock.setSystemTime(12000)
+    await page.goto(new URL(`${FIXTURE}?subtaskState=${state}`, fixture.url).href)
+    await page.getByRole('button', { name: 'Named subtasks', exact: true }).click()
+    const process = page.getByTestId('turn-process')
+    const batch = process.getByTestId('turn-activity')
+    const tasks = batch.getByTestId('execution-batch-summary').locator(':scope > div')
+    await expect(process).toHaveCount(1)
+    await expect(page.getByTestId('turn-process-trigger')).toHaveCount(0)
+    await expect(tasks).toHaveCount(2)
+    const search = tasks.first()
+    const searchDuration = search.locator(':scope > button').getByTestId('subagent-elapsed')
+    await expect(search).toContainText('Search papers')
+    await expect(searchDuration).toContainText(state === 'running' ? '11 秒' : '4 秒')
+    await expect(tasks.last()).toContainText('Generate figures')
+    await expect(tasks.last().getByTestId('subagent-elapsed')).toContainText(
+      state === 'running' ? '10 秒' : '7 秒'
+    )
+    const trigger = batch.getByTestId('turn-activity-trigger')
+    if (state === 'running') await trigger.click()
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    await page.clock.runFor(1000)
+    const ordinaryDetails = batch.locator(':scope > [aria-hidden]')
+    await expect(ordinaryDetails).toHaveAttribute('aria-hidden', 'true')
+    await expect(ordinaryDetails).toHaveJSProperty('inert', true)
+    assert.equal(
+      await ordinaryDetails.evaluate((element) => element.getBoundingClientRect().height),
+      0
+    )
+    await expect(search).toBeVisible()
+    await search.locator(':scope > button').click()
+    await page.clock.runFor(1000)
+    await expect(search.getByText('search activity evidence', { exact: true })).toBeVisible()
+    await trigger.click()
+    await page.clock.runFor(1000)
+    await expect(page.getByTestId('tool-run-step')).toBeVisible()
+    await expect(
+      batch.getByTestId('native-activity-name').filter({ hasText: 'Search papers' })
+    ).toHaveCount(1)
+    if (state === 'retry') {
+      await expect(search.getByTestId('subtask-attempt-history')).toContainText('第 1 次执行')
+      await expect(
+        search.getByTestId('subtask-attempt-history').getByTestId('subagent-elapsed')
+      ).toContainText('0 秒')
+    }
+    const before = await searchDuration.textContent()
+    await page.clock.fastForward(5000)
+    if (state === 'running') await expect(searchDuration).not.toHaveText(before!)
+    else await expect(searchDuration).toHaveText(before!)
+    await page.getByRole('button', { name: '重建消息流', exact: true }).click()
+    await expect(
+      page
+        .getByTestId('execution-batch-summary')
+        .getByTestId('native-activity-name')
+        .filter({ hasText: 'Search papers' })
+    ).toHaveCount(1)
+  }
+})
+
+test('Escape after finding history preserves the reading position until following is resumed', async (context) => {
+  const fixture = await renderFixture(ROOT)
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  await page.goto(new URL(FIXTURE, fixture.url).href)
+  await page.getByRole('button', { name: '短文献确认', exact: true }).click()
+  const stream = page.locator('.conversation-stream')
+  await page.getByRole('button', { name: 'Find conversation', exact: true }).click()
+  const input = page.getByTestId('conversation-find').getByRole('textbox')
+  await input.fill('历史消息 1')
+  await expect(page.getByTestId('scroll-to-bottom')).toBeVisible()
+  const top = await stream.evaluate((element) => element.scrollTop)
+  await input.press('Escape')
+  await expect(page.getByTestId('conversation-find')).toHaveCount(0)
+  await page.waitForTimeout(200)
+  expect(await stream.evaluate((element) => element.scrollTop)).toBe(top)
+  await page.getByTestId('scroll-to-bottom').click()
+  await expect(page.getByTestId('scroll-to-bottom')).toHaveCount(0)
+})
+
+for (const mode of ['answer', 'answerDark', 'answerOnly', 'artifactsOnly', 'running']) {
+  test(`turn source summaries follow all artifacts once per completed turn: ${mode}`, async (context) => {
+    const fixture = await renderFixture(ROOT)
+    context.after(() => fixture.close())
+    const page = await fixture.page(context)
+    await page.route('**/turns/*/sources', (route) =>
+      route.fulfill({
+        json: {
+          sources: [
+            {
+              number: 1,
+              kind: 'searched',
+              url: 'https://example.com',
+              title: 'Example',
+              search_kind: 'web',
+              search_id: 'example',
+              citation_urls: [],
+            },
+          ],
+          markdown: 'answer',
+          answer_id: 'answer',
+        },
+      })
+    )
+    await page.goto(
+      new URL(`${FIXTURE}?turnSources=${mode}${mode === 'answerDark' ? '&dark' : ''}`, fixture.url)
+        .href
+    )
+    await page.getByRole('button', { name: 'Turn sources', exact: true }).click()
+    await expect(page.getByTestId('conversation-content')).toContainText('second question')
+    await expect(page.getByTestId('artifact-open')).toHaveCount(
+      mode === 'running' || mode === 'answerOnly' ? 0 : 4
+    )
+    const summaries = page.locator('[data-answer-source-list]')
+    await expect(summaries).toHaveCount(mode === 'running' ? 0 : 2)
+    if (mode === 'running') return
+    const order = await page.getByTestId('conversation-content').evaluate((element) => {
+      const nodes = [
+        ...element.querySelectorAll(
+          '[data-artifact-list]:not([data-artifact-list] [data-artifact-list]), [data-answer-source-list], [data-testid=turn-actions], [data-testid=turn-duration]:not([data-testid=turn-actions] [data-testid=turn-duration])'
+        ),
+      ]
+      return nodes.map((node) =>
+        node.hasAttribute('data-answer-source-list')
+          ? 'sources'
+          : node.getAttribute('data-testid') === 'turn-actions'
+            ? 'actions'
+            : node.getAttribute('data-testid') === 'turn-duration'
+              ? 'duration'
+              : 'artifacts'
+      )
+    })
+    const footer = mode === 'artifactsOnly' ? 'duration' : 'actions'
+    const turn = mode === 'answerOnly' ? ['sources', footer] : ['artifacts', 'sources', footer]
+    assert.deepEqual(order, [...turn, ...turn])
+    await expect(page.getByTestId('turn-duration')).toHaveCount(2)
+    if (mode !== 'answerOnly') {
+      const gaps = await page.getByTestId('conversation-content').evaluate((element) => {
+        const artifacts = [...element.querySelectorAll('[data-testid=turn-artifacts]')]
+        return [...element.querySelectorAll('[data-answer-source-list]')].map(
+          (source, index) =>
+            source.getBoundingClientRect().top - artifacts[index].getBoundingClientRect().bottom
+        )
+      })
+      assert.deepEqual(gaps, [12, 12])
+    }
+  })
+}
+
+test('conversation scrollbar stays on the outer edge without reserving content padding', async (context) => {
+  const fixture = await renderFixture(ROOT)
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  await page.goto(new URL(`${FIXTURE}?geometry&externalScrollbar`, fixture.url).href)
+  await page.getByRole('button', { name: '组合历史', exact: true }).click()
+  const stream = page.locator('.conversation-stream')
+  const bar = page.getByRole('scrollbar', { name: '会话内容', exact: true })
+  for (const width of [WORKSPACE_WINDOW_SIZE.width, WORKSPACE_WINDOW_MINIMUM.width]) {
+    await page.setViewportSize({ width, height: WORKSPACE_WINDOW_MINIMUM.height })
+    const bounds = (await page.getByTestId('conversation-layout').boundingBox())!
+    const track = (await bar.boundingBox())!
+    assert.equal(track.x + track.width, bounds.x + bounds.width)
+    assert.equal(await stream.evaluate((el) => (el as HTMLElement).offsetWidth - el.clientWidth), 0)
+    await bar.focus()
+    await bar.press('Home')
+    await expect.poll(() => stream.evaluate((el) => el.scrollTop)).toBe(0)
+    await bar.press('PageDown')
+    await expect.poll(() => stream.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+    await bar.press('End')
+    await expect
+      .poll(() =>
+        stream.evaluate((el) => Math.abs(el.scrollHeight - el.clientHeight - el.scrollTop))
+      )
+      .toBeLessThan(2)
+    await bar.press('Home')
+    await expect.poll(() => stream.evaluate((el) => el.scrollTop)).toBe(0)
+    await expect
+      .poll(async () => (await bar.locator('[data-scroll-thumb]').boundingBox())!.y)
+      .toBe(track.y)
+    const thumb = (await bar.locator('[data-scroll-thumb]').boundingBox())!
+    await page.mouse.move(thumb.x + thumb.width / 2, thumb.y + thumb.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(thumb.x + thumb.width / 2, track.y + track.height / 2, { steps: 8 })
+    await page.mouse.up()
+    await expect.poll(() => stream.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+  }
+})
+
+test('accepted empty executions retain skeletons until content or terminal state', async (context) => {
+  const fixture = await renderFixture(ROOT)
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  await page.goto(new URL(`${FIXTURE}?emptyExecution`, fixture.url).href)
+  for (const mode of ['resuming', 'running', 'waiting', 'queued', 'completed', 'failed']) {
+    await page.getByRole('button', { name: `Empty execution ${mode}`, exact: true }).click()
+    await expect(page.getByTestId('conversation-loading')).toHaveCount(
+      ['completed', 'failed'].includes(mode) ? 0 : 1
+    )
+  }
+  await page.getByRole('button', { name: '切换新任务', exact: true }).click()
+  await expect(page.getByTestId('conversation-loading')).toHaveCount(0)
+})
+
+test('conversation initialization replaces the empty page only after loading ends', async (context) => {
+  const fixture = await renderFixture(ROOT)
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  await page.goto(new URL(`${FIXTURE}?emptyExecution&initialization`, fixture.url).href)
+  for (const mode of ['resuming', 'running', 'waiting', 'queued', 'completed', 'failed']) {
+    await page.getByRole('button', { name: `Empty execution ${mode}`, exact: true }).click()
+    const loading = !['completed', 'failed'].includes(mode)
+    await expect(page.getByTestId('conversation-loading')).toHaveCount(loading ? 1 : 0)
+    await expect(page.getByTestId('task-initialization')).toHaveCount(loading ? 0 : 1)
+    await expect(page.getByText('开始一项科研任务', { exact: true })).toHaveCount(0)
+  }
+  await page.getByRole('button', { name: '已完成回答', exact: true }).click()
+  await expect(page.getByTestId('task-initialization')).toHaveCount(0)
+})
+
 test('startup presentation waits for the transcript to become readable', async (context) => {
   const fixture = await renderFixture(ROOT, {
     launch: () => chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL }),
@@ -169,7 +396,9 @@ test('turn sources follow the conversation viewport, refresh when visible, and c
     const oldTurn = content.getByText('公开问题 0', { exact: true })
     const lastTurn = content.getByText('公开问题 19', { exact: true })
     const lastAnswer = page.locator('[data-message-item-id="agent-19"]')
-    const lastSources = lastAnswer.locator('[data-answer-source-list]')
+    const lastSources = page.locator(
+      '[data-message-item-id="agent-19"] + div [data-answer-source-list]'
+    )
     await expect(lastSources).toBeVisible()
     await expect(oldTurn).not.toBeInViewport()
     assert.equal(calls('turn-0'), 0)
@@ -177,7 +406,8 @@ test('turn sources follow the conversation viewport, refresh when visible, and c
       .getByText(/^公开历史 19/)
       .evaluate((node) => node.getBoundingClientRect().bottom)
     const sourceTop = await lastSources.evaluate((node) => node.getBoundingClientRect().top)
-    const copyTop = await lastAnswer
+    const copyTop = await lastSources
+      .locator('..')
       .getByRole('button', { name: '复制消息' })
       .evaluate((node) => node.getBoundingClientRect().top)
     assert.ok(answerBottom <= sourceTop && sourceTop < copyTop)
@@ -186,7 +416,7 @@ test('turn sources follow the conversation viewport, refresh when visible, and c
     await expect(oldTurn).toBeInViewport()
     await expect.poll(() => calls('turn-0')).toBe(1)
     const oldFooter = page.locator(
-      '[data-message-item-id="card-only-turn"] + [data-answer-source-list]'
+      '[data-message-item-id="card-only-turn"] + div [data-answer-source-list]'
     )
     await expect(oldFooter).toBeInViewport()
 
@@ -248,13 +478,13 @@ test('turn sources bound concurrent reads and discard offscreen turns awaiting a
 
     release.resolve()
     const cardSources = page.locator(
-      '[data-message-item-id="card-only-turn"] + [data-answer-source-list]'
+      '[data-message-item-id="card-only-turn"] + div [data-answer-source-list]'
     )
     await expect(cardSources).toBeVisible()
     assert.equal(requested.includes('turn-10'), false)
     await visit(10)
     const middleSources = page.locator(
-      '[data-message-item-id="agent-10"] [data-answer-source-list]'
+      '[data-message-item-id="agent-10"] + div [data-answer-source-list]'
     )
     await expect(middleSources).toBeVisible()
     assert.equal(requested.filter((id) => id === 'turn-10').length, 1)
@@ -264,7 +494,7 @@ test('turn sources bound concurrent reads and discard offscreen turns awaiting a
     const tailIndex = Number(tail.slice('turn-'.length))
     await visit(tailIndex)
     await expect(
-      page.locator(`[data-message-item-id="agent-${tailIndex}"] [data-answer-source-list]`)
+      page.locator(`[data-message-item-id="agent-${tailIndex}"] + div [data-answer-source-list]`)
     ).toBeVisible()
     assert.equal(requested.filter((id) => id === tail).length, 1)
   } finally {
@@ -1010,7 +1240,7 @@ test('tool details hide previews, retain batch timing, reveal the caret on hover
     await expect(text).toHaveCSS('font-weight', '400')
     const colors = await text.evaluate((e) => ({
       actual: getComputedStyle(e).color,
-      token: getComputedStyle(e).getPropertyValue('--vds-text-tertiary').trim(),
+      token: getComputedStyle(e).getPropertyValue('--text-tertiary').trim(),
     }))
     assert.ok(colors.actual && colors.token)
   }
@@ -1020,7 +1250,7 @@ test('tool details hide previews, retain batch timing, reveal the caret on hover
   await expect(durations.first()).toBeVisible()
   const typography = await durations.evaluateAll((elements) => {
     const probe = document.createElement('span')
-    probe.style.fontFamily = 'var(--vds-font-main)'
+    probe.style.fontFamily = 'var(--font-main)'
     document.body.append(probe)
     const expectedFamily = getComputedStyle(probe).fontFamily
     probe.remove()
@@ -1043,7 +1273,7 @@ test('tool details hide previews, retain batch timing, reveal the caret on hover
 })
 
 test(
-  'web retrieval matches keyword and result title colors',
+  'web retrieval uses shared execution insets and matches keyword and result title colors',
   { timeout: 120_000 },
   async (context) => {
     const fixture = await renderFixture(ROOT, {
@@ -1054,6 +1284,9 @@ test(
     for (const theme of ['', '&dark']) {
       await page.goto(new URL(`${FIXTURE}?retrieval${theme}`, fixture.url).href)
       const record = page.getByTestId('web-search-step')
+      const trigger = page.getByTestId('web-search-node')
+      await expect(trigger).toHaveCSS('padding-left', '8px')
+      await expect(trigger).toHaveCSS('padding-right', '8px')
       const resultTitle = record.getByTestId('web-search-results').getByRole('button').first()
       await expect(record.locator('li span').first()).toHaveCSS(
         'color',
@@ -1309,7 +1542,7 @@ test('batch timing retains its own wall clock, disclosure metadata and empty his
     if (duration) {
       await expect(batch).toContainText(`用时${duration}`)
       await expect(batch).toHaveAttribute('aria-label', `执行工具 2 次，用时${duration}`)
-      await expect(batch).toHaveAttribute('title', new RegExp(`用时${duration}$`))
+      await expect(batch).not.toHaveAttribute('title')
       await batch.click()
       await page.getByTestId('tool-run-step').first().locator(':scope > button').click()
       await batch.click()

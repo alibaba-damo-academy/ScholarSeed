@@ -1,10 +1,9 @@
 """Exercise cached Mach-O overlays against the real macOS linker and signer."""
 
-import importlib.util
 import ctypes
 import hashlib
+import importlib.util
 import os
-from pathlib import Path
 import plistlib
 import shutil
 import stat
@@ -12,13 +11,16 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
 import zipfile
+from pathlib import Path
+from unittest.mock import patch
 
 if sys.platform != "darwin":
     raise unittest.SkipTest("requires the macOS platform signer and linker")
 
-SPEC = importlib.util.spec_from_file_location("runtime", Path(__file__).parents[1] / "signed_runtime.py")
+SPEC = importlib.util.spec_from_file_location(
+    "runtime", Path(__file__).parents[1] / "signed_runtime.py"
+)
 runtime = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(runtime)
 
@@ -34,7 +36,19 @@ class SignedRuntimeTest(unittest.TestCase):
         self.site.mkdir(parents=True)
         code = self.root / "source.c"
         code.write_text("int main(void) {return 0;}\n")
-        subprocess.run(["/usr/bin/clang", "-arch", "x86_64", "-arch", "arm64", str(code), "-o", str(self.python)], check=True)
+        subprocess.run(
+            [
+                "/usr/bin/clang",
+                "-arch",
+                "x86_64",
+                "-arch",
+                "arm64",
+                str(code),
+                "-o",
+                str(self.python),
+            ],
+            check=True,
+        )
         self.framework = self.app / "Contents/Frameworks/Mantle.framework"
         version = self.framework / "Versions/A"
         resources = version / "Resources"
@@ -42,16 +56,35 @@ class SignedRuntimeTest(unittest.TestCase):
         (self.framework / "Versions/Current").symlink_to("A")
         (self.framework / "Mantle").symlink_to("Versions/Current/Mantle")
         (self.framework / "Resources").symlink_to("Versions/Current/Resources")
-        (resources / "Info.plist").write_bytes(plistlib.dumps({
-            "CFBundleIdentifier": "org.example.Mantle", "CFBundleExecutable": "Mantle",
-            "CFBundlePackageType": "FMWK", "CFBundleVersion": "1",
-        }))
+        (resources / "Info.plist").write_bytes(
+            plistlib.dumps(
+                {
+                    "CFBundleIdentifier": "org.example.Mantle",
+                    "CFBundleExecutable": "Mantle",
+                    "CFBundlePackageType": "FMWK",
+                    "CFBundleVersion": "1",
+                }
+            )
+        )
         shutil.copy2(self.python, version / "Mantle")
         self.plain = self.root / "original.app"
         shutil.copytree(self.app, self.plain, symlinks=True)
 
     def sign(self, path, identity):
-        subprocess.run(["/usr/bin/codesign", "--force", "--sign", "-", "--timestamp=none", "--identifier", identity, str(path)], check=True, capture_output=True)
+        subprocess.run(
+            [
+                "/usr/bin/codesign",
+                "--force",
+                "--sign",
+                "-",
+                "--timestamp=none",
+                "--identifier",
+                identity,
+                str(path),
+            ],
+            check=True,
+            capture_output=True,
+        )
 
     def test_provenance_is_ignored_and_signing_attributes_are_bound(self):
         # The provenance attribute is managed by macOS. Feed both forms at the
@@ -68,9 +101,16 @@ class SignedRuntimeTest(unittest.TestCase):
             return len(data)
 
         with patch.object(runtime, "LIBC") as libc:
-            libc.listxattr.side_effect = lambda path, buf, size, flags: read(b"\0".join(attributes) + b"\0", buf)
-            libc.getxattr.side_effect = lambda path, name, buf, size, position, flags: read(attributes[name], buf)
-            expected = [[name.hex(), hashlib.sha256(value).hexdigest()] for name, value in sorted(attributes.items())]
+            libc.listxattr.side_effect = lambda path, buf, size, flags: read(
+                b"\0".join(attributes) + b"\0", buf
+            )
+            libc.getxattr.side_effect = lambda path, name, buf, size, position, flags: read(
+                attributes[name], buf
+            )
+            expected = [
+                [name.hex(), hashlib.sha256(value).hexdigest()]
+                for name, value in sorted(attributes.items())
+            ]
             self.assertEqual(runtime.attributes(self.python), expected)
             attributes[b"com.apple.provenance"] = b"local host"
             self.assertEqual(runtime.attributes(self.python), expected)
@@ -99,15 +139,22 @@ class SignedRuntimeTest(unittest.TestCase):
         runtime.pack(self.app, expected, "python", archive)
 
         write(destination, scan, "fresh host scan")
-        self.assertEqual(runtime.inspect(self.plain, "python")["inputSha256"], expected["inputSha256"])
+        self.assertEqual(
+            runtime.inspect(self.plain, "python")["inputSha256"], expected["inputSha256"]
+        )
         write(destination, other, "changed")
-        self.assertNotEqual(runtime.inspect(self.plain, "python")["inputSha256"], expected["inputSha256"])
+        self.assertNotEqual(
+            runtime.inspect(self.plain, "python")["inputSha256"], expected["inputSha256"]
+        )
         with self.assertRaisesRegex(ValueError, "runtime input inventory changed"):
             runtime.restore(self.plain, expected, "python", archive)
         write(destination, other, "initial")
         runtime.restore(self.plain, expected, "python", archive)
         self.assertEqual(destination.read_bytes(), self.python.read_bytes())
-        self.assertEqual(subprocess.check_output(["/usr/bin/xattr", "-p", scan, destination]).strip(), b"fresh host scan")
+        self.assertEqual(
+            subprocess.check_output(["/usr/bin/xattr", "-p", scan, destination]).strip(),
+            b"fresh host scan",
+        )
 
     def test_round_trip_and_input_invalidation(self):
         owned = self.site / "scholarseed-0.3.2.dist-info"
@@ -119,14 +166,33 @@ class SignedRuntimeTest(unittest.TestCase):
         self.assertEqual(start["python"]["files"], [self.python.relative_to(self.app).as_posix()])
         (self.site / "app.py").write_text("a=2")
         self.sign(self.site / "product.so", "app-only")
-        self.assertEqual(runtime.plan(self.app)["python"]["inputSha256"], start["python"]["inputSha256"])
-        subprocess.run(["/usr/bin/xattr", "-w", "ci.fixture", "one", str(self.framework / "Resources/Info.plist")], check=True)
-        self.assertNotEqual(start["frameworks"]["inputSha256"], runtime.plan(self.app)["frameworks"]["inputSha256"])
-        subprocess.run(["/usr/bin/xattr", "-d", "ci.fixture", str(self.framework / "Resources/Info.plist")], check=True)
+        self.assertEqual(
+            runtime.plan(self.app)["python"]["inputSha256"], start["python"]["inputSha256"]
+        )
+        subprocess.run(
+            [
+                "/usr/bin/xattr",
+                "-w",
+                "ci.fixture",
+                "one",
+                str(self.framework / "Resources/Info.plist"),
+            ],
+            check=True,
+        )
+        self.assertNotEqual(
+            start["frameworks"]["inputSha256"], runtime.plan(self.app)["frameworks"]["inputSha256"]
+        )
+        subprocess.run(
+            ["/usr/bin/xattr", "-d", "ci.fixture", str(self.framework / "Resources/Info.plist")],
+            check=True,
+        )
         runtime.prepare_proofs(self.app, start, self.root)
         self.sign(self.python, "first-job")
         self.sign(self.framework, "org.example.first-job")
-        for kind, signed in [("python", self.python), ("frameworks", self.framework / "Versions/A/Mantle")]:
+        for kind, signed in [
+            ("python", self.python),
+            ("frameworks", self.framework / "Versions/A/Mantle"),
+        ]:
             archive = self.root / (kind + ".zip")
             runtime.pack(self.app, start[kind], kind, archive)
             expected = signed.read_bytes()
@@ -134,7 +200,15 @@ class SignedRuntimeTest(unittest.TestCase):
             self.assertEqual((self.plain / signed.relative_to(self.app)).read_bytes(), expected)
             # Another job won the first-sign race after the original app was signed.
             runtime.restore(self.app, start[kind], kind, archive)
-        subprocess.run(["/usr/bin/codesign", "--verify", "--strict", str(self.plain / self.framework.relative_to(self.app))], check=True)
+        subprocess.run(
+            [
+                "/usr/bin/codesign",
+                "--verify",
+                "--strict",
+                str(self.plain / self.framework.relative_to(self.app)),
+            ],
+            check=True,
+        )
 
     def test_pack_creates_a_private_archive_with_a_group_writable_umask(self):
         plans = runtime.plan(self.app)

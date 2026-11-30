@@ -12,6 +12,7 @@ import os
 import sqlite3
 import sys
 import time
+import uuid
 from collections.abc import Awaitable, Callable, Iterable, Iterator
 from contextlib import (
     AbstractContextManager,
@@ -21,6 +22,7 @@ from contextlib import (
     nullcontext,
 )
 from dataclasses import asdict, dataclass, field, replace
+from datetime import datetime
 from enum import StrEnum
 from functools import partial
 from pathlib import Path, PureWindowsPath
@@ -48,7 +50,6 @@ from service.assistant.service.citations import CitationService
 from service.assistant.service.context import AssistantService, protect_answer
 from service.assistant.service.links import LibraryLinkProjection
 from service.assistant.service.literature import AssistantLiteratureService
-from service.assistant.service.nextsteps import NEXT_STEPS_CARD, validate_next_steps_card
 from service.assistant.service.resources import AssistantResourceService
 from service.capabilities.api.admission import register_skill_admission
 from service.capabilities.api.management import register_skill_management
@@ -60,6 +61,7 @@ from service.chat.api.browserhistory import register_browser_history_routes
 from service.chat.api.browsersearch import register_browser_search_routes
 from service.chat.api.cards import register_card_routes
 from service.chat.api.contracts import register_contract_routes
+from service.chat.api.feedback import mount_feedback_bridge
 from service.chat.api.generation import register_generation_routes
 from service.chat.api.history import register_history_routes
 from service.chat.api.mcp import register_mcp_bridge
@@ -69,10 +71,12 @@ from service.chat.api.routes import DEFAULT_STORAGE_PROFILE, create_chat_app
 from service.chat.api.search import register_conversation_search_routes
 from service.chat.api.sessions import ARTIFACT_EDITABLE_HEADER
 from service.chat.api.tasks import register_task_routes
+from service.chat.api.workbench_tools import workbench_tool_router
 from service.chat.constants import SESSION_PROJECT_NOT_REGISTERED_ERROR
 from service.chat.persistence import journal
 from service.chat.persistence.artifacts import ArtifactSchema, SessionArtifactStore
-from service.chat.persistence.catalog import SessionCatalogStore, SessionSchema
+from service.chat.persistence.attention import AttentionStore
+from service.chat.persistence.catalog import SessionCatalogStore, SessionPrincipal, SessionSchema
 from service.chat.persistence.events import EventSchema, ProductEventStore
 from service.chat.persistence.projects import PROJECTS_KEY
 from service.chat.persistence.projects import ProjectRegistry as ChatProjectRegistry
@@ -88,6 +92,7 @@ from service.chat.persistence.trace import (
 from service.chat.runtime.selection import RuntimeDiscovery
 from service.chat.service.adapters import ProductFeatures, product_features
 from service.chat.service.answers import ProductAnswerSource
+from service.chat.service.artifacts import ARTIFACT_NOT_FOUND, ArtifactReadError
 from service.chat.service.attachments import AttachmentService
 from service.chat.service.browserhost import BrowserHostClient
 from service.chat.service.cards import CardRegistry
@@ -103,6 +108,7 @@ from service.chat.service.maintenance import (
     session_storage_phase,
 )
 from service.chat.service.publication import PublicationService, SessionArtifactStorage
+from service.chat.service.scheduling import ScheduledConversations, ScheduledExecution
 from service.chat.service.search import SearchService
 from service.chat.service.settings import SettingsService
 from service.chat.service.terminals import TurnTerminalReader
@@ -124,6 +130,7 @@ from service.content.persistence.catalog import (
     ExternalRootRow,
     ProjectCreation,
 )
+from service.content.service.builtins import BuiltinProjects
 from service.content.service.context import ContentContextProvider
 from service.content.service.operations import (
     AdoptProject,
@@ -180,6 +187,13 @@ from service.identity.service.policy import (
     enabled_for_mode,
     install_policy,
 )
+from service.identity.utils import (
+    LOCAL_USER_ID,
+    OWNERSHIP_AXIS_DEFAULT,
+    OWNERSHIP_AXIS_MACHINE,
+    OWNERSHIP_AXIS_STATE,
+    owner_id_for,
+)
 from service.inference.transport import InferenceProvider
 from service.invocation.api.routes import register_invocation_routes
 from service.invocation.service.runtime import InvocationService
@@ -190,8 +204,10 @@ from service.literature.api.catalogue import register_global_routes
 from service.literature.api.curation import register_curation_bridge
 from service.literature.api.evidence import register_card_bridge
 from service.literature.api.gate import FulltextGate
+from service.literature.api.hotpapers import register_hotpapers_bridge, register_hotpapers_routes
 from service.literature.api.insights import register_insight_routes
 from service.literature.api.papermeta import register_papermeta_routes
+from service.literature.api.precise import register_precise_l1_routes
 from service.literature.api.reading import register_reading_routes
 from service.literature.api.receipt import register_receipt_routes
 from service.literature.api.result import register_result_routes
@@ -199,6 +215,7 @@ from service.literature.api.review import register_literature_review_routes
 from service.literature.api.search import register_literature_search_routes
 from service.literature.api.taxonomy import register_taxonomy_bridge
 from service.literature.persistence.analysis import AnalysisStore
+from service.literature.persistence.files import is_available_attachment
 from service.literature.persistence.search import LiteratureSearchService
 from service.literature.persistence.store import LiteratureRepository
 from service.literature.persistence.store import classify_schema as inspect_literature_connection
@@ -210,7 +227,9 @@ from service.literature.service.confirmation import require_search_plan
 from service.literature.service.context import LiteratureContextProvider
 from service.literature.service.evidence import LiteratureEvidenceService
 from service.literature.service.fulltexts import ManagedFulltexts, task_documents
+from service.literature.service.materials import prepare_index_materials
 from service.literature.service.pdf import LiteraturePdf
+from service.literature.service.preparation import ReviewMaterials
 from service.literature.service.queries import LiteratureQueries
 from service.literature.service.records import AttachmentRecords
 from service.literature.service.reference import LiteratureReferenceService
@@ -221,6 +240,21 @@ from service.literature.service.selected import PROVIDED_ONLY, SelectedSources
 from service.literature.service.selected import read_request as selected_request
 from service.literature.service.status import ResultStatusService
 from service.literature.service.taxonomy import LiteratureTaxonomyService
+from service.memory.api.bridge import register_memory_bridge
+from service.memory.api.routes import register_memory_routes
+from service.memory.domain.model import MemoryConfig
+from service.memory.persistence.bindings import MemoryBindings, MemoryBindingSchema
+from service.memory.persistence.schema import MemorySchema
+from service.memory.persistence.store import MemoryStore
+from service.memory.service.access import (
+    MEMORY_LOGIN_REQUIRED,
+    MEMORY_MODEL_KEY,
+    MemoryAccess,
+    MemoryProvider,
+)
+from service.memory.service.binding import SessionMemory
+from service.memory.service.client import JSONModelClient
+from service.memory.service.reading import MemoryLibrary
 from service.paths import (
     AUTH_FILE,
     CONFIG_PATH,
@@ -230,6 +264,7 @@ from service.paths import (
     MODEL_CREDENTIALS_DB,
     PROJECT_CREATION_RECEIPT_FILENAME,
     PROJECT_DB_RELATIVE,
+    PROJECT_MEMORY_RELATIVE,
     RESOURCE_IMPORTS_DB,
     SCHOLARSEED_HOME,
     SERVE_SETTINGS_FILE,
@@ -237,12 +272,25 @@ from service.paths import (
     SERVICE_COMPONENTS_DATABASE,
     SERVICE_DIR,
     SERVICE_LITERATURE_DATABASE,
+    SERVICE_MEMORY_DATABASE,
     SERVICE_PROJECTS_FILE,
     SESSION_CATALOG_DB,
     SESSION_RUNTIME_DIR,
+    USER_MEMORY_DIR,
+    bridge_context_directory,
     coordination_root,
     texlive_cache_directory,
 )
+from service.perception.api import register_memory_routes as register_perception_routes
+from service.perception.files import DIRECTORY_NAME as MEMORY_DIRECTORY_NAME
+from service.perception.files import FILE_NAMES as PERCEPTION_FILE_NAMES
+from service.perception.files import publish_directory as publish_perception_directory
+from service.perception.policy import MAX_CONTEXT_CHARS, SOURCE_FILE_MISSING, TURN_EXTRACTION_BUDGET
+from service.perception.queries import MemoryQueries
+from service.perception.refresh import LiteratureRefresh
+from service.perception.store import MemorySchema as PerceptionSchema
+from service.perception.store import MemoryStore as PerceptionStore
+from service.perception.workspace import WorkspaceMemory
 from service.persistence.documents import DocumentSource
 from service.persistence.preview import (
     MAX_LAYOUT_BYTES,
@@ -265,6 +313,7 @@ from service.platform.bridge import (
     DisplayCardPublisher,
     SkillCaller,
 )
+from service.platform.cards import DIRECT_CARD_VALIDATORS
 from service.platform.citations import PDF_INDEX_STATE
 from service.platform.content import ArtifactScopeKind, AssetKind, ProjectRef, RootKind
 from service.platform.context import (
@@ -285,13 +334,23 @@ from service.platform.domains import (
     ensure_directories,
     inspect_directories,
 )
+from service.platform.download import DownloadScopeSigner
 from service.platform.excerpts import ExcerptSourceKind
 from service.platform.guardian import from_environment as native_guardian
 from service.platform.local import local_listener
+from service.platform.memory import (
+    MEMORY_GLOBAL_NAMESPACE,
+    MEMORY_PROJECT_PREFIX,
+    project_memory_namespace,
+)
 from service.platform.notifications import ChangeHub
 from service.platform.reclamation import reclaim_coordination
 from service.platform.records import RecordOwner
-from service.platform.registry import REGISTRY_DIRECTORY, RegistryNative, remove_legacy_coordination
+from service.platform.registry import (
+    REGISTRY_DIRECTORY,
+    RegistryNative,
+    remove_legacy_coordination,
+)
 from service.platform.search import register_search_routes
 from service.platform.shutdown import ShutdownStage
 from service.platform.startup import (
@@ -372,6 +431,9 @@ from service.resources.service.recovery import ResourceRecoveryService
 from service.resources.service.retention import ResourceRetentionService
 from service.resources.service.search import OfficialSearchClient, ResourceSearchService
 from service.resources.service.writer import ResourceWriter
+from service.scheduling.api import mount_schedule_bridge, mount_schedules
+from service.scheduling.service import Scheduler
+from service.scheduling.store import ScheduleStore
 from service.settings.config import (
     CONFIG_SEED_ENV,
     ConfigSeed,
@@ -835,9 +897,12 @@ class StartupSources:
     provider_sources: tuple[StorageSource, ...] = ()
     unavailable_projects: tuple[UnavailableProject, ...] = ()
     session_journal: journal.JournalSchema | None = None
+    perception: PerceptionSchema | None = None
     project_directories: tuple[str, ...] = ()
     isolated_projects: bool = False
     projects_deferred: bool = False
+    memory: MemorySchema | None = None
+    memory_bindings: MemoryBindingSchema | None = None
 
     @property
     def root_roles(self) -> dict[str, DirectoryRole]:
@@ -1017,10 +1082,13 @@ def _inspect_startup_sources(
             citations = CitationStore.inspect_schema(SESSION_CATALOG_DB)
             invocations = AssistantInvocationStore.inspect_schema(SESSION_CATALOG_DB)
             assistant = AssistantStore.inspect_schema(SESSION_CATALOG_DB)
+            perception = PerceptionStore.inspect_schema(SESSION_CATALOG_DB)
             fulltext_authorizations = FulltextAuthorizer.inspect_schema(SESSION_CATALOG_DB)
             imports = ImportJobStore.inspect_schema(RESOURCE_IMPORTS_DB)
             handoff = HandoffClaimStore.inspect_schema(DESKTOP_HANDOFF_DB)
             credentials = ModelCredentialStore.inspect_schema(MODEL_CREDENTIALS_DB)
+            memory = MemoryStore.inspect_schema(SERVICE_MEMORY_DATABASE)
+            memory_bindings = MemoryBindings.inspect_schema(SERVICE_MEMORY_DATABASE)
             literature = inspect_literature_startup(SERVICE_LITERATURE_DATABASE)
     with startup_phase("source.provider_storage"):
         provider_inventory = runtime_discovery.inspect_storage(domains)
@@ -1220,10 +1288,13 @@ def _inspect_startup_sources(
         trace_sources.projection,
         trace_sources.formats,
         trace_sources.history,
+        memory=memory,
+        memory_bindings=memory_bindings,
         provider_storage=provider_storage,
         provider_sources=provider_inventory.sources,
         unavailable_projects=unavailable_projects,
         session_journal=session_journal,
+        perception=perception,
         project_directories=tuple(
             sorted(
                 (
@@ -1474,6 +1545,7 @@ def _startup_sqlite_owners(
         ("citations", CitationStore, CitationStore.inspect_rows),
         ("invocations", AssistantInvocationStore, AssistantInvocationStore.inspect_rows),
         ("assistant", AssistantStore, AssistantStore.inspect_rows),
+        ("perception", PerceptionStore, PerceptionStore.inspect_rows),
         ("fulltext-authorizations", FulltextAuthorizer, FulltextAuthorizer.inspect_rows),
     )
     return (
@@ -1553,6 +1625,24 @@ def _startup_sqlite_owners(
                     ModelCredentialStore.inspect_connection,
                     ModelCredentialStore.initialize_schema,
                     ModelCredentialStore.inspect_rows,
+                ),
+            ),
+        ),
+        (
+            SERVICE_MEMORY_DATABASE,
+            "memory",
+            (
+                SchemaOwner(
+                    "memory-records",
+                    MemoryStore.inspect_connection,
+                    MemoryStore.initialize_schema,
+                    MemoryStore.inspect_rows,
+                ),
+                SchemaOwner(
+                    "memory-bindings",
+                    MemoryBindings.inspect_connection,
+                    MemoryBindings.initialize_schema,
+                    MemoryBindings.inspect_rows,
                 ),
             ),
         ),
@@ -2256,6 +2346,10 @@ def startup_storage_needs_write(snapshot: StartupSources) -> bool:
         return True
     if snapshot.session_journal is not None and snapshot.session_journal.needs_write:
         return True
+    if (snapshot.memory is not None and snapshot.memory.needs_write) or (
+        snapshot.memory_bindings is not None and snapshot.memory_bindings.needs_write
+    ):
+        return True
     if snapshot.pending_legacy_seeds or snapshot.catalog.has_receipts:
         return True
     if snapshot.config_seed is not None:
@@ -2280,6 +2374,7 @@ def startup_storage_needs_write(snapshot: StartupSources) -> bool:
             snapshot.citations,
             snapshot.invocations,
             snapshot.assistant,
+            *((snapshot.perception,) if snapshot.perception is not None else ()),
             snapshot.fulltext_authorizations,
             snapshot.imports,
             snapshot.handoff,
@@ -2449,8 +2544,9 @@ def initialize_startup_storage(
         (snapshot.citations, CitationStore),
         (snapshot.invocations, AssistantInvocationStore),
         (snapshot.assistant, AssistantStore),
+        (snapshot.perception, PerceptionStore),
     ):
-        if schema.needs_write:
+        if schema is not None and schema.needs_write:
             owner(SESSION_CATALOG_DB)
     if snapshot.imports.needs_write:
         ImportJobStore(RESOURCE_IMPORTS_DB)
@@ -2471,6 +2567,12 @@ def initialize_startup_storage(
         HandoffClaimStore(DESKTOP_HANDOFF_DB).ensure_schema()
     if snapshot.credentials.needs_write:
         ModelCredentialStore(MODEL_CREDENTIALS_DB).ensure_schema()
+    if (snapshot.memory is not None and snapshot.memory.needs_write) or (
+        snapshot.memory_bindings is not None and snapshot.memory_bindings.needs_write
+    ):
+        with transaction(SERVICE_MEMORY_DATABASE, immediate=True, private=True) as connection:
+            MemoryStore.initialize_schema(connection)
+            MemoryBindings.initialize_schema(connection)
     if snapshot.literature.cutover:
         cutover_pdf_records(SERVICE_LITERATURE_DATABASE, ())
     if snapshot.literature.needs_write:
@@ -3616,6 +3718,10 @@ def create_app(
         recovery_state=app.state.content.set_recovery_state if snapshot.isolated_projects else None,
     )
     app.state.content_operations = operations
+    builtin_projects = BuiltinProjects(app.state.content_catalog, app.state.content, operations)
+    app.state.session_service.bind_builtin_projects(
+        builtin_projects.ensure, builtin_projects.lookup
+    )
 
     async def link_import(job: ImportJob) -> None:
         await operations.execute(
@@ -3625,6 +3731,7 @@ def create_app(
     app.state.resource_imports.bind_linker(link_import)
 
     async def close_storage_and_operations() -> None:
+        await builtin_projects.aclose()
         failures: list[BaseException] = []
         if default_project_task is not None:
             default_project_task.cancel()
@@ -3702,7 +3809,9 @@ def _compose_app(
         runtime_discovery = replace(
             runtime_discovery,
             sandbox_resources=runtime_discovery.sandbox_resources.with_workspace(
-                workspace, metadata_directories=(SCHOLARSEED_HOME, SERVICE_DIR, SESSION_RUNTIME_DIR)
+                workspace,
+                metadata_directories=(SCHOLARSEED_HOME, SERVICE_DIR, SESSION_RUNTIME_DIR),
+                bridge_directory=bridge_context_directory(),
             ),
         )
     selected_product = (product or PRODUCT_ALL).strip().lower()
@@ -3772,6 +3881,15 @@ def _compose_app(
     resource_imports = ResourceImportJobService(
         content, ImportJobStore(RESOURCE_IMPORTS_DB), activities=activities
     )
+
+    def output_run_starts(
+        project_path: str, owner: str, session_ids: tuple[str, ...]
+    ) -> dict[str, float]:
+        project = content.project_for_path(project_path)
+        if project is None:
+            return {}
+        return schedule_store.starts_for_sessions(project.id, owner, session_ids)
+
     app = create_chat_app(
         workspace,
         settings=settings,
@@ -3786,6 +3904,142 @@ def _compose_app(
         runtime_discovery=runtime_discovery,
         notifications=changes,
         runtime_descriptors=runtime_descriptors,
+        output_run_starts=output_run_starts,
+    )
+
+    def memory_document_directory(owner: str, namespace: str) -> Path | None:
+        # Shared server deployments retain owner-scoped private projections.
+        # Desktop ownership is machine-wide, independent of the signed-in account.
+        if app.state.ownership_axis != OWNERSHIP_AXIS_MACHINE:
+            return None
+        if owner != LOCAL_USER_ID:
+            raise ValueError("memory_owner_invalid")
+        if namespace == MEMORY_GLOBAL_NAMESPACE:
+            return USER_MEMORY_DIR
+        if not namespace.startswith(MEMORY_PROJECT_PREFIX):
+            raise ValueError("memory_project_required")
+        project_id = authorize_memory_project(namespace.removeprefix(MEMORY_PROJECT_PREFIX), owner)
+        root = Path(content.resolve(project_id, ""))
+        destination = root / PROJECT_MEMORY_RELATIVE
+        if Path(content.resolve(project_id, PROJECT_MEMORY_RELATIVE)) != destination:
+            raise ValueError("memory_directory_redirected")
+        return destination
+
+    memory_store = MemoryStore(
+        SERVICE_MEMORY_DATABASE, initialize=False, document_directory=memory_document_directory
+    )
+    memory_bindings = MemoryBindings(SERVICE_MEMORY_DATABASE)
+    direct_model = InferenceProvider(app.state.model_service)
+    memory_access = MemoryAccess(
+        app.state.skill_credentials.authenticated,
+        lambda actor: owner_id_for(actor, app.state.ownership_axis),
+    )
+    memory_model = MemoryProvider(direct_model, memory_access)
+    memory_client = JSONModelClient(memory_model)
+    memory_service = MemoryLibrary(memory_store, memory_client, MemoryConfig())
+
+    def memory_project_for_session(session_id: str, owner: str) -> str | None:
+        try:
+            path = app.state.session_service.memory_project_path(session_id, owner)
+        except ValueError as error:
+            raise ValueError("memory_project_required") from error
+        if path is None:
+            return None
+        project = content.project_for_path(str(path))
+        if project is None or not project.available or Path(project.root).resolve() != path:
+            raise ValueError("memory_project_required")
+        return project.id
+
+    def authorize_memory_project(project_id: str, owner: str) -> str:
+        try:
+            project = content.project(project_id)
+        except ContentError as error:
+            raise ValueError("memory_project_required") from error
+        if project.id != project_id or not project.available:
+            raise ValueError("memory_project_required")
+        app.state.session_service.require_project_access(Path(project.root).resolve(), owner)
+        return project.id
+
+    def memory_owner(session_id: str) -> str:
+        record = app.state.session_catalog.get(session_id)
+        if record is None:
+            raise ValueError("session_not_found")
+        return owner_id_for(record.principal_id, app.state.ownership_axis)
+
+    def memory_model_scope(session_id: str, owner: str):
+        if not memory_session_allowed(session_id):
+            raise PermissionError(MEMORY_LOGIN_REQUIRED)
+        return memory_client.session(owner, MEMORY_MODEL_KEY, user_id=memory_access.actor(owner))
+
+    def memory_session_allowed(session_id: str) -> bool:
+        record = app.state.session_catalog.get(session_id)
+        if record is None:
+            return False
+        return memory_actor_allowed(session_id, record.principal_id)
+
+    def memory_actor_allowed(session_id, principal_id):
+        owner = owner_id_for(principal_id, app.state.ownership_axis)
+        live = app.state.session_service.interaction_session(session_id)
+        actor = live.user_id if live else principal_id
+        if live is not None and actor == LOCAL_USER_ID:
+            return False
+        if actor and actor != LOCAL_USER_ID:
+            try:
+                memory_access.bind(owner, actor)
+                return True
+            except PermissionError:
+                return False
+        return memory_access.available(owner)
+
+    def memory_scan_access(rows):
+        principals = app.state.session_catalog.principals_for_sessions(
+            [row["session_id"] for row in rows]
+        )
+        return {
+            row["session_id"]: owner_id_for(principals[row["session_id"]], app.state.ownership_axis)
+            == row["owner"]
+            and memory_actor_allowed(row["session_id"], principals[row["session_id"]])
+            for row in rows
+            if row["session_id"] in principals
+        }
+
+    session_memory = SessionMemory(
+        memory_service,
+        memory_bindings,
+        memory_project_for_session,
+        settings=app.state.settings_service.memory,
+        owner_for_session=memory_owner,
+        access_allowed=memory_session_allowed,
+    )
+    app.state.memory_service = memory_service
+    app.state.session_memory = session_memory
+    app.state.session_service.bind_memory(session_memory.bind)
+    app.state.runtime_service.bind_memory(
+        session_memory.instructions, session_memory.refresh, session_memory.revision
+    )
+    memory_management_router = APIRouter()
+    app.state.memory_imports = register_memory_routes(
+        app,
+        memory_service,
+        memory_bindings,
+        activities=activities,
+        sessions=app.state.session_service,
+        events=app.state.event_service,
+        memory=session_memory,
+        authorize_project=authorize_memory_project,
+        model_scope=memory_model_scope,
+        login_required=memory_access.require_request,
+        settings=app.state.settings_service,
+        projects=content.projects,
+        management_router=memory_management_router,
+        scan_access=memory_scan_access,
+        scan_events=app.state.event_service,
+        bind_sync=lambda callback: app.state.turn_service.bind_memory_sync(
+            lambda session_id, _actor: callback(session_id, memory_owner(session_id))
+        ),
+    )
+    memory_router = register_memory_bridge(
+        app, app.state.session_service, session_memory, activities=activities
     )
     app.state.workbench_admission = admission
     app.state.browser_host_client = browser_host_client
@@ -3810,7 +4064,8 @@ def _compose_app(
     )
     literature_references = LiteratureReferenceService(content)
     cards = CardRegistry()
-    cards.register(NEXT_STEPS_CARD, validate_next_steps_card)
+    for card_type, validator in DIRECT_CARD_VALIDATORS.items():
+        cards.register(card_type, validator)
     cards.register(
         SEARCH_CARD,
         validate_search_card,
@@ -3941,7 +4196,12 @@ def _compose_app(
 
     app.state.session_service.bind_fork_snapshots(inherit_fork_snapshot)
 
-    pdf_indexes = PdfIndexService(content, assistant_store.database, activities=activities)
+    pdf_indexes = PdfIndexService(
+        content,
+        assistant_store.database,
+        activities=activities,
+        enrich_reading=prepare_index_materials,
+    )
     index_lifespan = app.router.lifespan_context
 
     @asynccontextmanager
@@ -3956,7 +4216,11 @@ def _compose_app(
     app.router.lifespan_context = with_pdf_indexes
     literature_analysis = AnalysisStore(literature_repository.database)
     literature_evidence = LiteratureEvidenceService(
-        pdf_indexes, literature_repository, records=attachment_records, analysis=literature_analysis
+        pdf_indexes,
+        literature_repository,
+        records=attachment_records,
+        analysis=literature_analysis,
+        project_filter=literature_references.project_filter,
     )
     app.state.assistant_citations = CitationService(
         answer_source,
@@ -4041,6 +4305,267 @@ def _compose_app(
     register_cross_origin_isolation(app)
     app.state.assistant_store = assistant_store
     app.state.assistant_annotations = annotation_service
+    perception_store = PerceptionStore(app.state.session_catalog.database)
+
+    def resolve_memory_object(owner: str, kind: str, object_id: str) -> str:
+        if kind == "behavior":
+            if object_id.partition(":")[0] not in {"setting", "panel", "document_view", "task"}:
+                raise ValueError("memory_subject_unavailable")
+            return ""
+        if kind == "task":
+            app.state.session_catalog.require(object_id, SessionPrincipal(owner))
+            project = project_for_session(object_id)
+            return project.id if project else ""
+        if kind == "literature":
+            if literature_repository.get(object_id) is None:
+                raise ValueError("literature_not_found")
+            return ""
+        session_id, separator, artifact_id = object_id.partition(":")
+        if not separator:
+            raise ValueError("artifact_identity_required")
+        app.state.session_catalog.require(session_id, SessionPrincipal(owner))
+        try:
+            app.state.artifact_service.describe_document(session_id, artifact_id)
+        except ArtifactReadError as error:
+            raise ValueError("memory_artifact_unavailable") from error
+        project = project_for_session(session_id)
+        return project.id if project else ""
+
+    def memory_context(owner: str, kind: str, object_id: str) -> dict:
+        resolve_memory_object(owner, kind, object_id)
+        if kind == "literature":
+            item = literature_repository.get(object_id)
+            if item is None:
+                raise ValueError("literature_not_found")
+            attachment = literature_repository.primary_attachment(object_id)
+            return {
+                "title": item.title,
+                "path": attachment.path if attachment else None,
+                "revision": attachment.revision if attachment else None,
+                "abstract": item.abstract[:MAX_CONTEXT_CHARS],
+                "context_unavailable": attachment is None
+                or not is_available_attachment(attachment.path),
+                "context_role": "source_document_not_user_belief",
+            }
+        session_id, _, artifact_id = object_id.partition(":")
+        metadata = app.state.artifact_service.describe_document(session_id, artifact_id)
+        try:
+            raw, _media, _editable, revision = app.state.artifact_service.read_document(
+                session_id, artifact_id
+            )
+        except ArtifactReadError as error:
+            if error.code != ARTIFACT_NOT_FOUND:
+                raise PermissionError("memory_source_read_denied") from error
+            # The principal and indexed artifact were checked above. A lost physical
+            # path is recoverable; a missing/withdrawn index never reaches this branch.
+            return {
+                "title": str(metadata["path"]).replace("\\", "/").rsplit("/", 1)[-1],
+                "path": str(metadata["path"]),
+                "context_unavailable": True,
+                "reason": SOURCE_FILE_MISSING,
+            }
+        try:
+            text = raw.decode("utf-8")
+            if "\0" in text:
+                text = ""
+        except UnicodeDecodeError:
+            text = ""
+        return {
+            "revision": revision,
+            "path": str(metadata["path"]),
+            "title": str(metadata["path"]).replace("\\", "/").rsplit("/", 1)[-1],
+            "current_content": text[:MAX_CONTEXT_CHARS],
+            "truncated": len(text) > MAX_CONTEXT_CHARS,
+            "context_role": "agent_output_not_user_belief",
+        }
+
+    def memory_metadata(owner: str, kind: str, object_id: str) -> dict:
+        if kind == "literature":
+            return memory_context(owner, kind, object_id)
+        resolve_memory_object(owner, kind, object_id)
+        session_id, _, artifact_id = object_id.partition(":")
+        try:
+            metadata = app.state.artifact_service.describe_source(session_id, artifact_id)
+        except ArtifactReadError as error:
+            raise PermissionError("memory_source_read_denied") from error
+        return {
+            "title": str(metadata["path"]).replace("\\", "/").rsplit("/", 1)[-1],
+            "path": str(metadata["path"]),
+            "context_unavailable": not metadata["available"],
+            "reason": None if metadata["available"] else SOURCE_FILE_MISSING,
+        }
+
+    def perception_memory_directory(project_id: str) -> Path:
+        project = content.project(project_id)
+        if project.archived_at is not None or not project.available:
+            raise ValueError("memory_project_unavailable")
+        return Path(content.resolve(project_id, MEMORY_DIRECTORY_NAME))
+
+    def projection_namespace(path, owner):
+        namespace = MEMORY_GLOBAL_NAMESPACE
+        if Path(path) != memory_service.documents.directory(owner, namespace):
+            project = next(
+                (
+                    project
+                    for project in content.projects()
+                    if perception_memory_directory(project.id) == Path(path)
+                ),
+                None,
+            )
+            if project is None:
+                raise ValueError("memory_project_required")
+            namespace = project_memory_namespace(project.id)
+        return namespace
+
+    def publish_perception(path, owner, sections):
+        namespace = projection_namespace(path, owner)
+        project_id = (
+            namespace.removeprefix(MEMORY_PROJECT_PREFIX)
+            if namespace != MEMORY_GLOBAL_NAMESPACE
+            else ""
+        )
+        categories = perception_service.files.categories(owner, project_id)
+        records = {
+            PERCEPTION_FILE_NAMES[dimension]: {row["public_id"]: row for row in rows}
+            for dimension, rows in categories.items()
+        }
+        return memory_service.documents.publish_projection(
+            owner, namespace, sections, publish_perception_directory, records
+        )
+
+    def clear_perception(path, owner, sections):
+        return memory_service.documents.clear_projection(
+            owner, projection_namespace(path, owner), sections, publish_perception_directory
+        )
+
+    perception_service = WorkspaceMemory(
+        perception_store,
+        memory_model,
+        access_allowed=memory_access.available,
+        publisher=publish_perception,
+        clearer=clear_perception,
+        context=memory_context,
+        resolve=resolve_memory_object,
+        metadata=memory_metadata,
+        global_directory=USER_MEMORY_DIR,
+        project_directory=perception_memory_directory,
+        projects=lambda: [
+            {"id": p.id, "name": p.name}
+            for p in content.projects()
+            if p.available and p.archived_at is None
+        ],
+        document_access=lambda owner: (
+            app.state.ownership_axis == OWNERSHIP_AXIS_MACHINE and owner == LOCAL_USER_ID
+        ),
+        usage_allowed=lambda _owner, scope: app.state.settings_service.memory()[scope],
+    )
+    app.state.perception = perception_service
+
+    if app.state.ownership_axis == OWNERSHIP_AXIS_MACHINE:
+        perception_lifespan = app.router.lifespan_context
+
+        @asynccontextmanager
+        async def with_literature_refresh(application: FastAPI):
+            async with perception_lifespan(application):
+                refresh = LiteratureRefresh(
+                    activities,
+                    lambda: memory_access.actor(LOCAL_USER_ID),
+                    lambda: perception_service.last_literature_update(LOCAL_USER_ID),
+                    lambda user_id: perception_service.refresh_literature(LOCAL_USER_ID, user_id),
+                    datetime.now().astimezone(),
+                )
+                task = asyncio.create_task(refresh.run(), name="literature-memory-refresh")
+                try:
+                    yield
+                finally:
+                    task.cancel()
+                    await asyncio.gather(task, return_exceptions=True)
+
+        app.router.lifespan_context = with_literature_refresh
+
+    def perception_owner(principal_id: str) -> str:
+        axis = str(getattr(app.state, OWNERSHIP_AXIS_STATE, "") or OWNERSHIP_AXIS_DEFAULT)
+        return owner_id_for(principal_id, axis)
+
+    def memory_objects(session_id: str, literature_ids) -> list[tuple[str, str]]:
+        # Artifact identity is session-owned. Library identity is explicit or active.
+        record = app.state.session_catalog.get(session_id)
+        if record is None:
+            return []
+        objects = [("literature", identifier) for identifier in literature_ids]
+        objects.extend(
+            ("artifact", obj["object_id"])
+            for obj in (
+                perception_service.for_project(project_for_session(session_id).id).store.objects(
+                    perception_owner(record.principal_id)
+                )
+                if project_for_session(session_id)
+                else []
+            )
+            if obj["kind"] == "artifact" and obj["object_id"].startswith(session_id + ":")
+        )
+        return objects
+
+    def memory_summary(session_id, project_id, question, literature_ids):
+        return session_memory.file_evidence(session_id)
+
+    async def prepare_memory(session_id, _body, user_id, model_key):
+        try:
+            memory_access.bind(memory_owner(session_id), user_id)
+        except PermissionError:
+            return
+        record = app.state.session_catalog.get(session_id)
+        if record is None:
+            return
+        project = project_for_session(session_id)
+        if project is None:
+            return
+        owner = perception_owner(record.principal_id)
+        if not perception_service.mode_enabled(owner, "project"):
+            return
+        objects = [
+            ("artifact", row["object_id"])
+            for row in perception_service.for_project(project.id).store.objects(owner)
+            if row["kind"] == "artifact"
+        ]
+        if not objects:
+            return
+        with activities.enter(ActivityDomain.MODEL):
+            try:
+                await perception_service.generate_summary(
+                    owner,
+                    user_id=user_id,
+                    model_key=model_key,
+                    project_id=project.id,
+                    objects=objects,
+                    force=False,
+                    session_id=session_id,
+                    budget_seconds=TURN_EXTRACTION_BUDGET,
+                )
+            except Exception as error:
+                _log.warning("memory_summary_preparation_unavailable type=%s", type(error).__name__)
+
+    app.state.turn_service.bind_memory_prepare(prepare_memory)
+    app.state.session_service.bind_preparation_cancellation(
+        app.state.turn_service.cancel_memory_preparation
+    )
+
+    def validate_memory_project(owner: str, project_id: str) -> None:
+        try:
+            ref = content.project(project_id)
+        except ContentError as error:
+            raise ValueError("memory_project_unavailable") from error
+        if ref.archived_at is not None:
+            raise ValueError("memory_project_unavailable")
+
+    register_perception_routes(
+        app,
+        perception_service,
+        resolve=resolve_memory_object,
+        activities=activities,
+        validate_project=validate_memory_project,
+        login_required=memory_access.require_request,
+    )
     app.state.assistant = AssistantService(
         assistant_store,
         project_for_session=lambda session_id: (
@@ -4049,6 +4574,7 @@ def _compose_app(
             else None
         ),
         providers=context_providers,
+        memory_summary=memory_summary,
         active_document_resolvers={
             ContextRefKind.FILE: content_context,
             ContextRefKind.LITERATURE: literature_context,
@@ -4103,7 +4629,6 @@ def _compose_app(
     receipt_router = register_receipt_routes(
         app, app.state.session_service, app.state.fulltext_authorizer, activities=activities
     )
-    direct_model = InferenceProvider(app.state.model_service)
     generation_router = register_generation_routes(
         app,
         app.state.session_service,
@@ -4179,7 +4704,18 @@ def _compose_app(
         return prepared.publish()
 
     task_router = register_task_routes(
-        app, app.state.session_service, activities=activities, prepare_inputs=task_inputs
+        app,
+        app.state.session_service,
+        activities=activities,
+        prepare_inputs=task_inputs,
+        download_scopes=DownloadScopeSigner(),
+        download_authorizer=app.state.fulltext_authorizer,
+    )
+    app.state.assistant_actions = AssistantActionService(
+        assistant_invocations, activities=activities, model=direct_model
+    )
+    review_materials = ReviewMaterials(
+        literature_repository.database, app.state.assistant_actions, activities
     )
     review_router = register_literature_review_routes(
         app,
@@ -4187,6 +4723,14 @@ def _compose_app(
         app.state.fulltext_gate,
         activities=activities,
         reading_reuse=ReadingReuse(literature_repository, literature_analysis),
+        materials=review_materials,
+    )
+    precise_l1_router = register_precise_l1_routes(
+        app,
+        app.state.session_service,
+        app.state.fulltext_authorizer,
+        review_materials,
+        activities=activities,
     )
     citation_router = register_citation_bridge(
         app,
@@ -4254,6 +4798,12 @@ def _compose_app(
     resource_import_router = register_resource_import_bridge(
         app, app.state.session_service, app.state.assistant_resources, activities=activities
     )
+    memory_queries = MemoryQueries(perception_service, snapshot=session_memory.file_records)
+
+    def memory_query_owner(session_id: str) -> str:
+        record = app.state.session_catalog.get(session_id)
+        return perception_owner(record.principal_id) if record is not None else ""
+
     resource_queries = ResourceQueries(content, resource_versions)
     literature_queries = LiteratureQueries(literature_repository)
     taxonomy_router = register_taxonomy_bridge(
@@ -4274,6 +4824,12 @@ def _compose_app(
             ("literature", "detail"): literature_queries.detail,
         },
         activities=activities,
+        session_handlers={
+            ("perception", "search"): memory_queries.session_search,
+            ("perception", "detail"): memory_queries.session_detail,
+            ("perception", "evidence"): memory_queries.session_evidence,
+        },
+        owner_for_session=memory_query_owner,
     )
     browser_router = register_browser_routes(
         app, app.state.session_service, app.state.browser_host_client, activities=activities
@@ -4281,9 +4837,42 @@ def _compose_app(
     browser_history_router = register_browser_history_routes(
         app, app.state.session_service, app.state.browser_host_client, activities=activities
     )
+    schedule_store = ScheduleStore(content, app.state.model_service.is_model_selectable)
+    scheduler = Scheduler(
+        schedule_store,
+        ScheduledExecution(
+            schedule_store,
+            app.state.session_service,
+            app.state.turn_service,
+            app.state.assistant,
+            app.state.runtime_service.toolchain,
+        ),
+    )
+    catalog.project_changed = scheduler.project_changed
+    app.state.system_resumed = scheduler.system_resumed
+    schedule_router = mount_schedule_bridge(
+        app, schedule_store, scheduler, app.state.session_service, activities
+    )
+    discovery_router = register_hotpapers_bridge(
+        app, app.state.session_service, activities=activities
+    )
+    feedback_router = mount_feedback_bridge(
+        app,
+        app.state.session_service,
+        app.state.session_catalog,
+        app.state.product_events,
+        activities,
+    )
+    workbench_tools_router = workbench_tool_router(app.state.session_service, activities)
+    app.include_router(workbench_tools_router)
     if local_bridge_root is not None:
         bridge_router = APIRouter()
+        bridge_router.include_router(schedule_router)
         bridge_router.include_router(history_router)
+        bridge_router.include_router(memory_router)
+        bridge_router.include_router(memory_management_router)
+        bridge_router.include_router(discovery_router)
+        bridge_router.include_router(feedback_router)
         bridge_router.include_router(mcp_router)
         bridge_router.include_router(artifact_router)
         bridge_router.include_router(skill_router)
@@ -4291,6 +4880,7 @@ def _compose_app(
         bridge_router.include_router(card_router)
         bridge_router.include_router(result_router)
         bridge_router.include_router(acquire_router)
+        bridge_router.include_router(precise_l1_router)
         bridge_router.include_router(receipt_router)
         bridge_router.include_router(review_router)
         bridge_router.include_router(generation_router)
@@ -4309,6 +4899,7 @@ def _compose_app(
         bridge_router.include_router(taxonomy_router)
         bridge_router.include_router(browser_router)
         bridge_router.include_router(browser_history_router)
+        bridge_router.include_router(workbench_tools_router)
         original_lifespan = app.router.lifespan_context
 
         @asynccontextmanager
@@ -4324,11 +4915,6 @@ def _compose_app(
                     application.state.runtime_service.bind_local_socket(None)
 
         app.router.lifespan_context = lifespan
-    app.state.assistant_actions = AssistantActionService(
-        assistant_invocations,
-        activities=activities,
-        model=direct_model,
-    )
     app.state.turn_service.bind_context_source(app.state.assistant)
     app.state.runtime_service.bind_project_resolver(
         lambda path: (
@@ -4348,6 +4934,13 @@ def _compose_app(
     # MVP 0.2 六个纵向功能域 + 跨域全局搜索。
     # 注册在鉴权之前, 因此同样受 /api 鉴权保护。
     register_content_routes(app)
+    mount_schedules(
+        app,
+        schedule_store,
+        scheduler,
+        ScheduledConversations(schedule_store, app.state.session_service).open,
+        AttentionStore(app.state.session_catalog).completed_turn_summaries,
+    )
     register_resource_routes(app)
     app.state.resource_search = ResourceSearchService(
         app.state.skill_credentials, activities, OfficialSearchClient()
@@ -4368,8 +4961,14 @@ def _compose_app(
         retention=resource_retention,
         supervisor=version_supervisor,
     )
-    register_global_routes(app, catalogue_repository=literature_repository)
+    register_global_routes(
+        app,
+        catalogue_repository=literature_repository,
+        preview_model=direct_model,
+        preview_activities=activities,
+    )
     register_papermeta_routes(app)
+    register_hotpapers_routes(app)
     literature_pdf = LiteraturePdf(literature_repository)
     register_insight_routes(
         app,
@@ -4435,7 +5034,68 @@ def _compose_app(
         ),
         read_artifact=app.state.artifact_service.read_analysis_document,
     )
-    register_workbench_routes(app)
+
+    def prepare_workbench_artifact_edit(owner: str, project_id: str, path: str):
+        try:
+            absolute = content.resolve(project_id, path)
+            project = content.project(project_id)
+            prepared = []
+            for session_id, artifact_id in app.state.artifact_service.registered_file_changes(
+                owner, absolute
+            ):
+                session_project = project_for_session(session_id)
+                if session_project is None or session_project.id != project.id:
+                    continue
+                app.state.session_catalog.require(session_id, SessionPrincipal(owner))
+                previous, media, _editable, revision = app.state.artifact_service.read_document(
+                    session_id, artifact_id
+                )
+                locator = app.state.artifact_service.describe_document(session_id, artifact_id)
+                prepared.append((session_id, artifact_id, previous, media, revision, locator))
+        except (ContentError, ArtifactReadError, ValueError, PermissionError, LookupError):
+            return None
+        except Exception as error:
+            perception_service.capture_failures += 1
+            _log.warning(
+                "workbench_artifact_perception_prepare_failed type=%s", type(error).__name__
+            )
+            return None
+        if not prepared:
+            return None
+
+        def capture(payload: bytes) -> None:
+            for session_id, artifact_id, previous, media, revision, locator in prepared:
+                try:
+                    current, _media, _editable, current_revision = (
+                        app.state.artifact_service.read_document(session_id, artifact_id)
+                    )
+                    if current != payload:
+                        continue
+                    perception_service.capture_artifact(
+                        owner=owner,
+                        kind="artifact",
+                        object_id=f"{session_id}:{artifact_id}",
+                        project_id=project.id,
+                        action="edit",
+                        event_id=uuid.uuid4().hex,
+                        source=artifact_id,
+                        before=previous,
+                        after=payload,
+                        before_revision=revision,
+                        after_revision=current_revision,
+                        media_type=media,
+                        locator=locator,
+                        actor="user",
+                    )
+                except Exception as error:
+                    perception_service.capture_failures += 1
+                    _log.warning(
+                        "workbench_artifact_perception_unavailable type=%s", type(error).__name__
+                    )
+
+        return capture
+
+    register_workbench_routes(app, prepare_artifact_edit=prepare_workbench_artifact_edit)
     register_selection_action_routes(app)
     register_assistant_routes(app)
     register_invocation_routes(app)

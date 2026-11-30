@@ -15,12 +15,12 @@ function OfficialCatalog(): JSX.Element {
   const [selected, setSelected] = useState('Markdown')
   return (
     <div className="flex h-screen min-h-0 flex-col">
-      <header className="flex gap-[var(--vds-space-2)]">
+      <header className="flex gap-[var(--space-2)]">
         <Button onClick={() => act.setLang('zh')}>{t('chinese')}</Button>
         <Button onClick={() => act.setLang('en')}>{t('english')}</Button>
       </header>
       <div className="flex min-h-0 flex-1">
-        <aside className="w-[var(--vds-project-nav-width)] shrink-0 overflow-y-auto">
+        <aside className="w-[var(--project-nav-width)] shrink-0 overflow-y-auto">
           <OfficialDirectory
             activeId={`official-${selected}`}
             onSelect={(id) => {

@@ -6,7 +6,11 @@ import { copyFile, mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, relative, isAbsolute } from 'node:path'
 import { createInterface } from 'node:readline'
 import { ComponentDiagnostics, ComponentTimer, COMPONENT_TIMING } from './timing.ts'
-import { commitWithActivation, type HandoffAuthorization } from './update-authorization.ts'
+import {
+  commitWithActivation,
+  type HandoffAdmission,
+  type HandoffAuthorization,
+} from './update-authorization.ts'
 import updateTimeouts from '../../updater/handoff/timeouts.json' with { type: 'json' }
 
 const POLICY = Object.freeze({
@@ -94,8 +98,8 @@ export function transferRequest(options: TransferOptions, root: string) {
 export interface WindowsTransfer {
   readonly principalSid: string | undefined
   readonly runtimeReady: boolean | undefined
-  /** Acquire a fresh grant after native preparation, immediately before commit. */
-  start(authorize?: HandoffAuthorization): Promise<void>
+  /** Apply requires a fresh grant and an admission callback that invokes commit synchronously, once, under its lock. */
+  start(authorize?: HandoffAuthorization, admit?: HandoffAdmission): Promise<void>
   /** Only releases a handoff that has not been committed. */
   close(): Promise<void>
 }
@@ -186,6 +190,7 @@ export class TransferEvents {
 
   assertOpen(): void {
     if (this.failure) throw this.failure
+    if (this.cleanupConfirmed) throw new Error('Windows handoff cleaned up before commit')
     if (this.queue.length) throw new Error('Unexpected Windows handoff event before commit')
   }
 
@@ -369,8 +374,10 @@ export async function prepareWindowsTransfer(options: TransferOptions): Promise<
     get principalSid() {
       return principalSid
     },
-    async start(authorize = async () => () => {}) {
-      if (closed || committed) throw new Error('Windows handoff is no longer available')
+    async start(authorize, admit) {
+      if (closed || startSent) throw new Error('Windows handoff is no longer available')
+      if (options.operation === 'apply' && (!authorize || !admit))
+        throw new Error('Windows update requires final installation authorization')
       options.signal?.throwIfAborted()
       end = timing.start(COMPONENT_TIMING.authorize)
       startSent = true
@@ -379,17 +386,43 @@ export async function prepareWindowsTransfer(options: TransferOptions): Promise<
       end()
       options.signal?.throwIfAborted()
       let committedCommand: Promise<void> | undefined
-      await commitWithActivation(authorize, (guard) => {
-        options.signal?.throwIfAborted()
-        if (closed || committed) throw new Error('Windows handoff is no longer available')
-        events.assertOpen()
-        guard()
-        // Once commit is sent, the coordinator owns recovery/restart. A lost ACK
-        // must never start a second backend while the privileged updater is alive.
-        committed = true
-        detach()
-        end = timing.start(COMPONENT_TIMING.commit)
-        committedCommand = command(child, 'commit')
+      await commitWithActivation(authorize ?? (async () => () => {}), (guard) => {
+        let admissionOpen = true
+        const commit = () => {
+          if (!admissionOpen) {
+            options.log?.('[update] ignored duplicate or late Windows handoff commit\n')
+            return
+          }
+          admissionOpen = false
+          options.signal?.throwIfAborted()
+          if (closed || committed) throw new Error('Windows handoff is no longer available')
+          events.assertOpen()
+          if (!child.stdin.writable)
+            throw new Error('Windows handoff command pipe closed before commit')
+          guard()
+          // Once commit is sent, the coordinator owns recovery/restart. A lost ACK
+          // must never start a second backend while the privileged updater is alive.
+          committed = true
+          detach()
+          end = timing.start(COMPONENT_TIMING.commit)
+          committedCommand = command(child, 'commit')
+        }
+        try {
+          if (admit) admit(commit)
+          else commit()
+          if (!committedCommand)
+            throw new Error(
+              admissionOpen
+                ? 'Windows handoff admission did not commit synchronously'
+                : 'Windows handoff admission suppressed a rejected commit'
+            )
+        } catch (error) {
+          if (!committedCommand) throw error
+          // The coordinator already owns activation even if admission cleanup failed.
+          options.log?.(`[update] handoff committed; admission cleanup failed: ${String(error)}\n`)
+        } finally {
+          admissionOpen = false
+        }
       })
       let acknowledgement: ReturnType<typeof setTimeout> | undefined
       try {

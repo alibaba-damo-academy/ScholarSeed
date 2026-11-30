@@ -9,6 +9,7 @@ import {
 } from './app/api/content.ts'
 import { feedback, type FeedbackDescriptor } from './contracts/feedback.ts'
 import { apiBase, apiFetch, getJson, postJson, LIVE_CATALOG_REQUEST } from './app/api/client.ts'
+import { registeredProjects } from './project.ts'
 import { flushApiDiagnostics, reportApiFailure } from './app/api/diagnostics.ts'
 import {
   readApiJson,
@@ -27,6 +28,7 @@ import {
   REQUEST_ABORT_ERROR_NAME,
 } from '../../requests.ts'
 import { sessionTitleFallback } from './session.ts'
+import { bindWorkbenchTurn, type WorkbenchTurnBinding } from './workbench-turn.ts'
 import { ATTENTION_PATH } from '../../attention.ts'
 import { modelSelectionBlocked, modelSelectionGuard } from './modelselection.ts'
 import { FEEDBACK_LIMITS, type FeedbackSubmissionResult } from '../../feedback.ts'
@@ -50,6 +52,7 @@ import type {
   RuntimeReadiness,
   RuntimeSnapshot,
   SessionArtifact,
+  SubtaskIdentity,
   NativeActivityCategory,
   TodoItemUI,
   WebSearchAction,
@@ -706,10 +709,13 @@ export async function getSessionContinuation(
 }
 
 export interface SessionOpenOptions {
+  memory?: { global_enabled: boolean; project_enabled: boolean }
   projectPath?: string | null
+  projectRole?: BuiltinProjectRole
   resumeSessionId?: string
   forkSessionId?: string
   forkTurnId?: string
+  requireNativeFork?: boolean
   modelId?: string
   reasoningEffort?: string
   permissionMode?: string
@@ -722,11 +728,15 @@ export interface SessionOpenOptions {
 /** Project the frozen product-owned session-open contract at one boundary. */
 export function buildSessionOpenRequest(opts: SessionOpenOptions = {}): Record<string, unknown> {
   const request: Record<string, unknown> = {}
-  if (Object.prototype.hasOwnProperty.call(opts, 'projectPath'))
+  if (opts.projectRole && !opts.projectPath && !opts.resumeSessionId && !opts.forkSessionId)
+    request.project_role = opts.projectRole
+  else if (Object.prototype.hasOwnProperty.call(opts, 'projectPath'))
     request.project_path = opts.projectPath ?? null
   if (opts.resumeSessionId) request.resume_session_id = opts.resumeSessionId
   if (opts.forkSessionId) request.fork_session_id = opts.forkSessionId
   if (opts.forkTurnId) request.fork_turn_id = opts.forkTurnId
+  if (opts.memory && !opts.resumeSessionId && !opts.forkSessionId) request.memory = opts.memory
+  if (opts.requireNativeFork) request.require_native_fork = true
   if (opts.modelId) request.model_id = opts.modelId
   if (opts.prepareRuntime) {
     request.prepare_runtime = true
@@ -825,6 +835,12 @@ export async function readNavigationSession(
   }
 }
 
+/** Serve owns session admission. Local sessions also need a native file grant. */
+export async function admitSessionWorkspace(root: string): Promise<boolean> {
+  if (window.scholarseed.remoteServeWorkspace) return true
+  return window.scholarseed.addAuthorizedRoot('session', root).catch(() => false)
+}
+
 export async function openSession(
   opts: SessionOpenOptions = {}
 ): Promise<OpenResp | OpenErrorResp | null> {
@@ -910,6 +926,8 @@ export interface ServeSession {
   resource_finalizing?: boolean
   /** A live run is blocked on a user question or permission decision. */
   waiting?: boolean
+  display_child_count?: number
+  display_group_pinned?: boolean
   pinned?: boolean
   kind?: string
   match?: {
@@ -1003,7 +1021,8 @@ export interface SessionCatalogFailure {
 export type SessionCatalogLoadResult =
   { ok: true; catalog: ServeSessionCatalog } | { ok: false; failure: SessionCatalogFailure }
 
-export type SessionListScope = 'all' | 'project' | 'unassigned'
+export type BuiltinProjectRole = 'literature-overview' | 'paper-discovery'
+export type SessionListScope = 'all' | 'project' | 'unassigned' | BuiltinProjectRole
 
 export interface SessionListOptions {
   archived?: boolean
@@ -1013,6 +1032,7 @@ export interface SessionListOptions {
   projectPath?: string
   query?: string
   includeAgentReplyAt?: boolean
+  orderByReply?: boolean
 }
 
 const SESSION_CATALOG_REQUEST_TIMEOUT_STATUS = 408
@@ -1070,6 +1090,7 @@ async function requestSessionCatalog(
     if (options.cursor) query.set('cursor', options.cursor)
     if (options.archived !== undefined) query.set('archived', String(options.archived))
     if (options.includeAgentReplyAt) query.set('include_last_agent_reply', 'true')
+    if (options.orderByReply) query.set('order_by_reply', 'true')
     response = await apiFetch(`${SESSION_CATALOG_PATH}?${query.toString()}`, LIVE_CATALOG_REQUEST)
     if (!response.ok) {
       // 与本文件其余请求口同一条约定: 401 要广播出去。工作台失败屏靠它区分
@@ -1137,18 +1158,18 @@ export async function loadSessionCatalog(
   return requestSessionCatalog(options, true)
 }
 
-export async function listAllSessions(
+export async function* sessionCatalogPages(
   options: SessionListOptions = {},
   active: () => boolean = () => true,
   behavior: { synchronizeRoots?: boolean } = {}
-): Promise<ServeSession[] | null> {
+): AsyncGenerator<{ rows: ReadonlyMap<string, ServeSession>; hasMore: boolean }, void> {
   const sessions = new Map<string, ServeSession>()
   const cursors = new Set<string>()
   let cursor = options.cursor
   let restarted = false
   for (;;) {
     const result = await requestSessionCatalog({ ...options, cursor })
-    if (!active()) return null
+    if (!active()) return
     if (!result.ok) {
       if (result.failure.code === SESSION_CATALOG_CURSOR_INVALID_CODE && cursor && !restarted) {
         restarted = true
@@ -1157,23 +1178,33 @@ export async function listAllSessions(
         cursor = undefined
         continue
       }
-      return null
+      throw new Error('Session catalog request failed')
     }
     for (const session of result.catalog.sessions) {
       if (!sessions.has(session.session_id)) sessions.set(session.session_id, session)
     }
     cursor = result.catalog.next_cursor || undefined
-    if (!cursor) break
-    if (cursor && cursors.has(cursor)) return null
+    if (cursor && cursors.has(cursor)) throw new Error('Repeated session catalog cursor')
     if (cursor) cursors.add(cursor)
+    else if (behavior.synchronizeRoots !== false) syncSessionRoots([...sessions.values()])
+    yield { rows: sessions, hasMore: Boolean(cursor) }
+    if (!cursor) return
   }
-  const rows = [...sessions.values()]
+}
+
+export async function listAllSessions(
+  options: SessionListOptions = {},
+  active: () => boolean = () => true,
+  behavior: { synchronizeRoots?: boolean } = {}
+): Promise<ServeSession[] | null> {
   try {
-    if (behavior.synchronizeRoots !== false) syncSessionRoots(rows)
-    return rows
+    for await (const page of sessionCatalogPages(options, active, behavior)) {
+      if (!page.hasMore) return [...page.rows.values()]
+    }
   } catch {
     return null
   }
+  return null
 }
 
 export async function listSessionCatalog(
@@ -1540,6 +1571,7 @@ export type ProductTaskType =
 
 export interface TurnContextAdmission {
   clientUserMessageId: string
+  workbenchBinding?: WorkbenchTurnBinding
   continueTurnId?: string
   assistantContextRevision?: number
   taskType?: ProductTaskType
@@ -1569,6 +1601,11 @@ export async function postTurn(
       submissionOutcome: 'rejected',
     }
   try {
+    if (admission?.clientUserMessageId)
+      await bindWorkbenchTurn(
+        { sessionId: sid, productTurnId: admission.clientUserMessageId },
+        admission.workbenchBinding
+      )
     const r = await apiFetch(`/api/serve/sessions/${sid}/turns`, {
       method: 'POST',
       timeoutMs: SESSION_COMMAND_TIMEOUT_MS,
@@ -2701,6 +2738,7 @@ export interface ProductNativeActivityData {
   details: Record<string, unknown>
   status: string
   success?: boolean
+  subtask?: SubtaskIdentity
 }
 
 export interface ProductSkillActivityData {
@@ -3229,6 +3267,8 @@ export function streamEvents(
 // ── ScholarSeed projects ────────────────────────────────────────────────────────
 
 export interface Project {
+  role?: BuiltinProjectRole
+  layout?: string
   description?: string
   pinned?: boolean
   /**
@@ -3254,6 +3294,7 @@ export interface Project {
 export interface ProjectsResp {
   default: string
   projects: Project[]
+  sessionProjects?: Project[]
 }
 async function deleteJson<T>(path: string, timeoutMs?: number): Promise<T | null> {
   try {
@@ -3283,19 +3324,22 @@ export async function listProjects(
   confirmation?: { attemptId: string; onStatus: (status: number) => void }
 ): Promise<ProjectsResp | null> {
   const query = includeArchived ? '?includeArchived=true' : ''
+  type ProjectRow = {
+    id: string
+    name: string
+    root: string
+    layout: string
+    available: boolean
+    created_at?: number | null
+    directory_created_at?: number | null
+    archived_at?: number | null
+    description?: string
+    pinned?: boolean
+    role?: BuiltinProjectRole
+  }
   const payload = await getJson<{
-    projects: {
-      id: string
-      name: string
-      root: string
-      layout: string
-      available: boolean
-      created_at?: number | null
-      directory_created_at?: number | null
-      archived_at?: number | null
-      description?: string
-      pinned?: boolean
-    }[]
+    projects: ProjectRow[]
+    sessionProjects?: ProjectRow[]
     current: string
     workspaceRoot: string
   }>(
@@ -3307,24 +3351,27 @@ export async function listProjects(
     confirmation?.onStatus
   )
   if (!payload) return null
+  const toProject = (project: ProjectRow): Project => ({
+    id: project.id,
+    name: project.name,
+    path: project.root,
+    added_at: project.created_at ?? 0,
+    directory_created_at: project.directory_created_at ?? null,
+    layout: project.layout,
+    available: project.available,
+    archived_at: project.archived_at ?? null,
+    description: project.description ?? '',
+    pinned: project.pinned ?? false,
+    ...(project.role ? { role: project.role } : {}),
+  })
   const result: ProjectsResp = {
     default: payload.workspaceRoot,
-    projects: payload.projects.map((project) => ({
-      id: project.id,
-      name: project.name,
-      path: project.root,
-      added_at: project.created_at ?? 0,
-      directory_created_at: project.directory_created_at ?? null,
-      layout: project.layout,
-      available: project.available,
-      archived_at: project.archived_at ?? null,
-      description: project.description ?? '',
-      pinned: project.pinned ?? false,
-    })),
+    projects: payload.projects.map(toProject),
+    sessionProjects: (payload.sessionProjects ?? []).map(toProject),
   }
   void window.scholarseed.syncAuthorizedRoots(
     'workspace',
-    [result.default, ...result.projects.map((project) => project.path)].filter(Boolean)
+    [result.default, ...registeredProjects(result).map((project) => project.path)].filter(Boolean)
   )
   return result
 }
@@ -4567,11 +4614,13 @@ export interface TaskDocument {
   literature_id: string
   attachment_id: string | null
 }
+export type TaskOutputSession = ServeSession & { scheduled_started_at?: number }
+
 export const getTaskFiles = (
   projectPath: string,
   cursor = ''
 ): Promise<{
-  entries: { session: ServeSession; files: FilesResp | null }[]
+  entries: { session: TaskOutputSession; files: FilesResp | null }[]
   next_cursor?: string | null
 } | null> =>
   getJson('/api/serve/task-files?' + new URLSearchParams({ project_path: projectPath, cursor }))
@@ -4959,6 +5008,7 @@ export interface FeedbackInput {
    * 缺省/空字串 = 无活跃会话, 就一字对话也不打包。
    */
   sessionId?: string | null
+  interactionId?: string
   images?: File[]
   /** 问题反馈录制器生成的结构化报告，由 serve 固定名称写入反馈包。 */
   recordingReport?: File
@@ -4994,6 +5044,7 @@ export async function submitFeedback(input: FeedbackInput): Promise<FeedbackResu
       includeLogs: Boolean(input.includeLogs),
       includeTrace: Boolean(input.includeLogs && input.includeTrace),
       sessionId: input.sessionId,
+      ...(input.interactionId ? { interactionId: input.interactionId } : {}),
       images: await Promise.all(
         (input.images ?? []).map(async (file) => ({
           name: file.name,

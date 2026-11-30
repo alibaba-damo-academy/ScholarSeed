@@ -186,7 +186,7 @@ test('model disabled reason follows explicit provenance and language without cha
   }
   assert.equal(modelDisabledReason({}, t), undefined)
   const menu = readFileSync(new URL('./ModelMenu.tsx', import.meta.url), 'utf8')
-  assert.match(
+  assert.doesNotMatch(
     menu,
     /title=\{model\.disabled \? modelDisabledReason\(model, account\) : undefined\}/
   )
@@ -217,7 +217,9 @@ test('composer has one combined model control at the right of the spacer', () =>
   assert.doesNotMatch(overlapping, controlsContract)
   assert.match(effort, /export function useEffort/)
   assert.doesNotMatch(effort, /<Slider/)
-  assert.match(menu, /useEffort\(\)/)
+  assert.match(menu, /const sessionEffort = useEffort\(!effortControl\)/)
+  assert.match(menu, /const effort = effortControl \?\? sessionEffort/)
+  assert.match(effort, /if \(!active \|\| !sessionId \|\| pending\) return/)
   assert.doesNotMatch(menu, /reasoning-reset/)
   assert.match(menu, /const menuOpen = independent \? localOpen : state\.modelMenuOpen/)
   assert.match(menu, /data-testid=\{`\$\{testIdPrefix\}-selector-toggle`\}/)
@@ -226,8 +228,8 @@ test('composer has one combined model control at the right of the spacer', () =>
   assert.match(menu, /data-testid="model-effort-row"/)
   assert.match(menu, /data-testid="model-selector-menu"/)
   assert.match(menu, /data-testid="model-menu-manage"/)
-  assert.match(menu, /max-h-\[var\(--vds-model-menu-list-max-height\)\] min-h-0 overflow-y-auto/)
-  assert.doesNotMatch(menu, /--vds-model-controls-width/)
+  assert.match(menu, /max-h-\[var\(--model-menu-list-max-height\)\] min-h-0 overflow-y-auto/)
+  assert.doesNotMatch(menu, /--model-controls-width/)
   assert.match(menu, /<EllipsisText/)
   assert.match(menu, /wrapperClassName="flex-1"/)
   // 分组: 订阅组与 API/个人模型组共用组标题层级; 行内不再挂右侧提供商副标签挤占模型名宽度。
@@ -237,7 +239,7 @@ test('composer has one combined model control at the right of the spacer', () =>
   // 弹窗整体抬到 modal 层, 菜单内溢出 tooltip 内容层必须再抬一级否则被弹窗盖住。
   assert.match(
     menu,
-    /const MODEL_MENU_TOOLTIP_CONTENT_CLASS = '!z-\[var\(--vds-z-modal-nested-flyout\)\]'/
+    /const MODEL_MENU_TOOLTIP_CONTENT_CLASS = '!z-\[var\(--z-modal-nested-flyout\)\]'/
   )
   assert.match(menu, /tooltipContentClassName=\{MODEL_MENU_TOOLTIP_CONTENT_CLASS\}/)
   assert.match(menu, /effort\.selectable \? effort\.label : '-'/)
@@ -250,7 +252,7 @@ test('composer has one combined model control at the right of the spacer', () =>
   assert.match(menu, /hasCurrentModel && effort\.selectable \? effort\.label : '-'/)
   assert.doesNotMatch(menu, /effort\.hasModel/)
   // Target d5f013f4f uses white-surface hover and brand selection for model rows.
-  assert.match(menu, /bg-\[var\(--vds-brand-light-bg-default\)\]/)
+  assert.match(menu, /bg-\[var\(--brand-light-bg-default\)\]/)
   const parsed = ts.createSourceFile(
     'ModelMenu.tsx',
     menu,
@@ -274,14 +276,14 @@ test('composer has one combined model control at the right of the spacer', () =>
   for (const selected of [true, false]) {
     for (const disabled of [true, false]) {
       const classes = new Set(rowClass(selected, disabled).split(/\s+/))
-      assert.equal(classes.has('bg-[var(--vds-brand-light-bg-default)]'), selected)
-      assert.equal(classes.has('hover:bg-[var(--vds-bg-white-hover-transparent)]'), !selected)
+      assert.equal(classes.has('bg-[var(--brand-light-bg-default)]'), selected)
+      assert.equal(classes.has('hover:bg-[var(--bg-white-hover-transparent)]'), !selected)
       assert.equal(classes.has('cursor-not-allowed'), disabled)
-      assert.equal(classes.has('opacity-[var(--vds-model-menu-disabled-opacity)]'), disabled)
+      assert.equal(classes.has('opacity-[var(--model-menu-disabled-opacity)]'), disabled)
       assert.equal(classes.has('cursor-pointer'), !disabled)
     }
   }
-  assert.match(menu, /<Check className="text-\[var\(--vds-brand-bg-default\)\]"/)
+  assert.match(menu, /<Check className="text-\[var\(--brand-bg-default\)\]"/)
   // 模型管理入口不带左侧 icon; 不再有「更多模型」二级入口。
   assert.doesNotMatch(menu, /model-list-toggle/)
   assert.doesNotMatch(menu, /models\.moreModels/)
@@ -290,10 +292,7 @@ test('composer has one combined model control at the right of the spacer', () =>
   const manageRow = menu.slice(menu.indexOf('data-testid="model-menu-manage"'))
   assert.match(manageRow.slice(0, manageRow.indexOf('</Button>')), /<DropdownMenuArrow\s*\/>/)
   // 强度/管理行上方用设计系统分割线(h-px 分隔色), 不是贴上行的上边框。
-  assert.match(
-    menu,
-    /h-\[var\(--vds-border-width-1\)\] shrink-0 bg-\[var\(--vds-divider-default\)\]/
-  )
+  assert.match(menu, /h-\[var\(--border-width-1\)\] shrink-0 bg-\[var\(--divider-menu\)\]/)
   assert.doesNotMatch(menu, /border-t border-\[var\(--border-soft\)\]/)
   assert.match(menu, /min-w-0 flex-\[0_1_auto\]/)
   assert.doesNotMatch(menu, /compact \? 'max-w-\[160px\]' : 'max-w-\[180px\]'/)

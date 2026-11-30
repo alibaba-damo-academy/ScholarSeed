@@ -20,7 +20,6 @@ that the publication boundary is safe. Forward corrections preserve existing com
 shared history or merge unreviewed private document history into a public branch. Publication requires
 content, dependency and historical review independently of a successful internal push.
 
-<a id="中文摘要"></a>
 ## Summary
 
 The source repository includes public engineering knowledge, [development Skills](skills.md#development-workflow-boundary),

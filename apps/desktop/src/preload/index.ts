@@ -1,4 +1,4 @@
-import { UPDATE_HEALTH_CHANNEL, UPDATE_REPAIR_CHANNEL, PREVIEW_UPDATE_IPC } from '../updates'
+import { UPDATE_HEALTH_CHANNEL, PREVIEW_UPDATE_IPC } from '../updates'
 import { PLUGIN_NAVIGATION_CHANNEL, PLUGIN_REVOKED_CHANNEL } from '../plugins'
 import { SETTINGS_PORTAL_CHANNEL } from '../settings'
 import {
@@ -97,6 +97,7 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { DesktopAuthSnapshot } from '../main/handoff'
 import type {
   StartUpdateResult,
+  UpdateInstallConfirmation,
   UpdateDiagnosis,
   UpdateSnapshot,
   PreviewUpdatePolicy,
@@ -122,6 +123,12 @@ import {
   type ImportPreview,
 } from '../picker'
 import { TRANSLATION_CHANNEL, type TranslationRequest, type TranslationReply } from '../translation'
+import {
+  WORKBENCH_TOOL_FAILURE,
+  WORKBENCH_TOOL_CHANNEL,
+  type WorkbenchToolBridge,
+  type WorkbenchToolRequest,
+} from '../workbenchtools'
 import { SKILLS_CHANNEL, type DeviceSkillRequest, type DeviceSkillResponse } from '../skills'
 import {
   MCP_SETTINGS_CHANNEL,
@@ -157,6 +164,7 @@ import { STARTUP_CHANNEL, STARTUP_RETRY_CHANNEL, type StartupSnapshot } from '..
 interface Boot {
   startup: StartupSnapshot
   apiBase: string
+  remoteServeWorkspace?: boolean
   platform: string
   systemVersion: string
   fullscreen: boolean
@@ -398,6 +406,25 @@ const bridge = {
   getWindowCloseRequest(): Promise<WindowCloseRequest> {
     return ipcRenderer.invoke(WINDOW_CLOSE_REQUEST_CHANNEL)
   },
+  workbenchTools: {
+    bindTurn: (turn) => ipcRenderer.invoke(WORKBENCH_TOOL_CHANNEL.bind, turn),
+    onRequest: (run) => {
+      const handler = (_event: unknown, request: WorkbenchToolRequest): void => {
+        void Promise.resolve()
+          .then(() => run(request))
+          .then(
+            (result) => ipcRenderer.send(WORKBENCH_TOOL_CHANNEL.reply, request.id, result),
+            () =>
+              ipcRenderer.send(WORKBENCH_TOOL_CHANNEL.reply, request.id, {
+                status: 'failed',
+                error: WORKBENCH_TOOL_FAILURE.toolUnavailable,
+              })
+          )
+      }
+      ipcRenderer.on(WORKBENCH_TOOL_CHANNEL.request, handler)
+      return () => ipcRenderer.removeListener(WORKBENCH_TOOL_CHANNEL.request, handler)
+    },
+  } satisfies WorkbenchToolBridge,
   getTaskRecoveryStatus(sessionId: string | null): Promise<TaskRecoverySnapshot> {
     return ipcRenderer.invoke(TASK_RECOVERY_CHANNEL.status, sessionId)
   },
@@ -457,6 +484,7 @@ const bridge = {
     if (!startup?.apiBase) throw new Error('backend_not_ready')
     return startup.apiBase
   },
+  remoteServeWorkspace: boot.remoteServeWorkspace === true,
   platform: boot.platform,
   systemVersion: boot.systemVersion,
   fullscreen: boot.fullscreen,
@@ -722,11 +750,13 @@ const bridge = {
   startUpdate(id: string): Promise<StartUpdateResult> {
     return ipcRenderer.invoke('scholarseed:update-start', id)
   },
-  installUpdate(confirmedId: string, followNativePromotion?: boolean): Promise<StartUpdateResult> {
-    return ipcRenderer.invoke('scholarseed:update-install', confirmedId, followNativePromotion)
-  },
-  repairUpdate(): Promise<StartUpdateResult> {
-    return ipcRenderer.invoke(UPDATE_REPAIR_CHANNEL)
+  installUpdate(confirmation: UpdateInstallConfirmation): Promise<StartUpdateResult> {
+    return ipcRenderer.invoke(
+      'scholarseed:update-install',
+      confirmation.id,
+      confirmation.followNativePromotion,
+      confirmation.sha512
+    )
   },
   cancelUpdate(): Promise<StartUpdateResult> {
     return ipcRenderer.invoke('scholarseed:update-cancel')

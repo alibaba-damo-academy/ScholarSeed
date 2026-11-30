@@ -96,10 +96,9 @@ test('Markdown preserves fallback source, scoped actions and streaming states al
     const links = page.getByTestId('fallback-links')
     const bare = links.getByTestId('answer-link')
     assert.equal(await bare.count(), 1, 'only bare URLs have a copy action')
-    assert.equal(
-      await links.getByRole('link', { name: '原文', exact: true }).getAttribute('title'),
-      '来源标题'
-    )
+    const labeled = links.getByRole('link', { name: '原文', exact: true })
+    assert.equal(await labeled.locator('svg').count(), 1, 'labeled links have a link icon')
+    assert.equal(await labeled.getAttribute('title'), '来源标题')
     const fullUrl = 'https://example.com/research/appendix?query=' + 'long'.repeat(80)
     assert.equal(await bare.locator('a').getAttribute('href'), fullUrl)
     const layout = await bare.evaluate((element) => {
@@ -114,7 +113,7 @@ test('Markdown preserves fallback source, scoped actions and streaming states al
         whiteSpace: style.whiteSpace,
         textOverflow: style.textOverflow,
         clipped: anchor.scrollWidth > anchor.clientWidth,
-        decoration: style.textDecorationStyle,
+        decoration: style.textDecorationLine,
         buttonBottom: button.bottom,
         linkBottom: link.bottom,
         buttonRight: button.right,
@@ -126,7 +125,7 @@ test('Markdown preserves fallback source, scoped actions and streaming states al
     assert.equal(layout.whiteSpace, 'nowrap')
     assert.equal(layout.textOverflow, 'ellipsis')
     assert.ok(layout.clipped, 'the complete URL overflows the visible single line')
-    assert.equal(layout.decoration, 'dotted')
+    assert.equal(layout.decoration, 'none')
     assert.equal(layout.buttonBottom, layout.linkBottom)
     assert.equal(layout.buttonRight, layout.linkRight)
     const copy = bare.getByRole('button')
@@ -195,8 +194,8 @@ test('Markdown preserves fallback source, scoped actions and streaming states al
     const emptyColors = await empty.getByTestId('empty-answer').evaluate((element) => {
       const style = getComputedStyle(element)
       return {
-        actual: style.getPropertyValue('--vds-alert-border').trim(),
-        neutral: style.getPropertyValue('--vds-border-default').trim(),
+        actual: style.getPropertyValue('--alert-border').trim(),
+        neutral: style.getPropertyValue('--border-default').trim(),
       }
     })
     assert.equal(

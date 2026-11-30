@@ -66,6 +66,8 @@ from scholarseed_codex.input import skill_inputs, start_parameters
 from scholarseed_codex.launch import model_connection
 from scholarseed_codex.pool import CodexHostPool
 from scholarseed_codex.process import (
+    CODEX_RPC_TIMEOUT_ERROR,
+    INITIALIZE_METHOD,
     THREAD_CONFIGURATION_MISMATCH,
     CodexProcessHost,
     _confirmed_thread_model,
@@ -86,7 +88,11 @@ from scholarseed_codex.protocol.session import (
     CodexSessionEventKind,
     CodexSessionOpenRequest,
 )
-from scholarseed_codex.protocol.state import AppServerError, CodexProcessState
+from scholarseed_codex.protocol.state import (
+    CODEX_SKILLS_EXTRA_ROOTS_SET_METHOD,
+    AppServerError,
+    CodexProcessState,
+)
 from scholarseed_codex.provider import (
     _resolve_launch_secrets,
     provider,
@@ -1818,7 +1824,79 @@ def test_host_catalog_preflight_receipts() -> None:
             patch.object(catalog_module.httpx, "AsyncClient", return_value=client),
         ):
             try:
-                first = await runtime.prewarm(first_request)
+                closing = asyncio.Event()
+                release = asyncio.Event()
+                close_host = ControlledHost.aclose
+
+                async def close_after_release(host):
+                    closing.set()
+                    await release.wait()
+                    await close_host(host)
+
+                timeout = AppServerError(
+                    "initialize timed out",
+                    safe_error=CODEX_RPC_TIMEOUT_ERROR,
+                    method=INITIALIZE_METHOD,
+                    retryability=RuntimeRetryability.UNKNOWN_OUTCOME,
+                )
+                other_timeout = AppServerError(
+                    "native configuration timed out",
+                    safe_error=CODEX_RPC_TIMEOUT_ERROR,
+                    method=CODEX_SKILLS_EXTRA_ROOTS_SET_METHOD,
+                    retryability=RuntimeRetryability.UNKNOWN_OUTCOME,
+                )
+                with patch.object(
+                    ControlledHost, "start", AsyncMock(side_effect=other_timeout)
+                ) as start:
+                    try:
+                        await runtime.prewarm(first_request)
+                    except AppServerError as error:
+                        check(
+                            "another RPC timeout keeps its unknown outcome without retry",
+                            error.retryability is RuntimeRetryability.UNKNOWN_OUTCOME
+                            and start.await_count == 1,
+                        )
+                    else:
+                        check("another RPC timeout remains an error", False)
+
+                with patch.object(ControlledHost, "start", AsyncMock(side_effect=timeout)) as start:
+                    rejected = await runtime.prewarm(first_request)
+                    check(
+                        "a sustained startup timeout is rejected after one retry",
+                        rejected.state is CommandState.REJECTED
+                        and rejected.safe_error == CODEX_RPC_TIMEOUT_ERROR
+                        and start.await_count == 2
+                        and not pool._hosts,
+                    )
+
+                start_host = ControlledHost.start
+                attempts = 0
+
+                async def start_with_one_timeout(host):
+                    nonlocal attempts
+                    attempts += 1
+                    if attempts == 1:
+                        raise timeout
+                    await start_host(host)
+
+                with (
+                    patch.object(ControlledHost, "start", start_with_one_timeout),
+                    patch.object(ControlledHost, "aclose", close_after_release),
+                ):
+                    attempt = asyncio.create_task(runtime.prewarm(first_request))
+                    try:
+                        await asyncio.wait_for(closing.wait(), timeout=TEST_WAIT_SECONDS)
+                        check(
+                            "warmup waits for native Host release",
+                            not attempt.done() and attempts == 1,
+                        )
+                    finally:
+                        release.set()
+                        first = await attempt
+                check(
+                    "the original preparation succeeds after a released initialize timeout",
+                    first.state is CommandState.APPLIED and attempts == 2,
+                )
                 old = next(iter(pool._hosts.values())).host
                 pinned = pool._execution_catalog
                 for method in (runtime.prewarm, runtime.reconfigure):
@@ -3941,6 +4019,22 @@ def test_permission_reconfiguration() -> None:
             "rejected reconfiguration preserves active denials",
             session._permission.deny_read_roots == (),
         )
+        scoped_read_change = await session.reconfigure(
+            RuntimeConfigurationIntent(
+                revision="permission:ask:read-scope",
+                permission=PermissionIntent(
+                    mode=RuntimePermissionMode.ASK,
+                    deny_read_roots=(ROOT / "private",),
+                    read_only_roots=(ROOT / "private" / "own",),
+                ),
+                required=True,
+            )
+        )
+        check(
+            "adapter cannot hot-widen a private readable scope",
+            scoped_read_change.state is CommandState.RESTART_REQUIRED
+            and session._permission.read_only_roots == (),
+        )
         auto_review = await session.reconfigure(
             RuntimeConfigurationIntent(
                 revision="permission:safe_auto",
@@ -4207,6 +4301,42 @@ def test_text_sample_cancellation_waits_for_original_request() -> None:
         else:
             raise AssertionError("sample cancellation must remain cancellation")
         assert not host._rpc_requests._pending
+
+    asyncio.run(scenario())
+
+
+def test_capabilities_survive_native_detach() -> None:
+    async def scenario() -> None:
+        for runtime_version, sampling_supported in (
+            ("codex-cli 0.159.0", False),
+            ("codex-cli 0.165.0", True),
+        ):
+            with (
+                patch("scholarseed_codex.pool.prepare_codex_runtime_home", return_value=ROOT),
+                patch("scholarseed_codex.session.managed_codex_launch", return_value=({}, ())),
+            ):
+                session = CodexRuntimeSession(
+                    OpenSessionRequest(
+                        product_session_id="capability-lifecycle",
+                        cwd=ROOT,
+                        model=GENERATION_TEST_MODEL,
+                    )
+                )
+            detached_native = session._native
+            before_open = session.capabilities
+            session._model_prepared = True
+            session._native = SimpleNamespace(
+                request=detached_native.request,
+                open=AsyncMock(),
+                session_id="native",
+                host=SimpleNamespace(readiness=SimpleNamespace(version=runtime_version)),
+            )
+            await session.open()
+            published = session.binding.capabilities
+            assert published == session.capabilities
+            session._native = detached_native
+            assert session.capabilities == published
+            assert (before_open != published) is sampling_supported
 
     asyncio.run(scenario())
 
@@ -7668,6 +7798,7 @@ def main() -> int:
     test_inventory_projection()
     test_mcp_control_projection()
     test_text_sample_control_projection()
+    test_capabilities_survive_native_detach()
     test_text_sample_cancellation_waits_for_original_request()
     test_content_completion_and_sequence()
     test_nullable_phase_message_streaming()

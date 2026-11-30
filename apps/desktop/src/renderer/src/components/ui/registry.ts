@@ -54,6 +54,7 @@ export interface UiComponentEntry {
  * 门禁把它们从覆盖率要求中排除。
  */
 export const NON_COMPONENT_EXPORTS = [
+  'searchPanelClassName',
   'cx',
   'FOCUS_SCOPE_EXTENSION_ATTRIBUTE',
   'getPaginationItems',
@@ -68,7 +69,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
   ImageStrip: {
     exports: ['ImageStrip'],
     intents: ['图片列表', '图片横向滚动', '图片翻页', '已发送图片', 'image strip', 'image gallery'],
-    use: '120px 等大图片单行列表，8px 圆角与 border-default 描边；sourceLabel 在左上角展示来源 Badge，未提供时不展示；隐藏滚动条，悬停或键盘聚焦显示可用方向的 24px 按钮（6px 圆角），按可见完整卡片数量平滑翻动；打开图片和加载失败由回调处理',
+    use: '120px 等大图片单行列表，8px 圆角与 divider-default 描边；sourceLabel 在左上角展示来源 Badge，未提供时不展示；隐藏滚动条，悬停或键盘聚焦显示可用方向的 24px 按钮（6px 圆角），按可见完整卡片数量平滑翻动；打开图片和加载失败由回调处理',
     replaces: ['button', 'div', 'img'],
     avoid: '不读取会话或加载文件；大图预览由调用方组合；输入框可删除缩略图使用 ImageAttachments',
   },
@@ -108,7 +109,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
       'banner',
       'inline message',
     ],
-    use: '页面内常驻的状态说明(neutral/info/success/warning/error)；layout=stacked用于会话内常驻提示，线性图标居中、彩色标题、完整说明与右侧可换行操作；warning表示可恢复异常，error表示阻断报错',
+    use: '页面内常驻的状态说明(neutral/info/success/warning/error)；layout=stacked用于会话内常驻提示，actionLayout=responsive使窄容器中的操作逐行排列；线性图标居中、彩色标题、完整说明；warning表示可恢复异常，error表示阻断报错',
     replaces: ['div'],
     avoid: '一次性的操作反馈用 Toast; 需要用户确认才能继续的用 AlertDialog',
   },
@@ -148,7 +149,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
   Badge: {
     exports: ['Badge', 'BadgeDot', 'badgeVariants'],
     intents: ['标签', '徽标', '状态', '计数', 'badge', 'tag', 'chip', 'pill', '角标'],
-    use: '短状态/分类/计数标记, 有 tone 与 size 变体; BadgeDot 用于页签未保存红点与图标角标',
+    use: '短状态/分类/计数标记, 有 tone 与 size 变体，info 为信息状态; BadgeDot 用于页签未保存红点与图标角标',
     replaces: ['div', 'span'],
     avoid: '可关闭的标签用 Tag; 可点击筛选 chip 用 Toggle 或 Button',
   },
@@ -163,7 +164,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
       'BreadcrumbSeparator',
     ],
     intents: ['面包屑', '路径导航', '层级位置', 'breadcrumb', '当前路径'],
-    use: '显示当前位置的层级路径, 支持中间省略(BreadcrumbEllipsis)',
+    use: '显示当前位置的层级路径, 支持中间省略(BreadcrumbEllipsis)，size=small 为默认正文尺寸，large 对应设置标题尺寸',
     replaces: ['a', 'ol', 'span'],
     avoid: '平级切换用 Tabs, 不要用面包屑',
   },
@@ -192,7 +193,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
   Card: {
     exports: ['Card', 'CardContent', 'CardDescription', 'CardFooter', 'CardHeader', 'CardTitle'],
     intents: ['卡片', '内容块', '分区容器', 'card', 'panel', 'section', '列表项容器'],
-    use: '带边框/内边距的内容分区, header/content/footer 三段结构, 有 variant 与 padding 档',
+    use: '带边框/内边距的内容分区, header/content/footer 三段结构, 有 variant 与 padding 档；emphasis 强调表面、plain 仅分割线描边且无填充，原有变体保持兼容',
     replaces: ['div'],
     avoid: '不要用它做整页布局骨架(用 shell/ 下的布局组件)',
   },
@@ -228,7 +229,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
   Checkbox: {
     exports: ['Checkbox'],
     intents: ['复选框', '勾选', '多选', 'checkbox', '选中状态'],
-    use: '布尔勾选与多选列表项；多行文案用 align="first-line" 对齐首行，树或分组选择可用 checked="mixed" 表达部分选中',
+    use: '布尔勾选与多选列表项；size="small" 为12px，默认medium为16px；多行文案用 align="first-line" 对齐首行，树或分组选择可用 checked="mixed" 表达部分选中',
     replaces: ['input', 'label'],
     avoid: '互斥单选用 Radio; 立即生效的开关用 Switch',
   },
@@ -295,11 +296,18 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
     avoid: '不要自己写 button + clipboard + 定时器重置这一套',
   },
   portal: {
-    exports: ['PortalProvider', 'usePortalDocument'],
+    exports: ['Portal', 'PortalProvider', 'usePortalDocument'],
     intents: ['跨文档浮层', '原生宿主', 'portal document', 'portal scope'],
     use: '为复用浮层提供所属 Document；默认保持当前文档，不包含业务或原生能力',
     replaces: [],
     avoid: '不用于跨源文档或向外部网页提供产品内容',
+  },
+  OnboardingDialog: {
+    exports: ['OnboardingDialog'],
+    intents: ['欢迎引导', '功能引导', 'onboarding', 'welcome', 'feature guidance'],
+    use: 'Welcome or feature guidance composed with Dialog; consumer owns visuals, steps and actions',
+    replaces: [],
+    avoid: 'Use ordinary Dialog for forms and AlertDialog for dangerous confirmation',
   },
   Dialog: {
     exports: [
@@ -364,7 +372,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
       'DropdownMenuTrigger',
     ],
     intents: ['下拉菜单', '更多操作', '三点菜单', '模型切换', 'dropdown', 'menu', 'more actions'],
-    use: '按钮唤起的操作菜单, 支持子菜单/勾选项/单选组；CheckboxItem 的 indicatorAlign="end" 保留文字左对齐；Content 默认非模态，trapFocus 可显式约束键盘焦点；coordinateNavigation 可协调鼠标实际移动与键盘单项高亮',
+    use: '按钮唤起的操作菜单, 支持子菜单/勾选项/单选组；Item 的 icon/description 提供图标底块和双行描述布局；CheckboxItem 的 indicatorAlign="end" 保留文字左对齐；Content 默认非模态，trapFocus 可显式约束键盘焦点；coordinateNavigation 可协调鼠标实际移动与键盘单项高亮',
     replaces: ['button', 'div', 'ul'],
     avoid: '表单取值用 Select(菜单不是表单控件); 右键唤起用 ContextMenu',
   },
@@ -434,7 +442,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
       'text field',
       'search box',
     ],
-    use: '**所有**单行输入, 含 text/search/number/date 等 type；密码输入优先用 PasswordInput，内置显隐切换；size=standard 对应设计表单36px',
+    use: '**所有**单行输入, 含 text/search/number/date 等 type；startContent 可组合 Tag，在输入框内换行展示可删除标签；密码输入优先用 PasswordInput，内置显隐切换；size=standard 对应设计表单36px；showCount 配合 maxLength 在控件内部显示字数统计',
     replaces: ['input'],
     avoid: '多行用 Textarea; 验证码分格用 InputOTP; 带候选列表用 Command',
   },
@@ -518,7 +526,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
       'tab bar',
       'document tabs',
     ],
-    use: '带固定总览页签的横向页签导航；默认按名称自适应宽度并常显右侧关闭，长标题保留宽度上限与省略；压缩后仅当前页签显示关闭，最小保留图标；NavigationTabsMenu 列出全部页签，onOverflowChange 可交由宿主在工具栏展示溢出入口；支持未保存红点(`dirty`)、省略文本和滚轮；onReorder 回传顺序，总览固定，getTabProps.draggable=false 或 aria-disabled 禁止拖拽；trailing 可放尾部操作',
+    use: '带固定总览页签的横向页签导航；默认按名称自适应宽度，激活或悬停时显示右侧关闭，长标题保留宽度上限与省略；压缩后同样在激活或悬停时显示关闭，最小保留图标；NavigationTabsMenu 列出全部页签，onOverflowChange 可交由宿主在工具栏展示溢出入口；支持未保存红点(`dirty`)、省略文本和滚轮；onReorder 回传顺序，总览固定，getTabProps.draggable=false 或 aria-disabled 禁止拖拽；trailing 可放尾部操作',
     replaces: ['button', 'div'],
     avoid: '普通内容分组切换用 Tabs; 页面级下拉导航用 NavigationMenu',
   },
@@ -530,9 +538,9 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
     avoid: '无限滚动场景不要放分页; 不要自己算省略号, 用 `getPaginationItems`',
   },
   Popover: {
-    exports: ['Popover', 'PopoverAnchor', 'PopoverContent', 'PopoverTrigger'],
+    exports: ['Popover', 'PopoverAnchor', 'PopoverArrow', 'PopoverContent', 'PopoverTrigger'],
     intents: ['浮层', '气泡面板', '轻量弹层', '筛选浮层', 'popover', 'floating panel'],
-    use: '点击唤起的非模态浮层，可放小表单与筛选项；position 可绑定跨文档锚点，autoFocus/trapFocus 复用公共焦点范围；dismissOnEscape/dismissOnOutsidePointerDown 默认开启，可显式关闭以常驻展示',
+    use: '点击唤起的非模态浮层，可放小表单与筛选项；PopoverContent arrow 显示跟随触发器及翻转位置的 PopoverArrow；position 可绑定跨文档锚点，autoFocus/trapFocus 复用公共焦点范围；dismissOnEscape/dismissOnOutsidePointerDown 默认开启，可显式关闭以常驻展示',
     replaces: ['div'],
     avoid: '需要模态与遮罩用 Dialog; 纯文字提示用 Tooltip; 菜单项列表用 DropdownMenu',
   },
@@ -558,9 +566,9 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
     avoid: '固定比例布局不要引入它',
   },
   ScrollArea: {
-    exports: ['ScrollArea', 'ScrollBar'],
-    intents: ['滚动容器', '自定义滚动条', '长列表滚动', 'scroll area', 'scrollbar'],
-    use: '带统一滚动条样式的滚动容器；overlay 提供不占布局宽度、可拖拽和键盘操作的覆盖式滚动条；shadow="auto" 按上下剩余内容显示渐变遮罩，shadow=true 保持双边遮罩；horizontalControls 按横向溢出方向显示按钮及渐变，variant=image 复用图片条箭头，scrollBy=items 按完整子项翻页，hoverOnly 保留键盘聚焦显示',
+    exports: ['ScrollArea', 'ScrollBar', 'ScrollAreaScrollbar'],
+    intents: ['滚动容器', '自定义滚动条', '长列表滚动', 'scroll area', 'scrollbar', '上下滚动箭头'],
+    use: '带统一滚动条样式的滚动容器；overlay 提供不占布局宽度、可拖拽和键盘操作的覆盖式滚动条；shadow="auto" 按上下剩余内容显示渐变遮罩，shadow=true 保持双边遮罩；verticalControls.variant=image 提供24px上下箭头；horizontalControls 按横向溢出方向显示按钮及渐变，variant=image 复用图片条箭头，scrollBy=items 按完整子项翻页，hoverOnly 保留键盘聚焦显示',
     replaces: ['div'],
     avoid: '整页滚动不需要它; 它不做虚拟列表',
   },
@@ -578,7 +586,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
       'SelectValue',
     ],
     intents: ['下拉选择', '选择器', '枚举取值', 'select', 'dropdown select', '选项'],
-    use: '表单内的单值选择；option/optgroup 子项使用原生 select，SelectTrigger/SelectContent/SelectItem 组合使用自有列表浮层；size=standard 对应设计表单36px，两种组合均支持',
+    use: '表单内的单值选择；option/optgroup 子项使用原生 select，SelectTrigger/SelectContent/SelectItem 组合使用自有列表浮层；SelectContent sizing=content 按内容定宽并保持视口边界；size=standard 对应设计表单36px，两种组合均支持',
     replaces: ['select'],
     avoid:
       '需要搜索/大量候选用 Command; 操作菜单用 DropdownMenu; 不要在 feature 里直接写 `<select>`；两种组合的事件契约须分别读取 SelectProps 与实现',
@@ -658,7 +666,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
       'chip',
       '标签筛选',
     ],
-    use: '轻量标签/chip, 默认按设计稿提供 24px 高度、浅绿底、绿色描边; 支持 small 尺寸、tone/variant 类型色, 可通过 onClose 展示关闭按钮; 需要保留每项自身配色与就地删除的筛选 chip 用 selected 表达选中态, role/aria-pressed 由调用方声明',
+    use: '轻量标签/chip, 默认按设计稿提供 24px 高度、浅绿底、绿色描边; 支持 small 尺寸、tab 尺寸复用 TabsTrigger 的字号和间距、tone/variant 类型色, 可通过 onClose 展示关闭按钮; 需要保留每项自身配色与就地删除的筛选 chip 用 selected 表达选中态, role/aria-pressed 由调用方声明',
     replaces: ['button', 'span'],
     avoid:
       '只展示状态/计数且不需要关闭时用 Badge; 不需要每项配色与就地删除的互斥/多选筛选, 用 ToggleGroup 或 Toggle',
@@ -682,14 +690,14 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
   Tabs: {
     exports: ['Tabs', 'TabsContent', 'TabsList', 'TabsTrigger'],
     intents: ['标签页', '页签切换', '分页视图', 'tabs', 'tab bar', '视图切换'],
-    use: '同一区域内多视图切换',
+    use: '同一区域内多视图切换；TabsList appearance 提供 standard 分段、lightweight 轻量和 navigation 下划线导航样式',
     replaces: ['button', 'div'],
     avoid: '少量互斥筛选用 SegmentedControl/ToggleGroup; 跨页面导航用 NavigationMenu',
   },
   Textarea: {
     exports: ['Textarea'],
     intents: ['多行输入', '文本域', '备注', '长文本', 'textarea', 'multiline'],
-    use: '多行文本输入',
+    use: '多行文本输入；showCount 配合 maxLength 在控件内部右下角显示字数统计，错误提示仍在外部',
     replaces: ['textarea'],
     avoid: '单行用 Input; 富文本/编辑器不在设计系统范围内',
   },
@@ -704,7 +712,7 @@ export const UI_REGISTRY: Readonly<Record<string, UiComponentEntry>> = {
   Toggle: {
     exports: ['Toggle', 'toggleVariants'],
     intents: ['按压态按钮', '开关按钮', '工具栏按钮', 'toggle', 'pressed button'],
-    use: '带按压/激活态的单个按钮(加粗、显示侧栏等)',
+    use: '带按压/激活态的单个按钮(加粗、显示侧栏等)；normal 使用阅读工具栏的中性激活表面，primary 使用主题色，tab 使用科研分类选项卡表面',
     replaces: ['button'],
     avoid: '设置项用 Switch; 一组互斥项用 ToggleGroup',
   },

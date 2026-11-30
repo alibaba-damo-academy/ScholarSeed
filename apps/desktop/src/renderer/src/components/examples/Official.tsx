@@ -2,11 +2,12 @@ import { Fragment, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { sections } from '../../../../../../../packages/ui/preview/inventory.js'
 import { Preview } from '../../../../../../../packages/ui/preview/page.jsx'
-import { Button, Tabs, TabsContent, TabsList, TabsTrigger, cx } from '../ui'
+import { Button, cx } from '../ui'
 import { useOpenWebSource } from '../../features/assistant/Citations'
 import { LABEL_KEYS } from './labels'
 import { OpenUIDirectory } from './OpenUI'
 import { conversationEntries } from './navigation'
+import { CorePreview, coreData } from '../../../../../../../packages/ui/preview/core'
 
 const FIRST_OFFICIAL_SCENE = conversationEntries.length
 const OFFICIAL_PREFIX = 'official-'
@@ -37,13 +38,13 @@ export function OfficialDirectory({
 }): JSX.Element {
   const { t } = useTranslation('official')
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-3)]" data-testid="official-directory">
+    <div className="grid min-w-0 gap-[var(--space-3)]" data-testid="official-directory">
       {sections.map((section) => {
         const groupKey = GROUP_KEYS[section.id as keyof typeof GROUP_KEYS]
         const group = groupKey ? t(groupKey) : t('missingGroup')
         return (
           <div role="group" aria-label={group} key={section.id} data-category={section.id}>
-            <h3 className="mb-[var(--vds-space-1)] mt-[var(--vds-space-2)] px-[var(--vds-space-2)] text-[length:var(--vds-font-caption)] font-[var(--vds-fw-medium)] text-[var(--vds-text-tertiary)]">
+            <h3 className="mb-[var(--space-1)] mt-[var(--space-2)] px-[var(--space-2)] text-[length:var(--font-caption)] font-[var(--fw-medium)] text-[var(--text-tertiary)]">
               {group}
             </h3>
             {section.items.map((entry) => {
@@ -63,13 +64,13 @@ export function OfficialDirectory({
                     data-aliases={JSON.stringify(entry.aliases)}
                     data-scene-number={number}
                     className={cx(
-                      '!flex w-full min-w-0 items-start justify-start gap-[var(--vds-space-2)] !whitespace-normal rounded-[var(--vds-radius-3)] px-[var(--vds-space-2)] py-[var(--vds-space-2)] text-left text-[length:var(--vds-font-body-lv1)]',
-                      id === activeId && 'bg-[var(--vds-surface-muted)]'
+                      '!flex w-full min-w-0 items-start justify-start gap-[var(--space-2)] !whitespace-normal rounded-[var(--radius-3)] px-[var(--space-2)] py-[var(--space-2)] text-left text-[length:var(--font-body-lv1)]',
+                      id === activeId && 'bg-[var(--surface-muted)]'
                     )}
                   >
                     <span
                       aria-hidden
-                      className="shrink-0 font-[var(--vds-font-code)] text-[length:var(--vds-font-caption)] text-[var(--vds-text-tertiary)]"
+                      className="shrink-0 font-[var(--font-code)] text-[length:var(--font-caption)] text-[var(--text-tertiary)]"
                     >
                       {number}
                     </span>
@@ -101,80 +102,7 @@ export function OfficialPreview({
   return <Preview sample={name} example={example} onOpenWebSource={openWebSource} />
 }
 
-const conversationPreviews = {
-  artifacts: {
-    titleKey: 'artifactPreview.title',
-    tabs: [
-      { value: 'file', labelKey: 'artifactPreview.file', name: 'Artifact', example: 'md' },
-      {
-        value: 'images',
-        labelKey: 'artifactPreview.images',
-        name: 'ArtifactGroup',
-        example: 'images-4',
-      },
-      { value: 'combined', labelKey: 'artifactPreview.combined', name: 'ArtifactGroup' },
-    ],
-  },
-  citations: {
-    titleKey: 'citationPreview.title',
-    tabs: [
-      { value: 'sources', labelKey: 'citationPreview.sources', name: 'CitationSources' },
-      { value: 'markers', labelKey: 'citationPreview.markers', name: 'CitationLink' },
-    ],
-  },
-  body: {
-    titleKey: 'bodyPreview.title',
-    tabs: [
-      { value: 'formula', labelKey: 'bodyPreview.formula', name: 'Formula' },
-      { value: 'table', labelKey: 'bodyPreview.table', name: 'Tabulation' },
-      { value: 'markdown', labelKey: 'bodyPreview.markdown', name: 'Markdown' },
-    ],
-  },
-} as const
-
-export function conversationPreviewKind(id: string): keyof typeof conversationPreviews | undefined {
-  return (Object.keys(conversationPreviews) as (keyof typeof conversationPreviews)[]).find(
-    (kind) => id === `conversation-${kind}`
-  )
-}
-
-export function ConversationPreview({
-  kind,
-}: {
-  kind: keyof typeof conversationPreviews
-}): JSX.Element {
-  const { t } = useTranslation('examples')
-  const preview = conversationPreviews[kind]
-  return (
-    <section
-      id={`conversation-${kind}`}
-      className="flex h-full min-h-0 flex-col gap-[var(--vds-space-4)]"
-    >
-      <h2 className="m-0 text-[length:var(--vds-font-subhead)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
-        {t(preview.titleKey)}
-      </h2>
-      <Tabs
-        key={kind}
-        defaultValue={preview.tabs[0].value}
-        className="min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)]"
-      >
-        <TabsList aria-label={t(preview.titleKey)}>
-          {preview.tabs.map((tab) => (
-            <TabsTrigger key={tab.value} value={tab.value}>
-              {t(tab.labelKey)}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        {preview.tabs.map((tab) => (
-          <TabsContent
-            key={tab.value}
-            value={tab.value}
-            className="mt-[var(--vds-space-4)] min-h-0 flex-1 overflow-hidden"
-          >
-            <OfficialPreview name={tab.name} example={'example' in tab ? tab.example : undefined} />
-          </TabsContent>
-        ))}
-      </Tabs>
-    </section>
-  )
+export const officialCoreData = coreData
+export function OfficialCore({ name }: { name: string }): JSX.Element {
+  return <CorePreview name={name} />
 }

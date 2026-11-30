@@ -105,7 +105,7 @@ function AttachmentMenu({
       <DropdownMenuTrigger asChild>
         <Button
           unstyled
-          className="inline-flex size-[var(--vds-space-6)] items-center justify-center rounded-[var(--vds-radius-2)] bg-transparent text-[var(--vds-text-secondary)] hover:bg-[var(--vds-bg-white-hover-transparent)]"
+          className="inline-flex size-[var(--space-6)] items-center justify-center rounded-[var(--radius-2)] bg-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-white-hover-transparent)]"
           aria-label={t('attachments.actions', { title: reference.title })}
           disabled={busy}
           icon={<EllipsisVertical size={12} strokeWidth={1.5} />}

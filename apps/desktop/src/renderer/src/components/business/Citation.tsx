@@ -112,19 +112,18 @@ function useCitationText() {
 const COVERAGE_PROGRESS_STATUSES = new Set<AnswerCoverage['status']>(['pending', 'reviewing'])
 const SOURCE_ICON_LIMIT = 5
 const CITATION_NAVIGATION_CLASS =
-  '!size-[var(--vds-icon-7)] !min-w-[var(--vds-icon-7)] !rounded-[var(--vds-radius-2)] !text-[var(--vds-icon-outline-default)] disabled:!text-[var(--vds-text-disabled)] [&_.vds-icon-button__content]:!size-[var(--vds-icon-7)] [&_.iconfont]:!text-[length:var(--vds-icon-7)]'
+  '!size-[var(--icon-7)] !min-w-[var(--icon-7)] !rounded-[var(--radius-2)] !text-[var(--icon-outline-default)] disabled:!text-[var(--text-disabled)] [&_.vds-icon-button__content]:!size-[var(--icon-7)] [&_.iconfont]:!text-[length:var(--icon-7)]'
 const CITATION_TYPE_CLASS =
-  'shrink-0 !rounded-[var(--vds-radius-2)] !border-0 !bg-[var(--vds-assistant-source-tag-background)] !px-[calc(var(--vds-space-1)+var(--vds-space-half))] !text-[length:var(--vds-font-caption)] !leading-[var(--vds-lh-caption)] !shadow-[var(--vds-assistant-source-tag-stroke)]'
+  'shrink-0 !rounded-[var(--radius-2)] !border-0 !bg-[var(--assistant-source-tag-background)] !px-[calc(var(--space-1)+var(--space-half))] !text-[length:var(--font-caption)] !leading-[var(--lh-caption)] !shadow-[var(--assistant-source-tag-stroke)]'
 const SOURCE_DIRECTORY_CLASS =
-  'flex w-full rounded-[var(--vds-radius-4)] p-[var(--vds-space-2)] text-left [font-weight:var(--vds-fw-regular)] hover:bg-[var(--vds-other-overlay-1)] focus-visible:bg-[var(--vds-other-overlay-1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--vds-brand-text-primary)] [&>[data-citation-label]]:w-full'
+  'flex w-full rounded-[var(--radius-4)] p-[var(--space-2)] text-left [font-weight:var(--fw-regular)] hover:bg-[var(--other-overlay-1)] focus-visible:bg-[var(--other-overlay-1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-text-primary)] [&>[data-citation-label]]:w-full'
 const CITATION_ATTRIBUTION_CLASS =
-  'min-w-0 truncate text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]'
+  'min-w-0 truncate text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)]'
 
 function SourceDirectoryContent({
   icon,
   origin,
   title,
-  details,
   excerpt,
   attribution,
   typeLabel,
@@ -142,16 +141,16 @@ function SourceDirectoryContent({
   const heading = (
     <span
       data-citation-source-title
-      className="line-clamp-2 min-w-0 text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-assistant-source-title-line-height)] [font-weight:var(--vds-fw-medium)] text-[var(--vds-text-primary)] [overflow-wrap:anywhere]"
+      className="line-clamp-2 min-w-0 text-[length:var(--font-body-lv2)] leading-[var(--assistant-source-title-line-height)] [font-weight:var(--fw-medium)] text-[var(--text-primary)] [overflow-wrap:anywhere]"
     >
       {title}
     </span>
   )
   return (
-    <span className="grid min-w-0 w-full gap-[calc(var(--vds-space-3)/2)] [font-weight:var(--vds-fw-regular)]">
-      <span className="flex min-w-0 items-center justify-between gap-[var(--vds-space-2)]">
+    <span className="grid min-w-0 w-full gap-[calc(var(--space-3)/2)] [font-weight:var(--fw-regular)]">
+      <span className="flex min-w-0 items-center justify-between gap-[var(--space-2)]">
         {origin ? (
-          <span className="flex min-w-0 items-center gap-[calc(var(--vds-space-3)/2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+          <span className="flex min-w-0 items-center gap-[calc(var(--space-3)/2)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]">
             {icon}
             <span data-citation-source-domain className="min-w-0 truncate">
               {origin}
@@ -163,8 +162,7 @@ function SourceDirectoryContent({
         <Badge
           size="sm"
           tone="neutral"
-          className={`![font-weight:var(--vds-fw-regular)] ${CITATION_TYPE_CLASS}`}
-          title={details}
+          className={`![font-weight:var(--fw-regular)] ${CITATION_TYPE_CLASS}`}
         >
           {typeLabel}
         </Badge>
@@ -174,7 +172,7 @@ function SourceDirectoryContent({
       {excerpt && (
         <span
           data-citation-excerpt
-          className="line-clamp-3 border-l-2 border-[var(--vds-divider-default)] pl-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)] [overflow-wrap:anywhere]"
+          className="line-clamp-3 border-l-2 border-[var(--divider-default)] pl-[var(--space-2)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)] [overflow-wrap:anywhere]"
         >
           {excerpt}
         </span>
@@ -182,7 +180,7 @@ function SourceDirectoryContent({
       {status && (
         <span
           role="status"
-          className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]"
+          className="text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]"
         >
           {status}
         </span>
@@ -208,14 +206,12 @@ function SourceIdentity({
       <Avatar
         aria-hidden
         image={image}
-        fallback={
-          <Globe className={compact ? 'size-[var(--vds-icon-6)]' : 'size-[var(--vds-icon-8)]'} />
-        }
+        fallback={<Globe className={compact ? 'size-[var(--icon-6)]' : 'size-[var(--icon-8)]'} />}
         data-citation-icon={source.search_kind === 'paper' ? 'paper' : 'web'}
         className={
           compact
-            ? '!size-[var(--vds-icon-7)] p-[var(--vds-border-width-1)] !bg-[var(--vds-surface-raised)] text-[var(--vds-text-tertiary)] ring-[length:calc(var(--vds-border-width-1)/2)] ring-inset ring-[var(--vds-divider-default)]'
-            : '!size-[var(--vds-icon-8)] !bg-[var(--vds-surface-raised)] text-[var(--vds-text-tertiary)]'
+            ? '!size-[var(--icon-7)] p-[var(--border-width-1)] !bg-[var(--surface-raised)] text-[var(--text-tertiary)] ring-[length:calc(var(--border-width-1)/2)] ring-inset ring-[var(--divider-default)]'
+            : '!size-[var(--icon-8)] !bg-[var(--surface-raised)] text-[var(--text-tertiary)]'
         }
       />
     )
@@ -230,8 +226,8 @@ function SourceIdentity({
       data-citation-icon={literature ? 'paper' : 'file'}
       className={
         compact
-          ? 'inline-flex size-[var(--vds-icon-7)] shrink-0 items-center justify-center'
-          : 'inline-flex size-[var(--vds-icon-8)] shrink-0 items-center justify-center'
+          ? 'inline-flex size-[var(--icon-7)] shrink-0 items-center justify-center'
+          : 'inline-flex size-[var(--icon-8)] shrink-0 items-center justify-center'
       }
     >
       <FileFormatIcon
@@ -267,8 +263,8 @@ function EvidenceContent({
   const previewPage = source.presentation.page
   if (source.presentation.mode === 'structured_text') {
     return (
-      <blockquote className="mx-0 mb-0 mt-[var(--vds-space-3)] max-h-[var(--vds-assistant-citation-list-max-height)] overflow-auto whitespace-pre-line [overflow-wrap:break-word] border-0 border-citationText border-solid border-[var(--vds-divider-default)] pt-[var(--vds-space-3)] text-left text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-assistant-citation-line-height)] text-[var(--vds-text-secondary)]">
-        <mark className="rounded-[var(--vds-radius-2)] bg-[var(--vds-brand-bg-light)] px-[var(--vds-space-1)] text-inherit">
+      <blockquote className="mx-0 mb-0 mt-[var(--space-3)] max-h-[var(--assistant-citation-list-max-height)] overflow-auto whitespace-pre-line [overflow-wrap:break-word] border-0 border-citationText border-solid border-[var(--divider-default)] pt-[var(--space-3)] text-left text-[length:var(--font-body-lv1)] leading-[var(--assistant-citation-line-height)] text-[var(--text-secondary)]">
+        <mark className="rounded-[var(--radius-2)] bg-[var(--brand-bg-light)] px-[var(--space-1)] text-inherit">
           {source.presentation.text}
         </mark>
       </blockquote>
@@ -281,21 +277,21 @@ function EvidenceContent({
     !imageFailed
   ) {
     return (
-      <div className="mt-[var(--vds-space-3)] grid gap-[var(--vds-space-2)] border-citationText border-[var(--vds-divider-default)] pt-[var(--vds-space-3)]">
+      <div className="mt-[var(--space-3)] grid gap-[var(--space-2)] border-citationText border-[var(--divider-default)] pt-[var(--space-3)]">
         <img
           src={previewUrl}
           crossOrigin="use-credentials"
           loading="lazy"
           onError={() => setImageFailed(true)}
           alt={citationText('citations.evidenceImageAlt', { page: previewPage })}
-          className="max-h-[var(--vds-assistant-citation-expanded-max-height)] w-full rounded-[var(--vds-radius-3)] border border-[var(--vds-border-default)] bg-[var(--vds-surface-muted)] object-contain"
+          className="max-h-[var(--assistant-citation-expanded-max-height)] w-full rounded-[var(--radius-3)] border border-[var(--divider-default)] bg-[var(--surface-muted)] object-contain"
         />
-        <div className="flex flex-wrap items-center gap-[var(--vds-space-2)]">
+        <div className="flex flex-wrap items-center gap-[var(--space-2)]">
           <Badge size="sm" tone="warning">
             {citationText('citations.manualCheck')}
           </Badge>
           {source.presentation.precision === 'page' && (
-            <span className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+            <span className="text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
               {citationText('citations.pageOnly')}
             </span>
           )}
@@ -305,7 +301,7 @@ function EvidenceContent({
   }
   return (
     <Alert
-      className="mt-[var(--vds-space-3)]"
+      className="mt-[var(--space-3)]"
       tone="warning"
       description={citationText('citations.displayUnavailable')}
     />
@@ -335,7 +331,7 @@ function CitationExcerpt({
   const pages = pageLabel(source.pages)
   const separatePageLabel = Boolean(pages) && source.path.toLowerCase().endsWith('.pdf')
   const borderOnExcerpt = directory || separatePageLabel
-  const excerptBorder = `border-l-2 border-[var(--vds-divider-default)] ${grouped && !directory ? 'pl-[calc(var(--vds-space-3)/2)]' : 'pl-[var(--vds-space-2)]'}`
+  const excerptBorder = `border-l-2 border-[var(--divider-default)] ${grouped && !directory ? 'pl-[calc(var(--space-3)/2)]' : 'pl-[var(--space-2)]'}`
   const text = source.presentation.text.trim() || source.quote.trim()
   useLayoutEffect(() => {
     const excerpt = excerptRef.current
@@ -352,7 +348,7 @@ function CitationExcerpt({
   }, [text, grouped, expanded])
   const pageCaption = pages && (
     <span
-      className={`block text-[length:var(--vds-font-caption)] leading-[var(--vds-lh-caption)] ${directory ? 'text-[var(--vds-text-placeholder)]' : 'text-[var(--vds-text-tertiary)]'} mb-[var(--vds-space-2)]`}
+      className={`block text-[length:var(--font-caption)] leading-[var(--lh-caption)] ${directory ? 'text-[var(--text-placeholder)]' : 'text-[var(--text-tertiary)]'} mb-[var(--space-2)]`}
     >
       {pages}
     </span>
@@ -364,7 +360,7 @@ function CitationExcerpt({
         id={excerptId}
         ref={excerptRef}
         data-citation-excerpt
-        className={`whitespace-pre-line [overflow-wrap:anywhere] ${expanded ? 'block' : 'line-clamp-[var(--vds-assistant-citation-excerpt-collapsed-lines)]'} ${borderOnExcerpt ? excerptBorder : ''}`}
+        className={`whitespace-pre-line [overflow-wrap:anywhere] ${expanded ? 'block' : 'line-clamp-[var(--assistant-citation-excerpt-collapsed-lines)]'} ${borderOnExcerpt ? excerptBorder : ''}`}
       >
         {text || citationText('citations.displayUnavailable')}
       </span>
@@ -372,7 +368,7 @@ function CitationExcerpt({
   )
   return (
     <blockquote
-      className={`m-0 grid min-w-0 gap-[var(--vds-space-1)] ${onOpenOriginal ? `hover:bg-[var(--vds-other-overlay-1)] ${directory ? 'rounded-[var(--vds-radius-4)]' : 'rounded-[var(--vds-radius-2)]'}` : ''} ${borderOnExcerpt ? '' : excerptBorder} text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)] [font-weight:var(--vds-fw-regular)] ${grouped ? 'leading-[var(--vds-lh-body-lv1)]' : 'leading-[var(--vds-lh-body-lv2)]'}`}
+      className={`m-0 grid min-w-0 gap-[var(--space-1)] ${onOpenOriginal ? `hover:bg-[var(--other-overlay-1)] ${directory ? 'rounded-[var(--radius-4)]' : 'rounded-[var(--radius-2)]'}` : ''} ${borderOnExcerpt ? '' : excerptBorder} text-[length:var(--font-body-lv1)] text-[var(--text-secondary)] [font-weight:var(--fw-regular)] ${grouped ? 'leading-[var(--lh-body-lv1)]' : 'leading-[var(--lh-body-lv2)]'}`}
     >
       {onOpenOriginal ? (
         <Button
@@ -380,7 +376,7 @@ function CitationExcerpt({
           unstyled
           disabled={opening}
           aria-busy={opening}
-          className={`block w-full min-w-0 cursor-pointer px-[var(--vds-space-2)] py-[var(--vds-space-1)] text-left focus-visible:ring-2 focus-visible:ring-[var(--vds-brand-text-primary)] ${directory ? 'rounded-[var(--vds-radius-4)]' : 'rounded-[var(--vds-radius-2)]'}`}
+          className={`block w-full min-w-0 cursor-pointer px-[var(--space-2)] py-[var(--space-1)] text-left focus-visible:ring-2 focus-visible:ring-[var(--brand-text-primary)] ${directory ? 'rounded-[var(--radius-4)]' : 'rounded-[var(--radius-2)]'}`}
           onClick={onOpenOriginal}
         >
           {content}
@@ -391,7 +387,7 @@ function CitationExcerpt({
       {collapsible && (
         <Button
           unstyled
-          className={`inline-flex cursor-pointer items-center gap-[var(--vds-space-1)] justify-self-start rounded-[var(--vds-radius-2)] [font:inherit] text-inherit no-underline focus-visible:ring-2 focus-visible:ring-[var(--vds-brand-text-primary)] [&_svg]:size-[var(--vds-icon-6)] ${onOpenOriginal ? 'ml-[var(--vds-space-2)]' : 'hover:bg-[var(--vds-other-overlay-1)]'} ${borderOnExcerpt ? `${excerptBorder} !border-transparent relative before:pointer-events-none before:absolute before:left-[calc(-1*var(--vds-border-width-2))] before:bottom-0 before:w-[var(--vds-border-width-2)] before:bg-[var(--vds-divider-default)] ${onOpenOriginal ? 'before:-top-[calc(var(--vds-space-1)*2)]' : 'before:-top-[var(--vds-space-1)]'}` : ''}`}
+          className={`inline-flex cursor-pointer items-center gap-[var(--space-1)] justify-self-start rounded-[var(--radius-2)] [font:inherit] text-inherit no-underline focus-visible:ring-2 focus-visible:ring-[var(--brand-text-primary)] [&_svg]:size-[var(--icon-6)] ${onOpenOriginal ? 'ml-[var(--space-2)]' : 'hover:bg-[var(--other-overlay-1)]'} ${borderOnExcerpt ? `${excerptBorder} !border-transparent relative before:pointer-events-none before:absolute before:left-[calc(-1*var(--border-width-2))] before:bottom-0 before:w-[var(--border-width-2)] before:bg-[var(--divider-default)] ${onOpenOriginal ? 'before:-top-[calc(var(--space-1)*2)]' : 'before:-top-[var(--space-1)]'}` : ''}`}
           aria-controls={excerptId}
           aria-expanded={expanded}
           onClick={() => setExpanded((current) => !current)}
@@ -418,32 +414,22 @@ function SourcePreview({
   const { citationText, statuses, attribution } = useCitationText()
   const { byline } = attribution(source.bibliography)
   return (
-    <div className="grid min-w-0 gap-[var(--vds-space-2)] text-left">
-      <div className="flex min-w-0 items-start justify-between gap-[var(--vds-space-3)]">
+    <div className="grid min-w-0 gap-[var(--space-2)] text-left">
+      <div className="flex min-w-0 items-start justify-between gap-[var(--space-3)]">
         <Button
           unstyled
-          className={`${CITATION_PREVIEW_TITLE_CLASS} flex-1 cursor-pointer whitespace-normal break-words rounded-[var(--vds-radius-2)] hover:text-[var(--vds-brand-text-primary)] focus-visible:ring-2 focus-visible:ring-[var(--vds-brand-text-primary)] ${grouped ? 'leading-[var(--vds-space-5)]' : 'leading-[var(--vds-lh-body-lv2)]'}`}
-          title={source.title}
+          className={`${CITATION_PREVIEW_TITLE_CLASS} flex-1 cursor-pointer whitespace-normal break-words rounded-[var(--radius-2)] hover:text-[var(--brand-text-primary)] focus-visible:ring-2 focus-visible:ring-[var(--brand-text-primary)] ${grouped ? 'leading-[var(--space-5)]' : 'leading-[var(--lh-body-lv2)]'}`}
           onClick={() => onOpenOriginal()}
         >
           {source.title}
         </Button>
         {!grouped && (
-          <Badge
-            size="sm"
-            tone="neutral"
-            className={CITATION_TYPE_CLASS}
-            title={source.source_kind}
-          >
+          <Badge size="sm" tone="neutral" className={CITATION_TYPE_CLASS}>
             {citationText(citationSourceType(source.source_kind).labelKey)}
           </Badge>
         )}
       </div>
-      {byline && (
-        <p className={`m-0 ${CITATION_ATTRIBUTION_CLASS}`} title={source.bibliography?.authors}>
-          {byline}
-        </p>
-      )}
+      {byline && <p className={`m-0 ${CITATION_ATTRIBUTION_CLASS}`}>{byline}</p>}
       {(excerpts?.length ? excerpts : [{ source }]).map((target) => {
         const excerptSource = target.source.handle === source.handle ? source : target.source
         return (
@@ -462,7 +448,7 @@ function SourcePreview({
       {(source.state === 'changed' || source.state === 'unavailable') && (
         <p
           role="status"
-          className="m-0 text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]"
+          className="m-0 text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]"
         >
           {source.source_missing ? citationText('citations.fileMissing') : statuses[source.state]}
         </p>
@@ -600,7 +586,7 @@ export function CitationLink({
         directory
           ? SOURCE_DIRECTORY_CLASS
           : literature
-            ? `${CITATION_MARKER_CLASS} !max-w-[min(100%,var(--vds-assistant-literature-citation-marker-max-width))]`
+            ? `${CITATION_MARKER_CLASS} !max-w-[min(100%,var(--assistant-literature-citation-marker-max-width))]`
             : CITATION_MARKER_CLASS
       }
       data-citation-source-card={directory || undefined}
@@ -635,7 +621,7 @@ export function CitationLink({
           <CitationMarkerTitle title={markerTitle} file={!literature} />
           {literature && year && <span className="shrink-0">{year}</span>}
           {references && references.length > 1 && (
-            <span className="shrink-0 text-[var(--vds-text-placeholder)]">
+            <span className="shrink-0 text-[var(--text-placeholder)]">
               +{format.number(references.length - 1)}
             </span>
           )}
@@ -673,7 +659,12 @@ export function CitationLink({
           <HoverCardTrigger asChild>{marker}</HoverCardTrigger>
           <HoverCardContent
             hosted
+            fitAvailableHeight
             aria-label={citationText('citations.preview')}
+            style={{
+              maxHeight:
+                'min(var(--assistant-citation-panel-height), var(--floating-available-height, 100vh))',
+            }}
             onKeyDown={(event) => {
               if (
                 !references ||
@@ -687,12 +678,12 @@ export function CitationLink({
             }}
             className={
               grouped
-                ? `${CITATION_PREVIEW_SURFACE_CLASS} !w-[var(--vds-assistant-citation-group-width)] !max-w-[var(--vds-popover-available-width)] !rounded-[var(--vds-radius-6)]`
+                ? `${CITATION_PREVIEW_SURFACE_CLASS} !w-[var(--assistant-citation-group-width)] !max-w-[var(--popover-available-width)] !rounded-[var(--radius-6)]`
                 : CITATION_PREVIEW_CLASS
             }
           >
             {references && references.length > 1 && (
-              <div className="flex items-center gap-[var(--vds-space-3)] border-b border-[var(--vds-divider-default)] pb-[var(--vds-space-2)]">
+              <div className="flex items-center gap-[var(--space-3)] border-b border-[var(--divider-default)] pb-[var(--space-2)]">
                 <IconButton
                   label={citationText('citations.previousSource')}
                   icon={<IconFont type="icon-a-line-switch-arrow-left-s" />}
@@ -711,7 +702,7 @@ export function CitationLink({
                   disabled={currentPage === references.length - 1}
                   onClick={() => selectPage(currentPage + 1)}
                 />
-                <span className="ml-auto text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-placeholder)]">
+                <span className="ml-auto text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-placeholder)]">
                   {citationText('citations.sourceCount', {
                     count: references.length,
                     formattedCount: format.number(references.length),
@@ -722,7 +713,7 @@ export function CitationLink({
             {previewError && preview && (
               <p
                 role="status"
-                className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]"
+                className="text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]"
               >
                 {citationText('citations.stalePreview')}
               </p>
@@ -737,7 +728,7 @@ export function CitationLink({
             ) : (
               <p
                 role="status"
-                className="m-0 text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-secondary)]"
+                className="m-0 text-[length:var(--font-body-lv2)] text-[var(--text-secondary)]"
               >
                 {previewError === 'unverifiable'
                   ? citationText('citations.previewUnverifiable')
@@ -763,14 +754,14 @@ export function CitationLink({
               </DialogHeader>
               {problem && (
                 <>
-                  <p className="text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-secondary)]">
+                  <p className="text-[length:var(--font-body-lv2)] text-[var(--text-secondary)]">
                     {location(problem)} ·{' '}
                     {problem.source_missing
                       ? citationText('citations.fileMissing')
                       : statuses[problem.state]}
                   </p>
                   {problem.state === 'unavailable' && problem.quote ? (
-                    <blockquote className="whitespace-pre-line text-[var(--vds-text-secondary)]">
+                    <blockquote className="whitespace-pre-line text-[var(--text-secondary)]">
                       {problem.quote}
                     </blockquote>
                   ) : (
@@ -798,15 +789,6 @@ export function CitationLink({
       )}
     </>
   )
-}
-
-function webSourceLabel(source: Extract<AnswerSource, { kind: 'searched' }>) {
-  if (source.search_kind === 'paper') return 'citations.paperSearchSource' as const
-  if (source.evidence?.some((evidence) => evidence.origin === 'page'))
-    return 'citations.pageEvidenceSource' as const
-  if (source.origin === 'tool_declared' || !source.search_id)
-    return 'citations.declaredSource' as const
-  return 'citations.webSearchSource' as const
 }
 
 function webCitationDomain(source: Extract<AnswerSource, { kind: 'searched' }>): string {
@@ -855,10 +837,10 @@ function WebSourcePreview({
   return (
     <Button
       unstyled
-      className="group grid w-full cursor-pointer gap-[calc(var(--vds-space-3)/2)] rounded-[var(--vds-radius-3)] py-[var(--vds-space-2)] text-left [font-weight:var(--vds-fw-regular)] focus-visible:ring-2 focus-visible:ring-[var(--vds-brand-text-primary)]"
+      className="group grid w-full min-w-0 cursor-pointer gap-[calc(var(--space-3)/2)] rounded-[var(--radius-3)] py-[var(--space-2)] text-left [font-weight:var(--fw-regular)] focus-visible:ring-2 focus-visible:ring-[var(--brand-text-primary)]"
       onClick={onOpen}
     >
-      <span className="flex min-w-0 items-center gap-[calc(var(--vds-space-3)/2)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+      <span className="flex min-w-0 items-center gap-[calc(var(--space-3)/2)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]">
         <SourceIdentity source={source} image={sourceIconUrl?.(source.url)} compact />
         <span data-citation-source-domain className="min-w-0 flex-1 truncate">
           {webCitationDomain(source)}
@@ -871,12 +853,12 @@ function WebSourcePreview({
       </span>
       <span
         data-citation-source-title
-        className="text-[length:var(--vds-font-body-lv2)] [font-weight:var(--vds-fw-semibold)] leading-[var(--vds-assistant-source-title-line-height)] text-[var(--vds-text-primary)] [overflow-wrap:anywhere] group-hover:text-[var(--vds-brand-text-primary)]"
+        className="text-[length:var(--font-body-lv2)] [font-weight:var(--fw-medium)] leading-[var(--assistant-source-title-line-height)] text-[var(--text-primary)] [overflow-wrap:anywhere] group-hover:text-[var(--brand-text-primary)]"
       >
         {preview?.title || citationDisplay(source).title}
       </span>
       {summary && (
-        <span className="break-words text-[length:var(--vds-font-body-lv2)] text-[var(--vds-text-secondary)]">
+        <span className="text-[length:var(--font-body-lv2)] text-[var(--text-secondary)] [overflow-wrap:anywhere]">
           {summary}
         </span>
       )}
@@ -918,19 +900,18 @@ export function WebCitationLink({
       aria-label={citationText('citations.view', { label })}
     >
       {directory ? (
-        <span className="flex min-w-0 w-full items-center gap-[var(--vds-space-2)]">
+        <span className="flex min-w-0 w-full items-center gap-[var(--space-2)]">
           <SourceIdentity source={source} image={sourceIconUrl?.(source.url)} compact />
-          <span className="grid min-w-0 gap-[var(--vds-space-1)]">
+          <span className="grid min-w-0 gap-[var(--space-1)]">
             <span
               data-citation-source-title
-              className="truncate text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-assistant-source-title-line-height)] text-[var(--vds-text-primary)]"
+              className="truncate text-[length:var(--font-body-lv2)] leading-[var(--assistant-source-title-line-height)] text-[var(--text-primary)]"
             >
               {label}
             </span>
             <span
               data-citation-source-domain
-              title={citationText(webSourceLabel(source))}
-              className="truncate text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]"
+              className="truncate text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]"
             >
               {domain}
             </span>
@@ -941,7 +922,7 @@ export function WebCitationLink({
           <SourceIdentity source={source} image={sourceIconUrl?.(source.url)} compact />
           <span className="min-w-0 truncate">{citationOrigin(source.url)?.label ?? domain}</span>
           {remaining > 0 && (
-            <span className="shrink-0 text-[var(--vds-text-placeholder)]">
+            <span className="shrink-0 text-[var(--text-placeholder)]">
               +{format.number(remaining)}
             </span>
           )}
@@ -956,9 +937,15 @@ export function WebCitationLink({
       <HoverCardContent
         hosted
         aria-label={citationText('citations.webPreview')}
-        className="!w-[var(--vds-assistant-source-list-width)] !max-w-[var(--vds-popover-available-width)] rounded-[var(--vds-radius-6)] border-0 bg-[var(--vds-surface-raised)] p-[var(--vds-space-3)] !shadow-[var(--vds-shadow-2-center)] [font-weight:var(--vds-fw-regular)]"
+        className="!w-[var(--assistant-source-list-width)] !max-w-[var(--popover-available-width)] rounded-[var(--radius-6)] border border-solid border-[var(--pophover-default)] bg-[var(--surface-raised)] py-[var(--space-3)] pl-[var(--space-3)] pr-0 !shadow-[var(--shadow-2-center)] [font-weight:var(--fw-regular)]"
       >
-        <ScrollArea viewportClassName="max-h-[var(--vds-assistant-citation-expanded-max-height)]">
+        <ScrollArea
+          overlay
+          overlayScrollOnly
+          className="[&>[role=scrollbar]:focus-visible]:outline-none"
+          viewportClassName="max-h-[var(--assistant-citation-expanded-max-height)] pr-[var(--space-3)]"
+          viewportProps={{ 'aria-label': citationText('citations.webPreview') }}
+        >
           {[source, ...additionalSources].map((item) => (
             <WebSourcePreview
               key={item.url}
@@ -1040,7 +1027,7 @@ export function CitationSources({
     return (
       <p
         role="status"
-        className="mt-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]"
+        className="mt-[var(--space-3)] text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]"
       >
         {citationText('citations.listFailed')}
       </p>
@@ -1068,16 +1055,16 @@ export function CitationSources({
   const sourceList = (
     <ScrollArea
       overlay
-      className="flex min-h-0 flex-col -mr-[var(--vds-space-2)] [--vds-overlay-scrollbar-size:var(--vds-assistant-source-list-scrollbar-width)]"
+      className="flex min-h-0 flex-col -mr-[var(--space-2)] [--overlay-scrollbar-size:var(--assistant-source-list-scrollbar-width)]"
       viewportProps={{ role: 'list', 'aria-label': totalLabel }}
-      viewportClassName="min-h-0 flex-1 pr-[var(--vds-space-2)] rounded-[var(--vds-radius-3)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-ink)] [&>div]:gap-[var(--vds-space-2)]"
+      viewportClassName="min-h-0 flex-1 pr-[var(--space-2)] rounded-[var(--radius-3)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-ink)] [&>div]:gap-[var(--space-2)]"
     >
       {groups.map((group) => (
         <div
           key={group.key}
           role="listitem"
           data-citation-source-entry
-          className="grid min-w-0 rounded-[var(--vds-radius-4)] text-[length:var(--vds-font-body-lv2)]"
+          className="grid min-w-0 rounded-[var(--radius-4)] text-[length:var(--font-body-lv2)]"
         >
           {(group.sources[0].kind !== 'receipt'
             ? group.sources.slice(0, 1)
@@ -1114,7 +1101,7 @@ export function CitationSources({
                   ) : source.kind === 'project' ? (
                     <>
                       {renderProjectSource?.(source) ?? source.title}
-                      <p className="my-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]">
+                      <p className="my-[var(--space-1)] text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]">
                         {citationText('citations.projectNavigationSource')}
                       </p>
                     </>
@@ -1157,11 +1144,11 @@ export function CitationSources({
     </ScrollArea>
   )
   return (
-    <div className="mt-[var(--vds-space-3)]" data-answer-source-list>
+    <div className="mt-[var(--space-3)]" data-answer-source-list>
       {showAnswerStatus && coverage && (
         <p
           role="status"
-          className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]"
+          className="text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]"
         >
           {coverage.status === 'partial'
             ? citationText('citations.noAssociatedSources')
@@ -1180,11 +1167,11 @@ export function CitationSources({
           <PopoverTrigger asChild>
             <Button
               unstyled
-              className="inline-flex max-w-full cursor-pointer items-center gap-[var(--vds-space-1)] rounded-[var(--vds-radius-6)] border-0 bg-[var(--vds-other-overlay-1)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] [font-weight:var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)] hover:bg-[var(--vds-other-overlay-2)] focus-visible:ring-2 focus-visible:ring-[var(--vds-brand-text-primary)]"
+              className="inline-flex max-w-full cursor-pointer items-center gap-[var(--space-1)] rounded-[var(--radius-6)] border-0 bg-[var(--other-overlay-1)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--font-body-lv1)] [font-weight:var(--fw-regular)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)] hover:bg-[var(--other-overlay-2)] focus-visible:ring-2 focus-visible:ring-[var(--brand-text-primary)]"
             >
               <span
                 aria-hidden
-                className="flex shrink-0 -space-x-[calc(var(--vds-space-3)/2+var(--vds-space-1))]"
+                className="flex shrink-0 -space-x-[calc(var(--space-3)/2+var(--space-1))]"
                 data-citation-source-icons
               >
                 {groups.slice(0, SOURCE_ICON_LIMIT).map((group) => {
@@ -1193,7 +1180,7 @@ export function CitationSources({
                   return (
                     <span
                       key={group.key}
-                      className={`inline-flex size-[var(--vds-icon-8)] items-center justify-center overflow-hidden rounded-[var(--vds-radius-pill)] bg-[var(--vds-surface-raised)] ring-[length:calc(var(--vds-border-width-1)/2)] ring-inset ring-[var(--vds-divider-default)] ${website ? '' : 'p-[calc(var(--vds-space-3)/4)] [&>[data-citation-icon]]:!size-full [&_svg]:max-h-full [&_svg]:max-w-full'}`}
+                      className={`inline-flex size-[var(--icon-8)] items-center justify-center overflow-hidden rounded-[var(--radius-pill)] bg-[var(--surface-raised)] ring-[length:calc(var(--border-width-1)/2)] ring-inset ring-[var(--divider-default)] ${website ? '' : 'p-[calc(var(--space-3)/4)] [&>[data-citation-icon]]:!size-full [&_svg]:max-h-full [&_svg]:max-w-full'}`}
                     >
                       <SourceIdentity
                         source={first.kind !== 'receipt' ? first : resolved.get(first.handle)}
@@ -1203,16 +1190,16 @@ export function CitationSources({
                   )
                 })}
               </span>
-              <span className="text-[var(--vds-text-secondary)]">{totalLabel}</span>
+              <span className="text-[var(--text-secondary)]">{totalLabel}</span>
               {directoryOpen ? (
                 <ChevronDown
                   aria-hidden="true"
-                  className="size-[calc(var(--vds-space-2)+var(--vds-space-half))] shrink-0"
+                  className="size-[calc(var(--space-2)+var(--space-half))] shrink-0"
                 />
               ) : (
                 <ChevronRight
                   aria-hidden="true"
-                  className="size-[calc(var(--vds-space-2)+var(--vds-space-half))] shrink-0"
+                  className="size-[calc(var(--space-2)+var(--space-half))] shrink-0"
                 />
               )}
             </Button>
@@ -1223,7 +1210,7 @@ export function CitationSources({
             onScrollCapture={scrollbar.scroll}
             onPointerLeave={scrollbar.hide}
             className={[
-              'flex! max-h-[var(--vds-assistant-source-list-height)] !w-[var(--vds-assistant-source-list-width)] max-w-[var(--vds-popover-available-width)] flex-col overflow-hidden rounded-[var(--vds-radius-6)] border-0 bg-[var(--vds-surface-raised)] p-[var(--vds-space-2)] shadow-[var(--vds-shadow-2-center)]',
+              'flex! max-h-[var(--assistant-source-list-height)] !w-[var(--assistant-source-list-width)] max-w-[var(--popover-available-width)] flex-col overflow-hidden rounded-[var(--radius-6)] border border-solid border-[var(--pophover-default)] bg-[var(--surface-raised)] p-[var(--space-2)] shadow-[var(--shadow-2-center)]',
               !scrollbarVisible && '[&_[data-scroll-thumb]]:opacity-0',
             ].join(' ')}
           >
@@ -1231,7 +1218,7 @@ export function CitationSources({
             {error && (
               <p
                 role="status"
-                className="text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]"
+                className="text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]"
               >
                 {citationText('citations.staleList')}
               </p>
@@ -1239,7 +1226,7 @@ export function CitationSources({
             {coverage && !reviewing && (
               <div
                 role="note"
-                className="mt-[var(--vds-space-2)] space-y-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-secondary)]"
+                className="mt-[var(--space-2)] space-y-[var(--space-1)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-secondary)]"
               >
                 <p>
                   {coverage.status === 'partial'

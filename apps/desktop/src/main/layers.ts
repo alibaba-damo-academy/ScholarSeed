@@ -5,6 +5,12 @@ export const NATIVE_LAYERS = PORTAL_LAYERS
 export type NativeLayer = (typeof NATIVE_LAYERS)[number]
 const stacks = new WeakMap<BrowserWindow, Map<WebContentsView, NativeLayer>>()
 
+export function liveNativeContents(view: WebContentsView | null | undefined) {
+  // Electron clears the view's contents before delivering its destroyed event.
+  const contents = view?.webContents
+  return contents && !contents.isDestroyed() ? contents : undefined
+}
+
 export function registerNativeLayer(
   window: BrowserWindow,
   view: WebContentsView,
@@ -12,9 +18,10 @@ export function registerNativeLayer(
 ): void {
   const stack = stacks.get(window) ?? new Map<WebContentsView, NativeLayer>()
   stacks.set(window, stack)
-  if (stack.has(view)) return
+  const contents = liveNativeContents(view)
+  if (stack.has(view) || !contents) return
   stack.set(view, layer)
-  view.webContents.once('destroyed', () => {
+  contents.once('destroyed', () => {
     stack.delete(view)
   })
 }
@@ -27,7 +34,7 @@ export function raiseNativeLayers(window: BrowserWindow): void {
   const ordered = children
     .filter(
       (view): view is WebContentsView =>
-        stack.has(view as WebContentsView) && !(view as WebContentsView).webContents.isDestroyed()
+        stack.has(view as WebContentsView) && Boolean(liveNativeContents(view as WebContentsView))
     )
     .sort(
       (left, right) =>
@@ -48,7 +55,7 @@ export function isFrontmostNativeLayer(window: BrowserWindow, view: WebContentsV
       .find(
         (candidate) =>
           stack?.has(candidate as WebContentsView) &&
-          !(candidate as WebContentsView).webContents.isDestroyed() &&
+          liveNativeContents(candidate as WebContentsView) &&
           (candidate as WebContentsView).getVisible()
       ) === view
   )

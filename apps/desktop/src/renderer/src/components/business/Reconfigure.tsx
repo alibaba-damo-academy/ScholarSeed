@@ -115,7 +115,7 @@ export function Reconfigure(props: ReconfigureProps): React.JSX.Element | null {
   return (
     <Alert
       data-testid="runtime-reconfigure-status"
-      className="mb-[var(--vds-space-3)]"
+      className="mb-[var(--space-3)]"
       tone={status.tone}
       title={'failure' in status ? renderFeedback(i18n, status.failure) : t(status.messageKey)}
     />

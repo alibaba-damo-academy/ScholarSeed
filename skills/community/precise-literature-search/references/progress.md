@@ -33,7 +33,7 @@ Recommended localized shape:
 [Search 2/12] Querying PaperHub | 42 seconds elapsed | 18 papers found
 [Download 2/10] Downloading title.pdf | 1 completed
 [Reading 3/8] Reading title.pdf | 2 completed
-[Action required] Complete login in the dedicated Chrome or Edge | Tell me when to continue
+[Action required] Complete login in the ScholarSeed embedded browser | Tell me when to continue
 ```
 
 The bundled renderer intentionally emits compact English lines so any host can
@@ -60,10 +60,14 @@ For an immediate user stop:
 ```bash
 scholarseed-skill-python "$SKILL_DIR/scripts/progress.py" --run-dir "$RUN_DIR" update \
   --stage download --activity "Waiting for login" --status action_required \
-  --action "Complete login in the dedicated Chrome or Edge, then tell the host to continue."
+  --action "Complete login in the ScholarSeed embedded browser, then tell the host to continue."
 ```
 
 Valid stages are `search`, `download`, `reading`, and `reporting`. Normal
 statuses are `running`, `action_required`, `completed`, `failed`, and
 `cancelled`. `started_at` is preserved across updates within one stage;
 `updated_at`, `elapsed_seconds`, and `sequence` make polling deterministic.
+Only terminal download progress can report a positive lease release. Nonterminal
+download progress may report `unconfirmed`, but does not inherit a previous
+terminal release. A new paid-download attempt starts unconfirmed. Do not
+use a manual progress update to attest that a browser lease was released.

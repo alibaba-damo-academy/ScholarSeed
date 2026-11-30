@@ -38,6 +38,7 @@ interface BrowserIpcOwners {
   host(): ActiveBrowserHost | null
   rendererOrigin?(): string | null
   saveAutomationEnabled?(enabled: boolean): void | Promise<void>
+  revokeDownloads?(): Promise<void> | undefined
   policy?(): Pick<
     ReturnType<typeof createBrowserPolicy>,
     'snapshot' | 'set' | 'remove' | 'setAgentBrowserUse'
@@ -51,6 +52,7 @@ export function registerBrowserIpc(ipc: Pick<IpcMain, 'handle'>, owners: Browser
   let dataClearInProgress = false
   let downloadMutationInProgress = false
   let historyPolicyTransitionInProgress = false
+  let downloadDrain: Promise<void> | undefined
   let automationTask: Promise<void> = Promise.resolve()
   const scheduleAutomation = <T>(action: () => Promise<T>): Promise<T> => {
     const task = automationTask.then(action)
@@ -200,7 +202,12 @@ export function registerBrowserIpc(ipc: Pick<IpcMain, 'handle'>, owners: Browser
             request.types[0] === 'history')
         const deleted = await host.ui.clearData(
           request,
-          historyOnly ? undefined : () => host.automation.stop()
+          historyOnly
+            ? undefined
+            : async () => {
+                await host.automation.stop()
+                if (request.kind === 'clear-all') await owners.revokeDownloads?.()
+              }
         )
         return owners.host() === host
           ? { ok: true, deleted }
@@ -268,14 +275,30 @@ export function registerBrowserIpc(ipc: Pick<IpcMain, 'handle'>, owners: Browser
           historyPolicyTransitionInProgress = true
           const host = owners.host()
           const controller = new AbortController()
-          const timer = setTimeout(() => controller.abort(), HISTORY_DELIVERY_DRAIN_TIMEOUT_MS)
+          let timer: ReturnType<typeof setTimeout> | undefined
+          const deadline = new Promise<never>((_, reject) => {
+            timer = setTimeout(() => {
+              controller.abort()
+              reject(new Error(BROWSER_ERROR.historyDeliveryPending))
+            }, HISTORY_DELIVERY_DRAIN_TIMEOUT_MS)
+          })
           try {
             if (!request.enabled) {
               policy.setAgentBrowserUse(false)
               host?.historyAgent.revokeAll()
             }
             try {
-              await host?.historyAgent.waitForLeases(undefined, controller.signal)
+              if ((!request.enabled || !policy.snapshot().agentBrowserUseEnabled) && !downloadDrain)
+                downloadDrain = Promise.resolve(owners.revokeDownloads?.()).finally(() => {
+                  downloadDrain = undefined
+                })
+              await Promise.race([
+                Promise.all([
+                  downloadDrain,
+                  host?.historyAgent.waitForLeases(undefined, controller.signal),
+                ]),
+                deadline,
+              ])
             } catch {
               throw new Error(BROWSER_ERROR.historyDeliveryPending)
             }
@@ -283,6 +306,7 @@ export function registerBrowserIpc(ipc: Pick<IpcMain, 'handle'>, owners: Browser
             if (request.enabled) policy.setAgentBrowserUse(true)
           } finally {
             clearTimeout(timer)
+            controller.abort()
             historyPolicyTransitionInProgress = false
           }
         } else if (request.kind === 'set')

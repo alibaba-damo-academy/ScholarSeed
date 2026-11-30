@@ -35,10 +35,10 @@ function renderDiagram(source: string, dark: boolean): Promise<string> {
       theme: 'base',
       themeVariables: {
         darkMode: dark,
-        primaryColor: styles.getPropertyValue('--vds-surface-muted').trim(),
-        primaryTextColor: styles.getPropertyValue('--vds-text-primary').trim(),
-        primaryBorderColor: styles.getPropertyValue('--vds-border-default').trim(),
-        lineColor: styles.getPropertyValue('--vds-text-secondary').trim(),
+        primaryColor: styles.getPropertyValue('--surface-muted').trim(),
+        primaryTextColor: styles.getPropertyValue('--text-primary').trim(),
+        primaryBorderColor: styles.getPropertyValue('--border-default').trim(),
+        lineColor: styles.getPropertyValue('--text-secondary').trim(),
       },
       secure: Object.keys(mermaid.mermaidAPI.getConfig()),
     })
@@ -106,12 +106,10 @@ export function Diagram({
       value={showSource || error || pending ? 'source' : 'figure'}
       onValueChange={(value) => setShowSource(value === 'source')}
       data-testid="conversation-diagram"
-      className={`group/conversation-card !block my-[var(--vds-space-3)] min-w-0 overflow-hidden rounded-[var(--vds-radius-6)] border border-solid bg-[var(--vds-fill-2)] ${error ? 'border-[var(--vds-warning-light-border)]' : 'border-[var(--vds-border-default)]'}`}
+      className={`group/conversation-card !block my-[var(--space-3)] min-w-0 overflow-hidden rounded-[var(--radius-6)] border border-solid bg-[var(--fill-2)] ${error ? 'border-[var(--warning-light-border)]' : 'border-[var(--divider-default)]'}`}
     >
       <div data-testid="diagram-toolbar" className={CARD_HEADER}>
-        <span title={label} className="min-w-0 truncate [font-weight:var(--vds-fw-regular)]">
-          {label}
-        </span>
+        <span className="min-w-0 truncate [font-weight:var(--fw-regular)]">{label}</span>
         <div className={CARD_ACTIONS}>
           <TabsList className={CARD_TABS}>
             <TabsTrigger className={CARD_TAB} value="figure" disabled={Boolean(error) || pending}>
@@ -139,7 +137,7 @@ export function Diagram({
         {error ? (
           <div
             role="alert"
-            className="px-[var(--vds-space-3)] pt-[var(--vds-space-2)] text-[var(--vds-warning-text-primary)]"
+            className="px-[var(--space-3)] pt-[var(--space-2)] text-[var(--warning-text-primary)]"
           >
             {t('diagram.failed')}
             <details>
@@ -151,10 +149,10 @@ export function Diagram({
         {showSource || error || pending ? (
           <Code embedded code={source} language="mermaid" sourceMap={sourceMap} />
         ) : url ? (
-          <div className="p-[var(--vds-space-3)]">
+          <div className="p-[var(--space-3)]">
             <Button
               unstyled
-              className="block w-full max-w-full cursor-zoom-in focus-visible:shadow-[var(--vds-focus-brand)]"
+              className="block w-full max-w-full cursor-zoom-in focus-visible:shadow-[var(--focus-brand)]"
               aria-label={t('diagram.expand')}
               disabled={!url || Boolean(error) || pending}
               onClick={() => setExpanded(true)}
@@ -171,7 +169,7 @@ export function Diagram({
           <DialogContent>
             <DialogTitle>{label}</DialogTitle>
             {url ? (
-              <div className="h-[var(--vds-diagram-viewer-height)]">
+              <div className="h-[var(--diagram-viewer-height)]">
                 <ImageView
                   url={url}
                   title={label}

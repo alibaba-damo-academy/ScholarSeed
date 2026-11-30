@@ -33,6 +33,7 @@ TOOLCHAIN_OPERATION = "toolchain"
 SKILL_PYTHON_OPERATION = "skill-python"
 PREPARATION_OPERATIONS = frozenset((TOOLCHAIN_OPERATION, SKILL_PYTHON_OPERATION))
 
+SYSTEM_RESUMED_OPERATION = "system_resumed"
 IDLE_QUIESCE_OPERATION = "quiesce_if_idle"
 UPDATE_PREPARATION_OPERATION = "prepare_update"
 
@@ -90,8 +91,10 @@ class ParentControl:
         skill_python_complete: Callable[[bool], None] | None = None,
         prepare_update: Callable[[str], Awaitable[None]] | None = None,
         resume_update: Callable[[str], None] | None = None,
+        system_resumed: Callable[[], None] | None = None,
         check_update_storage: Callable[[str], Awaitable[UpdateStorageRefusal | None]] | None = None,
     ) -> None:
+        self._system_resumed = system_resumed
         self._activities = activities
         self._interrupt_running = interrupt_running
         self._drain_attachments = drain_attachments
@@ -173,6 +176,8 @@ class ParentControl:
                         else {"operation", "generation"}
                     )
                 )
+                if command.get("operation") == SYSTEM_RESUMED_OPERATION:
+                    keys = {"operation"}
                 command = _decode(raw, keys)
                 stage = ControlStage.COMMAND_APPLY
                 try:
@@ -235,6 +240,11 @@ class ParentControl:
         if self._closed:
             raise ParentControlError("parent control unavailable")
         operation = command.get("operation")
+        if operation == SYSTEM_RESUMED_OPERATION:
+            if set(command) != {"operation"} or self._system_resumed is None:
+                raise ParentControlError("invalid system resume notification")
+            self._system_resumed()
+            return b"\x01"
         if operation in PREPARATION_OPERATIONS:
             complete = self._preparations[operation]
             if (

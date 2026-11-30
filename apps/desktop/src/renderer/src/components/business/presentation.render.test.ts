@@ -176,8 +176,8 @@ test(
           return color
         }
         return {
-          primary: resolve('--vds-text-primary'),
-          tertiary: resolve('--vds-text-tertiary'),
+          primary: resolve('--text-primary'),
+          tertiary: resolve('--text-tertiary'),
         }
       })
       for (const cell of await table.locator('th, td, td button').all()) {
@@ -283,8 +283,8 @@ test(
           const bounds = element.getBoundingClientRect()
           const iconBounds = icon.getBoundingClientRect()
           const probe = document.createElement('span')
-          probe.style.color = 'var(--vds-icon-outline-default)'
-          probe.style.backgroundColor = 'var(--vds-bg-white-hover-transparent)'
+          probe.style.color = 'var(--icon-outline-default)'
+          probe.style.backgroundColor = 'var(--bg-white-hover-transparent)'
           element.append(probe)
           const expected = getComputedStyle(probe)
           const result = {

@@ -14,6 +14,7 @@ from urllib.parse import quote, urlsplit
 from pydantic import BaseModel, ConfigDict, Field
 
 from service.literature.domain.cards import LIBRARY_REF_PREFIX
+from service.literature.domain.material import review_source_digest
 from service.literature.persistence.files import (
     read_scoped_file,
     scoped_workspace,
@@ -76,21 +77,6 @@ REVIEW_BINDING_RUN_ID = "run_id"
 # Skill releases without a launcher run id are identified by their workspace path.
 REVIEW_DERIVED_RUN_PREFIX = "slr-"
 REVIEW_DERIVED_RUN_CHARS = 16
-# These attribution/presentation fields cannot change the selected source. Keep
-# every other (including future/unknown) field bound, particularly local paths,
-# source revisions, identifiers, URLs, abstracts and identity fallback metadata.
-AUTHORIZATION_METADATA_FIELDS = frozenset(
-    (
-        "authors",
-        "author_metadata",
-        "venue",
-        "citation_count",
-        "citationCount",
-        "selection_reason",
-        "reason",
-        "tier",
-    )
-)
 RETRIEVAL_CHECKPOINT_ARTIFACTS = {
     "metadata": METADATA,
     "selection": CORPUS,
@@ -1470,19 +1456,7 @@ def prepare_review_search(workdir: Path, workspace: str, run_id: str) -> Prepare
         ):
             raise ValueError("review_library_references_invalid")
         library_refs.update(references)
-        source_record = {
-            key: value for key, value in record.items() if key not in AUTHORIZATION_METADATA_FIELDS
-        }
-        source_digests.append(
-            sha256(
-                json.dumps(
-                    {identity: source_record},
-                    sort_keys=True,
-                    ensure_ascii=False,
-                    separators=(",", ":"),
-                ).encode()
-            ).hexdigest()
-        )
+        source_digests.append(review_source_digest(identity, record))
     return PreparedReviewSearch(
         card,
         tuple(files),

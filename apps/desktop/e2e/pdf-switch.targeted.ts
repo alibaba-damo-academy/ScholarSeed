@@ -1,0 +1,165 @@
+import { expect, test, type Page } from '@playwright/test'
+import { createHash, randomUUID } from 'node:crypto'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { basename, join, resolve } from 'node:path'
+import { apiBase, DesktopSession } from './fixtures/electron'
+import { handleFeatureGuide } from './fixtures/onboarding'
+import { openProjectMenu, projectOption } from './fixtures/projects'
+import { bindRemoteRenderer } from './fixtures/remote'
+import { createRuntime } from './fixtures/runtime'
+
+interface Tool { name: string }
+interface Context {
+  getTools(): Promise<Tool[]>
+  executeTool(tool: Tool, input: string): Promise<string>
+}
+
+function context(page: Page) {
+  return page.evaluateHandle(() => (document as Document & { modelContext: Context }).modelContext)
+}
+
+test('switch two bound PDF readers and withdraw their page tools', async ({}, info) => {
+  const out = process.env.SCHOLARSEED_EVALUATION_OUTPUT!
+  const save = (name: string, value: object) => writeFileSync(join(out, name), JSON.stringify(value))
+  const binding = process.env.SCHOLARSEED_TARGETED_CDP
+  delete process.env.SCHOLARSEED_TARGETED_CDP
+  const remote = binding ? await bindRemoteRenderer(binding) : undefined
+  const desktop = new DesktopSession(createRuntime(info), info, { webmcp: true })
+  try {
+    const page = remote?.page ?? await desktop.launch()
+    await handleFeatureGuide(page)
+    const skip = page.getByTestId('landing-skip')
+    await page.addLocatorHandler(skip, () => skip.click())
+    const script = await page.locator('script[type="module"][src]').first().evaluate(node => (node as HTMLScriptElement).src)
+    const scriptInfo = remote?.script ?? {
+      relativeScript: new URL(script).pathname.slice(1),
+      scriptSha256: createHash('sha256').update(await (await page.request.get(script)).body()).digest('hex'),
+    }
+    save('instance.json', scriptInfo)
+    const base = await apiBase(page)
+    const name = 'PDF-' + randomUUID().slice(0, 8)
+    await page.getByTestId('activity-home').click()
+    const back = page.getByRole('button', { name: 'Back to Project Center', exact: true })
+    if (await back.isVisible()) await back.click()
+    await page.getByTestId('home-project-create-top').click()
+    await page.getByTestId('project-create-name').fill(name)
+    const committed = page.waitForResponse(async r => r.ok() && r.url().includes('/api/content/operations/') && (await r.json()).result?.name === name)
+    await page.getByTestId('project-create').click()
+    const { result: project } = await (await committed).json()
+    const model = await context(page)
+    const tools = () => model.evaluate(async ctx => (await ctx.getTools()).map(tool => tool.name))
+    const reader = page.getByTestId('pdf-document').filter({ visible: true })
+    const lifecycle = process.env.SCHOLARSEED_EVALUATION_CONTROLS === '1'
+    const documentIds: Record<string, string> = {}
+    const observeBody = async (step: string, key: string, number: number) => {
+      const expected = documentIds[key]
+      const body = reader.getByTestId('pdf-page-' + number)
+      const input = reader.getByTestId('pdf-page-input')
+      try {
+        await expect(reader).toHaveAttribute('data-ob-document', expected)
+        await expect(input).toHaveValue(String(number))
+        await expect(body).toBeInViewport()
+      } finally {
+        const actual = await reader.count() === 1 ? await reader.getAttribute('data-ob-document') : null
+        const ratio = await body.count() === 1 ? await body.evaluate(element =>
+          new Promise<number>(resolve => {
+            const observer = new IntersectionObserver(([entry]) => {
+              observer.disconnect()
+              resolve(entry.intersectionRatio)
+            })
+            observer.observe(element)
+          })) : null
+        const currentPage = await input.count() === 1 ? await input.inputValue() : null
+        save(step + '-body.json', { documentId: actual, page: number, currentPage, ratio })
+        await page.screenshot({ path: join(out, step + '.png') })
+      }
+    }
+    const ids: Record<string, string> = {}
+    let oldTool
+    for (const [key, source, number, digest] of [
+      ['a', 'pdf-multipage/files/multipage.pdf', 8, '255322ad540ce1297af7252a4a807eb8f56c7a847e29347cc76229d4066a672d'],
+      ['b', 'evaluation/files/sample.pdf', 2, 'ebcb3b918e0367e4d5715efe7628ff5a9e6701fc89a163776270d49700d74a36'],
+    ] as const) {
+      const bytes = readFileSync(resolve(__dirname, '../../../examples/projects', source))
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(digest)
+      const target = await page.evaluate(async ({ base, projectId, file, data }) => {
+        const form = new FormData()
+        form.append('file', new Blob([Uint8Array.from(atob(data), c => c.charCodeAt(0))], { type: 'application/pdf' }), file)
+        const query = '?project_id=' + encodeURIComponent(projectId)
+        const imported = await fetch(base + '/api/v1/imports/pdf' + query, { method: 'POST', body: form })
+        if (!imported.ok) throw Error('PDF import status ' + imported.status)
+        const { id } = await imported.json()
+        const detail = await fetch(base + '/api/v1/literatures/' + id + query)
+        if (!detail.ok) throw Error('Literature detail status ' + detail.status)
+        return { ref_id: 'literature:' + id, attachment_id: (await detail.json()).primary_attachment.id }
+      }, { base, projectId: project.id, file: basename(source), data: bytes.toString('base64') })
+      ids[key] = target.attachment_id
+      documentIds[key] = target.ref_id + ':attachment:' + target.attachment_id
+      save('start.json', { project: project.id, attachments: ids, documents: documentIds })
+      if (key === 'a') {
+        await openProjectMenu(page)
+        await projectOption(page, name).click()
+        await expect.poll(tools).toContain('open_literature_item')
+        if (lifecycle) expect(await tools()).not.toContain('go_to_pdf_page')
+      }
+      const raw = await model.evaluate(async (ctx, input) => {
+        const tool = (await ctx.getTools()).find(t => t.name === 'open_literature_item')
+        if (!tool) throw Error('Missing literature opener')
+        return ctx.executeTool(tool, JSON.stringify(input))
+      }, { ...target, page: number })
+      save(key + '-response.json', { target, page: number, raw })
+      const receipt = JSON.parse(JSON.parse(raw).content[0].text)
+      save(key + '-navigation.json', { expected: { ...target, projectId: project.id, page: number, status: 'completed', view: 'pdf' }, receipt })
+      expect(receipt).toMatchObject({ ...target, status: 'completed', view: 'pdf', page: number, projectId: project.id })
+      await observeBody(key, key, number)
+      if (lifecycle && key === 'a') {
+        await expect.poll(tools).toContain('go_to_pdf_page')
+        oldTool = await model.evaluateHandle(async ctx => {
+          const matches = (await ctx.getTools()).filter(tool => tool.name === 'go_to_pdf_page')
+          if (matches.length !== 1) throw Error('Expected one bound PDF page tool')
+          return matches[0]
+        })
+      }
+    }
+    if (lifecycle && oldTool) {
+      const tabA = page.getByRole('tab', { name: /multipage/i })
+      const tabB = page.getByRole('tab', { name: /sample/i })
+      try {
+        const raw = await model.evaluate((ctx, tool) => ctx.executeTool(tool, JSON.stringify({ page: 1 })), oldTool)
+        save('stale.json', { raw })
+      } catch (error) {
+        save('stale.json', { exception: String(error) })
+      }
+      await observeBody('b-after-stale', 'b', 2)
+      await tabA.click()
+      await observeBody('a-after-stale', 'a', 8)
+      await tabB.click()
+      await observeBody('b-before-fresh', 'b', 2)
+      const raw = await model.evaluate(async ctx => {
+        const matches = (await ctx.getTools()).filter(tool => tool.name === 'go_to_pdf_page')
+        if (matches.length !== 1) throw Error('Expected one current PDF page tool')
+        return ctx.executeTool(matches[0], JSON.stringify({ page: 1 }))
+      })
+      save('fresh.json', { raw })
+      await observeBody('b-after-fresh', 'b', 1)
+      await tabA.click()
+      await observeBody('a-after-fresh', 'a', 8)
+      for (const tab of [tabB, tabA]) {
+        await tab.click({ button: 'right' })
+        await page.getByTestId('tab-close').click()
+        await expect(tab).toHaveCount(0)
+      }
+      await expect(reader).toHaveCount(0)
+      await expect.poll(async () => {
+        const inventory = await tools()
+        save('closed-tools.json', { inventory })
+        return inventory
+      }).not.toContain('go_to_pdf_page')
+    }
+    if (remote) expect(remote.errors).toEqual([])
+    else desktop.assertNoPageErrors()
+  } finally {
+    if (remote) await remote.disconnect()
+    else await desktop.attachArtifacts()
+  }
+})

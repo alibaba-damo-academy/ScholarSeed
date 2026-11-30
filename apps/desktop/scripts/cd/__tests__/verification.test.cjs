@@ -137,12 +137,13 @@ function fixture(platform = 'darwin', signingRequired = true, allowExecution = f
   const frozen = { platform, signingRequired, productName: 'ScholarSeed', runDirectory: '/build',
     native: {}, closure: {}, notices: {}, browser: {}, config: { sha256: 'digest' },
     product: { sha256: 'digest', config: {} },
+    cli: { sha256: 'cli-digest', executableSha256: 'cli-executable' },
     binaries: { codex: { sha256: 'digest' }, rg: { sha256: 'digest', executable_sha256: 'digest' } },
     texlive: { executables: [], reported: [] },
     pythonDependencies: { requirements_sha256: 'digest', inventory_sha256: 'digest', verifier_sha256: 'digest', bytecode: {} },
   }
   const current = { resources: '/app/resources', executable: '/app/main', python: '/app/python',
-    codex: '/app/codex', rg: '/app/rg', skillPython: '/app/skill-python' }
+    codex: '/app/codex', rg: '/app/rg', skillPython: '/app/skill-python', cli: '/app/scholarseed-cli' }
   const probe = name => { events.push(name); if (!allowExecution) throw new Error(`premature runtime: ${name}`) }
   const sandbox = {
     path, process, fs: { constants: fs.constants, accessSync() {}, existsSync: () => retiredOffice },
@@ -169,10 +170,20 @@ function fixture(platform = 'darwin', signingRequired = true, allowExecution = f
     },
     inspectBrowser: async (_root, _browser, signed) => { events.push(`inventory:${signed}`); return {} },
     verifyBrowser: async () => probe('browser'),
-    sha256: async () => changed ? 'changed' : 'digest', executableDigest: async () => 'digest',
+    sha256: async filename => filename === current.cli ? 'cli-digest' : changed ? 'changed' : 'digest',
+    executableDigest: async filename => filename === current.cli ? 'cli-executable' : 'digest',
     stagedEngines: () => ['/app/tex'], probeTexlive: async () => { probe('tex'); return [] },
-    command: () => { probe('python'); return '{}' }, verifyPython: () => probe('python-identity'),
-    inspectBytecode: () => { probe('bytecode'); return {} }, verifySignedRuntime() {},
+    command: (executable, args) => {
+      if (executable === current.cli) {
+        assert.deepEqual(Array.from(args), ['help', 'history', 'list'])
+        probe('cli')
+        return 'scholarseed-cli history list\nRequest JSON Schema'
+      }
+      probe('python')
+      return '{}'
+    },
+    verifyPython: () => probe('python-identity'),
+    inspectBytecode: () => { probe('bytecode'); return {} }, verifySignedRuntime() {}, verifyWindowsSignature() {},
     REQUIREMENTS_FILENAME: 'requirements', INVENTORY_FILENAME: 'inventory', VERIFIER_FILENAME: 'verifier',
     RUNTIME_PROBE_SCRIPT: '', atomicJSON: (_filename, value) => events.push(value),
     readHandoff() {}, readLauncher() {},
@@ -257,7 +268,7 @@ for (const signed of [true, false]) {
   test(`final macOS verification preserves every runtime gate (signed=${signed})`, async () => {
     const f = fixture('darwin', signed, true)
     await f.verifyContent('/app', f.frozen, signed)
-    assert.deepEqual(f.events.filter(e => !e.startsWith('inventory:')), ['shipit', 'macos', 'browser', 'tex', 'python', 'python-identity', 'python', 'bytecode'])
+    assert.deepEqual(f.events.filter(e => !e.startsWith('inventory:')), ['shipit', 'macos', 'browser', 'cli', 'tex', 'python', 'python-identity', 'python', 'bytecode'])
   })
 }
 

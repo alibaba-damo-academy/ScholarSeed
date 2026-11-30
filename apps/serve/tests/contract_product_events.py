@@ -19,10 +19,12 @@ from unittest.mock import patch
 
 from scholarseed_runtime.contract import CapabilitySet, RuntimeBinding
 from service.chat.constants import (
+    PRODUCT_EVENT_HIL_RESOLVED,
     PRODUCT_EVENT_MESSAGE_DELTA,
     PRODUCT_EVENT_SKILL_STARTED,
     PRODUCT_EVENT_TURN_COMPLETED,
     PRODUCT_EVENT_TURN_FAILED,
+    PRODUCT_EVENT_TURN_INTERRUPTED,
     PRODUCT_EVENT_USER_MESSAGE,
     PRODUCT_EVENT_VERSION,
     PRODUCT_EVENT_VERSION_V1,
@@ -82,6 +84,42 @@ def register_session(database: Path, session_id: str = SESSION_ID) -> SessionCat
 
 
 class ProductEventContract(unittest.TestCase):
+    def test_conversation_idle_clock_survives_restart_and_ignores_ui_edits(self) -> None:
+        clock = EventService({}, self.events, logging.getLogger(__name__))
+        self.assertIsNone(clock.last_conversation_activity_at(SESSION_ID))
+        cursor, changes, latest = clock.conversation_activity_changes(None, 1)
+        self.assertEqual((changes, latest), ({}, cursor))
+        events = (
+            (PRODUCT_EVENT_USER_MESSAGE, 10.0),
+            (PRODUCT_EVENT_TURN_COMPLETED, 50.0),
+            (PRODUCT_EVENT_USER_MESSAGE, 70.0),
+            (PRODUCT_EVENT_TURN_FAILED, 80.0),
+            (PRODUCT_EVENT_TURN_INTERRUPTED, 90.0),
+            (PRODUCT_EVENT_HIL_RESOLVED, 100.0),
+        )
+        for index, (kind, timestamp) in enumerate(events):
+            self.events.append(
+                session_id=SESSION_ID,
+                runtime_id=RUNTIME_ID,
+                vendor_thread_id=VENDOR_THREAD_ID,
+                vendor_turn_id=None if kind == PRODUCT_EVENT_USER_MESSAGE else "turn",
+                vendor_item_id=None,
+                kind=kind,
+                payload={},
+                idempotency_key=f"idle-{index}",
+                created_at=timestamp,
+            )
+            self.assertEqual(clock.last_conversation_activity_at(SESSION_ID), timestamp)
+            cursor, changes, latest = clock.conversation_activity_changes(cursor, 1)
+            self.assertEqual((changes, latest), ({SESSION_ID: timestamp}, cursor))
+        with self.events.transaction() as connection:
+            connection.execute(
+                f"UPDATE {SESSION_CATALOG_TABLE} SET title=?,updated_at=? WHERE session_id=?",
+                ("Renamed", 999.0, SESSION_ID),
+            )
+        reopened = EventService({}, ProductEventStore(self.database), logging.getLogger(__name__))
+        self.assertEqual(reopened.last_conversation_activity_at(SESSION_ID), 100.0)
+
     def test_reply_times_share_one_readonly_snapshot_and_preserve_physical_forms(self) -> None:
         unanswered = "unanswered"
         register_session(self.database, unanswered)

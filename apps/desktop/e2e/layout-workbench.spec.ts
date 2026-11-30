@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test'
 import { WORKSPACE_WINDOW_MINIMUM, WORKSPACE_WINDOW_SIZE } from '../src/window'
 import { DEFAULT_PROJECT_LAYOUT } from '../src/layout'
 
-import { DesktopSession } from './fixtures/electron'
+import { apiBase, DesktopSession } from './fixtures/electron'
 import { createRuntime, seedSkillHost } from './fixtures/runtime'
 import { createReadyProject, projectOption } from './fixtures/projects'
 import { skipQuarantined } from './fixtures/quarantine'
@@ -137,7 +137,7 @@ for (const theme of ['light', 'dark']) {
         else artwork = source!
         if (action) {
           const button = empty.getByRole('button', { name: action, exact: true })
-          await expect(button).toHaveClass(/border-color:var\(--vds-fill-6\)/)
+          await expect(button).toHaveClass(/border-color:var\(--fill-6\)/)
           if (theme === 'light') await expect(button).toHaveCSS('background-color', 'rgb(255, 255, 255)')
           await button.click()
           await expect(page.getByRole('menu')).toHaveCount(1)
@@ -195,7 +195,7 @@ for (const theme of ['light', 'dark']) {
       const group = toolbar.getByRole('button', { name: '文献分类', exact: true })
       await expect(group).toHaveCSS('width', '80px')
       const defaultPadding = await group.evaluate(element =>
-        `${parseFloat(getComputedStyle(element).getPropertyValue('--vds-space-4'))}px`
+        `${parseFloat(getComputedStyle(element).getPropertyValue('--space-4'))}px`
       )
       await expect(group).toHaveCSS('padding-left', defaultPadding)
       await expect(group).toHaveCSS('padding-right', defaultPadding)
@@ -1525,11 +1525,19 @@ test('task overview keeps empty groups, keyboard focus and task ownership across
   const desktop = new DesktopSession(runtime, testInfo)
   try {
     const page = await desktop.launch()
+    const project = await createReadyProject(page, PROJECT_NAME)
+    const base = await apiBase(page)
+    const session = await page.request.post(`${base}/api/serve/sessions/open`, {
+      data: { project_path: project.root },
+    })
+    await expect(session).toBeOK()
+    const { session_id: sessionId } = (await session.json()) as { session_id: string }
+    await expect(await page.request.patch(`${base}/api/serve/sessions/${sessionId}`, {
+      data: { title: '任务概览验收' },
+    })).toBeOK()
+    await page.reload()
     await page.getByTestId('activity-home').click()
-    await page.getByTestId('home-project-create-top').click()
-    const dialog = page.getByTestId('project-new-modal')
-    await dialog.getByTestId('project-create-name').fill(PROJECT_NAME)
-    await dialog.getByTestId('project-create').click()
+    await page.getByTestId(`home-project-${project.name}`).click()
     const navigation = page.getByTestId('project-navigation')
     const content = page.getByTestId('workspace-floating-area')
     await expect(navigation).toBeVisible()
@@ -1551,6 +1559,11 @@ test('task overview keeps empty groups, keyboard focus and task ownership across
     const notificationClose = page.getByRole('button', { name: '关闭通知', exact: true })
     if (await notificationClose.isVisible()) await notificationClose.click()
     const toggle = page.getByTestId('task-overview-toggle')
+    const newSession = page.getByTestId('ai-new-session')
+    await expect(newSession).toHaveCount(0)
+    await expect(toggle).toHaveCount(0)
+    await page.getByTestId(`project-task-${sessionId}`).getByRole('button').first().click()
+    await expect(newSession).toBeVisible()
     await toggle.click()
     await expect(overview).toBeVisible()
     await expect(overview.getByText('暂无', { exact: true })).toHaveCount(3)
@@ -1599,6 +1612,9 @@ test('task overview keeps empty groups, keyboard focus and task ownership across
     await page.getByTestId('workspace-task-tab').click()
     await expect(page.getByTestId('composer-input')).toHaveValue(DRAFT)
     await page.screenshot({ path: join(runtime.artifacts, 'task-overview-empty.png') })
+    await page.getByTestId('project-new-task').click()
+    await expect(newSession).toHaveCount(0)
+    await expect(toggle).toHaveCount(0)
     desktop.assertNoPageErrors()
   } finally {
     await desktop.attachArtifacts()

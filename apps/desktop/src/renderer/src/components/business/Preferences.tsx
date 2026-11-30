@@ -42,26 +42,26 @@ import {
 
 const ROWS_CLASS_NAME = 'grid gap-[10px]'
 const ROW_CLASS_NAME = 'flex items-center justify-between gap-[12px]'
-const LABEL_CLASS_NAME = 'flex flex-none items-center gap-[8px] text-[12px] text-[var(--text-2)]'
+const LABEL_CLASS_NAME =
+  'flex flex-none items-center gap-[8px] text-[12px] text-[var(--legacy-text-2)]'
 const PREFERENCE_ICON_SIZE = 15
-const LANGUAGE_VALUE_CLASS_NAME = 'ml-auto flex-none text-[var(--vds-text-tertiary)]'
-const LANGUAGE_COMPACT_VALUE_CLASS_NAME = 'flex-none text-[var(--vds-text-primary)]'
+const LANGUAGE_VALUE_CLASS_NAME = 'ml-auto flex-none text-[var(--text-tertiary)]'
+const LANGUAGE_COMPACT_VALUE_CLASS_NAME = 'flex-none text-[var(--text-primary)]'
 const LANGUAGE_COMPACT_CHEVRON_CLASS_NAME =
-  'ml-[var(--vds-space-half)] flex-none text-[var(--vds-text-primary)]'
-const LANGUAGE_POPOVER_CLASS_NAME = 'z-[var(--vds-z-preferences-language-menu)] gap-0'
+  'ml-[var(--space-half)] flex-none text-[var(--text-primary)]'
+const LANGUAGE_POPOVER_CLASS_NAME = 'z-[var(--z-preferences-language-menu)] gap-0'
 const LANGUAGE_OPTION_CLASS_NAME =
-  'flex h-[var(--vds-control-height-md)] w-full items-center justify-start gap-[var(--vds-space-2)] rounded-[var(--vds-radius-4)] border-0 bg-transparent p-[var(--vds-space-2)] text-left text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-5 text-[var(--vds-text-primary)] shadow-none hover:bg-[var(--vds-surface-hover)] hover:text-[var(--vds-text-primary)]'
-const LANGUAGE_OPTION_ACTIVE_CLASS_NAME =
-  'bg-[var(--vds-surface-hover)] text-[var(--vds-text-primary)]'
+  'flex h-[var(--control-height-md)] w-full items-center justify-start gap-[var(--space-2)] rounded-[var(--radius-4)] border-0 bg-transparent p-[var(--space-2)] text-left text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] leading-5 text-[var(--text-primary)] shadow-none hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
+const LANGUAGE_OPTION_ACTIVE_CLASS_NAME = 'bg-[var(--surface-hover)] text-[var(--text-primary)]'
 const LANGUAGE_OPTION_MARK_CLASS_NAME =
-  'w-5 flex-none text-center text-[14px] text-[var(--vds-text-secondary)]'
+  'w-5 flex-none text-center text-[14px] text-[var(--text-secondary)]'
 const LANGUAGE_COMPACT_POPOVER_CLASS_NAME =
-  'no-drag z-[var(--vds-z-preferences-language-menu)] min-w-[var(--vds-language-menu-min-width)] gap-[var(--vds-space-half)] rounded-[var(--vds-language-menu-radius)] border-0 bg-white p-[calc(var(--vds-space-3)/2)] shadow-[var(--vds-language-menu-shadow)]'
+  'no-drag !z-[var(--z-landing-language-menu)] min-w-[var(--language-menu-min-width)] gap-[var(--space-half)] rounded-[var(--language-menu-radius)] border-0 bg-white p-[calc(var(--space-3)/2)] shadow-[var(--language-menu-shadow)]'
 const LANGUAGE_COMPACT_OPTION_CLASS_NAME =
-  'flex !h-[var(--vds-control-height-md)] min-h-[var(--vds-control-height-md)] w-full items-center justify-start gap-[calc(var(--vds-space-5)/2)] rounded-[var(--vds-radius-4)] border-0 bg-transparent !px-[calc(var(--vds-space-5)/2)] !py-0 text-left text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] leading-[var(--vds-control-label-line-height)] text-[var(--vds-text-primary)] shadow-none hover:bg-[var(--vds-surface-hover)] focus-visible:shadow-none'
-const LANGUAGE_COMPACT_OPTION_ACTIVE_CLASS_NAME = 'bg-[var(--vds-other-overlay-1)]'
+  'flex !h-[var(--control-height-md)] min-h-[var(--control-height-md)] w-full items-center justify-start gap-[calc(var(--space-5)/2)] rounded-[var(--radius-4)] border-0 bg-transparent !px-[calc(var(--space-5)/2)] !py-0 text-left text-[length:var(--font-body-lv2)] font-[var(--fw-medium)] leading-[var(--control-label-line-height)] text-[var(--text-primary)] shadow-none hover:bg-[var(--surface-hover)] focus-visible:shadow-none'
+const LANGUAGE_COMPACT_OPTION_ACTIVE_CLASS_NAME = 'bg-[var(--other-overlay-1)]'
 const LANGUAGE_COMPACT_OPTION_MARK_CLASS_NAME =
-  'w-[var(--vds-icon-9)] shrink-0 text-center text-[length:var(--vds-language-menu-mark-font-size)] font-[var(--vds-fw-medium)] leading-[var(--vds-control-label-line-height)] text-[var(--vds-text-secondary)]'
+  'w-[var(--icon-9)] shrink-0 text-center text-[length:var(--language-menu-mark-font-size)] font-[var(--fw-medium)] leading-[var(--control-label-line-height)] text-[var(--text-secondary)]'
 const LANGUAGE_COMPACT_POPOVER_STYLE = { transform: 'translateX(-12px)' } as const
 
 export function LanguageSwitchDialog(): React.JSX.Element {
@@ -96,7 +96,7 @@ export function LanguageSwitchDialog(): React.JSX.Element {
             <AlertDialogDescription>{description}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={pending?.saving}>
+            <AlertDialogCancel variant="ghost" disabled={pending?.saving}>
               {t('languageSwitch.cancel')}
             </AlertDialogCancel>
             <AlertDialogAction

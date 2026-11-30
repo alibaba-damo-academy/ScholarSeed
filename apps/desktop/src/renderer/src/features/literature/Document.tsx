@@ -64,23 +64,23 @@ export function ReviewDocument({
   return (
     <article
       data-testid="review-document"
-      className="@container grid min-w-0 gap-[var(--vds-space-5)] [font-family:var(--vds-font-main)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] [overflow-wrap:anywhere] [&_h3]:m-0 [&_h3]:flex [&_h3]:items-center [&_h3]:gap-[var(--vds-space-2)] [&_h3]:text-[length:var(--vds-font-subhead)] [&_h3]:leading-[var(--vds-lh-subhead)] [&_h3]:font-[var(--vds-fw-medium)]"
+      className="@container grid min-w-0 gap-[var(--space-5)] [font-family:var(--font-main)] text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] font-[var(--fw-regular)] [overflow-wrap:anywhere] [&_h3]:m-0 [&_h3]:flex [&_h3]:items-center [&_h3]:gap-[var(--space-2)] [&_h3]:text-[length:var(--font-subhead)] [&_h3]:leading-[var(--lh-subhead)] [&_h3]:font-[var(--fw-medium)]"
     >
-      <section className="grid min-w-0 gap-[var(--vds-space-4)]">
+      <section className="grid min-w-0 gap-[var(--space-4)]">
         <h3>
           <Info
             aria-hidden="true"
             size={16}
-            className="shrink-0 text-[var(--vds-icon-outline-default)]"
+            className="shrink-0 text-[var(--icon-outline-default)]"
           />
           {t('review.scopeDelivery')}
         </h3>
         <Card
           padding="none"
           variant="tinted"
-          className="rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] px-[var(--vds-space-5)] py-[var(--vds-space-4)]"
+          className="rounded-[var(--radius-6)] border border-[var(--divider-default)] px-[var(--space-5)] py-[var(--space-4)]"
         >
-          <dl className="m-0 grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-[var(--vds-space-5)] gap-y-[var(--vds-space-2)] [&_dd]:m-0 [&_dt]:text-[var(--vds-text-secondary)]">
+          <dl className="m-0 grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-[var(--space-5)] gap-y-[var(--space-2)] [&_dd]:m-0 [&_dt]:text-[var(--text-secondary)]">
             <dt>{t('review.researchScope')}</dt>
             <dd>{review.scope.topic || missing}</dd>
             <dt>{t('review.materialScope')}</dt>
@@ -95,30 +95,30 @@ export function ReviewDocument({
         </Card>
       </section>
       {(review.section_count > 0 || review.sections.length > 0) && (
-        <section className="grid min-w-0 gap-[var(--vds-space-4)]">
+        <section className="grid min-w-0 gap-[var(--space-4)]">
           <h3>
             <List
               aria-hidden="true"
               size={16}
-              className="shrink-0 text-[var(--vds-icon-outline-default)]"
+              className="shrink-0 text-[var(--icon-outline-default)]"
             />
             {t('review.structureTitle')}
           </h3>
           <Card
             padding="sm"
             variant="tinted"
-            className="rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] !bg-transparent"
+            className="rounded-[var(--radius-6)] border border-[var(--divider-default)] !bg-transparent"
           >
             {review.sections.length > 0 ? (
-              <ol className="m-0 list-none space-y-[var(--vds-space-2)] p-0">
+              <ol className="m-0 list-none space-y-[var(--space-2)] p-0">
                 {review.sections.map((section, index) => (
-                  <li key={section.id} className="grid min-w-0 gap-[var(--vds-space-2)]">
-                    <p className="m-0 px-[var(--vds-space-2)] py-[var(--vds-space-1)] font-[var(--vds-fw-medium)]">
+                  <li key={section.id} className="grid min-w-0 gap-[var(--space-2)]">
+                    <p className="m-0 px-[var(--space-2)] py-[var(--space-1)] font-[var(--fw-medium)]">
                       {index + 1}. {section.title}
                     </p>
                     {section.description && (
-                      <blockquote className="m-0 rounded-[var(--vds-radius-4)] bg-[var(--vds-bg-gray-default-transparent)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] leading-[var(--vds-literature-review-text-line-height)] text-[var(--vds-text-secondary)]">
-                        <p className="m-0 border-s-2 border-[var(--vds-border-default)] ps-[var(--vds-space-3)]">
+                      <blockquote className="m-0 rounded-[var(--radius-4)] bg-[var(--bg-gray-default-transparent)] px-[var(--space-3)] py-[var(--space-2)] leading-[var(--literature-review-text-line-height)] text-[var(--text-secondary)]">
+                        <p className="m-0 border-s-2 border-[var(--divider-default)] ps-[var(--space-3)]">
                           <ReviewInlineCitations
                             text={section.description}
                             entries={references.rows}
@@ -127,7 +127,7 @@ export function ReviewDocument({
                         </p>
                       </blockquote>
                     )}
-                    <ol className="m-0 list-none space-y-[var(--vds-space-1)] ps-[var(--vds-space-5)] [&_li]:py-[var(--vds-space-2)]">
+                    <ol className="m-0 list-none space-y-[var(--space-1)] ps-[var(--space-5)] [&_li]:py-[var(--space-2)]">
                       {section.children.map((title, childIndex) => (
                         <li key={childIndex}>
                           {index + 1}.{childIndex + 1} {title}
@@ -151,16 +151,16 @@ export function ReviewDocument({
           </Card>
         </section>
       )}
-      <section className="grid min-w-0 gap-[var(--vds-space-4)]">
+      <section className="grid min-w-0 gap-[var(--space-4)]">
         <h3>
           <BookOpen
             aria-hidden="true"
             size={16}
-            className="shrink-0 text-[var(--vds-icon-outline-default)]"
+            className="shrink-0 text-[var(--icon-outline-default)]"
           />
           {t('review.referencesTitle')}
         </h3>
-        <dl className="m-0 grid min-w-0 grid-cols-2 gap-[var(--vds-space-4)] @2xl:grid-cols-4">
+        <dl className="m-0 grid min-w-0 grid-cols-2 gap-[var(--space-4)] @2xl:grid-cols-4">
           {metrics.map(({ count, label, type }) => {
             const text =
               count === null
@@ -173,26 +173,26 @@ export function ReviewDocument({
                 key={label}
                 padding="none"
                 variant="tinted"
-                className="grid content-start gap-[var(--vds-space-2)] rounded-[var(--vds-radius-8)] border border-[var(--vds-border-default)] px-[var(--vds-space-4)] py-[var(--vds-space-3)]"
+                className="grid content-start gap-[var(--space-2)] rounded-[var(--radius-8)] border border-[var(--divider-default)] px-[var(--space-4)] py-[var(--space-3)]"
               >
-                <dt className="leading-[var(--vds-literature-review-text-line-height)] text-[var(--vds-text-secondary)]">
+                <dt className="leading-[var(--literature-review-text-line-height)] text-[var(--text-secondary)]">
                   {label}
                 </dt>
-                <dd className="m-0 flex flex-wrap items-baseline gap-[var(--vds-space-2)]">
+                <dd className="m-0 flex flex-wrap items-baseline gap-[var(--space-2)]">
                   {position < 0 ? (
                     text
                   ) : (
                     <>
                       {text.slice(0, position).trim() && (
-                        <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-tertiary)]">
+                        <span className="text-[length:var(--font-body-lv1)] leading-[var(--lh-caption)] text-[var(--text-tertiary)]">
                           {text.slice(0, position).trim()}
                         </span>
                       )}
-                      <span className="text-[length:var(--vds-font-headline)] leading-[var(--vds-lh-title)] font-[var(--vds-fw-semibold)]">
+                      <span className="text-[length:var(--font-headline)] leading-[var(--lh-title)] font-[var(--fw-medium)]">
                         {number}
                       </span>
                       {text.slice(position + number.length).trim() && (
-                        <span className="text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-tertiary)]">
+                        <span className="text-[length:var(--font-body-lv1)] leading-[var(--lh-caption)] text-[var(--text-tertiary)]">
                           {text.slice(position + number.length).trim()}
                         </span>
                       )}
@@ -209,7 +209,7 @@ export function ReviewDocument({
           <p className="m-0">{references.cited_count === 0 ? t('review.noCitations') : missing}</p>
         )}
         {references.cited_count != null && references.cited_count > references.rows.length && (
-          <p className="m-0 text-[var(--vds-text-secondary)]">
+          <p className="m-0 text-[var(--text-secondary)]">
             {t('review.partialReferences', {
               shown: references.rows.length,
               total: references.cited_count,
@@ -217,15 +217,15 @@ export function ReviewDocument({
           </p>
         )}
       </section>
-      <section className="grid min-w-0 gap-[var(--vds-space-4)]">
+      <section className="grid min-w-0 gap-[var(--space-4)]">
         <h3>
           <CircleAlert
             aria-hidden="true"
             size={16}
-            className="shrink-0 text-[var(--vds-warning-text-primary)]"
+            className="shrink-0 text-[var(--warning-text-primary)]"
           />
           {t('review.verificationTitle')}{' '}
-          <span className="text-[var(--vds-text-secondary)]">
+          <span className="text-[var(--text-secondary)]">
             {issues.total === null ? missing : t('review.issuesCount', { count: issues.total })}
           </span>
         </h3>
@@ -242,13 +242,13 @@ export function ReviewDocument({
           <Card
             padding="none"
             variant="tinted"
-            className="overflow-hidden rounded-[var(--vds-radius-6)] border border-[var(--vds-border-default)] !bg-transparent"
+            className="overflow-hidden rounded-[var(--radius-6)] border border-[var(--divider-default)] !bg-transparent"
           >
             <Table
               aria-label={t('review.verificationTitle')}
-              className="table-fixed !leading-[var(--vds-literature-review-text-line-height)] [overflow-wrap:anywhere] [&_tbody_tr:last-child]:border-b-0 [&_td]:px-[var(--vds-space-4)] [&_td]:!align-middle [&_th]:px-[var(--vds-space-4)] [&_th]:!font-[var(--vds-fw-regular)]"
+              className="table-fixed !leading-[var(--literature-review-text-line-height)] [overflow-wrap:anywhere] [&_tbody_tr:last-child]:border-b-0 [&_td]:px-[var(--space-4)] [&_td]:!align-middle [&_th]:px-[var(--space-4)] [&_th]:!font-[var(--fw-regular)]"
             >
-              <TableHeader className="bg-[var(--vds-bg-gray-default-transparent)]">
+              <TableHeader className="bg-[var(--bg-gray-default-transparent)]">
                 <TableRow>
                   <TableHead className="w-1/4">{t('review.checkColumn')}</TableHead>
                   <TableHead>{t('review.issueColumn')}</TableHead>
@@ -282,7 +282,7 @@ export function ReviewDocument({
                           tone={VERDICT_TONES[check.verdict]}
                           className={
                             VERDICT_TONES[check.verdict] === 'neutral'
-                              ? '![--vds-tag-background:color-mix(in_srgb,var(--vds-icon-outline-default)_12%,var(--vds-bg-white-default))]'
+                              ? '![--tag-background:color-mix(in_srgb,var(--icon-outline-default)_12%,var(--bg-white-default))]'
                               : undefined
                           }
                         >

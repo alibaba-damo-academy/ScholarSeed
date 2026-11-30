@@ -4491,3 +4491,27 @@ test('opening a file into an unavailable extra area keeps the tab in an existing
   assert.ok(state.focusedLeaf)
   assert.ok(findLeaf(state.layout.areas.primary, state.focusedLeaf.leafId)?.tabIds.includes(opened))
 })
+
+test('a scoped document open does not publish a tab after the initiating context changes', async () => {
+  let finish!: (result: Awaited<ReturnType<DocumentLoader['load']>>) => void
+  const document = new Promise<Awaited<ReturnType<DocumentLoader['load']>>>((resolve) => {
+    finish = resolve
+  })
+  const workspace = new DocumentWorkspace({ ...loader(), load: () => document })
+  let current = true
+  const opening = workspace.open(
+    source,
+    'preview',
+    undefined,
+    undefined,
+    undefined,
+    {},
+    () => current
+  )
+  assert.deepEqual(Object.keys(workspace.getSnapshot().tabs), [])
+  current = false
+  finish(await loader().load(source))
+  await assert.rejects(opening, /context_changed/)
+  assert.deepEqual(Object.keys(workspace.getSnapshot().tabs), [])
+  assert.deepEqual(Object.keys(workspace.getSnapshot().sessions), [])
+})

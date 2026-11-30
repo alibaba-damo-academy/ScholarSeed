@@ -19,40 +19,43 @@ import uuid
 from importlib.util import find_spec
 from pathlib import Path
 from typing import Any
-from urllib.error import URLError
-from urllib.parse import quote, urlparse
-from urllib.request import ProxyHandler, Request, build_opener
+from urllib.parse import quote, urlparse, urlsplit
 
-SKILL_DIR = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(SKILL_DIR / "scripts"))
+if (SKILL_SCRIPTS := str(Path(__file__).resolve().parents[2] / "scripts")) not in sys.path[:1]:
+    sys.path.insert(0, SKILL_SCRIPTS)
 
 from download_access import download_access
-from filesystem import (  # noqa: E402
+from embedded import ZOTERO_MODE, abandon, browser_work_root, prepare_download, validate_config
+from filesystem import (
     WINDOWS,
     WINDOWS_PATH_BUDGET,
     canonical_path,
     filesystem_path,
     ordinary_windows_path,
     path_exists,
+    windows_path_length,
     windows_worst_path_length,
 )
-from io_utils import (  # noqa: E402
+from io_utils import (
     atomic_write_json,
     atomic_write_text,
     read_json,
     title_pdf_relative_path,
     utc_now,
 )
-from platform_support import executable_command, venv_executable
-from post_open_gate import paid_pending, paper_arxiv_id  # noqa: E402
-from process_control import ChildProcessCancelled  # noqa: E402
-from progress import update_progress  # noqa: E402
-from stage_guard import require_download  # noqa: E402
-from browser_pool import (  # noqa: E402
-    BrowserPool, abandon, cancellation_signals, run_lock, validate_config,
+from leases import (
+    cancellation_signals,
+    run_lock,
 )
+from platform_support import executable_command, venv_executable
+from post_open_gate import paid_pending, paper_arxiv_id
+from process_control import ChildProcessCancelled
+from progress import BROWSER_RELEASE_UNCONFIRMED, BROWSER_RELEASED, update_progress
+from redact import redact_json, redact_text
+from stage_guard import require_download
+from validate_json import MANIFEST_PAPER_STATUSES
 
-
+SKILL_DIR = Path(SKILL_SCRIPTS).parent
 AUTODEV_SKIPPED_REASONS = {
     "blocked_captcha_or_cloudflare",
     "needs_manual_solve",
@@ -61,52 +64,58 @@ AUTODEV_SKIPPED_REASONS = {
     "skipped_by_user",
 }
 
-INTERACTIVE_ACTION_REASONS = {
-    "blocked_captcha_or_cloudflare",
-    "needs_manual_solve",
-    "needs_institutional_login",
-    "viewer_open_capture_failed",
-}
-
 INTERACTIVE_SKIPPED_REASONS = {
     "institute_no_access",
     "skipped_by_user",
 }
 
 MODES = {"interactive", "autodev"}
-ZOTERO_MODES = {"off", "fallback", "desktop-first"}
+DOI_IDENTIFIER = re.compile(r"10\.\d{4,9}/[^\s\x00-\x1f\x7f#]+")
+PAPER_TIMEOUT_SECONDS = 120.0
+BROWSER_WAIT_SECONDS = 30.0
+PAPER_OVERHEAD_SECONDS = 30.0
+BATCH_FINALIZATION_SECONDS = 30.0
+MIN_BATCH_TIMEOUT_SECONDS = 300.0
 BUNDLED_WHEEL_NAME = "paper_fulltext_dl-0.1.3-py3-none-any.whl"
-# The downloader writes its library with native Win32 paths (vendor
-# paper_dl/storage.py), so the cache lives at a short per-user root instead of
-# inside the unbounded-depth run directory, mirroring the browser pool's home
-# placement. Slugs are capped by the vendor (models.py: 100 readable chars +
-# "--" + a 16-hex digest; 120 for legacy unhashed folders).
-LIBRARY_HOME_PARTS = (".paper-dl", "library")
+LIBRARY_DIRECTORY = "library"
 PAPER_DL_MAX_SLUG = 120
+REPORT_FILE = "report.json"
+SUMMARY_FILE = "summary.md"
+IDENTIFIERS_FILE = "input.txt"
 LONG_PATH_STATE = "long_path_blocked"
 # Env var the ScholarSeed host injects to pin the product interpreter; its
 # presence means this adapter already runs under that interpreter.
 PRODUCT_PYTHON_ENV = "SCHOLARSEED_PYTHON"
 
-# These are sign-in starting points only.  They are deliberately generic and
-# never receive an identifier, account detail, cookie, or session token.
-COMMON_PUBLISHER_PORTALS = [
-    {
-        "name": "IEEE Xplore",
-        "url": "https://ieeexplore.ieee.org/",
-        "hint": "Use your institution's normal IEEE Xplore sign-in, then open the article link above.",
-    },
-    {
-        "name": "ScienceDirect (Elsevier)",
-        "url": "https://www.sciencedirect.com/",
-        "hint": "Use your institution's normal ScienceDirect sign-in, then open the article link above.",
-    },
-    {
-        "name": "Springer Nature Link",
-        "url": "https://link.springer.com/",
-        "hint": "Use your institution's normal Springer Nature sign-in, then open the article link above.",
-    },
-]
+
+def paper_timeout_seconds() -> float:
+    try:
+        configured = float(os.getenv("PAPER_DL_PAPER_TIMEOUT", str(PAPER_TIMEOUT_SECONDS)))
+        if not math.isfinite(configured) or configured <= 0:
+            raise ValueError
+    except ValueError as exc:
+        raise ValueError("PAPER_DL_PAPER_TIMEOUT must be a positive number") from exc
+    if configured > PAPER_TIMEOUT_SECONDS:
+        print(
+            f"PAPER_DL_PAPER_TIMEOUT capped at {PAPER_TIMEOUT_SECONDS:g} seconds", file=sys.stderr
+        )
+    return min(configured, PAPER_TIMEOUT_SECONDS)
+
+
+def batch_timeout_seconds(paper_timeout: float, paper_count: int) -> float:
+    configured = os.getenv("PAPER_DL_BATCH_TIMEOUT")
+    if configured is None:
+        return max(
+            MIN_BATCH_TIMEOUT_SECONDS,
+            (paper_timeout + PAPER_OVERHEAD_SECONDS) * paper_count + BATCH_FINALIZATION_SECONDS,
+        )
+    try:
+        timeout = float(configured)
+    except ValueError as exc:
+        raise ValueError("PAPER_DL_BATCH_TIMEOUT must be a positive number") from exc
+    if not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("PAPER_DL_BATCH_TIMEOUT must be a positive number")
+    return timeout
 
 
 def resolve_under_run(run_dir: Path, value: str) -> Path:
@@ -125,33 +134,27 @@ def require_under_run(run_dir: Path, path: Path, label: str) -> Path:
 
 
 def paper_dl_library_root() -> Path:
-    """Short by-construction root for the paper-dl library cache.
-
-    The downloader writes this tree with native Win32 calls, so it must never be
-    derived from the run directory, whose depth is unbounded. Mirrors the
-    browser pool's home placement.
-    """
-    return Path.home().joinpath(*LIBRARY_HOME_PARTS)
+    """Keep vendor native paths short and isolated from other Desktop instances."""
+    return browser_work_root() / LIBRARY_DIRECTORY
 
 
-def ensure_paper_dl_paths_fit_budget(storage_dir: Path, attempt_root: Path) -> None:
-    """Fail fast before any browser or downloader process starts.
-
-    The external downloader writes and reads its paths with native Win32 calls
-    and does not use extended-length prefixes, so every native path it can
-    require (including atomic-write temp forms) must fit the Windows budget.
-    POSIX has no such limit and the check is a no-op there.
-    """
+def ensure_paper_dl_paths_fit_budget(
+    storage_dir: Path, attempt_root: Path, *, report_dir: Path | None = None
+) -> None:
+    """Bound the vendor's native Win32 inputs and writes, not the Skill's own archives."""
     if not WINDOWS:
         return
     slug = "i" * PAPER_DL_MAX_SLUG
-    checked = (
-        (storage_dir / slug, "metadata.json"),
-        (attempt_root, "input.txt"),
-        (attempt_root, "zotero-desktop-first.yaml"),
-        (attempt_root / "output", "report.json"),
+    longest = max(
+        windows_worst_path_length(storage_dir / slug, "metadata.json"),
+        windows_path_length(attempt_root / IDENTIFIERS_FILE),
     )
-    longest = max(windows_worst_path_length(directory, name) for directory, name in checked)
+    if report_dir is not None:
+        longest = max(
+            longest,
+            windows_worst_path_length(report_dir, REPORT_FILE),
+            windows_worst_path_length(report_dir, SUMMARY_FILE),
+        )
     if longest > WINDOWS_PATH_BUDGET:
         raise ValueError(
             f"{LONG_PATH_STATE}: a path the external downloader writes with native "
@@ -165,102 +168,84 @@ def ensure_paper_dl_paths_fit_budget(storage_dir: Path, attempt_root: Path) -> N
 
 
 def normalize_identifier(value: str) -> str:
-    normalized = value.strip().lower()
-    normalized = re.sub(r"^https?://(?:dx\.)?doi\.org/", "", normalized)
-    normalized = re.sub(r"^doi:\s*", "", normalized)
-    return normalized.rstrip("/")
+    normalized = re.sub(r"^doi:\s*", "", value.strip(), flags=re.I)
+    if re.match(r"^https?://(?:dx\.)?doi\.org/", normalized, re.I):
+        return urlsplit(normalized).path[1:].lower()
+    return (
+        normalized if normalized.lower().startswith(("https://", "http://")) else normalized.lower()
+    )
 
 
 def paper_needs_paid_download(paper: dict[str, Any]) -> bool:
     """Route everything except confirmed arXiv OA into paper-dl."""
     if str(paper.get("document_type", "")).strip().casefold() in {
-        "blog", "documentation", "dataset", "web_page",
+        "blog",
+        "documentation",
+        "dataset",
+        "web_page",
     }:
         return False
     confirmed_oa = str(paper.get("open_access", "")).strip().casefold() == "yes"
     return not (confirmed_oa and paper_arxiv_id(paper) is not None)
 
 
+def report_by_input(rows: list[Any]) -> dict[str, dict[str, Any]]:
+    origins: dict[str, dict[str, Any]] = {}
+    value_only: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(identifier := row.get("identifier"), dict):
+            continue
+        original, value = identifier.get("original"), identifier.get("value")
+        if isinstance(original, str) and original.strip():
+            key = normalize_identifier(original)
+            if DOI_IDENTIFIER.fullmatch(key) and isinstance(value, str) and value.strip():
+                if normalize_identifier(value) != key:
+                    continue
+            origins[key] = row
+        elif isinstance(value, str) and value.strip():
+            value_only[normalize_identifier(value)] = row
+    return value_only | origins
+
+
 def paper_identifier(paper: dict[str, Any]) -> str | None:
-    doi = paper.get("doi")
-    if isinstance(doi, str) and doi.strip():
-        return normalize_identifier(doi)
+    paper_id = paper.get("id", "")
+    doi = paper.get("doi") or (paper_id if str(paper_id).lower().startswith("doi:") else None)
+    if isinstance(doi, str):
+        normalized = normalize_identifier(doi)
+        if DOI_IDENTIFIER.fullmatch(normalized):
+            return normalized
     arxiv_id = paper_arxiv_id(paper)
     if arxiv_id:
-        return arxiv_id
-    url = paper.get("url")
-    if isinstance(url, str) and url.startswith(("http://", "https://")):
-        return url.strip()
-    paper_id = paper.get("id")
-    if isinstance(paper_id, str):
-        if paper_id.startswith(("http://", "https://")):
-            return paper_id
-        if paper_id.lower().startswith("doi:"):
-            return normalize_identifier(paper_id)
-        if paper_id.lower().startswith("arxiv:"):
-            return paper_id.split(":", 1)[1].strip()
+        return f"https://arxiv.org/abs/{arxiv_id}"
+    for value in (paper.get("url"), paper_id):
+        if not isinstance(value, str):
+            continue
+        candidate = value.strip()
+        if re.search(r"[\s\x00-\x1f\x7f]", candidate):
+            continue
+        try:
+            parsed = urlparse(candidate)
+            if (
+                parsed.scheme in {"http", "https"}
+                and parsed.hostname
+                and parsed.username is None
+                and parsed.password is None
+                and parsed.port in (None, 80, 443)
+            ):
+                return parsed._replace(fragment="").geturl()
+        except ValueError:
+            continue
     return None
 
 
 def paper_action_url(paper: dict[str, Any]) -> str | None:
     """Return a non-secret article URL the user can open in the CDP browser."""
-    doi = paper.get("doi")
-    if isinstance(doi, str) and doi.strip():
-        return f"https://doi.org/{normalize_identifier(doi)}"
-    arxiv_id = paper_arxiv_id(paper)
-    if arxiv_id:
-        return f"https://arxiv.org/abs/{arxiv_id}"
-    url = paper.get("url")
-    if isinstance(url, str):
-        parsed = urlparse(url.strip())
-        if parsed.scheme in {"http", "https"} and parsed.hostname:
-            return parsed._replace(query="", fragment="").geturl()
-    paper_id = paper.get("id")
-    if isinstance(paper_id, str) and paper_id.lower().startswith("doi:"):
-        return f"https://doi.org/{normalize_identifier(paper_id)}"
-    if isinstance(paper_id, str) and paper_id.lower().startswith("arxiv:"):
-        arxiv_id = paper_id.split(":", 1)[1].strip()
-        if arxiv_id:
-            return f"https://arxiv.org/abs/{arxiv_id}"
-    return None
-
-
-def action_papers(papers: list[dict[str, Any]]) -> list[dict[str, str]]:
-    """Build safe direct article links for a user-facing action payload."""
-    links: list[dict[str, str]] = []
-    for paper in papers:
-        url = paper_action_url(paper)
-        if not url:
-            candidate = paper.get("action_url") or paper.get("url")
-            if isinstance(candidate, str):
-                parsed = urlparse(candidate.strip())
-                if parsed.scheme in {"http", "https"} and parsed.hostname:
-                    url = parsed._replace(query="", fragment="").geturl()
-        if not url:
-            continue
-        title = " ".join(str(paper.get("title") or "Untitled").split())[:240]
-        links.append({
-            "paper_id": str(paper.get("paper_id", paper.get("id", "unknown"))),
-            "title": title or "Untitled",
-            "url": url,
-        })
-    return links
-
-
-def action_papers_from_manifest(items: dict[str, dict[str, Any]]) -> list[dict[str, str]]:
-    """Return direct links for papers that still require user intervention."""
-    return action_papers([
-        item for item in items.values()
-        if item.get("status") == "action_required"
-    ])
-
-
-def has_institutional_login_action(items: dict[str, dict[str, Any]]) -> bool:
-    return any(
-        item.get("status") == "action_required"
-        and item.get("action_reason") == "needs_institutional_login"
-        for item in items.values()
-    )
+    identifier = paper_identifier(paper)
+    if not identifier:
+        return None
+    if identifier.startswith("10."):
+        return f"https://doi.org/{quote(identifier, safe='/():;._-')}"
+    return urlparse(identifier)._replace(query="", fragment="").geturl()
 
 
 def bundled_wheel_path() -> Path:
@@ -346,108 +331,6 @@ def paid_download_mode() -> str:
     return mode
 
 
-def paid_download_zotero_mode(mode: str) -> str:
-    """Resolve the explicit Zotero integration policy for a paper-dl run."""
-    configured = os.getenv("PAPER_DL_ZOTERO_MODE")
-    if configured is None or not configured.strip():
-        zotero_mode = "off"
-    else:
-        zotero_mode = configured.strip().lower()
-    if zotero_mode not in ZOTERO_MODES:
-        raise ValueError(
-            "PAPER_DL_ZOTERO_MODE must be off, fallback, or desktop-first"
-        )
-    if mode == "autodev" and zotero_mode != "off":
-        raise ValueError(
-            "PAPER_DL_ZOTERO_MODE fallback/desktop-first requires interactive CDP mode; "
-            "use PAPER_DL_ZOTERO_MODE=off with PAPER_DL_MODE=autodev"
-        )
-    return zotero_mode
-
-
-def open_action_papers_in_cdp(
-    endpoint: str,
-    papers: list[dict[str, str]],
-    timeout: float = 2.0,
-) -> tuple[list[str], list[str]]:
-    """Open action-required article pages in the already verified CDP browser."""
-    opener = build_opener(ProxyHandler({}))
-    opened_ids: list[str] = []
-    errors: list[str] = []
-    seen_urls: set[str] = set()
-    for paper in papers[:25]:
-        paper_id = str(paper.get("paper_id") or "unknown")
-        url = paper.get("url")
-        if not isinstance(url, str) or url in seen_urls:
-            continue
-        parsed = urlparse(url)
-        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-            continue
-        seen_urls.add(url)
-        request = Request(
-            f"{endpoint}/json/new?{quote(url, safe='')}",
-            headers={"Accept": "application/json"},
-            method="PUT",
-        )
-        try:
-            with opener.open(request, timeout=timeout) as response:
-                payload = json.loads(response.read(64 * 1024).decode("utf-8"))
-            if not isinstance(payload, dict):
-                raise ValueError("CDP did not return a target object")
-            opened_ids.append(paper_id)
-        except (OSError, URLError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
-            errors.append(f"{paper_id}: {exc}")
-    if len(papers) > 25:
-        errors.append(f"Only the first 25 of {len(papers)} action pages were opened.")
-    return opened_ids, errors
-
-
-def cdp_setup_action(
-    endpoint: str,
-    action_type: str = "browser_intervention",
-    zotero_mode: str = "off",
-    papers: list[dict[str, Any]] | None = None,
-    include_publisher_portals: bool = False,
-) -> dict[str, Any]:
-    instructions = [
-        "Use the browser window assigned to this run by the browser pool; do not start another browser or use your daily profile."
-    ]
-    if zotero_mode != "off":
-        instructions.extend([
-            "Zotero Desktop and Connector must already be installed; report an environment blocker if either is unavailable.",
-            "Start Zotero Desktop and enable Settings > Advanced > Allow other applications on this computer to communicate with Zotero.",
-        ])
-    instructions.extend([
-        "Complete institutional login/SSO in that browser if the selected publishers require it.",
-        "Keep the browser window open, then resume this run after the local CDP endpoint is ready.",
-        (
-            "If a CAPTCHA or Zotero item selector appears during download, resolve it manually; paper-dl will continue automatically."
-            if zotero_mode != "off"
-            else "If a CAPTCHA appears during download, resolve it manually; paper-dl will continue automatically."
-        ),
-    ])
-    action: dict[str, Any] = {
-        "type": action_type,
-        "title": (
-            "Authorized Chrome or Edge and Zotero Desktop access are required for paper-dl candidates"
-            if zotero_mode != "off"
-            else "Authorized browser access is required for paper-dl candidates"
-        ),
-        "endpoint": endpoint,
-        "browser_pool_managed": True,
-        "zotero_mode": zotero_mode,
-        "requires_zotero_desktop": zotero_mode != "off",
-        "instructions": instructions,
-        "safe_to_close_cdp_browser": False,
-        "safe_to_close_zotero_desktop": zotero_mode == "off",
-    }
-    if papers:
-        action["papers"] = action_papers(papers)
-    if include_publisher_portals:
-        action["common_publisher_portals"] = COMMON_PUBLISHER_PORTALS
-    return action
-
-
 def build_external_command(
     base_command: list[str],
     identifiers_path: Path,
@@ -455,26 +338,21 @@ def build_external_command(
     report_dir: Path,
     paper_timeout: float,
     mode: str,
-    zotero_mode: str,
     endpoint: str | None = None,
     config: Path | None = None,
 ) -> list[str]:
     command = base_command + [
-        "--input", str(identifiers_path),
-        "--storage", str(storage_dir),
-        "--out", str(report_dir),
-        "--paper-timeout", str(paper_timeout),
+        "--input",
+        str(identifiers_path),
+        "--storage",
+        str(storage_dir),
+        "--out",
+        str(report_dir),
+        "--paper-timeout",
+        str(paper_timeout),
         "--prefer-oa",
     ]
-    if zotero_mode == "off":
-        command.append("--no-zotero")
-    elif zotero_mode == "fallback":
-        command.append("--zotero-save")
-    elif zotero_mode == "desktop-first":
-        if config is None:
-            raise ValueError("desktop-first Zotero mode requires an adapter-generated config")
-    else:
-        raise ValueError(f"unsupported Zotero mode: {zotero_mode}")
+    command.append("--no-zotero")
     if not endpoint:
         raise ValueError("paper-dl/non-arXiv download requires a browser-pool CDP endpoint")
     command.extend(["--connect-cdp", endpoint, "--no-headless", "--keep-open"])
@@ -498,14 +376,20 @@ def summarize(items: list[dict[str, Any]], selected_count: int) -> dict[str, int
     }
 
 
-def refresh_existing_access(existing: dict[str, dict[str, Any]],
-                            papers_by_id: dict[str, dict[str, Any]]) -> None:
+def refresh_existing_access(
+    existing: dict[str, dict[str, Any]], papers_by_id: dict[str, dict[str, Any]]
+) -> None:
     # Older manifests used the module name as access evidence. Refresh only
     # these descriptive fields; verified files and resume state stay intact.
     for existing_id, item in existing.items():
         paper = papers_by_id.get(existing_id)
         route = item.get("download_route")
-        if route == "paid-download" or (route is None and paper and paper_arxiv_id(paper) is None and paper_needs_paid_download(paper)):
+        if route == "paid-download" or (
+            route is None
+            and paper
+            and paper_arxiv_id(paper) is None
+            and paper_needs_paid_download(paper)
+        ):
             evidence = download_access(paper, "paid-download")
             if route == "paid-download" and item.get("access_type") == "open":
                 evidence["access_type"] = "open"
@@ -519,15 +403,24 @@ def pdf_sha256(path: Path) -> str:
 
 def paper_file_binding(paper: dict[str, Any], run_dir: Path) -> tuple[Path, dict, str, str]:
     """Load the run-local write-ahead identity ledger; never infer from titles."""
-    path = require_under_run(run_dir, run_dir / "downloads/paper-dl-files.json", "paper-dl file index")
+    path = require_under_run(
+        run_dir, run_dir / "downloads/paper-dl-files.json", "paper-dl file index"
+    )
     ledger = read_json(path) if path_exists(path) else {"schema_version": "1.0", "files": {}}
-    if (not isinstance(ledger, dict) or ledger.get("schema_version") != "1.0"
-            or not isinstance(ledger.get("files"), dict)
-            or any(not isinstance(value, dict) for value in ledger["files"].values())):
+    if (
+        not isinstance(ledger, dict)
+        or ledger.get("schema_version") != "1.0"
+        or not isinstance(ledger.get("files"), dict)
+        or any(not isinstance(value, dict) for value in ledger["files"].values())
+    ):
         raise ValueError("invalid paper-dl file identity index")
     # Hash identifiers so URL query strings or credentials are not copied here.
-    identifier_hash = hashlib.sha256(str(paper_identifier(paper) or paper.get("id")).encode()).hexdigest()
-    key = hashlib.sha256(json.dumps([str(paper.get("id", "unknown")), identifier_hash]).encode()).hexdigest()
+    identifier_hash = hashlib.sha256(
+        str(paper_identifier(paper) or paper.get("id")).encode()
+    ).hexdigest()
+    key = hashlib.sha256(
+        json.dumps([str(paper.get("id", "unknown")), identifier_hash]).encode()
+    ).hexdigest()
     return path, ledger, key, identifier_hash
 
 
@@ -544,70 +437,18 @@ def result_item(
     title = str(paper.get("title") or (external or {}).get("title") or "Untitled")
     if external is None:
         return {
-            "paper_id": paper_id, "title": title, **download_access(paper, "paid-download", external),
-            "status": "failed", "file_path": None, "content_type": None,
+            "paper_id": paper_id,
+            "title": title,
+            **download_access(paper, "paid-download", external),
+            "status": "failed",
+            "file_path": None,
+            "content_type": None,
             "verified_exists": False,
             "message": "paper-dl report did not contain a result for this identifier.",
         }
     status = external.get("status")
     reason = str(external.get("reason") or "unknown_error")
-    action_reason = str(external.get("action_reason") or reason)
-    if (
-        mode == "interactive"
-        and str(external.get("institution_access_state") or "").strip().casefold()
-        == "needs_login"
-    ):
-        action_reason = "needs_institutional_login"
     if status not in {"success", "cached"}:
-        if mode == "interactive" and (
-            action_reason in INTERACTIVE_ACTION_REASONS
-            or reason in INTERACTIVE_ACTION_REASONS
-            or external.get("manual_challenge") is True
-        ):
-            if action_reason == "viewer_open_capture_failed":
-                target = title_pdf_relative_path(
-                    title,
-                    paper_id,
-                    occupied_paths or set(),
-                    preferred_path,
-                ).as_posix()
-                safe_url = paper_action_url(paper)
-                message = (
-                    "The PDF opened successfully in the dedicated browser viewer, "
-                    "but automatic byte capture failed. Save the displayed PDF to "
-                    f"{(run_dir / target).resolve()}, then run the existing manual "
-                    "download verification step; it will require a %PDF- signature."
-                )
-            elif action_reason == "needs_institutional_login":
-                message = (
-                    "Institutional login is required. Complete SSO/login in the dedicated "
-                    "CDP browser, keep it open, then resume this run."
-                )
-            else:
-                message = (
-                    "A CAPTCHA or human-verification step still needs attention. Solve it "
-                    "in the dedicated CDP browser, keep it open, then resume this run."
-                )
-            return {
-                "paper_id": paper_id, "title": title, **download_access(paper, "paid-download", external),
-                "status": "action_required", "file_path": None,
-                "content_type": None, "verified_exists": False,
-                "message": f"{message} paper-dl reason: {reason}.",
-                "action_url": safe_url if action_reason == "viewer_open_capture_failed"
-                else paper_action_url(paper),
-                "action_reason": action_reason,
-                **(
-                    {
-                        "target_file": target,
-                        "verification": (
-                            "Run download_recovery.py verify-manual; the target "
-                            "must stay inside this run and start with %PDF-."
-                        ),
-                    }
-                    if action_reason == "viewer_open_capture_failed"
-                    else {}
-                ),
-            }
         skipped_reasons = (
             AUTODEV_SKIPPED_REASONS if mode == "autodev" else INTERACTIVE_SKIPPED_REASONS
         )
@@ -615,20 +456,26 @@ def result_item(
         prefix = (
             "Skipped in paper-dl --autodev"
             if skipped and mode == "autodev"
-            else "Skipped by interactive paper-dl"
-            if skipped
-            else "paper-dl failed"
+            else "Skipped by interactive paper-dl" if skipped else "paper-dl failed"
         )
         return {
-            "paper_id": paper_id, "title": title, **download_access(paper, "paid-download", external),
-            "status": "skipped" if skipped else "failed", "file_path": None,
-            "content_type": None, "verified_exists": False,
+            "paper_id": paper_id,
+            "title": title,
+            **download_access(paper, "paid-download", external),
+            "status": "skipped" if skipped else "failed",
+            "file_path": None,
+            "content_type": None,
+            "verified_exists": False,
             "message": f"{prefix}: {reason}.",
         }
     if external.get("content_type", "pdf") != "pdf":
         return {
-            "paper_id": paper_id, "title": title, **download_access(paper, "paid-download", external),
-            "status": "failed", "file_path": None, "content_type": None,
+            "paper_id": paper_id,
+            "title": title,
+            **download_access(paper, "paid-download", external),
+            "status": "failed",
+            "file_path": None,
+            "content_type": None,
             "verified_exists": False,
             "message": "paper-dl returned non-PDF full text, which this reader contract does not accept.",
         }
@@ -667,27 +514,37 @@ def result_item(
             _, ledger, key, identifier_hash = paper_file_binding(paper, run_dir)
             binding = ledger["files"].get(key, {})
             relative = binding.get("file_path")
-            if (binding.get("paper_id") == paper_id
-                    and binding.get("identifier_sha256") == identifier_hash
-                    and isinstance(relative, str)
-                    and Path(relative).parent == Path("downloads/papers")
-                    and Path(relative).suffix.casefold() == ".pdf"
-                    and relative not in (claimed_paths or set())):
+            if (
+                binding.get("paper_id") == paper_id
+                and binding.get("identifier_sha256") == identifier_hash
+                and isinstance(relative, str)
+                and Path(relative).parent == Path("downloads/papers")
+                and Path(relative).suffix.casefold() == ".pdf"
+                and relative not in (claimed_paths or set())
+            ):
                 destination = require_under_run(run_dir, run_dir / relative, "bound paper-dl PDF")
                 with filesystem_path(destination).open("rb") as handle:
                     valid_pdf = handle.read(5) == b"%PDF-"
                 if valid_pdf and pdf_sha256(destination) == binding.get("sha256"):
                     return {
-                        "paper_id": paper_id, "title": title, **download_access(paper, "paid-download", external),
-                        "status": "downloaded", "file_path": relative,
-                        "content_type": "application/pdf", "verified_exists": True,
+                        "paper_id": paper_id,
+                        "title": title,
+                        **download_access(paper, "paid-download", external),
+                        "status": "downloaded",
+                        "file_path": relative,
+                        "content_type": "application/pdf",
+                        "verified_exists": True,
                         "message": "Verified identity and SHA-256 of the paper-dl PDF already present after its source was moved.",
                     }
         except (OSError, ValueError):
             pass
         return {
-            "paper_id": paper_id, "title": title, **download_access(paper, "paid-download", external),
-            "status": "failed", "file_path": None, "content_type": None,
+            "paper_id": paper_id,
+            "title": title,
+            **download_access(paper, "paid-download", external),
+            "status": "failed",
+            "file_path": None,
+            "content_type": None,
             "verified_exists": False,
             "message": "paper-dl reported success but no identity-bound verified PDF existed inside the run directory; retry acquisition or use explicit manual recovery.",
         }
@@ -715,8 +572,10 @@ def result_item(
         index_path, ledger, key, identifier_hash = paper_file_binding(paper, run_dir)
         source_hash = pdf_sha256(chosen)
         ledger["files"][key] = {
-            "paper_id": paper_id, "identifier_sha256": identifier_hash,
-            "file_path": relative_path.as_posix(), "sha256": source_hash,
+            "paper_id": paper_id,
+            "identifier_sha256": identifier_hash,
+            "file_path": relative_path.as_posix(),
+            "sha256": source_hash,
         }
         # Persist before os.replace so a crash after the move remains recoverable.
         atomic_write_json(index_path, ledger)
@@ -752,13 +611,19 @@ def result_item(
             raise OSError("moved paper-dl PDF content hash changed")
     except (OSError, ValueError) as exc:
         return {
-            "paper_id": paper_id, "title": title, **download_access(paper, "paid-download", external),
-            "status": "failed", "file_path": None, "content_type": None,
+            "paper_id": paper_id,
+            "title": title,
+            **download_access(paper, "paid-download", external),
+            "status": "failed",
+            "file_path": None,
+            "content_type": None,
             "verified_exists": False,
-            "message": " ".join([
-                f"paper-dl PDF could not be moved into downloads/papers: {exc}",
-                *cleanup_messages,
-            ]),
+            "message": " ".join(
+                [
+                    f"paper-dl PDF could not be moved into downloads/papers: {exc}",
+                    *cleanup_messages,
+                ]
+            ),
         }
     if copied_source:
         try:
@@ -767,13 +632,19 @@ def result_item(
             cleanup_messages.append(f"Verified PDF delivered; source cache cleanup failed: {exc}.")
     relative = relative_path.as_posix()
     return {
-        "paper_id": paper_id, "title": title, **download_access(paper, "paid-download", external),
-        "status": "downloaded", "file_path": relative,
-        "content_type": "application/pdf", "verified_exists": True,
-        "message": " ".join([
-            f"Downloaded by paper-dl in {mode} mode ({status}) and moved to the papers directory.",
-            *cleanup_messages,
-        ]),
+        "paper_id": paper_id,
+        "title": title,
+        **download_access(paper, "paid-download", external),
+        "status": "downloaded",
+        "file_path": relative,
+        "content_type": "application/pdf",
+        "verified_exists": True,
+        "message": " ".join(
+            [
+                f"Downloaded by paper-dl in {mode} mode ({status}) and moved to the papers directory.",
+                *cleanup_messages,
+            ]
+        ),
     }
 
 
@@ -807,7 +678,6 @@ def make_manifest(
     warnings: list[str],
     status: str,
     mode: str,
-    zotero_mode: str,
     external_report: str | None = None,
 ) -> dict[str, Any]:
     items = list(items_by_id.values())
@@ -825,7 +695,7 @@ def make_manifest(
             "mode": mode,
             "autodev": mode == "autodev",
             "cdp": True,
-            "zotero_mode": zotero_mode,
+            "zotero_mode": ZOTERO_MODE,
         },
     }
     if external_report:
@@ -833,13 +703,25 @@ def make_manifest(
     return manifest
 
 
+def unused_browser_release(run_dir, warnings):
+    try:
+        if abandon(run_dir)["browser_pool_released"]:
+            return BROWSER_RELEASED
+    except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+        warnings.append(f"Browser release not confirmed: {exc}")
+    return BROWSER_RELEASE_UNCONFIRMED
+
+
 def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
     lease = None
-    paused = False
+    manifest = None
+    result = 0
+    status = "completed"
+    error = None
+    browser_release = BROWSER_RELEASE_UNCONFIRMED
     try:
         require_download(run_dir, args.input, "paid-download")
         mode = paid_download_mode()
-        zotero_mode = paid_download_zotero_mode(mode)
         endpoint = None
         validate_config()
         selection_path = require_under_run(run_dir, args.input, "selection input")
@@ -857,6 +739,7 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
             run_dir,
             stage="download",
             activity="Preparing paper-dl/non-arXiv downloads",
+            browser_release=BROWSER_RELEASE_UNCONFIRMED,
             current=0,
             total=len(selected),
             completed=0,
@@ -878,21 +761,31 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
         output_file = filesystem_path(output_path)
         if output_file.is_file() and output_file.stat().st_size:
             previous = read_json(output_path)
+            if not isinstance(previous, dict) or not isinstance(previous.get("papers"), list):
+                raise ValueError("previous download manifest requires a papers array")
             existing_placeholder = bool(previous.get("is_placeholder"))
-            existing = {
-                str(item.get("paper_id")): item
-                for item in previous.get("papers", [])
-                if isinstance(item, dict) and item.get("paper_id") is not None
-            }
+            for item in previous["papers"]:
+                if (
+                    not isinstance(item, dict)
+                    or not isinstance(item.get("paper_id"), str)
+                    or item["paper_id"] in existing
+                    or item.get("status") not in MANIFEST_PAPER_STATUSES
+                ):
+                    raise ValueError("previous download manifest has an invalid or duplicate paper")
+                existing[item["paper_id"]] = item
         refresh_existing_access(existing, papers_by_id)
         candidates: list[dict[str, Any]] = []
         for paper_id in selected:
             paper = papers_by_id.get(str(paper_id))
             if paper is None:
                 existing[str(paper_id)] = {
-                    "paper_id": str(paper_id), "title": "Unknown selected paper",
-                    **download_access(paper, "paid-download"), "status": "failed", "file_path": None,
-                    "content_type": None, "verified_exists": False,
+                    "paper_id": str(paper_id),
+                    "title": "Unknown selected paper",
+                    **download_access(paper, "paid-download"),
+                    "status": "failed",
+                    "file_path": None,
+                    "content_type": None,
+                    "verified_exists": False,
                     "message": "Selected paper ID was not present in metadata.",
                 }
             elif paid_pending(existing.get(str(paper_id))):
@@ -927,21 +820,24 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
         if not selection.get("download_paid"):
             for paper in pending_candidates:
                 existing[str(paper["id"])] = {
-                    "paper_id": str(paper["id"]), "title": str(paper.get("title", "Untitled")),
-                    **download_access(paper, "paid-download"), "status": "skipped", "file_path": None,
-                    "content_type": None, "verified_exists": False,
+                    "paper_id": str(paper["id"]),
+                    "title": str(paper.get("title", "Untitled")),
+                    **download_access(paper, "paid-download"),
+                    "status": "skipped",
+                    "file_path": None,
+                    "content_type": None,
+                    "verified_exists": False,
                     "message": "The authorized paper-dl flow was not selected by the user.",
                 }
-            manifest = make_manifest(
-                selection, existing, is_placeholder, [], "completed", mode, zotero_mode
-            )
-            if mode == "interactive":
-                abandon(run_dir)
+            manifest = make_manifest(selection, existing, is_placeholder, [], "completed", mode)
+            browser_release = unused_browser_release(run_dir, manifest["warnings"])
+            manifest["browser_release"] = browser_release
             atomic_write_json(output_path, manifest)
             update_progress(
                 run_dir,
                 stage="download",
                 activity="paper-dl/non-arXiv route skipped by selection",
+                browser_release=browser_release,
                 status="completed",
                 current=len(selected),
                 total=len(selected),
@@ -957,16 +853,24 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
             identifier = paper_identifier(paper)
             if paper.get("is_placeholder"):
                 existing[paper_id] = {
-                    "paper_id": paper_id, "title": str(paper.get("title", "Untitled")),
-                    **download_access(paper, "paid-download"), "status": "skipped", "file_path": None,
-                    "content_type": None, "verified_exists": False,
+                    "paper_id": paper_id,
+                    "title": str(paper.get("title", "Untitled")),
+                    **download_access(paper, "paid-download"),
+                    "status": "skipped",
+                    "file_path": None,
+                    "content_type": None,
+                    "verified_exists": False,
                     "message": "Refused to send placeholder metadata to the real paper-dl CLI.",
                 }
             elif not identifier:
                 existing[paper_id] = {
-                    "paper_id": paper_id, "title": str(paper.get("title", "Untitled")),
-                    **download_access(paper, "paid-download"), "status": "skipped", "file_path": None,
-                    "content_type": None, "verified_exists": False,
+                    "paper_id": paper_id,
+                    "title": str(paper.get("title", "Untitled")),
+                    **download_access(paper, "paid-download"),
+                    "status": "skipped",
+                    "file_path": None,
+                    "content_type": None,
+                    "verified_exists": False,
                     "message": "No DOI, URL, or arXiv identifier was available for paper-dl.",
                 }
             else:
@@ -983,68 +887,56 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
             storage_dir = paper_dl_library_root()
             warnings.append(
                 "paper-dl library cache root: "
-                f"{storage_dir} (kept outside the run directory for native Windows path limits)"
+                f"{storage_dir} (isolated Desktop work directory, outside the run)"
             )
             attempt_root = logs_root / "paper-dl-attempts" / uuid.uuid4().hex[:12]
             report_dir = attempt_root / "output"
-            identifiers_path = attempt_root / "input.txt"
+            published_report_dir = report_dir
+            identifiers_path = attempt_root / IDENTIFIERS_FILE
             ensure_paper_dl_paths_fit_budget(storage_dir, attempt_root)
             last_wait_notice = [0.0]
+            slot_deadline = time.monotonic() + BROWSER_WAIT_SECONDS
+
             def waiting_for_slot():
+                if time.monotonic() >= slot_deadline:
+                    raise ValueError(
+                        "The download browser is busy. Retry this run after the current batch ends."
+                    )
                 if time.monotonic() - last_wait_notice[0] >= 10:
                     update_progress(
-                        run_dir, stage="download", status="running",
+                        run_dir,
+                        stage="download",
+                        status="running",
                         activity="Waiting for an available non-arXiv browser slot",
                         needs_user_action=False,
                         emit=lambda message: print(message, flush=True),
                     )
                     last_wait_notice[0] = time.monotonic()
-            lease = BrowserPool().acquire(run_dir, on_wait=waiting_for_slot)
+
             startup_timeout = float(os.getenv("PAPER_DL_CDP_STARTUP_TIMEOUT", "15"))
             if not math.isfinite(startup_timeout) or startup_timeout <= 0:
                 raise ValueError("PAPER_DL_CDP_STARTUP_TIMEOUT must be a positive number")
-            lease.ensure_browser(timeout=startup_timeout)
+            lease = prepare_download(run_dir)
+            lease.ensure_browser(timeout=startup_timeout, on_wait=waiting_for_slot)
             endpoint = lease.endpoint
+            report_dir = Path(lease.state["embedded_scratch"]) / "report"
+            ensure_paper_dl_paths_fit_budget(storage_dir, attempt_root, report_dir=report_dir)
             if mode == "interactive":
                 warnings.append(
                     "paper-dl used a user-controlled local CDP browser; login/CAPTCHA steps require manual authorized interaction and are never bypassed."
                 )
-                if zotero_mode != "off":
-                    warnings.append(
-                        f"Zotero Desktop mode {zotero_mode} may create or reuse Zotero library items; successful attachments are copied into this run."
-                    )
             else:
                 warnings.append(
                     "paper-dl used the shared local CDP browser with --autodev; human-verification/login items were skipped, never bypassed."
                 )
-            configured_paper_dl_config = _optional_file_env("PAPER_DL_CONFIG")
-            if zotero_mode == "desktop-first" and configured_paper_dl_config is not None:
-                raise ValueError(
-                    "PAPER_DL_ZOTERO_MODE=desktop-first cannot currently be combined with "
-                    "PAPER_DL_CONFIG because the adapter must supply its deterministic Zotero config"
-                )
+            paper_dl_config = _optional_file_env("PAPER_DL_CONFIG")
             base_command, cwd, command_label = resolve_paper_dl()
             filesystem_path(attempt_root).mkdir(parents=True, exist_ok=False)
-            paper_dl_config = configured_paper_dl_config
-            if zotero_mode == "desktop-first":
-                paper_dl_config = attempt_root / "zotero-desktop-first.yaml"
-                atomic_write_text(
-                    paper_dl_config,
-                    "zotero:\n  enabled: true\n  silent: true\n",
-                )
             atomic_write_text(
                 identifiers_path,
                 "\n".join(identifier for _, identifier in eligible) + "\n",
             )
-            try:
-                default_paper_timeout = "300" if mode == "interactive" else "180"
-                paper_timeout = float(
-                    os.getenv("PAPER_DL_PAPER_TIMEOUT", default_paper_timeout)
-                )
-                if not math.isfinite(paper_timeout) or paper_timeout <= 0:
-                    raise ValueError
-            except ValueError as exc:
-                raise ValueError("PAPER_DL_PAPER_TIMEOUT must be a positive number") from exc
+            paper_timeout = paper_timeout_seconds()
             command = build_external_command(
                 base_command,
                 identifiers_path,
@@ -1052,24 +944,13 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
                 report_dir,
                 paper_timeout,
                 mode,
-                zotero_mode,
                 endpoint,
                 paper_dl_config,
             )
-            batch_timeout_value = os.getenv("PAPER_DL_BATCH_TIMEOUT")
-            if batch_timeout_value is None and mode == "autodev":
-                batch_timeout_value = str((paper_timeout + 30) * len(eligible) + 30)
-            batch_timeout: float | None = None
-            if batch_timeout_value is not None:
-                try:
-                    batch_timeout = float(batch_timeout_value)
-                except ValueError as exc:
-                    raise ValueError("PAPER_DL_BATCH_TIMEOUT must be a positive number") from exc
-                if not math.isfinite(batch_timeout) or batch_timeout <= 0:
-                    raise ValueError("PAPER_DL_BATCH_TIMEOUT must be a positive number")
+            batch_timeout = batch_timeout_seconds(paper_timeout, len(eligible))
             print(
                 f"paper-dl adapter: executable={command_label} items={len(eligible)} "
-                f"mode={mode} zotero={zotero_mode}",
+                f"mode={mode} zotero={ZOTERO_MODE}",
                 flush=True,
             )
             print(
@@ -1085,59 +966,86 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
                 completed=0,
                 emit=lambda message: print(message, flush=True),
             )
-            print(f"[CDP READY] Connected workflow will use {endpoint}.", flush=True)
+            print(
+                "[CDP READY] Using ScholarSeed's embedded browser with an independent persistent profile.",
+                flush=True,
+            )
             if mode == "interactive":
-                if zotero_mode != "off":
-                    print(
-                        f"[ZOTERO READY] Zotero Desktop mode is {zotero_mode}; keep Desktop and Connector available.",
-                        flush=True,
-                    )
-                print("[REMINDER] Keep the dedicated browser open. If CAPTCHA/login or a Zotero selector appears, resolve it manually; paper-dl will continue or report action_required.", flush=True)
-            else:
-                print("[AUTODEV] Login/CAPTCHA/manual-solve items will be skipped; no user intervention is requested.", flush=True)
-            try:
-                completed = lease.run_download(
-                    command, cwd=cwd, timeout=batch_timeout,
-                )
-            except ChildProcessCancelled as exc:
-                update_progress(
-                    run_dir,
-                    stage="download",
-                    activity="paper-dl/non-arXiv download cancelled",
-                    status="cancelled",
-                    total=len(eligible),
-                    emit=lambda message: print(message, flush=True),
-                )
                 print(
-                    f"paid-download cancelled by signal {exc.signum}; paper-dl process tree stopped",
-                    file=sys.stderr,
+                    "[REMINDER] Keep the side browser open. Follow any live publisher prompt; the downloader reports unresolved items at the end.",
                     flush=True,
                 )
-                return 128 + exc.signum
-            except subprocess.TimeoutExpired as exc:
-                raise ValueError(
-                    f"paper-dl exceeded batch timeout ({batch_timeout:.0f}s)"
-                ) from exc
-            external_report = report_dir / "report.json"
-            if completed.returncode not in {0, 1}:
+            else:
+                print(
+                    "[AUTODEV] Login/CAPTCHA/manual-solve items will be skipped; no user intervention is requested.",
+                    flush=True,
+                )
+            completed = None
+            try:
+                completed = lease.run_download(command, cwd=cwd, timeout=batch_timeout)
+            except ChildProcessCancelled as exc:
+                status, result = "cancelled", 128 + exc.signum
+                error = f"paper-dl cancelled by signal {exc.signum}"
+            except subprocess.TimeoutExpired:
+                status, result = "failed", 2
+                error = f"paper-dl exceeded batch timeout ({batch_timeout:.0f}s)"
+            except (OSError, ValueError) as exc:
+                status, result, error = "failed", 2, str(exc)
+            finally:
+                try:
+                    lease.stop_download()
+                except ChildProcessCancelled as exc:
+                    if status != "cancelled":
+                        status, result = "cancelled", 128 + exc.signum
+                        error = (
+                            f"paper-dl cancelled during download shutdown by signal {exc.signum}"
+                        )
+                except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+                    warnings.append(f"Download shutdown not confirmed: {exc}")
+                    if not error:
+                        status, result, error = "failed", 2, warnings[-1]
+                for name in (REPORT_FILE, SUMMARY_FILE):
+                    source = report_dir / name
+                    try:
+                        if source.is_file() and not source.is_symlink():
+                            if name == REPORT_FILE:
+                                atomic_write_json(
+                                    published_report_dir / name,
+                                    redact_json(read_json(source), endpoint),
+                                )
+                            else:
+                                atomic_write_text(
+                                    published_report_dir / name,
+                                    redact_text(source.read_text(encoding="utf-8"), endpoint),
+                                )
+                    except (OSError, ValueError) as exc:
+                        warnings.append(f"Could not preserve {name}: {type(exc).__name__}")
+                        if name == REPORT_FILE and not error:
+                            status, result, error = "failed", 2, warnings[-1]
+            external_report = published_report_dir / REPORT_FILE
+            if completed and completed.returncode not in {0, 1} and not error:
                 detail = (
                     completed.stderr or completed.stdout or "see the streamed paper-dl output"
                 ).strip()
                 detail = re.sub(r"https?://\S+", "[url]", detail)[:1200]
-                raise ValueError(
-                    f"paper-dl exited {completed.returncode}: {detail}"
+                status, result, error = (
+                    "failed",
+                    2,
+                    f"paper-dl exited {completed.returncode}: {detail}",
                 )
-            report = read_json(external_report)
-            if not isinstance(report, dict) or not isinstance(report.get("results"), list):
+            try:
+                report = read_json(external_report) if path_exists(external_report) else None
+            except (OSError, ValueError):
+                if not error:
+                    raise
+                report = None
+            if isinstance(report, dict) and isinstance(report.get("results"), list):
+                external_report_relative = canonical_path(external_report).relative_to(run_dir).as_posix()
+            elif not error:
                 raise ValueError(f"paper-dl report has no results array: {external_report}")
-            result_by_identifier: dict[str, dict[str, Any]] = {}
-            for result in report["results"]:
-                if not isinstance(result, dict):
-                    continue
-                ident = result.get("identifier")
-                value = ident.get("value") if isinstance(ident, dict) else None
-                if isinstance(value, str):
-                    result_by_identifier[normalize_identifier(value)] = result
+            result_by_identifier = report_by_input(
+                report["results"] if external_report_relative else []
+            )
             for index, (paper, identifier) in enumerate(eligible, start=1):
                 external = result_by_identifier.get(normalize_identifier(identifier))
                 previous_item = existing.get(str(paper["id"]), {})
@@ -1151,10 +1059,11 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
                     previous_path if isinstance(previous_path, str) else None,
                     claimed_pdf_paths,
                 )
+                if error and external is None:
+                    existing[str(paper["id"])]["message"] = error
                 downloaded_path = existing[str(paper["id"])].get("file_path")
-                if (
-                    existing[str(paper["id"])].get("status") == "downloaded"
-                    and isinstance(downloaded_path, str)
+                if existing[str(paper["id"])].get("status") == "downloaded" and isinstance(
+                    downloaded_path, str
                 ):
                     occupied_pdf_paths.add(downloaded_path)
                     claimed_pdf_paths.add(downloaded_path)
@@ -1173,218 +1082,91 @@ def _run_locked(args: argparse.Namespace, run_dir: Path) -> int:
                     completed=index,
                     emit=lambda message: print(message, flush=True),
                 )
-            if completed.returncode == 1:
-                warnings.append("paper-dl returned a partial-failure exit code; per-paper results were preserved.")
-            external_report_relative = external_report.resolve().relative_to(run_dir).as_posix()
+            if completed and completed.returncode == 1:
+                warnings.append(
+                    "paper-dl returned a partial-failure exit code; per-paper results were preserved."
+                )
         elif pending_candidates:
-            warnings.append("paper-dl was not invoked because no eligible real identifier remained.")
+            warnings.append(
+                "paper-dl was not invoked because no eligible real identifier remained."
+            )
 
-        overall_status = (
-            "action_required"
-            if any(item.get("status") == "action_required" for item in existing.values())
-            else "completed"
-        )
+        for paper_id, item in existing.items():
+            if item.get("status") in ("failed", "skipped"):
+                url = paper_action_url(papers_by_id.get(paper_id, {}))
+                if url:
+                    item["action_url"] = url
         manifest = make_manifest(
             selection,
             existing,
             is_placeholder,
             warnings,
-            overall_status,
+            status,
             mode,
-            zotero_mode,
             external_report_relative,
         )
-        if mode == "interactive" and overall_status == "action_required":
-            intervention = "CAPTCHA or institutional login"
-            if zotero_mode != "off":
-                intervention += ", or a Zotero selection"
-            intervention_papers = action_papers_from_manifest(existing)
-            viewer_actions = [
-                {
-                    "paper_id": str(item.get("paper_id") or "unknown"),
-                    "title": str(item.get("title") or "Untitled"),
-                    "url": item.get("action_url"),
-                    "target_file": str(item.get("target_file") or ""),
-                    "target_path": str(
-                        (run_dir / str(item.get("target_file") or "")).resolve()
-                    ),
-                    "instructions": (
-                        "Use the open browser PDF viewer's Save/Download control, "
-                        "save to target_path, then run download_recovery.py "
-                        "verify-manual. Verification requires the file to remain "
-                        "inside this run and begin with %PDF-."
-                    ),
-                }
-                for item in existing.values()
-                if item.get("status") == "action_required"
-                and item.get("action_reason") == "viewer_open_capture_failed"
-            ]
-            action = cdp_setup_action(
-                endpoint,
-                "browser_intervention",
-                zotero_mode,
-                intervention_papers,
-                has_institutional_login_action(existing),
-            )
-            action["opened_in_dedicated_chrome"] = []
-            action["all_action_pages_opened"] = False
-            if viewer_actions:
-                action["manual_downloads"] = viewer_actions
-            only_viewer_recovery = (
-                bool(viewer_actions)
-                and len(viewer_actions) == len(intervention_papers)
-            )
-            if only_viewer_recovery:
-                action["type"] = "manual_pdf_recovery"
-                action["title"] = (
-                    "The authorized PDF is visible; save it to the run target"
-                )
-                action["instructions"] = [
-                    "Open the listed safe article URL in the dedicated browser if its PDF viewer is not already open.",
-                    "Use the viewer's Save/Download control and save each PDF to its exact target_path.",
-                    "Run download_recovery.py verify-manual for this run; only an in-run file beginning with %PDF- is accepted.",
-                    "This recovery does not indicate missing entitlement and does not require a login retry unless the publisher explicitly shows a login wall.",
-                ]
-            manifest.update({
-                "action_type": (
-                    "manual_pdf_recovery"
-                    if only_viewer_recovery
-                    else "browser_intervention"
-                ),
-                "action": action,
-                "message": (
-                    "The PDF viewer opened with authorized content, but automatic "
-                    "capture failed. Save the visible PDF to the exact target path "
-                    "and verify its %PDF- signature with the existing recovery command."
-                    if only_viewer_recovery
-                    else f"One or more papers still require {intervention}. Resolve the listed "
-                    "papers in the dedicated CDP browser, keep the required apps open, then resume."
-                ),
-                "resume_token": (
-                    "paper-dl-viewer-manual-save"
-                    if only_viewer_recovery
-                    else "paper-dl-cdp-intervention-complete"
-                ),
-            })
-            # Persist a complete, valid action manifest before browser setup:
-            # Chrome may have exited while paper-dl was returning its report.
-            # Retry must still see this batch's successes and pending actions.
-            atomic_write_json(output_path, manifest)
+        if lease is None:
+            browser_release = unused_browser_release(run_dir, warnings)
+    except ChildProcessCancelled as exc:
+        status, result = "cancelled", 128 + exc.signum
+        error = f"paper-dl cancelled by signal {exc.signum}"
+    except (OSError, ValueError) as exc:
+        status, result, error = "failed", 2, str(exc)
+    finally:
+        if lease:
             try:
-                lease.verify_browser()
-                opened_paper_ids, open_errors = open_action_papers_in_cdp(
-                    endpoint,
-                    intervention_papers,
-                )
-            except (OSError, ValueError) as exc:
-                manifest["warnings"].append(f"Results preserved; browser intervention setup failed: {exc}")
-                manifest["message"] = (
-                    "Download results were saved, but browser intervention setup failed. "
-                    "After browser cleanup, retry this run; verified downloads will be preserved."
-                )
-                action["instructions"] = [
-                    "The successful PDFs and pending manual actions are saved in this run's manifest.",
-                    "After the adapter stops, run browser_pool.py abandon --run-dir for this run if cleanup is still needed, then retry the same run.",
-                    "Use the listed safe article links and any manual download targets for manual recovery when needed.",
-                ]
-                atomic_write_json(output_path, manifest)
-                raise
-            action["opened_in_dedicated_chrome"] = opened_paper_ids
-            action["all_action_pages_opened"] = len(opened_paper_ids) == len(intervention_papers)
-            if open_errors:
-                manifest["warnings"].extend(
-                    f"Could not open an action page in the dedicated CDP browser: {error}"
-                    for error in open_errors
-                )
-        else:
-            # Preserve verified results even if browser cleanup subsequently fails.
-            # A successful cleanup notice is added only after verified release.
-            atomic_write_json(output_path, manifest)
-            if lease:
                 lease.release()
-                lease.close()
-                lease = None
+            except ChildProcessCancelled as exc:
+                if status != "cancelled":
+                    status, result = "cancelled", 128 + exc.signum
+                    error = f"paper-dl cancelled during browser cleanup by signal {exc.signum}"
+            except (OSError, ValueError, subprocess.TimeoutExpired) as cleanup_error:
+                print(
+                    f"Browser cleanup unconfirmed: {cleanup_error}. Use embedded.py abandon --run-dir {run_dir}",
+                    file=sys.stderr,
+                )
             else:
-                abandon(run_dir)
+                browser_release = BROWSER_RELEASED
+    if manifest is not None:
+        manifest["status"] = status
+        manifest["browser_release"] = browser_release
+        if status == "completed" and browser_release == BROWSER_RELEASED:
             manifest["completion_notice"] = {
                 "type": "paid_download_finished",
-                "title": "Paper-dl/non-arXiv download finished",
-                "message": "The browser pool finished cleanup and released this run's slot. No browser action is needed.",
+                "title": "Non-arXiv download batch completed",
+                "message": "No download browser remains reserved for this batch.",
                 "browser_pool_released": True,
                 "safe_to_close_cdp_browser": False,
                 "safe_to_close_zotero_desktop": False,
             }
-        atomic_write_json(output_path, manifest)
-        if manifest["status"] == "action_required":
-            if lease:
-                lease.pause()
-                paused = True
-            update_progress(
-                run_dir,
-                stage="download",
-                activity="Waiting for CAPTCHA/login in the dedicated browser",
-                status="action_required",
-                total=len(candidates),
-                completed=manifest["summary"]["downloaded"],
-                needs_user_action=True,
-                action="Resolve the displayed prompt in the dedicated browser, then tell the host to continue.",
-                emit=lambda message: print(message, flush=True),
-            )
+        try:
+            atomic_write_json(output_path, manifest)
+        except (OSError, ValueError) as write_error:
+            print(f"Could not save download manifest: {write_error}", file=sys.stderr, flush=True)
+            if status != "cancelled":
+                status, result = "failed", 2
         else:
-            update_progress(
-                run_dir,
-                stage="download",
-                activity="paper-dl/non-arXiv batch completed",
-                status="completed",
-                current=len(candidates),
-                total=len(candidates),
-                completed=len(candidates),
-                emit=lambda message: print(message, flush=True),
-            )
-    except (OSError, ValueError) as exc:
+            print(f"paper-dl {mode} manifest written: {output_path}")
+    try:
         update_progress(
             run_dir,
             stage="download",
-            activity="paper-dl/non-arXiv download failed",
-            status="failed",
+            activity=f"Non-arXiv download batch {status}",
+            status=status,
+            total=manifest["summary"]["selected"] if manifest is not None else None,
+            browser_release=browser_release,
             emit=lambda message: print(message, flush=True),
         )
-        print(f"paid-download adapter failed for {args.input}: {exc}", file=sys.stderr)
-        return 2
-    finally:
-        if lease:
-            try:
-                if not paused:
-                    lease.release()
-            except (OSError, ValueError) as cleanup_error:
-                print(f"Browser slot retained: {cleanup_error}. Use browser_pool.py abandon --run-dir {run_dir}", file=sys.stderr)
-            finally:
-                lease.close()
-    if mode == "interactive" and manifest["status"] == "action_required":
-        if manifest.get("action_type") == "manual_pdf_recovery":
-            print(
-                "[ACTION REQUIRED] The PDF is visible in the browser but automatic capture failed; save it to the exact target path.",
-                flush=True,
-            )
-            print(
-                "[NEXT ACTION] Save the visible PDF, then run download_recovery.py verify-manual so the in-run path and %PDF- signature are checked.",
-                flush=True,
-            )
-        else:
-            print("[ACTION REQUIRED] CAPTCHA/login still needs attention in the dedicated CDP browser. Keep it open, resolve the prompt, then --resume.", flush=True)
-            print(
-                "[NEXT ACTION] Resolve the displayed CAPTCHA/login in the dedicated browser, then tell the host to continue. "
-                "An empty response does not mark the intervention resolved.",
-                flush=True,
-            )
-    else:
-        print("[DOWNLOAD COMPLETE] paper-dl/non-arXiv batch has ended. The browser pool released this run's slot; no browser action is needed.", flush=True)
+    except (OSError, ValueError) as progress_error:
         print(
-            "[NEXT ACTION] Review failed/skipped papers for an optional manual retry, or explicitly choose to continue to PDF reading.",
-            flush=True,
+            f"Could not save terminal download progress ({status}, browser_release={browser_release}): {progress_error}",
+            file=sys.stderr, flush=True,
         )
-    print(f"paper-dl {mode} manifest written: {output_path}")
-    return 0
+        if result == 0:
+            result = 2
+    if error:
+        print(f"paid-download adapter: {error}", file=sys.stderr, flush=True)
+    return result
 
 
 def main() -> int:
@@ -1401,7 +1183,10 @@ def main() -> int:
         with cancellation_signals(), run_lock(run_dir):
             return _run_locked(args, run_dir)
     except ChildProcessCancelled as exc:
-        print("paid-download cancelled; any unverified browser cleanup remains reserved", file=sys.stderr)
+        print(
+            "paid-download cancelled; any unverified browser cleanup remains reserved",
+            file=sys.stderr,
+        )
         return 128 + exc.signum
     except (OSError, ValueError) as exc:
         print(f"paid-download adapter failed for {args.input}: {exc}", file=sys.stderr)

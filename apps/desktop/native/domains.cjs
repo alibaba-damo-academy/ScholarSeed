@@ -3,6 +3,12 @@
 const path = require('node:path')
 const { bindRegistry } = require('./registry.cjs')
 const barriers = require('./barriers.cjs')
+const SERIALIZED_WRITE = 'serialized-write'
+const DOMAIN_LOCKS = new Map([
+  [false, { root: 'shared', ancestor: 'intent' }],
+  [SERIALIZED_WRITE, { root: 'maintainIntent', ancestor: 'intent' }],
+  [true, { root: 'exclusive', ancestor: 'maintainIntent' }],
+])
 const MODES = Object.freeze({
   intent: { a: false },
   shared: { a: false, b: false },
@@ -10,6 +16,7 @@ const MODES = Object.freeze({
   exclusive: { a: true, b: true },
 })
 const IDENTITY = /^(?:posix:[a-f0-9]{16}:[a-f0-9]{16}|windows:[a-f0-9]{16}:[a-f0-9]{32})$/
+const COPY_FILE_REFUSALS = new Set(['ERR_LEASE_EXISTS', 'ERR_LEASE_SIZE'])
 const FAMILY_INDEX = 'domains-v1'
 const FAMILY_RECORDS = 4096
 const FAMILY_BYTES = 1024 * 1024
@@ -31,7 +38,7 @@ function releaseAll(native, handles) {
 function cleanup(native, groups, cause) {
   // A failed close is not evidence that the resource has stopped protecting IO.
   // Retain all later capabilities and require process exit, even during begin().
-  if (cause?.code === 'ERR_DOMAIN_RELEASE') throw cause
+  if (cause?.code === 'ERR_DOMAIN_RELEASE' || cause?.code === 'ERR_LEASE_SYNC') throw cause
   if (cause?.code === 'ERR_LEASE_RELEASE')
     throw Object.assign(new AggregateError([cause], 'uncertain native directory release'), {
       code: 'ERR_DOMAIN_RELEASE',
@@ -144,9 +151,11 @@ function checkFamilies(native, coordinator, location, plan, owned = {}) {
 
 /**
  * Open existing, native-validated roots and close admission over their complete
- * ancestry. Writer: S on roots, IS on ancestors. Maintenance: X on roots, IX on
- * ancestors. Two slots implement a conservative compatibility matrix: IX/IX is
- * serialized, while unrelated writers remain compatible with maintenance.
+ * ancestry. Ordinary writers take S on roots and IS on ancestors. Serialized
+ * writers take IX on roots and IS on ancestors, with ordinary writer rights.
+ * Maintenance takes X on roots and IX on ancestors. The two slots deliberately
+ * make IX conflict with both S and IX. A serialized writer excludes all other
+ * writers on the same root, while unrelated writers can proceed during maintenance.
  *
  * Call occupy(), check actual data compatibility while admission is still held,
  * then admit() for a writer. Maintenance keeps admission until close(), including
@@ -155,9 +164,11 @@ function checkFamilies(native, coordinator, location, plan, owned = {}) {
  * locks until process exit. The admission-a anchor is permanent; idle sibling
  * slots may be reclaimed only under the native reclamation protocol.
  */
-function beginDomains(native, coordinatorPath, roots, maintenance = false, roles = {}) {
-  if (!Array.isArray(roots) || !roots.length || typeof maintenance !== 'boolean')
-    throw new TypeError('domains require nonempty roots and an explicit maintenance mode')
+function beginDomains(native, coordinatorPath, roots, mode = false, roles = {}) {
+  const maintenance = mode === true
+  const locks = DOMAIN_LOCKS.get(mode)
+  if (!Array.isArray(roots) || !roots.length || !locks)
+    throw new TypeError('domains require nonempty roots and a supported access mode')
   if (!roles || typeof roles !== 'object' || Array.isArray(roles) || Object.keys(roles).some(root => !roots.includes(root)))
     throw new TypeError('directory roles require selected roots')
   const pins = []
@@ -202,16 +213,7 @@ function beginDomains(native, coordinatorPath, roots, maintenance = false, roles
     }
     const plan = [...new Set([...ancestors, ...selected])]
       .sort()
-      .map((identity) => [
-        identity,
-        selected.has(identity)
-          ? maintenance
-            ? 'exclusive'
-            : 'shared'
-          : maintenance
-            ? 'maintainIntent'
-            : 'intent',
-      ])
+      .map((identity) => [identity, selected.has(identity) ? locks.root : locks.ancestor])
     admission = acquire(native, coordinator, plan, 'admission')
     revalidate(native, bindings)
     const failedOccupancy = (error) => {
@@ -450,6 +452,32 @@ function beginDomains(native, coordinatorPath, roots, maintenance = false, roles
           cleanup(native, [], error)
         }
       },
+      copy(source, destination, name, maxBytes) {
+        if (state !== 'admitted') throw new Error('file handoff requires an admitted writer')
+        let phase = 'binding'
+        try {
+          if (!readers.has(source) || !readers.has(destination))
+            throw new Error('file handoff requires selected roots')
+          revalidate(native, bindings)
+          phase = 'copying'
+          native.copyAt(readers.get(source), readers.get(destination), name, maxBytes)
+          phase = 'published'
+          revalidate(native, bindings)
+        } catch (error) {
+          if (phase === 'copying' && COPY_FILE_REFUSALS.has(error.code)) throw error
+          if (phase === 'published') {
+            state = 'uncertain'
+            throw Object.assign(new Error('published handoff could not be revalidated', { cause: error }), {
+              code: 'ERR_LEASE_SYNC',
+            })
+          }
+          state =
+            ['ERR_LEASE_RELEASE', 'ERR_DOMAIN_RELEASE', 'ERR_LEASE_SYNC'].includes(error.code)
+              ? 'uncertain'
+              : 'failed'
+          cleanup(native, [], error)
+        }
+      },
       replace(root, name, bytes) {
         if (state !== 'admitted') throw new Error('record replacement requires an admitted writer')
         let published = false
@@ -610,4 +638,4 @@ function ensureDirectories(native, coordinatorPath, roots, roles = {}) {
   }
 }
 
-module.exports = { beginDomains, createDirectory, ensureDirectories }
+module.exports = { SERIALIZED_WRITE, beginDomains, createDirectory, ensureDirectories }

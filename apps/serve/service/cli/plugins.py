@@ -13,16 +13,19 @@ from typing import Any
 from service.capabilities.service.authoring import (
     describe_contract,
     inspect_package,
+    prepare_render,
     validate_request,
 )
-from service.capabilities.service.descriptor import MAX_DESCRIPTOR_BYTES
+from service.capabilities.service.descriptor import EXTERNAL_PLUGIN_SCHEMA, MAX_DESCRIPTOR_BYTES
 from service.capabilities.service.install import MAX_PACKAGE_BYTES
 from service.capabilities.service.package import (
     MAX_FILE_BYTES,
     PACKAGE_MANIFEST,
     PackageError,
     declaration,
+    directory_files,
     pack_skill,
+    read_package,
 )
 from service.capabilities.service.utils import json_object
 
@@ -56,6 +59,9 @@ def parser() -> argparse.ArgumentParser:
         "check", help="check an immutable local package; no install or execution"
     )
     check.add_argument("package", type=Path)
+    commands.add_parser(
+        "render-input", help="prepare a validated executable component for local rendering"
+    )
     pack = commands.add_parser(
         "pack", help="build and check a package using the existing Skill packer"
     )
@@ -118,6 +124,16 @@ def _pack(args: argparse.Namespace, host_version: str) -> dict[str, Any]:
         return result
 
 
+def _render_input(host_version: str) -> dict[str, Any]:
+    request = json_object(sys.stdin.buffer.read(MAX_FILE_BYTES + 1), limit=MAX_FILE_BYTES)
+    return prepare_render(
+        _read_package(Path(request["package"])),
+        request["component"],
+        request["data"],
+        host_version=host_version,
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
@@ -140,13 +156,22 @@ def main(argv: list[str] | None = None) -> int:
                 **({} if matched else {"contract": contract}),
             }
         elif args.command == "validate":
+            if args.descriptor.is_symlink() or args.descriptor.is_junction():
+                raise PackageError("descriptor cannot be a symlink or junction")
             with args.descriptor.open("rb") as stream:
                 descriptor = json_object(
                     stream.read(MAX_DESCRIPTOR_BYTES + 1), limit=MAX_DESCRIPTOR_BYTES
                 )
             with args.request.open("rb") as stream:
                 request = json_object(stream.read())
-            result = validate_request(descriptor, request)
+            files = (
+                {name: item.data for name, item in directory_files(args.descriptor.parent).items()}
+                if descriptor.get("schema") == EXTERNAL_PLUGIN_SCHEMA
+                else {}
+            )
+            result = validate_request(descriptor, request, files)
+        elif args.command == "render-input":
+            result = _render_input(args.host_version or version(PRODUCT_DISTRIBUTION))
         else:
             host_version = args.host_version or version(PRODUCT_DISTRIBUTION)
             result = (
@@ -158,7 +183,7 @@ def main(argv: list[str] | None = None) -> int:
                     check_entries=args.check_entries,
                 )
             )
-    except (OSError, ValueError, PackageNotFoundError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, PackageNotFoundError) as exc:
         result = {
             "valid": False,
             "authorized": False,

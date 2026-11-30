@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import stat
 import tempfile
 import threading
@@ -11,6 +12,7 @@ from dataclasses import asdict, dataclass, replace
 from hashlib import sha256
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any, BinaryIO
+from urllib.parse import unquote, urlsplit
 
 from service.chat.constants import (
     PRODUCT_EVENT_ARTIFACT_CHANGED,
@@ -58,6 +60,11 @@ ARTIFACT_HASH_CHUNK_BYTES = 64 * 1024
 ARTIFACT_EXPORT_MAX_BYTES = 128 * 1024 * 1024
 ARTIFACT_BINARY_MEDIA_TYPE = "application/octet-stream"
 ARTIFACT_TEXT_MEDIA_TYPE_PREFIX = "text/"
+ARTIFACT_IMAGE_MEDIA_TYPE_PREFIX = "image/"
+ARTIFACT_IMAGE_VIEWER = "image"
+ARTIFACT_RESOURCE_HREF_MAX_LENGTH = 4096
+ARTIFACT_RESOURCE_ENCODED_SEPARATOR = re.compile(r"%(?:2f|5c)", re.IGNORECASE)
+ARTIFACT_RESOURCE_INVALID_ESCAPE = re.compile(r"%(?![a-fA-F0-9]{2})")
 
 ARTIFACT_NOT_FOUND = "session_artifact_not_found"
 ARTIFACT_PATH_FORBIDDEN = "session_artifact_path_forbidden"
@@ -344,6 +351,46 @@ class ArtifactService:
         _content, _media_type, editable, _revision = self.read_document(session_id, artifact_id)
         return editable
 
+    def registered_file_changes(self, principal: str, absolute: str) -> list[tuple[str, str]]:
+        """Locate only current FILE_CHANGE identities owned by this principal.
+
+        The caller supplies a path resolved by its content owner. Matching never
+        grants read authority; guarded read_document remains mandatory.
+        """
+        target = Path(absolute).resolve()
+        result = []
+        for session_id in self._catalog.owned_session_ids(SessionPrincipal(principal)):
+            for record in current_artifact_records(self._artifacts.list_session(session_id)):
+                if (
+                    record.source_kind is ArtifactSource.FILE_CHANGE
+                    and Path(record.canonical_path).resolve() == target
+                ):
+                    result.append((session_id, artifact_identity(record)))
+        return result
+
+    def describe_document(self, session_id: str, artifact_id: str) -> dict[str, Any]:
+        """Read indexed identity only; document bytes retain their guarded read path."""
+        record = self._record(session_id, artifact_id)
+        return {"path": record.original_path, "mime_type": record.mime_type}
+
+    def describe_source(self, session_id: str, artifact_id: str) -> dict[str, Any]:
+        """Inspect a retained indexed source without loading its document bytes.
+
+        Unpublished files use the same path and integrity guards as document reads.
+        A missing index or forbidden path raises; only a lost indexed file is absent.
+        Published content remains owned by the immutable content resolver.
+        """
+        record = self._record(session_id, artifact_id)
+        available = True
+        if record.status is not ArtifactStatus.PUBLISHED:
+            try:
+                self._path(session_id, artifact_id)
+            except ArtifactReadError as error:
+                if error.code != ARTIFACT_NOT_FOUND:
+                    raise
+                available = False
+        return {"path": record.original_path, "mime_type": record.mime_type, "available": available}
+
     def read_document(self, session_id: str, artifact_id: str) -> tuple[bytes, str, bool, str]:
         record = self._record(session_id, artifact_id)
         content, _media_type = self.read_raw(session_id, artifact_id)
@@ -628,21 +675,14 @@ class ArtifactService:
             return ARTIFACT_BINARY_MEDIA_TYPE
         return guessed or ARTIFACT_BINARY_MEDIA_TYPE
 
-    def read_relative_document(
-        self, session_id: str, artifact_id: str, revision: str, relative: str
-    ) -> tuple[bytes, str]:
+    def _relative_source(
+        self, session_id: str, artifact_id: str, revision: str
+    ) -> SessionArtifactRecord:
         source = self._record(session_id, artifact_id)
         if (
             source.status is not ArtifactStatus.PUBLISHED
             or source.source_kind is not ArtifactSource.ARTIFACT_PUBLISH
             or not source.vendor_turn_id
-            or not relative
-            or relative.startswith("/")
-            or "\\" in relative
-            or ":" in relative
-            or "\x00" in relative
-            or any(part in {"", ".", ".."} for part in relative.split("/"))
-            or PurePosixPath(relative).suffix.lower() not in REFERENCE_SUFFIXES
         ):
             raise ArtifactReadError(ARTIFACT_PATH_FORBIDDEN)
         path_type = (
@@ -659,10 +699,28 @@ class ArtifactService:
             raise ArtifactReadError(ARTIFACT_TOO_LARGE)
         if self._revision(original) != revision:
             raise ArtifactReadError(ARTIFACT_REVISION_CONFLICT)
+        return source
+
+    def _relative_target(
+        self, source: SessionArtifactRecord, relative: str
+    ) -> SessionArtifactRecord:
+        if (
+            not relative
+            or relative.startswith("/")
+            or "\\" in relative
+            or ":" in relative
+            or "\x00" in relative
+            or any(part in {"", ".", ".."} for part in relative.split("/"))
+        ):
+            raise ArtifactReadError(ARTIFACT_PATH_FORBIDDEN)
+        path_type = (
+            PureWindowsPath if PureWindowsPath(source.canonical_path).drive else PurePosixPath
+        )
+        source_path = path_type(source.canonical_path)
         destination = source_path.parent / relative
         candidates = [
             record
-            for record in current_artifact_records(self._artifacts.list_session(session_id))
+            for record in current_artifact_records(self._artifacts.list_session(source.session_id))
             if record.status is ArtifactStatus.PUBLISHED
             and record.source_kind is ArtifactSource.ARTIFACT_PUBLISH
             and record.vendor_turn_id == source.vendor_turn_id
@@ -670,7 +728,15 @@ class ArtifactService:
         ]
         if len(candidates) != 1:
             raise ArtifactReadError(ARTIFACT_PATH_AMBIGUOUS if candidates else ARTIFACT_NOT_FOUND)
-        target = candidates[0]
+        return candidates[0]
+
+    def read_relative_document(
+        self, session_id: str, artifact_id: str, revision: str, relative: str
+    ) -> tuple[bytes, str]:
+        if PurePosixPath(relative).suffix.lower() not in REFERENCE_SUFFIXES:
+            raise ArtifactReadError(ARTIFACT_PATH_FORBIDDEN)
+        source = self._relative_source(session_id, artifact_id, revision)
+        target = self._relative_target(source, relative)
         if target.size_bytes is None or target.size_bytes > REFERENCE_DOCUMENT_MAX_BYTES:
             raise ArtifactReadError(ARTIFACT_TOO_LARGE)
         self._published_bytes(target)
@@ -681,6 +747,69 @@ class ArtifactService:
         if self._revision(current) != revision:
             raise ArtifactReadError(ARTIFACT_REVISION_CONFLICT)
         return payload, self._revision(payload)
+
+    def read_file_image(
+        self, session_id: str, path: str, revision: str, href: str
+    ) -> ArtifactDocument:
+        session = self._catalog.get(session_id)
+        if session is None:
+            raise ArtifactReadError(ARTIFACT_NOT_FOUND)
+        artifact_id = self.published_artifact_id(
+            session_id,
+            Path(session.runtime_workdir),
+            path=path,
+            expected_sha256=revision.removeprefix(ARTIFACT_REVISION_PREFIX),
+        )
+        return self.read_relative_image(session_id, artifact_id, revision, href)
+
+    def read_relative_image(
+        self, session_id: str, artifact_id: str, revision: str, href: str
+    ) -> ArtifactDocument:
+        if (
+            not href
+            or len(href) > ARTIFACT_RESOURCE_HREF_MAX_LENGTH
+            or any(ord(character) < 32 or 127 <= ord(character) <= 159 for character in href)
+            or ARTIFACT_RESOURCE_ENCODED_SEPARATOR.search(href)
+            or ARTIFACT_RESOURCE_INVALID_ESCAPE.search(href)
+        ):
+            raise ArtifactReadError(ARTIFACT_PATH_FORBIDDEN)
+        try:
+            parsed = urlsplit(href)
+            path = unquote(parsed.path, errors="strict")
+        except ValueError as error:
+            raise ArtifactReadError(ARTIFACT_PATH_FORBIDDEN) from error
+        if (
+            parsed.scheme
+            or parsed.netloc
+            or parsed.query
+            or parsed.fragment
+            or path.startswith("/")
+            or any(character in path for character in '\\:%?#<>|*"')
+            or any(ord(character) < 32 or 127 <= ord(character) <= 159 for character in path)
+            or any(part in {"", ".."} for part in path.split("/"))
+        ):
+            raise ArtifactReadError(ARTIFACT_PATH_FORBIDDEN)
+        relative = "/".join(part for part in path.split("/") if part != ".")
+        source = self._relative_source(session_id, artifact_id, revision)
+        target = self._relative_target(source, relative)
+        if target.size_bytes is None or target.size_bytes > ARTIFACT_PREVIEW_MAX_BYTES:
+            raise ArtifactReadError(ARTIFACT_TOO_LARGE)
+        payload = self._published_bytes(target)
+        if len(payload) > ARTIFACT_PREVIEW_MAX_BYTES:
+            raise ArtifactReadError(ARTIFACT_TOO_LARGE)
+        media_type = self._preview_media_type(target, payload)
+        projection = self._formats.project(target.original_path, payload)
+        if (
+            projection.viewer != ARTIFACT_IMAGE_VIEWER
+            or not projection.can_preview
+            or not media_type.startswith(ARTIFACT_IMAGE_MEDIA_TYPE_PREFIX)
+            or media_type != guess_media_type(target.original_path)
+        ):
+            raise ArtifactReadError(ARTIFACT_PATH_FORBIDDEN)
+        current, _media = self.read_raw(session_id, artifact_id)
+        if self._revision(current) != revision:
+            raise ArtifactReadError(ARTIFACT_REVISION_CONFLICT)
+        return ArtifactDocument(payload, media_type, False, self._revision(payload), len(payload))
 
     def write_raw(
         self,

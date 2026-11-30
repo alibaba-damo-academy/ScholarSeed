@@ -5,6 +5,17 @@ import { useTranslation } from 'react-i18next'
 import { Button, ToggleGroup, ToggleGroupItem } from '../ui'
 import { IconFont } from '../primitive/Iconfont'
 
+const CATEGORY_LABEL_KEYS = {
+  'evidence-discovery': 'classification.categories.evidence',
+  'research-design': 'classification.categories.design',
+  'empirical-analysis': 'classification.categories.analysis',
+  'modeling-simulation': 'classification.categories.modeling',
+  'laboratory-execution': 'classification.categories.laboratory',
+  'academic-communication': 'classification.categories.writing',
+  'research-infrastructure': 'classification.categories.infrastructure',
+  'research-orchestration': 'classification.categories.workflows',
+} as const
+
 interface ClassificationProps {
   labels: { slug: string; displayName: string }[]
   value: string
@@ -25,7 +36,15 @@ export function Classification({
   const moreRef = useRef<HTMLButtonElement>(null)
   const [expanded, setExpanded] = useState(false)
   const [limit, setLimit] = useState(labels.length + 1)
-  const items = [{ slug: '', displayName: t('classification.all') }, ...labels]
+  const items = [
+    { slug: '', displayName: t('classification.all') },
+    ...labels.map((label) => {
+      const key = Object.hasOwn(CATEGORY_LABEL_KEYS, label.slug)
+        ? CATEGORY_LABEL_KEYS[label.slug as keyof typeof CATEGORY_LABEL_KEYS]
+        : undefined
+      return { ...label, displayName: key ? t(key) : label.displayName }
+    }),
+  ]
   const overflowing = limit < items.length
 
   useLayoutEffect(() => {
@@ -64,7 +83,7 @@ export function Classification({
   return (
     <div
       ref={containerRef}
-      className="relative flex min-w-0 items-start gap-[var(--vds-space-3)] py-[var(--vds-space-1)]"
+      className="relative flex min-w-0 items-start gap-[var(--space-3)] py-[var(--space-1)]"
       data-testid="skills-classification-scroll"
     >
       <ToggleGroup
@@ -77,7 +96,7 @@ export function Classification({
         aria-label={t('classification.label')}
         variant="ghost"
         size="sm"
-        className="relative min-w-0 flex-1 flex-wrap !justify-start !gap-[var(--vds-space-3)] !border-0 !bg-transparent !p-0"
+        className="relative min-w-0 flex-1 flex-wrap !justify-start !gap-[var(--space-3)] !border-0 !bg-transparent !p-0"
         data-testid="skills-classifications"
       >
         {items.map((item, index) => {
@@ -88,7 +107,7 @@ export function Classification({
               value={item.slug}
               disabled={concealed}
               aria-hidden={concealed || undefined}
-              className={`max-w-full shrink-0 truncate !font-[var(--vds-fw-regular)] !rounded-[var(--vds-radius-4)] data-[state=on]:!bg-[var(--vds-bg-gray-active)] data-[state=on]:!text-[var(--vds-text-primary)] data-[state=off]:![background:var(--vds-other-overlay-1)] ${concealed ? 'invisible absolute left-0 top-0 pointer-events-none' : ''}`}
+              className={`max-w-full shrink-0 truncate !font-[var(--fw-regular)] !rounded-[var(--radius-4)] data-[state=on]:!bg-[var(--bg-gray-active)] data-[state=on]:!text-[var(--text-primary)] data-[state=off]:![background:var(--other-overlay-1)] ${concealed ? 'invisible absolute left-0 top-0 pointer-events-none' : ''}`}
               data-testid={`skills-classification-${item.slug || 'all'}`}
             >
               {item.displayName}
@@ -100,7 +119,7 @@ export function Classification({
         ref={moreRef}
         variant="tertiary"
         size="sm"
-        className={`shrink-0 !rounded-[var(--vds-radius-4)] ${overflowing ? '' : 'invisible absolute right-0 pointer-events-none'}`}
+        className={`shrink-0 !rounded-[var(--radius-4)] ${overflowing ? '' : 'invisible absolute right-0 pointer-events-none'}`}
         aria-hidden={!overflowing || undefined}
         aria-expanded={expanded}
         aria-controls={id}

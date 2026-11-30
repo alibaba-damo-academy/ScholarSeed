@@ -1,3 +1,6 @@
+import type { ProjectDraftQuestion } from '../../contracts/assistant'
+import { captureWorkbenchTurn } from '../../workbench-turn'
+import { pageProjectRole } from '../../features/workbench/scope'
 import { draftSessionTitle } from '../../session'
 import { assistantContextFailure } from '../../features/assistant/state'
 import {
@@ -13,22 +16,7 @@ import { flushSync } from 'react-dom'
 import { ComposerConfirmationContext } from './confirmation'
 import { saveFollowUpPreference, useFollowUpPreference } from './followup'
 import { useTranslation } from 'react-i18next'
-import {
-  ArrowUp,
-  CornerDownRight,
-  MoreHorizontal,
-  BookOpenText,
-  Database,
-  Folder,
-  LogIn,
-  Paperclip,
-  Plus,
-  MessageCircle,
-  Hammer,
-  Upload,
-  X,
-  type LucideIcon,
-} from 'lucide-react'
+import { ArrowUp, CornerDownRight, MoreHorizontal, Database, LogIn, Plus, X } from 'lucide-react'
 import {
   activeThread,
   activeDocumentForTurn,
@@ -42,7 +30,7 @@ import type { AppState, SessionSurface, ComposerReference } from '../../store'
 import { effectiveSessionModelKey, hasSelectableModel } from '../../catalog'
 import { modelSelectionBlocked } from '../../modelselection'
 import { CLOUD_PAGE_ANCHORS, cloudPageUrl, creditsBlockBuiltInModel } from '../../account'
-import { Icon, type IconName } from '../../icons'
+import { Icon } from '../../icons'
 import type {
   CollaborationMode,
   FollowUpMode,
@@ -53,6 +41,7 @@ import type {
 } from '../../api'
 import {
   MODEL_SELECTION_UNCONFIRMED,
+  admitSessionWorkspace,
   confirmUnknownTurn,
   deleteQueuedMessage,
   getMode,
@@ -92,6 +81,7 @@ import {
 } from '../../hil'
 import { predictionTurn } from '../../prediction'
 import { useComposerPrediction } from '../../features/assistant/prediction'
+import { AI_TASK_STARTERS } from '../../features/assistant/starters'
 import { ModelMenu } from './ModelMenu'
 import { Reconfigure } from './Reconfigure'
 import { HOST_CONFIGURATION_CONFLICT } from '../../../../reconfiguration'
@@ -105,10 +95,21 @@ import {
 import { LoginPrompt } from './LoginPrompt'
 import { modelDefaultEffort, reasoningPreference } from '../../reasoning'
 
-import { ReferencePicker } from './References'
+import {
+  isReferenceLibrary,
+  ReferenceLibraryDialog,
+  ReferenceMenuEntry,
+  ReferencePicker,
+} from './References'
 import { SkillAdd } from './Skills'
+import {
+  SkillSelection,
+  ComposerMenuEntries,
+  selectFirstMenuItem,
+  COMPOSER_SELECTION_PAGE_SIZE,
+} from './Selection'
 import { StatusStrip } from './StatusStrip'
-import { skillCallable, skillCategory, skillDescription, skillName } from '../../skill'
+import { skillCallable, skillName } from '../../skill'
 import { SKILL_SURFACE_CONVERSATION, SKILL_SURFACE_SETTINGS } from '../../../../skills'
 import { useAccountAccess } from './access'
 import {
@@ -120,7 +121,6 @@ import {
   composerObscured,
   composerTrigger,
   turnAdmissionFeedback,
-  isAbsoluteInputPath,
   isComposerSubmissionAccepted,
   isComposerSubmissionRejectedBeforeEnqueue,
   queuedContextSummary,
@@ -200,7 +200,6 @@ import {
   retainQueuedOutbox,
 } from '../../outbox'
 import { useDocumentWorkspace } from '../../features/workbench/workspace'
-import { RESOURCE_CONTEXT_KIND } from '../../features/assistant/api'
 import {
   ANSWER_ANNOTATION_LOCATION,
   locateAnswerAnnotation,
@@ -208,11 +207,6 @@ import {
 import {
   Alert,
   AlertDialog,
-  Dialog,
-  DialogContent,
-  DialogPortal,
-  DialogHeader,
-  DialogTitle,
   AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
@@ -225,9 +219,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   EmptyState,
   IconButton,
@@ -236,7 +227,6 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-  SearchBox,
   Spinner,
   Tooltip,
   cx,
@@ -247,18 +237,6 @@ import aiThinking from '../../assets/ai-thinking.gif'
 const AT_CONTEXT_SEARCH_DELAY_MS = 150
 const COMPOSER_FOCUS_INTERRUPTS = ['beforeinput', 'keydown', 'pointerdown'] as const
 const CREDITS_EXHAUSTED_NOTICE_ID = 'composer-credits-exhausted-notice'
-// Sentinel root-row kind: unlike the other rows it never becomes `atKind` text —
-// selecting it triggers the native file picker immediately instead of a sub-search.
-const PLUS_MENU_SOURCE_ICONS: Partial<Record<IconName, LucideIcon>> = {
-  folder: Folder,
-  books: BookOpenText,
-  quote: MessageCircle,
-}
-
-function plusMenuSourceIcon(icon: IconName): React.JSX.Element {
-  const SourceIcon = PLUS_MENU_SOURCE_ICONS[icon]
-  return SourceIcon ? <SourceIcon size={15} /> : <Icon name={icon} size={15} />
-}
 
 // 权限模式选择器 (对话框下方图标控件, 对齐 opentui Shift+Tab / webui mode-chip; 经 serve
 // /sessions/{sid}/mode 读写)。模式清单以后端 enabled_modes 为准; 此表只是前端文案。
@@ -283,34 +261,34 @@ const INLINE_COMPOSER_MAX_ROWS = 10
 /* assistant 面 pt-12 与 TodoPanel compact 的 -mb-4 相抵，使执行计划与输入框容器间距为 8px。 */
 const composerRootPaddingClass = (home: boolean, surface: SessionSurface): string =>
   home
-    ? 'px-[var(--conversation-inline-gutter)] pb-[var(--vds-space-0)] pt-[var(--vds-space-2)]'
+    ? 'px-[var(--legacy-conversation-inline-gutter)] pb-[var(--space-0)] pt-[var(--space-2)]'
     : surface === 'assistant'
-      ? 'px-[var(--vds-conversation-inline-gutter)] pb-[var(--vds-space-0)] pt-[var(--vds-space-3)]'
-      : 'px-[var(--vds-conversation-inline-gutter)] pb-[var(--vds-space-4)] pt-[var(--vds-space-3)]'
+      ? 'px-[var(--conversation-inline-gutter)] pb-[var(--space-0)] pt-[var(--space-3)]'
+      : 'px-[var(--conversation-inline-gutter)] pb-[var(--space-4)] pt-[var(--space-3)]'
 const composerDropZoneClass = (
   home: boolean,
   draggingFiles: boolean,
   surface: SessionSurface
 ): string =>
   [
-    'relative flex flex-col rounded-[var(--vds-radius-4)] border border-solid [interpolate-size:allow-keywords] transition-[height,background-color,border-color] motion-reduce:transition-none',
-    '[transition-duration:var(--vds-duration-normal),var(--vds-duration-fast),var(--vds-duration-fast)] ease-[var(--vds-ease-standard)]',
+    'relative flex flex-col rounded-[var(--radius-4)] border border-solid [interpolate-size:allow-keywords] transition-[height,background-color,border-color] motion-reduce:transition-none',
+    '[transition-duration:var(--duration-normal),var(--duration-fast),var(--duration-fast)] ease-[var(--ease-standard)]',
     surface === 'assistant'
-      ? '!rounded-[var(--vds-radius-6)] bg-[var(--vds-bg-white-default)] p-[var(--vds-composer-right-padding)] [--vds-composer-right-padding:var(--vds-space-3)]'
+      ? '!rounded-[var(--radius-6)] bg-[var(--bg-white-default)] p-[var(--composer-right-padding)] [--composer-right-padding:var(--space-3)]'
       : home
-        ? 'px-[var(--vds-composer-right-padding)] pb-[15px] pt-[var(--vds-space-4)] shadow-[0_14px_36px_rgb(45_35_20_/_0.08)] [--vds-composer-right-padding:18px]'
-        : 'pb-[9px] pl-[13px] pr-[var(--vds-composer-right-padding)] pt-[var(--vds-space-0)] [--vds-composer-right-padding:11px]',
+        ? 'px-[var(--composer-right-padding)] pb-[15px] pt-[var(--space-4)] shadow-[0_14px_36px_rgb(45_35_20_/_0.08)] [--composer-right-padding:18px]'
+        : 'pb-[9px] pl-[13px] pr-[var(--composer-right-padding)] pt-[var(--space-0)] [--composer-right-padding:11px]',
     draggingFiles
       ? 'border-[var(--active-border)] bg-[color-mix(in_srgb,var(--active-bg)_72%,var(--bg-2))]'
       : surface === 'assistant'
-        ? 'border-[var(--border)] bg-[var(--vds-bg-white-default)]'
+        ? 'border-[var(--border)] bg-[var(--bg-white-default)]'
         : 'border-[var(--border)] bg-[var(--bg-2)]',
   ].join(' ')
 const composerToolbarClass = (home: boolean, surface: SessionSurface): string =>
   [
     '@container/toolbar flex items-center',
     surface === 'assistant'
-      ? 'mt-[var(--vds-space-2)] gap-[2px] pt-[var(--vds-space-0)]'
+      ? 'mt-[var(--space-2)] gap-[2px] pt-[var(--space-0)]'
       : 'mt-[10px] gap-[7px] pt-[10px]',
     home ? '-ml-[18px] -mr-[17px] flex-nowrap px-[18px] pr-[17px]' : 'flex-nowrap',
   ].join(' ')
@@ -321,33 +299,23 @@ const readingColumnClass = (home: boolean, inline: boolean): string =>
       ? 'w-full'
       : inline
         ? 'w-full min-w-0'
-        : 'w-full min-w-0 max-w-[var(--vds-conversation-content-width)]',
+        : 'w-full min-w-0 max-w-[var(--conversation-content-width)]',
   ].join(' ')
 const composerInputShellClass = (surface: SessionSurface): string =>
-  `relative ${surface === 'assistant' ? 'mb-[var(--vds-space-1)]' : ''}`
+  `relative ${surface === 'assistant' ? 'mb-[var(--space-1)]' : ''}`
 // 待处理消息随排队增多而变长; 与执行计划 (TodoPanel) 同处 flex:0 0 auto 的 composer-host,
 // 不设上限时会把上方的执行计划顶出视口。限高并在本区域内滚动, 保证计划等始终可见。
 const queuedMessageClass =
-  'mx-[var(--vds-space-3)] grid max-h-[var(--vds-composer-suggestion-list-max-height)] divide-y divide-[var(--vds-divider-default)] overflow-y-auto overscroll-contain rounded-t-[var(--vds-radius-4)] border border-b-0 border-solid border-[var(--vds-border-default)] px-[var(--vds-space-3)] py-0 [scrollbar-color:var(--vds-scrollbar-thumb)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-[var(--vds-scrollbar-size)] [&::-webkit-scrollbar-thumb]:rounded-[var(--vds-scrollbar-radius)] [&::-webkit-scrollbar-thumb]:bg-[var(--vds-scrollbar-thumb)] [&::-webkit-scrollbar-track]:bg-transparent'
+  'mx-[var(--space-3)] grid max-h-[var(--composer-suggestion-list-max-height)] divide-y divide-[var(--divider-default)] overflow-y-auto overscroll-contain rounded-t-[var(--radius-4)] border border-b-0 border-solid border-[var(--divider-default)] px-[var(--space-3)] py-0 [scrollbar-color:var(--scrollbar-thumb)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-[var(--scrollbar-size)] [&::-webkit-scrollbar-thumb]:rounded-[var(--scrollbar-radius)] [&::-webkit-scrollbar-thumb]:bg-[var(--scrollbar-thumb)] [&::-webkit-scrollbar-track]:bg-transparent'
 const queuedMessageRowClass =
-  'flex min-h-[var(--vds-control-height-lg)] min-w-0 flex-wrap items-center gap-[var(--vds-space-2)] py-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] font-[var(--vds-fw-regular)]'
+  'flex min-h-[var(--control-height-lg)] min-w-0 flex-wrap items-center gap-[var(--space-2)] py-[var(--space-1)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] font-[var(--fw-regular)]'
 const queuedAlertClass =
-  'mb-[var(--vds-space-3)] [&_.vds-alert__title]:text-[length:var(--vds-font-body-lv1)] [&_.vds-alert__title]:leading-[var(--vds-lh-body-lv1)] [&_.vds-alert__title]:font-[var(--vds-fw-regular)]'
+  'mb-[var(--space-3)] [&_.vds-alert__title]:text-[length:var(--font-body-lv1)] [&_.vds-alert__title]:leading-[var(--lh-body-lv1)] [&_.vds-alert__title]:font-[var(--fw-regular)]'
 const referenceTrayClass = 'mt-[5px] overflow-visible'
 const referenceTrayScrollerClass =
-  'flex w-max min-w-full flex-nowrap items-center gap-[var(--vds-composer-attachment-gap)] py-[var(--vds-space-1)] pl-[var(--vds-space-0)] pr-[var(--vds-space-1)]'
-const PLUS_MENU_PAGE_SIZE = 10
-const contextPaneClass =
-  'max-h-[var(--vds-composer-reference-picker-max-height)] min-h-0 w-[268px] flex-none overflow-hidden bg-[var(--bg-2)]'
-const skillPanelClass = [
-  'flex max-h-[min(420px,70vh)] w-[268px] min-w-0 flex-col overflow-hidden bg-[var(--vds-surface-raised)] p-0',
-].join(' ')
-const skillPanelHeadClass = [
-  'grid flex-none gap-[var(--vds-space-2)] border-b border-[var(--border-soft)]',
-  'bg-[var(--bg-2)] px-[var(--vds-space-2)] pb-[var(--vds-space-3)] pt-[var(--vds-space-2)]',
-].join(' ')
-const skillMenuRowClass =
-  'w-full rounded-[var(--vds-radius-3)] border-0 px-[var(--vds-space-3)] py-[calc(var(--vds-space-2)+var(--vds-border-width-1))] text-left text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] hover:bg-[var(--vds-bg-white-hover-transparent)] focus:bg-[var(--vds-bg-white-hover-transparent)]'
+  'flex w-max min-w-full flex-nowrap items-center gap-[var(--composer-attachment-gap)] py-[var(--space-1)] pl-[var(--space-0)] pr-[var(--space-1)]'
+const PLUS_MENU_PAGE_SIZE = COMPOSER_SELECTION_PAGE_SIZE
+
 const composerTextareaClass = (
   home: boolean,
   surface: SessionSurface,
@@ -365,22 +333,22 @@ const composerTextareaClass = (
   ].join(' ')
 const stopButtonClass = (interrupting: boolean): string =>
   [
-    'ml-auto grid size-8 min-h-8 min-w-8 place-items-center rounded-[var(--vds-radius-4)] border-0 bg-[var(--vds-brand-light-bg-default)] text-[var(--vds-brand-bg-default)] p-0 transition-colors duration-[var(--vds-duration-fast)] hover:bg-[var(--vds-brand-light-bg-hover)]',
+    'ml-auto grid size-8 min-h-8 min-w-8 place-items-center rounded-[var(--radius-4)] border-0 bg-[var(--brand-light-bg-default)] text-[var(--brand-bg-default)] p-0 transition-colors duration-[var(--duration-fast)] hover:bg-[var(--brand-light-bg-hover)]',
     interrupting ? 'cursor-wait opacity-[0.68]' : 'cursor-pointer opacity-100',
   ].join(' ')
 const sendButtonClass = (surface: SessionSurface, canSend: boolean, launching: boolean): string =>
   surface === 'assistant'
-    ? 'grid size-8 min-w-8 shrink-0 place-items-center rounded-[var(--vds-radius-4)] border-0 bg-[var(--vds-brand-bg-default)] p-0 text-[var(--vds-static-white)] disabled:cursor-not-allowed disabled:bg-[var(--vds-surface-muted)] disabled:text-[var(--vds-text-tertiary)]'
+    ? 'grid size-8 min-w-8 shrink-0 place-items-center rounded-[var(--radius-4)] border-0 bg-[var(--brand-bg-default)] p-0 text-[var(--text-on-brand)] enabled:hover:text-[var(--text-on-brand-hover)] enabled:active:text-[var(--text-on-brand-active)] disabled:cursor-not-allowed disabled:bg-[var(--surface-muted)] disabled:text-[var(--text-tertiary)]'
     : [
         'grid h-[34px] min-h-[34px] w-[34px] min-w-[34px] place-items-center rounded-full border-0 [padding:0] transition-[background,color,transform] duration-[150ms]',
         canSend || launching
-          ? '[background:var(--brand-ink)] [color:white] opacity-100 hover:[background:var(--brand-ink-hover)]'
-          : '[background:var(--bg-3)] [color:var(--text-3)] opacity-60',
+          ? '[background:var(--brand-ink)] text-[var(--text-on-brand)] enabled:hover:text-[var(--text-on-brand-hover)] enabled:active:text-[var(--text-on-brand-active)] opacity-100 hover:[background:var(--brand-ink-hover)]'
+          : 'bg-[var(--surface-muted)] text-[var(--text-tertiary)]',
         launching ? 'cursor-wait' : canSend ? 'cursor-pointer' : 'cursor-not-allowed',
       ].join(' ')
 // 无可用模型提示行: 小圆点与两条下划线出口与正文同基线, 钉在输入卡片上方。
 const NO_MODEL_HINT_CLASS =
-  'mb-[var(--vds-space-3)] flex flex-wrap items-center gap-x-[var(--vds-space-2)] gap-y-[var(--vds-space-1)] px-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]'
+  'mb-[var(--space-3)] flex flex-wrap items-center gap-x-[var(--space-2)] gap-y-[var(--space-1)] px-[var(--space-1)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-primary)]'
 // 会话尚未创建时（首页首条消息才 openSession）的本地待选清单。
 const PRE_SESSION_MODES: GlobalPermissionMode[] = ['ask', 'safe_auto', 'bypassPermissions']
 const COLLABORATION_MODE_OPTIONS: ReadonlyArray<{
@@ -517,18 +485,18 @@ export function ComposerQueue({
                     disabled={!summary}
                   >
                     <span
-                      className="min-w-0 truncate text-[var(--vds-text-primary)]"
+                      className="min-w-0 truncate text-[var(--text-primary)]"
                       data-testid={`queued-summary-${queued.queuedMessageId}`}
                       tabIndex={summary ? 0 : undefined}
                     >
                       {summary}
                     </span>
                   </Tooltip>
-                  <div className="ml-auto flex shrink-0 flex-nowrap items-center gap-[var(--vds-space-2)]">
+                  <div className="ml-auto flex shrink-0 flex-nowrap items-center gap-[var(--space-2)]">
                     <Button
                       size="xs"
                       variant="ghost"
-                      className="!text-[var(--vds-text-secondary)]"
+                      className="!text-[var(--text-secondary)]"
                       data-testid={`queued-steer-${queued.queuedMessageId}`}
                       icon={<CornerDownRight aria-hidden="true" />}
                       disabled={
@@ -548,7 +516,7 @@ export function ComposerQueue({
                     {(blockedByUnknown ||
                       queued.state === 'failed' ||
                       queued.state === 'outcome_unknown') && (
-                      <span className="whitespace-nowrap rounded-[var(--vds-radius-3)] bg-[var(--vds-surface-raised)] px-[var(--vds-space-2)] py-[var(--vds-space-1)] text-[var(--vds-text-secondary)]">
+                      <span className="whitespace-nowrap rounded-[var(--radius-3)] bg-[var(--surface-raised)] px-[var(--space-2)] py-[var(--space-1)] text-[var(--text-secondary)]">
                         {blockedByUnknown
                           ? t('composer.waitingUnknown')
                           : t(QUEUE_PRESENTATION_MESSAGE_KEYS[queued.state])}
@@ -634,7 +602,7 @@ export function ComposerQueue({
                   )}
                   {queued.retryBlockedErrorCode || queued.safeErrorCode ? (
                     <div
-                      className="w-full min-w-0 basis-full whitespace-pre-wrap break-words text-[var(--vds-error-text-primary)]"
+                      className="w-full min-w-0 basis-full whitespace-pre-wrap break-words text-[var(--error-text-primary)]"
                       data-error-code={queued.safeErrorCode}
                     >
                       {queuedMessageErrorText(
@@ -683,7 +651,7 @@ export function Composer({
   }) => React.ReactNode
   /**
    * 外部对齐锚点：透传到输入框所在的会话内容列（readingColumnClass 那一列，
-   * 窄时贴合面板、宽时被 --vds-conversation-content-width 封顶并居中）。
+   * 窄时贴合面板、宽时被 --conversation-content-width 封顶并居中）。
    * 历史浮层等需要「与输入框同宽同左」的层据此测量，不再各自复刻内容列布局。
    */
   inputBoxRef?: React.Ref<HTMLDivElement>
@@ -712,7 +680,6 @@ export function Composer({
   const { t, i18n } = useTranslation('components')
   const language = i18n.resolvedLanguage || i18n.language
   const { t: assistantText } = useTranslation('assistant')
-  const { t: skillText } = useTranslation('skills')
   const collaborationModeLabel =
     COLLABORATION_MODE_OPTIONS.map((option) => ({
       value: option.value,
@@ -1300,23 +1267,12 @@ export function Composer({
           hasContent,
         }))
   let sendButtonLabel: string = t('composer.sendMessage')
-  let sendButtonHint: string | undefined
   if (editing) {
     sendButtonLabel = t('composer.editQueued')
   } else if (resourceFinalizing) {
     sendButtonLabel = t('composer.enqueue')
   } else if (running || interrupting) {
     sendButtonLabel = RUNNING_SEND_HINT_TITLE
-  } else if (creditBlocked) {
-    sendButtonHint = t('composer.creditsExhaustedTitle')
-  } else if (!modelAvailable) {
-    sendButtonHint = t(
-      authenticated ? 'composer.noModelAuthenticatedSendTitle' : 'composer.noModelSendTitle'
-    )
-  } else if (!runtimeReady) {
-    sendButtonHint = t('composer.runtimeNotReady')
-  } else if (launching) {
-    sendButtonHint = t('composer.creating')
   }
   const setPendingRefs = React.useCallback(
     (patch: React.SetStateAction<ComposerReference[]>) => {
@@ -1334,16 +1290,29 @@ export function Composer({
         const onRemove = editing
           ? undefined
           : () =>
-              setPendingRefs((items) =>
-                items.filter((item) => item.type !== reference.type || item.id !== reference.id)
-              )
+              set((current) => {
+                const removesTaskType =
+                  reference.type === 'skill' &&
+                  AI_TASK_STARTERS.some(
+                    (starter) =>
+                      starter.skillName === reference.id &&
+                      starter.taskType === current.composerTaskType
+                  )
+                return {
+                  composerRefs: current.composerRefs.filter(
+                    (item) => item.type !== reference.type || item.id !== reference.id
+                  ),
+                  composerTaskType: removesTaskType ? '' : current.composerTaskType,
+                }
+              })
         return {
           key: `${reference.type}:${reference.id}`,
           inline: reference.type === 'skill',
+          removeOnBackspace: reference.type === 'skill',
           attachment: reference,
           content:
             reference.type === 'skill' ? (
-              <ComposerSkillRefs refs={[reference]} onRemove={onRemove} />
+              <ComposerSkillRefs refs={[reference]} />
             ) : (
               <DraftAttachments
                 refs={[reference]}
@@ -1889,6 +1858,7 @@ export function Composer({
         activeThread(state).queuedMessages ?? []
       )
     const clientUserMessageId = crypto.randomUUID()
+    const workbenchBinding = captureWorkbenchTurn()
     const activeDocument = activeDocumentForTurn(state)
     const selectedLiteratureIds = selectedLiteratureForTurn(state)
     const interruptedTurn = [...thread.conversation]
@@ -2124,6 +2094,7 @@ export function Composer({
       const openingPermissionMode = pendingMode ?? state.globalPermissionMode
       const opened = await openSession({
         projectPath,
+        projectRole: pageProjectRole(state.mainView, state.homeSelectedProjectId),
         modelId: exactDraftModelId || state.model || undefined,
         reasoningEffort: selectedEffort,
         permissionMode: openingPermissionMode,
@@ -2159,9 +2130,7 @@ export function Composer({
       }
       const runtimeRoot = opened.runtime_workdir || opened.workdir
       if (runtimeRoot) {
-        const authorized = await window.scholarseed
-          .addAuthorizedRoot('session', runtimeRoot)
-          .catch(() => false)
+        const authorized = await admitSessionWorkspace(runtimeRoot)
         if (!authorized) {
           restoreDraft()
           set({
@@ -2378,6 +2347,7 @@ export function Composer({
     // Once dispatched, keep the enqueue result even if the composer is no longer active.
     const delivered = await postTurn(targetSessionId, input, state.collaborationMode, {
       ...targetAdmission,
+      workbenchBinding,
       expectedModelId: selectedModelKey,
       serviceInstanceId: preparationInstanceId,
       followUpMode: submittedFollowUpMode,
@@ -2487,7 +2457,7 @@ export function Composer({
   }
 
   const submit = (
-    message = text,
+    message: string | undefined = undefined,
     references = pendingRefs,
     preserveDraft = false
   ): Promise<boolean> => {
@@ -2521,7 +2491,11 @@ export function Composer({
     }
     submissionInFlight.current = true
     setSubmittingMessage(true)
-    return submitOnce(message, references, preserveDraft).finally(() => {
+    return submitOnce(
+      message ?? composerDraft.prepareSubmission(),
+      references,
+      preserveDraft
+    ).finally(() => {
       preparationWait.current = null
       submissionInFlight.current = false
       setSubmittingMessage(false)
@@ -2531,15 +2505,27 @@ export function Composer({
   const draftSubmissionConsumed = React.useRef(false)
   React.useEffect(() => {
     if (editing) return
-    if (!state.composerSubmitRequested) {
+    const request = state.composerSubmitRequested
+    if (!request) {
       draftSubmissionConsumed.current = false
+      return
+    }
+    const scoped = typeof request === 'object'
+    if (
+      scoped &&
+      (request.sessionId !== state.activeSession ||
+        request.draftRevision !== composerDraft.getRevision() ||
+        request.expiresAt <= Date.now() ||
+        thread.resumeState === 'failed')
+    ) {
+      set({ composerSubmitRequested: false })
       return
     }
     if (
       !canConsumeDraftSubmission({
         surface,
         view: state.mainView,
-        ready: canSend && !submittingMessage,
+        ready: canSend && !submittingMessage && (!scoped || (!running && !queuedMessages.length)),
         consumed: draftSubmissionConsumed.current,
         obscured: nonConversationSurfaceOpen,
       })
@@ -2547,7 +2533,8 @@ export function Composer({
       return
     draftSubmissionConsumed.current = true
     set({ composerSubmitRequested: false })
-    void submit()
+    if (scoped) void submit(undefined, [])
+    else void submit()
   })
 
   const composerKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>): void => {
@@ -2954,6 +2941,7 @@ export function Composer({
       if (queued.serverPresent === false) {
         const result = await postTurn(sessionId, queued.input, state.collaborationMode, {
           clientUserMessageId: queuedMessageId,
+          workbenchBinding: captureWorkbenchTurn(),
           assistantContextRevision: queued.assistantContextRevision,
           activeDocument: queued.activeDocument,
           selectedLiteratureIds: queued.selectedLiteratureIds,
@@ -3161,6 +3149,30 @@ export function Composer({
     !selectedSkillsReady ||
     !contextReady ||
     Boolean(thread.running || thread.status === 'running' || thread.status === 'waiting')
+  const draftQuestion = React.useRef<(request: ProjectDraftQuestion) => Promise<boolean>>(
+    async () => false
+  )
+  draftQuestion.current = async ({ target, referenceIds, message }) => {
+    const current = act.captureContextTarget()
+    if (
+      nextTurnDisabled ||
+      nonConversationSurfaceOpen ||
+      current.sessionId !== null ||
+      target.sessionId !== null ||
+      !target.projectId ||
+      current.projectId !== target.projectId ||
+      current.draftScope !== target.draftScope ||
+      composerDraft.getSnapshot().trim() ||
+      pendingRefs.length ||
+      !referenceIds.length ||
+      pendingContextRefs.length !== referenceIds.length ||
+      pendingContextRefs.some(
+        (ref) => ref.kind !== 'literature' || !referenceIds.includes(ref.ref_id)
+      )
+    )
+      return false
+    return submit(message, [], true)
+  }
   const nextTurn = React.useRef({ sessionId: thread.sessionId, disabled: nextTurnDisabled, submit })
   nextTurn.current = { sessionId: thread.sessionId, disabled: nextTurnDisabled, submit }
   React.useLayoutEffect(
@@ -3168,6 +3180,7 @@ export function Composer({
       composerSubmission.register({
         sessionId: thread.sessionId,
         disabled: nextTurnDisabled,
+        submitDraftQuestion: (request) => draftQuestion.current(request),
         submit: (message) => {
           const current = nextTurn.current
           if (current.disabled || current.sessionId !== thread.sessionId)
@@ -3178,234 +3191,45 @@ export function Composer({
     [composerSubmission, thread.sessionId, nextTurnDisabled]
   )
 
-  const selectFirstMenuItem = (event: React.KeyboardEvent<HTMLDivElement>): void => {
-    if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return
-    const first = event.currentTarget.querySelector<HTMLButtonElement>(
-      '[role="menuitem"]:not(:disabled)'
-    )
-    if (!first) return
-    event.preventDefault()
-    event.stopPropagation()
-    first.click()
-  }
   const skillMenuContent = (
-    <div
-      ref={skillPanelRef}
-      className={skillPanelClass}
-      onKeyDown={(event) => {
-        if (
-          event.target instanceof Element &&
-          Boolean(event.target.closest('[data-composer-skill-option]')) &&
-          !event.metaKey &&
-          !event.ctrlKey &&
-          !event.altKey &&
-          ((event.key.length === 1 && event.key !== ' ') || event.key === 'Backspace')
-        ) {
-          event.preventDefault()
-          event.stopPropagation()
-          setSkillQuery((current) =>
-            event.key === 'Backspace' ? current.slice(0, -1) : current + event.key
-          )
-          setSkillVisibleCount(PLUS_MENU_PAGE_SIZE)
-          skillSearchRef.current?.focus()
-          return
-        }
-        if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
-        if (
-          (event.key === 'Home' || event.key === 'End') &&
-          event.target instanceof HTMLInputElement
+    <SkillSelection
+      panelRef={skillPanelRef}
+      searchRef={skillSearchRef}
+      query={skillQuery}
+      onQueryChange={setSkillQuery}
+      visibleCount={skillVisibleCount}
+      onVisibleCountChange={setSkillVisibleCount}
+      rows={skillRows}
+      loading={skillRowsLoading}
+      onSelect={(skill) => {
+        setPendingRefs((prev) =>
+          prev.some((r) => r.type === 'skill' && r.id === skill.name)
+            ? prev
+            : [
+                ...prev,
+                {
+                  type: 'skill',
+                  id: skill.name,
+                  title: skillName(skill, i18n.resolvedLanguage || i18n.language),
+                  path: skill.path,
+                  version: skill.version,
+                },
+              ]
         )
-          return
-        const rows = [
-          ...event.currentTarget.querySelectorAll<HTMLButtonElement>(
-            '[data-composer-skill-option]'
-          ),
-        ]
-        if (!rows.length) return
-        event.preventDefault()
-        event.stopPropagation()
-        const current = rows.indexOf(document.activeElement as HTMLButtonElement)
-        const index =
-          event.key === 'Home'
-            ? 0
-            : event.key === 'End'
-              ? rows.length - 1
-              : event.key === 'ArrowDown'
-                ? (current + 1) % rows.length
-                : (current - 1 + rows.length) % rows.length
-        rows[index].focus()
-        rows[index].scrollIntoView({ block: 'nearest' })
+        clearAtTrigger()
+        setSkillPanelOpen(false)
+        setPlusMenuOpen(false)
+        setSkillQuery('')
+        restoreComposerFocus()
       }}
-    >
-      <div className={skillPanelHeadClass}>
-        <div className="relative">
-          <SearchBox
-            ref={skillSearchRef}
-            value={skillQuery}
-            onChange={(event) => {
-              setSkillQuery(event.target.value)
-              setSkillVisibleCount(PLUS_MENU_PAGE_SIZE)
-            }}
-            placeholder={t('composer.searchSkills')}
-            aria-label={t('composer.searchSkillsLabel')}
-            size="sm"
-          />
-          {skillQuery && (
-            <IconButton
-              className="absolute right-[var(--vds-space-1)] top-1/2 -translate-y-1/2"
-              icon={<X size={13} />}
-              label={t('composer.clearSearch')}
-              onClick={() => {
-                setSkillQuery('')
-                setSkillVisibleCount(PLUS_MENU_PAGE_SIZE)
-              }}
-              size="xs"
-              variant="ghost"
-            />
-          )}
-        </div>
-      </div>
-      <div className="min-h-0 overflow-y-auto overscroll-contain" data-testid="composer-skill-list">
-        {skillRowsLoading || skillRows === null ? (
-          <p className="m-[var(--vds-space-0)] px-[var(--vds-space-3)] py-[var(--vds-space-3)] text-[length:var(--vds-font-body-lv2)] text-[var(--text-3)]">
-            {t('composer.loadSkills')}
-          </p>
-        ) : (
-          (() => {
-            const q = skillQuery.trim().toLowerCase()
-            const language = i18n.resolvedLanguage || i18n.language
-            const rows = skillRows
-              .filter(
-                (s): s is SkillInfo & { path: string } =>
-                  s.enabled !== false &&
-                  s.active !== false &&
-                  (!s.dependency_status || s.dependency_status === 'ready') &&
-                  isAbsoluteInputPath(s.path)
-              )
-              .filter(
-                (s) =>
-                  !q ||
-                  s.name.toLowerCase().includes(q) ||
-                  skillName(s, language).toLowerCase().includes(q) ||
-                  skillDescription(s, language).toLowerCase().includes(q)
-              )
-            if (!rows.length) {
-              return (
-                <EmptyState
-                  variant="compact"
-                  icon={<Icon name="search" />}
-                  title={t('composer.emptySkills')}
-                />
-              )
-            }
-            const visibleRows = rows.slice(0, skillVisibleCount)
-            return [
-              ...visibleRows.map((s) => {
-                const description = skillDescription(s, language)
-                return (
-                  <Tooltip
-                    key={s.name}
-                    className="!w-full"
-                    content={description}
-                    disabled={!description}
-                    portalled
-                    side="right"
-                  >
-                    <span className="block w-full">
-                      <Button
-                        type="button"
-                        data-testid={`composer-skill-${s.name}`}
-                        data-composer-skill-option
-                        role="menuitem"
-                        variant="ghost"
-                        size="content"
-                        unstyled
-                        className={`block ${skillMenuRowClass}`}
-                        onClick={() => {
-                          setPendingRefs((prev) =>
-                            prev.some((r) => r.type === 'skill' && r.id === s.name)
-                              ? prev
-                              : [
-                                  ...prev,
-                                  {
-                                    type: 'skill',
-                                    id: s.name,
-                                    title: skillName(s, language),
-                                    path: s.path,
-                                    version: s.version,
-                                  },
-                                ]
-                          )
-                          clearAtTrigger()
-                          setSkillPanelOpen(false)
-                          setPlusMenuOpen(false)
-                          setSkillQuery('')
-                          restoreComposerFocus()
-                        }}
-                      >
-                        <span className="flex min-w-0 items-center justify-between gap-[var(--vds-space-2)]">
-                          <span className="min-w-0 truncate text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)]">
-                            {skillName(s, language)}
-                          </span>
-                          {s.category ? (
-                            <span className="flex-none whitespace-nowrap rounded-[var(--vds-radius-2)] bg-[var(--bg-3)] px-[var(--vds-space-2)] py-[var(--vds-space-half)] text-[length:var(--vds-font-caption)] text-[var(--text-3)]">
-                              {skillCategory(s, skillText)}
-                            </span>
-                          ) : null}
-                        </span>
-                      </Button>
-                    </span>
-                  </Tooltip>
-                )
-              }),
-              rows.length > visibleRows.length ? (
-                <Button
-                  type="button"
-                  key="composer-skill-more"
-                  data-testid="composer-skill-more"
-                  variant="ghost"
-                  size="content"
-                  unstyled
-                  className="flex w-full items-center justify-center border-0 px-[var(--vds-space-3)] py-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] text-[var(--text-3)] hover:bg-[var(--vds-bg-white-hover-transparent)] hover:text-[var(--text)]"
-                  onClick={() => setSkillVisibleCount((count) => count + PLUS_MENU_PAGE_SIZE)}
-                >
-                  {t('composer.viewMore')} ({rows.length - visibleRows.length})
-                </Button>
-              ) : null,
-            ]
-          })()
-        )}
-      </div>
-      <div className="shrink-0 border-t border-[var(--border-soft)] bg-[var(--bg-2)] p-[calc(var(--vds-space-1)+var(--vds-border-width-1))] [&_button]:!font-[var(--vds-fw-regular)]">
-        <Button
-          data-testid="composer-skill-upload"
-          variant="ghost"
-          size="content"
-          unstyled
-          className={`flex items-center justify-start gap-[var(--vds-space-2)] ${skillMenuRowClass}`}
-          icon={<Upload aria-hidden className="size-[var(--vds-icon-7)]" />}
-          onClick={() => {
-            clearAtTrigger()
-            setSkillPanelOpen(false)
-            setPlusMenuOpen(false)
-            set({ skillUploadOpen: true })
-          }}
-        >
-          {t('composer.uploadSkill')}
-        </Button>
-        <Button
-          data-testid="composer-skill-market"
-          variant="ghost"
-          size="content"
-          unstyled
-          className={`flex items-center justify-start gap-[var(--vds-space-2)] ${skillMenuRowClass}`}
-          icon={<Hammer aria-hidden className="size-[var(--vds-icon-7)]" />}
-          onClick={openSkillCenter}
-        >
-          {t('composer.skillMarket')}
-        </Button>
-      </div>
-    </div>
+      onUpload={() => {
+        clearAtTrigger()
+        setSkillPanelOpen(false)
+        setPlusMenuOpen(false)
+        set({ skillUploadOpen: true })
+      }}
+      onExplore={openSkillCenter}
+    />
   )
   return (
     <>
@@ -3421,7 +3245,7 @@ export function Composer({
         className={cx(
           'relative z-20 isolate flex-none border-t-0 bg-transparent',
           inline ? 'p-0' : composerRootPaddingClass(home, surface),
-          confirmation.pending && '!pt-[var(--vds-space-2)]'
+          confirmation.pending && '!pt-[var(--space-2)]'
         )}
       >
         <LoginPrompt open={loginPromptOpen} onOpenChange={setLoginPromptOpen} />
@@ -3464,7 +3288,7 @@ export function Composer({
             state.runtimePreparation.state
           ) ? (
             <Alert
-              className="mb-[var(--vds-space-3)]"
+              className="mb-[var(--space-3)]"
               data-testid="runtime-preparation"
               tone="error"
               description={renderFeedback(
@@ -3491,13 +3315,13 @@ export function Composer({
 
           {creditBlocked && (
             <div
-              className="mb-[var(--vds-space-3)]"
+              className="mb-[var(--space-3)]"
               data-testid="composer-credits-exhausted"
               id={CREDITS_EXHAUSTED_NOTICE_ID}
               role="alert"
             >
               <ConfirmationCard
-                icon={<Database strokeWidth={1.5} className="size-[var(--vds-icon-8)]" />}
+                icon={<Database strokeWidth={1.5} className="size-[var(--icon-8)]" />}
                 title={t('composer.creditsExhaustedTitle')}
                 description={t('composer.creditsExhaustedDescription')}
                 allowLabel={t('composer.creditsMore')}
@@ -3508,15 +3332,9 @@ export function Composer({
           )}
 
           {!modelAvailable && showModelHint && (
-            <div
-              role="status"
-              className="mb-[var(--vds-space-3)]"
-              data-testid="composer-no-model-hint"
-            >
+            <div role="status" className="mb-[var(--space-3)]" data-testid="composer-no-model-hint">
               <ConfirmationCard
-                icon={
-                  <LogIn className="size-[var(--vds-icon-8)] text-[var(--vds-text-secondary)]" />
-                }
+                icon={<LogIn className="size-[var(--icon-8)] text-[var(--text-secondary)]" />}
                 title={t(
                   authenticated ? 'composer.noModelAuthenticatedTitle' : 'composer.noModelTitle'
                 )}
@@ -3605,11 +3423,11 @@ export function Composer({
               className={cx(
                 composerDropZoneClass(home, draggingFiles, surface),
                 inline &&
-                  '!min-h-[var(--vds-floating-composer-height)] !flex-row flex-wrap items-center gap-[var(--vds-space-1)] !rounded-[var(--vds-radius-6)] !px-[var(--vds-space-3)] !pt-[var(--vds-space-2)] !pb-[var(--vds-space-3)]'
+                  '!min-h-[var(--floating-composer-height)] !flex-row flex-wrap items-center gap-[var(--space-1)] !rounded-[var(--radius-6)] !px-[var(--space-3)] !py-[var(--space-2)]'
               )}
             >
               {draggingFiles && (
-                <div className="pointer-events-none absolute inset-[var(--vds-space-2)] z-[var(--vds-z-local-control)] grid place-items-center rounded-[var(--vds-radius-3)] border border-dashed border-[var(--vds-border-brand)] bg-[var(--vds-surface-active)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-medium)] text-[var(--vds-text-primary)]">
+                <div className="pointer-events-none absolute inset-[var(--space-2)] z-[var(--z-local-control)] grid place-items-center rounded-[var(--radius-3)] border border-dashed border-[var(--border-brand)] bg-[var(--surface-active)] text-[length:var(--font-body-lv2)] font-[var(--fw-medium)] text-[var(--text-primary)]">
                   {COMPOSER_DROP_LABEL}
                 </div>
               )}
@@ -3619,7 +3437,7 @@ export function Composer({
                 className={inline ? '-order-1 w-full empty:hidden' : 'contents'}
               >
                 {editing && (
-                  <div className="text-[length:var(--vds-font-caption)] text-[var(--vds-text-secondary)]">
+                  <div className="text-[length:var(--font-caption)] text-[var(--text-secondary)]">
                     {queuedReferenceSummary(
                       editing.message.input.filter((item) => item.type !== 'skill'),
                       editing.message.assistantReferences,
@@ -3632,10 +3450,10 @@ export function Composer({
                 )}
                 {(referenceGroups.attachments.length > 0 || (!editing && contextTray)) && (
                   <div
-                    className={`${referenceTrayClass} ${surface === 'assistant' ? '!mt-0' : !home && !inline ? '!mt-[var(--vds-space-3)]' : ''}`}
+                    className={`${referenceTrayClass} ${surface === 'assistant' ? '!mt-0' : !home && !inline ? '!mt-[var(--space-3)]' : ''}`}
                   >
                     <ScrollArea
-                      className="[--vds-scroll-area-horizontal-fade:var(--vds-bg-white-default)]"
+                      className="[--scroll-area-horizontal-fade:var(--bg-white-default)]"
                       orientation="horizontal"
                       horizontalControls={{
                         previous: assistantText('attachments.scrollPrevious'),
@@ -3645,7 +3463,7 @@ export function Composer({
                     >
                       <div
                         data-testid="composer-reference-tray"
-                        className={`${referenceTrayScrollerClass} ${!home && !inline ? '[&_[data-testid=attachment-images]]:!py-[var(--vds-space-0)] [&_[data-slot=attachment-list]]:!py-[var(--vds-space-0)]' : ''}`}
+                        className={`${referenceTrayScrollerClass} ${!home && !inline ? '[&_[data-testid=attachment-images]]:!py-[var(--space-0)] [&_[data-slot=attachment-list]]:!py-[var(--space-0)]' : ''}`}
                       >
                         {!editing && contextTray}
                         <AttachmentImages
@@ -3679,7 +3497,7 @@ export function Composer({
                 }
               >
                 <ComposerEditor
-                  typographyClassName={`font-[var(--font-serif)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] ${inline ? 'leading-[var(--vds-space-6)]' : 'leading-[var(--vds-lh-body-lv2)]'}`}
+                  typographyClassName={`font-[var(--legacy-font-serif)] text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] ${inline ? 'leading-[var(--space-6)]' : 'leading-[var(--lh-body-lv2)]'}`}
                   references={referenceGroups.inline}
                   onRemoveAllReferences={
                     editing || thread.readOnly
@@ -3716,6 +3534,7 @@ export function Composer({
                   spellCheck={false}
                   unstyled
                   onChange={handleComposerChange}
+                  onTemplateSubmit={() => void submit()}
                   onSelect={syncComposerSelection}
                   onKeyDown={handleComposerKeyDown}
                   onPaste={editing ? undefined : handleComposerPaste}
@@ -3741,21 +3560,21 @@ export function Composer({
                   aria-busy={launching}
                   className={cx(
                     composerTextareaClass(home, surface, launching),
-                    inline && '!min-h-0 min-w-0 py-[var(--vds-space-1)]'
+                    inline && '!min-h-0 min-w-0 py-[var(--space-1)]'
                   )}
                 />
                 {inline && inlineEditorLayout.above && (
                   <span
                     aria-hidden="true"
                     data-testid="composer-fade-top"
-                    className="pointer-events-none absolute inset-x-0 top-0 h-[var(--vds-space-6)] bg-gradient-to-b from-[var(--vds-bg-white-default)] to-transparent"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-[var(--space-6)] bg-gradient-to-b from-[var(--bg-white-default)] to-transparent"
                   />
                 )}
                 {inline && inlineEditorLayout.below && (
                   <span
                     aria-hidden="true"
                     data-testid="composer-fade-bottom"
-                    className="pointer-events-none absolute inset-x-0 bottom-0 h-[var(--vds-space-6)] bg-gradient-to-t from-[var(--vds-bg-white-default)] to-transparent"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-[var(--space-6)] bg-gradient-to-t from-[var(--bg-white-default)] to-transparent"
                   />
                 )}
               </div>
@@ -3765,7 +3584,7 @@ export function Composer({
                 className={
                   inline
                     ? inlineEditorLayout.multiline
-                      ? 'order-2 flex w-full items-center gap-[var(--vds-space-1)] pt-[var(--vds-space-2)]'
+                      ? 'order-2 flex w-full items-center gap-[var(--space-1)] pt-[var(--space-2)]'
                       : 'order-2 contents'
                     : composerToolbarClass(home, surface)
                 }
@@ -3778,8 +3597,8 @@ export function Composer({
                     if (!open) {
                       setMenuEntry('plus')
                       if (
-                        openingReferenceSourceRef.current === RESOURCE_CONTEXT_KIND ||
-                        openingReferenceSourceRef.current === 'literature'
+                        openingReferenceSourceRef.current &&
+                        isReferenceLibrary(openingReferenceSourceRef.current)
                       )
                         return
                       openingReferenceSourceRef.current = null
@@ -3802,10 +3621,7 @@ export function Composer({
                         attaching ? (
                           <span className="leading-none">…</span>
                         ) : (
-                          <Plus
-                            className="text-[var(--vds-icon-outline-default)]"
-                            aria-hidden="true"
-                          />
+                          <Plus className="text-[var(--icon-outline-default)]" aria-hidden="true" />
                         )
                       }
                     />
@@ -3821,89 +3637,50 @@ export function Composer({
                     {menuEntry === 'skills' ? (
                       skillMenuContent
                     ) : (
-                      <>
-                        <DropdownMenuSub
-                          open={skillPanelOpen}
-                          onOpenChange={(open) => {
-                            if (open) openSkillSubmenu()
-                            else setSkillPanelOpen(false)
-                          }}
-                        >
-                          <DropdownMenuSubTrigger data-testid="composer-skills-menu" openOnHover>
-                            <Hammer size={15} />
-                            <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-left">
-                              {t('composer.skill')}
-                            </span>
-                          </DropdownMenuSubTrigger>
-                          <DropdownMenuSubContent
-                            coordinateNavigation
-                            data-testid="composer-plus-submenu"
-                            onKeyDown={selectFirstMenuItem}
-                          >
-                            {skillMenuContent}
-                          </DropdownMenuSubContent>
-                        </DropdownMenuSub>
-                        <DropdownMenuItem
-                          data-testid="composer-add-file"
-                          onFocus={closePlusSubmenus}
-                          onSelect={() => {
-                            clearAtTrigger()
-                            act.closeAiContextPicker()
-                            void pickLocalSources(
-                              unifiedLocalPicker
-                                ? IMPORT_PICKER_TARGET.RESOURCE
-                                : IMPORT_PICKER_TARGET.FILE
-                            )
-                          }}
-                        >
-                          <Paperclip size={15} />
-                          <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-left">
-                            {t('composer.addLocal')}
-                          </span>
-                        </DropdownMenuItem>
-                        {!unifiedLocalPicker &&
-                          typeof window.scholarseed?.pickImport === 'function' && (
-                            <DropdownMenuItem
-                              data-testid="composer-add-folder"
-                              onFocus={closePlusSubmenus}
-                              onSelect={() => {
+                      <ComposerMenuEntries
+                        skillsOpen={skillPanelOpen}
+                        onSkillsOpenChange={(open) => {
+                          if (open) openSkillSubmenu()
+                          else setSkillPanelOpen(false)
+                        }}
+                        skills={skillMenuContent}
+                        onFile={() => {
+                          clearAtTrigger()
+                          act.closeAiContextPicker()
+                          void pickLocalSources(
+                            unifiedLocalPicker
+                              ? IMPORT_PICKER_TARGET.RESOURCE
+                              : IMPORT_PICKER_TARGET.FILE
+                          )
+                        }}
+                        onFolder={
+                          !unifiedLocalPicker &&
+                          typeof window.scholarseed?.pickImport === 'function'
+                            ? () => {
                                 void pickLocalSources(IMPORT_PICKER_TARGET.DIRECTORY)
-                              }}
-                            >
-                              <Folder size={15} />
-                              <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-left">
-                                {t('composer.addLocalFolder')}
-                              </span>
-                            </DropdownMenuItem>
-                          )}
+                              }
+                            : undefined
+                        }
+                      >
                         {/* 资料引用进入 Session 上下文队列；上面的“添加本地文件”仍是
                         本轮 typed attachment，两种语义不能合并成一套假状态。 */}
                         {availableContextSources.map((source) => {
-                          if (source.id === RESOURCE_CONTEXT_KIND || source.id === 'literature')
-                            return (
-                              <DropdownMenuItem
-                                key={source.id}
-                                data-testid={`composer-add-${source.id}-context`}
-                                onFocus={closePlusSubmenus}
-                                onSelect={() => {
-                                  setReferenceDialogSource(source.id)
-                                  setPlusMenuOpen(false)
-                                  openSourceSubmenu(source)
-                                }}
-                              >
-                                {plusMenuSourceIcon(source.icon)}
-                                <span>
-                                  {t('composer.referenceSource', { source: source.label })}
-                                </span>
-                              </DropdownMenuItem>
-                            )
                           const sourceOpen =
                             state.aiPanel.contextPickerOpen &&
                             state.aiPanel.contextPickerSource === source.id
                           return (
-                            <DropdownMenuSub
+                            <ReferenceMenuEntry
                               key={source.id}
+                              sourceId={source.id}
+                              icon={source.icon}
+                              label={t('composer.referenceSource', { source: source.label })}
                               open={sourceOpen}
+                              onLibraryFocus={closePlusSubmenus}
+                              onLibrarySelect={() => {
+                                setReferenceDialogSource(source.id)
+                                setPlusMenuOpen(false)
+                                openSourceSubmenu(source)
+                              }}
                               onOpenChange={(open) => {
                                 if (open) openSourceSubmenu(source)
                                 else if (sourceOpen) {
@@ -3913,48 +3690,29 @@ export function Composer({
                                 }
                               }}
                             >
-                              <DropdownMenuSubTrigger
-                                data-testid={`composer-add-${source.id}-context`}
-                                openOnHover
-                              >
-                                {plusMenuSourceIcon(source.icon)}
-                                <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-left">
-                                  {t('composer.referenceSource', {
-                                    source: source.label,
-                                  })}
-                                </span>
-                              </DropdownMenuSubTrigger>
-                              <DropdownMenuSubContent
-                                coordinateNavigation
-                                data-testid="composer-plus-submenu"
-                                onKeyDown={selectFirstMenuItem}
-                              >
-                                <div className={contextPaneClass} data-testid="ai-context-picker">
-                                  <ReferencePicker
-                                    browse={source.browse}
-                                    candidates={state.aiPanel.contextCandidates}
-                                    emptyLabel={renderFeedback(i18n, source.emptyLabel)}
-                                    loading={state.aiPanel.contextCandidatesLoading}
-                                    key={source.id}
-                                    onQueryChange={setReferenceQuery}
-                                    onConfirm={async (candidates) => {
-                                      const result = await act.addContexts(candidates)
-                                      if (result.accepted_ref_ids.length === 0) return
-                                      setPlusMenuOpen(false)
-                                      act.closeAiContextPicker()
-                                      restoreComposerFocus()
-                                    }}
-                                    projectId={assistantProject(state).projectId}
-                                    query={referenceQuery}
-                                    sourceId={source.id}
-                                    sourceLabel={source.label}
-                                  />
-                                </div>
-                              </DropdownMenuSubContent>
-                            </DropdownMenuSub>
+                              <ReferencePicker
+                                browse={source.browse}
+                                candidates={state.aiPanel.contextCandidates}
+                                emptyLabel={renderFeedback(i18n, source.emptyLabel)}
+                                loading={state.aiPanel.contextCandidatesLoading}
+                                key={source.id}
+                                onQueryChange={setReferenceQuery}
+                                onConfirm={async (candidates) => {
+                                  const result = await act.addContexts(candidates)
+                                  if (result.accepted_ref_ids.length === 0) return
+                                  setPlusMenuOpen(false)
+                                  act.closeAiContextPicker()
+                                  restoreComposerFocus()
+                                }}
+                                projectId={assistantProject(state).projectId}
+                                query={referenceQuery}
+                                sourceId={source.id}
+                                sourceLabel={source.label}
+                              />
+                            </ReferenceMenuEntry>
                           )
                         })}
-                      </>
+                      </ComposerMenuEntries>
                     )}
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -3972,16 +3730,15 @@ export function Composer({
                       variant="ghost"
                       size="content"
                       aria-label={modeControlLabel}
-                      title={modeControlLabel}
                       data-testid="mode-chip"
                       disabled={modeChanging}
                       aria-busy={modeChanging}
                       aria-haspopup="menu"
-                      className={`min-h-[var(--vds-control-height-md)] min-w-[var(--vds-control-height-md)] overflow-hidden gap-[var(--vds-space-2)] px-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] ${inline ? 'order-2 !size-[var(--vds-space-8)] !p-0' : ''} ${activeModeMeta.tone === 'danger' ? '!text-[var(--vds-warning-text-primary)]' : ''}`}
+                      className={`min-h-[var(--control-height-md)] min-w-[var(--control-height-md)] overflow-hidden gap-[var(--space-2)] px-[var(--space-2)] text-[length:var(--font-body-lv1)] ${inline ? 'order-2 !size-[var(--space-8)] !p-0' : ''} ${activeModeMeta.tone === 'danger' ? '!text-[var(--error-text-primary)]' : ''}`}
                       icon={
                         <IconFont
                           type={modeControlIcon}
-                          className={`text-[length:var(--vds-font-body-lv2)] leading-none ${activeModeMeta.tone === 'danger' ? 'text-[var(--vds-warning-text-primary)]' : 'text-[var(--vds-icon-outline-default)]'}`}
+                          className={`text-[length:var(--font-body-lv2)] leading-none ${activeModeMeta.tone === 'danger' ? 'text-[var(--error-text-primary)]' : 'text-[var(--icon-outline-default)]'}`}
                         />
                       }
                     >
@@ -3993,7 +3750,7 @@ export function Composer({
                       {currentModeInfo?.switch_warning && (
                         <span
                           data-testid="mode-warning"
-                          className="whitespace-nowrap text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-secondary)]"
+                          className="whitespace-nowrap text-[length:var(--font-body-lv1)] text-[var(--text-secondary)]"
                         >
                           {t('composer.modePendingConfirmation')}
                         </span>
@@ -4002,14 +3759,11 @@ export function Composer({
                   </PopoverTrigger>
                   {/* 权限模式菜单: 内容照设计稿, 图标 + 档位名 + 描述; 位置由 Popover 自动上翻。 */}
                   <PopoverContent
-                    className="no-drag z-[var(--vds-z-popover)] !max-w-[var(--vds-composer-mode-menu-viewport-max-width)] gap-0 rounded-[var(--vds-radius-4)]"
+                    className="no-drag z-[var(--z-popover)] !max-w-[var(--composer-mode-menu-viewport-max-width)] !gap-[var(--space-1)] rounded-[var(--radius-4)]"
                     data-testid="mode-menu"
                   >
-                    <div className="mb-[var(--vds-space-2)] pt-[10px] px-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv2)] text-[var(--vds-text-6)]">
-                      {t('composer.modeMenuTitle')}
-                    </div>
                     {currentModeInfo?.switch_warning && (
-                      <p className="px-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv1)] text-[var(--vds-warning-text-primary)] [contain:inline-size]">
+                      <p className="px-[var(--space-2)] text-[length:var(--font-body-lv1)] text-[var(--warning-text-primary)] [contain:inline-size]">
                         {t('composer.modeUnconfirmed')}
                       </p>
                     )}
@@ -4024,39 +3778,43 @@ export function Composer({
                           size="content"
                           unstyled
                           className={[
-                            'flex w-full items-center gap-[var(--vds-space-2)] rounded-[var(--vds-radius-3)] border-0 px-[var(--vds-space-2)] py-1.5 text-left',
+                            'flex w-full items-center gap-[var(--space-2)] rounded-[var(--radius-3)] border-0 px-[var(--space-2)] py-1.5 text-left',
                             active
-                              ? 'bg-[var(--vds-bg-white-active-transparent)]'
-                              : 'bg-transparent hover:bg-[var(--vds-bg-white-hover-transparent)]',
+                              ? 'bg-[var(--bg-white-active-transparent)]'
+                              : 'bg-transparent hover:bg-[var(--bg-white-hover-transparent)]',
                           ].join(' ')}
                           onClick={() => requestMode(m)}
                         >
                           <span
-                            className={`grid size-[var(--vds-space-8)] flex-none place-items-center rounded-[var(--vds-radius-4)] border-[length:var(--vds-border-width-1)] bg-[var(--vds-bg-white-default)] ${meta.tone === 'danger' ? 'border-[var(--vds-warning-light-border)] text-[var(--vds-warning-text-primary)]' : 'border-[var(--vds-border-default)] text-[var(--vds-icon-outline-default)]'}`}
+                            className={`grid size-[var(--space-8)] flex-none place-items-center rounded-[var(--radius-4)] border-[length:var(--border-width-1)] bg-[var(--bg-white-default)] ${meta.tone === 'danger' ? 'border-[var(--error-light-border)] text-[var(--error-text-primary)]' : 'border-[var(--border-default)] text-[var(--icon-outline-default)]'}`}
                           >
                             <IconFont
                               type={PERMISSION_MODE_ICON_TYPES[m] ?? 'icon-qingqiupizhun'}
-                              className="text-[15px] leading-none"
+                              className="text-[length:var(--icon-7)] leading-none"
                             />
                           </span>
                           <span className="min-w-0 flex-1">
                             <span
-                              className={`flex items-center gap-[var(--vds-space-2)] text-[length:var(--vds-font-body-lv2)] leading-[var(--vds-lh-body-lv2)] font-[var(--vds-fw-regular)] ${meta.tone === 'danger' ? 'text-[var(--vds-warning-text-primary)]' : 'text-[var(--vds-text-primary)]'}`}
+                              className={`flex items-center gap-[var(--space-2)] text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] font-[var(--fw-regular)] ${meta.tone === 'danger' ? 'text-[var(--error-text-primary)]' : 'text-[var(--text-primary)]'}`}
                             >
                               {meta.label}
                               {active &&
                                 (currentModeInfo?.deferred ? (
-                                  <span className="whitespace-nowrap text-[11.5px] text-[var(--text-3)]">
+                                  <span className="whitespace-nowrap text-[11.5px] text-[var(--legacy-text-3)]">
                                     {showsNextTurn
                                       ? MODE_PENDING_LABEL
                                       : t('composer.modePendingConfirmation')}
                                   </span>
                                 ) : (
-                                  <span className="text-[12.5px] text-[var(--accent-ink)]">✓</span>
+                                  <span
+                                    className={`text-[12.5px] ${meta.tone === 'danger' ? 'text-[var(--error-text-primary)]' : 'text-[var(--accent-ink)]'}`}
+                                  >
+                                    ✓
+                                  </span>
                                 ))}
                             </span>
                             <span
-                              className={`block min-w-0 whitespace-normal break-words text-left text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-body-lv1)] ${meta.tone === 'danger' ? 'text-[var(--vds-warning-text-primary)]' : 'text-[var(--vds-text-6)]'}`}
+                              className={`block min-w-0 whitespace-normal break-words text-left text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] leading-[var(--lh-body-lv1)] ${meta.tone === 'danger' ? 'text-[var(--error-text-primary)]' : 'text-[var(--text-6)]'}`}
                             >
                               {meta.hint}
                             </span>
@@ -4066,15 +3824,15 @@ export function Composer({
                     })}
                     {fullAccessConfirmOpen && (
                       /* 上边框去掉: 确认区仅靠警告底色与圆角与菜单项区分, 不再加分割线。 */
-                      <div className="mx-[var(--vds-space-1)] mb-[var(--vds-space-1)] mt-[var(--vds-space-2)] rounded-[var(--vds-radius-3)] bg-[var(--vds-warning-light-bg-default)] px-[var(--vds-space-3)] py-[var(--vds-space-2)] [contain:inline-size]">
+                      <div className="mx-[var(--space-1)] mb-[var(--space-1)] mt-[var(--space-2)] rounded-[var(--radius-3)] bg-[var(--error-light-bg-default)] px-[var(--space-3)] py-[var(--space-2)] [contain:inline-size]">
                         {/* 标题前不再加 shield icon; 按钮统一用 Button 组件 variant/size, 不手写样式。 */}
-                        <div className="text-[length:var(--vds-font-body-lv1)] font-[var(--vds-fw-medium)] text-[var(--vds-warning-text-primary)]">
+                        <div className="text-[length:var(--font-body-lv1)] font-[var(--fw-medium)] text-[var(--error-text-primary)]">
                           <span>{MODE_FULL_ACCESS_CONFIRM_TITLE}</span>
                         </div>
-                        <p className="mb-[var(--vds-space-2)] mt-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-tertiary)]">
+                        <p className="mb-[var(--space-2)] mt-[var(--space-1)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)]">
                           {MODE_FULL_ACCESS_CONFIRM_BODY}
                         </p>
-                        <div className="flex flex-wrap justify-end gap-[var(--vds-space-1)]">
+                        <div className="flex flex-wrap justify-end gap-[var(--space-1)]">
                           <Button
                             type="button"
                             variant="ghost"
@@ -4086,7 +3844,7 @@ export function Composer({
                           <Button
                             type="button"
                             data-testid="mode-bypassPermissions-confirm"
-                            variant="warning"
+                            variant="danger"
                             size="md"
                             onClick={() => requestMode('bypassPermissions')}
                           >
@@ -4096,8 +3854,8 @@ export function Composer({
                       </div>
                     )}
                     {(showsNextTurn || currentModeInfo?.switch_warning) && running && (
-                      <div className="mt-[var(--vds-space-2)] mb-[var(--vds-space-1)] flex items-center justify-between gap-[var(--vds-space-2)] border-t border-solid border-[var(--vds-border-default)] pt-[var(--vds-space-2)]">
-                        <p className="m-0 min-w-0 flex-1 text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-6)]">
+                      <div className="mt-[var(--space-2)] mb-[var(--space-1)] flex items-center justify-between gap-[var(--space-2)] border-t border-solid border-[var(--divider-menu)] pt-[var(--space-2)]">
+                        <p className="m-0 min-w-0 flex-1 text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-6)]">
                           {t('composer.modeCurrentTask', { mode: activeModeMeta.label })}
                         </p>
                         <Button
@@ -4136,7 +3894,12 @@ export function Composer({
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
-                        <AlertDialogCancel data-testid="mode-application-cancel">
+                        <AlertDialogCancel
+                          variant={
+                            modeConfirmation?.mode === 'bypassPermissions' ? 'outline' : 'ghost'
+                          }
+                          data-testid="mode-application-cancel"
+                        >
                           {t('composer.cancel')}
                         </AlertDialogCancel>
                         <AlertDialogAction
@@ -4149,7 +3912,7 @@ export function Composer({
                         <AlertDialogAction
                           data-testid="mode-application-now"
                           variant={
-                            modeConfirmation?.mode === 'bypassPermissions' ? 'warning' : 'primary'
+                            modeConfirmation?.mode === 'bypassPermissions' ? 'danger' : 'primary'
                           }
                           onClick={() => confirmMode('interrupt_continue')}
                         >
@@ -4176,22 +3939,21 @@ export function Composer({
                         aria-haspopup="listbox"
                         data-testid="collaboration-mode-select"
                         disabled={running || launching}
-                        title={t('composer.collaborationHint')}
                         variant="ghost"
                         size="content"
                         unstyled
-                        className="group flex h-8 min-w-[146px] items-center justify-between gap-[6px] rounded-[var(--vds-radius-4)] border border-solid border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] px-3 py-[var(--vds-space-1)] text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)] transition-colors duration-[var(--vds-duration-fast)] hover:border-[var(--vds-control-border-hover)] hover:bg-[var(--vds-surface-hover)] focus-visible:border-[var(--vds-border-brand)] focus-visible:bg-[var(--vds-surface-hover)]"
+                        className="group flex h-8 min-w-[146px] items-center justify-between gap-[6px] rounded-[var(--radius-4)] border border-solid border-[var(--border-default)] bg-[var(--bg-white-default)] px-3 py-[var(--space-1)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-primary)] transition-colors duration-[var(--duration-fast)] hover:border-[var(--control-border-hover)] hover:bg-[var(--surface-hover)] focus-visible:border-[var(--border-brand)] focus-visible:bg-[var(--surface-hover)]"
                       >
                         <span className="whitespace-nowrap">{collaborationModeLabel}</span>
                         <IconFont
                           aria-hidden="true"
-                          className="text-[14px] leading-none text-[var(--vds-text-tertiary)]"
+                          className="text-[14px] leading-none text-[var(--text-tertiary)]"
                           type="a-line-switch-arrow-down-s"
                         />
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent
-                      className="no-drag z-[var(--vds-z-popover)] min-w-[128px] gap-[var(--vds-space-1)] rounded-[var(--vds-radius-4)] p-[var(--vds-space-1)]"
+                      className="no-drag z-[var(--z-popover)] min-w-[128px] gap-[var(--space-1)] rounded-[var(--radius-4)] p-[var(--space-1)]"
                       data-testid="collaboration-mode-menu"
                     >
                       {COLLABORATION_MODE_OPTIONS.map((option) => {
@@ -4206,10 +3968,10 @@ export function Composer({
                             size="content"
                             unstyled
                             className={[
-                              'flex min-h-[var(--vds-control-height-sm)] w-full items-center rounded-[var(--vds-radius-3)] border-0 px-[var(--vds-space-3)] py-[var(--vds-space-1)] text-left text-[length:var(--vds-font-body-lv1)] leading-[var(--vds-lh-body-lv1)] text-[var(--vds-text-primary)]',
+                              'flex min-h-[var(--control-height-sm)] w-full items-center rounded-[var(--radius-3)] border-0 px-[var(--space-3)] py-[var(--space-1)] text-left text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-primary)]',
                               selected
-                                ? 'bg-[var(--vds-bg-white-active)]'
-                                : 'bg-transparent hover:bg-[var(--vds-bg-white-hover)]',
+                                ? 'bg-[var(--bg-white-active)]'
+                                : 'bg-transparent hover:bg-[var(--bg-white-hover)]',
                             ].join(' ')}
                             onClick={() => {
                               if (isCollaborationMode(option.value)) {
@@ -4266,12 +4028,15 @@ export function Composer({
                     size={surface === 'assistant' ? 'md' : 'icon'}
                     unstyled
                     className={`${sendButtonClass(surface, canSend, launching || submittingMessage)}${inline ? ' order-4' : ''}`}
-                    title={sendButtonHint ?? sendButtonLabel}
                   >
                     {launching || submittingMessage ? (
                       <Spinner imageSrc={aiThinking} size="sm" aria-hidden="true" />
                     ) : (
-                      <ArrowUp size={16} strokeWidth={2} aria-hidden="true" />
+                      <ArrowUp
+                        size={16}
+                        className="[--icon-stroke-width:var(--composer-send-icon-stroke)]"
+                        aria-hidden="true"
+                      />
                     )}
                   </Button>
                 )}
@@ -4284,7 +4049,7 @@ export function Composer({
                     size="icon"
                     unstyled
                     className={`${stopButtonClass(interrupting)}${inline ? ' order-4' : ''}`}
-                    title={interrupting ? t('composer.stopping') : t('composer.stop')}
+                    aria-label={interrupting ? t('composer.stopping') : t('composer.stop')}
                   >
                     <Icon name="stop" size={20} sw={2} fill="currentColor" color="currentColor" />
                   </Button>
@@ -4299,62 +4064,35 @@ export function Composer({
           className={
             inline
               ? 'hidden'
-              : 'pointer-events-none select-none px-[var(--vds-space-2)] pb-[var(--vds-composer-hint-padding-bottom)] pt-[var(--vds-space-0)] text-center text-[length:var(--vds-font-caption)] font-[var(--vds-fw-regular)] leading-[var(--vds-lh-caption)] text-[var(--vds-text-3)]'
+              : 'pointer-events-none select-none px-[var(--space-2)] pb-[var(--composer-hint-padding-bottom)] pt-[var(--space-0)] text-center text-[length:var(--font-caption)] font-[var(--fw-regular)] leading-[var(--lh-caption)] text-[var(--text-3)]'
           }
           data-testid="composer-ai-disclaimer"
         >
           {t('composer.aiGeneratedDisclaimer')}
         </p>
-        <Dialog
-          open={Boolean(dialogSource)}
-          onOpenChange={(open) => {
-            if (!open) closeReferenceDialog()
-          }}
-        >
-          <DialogPortal>
-            {dialogSource && (
-              <DialogContent
-                headerLayout="aligned"
-                aria-label={assistantText(
-                  dialogSource.id === RESOURCE_CONTEXT_KIND
-                    ? 'referencePicker.resourcesTitle'
-                    : 'referencePicker.literatureTitle'
-                )}
-                className="!flex h-[var(--vds-feedback-dialog-height)] !w-[var(--vds-feedback-dialog-width)] min-h-0 flex-col"
-                data-testid="reference-library-dialog"
-              >
-                <DialogHeader>
-                  <DialogTitle>
-                    {assistantText(
-                      dialogSource.id === RESOURCE_CONTEXT_KIND
-                        ? 'referencePicker.resourcesTitle'
-                        : 'referencePicker.literatureTitle'
-                    )}
-                  </DialogTitle>
-                </DialogHeader>
-                <ReferencePicker
-                  key={`${dialogSource.id}:${assistantProject(state).projectId}`}
-                  candidates={state.aiPanel.contextCandidates}
-                  emptyLabel={dialogSource.emptyLabel}
-                  loading={state.aiPanel.contextCandidatesLoading}
-                  onQueryChange={setReferenceQuery}
-                  onCancel={closeReferenceDialog}
-                  onConfirm={async (candidates) => {
-                    const result = await act.addContexts(candidates)
-                    if (result.accepted_ref_ids.length > 0) {
-                      closeReferenceDialog()
-                      restoreComposerFocus()
-                    }
-                  }}
-                  projectId={assistantProject(state).projectId}
-                  query={referenceQuery}
-                  sourceId={dialogSource.id}
-                  sourceLabel={dialogSource.label}
-                />
-              </DialogContent>
-            )}
-          </DialogPortal>
-        </Dialog>
+        {dialogSource && (
+          <ReferenceLibraryDialog sourceId={dialogSource.id} onClose={closeReferenceDialog}>
+            <ReferencePicker
+              key={`${dialogSource.id}:${assistantProject(state).projectId}`}
+              candidates={state.aiPanel.contextCandidates}
+              emptyLabel={dialogSource.emptyLabel}
+              loading={state.aiPanel.contextCandidatesLoading}
+              onQueryChange={setReferenceQuery}
+              onCancel={closeReferenceDialog}
+              onConfirm={async (candidates) => {
+                const result = await act.addContexts(candidates)
+                if (result.accepted_ref_ids.length > 0) {
+                  closeReferenceDialog()
+                  restoreComposerFocus()
+                }
+              }}
+              projectId={assistantProject(state).projectId}
+              query={referenceQuery}
+              sourceId={dialogSource.id}
+              sourceLabel={dialogSource.label}
+            />
+          </ReferenceLibraryDialog>
+        )}
         {state.skillUploadOpen && (
           <SkillAdd
             onClose={() => set({ skillUploadOpen: false })}

@@ -6,6 +6,7 @@ import { cx } from './utils'
 
 export interface EllipsisTextProps extends HTMLAttributes<HTMLSpanElement> {
   children: ReactNode
+  multiline?: boolean
   tooltip?: ReactNode
   tooltipContentClassName?: string
   tooltipAlign?: TooltipAlign
@@ -20,6 +21,7 @@ export const EllipsisText = forwardRef<HTMLSpanElement, EllipsisTextProps>(
     {
       children,
       className,
+      multiline = false,
       tooltip,
       tooltipContentClassName,
       tooltipAlign = 'center',
@@ -36,8 +38,10 @@ export const EllipsisText = forwardRef<HTMLSpanElement, EllipsisTextProps>(
     const updateOverflowing = useCallback((): void => {
       const text = textRef.current
       if (!text) return
-      setOverflowing(text.scrollWidth > text.clientWidth)
-    }, [])
+      setOverflowing(
+        multiline ? text.scrollHeight > text.clientHeight : text.scrollWidth > text.clientWidth
+      )
+    }, [multiline])
     const setTextRef = (node: HTMLSpanElement | null): void => {
       textRef.current = node
       if (typeof ref === 'function') {
@@ -69,7 +73,7 @@ export const EllipsisText = forwardRef<HTMLSpanElement, EllipsisTextProps>(
         side={tooltipSide}
       >
         <span
-          className={cx('block min-w-0 truncate', className)}
+          className={cx('min-w-0', !multiline && 'block truncate', className)}
           data-slot="ellipsis-text"
           data-overflowing={overflowing || undefined}
           ref={setTextRef}

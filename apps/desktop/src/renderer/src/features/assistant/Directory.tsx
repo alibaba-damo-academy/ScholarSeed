@@ -115,7 +115,7 @@ export function ArtifactDirectory({
       <DialogPortal>
         <DialogContent
           headerLayout="aligned"
-          className="!flex min-h-0 max-h-[calc(100dvh-var(--vds-space-8))] flex-col overflow-hidden"
+          className="!flex min-h-0 max-h-[calc(100dvh-var(--space-8))] flex-col overflow-hidden"
         >
           <DialogHeader>
             <DialogTitle className="min-w-0 break-words">{title}</DialogTitle>
@@ -123,8 +123,8 @@ export function ArtifactDirectory({
               {t('artifactEntry.directorySnapshot')}
             </DialogDescription>
           </DialogHeader>
-          <div className="flex flex-wrap items-center justify-between gap-[var(--vds-space-2)]">
-            <Badge title={snapshot?.sha256}>{t('artifactEntry.directoryReadOnly')}</Badge>
+          <div className="flex flex-wrap items-center justify-between gap-[var(--space-2)]">
+            <Badge>{t('artifactEntry.directoryReadOnly')}</Badge>
             {sourceAvailable && (
               <Button
                 size="sm"
@@ -143,7 +143,7 @@ export function ArtifactDirectory({
           </div>
           {sourceFailed && <p role="alert">{t('artifactEntry.revealFailed')}</p>}
           {snapshot && (
-            <Breadcrumb className="min-w-0 border-b border-[var(--vds-divider-default)] pb-[var(--vds-space-2)]">
+            <Breadcrumb className="min-w-0 border-b border-[var(--divider-default)] pb-[var(--space-2)]">
               <BreadcrumbList className="flex-wrap">
                 {[title, ...crumbs].map((label, index) => {
                   const path = crumbs.slice(0, index).join('/')
@@ -218,7 +218,7 @@ export function ArtifactDirectory({
                         {entry.kind === 'directory' && (
                           <ChevronRight
                             aria-hidden
-                            className="shrink-0 text-[var(--vds-text-tertiary)]"
+                            className="shrink-0 text-[var(--text-tertiary)]"
                           />
                         )}
                       </Button>
@@ -227,7 +227,7 @@ export function ArtifactDirectory({
                 })}
               </ul>
             ) : (
-              <p className="px-[var(--vds-space-3)] py-[var(--vds-space-4)] text-[var(--vds-text-secondary)]">
+              <p className="px-[var(--space-3)] py-[var(--space-4)] text-[var(--text-secondary)]">
                 {t('artifactEntry.directoryEmpty')}
               </p>
             )}

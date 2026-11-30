@@ -3,6 +3,10 @@
 
 ## Scope / Non-goals
 
+**Required — Border colors:** Throughout the ScholarSeed client, reserve the border token (`--border-default`) exclusively for input outlines, button outlines, and white card outlines. All other neutral outlines and separators—including table frames and rows, lists, panel boundaries, and non-white or transparent cards—use the divider token (`--divider-default`), never the border token. Apply this rule in light, dark, and system themes. See the [foundations specification](docs/design/foundations.md).
+
+**Required — Font weights:** Throughout the ScholarSeed client, use regular 400 by default and medium 500 for bold or emphasized text. Font weights of 600 or above are prohibited in every UI state, including titles, navigation, controls, overlays, and conversation Markdown. Use `--fw-regular` and `--fw-medium`; do not introduce heavier numeric values, CSS `bold`/`bolder`, or semibold/bold utility classes. See the [font-weight foundation](docs/design/foundations.md#font-weights).
+
 Public requirements, tokens, component contracts and the design-to-code map are maintained in this
 checkout. Private design-platform access is optional; omitted raw evidence is not a development
 prerequisite and must not be presented as publicly reproducible pixel-exact provenance.
@@ -32,7 +36,7 @@ as facts about the current version without verification.
 
 ## Current / Required / Gap / Advisory
 
-- **current**: Design reports show warm backgrounds and surfaces, deep-green brand actions, and layered neutral text; the existing implementation uses `--vds-*` and `components/ui`.
+- **current**: Design reports show warm backgrounds and surfaces, deep-green brand actions, and layered neutral text; the existing implementation uses `--*` and `components/ui`.
 - **required**: Choose existing tokens based on the specific layer, state, and semantics. Exact values and differences are in the foundations specification. Keep design attributes, screenshot observations, code facts, and implementation recommendations distinct.
 - **gap**: Evidence is still missing for candidate-version decisions, some internal component parameters, dark mode, and narrow-window states. Completing design analysis does not mean visual reconstruction is complete.
 - **advisory**: Distinguish work areas with backgrounds and surfaces, and emphasize primary actions with the brand color. Organize headings, body copy, and supporting information using the existing text hierarchy; confirm use cases against evidence for each design.
@@ -46,6 +50,32 @@ as facts about the current version without verification.
 - Desktop layout acceptance follows the [window-size boundaries](docs/design/vibe-coding.md#desktop-窗口布局边界), using the default and minimum window contract in `src/window.ts`; do not require phone-like viewports below the native minimum.
 - The same name may refer to different onboarding steps, menu states, or candidate versions; locate them by layer ID.
 - Corner radii, shadows, masks, and control sizes vary between designs; do not infer that every parameter matches just because components share a name.
+
+### Reusable Design Principles
+
+These principles summarize the owning contracts below. They guide future changes; they do not
+declare that every existing consumer has passed visual or interaction acceptance.
+
+- **required — Choose tokens by purpose.** A menu separator, a standard border, and a content divider
+  can need different emphasis even when their light-theme colors look alike. Reuse the token matching
+  the role; introduce a component-specific semantic token only when that role needs independent
+  tuning. Keep values and explicit/system theme mappings in the [foundations owner](docs/design/foundations.md).
+- **required — Keep theme adjustments within their intended scope.** Tune a tab's selected surface
+  or an icon tile through its semantic role instead of changing a global surface to fix one component.
+  Review all consumers of a shared token, preserve the intended surface hierarchy, and check default,
+  hover, pressed, disabled, and keyboard-focus states in light, dark, and system themes. Appearance
+  changes must preserve state feedback; see [foundations](docs/design/foundations.md).
+- **required — Adapt secondary tools without disrupting the main task.** For conversation Find,
+  use available header space and fall back to a floating panel when it is insufficient; opening it
+  must not move or shrink the task overview. Preserve query, match selection, and input focus when
+  placement changes. This is a reusable approach for similar secondary tools, not a requirement
+  that every toolbar floats; see the [conversation Find contract](docs/design/foundations.md)
+  and [interaction guidelines](docs/design/interaction.md).
+- **required — Share the layout of equivalent actions.** Menus that offer the same title,
+  description, and icon-tile structure use the shared MenuItem capability. Features provide their
+  content and actions; the component owns alignment and typography, and design owns theme values.
+  Keep labels and icons in their respective semantic roles instead of making every foreground
+  identical. See [component contracts](docs/design/components.md) and [foundations](docs/design/foundations.md).
 
 <a id="页面定位"></a>
 ### Locating a Page
@@ -78,7 +108,7 @@ default plan in the following order:
 1. **Inventory evidence**: Read the current page source, host scroll boundaries, `design-map`, and available MasterGo layers; mark sizes, states, dark mode, or narrow-window behavior without real evidence as `gap` or “inferred.”
 2. **Choose a skeleton**: Select a composition type from the [Vibe Coding page contract](docs/design/vibe-coding.md#业务无关的页面类型), prefer `Page`, `PageHeader`, `PageBody`, and `PageSection`, and do not create product-bound page templates.
 3. **Find components**: First run `npm run ui-find Q="<意图>"` or use `ui-component-reuse`; reuse components through the `components/ui` barrel. If a capability is missing, extend it under its owner and update the registry, examples, and tests.
-4. **Implement the visual design**: Use `--vds-*` tokens or component props for spacing, fonts, colors, corner radii, shadows, and stacking. Choose stacking from semantic tokens in `design/zindex.css`; change gates verify that tokens actually exist. Pages must not add theme aliases, bare numeric z-index values, fixed visual values, or a second scroll container.
+4. **Implement the visual design**: Use `--*` tokens or component props for spacing, fonts, colors, corner radii, shadows, and stacking. Choose stacking from semantic tokens in `design/zindex.css`; change gates verify that tokens actually exist. Pages must not add theme aliases, bare numeric z-index values, fixed visual values, or a second scroll container.
 5. **Verify and record**: Run applicable `docs:check`, `npm test`, and `typecheck` checks, and verify screenshots and interactions through the real Desktop/dev:web flow. Update the design-map and MasterGo ledger, recording passes, baseline failures, and unresolved gaps separately.
 
 This checklist is a development entry point and does not replace domain specifications; parameters,

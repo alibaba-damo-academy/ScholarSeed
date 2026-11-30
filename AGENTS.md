@@ -7,9 +7,9 @@ are the maintained project rules; edit their physical sources directly.
 
 When the Owner or knowledge location is unclear, use the task intent to consult the [knowledge index](docs/index.md), and append only applicable content. If there is already a valid direct link to a Skill, do not route back through the full-library navigation. The index does not replace any hard constraint in this file. If automatic loading is truncated or context is incomplete, read the relevant rules in this file and the target directory's `AGENTS.md` before work begins.
 When the issue is clear and a direct topic-specific entry is useful, consult the [symptom-level knowledge routing](docs/runbooks/triage.md) as needed; it is not required reading for every task.
-For knowledge governance, write-back, and ownership decisions, read the [single authoritative specification](docs/architecture/knowledge.md). For new or modified Markdown image references, follow the [image path rules](docs/architecture/knowledge.md#markdown-图片引用).
+For knowledge governance, write-back, and ownership decisions, read the [single authoritative specification](docs/architecture/knowledge.md). For new or modified Markdown image references, follow the [image path rules](docs/architecture/knowledge.md#markdown-image-references).
 Historical commands and authorization do not carry over as authorization for the current task. Do not state unverified conclusions as capabilities, and do not treat conflicts between specifications and source code as automatically removing safety requirements.
-For script-module imports and path aliases, first read the [scope and implementation constraints](docs/architecture/ops-cli.md#脚本模块导入与别名), then verify the actual declaration in the nearest `package.json`. If there is no declaration, do not use a planned alias or use an alias to bypass Owner boundaries.
+For script-module imports and path aliases, first read the [scope and implementation constraints](docs/architecture/ops-cli.md#script-module-imports-and-aliases), then verify the actual declaration in the nearest `package.json`. If there is no declaration, do not use a planned alias or use an alias to bypass Owner boundaries.
 Repository development Skills live in `.agents/skills/` and are maintained with the source. See [Skill ownership](docs/architecture/skills.md).
 The product `skills/community/` remains owned by the source repository. Validate documentation, tools, and products through their actual checks and host/product acceptance respectively; passing links or metadata checks does not prove semantics, real invocation, or complete acceptance.
 
@@ -25,10 +25,10 @@ packages. Enterprise is private; Lattice and DamoCli are separate repositories.
 ### Open-Source Language
 
 For content intended for the public [ScholarSeed repository](https://github.com/alibaba-damo-academy/ScholarSeed),
-use English by default for documentation, code comments and product copy. Provide
-documentation in both English and Chinese, and keep the two versions consistent
-when changing them. This requirement does not change the language of internal-only
-materials or prohibit localized product copy.
+use English by default for documentation, code comments and product copy. Use
+other languages in documentation only when explicitly specified. This requirement
+does not change the language of internal-only materials or prohibit localized
+product copy.
 
 ### Git Revert And Worktree Rules (hard gate)
 
@@ -42,7 +42,7 @@ materials or prohibit localized product copy.
   default; use a worktree only when requested or isolation is necessary.
 - Merge only when authorized for that source and destination. Verify the source
   has not moved, validate the integrated result, and never force-remove a dirty
-  worktree. Read [分支与 Code MR 交付](docs/runbooks/development.md#分支与-code-mr-交付) for the
+  worktree. Read [分支与 Code MR 交付](docs/runbooks/development.md#branches-and-code-mr-delivery) for the
   branch, worktree, commit, push and MR procedure.
 - Keep internal URLs out of Git commit messages. Before committing or merging,
   check the final subject, body, and trailers, including merge and squash
@@ -92,7 +92,7 @@ screenshots are not required. See the development-environment scope below.
 ### Real Product Verification
 
 Product behavior requires the real user-facing flow, not just source, type or
-contract checks. Select it through [commands and evidence by change type](docs/runbooks/development.md#按改动选择命令与证据)
+contract checks. Select it through [commands and evidence by change type](docs/runbooks/development.md#choose-commands-and-evidence-by-change)
 and the applicable Owner; Desktop conversation/HIL work also reads the
 [Desktop debugging engineering specification](docs/runbooks/development.md).
 Preserve the actual runtime, model credentials and user configuration; never
@@ -165,6 +165,10 @@ Never bypass this gate through tool descriptions or dynamic injection.
   the affected bundled product operations Skill references. Follow the
   [Skill adaptation guide](skills/ADAPTATION.md#4-验证真实边界), review the generated diff, and run
   `pnpm ops cd build local --target skills` before delivery.
+- For every Serve change, check whether it changes operations exposed to Agents or Skills.
+  Land registry, CLI behavior, offline help and validated examples, bundled Skill guidance, and
+  affected tests in the same review. Regenerate and check the [Go CLI catalog](apps/cli/README.md)
+  from Serve before building.
 - **File names prefer a single descriptive word** (`catalog.py`, not
   `build_catalog_helper.py`); use underscores only when one word cannot capture
   the responsibility. Single-word naming is statically guarded.
@@ -189,7 +193,7 @@ Evidence is not inference; Values only in design; gates never replace real theme
 
 ScholarSeed supports macOS and Windows. Changes involving paths, permissions,
 processes, locks, archives, executable discovery, native libraries or installers
-MUST read [cross-platform development and acceptance](docs/runbooks/development.md#跨平台开发与验收), define both
+MUST read [cross-platform development and acceptance](docs/runbooks/development.md#cross-platform-development-and-acceptance), define both
 platform semantics and verify affected gates and real flows on each target.
 One OS never proves the other; a baseline-red gate is not green.
 Development-environment-only work (local Worktree setup, dependency installation
@@ -251,7 +255,7 @@ artifacts; while waiting, continue independent authorized work.
 
 Distinguish deterministic contract tests, real-state integration and end-to-end
 product acceptance; none substitutes for another. Before tests, read
-[commands and evidence by change type](docs/runbooks/development.md#按改动选择命令与证据).
+[commands and evidence by change type](docs/runbooks/development.md#choose-commands-and-evidence-by-change).
 Real models or real-path deletion require their exact authority and prerequisites.
 For proposal/long-horizon acceptance, also read
 [design-solution verification rules](docs/runbooks/development.md); use observed
@@ -265,7 +269,7 @@ Reading the guide does not authorize signing, publishing, changing credentials o
 ### Python Distribution Boundary
 
 Before toolchain, installer or Python distribution work, read
-[toolchain and support entry points](docs/runbooks/development.md#工具链与支持入口) and
+[toolchain and support entry points](docs/runbooks/development.md#toolchain-and-support-entry-points) and
 [BUILD](docs/runbooks/build.md). Installation, cleanup, PATH/config changes and
 real-model calls are not read-only; verify exact executable provenance and
 platform requirements. Stop on unknown source or resolver failure; health/ready
@@ -279,12 +283,11 @@ roots separate; never bundle user assets, silently download or treat partial/
 failed scans as safe. Validate exact frozen inventory and real lifecycle.
 
 Old root paths and ignored build residue are not source; when encountered, read
-[current ownership](docs/architecture/ownership.md#当前仓库地图) before using them.
+[current ownership](docs/architecture/ownership.md#current-repository-map) before using them.
 
-<a id="测试与快照目录约定"></a>
 ## Test And Snapshot Directory Conventions
 
-- Test owners and snapshot paths: [development and acceptance entry point](docs/runbooks/development.md#按改动选择命令与证据).
+- Test owners and snapshot paths: [development and acceptance entry point](docs/runbooks/development.md#choose-commands-and-evidence-by-change).
   Keep screenshots and runtime artifacts ignored; never commit them by default.
 - `tmp/research/` is itself the workspace root; do not create nested workspace
   aliases there. Never read or clean `tmp/manage-cc-hosts/`.

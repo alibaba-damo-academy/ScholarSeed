@@ -59,33 +59,33 @@ const TOOL_ICONS = {
 const COLORS = [
   {
     key: 'red',
-    token: '--vds-error-text-primary',
-    appearance: '!bg-[var(--vds-error-text-primary)] !text-[var(--vds-static-white)]',
+    token: '--error-text-primary',
+    appearance: '!bg-[var(--error-text-primary)] !text-[var(--static-white)]',
   },
   {
     key: 'yellow',
-    token: '--vds-brand-gold-highlight',
-    appearance: '!bg-[var(--vds-brand-gold-highlight)] !text-[var(--vds-static-black)]',
+    token: '--brand-gold-highlight',
+    appearance: '!bg-[var(--brand-gold-highlight)] !text-[var(--static-black)]',
   },
   {
     key: 'blue',
-    token: '--vds-link',
-    appearance: '!bg-[var(--vds-link)] !text-[var(--vds-static-white)]',
+    token: '--link',
+    appearance: '!bg-[var(--link)] !text-[var(--static-white)]',
   },
   {
     key: 'green',
-    token: '--vds-success-bg-default',
-    appearance: '!bg-[var(--vds-success-bg-default)] !text-[var(--vds-static-white)]',
+    token: '--success-bg-default',
+    appearance: '!bg-[var(--success-bg-default)] !text-[var(--static-white)]',
   },
   {
     key: 'black',
-    token: '--vds-static-black',
-    appearance: '!bg-[var(--vds-static-black)] !text-[var(--vds-static-white)]',
+    token: '--static-black',
+    appearance: '!bg-[var(--static-black)] !text-[var(--static-white)]',
   },
   {
     key: 'gray',
-    token: '--vds-icon-outline-default',
-    appearance: '!bg-[var(--vds-icon-outline-default)] !text-[var(--vds-static-white)]',
+    token: '--icon-outline-default',
+    appearance: '!bg-[var(--icon-outline-default)] !text-[var(--static-white)]',
   },
 ] as const
 const LINE_WIDTHS = [1, 2, 4, 6, 8, 12]
@@ -109,7 +109,10 @@ interface AnnotatorProps {
   initialNote: string
   source: File
   onCancel: () => void
-  onSave: (result: AnnotatorResult) => void | Promise<void>
+  onSave?: (result: AnnotatorResult) => void | Promise<void>
+  onCopyImage?: (image: Blob) => Promise<void>
+  title?: string
+  fillViewport?: boolean
 }
 
 function textAnnotation(draft: TextDraft): Extract<Annotation, { type: 'text' }> | undefined {
@@ -189,7 +192,7 @@ export function drawAnnotation(context: CanvasRenderingContext2D, annotation: An
     )
     context.stroke()
   } else {
-    context.font = `600 ${annotation.fontSize ?? ANNOTATION_FONT_SIZE}px sans-serif`
+    context.font = `500 ${annotation.fontSize ?? ANNOTATION_FONT_SIZE}px sans-serif`
     context.textBaseline = 'top'
     context.fillText(annotation.text, annotation.x, annotation.y)
   }
@@ -228,8 +231,13 @@ export function Annotator({
   source,
   onCancel,
   onSave,
+  onCopyImage = writeClipboardImage,
+  title,
+  fillViewport = false,
 }: AnnotatorProps): React.JSX.Element {
   const { t } = useTranslation('components')
+  const { t: ui } = useTranslation('ui')
+  const copyOnly = !onSave
   const canvasRef = React.useRef<HTMLCanvasElement>(null)
   const surfaceRef = React.useRef<HTMLDivElement>(null)
   const viewportRef = React.useRef<HTMLDivElement>(null)
@@ -258,6 +266,7 @@ export function Annotator({
   const [saving, setSaving] = React.useState(false)
   const [copying, setCopying] = React.useState(false)
   const [copied, setCopied] = React.useState(false)
+  const [copyError, setCopyError] = React.useState(false)
   const [naturalSize, setNaturalSize] = React.useState({ width: 0, height: 0 })
   const [viewportSize, setViewportSize] = React.useState({ width: 0, height: 0 })
   const [manualZoom, setManualZoom] = React.useState<number | null>(null)
@@ -378,9 +387,12 @@ export function Annotator({
       if (textDraftRef.current?.id !== draft.id) return
       setTextDraft(null)
       const annotation = textAnnotation(draft)
-      if (annotation) setAnnotations((current) => [...current, annotation])
+      if (annotation) {
+        setAnnotations((current) => (copyOnly ? [annotation] : [...current, annotation]))
+        if (copyOnly) setTool(null)
+      }
     },
-    [setTextDraft]
+    [copyOnly, setTextDraft]
   )
 
   React.useEffect(() => {
@@ -466,7 +478,7 @@ export function Annotator({
       draftRef.current = { ...draft, width: current.x - draft.x, height: current.y - draft.y }
     else if (draft.type === 'arrow')
       draftRef.current = { ...draft, points: [draft.points[0], current] }
-    redraw(annotations, draftRef.current)
+    redraw(copyOnly ? [] : annotations, draftRef.current)
   }
 
   const finish = (event: React.PointerEvent<HTMLCanvasElement>): void => {
@@ -480,13 +492,14 @@ export function Annotator({
         draft.type === 'rect' || draft.type === 'redact'
           ? normalizeRectangleAnnotation(draft)
           : draft
-      setAnnotations((current) => [...current, annotation])
+      setAnnotations((current) => (copyOnly ? [annotation] : [...current, annotation]))
+      if (copyOnly) setTool(null)
     }
   }
 
   const save = async (): Promise<void> => {
     const canvas = canvasRef.current
-    if (!canvas || saving) return
+    if (!canvas || saving || !onSave) return
     const pendingText = textDraftRef.current
     const pendingAnnotation = pendingText ? textAnnotation(pendingText) : undefined
     const finalAnnotations = pendingAnnotation ? [...annotations, pendingAnnotation] : annotations
@@ -507,17 +520,25 @@ export function Annotator({
 
   const copy = async (): Promise<void> => {
     const canvas = canvasRef.current
-    if (!canvas || copying) return
+    if (!canvas || copying || !naturalSize.width) return
     setCopying(true)
     setCopied(false)
+    setCopyError(false)
     try {
       const pendingText = textDraftRef.current
       const pendingAnnotation = pendingText ? textAnnotation(pendingText) : undefined
-      const finalAnnotations = pendingAnnotation ? [...annotations, pendingAnnotation] : annotations
+      const finalAnnotations = pendingAnnotation
+        ? copyOnly
+          ? [pendingAnnotation]
+          : [...annotations, pendingAnnotation]
+        : annotations
       setTextDraft(null)
+      if (pendingAnnotation && copyOnly) setAnnotations(finalAnnotations)
       redraw(finalAnnotations)
-      await writeClipboardImage(await canvasBlob(canvas))
+      await onCopyImage(await canvasBlob(canvas))
       setCopied(true)
+    } catch {
+      setCopyError(true)
     } finally {
       setCopying(false)
     }
@@ -533,12 +554,17 @@ export function Annotator({
       <DialogPortal>
         <DialogContent
           hideCloseButton
-          className="!z-[var(--vds-z-feedback-recorder-dialog)] !flex h-[var(--vds-feedback-dialog-height)] !w-[var(--vds-feedback-dialog-width)] !max-w-none flex-col gap-[var(--vds-space-3)] overflow-hidden !rounded-[var(--vds-radius-6)] !p-[var(--vds-space-5)]"
-          overlayClassName="!z-[var(--vds-z-feedback-recorder-overlay)]"
+          aria-label={title}
+          className={`!z-[var(--z-feedback-recorder-dialog)] !flex !max-w-none flex-col gap-[var(--space-3)] overflow-hidden !p-[var(--space-5)] ${
+            fillViewport
+              ? '!top-0 !left-0 !h-dvh !w-full !transform-none !rounded-none !border-0 !shadow-none !pt-[var(--space-9)]'
+              : 'h-[var(--feedback-dialog-height)] !w-[var(--feedback-dialog-width)] !rounded-[var(--radius-6)]'
+          }`}
+          overlayClassName="!z-[var(--z-feedback-recorder-overlay)]"
           data-feedback-recorder-root="annotator"
         >
           <DialogHeader className="!flex !flex-row items-center justify-between !space-y-0">
-            <DialogTitle>{t('feedbackRecorder.annotator.title')}</DialogTitle>
+            <DialogTitle>{title ?? t('feedbackRecorder.annotator.title')}</DialogTitle>
             <IconButton
               variant="ghost"
               label={t('feedbackRecorder.cancel')}
@@ -547,7 +573,7 @@ export function Annotator({
               onClick={onCancel}
             />
           </DialogHeader>
-          <div className="flex flex-wrap items-center gap-[var(--vds-space-1)]">
+          <div className="flex flex-wrap items-center gap-[var(--space-1)]">
             {TOOLS.map((entry) => {
               const ToolIcon = TOOL_ICONS[entry]
               return (
@@ -559,7 +585,7 @@ export function Annotator({
                   <Tooltip
                     content={toolLabel(t, entry)}
                     side="top"
-                    contentClassName="!z-[var(--vds-z-feedback-recorder-nested-dialog)]"
+                    contentClassName="!z-[var(--z-feedback-recorder-nested-dialog)]"
                   >
                     <PopoverTrigger asChild>
                       <IconButton
@@ -591,9 +617,9 @@ export function Annotator({
                       })}
                       data-feedback-recorder-root="tool-settings"
                       data-testid="feedback-annotator-tool-settings"
-                      className="!z-[var(--vds-z-feedback-recorder-nested-dialog)] !w-max !flex !flex-row !max-w-[var(--vds-popover-available-width)] flex-wrap items-center gap-[var(--vds-space-2)] !p-[var(--vds-space-3)]"
+                      className="!z-[var(--z-feedback-recorder-nested-dialog)] !w-max !flex !flex-row !max-w-[var(--popover-available-width)] flex-wrap items-center gap-[var(--space-2)] !p-[var(--space-3)]"
                     >
-                      <ToolIcon className="shrink-0 size-[var(--vds-space-4)] text-[var(--vds-icon-outline-default)]" />
+                      <ToolIcon className="shrink-0 size-[var(--space-4)] text-[var(--icon-outline-default)]" />
                       {entry === 'text' ? (
                         <div className="w-max shrink-0">
                           <Select
@@ -603,14 +629,14 @@ export function Annotator({
                           >
                             <SelectTrigger
                               aria-label={t('feedbackRecorder.annotator.fontSize')}
-                              className="!w-max !min-w-0 !inline-flex !items-center !gap-[var(--vds-space-2)] !px-[var(--vds-space-2)]"
+                              className="!w-max !min-w-0 !inline-flex !items-center !gap-[var(--space-2)] !px-[var(--space-2)]"
                             >
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent
                               {...{ [FOCUS_SCOPE_EXTENSION_ATTRIBUTE]: '' }}
                               data-feedback-recorder-root="font-sizes"
-                              className="!z-[var(--vds-z-feedback-recorder-nested-dialog)] !max-h-none !overflow-visible"
+                              className="!z-[var(--z-feedback-recorder-nested-dialog)] !max-h-none !overflow-visible"
                             >
                               {FONT_SIZES.map((size) => (
                                 <SelectItem key={size} value={String(size)}>
@@ -622,7 +648,7 @@ export function Annotator({
                         </div>
                       ) : (
                         <div
-                          className="flex shrink-0 items-center gap-[var(--vds-space-1)]"
+                          className="flex shrink-0 items-center gap-[var(--space-1)]"
                           role="group"
                           aria-label={t('feedbackRecorder.annotator.lineWidth')}
                         >
@@ -633,7 +659,7 @@ export function Annotator({
                               variant={lineWidth === size ? 'secondary' : 'ghost'}
                               aria-pressed={lineWidth === size}
                               aria-label={t('feedbackRecorder.annotator.lineWidthValue', { size })}
-                              className="!min-w-[var(--vds-space-8)] !px-[var(--vds-space-1)]"
+                              className="!min-w-[var(--space-8)] !px-[var(--space-1)]"
                               onClick={() => setLineWidth(size)}
                             >
                               {size}
@@ -641,7 +667,7 @@ export function Annotator({
                           ))}
                         </div>
                       )}
-                      <div className="mx-[var(--vds-space-1)] h-[var(--vds-space-5)] border-l border-[var(--vds-divider-default)]" />
+                      <div className="mx-[var(--space-1)] h-[var(--space-5)] border-l border-[var(--divider-default)]" />
                       {COLORS.map((choice) => (
                         <Button
                           key={choice.key}
@@ -649,12 +675,10 @@ export function Annotator({
                           variant="ghost"
                           aria-label={colorLabel(t, choice.key)}
                           aria-pressed={color.key === choice.key}
-                          className={`!size-[var(--vds-space-6)] shrink-0 !rounded-[var(--vds-radius-2)] border border-[var(--vds-border-default)] !p-0 ${choice.appearance}`}
+                          className={`!size-[var(--space-6)] shrink-0 !rounded-[var(--radius-2)] border border-[var(--border-default)] !p-0 ${choice.appearance}`}
                           onClick={() => setColor(choice)}
                         >
-                          {color.key === choice.key && (
-                            <Check className="size-[var(--vds-space-4)]" />
-                          )}
+                          {color.key === choice.key && <Check className="size-[var(--space-4)]" />}
                         </Button>
                       ))}
                     </PopoverContent>
@@ -662,10 +686,10 @@ export function Annotator({
                 </Popover>
               )
             })}
-            <div className="mx-[var(--vds-space-2)] h-[var(--vds-space-4)] border-l border-[var(--vds-divider-default)]" />
+            <div className="mx-[var(--space-2)] h-[var(--space-4)] border-l border-[var(--divider-default)]" />
             <Tooltip
               content={t('feedbackRecorder.annotator.undo')}
-              contentClassName="!z-[var(--vds-z-feedback-recorder-nested-dialog)]"
+              contentClassName="!z-[var(--z-feedback-recorder-nested-dialog)]"
               side="top"
             >
               <span className="inline-flex">
@@ -679,10 +703,10 @@ export function Annotator({
                 />
               </span>
             </Tooltip>
-            <div className="ms-auto flex items-center gap-[var(--vds-space-1)]">
+            <div className="ms-auto flex items-center gap-[var(--space-1)]">
               <Tooltip
                 content={t('feedbackRecorder.annotator.zoomOut')}
-                contentClassName="!z-[var(--vds-z-feedback-recorder-nested-dialog)]"
+                contentClassName="!z-[var(--z-feedback-recorder-nested-dialog)]"
               >
                 <span className="inline-flex">
                   <IconButton
@@ -697,7 +721,7 @@ export function Annotator({
               </Tooltip>
               <Tooltip
                 content={t('feedbackRecorder.annotator.fitImage')}
-                contentClassName="!z-[var(--vds-z-feedback-recorder-nested-dialog)]"
+                contentClassName="!z-[var(--z-feedback-recorder-nested-dialog)]"
               >
                 <Button
                   size="sm"
@@ -715,7 +739,7 @@ export function Annotator({
               </Tooltip>
               <Tooltip
                 content={t('feedbackRecorder.annotator.zoomIn')}
-                contentClassName="!z-[var(--vds-z-feedback-recorder-nested-dialog)]"
+                contentClassName="!z-[var(--z-feedback-recorder-nested-dialog)]"
               >
                 <span className="inline-flex">
                   <IconButton
@@ -728,17 +752,17 @@ export function Annotator({
                   />
                 </span>
               </Tooltip>
-              <div className="mx-[var(--vds-space-2)] h-[var(--vds-space-4)] border-l border-[var(--vds-divider-default)]" />
+              <div className="mx-[var(--space-2)] h-[var(--space-4)] border-l border-[var(--divider-default)]" />
               <Tooltip
                 content={t('feedbackRecorder.annotator.copy')}
-                contentClassName="!z-[var(--vds-z-feedback-recorder-nested-dialog)]"
+                contentClassName="!z-[var(--z-feedback-recorder-nested-dialog)]"
                 side="top"
               >
                 <Button
                   variant="tertiary"
                   icon={<Copy />}
                   loading={copying}
-                  disabled={saving}
+                  disabled={saving || !naturalSize.width}
                   onClick={() => void copy()}
                 >
                   {copied
@@ -751,7 +775,7 @@ export function Annotator({
           <div
             ref={surfaceRef}
             data-testid="feedback-annotator-surface"
-            className="relative min-h-0 flex-1 overflow-hidden rounded-[var(--vds-radius-3)] border border-[var(--vds-border-default)] bg-[var(--vds-other-overlay-3)] p-[var(--vds-space-2)]"
+            className={`relative min-h-0 flex-1 overflow-hidden rounded-[var(--radius-3)] border border-[var(--border-default)] p-[var(--space-2)] ${copyOnly ? 'bg-[var(--static-white)] [--checker-shade:color-mix(in_srgb,var(--static-black)_12%,var(--static-white))] [background-image:conic-gradient(var(--checker-shade)_25%,transparent_0_50%,var(--checker-shade)_0_75%,transparent_0)] [background-size:var(--space-3)_var(--space-3)]' : 'bg-[var(--other-overlay-3)]'}`}
           >
             <div
               ref={viewportRef}
@@ -774,7 +798,7 @@ export function Annotator({
                   width: naturalSize.width ? naturalSize.width * zoom : undefined,
                   height: naturalSize.height ? naturalSize.height * zoom : undefined,
                 }}
-                className="absolute -translate-x-1/2 -translate-y-1/2 block max-w-none touch-none cursor-inherit border border-[var(--vds-border-default)] bg-[var(--vds-bg-white-default)] shadow-[var(--vds-shadow-3-center)]"
+                className="absolute -translate-x-1/2 -translate-y-1/2 block max-w-none touch-none cursor-inherit border border-[var(--border-default)] bg-[var(--bg-white-default)] shadow-[var(--shadow-3-center)]"
                 onPointerDownCapture={finishTextBeforeCanvasPointer}
                 onPointerDown={start}
                 onPointerMove={move}
@@ -788,7 +812,7 @@ export function Annotator({
             {textDraft ? (
               <div
                 key={textDraft.id}
-                className="absolute z-[var(--vds-z-local-control)] w-[var(--vds-feedback-annotator-width)] max-w-[calc(100%-var(--vds-space-4))] shadow-[var(--vds-shadow-2-center)]"
+                className="absolute z-[var(--z-local-control)] w-[var(--feedback-annotator-width)] max-w-[calc(100%-var(--space-4))] shadow-[var(--shadow-2-center)]"
                 style={{
                   left: textDraft.alignRight ? undefined : textDraft.surfaceX,
                   right: textDraft.alignRight
@@ -800,7 +824,7 @@ export function Annotator({
                 <Input
                   ref={textInputRef}
                   aria-label={t('feedbackRecorder.annotator.textLabel')}
-                  className="shadow-[var(--vds-shadow-2-center)]"
+                  className="shadow-[var(--shadow-2-center)]"
                   data-testid="feedback-recorder-annotation-text"
                   placeholder={t('feedbackRecorder.annotator.textLabel')}
                   maxLength={RECORDER_NOTE_MAX_LENGTH}
@@ -818,43 +842,52 @@ export function Annotator({
               </div>
             ) : null}
           </div>
-          <div className="grid gap-[var(--vds-space-2)]">
-            <label
-              htmlFor="feedback-screenshot-note"
-              className="text-[length:var(--vds-font-body-lv2)] font-[var(--vds-fw-regular)] text-[var(--vds-text-primary)]"
-            >
-              {t('feedbackRecorder.annotator.noteLabel')}
-            </label>
-            <div className="overflow-hidden rounded-[var(--vds-radius-4)] border border-[var(--vds-control-border)] bg-[var(--vds-bg-white-default)] focus-within:border-[var(--vds-border-brand)]">
-              <Textarea
-                id="feedback-screenshot-note"
-                aria-label={t('feedbackRecorder.annotator.noteLabel')}
-                rows={3}
-                className="!min-h-0 !resize-none !overflow-y-auto !border-0 !bg-transparent !shadow-none"
-                maxLength={RECORDER_NOTE_MAX_LENGTH}
-                placeholder={t('feedbackRecorder.note.label')}
-                value={note}
-                disabled={saving}
-                onChange={(event) => setNote(event.currentTarget.value)}
-              />
-              <div className="px-[var(--vds-space-3)] pb-[var(--vds-space-2)] text-right text-[length:var(--vds-font-body-lv1)] text-[var(--vds-text-tertiary)]">
-                {note.length}/{RECORDER_NOTE_MAX_LENGTH}
+          {copyError && (
+            <p role="alert" className="text-[var(--error-text-primary)]">
+              {ui('copy.error')}
+            </p>
+          )}
+          {!copyOnly && (
+            <div className="grid gap-[var(--space-2)]">
+              <label
+                htmlFor="feedback-screenshot-note"
+                className="text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] text-[var(--text-primary)]"
+              >
+                {t('feedbackRecorder.annotator.noteLabel')}
+              </label>
+              <div className="overflow-hidden rounded-[var(--radius-4)] border border-[var(--control-border)] bg-[var(--bg-white-default)] focus-within:border-[var(--border-brand)]">
+                <Textarea
+                  id="feedback-screenshot-note"
+                  aria-label={t('feedbackRecorder.annotator.noteLabel')}
+                  rows={3}
+                  className="!min-h-0 !resize-none !overflow-y-auto !border-0 !bg-transparent !shadow-none"
+                  maxLength={RECORDER_NOTE_MAX_LENGTH}
+                  placeholder={t('feedbackRecorder.note.label')}
+                  value={note}
+                  disabled={saving}
+                  onChange={(event) => setNote(event.currentTarget.value)}
+                />
+                <div className="px-[var(--space-3)] pb-[var(--space-2)] text-right text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]">
+                  {note.length}/{RECORDER_NOTE_MAX_LENGTH}
+                </div>
               </div>
             </div>
-          </div>
+          )}
           {saveError && (
-            <p role="alert" className="text-[var(--vds-error-text-primary)]">
+            <p role="alert" className="text-[var(--error-text-primary)]">
               {t('feedbackRecorder.screenshotFailed')}
             </p>
           )}
-          <DialogFooter>
-            <Button variant="outline" disabled={saving} onClick={onCancel}>
-              {t('feedbackRecorder.cancel')}
-            </Button>
-            <Button loading={saving} onClick={() => void save()}>
-              {t('feedbackRecorder.annotator.save')}
-            </Button>
-          </DialogFooter>
+          {!copyOnly && (
+            <DialogFooter>
+              <Button variant="ghost" disabled={saving} onClick={onCancel}>
+                {t('feedbackRecorder.cancel')}
+              </Button>
+              <Button loading={saving} onClick={() => void save()}>
+                {t('feedbackRecorder.annotator.save')}
+              </Button>
+            </DialogFooter>
+          )}
         </DialogContent>
       </DialogPortal>
     </Dialog>

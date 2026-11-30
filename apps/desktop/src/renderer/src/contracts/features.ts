@@ -1,3 +1,4 @@
+import type { WorkbenchToolContribution } from './operationtools'
 import type { ForegroundMessage } from './feedback'
 import type { PublicComponentContribution } from './components'
 import type { PluginCopyContent, PluginReference } from '../../../plugins'
@@ -16,6 +17,7 @@ import type { ComponentType, ReactNode } from 'react'
 import type { TFunction, i18n } from 'i18next'
 
 import type { IconName } from '../icons'
+import type { HilItem } from '../hil'
 import type { AssistantContextCandidate, AssistantSourceFilter, ContextRefKind } from './assistant'
 import type {
   ContentKind,
@@ -84,9 +86,11 @@ export type RouteKey =
   | 'projects'
   | 'resource'
   | 'literature'
+  | 'discovery'
   | 'writing'
   | 'browser'
   | 'skills'
+  | 'schedules'
 
 /**
  * 活动栏条目（最左侧竖条）。
@@ -154,8 +158,48 @@ export interface PanelContribution {
   key: string
   title: (i18n: i18n) => string
   /** 挂载位置。module = 二级侧栏，dock = 右侧停靠区。 */
-  slot: 'module' | 'dock' | 'navigation' | 'page'
-  render: () => ReactNode
+  slot:
+    | 'module'
+    | 'dock'
+    | 'navigation'
+    | 'page'
+    | 'project-page'
+    | 'project-action'
+    | 'conversation-header'
+    | 'conversation-actions'
+    | 'conversation-title-prefix'
+    | 'conversation-title'
+    | 'conversation-overview'
+    | 'conversation-overview-icon'
+    | 'conversation-readonly-notice'
+  render: (props?: {
+    actions?: ReactNode
+    sessionGroups?: SessionGroupSource[]
+    children?: ReactNode
+    requestOverviewOpen?: (sessionId: string, sessionIds?: readonly string[]) => void
+  }) => ReactNode
+}
+
+export interface SessionGroupActions {
+  archive: () => void
+  remove: () => void
+}
+
+export interface SessionGroup {
+  renderActions?: (children: (actions: SessionGroupActions) => ReactNode) => ReactNode
+  id: string
+  icon?: ReactNode
+  title: string
+  entrySessionId: string
+  sessionIds: string[]
+  open?: () => Promise<string>
+  renderArchivedLabel?: (session: { title: string; created_at?: number }) => ReactNode
+  renderDeleteDescription?: (session: { title: string }) => ReactNode
+}
+
+export interface SessionGroupSource {
+  id: string
+  load: (projectId: string) => Promise<SessionGroup[]>
 }
 
 /** 命令贡献（供快捷键与命令面板使用）。 */
@@ -191,6 +235,7 @@ export interface DocumentToolbarContribution {
  * mutable workspace store or a feature-private API.
  */
 export interface DocumentPanelContext {
+  memoryObject?: { kind: 'literature' | 'artifact'; object_id: string; project_id?: string }
   path: string
   viewer: ViewerKind
   sourceKind: string
@@ -215,6 +260,7 @@ export interface DocumentPanelContribution {
   activeTone?: 'neutral' | 'brand'
   headerActions?: 'content'
   resizable?: boolean
+  floating?: boolean
   headerSeparator?: boolean
   matches: (context: DocumentPanelContext) => boolean
   render: (context: DocumentPanelContext, presentation?: DocumentPanelPresentation) => ReactNode
@@ -273,7 +319,7 @@ export type DisplayCardSupersessionPosition = 'first' | 'latest'
 export interface DisplayCardContribution {
   type: string
   /** Suggestions for a new turn appear only after completion and file delivery. */
-  placement?: 'after-artifacts'
+  placement?: 'after-artifacts' | 'answer'
   /** Render alongside adjacent artifact cards in the same turn. */
   layout?: 'artifact'
   /** Newer cards with the same key replace older snapshots in the visible transcript. */
@@ -328,6 +374,8 @@ export interface InteractionPolicyContribution {
   selectablePapers?: boolean
   composerAttached?: boolean
   showQuestionDetails?: boolean
+  /** Render a feature-owned interaction at its original position in the transcript. */
+  renderInline?: (props: { item: HilItem; sessionId: string | null; readOnly?: boolean }) => ReactNode
   renderReply?: (props: {
     cancelled?: boolean
     decisionSource?: string
@@ -382,6 +430,7 @@ export interface FeatureModule {
   activityItems?: ActivityItem[]
   viewerPlugins?: ViewerPlugin[]
   panels?: PanelContribution[]
+  sessionGroups?: SessionGroupSource[]
   commands?: CommandContribution[]
   documentToolbarItems?: DocumentToolbarContribution[]
   documentPanels?: DocumentPanelContribution[]
@@ -391,6 +440,7 @@ export interface FeatureModule {
   interactionPolicies?: InteractionPolicyContribution[]
   taskSources?: TaskSourceContribution[]
   globalSurfaces?: GlobalSurfaceContribution[]
+  workbenchTools?: WorkbenchToolContribution
 }
 
 /** 组合后的贡献索引。由 `app/composition.tsx` 生成，Shell 只读它。 */
@@ -398,6 +448,7 @@ export interface FeatureRegistry {
   activityItems: ActivityItem[]
   viewers: Map<string, ViewerPlugin>
   panels: PanelContribution[]
+  sessionGroups: SessionGroupSource[]
   commands: Map<string, CommandContribution>
   documentToolbarItems: DocumentToolbarContribution[]
   documentPanels: DocumentPanelContribution[]
@@ -407,6 +458,7 @@ export interface FeatureRegistry {
   interactionPolicies: InteractionPolicyContribution[]
   taskSources: TaskSourceContribution[]
   globalSurfaces: GlobalSurfaceContribution[]
+  workbenchTools: WorkbenchToolContribution[]
 }
 
 /**
@@ -421,6 +473,7 @@ export function composeFeatures(modules: readonly FeatureModule[]): FeatureRegis
   const commands = new Map<string, CommandContribution>()
   const activityItems: ActivityItem[] = []
   const panels: PanelContribution[] = []
+  const sessionGroups = new Map<string, SessionGroupSource>()
   const documentToolbarItems: DocumentToolbarContribution[] = []
   const documentToolbarIds = new Set<string>()
   const documentPanels: DocumentPanelContribution[] = []
@@ -435,8 +488,13 @@ export function composeFeatures(modules: readonly FeatureModule[]): FeatureRegis
   const globalSurfaces: GlobalSurfaceContribution[] = []
   const taskSourceIds = new Set<string>()
   const globalSurfaceIds = new Set<string>()
+  const workbenchTools: WorkbenchToolContribution[] = []
 
   for (const module of modules) {
+    if (module.workbenchTools) workbenchTools.push(module.workbenchTools)
+    for (const source of module.sessionGroups ?? []) {
+      if (!sessionGroups.has(source.id)) sessionGroups.set(source.id, source)
+    }
     for (const viewer of module.viewerPlugins ?? []) {
       if (viewers.has(viewer.kind)) {
         console.warn(`[features] viewer ${viewer.kind} 重复注册，忽略 ${module.id} 的贡献`)
@@ -520,6 +578,7 @@ export function composeFeatures(modules: readonly FeatureModule[]): FeatureRegis
     activityItems,
     viewers,
     panels,
+    sessionGroups: [...sessionGroups.values()],
     commands,
     documentToolbarItems,
     documentPanels,
@@ -529,6 +588,7 @@ export function composeFeatures(modules: readonly FeatureModule[]): FeatureRegis
     interactionPolicies,
     taskSources,
     globalSurfaces,
+    workbenchTools,
   }
 }
 

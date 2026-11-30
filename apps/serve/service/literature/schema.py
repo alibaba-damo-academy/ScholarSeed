@@ -33,6 +33,7 @@ class FulltextStatus(str, Enum):
 class AttachmentRole(str, Enum):
     PRIMARY = "primary"
     SUPPLEMENTARY = "supplementary"
+    VERSION = "version"
 
 
 PDF_MEDIA_TYPE = "application/pdf"

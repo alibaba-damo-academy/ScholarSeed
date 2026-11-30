@@ -7,9 +7,11 @@ const vm = require('node:vm')
 const sealing = require('../../cd/seal.cjs')
 const leaseModule = import('../lease.mjs')
 const { libraries } = require('../../../native/libraries.cjs')
+const { SHIPIT_OVERLAYS } = require('../../../native/shipit/overlays.cjs')
 const { SUPPORT_UNITS, REPAIR_FLAGS } = require('../../../native/shipit/compilation.cjs')
 const {
   compileNative,
+  nativeSourceFiles,
   nativeBuildDirectory,
   cleanupNativeBuild,
   validateDarwinToolchain,
@@ -38,6 +40,24 @@ test('Darwin-only repair libraries are not declared for another platform', () =>
     const index = REPAIR_FLAGS.indexOf(name)
     assert.equal(REPAIR_FLAGS[index - 1], '-framework')
   }
+})
+
+test('the Darwin native receipt freezes every local repair translation unit and import', () => {
+  const owner = path.resolve(__dirname, '../../../native')
+  const units = ['directory.c', ...['bridge.m', ...SUPPORT_UNITS].map(name => `shipit/${name}`)]
+  const dependencies = new Set(units)
+  for (const name of dependencies) {
+    const source = fs.readFileSync(path.join(owner, name), 'utf8')
+    for (const include of source.matchAll(/^\s*#\s*(?:import|include)\s*"([^"\r\n]+)"/gm))
+      dependencies.add(path.posix.join(path.posix.dirname(name), include[1]))
+  }
+  const frozen = new Set(nativeSourceFiles('darwin'))
+  for (const name of dependencies) assert.ok(frozen.has(name), `repair input missing from receipt: ${name}`)
+  const helperOnly = SHIPIT_OVERLAYS.filter(name => !name.endsWith('.patch') && !dependencies.has(`shipit/${name}`))
+  assert.deepEqual(helperOnly, ['admission.h'])
+  for (const name of SHIPIT_OVERLAYS.filter(name => name.endsWith('.patch') || helperOnly.includes(name)))
+    assert.ok(!frozen.has(`shipit/${name}`), `unexpected ShipIt-only repair input: ${name}`)
+  assert.ok(!nativeSourceFiles('win32').some(name => name.startsWith('shipit/')))
 })
 
 async function explicitContractEntry(failure) {

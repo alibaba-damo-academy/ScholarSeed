@@ -2,10 +2,11 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Separator } from '../src/renderer/src/components/ui'
 import { PDFE_DOCK_STEP } from '../src/pdfe.ts'
 
-export function PdfeDivider({ label, onResize, onError }: {
+export function PdfeDivider({ label, onResize, onError, width = window.innerWidth }: {
   label: string
   onResize: (width: number) => Promise<void>
   onError: () => void
+  width?: number
 }): React.JSX.Element {
   const [dragging, setDragging] = useState(false)
   const drag = useRef<{ pointerId: number; x: number; width: number } | null>(null)
@@ -50,11 +51,11 @@ export function PdfeDivider({ label, onResize, onError }: {
     queued.current = null
     drag.current = null
   }, [])
-  return <Separator ref={element} orientation="vertical" tabIndex={0} aria-label={label} data-testid="preview-dock-divider" data-dragging={dragging} className="absolute inset-y-0 left-0 z-[var(--vds-z-local-control)] !m-0 !h-full !w-[var(--vds-space-2)] !border-0 !bg-transparent !outline-none !shadow-none cursor-col-resize touch-none select-none after:pointer-events-none after:absolute after:inset-y-0 after:left-0 after:w-[var(--vds-border-width-1)] after:bg-[var(--vds-border-default)] after:content-[''] after:transition-colors after:duration-[var(--vds-duration-fast)] hover:after:w-[var(--vds-border-width-2)] hover:after:bg-[var(--vds-border-brand)] focus-visible:after:w-[var(--vds-border-width-2)] focus-visible:after:bg-[var(--vds-border-brand)] data-[dragging=true]:after:w-[var(--vds-border-width-2)] data-[dragging=true]:after:bg-[var(--vds-border-brand)] [-webkit-app-region:no-drag]" onPointerDown={event => {
+  return <Separator ref={element} orientation="vertical" tabIndex={0} aria-label={label} data-testid="preview-dock-divider" data-dragging={dragging} className="absolute inset-y-0 left-0 z-[var(--z-local-control)] !m-0 !h-full !w-[var(--space-2)] !border-0 !bg-transparent !outline-none !shadow-none cursor-col-resize touch-none select-none after:pointer-events-none after:absolute after:inset-y-0 after:left-0 after:w-[var(--border-width-1)] after:bg-[var(--border-default)] after:content-[''] after:transition-colors after:duration-[var(--duration-fast)] hover:after:w-[var(--border-width-2)] hover:after:bg-[var(--border-brand)] focus-visible:after:w-[var(--border-width-2)] focus-visible:after:bg-[var(--border-brand)] data-[dragging=true]:after:w-[var(--border-width-2)] data-[dragging=true]:after:bg-[var(--border-brand)] [-webkit-app-region:no-drag]" onPointerDown={event => {
     if (event.button !== 0 || drag.current) return
     event.preventDefault()
     event.currentTarget.setPointerCapture(event.pointerId)
-    drag.current = { pointerId: event.pointerId, x: event.screenX, width: window.innerWidth }
+    drag.current = { pointerId: event.pointerId, x: event.screenX, width }
     setDragging(true)
   }} onPointerMove={event => {
     const current = drag.current
@@ -67,7 +68,7 @@ export function PdfeDivider({ label, onResize, onError }: {
   }} onPointerCancel={event => { if (drag.current?.pointerId === event.pointerId) finish() }} onLostPointerCapture={event => { if (drag.current?.pointerId === event.pointerId) finish() }} onKeyDown={event => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
     event.preventDefault()
-    queued.current = window.innerWidth + (event.key === 'ArrowLeft' ? PDFE_DOCK_STEP : -PDFE_DOCK_STEP)
+    queued.current = width + (event.key === 'ArrowLeft' ? PDFE_DOCK_STEP : -PDFE_DOCK_STEP)
     flush()
   }} />
 }

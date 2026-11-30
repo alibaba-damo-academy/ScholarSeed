@@ -58,7 +58,7 @@ const PDF_ZOOM_POINTER_OFFSET_PX = 180
 const PDF_ZOOM_ANCHOR_TOLERANCE_PX = 4
 const PDF_ZOOM_POINTER_X_RATIO = 0.5
 const PDF_SMALL_CONTROL_HEIGHT_PX = 28
-const PDF_SMALL_CONTROL_HEIGHT_TOKEN = '--vds-control-height-sm'
+const PDF_SMALL_CONTROL_HEIGHT_TOKEN = '--control-height-sm'
 const PDF_FIT_PAGE_RENDER_PIXEL_BUDGET = 16_000_000
 const PDF_RECORDS_ENDPOINT_SUFFIX = '/pdf/records'
 const PDF_MARK_POINTER_CENTER_RATIO = 0.5
@@ -354,7 +354,7 @@ test('multiple real citations from one PDF share one turn source', async ({}, te
       await page.getByTestId('topbar-ai').click()
     }
     await input.fill(
-      '使用 project-literature 技能通过 scholarseed_bridge 读取本项目 acceptance 文献的第 1 页和第 2 页。分别报告两页的 Needle marker，每条复制对应片段完整的 scholarseed-cite 链接，不要复用同一个链接，不要联网。'
+      '使用 project-literature 技能通过 scholarseed-cli CLI 读取本项目 acceptance 文献的第 1 页和第 2 页。分别报告两页的 Needle marker，每条复制对应片段完整的 scholarseed-cite 链接，不要复用同一个链接，不要联网。'
     )
     const [turnSourcesResponse] = await Promise.all([
       page.waitForResponse(
@@ -411,7 +411,7 @@ test('Markdown saved citation from a real answer opens its PDF evidence', async 
     expect(project).toBeTruthy()
     expect(await importPdf(page, project!.id, join(resources, PDF_NAME))).toBeTruthy()
     await page.getByTestId('topbar-ai').click()
-    await page.getByTestId('composer-input').fill('请使用 project-literature 技能通过 scholarseed_bridge 列出本项目文献，读取 acceptance 文献的第一页，仅引用包含 Needle marker 1 的最小原文片段，用一句话原文和一个完整的 scholarseed-cite 链接回答。不要创造或缩短 citation_url。')
+    await page.getByTestId('composer-input').fill('请使用 project-literature 技能通过 scholarseed-cli CLI 列出本项目文献，读取 acceptance 文献的第一页，仅引用包含 Needle marker 1 的最小原文片段，用一句话原文和一个完整的 scholarseed-cite 链接回答。不要创造或缩短 citation_url。')
     await page.getByTestId('composer-send').click()
     const status = await waitForFinishedTurn(page)
     const history = await page.request.get(`${base}/api/serve/history/${status.activeSession}`)

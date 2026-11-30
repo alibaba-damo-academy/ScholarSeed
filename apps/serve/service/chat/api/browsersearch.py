@@ -12,7 +12,11 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
 from scholarseed_runtime.contract import RuntimePermissionMode
-from service.chat.api.bridge import scoped_bridge_admission, scoped_bridge_caller
+from service.chat.api.bridge import (
+    invalid_bridge_request,
+    scoped_bridge_admission,
+    scoped_bridge_caller,
+)
 from service.chat.service.browserhost import BrowserHostClient, BrowserScope
 from service.invocation.service.runtime import InvocationService, OneShotExecution
 from service.platform.activity import Activities, ActivityDomain
@@ -74,10 +78,8 @@ def register_browser_search_routes(
         raw = await request.body()
         try:
             command = BrowserSearchRequest.model_validate_json(raw)
-        except ValidationError:
-            return JSONResponse(
-                {"ok": False, "error": "bridge_invalid_parameters"}, status_code=400
-            )
+        except ValidationError as error:
+            return invalid_bridge_request(request, error)
         if not command.query.strip():
             return JSONResponse({"ok": False, "error": "invalid_query"}, status_code=400)
         turn_id = execution.publication_turn_id

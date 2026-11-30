@@ -153,7 +153,7 @@ footer { border-top: 1px solid var(--line); padding: 24px 0; font-size: 13px; co
 <h2 id="create--让-ai-创建">让 AI 创建</h2>
 <p>在书深对话中发送：</p>
 <blockquote>
-<p>请使用 plugin-create 创建版本对比插件。对比用户提供的两个版本，在固定的 OpenUI 表格中显示条目、旧值、新值和来源。生成业务数据 schema，检查并打包 ZIP，再提供安装卡片。</p>
+<p>请使用 <code>plugin-create</code> 创建 <code>paper-reading-notes</code> 插件。我提供论文或摘录后，先询问阅读重点：理解方法，还是核对证据。理解方法时梳理研究问题、方法步骤与适用条件。核对证据时梳理主要结论、支持证据与局限。笔记附页码或段落位置，并标明原文未说明的细节。检查源码、打包 ZIP，再展示安装卡片。</p>
 </blockquote>
 <p>AI 会生成 Skill、描述符、组件和场景。检查交付的源码和报告后，在安装卡片中确认安装。</p>
 <p>要修改它，在同一对话继续指名 <code>plugin-create</code> 并描述变更；不用重新创建一个相同身份的插件。</p>
@@ -387,7 +387,7 @@ version: &quot;0.1.0&quot;
 }
 </code></pre>
 <h2 id="create--请求卡片">请求卡片</h2>
-<p>安装并启用后，AI 使用以下 <code>scholarseed_bridge</code> 工具参数请求卡片：</p>
+<p>安装并启用后，AI 运行 <code>scholarseed-cli component request</code> 请求卡片，通过 <code>--json</code> 传入下方的 <code>request</code> 对象。</p>
 <pre><code class="language-json">{
   &quot;capability&quot;: &quot;component&quot;,
   &quot;operation&quot;: &quot;request&quot;,
@@ -510,7 +510,7 @@ python -m service.cli.plugins pack ./paper-reading-notes --name paper-reading-no
 <li><code>interaction.question</code> 由书深的原生问答流程绑定，没有独立的命令行问答操作。要收集自己的业务选择，按<a href="#create--请求卡片">创建教程</a>使用自定义 slot。</li>
 <li>文献卡片由 <code>literature/result</code>、<code>literature/review</code> 等领域入口建立真实上下文；先查询对应操作的实际契约，不自行拼造数据。</li>
 </ul>
-<p><code>literature.outline</code>、<code>display.literature-review</code> 是已有插件的自定义 slot，不是公共 slot。</p>
+<p>书深在原生综述流程中渲染 <code>literature.outline</code> 并处理大纲确认。<code>display.literature-review</code> 仍是技能包内的自定义 slot。</p>
 <h3 id="cards--slot-怎样找到组件">slot 怎样找到组件</h3>
 <p>前端入口在 <code>apps/desktop/src/renderer/src/features/literature/Component.tsx</code>。<a href="../apps/desktop/src/renderer/src/features/literature/Component.tsx">源码路由</a>节选：</p>
 <pre><code class="language-typescript">const VIEWS = {
@@ -702,18 +702,18 @@ const LEGACY_SELECTION = 'literature.selection';
 <article id="api" data-page="api" aria-label="Plugin 可用 API"><a class="source" href="plugins/api.zh.md">查看 Markdown 源文档</a><h1 id="api--plugin-可用-api">Plugin 可用 API</h1>
 <p><strong>简体中文</strong> · <a href="plugins.html#api">English</a> · <a href="plugins.zh.html#api">离线阅读</a></p>
 <p><a href="#guide">Plugin 概览</a></p>
-<p><code>scholarseed-bridge</code> 是书深后端的 CLI，供 Agent 查询资料、管理文献和展示对话卡片。Skill 通过 CLI 调用这些能力；卡片界面使用<a href="#api--前端-sdk">前端 SDK</a>。</p>
+<p><code>scholarseed-cli</code> 是书深后端的 CLI，供 Agent 查询资料、管理文献和展示对话卡片。Skill 通过 CLI 调用这些能力；卡片界面使用<a href="#api--前端-sdk">前端 SDK</a>。</p>
 <h2 id="api--使用-cli">使用 CLI</h2>
-<p>在书深的 Agent 执行环境中运行，命令格式为 <code>scholarseed-bridge &lt;能力组&gt; &lt;操作&gt; --json '&lt;请求&gt;'</code>：</p>
-<pre><code class="language-sh">scholarseed-bridge history list --json '{&quot;limit&quot;:5}'
-scholarseed-bridge component catalog --json '{&quot;include_ui&quot;:true}'
-scholarseed-bridge component preflight --json '{&quot;slots&quot;:[&quot;reading.focus&quot;]}'
+<p>在书深的 Agent 执行环境中运行，命令格式为 <code>scholarseed-cli &lt;能力组&gt; &lt;操作&gt; --json '&lt;请求&gt;'</code>：</p>
+<pre><code class="language-sh">scholarseed-cli history list --json '{&quot;limit&quot;:5}'
+scholarseed-cli component catalog --json '{&quot;include_ui&quot;:true}'
+scholarseed-cli component preflight --json '{&quot;slots&quot;:[&quot;reading.focus&quot;]}'
 </code></pre>
 <p>CLI 自动使用当前会话的项目和授权。用 <code>--help</code> 查看参数：</p>
-<pre><code class="language-sh">scholarseed-bridge --help
-scholarseed-bridge component request --help
+<pre><code class="language-sh">scholarseed-cli --help
+scholarseed-cli component request --help
 </code></pre>
-<p>AI 还可以通过模型工具 <code>scholarseed_bridge</code> 调用后端，参数格式为 <code>{capability, operation, request}</code>。本页的 JSON 示例使用这个格式；CLI 的 <code>--json</code> 只接收其中的 <code>request</code>。</p>
+<p>本页用 <code>{capability, operation, request}</code> 表示操作。调用 CLI 时，将 <code>capability</code> 和 <code>operation</code> 作为位置参数，内部 <code>request</code> 对象通过 <code>--json</code> 传入。</p>
 <h2 id="api--查询实际契约">查询实际契约</h2>
 <p>在已安装对应版本后端的 Python 环境运行：</p>
 <pre><code class="language-sh">python -m service.cli.plugins describe
@@ -814,7 +814,7 @@ mount(state =&gt; React.createElement(Notes, { state }));
 <pre><code class="language-json">{&quot;capability&quot;:&quot;contract&quot;,&quot;operation&quot;:&quot;describe&quot;,&quot;request&quot;:{&quot;target_capability&quot;:&quot;literature&quot;,&quot;target_operation&quot;:&quot;read&quot;}}
 </code></pre>
 <h3 id="api--当前-cli-工具列表">当前 CLI 工具列表</h3>
-<p>表中名称接在 <code>scholarseed-bridge</code> 后。</p>
+<p>表中名称接在 <code>scholarseed-cli</code> 后。</p>
 <table>
 <thead>
 <tr>

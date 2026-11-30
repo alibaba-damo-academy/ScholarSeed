@@ -68,7 +68,7 @@ test('translation separates folding from locating, retains streaming state and r
     const expand = section.getByRole('button', { name: 'translation.expandHeading' }).first()
     await expect(fold).toHaveAttribute('aria-expanded', 'true')
     await expect(section.getByRole('heading', { name: '方法' })).toHaveClass(
-      /font-\[var\(--vds-fw-semibold\)\]/
+      /font-\[var\(--fw-medium\)\]/
     )
     await expect(heading).not.toHaveAttribute('style')
     await expect(page.locator('[data-translation-section="heading"] > [data-state]')).toHaveClass(

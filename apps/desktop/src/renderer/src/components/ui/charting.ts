@@ -33,10 +33,7 @@ registerCharts([
   SVGRenderer,
 ])
 
-export const CHART_PALETTE = Array.from(
-  { length: 8 },
-  (_, index) => `--vds-chart-series-${index + 1}`
-)
+export const CHART_PALETTE = Array.from({ length: 8 }, (_, index) => `--chart-series-${index + 1}`)
 
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
 const TAGS = new Set([

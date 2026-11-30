@@ -7,12 +7,17 @@ import { createLocalization } from '../../../../localization/engine.ts'
 import enAccount from '../../../../localization/locales/en/account.json' with { type: 'json' }
 import zhAccount from '../../../../localization/locales/zh/account.json' with { type: 'json' }
 
-import type { LatestVersionMeta, UpdateSnapshot } from '../../../../updates'
+import type {
+  LatestVersionMeta,
+  UpdateInstallConfirmation,
+  UpdateSnapshot,
+} from '../../../../updates'
 import { updateCandidateKey } from '../../../../updates.ts'
 import {
   formatInstallerSize,
   hasMoreReleaseNotes,
   isAnnouncementAcknowledged,
+  isUpdateCompletionVisible,
   isUpdateEntryVisible,
   releaseNoteLines,
   releaseNotesOf,
@@ -27,6 +32,24 @@ import {
   updatePanelStageOf,
   visibleReleaseNotes,
 } from './state.ts'
+
+test('temporarily unavailable prepared update offers a check before restart', () => {
+  const snapshot: UpdateSnapshot = {
+    phase: 'failed',
+    currentVersion: '0.2.0',
+    candidate: CANDIDATE,
+    errorOrigin: 'preparation',
+    errorFallback: 'preparation_probe_unavailable',
+  }
+  assert.equal(updateActionOf(snapshot), 'check')
+  assert.equal(updateActionOf({ ...snapshot, restartPending: true }), 'none')
+  for (const errorFallback of [
+    'activation_pending',
+    'activation_recovery_required',
+    'preparation_restart_required',
+  ] as const)
+    assert.equal(updateActionOf({ ...snapshot, errorFallback }), 'none')
+})
 
 test('release notes select English at render time and fall back to original notes without changing identity', () => {
   const bilingual = {
@@ -68,8 +91,10 @@ test('installation requires explicit confirmation for the same ready candidate',
     window: {
       scholarseed: {
         getUpdateState: async () => current,
-        installUpdate: async (expectedId: string) => {
-          assert.equal(expectedId, CANDIDATE.id)
+        installUpdate: async ({ id, sha512, followNativePromotion }: UpdateInstallConfirmation) => {
+          assert.equal(id, CANDIDATE.id)
+          assert.equal(sha512, CANDIDATE.sha512)
+          assert.equal(followNativePromotion, false)
           if (promoteAtInstall) {
             current = { ...current, candidate: replacement }
             return { ok: false }
@@ -132,7 +157,10 @@ test('only confirmed preflight refusals are handled when an install error repeat
   })
   try {
     const key = updateCandidateKey(CANDIDATE)!
-    for (const errorFallback of ['update_storage_full', 'update_import_store_unavailable'] as const) {
+    for (const errorFallback of [
+      'update_storage_full',
+      'update_import_store_unavailable',
+    ] as const) {
       current = { ...current, errorFallback }
       assert.equal(updateActionOf(current), 'install')
       await runUpdateAction(current, key)
@@ -200,23 +228,84 @@ test('latest-ready consent follows only completed promotions from the confirmed 
     window: {
       scholarseed: {
         getUpdateState: async () => current,
-        installUpdate: async (confirmedId: string, latest: boolean) => {
-          assert.equal(latest, true)
-          calls.push(confirmedId)
+        installUpdate: async ({ id, sha512, followNativePromotion }: UpdateInstallConfirmation) => {
+          assert.equal(sha512, CANDIDATE.sha512)
+          assert.equal(followNativePromotion, true)
+          calls.push(id)
           return { ok: true }
         },
       },
     },
   })
   try {
+    current = { ...current, readyOrigin: { id: 'earlier', sha512: 'd'.repeat(128) } }
     await runUpdateAction(first, key, true)
     assert.deepEqual(calls, [CANDIDATE.id])
-    current = { ...current, candidate: next, readyOrigin: CANDIDATE.id }
+    current = {
+      ...current,
+      candidate: next,
+      readyOrigin: { id: CANDIDATE.id, sha512: CANDIDATE.sha512 },
+    }
     await runUpdateAction(first, key, true)
     assert.deepEqual(calls, [CANDIDATE.id, CANDIDATE.id])
     current = { ...current, readyOrigin: undefined }
     assert.equal(await runUpdateAction(first, key, true), 'candidate-changed')
+    current = {
+      ...current,
+      candidate: { ...CANDIDATE, sha512: 'b'.repeat(128) },
+      readyOrigin: undefined,
+    }
+    assert.equal(await runUpdateAction(first, key, true), 'candidate-changed')
     assert.equal(calls.length, 2)
+  } finally {
+    Object.assign(globalThis, { window: original })
+  }
+})
+
+test('restart carries the confirmed origin across a second native promotion during IPC', async () => {
+  const origin = { id: 'first', sha512: 'b'.repeat(128) }
+  const requested: UpdateSnapshot = {
+    phase: 'ready',
+    currentVersion: '0.2.0',
+    candidate: CANDIDATE,
+    readyOrigin: origin,
+  }
+  const key = updateCandidateKey(CANDIDATE)!
+  const calls: UpdateInstallConfirmation[] = []
+  const original = globalThis.window
+  let current = requested
+  Object.assign(globalThis, {
+    window: {
+      scholarseed: {
+        getUpdateState: async () => current,
+        installUpdate: async (confirmation: UpdateInstallConfirmation) => {
+          calls.push(confirmation)
+          current = { ...current, candidate: { ...CANDIDATE, id: 'third' } }
+          return { ok: true }
+        },
+      },
+    },
+  })
+  try {
+    await runUpdateAction(requested, key, true)
+    assert.deepEqual(calls.pop(), { ...origin, followNativePromotion: true })
+    current = requested
+    await runUpdateAction(requested, key, false)
+    assert.deepEqual(calls.pop(), {
+      id: CANDIDATE.id,
+      sha512: CANDIDATE.sha512,
+      followNativePromotion: false,
+    })
+    current = { ...requested, readyOrigin: { ...origin, sha512: 'c'.repeat(128) } }
+    await runUpdateAction(requested, key, true)
+    assert.deepEqual(calls.pop(), {
+      id: CANDIDATE.id,
+      sha512: CANDIDATE.sha512,
+      followNativePromotion: true,
+    })
+    current = { ...requested, candidate: { ...CANDIDATE, sha512: 'd'.repeat(128) } }
+    assert.equal(await runUpdateAction(requested, key, true), 'candidate-changed')
+    assert.equal(calls.length, 0)
   } finally {
     Object.assign(globalThis, { window: original })
   }
@@ -717,6 +806,8 @@ test('update preparation and activation failures use current-language resources 
     ['launcher_maintenance_required', 'launcherMaintenanceRequired', 'preparation'],
     ['preparation_connection_closed', 'preparationConnectionClosed', 'preparation'],
     ['preparation_failed', 'preparationFailed', 'preparation'],
+    ['preparation_restart_required', 'preparationRestartRequired', 'preparation'],
+    ['preparation_probe_unavailable', 'preparationProbeUnavailable', 'preparation'],
     ['activation_candidate_changed', 'activationCandidateChanged', 'check'],
     ['activation_unavailable', 'activationUnavailable', 'install'],
     ['activation_recovery_required', 'activationRecoveryRequired', 'install'],
@@ -756,11 +847,6 @@ test('unknown native handoff outcome offers no repeat download or install action
         errorOrigin: 'install',
       })
       assert.equal(updateActionOf(state), 'none')
-      assert.equal(updateActionOf({ ...state, repairAvailable: true }), 'repair')
-      assert.equal(
-        updateActionOf({ ...state, repairAvailable: true, restartPending: true }),
-        'none'
-      )
       assert.equal(updateFailureOf(state)?.fallback, 'activation_recovery_required')
     }
   }
@@ -774,6 +860,22 @@ test('unknown native handoff outcome offers no repeat download or install action
     ),
     'download'
   )
+})
+
+test('a pending native installation is visible without a failure, completion or retry action', () => {
+  for (const candidate of [CANDIDATE, undefined]) {
+    const state = snapshot('failed', {
+      candidate,
+      errorOrigin: 'preparation',
+      errorFallback: 'activation_pending',
+      startupVerification: 'verified',
+    })
+    assert.equal(isUpdateEntryVisible(state), true)
+    assert.equal(updateEntryBadgeOf(state), 'none')
+    assert.equal(updateFailureOf(state), null)
+    assert.equal(updateActionOf(state), 'none')
+    assert.equal(isUpdateCompletionVisible(state), false)
+  }
 })
 
 test('installation occupancy reasons follow language changes and retain staged retry', async () => {

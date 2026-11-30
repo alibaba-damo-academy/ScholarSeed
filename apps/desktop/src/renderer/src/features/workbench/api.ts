@@ -1,8 +1,14 @@
 import { loadBuiltinDocument, type BuiltinDocumentSource } from './builtin.ts'
+import {
+  loadMemoryDocument,
+  MemoryDocumentError,
+  SessionMemoryError,
+  type MemoryDocumentSource,
+} from '../memory/memories.ts'
 import { getSessionFiles } from '../../api.ts'
 import { absoluteSessionFilePath } from '../../components/markdown/links.ts'
 import { subscribeChanges } from '../../app/notifications.ts'
-import { DirtyRefresh } from '../../../../notifications.ts'
+import { DirtyRefresh, type NotificationTopic } from '../../../../notifications.ts'
 import type { AssistantContextCandidate } from '../../contracts/assistant'
 import { relativeReferenceLink, savedCitationError } from './links.ts'
 import { previewFormat } from './preview/routing.ts'
@@ -82,6 +88,7 @@ export interface ReviewBaselineSource {
 
 export type DocumentSource =
   | BuiltinDocumentSource
+  | MemoryDocumentSource
   | ProjectDocumentSource
   | LiteratureDocumentSource
   | SessionFileSource
@@ -386,6 +393,7 @@ export async function captureSelectionSnapshot(
 }
 
 export function documentIdFor(source: DocumentSource): string {
+  if (source.kind === 'memory') return `memory:${source.path}`
   if (source.kind === 'builtin') return `builtin:${source.id}`
   if (source.kind === 'literature')
     return `literature:${source.literatureId}:attachment:${source.attachmentId}`
@@ -457,6 +465,19 @@ export async function loadDocument(
   try {
     signal?.throwIfAborted()
     if (source.kind === 'builtin') return await loadBuiltinDocument(source)
+    if (source.kind === 'memory') {
+      const file = await loadMemoryDocument(source)
+      return {
+        documentId: documentIdFor(source),
+        source,
+        viewer: 'markdown',
+        processor: null,
+        capabilities: READ_ONLY_CAPABILITIES,
+        revision: file.updatedAt,
+        mediaType: 'text/markdown',
+        bytes: new TextEncoder().encode(file.text),
+      }
+    }
     if (source.kind === 'project') {
       const params = paramsFor(source)
       const opened = await fetch(`${base()}/api/workbench/open?${params.toString()}`, {
@@ -601,6 +622,16 @@ export async function loadDocument(
       versioning: null,
     }
   } catch (error) {
+    if (error instanceof MemoryDocumentError || error instanceof SessionMemoryError) {
+      const status = error instanceof SessionMemoryError ? (error.status ?? null) : null
+      return {
+        kind: DOCUMENT_LOAD_FAILURE_KIND,
+        code: error.code,
+        message: error.message,
+        retryable: status !== null && statusRetryable(status),
+        status,
+      }
+    }
     return {
       kind: DOCUMENT_LOAD_FAILURE_KIND,
       code: NETWORK_ERROR_CODE,
@@ -712,9 +743,15 @@ interface PdfRecordSubscriber {
   receive: (records: PdfRecordSnapshot) => void
   unavailable: () => void
 }
-const pdfRecordSubscribers = new Map<string, Set<PdfRecordSubscriber>>()
+interface PdfRecordSubscription {
+  subscribers: Set<PdfRecordSubscriber>
+  // Undefined while waiting for a read, null after a failed read.
+  result: PdfRecordSnapshot | null | undefined
+  retry: () => void
+  stop: () => void
+}
+const pdfRecordSubscriptions = new Map<string, PdfRecordSubscription>()
 const pdfRecordSnapshots = new Map<string, PdfRecordSnapshot>()
-const pdfRecordRefreshers = new Map<string, { invalidate: () => void; stop: () => void }>()
 let pdfRecordSaveGeneration = 0
 
 function recordIdentity(target: RecordTarget): string {
@@ -723,12 +760,76 @@ function recordIdentity(target: RecordTarget): string {
 
 function publishPdfRecords(snapshot: PdfRecordSnapshot): void {
   const canonical = recordIdentity(snapshot.record_target)
-  for (const [document, listeners] of pdfRecordSubscribers) {
+  for (const [document, subscription] of pdfRecordSubscriptions) {
     const current = pdfRecordSnapshots.get(document)
     if (!current || recordIdentity(current.record_target) !== canonical) continue
     pdfRecordSnapshots.set(document, snapshot)
-    for (const listener of listeners) listener.receive(snapshot)
+    subscription.result = snapshot
+    for (const listener of subscription.subscribers) listener.receive(snapshot)
   }
+}
+
+function startPdfRecordSubscription(key: string, source: DocumentSource): PdfRecordSubscription {
+  const target = recordTargetFor(source)
+  const reportUnavailable = (): void => {
+    subscription.result = null
+    for (const listener of subscription.subscribers) listener.unavailable()
+  }
+  const refresh = new DirtyRefresh(
+    async (signal) => {
+      subscription.result = undefined
+      const generation = pdfRecordSaveGeneration
+      const current = await requestPdfRecords(source, signal)
+      return { current, generation }
+    },
+    ({ current, generation }) => {
+      if (generation !== pdfRecordSaveGeneration) {
+        refresh.invalidate()
+        return
+      }
+      if (current) {
+        pdfRecordSnapshots.set(key, current)
+        publishPdfRecords(current)
+      } else {
+        reportUnavailable()
+      }
+    },
+    (error) => {
+      console.warn('[pdf-records] refresh unavailable', error)
+      reportUnavailable()
+    }
+  )
+  const invalidate = (): void => refresh.invalidate()
+  const subscription: PdfRecordSubscription = {
+    subscribers: new Set(),
+    result: undefined,
+    retry: invalidate,
+    stop: () => {
+      refresh.stop()
+      unsubscribe()
+      window.removeEventListener?.(PDF_RECORD_FOCUS_EVENT, invalidate)
+    },
+  }
+  const topics: NotificationTopic[] = ['records', 'literature']
+  if (target?.owner !== 'literature_attachment') topics.push('resources')
+  const unsubscribe = subscribeChanges(topics, (reset, changes) => {
+    if (reset) {
+      subscription.result = undefined
+      refresh.invalidate(true)
+      return
+    }
+    const canonical = pdfRecordSnapshots.get(key)?.record_target
+    const relevant = changes.some(({ topic, subject }) => {
+      if (topic !== 'records') return topics.includes(topic)
+      // Until a project asset resolves, its canonical attachment can have a different ID.
+      if (!canonical && target?.owner === 'project_asset') return true
+      return !subject || subject === target?.subject_id || subject === canonical?.subject_id
+    })
+    if (relevant) invalidate()
+  })
+  window.addEventListener?.(PDF_RECORD_FOCUS_EVENT, invalidate)
+  refresh.invalidate()
+  return subscription
 }
 
 export function subscribePdfRecords(
@@ -737,55 +838,19 @@ export function subscribePdfRecords(
   unavailable: () => void = () => undefined
 ): () => void {
   const key = documentIdFor(source)
-  const subscribers = pdfRecordSubscribers.get(key) ?? new Set()
-  const subscriber = { receive: listener, unavailable }
-  subscribers.add(subscriber)
-  pdfRecordSubscribers.set(key, subscribers)
-  if (!pdfRecordRefreshers.has(key)) {
-    const refresh = new DirtyRefresh(
-      async (signal) => {
-        const generation = pdfRecordSaveGeneration
-        const current = await requestPdfRecords(source, signal)
-        return { current, generation }
-      },
-      ({ current, generation }) => {
-        if (generation !== pdfRecordSaveGeneration) {
-          refresh.invalidate()
-          return
-        }
-        if (current) {
-          pdfRecordSnapshots.set(key, current)
-          publishPdfRecords(current)
-        } else {
-          for (const listener of subscribers) listener.unavailable()
-        }
-      },
-      (error) => {
-        console.warn('[pdf-records] refresh unavailable', error)
-        for (const listener of subscribers) listener.unavailable()
-      }
-    )
-    const invalidate = (): void => refresh.invalidate()
-    const unsubscribe = subscribeChanges(['records', 'resources', 'literature'], (reset) =>
-      refresh.invalidate(reset)
-    )
-    window.addEventListener?.(PDF_RECORD_FOCUS_EVENT, invalidate)
-    pdfRecordRefreshers.set(key, {
-      invalidate,
-      stop: () => {
-        refresh.stop()
-        unsubscribe()
-        window.removeEventListener?.(PDF_RECORD_FOCUS_EVENT, invalidate)
-      },
-    })
+  let subscription = pdfRecordSubscriptions.get(key)
+  if (!subscription) {
+    subscription = startPdfRecordSubscription(key, source)
+    pdfRecordSubscriptions.set(key, subscription)
   }
-  pdfRecordRefreshers.get(key)?.invalidate()
+  const subscriber = { receive: listener, unavailable }
+  subscription.subscribers.add(subscriber)
+  if (subscription.result) listener(subscription.result)
+  else if (subscription.result === null) subscription.retry()
   return () => {
-    subscribers.delete(subscriber)
-    if (!subscribers.size) {
-      pdfRecordRefreshers.get(key)?.stop()
-      pdfRecordRefreshers.delete(key)
-      pdfRecordSubscribers.delete(key)
+    if (subscription.subscribers.delete(subscriber) && !subscription.subscribers.size) {
+      subscription.stop()
+      pdfRecordSubscriptions.delete(key)
       pdfRecordSnapshots.delete(key)
     }
   }
@@ -823,7 +888,8 @@ export async function commitPdfRecords(
   source: DocumentSource,
   records: PdfRecords,
   recordRevision: string,
-  sourceRevision: string
+  sourceRevision: string,
+  projectId?: string | null
 ): Promise<PdfRecordSnapshot | 'conflict' | null> {
   const target = recordTargetFor(source)
   if (!target) return null
@@ -832,7 +898,11 @@ export async function commitPdfRecords(
       method: 'PUT',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json', 'If-Match': `"${recordRevision}"` },
-      body: JSON.stringify({ records, expected_source_revision: sourceRevision }),
+      body: JSON.stringify({
+        records,
+        expected_source_revision: sourceRevision,
+        ...(projectId === undefined ? {} : { project_id: projectId ?? '' }),
+      }),
     })
     if (response.status === 412) return 'conflict'
     if (!response.ok) return null
@@ -907,8 +977,26 @@ export async function persistMarkdownImage(source: DocumentSource, file: File): 
 }
 
 /** Resolve display only; never replace the Markdown node's persisted src. */
-export function markdownImageUrl(source: DocumentSource, url: string): string {
-  if (source.kind !== 'project' || /^(?:[a-z][a-z0-9+.-]*:|\/|#)/i.test(url)) return url
+export function markdownImageUrl(source: DocumentSource, url: string, revision?: string): string {
+  if (/^(?:[a-z][a-z0-9+.-]*:|\/|#)/i.test(url)) return url
+  if (source.kind === 'session-artifact' && source.memberPath === undefined) {
+    const params = new URLSearchParams({ revision: revision ?? source.revision ?? '', href: url })
+    return `${base()}/api/serve/sessions/${encodeURIComponent(source.sessionId)}/artifacts/${encodeURIComponent(source.artifactId)}/image?${params}`
+  }
+  if (
+    source.kind === 'session-file' &&
+    !source.artifactCitation &&
+    !source.savedCitation &&
+    !source.citation
+  ) {
+    const params = new URLSearchParams({
+      path: source.path,
+      revision: revision ?? source.revision ?? '',
+      href: url,
+    })
+    return `${base()}/api/serve/sessions/${encodeURIComponent(source.sessionId)}/files/image?${params}`
+  }
+  if (source.kind !== 'project') return url
   const parent = source.path.slice(0, source.path.lastIndexOf('/') + 1)
   try {
     return `${base()}/api/workbench/content?${paramsFor({ ...source, path: parent + decodeURIComponent(url) })}`
@@ -918,7 +1006,10 @@ export function markdownImageUrl(source: DocumentSource, url: string): string {
 }
 
 /** Document-scoped display resources; serialized Markdown keeps its relative paths. */
-export function createMarkdownImageResolver(source: DocumentSource): {
+export function createMarkdownImageResolver(
+  source: DocumentSource,
+  revision?: () => string
+): {
   resolve: (url: string) => string | Promise<string>
   dispose: () => void
 } {
@@ -927,7 +1018,7 @@ export function createMarkdownImageResolver(source: DocumentSource): {
   const controller = new AbortController()
   return {
     resolve: (url) => {
-      const endpoint = markdownImageUrl(source, url)
+      const endpoint = markdownImageUrl(source, url, revision?.())
       if (endpoint === url) return url
       const cached = requests.get(endpoint)
       if (cached) return cached
@@ -935,6 +1026,7 @@ export function createMarkdownImageResolver(source: DocumentSource): {
         const response = await fetch(endpoint, {
           credentials: 'include',
           signal: controller.signal,
+          cache: 'no-store',
         })
         if (!response.ok) throw new ImageOperationError('readFailed', response.status)
         const blob = await response.blob()

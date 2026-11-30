@@ -66,7 +66,7 @@ test('hidden settings reuse real content and providers while production navigati
           }
           const page = query.get('page');
           if (query.has('production')) {
-            const { mountRenderer } = await import(${JSON.stringify(source('src/renderer/src/app/root.tsx'))});
+            const { mountRenderer } = await import(${JSON.stringify(source('src/renderer/src/app/mount.tsx'))});
             const { AccountPanel } = await import(${JSON.stringify(source('src/renderer/src/components/business/AccountPanel.tsx'))});
             mountRenderer(React.createElement(AccountPanel, { embedded: true, page: query.get('settingsPage') ?? page.replace('settings-', ''), onPage() {}, onClose() {}, onLogin() {}, onLogout: async () => ({ok:true,data:{local_cleared:true}}) }));
           } else {
@@ -193,7 +193,7 @@ test('hidden settings reuse real content and providers while production navigati
     for (const name of [...HIDDEN_PAGES, 'skills']) {
       await page.goto(`${origin}?previewInstance=production-${name}&page=settings-notifications&scene=settings-notifications-states&production=1&settingsPage=${name}`)
       try {
-        await expect(page.getByTestId('account-settings-notifications')).toBeVisible({ timeout: 10_000 })
+        await expect(page.getByTestId('account-settings-general')).toBeVisible({ timeout: 10_000 })
       } catch (error) {
         throw Object.assign(new Error(JSON.stringify({ page: name, errors, body: await page.locator('body').innerText() })), { cause: error })
       }

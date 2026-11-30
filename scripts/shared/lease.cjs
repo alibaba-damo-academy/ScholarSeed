@@ -2,7 +2,6 @@ const crypto = require('node:crypto')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { assertWindowsPermissions, protectWindowsDirectory } = require('./permissions.cjs')
 
 const MODES = new Set(['read', 'write'])
 const DIRECTORY_MODE = 0o700
@@ -30,12 +29,11 @@ function failure(code, message, directory) {
 function assertPrivate(filename, directory = false) {
   const stat = fs.lstatSync(filename)
   if (stat.isSymbolicLink() || (directory ? !stat.isDirectory() : !stat.isFile() || stat.nlink !== 1)) {
-    throw failure('LEASE_DIRECTORY_UNSAFE', 'lease state must be private, owned and not redirected', filename)
+    throw failure('LEASE_DIRECTORY_UNSAFE', 'lease state must have the expected type and not be redirected', filename)
   }
-  if (process.platform === 'win32') {
-    try { assertWindowsPermissions(filename) }
-    catch { throw failure('LEASE_DIRECTORY_UNSAFE', 'cannot establish private Windows ACL and non-reparse ancestry', filename) }
-  } else if (stat.uid !== process.getuid() || (stat.mode & UNSAFE_PERMISSIONS) !== 0) {
+  if (process.platform === 'win32') assertAncestors(filename)
+  if (process.platform !== 'win32' &&
+      (stat.uid !== process.getuid() || (stat.mode & UNSAFE_PERMISSIONS) !== 0)) {
     throw failure('LEASE_DIRECTORY_UNSAFE', 'lease state must be private and owned', filename)
   }
   return stat
@@ -53,9 +51,7 @@ function registry(selected) {
   for (const component of REGISTRY_PARTS) {
     directory = path.join(directory, component)
     try {
-      if (process.platform === 'win32') assertWindowsPermissions(path.dirname(directory))
       fs.mkdirSync(directory, { mode: DIRECTORY_MODE })
-      if (process.platform === 'win32') protectWindowsDirectory(directory)
     }
     catch (error) { if (error.code !== 'EEXIST') throw error }
     assertPrivate(directory, true)
@@ -65,13 +61,13 @@ function registry(selected) {
 }
 
 function assertAncestors(directory) {
-  if (process.platform === 'win32') return assertWindowsPermissions(directory)
   let parent = path.dirname(directory)
   for (;;) {
     const stat = fs.lstatSync(parent)
     if (!stat.isDirectory() || stat.isSymbolicLink() ||
-        ![0, process.getuid()].includes(stat.uid) ||
-        ((stat.mode & WRITABLE_PERMISSIONS) !== 0 && (stat.mode & STICKY_PERMISSION) === 0)) {
+        (process.platform !== 'win32' &&
+          (![0, process.getuid()].includes(stat.uid) ||
+           ((stat.mode & WRITABLE_PERMISSIONS) !== 0 && (stat.mode & STICKY_PERMISSION) === 0)))) {
       throw failure('LEASE_DIRECTORY_UNSAFE', 'lease directory has an unsafe ancestor', parent)
     }
     const next = path.dirname(parent)
@@ -133,7 +129,7 @@ function admitted(directory, action) {
 function assertContendedGate(gate) {
   try { assertPrivate(gate, true) }
   catch (error) {
-    // The owner may release between EEXIST and lstat or the Windows ACL probe.
+    // The owner may release between EEXIST and lstat.
     // Retry acquisition only if the gate is now absent; never trust or remove
     // an existing gate whose security could not be established.
     try { fs.lstatSync(gate) }

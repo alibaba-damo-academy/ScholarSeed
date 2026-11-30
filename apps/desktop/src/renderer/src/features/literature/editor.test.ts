@@ -91,6 +91,18 @@ test('body-only new drafts are created and become editable existing notes', asyn
   assert.equal(updates, 1)
 })
 
+test('the editor keeps its identity across first save and resets when another note opens', async () => {
+  const session = editor()
+  await session.requestNew()
+  const { editorRevision } = session.getSnapshot()
+  session.setText('A new idea')
+  assert.equal(await session.flush(), true)
+  assert.equal(session.getSnapshot().selectedId, 'note-a')
+  assert.equal(session.getSnapshot().editorRevision, editorRevision)
+  assert.equal(await session.requestOpen(note('note-b')), true)
+  assert.notEqual(session.getSnapshot().editorRevision, editorRevision)
+})
+
 test('empty and whitespace-only new drafts do not create records or block returning', async () => {
   for (const value of ['', ' \n\t ']) {
     let creates = 0
@@ -333,4 +345,26 @@ test('catalogue retains one session per literature across scope changes and rele
   secondRelease()
   await second.flush()
   catalogue.scope(null)
+})
+
+test('same literature keeps distinct editing sessions for project and global captures', async () => {
+  const create = (unused: () => void) => editor({}, unused)
+  const global = catalogue.noteEditor('scoped-editor-paper', create, '')
+  const project = catalogue.noteEditor('scoped-editor-paper', create, 'project-a')
+  const releaseGlobal = global.subscribe(() => {})
+  const releaseProject = project.subscribe(() => {})
+  await global.requestOpen(note())
+  await project.requestOpen(note())
+  global.setText('Global draft')
+  project.setText('Project draft')
+  assert.notEqual(global, project)
+  assert.equal(catalogue.noteEditor('scoped-editor-paper', create, ''), global)
+  assert.equal(
+    catalogue.noteEditorSnapshot('scoped-editor-paper', 'project-a')?.draft?.text,
+    'Project draft'
+  )
+  assert.equal(catalogue.noteEditorSnapshot('scoped-editor-paper', '')?.draft?.text, 'Global draft')
+  releaseGlobal()
+  releaseProject()
+  await Promise.all([global.flush(), project.flush()])
 })

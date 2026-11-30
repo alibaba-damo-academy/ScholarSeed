@@ -10,6 +10,8 @@ import sys
 from pathlib import Path
 from typing import Any, Callable
 
+from evidence import validate_paper
+from progress import BROWSER_RELEASE_STATES, BROWSER_RELEASED, TERMINAL_STATUSES
 
 INTENT_SOURCE_REQUEST_CLEAR = "request_clear"
 INTENT_CONFIRMATION_SOURCES = frozenset(
@@ -67,9 +69,23 @@ def _string_list(value: Any, field: str, minimum: int, maximum: int) -> list[str
 
 def validate_intent(data: Any) -> None:
     obj = _object(data, "intent")
-    _required(obj, ["schema_version", "original_request", "precise_intent", "research_questions",
-                    "include_criteria", "exclude_criteria", "time_range", "paper_types",
-                    "language", "max_results", "confirmed"], "intent")
+    _required(
+        obj,
+        [
+            "schema_version",
+            "original_request",
+            "precise_intent",
+            "research_questions",
+            "include_criteria",
+            "exclude_criteria",
+            "time_range",
+            "paper_types",
+            "language",
+            "max_results",
+            "confirmed",
+        ],
+        "intent",
+    )
     if not isinstance(obj["schema_version"], str) or obj["schema_version"] != "1.1":
         raise ContractError("intent schema_version must be 1.1")
     if not isinstance(obj["original_request"], str):
@@ -82,7 +98,11 @@ def validate_intent(data: Any) -> None:
     for key in ("from_year", "to_year"):
         if years[key] is not None:
             _integer_at_least(years[key], key, 1)
-    if years["from_year"] is not None and years["to_year"] is not None and years["from_year"] > years["to_year"]:
+    if (
+        years["from_year"] is not None
+        and years["to_year"] is not None
+        and years["from_year"] > years["to_year"]
+    ):
         raise ContractError("time_range from_year cannot exceed to_year")
     _nullable_string(obj["language"], "language")
     if obj["max_results"] is not None:
@@ -102,8 +122,14 @@ def validate_search_request(data: Any) -> None:
     _required(
         obj,
         [
-            "schema_version", "run_id", "round", "intent", "user_feedback",
-            "previous_round", "exclude_previous_ids", "max_results",
+            "schema_version",
+            "run_id",
+            "round",
+            "intent",
+            "user_feedback",
+            "previous_round",
+            "exclude_previous_ids",
+            "max_results",
         ],
         "search request",
     )
@@ -115,8 +141,7 @@ def validate_search_request(data: Any) -> None:
     _nullable_string(obj["user_feedback"], "search request user_feedback")
     feedback_source = obj.get("feedback_source")
     if feedback_source is not None and (
-        not isinstance(feedback_source, str)
-        or feedback_source not in {"user", "host_agent"}
+        not isinstance(feedback_source, str) or feedback_source not in {"user", "host_agent"}
     ):
         raise ContractError("search request feedback_source must be user, host_agent, or null")
     _nullable_string(obj["previous_round"], "search request previous_round")
@@ -128,9 +153,7 @@ def validate_search_request(data: Any) -> None:
     if profile not in profile_limits:
         raise ContractError("search request search_profile must be fast_mock, full, or balance")
     if profile_limits[profile] is not None and obj["max_results"] > profile_limits[profile]:
-        raise ContractError(
-            f"search request max_results exceeds {profile} profile budget"
-        )
+        raise ContractError(f"search request max_results exceeds {profile} profile budget")
     requested_count = obj["intent"]["max_results"]
     if "time_budget_seconds" in obj:
         _integer_at_least(obj["time_budget_seconds"], "search request time_budget_seconds", 1)
@@ -144,8 +167,19 @@ def validate_related_recommendations(items: Any) -> None:
     seen = set()
     for item in items:
         item = _object(item, "related recommendation")
-        _required(item, ["id", "confirmed_connections", "unmet_criteria", "scope_key", "evidence_key"], "related recommendation")
-        if set(item) - {"id", "confirmed_connections", "unmet_criteria", "scope_key", "evidence_key", "paper"}:
+        _required(
+            item,
+            ["id", "confirmed_connections", "unmet_criteria", "scope_key", "evidence_key"],
+            "related recommendation",
+        )
+        if set(item) - {
+            "id",
+            "confirmed_connections",
+            "unmet_criteria",
+            "scope_key",
+            "evidence_key",
+            "paper",
+        }:
             raise ContractError("recommendation accepts structured connections and gaps only")
         for field in ("id", "scope_key", "evidence_key"):
             _nonempty_string(item[field], f"recommendation {field}")
@@ -154,7 +188,10 @@ def validate_related_recommendations(items: Any) -> None:
         if item["id"] in seen:
             raise ContractError("duplicate recommendation ID")
         seen.add(item["id"])
-        if any(not re.fullmatch(r"[0-9a-f]{64}", item[field]) for field in ("scope_key", "evidence_key")):
+        if any(
+            not re.fullmatch(r"[0-9a-f]{64}", item[field])
+            for field in ("scope_key", "evidence_key")
+        ):
             raise ContractError("recommendation bindings must be SHA-256 digests")
         gaps = item["unmet_criteria"]
         if not isinstance(gaps, list) or not 1 <= len(gaps) <= 64:
@@ -187,7 +224,14 @@ def validate_related_recommendations(items: Any) -> None:
             for quote in quotes:
                 quote = _object(quote, "recommendation evidence")
                 _required(quote, ["field", "quote"], "recommendation evidence")
-                if quote["field"] not in ("title", "abstract", "year", "language", "publication_type", "publication_types"):
+                if quote["field"] not in (
+                    "title",
+                    "abstract",
+                    "year",
+                    "language",
+                    "publication_type",
+                    "publication_types",
+                ):
                     raise ContractError("invalid recommendation evidence field")
                 _nonempty_string(quote["quote"], "recommendation quote")
                 if len(quote["quote"]) > 2000:
@@ -199,8 +243,15 @@ def validate_metadata(data: Any) -> None:
     _required(
         obj,
         [
-            "schema_version", "run_id", "round", "query_summary", "generated_at",
-            "status", "is_placeholder", "papers", "warnings",
+            "schema_version",
+            "run_id",
+            "round",
+            "query_summary",
+            "generated_at",
+            "status",
+            "is_placeholder",
+            "papers",
+            "warnings",
         ],
         "metadata",
     )
@@ -213,7 +264,10 @@ def validate_metadata(data: Any) -> None:
         raise ContractError("metadata query_summary must be a string")
     statuses_with_candidates = {"success", "partial"}
     statuses_without_candidates = {
-        "no_confident_match", "execution_blocked", "source_failed", "invalid_result",
+        "no_confident_match",
+        "execution_blocked",
+        "source_failed",
+        "invalid_result",
     }
     if obj["status"] not in statuses_with_candidates | statuses_without_candidates:
         raise ContractError(f"metadata status is invalid: {obj['status']!r}")
@@ -232,22 +286,44 @@ def validate_metadata(data: Any) -> None:
     _array_of_strings(obj["warnings"], "metadata warnings")
     allowed_access = {"yes", "no", "unknown"}
     allowed_document_types = {
-        "paper", "blog", "documentation", "dataset", "web_page", "unknown",
+        "paper",
+        "blog",
+        "documentation",
+        "dataset",
+        "web_page",
+        "unknown",
     }
     allowed_identity_statuses = {"verified", "probable", "unverified"}
     required = [
-        "id", "title", "authors", "year", "abstract", "doi", "venue",
-        "open_access", "source", "relevance", "is_placeholder",
+        "id",
+        "title",
+        "authors",
+        "year",
+        "abstract",
+        "doi",
+        "venue",
+        "open_access",
+        "source",
+        "relevance",
+        "is_placeholder",
     ]
     related = obj.get("related_recommendations", [])
     validate_related_recommendations(related)
     if related and (obj["papers"] or obj["status"] == "execution_blocked" or obj["is_placeholder"]):
-        raise ContractError("related recommendations are separate from matches and execution blockers")
+        raise ContractError(
+            "related recommendations are separate from matches and execution blockers"
+        )
     for item in related:
         paper = _object(item.get("paper"), "recommendation paper")
-        if (paper.get("id") != item["id"] or paper.get("document_type") != "paper"
-                or paper.get("is_placeholder") is not False or "tier" in paper):
-            raise ContractError("recommendation must contain its scholarly paper, without a match tier")
+        if (
+            paper.get("id") != item["id"]
+            or paper.get("document_type") != "paper"
+            or paper.get("is_placeholder") is not False
+            or "tier" in paper
+        ):
+            raise ContractError(
+                "recommendation must contain its scholarly paper, without a match tier"
+            )
     for index, paper in enumerate(obj["papers"] + [item["paper"] for item in related]):
         item = _object(paper, f"papers[{index}]")
         _required(item, required, f"papers[{index}]")
@@ -262,9 +338,7 @@ def validate_metadata(data: Any) -> None:
         if "abstract_summary" in item and not isinstance(item["abstract_summary"], str):
             raise ContractError(f"papers[{index}].abstract_summary must be a string")
         if not isinstance(item["open_access"], str) or item["open_access"] not in allowed_access:
-            raise ContractError(
-                f"papers[{index}].open_access must be one of: no, unknown, yes"
-            )
+            raise ContractError(f"papers[{index}].open_access must be one of: no, unknown, yes")
         _nonempty_string(item["source"], f"papers[{index}].source")
         _object(item["relevance"], f"papers[{index}].relevance")
         if not isinstance(item["is_placeholder"], bool):
@@ -279,8 +353,7 @@ def validate_metadata(data: Any) -> None:
             raise ContractError(f"papers[{index}].document_type is invalid")
         identity_status = item.get("identity_status")
         if "identity_status" in item and (
-            not isinstance(identity_status, str)
-            or identity_status not in allowed_identity_statuses
+            not isinstance(identity_status, str) or identity_status not in allowed_identity_statuses
         ):
             raise ContractError(f"papers[{index}].identity_status is invalid")
 
@@ -290,9 +363,19 @@ def validate_search_plan(data: Any) -> None:
     _required(
         obj,
         [
-            "schema_version", "strategy_version", "run_id", "outer_round", "precise_intent",
-            "subtopics", "candidate_angles", "search_angles", "landmark_queries",
-            "planned_queries", "max_results", "exclude_ids", "created_at",
+            "schema_version",
+            "strategy_version",
+            "run_id",
+            "outer_round",
+            "precise_intent",
+            "subtopics",
+            "candidate_angles",
+            "search_angles",
+            "landmark_queries",
+            "planned_queries",
+            "max_results",
+            "exclude_ids",
+            "created_at",
         ],
         "search plan",
     )
@@ -300,7 +383,11 @@ def validate_search_plan(data: Any) -> None:
     strategy_version = obj["strategy_version"]
     if schema_version != "2.0":
         raise ContractError("search plan schema_version must be 2.0")
-    if strategy_version not in {"search-skill-entity-probes-v1", "search-skill-fast-mock-v1", "search-skill-balanced-v1"}:
+    if strategy_version not in {
+        "search-skill-entity-probes-v1",
+        "search-skill-fast-mock-v1",
+        "search-skill-balanced-v1",
+    }:
         raise ContractError("unsupported search strategy")
     _nonempty_string(obj["precise_intent"], "search plan precise_intent")
     if not isinstance(obj["outer_round"], int) or obj["outer_round"] < 1:
@@ -310,12 +397,23 @@ def validate_search_plan(data: Any) -> None:
     fast_mock = strategy_version == "search-skill-fast-mock-v1"
     balance = strategy_version == "search-skill-balanced-v1"
     compact = fast_mock
-    _string_list(obj["subtopics"], "search plan subtopics", 1 if compact or balance else 3, 1 if compact else 6)
+    _string_list(
+        obj["subtopics"],
+        "search plan subtopics",
+        1 if compact or balance else 3,
+        1 if compact else 6,
+    )
     candidate_angles = _string_list(
-        obj["candidate_angles"], "search plan candidate_angles", 1 if compact or balance else 12, 1 if compact else 15
+        obj["candidate_angles"],
+        "search plan candidate_angles",
+        1 if compact or balance else 12,
+        1 if compact else 15,
     )
     search_angles = _string_list(
-        obj["search_angles"], "search plan search_angles", 1 if compact or balance else 6, 1 if compact else 8
+        obj["search_angles"],
+        "search plan search_angles",
+        1 if compact or balance else 6,
+        1 if compact else 8,
     )
     if not set(search_angles).issubset(candidate_angles):
         raise ContractError("search plan search_angles must be selected from candidate_angles")
@@ -330,8 +428,16 @@ def validate_search_plan(data: Any) -> None:
     _nonempty_string(obj["entity_analysis"], "search plan entity_analysis")
 
     allowed_entity_types = {
-        "disease", "project", "method", "standard", "dataset", "cohort",
-        "person", "organization", "venue", "other",
+        "disease",
+        "project",
+        "method",
+        "standard",
+        "dataset",
+        "cohort",
+        "person",
+        "organization",
+        "venue",
+        "other",
     }
     allowed_confidence = {"high", "medium", "low"}
     entity_hypotheses = obj["entity_hypotheses"]
@@ -359,7 +465,10 @@ def validate_search_plan(data: Any) -> None:
 
     concept_probes = obj["concept_probes"]
     probe_minimum, probe_maximum = 0, 1 if compact else 24
-    if not isinstance(concept_probes, list) or not probe_minimum <= len(concept_probes) <= probe_maximum:
+    if (
+        not isinstance(concept_probes, list)
+        or not probe_minimum <= len(concept_probes) <= probe_maximum
+    ):
         raise ContractError(
             f"search plan concept_probes must contain {probe_minimum} to {probe_maximum} items"
         )
@@ -395,7 +504,6 @@ def validate_search_plan(data: Any) -> None:
             f"search plan entity hypotheses must be referenced by a concept probe: {names}"
         )
 
-
     landmark_queries = obj["landmark_queries"]
     if not isinstance(landmark_queries, list):
         raise ContractError("search plan landmark_queries must be an array")
@@ -410,11 +518,14 @@ def validate_search_plan(data: Any) -> None:
         _nonempty_string(item["rationale"], f"search plan landmark_queries[{index}].rationale")
     if compact and landmark_queries:
         landmark_key = (
-            landmark_queries[0]["mode"], landmark_queries[0]["query"].strip().casefold()
+            landmark_queries[0]["mode"],
+            landmark_queries[0]["query"].strip().casefold(),
         )
         probe_key = (
-            concept_probes[0]["mode"], concept_probes[0]["query"].strip().casefold()
-        ) if concept_probes else None
+            (concept_probes[0]["mode"], concept_probes[0]["query"].strip().casefold())
+            if concept_probes
+            else None
+        )
         if landmark_key != probe_key:
             raise ContractError("compact landmark query must reuse its concept probe")
 
@@ -427,7 +538,8 @@ def validate_search_plan(data: Any) -> None:
     for index, value in enumerate(planned_queries):
         item = _object(value, f"search plan planned_queries[{index}]")
         _required(
-            item, ["angle", "source", "mode", "query", "purpose"],
+            item,
+            ["angle", "source", "mode", "query", "purpose"],
             f"search plan planned_queries[{index}]",
         )
         for field in ("angle", "query", "purpose"):
@@ -451,8 +563,10 @@ def validate_search_plan(data: Any) -> None:
             web_count += 1
         elif mode == "keyword" and len(query.split()) > 8:
             raise ContractError("search plan PaperHub keyword queries must contain at most 8 words")
-    if not any(q["mode"] in {"keyword", "title"}
-               for q in [*planned_queries, *concept_probes, *landmark_queries]):
+    if not any(
+        q["mode"] in {"keyword", "title"}
+        for q in [*planned_queries, *concept_probes, *landmark_queries]
+    ):
         raise ContractError("search plan must contain at least one keyword or title query")
     for angle, modes in modes_by_angle.items():
         if "keyword" not in modes:
@@ -469,15 +583,19 @@ def validate_search_plan(data: Any) -> None:
             raise ContractError("balance search plan max_results must not exceed 20")
         # The first PaperHub phase is one de-duplicated union, not three
         # independent budgets for the angle/probe/landmark representations.
-        queries = {(q["mode"], q["query"].strip().casefold())
-                   for q in [*planned_queries, *concept_probes, *landmark_queries]
-                   if q["mode"] in {"keyword", "title"}}
+        queries = {
+            (q["mode"], q["query"].strip().casefold())
+            for q in [*planned_queries, *concept_probes, *landmark_queries]
+            if q["mode"] in {"keyword", "title"}
+        }
         keyword_count = sum(mode == "keyword" for mode, _ in queries)
         title_count = sum(mode == "title" for mode, _ in queries)
         if len(queries) > 27 or keyword_count > 6 or title_count > 22:
             raise ContractError("balance first search phase exceeds upstream 27/6/22 query limits")
         if web_count > 8:
-            raise ContractError("balance permits at most two entity-resolution web batches of four queries")
+            raise ContractError(
+                "balance permits at most two entity-resolution web batches of four queries"
+            )
     elif not 3 <= web_count <= 5:
         raise ContractError("search plan must contain 3 to 5 web queries")
 
@@ -505,9 +623,17 @@ def validate_search_state(data: Any) -> None:
     _required(
         obj,
         [
-            "schema_version", "iteration", "max_iterations", "searched_queries",
-            "subtopic_coverage", "dry_iterations", "pool_size", "source_counts",
-            "errors", "stop_reason", "updated_at",
+            "schema_version",
+            "iteration",
+            "max_iterations",
+            "searched_queries",
+            "subtopic_coverage",
+            "dry_iterations",
+            "pool_size",
+            "source_counts",
+            "errors",
+            "stop_reason",
+            "updated_at",
         ],
         "search state",
     )
@@ -562,8 +688,14 @@ def validate_selection(data: Any) -> None:
     _required(
         obj,
         [
-            "schema_version", "run_id", "metadata_path", "selected_paper_ids",
-            "download_open", "download_paid", "read_after_download", "confirmed_by_user",
+            "schema_version",
+            "run_id",
+            "metadata_path",
+            "selected_paper_ids",
+            "download_open",
+            "download_paid",
+            "read_after_download",
+            "confirmed_by_user",
         ],
         "selection",
     )
@@ -576,29 +708,68 @@ def validate_selection(data: Any) -> None:
         raise ContractError("decision_source must be user_explicit or auto_delegated")
     paid_confirmation = obj.get("paid_download_confirmation")
     if paid_confirmation not in {None, "included_in_selection", "separate"}:
-        raise ContractError(
-            "paid_download_confirmation must be included_in_selection or separate"
-        )
+        raise ContractError("paid_download_confirmation must be included_in_selection or separate")
+
+
+MANIFEST_PAPER_STATUSES = ("downloaded", "action_required", "failed", "skipped", "not_attempted")
+MANIFEST_STATUSES = ("action_required", "completed", "failed", "cancelled")
+MANIFEST_SUMMARY_FIELDS = ("selected", "downloaded", "action_required", "failed", "skipped")
+
+
+def download_manifest_papers(data: Any) -> list[dict[str, Any]]:
+    papers = _object(data, "download manifest").get("papers")
+    if not isinstance(papers, list):
+        raise ContractError("download manifest papers must be an array")
+    for index, paper in enumerate(papers):
+        item = _object(paper, f"papers[{index}]")
+        _nonempty_string(item.get("status"), f"papers[{index}].status")
+    return papers
 
 
 def validate_manifest(data: Any) -> None:
     obj = _object(data, "download manifest")
     _required(
         obj,
-        ["schema_version", "run_id", "generated_at", "is_placeholder", "papers", "summary", "warnings"],
+        [
+            "schema_version",
+            "run_id",
+            "generated_at",
+            "is_placeholder",
+            "papers",
+            "summary",
+            "warnings",
+        ],
         "download manifest",
     )
     if not isinstance(obj["papers"], list):
         raise ContractError("download manifest papers must be an array")
-    allowed = {"downloaded", "action_required", "failed", "skipped", "not_attempted"}
     for index, paper in enumerate(obj["papers"]):
         item = _object(paper, f"papers[{index}]")
-        _required(item, ["paper_id", "title", "access_type", "status", "file_path", "verified_exists", "message"], f"papers[{index}]")
-        if not isinstance(item["access_type"], str) or item["access_type"] not in {"open", "paid", "unknown"}:
+        _required(
+            item,
+            [
+                "paper_id",
+                "title",
+                "access_type",
+                "status",
+                "file_path",
+                "verified_exists",
+                "message",
+            ],
+            f"papers[{index}]",
+        )
+        if not isinstance(item["access_type"], str) or item["access_type"] not in {
+            "open",
+            "paid",
+            "unknown",
+        }:
             raise ContractError(f"papers[{index}].access_type must be open, paid, or unknown")
-        if "download_route" in item and (not isinstance(item["download_route"], str) or item["download_route"] not in {"open-download", "paid-download"}):
+        if "download_route" in item and (
+            not isinstance(item["download_route"], str)
+            or item["download_route"] not in {"open-download", "paid-download"}
+        ):
             raise ContractError(f"papers[{index}].download_route is invalid")
-        if item["status"] not in allowed:
+        if item["status"] not in MANIFEST_PAPER_STATUSES:
             raise ContractError(f"papers[{index}].status is invalid: {item['status']}")
         if item["status"] == "downloaded" and item["verified_exists"] is not True:
             raise ContractError(f"papers[{index}] claims downloaded without verified_exists=true")
@@ -612,12 +783,16 @@ def validate_manifest(data: Any) -> None:
                     raise ContractError(f"papers[{index}] is managed without a paper: ref")
                 _nonempty_string(item.get("revision"), f"papers[{index}].revision")
                 if item["file_path"] is not None:
-                    raise ContractError(
-                        f"papers[{index}] is managed and must not keep a run-directory copy"
-                    )
+                    raise ContractError(f"papers[{index}] must not carry a local managed PDF copy")
             elif ref is not None:
                 raise ContractError(f"papers[{index}] keeps a managed ref without a download")
-    _object(obj["summary"], "download manifest summary")
+    summary = _object(obj["summary"], "download manifest summary")
+    for field in MANIFEST_SUMMARY_FIELDS:
+        _integer_at_least(summary.get(field), f"download manifest summary.{field}", 0)
+    _array_of_strings(obj["warnings"], "download manifest warnings")
+    if "status" in obj and obj["status"] not in MANIFEST_STATUSES:
+        raise ContractError("download manifest status is invalid")
+    validate_browser_release(obj)
     adapter = obj.get("adapter")
     if isinstance(adapter, dict) and adapter.get("mode") == "interactive":
         status = obj.get("status")
@@ -625,15 +800,15 @@ def validate_manifest(data: Any) -> None:
             _required(obj, ["action_type", "action", "resume_token"], "interactive action manifest")
             action = _object(obj["action"], "interactive action")
             if action.get("safe_to_close_cdp_browser") is not False:
-                raise ContractError(
-                    "interactive action must set safe_to_close_cdp_browser=false"
-                )
+                raise ContractError("interactive action must set safe_to_close_cdp_browser=false")
             if "completion_notice" in obj:
                 raise ContractError("action_required manifest cannot contain completion_notice")
         if "completion_notice" in obj:
             notice = _object(obj["completion_notice"], "completion_notice")
             pool_released = notice.get("browser_pool_released") is True
-            valid_close = notice.get("safe_to_close_cdp_browser") is (False if pool_released else True)
+            valid_close = notice.get("safe_to_close_cdp_browser") is (
+                False if pool_released else True
+            )
             if status != "completed" or not valid_close:
                 raise ContractError(
                     "completion_notice requires completed status and a close flag consistent with pool release"
@@ -642,16 +817,27 @@ def validate_manifest(data: Any) -> None:
 
 def validate_reading_outcome(data: Any) -> None:
     obj = _object(data, "reading outcome")
-    _required(obj, ["schema_version", "run_id", "search_round", "manifest_sha256", "papers"], "reading outcome")
+    _required(
+        obj,
+        ["schema_version", "run_id", "search_round", "manifest_sha256", "papers"],
+        "reading outcome",
+    )
     if obj["schema_version"] != "1.0":
         raise ContractError("reading outcome schema_version must be 1.0")
     _nonempty_string(obj["run_id"], "reading outcome run_id")
     if type(obj["search_round"]) is not int or obj["search_round"] < 1:
         raise ContractError("reading outcome search_round must be an integer >= 1")
-    if not isinstance(obj["manifest_sha256"], str) or not re.fullmatch(r"[0-9a-f]{64}", obj["manifest_sha256"]):
+    if not isinstance(obj["manifest_sha256"], str) or not re.fullmatch(
+        r"[0-9a-f]{64}", obj["manifest_sha256"]
+    ):
         raise ContractError("reading outcome requires manifest SHA-256")
     if not isinstance(obj["papers"], list):
         raise ContractError("reading outcome papers must be an array")
+    structured = obj.get("evidence_mode") == "structured"
+    if "evidence_mode" in obj and not structured:
+        raise ContractError("unsupported reading evidence mode")
+    if structured and obj.get("language") not in {"en", "zh"}:
+        raise ContractError("structured reading outcome requires language en or zh")
     for paper in obj["papers"]:
         p = _object(paper, "reading outcome paper")
         _required(p, ["paper_id", "file_path", "status", "reason"], "reading outcome paper")
@@ -662,32 +848,105 @@ def validate_reading_outcome(data: Any) -> None:
             raise ContractError("reading outcome status must be readable or unreadable")
         if p["status"] == "unreadable":
             _nonempty_string(p["reason"], "unreadable paper reason")
-        if p["status"] == "readable" and p["file_path"] is None:
-            raise ContractError("readable paper must name the run-contained evidence it used")
         storage = p.get("storage")
         if storage is not None and storage not in {"managed", "run"}:
             raise ContractError("reading outcome storage must be managed, run, or null")
+        if structured and storage == "managed":
+            if p.get("ref") != "paper:" + p["paper_id"] or p["file_path"] is not None:
+                raise ContractError("managed reading must use its exact ref, not a local PDF")
+        elif p["status"] == "readable" and p["file_path"] is None:
+            raise ContractError("readable local paper must name the run-contained evidence it used")
+        if structured:
+            _nonempty_string(p.get("title"), "reading evidence title")
+            if not isinstance(p.get("revision"), str) or not re.fullmatch(
+                r"sha256:[0-9a-f]{64}", p["revision"]
+            ):
+                raise ContractError("structured reading evidence requires a PDF revision SHA-256")
+            has_text = p["status"] == "readable"
+            if "parse_coverage" in p:
+                coverage = _object(p["parse_coverage"], "reading parse_coverage")
+                _required(coverage, ["total_pages", "unavailable_pages", "complete"], "reading parse_coverage")
+                total, missing = coverage["total_pages"], coverage["unavailable_pages"]
+                if (
+                    (total is not None and (type(total) is not int or total < 0))
+                    or (missing is not None and (not isinstance(missing, list) or any(type(page) is not int or page < 1 for page in missing)))
+                    or (coverage["complete"] is not None and type(coverage["complete"]) is not bool)
+                ):
+                    raise ContractError("invalid reading parse_coverage")
+            evidence = p.get("evidence")
+            if (
+                not isinstance(evidence, list)
+                or bool(evidence) != has_text
+                or p.get("coverage") != ("selected_excerpts" if has_text else "none")
+                or p.get("l1_status") not in ("ready", "fallback")
+                or ("evidence_version" in p and p["l1_status"] != "ready")
+            ):
+                raise ContractError("structured reading evidence must match its declared coverage")
+            for excerpt in evidence:
+                excerpt = _object(excerpt, "reading excerpt")
+                _nonempty_string(excerpt.get("text"), "reading excerpt text")
+                pages = excerpt.get("pages")
+                if (
+                    not isinstance(pages, list)
+                    or not pages
+                    or any(type(page) is not int or page < 1 for page in pages)
+                    or type(excerpt.get("truncated")) is not bool
+                    or type(excerpt.get("l1_mapped")) is not bool
+                ):
+                    raise ContractError(
+                        "reading excerpt requires original pages and selection flags"
+                    )
+            if "evidence_version" in p:
+                try:
+                    validate_paper(p)
+                except ValueError as error:
+                    raise ContractError(str(error)) from error
 
 
 def validate_run_state(data: Any) -> None:
     obj = _object(data, "run state")
     _required(
         obj,
-        ["schema_version", "run_id", "status", "created_at", "updated_at", "search_round", "paths", "events", "errors"],
+        [
+            "schema_version",
+            "run_id",
+            "status",
+            "created_at",
+            "updated_at",
+            "search_round",
+            "paths",
+            "events",
+            "errors",
+        ],
         "run state",
     )
     if obj["schema_version"] != "2.0":
         raise ContractError("unsupported run state; create a new run (schema 2.0)")
     statuses = {
-        "INITIALIZED", "INTENT_DRAFTED", "INTENT_CONFIRMED", "SEARCHING",
-        "REVIEW_PENDING", "REFINEMENT_REQUESTED", "RESULTS_ACCEPTED",
-        "DOWNLOAD_DECISION_PENDING", "DOWNLOADING_OPEN", "PAID_DOWNLOAD_PENDING",
-        "PAID_ACTION_REQUIRED", "DOWNLOADING_PAID", "READING",
-        "REPORT_REVIEW_PENDING", "FINAL_REPORTING", "COMPLETED", "FAILED",
+        "INITIALIZED",
+        "INTENT_DRAFTED",
+        "INTENT_CONFIRMED",
+        "SEARCHING",
+        "REVIEW_PENDING",
+        "REFINEMENT_REQUESTED",
+        "RESULTS_ACCEPTED",
+        "DOWNLOAD_DECISION_PENDING",
+        "DOWNLOADING_OPEN",
+        "PAID_DOWNLOAD_PENDING",
+        "PAID_ACTION_REQUIRED",
+        "DOWNLOADING_PAID",
+        "READING",
+        "REPORT_REVIEW_PENDING",
+        "FINAL_REPORTING",
+        "COMPLETED",
+        "FAILED",
     }
     if obj["status"] not in statuses:
         raise ContractError(f"unknown run status: {obj['status']}")
-    if "completion_outcome" in obj and obj["completion_outcome"] not in {"full_text", "no_readable_fulltext"}:
+    if "completion_outcome" in obj and obj["completion_outcome"] not in {
+        "full_text",
+        "no_readable_fulltext",
+    }:
         raise ContractError("unknown completion outcome")
     if not isinstance(obj["search_round"], int) or obj["search_round"] < 0:
         raise ContractError("search_round must be a non-negative integer")
@@ -706,8 +965,14 @@ def validate_report_review(data: Any) -> None:
     _required(
         obj,
         [
-            "schema_version", "run_id", "search_round", "decision", "feedback",
-            "report_path", "reviewed_at", "archived_artifacts",
+            "schema_version",
+            "run_id",
+            "search_round",
+            "decision",
+            "feedback",
+            "report_path",
+            "reviewed_at",
+            "archived_artifacts",
         ],
         "report review",
     )
@@ -724,14 +989,34 @@ def validate_report_review(data: Any) -> None:
     _object(obj["archived_artifacts"], "report review archived_artifacts")
 
 
+def validate_browser_release(obj: dict[str, Any], *, terminal_only: bool = True) -> None:
+    if "browser_release" not in obj:
+        return
+    release = obj["browser_release"]
+    if not isinstance(release, str) or release not in BROWSER_RELEASE_STATES:
+        raise ContractError("browser_release must be released or unconfirmed")
+    if (terminal_only or release == BROWSER_RELEASED) and obj.get("status") not in TERMINAL_STATUSES:
+        raise ContractError("browser_release requires a terminal download result")
+
+
 def validate_progress(data: Any) -> None:
     obj = _object(data, "progress")
     _required(
         obj,
         [
-            "schema_version", "sequence", "stage", "status", "activity",
-            "current", "total", "completed", "needs_user_action", "action",
-            "started_at", "updated_at", "elapsed_seconds",
+            "schema_version",
+            "sequence",
+            "stage",
+            "status",
+            "activity",
+            "current",
+            "total",
+            "completed",
+            "needs_user_action",
+            "action",
+            "started_at",
+            "updated_at",
+            "elapsed_seconds",
         ],
         "progress",
     )
@@ -741,7 +1026,11 @@ def validate_progress(data: Any) -> None:
     if obj["stage"] not in {"search", "download", "reading", "reporting"}:
         raise ContractError("progress stage is invalid")
     if obj["status"] not in {
-        "running", "action_required", "completed", "failed", "cancelled",
+        "running",
+        "action_required",
+        "completed",
+        "failed",
+        "cancelled",
     }:
         raise ContractError("progress status is invalid")
     _nonempty_string(obj["activity"], "progress activity")
@@ -751,6 +1040,9 @@ def validate_progress(data: Any) -> None:
     if not isinstance(obj["needs_user_action"], bool):
         raise ContractError("progress needs_user_action must be a boolean")
     _nullable_string(obj["action"], "progress action")
+    validate_browser_release(obj, terminal_only=False)
+    if "browser_release" in obj and obj["stage"] != "download":
+        raise ContractError("browser_release applies only to download progress")
     _nonempty_string(obj["started_at"], "progress started_at")
     _nonempty_string(obj["updated_at"], "progress updated_at")
     _integer_at_least(obj["elapsed_seconds"], "progress elapsed_seconds", 0)

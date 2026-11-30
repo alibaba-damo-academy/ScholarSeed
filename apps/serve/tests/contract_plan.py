@@ -1245,7 +1245,7 @@ class PlanContract(unittest.TestCase):
         self.assertFalse(self.plans.enabled())
         tools = session_service_tools(product_plan=self.plans.enabled())
         names = frozenset(tool.name for tool in tools)
-        self.assertEqual(names, {"scholarseed_bridge", "publish_artifacts"})
+        self.assertEqual(names, {"publish_artifacts"})
         config = session_thread_config(frozenset(), names, native_plan_enabled=False)
         self.assertFalse(config["tools.update_plan.enabled"])
         self.plans.native(
@@ -1371,9 +1371,13 @@ class PlanContract(unittest.TestCase):
             self.assertEqual(created.status_code, 200, created.text)
 
     def test_disabled_callback_cannot_bypass_using_dedicated_or_bridge_tool(self):
-        for tool, args in (
-            ("update_plan", {"operation": "get"}),
-            ("scholarseed_bridge", {"capability": "plan", "operation": "get", "request": {}}),
+        for tool, args, error in (
+            ("update_plan", {"operation": "get"}, "plan_not_enabled"),
+            (
+                "scholarseed_bridge",
+                {"capability": "plan", "operation": "get", "request": {}},
+                "bridge_access_denied",
+            ),
         ):
             result = asyncio.run(
                 execute_service_tool(
@@ -1385,7 +1389,7 @@ class PlanContract(unittest.TestCase):
                     product_plan=False,
                 )
             )
-            self.assertEqual(result, {"ok": False, "error": "plan_not_enabled"})
+            self.assertEqual(result, {"ok": False, "error": error})
 
     def test_live_lock_wait_rechecks_stop_lifecycle(self) -> None:
         live = self.live()

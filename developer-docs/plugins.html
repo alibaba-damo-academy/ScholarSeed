@@ -153,7 +153,7 @@ footer { border-top: 1px solid var(--line); padding: 24px 0; font-size: 13px; co
 <h2 id="create--ask-the-ai-to-create-it">Ask the AI to Create It</h2>
 <p>Send this in a ScholarSeed conversation:</p>
 <blockquote>
-<p>Use plugin-create to create a version comparison plugin. Compare the supplied versions and show the item, earlier value, revised value and source in a fixed OpenUI table. Generate a data schema, validate and package the ZIP, then provide an installation card.</p>
+<p>Use <code>plugin-create</code> to build <code>paper-reading-notes</code>. After I supply a paper or excerpt, ask whether I want to understand the method or check the evidence. For the method, summarize the research question, steps and conditions where the method applies. For the evidence, summarize the conclusions, supporting evidence and limitations. Cite page numbers or sections in the notes and flag details the source leaves unspecified. Validate the source, package it as a ZIP and show the installation card.</p>
 </blockquote>
 <p>The AI generates the Skill, descriptor, component, and scenarios. Review the source and reports before confirming installation. To revise it, ask <code>plugin-create</code> for changes in the same conversation; do not create a second plugin with the same identity.</p>
 <h2 id="create--write-it-yourself">Write It Yourself</h2>
@@ -387,7 +387,7 @@ version: &quot;0.1.0&quot;
 }
 </code></pre>
 <h2 id="create--request-the-card">Request the Card</h2>
-<p>After installation and enabling, the AI requests the card with these <code>scholarseed_bridge</code> arguments:</p>
+<p>After installation and enabling, the AI requests the card with <code>scholarseed-cli component request</code>, passing the inner <code>request</code> object below with <code>--json</code>.</p>
 <pre><code class="language-json">{
   &quot;capability&quot;: &quot;component&quot;,
   &quot;operation&quot;: &quot;request&quot;,
@@ -509,7 +509,7 @@ python -m service.cli.plugins pack ./paper-reading-notes --name paper-reading-no
 <li><code>interaction.question</code> is bound by the native question flow and has no standalone CLI question operation. For your own choices, use a custom slot from the <a href="#create--request-the-card">creation tutorial</a>.</li>
 <li>Literature cards obtain real context through domain operations such as <code>literature/result</code> and <code>literature/review</code>. Inspect those operations' contracts instead of inventing their data.</li>
 </ul>
-<p><code>literature.outline</code> and <code>display.literature-review</code> are custom slots belonging to existing plugins, not public slots.</p>
+<p>ScholarSeed renders <code>literature.outline</code> and handles outline confirmation through the native literature-review flow. <code>display.literature-review</code> remains a package-local slot.</p>
 <h3 id="cards--how-a-slot-resolves-to-a-component">How a Slot Resolves to a Component</h3>
 <p>The frontend routing lives in <a href="../apps/desktop/src/renderer/src/features/literature/Component.tsx">Component.tsx</a>. Result cards receive <code>content</code> and business-operation <code>ports</code>; choice cards receive <code>data/status/slot/submit</code>. The <code>literature.selection</code> registration is marked <code>legacyOnly</code> for existing bindings and is not a general-purpose question entry for new plugins.</p>
 <p>Inspect all three boundaries before reuse: the public-slot list in <a href="../apps/serve/service/capabilities/service/descriptor.py">descriptor.py</a>, action constraints in <a href="../apps/serve/service/capabilities/service/ui.py">ui.py</a>, and frontend-to-domain mappings in <a href="../apps/desktop/src/renderer/src/features/literature/ports.ts">ports.ts</a>. A visible button alone does not establish a working operation.</p>
@@ -682,18 +682,18 @@ python -m service.cli.plugins pack ./paper-reading-notes --name paper-reading-no
 <article id="api" data-page="api" aria-label="Available APIs"><a class="source" href="plugins/api.md">View Markdown source</a><h1 id="api--available-apis">Available APIs</h1>
 <p><strong>English</strong> · <a href="plugins.zh.html#api">简体中文</a> · <a href="plugins.html#api">Read offline</a></p>
 <p><a href="#guide">Plugin Overview</a></p>
-<p><code>scholarseed-bridge</code> is ScholarSeed's backend CLI for agents to inspect resources, manage literature, and display conversation cards. Skills use this CLI; card interfaces use the <a href="#api--frontend-sdk">frontend SDK</a>.</p>
+<p><code>scholarseed-cli</code> is ScholarSeed's backend CLI for agents to inspect resources, manage literature, and display conversation cards. Skills use this CLI; card interfaces use the <a href="#api--frontend-sdk">frontend SDK</a>.</p>
 <h2 id="api--use-the-cli">Use the CLI</h2>
-<p>Inside ScholarSeed's agent execution environment, use <code>scholarseed-bridge &lt;capability&gt; &lt;operation&gt; --json '&lt;request&gt;'</code>:</p>
-<pre><code class="language-sh">scholarseed-bridge history list --json '{&quot;limit&quot;:5}'
-scholarseed-bridge component catalog --json '{&quot;include_ui&quot;:true}'
-scholarseed-bridge component preflight --json '{&quot;slots&quot;:[&quot;reading.focus&quot;]}'
+<p>Inside ScholarSeed's agent execution environment, use <code>scholarseed-cli &lt;capability&gt; &lt;operation&gt; --json '&lt;request&gt;'</code>:</p>
+<pre><code class="language-sh">scholarseed-cli history list --json '{&quot;limit&quot;:5}'
+scholarseed-cli component catalog --json '{&quot;include_ui&quot;:true}'
+scholarseed-cli component preflight --json '{&quot;slots&quot;:[&quot;reading.focus&quot;]}'
 </code></pre>
 <p>The CLI uses the current session's project and authorization. Inspect parameters with:</p>
-<pre><code class="language-sh">scholarseed-bridge --help
-scholarseed-bridge component request --help
+<pre><code class="language-sh">scholarseed-cli --help
+scholarseed-cli component request --help
 </code></pre>
-<p>AI can also call the <code>scholarseed_bridge</code> model tool using <code>{capability, operation, request}</code>. JSON examples below use that envelope; the CLI's <code>--json</code> accepts only its inner <code>request</code>.</p>
+<p>The JSON examples below describe operations as <code>{capability, operation, request}</code>. Pass <code>capability</code> and <code>operation</code> as CLI positional arguments and pass the inner <code>request</code> object with <code>--json</code>.</p>
 <h2 id="api--inspect-the-actual-contract">Inspect the Actual Contract</h2>
 <p>In a Python environment with the matching backend installed, run:</p>
 <pre><code class="language-sh">python -m service.cli.plugins describe
@@ -794,7 +794,7 @@ mount(state =&gt; React.createElement(Notes, { state }));
 <pre><code class="language-json">{&quot;capability&quot;:&quot;contract&quot;,&quot;operation&quot;:&quot;describe&quot;,&quot;request&quot;:{&quot;target_capability&quot;:&quot;literature&quot;,&quot;target_operation&quot;:&quot;read&quot;}}
 </code></pre>
 <h3 id="api--current-cli-operations">Current CLI Operations</h3>
-<p>Names in this table follow <code>scholarseed-bridge</code>.</p>
+<p>Names in this table follow <code>scholarseed-cli</code>.</p>
 <table>
 <thead>
 <tr>

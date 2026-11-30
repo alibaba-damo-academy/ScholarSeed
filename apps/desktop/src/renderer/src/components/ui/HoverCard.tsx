@@ -201,6 +201,7 @@ export function HoverCardTrigger({
 }
 
 export interface HoverCardContentProps extends HTMLAttributes<HTMLDivElement> {
+  fitAvailableHeight?: boolean
   hosted?: boolean
   side?: FloatingSide
   sideBoundaryRef?: RefObject<HTMLElement | null>
@@ -228,6 +229,7 @@ export function HoverCardContent({
 
 function HoverCardContentView({
   className,
+  fitAvailableHeight,
   onBlur,
   onFocus,
   onMouseEnter,
@@ -249,7 +251,8 @@ function HoverCardContentView({
     'start',
     sideBoundaryRef,
     horizontalAnchorRef,
-    sideOffsetRef.current
+    sideOffsetRef.current,
+    fitAvailableHeight
   )
 
   const content = (

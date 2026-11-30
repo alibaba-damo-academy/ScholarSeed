@@ -10,6 +10,130 @@ import { STARTUP_TASK_RECOVERY_MS } from './startup.ts'
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url))
 
+for (const variant of ['process', 'standalone', 'reasoning'] as const) {
+  test(
+    `conversation find tracks visible ${variant} progress and disclosure`,
+    { timeout: 60_000 },
+    async () =>
+      fixture(
+        async (page) => {
+          await page.evaluate((variant) => {
+            const probe = Reflect.get(window, 'preferenceProbe')
+            probe.patch({
+              activeSession: 'progress',
+              sessions: [{ id: 'progress', title: 'Progress', status: 'running' }],
+              threads: {
+                progress: {
+                  id: 'progress',
+                  title: 'Progress',
+                  sessionId: 'progress',
+                  lastSeq: 0,
+                  running: true,
+                  turnOutcomes: { turn: 'running' },
+                  conversation: [
+                    { kind: 'user', text: '普通提问', turnId: 'turn', itemId: 'question' },
+                    {
+                      kind: 'thinking',
+                      text: '按项目记忆 QA56-MEM-BATCH',
+                      commentary: variant !== 'reasoning',
+                      ...(variant === 'standalone' ? {} : { turnId: 'turn' }),
+                      itemId: 'progress',
+                    },
+                    ...(variant === 'process'
+                      ? [
+                          {
+                            kind: 'tool',
+                            toolId: 'read',
+                            name: 'read',
+                            status: 'done',
+                            input: 'test.txt',
+                            output: '',
+                            turnId: 'turn',
+                          },
+                        ]
+                      : []),
+                  ],
+                },
+              },
+            })
+          }, variant)
+          const panel = page.getByTestId('conversation-find')
+          const input = panel.getByRole('textbox')
+          await input.fill('按项目记忆')
+          await expect(panel.getByRole('status')).toHaveText('1 / 1')
+          await input.fill('QA56-MEM-BATCH')
+          await expect(panel.getByRole('status')).toHaveText('1 / 1')
+          await page.evaluate(() => {
+            const probe = Reflect.get(window, 'preferenceProbe')
+            const thread = probe.state.threads.progress
+            probe.patch({
+              threads: {
+                progress: {
+                  ...thread,
+                  conversation: thread.conversation.map((item: { kind: string; text: string }) =>
+                    item.kind === 'thinking'
+                      ? { ...item, text: `${item.text}\n\nQA56-MEM-BATCH 新进度` }
+                      : item
+                  ),
+                },
+              },
+            })
+          })
+          await expect(panel.getByRole('status')).toHaveText('1 / 2')
+          await input.press('Enter')
+          await expect(panel.getByRole('status')).toHaveText('2 / 2')
+          await input.press('Shift+Enter')
+          await expect(panel.getByRole('status')).toHaveText('1 / 2')
+          assert.deepEqual(
+            await page.evaluate(() => {
+              const ranges = [...CSS.highlights.get('conversation-find-match')!]
+              return ranges.map((range) => range.toString())
+            }),
+            ['QA56-MEM-BATCH', 'QA56-MEM-BATCH']
+          )
+          if (variant !== 'standalone') {
+            await page.evaluate(() => {
+              const probe = Reflect.get(window, 'preferenceProbe')
+              const thread = probe.state.threads.progress
+              probe.patch({
+                threads: {
+                  progress: {
+                    ...thread,
+                    running: false,
+                    turnOutcomes: { turn: 'completed' },
+                    conversation: [
+                      ...thread.conversation,
+                      { kind: 'agent', text: '最终回答', turnId: 'turn', itemId: 'answer' },
+                    ],
+                  },
+                },
+              })
+            })
+            await expect(panel.getByRole('status')).toHaveText('无结果')
+            await page.getByTestId('turn-process-trigger').click()
+            if (variant === 'reasoning') {
+              await page.getByTestId('turn-activity-trigger').click()
+              await page.getByTestId('thinking-activity-step').getByRole('button').click()
+            }
+            await expect(panel.getByRole('status')).toHaveText('1 / 2')
+            await page.getByTestId('turn-process-trigger').click()
+            await expect(panel.getByRole('status')).toHaveText('无结果')
+            await input.fill('最终回答')
+            await expect(panel.getByRole('status')).toHaveText('1 / 1')
+          }
+          await input.fill('普通提问')
+          await expect(panel.getByRole('status')).toHaveText('1 / 1')
+        },
+        async (page) => {
+          await page.addInitScript(() => {
+            Reflect.set(window, 'forkConversationFixture', true)
+            Reflect.set(window, 'conversationFindFixture', true)
+          })
+        }
+      )
+  )
+}
+
 test(
   'a resource tree waits for authorization independently of its completed read',
   { timeout: 60_000 },
@@ -3077,6 +3201,166 @@ test(
             json: {
               session_id: 'child',
               display_parent_session_id: 'other',
+              title: 'Branch',
+              project_path: null,
+              runtime_id: 'codex',
+              running: false,
+              active_turn_id: null,
+              uncertain_operations: [],
+              unknown_outcome: false,
+            },
+          })
+        })
+      }
+    )
+  }
+)
+
+test(
+  'opens a strict native fork and scopes the send intent to the child draft',
+  { timeout: 60_000 },
+  async () => {
+    const requests: unknown[] = []
+    const turnSubmissions: string[] = []
+    let rejectNextFork = true
+    await fixture(
+      async (page) => {
+        const rejected = await page.evaluate(async () => {
+          const probe = Reflect.get(window, 'preferenceProbe')
+          probe.patch({
+            activeSession: 'source',
+            sessions: [{ id: 'source', title: 'Parent', status: 'dormant' }],
+            collapsedSessionIds: { source: true },
+            threads: {
+              source: {
+                id: 'source',
+                title: 'Parent',
+                sessionId: 'source',
+                lastSeq: 0,
+                conversation: [
+                  { kind: 'user', text: 'first prompt', turnId: 'previous-turn', itemId: 'first' },
+                  {
+                    kind: 'agent',
+                    text: 'first answer',
+                    turnId: 'previous-turn',
+                    itemId: 'answer',
+                  },
+                  { kind: 'user', text: 'second prompt', turnId: 'edited-turn', itemId: 'second' },
+                  { kind: 'user', text: 'third prompt', turnId: 'last-turn', itemId: 'third' },
+                ],
+                turnOutcomes: {
+                  'previous-turn': 'completed',
+                  'edited-turn': 'completed',
+                  'last-turn': 'completed',
+                },
+              },
+            },
+          })
+          probe.draft('original unsent draft')
+          await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+          return probe.forkSession('source', undefined, 'no anchor')
+        })
+        assert.equal(rejected, false)
+        const pencils = page.getByTestId('message-edit-fork')
+        await expect(pencils).toHaveCount(2)
+        await page.evaluate(() => {
+          const probe = Reflect.get(window, 'preferenceProbe')
+          const source = probe.state.threads.source
+          probe.patch({ threads: { source: { ...source, running: true } } })
+        })
+        await expect(pencils).toHaveCount(0)
+        await page.evaluate(() => {
+          const probe = Reflect.get(window, 'preferenceProbe')
+          const source = probe.state.threads.source
+          probe.patch({ threads: { source: { ...source, running: false } } })
+        })
+        await expect(pencils).toHaveCount(2)
+        const pencil = pencils.last()
+        await pencil.focus()
+        await pencil.press('Enter')
+        const revision = page.getByTestId('message-revision-editor')
+        const editor = revision.getByRole('textbox', { name: '在新分支中编辑' })
+        await expect(editor).toBeFocused()
+        await expect(editor).toHaveValue('third prompt')
+        await expect(revision.locator('input[type=file]')).toHaveCount(0)
+        await editor.fill('discarded draft')
+        await expect(revision).toHaveCount(1)
+        await expect(pencils).toHaveCount(1)
+        await expect(pencils.first()).toBeDisabled()
+        await expect(editor).toHaveValue('discarded draft')
+        await editor.press('Escape')
+        await expect(editor).toHaveCount(0)
+        await expect(pencils.first()).toBeEnabled()
+        await expect(pencil).toBeFocused()
+        await expect(
+          page.locator('[data-conversation-search-text]').filter({ hasText: 'third prompt' })
+        ).toHaveCount(1)
+        assert.deepEqual(requests, [])
+        await pencil.press('Enter')
+        await editor.fill('edited prompt')
+        await revision.getByRole('button', { name: '在新分支发送', exact: true }).click()
+        await expect(revision.getByRole('status')).toContainText('创建分支失败')
+        await expect(editor).toHaveValue('edited prompt')
+        await expect(pencils.first()).toBeDisabled()
+        await revision.getByRole('button', { name: '在新分支发送', exact: true }).click()
+        await expect
+          .poll(() =>
+            page.evaluate(() => Reflect.get(window, 'preferenceProbe').state.activeSession)
+          )
+          .toBe('child')
+        const result = await page.evaluate(async () => {
+          const probe = Reflect.get(window, 'preferenceProbe')
+          const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+          const child = {
+            id: probe.state.activeSession,
+            draft: probe.draft(),
+            collapsed: probe.state.collapsedSessionIds.source,
+            submitTarget: probe.state.composerSubmitRequested?.sessionId,
+          }
+          probe.openSession('source')
+          await frame()
+          const source = probe.draft()
+          probe.openSession('child')
+          await frame()
+          return {
+            child,
+            source,
+            restoredChild: probe.draft(),
+            submitAfterSwitch: probe.state.composerSubmitRequested,
+          }
+        })
+        assert.deepEqual(result, {
+          child: { id: 'child', draft: 'edited prompt', collapsed: false, submitTarget: 'child' },
+          source: 'original unsent draft',
+          restoredChild: 'edited prompt',
+          submitAfterSwitch: false,
+        })
+        assert.deepEqual(requests, [
+          { fork_session_id: 'source', fork_turn_id: 'edited-turn', require_native_fork: true },
+          { fork_session_id: 'source', fork_turn_id: 'edited-turn', require_native_fork: true },
+        ])
+        assert.deepEqual(turnSubmissions, [])
+      },
+      async (page) => {
+        await page.addInitScript(() => Reflect.set(window, 'forkConversationFixture', true))
+        page.on('request', (request) => {
+          if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/turns'))
+            turnSubmissions.push(request.url())
+        })
+        await page.route('**/api/serve/sessions/open', async (route) => {
+          requests.push(route.request().postDataJSON())
+          if (rejectNextFork) {
+            rejectNextFork = false
+            await route.fulfill({
+              status: 409,
+              json: { ok: false, error: 'session_fork_unavailable' },
+            })
+            return
+          }
+          await route.fulfill({
+            json: {
+              session_id: 'child',
+              display_parent_session_id: 'source',
               title: 'Branch',
               project_path: null,
               runtime_id: 'codex',

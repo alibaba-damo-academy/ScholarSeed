@@ -280,8 +280,8 @@ function Connection({
   }
   // 启停由设置-模型页左栏厂商行的 Switch 承担, 卡内不再放第二份入口。
   return (
-    <div className="grid gap-3 rounded-lg border border-[var(--vds-border-default)] p-4">
-      <div className="text-sm text-[var(--vds-text-primary)]">
+    <div className="grid gap-3 rounded-lg border border-[var(--divider-default)] p-4">
+      <div className="text-sm text-[var(--text-primary)]">
         {t('connectionStatus', {
           name: profile.preview_name || 'ChatGPT',
           status: permissionRequired
@@ -312,9 +312,7 @@ function Connection({
         <AlertDescription truncate={false}>{t('sourceNotice')}</AlertDescription>
       </Alert>
       {profile.oauth?.account_label && (
-        <div className="text-sm text-[var(--vds-text-secondary)]">
-          {profile.oauth.account_label}
-        </div>
+        <div className="text-sm text-[var(--text-secondary)]">{profile.oauth.account_label}</div>
       )}
       {!registered && !storageUnavailable && registrationsReady && (
         <Select
@@ -400,7 +398,7 @@ function Connection({
           <AlertDialogContent>
             <AlertDialogTitle>{t('deleteTitle')}</AlertDialogTitle>
             <AlertDialogDescription>{t('deleteDescription')}</AlertDialogDescription>
-            <AlertDialogCancel>{t('cancel')}</AlertDialogCancel>
+            <AlertDialogCancel variant="ghost">{t('cancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 void remove()
@@ -439,14 +437,14 @@ function Connection({
         </div>
       )}
       {selected.length > 0 && (
-        <div className="text-xs text-[var(--vds-text-secondary)]">
+        <div className="text-xs text-[var(--text-secondary)]">
           {t('selected', {
             models: selected.map((model) => model.label || model.id).join(t('listSeparator')),
           })}
         </div>
       )}
       {notice && (
-        <div role="status" className="text-sm text-[var(--vds-text-secondary)]">
+        <div role="status" className="text-sm text-[var(--text-secondary)]">
           {noticeText(t, notice)}
         </div>
       )}
@@ -566,7 +564,7 @@ export function SubscriptionConnections({
     <section aria-label={t('title')} className="mb-4 grid gap-3">
       {profiles.length === 0 && (
         <div className="flex items-center justify-between gap-3">
-          <span className="text-sm text-[var(--vds-text-primary)]">{t('title')}</span>
+          <span className="text-sm text-[var(--text-primary)]">{t('title')}</span>
           <Button
             disabled={!available || busy}
             onClick={() => {
@@ -577,14 +575,14 @@ export function SubscriptionConnections({
           </Button>
         </div>
       )}
-      {!available && <p className="text-sm text-[var(--vds-text-secondary)]">{t('unavailable')}</p>}
+      {!available && <p className="text-sm text-[var(--text-secondary)]">{t('unavailable')}</p>}
       {profiles
         .filter((profile) => profile.authentication === 'oauth')
         .map((profile) => (
           <Connection key={profile.id} profile={profile} available={available} refresh={refresh} />
         ))}
       {error && (
-        <p role="alert" className="text-sm text-[var(--vds-text-secondary)]">
+        <p role="alert" className="text-sm text-[var(--text-secondary)]">
           {noticeText(t, error)}
         </p>
       )}

@@ -21,7 +21,7 @@ import time
 from contextlib import closing, contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Callable, Iterator
+from typing import Callable, Iterable, Iterator
 from uuid import uuid4
 
 from service.content.domain import naming
@@ -38,8 +38,8 @@ from service.persistence.project import (
     schema_transaction,
     table_clauses,
 )
-from service.platform.content import AssetKind, ProjectLayout
-from service.platform.notifications import ChangeHub, ChangeTopic
+from service.platform.content import AssetKind, BuiltinProjectRole, ProjectLayout
+from service.platform.notifications import Change, ChangeHub, ChangeTopic
 
 #: 表名。
 PROJECTS_TABLE = "projects"
@@ -102,7 +102,10 @@ _EXTERNAL_ROOT_SCHEMA = f"""(
     )
     """
 
+NAMED_PROJECTS_TABLE = "named_projects"
+
 _SCHEMA = (
+    f"CREATE TABLE IF NOT EXISTS {NAMED_PROJECTS_TABLE}(role TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES {PROJECTS_TABLE}(project_id) ON DELETE CASCADE)",
     f"""CREATE TABLE IF NOT EXISTS {PROJECT_CREATIONS_TABLE} (
         operation_id TEXT PRIMARY KEY REFERENCES {OPERATIONS_TABLE}(operation_id),
         project_id TEXT NOT NULL UNIQUE,
@@ -236,6 +239,7 @@ class ProjectCreation:
     plan: ProjectRow
     nonce: str
     directory_identity: str | None
+    role: BuiltinProjectRole | None = None
 
 
 @dataclass(frozen=True)
@@ -552,10 +556,27 @@ class ContentCatalog:
 
     def __init__(self, path: Path) -> None:
         self.changes: ChangeHub | None = None
+        self.project_changed: Callable[[str], None] | None = None
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self._connect()) as connection, schema_transaction(connection):
             self.initialize_schema(connection)
+
+    def named_project(self, role: str) -> str | None:
+        with closing(self._connect()) as connection:
+            row = connection.execute(
+                f"SELECT project_id FROM {NAMED_PROJECTS_TABLE} WHERE role=?", (role,)
+            ).fetchone()
+            return row[0] if row else None
+
+    def builtin_project_roles(self) -> dict[str, BuiltinProjectRole]:
+        with closing(self._connect()) as connection:
+            rows = connection.execute(f"SELECT project_id, role FROM {NAMED_PROJECTS_TABLE}")
+            return {
+                project: BuiltinProjectRole(role)
+                for project, role in rows
+                if role in BuiltinProjectRole
+            }
 
     @classmethod
     def initialize_schema(cls, connection: sqlite3.Connection) -> None:
@@ -653,17 +674,29 @@ class ContentCatalog:
     def _create_external_roots(connection: sqlite3.Connection, table: str) -> None:
         connection.execute(f"CREATE TABLE {table} {_EXTERNAL_ROOT_SCHEMA}")
 
+    def _publish_projects(self, changes: Iterable[Change]) -> None:
+        if self.changes is not None:
+            self.changes.publish((Change(ChangeTopic.PROJECTS),))
+        if self.project_changed is not None:
+            for change in changes:
+                self.project_changed(change.subject)
+
     def _connect(self) -> sqlite3.Connection:
         connection = open_database(str(self.path), timeout=5.0, factory=NotificationConnection)
         connection.row_factory = sqlite3.Row
         # 桌面端可能同时有 serve 与 CLI 进程读同一个库, WAL 让读不被写阻塞。
         connection.execute("PRAGMA journal_mode=WAL")
         connection.execute("PRAGMA foreign_keys=ON")
-        if self.changes is not None:
+        if self.changes is not None or self.project_changed is not None:
             connection.observe(
-                self.changes.publish,
+                self._publish_projects,
                 (
-                    NotificationRule(PROJECTS_TABLE, operation, ChangeTopic.PROJECTS)
+                    NotificationRule(
+                        PROJECTS_TABLE,
+                        operation,
+                        ChangeTopic.PROJECTS,
+                        subject="OLD.project_id" if operation == "DELETE" else "NEW.project_id",
+                    )
                     for operation in ("INSERT", "UPDATE", "DELETE")
                 ),
             )
@@ -758,6 +791,11 @@ class ContentCatalog:
                 row.seeded_from,
             ),
         )
+        if creations and creations[0].role is not None:
+            connection.execute(
+                f"INSERT INTO {NAMED_PROJECTS_TABLE}(role,project_id) VALUES (?,?)",
+                (creations[0].role.value, row.project_id),
+            )
         if effect is not None:
             cls._record_operation_effect(connection, *effect)
         return row
@@ -868,6 +906,8 @@ class ContentCatalog:
                 ):
                     raise ValueError("invalid creation record")
                 _inventory_path(plan.dir_root)
+                raw_role = command["parameters"].get("role")
+                role = BuiltinProjectRole(raw_role) if raw_role is not None else None
                 if (
                     connection.execute(
                         f"SELECT 1 FROM {PROJECTS_TABLE} WHERE project_id = ? OR dir_root = ?",
@@ -890,6 +930,7 @@ class ContentCatalog:
                     plan,
                     record["nonce"],
                     record["directory_identity"],
+                    role,
                 )
             )
         return tuple(creations)

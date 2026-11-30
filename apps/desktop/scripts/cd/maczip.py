@@ -6,13 +6,13 @@ central-directory comment can be reused without changing the signed file.
 
 import argparse
 import json
-from pathlib import Path
 import shutil
 import stat
 import struct
 import tempfile
 import zipfile
 import zlib
+from pathlib import Path
 
 PREFIX = b"SSZIP-RANGES/1 "
 CHUNK = 1 << 20
