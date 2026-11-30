@@ -136,6 +136,9 @@ export const PDF_PASSAGE_REQUEST_KEY = 'pdfPassageRequest' as const
 export interface PdfPassageSegment {
   page: number
   text: string
+  line_start?: number
+  line_end?: number
+  quads?: readonly number[][]
 }
 
 export interface PdfPassageRequest extends PdfPassageSegment {
@@ -746,7 +749,8 @@ export class DocumentWorkspace {
     if (
       passage.sourceRevision &&
       passage.sourceRevision.replace(/^sha256:/, '') !== session.revision.replace(/^sha256:/, '')
-    ) return false
+    )
+      return false
     this.setTabViewState(tabId, { ...tab.viewState, [PDF_PASSAGE_REQUEST_KEY]: { ...passage } })
     return true
   }
@@ -1885,11 +1889,13 @@ export class DocumentWorkspace {
       if (
         (right.area !== neighbor.area || right.leafId !== neighbor.leaf.id) &&
         !(await this.moveTab(rightTabId, neighbor.area, neighbor.leaf.id, 'center'))
-      ) return false
+      )
+        return false
     } else if (right.area === left.area && right.leafId === left.leafId) {
       const previous = adjacentLeaf(this.state.layout, left.area, left.leafId, 'left')
       if (previous) {
-        if (!(await this.moveTab(leftTabId, previous.area, previous.leaf.id, 'center'))) return false
+        if (!(await this.moveTab(leftTabId, previous.area, previous.leaf.id, 'center')))
+          return false
       } else if (!(await this.moveTab(rightTabId, left.area, left.leafId, 'right'))) {
         return false
       }

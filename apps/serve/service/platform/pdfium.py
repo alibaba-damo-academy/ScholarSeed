@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import argparse
 import base64
+import ctypes
 import json
 import sys
+import unicodedata
 from collections.abc import Callable, Sequence
 from contextlib import closing
 from io import BytesIO
@@ -33,6 +35,10 @@ PDF_IMAGE_FORMAT = "PNG"
 PDF_IMAGE_MODE = "RGB"
 PDF_SUCCESS_EXIT = 0
 PDF_FAILURE_EXIT = 1
+# The SDK's raw re-export does not declare these native functions in its type surface.
+PDF_PAGE_TO_DEVICE = cast(Callable[..., int], getattr(pdfium, "FPDF_PageToDevice"))
+PDF_TEXT_GET_UNICODE = cast(Callable[[Any, int], int], getattr(pdfium, "FPDFText_GetUnicode"))
+PDF_LINE_COORDINATE_SCALE = 1_000_000
 
 
 def _pages(document: pypdfium2.PdfDocument, page_numbers: Sequence[int] | None) -> Sequence[int]:
@@ -78,6 +84,77 @@ def _text(payload: bytes, page_numbers: Sequence[int] | None) -> list[str]:
         return result
 
 
+def _line_key(value: str) -> str:
+    # Geometry comes from the same engine as document text; ignore encoding-only noise.
+    return "".join(
+        char for char in unicodedata.normalize("NFKD", value).casefold() if char.isalnum()
+    )
+
+
+def _line_quad(page: pypdfium2.PdfPage, rectangle: tuple[float, ...]) -> list[float] | None:
+    left, bottom, right, top = rectangle
+    points = []
+    for x, y in ((left, bottom), (right, top)):
+        device_x, device_y = ctypes.c_int(), ctypes.c_int()
+        if not PDF_PAGE_TO_DEVICE(
+            page.raw,
+            0,
+            0,
+            PDF_LINE_COORDINATE_SCALE,
+            PDF_LINE_COORDINATE_SCALE,
+            0,
+            x,
+            y,
+            ctypes.byref(device_x),
+            ctypes.byref(device_y),
+        ):
+            raise PdfDocumentError("pdf_line_geometry_invalid")
+        points.append(
+            (device_x.value / PDF_LINE_COORDINATE_SCALE, device_y.value / PDF_LINE_COORDINATE_SCALE)
+        )
+    quad = [
+        max(0.0, min(p[0] for p in points)),
+        max(0.0, min(p[1] for p in points)),
+        min(1.0, max(p[0] for p in points)),
+        min(1.0, max(p[1] for p in points)),
+    ]
+    return quad if quad[2] > quad[0] and quad[3] > quad[1] else None
+
+
+def _lines(payload: bytes, page_numbers: Sequence[int] | None) -> list[dict]:
+    result = []
+    with pypdfium2.PdfDocument(payload, password="") as document:
+        for number in _pages(document, page_numbers):
+            with closing(document[number - 1]) as page, closing(page.get_textpage()) as textpage:
+                text = textpage.get_text_bounded().replace("\r\n", "\n")
+                native, indices = [], []
+                for index in range(textpage.count_chars()):
+                    value = _line_key(chr(PDF_TEXT_GET_UNICODE(textpage.raw, index)))
+                    native.append(value)
+                    indices.extend([index] * len(value))
+                characters = "".join(native)
+                aligned = characters == _line_key(text)
+                textpage.count_rects()
+                offset, lines = 0, []
+                for line_number, line in enumerate(text.split("\n"), 1):
+                    key = _line_key(line)
+                    start = offset if aligned else characters.find(key) if key else -1
+                    if not aligned and key and characters.count(key) != 1:
+                        start = -1
+                    quads = []
+                    if key and start >= 0:
+                        first, last = indices[start], indices[start + len(key) - 1]
+                        count = textpage.count_rects(first, last - first + 1)
+                        for rectangle_index in range(count):
+                            quad = _line_quad(page, textpage.get_rect(rectangle_index))
+                            if quad:
+                                quads.append(quad)
+                    lines.append({"number": line_number, "text": line, "quads": quads})
+                    offset += len(key)
+                result.append({"page": number, "text": text, "lines": lines})
+    return result
+
+
 def _render(payload: bytes, page_number: int, scale: float) -> str:
     if scale <= 0:
         raise PdfDocumentError("pdf_render_invalid")
@@ -101,6 +178,8 @@ def _execute(payload: bytes, operation: PdfNativeOperation, parameters: dict[str
             return len(document)
     if operation is PdfNativeOperation.TEXT:
         return _text(payload, parameters.get("page_numbers"))
+    if operation is PdfNativeOperation.LINES:
+        return _lines(payload, parameters.get("page_numbers"))
     if operation is PdfNativeOperation.IMAGES:
         return [
             [[rect.x0, rect.top, rect.x1, rect.bottom] for rect in page]
