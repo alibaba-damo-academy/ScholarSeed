@@ -105,12 +105,22 @@ def _article_locator(url, *, expanded_pmc=True):
     return ""
 
 
+def _openalex_records(paper):
+    observations = paper.get("observations")
+    if not isinstance(observations, list):
+        return
+    for observation in observations:
+        if not isinstance(observation, dict) or state._origin_source(observation.get("provenance")) != "openalex":
+            continue
+        record = observation.get("record")
+        if isinstance(record, dict):
+            yield record
+
+
 def _openalex_aliases(paper, aliases, title, *, expanded_pmc):
     """Read only provider-recorded identity links for this work."""
-    for observation in paper.get("observations", []):
-        record = observation["record"]
-        if (state._origin_source(observation.get("provenance")) != "openalex"
-                or source_binding.title_key(record.get("title")) != title
+    for record in _openalex_records(paper):
+        if (source_binding.title_key(record.get("title")) != title
                 or not set(state._aliases(record)) & aliases):
             continue
         for url in record.get("identity_locations", []):
@@ -183,10 +193,8 @@ def _bibliography(paper):
 def _openalex_type(paper, kinds):
     citation = _bibliography(paper)
     return citation and any(
-        state._origin_source(entry.get("provenance")) == "openalex"
-        and entry["record"].get("type") in kinds
-        and _bibliography(entry["record"]) == citation
-        for entry in paper.get("observations", [])
+        record.get("type") in kinds and _bibliography(record) == citation
+        for record in _openalex_records(paper)
     )
 
 

@@ -31,6 +31,7 @@ WATCHER_HEARTBEAT_TTL = 10.0
 WATCHER_POLL_INTERVAL = .25
 WATCHER_RETRY_LIMIT = 12
 WATCHER_START_TIMEOUT = 3.0
+WATCHER_CLEANUP_TIMEOUT = 1.0
 RECEIPT_LOCK_TIMEOUT = .5
 DELIVERY_ENVIRONMENT_KEYS = frozenset(
     {"SYSTEMROOT", "WINDIR", "TMP", "TEMP", "TMPDIR", "PYTHONHOME", "PYTHONPATH"}
@@ -599,6 +600,30 @@ def _unsupervised(session):
             "limitation": "Only synchronous checkpoints and state deadline guards are available. Host must run watch in a retained process or call finish."}
 
 
+def _pending_watcher(session, pid=None):
+    receipt = {**_unsupervised(session), "status": "watcher_start_pending",
+               "limitation": "Watcher ownership or cleanup is not yet confirmed. Check delivery.py status; "
+                             "do not launch another watcher while this segment's supervision is unresolved."}
+    if pid is not None:
+        receipt["watcher_pid"] = pid
+    return receipt
+
+
+def _reap_unclaimed_watcher(process):
+    """Reap only the child we launched, while its segment lease is unavailable to it."""
+    try:
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=WATCHER_CLEANUP_TIMEOUT)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=WATCHER_CLEANUP_TIMEOUT)
+    except (OSError, subprocess.TimeoutExpired):
+        return process.poll() is not None
+    return True
+
+
 def start(session):
     """Start a file-only child without detaching from the host process group."""
     session = str(Path(session).resolve())
@@ -608,15 +633,16 @@ def start(session):
     checkpoint(session, force=True)
     if snapshot.get("stop_reason") or time.time() >= state.research_deadline(snapshot["budget"]):
         return finish(session, reason=snapshot.get("stop_reason") or "budget_limit", segment_id=segment)
+    watcher_lock = str(directory / (".watcher-" + str(segment) + ".lock"))
     with state.file_lock(str(directory / ".launcher.lock"), deadline=time.time() + WATCHER_START_TIMEOUT):
         try:
-            with state.file_lock(str(directory / (".watcher-" + str(segment) + ".lock")), deadline=time.time() + .1):
+            with state.file_lock(watcher_lock, deadline=time.time() + .1):
                 pass
         except TimeoutError:
             heartbeat = _watcher(directory)
             if _recent_watcher(heartbeat, segment):
                 return {**heartbeat, "supervised": True, "existing_watcher": True}
-            return _unsupervised(session)
+            return _pending_watcher(session)
         nonce = uuid.uuid4().hex
         with (directory / "watcher.log").open("a", encoding="utf-8") as log:
             process = subprocess.Popen(
@@ -627,17 +653,36 @@ def start(session):
         maximum = _maximum_deadline(snapshot)
         if maximum is not None:
             until = min(until, maximum)
-        while time.time() < until:
-            if process.poll() is not None:
-                break
+        def registered_watcher():
             heartbeat = _watcher(directory)
-            if _recent_watcher(heartbeat, segment) and heartbeat.get("nonce") == nonce:
+            if (_recent_watcher(heartbeat, segment) and heartbeat.get("nonce") == nonce
+                    and heartbeat.get("pid") == process.pid):
                 return {"supervised": True, "watcher_pid": process.pid,
                         "research_deadline_epoch": snapshot["budget"]["deadline_epoch"],
                         "delivery_deadline_epoch": _maximum_deadline(snapshot),
                         "delivery_receipt": str(Path(session) / "delivery.json")}
-            time.sleep(.05)
-        return _unsupervised(session)
+            return None
+
+        while process.poll() is None:
+            if receipt := registered_watcher():
+                return receipt
+            remaining = until - time.time()
+            if remaining <= 0:
+                break
+            time.sleep(min(.05, remaining))
+        if process.poll() is not None:
+            return _unsupervised(session)
+        try:
+            with state.file_lock(watcher_lock, deadline=time.time() + .1):
+                if _reap_unclaimed_watcher(process):
+                    return _unsupervised(session)
+        except TimeoutError:
+            pass
+        except OSError as error:
+            _record_error(session, "watcher_start_cleanup", error)
+        if process.poll() is not None:
+            return _unsupervised(session)
+        return registered_watcher() or _pending_watcher(session, process.pid)
 
 
 def initialize(session, query, scope=None, time_budget_minutes=None, started_at_epoch=None,

@@ -1,5 +1,6 @@
 """Offline tests of research presets, untimed work and explicit delivery."""
 from contextlib import redirect_stderr, redirect_stdout
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import inspect
 import io
@@ -7,6 +8,8 @@ import json
 import math
 import os
 from pathlib import Path
+import subprocess
+from threading import Barrier
 from types import SimpleNamespace
 import sys
 import tempfile
@@ -87,6 +90,25 @@ class ResearchModeTests(unittest.TestCase):
         current = state.read_state(session)
         self.assertEqual(original["pipeline"]["initial_context_id"], current["pipeline"]["initial_context_id"])
         self.assertEqual(original["revision"], current["revision"])
+
+    def test_concurrent_identical_pipeline_enable_only_prepares_once(self):
+        session = self.session("quick")
+        original = state.read_state(session)
+        real_snapshot = pipeline._snapshot
+        both_initial = Barrier(2)
+        def snapshot(directory):
+            value = real_snapshot(directory)
+            if not value.get("pipeline"):
+                both_initial.wait(timeout=5)
+            return value
+        with (patch.object(pipeline, "_snapshot", side_effect=snapshot),
+              patch.object(pipeline, "note_event") as note,
+              ThreadPoolExecutor(max_workers=2) as workers):
+            jobs = [workers.submit(pipeline.enable, session, "gpt-fixture", "low") for _ in range(2)]
+            results = [job.result(timeout=8) for job in jobs]
+        note.assert_called_once_with(session, "prepared", segment_id=1)
+        self.assertTrue(all(result["context"]["enabled"] for result in results))
+        self.assertEqual(state.read_state(session)["revision"], original["revision"] + 1)
 
     def test_scope_replay_does_not_change_state_or_checkpoint(self):
         session = self.session("quick")
@@ -231,6 +253,43 @@ class ResearchModeTests(unittest.TestCase):
             handoff.prepare(bundle, **{**preparation, "now": bundle["deadline_epoch"]})
         with self.assertRaisesRegex(ValueError, "distinct"):
             handoff.prepare({**bundle, "papers": bundle["papers"] * 2}, **preparation)
+
+    def test_handoff_reports_cleanup_failure_without_replacing_the_primary_error(self):
+        session = self.session("quick")
+        pipeline.enable(session, "gpt-fixture", "low")
+        bundle = {"segment_id": 1, "batch_id": "fixture", "attempt_id": "attempt-fixture"}
+        for action, assign, cleanup_failure in (
+                (pipeline.dispatch, "assign_batch", KeyError("missing local receipt")),
+                (pipeline.followup, "start_followup", TypeError("invalid local receipt"))):
+            with (self.subTest(action=action.__name__),
+                  patch.object(scoring, assign, return_value=bundle),
+                  patch.object(pipeline, "_packet", side_effect=ValueError("primary handoff failure")),
+                  patch.object(scoring, "fail_attempt", side_effect=cleanup_failure),
+                  patch.object(pipeline, "note_event") as observe):
+                with self.assertRaisesRegex(ValueError, "primary handoff failure"):
+                    action(session, "fixture")
+                observe.assert_called_once_with(session, "handoff_cleanup_failed",
+                                                segment_id=1, batch_id="fixture",
+                                                attempt_id="attempt-fixture", error_type=type(cleanup_failure).__name__)
+
+    def test_missing_jev_excerpts_cannot_turn_an_unrequested_verdict_into_evidence(self):
+        scope = {"conditions": [{"id": "method", "text": "Uses a specified method"}], "logic": "method"}
+        bundle = {"query": "Fixture question", "scope": scope, "rubric": scoring.RUBRIC}
+        paper = {"paper_id": "fixture", "evidence": [{}], "confirmation_blocked": False}
+        request = jev_scoring.request_for(bundle, paper, "fixture-model")
+        self.assertEqual(request["state"]["assigned_excerpts"], {})
+        self.assertEqual(set(request["questions"]), {"relevance", "fulltext"})
+        answers = {"relevance": {"type": "score", "score": 3},
+                   "fulltext": {"type": "choice", "choice": "needed"},
+                   "condition_0": {"type": "choice", "choice": "support"}}
+        result = jev_scoring.judgment(bundle, paper, request, {"answers": answers})
+        self.assertEqual(result["status"], "possible")
+        self.assertEqual(result["condition_evidence"],
+                         [{"condition_id": "method", "verdict": "unknown", "evidence": "", "source": ""}])
+        self.assertTrue(result["needs_fulltext"])
+        invalid = {**answers, "fulltext": {"type": "choice", "choice": "invalid"}}
+        with self.assertRaisesRegex(jev_scoring.JevError, "invalid Jev choice for fulltext"):
+            jev_scoring.judgment(bundle, paper, request, {"answers": invalid})
 
     def test_scoring_view_roundtrip_resolves_escaped_paths_without_restoring_omissions(self):
         passage = "Same captured passage."
@@ -956,7 +1015,62 @@ class ResearchModeTests(unittest.TestCase):
                 state._atomic_json_write(directory / "watcher.json", {
                     "segment_id": segment, "heartbeat_at_epoch": time.time() - age})
                 with state.file_lock(str(directory / ".watcher-1.lock")):
-                    self.assertFalse(delivery.start(session)["supervised"])
+                    pending = delivery.start(session)
+                    self.assertFalse(pending["supervised"])
+                    self.assertEqual(pending["status"], "watcher_start_pending")
+
+    def test_watcher_start_timeout_reaps_an_unclaimed_owned_child(self):
+        session = self.session("quick")
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+        try:
+            with (patch.object(delivery, "checkpoint"),
+                  patch.object(delivery, "WATCHER_START_TIMEOUT", .05),
+                  patch.object(delivery.subprocess, "Popen", return_value=child) as spawn):
+                result = delivery.start(session)
+            spawn.assert_called_once()
+            self.assertFalse(result["supervised"])
+            self.assertEqual(result["status"], "background_watcher_unavailable")
+            self.assertIsNotNone(child.poll())
+        finally:
+            if child.poll() is None:
+                child.kill()
+                child.wait(timeout=3)
+
+    def test_watcher_start_timeout_leaves_a_claimed_child_and_reports_its_pid(self):
+        session = self.session("quick")
+        directory = Path(session) / "delivery"
+        lease = directory / ".watcher-1.lock"
+        marker = directory / "fixture-lease-acquired"
+        owned = []
+        real_popen = subprocess.Popen
+        script = (
+            "import sys, time\nfrom pathlib import Path\nsys.path.insert(0, sys.argv[1])\nimport state\n"
+            "with state.file_lock(sys.argv[2]):\n    Path(sys.argv[3]).touch()\n    time.sleep(30)\n"
+        )
+        def spawn(*args, **kwargs):
+            child = real_popen([sys.executable, "-c", script, str(Path(delivery.__file__).parent),
+                                str(lease), str(marker)])
+            owned.append(child)
+            limit = time.monotonic() + 5
+            while not marker.exists() and child.poll() is None and time.monotonic() < limit:
+                time.sleep(.01)
+            self.assertTrue(marker.exists())
+            return child
+        try:
+            with (patch.object(delivery, "checkpoint"),
+                  patch.object(delivery, "WATCHER_START_TIMEOUT", .05),
+                  patch.object(delivery.subprocess, "Popen", side_effect=spawn)):
+                result = delivery.start(session)
+            child, = owned
+            self.assertFalse(result["supervised"])
+            self.assertEqual(result["status"], "watcher_start_pending")
+            self.assertEqual(result["watcher_pid"], child.pid)
+            self.assertIsNone(child.poll())
+        finally:
+            for child in owned:
+                if child.poll() is None:
+                    child.kill()
+                    child.wait(timeout=3)
 
     def test_old_watcher_cannot_overwrite_resumed_segment_heartbeat(self):
         session = self.session("extreme")

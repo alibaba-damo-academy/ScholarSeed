@@ -102,12 +102,13 @@ def enable(session, model, effort, *, allowed_sources=None, readiness=None, gpt_
         if prior.get("enabled") and prior.get("segment_id") == proposed["segment_id"]:
             if not _matches_active_context(prior, proposed, allowed_sources, gpt_fallback):
                 raise ValueError("pipeline was enabled concurrently with a different context")
-            return
+            return state.NoStateChange(False)
         value["pipeline"] = {**proposed, "prepared_at_epoch": time.time(),
                              "readiness": safe_readiness}
         value["pipeline"]["initial_context_id"] = _context_id(value)
-    state.mutate(session, change, expected_segment_id=proposed["segment_id"])
-    note_event(session, "prepared", segment_id=proposed["segment_id"])
+        return True
+    if state.mutate(session, change, expected_segment_id=proposed["segment_id"]):
+        note_event(session, "prepared", segment_id=proposed["segment_id"])
     return status(session, full=True)
 
 
@@ -238,6 +239,15 @@ def _existing_ticket(bundle):
         "recovery": "Locate this exact segment/batch/attempt in the host registry. Do not start a second worker. If the host confirms no execution exists, record failure and explicitly recover the held assignment."}
 
 
+def _cleanup_failed_handoff(session, bundle):
+    batch_id, attempt_id = bundle["batch_id"], bundle["attempt_id"]
+    try:
+        scoring.fail_attempt(session, batch_id, attempt_id=attempt_id, reason="handoff_preparation_failed")
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        note_event(session, "handoff_cleanup_failed", segment_id=bundle["segment_id"],
+                   batch_id=batch_id, attempt_id=attempt_id, error_type=type(error).__name__)
+
+
 def dispatch(session, batch_id, model=None, effort=None, *, ids=None, limit=scheduler.BATCH_SIZE,
              mode="inline", allow_file_read=False, include_references=False, gpt_fallback=False):
     value = _snapshot(session)
@@ -254,10 +264,7 @@ def dispatch(session, batch_id, model=None, effort=None, *, ids=None, limit=sche
         packet = _packet(session, bundle, context, mode=mode, allow_file_read=allow_file_read,
                          include_references=include_references)
     except Exception:
-        try:
-            scoring.fail_attempt(session, batch_id, attempt_id=bundle["attempt_id"], reason="handoff_preparation_failed")
-        except (OSError, ValueError):
-            pass
+        _cleanup_failed_handoff(session, bundle)
         raise
     note_event(session, "handoff_prepared", segment_id=bundle["segment_id"], batch_id=batch_id,
                attempt_id=bundle["attempt_id"], paper_count=packet["paper_count"],
@@ -374,10 +381,7 @@ def followup(session, batch_id, *, paper_ids=None, attempt_id=None,
         packet = _packet(session, bundle, _context(value), mode=mode, allow_file_read=allow_file_read,
                          include_references=include_references)
     except Exception:
-        try:
-            scoring.fail_attempt(session, batch_id, attempt_id=bundle["attempt_id"], reason="handoff_preparation_failed")
-        except (OSError, ValueError):
-            pass
+        _cleanup_failed_handoff(session, bundle)
         raise
     note_event(session, "followup_prepared", segment_id=bundle["segment_id"], batch_id=batch_id,
                attempt_id=bundle["attempt_id"], paper_count=packet["paper_count"])
