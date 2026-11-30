@@ -204,9 +204,6 @@ def call_api(body, client, deadline):
         try:
             with build_opener(NoRedirect).open(request, timeout=min(15, remaining)) as response:
                 raw = response.read(DECISION_MAX_RESPONSE_BYTES + 1)
-                if len(raw) > DECISION_MAX_RESPONSE_BYTES:
-                    raise ValueError("decision response exceeds size limit")
-                return json.loads(raw)
         except HTTPError as exc:
             exc.close()
             if attempt or exc.code not in {429, 502, 503, 504} or remaining <= 1:
@@ -214,8 +211,13 @@ def call_api(body, client, deadline):
         except (URLError, OSError):
             if attempt or deadline - time.time() <= RECEIVE_RESERVE_SECONDS + 1:
                 raise JevError("Jev API network error or timeout") from None
-        except ValueError:
-            raise JevError("Jev API returned malformed JSON") from None
+        else:
+            if len(raw) > DECISION_MAX_RESPONSE_BYTES:
+                raise JevError("Jev API response exceeds size limit")
+            try:
+                return json.loads(raw)
+            except ValueError:
+                raise JevError("Jev API returned malformed JSON") from None
         time.sleep(0.75)
 
 

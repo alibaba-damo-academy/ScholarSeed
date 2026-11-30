@@ -1,11 +1,11 @@
 """Bounded HTTP capture. Persist response text before any provider parsing."""
 
+import http.client
 import json
 import math
 import os
 from pathlib import Path
 import re
-import socket
 import tempfile
 import time
 import urllib.error
@@ -153,7 +153,9 @@ def _read_response(response, deadline):
                 sock.settimeout(max(0.01, min(30.0, remaining)))
             reader = getattr(response, "read1", response.read)
             chunk = reader(min(65536, MAX_BODY_BYTES + 1 - length))
-        except (OSError, TimeoutError, socket.timeout):
+        except (OSError, http.client.HTTPException) as error:
+            if isinstance(error, http.client.IncompleteRead):
+                chunks.append(error.partial[:MAX_BODY_BYTES + 1 - length])
             read_error = "response_read_error"
             truncated = True
             break
@@ -201,7 +203,7 @@ def _open_once(spec, deadline):
                       "body_truncated": truncated}
             if read_error:
                 result["error_code"] = read_error
-    except (OSError, urllib.error.URLError, TimeoutError, ValueError) as error:
+    except (OSError, ValueError, http.client.HTTPException) as error:
         # URLs, proxy credentials and bearer values can appear in exception text.
         result = {"status": None, "body": "", "error_code": "transport_error",
                   "error_type": type(error).__name__}
