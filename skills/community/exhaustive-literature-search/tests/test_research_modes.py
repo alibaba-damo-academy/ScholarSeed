@@ -26,6 +26,7 @@ import pipeline
 import pool_inspect
 import scheduler
 import scoring
+import scoring_view
 import search_policy
 import search_round
 import state
@@ -230,6 +231,20 @@ class ResearchModeTests(unittest.TestCase):
             handoff.prepare(bundle, **{**preparation, "now": bundle["deadline_epoch"]})
         with self.assertRaisesRegex(ValueError, "distinct"):
             handoff.prepare({**bundle, "papers": bundle["papers"] * 2}, **preparation)
+
+    def test_scoring_view_roundtrip_resolves_escaped_paths_without_restoring_omissions(self):
+        passage = "Same captured passage."
+        paper = {"paper_id": "fixture", "source/~": [{"text": passage}], "abstract": passage,
+                 "referenced_works": ["separate bibliographic metadata"]}
+        bundle = {"papers": [paper]}
+        complete = scoring_view.build(bundle, include_references=True)
+        self.assertEqual(complete["papers"][0]["abstract"],
+                         {scoring_view.MARKER: "/papers/0/source~1~0/0/text"})
+        self.assertEqual(scoring_view.expand(complete), bundle)
+        compact = scoring_view.build(bundle)
+        expected = {"papers": [{key: value for key, value in paper.items() if key != "referenced_works"}]}
+        self.assertEqual(scoring_view.expand(compact), expected)
+        self.assertEqual(paper["referenced_works"], ["separate bibliographic metadata"])
 
     def test_review_replay_does_not_reapply_historical_ids_or_write_a_revision(self):
         session = self.session("quick")
