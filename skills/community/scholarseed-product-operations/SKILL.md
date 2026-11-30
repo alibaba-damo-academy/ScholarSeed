@@ -1,16 +1,17 @@
 ---
 name: scholarseed-product-operations
-version: "2026.11.27+1"
+version: "2026.11.27+3"
 description: >-
   Use ScholarSeed product operations, conversation components, local code execution
-  and project edits, including document translation. Covers resources/PDFs,
+  and project edits. Covers resources/PDFs,
   retrieval, history, delivery/imports, memory recall and explicit requests to
   remember, plans, schedules, MCP, webpages, problem feedback
   and permission recovery. Load for requests to report a conversation problem, workbench
   how-to and operation requests, or choosing displayed rows even if no card was requested.
-  Skip for self-contained text answers unrelated to product usage.
+  Also load for independent assessments of multiple supplied items followed by a shared conclusion.
+  Skip for self-contained text answers outside these tasks.
 metadata:
-  version: "2026.11.27+1"
+  version: "2026.11.27+3"
 ---
 
 # ScholarSeed Product Operations
@@ -25,8 +26,7 @@ Do not load Bridge merely to run local code or use the native plan tool.
 | Intent | Read directly |
 | --- | --- |
 | Run code or install dependencies, including research/data work | [Execution](references/execution.md) |
-| Translate multiple documents into separate deliverables | [Translation](references/translation.md) |
-| Delegate independent work or coordinate a bounded subagent queue | [Delegation](references/delegation.md) |
+| Analyze several supplied items independently for a combined conclusion, delegate independent work, or coordinate a bounded subagent queue | [Delegation](references/delegation.md) |
 | Edit project files, test or maintain a repository | [Project](references/project.md) |
 | Recover a denied tool call | [Recovery](references/recovery.md) |
 | Read/manage project resources | [Resources](references/scholarseed-cli/guides/resources.md) |

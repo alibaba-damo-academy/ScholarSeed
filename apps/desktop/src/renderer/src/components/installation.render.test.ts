@@ -13,6 +13,21 @@ const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const FIXTURE_URL = '/components/update.render.fixture.html'
 const SCREENSHOT_DIRECTORY = process.env.UPDATE_MESSAGE_SCREENSHOTS
 
+test('the updater fixture returns a failed IPC result for stale install consent', async () => {
+  await withFixture(async (page) => {
+    const result = await page.evaluate(async () => {
+      const { candidate } = await window.scholarseed.getUpdateState()
+      return window.scholarseed.installUpdate({
+        id: 'superseded-release',
+        sha512: candidate!.sha512,
+        followNativePromotion: true,
+      })
+    })
+    assert.deepEqual(result, { ok: false, error: 'no staged update to install' })
+    await expect(page.getByTestId('update-actions')).toHaveText('')
+  })
+})
+
 test('installation moves into an independent native modal and releases it on cancellation', async () => {
   await withFixture(async (page) => {
     await page.evaluate(() => {

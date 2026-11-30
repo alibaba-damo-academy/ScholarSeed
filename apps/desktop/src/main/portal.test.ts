@@ -396,3 +396,30 @@ test('settings rejects extra arguments, wrong frames, unrelated popups and dupli
   })
   probe.owner.dispose()
 })
+
+test('closing a destroyed native settings view tolerates parent focus before revocation', async () => {
+  const probe = fixture()
+  try {
+    const reserved = await probe.invoke(SETTINGS_PORTAL_CHANNEL.reserve)
+    const admission = probe.owner.windowOpen({
+      url: SETTINGS_PORTAL_URL,
+      frameName: SETTINGS_PORTAL_NAME + reserved.sessionId,
+    })!
+    admission.createWindow!({})
+    assert.deepEqual(await probe.invoke(SETTINGS_PORTAL_CHANNEL.paint, reserved.sessionId), {
+      ok: true,
+    })
+
+    Object.defineProperty(probe.view, 'webContents', { value: undefined })
+    probe.product.emit('focus')
+    raiseNativeLayers(probe.window as never)
+    probe.window.emit('resize')
+    probe.contents.emit('destroyed')
+
+    assert.equal(probe.owner.owns(reserved.sessionId), false)
+    assert.equal(probe.children.length, 0)
+    assert.equal((await probe.invoke(SETTINGS_PORTAL_CHANNEL.reserve)).ok, true)
+  } finally {
+    probe.owner.dispose()
+  }
+})

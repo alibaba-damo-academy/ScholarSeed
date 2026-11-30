@@ -1,3 +1,4 @@
+#import "readiness.h"
 #define SS_PREFLIGHT_EMBED 1
 #import "preflight.m"
 #import "succession.h"
@@ -94,12 +95,14 @@ static NSDictionary *BridgeConfig(napi_env environment, napi_value argument) {
     BOOL retry = [config[@"mode"] isEqual:@"retry"];
     BOOL restored = [config[@"mode"] isEqual:@"restored"];
     BOOL abandon = [config[@"mode"] isEqual:@"abandon"];
+    id missingOptIn = config[@"allowMissingCandidate"];
     BOOL planning = [config[@"mode"] isEqual:@"orphan-plan"];
     BOOL orphan = [config[@"mode"] isEqual:@"orphan"] || [config[@"mode"] isEqual:@"retire"] || planning;
     BOOL parking = [config[@"park"] isEqual:@YES] && SSObservationBoolean(config[@"park"]);
     BOOL automatic = [config[@"automatic"] isEqual:@YES] && SSObservationBoolean(config[@"automatic"]);
     NSUInteger fields = orphan ? 9 + (config[@"expected"] ? 1u : 0u) + (parking ? 1u : 0u) : (abandon || restored ? 9u : 8u);
-    if (config.count != fields + (automatic ? 1u : 0u) ||
+    if (config.count != fields + (automatic ? 1u : 0u) + (missingOptIn ? 1u : 0u) ||
+        (missingOptIn && (!abandon || !SSObservationBoolean(missingOptIn))) ||
         (config[@"automatic"] && (!automatic || !(restored || ([config[@"mode"] isEqual:@"orphan"] && parking)))) ||
         (planning && (parking || config[@"expected"])) || (config[@"park"] && (!parking || !orphan)) ||
         (config[@"mode"] && !orphan && !retry && !abandon && !restored) || (config[@"expected"] && (![config[@"expected"] isKindOfClass:NSDictionary.class] || !orphan)) || !SSObservationInteger(config[@"schema"]) || ![config[@"schema"] isEqual:@1] ||
@@ -425,6 +428,116 @@ static napi_value BridgeOpen(napi_env environment, napi_callback_info info) {
 }
 
 #ifndef SS_TERMINAL_MAINTENANCE
+static napi_value BridgeRootFailureReceipt(napi_env env, napi_callback_info info) {
+    size_t count = 2;
+    napi_value arguments[2], result;
+    double fd;
+    struct stat held;
+    BOOL safe = napi_get_cb_info(env, info, &count, arguments, NULL, NULL) == napi_ok && count == 1 &&
+        napi_get_value_double(env, arguments[0], &fd) == napi_ok && fd >= 0 && fd <= INT_MAX && fd == (int)fd &&
+        fstat((int)fd, &held) == 0 && S_ISREG(held.st_mode) && held.st_uid == 0 && held.st_nlink == 1 &&
+        (held.st_mode & ALLPERMS) == 0644 && SSReadinessFileHasNoACL((int)fd);
+    return napi_get_boolean(env, safe, &result) == napi_ok ? result : BridgeFallback(env, "ERR_TERMINAL_NATIVE");
+}
+#if SS_DESKTOP_UPDATE_SUCCESSORS
+static napi_value BridgeSupportsInstallAdmission(napi_env env, napi_callback_info info) {
+    (void)info;
+    Class primary = NSClassFromString(@"SQRLUpdater");
+    Class successor = NSClassFromString(@"SSSuccessorUpdater");
+    BOOL available = [primary respondsToSelector:@selector(ss_commitPrimary:admit:error:)] &&
+        [successor instancesRespondToSelector:@selector(ss_commitSuccessor:admit:error:)];
+    napi_value result;
+    return napi_get_boolean(env, available, &result) == napi_ok ? result : BridgeFallback(env, "ERR_TERMINAL_NATIVE");
+}
+
+static napi_value BridgeCommitGrant(napi_env env, napi_callback_info info, BOOL primary) {
+    @autoreleasepool {
+        size_t count = 4, expected = primary ? 2 : 3;
+        napi_value args[4], receiver;
+        napi_valuetype type;
+        if (!NSThread.isMainThread || napi_get_cb_info(env, info, &count, args, NULL, NULL) != napi_ok || count != expected ||
+            napi_typeof(env, args[count - 1], &type) != napi_ok || type != napi_function ||
+            napi_get_undefined(env, &receiver) != napi_ok) return SSSuccessorError(env, "Invalid installation admission");
+        NSDictionary *binding = BridgeArguments(env, args[count - 2]);
+        if (!SSBindingValid(binding)) return SSSuccessorError(env, "Invalid installation binding");
+        napi_value callback = args[count - 1];
+        __block napi_status status = napi_ok;
+        __block BOOL admissionStarted = NO;
+        BOOL (^admit)(void) = ^BOOL{
+            if (!NSThread.isMainThread) return NO;
+            admissionStarted = YES;
+            status = napi_call_function(env, receiver, callback, 0, NULL, NULL);
+            return status == napi_ok;
+        };
+        NSError *error = nil;
+        BOOL committed;
+        SSSuccessorHandle *handle = nil;
+        @try {
+          if (primary) {
+            Class<SSSuccessorFactory> factory = (Class<SSSuccessorFactory>)NSClassFromString(@"SQRLUpdater");
+            if (![factory respondsToSelector:@selector(ss_commitPrimary:admit:error:)])
+                return SSSuccessorError(env, "Primary installation admission unavailable");
+            committed = [factory ss_commitPrimary:binding admit:admit error:&error];
+          } else {
+            handle = SSFindSuccessor(env, args[0]);
+            if (!handle.ready || ![handle.updater respondsToSelector:@selector(ss_commitSuccessor:admit:error:)])
+                return SSSuccessorError(env, "Successor installation admission unavailable");
+            committed = [handle.updater ss_commitSuccessor:binding admit:admit error:&error];
+            if (committed) handle.ready = NO;
+          }
+        } @catch (NSException *exception) {
+            // Publication may already have occurred after admission.
+            if (admissionStarted) handle.ready = NO;
+            if (status == napi_pending_exception) return NULL;
+            return SSSuccessorError(env, exception.reason.UTF8String ?: "Native installation grant raised an exception");
+        }
+        if (status == napi_pending_exception) return NULL;
+        // Before admission, Desktop still owns the original downloaded request.
+        if (!committed && !admissionStarted &&
+            (([error.domain isEqual:NSPOSIXErrorDomain] && error.code == ENOSPC) ||
+             ([error.domain isEqual:NSCocoaErrorDomain] && error.code == NSFileWriteOutOfSpaceError))) {
+            napi_throw_error(env, "ENOSPC", error.localizedDescription.UTF8String);
+            return NULL;
+        }
+        if (!committed && !admissionStarted && [error.domain isEqual:NSPOSIXErrorDomain]) {
+            // A bound refusal uses the preparation domain. ESTALE also reports changed identity.
+            switch (error.code) {
+                case EINTR:
+                case EAGAIN:
+                case EBUSY:
+                case EIO:
+                case EMFILE:
+                case ENFILE:
+                case ETIMEDOUT:
+                    return BridgeFail(env, "ERR_UPDATE_GRANT_UNAVAILABLE", (int)error.code);
+            }
+        }
+        if (!committed) return SSSuccessorError(env, error.localizedDescription.UTF8String ?: "Installation grant did not commit");
+        return receiver;
+    }
+}
+static napi_value BridgeCommitPrimary(napi_env env, napi_callback_info info) {
+    return BridgeCommitGrant(env, info, YES);
+}
+static napi_value BridgeCommitSuccessor(napi_env env, napi_callback_info info) {
+    return BridgeCommitGrant(env, info, NO);
+}
+#endif
+static napi_value BridgePrivilegedPreparation(napi_env environment, napi_callback_info info) {
+    @autoreleasepool {
+        size_t count = 1;
+        napi_value argument, result;
+        if (napi_get_cb_info(environment, info, &count, &argument, NULL, NULL) != napi_ok || count != 1)
+            return BridgeFail(environment, "ERR_TERMINAL_ARGUMENT", EINVAL);
+        SSPreparationProof proof = SSPreparationPrivilegedProof(BridgeArguments(environment, argument));
+        // Legacy bridges returned false for transport failure. Only this tagged
+        // reply identifies a live helper's bound denial.
+        napi_status status = proof == SSPreparationProofInvalid ?
+            napi_create_string_utf8(environment, "invalid", NAPI_AUTO_LENGTH, &result) :
+            napi_get_boolean(environment, proof == SSPreparationProofReady, &result);
+        return status == napi_ok ? result : BridgeFallback(environment, "ERR_TERMINAL_NATIVE");
+    }
+}
 static napi_value BridgeObservedLaunch(napi_env environment, napi_callback_info info) {
     @autoreleasepool {
         size_t count = 1;
@@ -459,7 +572,14 @@ static napi_value BridgeAbandonPreparation(napi_env environment, napi_callback_i
             count != 1 || getuid() == 0 || getuid() != geteuid())
             return BridgeFail(environment, "ERR_TERMINAL_ARGUMENT", EINVAL);
         NSDictionary *config = BridgeConfig(environment, argument);
-        NSString *application = NSBundle.mainBundle.bundleURL.URLByResolvingSymlinksInPath.path;
+        // Match the POSIX paths captured by Desktop and the kernel process reader.
+        char appPath[PATH_MAX], executablePath[PATH_MAX];
+        NSBundle *bundle = NSBundle.mainBundle;
+        if (!bundle.bundleURL.isFileURL || !bundle.executableURL.isFileURL ||
+            !realpath(bundle.bundleURL.fileSystemRepresentation, appPath) ||
+            !realpath(bundle.executableURL.fileSystemRepresentation, executablePath))
+            return BridgeFail(environment, "ERR_TERMINAL_ARGUMENT", EINVAL);
+        NSString *application = @(appPath);
         if (![config[@"mode"] isEqual:@"abandon"] || ![config[@"target"] isEqual:application] ||
             ![[config[@"source"] stringByDeletingLastPathComponent].stringByDeletingLastPathComponent
                 isEqual:[config[@"state"] stringByDeletingLastPathComponent]])
@@ -482,13 +602,13 @@ static napi_value BridgeAbandonPreparation(napi_env environment, napi_callback_i
                 NSURL *state = [NSURL fileURLWithPath:config[@"state"]];
                 NSString *label = SSSuccessionStateLabel(request[@"bundleIdentifier"], state.path);
                 NSURL *source = request[@"updateBundleURL"], *target = request[@"targetBundleURL"];
+                SSProcessExemption desktop = SSParkingDesktopExemption(application, @(executablePath),
+                    ObserveIdentity, ObserveExecutable);
                 abandoned = label && SSPreparationAbandon(source, target, config[@"binding"],
-                    ^SSPreparationActivity { return SSParkingActivity(config, nil, nil); },
-                    ^BOOL(NSError **error) {
-                        NSDictionary *job = SSParkingJob(label, error);
-                        return job && !job.count && SSParkingSystemAbsent(label, error) &&
-                            SSParkingPublisherExited(config) && SSVerifySuccession(request, state, label, SSSuccessionRollbackKey, error) &&
-                            [prepared isEqual:SSPreparationAbandonSnapshot(config[@"preparation"], source, target, config[@"binding"], error)];
+                    prepared,
+                    ^SSPreparationActivity { return SSParkingActivity(config, nil, desktop); },
+                    ^NSDictionary *(NSError **error) {
+                        return SSParkingAbandonSnapshot(config, request, state, label, YES, error);
                     }, &failure);
             }
             if (!SSPreparationCloseChecked(NULL) || !SSCleanupCloseChecked(NULL))
@@ -514,9 +634,15 @@ static napi_value BridgeInitialize(napi_env environment, napi_value exports) {
         {.utf8name = "open", .method = BridgeOpen, .attributes = napi_default},
 #ifndef SS_TERMINAL_MAINTENANCE
         {.utf8name = "observedLaunch", .method = BridgeObservedLaunch, .attributes = napi_default},
+        {.utf8name = "rootFailureReceipt", .method = BridgeRootFailureReceipt, .attributes = napi_default},
+        {.utf8name = "privilegedPreparation", .method = BridgePrivilegedPreparation, .attributes = napi_default},
         {.utf8name = "abandonPreparation", .method = BridgeAbandonPreparation, .attributes = napi_default},
 #if SS_DESKTOP_UPDATE_SUCCESSORS
+        {.utf8name = "supportsInstallAdmission", .method = BridgeSupportsInstallAdmission, .attributes = napi_default},
+        {.utf8name = "commitPrimary", .method = BridgeCommitPrimary, .attributes = napi_default},
+        {.utf8name = "commitSuccessor", .method = BridgeCommitSuccessor, .attributes = napi_default},
         {.utf8name = "prepareSuccessor", .method = SSPrepareSuccessor, .attributes = napi_default},
+        {.utf8name = "prepareInteractiveSuccessor", .method = SSPrepareInteractiveSuccessor, .attributes = napi_default},
         {.utf8name = "installSuccessor", .method = SSInstallSuccessor, .attributes = napi_default},
         {.utf8name = "disposeSuccessor", .method = SSDisposeSuccessor, .attributes = napi_default},
 #endif

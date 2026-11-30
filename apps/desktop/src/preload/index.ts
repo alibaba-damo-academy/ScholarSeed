@@ -97,6 +97,7 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { DesktopAuthSnapshot } from '../main/handoff'
 import type {
   StartUpdateResult,
+  UpdateInstallConfirmation,
   UpdateDiagnosis,
   UpdateSnapshot,
   PreviewUpdatePolicy,
@@ -163,6 +164,7 @@ import { STARTUP_CHANNEL, STARTUP_RETRY_CHANNEL, type StartupSnapshot } from '..
 interface Boot {
   startup: StartupSnapshot
   apiBase: string
+  remoteServeWorkspace?: boolean
   platform: string
   systemVersion: string
   fullscreen: boolean
@@ -482,6 +484,7 @@ const bridge = {
     if (!startup?.apiBase) throw new Error('backend_not_ready')
     return startup.apiBase
   },
+  remoteServeWorkspace: boot.remoteServeWorkspace === true,
   platform: boot.platform,
   systemVersion: boot.systemVersion,
   fullscreen: boot.fullscreen,
@@ -747,8 +750,13 @@ const bridge = {
   startUpdate(id: string): Promise<StartUpdateResult> {
     return ipcRenderer.invoke('scholarseed:update-start', id)
   },
-  installUpdate(confirmedId: string, followNativePromotion?: boolean): Promise<StartUpdateResult> {
-    return ipcRenderer.invoke('scholarseed:update-install', confirmedId, followNativePromotion)
+  installUpdate(confirmation: UpdateInstallConfirmation): Promise<StartUpdateResult> {
+    return ipcRenderer.invoke(
+      'scholarseed:update-install',
+      confirmation.id,
+      confirmation.followNativePromotion,
+      confirmation.sha512
+    )
   },
   cancelUpdate(): Promise<StartUpdateResult> {
     return ipcRenderer.invoke('scholarseed:update-cancel')

@@ -14,7 +14,12 @@ import {
   type PortalSurface,
 } from '../portal.ts'
 import { blocksRendererReload } from './reload.ts'
-import { registerNativeLayer, raiseNativeLayers, isFrontmostNativeLayer } from './layers.ts'
+import {
+  registerNativeLayer,
+  raiseNativeLayers,
+  isFrontmostNativeLayer,
+  liveNativeContents,
+} from './layers.ts'
 
 const TRANSPARENT_BACKGROUND = '#00000000'
 const DENIED = { ok: false } as const
@@ -60,22 +65,22 @@ export function createPortalHost(window: BrowserWindow, options: PortalHostOptio
         view.setVisible(false)
         window.contentView.removeChildView(view)
       }
-      if (!view.webContents.isDestroyed()) view.webContents.close()
+      liveNativeContents(view)?.close()
     }
     for (const finish of previous.finish) finish(ACCEPTED)
     if (notify && !product.isDestroyed() && !product.isCrashed())
       product.send(channels.revoked, previous.sessionId)
   }
   const layout = (): void => {
-    if (!current?.view || window.isDestroyed()) return
+    if (!current?.view || window.isDestroyed() || product.isDestroyed()) return
+    const { view, bounds: requested } = current
     const bounds = window.getContentBounds()
     const zoom = product.getZoomFactor()
-    const requested = current.bounds
-    if (modal) current.view.setBounds({ x: 0, y: 0, width: bounds.width, height: bounds.height })
+    if (modal) view.setBounds({ x: 0, y: 0, width: bounds.width, height: bounds.height })
     else if (requested) {
       const left = Math.min(bounds.width, Math.floor(requested.x * zoom))
       const top = Math.min(bounds.height, Math.floor(requested.y * zoom))
-      current.view.setBounds({
+      view.setBounds({
         x: left,
         y: top,
         width: Math.max(
@@ -88,13 +93,13 @@ export function createPortalHost(window: BrowserWindow, options: PortalHostOptio
         ),
       })
     } else
-      current.view.setBounds({
+      view.setBounds({
         x: Math.max(0, bounds.width - 1),
         y: Math.max(0, bounds.height - 1),
         width: 1,
         height: 1,
       })
-    current.view.webContents.setZoomFactor(zoom)
+    liveNativeContents(view)?.setZoomFactor(zoom)
   }
   options.ipc.handle(channels.reserve, (event, ...args: unknown[]) => {
     if (!valid(event) || args.length || current?.keys.size) return DENIED
@@ -117,20 +122,23 @@ export function createPortalHost(window: BrowserWindow, options: PortalHostOptio
     return { ok: true, sessionId }
   })
   options.ipc.handle(channels.paint, (event, ...args: unknown[]) => {
+    const presentation = current
+    const view = presentation?.view
     if (
       !valid(event) ||
       args.length !== 1 ||
-      !current ||
-      current.sessionId !== args[0] ||
-      !current.view ||
-      current.closing
+      !presentation ||
+      presentation.sessionId !== args[0] ||
+      !view ||
+      presentation.closing ||
+      !liveNativeContents(view)
     )
       return DENIED
-    clearTimeout(current.timer)
+    clearTimeout(presentation.timer)
     layout()
-    current.view.setVisible(modal || current.bounds !== null)
-    current.shown = true
-    if (modal && window.isFocused()) current.view.webContents.focus()
+    view.setVisible(modal || presentation.bounds !== null)
+    presentation.shown = true
+    restoreFocus()
     return ACCEPTED
   })
   if (channels.place)
@@ -155,7 +163,7 @@ export function createPortalHost(window: BrowserWindow, options: PortalHostOptio
     if (!valid(event) || args.length !== 1 || !current || current.sessionId !== args[0])
       return DENIED
     current.closing = true
-    current.returnFocus = modal || Boolean(current.view?.webContents.isFocused())
+    current.returnFocus = modal || Boolean(liveNativeContents(current.view)?.isFocused())
     if (!current.keys.size) {
       const restore = current.returnFocus
       retire(false)
@@ -175,14 +183,14 @@ export function createPortalHost(window: BrowserWindow, options: PortalHostOptio
   const restoreFocus = (): void => {
     if (
       modal &&
+      !window.isDestroyed() &&
       current?.shown &&
       !current.closing &&
       current.view &&
-      !current.view.webContents.isDestroyed() &&
       isFrontmostNativeLayer(window, current.view) &&
       window.isFocused()
     )
-      current.view.webContents.focus()
+      liveNativeContents(current.view)?.focus()
   }
   const guardProductInput = (event: Electron.Event): void => {
     if (modal && current) {
@@ -234,13 +242,6 @@ export function createPortalHost(window: BrowserWindow, options: PortalHostOptio
             throw new Error('settings_reservation_revoked')
           const view = options.createView(preferences)
           pending.view = view
-          view.setBackgroundColor(TRANSPARENT_BACKGROUND)
-          view.setVisible(false)
-          window.contentView.addChildView(view)
-          registerNativeLayer(window, view, options.surface.layer)
-          layout()
-          view.setVisible(true)
-          raiseNativeLayers(window)
           const contents = view.webContents
           contents.setWindowOpenHandler(() => ({ action: 'deny' }))
           contents.on('will-navigate', (event) => event.preventDefault())
@@ -269,6 +270,13 @@ export function createPortalHost(window: BrowserWindow, options: PortalHostOptio
                 product.focus()
             }
           })
+          view.setBackgroundColor(TRANSPARENT_BACKGROUND)
+          view.setVisible(false)
+          window.contentView.addChildView(view)
+          registerNativeLayer(window, view, options.surface.layer)
+          layout()
+          view.setVisible(true)
+          raiseNativeLayers(window)
           return contents
         },
       }

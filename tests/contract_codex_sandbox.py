@@ -6,6 +6,7 @@ import asyncio
 import io
 import json
 import logging
+import os
 import sys
 import unittest
 import uuid
@@ -30,6 +31,9 @@ from scholarseed_codex.provider import CodexRuntimeProvider
 from scholarseed_codex.rpc import PendingRequests
 from scholarseed_codex.sandbox import (
     LOGGER,
+    OFFLINE_MXC_ARGUMENT,
+    OFFLINE_MXC_ENV,
+    OFFLINE_NETWORK_ARGUMENT,
     SANDBOX_ARGUMENT,
     SANDBOX_COMPLETED_METHOD,
     SANDBOX_EXECUTION_METHOD,
@@ -71,6 +75,63 @@ TEST_TIMEOUT_SECONDS = 0.01
 
 
 class WindowsSandboxContracts(unittest.IsolatedAsyncioTestCase):
+    def setUp(self) -> None:
+        self.enterContext(patch.dict(os.environ))
+        os.environ.pop(OFFLINE_MXC_ENV, None)
+        self.registered_core = self.enterContext(
+            patch("scholarseed_codex.sandbox._has_registered_core", return_value=False)
+        )
+
+    def test_registered_core_uses_local_mxc_on_windows_11(self) -> None:
+        with (
+            patch("scholarseed_codex.sandbox.sys.platform", "win32"),
+            patch(
+                "scholarseed_codex.sandbox.sys.getwindowsversion",
+                return_value=SimpleNamespace(build=26100, product_type=1),
+                create=True,
+            ),
+        ):
+            self.assertEqual(windows_sandbox_arguments("workspace-write"), (SANDBOX_ARGUMENT,))
+            self.registered_core.return_value = True
+            for policy in ("workspace-write", "read-only"):
+                with self.subTest(policy=policy):
+                    arguments = windows_sandbox_arguments(policy)
+                    self.assertEqual(arguments, (OFFLINE_MXC_ARGUMENT, OFFLINE_NETWORK_ARGUMENT))
+                    self.assertTrue(WindowsSandboxBootstrap(arguments).execution_check_required)
+
+    def test_mxc_automatic_selection_excludes_older_windows_and_server(self) -> None:
+        with (
+            patch("scholarseed_codex.sandbox.sys.platform", "win32"),
+            patch(
+                "scholarseed_codex.sandbox.sys.getwindowsversion", create=True
+            ) as get_windows_version,
+        ):
+            for build, product_type in ((19045, 1), (26100, 3)):
+                with self.subTest(build=build, product_type=product_type):
+                    get_windows_version.return_value = SimpleNamespace(
+                        build=build, product_type=product_type
+                    )
+                    self.assertEqual(
+                        windows_sandbox_arguments("workspace-write"), (SANDBOX_ARGUMENT,)
+                    )
+            self.registered_core.assert_not_called()
+
+    def test_explicit_offline_mxc_switch_precedes_automatic_selection(self) -> None:
+        with (
+            patch("scholarseed_codex.sandbox.sys.platform", "win32"),
+            patch(
+                "scholarseed_codex.sandbox.sys.getwindowsversion", create=True
+            ) as get_windows_version,
+        ):
+            os.environ[OFFLINE_MXC_ENV] = "1"
+            self.assertEqual(
+                windows_sandbox_arguments("workspace-write"),
+                (OFFLINE_MXC_ARGUMENT, OFFLINE_NETWORK_ARGUMENT),
+            )
+            os.environ[OFFLINE_MXC_ENV] = "0"
+            self.assertEqual(windows_sandbox_arguments("workspace-write"), (SANDBOX_ARGUMENT,))
+            get_windows_version.assert_not_called()
+
     def recovery_incident(self) -> RuntimeIncident:
         return RuntimeIncident(
             incident_id="original-process-exit",

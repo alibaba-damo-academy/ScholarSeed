@@ -8,8 +8,7 @@
 | 意图 | 直接读取 |
 | --- | --- |
 | 执行代码、安装依赖，包括科研计算和数据处理 | [执行](references/execution.zh.md) |
-| 将多篇文档分别翻译为独立产物 | [翻译](references/translation.zh.md) |
-| 委派独立任务或协调有并发上限的子代理队列 | [委派](references/delegation.zh.md) |
+| 分别分析多个已给对象并给出综合结论，或委派独立任务、协调有并发上限的子代理队列 | [委派](references/delegation.zh.md) |
 | 修改项目、测试、仓库维护 | [项目](references/project.zh.md) |
 | 恢复被拒绝的工具调用 | [恢复](references/recovery.zh.md) |
 | 读取或管理项目资源 | [资源](references/scholarseed-cli/guides/resources.md) |

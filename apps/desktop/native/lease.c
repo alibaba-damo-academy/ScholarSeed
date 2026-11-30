@@ -50,6 +50,14 @@ static napi_value fail_detail(napi_env env, const char *code, uint32_t system_co
     napi_throw_error(env, "ERR_LEASE_NATIVE", "native lease error construction failed");
     return NULL;
   }
+  if (source && source->identity_system) {
+    napi_value identity;
+    if (napi_create_uint32(env, source->identity_system, &identity) == napi_ok) {
+      napi_property_descriptor property = { .utf8name = "identitySystemCode", .value = identity,
+        .attributes = napi_writable | napi_configurable };
+      napi_define_properties(env, error, 1, &property);
+    }
+  }
   if (source && source->native_status) {
     napi_value status;
     if (napi_create_int32(env, source->native_status, &status) == napi_ok) {
