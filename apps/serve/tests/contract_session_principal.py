@@ -137,6 +137,9 @@ class _Models:
         self.rebound.append((session_id, user_id))
         return 1
 
+    def account_turn_active(self, session_id: str) -> bool:
+        return False
+
 
 class _Runtime:
     runtime_id = RUNTIME_ID

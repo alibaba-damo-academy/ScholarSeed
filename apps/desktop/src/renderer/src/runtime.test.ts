@@ -1049,6 +1049,68 @@ test('recoverable failures reuse the compact continuation notice and interrupted
   assert.match(stream.slice(notice, card), /t\('stream\.continueInterrupted'\)/)
 })
 
+test('a historical sign-out notice keeps the reason and removes recovery controls', () => {
+  const source = readFileSync(new URL('./components/business/Failure.tsx', import.meta.url), 'utf8')
+  const syntax = ts.createSourceFile(
+    'Failure.tsx',
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX
+  )
+  const component = syntax.statements.find(
+    (node): node is ts.FunctionDeclaration =>
+      ts.isFunctionDeclaration(node) && node.name?.text === 'Failure'
+  )
+  assert.ok(component)
+  const script = ts.transpileModule(
+    `${component.getText(syntax).replace(/^export /, '')}\nFailure(props)`,
+    { compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022 } }
+  ).outputText
+  const item = describeTurnFailure({ code: 'model_account_session_ended' })
+  const failureText = { title: 'Signed out', message: 'Progress retained', action: 'Sign in again' }
+  const render = (recoveryAvailable: boolean, authenticationAction: string) =>
+    renderToStaticMarkup(
+      runInNewContext(script, {
+        React,
+        isRecoverableTurnFailure,
+        useTranslation: () => ({ t: (key: string) => key }),
+        aiThinking: '',
+        Spinner: () => null,
+        Button: ({
+          children,
+          'data-testid': testId,
+        }: {
+          children: React.ReactNode
+          'data-testid': string
+        }) => React.createElement('button', { 'data-testid': testId }, children),
+        Alert: ({
+          title,
+          action,
+          children,
+        }: {
+          title: string
+          action: React.ReactNode
+          children: React.ReactNode
+        }) => React.createElement('section', null, title, action, children),
+        props: {
+          item,
+          failureText,
+          recoveryAvailable,
+          authenticationAction,
+          onRepair: async () => {},
+        },
+      })
+    )
+  const available = render(true, 'login')
+  assert.match(available, /turn-authentication-repair/)
+  assert.match(available, /turn-continue/)
+  assert.match(available, /Sign in again/)
+  const historical = render(false, 'continue_turn')
+  assert.match(historical, /Signed out/)
+  assert.doesNotMatch(historical, /turn-authentication-repair|turn-continue|Sign in again/)
+})
+
 test('user stop and interruption render nonblocking warnings without recovery actions', async () => {
   const source = readFileSync(new URL('./components/business/Stream.tsx', import.meta.url), 'utf8')
   const syntax = ts.createSourceFile(

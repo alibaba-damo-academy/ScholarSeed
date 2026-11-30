@@ -13,6 +13,7 @@ Host-Key 闸 (``require_host_process``), 与 ``/api/auth/mode`` 同一条纪律�
 from __future__ import annotations
 
 import asyncio
+import logging
 from typing import Any, Awaitable, Callable, Dict, Sequence
 
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -45,6 +46,8 @@ _PUBLIC_PREFIXES = ("/api/healthz", "/api/auth/")
 API_PREFIX = "/api/"
 DEVICE_SKILL_ROUTE_PREFIX = "/api/capabilities/skills"
 AUTH_LOGOUT_PATH = "/api/auth/logout"
+AUTH_ME_PATH = "/api/auth/me"
+LOGGER = logging.getLogger(__name__)
 # CORS 预检按规范不带凭据 (浏览器不会给 preflight 附 cookie/Authorization)。拦下它就等于
 # 让跨源的 JSON POST/PUT/DELETE 全部失败: 预检收不到 CORS 头 → 浏览器判定不允许 → 真正的
 # 请求根本发不出去。dev 期 renderer 在 Vite 源、后端在 127.0.0.1:<port>, 正是跨源。
@@ -162,7 +165,7 @@ def register_auth(
 
         return await activities.finish(ActivityDomain.CREDENTIAL, revoke)
 
-    @app.get("/api/auth/me")
+    @app.get(AUTH_ME_PATH)
     def me(request: Request) -> Dict[str, Any]:
         who = _request_identity(auth, bearer_or_cookie(request), activities)
         if who is None:
@@ -291,9 +294,16 @@ def register_auth_middleware(
             request.state.user_email = who["email"]
             if account_tokens is not None and path != AUTH_LOGOUT_PATH:
                 # 纯内存记住，供出站计量头动态取值；非账号服务 JWT 由 holder 自己忽略。
-                account_tokens.remember_if_unchanged(
+                projected = account_tokens.remember_if_unchanged(
                     who["user_id"], credential, projection_revision
                 )
+                if path == AUTH_ME_PATH and who.get("auth_source") == AUTH_SOURCE:
+                    current = account_tokens.current(who["user_id"]) == credential
+                    LOGGER.info(
+                        "account_login_projection projected=%s current=%s", projected, current
+                    )
+                    if not current:
+                        return JSONResponse({"detail": "authentication required"}, status_code=401)
             if execution_identity is not None:
                 hosted = who.get("auth_source") == AUTH_SOURCE
                 with execution_identity.project(
