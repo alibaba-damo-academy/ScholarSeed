@@ -2167,17 +2167,35 @@ def test_permanent_dns_failure_does_not_retry() -> None:
     )
 
 
-def test_write_timeout_stops_native_request_replay() -> None:
+def test_write_timeout_allows_codex_retry_without_bridge_replay() -> None:
     diagnostics: list[tuple[str, dict]] = []
-    response, captured = forward_contract(
-        {"model": "alias", "stream": True, "input": "Continue with the previous image."},
-        b"",
-        wire_protocol=ModelWireProtocol.RESPONSES,
-        send_exc=httpx.WriteTimeout("private transport details"),
-        diagnostics=diagnostics,
-    )
+    with _captured_bridge_warnings() as warnings:
+        response, captured = forward_contract(
+            {"model": "alias", "stream": True, "input": "Continue with the previous image."},
+            b"",
+            wire_protocol=ModelWireProtocol.RESPONSES,
+            send_exc=httpx.WriteTimeout("private transport details"),
+            diagnostics=diagnostics,
+        )
     check("bridge sends the request once on write timeout", len(captured) == 1)
-    check("write timeout uses Codex's non-replayed HTTP rejection", response.status_code == 400)
+    check(
+        "bridge applies an independent 60-second write timeout",
+        len(captured) == 1
+        and captured[0].extensions.get("timeout")
+        == {"connect": 15.0, "read": 600.0, "write": 60.0, "pool": 15.0},
+    )
+    failures = [
+        line for line in warnings if line.startswith("model_bridge_upstream_transport_failed")
+    ]
+    check(
+        "local warning records the write timeout budget and actual elapsed time without private details",
+        len(failures) == 1
+        and "failure_type=WriteTimeout category=write_timeout" in failures[0]
+        and "write_timeout_seconds=60.0" in failures[0]
+        and "elapsed_ms=" in failures[0]
+        and "private transport details" not in failures[0],
+    )
+    check("write timeout allows Codex to retry the upstream failure", response.status_code == 502)
     error = response.json()["error"]
     check(
         "write timeout carries a structured code",
@@ -2192,7 +2210,7 @@ def test_write_timeout_stops_native_request_replay() -> None:
             continue
         failure = terminal_provider_failure(fields)
         check(
-            "write timeout retains a user-retryable failure with no automatic attempts",
+            "bridge diagnostic preserves the write timeout without reporting bridge retries",
             failure.get("error_code") == "model_request_write_timeout"
             and failure.get("retryability") == "user_retryable"
             and "automatic_retry_attempts" not in failure,
@@ -4014,7 +4032,7 @@ def main() -> int:
     test_response_body_reset_does_not_replay_request()
     test_permanent_tls_failures_do_not_retry()
     test_permanent_dns_failure_does_not_retry()
-    test_write_timeout_stops_native_request_replay()
+    test_write_timeout_allows_codex_retry_without_bridge_replay()
     test_transport_failure_is_attributable()
     test_function_only_calls_keep_chat_conversion()
     test_chat_protocol_rejects_native_tools_before_upstream()

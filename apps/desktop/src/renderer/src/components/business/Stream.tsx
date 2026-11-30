@@ -713,9 +713,11 @@ export function Stream({
         (item.kind !== 'artifact' || !cardArtifacts.has(item.artifact.artifact_id))
     )
   )
-  const activeTurnId = Object.entries(thread.turnOutcomes ?? {})
-    .filter(([, outcome]) => outcome === 'running')
-    .at(-1)?.[0]
+  const activeTurnId =
+    thread.activeTurnId ??
+    Object.entries(thread.turnOutcomes ?? {})
+      .filter(([, outcome]) => outcome === 'running')
+      .at(-1)?.[0]
   const messageForkAnchors = useMemo(
     () =>
       canForkFromUserMessage(thread, Boolean(state.turnLaunch))

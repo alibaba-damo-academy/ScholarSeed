@@ -1208,6 +1208,19 @@ class RuntimeIncidentContract(unittest.IsolatedAsyncioTestCase):
         assert session is not None
         self.assertEqual(session.last_turn_status, "failed")
 
+    async def test_provider_retry_progress_can_return_to_waiting(self) -> None:
+        numbered = self.incident(RuntimeIncidentState.RETRYING)
+        waiting = replace(numbered, attempt=0, max_attempts=0)
+        for incident in (waiting, waiting, numbered, waiting):
+            await self.emit(RuntimeEventKind.RUNTIME_INCIDENT, incident=incident)
+
+        records = self.events.replay(PRODUCT_SESSION_ID)
+        self.assertEqual([record.kind for record in records], [PRODUCT_EVENT_RUNTIME_INCIDENT] * 3)
+        self.assertEqual(
+            [(record.payload["attempt"], record.payload["max_attempts"]) for record in records],
+            [(0, 0), (1, 5), (0, 0)],
+        )
+
     async def test_incident_progression_is_typed_idempotent_and_redacted(self) -> None:
         retrying = self.incident(RuntimeIncidentState.RETRYING)
         await self.emit(
@@ -1231,7 +1244,7 @@ class RuntimeIncidentContract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             [record.idempotency_key for record in records],
             [
-                "incident:incident-contract:retrying:1",
+                "incident:incident-contract:retrying:incident-event-1",
                 "incident:incident-contract:recovered:1",
             ],
         )

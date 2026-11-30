@@ -3381,6 +3381,7 @@ declare module 'i18next' {
             "retrying": "Agent 连接中断，正在恢复",
             "retryingCount": "Agent 连接中断，正在恢复（{{attempt}}/{{maximum}}）",
             "providerRetrying": "模型服务正在重试",
+            "providerRetryingCount": "正在重新连接 {{attempt}}/{{maximum}}",
             "providerRecovered": "模型服务已恢复响应",
             "recovered": "Agent 连接已恢复",
             "recoveryFailed": "Agent 恢复失败。请检查运行时登录、版本与网络后重试。",

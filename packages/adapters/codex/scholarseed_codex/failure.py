@@ -39,6 +39,7 @@ _HTTP_ERROR_PREFIX = re.compile(r"^unexpected status (\d{3})\b[^:]*:\s*", re.IGN
 _RETRY_EXHAUSTED_STATUS = re.compile(
     r"^exceeded retry limit, last status:\s*(\d{3})\b", re.IGNORECASE
 )
+_CODEX_RETRY_PROGRESS = re.compile(r"Reconnecting\.\.\. ([1-9][0-9]{0,8})/([1-9][0-9]{0,8})")
 _CODEX_ERROR_INFO_KEYS = ("codexErrorInfo", "codex_error_info")
 _HTTP_STATUS_KEYS = ("httpStatusCode", "http_status_code")
 _SSE_HTTP_STATUS = re.compile(r"^:HTTP_STATUS/(\d{3})\s*$", re.MULTILINE)
@@ -190,6 +191,17 @@ def unpack_error(value: Any) -> tuple[str, str]:
         message = str(error.get("message") or "").strip()
         return code, message
     return "", str(value or "").strip()
+
+
+def provider_retry_progress(value: Any) -> tuple[int, int]:
+    """Decode the retry counter reported in Codex's app-server notification."""
+
+    message = value.get("message") if isinstance(value, Mapping) else None
+    match = _CODEX_RETRY_PROGRESS.fullmatch(message) if isinstance(message, str) else None
+    if match is None:
+        return 0, 0
+    attempt, maximum = map(int, match.groups())
+    return (attempt, maximum) if attempt <= maximum else (0, 0)
 
 
 def provider_failure(value: Any) -> ProviderFailure:
