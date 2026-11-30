@@ -172,6 +172,43 @@ class ResearchModeTests(unittest.TestCase):
         saved = Path(session) / "doctor-report.json"
         self.assertEqual(json.loads(saved.read_text(encoding="utf-8")), report)
 
+    def test_checkpoint_can_retry_a_missing_machine_receipt(self):
+        session = self.session("quick")
+        with patch.object(state, "_checkpoint"):
+            state.add_papers(session, [{"title": "A checkpoint fixture", "doi": "10.1234/checkpoint"}])
+        with patch.object(delivery, "_write_receipt", side_effect=TimeoutError("fixture")):
+            failed = delivery.checkpoint(session, force=True)
+        self.assertEqual(failed["phase"], "checkpoint_failed")
+        retried = delivery.checkpoint(session)
+        self.assertTrue(retried["delivered"])
+        receipt = Path(session) / "delivery.json"
+        self.assertEqual(json.loads(receipt.read_text(encoding="utf-8"))["export_id"], retried["export_id"])
+        transport.atomic_json(receipt, {**retried, "counts": None})
+        self.assertEqual(delivery.checkpoint(session)["export_id"], retried["export_id"])
+
+    def test_completion_keeps_primary_receipt_when_optional_cleanup_is_not_json(self):
+        session = self.session("quick")
+        receipt = delivery.finish(session, reason="user_stop")
+        completed = delivery.record_completion(session, receipt, cleanup={"fixture": {"not-json"}})
+        self.assertTrue(completed["receipt_persisted"])
+        self.assertNotIn("cleanup", completed)
+        self.assertTrue(any(error.get("operation") == "cleanup" for error in completed["errors"]))
+        json.dumps(completed, allow_nan=False)
+
+    def test_timed_out_export_worker_leaves_no_owned_staging(self):
+        session = self.session("quick")
+        snapshot = state.read_state(session)
+        def time_out(command, *, stdin, timeout, **kwargs):
+            self.assertEqual(json.load(stdin)["revision"], snapshot["revision"])
+            staging = Path(command[command.index("--staging-directory") + 1])
+            (staging / "partial.json").write_text("partial", encoding="utf-8")
+            raise delivery.subprocess.TimeoutExpired(command, timeout)
+        with (patch.object(delivery.subprocess, "run", side_effect=time_out),
+              self.assertRaises(delivery.subprocess.TimeoutExpired)):
+            delivery._publish_bounded(session, snapshot, time.time() + 5)
+        self.assertEqual(list((Path(session) / "exports").glob(".export-*")), [])
+        self.assertEqual(list((Path(session) / "delivery").glob(".export-input-*")), [])
+
     def test_jev_timing_failure_does_not_invalidate_a_committed_result(self):
         session = self.session("quick")
         bundle = {"segment_id": 1, "batch_id": "batch", "attempt_id": "attempt"}
@@ -391,7 +428,7 @@ class ResearchModeTests(unittest.TestCase):
                 self.assertEqual(requests[0]["questions"].keys() & requests[1]["questions"].keys(), set())
                 self.assertEqual(result["jev"]["request_groups"], 2)
                 receipt_path, = (Path(session) / "raw-scoring").glob("*.json")
-                raw = json.loads(json.loads(receipt_path.read_text())["raw_text"])
+                raw = json.loads(json.loads(receipt_path.read_text(encoding="utf-8"))["raw_text"])
                 self.assertEqual([audit["request"] for audit in raw["jev_responses"]], requests)
                 self.assertEqual(result["applied"], int(failure is None))
                 self.assertEqual(result["jev"]["unfinished"], int(failure is not None))
@@ -734,7 +771,7 @@ class ResearchModeTests(unittest.TestCase):
               redirect_stdout(output)):
             self.assertEqual(doctor.main(), 0)
         printed = json.loads(output.getvalue())
-        self.assertEqual(json.loads(report_path.read_text()), printed)
+        self.assertEqual(json.loads(report_path.read_text(encoding="utf-8")), printed)
         self.assertEqual(printed["probes"]["paperhub"]["error_detail"], "[REDACTED]")
 
     def test_export_error_tails_redact_whole_diagnostic(self):

@@ -889,6 +889,23 @@ def main() -> int:
             "standalone search retains its metadata checkpoint",
             '"checkpoint":"metadata"' in document,
         )
+        exhaustive = "exhaustive-literature-search"
+        catalog = SkillCatalog(bundled_root=target, user_root=Path(temporary) / "user")
+        inventory = SkillInventory(
+            cwd=REPO_ROOT,
+            revision="exhaustive-search-surface-contract",
+            skills=(_view(exhaustive, target / exhaustive / "SKILL.md"),),
+        )
+        for surface in ("conversation", "settings"):
+            rows = catalog.payloads(inventory, SkillProductState(), surface=surface)
+            check(
+                f"{surface} lists exhaustive literature search with its login gate",
+                len(rows) == 1
+                and rows[0]["name"] == exhaustive
+                and rows[0]["requires_login"]
+                and not rows[0]["active"],
+                str(rows),
+            )
         for name in ("project-literature", "research-idea-partner"):
             package = json.loads((target / name / ".scholarseed-package.json").read_bytes())
             executables = package["dependencies"].get("executables", [])

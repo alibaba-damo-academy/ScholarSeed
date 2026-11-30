@@ -27,12 +27,13 @@ def canonical_mode(value):
     return MODE_ALIASES[key]
 
 
-def mode_for_budget(time_budget_minutes):
+def _validated_minutes(time_budget_minutes):
     if time_budget_minutes is not None:
         minutes = float(time_budget_minutes)
         if not math.isfinite(minutes) or minutes <= 0:
             raise ValueError("time_budget_minutes must be finite and positive")
-    return "standard"
+        return minutes
+    return None
 
 
 def default_selection_reserve(total_seconds):
@@ -40,15 +41,14 @@ def default_selection_reserve(total_seconds):
 
 
 def resolve(mode=None, time_budget_minutes=None, selection_reserve_seconds=None, delivery_window_seconds=120):
-    resolved_mode = canonical_mode(mode) if mode else mode_for_budget(time_budget_minutes)
+    resolved_mode = canonical_mode(mode) if mode else "standard"
     policy = copy.deepcopy(POLICIES["exhaustive"])
     default_minutes = USER_MODES.get(resolved_mode, USER_MODES["standard"])
     policy.update(mode=resolved_mode, output="ranked_full_files", max_scoring_workers=3,
                   default_time_budget_minutes=default_minutes, default_yield_policy="stop")
     if time_budget_minutes is None:
         time_budget_minutes = default_minutes
-    mode_for_budget(time_budget_minutes)
-    minutes = None if time_budget_minutes is None else float(time_budget_minutes)
+    minutes = _validated_minutes(time_budget_minutes)
     total = None if minutes is None else minutes * 60.0
     if total is None:
         reserve = 0.0 if selection_reserve_seconds is None else float(selection_reserve_seconds)

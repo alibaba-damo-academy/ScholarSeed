@@ -20,7 +20,7 @@ from settings import (
     PAPERHUB_CREDENTIAL,
     PAPERHUB_ENDPOINT,
 )
-from state import file_lock
+from state import file_lock, sync_directory
 
 KEY_NAMES = (PAPERHUB_CREDENTIAL, DECISION_CREDENTIAL, OPENALEX_CREDENTIAL,
              BAILIAN_CREDENTIAL, JEV_CREDENTIAL)
@@ -83,6 +83,7 @@ def atomic_json(path, data):
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temporary, path)
+        sync_directory(path.parent, replacement_visible=True)
     finally:
         if temporary and os.path.exists(temporary):
             os.unlink(temporary)

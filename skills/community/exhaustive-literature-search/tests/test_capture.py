@@ -5,6 +5,7 @@ from http.client import BadStatusLine, IncompleteRead
 import json
 import os
 from pathlib import Path
+import stat
 import sys
 from tempfile import TemporaryDirectory
 from threading import Event
@@ -14,10 +15,12 @@ from unittest.mock import MagicMock, patch
 from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import doctor
 import external_import
 import finalize
 import jev_pipeline
 import pipeline
+import scheduler
 import search_round
 import sources
 import state
@@ -58,6 +61,83 @@ class CaptureTests(unittest.TestCase):
                 }]})
                 self.assertNotEqual(empty["status"], "success")
                 self.assertEqual(empty["missing_ids"], ids)
+
+    def test_arxiv_detail_request_and_capture_use_one_normalized_identity(self):
+        original = "https://WWW.ARXIV.ORG/PDF/math.gt/0301001V2.PDF"
+        query = sources.normalize_query({"source": "arxiv", "mode": "papers", "ids": [original]})
+        request = sources.request_spec(query)
+        self.assertEqual(parse_qs(urlsplit(request["url"]).query)["id_list"], ["math.GT/0301001v2"])
+        body = ('<feed xmlns="http://www.w3.org/2005/Atom"><entry>'
+                '<id>https://arxiv.org/abs/math.GT/0301001v2</id><title>Fixture</title></entry></feed>')
+        result = sources.parse_envelope({"query": query, "complete": True,
+                                         "attempts": [{"status": 200, "body": body}]})
+        self.assertEqual(result["status"], "success")
+        self.assertEqual(state.source_binding.locator("https://arxiv.org:443/abs/math.GT/0301001v2"),
+                         "arxiv:math.gt/0301001")
+        self.assertEqual(state._aliases({"arxiv_id": "math.GT/0301001v2"}), ["arxiv:math.gt/0301001"])
+
+    def test_literature_locators_recognize_europe_pmc_article_routes(self):
+        for url in ("https://europepmc.org/articles/PMC123456",
+                    "https://europepmc.org/article/PMC/123456"):
+            with self.subTest(url=url):
+                self.assertEqual(finalize.paper_list._article_locator(url), "pmc:PMC123456")
+
+    def test_legacy_doctor_probe_journal_is_not_recovered_as_search_evidence(self):
+        body = ('<feed xmlns="http://www.w3.org/2005/Atom"><entry>'
+                '<id>https://arxiv.org/abs/1706.03762</id><title>Diagnostic example</title></entry></feed>')
+        with patch.object(transport, "_paced_request", return_value={"status": 200, "body": body}):
+            probe = doctor.probe("arxiv", self.session / "raw", time.time() + 5)
+        raw_path = Path(probe["raw_path"])
+        saved = raw_path.read_bytes()
+        self.assertTrue(probe["ok"])
+        self.assertEqual(search_round.recover(self.session)["recovered"], [])
+        self.assertEqual(state.read_state(self.session)["pool"], {})
+        self.assertEqual(raw_path.read_bytes(), saved)
+
+    def test_running_plan_records_when_state_disappears(self):
+        register = state.register_source_plan
+        def register_then_remove(*args, **kwargs):
+            registered = register(*args, **kwargs)
+            Path(state.state_path(self.session)).unlink()
+            return registered
+        plan = {"batch_id": "no-state", "queries": [self.query]}
+        with (patch.object(state, "register_source_plan", side_effect=register_then_remove),
+              patch.object(search_round, "_fetch_active") as fetch):
+            result = search_round.run_plan(self.session, plan)
+        fetch.assert_not_called()
+        self.assertEqual(result["stop_reason"], "state_missing")
+        recorded = json.loads(Path(result["plan_path"]).read_text(encoding="utf-8"))
+        self.assertEqual(recorded["not_started"], [self.query])
+        self.assertEqual(recorded["stop_reason"], "state_missing")
+
+    def test_scheduler_admission_uses_one_decision_and_identity_index(self):
+        state.add_papers(self.session, [{"title": "A known paper", "arxiv_id": "2401.00001"}])
+        snapshot = state.read_state(self.session)
+        hydrate = sources.normalize_query({"source": "arxiv", "mode": "papers", "ids": ["2401.00001"]})
+        with (patch.object(scheduler, "decide", wraps=scheduler.decide) as decide,
+              patch.object(scheduler, "_pool_aliases", wraps=scheduler._pool_aliases) as aliases):
+            admission = scheduler.QueryAdmission(snapshot)
+            for query in (self.query, hydrate, hydrate, self.query):
+                admission.guard(query)
+            self.assertTrue(admission.is_hydration(hydrate))
+        self.assertEqual(decide.call_count, 1)
+        self.assertEqual(aliases.call_count, 1)
+
+    @unittest.skipIf(os.name == "nt", "directory fsync uses POSIX file descriptors")
+    def test_failed_directory_sync_does_not_hide_a_visible_atomic_write(self):
+        sync_file = os.fsync
+        def sync(descriptor):
+            if stat.S_ISDIR(os.fstat(descriptor).st_mode):
+                raise OSError("directory sync unavailable in this fixture")
+            return sync_file(descriptor)
+        paths = [self.session / name for name in ("state-fixture.json", "raw-fixture.json")]
+        with (patch.object(os, "fsync", side_effect=sync),
+              self.assertLogs("state", level="WARNING") as observed):
+            state._atomic_json_write(paths[0], {"saved": True})
+            transport.atomic_json(paths[1], {"saved": True})
+        self.assertEqual(len(observed.output), 2)
+        for path in paths:
+            self.assertTrue(json.loads(path.read_text(encoding="utf-8"))["saved"])
 
     def test_native_web_binding_requires_the_owning_run_context(self):
         result = external_import.import_envelope(self.session, {

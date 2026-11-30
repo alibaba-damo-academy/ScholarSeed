@@ -9,6 +9,7 @@ import copy
 import errno
 import hashlib
 import json
+import logging
 import math
 import os
 import re
@@ -41,6 +42,7 @@ JUDGMENT_FIELDS = ("status", "relevance_score", "reason", "condition_evidence",
                    "evidence_level", "needs_fulltext", "scope_version", "rubric_version")
 EXTERNAL_RAW_DIRECTORY = "raw-external"
 _BINDING_CONTEXT = ContextVar("binding_verification_context", default=None)
+_LOG = logging.getLogger(__name__)
 
 
 class ResearchClosedError(ValueError):
@@ -167,6 +169,22 @@ def read_pool(session_dir):
     return (read_state(session_dir) or {}).get("pool", {})
 
 
+def sync_directory(directory, *, replacement_visible=False):
+    """Distinguish an already visible replacement from a prepublication sync failure."""
+    if os.name == "nt":
+        return
+    try:
+        descriptor = os.open(os.fspath(directory), os.O_RDONLY)
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+    except OSError as error:
+        if not replacement_visible:
+            raise
+        _LOG.warning("Atomic replacement is visible, but directory synchronization failed (errno %s)", error.errno)
+
+
 def _atomic_json_write(path, value, before_replace=None):
     directory = os.path.dirname(os.path.abspath(path))
     os.makedirs(directory, exist_ok=True)
@@ -181,6 +199,7 @@ def _atomic_json_write(path, value, before_replace=None):
         if before_replace is not None:
             before_replace()
         os.replace(temp_path, path)
+        sync_directory(directory, replacement_visible=True)
     finally:
         if temp_path and os.path.exists(temp_path):
             os.unlink(temp_path)
@@ -1508,7 +1527,7 @@ def main():
         else:
             result = {"read": read_state, "summary": summary, "budget": budget_status}[args.action](args.dir)
         print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
-    except (ValueError, OSError, KeyError) as exc:
+    except (ValueError, OSError, KeyError, TypeError) as exc:
         parser.exit(2, str(exc) + "\n")
 
 

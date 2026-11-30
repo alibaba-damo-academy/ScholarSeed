@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 
@@ -156,25 +157,25 @@ def _publish_bounded(session, snapshot, deadline):
     """
     if time.time() >= deadline:
         raise TimeoutError("no delivery time remains for export")
-    directory = _directory(session)
-    source = directory / (".export-input-" + uuid.uuid4().hex + ".json")
-    state._atomic_json_write(str(source), snapshot)
-    try:
+    root = finalize.export_directory(session)
+    root.mkdir(parents=True, exist_ok=True)
+    with (tempfile.TemporaryFile(mode="w+t", encoding="utf-8", dir=_directory(session)) as source,
+          tempfile.TemporaryDirectory(prefix=finalize.EXPORT_STAGING_PREFIX, dir=root) as staging):
+        json.dump(snapshot, source, ensure_ascii=False, allow_nan=False)
+        source.seek(0)
         remaining = deadline - time.time()
         if remaining <= 0:
             raise TimeoutError("export deadline expired before launch")
         result = subprocess.run(
             [sys.executable, str(Path(__file__).resolve()), "_export", "--session", str(Path(session).resolve()),
-             "--snapshot-file", str(source), "--deadline-epoch", str(deadline)],
-            env=_worker_environment(), capture_output=True, encoding="utf-8", timeout=remaining, check=False)
+             "--snapshot-file", "-", "--staging-directory", staging, "--deadline-epoch", str(deadline)],
+            stdin=source, env=_worker_environment(), capture_output=True, encoding="utf-8", timeout=remaining, check=False)
         if result.returncode:
             raise RuntimeError("export failed: " + _diagnostic_tail(result.stderr, 2000))
         receipt = json.loads(result.stdout)
         if not isinstance(receipt, dict) or not receipt.get("artifacts"):
             raise ValueError("exporter returned no validated artifact receipt")
         return receipt
-    finally:
-        source.unlink(missing_ok=True)
 
 
 def _write_receipt(session, receipt, deadline=None, *, replace_prior=None):
@@ -234,18 +235,25 @@ def checkpoint(session, force=False):
                 return None
             if snapshot.get("stop_reason") or time.time() >= research_deadline:
                 return None
-            previous_path = directory / "checkpoint.json"
             try:
-                previous = _read_json(previous_path)
+                previous = _read_segment_receipt(Path(session) / "delivery.json", snapshot["run_id"],
+                                                 snapshot["budget"]["segment_id"]) or {}
             except (OSError, ValueError):
                 previous = {}
             count = len(snapshot["pool"])
-            same_segment = previous.get("segment_id") == snapshot["budget"]["segment_id"]
-            previous_count = previous.get("counts", {}).get("total", 0)
-            due = (force or not same_segment or not previous.get("artifacts")
+            counts = previous.get("counts")
+            previous_count = counts.get("total") if isinstance(counts, dict) else None
+            try:
+                previous_time = float(previous["published_at_epoch"])
+            except (KeyError, TypeError, ValueError, OverflowError):
+                previous_time = math.nan
+            previous_checkpoint = (previous.get("phase") == "checkpoint" and previous["delivered"]
+                                   and type(previous_count) is int and previous_count >= 0
+                                   and math.isfinite(previous_time))
+            due = (force or not previous_checkpoint
                    or (count > 0 and previous_count == 0)
                    or (snapshot["revision"] != previous.get("exported_revision") and
-                       (time.time() - previous.get("published_at_epoch", 0) >= CHECKPOINT_INTERVAL
+                       (time.time() - previous_time >= CHECKPOINT_INTERVAL
                         or abs(count - previous_count) >= CHECKPOINT_CANDIDATES)))
             if not due:
                 return None
@@ -265,9 +273,8 @@ def checkpoint(session, force=False):
                        "research_deadline_epoch": snapshot["budget"]["deadline_epoch"],
                        "delivery_deadline_epoch": _maximum_deadline(snapshot),
                        "status_note": "Interim snapshot; research may still be running."}
-            state._atomic_json_write(str(previous_path), receipt)
-            _write_receipt(session, receipt, deadline=deadline)
-            return receipt
+            preserved = _write_receipt(session, receipt, deadline=deadline)
+            return receipt if preserved is None else None
     except (OSError, ValueError, TypeError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
         _record_error(session, "checkpoint", exc)
         return {"phase": "checkpoint_failed", "delivered": False, "errors": [_error(exc)]}
@@ -331,7 +338,13 @@ def _record_completion(session, receipt, ended_at=None, cleanup=None, *, replace
     receipt = _timing(copy.deepcopy(receipt), time.time() if ended_at is None else ended_at)
     _receipt_identity(receipt)
     if cleanup is not None:
-        receipt["cleanup"] = _clean(cleanup)
+        try:
+            cleaned = _clean(cleanup)
+            json.dumps(cleaned, allow_nan=False)
+        except (TypeError, ValueError, RecursionError) as exc:
+            receipt.setdefault("errors", []).append({**_error(exc), "operation": "cleanup"})
+        else:
+            receipt["cleanup"] = cleaned
     try:
         receipt["receipt_persisted"] = True
         preserved = _write_receipt(session, receipt, deadline=time.time() + RECEIPT_LOCK_TIMEOUT,
@@ -346,7 +359,7 @@ def _record_completion(session, receipt, ended_at=None, cleanup=None, *, replace
             _write_receipt(session, receipt, deadline=time.time() + RECEIPT_LOCK_TIMEOUT,
                            replace_prior=replace_prior)
         receipt["receipt_persisted"] = True
-    except (OSError, ValueError, TimeoutError) as exc:
+    except (OSError, ValueError, TypeError) as exc:
         receipt["receipt_persisted"] = False
         receipt.setdefault("errors", []).append(_error(exc))
     return receipt
@@ -653,6 +666,7 @@ def main():
     parser.add_argument("--segment-id", type=int)
     parser.add_argument("--nonce", default="foreground")
     parser.add_argument("--snapshot-file")
+    parser.add_argument("--staging-directory")
     parser.add_argument("--deadline-epoch", type=float)
     parser.add_argument("--query")
     parser.add_argument("--scope")
@@ -682,7 +696,9 @@ def main():
         elif args.action == "_export":
             if not args.snapshot_file or args.deadline_epoch is None:
                 raise ValueError("bounded export requires snapshot and deadline")
-            result = finalize.export_snapshot(args.session, snapshot=_read_json(args.snapshot_file), deadline=args.deadline_epoch)
+            snapshot = json.load(sys.stdin) if args.snapshot_file == "-" else _read_json(args.snapshot_file)
+            result = finalize.export_snapshot(args.session, snapshot=snapshot, deadline=args.deadline_epoch,
+                                              staging_directory=args.staging_directory)
         elif args.action == "start":
             result = start(args.session)
         elif args.action == "watch":

@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import delivery
@@ -19,6 +20,56 @@ class MetadataExportTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.session = directory.name
         state.init_state(self.session, "Panel tracking", time_budget_minutes=5)
+
+    def test_export_receipt_counts_evidence_blocks_bound_to_the_snapshot(self):
+        saved = state.add_papers(self.session, [{"title": "Fixture paper", "doi": "10.1234/evidence"}])
+        paper_id, = saved["paper_ids"]
+        def mark(value):
+            paper = value["pool"][paper_id]
+            value["jev_evidence_blocks"] = {paper_id: {"evidence_revision": paper["evidence_revision"]}}
+        state.mutate(self.session, mark)
+        receipt = finalize.export_snapshot(self.session)
+        self.assertEqual(receipt["pending"]["scoring_at_snapshot"]["jev_evidence_blocked_count"], 1)
+        self.assertEqual(finalize.read_latest(self.session)["pending"]["scoring_at_snapshot"]["jev_evidence_blocked_count"], 1)
+
+    def test_export_json_rejects_nonfinite_values(self):
+        self.assertEqual(finalize._load_export_json('{"score":87.5}'), {"score": 87.5})
+        for number in ("NaN", "Infinity", "-Infinity", "1e10000"):
+            with self.subTest(number=number), self.assertRaisesRegex(ValueError, "finite"):
+                finalize._load_export_json('{"score":' + number + "}")
+
+    def test_v4_export_keeps_its_original_pmc_identity_when_read_by_v5(self):
+        url = "https://europepmc.org/article/PMC/PMC1234567"
+        saved = state.add_papers(self.session, [{"title": "Fixture paper", "url": url}])
+        paper_id, = saved["paper_ids"]
+        def judge(value):
+            value["pool"][paper_id].update(
+                status="relevant", relevance_score=90, reason="Reports a relevant experiment.",
+                evidence_level="abstract", needs_fulltext=False,
+                condition_evidence=[{"condition_id": "c1", "verdict": "support",
+                                     "source": "abstract", "evidence": "Reports an experiment."}],
+            )
+        state.mutate(self.session, judge)
+        root = Path(self.session) / "separate-compatibility-exports"
+        old_schema = "agentic-search-mvp.results.v4"
+        build = finalize.paper_list.build
+        def build_legacy(*args, **kwargs):
+            return build(*args, **{**kwargs, "expanded_pmc": False})
+        with (patch.object(finalize, "RESULTS_SCHEMA", old_schema),
+              patch.object(finalize.paper_list, "build", side_effect=build_legacy)):
+            old = finalize.export_snapshot(self.session, output_dir=root)
+        old_manifest = Path(old["artifacts"]["manifest.json"])
+        saved_bytes = old_manifest.read_bytes()
+        recovered = finalize.read_latest(self.session, output_dir=root)
+        self.assertEqual(recovered["results_schema"], old_schema)
+        self.assertEqual(recovered["export_id"], old["export_id"])
+        self.assertEqual(recovered["preview"][0]["url"], url)
+
+        current = finalize.export_snapshot(self.session, output_dir=root)
+        self.assertEqual(current["results_schema"], "agentic-search-mvp.results.v5")
+        self.assertEqual(current["revision"], old["revision"])
+        self.assertIn("pmc.ncbi.nlm.nih.gov/articles/PMC1234567", current["preview"][0]["url"])
+        self.assertEqual(old_manifest.read_bytes(), saved_bytes)
 
     def test_delivery_publishes_the_ranked_confirmed_metadata(self):
         state.commit_batch(

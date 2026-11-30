@@ -11,6 +11,7 @@ import xml.etree.ElementTree as ET
 
 import paperhub
 import transport
+from identifiers import arxiv_identifier
 
 SOURCE_MODES = {"paperhub": {"keyword", "title", "papers", "references"},
                 "openalex": {"keyword", "title", "papers", "citations", "references"},
@@ -73,6 +74,24 @@ def normalize_query(item):
     return q
 
 
+def diagnostic_query(source):
+    return normalize_query(
+        {"source": source, "mode": "papers", "ids": ["1706.03762"], "limit": 1}
+        if source == "arxiv" else
+        {"source": source, "mode": "title", "query": "Attention Is All You Need", "limit": 1})
+
+
+def is_legacy_diagnostic_capture(journal):
+    query = journal.get("query")
+    batch_id = journal.get("batch_id")
+    if not isinstance(query, dict) or not isinstance(batch_id, str) or journal.get("max_attempts") != 1:
+        return False
+    source = query.get("source")
+    return (source in SOURCE_MODES
+            and re.fullmatch(r"doctor-" + re.escape(source) + r"-[0-9a-f]{12}", batch_id) is not None
+            and query == diagnostic_query(source))
+
+
 def _openalex_id(value):
     value = re.sub(r"^https?://openalex\.org/", "", str(value))
     if not re.fullmatch(r"W\d+", value, re.I):
@@ -120,15 +139,7 @@ def request_spec(query):
         return {"source": source, "method": "GET", "url": "https://api.openalex.org/works?" + urllib.parse.urlencode(params)}
     params = {"start": int(query.get("cursor", "0")), "max_results": query["limit"]}
     if mode == "papers":
-        ids = []
-        for value in query["ids"]:
-            value = re.sub(r"^https?://(?:export\.)?arxiv\.org/(?:abs|pdf)/", "", value)
-            if value.endswith(".pdf"):
-                value = value[:-4]
-            if not re.fullmatch(r"(?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?/\d{7})(?:v\d+)?", value):
-                raise ValueError("invalid arXiv identifier")
-            ids.append(value)
-        params["id_list"] = ",".join(ids)
+        params["id_list"] = ",".join(arxiv_identifier(value, include_version=True) for value in query["ids"])
     else:
         text = query["query"]
         if mode == "title":
@@ -356,8 +367,7 @@ def parse_envelope(journal):
                 return str(paperhub._mget_id(text))
             if query["source"] == "openalex":
                 return _openalex_id(text)
-            text = re.sub(r"^https?://(?:export\.)?arxiv\.org/(?:abs|pdf)/", "", text)
-            return re.sub(r"v\d+$", "", text.removesuffix(".pdf"))
+            return arxiv_identifier(text)
         requested = {source_key(identifier) for identifier in query["ids"]}
         kept, received = [], set()
         for paper in papers:

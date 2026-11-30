@@ -150,7 +150,8 @@ class YieldStopTests(unittest.TestCase):
         self.assertEqual(report["delivery"]["stop_reason"], "low_marginal_gain")
         self.assertEqual(report["delivery"]["frozen_revision"], report["delivery"]["exported_revision"])
         result_path = report["delivery"]["artifacts"]["results.json"]
-        self.assertEqual(json.loads(Path(result_path).read_text())["run"]["delivery"]["stop_details"]["yield"]["decision"], "stopped")
+        exported = json.loads(Path(result_path).read_text(encoding="utf-8"))
+        self.assertEqual(exported["run"]["delivery"]["stop_details"]["yield"]["decision"], "stopped")
         with self.assertRaises(state.ResearchClosedError):
             state.add_query(self.session, "Too late")
 

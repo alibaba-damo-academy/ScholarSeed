@@ -11,6 +11,7 @@ import math
 import time
 
 import sources
+import state
 from settings import DISCOVERY_SOURCES, SCOPE_SOURCES, valid_source_list
 
 BATCH_SIZE = 30
@@ -53,7 +54,6 @@ def _canonical_id(snapshot, pid):
 
 
 def _throughput(snapshot, now):
-    import state
     budget = snapshot["budget"]
     started, segment = _finite(budget.get("started_at_epoch"), now), budget.get("segment_id")
     batches = snapshot.get("scoring_batches", {})
@@ -96,35 +96,53 @@ def _query_key(query):
     return json.dumps(sources.normalize_query(query), sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
 
 
-def is_hydration(snapshot, query):
-    """Only bounded detail requests for identities already in the pool bypass discovery WIP."""
-    import state
-    ids, source = query.get("ids", []), query.get("source")
-    if query.get("mode") != "papers" or not ids:
-        return False
-    known = {alias for p in snapshot.get("pool", {}).values() for alias in p.get("aliases", [])}
-    for identifier in ids:
-        record = {"source": source, "source_id": identifier}
-        if source in ("arxiv", "openalex"):
-            record[source + "_id"] = identifier
-        if not (set(state._aliases(record)) & known):
+def _pool_aliases(snapshot):
+    return {alias for paper in snapshot.get("pool", {}).values() for alias in paper.get("aliases", [])}
+
+
+class _HydrationIndex:
+    def __init__(self, snapshot):
+        self._snapshot = snapshot
+        self._aliases = None
+
+    def contains(self, query):
+        ids, source = query.get("ids", []), query.get("source")
+        if query.get("mode") != "papers" or not ids:
             return False
-    return True
+        if self._aliases is None:
+            self._aliases = _pool_aliases(self._snapshot)
+        for identifier in ids:
+            record = {"source": source, "source_id": identifier}
+            if source in ("arxiv", "openalex"):
+                record[source + "_id"] = identifier
+            if not self._aliases.intersection(state._aliases(record)):
+                return False
+        return True
 
 
-def query_guard(snapshot, query, now=None):
-    operation = "hydrate" if is_hydration(snapshot, query) else "discover"
-    decision = guard(snapshot, operation, now)
-    if operation == "hydrate" and len(query["ids"]) > DETAIL_BATCH_LIMIT:
-        raise SchedulingPaused("detail_batch_limit", decision)
-    if operation == "discover" and decision["retrieval_headroom_seconds"] == 0:
-        raise SchedulingPaused("selection_reserve", decision)
-    if query["source"] not in decision["allowed_sources"]:
-        raise SchedulingPaused("source_restricted", decision)
-    if (decision["enabled"] and query.get("mode") == "references"
-            and decision["backlog"]["metadata_pending"]):
-        raise SchedulingPaused("hydrate_references_first", decision)
-    return decision
+class QueryAdmission:
+    """Evaluate a batch of queries against one unchanged scheduling snapshot."""
+
+    def __init__(self, snapshot, now=None, *, decision=None):
+        self._hydration = _HydrationIndex(snapshot)
+        self.decision = decide(snapshot, now, _hydration=self._hydration) if decision is None else decision
+
+    def is_hydration(self, query):
+        return self._hydration.contains(query)
+
+    def guard(self, query):
+        operation = "hydrate" if self.is_hydration(query) else "discover"
+        decision = _guard_decision(self.decision, operation)
+        if operation == "hydrate" and len(query["ids"]) > DETAIL_BATCH_LIMIT:
+            raise SchedulingPaused("detail_batch_limit", decision)
+        if operation == "discover" and decision["retrieval_headroom_seconds"] == 0:
+            raise SchedulingPaused("selection_reserve", decision)
+        if query["source"] not in decision["allowed_sources"]:
+            raise SchedulingPaused("source_restricted", decision)
+        if (decision["enabled"] and query.get("mode") == "references"
+                and decision["backlog"]["metadata_pending"]):
+            raise SchedulingPaused("hydrate_references_first", decision)
+        return decision
 
 
 def _jev_timing(snapshot):
@@ -208,10 +226,9 @@ def _continuations(snapshot, allowed):
     return result, gaps
 
 
-def decide(snapshot, now=None, *, scorer=None):
+def decide(snapshot, now=None, *, scorer=None, _hydration=None):
     """Pure decision over one snapshot (supply now for deterministic replay)."""
     import scoring  # Delayed to let scoring.assign_batch call guard safely.
-    import state
     now = time.time() if now is None else float(now)
     if not math.isfinite(now):
         raise ValueError("scheduler time must be finite")
@@ -286,9 +303,10 @@ def decide(snapshot, now=None, *, scorer=None):
                                     "reasons": copy.deepcopy(batch["followup"])})
         if allow["dispatch"] and unassigned:
             actions.append({"action": "assign", "limit": min(dispatch_limit, len(unassigned), capacity["max_reserved"] - len(reserved))})
-        if allow["hydrate"]:
+        if allow["hydrate"] and continuations:
+            hydration = _HydrationIndex(snapshot) if _hydration is None else _hydration
             for continuation in continuations:
-                if is_hydration(snapshot, continuation["query"]):
+                if hydration.contains(continuation["query"]):
                     actions.append({"action": "hydrate", "query": continuation["query"]})
         if allow["discover"]:
             actions.append({"action": "discover", "suggested_page_limit": candidate_headroom})
@@ -314,20 +332,22 @@ def decide(snapshot, now=None, *, scorer=None):
             "note": "Scheduling heuristic, not a quality or completeness claim; existing candidates are never discarded."}
 
 
-def guard(snapshot, operation, now=None, *, scorer=None):
+def _guard_decision(decision, operation):
     if operation not in ("discover", "dispatch", "followup", "hydrate"):
         raise ValueError("operation must be discover, dispatch, followup or hydrate")
-    decision = decide(snapshot, now, scorer=scorer)
     if not decision["allow"][operation]:
         raise SchedulingPaused(decision["reasons"][operation][0], decision)
     return decision
+
+
+def guard(snapshot, operation, now=None, *, scorer=None):
+    return _guard_decision(decide(snapshot, now, scorer=scorer), operation)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--session", required=True)
     args = parser.parse_args()
-    import state
     value = state.read_state(args.session)
     if value is None:
         parser.error("session is not initialized")
