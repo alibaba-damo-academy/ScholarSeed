@@ -51,7 +51,7 @@ def _queue(snapshot, *, rejected=None):
     for key, entry in snapshot.get("source_plans", {}).items():
         if entry.get("segment_id") != segment or not entry.get("queued_for_jev"):
             continue
-        plan = {"batch_id": key.split(":", 1)[1], "queries": entry["queries"]}
+        plan = {"batch_id": state.source_plan_id(key), "queries": entry["queries"]}
         try:
             normalized = search_round._normalize_queries(plan)
         except sources.UnsupportedYearFilterError as error:

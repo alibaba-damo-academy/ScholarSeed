@@ -51,6 +51,10 @@ class ManagedObject:
     revision: str
 
 
+class ScopedFileTooLargeError(ValueError):
+    """The explicitly named regular file exceeds its caller's read limit."""
+
+
 def payload_revision(payload: bytes) -> str:
     """Content revision of exact bytes: the key of every derived full-text index."""
     return f"{REVISION_PREFIX}{sha256(payload).hexdigest()}"
@@ -226,11 +230,13 @@ def read_scoped_file(root: str | Path, relative: str, limit: int) -> bytes:
         descriptor = directory.open(path.name, os.O_RDONLY | NOFOLLOW | NONBLOCK)
         with os.fdopen(descriptor, "rb") as handle:
             metadata = os.fstat(handle.fileno())
-            if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > limit:
+            if not stat.S_ISREG(metadata.st_mode):
                 raise ValueError(INVALID_NAME)
+            if metadata.st_size > limit:
+                raise ScopedFileTooLargeError(INVALID_NAME)
             data = handle.read(limit + 1)
             if len(data) > limit:
-                raise ValueError(INVALID_NAME)
+                raise ScopedFileTooLargeError(INVALID_NAME)
             return data
     finally:
         if directory is not None:

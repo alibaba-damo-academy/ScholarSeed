@@ -29,32 +29,48 @@ MAX_BODY_BYTES = 24 * 1024 * 1024
 INTERVALS = {"paperhub": 0.4, "openalex": 0.2, "arxiv": 3.1}
 RETRYABLE = {429, 500, 502, 503, 504}
 CAPTURE_IO_ERROR = "capture_io_error"
+LOCAL_PRE_REQUEST_REJECTIONS = frozenset({"auth_missing", "cursor_requires_key"})
 
 
-def redact(value):
-    text = str(value)
+def _credential_spellings():
+    spellings = []
     for name in KEY_NAMES:
         secret = os.environ.get(name, "").strip()
         if secret:
-            text = text.replace(secret, "[REDACTED]")
-            text = text.replace(urllib.parse.quote(secret, safe=""), "[REDACTED]")
+            spellings.extend((secret, urllib.parse.quote(secret, safe="")))
+    return spellings
+
+
+def _redact(value, spellings):
+    text = str(value)
+    for spelling in spellings:
+        text = text.replace(spelling, "[REDACTED]")
     return re.sub(r'(?i)(api_key|access_token|authorization)([\s"\x27:=]+)(?:Bearer[ \t]+)?[^\s"\x27&,}]+',
                   r'\1\2[REDACTED]', text)
 
 
-def redact_json(value, *, word_index=False):
+def redact(value):
+    return _redact(value, _credential_spellings())
+
+
+def _redact_tree(value, spellings, *, word_index=False):
     if isinstance(value, dict):
         result = {}
         for key, item in value.items():
             positions = word_index and isinstance(item, list) and all(type(i) is int and i >= 0 for i in item)
             # OpenAlex abstract index keys are words and their values are integer positions.
             # generate by onesec-code-guardian skill
-            result[redact(key)] = ("[REDACTED]" if key.casefold() in SECRET_FIELDS and not positions else
-                                   redact_json(item, word_index=key == "abstract_inverted_index"))
+            result[_redact(key, spellings)] = (
+                "[REDACTED]" if key.casefold() in SECRET_FIELDS and not positions else
+                _redact_tree(item, spellings, word_index=key == "abstract_inverted_index"))
         return result
     if isinstance(value, list):
-        return [redact_json(item) for item in value]
-    return redact(value) if isinstance(value, str) else value
+        return [_redact_tree(item, spellings) for item in value]
+    return _redact(value, spellings) if isinstance(value, str) else value
+
+
+def redact_json(value, *, word_index=False):
+    return _redact_tree(value, _credential_spellings(), word_index=word_index)
 
 
 def _redact_body(text, content_type):
@@ -329,7 +345,7 @@ def _capture_remaining(path, journal, query, spec, deadline, before_requests):
             time.sleep(delay)
         try:
             with file_lock(str(pace_path) + ".lock", deadline=deadline):
-                response = _paced_request(pace_path, spec, deadline, attempt)
+                response = _paced_request(pace_path, spec, deadline)
         except TimeoutError:
             journal["error_code"] = "budget_limit"
             return
@@ -338,7 +354,7 @@ def _capture_remaining(path, journal, query, spec, deadline, before_requests):
         atomic_json(path, journal)
 
 
-def _paced_request(pace_path, spec, deadline, attempt):
+def _paced_request(pace_path, spec, deadline):
     with pace_path.open("a+", encoding="utf-8") as pace:
         pace.seek(0)
         try:

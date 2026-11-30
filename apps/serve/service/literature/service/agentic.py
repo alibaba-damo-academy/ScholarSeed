@@ -8,7 +8,12 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Any, Literal
 
-from service.literature.persistence.files import read_scoped_file, scoped_parent, scoped_relative
+from service.literature.persistence.files import (
+    ScopedFileTooLargeError,
+    read_scoped_file,
+    scoped_parent,
+    scoped_relative,
+)
 from service.literature.service.result import (
     AGENTIC_SEARCH_ORIGIN,
     SEARCH_AUTHORS,
@@ -30,6 +35,7 @@ AGENTIC_REPORT_FILE = "report.md"
 AGENTIC_OPEN_ACCESS = frozenset(("open", "yes", "true"))
 AGENTIC_CLOSED_ACCESS = frozenset(("closed", "no", "false", "paywalled"))
 AGENTIC_SOURCE_DEFAULT = "paperhub"
+AGENTIC_METADATA_TOO_LARGE = "agentic_search_metadata_too_large"
 EXHAUSTIVE_RETRIEVAL_SKILL = "exhaustive-literature-search"
 
 
@@ -72,8 +78,10 @@ def project_agentic_papers(metadata: object, *, complete: bool = False) -> list[
     if not isinstance(metadata, dict):
         raise ValueError("agentic_search_metadata_invalid")
     raw_papers = metadata.get("papers")
-    if not isinstance(raw_papers, list) or not raw_papers or len(raw_papers) > SEARCH_MAX_PAPERS:
+    if not isinstance(raw_papers, list) or not raw_papers:
         raise ValueError("agentic_search_metadata_invalid")
+    if len(raw_papers) > SEARCH_MAX_PAPERS:
+        raise ValueError(AGENTIC_METADATA_TOO_LARGE)
     paper_type = SearchPaperDetail if complete else SearchPaper
     text_limit = None if complete else SEARCH_TEXT
     short_limit = None if complete else SEARCH_SHORT
@@ -122,7 +130,10 @@ def prepare_agentic_search(workdir: Path, metadata_path: str) -> PreparedAgentic
     """Read one agentic-search result directory named by its product-discovered metadata."""
 
     metadata_path = scoped_relative(metadata_path)
-    raw = read_scoped_file(workdir, metadata_path, SEARCH_FILE_BYTES)
+    try:
+        raw = read_scoped_file(workdir, metadata_path, SEARCH_FILE_BYTES)
+    except ScopedFileTooLargeError as error:
+        raise ValueError(AGENTIC_METADATA_TOO_LARGE) from error
     metadata = json.loads(raw)
     papers = project_agentic_papers(metadata)
     summary = metadata.get("search_summary") if isinstance(metadata, dict) else None

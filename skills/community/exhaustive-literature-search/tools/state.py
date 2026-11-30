@@ -40,6 +40,13 @@ STOP_REASONS = ("budget_limit", "user_stop", "finite_scope_complete", "no_execut
                 "agent_exit", "agent_error", "preparation_failed", "low_marginal_gain")
 JUDGMENT_FIELDS = ("status", "relevance_score", "reason", "condition_evidence",
                    "evidence_level", "needs_fulltext", "scope_version", "rubric_version")
+REVIEW_PROVENANCE_FIELDS = ("reviewed_at_epoch", "review_batch_id")
+POOL_OWNED_FIELDS = frozenset((*JUDGMENT_FIELDS, *REVIEW_PROVENANCE_FIELDS,
+    "paper_id", "aliases", "found_by", "observations", "judgment_history", "evidence_revision",
+    "target_paper_id", "source_binding", "source_binding_history", "proposed_record", "confirmation_blocked",
+    "source_binding_receipt", "source_binding_receipts", "source_binding_quarantined", "legacy_source_history",
+    "binding_required", "binding_aliases", "binding_status", "binding_reason_codes",
+    "native_web_candidate_key", "native_web_candidate_keys"))
 EXTERNAL_RAW_DIRECTORY = "raw-external"
 _BINDING_CONTEXT = ContextVar("binding_verification_context", default=None)
 _LOG = logging.getLogger(__name__)
@@ -783,8 +790,11 @@ def _independent_primary(paper):
     if not primary:
         return None
     aliases = {alias for record, origin in primary for alias in _aliases(record, {"source": origin})}
-    if not set(paper.get("aliases", [])).issubset(aliases):
-        return None
+    paper_aliases = set(paper.get("aliases", []))
+    if not paper_aliases.issubset(aliases):
+        supplemental = _receipt_aliases(receipt for receipt in _web_receipts(paper) if _verify_receipt(receipt))
+        if not paper_aliases.issubset(aliases | supplemental):
+            return None
     claimed = _aliases({key: paper.get(key) for key in ("doi", "arxiv_id", "openalex_id")})
     if not set(claimed).issubset(aliases):
         return None
@@ -868,6 +878,18 @@ def _verify_receipt(receipt):
         return False
 
 
+def _web_receipts(paper):
+    receipts = list(paper.get("source_binding_receipts") or [])
+    current = paper.get("source_binding_receipt")
+    if current and current not in receipts:
+        receipts.append(current)
+    return receipts
+
+
+def _receipt_aliases(receipts):
+    return {alias for receipt in receipts for alias in binding_aliases({"source_binding": receipt["binding"]})}
+
+
 def _verified_web_state(paper):
     current = paper.get("source_binding_receipt")
     if not isinstance(current, dict) or not _verify_receipt(current):
@@ -883,8 +905,7 @@ def _verified_web_state(paper):
         return False
     if any(block not in paper.get("evidence_blocks", []) for block in blocks):
         return False
-    allowed_aliases = {alias for receipt in valid
-                       for alias in binding_aliases({"source_binding": receipt["binding"]})}
+    allowed_aliases = _receipt_aliases(valid)
     primary = _matching_primary(paper)
     allowed_aliases.update(alias for record, origin in primary for alias in _aliases(record, {"source": origin}))
     if not set(paper.get("aliases", [])).issubset(allowed_aliases):
@@ -907,10 +928,7 @@ def _verified_web_state(paper):
 
 
 def _verified_blocks(paper):
-    receipts = list(paper.get("source_binding_receipts", []))
-    if paper.get("source_binding_receipt"):
-        receipts.append(paper["source_binding_receipt"])
-    return _unique([block for receipt in receipts if _verify_receipt(receipt)
+    return _unique([block for receipt in _web_receipts(paper) if _verify_receipt(receipt)
                     for block in receipt["binding"]["bindings"]])
 
 
@@ -1156,6 +1174,22 @@ def _identity_evidence(reason, evidence, source):
     return {"reason": reason, "evidence": evidence, "source": copy.deepcopy(source), "time": _now_text()}
 
 
+def _has_bound_evidence(paper):
+    return ((paper.get("source_binding") or {}).get("binding_status") == "bound"
+            and _verified_web_state(paper))
+
+
+def _merge_verified_web_evidence(keep, duplicate):
+    verified = [receipt for receipt in _web_receipts(duplicate)
+                if _verify_receipt(receipt) and receipt["binding"]["bindings"]]
+    if verified:
+        aliases = _receipt_aliases(verified).intersection(duplicate["aliases"])
+        keep["aliases"] = sorted(set(keep["aliases"]) | aliases)
+        keep["source_binding_receipts"] = _unique(_web_receipts(keep) + verified)
+        keep["evidence_blocks"] = _unique(keep.get("evidence_blocks", []) + [
+            block for receipt in verified for block in receipt["binding"]["bindings"]])
+
+
 def merge_identities(session_dir, keep_id, duplicate_ids, reason, evidence, source):
     """Main-writer evidence decision; conflicting stable identifiers cannot be overridden."""
     decision = _identity_evidence(reason, evidence, source)
@@ -1170,28 +1204,35 @@ def merge_identities(session_dir, keep_id, duplicate_ids, reason, evidence, sour
                for i, left in enumerate(papers) for right in papers[i + 1:]):
             raise ValueError("conflicting stable identifiers require investigation; automatic override is prohibited")
         keep = papers[0]
-        previous_judgments = [{**{k: copy.deepcopy(p.get(k)) for k in JUDGMENT_FIELDS},
+        if (not _independent_primary(keep) and not _has_bound_evidence(keep)
+                and any(_has_bound_evidence(duplicate) for duplicate in papers[1:])):
+            raise ValueError("keep the verified native-web candidate to preserve its active source binding")
+        previous_judgments = [{**{k: copy.deepcopy(p.get(k)) for k in (*JUDGMENT_FIELDS, *REVIEW_PROVENANCE_FIELDS)},
                                "original_paper_id": p["paper_id"], "change_reason": "identity_merge"}
                               for p in papers if p["status"] != "unreviewed"]
-        reserved = set(JUDGMENT_FIELDS) | {"paper_id", "aliases", "found_by", "observations", "judgment_history", "evidence_revision"}
         for duplicate in papers[1:]:
             value.setdefault("merged_records", {})[duplicate["paper_id"]] = copy.deepcopy(duplicate)
-            for field, content in duplicate.items():
-                if field in reserved:
-                    continue
-                if keep.get(field) in (None, "", [], {}):
-                    keep[field] = copy.deepcopy(content)
-                elif field == "abstract" and len(str(content)) > len(str(keep[field])):
-                    keep[field] = content
-                elif field in ("evidence", "evidence_blocks", "source_binding_receipts", "source_binding_history", "binding_aliases") and isinstance(content, list):
-                    keep[field] = _unique(list(keep.get(field, [])) + content)
-            if duplicate.get("source_binding") and duplicate.get("source_binding") != keep.get("source_binding"):
-                keep["source_binding_history"] = _unique(keep.get("source_binding_history", []) + [duplicate["source_binding"]])
-            for field in ("aliases", "found_by", "observations", "judgment_history"):
+            native = has_native_web(duplicate)
+            if not native or _independent_primary(duplicate):
+                for field, content in duplicate.items():
+                    if field in POOL_OWNED_FIELDS or (native and field == "evidence_blocks"):
+                        continue
+                    if keep.get(field) in (None, "", [], {}):
+                        keep[field] = copy.deepcopy(content)
+                    elif field == "abstract" and len(str(content)) > len(str(keep[field])):
+                        keep[field] = content
+                    elif field in ("evidence", "evidence_blocks") and isinstance(content, list):
+                        keep[field] = _unique(list(keep.get(field, [])) + content)
+                keep["aliases"] = _unique(keep["aliases"] + duplicate["aliases"])
+            if native:
+                _merge_verified_web_evidence(keep, duplicate)
+            for field in ("found_by", "observations", "judgment_history"):
                 keep[field] = _unique(keep[field] + duplicate[field])
             value.setdefault("identity_redirects", {})[duplicate["paper_id"]] = keep_id
             del value["pool"][duplicate["paper_id"]]
         keep["judgment_history"] = _unique(keep["judgment_history"] + previous_judgments)
+        for field in REVIEW_PROVENANCE_FIELDS:
+            keep.pop(field, None)
         keep["evidence_revision"] += 1
         _reset_judgment(keep, value)
         _invalidate_scoring(value, "identity_merge", ids)
@@ -1281,12 +1322,8 @@ def _merge_papers(value, papers, provenance=None, batch_id=None, *, parsed_sourc
                         suggestions.add(pair)
         before = _evidence_key(paper)
         paper["aliases"] = sorted(set(paper["aliases"]) | set(aliases))
-        reserved = set(JUDGMENT_FIELDS) | {"paper_id", "aliases", "found_by", "observations", "judgment_history", "evidence_revision",
-            "target_paper_id", "source_binding", "source_binding_history", "proposed_record", "confirmation_blocked",
-            "source_binding_receipt", "source_binding_receipts", "source_binding_quarantined", "legacy_source_history",
-            "binding_required", "binding_aliases", "binding_status", "binding_reason_codes", "native_web_candidate_key"}
         for field, content in incoming.items():
-            if field not in reserved and content not in (None, "", [], {}):
+            if field not in POOL_OWNED_FIELDS and content not in (None, "", [], {}):
                 if field in ("title", "abstract") and not isinstance(content, str):
                     continue
                 if paper.get(field) in (None, "", [], {}):
@@ -1372,6 +1409,10 @@ def commit_batch(session_dir, batch_id, papers, *, provenance=None, raw_path=Non
         return {"added": added, "added_papers": added, "total_pool": len(value["pool"]),
                 "pool_size": len(value["pool"]), "paper_ids": ids, "parsing_gaps": gaps, "duplicate": False}
     return mutate(session_dir, change, expected_segment_id=segment_id)
+
+
+def source_plan_id(storage_key):
+    return storage_key.partition(":")[2] if ":" in storage_key else storage_key
 
 
 def register_source_plan(session_dir, plan_id, plan, expected_segment_id, *, queued_for_jev=False, yield_probe=False):

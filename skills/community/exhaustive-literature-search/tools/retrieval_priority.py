@@ -6,9 +6,17 @@ import re
 def lexical_priority(paper, concepts):
     """Prioritize likely useful evidence for inspection without changing state."""
     title = str(paper.get("title") or "").lower()
-    text = title + " " + str(paper.get("abstract") or "").lower()
+    abstract = str(paper.get("abstract") or "").lower()
     terms = {term.strip().lower() for term in concepts if term.strip()}
-    return sum(1 + (1.5 if term in title else 0) for term in terms if term in text)
+    priority = 0
+    for term in terms:
+        if term.isascii():
+            pattern = re.compile(r"(?<![a-z0-9])" + re.escape(term) + r"(?![a-z0-9])")
+            in_title, in_abstract = pattern.search(title), pattern.search(abstract)
+        else:
+            in_title, in_abstract = term in title, term in abstract
+        priority += 2.5 if in_title else 1 if in_abstract else 0
+    return priority
 
 
 def compute_similarity(paper_a, paper_b):

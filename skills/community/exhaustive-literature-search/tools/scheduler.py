@@ -214,10 +214,11 @@ def _continuations(snapshot, allowed):
         else:
             result.append(candidate)
 
-    for plan_id, plan in snapshot.get("source_plans", {}).items():
+    for plan_key, plan in snapshot.get("source_plans", {}).items():
         for query, bid in zip(plan.get("queries", []), plan.get("batch_ids", [])):
             if bid not in batches:
-                add(query, {"from_plan_id": plan_id})
+                add(query, {"from_plan_id": state.source_plan_id(plan_key),
+                            "from_plan_segment_id": plan.get("segment_id")})
     for bid, batch in batches.items():
         outcome = batch.get("outcome") or {}
         queries = [batch.get("cursor"), outcome.get("next_query")] + list(outcome.get("followups") or [])

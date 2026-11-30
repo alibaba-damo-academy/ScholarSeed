@@ -158,6 +158,112 @@ class CaptureTests(unittest.TestCase):
         exported = finalize.build_results(snapshot, session_dir=self.session)
         self.assertEqual(exported["source_binding_pending_ids"], [])
 
+    def test_manual_identity_merge_cannot_retire_the_only_bound_candidate(self):
+        envelope = {"source": "native_web", "parse_status": "complete",
+                    "raw_response": "A rainfall model (https://example.org/paper)\nCaptured passage."}
+        pending = external_import.import_envelope(self.session, {
+            **envelope, "batch_id": "pending-citation", "papers": [{"title": "A rainfall model"}],
+        })["paper_ids"][0]
+        bound = external_import.import_envelope(self.session, {
+            **envelope, "batch_id": "bound-citation", "papers": [{"source_block": 0}],
+        })["paper_ids"][0]
+        identity = {"reason": "same observed result", "evidence": "The capture contains the same title and page.",
+                    "source": "https://example.org/paper"}
+        with self.assertRaisesRegex(ValueError, "keep the verified"):
+            state.merge_identities(self.session, pending, [bound], **identity)
+        self.assertEqual(set(state.read_state(self.session)["pool"]), {pending, bound})
+        state.merge_identities(self.session, bound, [pending], **identity)
+        final = state.read_state(self.session)
+        self.assertEqual(final["pool"][bound]["binding_status"], "bound")
+        self.assertEqual(len(final["pool"][bound]["evidence_blocks"]), 1)
+        self.assertEqual(final["merged_records"][pending]["binding_status"], "pending")
+
+    def test_manual_identity_merge_keeps_both_captured_passages_and_the_active_receipt(self):
+        paper_ids = []
+        for suffix in ("repository", "journal"):
+            imported = external_import.import_envelope(self.session, {
+                "source": "native_web", "parse_status": "complete",
+                "raw_response": f"A rainfall model (https://example.org/{suffix})\nPassage from {suffix}.",
+                "batch_id": suffix, "papers": [{"source_block": 0}],
+            })
+            paper_ids.extend(imported["paper_ids"])
+        keep, duplicate = paper_ids
+        original = state.read_state(self.session)["pool"][keep]["source_binding_receipt"]
+        state.mutate(self.session, lambda value: value["pool"][keep].pop("source_binding_receipts"))
+        state.merge_identities(self.session, keep, [duplicate], reason="same result",
+                               evidence="The repository and the journal list the same paper.",
+                               source="https://example.org/journal")
+        final = state.read_state(self.session)["pool"][keep]
+        self.assertEqual(final["source_binding_receipt"], original)
+        self.assertEqual(len(final["source_binding_receipts"]), 2)
+        self.assertEqual(len(final["evidence_blocks"]), 2)
+        with state.binding_verification_context(self.session):
+            self.assertFalse(state.confirmation_blocked(final))
+
+    def test_locally_blocked_hydration_does_not_consume_a_request_slot(self):
+        state.add_papers(self.session, [{"title": "Fixture paper", "source": "paperhub", "source_id": "123"}])
+        pipeline.enable(self.session, "gpt-6", "low")
+        query = sources.normalize_query({"source": "paperhub", "mode": "papers", "ids": ["123"]})
+        with (patch.dict(os.environ, {transport.PAPERHUB_CREDENTIAL: ""}),
+              patch.object(transport, "_paced_request") as outbound):
+            reply = search_round._fetch_active(self.session, 1, query, self.session / "raw", "local-guard", time.time() + 5)
+        outbound.assert_not_called()
+        self.assertEqual(reply["error_code"], "auth_missing")
+        self.assertEqual(scheduler.decide(state.read_state(self.session))["hydration_requests_remaining"],
+                         scheduler.HYDRATION_REQUEST_LIMIT)
+
+    def test_manual_merge_preserves_verified_alias_for_future_imports(self):
+        doi = "10.1234/rainfall-model"
+        for keeper_source in ("native_web", "user_supplied"):
+            with self.subTest(keeper_source=keeper_source), TemporaryDirectory() as session:
+                state.init_state(session, "Identity alias fixture", mode="quick")
+                keep_record = (
+                    {"raw_response": "A rainfall model (https://arxiv.org/abs/2401.00001)\nCaptured abstract.",
+                     "papers": [{"source_block": 0}]} if keeper_source == "native_web" else
+                    {"raw_response": "A rainfall model. Catalogue abstract.",
+                     "papers": [{"title": "A rainfall model", "source_id": "catalogue-paper",
+                                 "abstract": "Catalogue abstract."}]}
+                )
+                keep, = external_import.import_envelope(session, {
+                    **keep_record, "source": keeper_source, "parse_status": "complete", "batch_id": "keeper",
+                })["paper_ids"]
+                duplicate, = external_import.import_envelope(session, {
+                    "source": "native_web", "parse_status": "complete", "batch_id": "duplicate",
+                    "raw_response": f"A rainfall model (https://doi.org/{doi})\nJournal evidence.",
+                    "papers": [{"source_block": 0}],
+                })["paper_ids"]
+                state.merge_identities(session, keep, [duplicate], reason="same paper",
+                                       evidence="Both sources attest the same paper.", source=f"https://doi.org/{doi}")
+                merged = state.read_state(session)["pool"][keep]
+                self.assertIn("doi:" + doi, merged["aliases"])
+                with state.binding_verification_context(session):
+                    self.assertFalse(state.confirmation_blocked(merged))
+                if keeper_source == "user_supplied":
+                    self.assertEqual(merged["abstract"], "Catalogue abstract.")
+                    self.assertNotIn("source_binding_receipt", merged)
+                loaded = external_import.import_envelope(session, {
+                    "source": "user_supplied", "parse_status": "complete", "batch_id": "same-doi",
+                    "raw_response": f"A rainfall model, DOI {doi}.",
+                    "papers": [{"title": "A rainfall model", "doi": doi}],
+                })
+                self.assertEqual(loaded["paper_ids"], [keep])
+                final_pool = state.read_state(session)["pool"]
+                self.assertEqual(set(final_pool), {keep})
+                with state.binding_verification_context(session):
+                    self.assertFalse(state.confirmation_blocked(final_pool[keep]))
+
+    def test_hydration_http_rejection_still_consumes_a_request_slot(self):
+        state.add_papers(self.session, [{"title": "Fixture paper", "source": "paperhub", "source_id": "123"}])
+        pipeline.enable(self.session, "gpt-6", "low")
+        query = sources.normalize_query({"source": "paperhub", "mode": "papers", "ids": ["123"]})
+        with (patch.dict(os.environ, {transport.PAPERHUB_CREDENTIAL: "fixture"}),
+              patch.object(transport, "_paced_request", return_value={"status": 400, "body": "{}"}) as outbound):
+            reply = search_round._fetch_active(self.session, 1, query, self.session / "raw", "sent-request", time.time() + 5)
+        outbound.assert_called_once()
+        self.assertEqual(reply["attempts"], 1)
+        self.assertEqual(scheduler.decide(state.read_state(self.session))["hydration_requests_remaining"],
+                         scheduler.HYDRATION_REQUEST_LIMIT - 1)
+
     def test_native_summary_parses_one_capture_once(self):
         separator = "\n" + "-" * 80 + "\n"
         raw = separator.join(f"Paper {index} (https://example.org/papers/{index})\nCaptured evidence."
@@ -264,7 +370,9 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual(result["errors"][0]["plan_id"], "legacy-year")
         self.assertIn("does not support year filters", result["errors"][0]["error"])
         self.assertEqual(result["schedule"]["continuations"], [])
-        self.assertEqual(result["schedule"]["continuation_gaps"][0]["from_plan_id"], "1:legacy-year")
+        gap = result["schedule"]["continuation_gaps"][0]
+        self.assertEqual(gap["from_plan_id"], "legacy-year")
+        self.assertEqual(gap["from_plan_segment_id"], 1)
 
     def test_recovery_preserves_legacy_unfiltered_journals_without_committing_them(self):
         query = sources.normalize_query({"source": "arxiv", "mode": "papers",
@@ -396,6 +504,23 @@ class CaptureTests(unittest.TestCase):
         self.assertTrue(reply["body_truncated"])
         self.assertEqual(reply["error_code"], "response_read_error")
 
+    def test_json_redaction_reuses_spellings_without_removing_abstract_positions(self):
+        environment = dict.fromkeys(transport.KEY_NAMES, "")
+        environment[transport.DECISION_CREDENTIAL] = "fixture key/encoded"
+        document = {
+            "abstract_inverted_index": {"authorization": [1]},
+            "items": [{"label": "fixture key/encoded", "notes": "fixture%20key%2Fencoded",
+                       "access_token": "placeholder"}],
+        }
+        with (patch.dict(os.environ, environment),
+              patch.object(transport.urllib.parse, "quote", wraps=transport.urllib.parse.quote) as encode):
+            result = transport.redact_json(document)
+        encode.assert_called_once()
+        self.assertEqual(result, {
+            "abstract_inverted_index": {"authorization": [1]},
+            "items": [{"label": "[REDACTED]", "notes": "[REDACTED]", "access_token": "[REDACTED]"}],
+        })
+
     def test_interrupted_capture_is_not_committed_and_retries_under_same_id(self):
         with patch.object(transport, "_paced_request", side_effect=PermissionError("fixture")):
             with self.assertRaises(PermissionError):
@@ -439,7 +564,6 @@ class CaptureTests(unittest.TestCase):
         with patch.object(transport, "_paced_request", return_value=last) as request:
             journal, _ = self.capture()
         request.assert_called_once()
-        self.assertEqual(request.call_args.args[-1], 1)
         self.assertEqual(journal["attempts"], [first, last])
         self.assertEqual(journal["max_attempts"], 2)
         self.assertTrue(journal["complete"])

@@ -233,19 +233,21 @@ def _output_contract(batch, attempt):
 
 
 def _worker_bundle(value, batch):
+    managed = batch.get("protocol_version") == 2
+    assignment = batch["attempts"][batch["attempt_id"]] if managed else batch
+    pending_ids = assignment["paper_ids"] if managed else batch["pending_ids"]
     result = {"batch_id": batch["batch_id"], "query": batch["query"],
-            "original_query": value["original_query"], "scope": batch["scope"],
-            "scope_version": batch["scope_version"], "rubric_version": batch["rubric_version"],
+            "original_query": value["original_query"],
+            "scope": copy.deepcopy(assignment["scope"]) if managed else batch["scope"],
+            "scope_version": assignment["scope_version"], "rubric_version": assignment["rubric_version"],
             "rubric": copy.deepcopy(RUBRIC), "deadline_epoch": batch["deadline_epoch"],
-            "papers": [state.worker_paper(paper) for paper in batch["papers"]], "pending_ids": copy.deepcopy(batch["pending_ids"]),
+            "papers": [state.worker_paper(paper) for paper in assignment["papers"]],
+            "pending_ids": copy.deepcopy(pending_ids),
             "instructions": "Read-only worker: return a results entry or explicit unfinished reason for every assigned paper_id. Use full assigned evidence_blocks, never infer missing hard conditions. A blocked source binding prevents relevant even if all conditions appear supported; use possible without inventing a need for full text. Proposed extraction is audit material, not evidence. Do not edit state, extend the deadline or perform undisclosed searches."}
-    if batch.get("protocol_version") == 2:
-        attempt = batch["attempts"][batch["attempt_id"]]
+    if managed:
         result.update(protocol_version=2, attempt_id=batch["attempt_id"], segment_id=batch["segment_id"],
-            papers=[state.worker_paper(p) for p in attempt["papers"]], pending_ids=list(attempt["paper_ids"]),
-            scope=copy.deepcopy(attempt["scope"]), scope_version=attempt["scope_version"],
-            rubric_version=attempt["rubric_version"], followup_reasons=copy.deepcopy(attempt.get("followup_reasons", {})),
-            output_contract=_output_contract(batch, attempt))
+            followup_reasons=copy.deepcopy(assignment.get("followup_reasons", {})),
+            output_contract=_output_contract(batch, assignment))
         if batch.get("gpt_fallback"):
             result["instructions"] += (" For every semantic support or refute, copy a contiguous, verbatim quote from the "
                                        "named source into both quote and evidence. Preserve punctuation and case.")
