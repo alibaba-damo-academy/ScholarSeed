@@ -998,7 +998,17 @@ export function PdfDocument({
     const segments = passageRequest.segments?.filter(
       (segment) => segment.page >= 1 && segment.page <= pageCount
     )
-    const expected = segments?.length ? segments : [{ page, text: passageRequest.text }]
+    const expected = segments?.length
+      ? segments
+      : [
+          {
+            page,
+            text: passageRequest.text,
+            line_start: passageRequest.line_start,
+            line_end: passageRequest.line_end,
+            quads: passageRequest.quads,
+          },
+        ]
     let cancelled = false
     void Promise.all(expected.map((segment) => loadPage(segment.page))).then((loaded) => {
       const viewState = controller.getSnapshot().tabs[tabId]?.viewState
