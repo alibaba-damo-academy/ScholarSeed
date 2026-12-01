@@ -43,6 +43,7 @@ const { spawnSync, execFileSync } = require('node:child_process')
 const { runInNewContext } = require('node:vm')
 const { createRequire } = require('node:module')
 const ts = require('typescript')
+const { updateHandoffBlocked } = require('../../../src/updates.ts')
 const { TARGETS } = require('../../shared/target.cjs')
 const { applicationLayout, assertBridgeApplication } = require('../layout.cjs')
 const { verifyInputs, verifyNotices, stageNotices } = require('../notices.cjs')
@@ -798,10 +799,48 @@ test('discovery keeps newer builds available without discarding a macOS ready pa
     SHELL_SOURCE,
     /if \(!preparationPolicy\) updater\.supersedeStagedUpdate\(candidate, pushLog\)/
   )
-  assert.match(
-    SHELL_SOURCE,
-    /if\s*\(\s*installationBlocksUpdateCheck\(\)\s*\|\|\s*snapshot\.phase === 'manual'\s*\|\|\s*snapshot\.errorFallback === 'activation_recovery_required'\s*\)\s*return snapshot/
-  )
+  const parsed = ts.createSourceFile('index.ts', SHELL_SOURCE, ts.ScriptTarget.Latest, true)
+  const declaration = parsed.statements.find(node =>
+    ts.isFunctionDeclaration(node) && node.name?.text === 'publishUpdateCheckResult')
+  assert.ok(declaration)
+  const code = ts.transpileModule(declaration.getText(parsed), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText
+  let snapshot
+  let installing = false
+  const publish = runInNewContext(`${code}\npublishUpdateCheckResult`, {
+    previewPolicyChanging: false,
+    updateChecks: { isCurrent: () => true },
+    updater: { isCurrentPreviewResult: () => true },
+    pushLog() {},
+    desktopWorkbenchReady: () => true,
+    currentUpdateSnapshot: () => snapshot,
+    installationBlocksUpdateCheck: () => installing,
+    updateHandoffBlocked,
+    updatePreparation: { running: false },
+    app: { getVersion: () => '0.4.0' },
+    publishUpdateSnapshot: next => next,
+  })
+  for (const state of [
+    { phase: 'idle', installing: true },
+    { phase: 'manual' },
+    ...[
+      'activation_recovery_required',
+      'activation_pending',
+      'preparation_restart_required',
+      'preparation_probe_unavailable',
+      'unknown-handoff',
+    ].map(errorFallback => ({ phase: 'failed', errorFallback })),
+  ]) {
+    installing = state.installing ?? false
+    snapshot = { phase: state.phase, errorFallback: state.errorFallback, currentVersion: '0.4.0' }
+    assert.equal(publish({ has_update: false }), snapshot, `preserve ${JSON.stringify(state)}`)
+  }
+  installing = false
+  for (const errorFallback of [undefined, 'preparation_failed', 'download_failed']) {
+    snapshot = { phase: 'idle', errorFallback, currentVersion: '0.4.0' }
+    assert.equal(publish({ has_update: false }).phase, 'up-to-date')
+  }
 
   // 推进判定只此一份：启动期检查、周期复查、手动「检查更新」三个入口共用，才不会一个能
   // 推进另一个不能。
@@ -810,7 +849,6 @@ test('discovery keeps newer builds available without discarding a macOS ready pa
     SHELL_SOURCE,
     /const result = await updateChecks\.run\(\)\n      return publishUpdateCheckResult\(result\)/
   )
-  const parsed = ts.createSourceFile('index.ts', SHELL_SOURCE, ts.ScriptTarget.Latest, true)
   let sharedBackgroundPublication = false
   const visit = node => {
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) &&
@@ -855,10 +893,70 @@ test('discovery keeps newer builds available without discarding a macOS ready pa
 })
 
 test('checkpoint failures retain a real ready package instead of routing it to download', () => {
-  assert.match(
-    SHELL_SOURCE,
-    /failed: \(error\) => \{[\s\S]*?const retained = preparationPolicy \? retainedUpdateReady\(\) : null[\s\S]*?phase: retained \? 'ready' : 'failed',[\s\S]*?candidate: retained\?\.meta \?\? currentUpdateSnapshot\(\)\.candidate/
-  )
+  const parsed = ts.createSourceFile('index.ts', SHELL_SOURCE, ts.ScriptTarget.Latest, true)
+  const preparation = parsed.statements
+    .filter(ts.isVariableStatement)
+    .flatMap(node => [...node.declarationList.declarations])
+    .find(node => node.name.getText(parsed) === 'updatePreparation')
+  assert.ok(preparation && ts.isNewExpression(preparation.initializer))
+  const callbacks = [...preparation.initializer.arguments].find(ts.isObjectLiteralExpression)
+  assert.ok(callbacks)
+  const failed = callbacks.properties.find(node =>
+    ts.isPropertyAssignment(node) && node.name.getText(parsed) === 'failed')
+  assert.ok(failed && ts.isArrowFunction(failed.initializer))
+  const code = ts.transpileModule(`(${failed.initializer.getText(parsed)})`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText
+  const ready = { id: 'ready' }
+  const previous = { id: 'previous' }
+  const failure = new Error('checkpoint unavailable')
+  const observe = ({
+    platform, retained = null, eligible = false, prepared = ready,
+    candidate = ready, errorOrigin, unavailable = false,
+  }) => {
+    const publications = []
+    let eligibilityChecks = 0
+    const snapshot = { phase: 'ready', currentVersion: '0.4.0', candidate, errorOrigin }
+    const checkpointFailed = runInNewContext(code, {
+      process: { platform },
+      WINDOWS_PLATFORM: 'win32',
+      preparationPolicy: platform === 'darwin',
+      currentUpdateSnapshot: () => snapshot,
+      retainedUpdateReady: () => retained,
+      windowsPrepared: prepared ? { candidate: prepared } : null,
+      samePreviewArtifact: (left, right) => left === right,
+      updater: {
+        updateCandidateEligible(checkedCandidate, _log, purpose) {
+          eligibilityChecks += 1
+          assert.equal(checkedCandidate, candidate)
+          assert.equal(purpose, 'observe')
+          if (unavailable) throw new Error('eligibility unavailable')
+          return eligible
+        },
+      },
+      pushLog() {},
+      publishUpdateSnapshot: next => publications.push(next),
+    })
+    checkpointFailed(failure)
+    return { publications, eligibilityChecks }
+  }
+  const mac = observe({ platform: 'darwin', retained: { meta: ready }, candidate: previous })
+  assert.equal(mac.publications[0].phase, 'ready')
+  assert.equal(mac.publications[0].candidate, ready)
+  assert.equal(observe({ platform: 'darwin' }).publications[0].phase, 'failed')
+  const windows = observe({ platform: 'win32', eligible: true })
+  assert.equal(windows.publications[0].phase, 'ready')
+  assert.equal(windows.publications[0].candidate, ready)
+  assert.equal(windows.eligibilityChecks, 1)
+  for (const options of [
+    { eligible: false },
+    { unavailable: true },
+    { prepared: previous, eligible: true },
+  ]) {
+    assert.equal(observe({ platform: 'win32', ...options }).publications[0].phase, 'failed')
+  }
+  const installing = observe({ platform: 'win32', eligible: true, errorOrigin: 'install' })
+  assert.equal(installing.publications.length, 0)
   assert.match(SHELL_SOURCE, /function retainedUpdateReady\(\)[\s\S]*?updater\.readReadyState\(\)[\s\S]*?updater\.previewCandidateValidated\(ready\.meta, pushLog\)/)
 })
 
