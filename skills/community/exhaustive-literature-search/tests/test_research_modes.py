@@ -266,8 +266,11 @@ class ResearchModeTests(unittest.TestCase):
         view_path = Path(session) / "view.json"
         view_path.write_bytes(encoded)
         file_options = {"mode": "file", "bundle_path": bundle_path}
+        persisted_views = []
+        with self.assertRaisesRegex(ValueError, "handoff mode"):
+            handoff.prepare(bundle, **preparation, mode="files", persist_view=persisted_views.append)
         with self.assertRaisesRegex(ValueError, "explicit permitted read path"):
-            handoff.prepare(bundle, **preparation, **file_options)
+            handoff.prepare(bundle, **preparation, **file_options, persist_view=persisted_views.append)
         file_packet = handoff.prepare(bundle, **preparation, **file_options,
                                       allow_file_read=True, view_path=view_path)
         self.assertEqual(file_packet["permissions"]["read_paths"], [str(view_path.resolve())])
@@ -277,11 +280,22 @@ class ResearchModeTests(unittest.TestCase):
             handoff.prepare(bundle, **preparation, **file_options, allow_file_read=True, view_path=view_path)
         bundle_path.write_text("{}", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "immutable bundle"):
-            handoff.prepare(bundle, **preparation, **file_options, allow_file_read=True)
+            handoff.prepare(bundle, **preparation, **file_options, allow_file_read=True,
+                            persist_view=persisted_views.append)
+        self.assertEqual(len(persisted_views), 0)
         with self.assertRaisesRegex(ValueError, "deadline"):
             handoff.prepare(bundle, **{**preparation, "now": bundle["deadline_epoch"]})
         with self.assertRaisesRegex(ValueError, "distinct"):
             handoff.prepare({**bundle, "papers": bundle["papers"] * 2}, **preparation)
+
+    def test_invalid_handoff_modes_do_not_start_a_scoring_attempt(self):
+        session = self.session("quick")
+        pipeline.enable(session, "gpt-fixture", "low")
+        for action, start in ((pipeline.dispatch, "assign_batch"), (pipeline.followup, "start_followup")):
+            with self.subTest(action=action.__name__), patch.object(scoring, start) as create:
+                with self.assertRaisesRegex(ValueError, "handoff mode"):
+                    action(session, "fixture", mode="files")
+                create.assert_not_called()
 
     def test_dispatch_builds_one_scoring_view_for_prompt_and_archive(self):
         for mode in ("inline", "file"):

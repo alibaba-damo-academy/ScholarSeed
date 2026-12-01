@@ -7,6 +7,9 @@ from urllib.parse import quote, urlsplit
 import source_binding
 import state
 
+PMID_PATTERN = r"[0-9]+"
+PMCID_PATTERN = rf"PMC{PMID_PATTERN}"
+ARTICLE_ALIAS = re.compile(rf"(?:pmc:{PMCID_PATTERN}|pmid:{PMID_PATTERN})")
 SEARCH_ATTACHMENT_TITLE = re.compile(
     r"^(?:(?:supplement(?:al|ary)? (?:material|file|appendix)|appendix)(?: [a-z]?\d+| [a-z])? "
     r"(?:database )?search strateg(?:y|ies)\b|"
@@ -86,15 +89,15 @@ def _article_locator(url, *, expanded_pmc=True):
     parsed = urlsplit(url)
     host, path = parsed.netloc.lower(), parsed.path
     if host == "pmc.ncbi.nlm.nih.gov":
-        match = re.fullmatch(r"/articles/(PMC[0-9]+)/?", path)
+        match = re.fullmatch(rf"/articles/({PMCID_PATTERN})/?", path)
         if match:
             return "pmc:" + match[1]
     if expanded_pmc and host == "europepmc.org":
-        match = re.fullmatch(r"/(?:articles/PMC|article/PMC/(?:PMC)?)([0-9]+)/?", path, re.IGNORECASE)
+        match = re.fullmatch(rf"/(?:articles/PMC|article/PMC/(?:PMC)?)({PMID_PATTERN})/?", path, re.IGNORECASE)
         if match:
             return "pmc:PMC" + match[1]
     if host == "pubmed.ncbi.nlm.nih.gov":
-        match = re.fullmatch(r"/([0-9]+)/?", path)
+        match = re.fullmatch(rf"/({PMID_PATTERN})/?", path)
         if match:
             return "pmid:" + match[1]
     if host == "ebm.bmj.com":
@@ -141,9 +144,12 @@ def _openalex_aliases(paper, aliases, title, *, expanded_pmc):
                         yield "pmc:PMC" + pmc[1]
 
 
-def _identity(paper, title, *, expanded_pmc):
+def _identity(paper, title, *, expanded_pmc, validate_article_ids):
     # These keys come from validated top-level metadata, never proposed web fields.
     aliases = set(state._aliases(paper))
+    if validate_article_ids:
+        aliases = {alias for alias in aliases
+                   if not alias.startswith(("pmc:", "pmid:")) or ARTICLE_ALIAS.fullmatch(alias)}
     aliases |= set(_openalex_aliases(paper, aliases, title, expanded_pmc=expanded_pmc))
     locator = ""
     try:
@@ -222,7 +228,8 @@ def _prefer_publications(review, members, identities, pool, blocked):
     return preferred
 
 
-def build(papers, run, safe_url, *, prefer_publications=True, filter_materials=True, expanded_pmc=True):
+def build(papers, run, safe_url, *, prefer_publications=True, filter_materials=True, expanded_pmc=True,
+          validate_article_ids=True):
     """Return a deterministic publication view and keep decisions traceable to candidate IDs."""
     pool = {p["paper_id"]: p for p in papers if not p["confirmation_blocked"]}
     excluded = {}
@@ -242,7 +249,8 @@ def build(papers, run, safe_url, *, prefer_publications=True, filter_materials=T
         title = source_binding.title_key(_title(paper))
         if title:
             titles[title].append(pid)
-        aliases[pid], keys = _identity(paper, title, expanded_pmc=expanded_pmc)
+        aliases[pid], keys = _identity(paper, title, expanded_pmc=expanded_pmc,
+                                       validate_article_ids=validate_article_ids)
         for key in keys:
             buckets[key].append(pid)
 

@@ -53,7 +53,90 @@ class MetadataExportTests(unittest.TestCase):
             with self.subTest(number=number), self.assertRaisesRegex(ValueError, "finite"):
                 finalize._load_export_json('{"score":' + number + "}")
 
-    def test_v4_export_keeps_its_original_pmc_identity_when_read_by_v5(self):
+    def test_summary_array_inputs_are_validated_before_state_writes(self):
+        initial = state.read_state(self.session)
+        with self.assertRaisesRegex(ValueError, "subtopics must be"):
+            state.record_round(self.session, {
+                "subtopics": "Methods",
+                "papers": [{"title": "A normally admissible candidate"}],
+            })
+        self.assertEqual(state.read_state(self.session), initial)
+        with self.assertRaisesRegex(ValueError, "gaps must be"):
+            state.stop_run(self.session, reason="user_stop", gaps="More data needed")
+        self.assertEqual(state.read_state(self.session), initial)
+
+        state.record_round(self.session, {"subtopics": ["Methods"]})
+        state.stop_run(self.session, reason="user_stop", gaps=["More data needed"])
+        receipt = finalize.export_snapshot(self.session)
+        summary = json.loads(Path(receipt["artifacts"]["metadata.json"]).read_bytes())["search_summary"]
+        self.assertEqual(summary["subtopics"], ["Methods"])
+        self.assertEqual(summary["unresolved_gaps"], ["More data needed"])
+
+    def test_current_summary_normalizes_legacy_fields_without_changing_v5(self):
+        def legacy_state(value):
+            value.update(subtopics="Methods", coverage_gaps="More data needed")
+
+        state.mutate(self.session, legacy_state)
+        with patch.object(finalize, "RESULTS_SCHEMA", "agentic-search-mvp.results.v5"):
+            older = finalize.export_snapshot(self.session)
+        old_metadata = Path(older["artifacts"]["metadata.json"])
+        old_bytes = old_metadata.read_bytes()
+        self.assertEqual(json.loads(old_bytes)["search_summary"]["subtopics"], "Methods")
+        self.assertEqual(finalize.read_latest(self.session)["export_id"], older["export_id"])
+
+        current = finalize.export_snapshot(self.session)
+        self.assertEqual(current["revision"], older["revision"])
+        self.assertNotEqual(current["export_id"], older["export_id"])
+        summary = json.loads(Path(current["artifacts"]["metadata.json"]).read_bytes())["search_summary"]
+        self.assertEqual(summary["subtopics"], ["Methods"])
+        self.assertEqual(summary["unresolved_gaps"], ["More data needed"])
+        self.assertEqual(old_metadata.read_bytes(), old_bytes)
+
+    def test_current_export_validates_article_aliases_and_preserves_v5(self):
+        fixtures = (
+            ("Sensor evaluation", "pmc:catalogue", "https://example.test/sensors",
+             "https://example.test/sensors"),
+            ("Panel feasibility", "pmid:catalogue", "https://example.test/panels",
+             "https://example.test/panels"),
+            ("Randomized comparisons", "pmc:PMC1234567", "https://example.test/comparisons",
+             "https://pmc.ncbi.nlm.nih.gov/articles/PMC1234567/"),
+            ("Control decoders", "pmid:12345678", "https://example.test/decoders",
+             "https://pubmed.ncbi.nlm.nih.gov/12345678/"),
+        )
+        state.add_papers(self.session, [{"title": title, "url": source_url, "aliases": [alias]}
+                                        for title, alias, source_url, _ in fixtures])
+
+        def judge(value):
+            for paper in value["pool"].values():
+                if paper["title"] == "Sensor evaluation":
+                    paper["observations"].append({
+                        "provenance": {"source": "openalex"},
+                        "record": {"title": paper["title"], "aliases": ["pmc:catalogue"],
+                                   "identity_locations": ["https://europepmc.org/article/PMC/PMC2345678"]},
+                    })
+                paper.update(
+                    status="relevant", relevance_score=90, reason="Reports a relevant experiment.",
+                    evidence_level="abstract", needs_fulltext=False,
+                    condition_evidence=[{"condition_id": condition["id"], "verdict": "support",
+                                         "source": "abstract", "evidence": "Reports an experiment."}
+                                        for condition in value["scope"]["conditions"]],
+                )
+
+        state.mutate(self.session, judge)
+        with patch.object(finalize, "RESULTS_SCHEMA", "agentic-search-mvp.results.v5"):
+            older = finalize.export_snapshot(self.session)
+        old_artifacts = {name: Path(path).read_bytes() for name, path in older["artifacts"].items()}
+        self.assertEqual(finalize.read_latest(self.session)["export_id"], older["export_id"])
+
+        current = finalize.export_snapshot(self.session)
+        metadata = json.loads(Path(current["artifacts"]["metadata.json"]).read_bytes())
+        self.assertEqual({paper["title"]: paper["url"] for paper in metadata["papers"]},
+                         {title: canonical for title, _, _, canonical in fixtures})
+        self.assertEqual(finalize.read_latest(self.session)["export_id"], current["export_id"])
+        self.assertEqual({name: Path(path).read_bytes() for name, path in older["artifacts"].items()},
+                         old_artifacts)
+
+    def test_v4_export_keeps_its_original_pmc_identity(self):
         url = "https://europepmc.org/article/PMC/PMC1234567"
         saved = state.add_papers(self.session, [{"title": "Fixture paper", "url": url}])
         paper_id, = saved["paper_ids"]
@@ -68,10 +151,7 @@ class MetadataExportTests(unittest.TestCase):
         root = Path(self.session) / "separate-compatibility-exports"
         old_schema = "agentic-search-mvp.results.v4"
         build = finalize.paper_list.build
-        def build_legacy(*args, **kwargs):
-            return build(*args, **{**kwargs, "expanded_pmc": False})
-        with (patch.object(finalize, "RESULTS_SCHEMA", old_schema),
-              patch.object(finalize.paper_list, "build", side_effect=build_legacy)):
+        with patch.object(finalize, "RESULTS_SCHEMA", old_schema):
             old = finalize.export_snapshot(self.session, output_dir=root)
         old_manifest = Path(old["artifacts"]["manifest.json"])
         saved_bytes = old_manifest.read_bytes()
@@ -84,7 +164,7 @@ class MetadataExportTests(unittest.TestCase):
         self.assertEqual(recovered["preview"][0]["url"], url)
 
         current = finalize.export_snapshot(self.session, output_dir=root)
-        self.assertEqual(current["results_schema"], "agentic-search-mvp.results.v5")
+        self.assertEqual(current["results_schema"], "agentic-search-mvp.results.v6")
         self.assertEqual(current["revision"], old["revision"])
         self.assertIn("pmc.ncbi.nlm.nih.gov/articles/PMC1234567", current["preview"][0]["url"])
         self.assertEqual(old_manifest.read_bytes(), saved_bytes)

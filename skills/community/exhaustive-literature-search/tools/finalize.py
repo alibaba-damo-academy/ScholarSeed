@@ -24,12 +24,13 @@ import paper_list
 
 STATUSES = ("relevant", "possible", "unreviewed", "irrelevant")
 EXPORT_STAGING_PREFIX = ".export-"
-RESULTS_SCHEMA = "agentic-search-mvp.results.v5"
+RESULTS_SCHEMA = "agentic-search-mvp.results.v6"
 CURATED_SCHEMAS = {
     "agentic-search-mvp.results.v2": 2,
     "agentic-search-mvp.results.v3": 3,
     "agentic-search-mvp.results.v4": 4,
-    RESULTS_SCHEMA: 5,
+    "agentic-search-mvp.results.v5": 5,
+    RESULTS_SCHEMA: 6,
 }
 PAPER_LIST_FIELDS = ("revision", "run_id", "paper_id", "title", "authors", "date", "year", "url",
                      "doi", "arxiv_id", "status", "relevance_score", "reason", "evidence_level")
@@ -105,6 +106,12 @@ def validate_snapshot(snapshot):
     json.dumps(snapshot, allow_nan=False)
 
 
+def _curated_papers(papers, run, schema):
+    return paper_list.build(papers, run, _safe_url,
+                            prefer_publications=schema >= 3, filter_materials=schema >= 4,
+                            expanded_pmc=schema >= 5, validate_article_ids=schema >= 6)
+
+
 def build_results(snapshot, *, session_dir=None):
     with search_state.binding_verification_context(session_dir):
         return _build_results(snapshot)
@@ -120,7 +127,7 @@ def _build_results(snapshot):
             paper["confirmation_blocked"] = search_state.confirmation_blocked(paper)
         groups[status] = papers
     papers = [p for status in STATUSES for p in groups[status]]
-    publication = paper_list.build(papers, snapshot, _safe_url)
+    publication = _curated_papers(papers, snapshot, CURATED_SCHEMAS[RESULTS_SCHEMA])
     identity_pending = {pid for group in publication["identity_groups"] for pid in group}
     for paper in papers:
         paper["identity_pending"] = paper["paper_id"] in identity_pending
@@ -351,6 +358,14 @@ def render_csv(results):
     return stream.getvalue()
 
 
+def _summary_array(value):
+    if isinstance(value, list):
+        return value
+    if isinstance(value, str) and value.strip():
+        return [value]
+    return []
+
+
 def render_metadata(results):
     """Project the ranked confirmed list onto the agentic-search metadata structure."""
     by_id = {paper["paper_id"]: paper for paper in results["papers"]}
@@ -390,6 +405,11 @@ def render_metadata(results):
             query = provenance["request"].get("query")
         if isinstance(query, str) and query.strip():
             queries.add(query.strip())
+    subtopics = run.get("subtopics", [])
+    unresolved_gaps = run.get("coverage_gaps", [])
+    if CURATED_SCHEMAS.get(results.get("schema_version"), 0) >= 6:
+        subtopics = _summary_array(subtopics)
+        unresolved_gaps = _summary_array(unresolved_gaps)
     summary = {
         "query": results["query"],
         "retrieval_skill": "exhaustive-literature-search",
@@ -398,10 +418,10 @@ def render_metadata(results):
         "pool_size": len(results["papers"]),
         "selected_count": len(papers),
         "status_counts": {"relevant": len(papers)} if papers else {},
-        "subtopics": run.get("subtopics", []),
+        "subtopics": subtopics,
         "coverage_assessment": "",
         "stop_reason": run.get("stop_reason"),
-        "unresolved_gaps": run.get("coverage_gaps", []),
+        "unresolved_gaps": unresolved_gaps,
     }
     return json.dumps({"search_summary": summary, "papers": papers},
                       ensure_ascii=False, indent=2, allow_nan=False) + "\n"
@@ -578,9 +598,7 @@ def _read_export(root, export_id, run_id, session_dir, preview_limit=20, locatio
     if results.get("schema_version") in CURATED_SCHEMAS:
         _check_deadline(deadline)
         schema = CURATED_SCHEMAS[results["schema_version"]]
-        publication = paper_list.build(papers, results["run"], _safe_url,
-                                       prefer_publications=schema >= 3, filter_materials=schema >= 4,
-                                       expanded_pmc=schema >= 5)
+        publication = _curated_papers(papers, results["run"], schema)
         if (publication != results["paper_list"]
                 or len(publication["confirmed"]) != results["counts"]["deliverable_confirmed"]
                 or (schema >= 4 and len(publication["excluded_materials"]) != results["counts"]["excluded_materials"])):
