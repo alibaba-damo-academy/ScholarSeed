@@ -71,6 +71,7 @@
   "explorerAdd": "新建或导入",
   "explorerNewMarkdown": "新建Markdown文件",
   "explorerNewFolder": "新建文件夹",
+  "explorerRenameFolder": "重命名文件夹",
   "explorerImport": "导入文件",
   "explorerImportToLibrary": "导入资料库",
   "explorerImportedToLibrary": "已复制到资料库",

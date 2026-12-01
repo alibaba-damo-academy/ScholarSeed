@@ -157,6 +157,78 @@ for (const departure of ['unmount', 'failed-peer', 'late-expansion'] as const) {
   )
 }
 
+test('session output rows refresh their titles and keep distinct filesystem paths', async () => {
+  const server = await servers.create({
+    cacheKey: 'explorer',
+    configFile: false,
+    root: ROOT,
+    plugins: [react()],
+    server: { host: '127.0.0.1', port: 0 },
+  })
+  await server.listen()
+  const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL })
+  const output = 'output'
+  const first = `${output}/session`
+  const second = `${output}/session（2）`
+  const unbound = `${output}/session（3）`
+  const sharedTitle = 'Research notes'
+  let firstTitle = sharedTitle
+  const directory = (path: string, name: string, sessionTitle?: string) => ({
+    path,
+    name,
+    kind: 'dir',
+    available: true,
+    count: null,
+    session_title: sessionTitle,
+  })
+  try {
+    const page = await browser.newPage()
+    await page.route(TREE, async (route) => {
+      const path = new URL(route.request().url()).searchParams.get('path')
+      const children = new Map([
+        ['', [directory(output, output)]],
+        [
+          output,
+          [
+            directory(first, 'session', firstTitle),
+            directory(second, 'session（2）', sharedTitle),
+            directory(unbound, 'session（3）'),
+          ],
+        ],
+      ])
+      const entries = children.get(path ?? '') ?? [
+        { path: `${path}/notes.md`, name: 'notes.md', kind: 'file', available: true, count: null },
+      ]
+      await route.fulfill({
+        json: { root: '/fixture', nodes: entries, total: entries.length, offset: 0 },
+      })
+    })
+    await page.goto(
+      new URL('/features/project/explorer.render.fixture.html', server.resolvedUrls!.local[0]).href
+    )
+    const entry = (path: string) => page.getByTestId(`explorer-select-${path}`)
+    await entry(output).click()
+    await expect(entry(first)).toHaveText(sharedTitle)
+    await expect(entry(second)).toHaveText(sharedTitle)
+    await expect(entry(unbound)).toHaveText('session（3）')
+
+    await entry(second).focus()
+    await expect(page.getByRole('tooltip')).toContainText(second)
+    await entry(first).click()
+    await entry(second).click()
+    await expect(entry(`${first}/notes.md`)).toBeVisible()
+    await expect(entry(`${second}/notes.md`)).toBeVisible()
+
+    firstTitle = 'Renamed research notes'
+    await page.getByTestId('fixture-refresh').click()
+    await expect(entry(first)).toHaveText(firstTitle)
+    await expect(entry(second)).toHaveText(sharedTitle)
+    await expect(entry(`${first}/notes.md`)).toBeVisible()
+  } finally {
+    await browser.close()
+  }
+})
+
 test('Directory moves both folders and files through native drag and drop', async () => {
   const server = await servers.create({
     cacheKey: 'explorer',
