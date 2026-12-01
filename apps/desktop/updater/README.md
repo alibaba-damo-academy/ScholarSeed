@@ -976,7 +976,10 @@ migration inputs. macOS does not expose or consume this endpoint.
 
 Fresh or empty registered installations use the embedded official Setup. Existing
 installations use official `Update apply --norestart`, replacing `current` while
-keeping the installation root pinned and preserving its sibling `runtime` store.
+keeping the installation root pinned and preserving its sibling directories.
+The existing-path length budget covers the replaced `current` tree. Preserved
+siblings continue through the existing link and ACL checks, including long paths.
+The `runtime` store retains its separate validation.
 Build freezes the offset, size and digest of the exact inspected full package
 already inside Setup, plus the official updater member's size and digest. The
 wrapper checks and holds these inputs before requesting shutdown; it does not

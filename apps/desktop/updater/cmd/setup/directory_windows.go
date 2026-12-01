@@ -19,6 +19,11 @@ var reservedName = regexp.MustCompile(`(?i)^(con|prn|aux|nul|conin\$|conout\$|co
 
 const uninstallKey = `Software\Microsoft\Windows\CurrentVersion\Uninstall\`
 
+const (
+	reinstallPathLimit   = 259
+	reinstallPathReserve = 17
+)
+
 func registryString(key syscall.Handle, name string) (string, error) {
 	var kind, size uint32
 	pointer, _ := syscall.UTF16PtrFromString(name)
@@ -273,6 +278,8 @@ func inspectDirectory(root, existing string, c configuration, risks *[]directory
 			return err
 		}
 		defer release()
+		// Velopack replaces current and keeps sibling directories in place.
+		currentPrefix := strings.ToLower(filepath.Join(clean, "current") + string(filepath.Separator))
 		if err := filepath.WalkDir(clean, func(path string, entry os.DirEntry, err error) error {
 			if err != nil {
 				return err
@@ -280,8 +287,9 @@ func inspectDirectory(root, existing string, c configuration, risks *[]directory
 			if preserved && strings.EqualFold(path, filepath.Join(clean, handoff.RuntimeStoreDirectory)) {
 				return filepath.SkipDir
 			}
-			if len(utf16.Encode([]rune(path)))+17 > 259 {
-				return errors.New("existing installation paths are too long for safe reinstallation")
+			if strings.HasPrefix(strings.ToLower(path), currentPrefix) &&
+				len(utf16.Encode([]rune(path)))+reinstallPathReserve > reinstallPathLimit {
+				return fmt.Errorf("existing installation paths are too long for safe reinstallation: %s", path)
 			}
 			info, err := entry.Info()
 			if err != nil {
