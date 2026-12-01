@@ -13,6 +13,8 @@ import search_round
 import sources
 import state
 
+EXTERNAL_STATE_REFRESH_SECONDS = 1.0
+
 
 def _queries(plan):
     if not isinstance(plan, dict):
@@ -118,7 +120,7 @@ def _run(session, queries, client, segment, papers_per_request, *, probe=False):
                 kind = work["operation"]
                 try:
                     result = future.result()
-                except (OSError, ValueError, KeyError, TypeError) as exc:
+                except Exception as exc:
                     errors.append({**work, "error_type": type(exc).__name__})
                     if kind == "search":
                         settled_plans.add(work["plan_id"])
@@ -191,7 +193,7 @@ def _run(session, queries, client, segment, papers_per_request, *, probe=False):
                             break
             if not futures:
                 break
-            wait(futures, timeout=.1, return_when=FIRST_COMPLETED)
+            wait(futures, timeout=EXTERNAL_STATE_REFRESH_SECONDS, return_when=FIRST_COMPLETED)
 
     snapshot = pipeline._snapshot(session)
     latest = pipeline._status(snapshot)

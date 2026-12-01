@@ -340,19 +340,24 @@ def _record_completion(session, receipt, ended_at=None, cleanup=None, *, replace
         receipt["receipt_persisted"] = True
         preserved = _write_receipt(session, receipt, deadline=time.time() + RECEIPT_LOCK_TIMEOUT,
                                    replace_prior=replace_prior)
-        if preserved is not None:
-            return preserved
-        # Include the completed publication in the returned timing. If that
-        # write crosses the boundary, persist the overrun instead of leaving a
-        # misleading in-window status on disk.
-        receipt = _timing(receipt, max(receipt["ended_at_epoch"], time.time()))
-        if receipt["delivery_window_exceeded"]:
-            _write_receipt(session, receipt, deadline=time.time() + RECEIPT_LOCK_TIMEOUT,
-                           replace_prior=replace_prior)
-        receipt["receipt_persisted"] = True
     except (OSError, ValueError, TypeError) as exc:
         receipt["receipt_persisted"] = False
         receipt.setdefault("errors", []).append(_error(exc))
+        return receipt
+    if preserved is not None:
+        return preserved
+    # Include the completed publication in the returned timing. If that
+    # write crosses the boundary, persist the overrun instead of leaving a
+    # misleading in-window status on disk.
+    try:
+        receipt = _timing(receipt, max(receipt["ended_at_epoch"], time.time()))
+        if receipt["delivery_window_exceeded"]:
+            preserved = _write_receipt(session, receipt, deadline=time.time() + RECEIPT_LOCK_TIMEOUT,
+                                       replace_prior=replace_prior)
+            if preserved is not None:
+                return preserved
+    except (OSError, ValueError, TypeError) as exc:
+        receipt.setdefault("errors", []).append({**_error(exc), "operation": "timing_update"})
     return receipt
 
 
