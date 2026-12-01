@@ -145,14 +145,14 @@ class WindowsSandboxContracts(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(probe["extends"], ":read-only")
         self.assertEqual(
             probe["network"],
-            {"enabled": True, "domains": {"*": "deny"}, "allow_upstream_proxy": False},
+            {"enabled": True, "domains": {}, "allow_upstream_proxy": False},
         )
         proxy = bootstrap["features"]["network_proxy"]
         self.assertFalse(proxy["allow_local_binding"])
         self.assertFalse(proxy["enable_socks5_udp"])
         with patch("scholarseed_codex.permission.sys.platform", "win32"):
             for mode, access, domains, rules in (
-                ("read-only", False, (), {"*": "deny"}),
+                ("read-only", False, (), {}),
                 ("workspace-write", True, (), {"*": "allow"}),
                 ("workspace-write", False, ("example.test",), {"example.test": "allow"}),
             ):
