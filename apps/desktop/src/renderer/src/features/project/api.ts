@@ -88,6 +88,7 @@ export interface ProjectTreeNode {
   available: boolean
   count: number | null
   artifact?: boolean
+  session_title?: string
 }
 
 export interface ProjectTreePage {
