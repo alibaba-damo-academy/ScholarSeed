@@ -8,7 +8,12 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Any, Literal
 
-from service.literature.persistence.files import read_scoped_file, scoped_parent, scoped_relative
+from service.literature.persistence.files import (
+    ScopedFileTooLargeError,
+    read_scoped_file,
+    scoped_parent,
+    scoped_relative,
+)
 from service.literature.service.result import (
     AGENTIC_SEARCH_ORIGIN,
     SEARCH_AUTHORS,
@@ -22,12 +27,17 @@ from service.literature.service.result import (
     SearchResult,
     SearchSource,
     authorization_source,
+    search_relevance_score,
 )
 
 AGENTIC_REPORT_FILE = "report.md"
 AGENTIC_OPEN_ACCESS = frozenset(("open", "yes", "true"))
 AGENTIC_CLOSED_ACCESS = frozenset(("closed", "no", "false", "paywalled"))
 AGENTIC_SOURCE_DEFAULT = "paperhub"
+AGENTIC_METADATA_TOO_LARGE = "agentic_search_metadata_too_large"
+AGENTIC_REPORT_TOO_LARGE = "agentic_search_report_too_large"
+AGENTIC_RANKED_PREVIEW_PAPERS = 20
+EXHAUSTIVE_RETRIEVAL_SKILL = "exhaustive-literature-search"
 
 
 @dataclass(frozen=True)
@@ -63,14 +73,27 @@ def _access(value: Any) -> Literal["yes", "no", "unknown"]:
     return "unknown"
 
 
+def _search_summary(metadata: dict[str, Any]) -> dict[str, Any]:
+    summary = metadata.get("search_summary")
+    return summary if isinstance(summary, dict) else {}
+
+
+def _has_ranked_scores(summary: dict[str, Any]) -> bool:
+    """Only the exhaustive producer declares final 0–100 scores and ranked file order."""
+    return summary.get("retrieval_skill") == EXHAUSTIVE_RETRIEVAL_SKILL
+
+
 def project_agentic_papers(metadata: object, *, complete: bool = False) -> list[SearchPaper]:
     """Validate the agentic-search `metadata.json` contract without inventing identities."""
 
     if not isinstance(metadata, dict):
         raise ValueError("agentic_search_metadata_invalid")
     raw_papers = metadata.get("papers")
-    if not isinstance(raw_papers, list) or not raw_papers or len(raw_papers) > SEARCH_MAX_PAPERS:
+    if not isinstance(raw_papers, list) or not raw_papers:
         raise ValueError("agentic_search_metadata_invalid")
+    if len(raw_papers) > SEARCH_MAX_PAPERS:
+        raise ValueError(AGENTIC_METADATA_TOO_LARGE)
+    ranked = _has_ranked_scores(_search_summary(metadata))
     paper_type = SearchPaperDetail if complete else SearchPaper
     text_limit = None if complete else SEARCH_TEXT
     short_limit = None if complete else SEARCH_SHORT
@@ -106,6 +129,9 @@ def project_agentic_papers(metadata: object, *, complete: bool = False) -> list[
                 abstract=_text(raw.get("abstract"), text_limit) or None,
                 reasons=[reason] if reason else [],
                 tier=_count(raw.get("tier")) or None,
+                relevance_score=(
+                    search_relevance_score(raw.get("relevance_score")) if ranked else None
+                ),
                 citation_count=_count(raw.get("citation_count")),
                 access=_access(raw.get("access")),
                 sources=[_text(raw.get("source"), short_limit) or AGENTIC_SOURCE_DEFAULT],
@@ -115,18 +141,25 @@ def project_agentic_papers(metadata: object, *, complete: bool = False) -> list[
 
 
 def prepare_agentic_search(workdir: Path, metadata_path: str) -> PreparedAgenticSearch:
-    """Read one agentic-search result directory named by its product-discovered metadata."""
+    """Read a result; ranked previews defer the full ordered set to the metadata artifact."""
 
     metadata_path = scoped_relative(metadata_path)
-    raw = read_scoped_file(workdir, metadata_path, SEARCH_FILE_BYTES)
+    try:
+        raw = read_scoped_file(workdir, metadata_path, SEARCH_FILE_BYTES)
+    except ScopedFileTooLargeError as error:
+        raise ValueError(AGENTIC_METADATA_TOO_LARGE) from error
     metadata = json.loads(raw)
     papers = project_agentic_papers(metadata)
-    summary = metadata.get("search_summary") if isinstance(metadata, dict) else None
-    summary = summary if isinstance(summary, dict) else {}
+    summary = _search_summary(metadata)
+    ranked = _has_ranked_scores(summary)
     candidate_report_path = scoped_relative(scoped_parent(metadata_path), AGENTIC_REPORT_FILE)
+    warnings = []
     try:
         report = read_scoped_file(workdir, candidate_report_path, SEARCH_FILE_BYTES)
         report_sha256 = sha256(report).hexdigest() if report.strip() else None
+    except ScopedFileTooLargeError:
+        warnings.append(AGENTIC_REPORT_TOO_LARGE)
+        report_sha256 = None
     except (OSError, ValueError):
         report_sha256 = None
     report_path = candidate_report_path if report_sha256 is not None else None
@@ -151,8 +184,8 @@ def prepare_agentic_search(workdir: Path, metadata_path: str) -> PreparedAgentic
         candidates=len(papers),
         deduplicated=_count(summary.get("pool_size")),
         retained=len(papers),
-        papers=papers,
-        warnings=[],
+        papers=papers[:AGENTIC_RANKED_PREVIEW_PAPERS] if ranked else papers,
+        warnings=warnings,
         origin=AGENTIC_SEARCH_ORIGIN,
     )
     return PreparedAgenticSearch(

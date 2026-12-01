@@ -92,6 +92,7 @@ from service.capabilities.service.presentation import TurnSkillBinding
 from service.capabilities.service.skills import SkillCatalog, load_skill_state
 from service.chat.active import session_context
 from service.chat.constants import (
+    ACCOUNT_CONTINUATION_OWNER_FIELD,
     AUTOMATIC_RECOVERY_MESSAGE,
     GENERIC_PROVIDER_FAILURE_CODE,
     HIL_STATE_CANCELLED,
@@ -130,6 +131,7 @@ from service.chat.constants import (
     PRODUCT_EVENT_TOOL_COMPLETED,
     PRODUCT_EVENT_TOOL_OUTPUT_DELTA,
     PRODUCT_EVENT_TOOL_STARTED,
+    PRODUCT_EVENT_TURN_INTERRUPTED,
     PRODUCT_EVENT_UPDATE_SHUTDOWN_PREPARED,
     PRODUCT_EVENT_USAGE_UPDATED,
     PRODUCT_EVENT_USER_MESSAGE,
@@ -153,6 +155,7 @@ from service.chat.constants import (
     SESSION_RENAME_MAX_LENGTH,
     SESSION_TITLE_DEFAULT,
     SSE_BACKPRESSURE_EVENT,
+    STARTUP_INTERRUPTED_REQUEST_FIELD,
     TURN_INTERRUPT_USER_REQUESTED,
     USER_MESSAGE_BINDING_ADMITTED,
     USER_MESSAGE_BINDING_BOUND,
@@ -260,7 +263,11 @@ from service.chat.service.provenance import MESSAGE_ITEM, SEARCH_ITEM
 from service.chat.service.publication import PublicationCommand, PublicationService
 from service.chat.service.receipts import search_receipts
 from service.chat.service.recording import RecordingService
-from service.chat.service.rejections import terminal_provider_failure
+from service.chat.service.rejections import (
+    MODEL_ACCOUNT_SESSION_ENDED,
+    MODEL_ACCOUNT_SESSION_ENDED_MESSAGE,
+    terminal_provider_failure,
+)
 from service.chat.service.sources import answer_sources
 from service.chat.service.subtasks import (
     EXECUTION_TREE_IDLE_FIELD,
@@ -270,7 +277,7 @@ from service.chat.service.subtasks import (
     task_scope,
 )
 from service.chat.service.tasks import ProductTaskLease, restore_task_binding
-from service.chat.utils import SESSION_FORK_COPIED_FIELD
+from service.chat.utils import SESSION_FORK_COPIED_FIELD, account_continuation_owner
 from service.content.domain.model import ContentError
 from service.inference.auto import GuideDecision, bounded_task
 from service.inference.source import ContentSource, SourceReference
@@ -332,6 +339,13 @@ class _ArtifactCorrection:
     client_turn_id: str
     pending_calls: set[str]
     offered: bool = False
+
+
+@dataclass(frozen=True)
+class _SignedOutTurn:
+    product_turn_id: str
+    owner: str
+    native_turn_id: str = ""
 
 
 class LiveSession:
@@ -471,6 +485,8 @@ class LiveSession:
         self.terminated = False
         self.last_interrupt_succeeded: bool | None = None
         self._user_interrupt_turn_id = ""
+        self._signed_out_turn: _SignedOutTurn | None = None
+        self._signed_out_interrupt_task: asyncio.Task[None] | None = None
         self.current_task: asyncio.Task[Any] | None = None
         self.settlement_recheck = asyncio.Event()
         self.prediction_task: asyncio.Task[Any] | None = None
@@ -1535,6 +1551,35 @@ class LiveSession:
             self._logger.warning("session_activity_observer_failed session_id=%s", self.id)
 
     def _attribute_interruption(self, event: RuntimeEvent) -> RuntimeEvent:
+        signed_out = self._signed_out_turn
+        if (
+            signed_out is not None
+            and (
+                event.native_turn_id == signed_out.native_turn_id
+                if signed_out.native_turn_id
+                else event.correlation_id == signed_out.product_turn_id
+            )
+            and event.actor_kind is ActorKind.MAIN
+            and event.kind
+            in {
+                RuntimeEventKind.TURN_COMPLETED,
+                RuntimeEventKind.TURN_FAILED,
+                RuntimeEventKind.TURN_INTERRUPTED,
+                RuntimeEventKind.TURN_UNKNOWN,
+            }
+        ):
+            self._signed_out_turn = None
+            if event.kind is RuntimeEventKind.TURN_INTERRUPTED:
+                payload = dict(event.payload) if isinstance(event.payload, Mapping) else {}
+                return replace(
+                    event,
+                    payload={
+                        **payload,
+                        "reason": MODEL_ACCOUNT_SESSION_ENDED,
+                        "safe_error": MODEL_ACCOUNT_SESSION_ENDED_MESSAGE,
+                        ACCOUNT_CONTINUATION_OWNER_FIELD: signed_out.owner,
+                    },
+                )
         if not self._user_interrupt_turn_id or event.native_turn_id != self._user_interrupt_turn_id:
             return event
         if event.actor_kind is not ActorKind.MAIN:
@@ -1635,6 +1680,20 @@ class LiveSession:
                     idempotency_key=f"queue:{queued.queued_message_id}:started",
                 )
             await self.ledger.started(event)
+            signed_out = self._signed_out_turn
+            if (
+                signed_out is not None
+                and not signed_out.native_turn_id
+                and event.actor_kind is ActorKind.MAIN
+                and signed_out.product_turn_id == event.correlation_id
+                and (
+                    self._signed_out_interrupt_task is None
+                    or self._signed_out_interrupt_task.done()
+                )
+            ):
+                self._signed_out_interrupt_task = asyncio.create_task(
+                    self._interrupt_signed_out_start(signed_out.product_turn_id, turn_id)
+                )
             applied_mode = str(payload.get(PERMISSION_MODE_KEY) or "")
             if (
                 applied_mode in {mode.value for mode in RuntimePermissionMode}
@@ -2533,32 +2592,33 @@ class LiveSession:
         ):
             return False
         session = self.runtime_session
-        if session is None:
-            if not await self.end_browser_scope():
+        if session is not None:
+            try:
+                activity = await session.activity()
+            except Exception:
+                warning = getattr(self._logger, "warning", None)
+                if warning is not None:
+                    warning(
+                        "product_turn_release_inspection_failed session_id=%s",
+                        self.id,
+                        exc_info=True,
+                    )
                 return False
-            self.active_product_turn_id = ""
-            return True
-        try:
-            activity = await session.activity()
-        except Exception:
-            warning = getattr(self._logger, "warning", None)
-            if warning is not None:
-                warning(
-                    "product_turn_release_inspection_failed session_id=%s",
-                    self.id,
-                    exc_info=True,
+            if not activity.idle:
+                self.trace_resource(
+                    "product_turn_retained",
+                    client_turn_id=client_turn_id,
+                    blockers=list(activity.blockers),
                 )
-            return False
-        if not activity.idle:
-            self.trace_resource(
-                "product_turn_retained",
-                client_turn_id=client_turn_id,
-                blockers=list(activity.blockers),
-            )
-            return False
+                return False
         if not await self.end_browser_scope():
             return False
         self.active_product_turn_id = ""
+        if (
+            self._signed_out_turn is not None
+            and self._signed_out_turn.product_turn_id == client_turn_id
+        ):
+            self._signed_out_turn = None
         return True
 
     def bind_browser_scope_end(
@@ -2947,6 +3007,10 @@ class LiveSession:
             str(downstream.get("error_code") or "") if isinstance(downstream, Mapping) else ""
         )
         failure = terminal_provider_failure(fields)
+        if failure.get("error_code") == MODEL_ACCOUNT_SESSION_ENDED:
+            failure[ACCOUNT_CONTINUATION_OWNER_FIELD] = account_continuation_owner(
+                self.id, self.user_id
+            )
         if not error_code and not failure:
             # 无结构化 error_code 的 finished 诊断（成功轮 / 空终态）不参与归因，也不冲掉
             # 同 turn 已恢复的值——它没有可覆盖的信息。
@@ -4137,16 +4201,23 @@ class LiveSession:
     @staticmethod
     def event_envelope(record: ProductEventRecord) -> dict[str, Any]:
         record = upcast_product_event(record)
+        payload = record.payload
+        turn_id = record.vendor_turn_id
+        if ACCOUNT_CONTINUATION_OWNER_FIELD in payload:
+            payload = dict(payload)
+            del payload[ACCOUNT_CONTINUATION_OWNER_FIELD]
+            if record.kind == PRODUCT_EVENT_TURN_INTERRUPTED:
+                turn_id = turn_id or payload.pop(STARTUP_INTERRUPTED_REQUEST_FIELD, None)
         envelope: dict[str, Any] = {
             "v": record.schema_version,
             "seq": record.product_seq,
             "ts": record.created_at,
             "type": record.kind,
             "session_id": record.session_id,
-            "data": record.payload,
+            "data": payload,
         }
-        if record.vendor_turn_id:
-            envelope["turn_id"] = record.vendor_turn_id
+        if turn_id:
+            envelope["turn_id"] = turn_id
         if record.vendor_item_id:
             envelope["item_id"] = record.vendor_item_id
         return envelope
@@ -4176,11 +4247,48 @@ class LiveSession:
                 finish_messages=self._message_snapshots.finish_turn,
             )
 
+    async def _interrupt_signed_out_start(self, product_turn_id: str, native_turn_id: str) -> None:
+        # The runtime event pump must stay available to project the interrupt outcome.
+        if not native_turn_id or self.ledger.active_turn_id != native_turn_id:
+            return
+        try:
+            await self.interrupt(
+                cleanup_background_processes=True, signed_out_product_turn_id=product_turn_id
+            )
+        except Exception:
+            self._logger.warning(
+                "signed_out_turn_interrupt_failed session_id=%s", self.id, exc_info=True
+            )
+
     async def interrupt(
-        self, *, cleanup_background_processes: bool = False, user_requested: bool = False
+        self,
+        *,
+        cleanup_background_processes: bool = False,
+        user_requested: bool = False,
+        signed_out_product_turn_id: str = "",
     ) -> None:
+        signed_out_native_turn_id = ""
+        if signed_out_product_turn_id:
+            if self.closing or self.active_product_turn_id != signed_out_product_turn_id:
+                return
+            signed_out = self._signed_out_turn
+            if signed_out is None or signed_out.product_turn_id != signed_out_product_turn_id:
+                signed_out = _SignedOutTurn(
+                    signed_out_product_turn_id, account_continuation_owner(self.id, self.user_id)
+                )
+                self._signed_out_turn = signed_out
+            signed_out_native_turn_id = self.ledger.active_turn_id
+            if signed_out.native_turn_id or not signed_out_native_turn_id:
+                return
+            self._signed_out_turn = replace(signed_out, native_turn_id=signed_out_native_turn_id)
         await self.end_browser_scope()
-        if await self.cancel_resource_wait():
+        if signed_out_product_turn_id:
+            if (
+                self.active_product_turn_id != signed_out_product_turn_id
+                or self.ledger.active_turn_id != signed_out_native_turn_id
+            ):
+                return
+        elif await self.cancel_resource_wait():
             return
         runtime_session = self.runtime_session
         if runtime_session is None:
@@ -4192,7 +4300,9 @@ class LiveSession:
         self.last_interrupt_succeeded = None
         try:
             record = self._catalog.get(self.id)
-            expected_turn_id = (record.last_turn_id if record is not None else "") or ""
+            expected_turn_id = (
+                signed_out_native_turn_id or (record.last_turn_id if record is not None else "")
+            ) or ""
             if user_requested and expected_turn_id:
                 self._user_interrupt_turn_id = expected_turn_id
             receipt = await runtime_session.interrupt(
@@ -4470,6 +4580,8 @@ class LiveSession:
         await close(close_browser_scope)
         if self.prediction_task is not None:
             await cancel((self.prediction_task,))
+        if self._signed_out_interrupt_task is not None:
+            await cancel((self._signed_out_interrupt_task,))
         await cancel(tuple(self._service_callbacks))
         resource_task = self.resource_task
         if resource_task is not None and await cancel((resource_task,)):

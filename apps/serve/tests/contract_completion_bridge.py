@@ -2167,6 +2167,59 @@ def test_permanent_dns_failure_does_not_retry() -> None:
     )
 
 
+def test_write_timeout_allows_codex_retry_without_bridge_replay() -> None:
+    diagnostics: list[tuple[str, dict]] = []
+    with _captured_bridge_warnings() as warnings:
+        response, captured = forward_contract(
+            {"model": "alias", "stream": True, "input": "Continue with the previous image."},
+            b"",
+            wire_protocol=ModelWireProtocol.RESPONSES,
+            send_exc=httpx.WriteTimeout("private transport details"),
+            diagnostics=diagnostics,
+        )
+    check("bridge sends the request once on write timeout", len(captured) == 1)
+    check(
+        "bridge applies an independent 60-second write timeout",
+        len(captured) == 1
+        and captured[0].extensions.get("timeout")
+        == {"connect": 15.0, "read": 600.0, "write": 60.0, "pool": 15.0},
+    )
+    failures = [
+        line for line in warnings if line.startswith("model_bridge_upstream_transport_failed")
+    ]
+    check(
+        "local warning records the write timeout budget and actual elapsed time without private details",
+        len(failures) == 1
+        and "failure_type=WriteTimeout category=write_timeout" in failures[0]
+        and "write_timeout_seconds=60.0" in failures[0]
+        and "elapsed_ms=" in failures[0]
+        and "private transport details" not in failures[0],
+    )
+    check("write timeout allows Codex to retry the upstream failure", response.status_code == 502)
+    error = response.json()["error"]
+    check(
+        "write timeout carries a structured code",
+        error.get("code") == "model_request_write_timeout",
+    )
+    check(
+        "write timeout response hides transport detail",
+        "private transport details" not in response.text,
+    )
+    for _, fields in diagnostics:
+        if fields.get("phase") != "finished":
+            continue
+        failure = terminal_provider_failure(fields)
+        check(
+            "bridge diagnostic preserves the write timeout without reporting bridge retries",
+            failure.get("error_code") == "model_request_write_timeout"
+            and failure.get("retryability") == "user_retryable"
+            and "automatic_retry_attempts" not in failure,
+        )
+        break
+    else:
+        check("write timeout emits a finished diagnostic", False)
+
+
 def test_transport_failure_is_attributable() -> None:
     payload = {
         "model": "alias",
@@ -3403,6 +3456,58 @@ def test_anonymous_session_falls_back_to_caller_key() -> None:
     check("token_provider 抛异常也不能打断模型调用", upstream.bearer() == "dgw_test")
 
 
+def test_logout_fences_active_account_model_turn_across_relogin() -> None:
+    holder = AccountTokenHolder()
+    holder.remember("original", "old.account.token")
+    turn = "original-turn"
+    bridge = CompletionBridge("http://127.0.0.1:8123")
+    registration = bridge.register(
+        endpoint=CHAT_ENDPOINT,
+        api_key="",
+        token_provider=holder.current,
+        owner_id="original",
+        session_id="session",
+        turn_id_provider=lambda _session: turn,
+    )
+    app = FastAPI()
+    mount_completion_bridge(app, bridge)
+    url = f"{MODEL_BRIDGE_ROUTE_PREFIX}{registration.bridge_id}/v1/responses"
+    sent = []
+
+    async def upstream(request):
+        sent.append(request.headers["Authorization"])
+        return httpx.Response(200, json={"choices": [{"message": {"content": "done"}}]})
+
+    with (
+        TestClient(app) as client,
+        patch.object(
+            bridge,
+            "_client",
+            return_value=(
+                httpx.AsyncClient(
+                    transport=httpx.MockTransport(upstream),
+                ),
+                False,
+            ),
+        ),
+    ):
+        holder.forget("original")
+        bridge.pause_account_turns("original")
+        holder.remember("original", "new.account.token")
+        holder.remember("other", "other.account.token")
+        bridge.rebind_owner("session", "other")
+        payload = {"model": "example", "input": "continue", "stream": False}
+        stopped = client.post(url, json=payload)
+        assert stopped.status_code == 400, stopped.text
+        assert stopped.json()["error"]["code"] == "model_account_session_ended"
+        assert not sent
+        turn = "continued-turn"
+        bridge.rebind_owner("session", "original")
+        continued = client.post(url, json=payload)
+        assert continued.status_code == 200, continued.text
+        assert sent == ["Bearer new.account.token"]
+
+
 def test_credential_diagnostics_exclude_secrets() -> None:
     credential = "diagnostic.secret.credential"
     with patch("service.chat.service.completions.logger.info") as diagnostic:
@@ -3927,6 +4032,7 @@ def main() -> int:
     test_response_body_reset_does_not_replay_request()
     test_permanent_tls_failures_do_not_retry()
     test_permanent_dns_failure_does_not_retry()
+    test_write_timeout_allows_codex_retry_without_bridge_replay()
     test_transport_failure_is_attributable()
     test_function_only_calls_keep_chat_conversion()
     test_chat_protocol_rejects_native_tools_before_upstream()
@@ -3956,6 +4062,7 @@ def main() -> int:
     test_managed_responses_transport_is_stable_before_reasoning_selection()
     test_codex_provider_registers_the_turn_hook()
     test_switching_accounts_moves_a_warm_session_to_the_new_token()
+    test_logout_fences_active_account_model_turn_across_relogin()
     test_anonymous_session_falls_back_to_caller_key()
     test_local_credentials_are_not_stored_as_account_tokens()
     test_registrations_are_bounded()

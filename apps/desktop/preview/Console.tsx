@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { useTranslation } from 'react-i18next'
 import { Button, Collapsible, CollapsibleContent, CollapsibleTrigger, Dialog, DialogContent, DialogDescription, DialogHeader, DialogPortal, DialogTitle, SearchBox, Tabs, TabsContent, TabsList, TabsTrigger } from '../src/renderer/src/components/ui'
-import { LocalizationProvider, rendererLocalization } from '../src/renderer/src/app/localization'
+import { applyRendererLanguage, LocalizationProvider, rendererLocalization } from '../src/renderer/src/app/localization'
 import { useThemeEffect } from '../src/renderer/src/theme'
 import { PREVIEW_HOME } from './home.ts'
 import '../src/renderer/src/styles.css'
@@ -11,7 +12,7 @@ import { PREVIEW_CATALOG, type PreviewScenario } from './catalog.ts'
 import { DEFAULT_PREVIEW_SCENE, PREVIEW_INSTANCE_PARAMETER, PREVIEW_SCENE_PARAMETER, previewPreferenceWrite, previewStatePath } from './bridge.ts'
 import zh from './locales/zh.json'
 import en from './locales/en.json'
-import type { PdfeDiagnosticStatus } from '../src/pdfe.ts'
+import type { PdfeDiagnosticStatus, PdfeTarget } from '../src/pdfe.ts'
 import type { PdfeIterationEdit, PdfeIterationSaveResult, PdfeIterationSnapshot } from '../src/iterations.ts'
 import { PREVIEW_ARCHIVE } from './archive.ts'
 import { PREVIEW_BROWSER } from './browser.ts'
@@ -25,7 +26,7 @@ import { PdfeNavigation } from './Navigation'
 import { PdfeMaterials } from './Materials'
 import { PDFE_STAGES, PdfeProgressSelect } from './Progress'
 import { PdfeHeader } from './Header'
-import { useWorkbenchLayout } from './Layout'
+import { useWorkbenchLayout, useWorkbenchOverlayReady } from './Layout'
 import { PDFE_HEADER_HEIGHT } from '../src/pdfe'
 import { PdfeDivider } from './Divider'
 import { PdfeControls } from './Controls'
@@ -58,7 +59,6 @@ const RECOVERY_CONTROLS: readonly { id: string; path: string; label: PreviewKey;
 
 rendererLocalization.addResourceBundle('zh', PREVIEW_NAMESPACE, zh, true, true)
 rendererLocalization.addResourceBundle('en', PREVIEW_NAMESPACE, en, true, true)
-const translate = rendererLocalization.getFixedT(null, PREVIEW_NAMESPACE as never) as unknown as PdfeTranslate
 
 async function request(path: string, init?: RequestInit): Promise<{ preferences: RendererPreferences; login?: PreviewLoginMode; account?: PreviewAccountBootstrap }> {
   const response = await fetch(path, { ...init, credentials: 'omit' })
@@ -68,13 +68,18 @@ async function request(path: string, init?: RequestInit): Promise<{ preferences:
 
 function PreviewConsole(): React.JSX.Element {
   const [progressFilter, setProgressFilter] = useState('all')
+  const { t } = useTranslation(PREVIEW_NAMESPACE as never)
+  const translate = t as unknown as PdfeTranslate
   const native = window.pdfe
   if (native?.kind !== 'controls') throw new Error('PDFE control window required')
-  useThemeEffect(window.scholarseed.preferences.theme)
   const url = new URL(window.location.href)
   const instance = url.searchParams.get(PREVIEW_INSTANCE_PARAMETER) ?? ''
-  const currentScene = url.searchParams.get(PREVIEW_SCENE_PARAMETER) ?? DEFAULT_PREVIEW_SCENE
-  const initialPage = PREVIEW_CATALOG.find((page) => page.id === url.searchParams.get(PREVIEW_PAGE_PARAMETER))
+  const [target, setTarget] = useState<PdfeTarget>(() => ({
+    pageId: url.searchParams.get(PREVIEW_PAGE_PARAMETER) ?? '',
+    sceneId: url.searchParams.get(PREVIEW_SCENE_PARAMETER) ?? DEFAULT_PREVIEW_SCENE,
+  }))
+  const currentScene = target.sceneId
+  const initialPage = PREVIEW_CATALOG.find((page) => page.id === target.pageId)
     ?? PREVIEW_CATALOG.find((page) => page.id === currentScene || page.scenarios.some((scenario) => scenario.id === currentScene))
     ?? PREVIEW_CATALOG[0]
   const materials = initialPage.launch?.kind === 'components'
@@ -92,6 +97,16 @@ function PreviewConsole(): React.JSX.Element {
   const [dock, setDock] = useState(native.dock)
   useEffect(() => native.onDockChange(setDock), [native])
   const [pageId, setPageId] = useState(initialPage.id)
+  useEffect(() => native.onTargetChange((next) => {
+    const location = new URL(window.location.href)
+    location.searchParams.set(PREVIEW_PAGE_PARAMETER, next.pageId)
+    location.searchParams.set(PREVIEW_SCENE_PARAMETER, next.sceneId)
+    if (location.href !== window.location.href) window.history.replaceState(window.history.state, '', location)
+    setTarget(next)
+    setPageId(next.pageId)
+    const nextMaterials = PREVIEW_CATALOG.some(page => page.id === next.pageId && page.launch?.kind === 'components')
+    if (nextMaterials !== materials) setSection(nextMaterials ? 'materials' : 'features')
+  }), [native, materials])
   const [query, setQuery] = useState('')
   const iterationKey = PDFE_ITERATION_STORAGE + instance
   const [iterations, dispatchIterations] = useReducer(reducePdfeIterations, PDFE_ITERATION_INITIAL)
@@ -134,6 +149,7 @@ function PreviewConsole(): React.JSX.Element {
   const matches = pdfeNavigationPages(progressPages.filter(page => matchedProgressPages.includes(page) || matchedProgressPages.some(child => typeof child.navigation === 'object' && child.navigation.parentPage === page.id)), query, translate)
   const [theme, setTheme] = useState<PreferenceTheme>(window.scholarseed.preferences.theme)
   const [language, setLanguage] = useState<PreferenceLanguage>(window.scholarseed.preferences.language)
+  useThemeEffect(theme)
   const copyScene = native.copyScene
   const trackIterationDraft = useCallback((dirty: boolean): void => {
     setIterationDraft(dirty)
@@ -156,9 +172,12 @@ function PreviewConsole(): React.JSX.Element {
   }
   const [login, setLogin] = useState<PreviewLoginMode>()
   const [pending, setPending] = useState(false)
+  const [switchingScene, setSwitchingScene] = useState(false)
+  const actionInProgress = useRef(false)
   const [error, setError] = useState(false)
   const layoutError = useCallback(() => setError(true), [])
   const workbench = useWorkbenchLayout(native, layoutError)
+  const overlayReady = useWorkbenchOverlayReady(workbench.overlayViewport)
   const [activity, setActivity] = useState<PdfeDiagnosticStatus | null>(null)
   const [diagnosticPending, setDiagnosticPending] = useState(false)
   const [diagnosticFailed, setDiagnosticFailed] = useState(false)
@@ -192,10 +211,10 @@ function PreviewConsole(): React.JSX.Element {
       active = false
       clearTimeout(timer)
     }
-  }, [section, native, initialPage.id, currentScene])
+  }, [section, native, initialPage.id, currentScene, target])
   useEffect(() => {
     document.title = translate('title')
-  }, [])
+  }, [translate])
   useEffect(() => {
     if (!accountControl) return
     let active = true
@@ -206,27 +225,40 @@ function PreviewConsole(): React.JSX.Element {
       if (active) { setError(true); console.error('[preview-console]', failure) }
     })
     return () => { active = false }
-  }, [accountControl, instance, currentScene, initialPage.id])
+  }, [accountControl, instance, currentScene, initialPage.id, target])
 
-  const run = async (action: () => Promise<void>): Promise<void> => {
-    setPending(true)
+  const run = async (action: () => Promise<void>, feedback: 'visible' | 'scene' = 'visible'): Promise<void> => {
+    if (actionInProgress.current) return
+    actionInProgress.current = true
+    const setBusy = feedback === 'scene' ? setSwitchingScene : setPending
+    setBusy(true)
     setError(false)
-    try { await action() } catch (failure) { setError(true); console.error('[preview-console]', failure) } finally { setPending(false) }
+    try {
+      await action()
+    } catch (failure) {
+      setError(true)
+      console.error('[preview-console]', failure)
+    } finally {
+      actionInProgress.current = false
+      setBusy(false)
+    }
   }
-  const reset = async (scene: string, targetPage: string): Promise<void> => {
-    await native.openScenario({ pageId: targetPage, sceneId: scene })
+  const openScene = (target: PdfeTarget): void => {
+    void run(() => native.openScenario(target), 'scene')
   }
   const saveAppearance = async (patch: Partial<Pick<RendererPreferences, 'theme' | 'language' | 'languageMode'>>): Promise<void> => {
     const saved = await request(previewStatePath(instance, currentScene, initialPage.id), { method: 'POST', headers: { 'content-type': 'application/json' }, body: previewPreferenceWrite(patch, Object.keys(patch) as (keyof typeof patch)[]) })
     setTheme(saved.preferences.theme)
     setLanguage(saved.preferences.language)
+    await applyRendererLanguage(saved.preferences.language)
     await native.reload()
   }
   const components = PREVIEW_CATALOG.find(page => page.launch?.kind === 'components')
   const restart = native.restart
   const openFeedback = native.openFeedback
   const captureScreenshot = async (): Promise<void> => {
-    if (!native.captureScreenshot) return
+    if (!native.captureScreenshot || actionInProgress.current) return
+    actionInProgress.current = true
     setScreenshotFailed(false)
     setPending(true)
     try {
@@ -234,26 +266,43 @@ function PreviewConsole(): React.JSX.Element {
     } catch {
       setScreenshotFailed(true)
     } finally {
+      actionInProgress.current = false
       setPending(false)
     }
   }
+  const framed = dock === 'docked' && workbench.navigationVisible
+  const toolbar = dock === 'docked' && !workbench.navigationVisible ? workbench.floatingToolbar : undefined
+  const moveToolbar = native.moveToolbar
+  const frameStyle = {
+    '--pdfe-frame-width': (toolbar?.width ?? (dock === 'docked' ? workbench.navigationWidth : window.innerWidth)) + 'px',
+    '--pdfe-header-height': PDFE_HEADER_HEIGHT + 'px',
+    '--pdfe-toolbar-x': (toolbar?.x ?? 0) + 'px',
+    '--pdfe-toolbar-y': (toolbar?.y ?? 0) + 'px',
+  } as React.CSSProperties
   return <Dialog modal={false} open onOpenChange={changeOpen}>
     <div id={PREVIEW_CONSOLE_ROOT_ID} className="h-full min-h-0 min-w-0 overflow-hidden">
-        <DialogContent data-pdfe-console hideCloseButton aria-label={translate('title')} style={{ '--pdfe-navigation-width': (dock === 'docked' ? workbench.navigationWidth : window.innerWidth) + 'px', '--pdfe-header-height': PDFE_HEADER_HEIGHT + 'px' } as React.CSSProperties} className="!relative !top-auto !left-auto !h-full !w-full !max-w-none !transform-none !rounded-none !border-0 !bg-transparent !p-0 !gap-0 !shadow-none grid-rows-[auto_minmax(0,1fr)] overflow-hidden">
-          <div className={"flex h-[var(--pdfe-header-height)] items-center border-b border-[var(--border-default)] bg-[var(--bg-page)] px-[var(--space-5)] [&_button]:[-webkit-app-region:no-drag] " + (dock === 'docked' ? '[-webkit-app-region:drag] ' : '[-webkit-app-region:no-drag] ') + (native.platform === 'darwin' && dock === 'docked' ? 'pl-[var(--workbench-window-controls-left-space)]' : '')}>
-            <div className="w-full"><PdfeHeader dock={dock} pending={pending} platform={native.platform} translate={translate} onFeedback={openFeedback ? () => void run(openFeedback) : undefined} navigationVisible={workbench.navigationVisible} onNavigation={dock === 'docked' ? () => void run(() => workbench.navigationVisible ? native.hideControls() : native.showControls()) : undefined} onHelp={() => setHelpOpen(true)} onDock={() => void run(() => native.setDock(dock === 'docked' ? 'detached' : 'docked'))} onReload={() => void run(() => native.reload())} onScreenshot={native.captureScreenshot ? () => void captureScreenshot() : undefined} onRestart={restart ? () => void run(restart) : undefined}><PdfeControls theme={theme} language={language} login={login} accountControl={accountControl} pending={pending} translate={translate} onTheme={theme => void run(() => saveAppearance({ theme }))} onLanguage={language => void run(() => saveAppearance(rendererLanguagePatch(language)))} onLogin={mode => void run(async () => {
+        <DialogContent data-pdfe-console hideCloseButton aria-label={translate('title')} style={frameStyle} className="!relative !top-auto !left-auto !h-full !w-full !max-w-none !transform-none !rounded-none !border-0 !bg-transparent !p-0 !gap-0 !shadow-none grid-rows-[minmax(0,1fr)] overflow-hidden">
+          <div data-testid="preview-workbench-frame" className={'grid w-[var(--pdfe-frame-width)] max-w-full min-h-0 min-w-0 ' + (toolbar
+            ? 'h-[var(--pdfe-header-height)] ' + (toolbar.overlay ? 'absolute left-[var(--pdfe-toolbar-x)] top-[var(--pdfe-toolbar-y)]' : 'relative')
+            : 'relative ml-auto h-full ' + (framed ? 'bg-[var(--bg-gray-active)] p-[var(--space-3)]' : ''))}>
+          {framed && <PdfeDivider width={workbench.navigationWidth} label={translate('resizeWorkbench')} onResize={native.resizeControls} onError={() => setError(true)} />}
+          <div data-testid="preview-workbench-panel" className={'grid min-h-0 min-w-0 overflow-hidden bg-[var(--bg-page)] ' + (toolbar
+            ? 'grid-rows-[minmax(0,1fr)] rounded-[var(--radius-6)] border border-[var(--divider-default)] [-webkit-app-region:no-drag]'
+            : 'grid-rows-[auto_minmax(0,1fr)] ' + (framed ? 'rounded-[var(--radius-6)] border border-[var(--divider-default)] shadow-[var(--shadow-2-center)]' : ''))}>
+          <div className={'flex min-w-0 items-center ' + (toolbar ? 'px-[var(--space-3)]' : 'h-[var(--pdfe-header-height)] border-b border-[var(--divider-default)] ' + (framed ? 'px-[var(--space-3)]' : 'px-[var(--space-5)]'))}>
+            <div className="w-full min-w-0"><PdfeHeader dock={dock} pending={pending} platform={native.platform} onFeedback={openFeedback ? () => void run(openFeedback) : undefined} translate={translate} toolbar={toolbar} onMove={moveToolbar && ((x, y) => void moveToolbar(x, y).catch(() => setError(true)))} navigationVisible={workbench.navigationVisible} onNavigation={dock === 'docked' ? () => void run(() => workbench.navigationVisible ? native.hideControls() : native.showControls()) : undefined} onHelp={() => setHelpOpen(true)} onDock={() => void run(() => native.setDock(dock === 'docked' ? 'detached' : 'docked'))} onReload={() => void run(() => native.reload())} onScreenshot={native.captureScreenshot ? () => void captureScreenshot() : undefined} onRestart={restart ? () => void run(restart) : undefined}><PdfeControls theme={theme} language={language} login={login} accountControl={accountControl} pending={pending} overlayReady={dock === 'detached' || overlayReady} translate={translate} onTheme={theme => void run(() => saveAppearance({ theme }))} onLanguage={language => void run(() => saveAppearance(rendererLanguagePatch(language)))} onLogin={mode => void run(async () => {
                 const saved = await request(PREVIEW_LOGIN.path + '?' + new URLSearchParams({ [PREVIEW_INSTANCE_PARAMETER]: instance }), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode }) })
                 if (!isPreviewLoginMode(saved.login)) throw new Error('Invalid preview login control state')
                 setLogin(saved.login)
                 await native.reload()
               })} /></PdfeHeader></div>
           </div>
-          <div data-testid="preview-navigation" hidden={dock === 'docked' && !workbench.navigationVisible} className="relative ml-auto min-h-0 w-[var(--pdfe-navigation-width)] border-l border-[var(--border-default)] bg-[var(--bg-page)] p-[var(--space-5)]">
-          {dock === 'docked' && <PdfeDivider width={workbench.navigationWidth} label={translate('resizeWorkbench')} onResize={native.resizeControls} onError={() => setError(true)} />}
+          <p aria-live="polite" className="sr-only">{switchingScene ? translate('operationPending') : ''}</p>
+          <div data-testid="preview-navigation" aria-busy={switchingScene} hidden={dock === 'docked' && !workbench.navigationVisible} className="relative min-h-0 min-w-0 p-[var(--space-5)]">
           <Tabs value={section} disabled={pending} className={'!grid h-full min-h-0 min-w-0 gap-[var(--space-4)] ' + (featuresOpen || pending || error || screenshotFailed ? 'grid-rows-[auto_auto_minmax(0,1fr)]' : 'grid-rows-[auto_minmax(0,1fr)]')} onValueChange={next => {
-            if (iterationDraft && next !== section) return
-            if (next === 'materials' && !materials && components) void run(() => reset(components.scenarios[0].id, components.id))
-            else if (next === 'features' && materials) void run(() => native.openScenario(pdfeFeatureTarget(sessionStorage.getItem(featureTargetKey))))
+            if (actionInProgress.current || (iterationDraft && next !== section)) return
+            if (next === 'materials' && !materials && components) openScene({ pageId: components.id, sceneId: components.scenarios[0].id })
+            else if (next === 'features' && materials) openScene(pdfeFeatureTarget(sessionStorage.getItem(featureTargetKey)))
             else setSection(next)
           }}>
           <div className="flex min-w-0 items-center gap-[var(--space-2)]">
@@ -281,9 +330,9 @@ function PreviewConsole(): React.JSX.Element {
             state={iterations} pages={PREVIEW_CATALOG} onRefresh={refreshIterations}
             onSave={native.saveIteration ? saveIteration : undefined} onDraft={trackIterationDraft} translate={translate}
           /></TabsContent>}
-          {section === 'materials' && <TabsContent value="materials" className={CONSOLE_PANEL_CLASS}><PdfeMaterials translate={translate} pending={pending} onSelect={scene => { if (components) void run(() => reset(scene, components.id)) }} /></TabsContent>}
-          <TabsContent value="features" className={featuresOpen ? CONSOLE_PANEL_CLASS : 'hidden'}>
-            <PdfeNavigation manifest={iterationManifest} pages={matches} selected={selectedPage} activePage={initialPage.id} scene={currentScene} autoExpandKey={autoExpandKey} revealActive={featuresOpen && !iterations.loading} query={query} pending={pending} translate={translate} stateLabel={state => pdfeStateLabel(state, translate)} onSelect={page => setPageId(page.id)} onLaunch={(page, scene) => void run(() => reset(scene, page.id))} onCopy={copyScene ? (reference) => copyScene(reference, language) : undefined} />
+          {section === 'materials' && <TabsContent value="materials" className={CONSOLE_PANEL_CLASS}><PdfeMaterials translate={translate} pending={pending} onSelect={scene => { if (components) openScene({ pageId: components.id, sceneId: scene }) }} /></TabsContent>}
+          <TabsContent value="features" className={CONSOLE_PANEL_CLASS}>
+            <PdfeNavigation manifest={iterationManifest} pages={matches} selected={selectedPage} activePage={initialPage.id} scene={currentScene} autoExpandKey={autoExpandKey} revealActive={featuresOpen && !iterations.loading} query={query} pending={pending} translate={translate} stateLabel={state => pdfeStateLabel(state, translate)} onSelect={page => setPageId(page.id)} onLaunch={(page, scene) => openScene({ pageId: page.id, sceneId: scene })} onCopy={copyScene ? (reference) => copyScene(reference, language) : undefined} />
             {!matches.length && <p role="status">{translate(iteration.version !== 'all' && !query.trim() ? 'iterationEmpty' : 'discoveryEmpty')}</p>}
             {RECOVERY_CONTROLS.filter(control => control.available(currentScenario?.simulation, currentScenario)).map(control => <Button key={control.id} data-testid={control.id} variant="secondary" disabled={pending} onClick={() => void run(async () => {
               const query = new URLSearchParams({ [PREVIEW_INSTANCE_PARAMETER]: instance })
@@ -291,6 +340,8 @@ function PreviewConsole(): React.JSX.Element {
             })}>{translate(control.label)}</Button>)}
           </TabsContent>
           </Tabs>
+          </div>
+          </div>
           </div>
             <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
               <DialogPortal><DialogContent aria-label={translate('guide')} className="max-h-[calc(100dvh_-_var(--space-6))] overflow-auto">

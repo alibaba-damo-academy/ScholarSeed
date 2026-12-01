@@ -91,6 +91,7 @@ test(
             kind: 'controls', dock: 'detached', platform: 'browser', version: 'test',
             workbench: { navigationVisible: true, navigationWidth: 420 },
             onDockChange: () => () => {},
+            onTargetChange: () => () => {},
             onWorkbenchChange: () => () => {},
             setWorkbenchOverlay: async () => {},
             reload: async () => {

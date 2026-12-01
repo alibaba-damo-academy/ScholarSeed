@@ -458,6 +458,7 @@ test('conversation results reuse library rows without inventing scores or losing
       doi: null,
       url: 'https://example.org/paper',
       abstract: 'Original abstract',
+      relevance_score: 0,
       reasons: ['Matches method', 'Matches scope'],
       access: 'yes',
       sources: ['paperhub', 'web'],
@@ -471,6 +472,7 @@ test('conversation results reuse library rows without inventing scores or losing
       doi: null,
       url: null,
       abstract: null,
+      relevance_score: 87.5,
       reasons: [],
       access: 'unknown',
       sources: [],
@@ -478,7 +480,11 @@ test('conversation results reuse library rows without inventing scores or losing
   ])
   assert.deepEqual(
     visibleSearchPapers(rows, 'all', 'relevance').map((row) => row.paper_id),
-    ['first', 'second']
+    ['second', 'first']
+  )
+  assert.deepEqual(
+    rows.map((row) => row.relevance_score),
+    [0, 87.5]
   )
   assert.equal(rows[0].year, null)
   assert.equal(rows[0].citation_count, null)

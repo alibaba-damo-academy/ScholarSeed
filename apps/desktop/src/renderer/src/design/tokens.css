@@ -7,6 +7,22 @@
 
 @layer base {
   :root {
+    /* File icon palette: user-provided 2026-11-30 design. */
+    --vds-file-icon-blue-surface: #e4f1ff;
+    --vds-file-icon-blue-outline: #c1ddff;
+    --vds-file-icon-blue-symbol: #0f86ff;
+    --vds-file-icon-red-surface: #f7e6e6;
+    --vds-file-icon-red-outline: #f8c3c3;
+    --vds-file-icon-red-symbol: #fe3737;
+    --vds-file-icon-green-surface: #e9f6f3;
+    --vds-file-icon-green-outline: #c1e6dd;
+    --vds-file-icon-green-symbol: #20a884;
+    --vds-file-icon-cyan-surface: #ddf5ff;
+    --vds-file-icon-cyan-outline: #b1e9ff;
+    --vds-file-icon-cyan-symbol: #00aeff;
+    --vds-file-icon-amber-surface: #fff7df;
+    --vds-file-icon-amber-outline: #f7d08d;
+    --vds-file-icon-amber-symbol: #feb131;
     /* Spreadsheet selection follows the user's XLS reference (2026-10-15). */
     --spreadsheet-selection-border: #3399cc;
     --spreadsheet-selection-fill: rgb(51 153 204 / 25%);
@@ -490,6 +506,21 @@
   }
 
   :root[data-theme='dark'] {
+    --vds-file-icon-blue-surface: var(--notice-light-bg-default);
+    --vds-file-icon-blue-outline: var(--notice-light-border);
+    --vds-file-icon-blue-symbol: var(--notice-text-primary);
+    --vds-file-icon-red-surface: var(--error-light-bg-default);
+    --vds-file-icon-red-outline: var(--error-light-border);
+    --vds-file-icon-red-symbol: var(--error-text-primary);
+    --vds-file-icon-green-surface: var(--success-light-bg-default);
+    --vds-file-icon-green-outline: var(--success-light-border);
+    --vds-file-icon-green-symbol: var(--success-text-primary);
+    --vds-file-icon-cyan-surface: var(--help-light-bg-default);
+    --vds-file-icon-cyan-outline: var(--help-light-border);
+    --vds-file-icon-cyan-symbol: var(--help-text-primary);
+    --vds-file-icon-amber-surface: var(--warning-light-bg-default);
+    --vds-file-icon-amber-outline: var(--warning-light-border);
+    --vds-file-icon-amber-symbol: var(--warning-text-primary);
     /* Dark brand ramp: preserve the muted green hue with brighter accents. */
     --brand-1: #e9f3ec;
     --brand-2: #c6e2d2;
@@ -672,6 +703,21 @@
   /* Browser dark mode fallback: apply dark ds-tokens when JS hasn't hydrated yet */
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme]):not(.light) {
+      --vds-file-icon-blue-surface: var(--notice-light-bg-default);
+      --vds-file-icon-blue-outline: var(--notice-light-border);
+      --vds-file-icon-blue-symbol: var(--notice-text-primary);
+      --vds-file-icon-red-surface: var(--error-light-bg-default);
+      --vds-file-icon-red-outline: var(--error-light-border);
+      --vds-file-icon-red-symbol: var(--error-text-primary);
+      --vds-file-icon-green-surface: var(--success-light-bg-default);
+      --vds-file-icon-green-outline: var(--success-light-border);
+      --vds-file-icon-green-symbol: var(--success-text-primary);
+      --vds-file-icon-cyan-surface: var(--help-light-bg-default);
+      --vds-file-icon-cyan-outline: var(--help-light-border);
+      --vds-file-icon-cyan-symbol: var(--help-text-primary);
+      --vds-file-icon-amber-surface: var(--warning-light-bg-default);
+      --vds-file-icon-amber-outline: var(--warning-light-border);
+      --vds-file-icon-amber-symbol: var(--warning-text-primary);
       --brand-1: #e9f3ec;
       --brand-2: #c6e2d2;
       --brand-3: #a3d0b9;

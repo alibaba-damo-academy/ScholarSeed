@@ -64,6 +64,30 @@ SANDBOX_READONLY_PROFILE = ":read-only"
 SANDBOX_READONLY_ARGUMENT = CodexRuntimeLaunchArgument(
     option="-c", value=f'default_permissions="{SANDBOX_READONLY_PROFILE}"'
 )
+SANDBOX_BOOTSTRAP_PROFILE = "scholarseed-sandbox-bootstrap"
+NETWORK_PROXY_CONFIG = (
+    "features.network_proxy.enabled=true",
+    "features.network_proxy.domains={}",
+    "features.network_proxy.allow_local_binding=false",
+    "features.network_proxy.dangerously_allow_all_unix_sockets=false",
+)
+WINDOWS_SANDBOX_PROXY_CONFIG = (
+    *NETWORK_PROXY_CONFIG,
+    "features.network_proxy.enable_socks5_udp=false",
+)
+# The managed proxy rejects allowlist misses. A global deny wildcard is invalid.
+SANDBOX_EMPTY_PROXY_DOMAINS = "{}"
+SANDBOX_BOOTSTRAP_ARGUMENTS = tuple(
+    CodexRuntimeLaunchArgument(option="-c", value=value)
+    for value in (
+        *WINDOWS_SANDBOX_PROXY_CONFIG,
+        f'default_permissions="{SANDBOX_BOOTSTRAP_PROFILE}"',
+        f'permissions.{SANDBOX_BOOTSTRAP_PROFILE}.extends="{SANDBOX_READONLY_PROFILE}"',
+        f"permissions.{SANDBOX_BOOTSTRAP_PROFILE}.network.enabled=true",
+        f"permissions.{SANDBOX_BOOTSTRAP_PROFILE}.network.domains={SANDBOX_EMPTY_PROXY_DOMAINS}",
+        f"permissions.{SANDBOX_BOOTSTRAP_PROFILE}.network.allow_upstream_proxy=false",
+    )
+)
 SANDBOX_PERMISSION_METHOD = "permissionProfile/list"
 SANDBOX_READINESS_METHOD = "windowsSandbox/readiness"
 SANDBOX_SETUP_METHOD = "windowsSandbox/setupStart"
@@ -232,6 +256,16 @@ class WindowsSandboxBootstrap:
         self._initialization_failure: tuple[int, AppServerError] | None = None
         self._initialization_deadline: float | None = None
 
+    @property
+    def initialization_arguments(self) -> tuple[CodexRuntimeLaunchArgument, ...]:
+        if self.enabled:
+            # command/exec takes its proxy from the host configuration. Use the
+            # same managed listeners as Threads with a deny-all bootstrap route.
+            return SANDBOX_BOOTSTRAP_ARGUMENTS
+        if self.execution_check_required:
+            return (SANDBOX_READONLY_ARGUMENT,)
+        return ()
+
     def initialization_cwd(self, fallback: Path) -> Path:
         return (
             _system_directory()
@@ -243,9 +277,10 @@ class WindowsSandboxBootstrap:
         if not self.execution_check_required:
             return
         profiles = await request(SANDBOX_PERMISSION_METHOD, {"cwd": str(cwd)})
+        expected = SANDBOX_BOOTSTRAP_PROFILE if self.enabled else SANDBOX_READONLY_PROFILE
         if not any(
             isinstance(profile, dict)
-            and profile.get("id") == SANDBOX_READONLY_PROFILE
+            and profile.get("id") == expected
             and profile.get("allowed") is True
             for profile in profiles.get("data", [])
         ):

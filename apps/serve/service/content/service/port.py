@@ -683,7 +683,7 @@ class ContentService:
         }
         self._roots = roots.ExternalRootService(catalog)
         self._tokens = token.TrashTokenVault()
-        self._events = events.FileEventHub(catalog, self._rooted_space, activities=activities)
+        self._events = events.FileEventHub(catalog, self._watch_space, activities=activities)
         self._migration = migration.MigrationService(catalog)
         self._resource_changes: ResourceChangeSink | None = None
         self._relocation_sink: Callable[[str, str, str], object] | None = None
@@ -829,7 +829,20 @@ class ContentService:
     # ---- 路径与读写 ----
 
     def _rooted_space(self, project_id: str) -> space.ProjectSpace:
-        scope = self._space(project_id)
+        return self._with_registered_roots(self._space(project_id))
+
+    def _watch_space(self, project_id: str) -> space.ProjectSpace:
+        # Watchers are keyed by resolved project IDs. Read the project and its
+        # current grants together, without opening a notification-enabled writer.
+        with self._catalog.read_project_scope() as read_scope:
+            project, external = read_scope(project_id)
+        if project is None:
+            raise ContentError("unknown_project")
+        return self._with_registered_roots(
+            self.project_space(self._registry.reference(project), external)
+        )
+
+    def _with_registered_roots(self, scope: space.ProjectSpace) -> space.ProjectSpace:
         return space.ProjectSpace(
             scope.project, scope.mounts, owned_roots=self._registered_roots(scope)
         )

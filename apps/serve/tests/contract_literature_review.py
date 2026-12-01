@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from threading import get_ident
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -110,20 +111,29 @@ class LiteratureReviewContract(unittest.TestCase):
         scope = SimpleNamespace(
             grants={"paper:p1": "a"}, allowed=("paper:p1",), authorizations=(record, other)
         )
-        gate = FulltextGate(
-            SimpleNamespace(effective_scope=lambda **_: scope), Mock(), activities=Activities()
-        )
-        gate.require_review_source(live, "turn", None, "paper:p1", "artifact:current", ())
-        for pid, digest, library_refs in (
-            ("paper:p2", "artifact:other", ()),
-            ("paper:p1", "artifact:other", ()),
-            ("paper:p1", "artifact:current", ("literature:ungranted",)),
-        ):
-            with (
-                self.subTest(pid=pid, digest=digest, library_refs=library_refs),
-                self.assertRaises(PermissionError),
+        loop_thread = get_ident()
+
+        def effective_scope(**_arguments):
+            self.assertNotEqual(get_ident(), loop_thread)
+            return scope
+
+        async def check():
+            gate = FulltextGate(
+                SimpleNamespace(effective_scope=effective_scope), Mock(), activities=Activities()
+            )
+            await gate.require_review_source(live, "turn", None, "paper:p1", "artifact:current", ())
+            for pid, digest, library_refs in (
+                ("paper:p2", "artifact:other", ()),
+                ("paper:p1", "artifact:other", ()),
+                ("paper:p1", "artifact:current", ("literature:ungranted",)),
             ):
-                gate.require_review_source(live, "turn", None, pid, digest, library_refs)
+                with (
+                    self.subTest(pid=pid, digest=digest, library_refs=library_refs),
+                    self.assertRaises(PermissionError),
+                ):
+                    await gate.require_review_source(live, "turn", None, pid, digest, library_refs)
+
+        asyncio.run(check())
 
     def test_review_v12_reads_pdf_citations_without_using_the_entire_bibliography(self) -> None:
         self.write(OUTPUT_SPEC, {"format": "latex_pdf", "citation_style": "numeric"})

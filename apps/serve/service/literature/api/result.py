@@ -46,7 +46,7 @@ from service.chat.service.tasks import (
 from service.identity.utils import request_owner_id
 from service.literature.api.gate import FulltextGate, publish_checkpoint_card
 from service.literature.persistence.files import scoped_relative
-from service.literature.service.agentic import project_agentic_papers
+from service.literature.service.agentic import AGENTIC_METADATA_TOO_LARGE, project_agentic_papers
 from service.literature.service.checkpoint import agentic_checkpoint, policy_for
 from service.literature.service.cited import (
     CITATIONS_CHECKPOINT,
@@ -120,6 +120,9 @@ RESULT_ARTIFACT_INVALID = "literature_result_artifact_invalid"
 RESULT_PUBLICATION_FAILED = "literature_result_publication_failed"
 SELECTION_PREPARE_ACTION = "prepare and register the confirmed selection before retrying"
 RESULT_RETRY_ACTION = "check the search run artifacts and retry"
+RESULT_FILE_ARTIFACTS_ACTION = (
+    "publish the verified file artifacts without truncating the metadata or retrying the card"
+)
 AUTHORIZED_SOURCE_GUIDANCE = (
     "Only when disposition is authorized, use the exact sources[].ref_id for pdf/read. "
     "If managed full text is not available, use literature/acquire with the same run, "
@@ -355,6 +358,8 @@ def register_result_routes(
             action = RESULT_RETRY_ACTION
             if reason in DISPLAY_CARD_LIMIT_ERRORS:
                 action = DISPLAY_CARD_CONTINUE_ACTION
+            elif reason == AGENTIC_METADATA_TOO_LARGE:
+                action = RESULT_FILE_ARTIFACTS_ACTION
             elif reason == SELECTION_NOT_PREPARED:
                 action = SELECTION_PREPARE_ACTION
             elif reason == FULLTEXT_AUTHORIZATION_TASK_REQUIRED:

@@ -31,6 +31,8 @@ DOWNLOADED_STATUS = "downloaded"
 FULLTEXT_UNVERIFIED = "literature_result_fulltext_unverified"
 SEARCH_STATUS_PAPERS = 20
 SEARCH_MAX_PAPERS = 1000
+SEARCH_RELEVANCE_MIN = 0
+SEARCH_RELEVANCE_MAX = 100
 SEARCH_TEXT = 2000
 SEARCH_SHORT = 256
 SEARCH_AUTHORS = 20
@@ -105,6 +107,9 @@ class SearchPaper(SearchRecord):
     abstract: str | None = None
     reasons: list[str] = Field(default_factory=list, max_length=SEARCH_REASONS)
     tier: int | None = Field(default=None, ge=1)
+    relevance_score: float | None = Field(
+        default=None, ge=SEARCH_RELEVANCE_MIN, le=SEARCH_RELEVANCE_MAX
+    )
     citation_count: int | None = Field(default=None, ge=0)
     access: Literal["yes", "no", "unknown"] = "unknown"
     sources: list[str] = Field(default_factory=list, max_length=SEARCH_SOURCES)
@@ -205,6 +210,12 @@ def validate_search_card(value: Any) -> dict[str, Any]:
 def search_card_slot(value: Mapping[str, Any]) -> str:
     card = SearchResult.model_validate(value)
     return json.dumps([card.session_id, card.origin, card.run_id, card.round])
+
+
+def search_relevance_score(value: Any) -> float | None:
+    if type(value) in (int, float) and SEARCH_RELEVANCE_MIN <= value <= SEARCH_RELEVANCE_MAX:
+        return float(value)
+    return None
 
 
 def _count(value: Any) -> int | None:

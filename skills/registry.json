@@ -21,6 +21,10 @@
     "academic-research-guidance": {},
     "scholarseed-product-operations": {"executables": ["scholarseed-cli"]},
     "agentic-search": {"skills": ["web-search"], "executables": ["scholarseed-cli"]},
+    "exhaustive-literature-search": {
+      "skills": ["web-search"],
+      "executables": ["scholarseed-cli", "scholarseed-skill-python"]
+    },
     "fast-search": {"skills": ["web-search"]},
     "project-literature": {"executables": ["scholarseed-cli"]},
     "web-search": {

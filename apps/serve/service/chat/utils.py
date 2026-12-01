@@ -6,6 +6,7 @@ import base64
 import json
 import math
 from collections.abc import Mapping
+from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +33,11 @@ SESSION_FORK_EXCLUDED_NAMES = frozenset(
         "credentials.json",
     }
 )
+
+
+def account_continuation_owner(session_id: str, owner_id: str) -> str:
+    """Keep a session-scoped account match without storing the raw account identity."""
+    return sha256(f"{session_id}\0{owner_id}".encode()).hexdigest()
 
 
 def copy_session_files(source: Path, target: Path) -> None:

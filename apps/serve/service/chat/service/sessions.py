@@ -2447,6 +2447,24 @@ class SessionService:
             "kind": "session",
         }
 
+    async def interrupt_signed_out_turns(self, paused: Mapping[str, str]) -> None:
+        async def interrupt(session_id: str, turn_id: str) -> None:
+            live = self._sessions.get(session_id)
+            if live is None:
+                return
+            try:
+                await live.interrupt(
+                    cleanup_background_processes=True, signed_out_product_turn_id=turn_id
+                )
+            except Exception:
+                # The model bridge fence is already in place even if the runtime
+                # cannot acknowledge the interrupt.
+                self._logger.warning(
+                    "signed_out_turn_interrupt_failed session_id=%s", session_id, exc_info=True
+                )
+
+        await asyncio.gather(*(interrupt(session_id, turn) for session_id, turn in paused.items()))
+
     async def interrupt(self, session_id: str) -> dict[str, Any]:
         live = self._sessions.get(session_id)
         if live is None:
@@ -3854,31 +3872,36 @@ class SessionService:
             and live.current_task is not None
         ):
             await asyncio.shield(live.current_task)
-        if (
-            live is None
-            or record is None
-            or record.archived
-            or live.running
-            or live.active_product_turn_id
-            or live.terminating
-            or live.terminated
-            or record.last_turn_id != turn_id
-            or record.last_turn_status != PRODUCT_TURN_OUTCOME_COMPLETED
-            or live.runtime_session is None
-        ):
+        if live is None:
             raise ValueError(PREDICTION_SOURCE_UNAVAILABLE)
-        session = live.runtime_session
-        if not any(
-            item.name == RuntimeCapabilityName.TEXT_SAMPLE.value
-            and item.state is CapabilityState.SUPPORTED
-            for item in session.capabilities.entries
-        ):
-            raise ValueError(RUNTIME_CAPABILITY_UNAVAILABLE)
-        if live.prediction_turn_id == turn_id and live.prediction_result is not None:
-            return dict(live.prediction_result)
-        if live.prediction_task is not None:
-            raise ValueError(PREDICTION_SOURCE_UNAVAILABLE)
-        live.prediction_task = asyncio.current_task()
+        async with live.lifecycle_lock:
+            record = self._access.get(session_id)
+            if (
+                record is None
+                or record.archived
+                or live.running
+                or live.resource_task is not None
+                or live.catalog.queued_messages(session_id)
+                or live.active_product_turn_id
+                or live.terminating
+                or live.terminated
+                or record.last_turn_id != turn_id
+                or record.last_turn_status != PRODUCT_TURN_OUTCOME_COMPLETED
+                or live.runtime_session is None
+            ):
+                raise ValueError(PREDICTION_SOURCE_UNAVAILABLE)
+            session = live.runtime_session
+            if not any(
+                item.name == RuntimeCapabilityName.TEXT_SAMPLE.value
+                and item.state is CapabilityState.SUPPORTED
+                for item in session.capabilities.entries
+            ):
+                raise ValueError(RUNTIME_CAPABILITY_UNAVAILABLE)
+            if live.prediction_turn_id == turn_id and live.prediction_result is not None:
+                return dict(live.prediction_result)
+            if live.prediction_task is not None:
+                raise ValueError(PREDICTION_SOURCE_UNAVAILABLE)
+            live.prediction_task = asyncio.current_task()
         request_id = uuid.uuid4().hex
         live.auxiliary_model_request_id = request_id
         live.auxiliary_model_source = ContentSource(PREDICTION_PROMPT)
