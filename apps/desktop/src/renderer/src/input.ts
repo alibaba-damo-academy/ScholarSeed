@@ -25,7 +25,6 @@ const WINDOWS_UNC_ABSOLUTE_PATH = /^\\\\(?:\?\\UNC\\)?(?!\.{1,2}\\)[^\\/?]+\\[^\
 export const COMPOSER_SKILL_KIND = 'skill'
 const ASSISTANT_CONTEXT_UNAVAILABLE = 'assistant_context_unavailable'
 const RESOURCE_REVIEW_REQUIRED = 'resource_review_required'
-const ACCOUNT_CONTINUATION_OWNER_MISMATCH = 'account_continuation_owner_mismatch'
 const SOURCE_REVISION_CHANGED = 'source_revision_changed'
 const SELECTION_TEXT_CHANGED = 'selection_text_changed'
 const SELECTION_SNAPSHOT_REQUIRED = 'selection_snapshot_required'
@@ -157,14 +156,9 @@ type TurnAdmissionFailure = {
 type TurnAdmissionFeedback =
   | Extract<FeedbackDescriptor, { ns: 'components' }>
   | ReturnType<typeof resourceReviewRequiredFeedback>
-  | ReturnType<typeof originalAccountRequiredFeedback>
 
 function resourceReviewRequiredFeedback() {
   return feedback('conversation', 'request.resourceReviewRequired')
-}
-
-function originalAccountRequiredFeedback() {
-  return feedback('conversation', 'request.originalAccountRequired')
 }
 
 function firstContextIssue(
@@ -204,8 +198,6 @@ export function describeTurnAdmissionFailure(
 }
 
 export function turnAdmissionFeedback(failure: TurnAdmissionFailure): TurnAdmissionFeedback {
-  if ((failure.code ?? failure.error) === ACCOUNT_CONTINUATION_OWNER_MISMATCH)
-    return originalAccountRequiredFeedback()
   if (failure.preparation_error) {
     return feedback('components', 'runtimePreparation.failed')
   }
@@ -216,7 +208,6 @@ export function turnAdmissionFeedback(failure: TurnAdmissionFailure): TurnAdmiss
 
 function contextAdmissionFeedback(failure: TurnAdmissionFailure): TurnAdmissionFeedback {
   const code = failure.code ?? failure.error
-  if (code === ACCOUNT_CONTINUATION_OWNER_MISMATCH) return originalAccountRequiredFeedback()
   if (code === RESOURCE_REVIEW_REQUIRED) {
     return resourceReviewRequiredFeedback()
   }

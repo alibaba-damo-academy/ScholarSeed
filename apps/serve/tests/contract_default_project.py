@@ -65,7 +65,7 @@ if sys.argv[2] == "conflict":
 
 def snapshot(name):
     options = {"default_project_name": name} if name else {}
-    app = create_app(auth=False, auth_mode="off", ownership_axis="machine", **options)
+    app = create_app(auth=False, auth_mode="off", **options)
     try:
         with TestClient(app) as client:
             response = client.get("/api/content/projects")
@@ -89,7 +89,7 @@ print(json.dumps({
 
 @contextmanager
 def product_client() -> Iterator[TestClient]:
-    app = create_app(auth=False, auth_mode="off", ownership_axis="machine")
+    app = create_app(auth=False, auth_mode="off")
     try:
         with TestClient(app) as client:
             yield client

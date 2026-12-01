@@ -25,6 +25,7 @@ import {
   EllipsisText,
   Page,
   ScrollArea,
+  Spinner,
   Tooltip,
   Tabs,
   TabsList,
@@ -61,7 +62,7 @@ import {
 import { writeClipboard } from '../../components/primitive/clipboard'
 import { Reader } from './Reader'
 import { HotDetail, HotGrid, HotSubjects } from './Hot'
-import { hotSearchPaper, useHotPapers, type HotPaper } from './hotpapers'
+import { hotSearchPaper, hotServerCategory, useHotPapers, type HotPaper } from './hotpapers'
 import { addHotDislike, hotDislikeIds } from './dislikes'
 import { Interests } from './Interests'
 import { ScheduleCreationContext, WebNavigationContext } from '../../contracts/navigation'
@@ -96,6 +97,7 @@ const SHOW_PERSONAL_RECOMMENDATIONS = false
 
 const DISMISS_ANIMATION_MS = 300
 const DISMISS_FEEDBACK_MS = 3000
+const HOT_LOAD_MORE_AHEAD_PX = 800
 
 export function Discovery(): React.JSX.Element {
   const { state, act } = useApp()
@@ -217,9 +219,16 @@ export function Discovery(): React.JSX.Element {
   const hotPaper = discovery.hotPaper
   const setHotPaper = (paper: HotPaper | null): void => catalogue.discovery({ hotPaper: paper })
   const [hotSaved, setHotSaved] = useState<string[]>([])
+  const hotStatusChecked = useRef<Set<string>>(new Set())
   const hotPapers = (hotFeed.data?.papers ?? []).filter(
     (item) => !hidden.includes(item.id) && !disliked.includes(item.id)
   )
+  const hotPagingRef = useRef({ hasMore: false, loadingMore: false, loadMore: () => {} })
+  hotPagingRef.current = {
+    hasMore: hotFeed.hasMore,
+    loadingMore: hotFeed.loadingMore,
+    loadMore: hotFeed.loadMore,
+  }
   const discoveryPage = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     if (
@@ -232,11 +241,9 @@ export function Discovery(): React.JSX.Element {
       hotFeed:
         mode === 'hot' && hotFeed.data && !hotFeed.loading && !hotFeed.error
           ? {
-              papers: hotPapers,
-              open(id) {
-                const selected = hotPapers.find((item) => item.id === id)
-                if (!selected) return false
-                setHotPaper(selected)
+              serverCategory: hotServerCategory(topic),
+              open(paper) {
+                setHotPaper(paper)
                 return true
               },
               isOpen: (id) =>
@@ -261,14 +268,19 @@ export function Discovery(): React.JSX.Element {
     if (previousTopic.current === topic) return
     previousTopic.current = topic
     setHotPaper(null)
+    hotStatusChecked.current = new Set()
   }, [topic])
   useEffect(() => {
     const papers = hotFeed.data?.papers
     if (!papers?.length) return
+    const pending = papers.filter((paper) => !hotStatusChecked.current.has(paper.id))
+    if (!pending.length) return
     let active = true
-    void loadSearchLibraryStatus(papers.map(hotSearchPaper))
+    void loadSearchLibraryStatus(pending.map(hotSearchPaper))
       .then((ids) => {
-        if (active) setHotSaved(ids)
+        if (!active) return
+        pending.forEach((paper) => hotStatusChecked.current.add(paper.id))
+        setHotSaved((current) => [...new Set([...current, ...ids])])
       })
       .catch(() => undefined)
     return () => {
@@ -276,6 +288,7 @@ export function Discovery(): React.JSX.Element {
     }
   }, [hotFeed.data])
   const listRef = useRef<HTMLDivElement>(null)
+  const scrollCleanup = useRef<(() => void) | null>(null)
   const scrollPosition = useRef(0)
   const lastCard = useRef<HTMLButtonElement | null>(null)
   const lastCardId = useRef('')
@@ -383,9 +396,23 @@ export function Discovery(): React.JSX.Element {
   }, [reload, t, toast])
   const attachListViewport = useCallback((viewport: HTMLDivElement | null) => {
     listRef.current = viewport
+    scrollCleanup.current?.()
+    scrollCleanup.current = null
     if (viewport) {
       viewport.scrollTop = scrollPosition.current
       lastCard.current?.focus({ preventScroll: true })
+      const onScroll = (): void => {
+        const { hasMore, loadingMore, loadMore } = hotPagingRef.current
+        if (!hasMore || loadingMore) return
+        if (
+          viewport.scrollTop + viewport.clientHeight >=
+          viewport.scrollHeight - HOT_LOAD_MORE_AHEAD_PX
+        ) {
+          loadMore()
+        }
+      }
+      viewport.addEventListener('scroll', onScroll, { passive: true })
+      scrollCleanup.current = () => viewport.removeEventListener('scroll', onScroll)
     }
   }, [])
   const admissionMetadata = (
@@ -738,6 +765,11 @@ export function Discovery(): React.JSX.Element {
                 dismissals={dismissals}
                 onDismiss={dismissHotPaper}
               />
+            )}
+            {mode === 'hot' && hotFeed.loadingMore && (
+              <div role="status" className="flex justify-center py-[var(--space-4)]">
+                <Spinner size="sm" />
+              </div>
             )}
             {mode !== 'hot' && !visible.length && (
               <div className="flex min-h-0 flex-1 items-center justify-center">

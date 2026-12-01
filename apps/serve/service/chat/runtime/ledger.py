@@ -22,7 +22,6 @@ from scholarseed_runtime.contract.incident import (
 )
 from scholarseed_runtime.contract.session import TurnConfirmationReceipt
 from service.chat.constants import (
-    ACCOUNT_CONTINUATION_OWNER_FIELD,
     AUTOMATIC_CRASH_RETRY,
     PRODUCT_EVENT_HIL_RESOLVED,
     PRODUCT_EVENT_MESSAGE_REMOVED,
@@ -747,16 +746,13 @@ class SessionLedger:
             self._release_terminal_waiters(turn_id, PRODUCT_TURN_OUTCOME_UNKNOWN)
             return True
 
-    async def record_startup_interruption(
-        self, request_id: str, *, reason: str, owner: str
-    ) -> None:
+    async def record_startup_interruption(self, request_id: str, *, reason: str) -> None:
         async with self.lock:
             await self.publish(
                 PRODUCT_EVENT_TURN_INTERRUPTED,
                 {
                     "reason": reason,
                     STARTUP_INTERRUPTED_REQUEST_FIELD: request_id,
-                    ACCOUNT_CONTINUATION_OWNER_FIELD: owner,
                 },
                 idempotency_key=f"queue:{request_id}:signed-out",
             )
@@ -1017,17 +1013,6 @@ class SessionLedger:
                         and isinstance(retry_attempts, int)
                         and not isinstance(retry_attempts, bool)
                         and retry_attempts > 1
-                        else {}
-                    ),
-                    **(
-                        {
-                            ACCOUNT_CONTINUATION_OWNER_FIELD: payload[
-                                ACCOUNT_CONTINUATION_OWNER_FIELD
-                            ]
-                        }
-                        if outcome
-                        in {PRODUCT_TURN_OUTCOME_FAILED, PRODUCT_TURN_OUTCOME_INTERRUPTED}
-                        and ACCOUNT_CONTINUATION_OWNER_FIELD in payload
                         else {}
                     ),
                 },

@@ -47,7 +47,6 @@ const FEEDBACK_KEYS = {
     'request.httpFailure': 'status',
     'request.diagnostic': 'detail',
     'request.resourceReviewRequired': 'none',
-    'request.originalAccountRequired': 'none',
     'continuation.modelUnavailable': 'none',
     'models.deferred': 'none',
     'models.effortReset': 'none',

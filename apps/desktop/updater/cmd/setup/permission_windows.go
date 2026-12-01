@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strings"
 	"syscall"
+	"unicode/utf16"
 	"unsafe"
 
 	"scholarseed.local/desktop/updater/handoff"
@@ -50,9 +51,17 @@ func inspectAncestorPermissions(path string) ([]directoryRisk, error) {
 	return risks, err
 }
 
+func permissionPathPointer(path string) (*uint16, error) {
+	// Preserved siblings can exceed MAX_PATH and still need the same no-follow ACL checks.
+	if len(utf16.Encode([]rune(path))) >= syscall.MAX_PATH && filepath.IsAbs(path) && len(filepath.VolumeName(path)) == 2 {
+		path = `\\?\` + filepath.Clean(path)
+	}
+	return syscall.UTF16PtrFromString(path)
+}
+
 func inspectPermissionMode(path string, ancestor, runtime bool, risks *[]directoryRisk) (err error) {
 	defer func() { err = security.Reject("installation", "inspect", "policy_denied", err, path) }()
-	name, err := syscall.UTF16PtrFromString(path)
+	name, err := permissionPathPointer(path)
 	if err != nil {
 		return err
 	}
@@ -274,7 +283,7 @@ func secureTree(path string) error {
 		if !ok || attrs.FileAttributes&syscall.FILE_ATTRIBUTE_REPARSE_POINT != 0 {
 			return fmt.Errorf("%w: installation contains a reparse point", errUnsafePermissions)
 		}
-		pointer, err := syscall.UTF16PtrFromString(name)
+		pointer, err := permissionPathPointer(name)
 		if err != nil {
 			return err
 		}
@@ -330,7 +339,7 @@ func secureTree(path string) error {
 		if walkErr != nil {
 			return walkErr
 		}
-		pointer, err := syscall.UTF16PtrFromString(name)
+		pointer, err := permissionPathPointer(name)
 		if err != nil {
 			return err
 		}

@@ -71,6 +71,7 @@
   "explorerAdd": "Create or import",
   "explorerNewMarkdown": "New Markdown file",
   "explorerNewFolder": "New folder",
+  "explorerRenameFolder": "Rename folder",
   "explorerImport": "Import files",
   "explorerImportToLibrary": "Import to library",
   "explorerImportedToLibrary": "Copied to library",

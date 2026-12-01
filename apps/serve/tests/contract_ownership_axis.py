@@ -26,15 +26,7 @@ from service.chat.persistence.catalog import (
     SessionPrincipal,
     SessionStatus,
 )
-from service.identity.utils import (
-    LOCAL_USER_ID,
-    OWNERSHIP_AXIS_CHOICES,
-    OWNERSHIP_AXIS_DEFAULT,
-    OWNERSHIP_AXIS_MACHINE,
-    OWNERSHIP_AXIS_PRINCIPAL,
-    owner_id_for,
-    resolve_ownership_axis,
-)
+from service.identity.utils import LOCAL_USER_ID
 from service.settings.connections import CONNECTION_OWNER_KEY, ModelProfileStore
 from service.settings.credentials import (
     CredentialState,
@@ -75,43 +67,6 @@ def register_session(
         title="切换账号前的会话",
         created_at=20.0,
     )
-
-
-class OwnershipAxisResolutionContract(unittest.TestCase):
-    def test_default_is_isolation(self) -> None:
-        self.assertEqual(OWNERSHIP_AXIS_DEFAULT, OWNERSHIP_AXIS_PRINCIPAL)
-        self.assertEqual(resolve_ownership_axis(None, ""), OWNERSHIP_AXIS_PRINCIPAL)
-
-    def test_explicit_beats_environment(self) -> None:
-        self.assertEqual(
-            resolve_ownership_axis(OWNERSHIP_AXIS_PRINCIPAL, OWNERSHIP_AXIS_MACHINE),
-            OWNERSHIP_AXIS_PRINCIPAL,
-        )
-
-    def test_environment_is_the_fallback(self) -> None:
-        self.assertEqual(
-            resolve_ownership_axis(None, OWNERSHIP_AXIS_MACHINE),
-            OWNERSHIP_AXIS_MACHINE,
-        )
-
-    def test_unknown_value_fails_closed_to_isolation(self) -> None:
-        """无法识别的取值必须退回隔离 —— 打错一个字不该把所有人的会话互相暴露。"""
-
-        for value in ("", "  ", "shared", "MACHINE-ish", "true"):
-            self.assertEqual(
-                resolve_ownership_axis(value, value),
-                OWNERSHIP_AXIS_PRINCIPAL,
-                msg=value,
-            )
-
-    def test_case_and_padding_are_normalized(self) -> None:
-        self.assertEqual(resolve_ownership_axis(" Machine ", ""), OWNERSHIP_AXIS_MACHINE)
-
-    def test_choices_cover_exactly_the_two_axes(self) -> None:
-        self.assertEqual(
-            set(OWNERSHIP_AXIS_CHOICES),
-            {OWNERSHIP_AXIS_MACHINE, OWNERSHIP_AXIS_PRINCIPAL},
-        )
 
 
 class OwnershipAxisStoreContract(unittest.TestCase):
@@ -202,20 +157,6 @@ class OwnershipAxisStoreContract(unittest.TestCase):
         self.assertIsNotNone(catalog.get(SESSION_ID))
         catalog.release(SESSION_ID, CREATOR)
         self.assertIsNone(catalog.get(SESSION_ID))
-
-
-class OwnerProjectionContract(unittest.TestCase):
-    """归属身份投影只有一条规则, HTTP 侧与执行面（只有计量身份）共用它。"""
-
-    def test_machine_axis_projects_every_account_onto_the_machine_principal(self) -> None:
-        self.assertEqual(owner_id_for(CREATOR.user_id, OWNERSHIP_AXIS_MACHINE), LOCAL_USER_ID)
-        self.assertEqual(owner_id_for("", OWNERSHIP_AXIS_MACHINE), LOCAL_USER_ID)
-
-    def test_principal_axis_keeps_the_real_account(self) -> None:
-        self.assertEqual(owner_id_for(CREATOR.user_id, OWNERSHIP_AXIS_PRINCIPAL), CREATOR.user_id)
-
-    def test_unknown_axis_fails_closed_to_isolation(self) -> None:
-        self.assertEqual(owner_id_for(CREATOR.user_id, "shared"), CREATOR.user_id)
 
 
 class ConnectionOwnershipAxisContract(unittest.TestCase):

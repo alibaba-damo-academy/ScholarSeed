@@ -109,7 +109,6 @@ class MemoryAdmissionContract(unittest.IsolatedAsyncioTestCase):
     async def test_management_reads_match_http_and_stay_in_the_granted_session(self):
         fixture = self.fixture
         app = FastAPI()
-        app.state.ownership_axis = "machine"
         activities = Activities()
         turn = activities.enter(ActivityDomain.TURN)
         self.addCleanup(turn.close)
@@ -168,7 +167,6 @@ class MemoryAdmissionContract(unittest.IsolatedAsyncioTestCase):
     async def test_both_http_surfaces_require_verified_login_even_with_local_ownership(self):
         fixture = self.fixture
         app = FastAPI()
-        app.state.ownership_axis = "machine"
 
         @app.middleware("http")
         async def verified_identity(request, call_next):

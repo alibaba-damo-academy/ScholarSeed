@@ -92,11 +92,11 @@ from service.capabilities.service.presentation import TurnSkillBinding
 from service.capabilities.service.skills import SkillCatalog, load_skill_state
 from service.chat.active import session_context
 from service.chat.constants import (
-    ACCOUNT_CONTINUATION_OWNER_FIELD,
     AUTOMATIC_RECOVERY_MESSAGE,
     GENERIC_PROVIDER_FAILURE_CODE,
     HIL_STATE_CANCELLED,
     HIL_STATE_RESOLVED,
+    LEGACY_ACCOUNT_CONTINUATION_OWNER_FIELD,
     PRODUCT_EVENT_ANSWER_SOURCES,
     PRODUCT_EVENT_ARTIFACT_CHANGED,
     PRODUCT_EVENT_ARTIFACT_DECLARED,
@@ -277,7 +277,7 @@ from service.chat.service.subtasks import (
     task_scope,
 )
 from service.chat.service.tasks import ProductTaskLease, restore_task_binding
-from service.chat.utils import SESSION_FORK_COPIED_FIELD, account_continuation_owner
+from service.chat.utils import SESSION_FORK_COPIED_FIELD
 from service.content.domain.model import ContentError
 from service.inference.auto import GuideDecision, bounded_task
 from service.inference.source import ContentSource, SourceReference
@@ -344,7 +344,6 @@ class _ArtifactCorrection:
 @dataclass(frozen=True)
 class _SignedOutTurn:
     product_turn_id: str
-    owner: str
     native_turn_id: str = ""
 
 
@@ -502,6 +501,8 @@ class LiveSession:
         # ``ledger.active_turn_id`` 不是一回事 —— 后者是 vendor 轮 id，要等 Codex 的 turnStarted
         # 事件回来才落定，而这一轮的模型调用那时可能已经打出去了（会记到上一轮头上）。
         self.active_product_turn_id = ""
+        self._command_approval_turn: tuple[str, int] | None = None
+        self._command_approval_requests: set[str] = set()
         self.resource_finalizing_turn_id = ""
         self._model_bridge_failure: tuple[str, dict[str, Any]] | None = None
         self.active_assistant_snapshot_id = ""
@@ -630,6 +631,12 @@ class LiveSession:
         """Whether the product still owns a non-terminal user-visible turn."""
 
         return bool(self.ledger.active_turn_id)
+
+    def has_active_command_approval(self, request_id: str) -> bool:
+        return (
+            self._command_approval_turn == (self.ledger.active_turn_id, self.attachment_generation)
+            and request_id in self._command_approval_requests
+        )
 
     def restore_turn_context(self) -> None:
         if self.active_assistant_snapshot_id or not self.ledger.active_turn_id:
@@ -1074,6 +1081,7 @@ class LiveSession:
         # 必须在把轮交给 runtime 之前落定：之后 Codex 子进程的每次模型调用都经 loopback bridge
         # 出站，bridge 只能按会话反查「这一轮是谁」。
         self.active_product_turn_id = turn_input.client_user_message_id
+        self._command_approval_turn = None
         if self.cli_context is not None and self.cli_context.owner is None:
             self.cli_context.activate(self)
         if self.observation_context is not None and self.observation_context.owner is None:
@@ -1389,6 +1397,13 @@ class LiveSession:
                     method=observation.kind.value,
                     payload=payload,
                 )
+                if (
+                    observation.kind is CallbackKind.COMMAND_APPROVAL
+                    and self._command_approval_turn
+                    == (self.ledger.active_turn_id, self.attachment_generation)
+                ):
+                    # The runtime may route a child command through the owning turn's session.
+                    self._command_approval_requests.add(observation.request_id)
                 await self._persistence.run(
                     self._catalog.update_status,
                     self.id,
@@ -1577,7 +1592,6 @@ class LiveSession:
                         **payload,
                         "reason": MODEL_ACCOUNT_SESSION_ENDED,
                         "safe_error": MODEL_ACCOUNT_SESSION_ENDED_MESSAGE,
-                        ACCOUNT_CONTINUATION_OWNER_FIELD: signed_out.owner,
                     },
                 )
         if not self._user_interrupt_turn_id or event.native_turn_id != self._user_interrupt_turn_id:
@@ -1680,6 +1694,10 @@ class LiveSession:
                     idempotency_key=f"queue:{queued.queued_message_id}:started",
                 )
             await self.ledger.started(event)
+            approval_turn = (turn_id, self.attachment_generation)
+            if self._command_approval_turn != approval_turn:
+                self._command_approval_turn = approval_turn
+                self._command_approval_requests.clear()
             signed_out = self._signed_out_turn
             if (
                 signed_out is not None
@@ -3007,10 +3025,6 @@ class LiveSession:
             str(downstream.get("error_code") or "") if isinstance(downstream, Mapping) else ""
         )
         failure = terminal_provider_failure(fields)
-        if failure.get("error_code") == MODEL_ACCOUNT_SESSION_ENDED:
-            failure[ACCOUNT_CONTINUATION_OWNER_FIELD] = account_continuation_owner(
-                self.id, self.user_id
-            )
         if not error_code and not failure:
             # 无结构化 error_code 的 finished 诊断（成功轮 / 空终态）不参与归因，也不冲掉
             # 同 turn 已恢复的值——它没有可覆盖的信息。
@@ -4203,11 +4217,15 @@ class LiveSession:
         record = upcast_product_event(record)
         payload = record.payload
         turn_id = record.vendor_turn_id
-        if ACCOUNT_CONTINUATION_OWNER_FIELD in payload:
+        if (
+            LEGACY_ACCOUNT_CONTINUATION_OWNER_FIELD in payload
+            or STARTUP_INTERRUPTED_REQUEST_FIELD in payload
+        ):
             payload = dict(payload)
-            del payload[ACCOUNT_CONTINUATION_OWNER_FIELD]
-            if record.kind == PRODUCT_EVENT_TURN_INTERRUPTED:
-                turn_id = turn_id or payload.pop(STARTUP_INTERRUPTED_REQUEST_FIELD, None)
+            payload.pop(LEGACY_ACCOUNT_CONTINUATION_OWNER_FIELD, None)
+            startup_request_id = payload.pop(STARTUP_INTERRUPTED_REQUEST_FIELD, None)
+            if record.kind == PRODUCT_EVENT_TURN_INTERRUPTED and not turn_id:
+                turn_id = startup_request_id
         envelope: dict[str, Any] = {
             "v": record.schema_version,
             "seq": record.product_seq,
@@ -4273,9 +4291,7 @@ class LiveSession:
                 return
             signed_out = self._signed_out_turn
             if signed_out is None or signed_out.product_turn_id != signed_out_product_turn_id:
-                signed_out = _SignedOutTurn(
-                    signed_out_product_turn_id, account_continuation_owner(self.id, self.user_id)
-                )
+                signed_out = _SignedOutTurn(signed_out_product_turn_id)
                 self._signed_out_turn = signed_out
             signed_out_native_turn_id = self.ledger.active_turn_id
             if signed_out.native_turn_id or not signed_out_native_turn_id:

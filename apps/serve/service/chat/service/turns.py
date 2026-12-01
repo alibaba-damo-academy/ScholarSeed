@@ -37,8 +37,6 @@ from scholarseed_runtime.gateway.driver import (
 )
 from service.capabilities.service.presentation import TurnSkillBinding
 from service.chat.constants import (
-    ACCOUNT_CONTINUATION_OWNER_FIELD,
-    ACCOUNT_CONTINUATION_OWNER_MISMATCH,
     AUTOMATIC_CRASH_RETRY,
     CANCELLED_MESSAGE_CONTEXT_HEADER,
     FOLLOW_UP_MODE_KEY,
@@ -130,7 +128,6 @@ from service.chat.service.recovery import (
 from service.chat.service.rejections import MODEL_ACCOUNT_SESSION_ENDED
 from service.chat.service.titles import SessionTitles
 from service.chat.service.utils import is_resource_finalizing
-from service.chat.utils import account_continuation_owner
 from service.content.domain.model import ContentReadPermissionError
 from service.identity.service.skill_credentials import CredentialAdmissionError
 from service.inference.auto import PendingGuideQuery, decide, guide_query, message_text
@@ -160,7 +157,6 @@ from service.resources.service.delivery import ResourceDeliveryService
 HTTP_ACCEPTED = 202
 HTTP_BAD_REQUEST = 400
 HTTP_CONFLICT = 409
-HTTP_FORBIDDEN = 403
 HTTP_NOT_FOUND = 404
 TURN_INPUT_REQUIRED = "turn_input_required"
 TURN_INPUT_INVALID = "turn_input_invalid"
@@ -349,31 +345,6 @@ class TurnService:
             )
         )
 
-    def continuation_account_matches(self, session_id: str, turn_id: object, actor_id: str) -> bool:
-        if self._events is None or not isinstance(turn_id, str) or not turn_id:
-            return True
-        interrupted = self._events.by_key(session_id, f"queue:{turn_id}:signed-out")
-        if interrupted is None:
-            interrupted = self._events.latest_kind(
-                session_id, PRODUCT_EVENT_TURN_INTERRUPTED, vendor_turn_id=turn_id
-            )
-        if (
-            interrupted is not None
-            and interrupted.payload.get("reason") == MODEL_ACCOUNT_SESSION_ENDED
-        ):
-            return interrupted.payload.get(
-                ACCOUNT_CONTINUATION_OWNER_FIELD
-            ) == account_continuation_owner(session_id, actor_id)
-        failed = self._events.latest_kind(
-            session_id, PRODUCT_EVENT_TURN_FAILED, vendor_turn_id=turn_id
-        )
-        return (
-            failed is None
-            or failed.payload.get("code") != MODEL_ACCOUNT_SESSION_ENDED
-            or failed.payload.get(ACCOUNT_CONTINUATION_OWNER_FIELD)
-            == account_continuation_owner(session_id, actor_id)
-        )
-
     @staticmethod
     def _startup_continuation(live: LiveSession, turn_id: object) -> QueuedMessageRecord | None:
         if not isinstance(turn_id, str) or not turn_id:
@@ -422,7 +393,6 @@ class TurnService:
                     await live.ledger.record_startup_interruption(
                         request_id,
                         reason=MODEL_ACCOUNT_SESSION_ENDED,
-                        owner=account_continuation_owner(live.id, owner_id),
                     )
             finally:
                 live.interrupting = False
@@ -632,8 +602,6 @@ class TurnService:
             if side:
                 return await self._steer(live, body)
             continuation = body.get(CONTINUE_TURN_ID)
-            if not self.continuation_account_matches(session_id, continuation, live.user_id):
-                return {"ok": False, "error": ACCOUNT_CONTINUATION_OWNER_MISMATCH}, HTTP_FORBIDDEN
             startup = self._startup_continuation(live, continuation)
             if (
                 CONTINUE_TURN_ID in body
@@ -1404,10 +1372,6 @@ class TurnService:
         origin: str = USER_MESSAGE_ORIGIN_TURN,
     ) -> tuple[dict[str, Any], int, asyncio.Task[TurnResult] | None]:
         """Admit one new turn while the caller owns ``lifecycle_lock``."""
-
-        continuation = body.get(CONTINUE_TURN_ID)
-        if not self.continuation_account_matches(live.id, continuation, live.user_id):
-            return {"ok": False, "error": ACCOUNT_CONTINUATION_OWNER_MISMATCH}, HTTP_FORBIDDEN, None
 
         try:
             admission = await self._typed_input(

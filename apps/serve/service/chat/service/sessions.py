@@ -22,6 +22,7 @@ from typing import Any, Awaitable, Callable, Iterator, Mapping
 
 from scholarseed_runtime.contract import (
     AppliedState,
+    CallbackKind,
     CapabilityState,
     CommandState,
     ModelThinking,
@@ -60,6 +61,7 @@ from service.chat.constants import (
     ASK_PERMISSION_MODE,
     AUTOMATIC_CRASH_RETRY,
     BYPASS_PERMISSION_MODE,
+    HIL_REQUEST_STALE,
     HIL_STATE_STALE,
     PRODUCT_DECISION_SOURCE,
     PRODUCT_EVENT_HIL_RESOLVED,
@@ -2723,6 +2725,15 @@ class SessionService:
                     if not live.terminated:
                         live.terminating = False
 
+    def is_command_approval(self, session_id: str, request_id: str) -> bool:
+        try:
+            record = self._access.hil(request_id)
+        except SessionAccessError:
+            return False
+        return (
+            record.session_id == session_id and record.method == CallbackKind.COMMAND_APPROVAL.value
+        )
+
     def requires_host_for_hil(self, request_id: str) -> bool:
         try:
             record = self._access.hil(request_id)
@@ -2750,11 +2761,16 @@ class SessionService:
     ) -> tuple[dict[str, Any], int]:
         live = self._sessions.get(session_id)
         if live is None:
-            return {"ok": False, "error": "session_not_live"}, HTTP_CONFLICT
+            error = (
+                HIL_REQUEST_STALE
+                if self.is_command_approval(session_id, request_id)
+                else "session_not_live"
+            )
+            return {"ok": False, "error": error}, HTTP_CONFLICT
         try:
             stored = self._access.hil(request_id)
             if stored.session_id != session_id:
-                return {"ok": False, "error": "hil_request_stale"}, HTTP_CONFLICT
+                return {"ok": False, "error": HIL_REQUEST_STALE}, HTTP_CONFLICT
             if stored.status is HilStatus.RESOLVED and any(
                 isinstance(question, Mapping)
                 and (
@@ -2793,7 +2809,7 @@ class SessionService:
             try:
                 record = self._access.hil(request_id)
                 if record.session_id != session_id:
-                    return {"ok": False, "error": "hil_request_stale"}, HTTP_CONFLICT
+                    return {"ok": False, "error": HIL_REQUEST_STALE}, HTTP_CONFLICT
                 for question in record.payload.get("questions", []):
                     if isinstance(question, Mapping) and question.get(INSTALLATION_FIELD):
                         live.validate_installation_answer(question, body)
@@ -2839,7 +2855,20 @@ class SessionService:
                 return {"ok": False, "error": str(error), "detail": error.detail}, HTTP_CONFLICT
             except (SessionAccessError, ValueError, OSError, KeyError, TypeError) as error:
                 return {"ok": False, "error": str(error)}, HTTP_CONFLICT
-            if live.interactions.is_product_request(request_id):
+            if record.method == CallbackKind.COMMAND_APPROVAL.value:
+                async with live.lifecycle_lock:
+                    session = live.runtime_session
+                    if (
+                        session is None
+                        or not live.has_active_command_approval(request_id)
+                        or live.closing
+                        or live.interrupting
+                        or record.status is not HilStatus.PENDING
+                    ):
+                        interaction = None
+                    else:
+                        interaction = await live.interactions.resolve(session, request_id, body)
+            elif live.interactions.is_product_request(request_id):
                 try:
                     interaction = await live.interactions.resolve(
                         None, request_id, body, active_turn_id=live.ledger.active_turn_id
@@ -2864,7 +2893,7 @@ class SessionService:
                         "error": "hil_response_not_retryable",
                         "operation": uncertainty,
                     }, HTTP_CONFLICT
-                return {"ok": False, "error": "hil_request_stale"}, HTTP_CONFLICT
+                return {"ok": False, "error": HIL_REQUEST_STALE}, HTTP_CONFLICT
             return {
                 "ok": True,
                 "request_id": request_id,

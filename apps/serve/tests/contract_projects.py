@@ -13,10 +13,17 @@ from unittest.mock import patch
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from service.chat.constants import SESSION_TITLE_DEFAULT, SessionTitleFallback
+from service.chat.persistence.catalog import (
+    SessionCatalogStore,
+    SessionOutputPolicy,
+    SessionPrincipal,
+)
 from service.chat.service.projects import summarize_project
 from service.content.api.routes import register_content_routes
 from service.content.persistence.catalog import ContentCatalog, ProjectRow
 from service.content.service.port import ContentService, ProjectRegistry
+from service.identity.utils import LOCAL_USER_ID
 from service.platform.activity import Activities
 
 
@@ -369,6 +376,97 @@ class ProjectContracts(unittest.TestCase):
 
     def test_project_tree(self) -> None:
         project_tree(self.root)
+
+    def test_project_tree_projects_owned_managed_output_titles(self) -> None:
+        content_catalog = ContentCatalog(self.root / "content.sqlite3")
+        registry = ProjectRegistry(str(self.root / "workspace"), content_catalog)
+        content = ContentService(registry, content_catalog, activities=Activities())
+        project = content.create_project("Explorer")
+        other_project = content.create_project("Other project")
+        sessions = SessionCatalogStore(self.root / "sessions.sqlite3")
+        owner = SessionPrincipal(LOCAL_USER_ID)
+        other_owner = SessionPrincipal("other-user")
+
+        def allocate_output(
+            session_id: str, principal: SessionPrincipal, project_path: str
+        ) -> Path:
+            sessions.allocate(
+                session_id,
+                principal,
+                runtime_id="codex",
+                runtime_workdir=project_path,
+                project_path=project_path,
+                output_root=project_path,
+                title=SESSION_TITLE_DEFAULT,
+                title_fallback=SessionTitleFallback.NEW_SESSION,
+                output_policy=SessionOutputPolicy.MANAGED,
+            )
+            output = sessions.prepare_output(session_id, Path(project_path))
+            assert output is not None
+            return Path(output)
+
+        first = allocate_output("first", owner, project.root)
+        second = allocate_output("second", owner, project.root)
+        private = allocate_output("private", other_owner, project.root)
+        ambiguous = allocate_output("previous", other_owner, project.root)
+        ambiguous.rmdir()
+        self.assertEqual(allocate_output("replacement", owner, project.root), ambiguous)
+        elsewhere = allocate_output("elsewhere", owner, other_project.root)
+        self.assertEqual(first.name, elsewhere.name)
+        ordinary = first.parent / "ordinary folder"
+        ordinary.mkdir()
+
+        app = FastAPI()
+        app.state.content = content
+        register_content_routes(
+            app,
+            project_output_titles=lambda project_path, owner_id, paths: (
+                sessions.project_output_titles(project_path, SessionPrincipal(owner_id), paths)
+            ),
+        )
+        client = TestClient(app)
+
+        def tree_nodes(project_id: str) -> dict:
+            response = client.get(
+                f"/api/content/projects/{project_id}/tree", params={"path": "output"}
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+            return {node["name"]: node for node in response.json()["nodes"]}
+
+        self.assertNotIn("session_title", tree_nodes(project.id)[first.name])
+        sessions.rename("first", owner, "Shared title")
+        sessions.rename("second", owner, "Shared title")
+        sessions.rename("private", other_owner, "Private title")
+        sessions.rename("replacement", owner, "Ambiguous title")
+        sessions.rename("elsewhere", owner, "Other project title")
+
+        nodes = tree_nodes(project.id)
+        for directory in (first, second):
+            self.assertEqual(nodes[directory.name]["session_title"], "Shared title")
+            self.assertEqual(nodes[directory.name]["path"], f"output/{directory.name}")
+        for directory in (private, ordinary, ambiguous):
+            self.assertNotIn("session_title", nodes[directory.name])
+        self.assertEqual(
+            tree_nodes(other_project.id)[elsewhere.name]["session_title"], "Other project title"
+        )
+
+        sessions.rename("first", owner, "Renamed only in session")
+        renamed = tree_nodes(project.id)[first.name]
+        self.assertEqual(renamed["session_title"], "Renamed only in session")
+        self.assertEqual(renamed["path"], nodes[first.name]["path"])
+
+        sessions.database.rename(self.root / "sessions-offline.sqlite3")
+        with self.assertLogs("service.chat.persistence.catalog", level="WARNING") as logs:
+            unavailable = tree_nodes(project.id)
+        self.assertIn("project_output_titles_unavailable", logs.output[0])
+        for name, node in unavailable.items():
+            self.assertNotIn("session_title", node)
+            self.assertEqual(node["path"], nodes[name]["path"])
+
+        app.state.auth_enabled = True
+        denied = client.get(f"/api/content/projects/{project.id}/tree", params={"path": "output"})
+        self.assertEqual(denied.status_code, 401)
 
     def test_project_explorer(self) -> None:
         project_explorer(self.root)
