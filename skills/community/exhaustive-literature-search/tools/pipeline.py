@@ -608,7 +608,7 @@ def main():
         elif args.action == "status":
             result = status(args.session, full=args.full, known_context=args.known_context)
         elif args.action == "dispatch":
-            result = dispatch(args.session, args.batch_id, ids=args.paper_ids,
+            result = dispatch(args.session, args.batch_id, model=args.model, effort=args.effort, ids=args.paper_ids,
                               mode=args.handoff_mode, allow_file_read=args.allow_file_read,
                               include_references=args.include_references, **limit_args)
         elif args.action == "score":

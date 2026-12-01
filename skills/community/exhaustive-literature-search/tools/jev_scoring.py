@@ -291,11 +291,11 @@ def validate_papers_per_request(value):
 
 def group_request(requests):
     first = next(iter(requests.values()))
-    state = {name: first["state"][name] for name in ("research_question", "scope")}
-    state["papers"] = {}
+    group_state = {name: first["state"][name] for name in ("research_question", "scope")}
+    group_state["papers"] = {}
     questions = {}
     for label, request in requests.items():
-        state["papers"][label] = {
+        group_state["papers"][label] = {
             name: request["state"][name] for name in ("paper_year", "assigned_excerpts")
         }
         for name, question in request["questions"].items():
@@ -307,7 +307,7 @@ def group_request(requests):
                     + question["instructions"]
                 ),
             }
-    return {"model": first["model"], "state": state, "questions": questions}
+    return {"model": first["model"], "state": group_state, "questions": questions}
 
 
 def _question_groups(prepared, max_questions):

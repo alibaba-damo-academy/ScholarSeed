@@ -67,11 +67,13 @@ def fixture_jev_response(body, model):
         if question_name.startswith("condition_"):
             selected = "support"
         elif question_name.startswith("support_evidence_"):
-            selected = next(key for key in choices if key != "no_evidence")
+            selected = next((key for key in choices if key != "no_evidence"), None)
         elif "no_evidence" in choices:
             selected = "no_evidence"
         else:
-            selected = next(iter(choices))
+            selected = next(iter(choices), None)
+        if selected not in choices:
+            raise AssertionError(f"No fixture choice for {name}: {list(choices)!r}")
         answers[name] = {"type": "choice", "choice": selected}
     return io.BytesIO(json.dumps({"answers": answers, "model": model}).encode())
 
@@ -211,6 +213,32 @@ class ResearchModeTests(unittest.TestCase):
         self.assertEqual(compact["schedule"]["continuation_gap_count"], len(entries) - 1)
         self.assertEqual(compact["schedule"]["continuations"], entries[:pipeline.COMPACT_CONTINUATION_LIMIT])
         self.assertEqual(len(full["schedule"]["continuations"]), len(entries))
+
+    def test_dispatch_cli_checks_explicit_parent_model_and_effort_before_assignment(self):
+        session = self.session("extreme")
+        pipeline.enable(session, "gpt-fixture", "low", yield_policy="off")
+        state.add_papers(session, [{"title": "Fixture paper", "abstract": "Observed evidence."}])
+        command = ["pipeline.py", "dispatch", "--session", session, "--batch-id", "fixture"]
+        for option, mismatched in (("--model", "other-model"), ("--effort", "high")):
+            with self.subTest(option=option):
+                stderr = io.StringIO()
+                with (patch.object(sys, "argv", [*command, option, mismatched]),
+                      redirect_stdout(io.StringIO()), redirect_stderr(stderr),
+                      self.assertRaises(SystemExit) as exited):
+                    pipeline.main()
+                self.assertEqual(exited.exception.code, 2)
+                self.assertIn("worker model and effort must equal", stderr.getvalue())
+                self.assertEqual(state.read_state(session)["scoring_batches"], {})
+        stdout = io.StringIO()
+        with (patch.object(sys, "argv", [*command, "--model", "gpt-fixture", "--effort", "low"]),
+              redirect_stdout(stdout)):
+            pipeline.main()
+        self.assertTrue(json.loads(stdout.getvalue())["dispatchable"])
+
+    def test_jev_response_fixture_identifies_an_unanswerable_question(self):
+        for name, choices in (("paper_1_support_evidence_0", {"no_evidence": "None"}), ("empty_choice", {})):
+            with self.subTest(name=name), self.assertRaisesRegex(AssertionError, name):
+                fixture_jev_response({"questions": {name: {"type": "choice", "criteria": choices}}}, "fixture")
 
     def test_scheduler_projects_evidence_blocks_once_for_both_scorers(self):
         session = self.session("quick")

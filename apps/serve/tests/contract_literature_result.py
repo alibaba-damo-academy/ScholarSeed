@@ -35,7 +35,10 @@ from service.chat.service.cards import (  # noqa: E402
 )
 from service.chat.service.tasks import ProductTaskLease  # noqa: E402
 from service.literature.api.gate import FulltextGate  # noqa: E402
-from service.literature.api.result import register_result_routes  # noqa: E402
+from service.literature.api.result import (  # noqa: E402
+    RESULT_FILE_ARTIFACTS_ACTION,
+    register_result_routes,
+)
 from service.literature.domain.model import LIBRARY_UNAVAILABLE, LiteratureError  # noqa: E402
 from service.literature.persistence import fulltexts  # noqa: E402
 from service.literature.persistence.delivery import DeliveryStore  # noqa: E402
@@ -1685,7 +1688,7 @@ class LiteratureResultContract(unittest.TestCase):
             )
         self.assertEqual(result.status_code, 400, result.text)
         self.assertEqual(result.json()["reason"], "agentic_search_metadata_too_large")
-        self.assertIn("publish the verified file artifacts", result.json()["action"])
+        self.assertEqual(result.json()["action"], RESULT_FILE_ARTIFACTS_ACTION)
 
     def test_idea_candidates_checkpoint_waits_in_turn(self) -> None:
         topic = self.root / "agentic-search-results/topic"
