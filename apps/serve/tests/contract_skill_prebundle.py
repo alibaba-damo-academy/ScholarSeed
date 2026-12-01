@@ -912,14 +912,21 @@ def main() -> int:
             and package.get("version") == expected_version,
             f"package name={package.get('name')!r}, version={package.get('version')!r}, expected version={expected_version!r}",
         )
+        registry = json.loads((REPO_ROOT / "skills/registry.json").read_bytes())
+        declared = registry["dependencies"].get(exhaustive)
+        dependencies = package.get("dependencies")
         check(
-            "compiled exhaustive search declares its host dependencies",
-            package.get("dependencies")
-            == {
-                "skills": ["web-search"],
-                "executables": ["scholarseed-cli", "scholarseed-skill-python"],
-            },
-            str(package.get("dependencies")),
+            "compiled exhaustive search preserves the registry dependency declaration",
+            isinstance(declared, dict) and dependencies == declared,
+            f"compiled={dependencies!r}, declared={declared!r}",
+        )
+        required = declared if isinstance(declared, dict) else {}
+        check(
+            "exhaustive search registry retains its required search skill and launchers",
+            "web-search" in required.get("skills", [])
+            and {"scholarseed-cli", "scholarseed-skill-python"}
+            <= set(required.get("executables", [])),
+            str(declared),
         )
         catalog = SkillCatalog(bundled_root=target, user_root=Path(temporary) / "user")
         authenticated_user = "signed-in-fixture"

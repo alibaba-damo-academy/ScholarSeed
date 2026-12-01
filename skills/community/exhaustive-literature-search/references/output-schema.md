@@ -52,6 +52,8 @@ Structured support/refute uses provider values and their source locators in `evi
 
 Source query syntax remains source-specific. PaperHub and arXiv keyword/title searches and OpenAlex requests support `year_start` and `year_end`; arXiv keyword/title limits apply to submission dates. PaperHub detail/reference requests and arXiv ID lookups reject these parameters before dispatch. For those modes, retrieve explicit metadata and enforce any date requirement in the research scope; do not assume a source filter was applied. The scheduler reports previously queued unsupported queries in `continuation_gaps`, not as executable continuations. Recovery reports uncommitted legacy captures of such queries in `recovery_gaps` without changing the raw files or importing them as filtered evidence. For citation expansion use a valid known source identifier with `mode:"citations"` for OpenAlex or `mode:"references"` for PaperHub. The runner returns usable continuation/detail operations; reuse those objects rather than constructing source-specific offsets from guesses. Page sizes, rate limits and detail batch sizes are service controls, not total paper caps. A plan ID must leave room for the generated query batch suffix. A prior plan ID can only be reused for the same input.
 
+Only one execution can write a given source plan at a time. Replaying it keeps the archived operation for each previously processed batch; the command response lists only work processed by that invocation. A replay with nothing left to run does not replace the completed archive.
+
 ## Native web / external evidence
 
 Save the complete tool response, not just selected hits, in this envelope:

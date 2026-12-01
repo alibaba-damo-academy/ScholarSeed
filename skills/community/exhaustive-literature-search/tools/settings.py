@@ -32,4 +32,5 @@ JEV_MODEL = "jev-latest"
 
 
 def valid_source_list(value, allowed):
+    """Validate the list shape without interpreting an empty list as unset."""
     return isinstance(value, list) and all(isinstance(source, str) and source in allowed for source in value)
