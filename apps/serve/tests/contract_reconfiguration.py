@@ -66,7 +66,6 @@ class PreparedOpenCredentialContracts(unittest.IsolatedAsyncioTestCase):
         )
         self.application = FastAPI()
         self.application.state.auth_enabled = False
-        self.application.state.ownership_axis = "machine"
 
         @self.application.middleware("http")
         async def identity(request, call_next):

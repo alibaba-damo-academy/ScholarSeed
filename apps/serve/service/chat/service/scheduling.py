@@ -14,7 +14,7 @@ from service.chat.constants import (
 from service.chat.persistence.catalog import SessionPrincipal
 from service.chat.service.sessions import LocalFileNotFound, SessionService
 from service.chat.service.turns import HTTP_ACCEPTED, HTTP_OK, TurnService
-from service.identity.utils import owner_id_for
+from service.identity.utils import LOCAL_USER_ID
 from service.platform.context import ContextRef
 from service.platform.toolchain import ToolchainReadiness
 from service.scheduling.model import (
@@ -34,10 +34,9 @@ if TYPE_CHECKING:
 
 
 class ScheduledCreation:
-    def __init__(self, store: ScheduleStore, sessions: SessionService, ownership_axis: str) -> None:
+    def __init__(self, store: ScheduleStore, sessions: SessionService) -> None:
         self.store = store
         self.sessions = sessions
-        self.ownership_axis = ownership_axis
 
     def create(self, session_id: str, project_id: str, request: CreateSchedule) -> CreatedSchedule:
         live = self.sessions.bridge_caller(session_id)
@@ -60,7 +59,7 @@ class ScheduledCreation:
         saved = self.store.save(
             project_id,
             identity,
-            owner_id_for(live.user_id, self.ownership_axis),
+            LOCAL_USER_ID,
             live.user_id,
             schedule,
             None,

@@ -20,9 +20,7 @@ from service.chat.service.scheduling import ScheduledCreation
 from service.chat.service.sessions import SessionService
 from service.content.domain.model import ContentError
 from service.identity.utils import (
-    OWNERSHIP_AXIS_DEFAULT,
-    OWNERSHIP_AXIS_STATE,
-    owner_id_for,
+    LOCAL_USER_ID,
     request_owner_id,
     request_user_id,
     require_host_process,
@@ -247,8 +245,7 @@ def mount_schedule_bridge(
     sessions: SessionService,
     activities: Activities,
 ) -> APIRouter:
-    axis = getattr(app.state, OWNERSHIP_AXIS_STATE, OWNERSHIP_AXIS_DEFAULT)
-    creation = ScheduledCreation(store, sessions, axis)
+    creation = ScheduledCreation(store, sessions)
     create_router = register_session_commands(
         app,
         sessions,
@@ -272,7 +269,7 @@ def mount_schedule_bridge(
             if live is None or not live.ledger.active_turn_id:
                 return JSONResponse({"ok": False, "error": "bridge_access_denied"}, 403)
             project_id, turn_id, actor = live.project_id, live.ledger.active_turn_id, live.user_id
-            owner = owner_id_for(actor, axis)
+            owner = LOCAL_USER_ID
 
             def current() -> bool:
                 return (
