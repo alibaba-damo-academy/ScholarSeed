@@ -101,7 +101,7 @@ class MaterialContracts(unittest.IsolatedAsyncioTestCase):
         )
         service = ReviewMaterials(self.database, actions, Activities())
 
-        def authorize(ref, digest, library_refs):
+        async def authorize(ref, digest, library_refs):
             if ref != "paper:p1" or digest != "artifact:" + review_source_digest("p1", paper):
                 raise PermissionError()
 
@@ -150,7 +150,7 @@ class MaterialContracts(unittest.IsolatedAsyncioTestCase):
                     patch.object(service, "_prepare_paper", side_effect=prepare_paper),
                 ):
                     request = asyncio.create_task(
-                        service.prepare(None, "survey", lambda: None, lambda *_: None, None)
+                        service.prepare(None, "survey", lambda: None, AsyncMock(), None)
                     )
                     cleanup_started = asyncio.create_task(cleaning.wait())
                     try:
@@ -233,7 +233,7 @@ class MaterialContracts(unittest.IsolatedAsyncioTestCase):
                 patch(target, side_effect=block),
             ):
                 request = asyncio.create_task(
-                    service.prepare(live, "survey", lambda: None, lambda *_: None, None)
+                    service.prepare(live, "survey", lambda: None, AsyncMock(), None)
                 )
                 try:
                     await asyncio.wait_for(entered.wait(), timeout=5)
@@ -279,7 +279,7 @@ class MaterialContracts(unittest.IsolatedAsyncioTestCase):
             "service.literature.service.preparation.material_asset", side_effect=failure
         ) as extract:
             for _ in range(2):
-                result = await service.prepare(live, "survey", lambda: None, lambda *_: None, None)
+                result = await service.prepare(live, "survey", lambda: None, AsyncMock(), None)
                 self.assertEqual(result["failures"], {"p": failure.code})
             extract.assert_awaited_once()
         saved = json.loads((workspace / material_result("p")).read_bytes())
