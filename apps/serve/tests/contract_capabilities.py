@@ -153,7 +153,9 @@ def main() -> int:
         assert set(settings_skills) == CONVERSATION_SKILLS | {"demo-skill"}, set(settings_skills)
         assert settings_skills["demo-skill"]["active"] is True
         exhaustive = settings_skills["exhaustive-literature-search"]
-        assert exhaustive["requires_login"] and not exhaustive["active"]
+        assert exhaustive["requires_login"] is True
+        assert exhaustive["active"] is False
+        assert exhaustive["toggleable"] is True
         assert exhaustive["unavailable_reason"] == "login_required"
         localized = client.get("/api/capabilities/skills?surface=settings&locale=zh")
         assert localized.status_code == 200, localized.text

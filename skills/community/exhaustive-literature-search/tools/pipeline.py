@@ -219,10 +219,10 @@ def _packet(session, bundle, context, *, mode="inline", allow_file_read=False, i
     path = directory / (key + ".json")
     state._atomic_json_write(str(path), bundle)
     view_path = directory / (key + ".view.json")
-    state._atomic_json_write(str(view_path), handoff.scoring_view.build(bundle, include_references=include_references))
     packet = handoff.prepare(bundle, context["model"], context["effort"], mode=mode,
                              bundle_path=path, allow_file_read=allow_file_read,
-                             view_path=view_path, include_references=include_references)
+                             view_path=view_path, include_references=include_references,
+                             persist_view=lambda view: state._atomic_json_write(str(view_path), view))
     packet["assignment_path"] = str(path.resolve())
     packet["scoring_view_path"] = str(view_path.resolve())
     packet.update(dispatchable=True, already_prepared=False)

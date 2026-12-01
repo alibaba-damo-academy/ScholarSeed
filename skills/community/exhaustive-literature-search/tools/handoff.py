@@ -14,14 +14,16 @@ def _encoded(value):
 
 
 def prepare(bundle, model, effort, *, mode="inline", bundle_path=None,
-            allow_file_read=False, now=None, view_path=None, include_references=False):
+            allow_file_read=False, now=None, view_path=None, include_references=False,
+            persist_view=None):
     """Return the exact input a host sends, plus its verifiable metadata.
 
     Inline delivery is the default: even a worker without tools receives the
     evidence-preserving scoring view. Full assignments remain with the caller.
     File mode is opt-in and requires explicit
     read permission. The host still owns enforcement of that permission.
-    No model request, file mutation, truncation or semantic approval occurs.
+    A caller may persist the same generated view through persist_view.
+    No model request, truncation or semantic approval occurs.
     """
     required = {"batch_id", "attempt_id", "segment_id", "deadline_epoch", "papers",
                 "scope", "scope_version", "rubric_version", "rubric", "query",
@@ -46,6 +48,8 @@ def prepare(bundle, model, effort, *, mode="inline", bundle_path=None,
     digest = hashlib.sha256(original).hexdigest()
     view = scoring_view.build(bundle, include_references=include_references)
     body = _encoded(view)
+    if persist_view is not None:
+        persist_view(view)
     deadline_note = (f"The shared research deadline is {deadline}. Do not extend it. " if deadline is not None
                      else "Respect host cancellation for this research assignment. ")
     preamble = (

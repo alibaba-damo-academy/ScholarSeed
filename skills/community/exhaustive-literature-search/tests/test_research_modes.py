@@ -283,6 +283,34 @@ class ResearchModeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "distinct"):
             handoff.prepare({**bundle, "papers": bundle["papers"] * 2}, **preparation)
 
+    def test_dispatch_builds_one_scoring_view_for_prompt_and_archive(self):
+        for mode in ("inline", "file"):
+            with self.subTest(mode=mode):
+                session = self.session("extreme")
+                pipeline.enable(session, "gpt-fixture", "low", yield_policy="off")
+                state.add_papers(session, [{"title": "Fixture paper", "abstract": "Observed evidence."}])
+                with patch.object(scoring_view, "build", wraps=scoring_view.build) as build:
+                    packet = pipeline.dispatch(session, "fixture", mode=mode,
+                                               allow_file_read=mode == "file", include_references=True)
+                build.assert_called_once()
+                path = Path(packet["scoring_view_path"])
+                saved = json.loads(path.read_bytes())
+                wire = json.dumps(saved, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+                                  allow_nan=False).encode("utf-8")
+                self.assertEqual(packet["input_sha256"], hashlib.sha256(wire).hexdigest())
+                if mode == "inline":
+                    self.assertTrue(packet["prompt"].endswith(wire.decode("utf-8")))
+                else:
+                    self.assertEqual(packet["permissions"]["read_paths"], [str(path)])
+
+    def test_explicit_empty_allowed_sources_does_not_enable_discovery(self):
+        session = self.session("extreme")
+        result = pipeline.enable(session, "gpt-fixture", "low", allowed_sources=[], yield_policy="off")
+        self.assertEqual(result["context"]["allowed_sources"], [])
+        self.assertFalse(result["schedule"]["allow"]["discover"])
+        with self.assertRaisesRegex(ValueError, "active pipeline context differs"):
+            pipeline.enable(session, "gpt-fixture", "low")
+
     def test_handoff_reports_cleanup_failure_without_replacing_the_primary_error(self):
         session = self.session("quick")
         pipeline.enable(session, "gpt-fixture", "low")

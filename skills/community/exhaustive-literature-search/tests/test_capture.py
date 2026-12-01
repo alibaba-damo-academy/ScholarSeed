@@ -508,6 +508,64 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual(gap["from_plan_id"], "legacy-year")
         self.assertEqual(gap["from_plan_segment_id"], 1)
 
+    def test_same_source_plan_has_only_one_writer_while_a_request_is_active(self):
+        plan = {"batch_id": "shared-plan", "queries": [self.query]}
+        entered, release = Event(), Event()
+        self.addCleanup(release.set)
+        reply = {"status": 200, "body": '<feed xmlns="http://www.w3.org/2005/Atom"/>'}
+
+        def respond(*args, **kwargs):
+            entered.set()
+            release.wait(2)
+            return reply
+
+        with (patch.object(transport, "_paced_request", side_effect=respond) as request,
+              patch.object(search_round, "PLAN_ADMISSION_LOCK_TIMEOUT", .15),
+              ThreadPoolExecutor(max_workers=1) as executor):
+            first = executor.submit(search_round.run_plan, self.session, plan)
+            try:
+                self.assertTrue(entered.wait(5))
+                path = self.session / "plans/shared-plan.json"
+                active = path.read_bytes()
+                with self.assertRaises(TimeoutError):
+                    search_round.run_plan(self.session, plan)
+                self.assertEqual(path.read_bytes(), active)
+            finally:
+                release.set()
+            finished = first.result(timeout=5)
+        request.assert_called_once()
+        self.assertEqual(finished["operations"][0]["status"], "success")
+        self.assertEqual(json.loads(path.read_bytes())["operations"], finished["operations"])
+
+    def test_partial_plan_replay_preserves_successful_history_and_only_returns_new_work(self):
+        plan = {"batch_id": "resume-plan", "queries": [self.query, {**self.query, "query": "followup"}]}
+        reply = {"status": 200, "body": '<feed xmlns="http://www.w3.org/2005/Atom"/>'}
+        fetch = search_round._fetch_active
+
+        def interrupted(session, segment, query, raw_dir, batch_id, deadline):
+            if query["query"] == "followup":
+                raise PermissionError("offline fixture")
+            return fetch(session, segment, query, raw_dir, batch_id, deadline)
+
+        with (patch.object(transport, "_paced_request", return_value=reply),
+              patch.object(search_round, "_fetch_active", side_effect=interrupted)):
+            first = search_round.run_plan(self.session, plan, workers=1)
+        self.assertEqual([op["status"] for op in first["operations"]], ["success", "uncommitted"])
+        with patch.object(transport, "_paced_request", return_value=reply) as request:
+            replay = search_round.run_plan(self.session, plan, workers=1)
+        request.assert_called_once()
+        self.assertEqual([op["batch_id"] for op in replay["operations"]], ["resume-plan-0001"])
+        report = Path(replay["plan_path"])
+        archived = report.read_bytes()
+        self.assertEqual(json.loads(archived)["operations"], [first["operations"][0], replay["operations"][0]])
+        revision = state.read_state(self.session)["revision"]
+        with patch.object(transport, "_paced_request") as request:
+            repeated = search_round.run_plan(self.session, plan, workers=1)
+        request.assert_not_called()
+        self.assertEqual(repeated["operations"], [])
+        self.assertEqual(report.read_bytes(), archived)
+        self.assertEqual(state.read_state(self.session)["revision"], revision)
+
     def test_committed_source_failure_remains_visible_until_a_new_plan_succeeds(self):
         plan = {"batch_id": "failed-source", "queries": [self.query]}
         with patch.object(transport, "_paced_request", return_value={"status": 400, "body": ""}):

@@ -190,7 +190,6 @@ def run_plan(session, plan, workers=3, *, expected_segment_id=None):
         transport.safe_batch_id(_batch_id(plan_id, max(0, len(normalized) - 1)))
     except ValueError as error:
         raise ValueError("plan batch_id must leave room for the generated query batch suffix") from error
-    batch_ids = [_batch_id(plan_id, index) for index in range(len(normalized))]
     snapshot = state.read_state(session)
     if snapshot is None:
         raise ValueError("initialize the session with state.py before searching")
@@ -200,25 +199,51 @@ def run_plan(session, plan, workers=3, *, expected_segment_id=None):
         raise ValueError("an enabled research budget is required")
     deadline = state.research_deadline(budget)
     segment_id = budget["segment_id"]
+    plan_path = Path(session) / "plans" / (plan_id + ".json")
+    with state.file_lock(str(plan_path) + ".lock", deadline=min(deadline, time.time() + PLAN_ADMISSION_LOCK_TIMEOUT)):
+        return _run_admitted_plan(session, plan, normalized, plan_id, plan_path, workers, segment_id)
+
+
+def _run_admitted_plan(session, plan, normalized, plan_id, plan_path, workers, segment_id):
+    snapshot = state._read_state_file(session)
+    state.ensure_active(snapshot, segment_id=segment_id)
+    budget = snapshot["budget"]
+    deadline = state.research_deadline(budget)
+    batch_ids = [_batch_id(plan_id, index) for index in range(len(normalized))]
     # Keep original indices when an earlier operation already committed: replay
     # must address the same raw journal, including after a mid-plan crash.
     pending, skipped = _unstarted_queries(snapshot, plan_id, normalized)
-    plan_path = Path(session) / "plans" / (plan_id + ".json")
-    with state.file_lock(str(plan_path) + ".lock", deadline=min(deadline, time.time() + PLAN_ADMISSION_LOCK_TIMEOUT)):
-        try:
-            with plan_path.open(encoding="utf-8") as stream:
-                existing = json.load(stream)
-        except FileNotFoundError:
-            pass
-        else:
-            if not isinstance(existing, dict) or existing.get("input_plan") != plan:
-                raise ValueError("plan batch_id belongs to different plan content")
+    try:
+        with plan_path.open(encoding="utf-8") as stream:
+            existing = json.load(stream)
+    except FileNotFoundError:
+        existing = None
+    else:
+        if not isinstance(existing, dict) or existing.get("input_plan") != plan:
+            raise ValueError("plan batch_id belongs to different plan content")
+    previous = (existing or {}).get("operations")
+    recorded = {}
+    if isinstance(previous, list):
+        known_batches = set(batch_ids)
+        for row in previous:
+            batch_id = row.get("batch_id") if isinstance(row, dict) else None
+            if isinstance(batch_id, str) and batch_id in known_batches:
+                recorded[batch_id] = row
+    operations = []
+    envelope = {"plan_id": plan_id, "input_plan": plan, "started_at_epoch": time.time(),
+                "queued_queries": [query for _, query, _ in pending], "skipped": skipped,
+                "operations": list(recorded.values()), "not_started": []}
+    publish = bool(pending) or existing is None or not existing.get("finished_at_epoch")
+    if publish:
         state.register_source_plan(session, plan_id, {
             "queries": [query for query, _ in normalized], "batch_ids": batch_ids}, segment_id)
-        envelope = {"plan_id": plan_id, "input_plan": plan, "started_at_epoch": time.time(),
-                    "queued_queries": [q for _, q, _ in pending], "skipped": skipped, "operations": [],
-                    "not_started": []}
         transport.atomic_json(plan_path, envelope)
+
+    def record_operation(operation):
+        operations.append(operation)
+        recorded[operation["batch_id"]] = operation
+        envelope["operations"] = list(recorded.values())
+
     workers = max(1, min(3, int(workers)))
     active = {}
     interrupted = None
@@ -278,23 +303,23 @@ def run_plan(session, plan, workers=3, *, expected_segment_id=None):
                 index, batch_id, query, key = active.pop(future)
                 try:
                     parsed = future.result()
-                    envelope["operations"].append(_commit(session, batch_id, parsed, expected_segment_id=segment_id))
+                    record_operation(_commit(session, batch_id, parsed, expected_segment_id=segment_id))
                 except scheduler.SchedulingPaused as reason:
                     pending.append((index, query, key))
                     pending.sort(key=lambda item: item[0])
                     paused = reason.reason
                 except (OSError, ValueError, TypeError, KeyError) as error:
                     # Keep the durable raw journal recoverable if parse/import failed.
-                    envelope["operations"].append({"batch_id": batch_id, "source": query["source"],
-                                                   "status": "uncommitted", "error_type": type(error).__name__,
-                                                   "raw_path": str(Path(session) / "raw" / (batch_id + ".json"))})
+                    record_operation({"batch_id": batch_id, "source": query["source"],
+                                      "status": "uncommitted", "error_type": type(error).__name__,
+                                      "raw_path": str(Path(session) / "raw" / (batch_id + ".json"))})
                 transport.atomic_json(plan_path, envelope)
             if interrupted or time.time() >= deadline:
                 for future, (index, batch_id, query, key) in active.items():
                     future.cancel()
-                    envelope["operations"].append({"batch_id": batch_id, "source": query["source"],
-                                                   "status": "unfinished_after_stop" if interrupted else "unfinished_at_deadline",
-                                                   "raw_path": str(Path(session) / "raw" / (batch_id + ".json"))})
+                    record_operation({"batch_id": batch_id, "source": query["source"],
+                                      "status": "unfinished_after_stop" if interrupted else "unfinished_at_deadline",
+                                      "raw_path": str(Path(session) / "raw" / (batch_id + ".json"))})
                 break
     finally:
         # Captures have finite deadlines. Stop waiting cannot cancel a remote request.
@@ -309,8 +334,9 @@ def run_plan(session, plan, workers=3, *, expected_segment_id=None):
                                "selection_reserve" if paused == "selection_reserve" else
                                "scheduler_paused" if pending and paused else
                                "selection_reserve" if pending else "batch_complete"))
-    transport.atomic_json(plan_path, envelope)
-    return {"plan_id": plan_id, "plan_path": str(plan_path), "operations": envelope["operations"],
+    if publish:
+        transport.atomic_json(plan_path, envelope)
+    return {"plan_id": plan_id, "plan_path": str(plan_path), "operations": operations,
             "skipped": skipped, "not_started": envelope["not_started"],
             "pause_reason": envelope["pause_reason"], "scheduler": envelope["scheduler"],
             "stop_reason": envelope["stop_reason"], "budget": state.budget_status(session)}
