@@ -37,7 +37,7 @@ from service.chat.service.subscriptions import (
     SUBSCRIPTION_TRUST_ENV,
     SubscriptionService,
 )
-from service.identity.utils import LOCAL_USER_ID, OWNERSHIP_AXIS_MACHINE
+from service.identity.utils import LOCAL_USER_ID
 from service.inference.transport import InferenceProvider
 from service.platform.activity import (
     Activities,
@@ -2483,7 +2483,6 @@ class SharedOwnershipSubscriptionContract(unittest.IsolatedAsyncioTestCase):
             account_tokens=SimpleNamespace(current=lambda user_id: f"token-{user_id}"),
             profiles=self.profiles,
             subscriptions=self.subscriptions,
-            ownership_axis=OWNERSHIP_AXIS_MACHINE,
             activities=Activities(),
         )
         self.values = {

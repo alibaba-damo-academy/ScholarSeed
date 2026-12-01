@@ -61,12 +61,6 @@ from service.chat.service.workspaces import SessionWorkspaceService
 from service.identity.service.account import ACCOUNT_BASE_URL_ENV
 from service.identity.service.account_token import AccountTokenHolder
 from service.identity.service.skill_credentials import skill_credentials_from_env
-from service.identity.utils import (
-    OWNERSHIP_AXIS_ENV,
-    OWNERSHIP_AXIS_MACHINE,
-    OWNERSHIP_AXIS_STATE,
-    resolve_ownership_axis,
-)
 from service.inference.auto import GuideDecision
 from service.inference.source import ContentSource
 from service.paths import (
@@ -115,7 +109,6 @@ def create_chat_app(
     prepare: Callable[[], Awaitable[None]] | None = None,
     resource_deliveries: ResourceDeliveryService | None = None,
     resource_review_batches: ResourceReviewBatchService | None = None,
-    ownership_axis: str | None = None,
     formats: DocumentFormatPort,
     activities: Activities | None = None,
     notifications: ChangeHub | None = None,
@@ -265,18 +258,10 @@ def create_chat_app(
     app.state.product_features = product_features()
     workspace = cwd.expanduser().resolve()
 
-    axis = resolve_ownership_axis(ownership_axis, os.environ.get(OWNERSHIP_AXIS_ENV, ""))
-    setattr(app.state, OWNERSHIP_AXIS_STATE, axis)
-    # 归属轴有两个必须同时设的开关: 请求侧的身份投影读 app.state 上的轴, 存储侧的谓词退化
-    # 读各 store 的 shared_ownership。只设一半就会得到"归属身份是机器级常量、谓词仍按账号
-    # 过滤"的空集, 所以这里算一次, 会话目录与个人连接层共用同一个值。
-    shared_ownership = axis == OWNERSHIP_AXIS_MACHINE
-    access_store = SessionCatalogStore(shared_ownership=shared_ownership)
+    access_store = SessionCatalogStore(shared_ownership=True)
     event_store = ProductEventStore(access_store.database)
     changes = notifications if notifications is not None else ChangeHub(service_instance_id)
-    access_store.observe = lambda connection: observe_chat(
-        connection, changes, shared=shared_ownership
-    )
+    access_store.observe = lambda connection: observe_chat(connection, changes, shared=True)
     event_store.observe = access_store.observe
     app.state.notifications = changes
     artifact_store = SessionArtifactStore(access_store.database)
@@ -349,14 +334,14 @@ def create_chat_app(
             DEEPRD_GATEWAY_RESPONSES_URL: frozenset({READ_ONLY_WEB_SEARCH}),
             CHATGPT_PROVIDER.responses_endpoint: frozenset({READ_ONLY_WEB_SEARCH}),
         },
-        shared_ownership=shared_ownership,
+        shared_ownership=True,
         held_registration=held_registration,
     )
     # 当前登录用户的 access token 持有者（纯内存）。由鉴权 middleware 写入、bridge 出站时
     # 读取 —— 让网关能把用量归属到人。挂上 app.state 供 bootstrap 将它传给 register_auth。
     account_tokens = AccountTokenHolder()
     app.state.account_tokens = account_tokens
-    profiles = ModelProfileStore(shared_ownership=shared_ownership)
+    profiles = ModelProfileStore(shared_ownership=True)
 
     def subscription_web_search(session_id: str) -> bool:
         live = sessions.get(session_id)
@@ -376,9 +361,9 @@ def create_chat_app(
 
     subscriptions = SubscriptionService(
         profiles,
-        ModelCredentialStore(shared_ownership=shared_ownership),
+        ModelCredentialStore(shared_ownership=True),
         completion_bridge,
-        shared_ownership=shared_ownership,
+        shared_ownership=True,
         activities=activities,
         turn_activities=session_turn_activity,
         web_search_allowed=subscription_web_search,
@@ -392,7 +377,6 @@ def create_chat_app(
         profiles,
         subscriptions,
         turn_ids=session_turn_id,
-        ownership_axis=axis,
         held_registration=held_registration,
         activities=activities,
     )

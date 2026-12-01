@@ -13,7 +13,7 @@ import sqlite3
 import tempfile
 import threading
 import unittest
-from contextlib import ExitStack
+from contextlib import ExitStack, asynccontextmanager
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -21,7 +21,7 @@ from typing import Any, Mapping
 from unittest.mock import AsyncMock, Mock, PropertyMock, patch
 
 import httpx
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.testclient import TestClient
 
 import scholarseed_codex.environment as codex_module
@@ -105,9 +105,10 @@ from service.chat.active import (
     developer_instructions,
 )
 from service.chat.api.artifacts import register_artifact_routes
+from service.chat.api.sessions import mount_session_routes
 from service.chat.api.settings import mount_setting_routes
 from service.chat.constants import (
-    ACCOUNT_CONTINUATION_OWNER_FIELD,
+    LEGACY_ACCOUNT_CONTINUATION_OWNER_FIELD,
     PRODUCT_EVENT_ANSWER_SOURCES,
     PRODUCT_EVENT_FILE_CHANGED,
     PRODUCT_EVENT_MESSAGE_DELTA,
@@ -144,6 +145,7 @@ from service.chat.persistence import blocks
 from service.chat.persistence.artifacts import SessionArtifactStore
 from service.chat.persistence.attention import AttentionStore
 from service.chat.persistence.catalog import (
+    HilStatus,
     QueuedMessageState,
     SessionBindingConflictError,
     SessionCatalogStore,
@@ -199,6 +201,7 @@ from service.chat.service.workspaces import SessionWorkspaceService
 from service.content.persistence.catalog import ContentCatalog
 from service.content.service.port import ContentService, ProjectRegistry
 from service.identity.service.skill_credentials import skill_credentials_from_env
+from service.identity.utils import LOCAL_USER_ID
 from service.inference.auto import GuideQuery, decide, project_guidance
 from service.paths import SERVICE_BUNDLED_SKILLS_DIR, SERVICE_SKILL_ROOTS, SERVICE_SKILLS_DIR
 from service.platform.activity import (
@@ -7683,6 +7686,122 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         ]
         self.assertEqual([row.payload["input_tokens"] for row in usage], [10, 20])
 
+    async def test_command_approval_http_stays_with_its_accessible_active_turn(self) -> None:
+        runtime, _ = self.runtime_service()
+        service = self.session_service(runtime)
+        app = FastAPI()
+
+        @app.middleware("http")
+        async def project_account(request: Request, call_next):
+            request.state.user_id = request.headers.get("test-account", "")
+            return await call_next(request)
+
+        mount_session_routes(
+            app,
+            sessions=service,
+            turns=TurnService(service._sessions, self.logger, activities=service._activities),
+            events=self.events,
+            artifacts=self.artifacts,
+            credentials=service._credentials,
+        )
+        request_id = "command-approval"
+        await self.emit(RuntimeEventKind.TURN_STARTED, sequence=1, payload={})
+        await self.emit(
+            CallbackKind.COMMAND_APPROVAL,
+            sequence=2,
+            payload={"request_id": request_id, "agent_thread_id": "child-thread"},
+            turn_id="child-turn",
+        )
+        self.adapter.hil_requests.add(request_id)
+        path = f"/api/serve/sessions/{PRODUCT_SESSION_ID}/hil/{request_id}"
+        answer = {"option_id": "accept"}
+
+        def require_session_access(session_id: str, _principal: SessionPrincipal) -> None:
+            if session_id != PRODUCT_SESSION_ID:
+                raise HTTPException(403, "session_access_denied")
+
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            with (
+                patch.object(
+                    service, "require_access", side_effect=require_session_access
+                ) as require_access,
+                patch.object(
+                    service,
+                    "align_metering_identity",
+                    new_callable=AsyncMock,
+                    side_effect=RuntimeError(RESOURCE_HOST_CONFIGURATION_CONFLICT),
+                ) as align,
+                patch.object(runtime, "ensure_active", new_callable=AsyncMock) as activate,
+                patch.object(
+                    runtime.execution_identity,
+                    "scope",
+                    side_effect=AssertionError("command approval does not use account scope"),
+                ),
+                patch.object(
+                    self.runtime_session, "respond", wraps=self.runtime_session.respond
+                ) as respond,
+            ):
+                rejected = await client.post(
+                    f"/api/serve/sessions/missing/hil/{request_id}", json=answer
+                )
+                self.assertEqual(rejected.status_code, 403, rejected.text)
+                self.assertEqual(rejected.json()["detail"], "session_access_denied")
+                self.assertEqual(self.catalog.hil(request_id).status, HilStatus.PENDING)
+                respond.assert_not_awaited()
+
+                other_account = {"test-account": "other-account"}
+                owner_account = {"test-account": OWNER.user_id}
+                accepted = await client.post(path, headers=other_account, json=answer)
+                self.assertEqual(accepted.status_code, 200, accepted.text)
+                self.assertEqual(self.catalog.hil(request_id).status, HilStatus.RESOLVED)
+                repeated = await client.post(path, headers=owner_account, json=answer)
+                self.assertEqual(repeated.status_code, 409, repeated.text)
+                self.assertEqual(repeated.json()["error"], "hil_request_stale")
+
+                await self.emit(
+                    CallbackKind.COMMAND_APPROVAL,
+                    sequence=3,
+                    payload={"request_id": "expired-approval"},
+                )
+                self.catalog.expire_hil("expired-approval")
+                stale_path = f"/api/serve/sessions/{PRODUCT_SESSION_ID}/hil/expired-approval"
+                expired = await client.post(stale_path, headers=other_account, json=answer)
+                self.assertEqual(expired.status_code, 409, expired.text)
+                self.assertEqual(expired.json()["error"], "hil_request_stale")
+                respond.assert_awaited_once()
+                align.assert_not_awaited()
+                activate.assert_not_awaited()
+                self.assertEqual(require_access.call_count, 4)
+
+                app.state.auth_enabled = True
+                desktop_request = "desktop-command-approval"
+                await self.emit(
+                    CallbackKind.COMMAND_APPROVAL,
+                    sequence=4,
+                    payload={"request_id": desktop_request},
+                )
+                self.adapter.hil_requests.add(desktop_request)
+                desktop_path = f"/api/serve/sessions/{PRODUCT_SESSION_ID}/hil/{desktop_request}"
+                desktop_responses = await asyncio.gather(
+                    client.post(desktop_path, json=answer),
+                    client.post(desktop_path, json=answer),
+                )
+                accepted, repeated = sorted(
+                    desktop_responses, key=lambda response: response.status_code
+                )
+                self.assertEqual(accepted.status_code, 200, accepted.text)
+                self.assertEqual(repeated.status_code, 409, repeated.text)
+                self.assertEqual(repeated.json()["error"], "hil_request_stale")
+                self.assertEqual(self.catalog.hil(desktop_request).status, HilStatus.RESOLVED)
+                require_access.assert_called_with(
+                    PRODUCT_SESSION_ID, SessionPrincipal(LOCAL_USER_ID)
+                )
+                self.assertEqual(respond.await_count, 2)
+                align.assert_not_awaited()
+                activate.assert_not_awaited()
+
     async def test_hil_response_continues_a_draining_turn_and_persists_resolution(self) -> None:
         gate = Activities()
         runtime, _ = self.runtime_service()
@@ -7702,9 +7821,10 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
                 await asyncio.wait_for(entered.wait(), 2)
                 activity = self.live.turn_activity
                 self.assertIsNotNone(activity)
+                await self.emit(RuntimeEventKind.TURN_STARTED, sequence=1, payload={})
                 await self.emit(
                     CallbackKind.COMMAND_APPROVAL,
-                    sequence=1,
+                    sequence=2,
                     payload={
                         "request_id": "drain-hil",
                         "trigger": "policy.ask",
@@ -8812,10 +8932,6 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         )
         terminal = self.events.latest_kind(PRODUCT_SESSION_ID, PRODUCT_EVENT_TURN_INTERRUPTED)
         self.assertEqual(terminal.payload["reason"], "model_account_session_ended")
-        turns = TurnService({}, self.logger, activities=Activities(), events=self.events)
-        self.assertTrue(
-            turns.continuation_account_matches(PRODUCT_SESSION_ID, native_turn, OWNER.user_id)
-        )
 
     async def test_startup_interruption_replays_before_native_thread_exists(self) -> None:
         session_id = "unbound-startup"
@@ -8842,7 +8958,7 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         )
         await live.activate()
         await live.ledger.record_startup_interruption(
-            "unbound-input", reason="model_account_session_ended", owner="private-owner"
+            "unbound-input", reason="model_account_session_ended"
         )
 
         self.assertIsNone(self.catalog.runtime_binding(session_id))
@@ -8853,10 +8969,29 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(interrupted["data"], {"reason": "model_account_session_ended"})
         self.assertEqual(self.catalog.get(session_id).status, SessionStatus.INTERRUPTED)
 
-    async def test_signed_out_resource_wait_resumes_the_original_input_once(self) -> None:
+    async def test_signed_out_resource_wait_resumes_original_input_after_switching_accounts(
+        self,
+    ) -> None:
         startup_id, continuation_id = "starting-request", "startup-continuation"
+        new_account = "another-account"
         startup_entered = asyncio.Event()
         submitted = []
+        runtime, _provider = self.runtime_service()
+        runtime._models.account_turn_active = Mock(return_value=False)
+        runtime._models.rebind_owner = Mock()
+        service = self.session_service(runtime)
+        app = FastAPI()
+        app.state.auth_enabled = True
+
+        @app.middleware("http")
+        async def project_account(request: Request, call_next):
+            request.state.user_id = request.headers.get("test-account", "")
+            return await call_next(request)
+
+        @asynccontextmanager
+        async def admit_model(_model_id, *, actor_id, **_kwargs):
+            self.assertEqual(actor_id, new_account)
+            yield
 
         async def prepare(_live, *, request_id, deadline, on_wait):
             if request_id == startup_id:
@@ -8864,14 +8999,22 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
                 await asyncio.Event().wait()
 
         turns = TurnService(
-            {PRODUCT_SESSION_ID: self.live},
+            service._sessions,
             self.logger,
-            activities=Activities(),
+            activities=service._activities,
             events=self.events,
             catalog=self.catalog,
             prepare=prepare,
         )
         self.addAsyncCleanup(turns.aclose)
+        mount_session_routes(
+            app,
+            sessions=service,
+            turns=turns,
+            events=self.events,
+            artifacts=self.artifacts,
+            credentials=service._credentials,
+        )
 
         async def post(message_id, text, **body):
             return await turns.post(
@@ -8895,7 +9038,7 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(status, 202, payload)
             await asyncio.wait_for(startup_entered.wait(), 2)
             pending = self.live.resource_task
-            await turns.interrupt_starting_account_turns("another-account")
+            await turns.interrupt_starting_account_turns(new_account)
             self.assertFalse(pending.done())
             await turns.interrupt_starting_account_turns(OWNER.user_id)
             await asyncio.wait_for(pending, 2)
@@ -8904,27 +9047,44 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
             terminal = self.events.latest_kind(PRODUCT_SESSION_ID, PRODUCT_EVENT_TURN_INTERRUPTED)
             self.assertEqual(LiveSession.event_envelope(terminal)["turn_id"], startup_id)
             self.assertEqual(terminal.payload["reason"], "model_account_session_ended")
-            self.assertFalse(
-                turns.continuation_account_matches(
-                    PRODUCT_SESSION_ID, startup_id, "another-account"
-                )
-            )
 
-            payload, status = await post(
-                continuation_id,
-                "Synthetic continue request",
-                continue_turn_id=startup_id,
-                wait=True,
-            )
-            self.assertEqual(status, 202, payload)
-            self.assertTrue(payload["ok"], payload)
+            path = f"/api/serve/sessions/{PRODUCT_SESSION_ID}/turns"
+            body = {
+                "client_user_message_id": continuation_id,
+                "input": [{"type": "text", "text": "Synthetic continue request"}],
+                "continue_turn_id": startup_id,
+                "wait": True,
+            }
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://test"
+            ) as client:
+                with (
+                    patch.object(
+                        service,
+                        "_access",
+                        SessionCatalogStore(self.database, shared_ownership=True),
+                    ),
+                    patch.object(service, "model_admission", side_effect=admit_model),
+                ):
+                    signed_out = await client.post(path, json=body)
+                    self.assertEqual(signed_out.status_code, 401, signed_out.text)
+                    self.assertEqual(self.live.user_id, OWNER.user_id)
+                    resumed = await client.post(
+                        path, json=body, headers={"test-account": new_account}
+                    )
+                    self.assertEqual(resumed.status_code, 202, resumed.text)
+                    self.assertTrue(resumed.json()["ok"], resumed.text)
+            self.assertEqual(self.live.user_id, new_account)
+            runtime._models.rebind_owner.assert_called_once_with(PRODUCT_SESSION_ID, new_account)
             payload, status = await post(
                 continuation_id, "Synthetic continue request", continue_turn_id=startup_id
             )
             self.assertEqual(status, 202, payload)
             self.assertEqual(submitted, [(continuation_id, ("Original startup input",))])
 
-    async def test_sign_out_continuation_runs_before_preserved_queued_messages(self) -> None:
+    async def test_sign_out_continuation_after_account_switch_runs_before_queued_messages(
+        self,
+    ) -> None:
         product_turn, native_turn = "active-product-turn", "active-native-turn"
         continuation_id = "signed-out-continuation"
         follow_ups = ("first-followup", "second-followup")
@@ -8974,6 +9134,7 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         )
         await self.live.finish_turn_settlement(native_turn, RuntimeTurnOutcome.INTERRUPTED)
         self.assertTrue(await self.live.release_product_turn(product_turn))
+        self.live.user_id = "another-account"
 
         def queued_ids():
             return tuple(
@@ -9027,7 +9188,9 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
             finally:
                 release_continuation.set()
 
-    async def test_signed_out_turn_can_only_be_continued_by_its_account(self) -> None:
+    async def test_sign_out_interruption_omits_account_marker_from_new_events_and_replay(
+        self,
+    ) -> None:
         product_turn = "product-signed-out-turn"
         native_turn = "native-signed-out-turn"
         self.live.active_product_turn_id = product_turn
@@ -9050,18 +9213,13 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(interrupted)
         self.assertEqual(interrupted.vendor_turn_id, native_turn)
         self.assertEqual(interrupted.payload["reason"], "model_account_session_ended")
-        self.assertNotEqual(
-            interrupted.payload[ACCOUNT_CONTINUATION_OWNER_FIELD], self.live.user_id
+        self.assertNotIn(LEGACY_ACCOUNT_CONTINUATION_OWNER_FIELD, interrupted.payload)
+        legacy = replace(
+            interrupted,
+            payload={**interrupted.payload, LEGACY_ACCOUNT_CONTINUATION_OWNER_FIELD: "old-marker"},
         )
-        self.assertNotIn(
-            ACCOUNT_CONTINUATION_OWNER_FIELD, LiveSession.event_envelope(interrupted)["data"]
-        )
-        turns = TurnService({}, self.logger, activities=Activities(), events=reopened)
-        self.assertTrue(
-            turns.continuation_account_matches(PRODUCT_SESSION_ID, native_turn, self.live.user_id)
-        )
-        self.assertFalse(
-            turns.continuation_account_matches(PRODUCT_SESSION_ID, native_turn, "other-account")
+        self.assertEqual(
+            LiveSession.event_envelope(legacy), LiveSession.event_envelope(interrupted)
         )
 
     async def test_turn_activity_snapshot_restores_duration_and_terminal_truth(self) -> None:
