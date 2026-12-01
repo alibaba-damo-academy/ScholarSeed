@@ -15,12 +15,12 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import aclosing
 from dataclasses import asdict
 from typing import Any
 
-from fastapi import Body, FastAPI, HTTPException, Query, Request
+from fastapi import Body, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from service.content.domain.model import ContentError, visible
@@ -33,8 +33,10 @@ from service.content.service.operations import (
     RevokeRoot,
 )
 from service.identity.utils import (
+    request_owner_id,
     require_host_process,
 )
+from service.paths import PROJECT_SESSION_OUTPUT_DIRNAME
 from service.platform.content import (
     AssetKind,
     ExternalRootRef,
@@ -119,7 +121,11 @@ async def _event_frames(stream: Any) -> AsyncGenerator[str, None]:
             yield f"{SSE_DATA_PREFIX}{json.dumps(_event_payload(event), ensure_ascii=False)}{SSE_FRAME_SUFFIX}"
 
 
-def register_content_routes(app: FastAPI) -> None:
+def register_content_routes(
+    app: FastAPI,
+    *,
+    project_output_titles: Callable[[str, str, tuple[str, ...]], Mapping[str, str]] | None = None,
+) -> None:
     """把项目身份与工作区根路由挂到应用上。"""
 
     @app.get(f"{CONTENT_ROUTE_PREFIX}/projects")
@@ -501,6 +507,7 @@ def register_content_routes(app: FastAPI) -> None:
     @app.get(f"{CONTENT_ROUTE_PREFIX}/projects/{{project_id}}/tree")
     def project_tree(
         request: Request,
+        response: Response,
         project_id: str,
         path: str = Query(default=""),
         offset: int = Query(default=0, ge=0),
@@ -511,6 +518,17 @@ def register_content_routes(app: FastAPI) -> None:
             page = content.project_tree(project.id, path, offset)
         except ContentError as exc:
             raise HTTPException(status_code=INVALID_REQUEST_STATUS, detail=exc.code) from exc
+        output_paths = tuple(
+            node.asset.path
+            for node in page.children
+            if node.available
+            and node.asset.kind is AssetKind.DIR
+            and node.asset.path == f"{PROJECT_SESSION_OUTPUT_DIRNAME}/{node.asset.name}"
+        )
+        titles: Mapping[str, str] = {}
+        if project_output_titles is not None and output_paths:
+            titles = project_output_titles(project.root, request_owner_id(request), output_paths)
+            response.headers["Cache-Control"] = "no-store"
         return {
             "root": project.root,
             "path": path,
@@ -526,6 +544,11 @@ def register_content_routes(app: FastAPI) -> None:
                     "artifact": node.asset.kind is AssetKind.FILE
                     and node.asset.path.startswith(
                         f"{content.root_relative(project.id, RootKind.ARTIFACTS)}/"
+                    ),
+                    **(
+                        {"session_title": titles[node.asset.path]}
+                        if node.asset.path in titles
+                        else {}
                     ),
                 }
                 for node in page.children

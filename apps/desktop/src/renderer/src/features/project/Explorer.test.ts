@@ -106,7 +106,7 @@ test('explorer creates entries on blur or Enter and cancels only empty drafts or
       useState: (initial: unknown) => {
         const index = cursor++
         if (!(index in hooks)) hooks[index] = typeof initial === 'function' ? initial() : initial
-        if (index === 4) hooks[index] = 'document'
+        if (index === 5) hooks[index] = 'document'
         return [
           hooks[index],
           (value: unknown) => {
@@ -137,7 +137,7 @@ test('explorer creates entries on blur or Enter and cancels only empty drafts or
     '../../store': {
       selectedProject: () => project,
       useApp: () => ({
-        state: { resource: {} },
+        state: { resource: {}, sessions: [] },
         act: { activateTab: (id: string) => opened.push(id) },
       }),
     },

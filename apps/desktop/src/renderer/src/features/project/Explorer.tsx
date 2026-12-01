@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   ArrowDownToLine,
@@ -60,7 +60,6 @@ import { revealLabelKey } from '../../fileOpen'
 import { selectedProject, useApp } from '../../store'
 import { fetchResourceTree, resolveRevealTarget } from '../resources/api'
 import { resourceFileIcon } from '../resources/icons'
-import { refreshesResourceTree } from '../resources/lifecycle'
 import { resourceNameError } from '../resources/state'
 import { setFileDragPreview } from '../../components/business/DragPreview'
 import { writeProjectEntryDrag } from '../../drag'
@@ -78,7 +77,7 @@ import {
   type ProjectTreePage,
 } from './api'
 
-type TreeNode = Pick<ProjectTreeNode, 'path' | 'name' | 'kind' | 'available' | 'artifact'>
+type TreeNode = Omit<ProjectTreeNode, 'count'>
 type NameAction = 'create_document' | 'create_folder' | 'rename'
 type InlineCreation = { parent: string; row: React.ReactNode }
 type MenuState = { node: TreeNode; x: number; y: number; mode: 'add' | 'context' }
@@ -287,8 +286,45 @@ export function Directory({
       {failure}
       {page.nodes.map((node) => {
         const isDir = node.kind === 'dir'
+        const sessionTitle = isDir ? node.session_title : undefined
+        const displayName = sessionTitle || node.name
         const FileIcon = resourceFileIcon(node.name, node.kind)
         const open = expanded.has(node.path)
+        const entryButton = (
+          <Button
+            variant="ghost"
+            disabled={!node.available}
+            draggable={node.available}
+            data-testid={`explorer-select-${node.path}`}
+            className="!h-[var(--space-9)] w-full min-w-0 flex-1 !justify-start !gap-[calc(var(--space-1)+var(--space-half))] !px-0 !text-left !font-[var(--fw-regular)] !leading-[var(--control-label-line-height)] !text-[var(--text-tertiary)] hover:![background:transparent]"
+            onClick={() => {
+              if (isDir) onToggle(node.path)
+              else onSelect(node)
+            }}
+            onDragStart={(event) => {
+              writeProjectEntryDrag(event.dataTransfer, project, node)
+              setFileDragPreview(event.dataTransfer, node.name, node.kind)
+              event.dataTransfer.setData('text/x-scholarseed-project-path', node.path)
+              event.dataTransfer.effectAllowed = 'copyMove'
+            }}
+            onDragEnd={() => onDragTarget(null)}
+          >
+            {isDir ? (
+              open ? (
+                <FolderOpen className="shrink-0" size={16} />
+              ) : (
+                <Folder className="shrink-0" size={16} />
+              )
+            ) : (
+              <FileIcon className="shrink-0" size={16} />
+            )}
+            {sessionTitle ? (
+              <span className="min-w-0 truncate">{sessionTitle}</span>
+            ) : (
+              <EllipsisText className="min-w-0">{node.name}</EllipsisText>
+            )}
+          </Button>
+        )
         return (
           <React.Fragment key={node.path}>
             <div
@@ -328,7 +364,7 @@ export function Directory({
                     )
                   }
                   label={t(open ? 'explorerCollapseFolder' : 'explorerExpandFolder', {
-                    name: node.name,
+                    name: displayName,
                   })}
                   aria-expanded={open}
                   aria-busy={open && loadingDirectories.has(node.path)}
@@ -337,35 +373,22 @@ export function Directory({
               ) : (
                 <span className="w-[var(--space-5)] shrink-0" />
               )}
-              <Button
-                variant="ghost"
-                disabled={!node.available}
-                draggable={node.available}
-                data-testid={`explorer-select-${node.path}`}
-                className="!h-[var(--space-9)] min-w-0 flex-1 !justify-start !gap-[calc(var(--space-1)+var(--space-half))] !px-0 !text-left !font-[var(--fw-regular)] !leading-[var(--control-label-line-height)] !text-[var(--text-tertiary)] hover:![background:transparent]"
-                onClick={() => {
-                  if (isDir) onToggle(node.path)
-                  else onSelect(node)
-                }}
-                onDragStart={(event) => {
-                  writeProjectEntryDrag(event.dataTransfer, project, node)
-                  setFileDragPreview(event.dataTransfer, node.name, node.kind)
-                  event.dataTransfer.setData('text/x-scholarseed-project-path', node.path)
-                  event.dataTransfer.effectAllowed = 'copyMove'
-                }}
-                onDragEnd={() => onDragTarget(null)}
-              >
-                {isDir ? (
-                  open ? (
-                    <FolderOpen className="shrink-0" size={16} />
-                  ) : (
-                    <Folder className="shrink-0" size={16} />
-                  )
-                ) : (
-                  <FileIcon className="shrink-0" size={16} />
-                )}
-                <EllipsisText className="min-w-0">{node.name}</EllipsisText>
-              </Button>
+              {isDir ? (
+                <Tooltip
+                  className="min-w-0 flex-1"
+                  disabled={!sessionTitle}
+                  content={
+                    <>
+                      <span className="block">{displayName}</span>
+                      <span className="block break-all">{node.path}</span>
+                    </>
+                  }
+                >
+                  {entryButton}
+                </Tooltip>
+              ) : (
+                entryButton
+              )}
               <IconButton
                 variant="ghostIcon"
                 size="sm"
@@ -373,7 +396,7 @@ export function Directory({
                 className="pointer-events-none absolute right-[var(--space-1)] opacity-0 group-hover/explorer-row:pointer-events-auto group-hover/explorer-row:static group-hover/explorer-row:opacity-[var(--opacity-full)] group-focus-within/explorer-row:pointer-events-auto group-focus-within/explorer-row:static group-focus-within/explorer-row:opacity-[var(--opacity-full)] aria-expanded:pointer-events-auto aria-expanded:static aria-expanded:opacity-[var(--opacity-full)]"
                 aria-haspopup="menu"
                 aria-expanded={menuPath === node.path}
-                label={`${node.name} ${t('explorerActions')}`}
+                label={`${displayName} ${t('explorerActions')}`}
                 onClick={(event) => {
                   const rect = event.currentTarget.getBoundingClientRect()
                   onMenu(node, rect.left, rect.bottom)
@@ -434,10 +457,29 @@ export function Explorer({
   const { toast } = useToast()
   const project = selectedProject(state)
   const projectId = project?.id ?? null
+  const projectPath = project?.path
   const stateKey = JSON.stringify([projectId, tabId])
   const workspace = useWorkspaceController()
   const documents = useDocumentWorkspace()
-  const [revisionRefresh, refreshDirectory] = useDirectoryRefresh()
+  const [revisionRefresh, refreshTree] = useDirectoryRefresh()
+  const [fileSearchRevision, setFileSearchRevision] = useState(0)
+  const refreshDirectory = useCallback(() => {
+    refreshTree()
+    setFileSearchRevision((revision) => revision + 1)
+  }, [refreshTree])
+  const outputTitles = useMemo(
+    () =>
+      JSON.stringify(
+        state.sessions
+          .filter(
+            (session) =>
+              projectPath && session.projectPath === projectPath && !session.title_fallback
+          )
+          .map(({ id, title }) => ({ id, title }))
+          .sort((first, second) => first.id.localeCompare(second.id))
+      ),
+    [projectPath, state.sessions]
+  )
   const [modeControlHost, setModeControlHost] = useState<HTMLDivElement | null>(null)
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(
     () => explorerStates.get(stateKey)?.expanded ?? new Set()
@@ -488,12 +530,12 @@ export function Explorer({
   const searchButtonRef = useRef<HTMLButtonElement>(null)
   const [searchFiles, setSearchFiles] = useState<{
     project: string
-    refresh: DirectoryRefresh
+    revision: number
     nodes: ProjectTreeNode[] | null
   } | null>(null)
   const searching = searchOpen && searchQuery.trim().length > 0
   const currentSearch =
-    searchFiles?.project === projectId && searchFiles.refresh === revisionRefresh
+    searchFiles?.project === projectId && searchFiles.revision === fileSearchRevision
       ? searchFiles
       : null
   const matches = currentSearch?.nodes?.filter((node) =>
@@ -505,11 +547,11 @@ export function Explorer({
     const controller = new AbortController()
     void listProjectFiles(projectId, controller.signal).then((nodes) => {
       if (!controller.signal.aborted) {
-        setSearchFiles({ project: projectId, refresh: revisionRefresh, nodes })
+        setSearchFiles({ project: projectId, revision: fileSearchRevision, nodes })
       }
     })
     return () => controller.abort()
-  }, [searching, projectId, revisionRefresh])
+  }, [searching, projectId, fileSearchRevision])
   useLayoutEffect(() => {
     const container = breadcrumbRef.current
     const measurement = breadcrumbMeasureRef.current
@@ -573,6 +615,9 @@ export function Explorer({
   useEffect(() => {
     refreshDirectory()
   }, [state.resource.tree, refreshDirectory])
+  useEffect(() => {
+    refreshTree()
+  }, [outputTitles, refreshTree])
   useEffect(() => {
     const hosted = tabId
       ? Object.values(documents.tabs).find(
@@ -1382,7 +1427,9 @@ export function Explorer({
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onSelect={() => startName('rename', menuNode)}>
                     <Pencil />
-                    {resourceText('menu.rename')}
+                    {menuNode.session_title
+                      ? t('explorerRenameFolder')
+                      : resourceText('menu.rename')}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     destructive
@@ -1408,7 +1455,9 @@ export function Explorer({
       >
         <DialogContent data-testid="explorer-name-dialog">
           <DialogHeader>
-            <DialogTitle>{resourceText('menu.rename')}</DialogTitle>
+            <DialogTitle>
+              {selected?.session_title ? t('explorerRenameFolder') : resourceText('menu.rename')}
+            </DialogTitle>
             <DialogDescription>
               {t('explorerTarget', {
                 path: parentPath(selected?.path ?? '') || project.name,

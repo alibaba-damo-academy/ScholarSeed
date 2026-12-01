@@ -4911,7 +4911,14 @@ def _compose_app(
 
     # MVP 0.2 六个纵向功能域 + 跨域全局搜索。
     # 注册在鉴权之前, 因此同样受 /api 鉴权保护。
-    register_content_routes(app)
+    register_content_routes(
+        app,
+        project_output_titles=lambda project_path, owner, paths: (
+            app.state.session_catalog.project_output_titles(
+                project_path, SessionPrincipal(owner), paths
+            )
+        ),
+    )
     mount_schedules(
         app,
         schedule_store,
