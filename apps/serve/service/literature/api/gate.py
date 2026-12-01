@@ -351,20 +351,28 @@ class FulltextGate:
             task_context=task_context,
         ).allowed
 
-    def require_review_source(self, live, turn_id, context, paper_ref, artifact_ref, library_refs):
+    async def require_review_source(
+        self, live, turn_id, context, paper_ref, artifact_ref, library_refs
+    ):
         """Bind both the selected identity and its unchanged metadata to the same grant."""
-        scope = self._authorizer.effective_scope(
+        snapshot_id = live.active_assistant_snapshot_id
+        client_turn_id = live.active_product_turn_id
+        scope = await self._activities.finish_thread(
+            ActivityDomain.BRIDGE,
+            self._authorizer.effective_scope,
             session_id=live.id,
-            snapshot_id=live.active_assistant_snapshot_id,
+            snapshot_id=snapshot_id,
             turn_id=turn_id,
             authorization_type=LITERATURE_REVIEW_FULLTEXT,
             refs=(paper_ref, *library_refs),
-            client_turn_id=live.active_product_turn_id,
+            client_turn_id=client_turn_id,
             task_context=context,
         )
         grant = scope.grants.get(paper_ref)
         if (
-            not grant
+            live.active_assistant_snapshot_id != snapshot_id
+            or live.active_product_turn_id != client_turn_id
+            or not grant
             or not set(library_refs).issubset(scope.allowed)
             or not any(
                 record.authorization_id == grant and artifact_ref in record.refs

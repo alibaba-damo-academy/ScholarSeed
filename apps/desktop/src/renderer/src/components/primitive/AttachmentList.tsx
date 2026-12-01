@@ -6,7 +6,7 @@ import { FILE_REF_KIND } from '../../reference'
 import type { ComposerReference } from '../../contracts/assistant'
 import { Button, EllipsisText } from '../ui'
 import { cx } from '../ui/utils'
-import { FILE_FALLBACK_ICON_CLASS_NAME, FileFormatIcon } from './FileIcon'
+import { FILE_FALLBACK_ICON_CLASS_NAME, FileFormatIcon, hasFileFormatAsset } from './FileIcon'
 import { fileIconKind } from './utils'
 import { AttachmentContainer } from './Attachment'
 
@@ -114,7 +114,8 @@ export function AttachmentList({
         const formatName = ref.type === 'file' ? (ref.fileName ?? name) : name
         const formatDot = formatName.lastIndexOf('.')
         const kind = fileIconKind(formatName)
-        const usesFallbackIcon = ref.type === FILE_REF_KIND && !kind
+        const usesFallbackIcon =
+          ref.type === FILE_REF_KIND && !hasFileFormatAsset(formatName, 'file', source)
         const format =
           ref.type === 'directory'
             ? t('attachments.directory')

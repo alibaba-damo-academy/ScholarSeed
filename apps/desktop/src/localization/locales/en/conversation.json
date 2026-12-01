@@ -206,6 +206,7 @@
     "retrying": "Agent connection interrupted. Recovering…",
     "retryingCount": "Agent connection interrupted. Recovering ({{attempt}}/{{maximum}})…",
     "providerRetrying": "The model service is retrying",
+    "providerRetryingCount": "Reconnecting {{attempt}}/{{maximum}}",
     "providerRecovered": "The model service is responding again",
     "recovered": "Agent connection restored",
     "recoveryFailed": "Agent recovery failed. Check runtime sign-in, version, and network before retrying.",
@@ -355,6 +356,11 @@
       "login": "Sign in",
       "configure": "Check model credentials"
     },
+    "signedOut": {
+      "title": "Task interrupted after sign-out",
+      "message": "The conversation and its progress have been saved.",
+      "action": "Sign in with the original account, then select Continue task."
+    },
     "unavailable": {
       "message": "The model service is temporarily unavailable.",
       "exhausted": "The model service is temporarily unavailable after {{count}} automatic attempts",
@@ -363,6 +369,10 @@
     "timeout": {
       "message": "The model response timed out. This response is incomplete.",
       "action": "Generated content, your question and context are preserved. Retry or switch models."
+    },
+    "requestWriteTimeout": {
+      "message": "Sending the request timed out. The model service may have received it.",
+      "action": "Your question, context, and generated content have been preserved. Check your connection and retry, or switch models."
     },
     "connection": {
       "message": "The connection was interrupted. This response is incomplete.",
@@ -405,6 +415,7 @@
     "failed": "Request failed",
     "authentication": "Authentication required",
     "resourceReviewRequired": "This turn created file changes that still need review. Review them before regenerating.",
+    "originalAccountRequired": "Sign in with the original account to continue this task.",
     "httpFailure": "Request failed ({{status}}). Please try again later.",
     "diagnostic": "{{message}}\n{{detail}}"
   },

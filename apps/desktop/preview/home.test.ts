@@ -336,12 +336,13 @@ test('dialog management adds a focused project creation entry without moving exi
   )
 })
 
-test('page navigation groups actual product targets rather than implementation surface types', () => {
+test('page navigation groups conversation entries independently of the workspace shell', () => {
   const group = (id: string) =>
     pdfeNavigationGroup(PREVIEW_CATALOG.find((page) => page.id === id)!).id
   assert.equal(group('page-home'), 'center')
   assert.equal(group('page-projects'), 'center')
   assert.equal(group('surface-project-form'), 'center')
+  assert.equal(group('page-conversation'), 'conversation')
   assert.equal(group('surface-approval'), 'conversation')
   assert.equal(group('viewer-pdf'), 'workspace')
   assert.equal(group('settings-models'), 'settings')

@@ -13,6 +13,7 @@ import { WORKSPACE_WINDOW_MINIMUM, WORKSPACE_WINDOW_SIZE } from './window.ts'
 export const PDFE_CHANNEL = {
   boot: 'scholarseed:pdfe-boot',
   open: 'scholarseed:pdfe-open',
+  targetChanged: 'scholarseed:pdfe-target-changed',
   copyScene: 'scholarseed:pdfe-copy-scene',
   copyComponent: 'scholarseed:pdfe-copy-component',
   captureScreenshot: 'scholarseed:pdfe-capture-screenshot',
@@ -32,6 +33,7 @@ export const PDFE_CHANNEL = {
   dock: 'scholarseed:pdfe-dock',
   dockChanged: 'scholarseed:pdfe-dock-changed',
   resize: 'scholarseed:pdfe-resize',
+  moveToolbar: 'scholarseed:pdfe-move-toolbar',
   diagnostics: 'scholarseed:pdfe-diagnostics',
   copyDiagnostics: 'scholarseed:pdfe-copy-diagnostics',
   diagnosticEnvironment: 'scholarseed:pdfe-diagnostic-environment',
@@ -48,23 +50,60 @@ export const PDFE_SHORTCUT = 'F8'
 export const PDFE_CONTROL_SIZE = { width: 420, height: 840, minWidth: 320, minHeight: 520 } as const
 export const PDFE_DOCK_STEP = 20
 export const PDFE_HEADER_HEIGHT = 48
+export const PDFE_TOOLBAR_INSET = 8
 export const PDFE_COMPONENT_COPY_LIMIT = 256 * 1024
+export interface PdfeToolbarPosition {
+  x: number
+  y: number
+}
 export interface PdfeWorkbenchState {
   navigationVisible: boolean
   navigationWidth: number
+  floatingToolbar?: PdfeToolbarPosition & { width: number; height: number; overlay: boolean }
+  overlayViewport?: { width: number; height: number }
+}
+export function pdfeFloatingToolbar(width: number, height: number, position?: PdfeToolbarPosition) {
+  const toolbarWidth = Math.min(width, PDFE_CONTROL_SIZE.width)
+  const toolbarHeight = Math.min(height, PDFE_HEADER_HEIGHT)
+  const maxX = Math.max(0, width - toolbarWidth - PDFE_TOOLBAR_INSET)
+  const maxY = Math.max(0, height - toolbarHeight - PDFE_TOOLBAR_INSET)
+  const minY = Math.min(PDFE_TOOLBAR_INSET, maxY)
+  // Start below the product header and allow repositioning up to the window inset.
+  const defaultY = Math.min(PDFE_HEADER_HEIGHT + PDFE_TOOLBAR_INSET, maxY)
+  return {
+    x: Math.max(
+      Math.min(PDFE_TOOLBAR_INSET, maxX),
+      Math.min(maxX, Math.round(position?.x ?? maxX))
+    ),
+    y: Math.max(minY, Math.min(maxY, Math.round(position?.y ?? defaultY))),
+    width: toolbarWidth,
+    height: toolbarHeight,
+  }
 }
 export function pdfeWorkbenchLayout(
   width: number,
   height: number,
   dock: PdfeDock,
   visible: boolean,
-  requestedWidth: number
+  requestedWidth: number,
+  overlay: boolean,
+  toolbarPosition?: PdfeToolbarPosition
 ) {
-  const panel = dock === 'docked' && visible ? pdfeDockWidth(width, requestedWidth) : 0
-  const top = dock === 'docked' ? PDFE_HEADER_HEIGHT : 0
+  const docked = dock === 'docked'
+  const panel = docked ? pdfeDockWidth(width, requestedWidth) : 0
   return {
-    product: { x: 0, y: top, width: width - panel, height: Math.max(0, height - top) },
-    controls: { x: 0, y: 0, width, height },
+    product: {
+      x: 0,
+      y: 0,
+      width: visible ? width - panel : width,
+      height,
+    },
+    controls:
+      !docked || overlay
+        ? { x: 0, y: 0, width, height }
+        : visible
+          ? { x: width - panel, y: 0, width: panel, height }
+          : pdfeFloatingToolbar(width, height, toolbarPosition),
   }
 }
 export const PDFE_RESET_PATH = '/__preview/reset'
@@ -137,6 +176,7 @@ export interface PdfeNativeBridge {
   fullscreen: boolean
   dock: PdfeDock
   openScenario: (target: PdfeTarget) => Promise<void>
+  onTargetChange: (callback: (target: PdfeTarget) => void) => () => void
   copyScene?: (target: PdfeTarget, locale?: 'zh' | 'en') => Promise<void>
   copyComponent?: (text: string) => Promise<void>
   captureScreenshot?: () => Promise<void>
@@ -157,6 +197,7 @@ export interface PdfeNativeBridge {
   onWorkbenchChange: (callback: (state: PdfeWorkbenchState) => void) => () => void
   setDock: (mode: PdfeDock) => Promise<void>
   resizeControls: (width: number) => Promise<void>
+  moveToolbar?: (x: number, y: number) => Promise<void>
   readDiagnostics?: () => Promise<PdfeDiagnosticStatus>
   copyDiagnostics?: (generation: string, sequences: readonly number[]) => Promise<void>
   readIterations?: () => Promise<PdfeIterationSnapshot>

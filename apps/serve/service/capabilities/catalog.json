@@ -9,6 +9,7 @@
     "literature-review": {"zh": "文献综述", "en": "Literature Review"},
     "precise-literature-search": {"zh": "精确检索文献", "en": "Precise Literature Search"},
     "agentic-search": {"zh": "分档学术检索", "en": "Tiered Academic Search"},
+    "exhaustive-literature-search": {"zh": "穷尽文献检索", "en": "Exhaustive Literature Search"},
     "formal-verification": {"zh": "形式化验证", "en": "Formal Verification"},
     "scholarseed-product-operations": {"zh": "书深产品操作", "en": "ScholarSeed Product Operations"},
     "highlights-to-insights": {"zh": "高光转洞察", "en": "Highlights to Insights"}
@@ -16,6 +17,7 @@
   "requires_login": [
     "fast-search",
     "agentic-search",
+    "exhaustive-literature-search",
     "precise-literature-search",
     "literature-review",
     "research-idea-partner",
@@ -33,6 +35,7 @@
         "literature-review",
         "precise-literature-search",
         "agentic-search",
+        "exhaustive-literature-search",
         "highlights-to-insights",
         "formal-verification"
       ],
@@ -50,6 +53,7 @@
         "literature-review",
         "precise-literature-search",
         "agentic-search",
+        "exhaustive-literature-search",
         "highlights-to-insights",
         "formal-verification"
       ],

@@ -886,7 +886,7 @@ class CompletionBridgeContract(unittest.TestCase):
         for category, expected in (
             ("read_timeout", "timeout"),
             ("connect_timeout", "timeout"),
-            ("write_timeout", "timeout"),
+            ("write_timeout", "model_request_write_timeout"),
             ("pool_timeout", "timeout"),
             ("protocol_error", "connection_error"),
             ("connection_reset", "connection_error"),

@@ -1,4 +1,4 @@
-import { openAccountSettings } from './fixtures/menu'
+import { openAccountMenu, openAccountSettings } from './fixtures/menu'
 import { selectMarkdownMode } from './fixtures/markdown'
 import { createReadyProject, openProjectMenu, openProjectExplorer, openProjectFile } from './fixtures/projects'
 import { ONBOARDING_GROUPS } from '../src/onboarding'
@@ -191,11 +191,12 @@ test('real Markdown selection opens the shared menu and adds a pending source qu
     )
     expect(menuBackground).toMatch(/^rgb\(/)
     expect(menuBackground).not.toBe('rgba(0, 0, 0, 0)')
-    await page.getByTestId('activity-account').click()
+    const accountMenu = await openAccountMenu(page)
     await expect(menu).toHaveCount(0)
     expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('')
-    await page.getByTestId('account-menu-settings').click()
-    const settingsDialog = page.getByRole('dialog', { name: '设置' })
+    await accountMenu.keyboard.press('Escape')
+    const settingsPage = await openAccountSettings(page)
+    const settingsDialog = settingsPage.getByRole('dialog', { name: '设置' })
     await expect(settingsDialog).toBeVisible()
     const settingsLayer = await settingsDialog.evaluate((element) => ({
       actual: Number.parseInt(getComputedStyle(element).zIndex, 10),
@@ -205,7 +206,7 @@ test('real Markdown selection opens the shared menu and adds a pending source qu
       ),
     }))
     expect(settingsLayer.actual).toBe(settingsLayer.modal)
-    await page.screenshot({ path: join(runtime.artifacts, 'selection-dismissed-settings-top.png') })
+    await settingsPage.screenshot({ path: join(runtime.artifacts, 'selection-dismissed-settings-top.png') })
     await settingsDialog.getByRole('button', { name: '关闭' }).click()
     await selectSourceText()
     await expect(menu).toBeVisible()
@@ -213,6 +214,9 @@ test('real Markdown selection opens the shared menu and adds a pending source qu
     await expect(page.locator('[data-testid="markdown-visual-editor"]:visible').locator('strong')).toContainText(
       SOURCE_TEXT
     )
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+s' : 'Control+s')
+    await expect.poll(() => readFileSync(join(project.root, SOURCE_PATH), 'utf8')).toContain(`**${SOURCE_TEXT}**`)
+    await expect(page.locator('.vds-markdown-header:visible')).toHaveAttribute('data-save-state', 'clean')
     await selectSourceText()
     await expect(menu).toBeVisible()
     await page.screenshot({ path: join(runtime.artifacts, 'selection-menu.png') })
@@ -221,10 +225,11 @@ test('real Markdown selection opens the shared menu and adds a pending source qu
     await expect(page.getByTestId('assistant-selection-quote')).toHaveCount(0)
     const pendingReference = page
       .getByTestId('ai-context-ref')
-      .filter({ hasText: 'selection.md · 选区' })
+      .filter({ hasText: SOURCE_NAME })
+    await expect(pendingReference).toContainText('1 条划词')
     await pendingReference.hover()
     await expect(page.getByTestId('assistant-selection-quote')).toContainText(SOURCE_TEXT)
-    await expect(page.getByTestId('assistant-selection-quote')).toContainText(SOURCE_NAME)
+    await expect(page.getByTestId('assistant-selection-open-source')).toHaveAccessibleName(`打开 ${SOURCE_NAME}`)
     await page.screenshot({ path: join(runtime.artifacts, 'selection-pending-quote.png') })
     desktop.assertNoPageErrors()
   } finally {
@@ -518,9 +523,9 @@ test('project PDF selection AI closes without restoring the legacy input', async
     await page.mouse.up()
     await page
       .getByTestId('selection-action-host')
-      .getByRole('button', { name: 'AI 解释', exact: true })
+      .getByRole('button', { name: 'AI解释', exact: true })
       .click()
-    const suggestion = page.getByTestId('resource-ai-suggestion')
+    const suggestion = page.getByTestId('selection-action-host')
     await expect(
       suggestion.getByRole('textbox', { name: '补充说明（选填）', exact: true })
     ).toBeFocused()

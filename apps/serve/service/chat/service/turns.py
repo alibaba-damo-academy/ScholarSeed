@@ -37,6 +37,8 @@ from scholarseed_runtime.gateway.driver import (
 )
 from service.capabilities.service.presentation import TurnSkillBinding
 from service.chat.constants import (
+    ACCOUNT_CONTINUATION_OWNER_FIELD,
+    ACCOUNT_CONTINUATION_OWNER_MISMATCH,
     AUTOMATIC_CRASH_RETRY,
     CANCELLED_MESSAGE_CONTEXT_HEADER,
     FOLLOW_UP_MODE_KEY,
@@ -59,6 +61,8 @@ from service.chat.constants import (
     PRODUCT_REFERENCE_ORIGIN_LOCAL_DIRECTORY,
     PRODUCT_REFERENCE_ORIGIN_LOCAL_FILE,
     PRODUCT_REFERENCE_SKILL,
+    PRODUCT_TURN_OUTCOME_FAILED,
+    PRODUCT_TURN_OUTCOME_INTERRUPTED,
     QUEUED_ASSISTANT_REFERENCES,
     QUEUED_DISPLAY_TEXT,
     QUEUED_GUIDE_ATTACHMENTS,
@@ -67,6 +71,7 @@ from service.chat.constants import (
     RUNTIME_CAPABILITY_UNAVAILABLE,
     SESSION_ARCHIVED_ERROR,
     SESSION_TERMINATED,
+    STARTUP_INTERRUPTED_REQUEST_FIELD,
     TURN_INTERRUPT_USER_REQUESTED,
     TURN_OUTCOME_UNCONFIRMED,
     USER_MESSAGE_ORIGIN_AUTHORIZATION,
@@ -92,7 +97,7 @@ from service.chat.persistence.catalog import (
     UncertaintyKind,
     UncertaintyState,
 )
-from service.chat.persistence.events import ProductEventStore
+from service.chat.persistence.events import ProductEventRecord, ProductEventStore
 from service.chat.runtime.activation import (
     ACTIVATION_SAFE_ERRORS,
     RESOURCE_WAIT_ACTIVITY_UNAVAILABLE,
@@ -122,8 +127,10 @@ from service.chat.service.recovery import (
     RecoveryService,
     recovery_key,
 )
+from service.chat.service.rejections import MODEL_ACCOUNT_SESSION_ENDED
 from service.chat.service.titles import SessionTitles
 from service.chat.service.utils import is_resource_finalizing
+from service.chat.utils import account_continuation_owner
 from service.content.domain.model import ContentReadPermissionError
 from service.identity.service.skill_credentials import CredentialAdmissionError
 from service.inference.auto import PendingGuideQuery, decide, guide_query, message_text
@@ -153,6 +160,7 @@ from service.resources.service.delivery import ResourceDeliveryService
 HTTP_ACCEPTED = 202
 HTTP_BAD_REQUEST = 400
 HTTP_CONFLICT = 409
+HTTP_FORBIDDEN = 403
 HTTP_NOT_FOUND = 404
 TURN_INPUT_REQUIRED = "turn_input_required"
 TURN_INPUT_INVALID = "turn_input_invalid"
@@ -188,6 +196,7 @@ SESSION_MODEL_SWITCH_FAILED = "session_model_switch_failed"
 ASSISTANT_CONTEXT_UNAVAILABLE = "assistant_context_unavailable"
 ASSISTANT_CONTEXT_REVISION_INVALID = "assistant_context_revision_invalid"
 QUEUED_ASSISTANT_SNAPSHOT_ID = "assistant_snapshot_id"
+QUEUED_STARTUP_CONTEXT_OWNER = "queued_startup_context_owner"
 QUEUED_TURN_SOURCE = "queued_turn_source"
 SCHEDULED_EXECUTION_CONTEXT = (
     "For this turn only, you are executing an existing scheduled task. Carry out its instructions now. "
@@ -326,6 +335,99 @@ class TurnService:
 
     def bind_memory_sync(self, callback: Callable[[str, str], None]) -> None:
         self._memory_sync = callback
+
+    @staticmethod
+    def _signed_out_terminal(event: ProductEventRecord | None) -> bool:
+        return event is not None and (
+            (
+                event.kind == PRODUCT_EVENT_TURN_INTERRUPTED
+                and event.payload.get("reason") == MODEL_ACCOUNT_SESSION_ENDED
+            )
+            or (
+                event.kind == PRODUCT_EVENT_TURN_FAILED
+                and event.payload.get("code") == MODEL_ACCOUNT_SESSION_ENDED
+            )
+        )
+
+    def continuation_account_matches(self, session_id: str, turn_id: object, actor_id: str) -> bool:
+        if self._events is None or not isinstance(turn_id, str) or not turn_id:
+            return True
+        interrupted = self._events.by_key(session_id, f"queue:{turn_id}:signed-out")
+        if interrupted is None:
+            interrupted = self._events.latest_kind(
+                session_id, PRODUCT_EVENT_TURN_INTERRUPTED, vendor_turn_id=turn_id
+            )
+        if (
+            interrupted is not None
+            and interrupted.payload.get("reason") == MODEL_ACCOUNT_SESSION_ENDED
+        ):
+            return interrupted.payload.get(
+                ACCOUNT_CONTINUATION_OWNER_FIELD
+            ) == account_continuation_owner(session_id, actor_id)
+        failed = self._events.latest_kind(
+            session_id, PRODUCT_EVENT_TURN_FAILED, vendor_turn_id=turn_id
+        )
+        return (
+            failed is None
+            or failed.payload.get("code") != MODEL_ACCOUNT_SESSION_ENDED
+            or failed.payload.get(ACCOUNT_CONTINUATION_OWNER_FIELD)
+            == account_continuation_owner(session_id, actor_id)
+        )
+
+    @staticmethod
+    def _startup_continuation(live: LiveSession, turn_id: object) -> QueuedMessageRecord | None:
+        if not isinstance(turn_id, str) or not turn_id:
+            return None
+        original = live.catalog.queued_message(live.id, turn_id)
+        if (
+            original is not None
+            and original.state is QueuedMessageState.CANCELLED
+            and original.safe_error == MODEL_ACCOUNT_SESSION_ENDED
+        ):
+            return original
+        return None
+
+    async def interrupt_starting_account_turns(self, owner_id: str) -> None:
+        """Fence admissions that have not claimed native submission yet."""
+        paused = []
+        for live in self._sessions.values():
+            task, request_id = live.resource_task, live.waiting_request_id
+            if live.user_id != owner_id or live.closing or task is None or task.done():
+                continue
+            queued = live.catalog.queued_message(live.id, request_id)
+            if (
+                queued is None
+                or queued.purpose != QUEUE_PURPOSE_TURN
+                or not live.catalog.delete_queued_message(
+                    live.id, request_id, safe_error=MODEL_ACCOUNT_SESSION_ENDED
+                )
+            ):
+                continue
+            live.interrupting = True
+            live.interrupt_generation += 1
+            task.cancel()
+            paused.append((live, request_id, task))
+
+        async def settle(
+            live: LiveSession, request_id: str, task: asyncio.Task[TurnResult]
+        ) -> None:
+            try:
+                await asyncio.gather(task, return_exceptions=True)
+                async with live.lifecycle_lock:
+                    await live.publish(
+                        PRODUCT_EVENT_MESSAGE_REMOVED,
+                        {"queued_message_id": request_id, "reason": MODEL_ACCOUNT_SESSION_ENDED},
+                        idempotency_key=f"queue:{request_id}:signed-out-removed",
+                    )
+                    await live.ledger.record_startup_interruption(
+                        request_id,
+                        reason=MODEL_ACCOUNT_SESSION_ENDED,
+                        owner=account_continuation_owner(live.id, owner_id),
+                    )
+            finally:
+                live.interrupting = False
+
+        await asyncio.gather(*(settle(live, request_id, task) for live, request_id, task in paused))
 
     def _synchronize_memory(self, live: LiveSession) -> None:
         if self._memory_sync is not None:
@@ -486,7 +588,7 @@ class TurnService:
         display_text: str | None = None,
         source: TurnSource = TurnSource.CHAT,
     ) -> tuple[dict[str, Any], int]:
-        if QUEUED_TURN_SOURCE in body:
+        if QUEUED_TURN_SOURCE in body or QUEUED_STARTUP_CONTEXT_OWNER in body:
             return {"ok": False, "error": TURN_INPUT_INVALID}, HTTP_BAD_REQUEST
         if source is not TurnSource.CHAT:
             body = {**body, QUEUED_TURN_SOURCE: source.value}
@@ -529,8 +631,13 @@ class TurnService:
                 return {"ok": False, "error": SESSION_TERMINATED}, HTTP_CONFLICT
             if side:
                 return await self._steer(live, body)
+            continuation = body.get(CONTINUE_TURN_ID)
+            if not self.continuation_account_matches(session_id, continuation, live.user_id):
+                return {"ok": False, "error": ACCOUNT_CONTINUATION_OWNER_MISMATCH}, HTTP_FORBIDDEN
+            startup = self._startup_continuation(live, continuation)
             if (
                 CONTINUE_TURN_ID in body
+                and startup is None
                 and live.runtime_session is None
                 and self._prepare is not None
             ):
@@ -612,6 +719,7 @@ class TurnService:
                 ):
                     return {"ok": False, "error": PREVIOUS_TURN_ACTIVITY_UNAVAILABLE}, HTTP_CONFLICT
                 unknown_turn_id = ""
+                signed_out_continuation = False
                 if CONTINUE_TURN_ID in body:
                     failed_turn_id = body[CONTINUE_TURN_ID]
                     continuation_id = str(body.get("client_user_message_id") or "")
@@ -637,6 +745,7 @@ class TurnService:
                         else ()
                     )
                     latest = max(boundaries, key=lambda event: event.product_seq, default=None)
+                    signed_out_continuation = self._signed_out_terminal(latest)
                     queued_rows = live.catalog.queued_messages(live.id)
                     if (
                         not isinstance(failed_turn_id, str)
@@ -652,13 +761,23 @@ class TurnService:
                                 queued.queued_message_id == continuation_id
                                 and queued.body.get(CONTINUE_TURN_ID) == failed_turn_id
                             )
+                            and not (
+                                signed_out_continuation
+                                and queued.state is QueuedMessageState.QUEUED
+                                and queued.purpose == QUEUE_PURPOSE_TURN
+                                and CONTINUE_TURN_ID not in queued.body
+                            )
                             for queued in queued_rows
                         )
                         or latest is None
-                        or latest.vendor_turn_id != failed_turn_id
+                        or (
+                            latest.vendor_turn_id
+                            or latest.payload.get(STARTUP_INTERRUPTED_REQUEST_FIELD)
+                        )
+                        != failed_turn_id
                     ):
                         return {"ok": False, "error": CONTINUATION_ORIGIN_STALE}, HTTP_CONFLICT
-                    if latest.kind not in RECOVERABLE_TURN_EVENTS:
+                    if latest.kind not in RECOVERABLE_TURN_EVENTS and not signed_out_continuation:
                         previous = max(
                             (event for event in boundaries if event is not latest),
                             key=lambda event: event.product_seq,
@@ -769,7 +888,11 @@ class TurnService:
                     SubmissionMode.QUEUED
                     if live.running
                     or resource_finalizing
-                    or (live.catalog.queued_messages(live.id) and not unknown_turn_id)
+                    or (
+                        live.catalog.queued_messages(live.id)
+                        and not unknown_turn_id
+                        and not signed_out_continuation
+                    )
                     else SubmissionMode.DIRECT
                 )
                 if (
@@ -787,6 +910,7 @@ class TurnService:
                     submission_mode=submission_mode,
                     purpose=purpose,
                     display_text=display_text,
+                    priority_continuation=signed_out_continuation,
                 )
                 if payload.get("ok"):
                     if unknown_turn_id:
@@ -914,6 +1038,26 @@ class TurnService:
             if selected_id
             else rows[0] if rows else None
         )
+        if (
+            queued is not None
+            and not selected_id
+            and record is not None
+            and self._events is not None
+        ):
+            terminal_kind = {
+                PRODUCT_TURN_OUTCOME_INTERRUPTED: PRODUCT_EVENT_TURN_INTERRUPTED,
+                PRODUCT_TURN_OUTCOME_FAILED: PRODUCT_EVENT_TURN_FAILED,
+            }.get(record.last_turn_status)
+            if terminal_kind and self._signed_out_terminal(
+                self._events.by_key(live.id, f"queue:{record.last_turn_id}:signed-out")
+                or self._events.latest_kind(
+                    live.id, terminal_kind, vendor_turn_id=record.last_turn_id
+                )
+            ):
+                queued = next(
+                    (row for row in rows if row.body.get(CONTINUE_TURN_ID) == record.last_turn_id),
+                    None,
+                )
         allowed = (
             (QueuedMessageState.QUEUED, QueuedMessageState.FAILED)
             if retry_failed
@@ -1195,7 +1339,11 @@ class TurnService:
         live.submission_tasks.discard(task)
         # A task cancelled before its first step never enters its coroutine's finally.
         queued = live.catalog.queued_message(live.id, request_id)
-        if queued is not None and queued.state is QueuedMessageState.CANCELLED:
+        if (
+            queued is not None
+            and queued.state is QueuedMessageState.CANCELLED
+            and queued.safe_error != MODEL_ACCOUNT_SESSION_ENDED
+        ):
             self._discard_queued_context(live, request_id)
         if live.resource_task is task:
             self._clear_resource_task(live, request_id)
@@ -1256,6 +1404,10 @@ class TurnService:
         origin: str = USER_MESSAGE_ORIGIN_TURN,
     ) -> tuple[dict[str, Any], int, asyncio.Task[TurnResult] | None]:
         """Admit one new turn while the caller owns ``lifecycle_lock``."""
+
+        continuation = body.get(CONTINUE_TURN_ID)
+        if not self.continuation_account_matches(live.id, continuation, live.user_id):
+            return {"ok": False, "error": ACCOUNT_CONTINUATION_OWNER_MISMATCH}, HTTP_FORBIDDEN, None
 
         try:
             admission = await self._typed_input(
@@ -1357,7 +1509,9 @@ class TurnService:
                     ),
                 ),
             )
-        if CONTINUE_TURN_ID in body or recovery is not None:
+        if (
+            CONTINUE_TURN_ID in body and QUEUED_STARTUP_CONTEXT_OWNER not in body
+        ) or recovery is not None:
             admission = replace(
                 admission,
                 turn_input=replace(
@@ -1451,7 +1605,20 @@ class TurnService:
         submission_mode: SubmissionMode,
         purpose: str = QUEUE_PURPOSE_TURN,
         display_text: str | None = None,
+        priority_continuation: bool = False,
     ) -> tuple[dict[str, Any], int]:
+        continuation = body.get(CONTINUE_TURN_ID)
+        startup = self._startup_continuation(live, continuation)
+        if startup is not None:
+            body = {
+                **startup.body,
+                "client_user_message_id": body.get("client_user_message_id"),
+                "queued_message_id": body.get("queued_message_id"),
+                CONTINUE_TURN_ID: continuation,
+                QUEUED_STARTUP_CONTEXT_OWNER: startup.body.get(
+                    QUEUED_STARTUP_CONTEXT_OWNER, startup.queued_message_id
+                ),
+            }
         try:
             admission = await self._typed_input(
                 live, body, validate_skill_inventory=False, allow_context_only=True
@@ -1488,7 +1655,11 @@ class TurnService:
                 )
             }
             if (
-                existing_input != queued_body
+                (
+                    existing.body != queued_body
+                    if startup is not None
+                    else existing_input != queued_body
+                )
                 or existing.purpose != purpose
                 or (
                     display_text is not None
@@ -1498,11 +1669,17 @@ class TurnService:
                 return {"ok": False, "error": QUEUED_MESSAGE_CONFLICT}, HTTP_CONFLICT
             return self._queue_receipt(live, existing), HTTP_ACCEPTED
         try:
-            context = self._freeze_queued_context(
-                live,
-                body,
-                admission,
-                recovery=body.get(RECOVERY_SOURCE) if purpose == QUEUE_PURPOSE_RECOVERY else None,
+            context = (
+                self._freeze_context(live, body, admission)
+                if startup is not None
+                else self._freeze_queued_context(
+                    live,
+                    body,
+                    admission,
+                    recovery=(
+                        body.get(RECOVERY_SOURCE) if purpose == QUEUE_PURPOSE_RECOVERY else None
+                    ),
+                )
             )
             if not isinstance(context, tuple):
                 self._require_turn_content(live, admission, context)
@@ -1535,6 +1712,7 @@ class TurnService:
                 queued_body,
                 submission_mode=submission_mode,
                 purpose=purpose,
+                priority_continuation=priority_continuation,
             )
         except SessionQueueCapacityError:
             self._release_queued_context(live, admission.turn_input.client_user_message_id)
@@ -2168,7 +2346,10 @@ class TurnService:
                 client_turn_id=(
                     str(recovery["client_id"])
                     if recovery is not None
-                    else admission.turn_input.client_user_message_id
+                    else str(
+                        body.get(QUEUED_STARTUP_CONTEXT_OWNER)
+                        or admission.turn_input.client_user_message_id
+                    )
                 ),
                 snapshot_id=snapshot_id,
             )
@@ -2376,7 +2557,12 @@ class TurnService:
     def _continuation_input(self, live: LiveSession, body: Mapping[str, Any]) -> Mapping[str, Any]:
         turn_id = body.get(CONTINUE_TURN_ID)
         items = body.get("input")
-        if not isinstance(turn_id, str) or not isinstance(items, list) or self._events is None:
+        if (
+            QUEUED_STARTUP_CONTEXT_OWNER in body
+            or not isinstance(turn_id, str)
+            or not isinstance(items, list)
+            or self._events is None
+        ):
             return body
         if any(
             isinstance(item, Mapping) and item.get("type") == InputKind.SKILL.value
@@ -3477,6 +3663,10 @@ class TurnService:
             if self._catalog is not None
             else None
         )
+        if queued is not None and isinstance(
+            startup_owner := queued.body.get(QUEUED_STARTUP_CONTEXT_OWNER), str
+        ):
+            return startup_owner
         if queued is not None and queued.purpose == QUEUE_PURPOSE_RECOVERY:
             source = queued.body.get(RECOVERY_SOURCE)
             if isinstance(source, Mapping) and isinstance(source.get("client_id"), str):

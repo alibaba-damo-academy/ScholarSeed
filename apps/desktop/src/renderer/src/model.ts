@@ -580,6 +580,7 @@ export type TurnFailureKind =
   | 'model_config'
   | 'unavailable'
   | 'timeout'
+  | 'request_write_timeout'
   | 'connection'
   | 'overloaded'
   | 'content_policy'
@@ -612,7 +613,11 @@ export type RuntimeStatusMessage = (
         | 'runtime.transportRetrying'
         | 'runtime.transportRecovered'
     }
-  | { key: 'runtime.retryingCount' | 'resume.retrying'; attempt: number; maximum: number }
+  | {
+      key: 'runtime.retryingCount' | 'runtime.providerRetryingCount' | 'resume.retrying'
+      attempt: number
+      maximum: number
+    }
 ) & { reason?: string | ApplicationRequestFailure }
 
 export type ConvItem = TurnOwned &
@@ -698,7 +703,7 @@ export type ConvItem = TurnOwned &
         failure?: {
           kind: TurnFailureKind
           fallback: 'frame' | 'runtime' | 'raw'
-          authentication?: 'account' | 'model'
+          authentication?: 'account' | 'model' | 'signed_out'
           automaticRetryAttempts?: number
         }
         title: string

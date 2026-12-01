@@ -21,8 +21,10 @@ os.environ["SCHOLARSEED_HOME"] = str(_HOME)
 # 下面的导入必须晚于上面的 SCHOLARSEED_HOME 隔离, 原因同各行的 `noqa: E402`。
 # `noqa` 只管 flake8/ruff, pylint 要单独豁免, 否则这个被规范认可的隔离写法会被判乱序。
 # pylint: disable=wrong-import-position,wrong-import-order,ungrouped-imports
+import httpx  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
+from watchfiles import Change  # noqa: E402
 
 from scholarseed_runtime.contract import CapabilitySet  # noqa: E402
 from scholarseed_runtime.contract import (  # noqa: E402 -- after SCHOLARSEED_HOME test isolation
@@ -53,8 +55,11 @@ from service.chat.runtime.composition import (  # noqa: E402 -- after SCHOLARSEE
     LiveSessionService,
 )
 from service.chat.service.artifacts import ArtifactService  # noqa: E402
+from service.chat.service.projects import ProjectWorkspacePolicy  # noqa: E402
 from service.chat.service.sessions import SessionService, workspace_allows  # noqa: E402
 from service.chat.service.workspaces import SessionWorkspaceService  # noqa: E402
+from service.content.persistence.catalog import ContentCatalog  # noqa: E402
+from service.content.service.port import ContentService, ProjectRegistry  # noqa: E402
 from service.identity.api.routes import register_auth  # noqa: E402
 from service.identity.persistence.tokens import issue_token  # noqa: E402
 from service.identity.persistence.users import create_user  # noqa: E402
@@ -137,6 +142,9 @@ class _Models:
         self.rebound.append((session_id, user_id))
         return 1
 
+    def account_turn_active(self, session_id: str) -> bool:
+        return False
+
 
 class _Runtime:
     runtime_id = RUNTIME_ID
@@ -203,6 +211,7 @@ def _record(
     principal_id: str,
     created_at: float,
     status: SessionStatus = SessionStatus.READY,
+    project_path: str | None = None,
 ) -> None:
     access.register(
         session_id,
@@ -211,7 +220,7 @@ def _record(
         vendor_thread_id=f"vendor-{session_id}",
         vendor_session_id=None,
         runtime_workdir=str(workspace / session_id),
-        project_path=None,
+        project_path=project_path,
         output_root=str(workspace / session_id / "output"),
         codex_version="0.147.0",
         model_id="gpt-codex-native",
@@ -746,6 +755,77 @@ async def test_directory_preparation_yields_and_keeps_lock(workspace: Path) -> N
         check("directory completion releases serialization", service._operations._active == 0)
 
 
+async def test_project_sessions_return_while_watcher_reads_directory(workspace: Path) -> None:
+    app, access = _app(workspace, auth_enabled=False, access_database=_HOME / "watch-sessions.db")
+    catalog = ContentCatalog(_HOME / "watch-content.db")
+    content = ContentService(
+        ProjectRegistry(str(workspace), catalog), catalog, activities=Activities()
+    )
+    project = content.create_project("watched")
+    policy = ProjectWorkspacePolicy(workspace)
+    policy.bind_recognizer(lambda path: catalog.project_by_root(str(path)) is not None)
+    app.state.session_service._workspaces.register(
+        policy=policy, project_resolver=policy.project_for
+    )
+    _record(
+        access,
+        workspace,
+        session_id="visible-task",
+        principal_id=LOCAL_USER_ID,
+        created_at=1.0,
+        project_path=project.root,
+    )
+    hub = content._events
+    resolve = hub._space_of
+    loop = asyncio.get_running_loop()
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1"
+    ) as client:
+        for operation in ("publish changes", "watch roots"):
+            entered = asyncio.Event()
+            release = threading.Event()
+            expired = threading.Event()
+
+            def held(project_id):
+                if not expired.is_set() and not release.is_set():
+                    loop.call_soon_threadsafe(entered.set)
+                    if not release.wait(5):
+                        expired.set()
+                return resolve(project_id)
+
+            with patch.object(hub, "_space_of", held):
+                if operation == "watch roots":
+                    await content.refresh_events(project.id)
+                    pending = None
+                else:
+                    changed = Path(project.root) / "resources" / "note.md"
+                    changed.touch()
+                    pending = asyncio.create_task(
+                        hub._publish_batch(project.id, [(Change.added, str(changed))])
+                    )
+                try:
+                    await asyncio.wait_for(entered.wait(), 15)
+                    response = await client.get(
+                        "/api/serve/sessions",
+                        params={"scope": "project", "project_path": project.root},
+                    )
+                    rows = response.json().get("sessions", [])
+                    ids = [row["session_id"] for row in rows]
+                    check(
+                        f"{operation}: project list returns visible-task before directory read resumes",
+                        response.status_code == 200
+                        and ids == ["visible-task"]
+                        and not expired.is_set(),
+                        f"status={response.status_code}, sessions={ids}, directory wait expired={expired.is_set()}",
+                    )
+                finally:
+                    release.set()
+                    if pending is not None:
+                        await pending
+                    else:
+                        await content.close_events()
+
+
 def main() -> int:
     workspace = Path(tempfile.mkdtemp(prefix="session-principal-workspace-")).resolve()
     test_authenticated_isolation(workspace)
@@ -756,6 +836,7 @@ def main() -> int:
     test_warm_resume_preserves_authenticated_identity(workspace)
     test_anonymous_identity_cannot_rebind()
     asyncio.run(test_directory_preparation_yields_and_keeps_lock(workspace))
+    asyncio.run(test_project_sessions_return_while_watcher_reads_directory(workspace))
     print(f"\ncontract_session_principal: PASS {PASS} / FAIL {FAIL}")
     return 1 if FAIL else 0
 

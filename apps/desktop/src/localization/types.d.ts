@@ -3381,6 +3381,7 @@ declare module 'i18next' {
             "retrying": "Agent 连接中断，正在恢复",
             "retryingCount": "Agent 连接中断，正在恢复（{{attempt}}/{{maximum}}）",
             "providerRetrying": "模型服务正在重试",
+            "providerRetryingCount": "正在重新连接 {{attempt}}/{{maximum}}",
             "providerRecovered": "模型服务已恢复响应",
             "recovered": "Agent 连接已恢复",
             "recoveryFailed": "Agent 恢复失败。请检查运行时登录、版本与网络后重试。",
@@ -3530,6 +3531,11 @@ declare module 'i18next' {
                 "login": "去登录",
                 "configure": "检查模型凭证"
             },
+            "signedOut": {
+                "title": "退出登录，任务已中断",
+                "message": "会话内容和任务进度已保留。",
+                "action": "请使用原账号登录，然后点击「继续任务」。"
+            },
             "unavailable": {
                 "message": "模型服务暂时不可用。",
                 "exhausted": "模型服务暂时不可用，已自动重试 {{count}} 次",
@@ -3538,6 +3544,10 @@ declare module 'i18next' {
             "timeout": {
                 "message": "模型响应超时，本次生成未完成。",
                 "action": "已生成的内容、本轮问题和上下文已保留。可以重试或切换模型。"
+            },
+            "requestWriteTimeout": {
+                "message": "请求发送超时，无法确认模型服务是否已收到。",
+                "action": "本轮问题、上下文和已生成的内容已保留。可以检查网络后重试，或切换模型。"
             },
             "connection": {
                 "message": "连接中断，本次生成未完成。",
@@ -3580,6 +3590,7 @@ declare module 'i18next' {
             "failed": "请求失败",
             "authentication": "请先登录",
             "resourceReviewRequired": "本轮产生了待审阅的文件改动。请先处理待审阅改动，再重新生成。",
+            "originalAccountRequired": "请切回原账号，再继续这项任务。",
             "httpFailure": "请求失败（{{status}}），请稍后重试。",
             "diagnostic": "{{message}}\n{{detail}}"
         },
@@ -8182,6 +8193,7 @@ declare module 'i18next' {
             "addOverviewCount": "添加到文献中心（{{count}}）",
             "citations": " · 引用 {{count}}",
             "metadataCitations_other": "{{count}} 引用",
+            "metadataRelevance": "相关性 {{score, number}}/100",
             "importFailed": "添加到文献中心失败",
             "status": {
                 "pending": "检索中",

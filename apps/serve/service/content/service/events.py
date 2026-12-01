@@ -28,7 +28,7 @@ import time
 from dataclasses import dataclass, replace
 from pathlib import Path
 from types import ModuleType
-from typing import AsyncIterator, Callable, Iterable
+from typing import AsyncIterator, Callable, Collection
 
 from service.content.domain.model import (
     OWNED_ROOT_KINDS,
@@ -46,7 +46,6 @@ from service.platform.content import (
     EventSource,
     FileEvent,
     FileEventKind,
-    ProjectRef,
     RootKind,
 )
 from service.platform.notifications import Change as ProductChange
@@ -135,6 +134,7 @@ class FileEventHub:
         self._subscribers: dict[str, list[asyncio.Queue[FileEvent]]] = {}
         self._backlog: dict[str, list[FileEvent]] = {}
         self._watchers: dict[str, asyncio.Task[None]] = {}
+        self._publications: dict[str, asyncio.Lock] = {}
         self._suppressed: dict[str, list[_Suppression]] = {}
         self._stopping = asyncio.Event()
 
@@ -154,9 +154,10 @@ class FileEventHub:
 
     # ---- 自写抑制 ----
 
-    def _fingerprint(self, project_id: str, path: str) -> _Fingerprint | None:
+    @staticmethod
+    def _fingerprint(space: ProjectSpace, path: str) -> _Fingerprint | None:
         try:
-            observed = self._space_of(project_id).absolute(path).stat()
+            observed = space.absolute(path).stat()
         except (ContentError, OSError):
             return None
         return _Fingerprint(
@@ -179,11 +180,15 @@ class FileEventHub:
             item for item in self._suppressed.get(project_id, []) if item.expires_at > time.time()
         ]
         cleaned = normalize(path)
+        try:
+            space = self._space_of(project_id)
+        except (ContentError, OSError):
+            space = None
         entries.append(
             _Suppression(
                 path=cleaned,
                 expires_at=deadline,
-                fingerprint=self._fingerprint(project_id, cleaned),
+                fingerprint=self._fingerprint(space, cleaned) if space else None,
             )
         )
         # 原子写的临时文件也一并抑制: 它是产品实现细节, 不该出现在用户界面上。
@@ -192,18 +197,22 @@ class FileEventHub:
             _Suppression(
                 path=temporary,
                 expires_at=deadline,
-                fingerprint=self._fingerprint(project_id, temporary),
+                fingerprint=self._fingerprint(space, temporary) if space else None,
             )
         )
         self._suppressed[project_id] = entries
 
-    def _is_suppressed(self, project_id: str, path: str) -> bool:
+    def _is_suppressed(self, space: ProjectSpace, path: str) -> bool:
         now = time.time()
-        entries = [item for item in self._suppressed.get(project_id, []) if item.expires_at > now]
-        self._suppressed[project_id] = entries
-        cleaned = normalize(path)
-        current = self._fingerprint(project_id, cleaned)
-        return any(item.path == cleaned and item.fingerprint == current for item in entries)
+        candidates = [
+            item
+            for item in self._suppressed.get(space.project.id, ())
+            if item.path == path and item.expires_at > now
+        ]
+        if not candidates:
+            return False
+        current = self._fingerprint(space, path)
+        return any(item.fingerprint == current for item in candidates)
 
     # ---- 订阅 ----
 
@@ -215,13 +224,23 @@ class FileEventHub:
     ) -> AsyncIterator[FileEvent]:
         """订阅事件流。epoch 不匹配或落后太多时先发一条 RESCAN。"""
 
-        project = self._space_of(project_id).project
+        space = await self._activities.to_thread(
+            ActivityDomain.RESOURCE, self._space_of, project_id
+        )
+        project_id = space.project.id
         queue: asyncio.Queue[FileEvent] = asyncio.Queue(maxsize=SUBSCRIBER_QUEUE_SIZE)
-        self._subscribers.setdefault(project.id, []).append(queue)
+        lock = self._publications.setdefault(project_id, asyncio.Lock())
+        async with lock:
+            current_epoch, last_seq = await self._activities.to_thread(
+                ActivityDomain.RESOURCE, self.cursor, project_id
+            )
+            if self._publications.get(project_id) is not lock:
+                raise ContentError("unknown_project")
+            replay = self._resume(project_id, epoch, from_seq, current_epoch, last_seq)
+            self._subscribers.setdefault(project_id, []).append(queue)
         try:
-            await self.ensure_watching(project.id)
-            current_epoch, last_seq = self.cursor(project.id)
-            for event in self._resume(project, epoch, from_seq, current_epoch, last_seq):
+            await self.ensure_watching(project_id)
+            for event in replay:
                 yield event
             while not self._stopping.is_set():
                 try:
@@ -230,13 +249,13 @@ class FileEventHub:
                     continue
                 yield event
         finally:
-            listeners = self._subscribers.get(project.id, [])
+            listeners = self._subscribers.get(project_id, [])
             if queue in listeners:
                 listeners.remove(queue)
 
     def _resume(
         self,
-        project: ProjectRef,
+        project_id: str,
         epoch: str,
         from_seq: int,
         current_epoch: str,
@@ -251,21 +270,22 @@ class FileEventHub:
         """
 
         if epoch != current_epoch or from_seq > last_seq:
-            return [self._rescan(project)]
+            return [self._rescan(project_id, seq=last_seq)]
         if from_seq == last_seq:
             return []
-        backlog = [item for item in self._backlog.get(project.id, ()) if item.seq > from_seq]
+        backlog = [item for item in self._backlog.get(project_id, ()) if item.seq > from_seq]
         expected = last_seq - from_seq
         if len(backlog) < expected:
-            return [self._rescan(project)]
+            return [self._rescan(project_id, seq=last_seq)]
         return backlog
 
-    def _rescan(self, project: ProjectRef, root: RootKind = RootKind.RESOURCES) -> FileEvent:
-        epoch, seq = self.cursor(project.id)
+    def _rescan(
+        self, project_id: str, root: RootKind = RootKind.RESOURCES, *, seq: int = 0
+    ) -> FileEvent:
         return FileEvent(
-            epoch=epoch,
+            epoch=self._epoch,
             seq=seq,
-            project_id=project.id,
+            project_id=project_id,
             root=root,
             kind=FileEventKind.RESCAN,
             path="",
@@ -290,6 +310,7 @@ class FileEventHub:
             watcher.cancel()
         self._subscribers.pop(project_id, None)
         self._backlog.pop(project_id, None)
+        self._publications.pop(project_id, None)
         self._suppressed.pop(project_id, None)
 
     async def aclose(self) -> None:
@@ -346,7 +367,9 @@ class FileEventHub:
         while not self._stopping.is_set():
             retry = False
             async with self._batch() as resumed:
-                roots = self.watched_roots(project_id)
+                roots = await self._activities.to_thread(
+                    ActivityDomain.RESOURCE, self.watched_roots, project_id
+                )
                 rescan_after_attach |= resumed
                 if roots:
                     watcher = awatch(
@@ -376,7 +399,9 @@ class FileEventHub:
                                 await self._rescan_roots(project_id)
                                 rescan_after_attach = False
                             await self._publish_batch(project_id, changes)
-                            if roots != self.watched_roots(project_id):
+                            if roots != await self._activities.to_thread(
+                                ActivityDomain.RESOURCE, self.watched_roots, project_id
+                            ):
                                 rescan_after_attach = True
                                 break
                             if self._activities.snapshot().phase is not ActivityPhase.OPEN:
@@ -399,9 +424,7 @@ class FileEventHub:
                 await asyncio.sleep(POLL_INTERVAL_SECONDS)
 
     async def _rescan_roots(self, project_id: str) -> None:
-        project = self._space_of(project_id).project
-        for kind in RootKind:
-            await self._emit(project_id, self._rescan(project, kind))
+        await self._publish(project_id, [self._rescan(project_id, kind) for kind in RootKind])
 
     async def _poll(self, project_id: str) -> None:
         """Keep the real snapshot thread and event commit in one admitted batch."""
@@ -417,7 +440,7 @@ class FileEventHub:
                 )
                 if current != previous or resumed:
                     previous = current
-                    await self._emit(project_id, self._rescan(self._space_of(project_id).project))
+                    await self._publish(project_id, [self._rescan(project_id)])
 
     def _snapshot(self, project_id: str) -> dict[str, tuple[int, int]]:
         snapshot: dict[str, tuple[int, int]] = {}
@@ -442,9 +465,17 @@ class FileEventHub:
                     snapshot[str(target)] = (stat.st_mtime_ns, stat.st_size)
         return snapshot
 
-    async def _publish_batch(self, project_id: str, changes: Iterable[tuple]) -> None:
+    async def _publish_batch(self, project_id: str, changes: Collection[tuple]) -> None:
         """把一批底层变更归并成产品事件。"""
 
+        if changes:
+            events = await self._activities.to_thread(
+                ActivityDomain.RESOURCE, self._classify, project_id, changes
+            )
+            if events:
+                await self._publish(project_id, events)
+
+    def _classify(self, project_id: str, changes: Collection[tuple]) -> list[FileEvent]:
         space = self._space_of(project_id)
         root_paths = sorted(
             (
@@ -489,21 +520,17 @@ class FileEventHub:
         overflow = len(merged) > MAX_BATCH_EVENTS
         if overflow:
             rescan_roots.update(_root_of(root_paths, relative) for relative in merged)
-        for root in RootKind:
-            if root in rescan_roots:
-                await self._emit(project_id, self._rescan(space.project, root))
+        events = [self._rescan(project_id, root) for root in RootKind if root in rescan_roots]
         if overflow:
-            return
+            return events
         for relative, kind in merged.items():
             root = _root_of(root_paths, relative)
-            if root in rescan_roots or self._is_suppressed(project_id, relative):
+            if root in rescan_roots or self._is_suppressed(space, relative):
                 continue
-            seq = self._catalog.bump_cursor(space.project.id, self._epoch)
-            await self._emit(
-                project_id,
+            events.append(
                 FileEvent(
                     epoch=self._epoch,
-                    seq=seq,
+                    seq=0,
                     project_id=space.project.id,
                     root=root,
                     kind=kind,
@@ -511,11 +538,29 @@ class FileEventHub:
                     source=EventSource.EXTERNAL,
                 ),
             )
+        return events
+
+    async def _publish(self, project_id: str, events: list[FileEvent]) -> None:
+        lock = self._publications.setdefault(project_id, asyncio.Lock())
+
+        async def commit_and_publish() -> None:
+            async with lock:
+                if self._publications.get(project_id) is not lock:
+                    return
+                end = await self._activities.to_thread(
+                    ActivityDomain.RESOURCE,
+                    self._catalog.bump_cursor,
+                    project_id,
+                    self._epoch,
+                    len(events),
+                )
+                if self._publications.get(project_id) is lock:
+                    for seq, event in enumerate(events, end - len(events) + 1):
+                        await self._emit(project_id, replace(event, seq=seq))
+
+        await self._activities.finish(ActivityDomain.RESOURCE, commit_and_publish)
 
     async def _emit(self, project_id: str, event: FileEvent) -> None:
-        if event.kind is FileEventKind.RESCAN:
-            # A disconnected consumer must also observe a rescan on replay.
-            event = replace(event, seq=self._catalog.bump_cursor(project_id, self._epoch))
         subscribers = self._subscribers.get(project_id, ())
         if self.changes is not None:
             self.changes.publish(
@@ -539,7 +584,7 @@ class FileEventHub:
                 with contextlib.suppress(asyncio.QueueEmpty):
                     while True:
                         queue.get_nowait()
-                queue.put_nowait(self._rescan(self._space_of(project_id).project))
+                queue.put_nowait(self._rescan(project_id, seq=event.seq))
 
 
 def _root_of(root_paths: list[tuple[RootKind, str]], relative: str) -> RootKind:
