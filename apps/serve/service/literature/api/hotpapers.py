@@ -3,7 +3,9 @@
 ``GET /api/literature/hotpapers`` proxies the public PaperHub endpoint through the
 literature domain's single egress leg (``service/hotpapers.py``). Two query shapes:
 
-- list: optional ``cat`` (the raw bilingual category value); omit for all categories;
+- list: optional ``cat`` (the raw bilingual category value); omit for all categories.
+  Optional ``page`` (>=1) and ``pagesize`` (1..``HOTPAPERS_MAX_PAGE_SIZE``) paginate the
+  list; omitted means the upstream default page;
 - detail: ``id`` (the upstream paper id) adds ``related_papers`` to the record.
 
 The endpoint is anonymous like the papermeta title leg: it exchanges no credential and
@@ -29,6 +31,7 @@ from pydantic import ValidationError
 from service.chat.api.bridge import bridge_caller, invalid_bridge_request, session_bridge_admission
 from service.chat.service.sessions import SessionService
 from service.literature.service.hotpapers import (
+    HOTPAPERS_MAX_PAGE_SIZE,
     HOTPAPERS_TIMEOUT_ENV,
     NETWORK_FAILED,
     NOT_FOUND,
@@ -79,11 +82,15 @@ def register_hotpapers_routes(
     async def hotpapers(
         cat: str = Query(default=""),
         id: str = Query(default=""),
+        page: int | None = Query(default=None, ge=1),
+        pagesize: int | None = Query(default=None, ge=1, le=HOTPAPERS_MAX_PAGE_SIZE),
     ) -> dict[str, Any]:
         try:
             return await fetch_hotpapers(
                 category=cat,
                 paper_id=id,
+                page=page,
+                page_size=pagesize,
                 timeout=resolve_timeout_seconds(environ),
                 transport=transport,
             )
