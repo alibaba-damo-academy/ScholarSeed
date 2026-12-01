@@ -6,6 +6,7 @@ import dataclasses
 import hashlib
 import hmac
 import json
+import logging
 import math
 import secrets
 import sqlite3
@@ -79,6 +80,7 @@ from service.platform.bridge import (
 )
 from service.platform.content import BuiltinProjectRole
 
+LOGGER = logging.getLogger(__name__)
 SESSION_CATALOG_TABLE = "session_catalog"
 CAPABILITY_SNAPSHOT_ENTRIES = "entries"
 CAPABILITY_SNAPSHOT_OPTIONAL = "optional_capabilities"
@@ -5034,6 +5036,40 @@ class SessionCatalogStore:
                     )
                 connection.commit()
                 return str(cwd / relative)
+
+    def project_output_titles(
+        self, project_path: str, principal: SessionPrincipal, paths: tuple[str, ...]
+    ) -> dict[str, str]:
+        """Read titles for the visible project's unambiguous managed output bindings."""
+        if not paths:
+            return {}
+        condition, owner_params = self._owner_condition(principal)
+        placeholders = ", ".join("?" for _ in paths)
+        # A removed directory can be allocated again while the previous binding still exists.
+        try:
+            with reader(self._database) as connection:
+                rows = connection.execute(
+                    f"""
+                    SELECT managed_output_path,
+                        MAX(CASE WHEN {condition} AND title_fallback IS NULL THEN title END) AS title
+                    FROM {SESSION_CATALOG_TABLE}
+                    WHERE project_path = ? AND runtime_workdir = ? AND output_policy = ?
+                        AND managed_output_path IN ({placeholders})
+                    GROUP BY managed_output_path
+                    HAVING COUNT(*) = 1
+                    """,
+                    (
+                        *owner_params,
+                        project_path,
+                        project_path,
+                        SessionOutputPolicy.MANAGED,
+                        *paths,
+                    ),
+                ).fetchall()
+        except sqlite3.DatabaseError:
+            LOGGER.warning("project_output_titles_unavailable", exc_info=True)
+            return {}
+        return {row["managed_output_path"]: row["title"] for row in rows if row["title"]}
 
     def relocate(
         self,
