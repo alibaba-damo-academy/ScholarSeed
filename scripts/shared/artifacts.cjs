@@ -10,6 +10,7 @@ const { pipeline } = require('node:stream/promises')
 const CACHE_ENV = 'SCHOLARSEED_ARTIFACT_CACHE'
 const GITHUB_TOKEN_ENV = 'GITHUB_TOKEN'
 const WINDOWS_PLATFORM = 'win32'
+const WINDOWS_BUILD_CACHE = 'ScholarSeedBuildCache'
 const SHA256_PATTERN = /^[a-f0-9]{64}$/
 const DOWNLOAD_MODE = 0o600
 const DIRECTORY_MODE = 0o700
@@ -21,7 +22,7 @@ function artifactCache(environment = process.env, platform = process.platform) {
   if (platform === WINDOWS_PLATFORM) {
     const localAppData = environment.LOCALAPPDATA
     if (!localAppData) throw new Error('LOCALAPPDATA is required for the artifact cache')
-    return path.join(localAppData, 'ScholarSeed', 'cache', 'artifacts')
+    return path.join(localAppData, WINDOWS_BUILD_CACHE, 'artifacts')
   }
   return path.join(os.homedir(), '.cache', 'scholarseed', 'artifacts')
 }

@@ -78,7 +78,7 @@ test('development cache uses user artifact paths, not checkout depth or platform
   const customCache = path.resolve(os.tmpdir(), 'custom-cache')
   assert.equal(macCache, path.join(os.homedir(), '.cache', 'scholarseed', 'artifacts', 'texlive', selected.sha256))
   assert.equal(cacheDirectory(selected, { LOCALAPPDATA: localAppData }, 'win32'),
-    path.join(localAppData, 'ScholarSeed', 'cache', 'artifacts', 'texlive', selected.sha256))
+    path.join(localAppData, 'ScholarSeedBuildCache', 'artifacts', 'texlive', selected.sha256))
   for (const platform of ['darwin', 'win32']) {
     assert.equal(cacheDirectory(selected, { SCHOLARSEED_ARTIFACT_CACHE: customCache }, platform),
       path.join(customCache, 'texlive', selected.sha256))

@@ -10,7 +10,7 @@ caches are left untouched and no longer selected.
 | Platform | Development extraction | Packaged extraction |
 | --- | --- | --- |
 | macOS | `~/.cache/scholarseed/artifacts/texlive/<sha256>` | Unchanged: application resources |
-| Windows | `%LOCALAPPDATA%/ScholarSeed/cache/artifacts/texlive/<sha256>` | Unchanged: provisioned component |
+| Windows | `%LOCALAPPDATA%/ScholarSeedBuildCache/artifacts/texlive/<sha256>` | Unchanged: provisioned component |
 
 The existing `SCHOLARSEED_ARTIFACT_CACHE` override applies on both platforms.
 Keep its resolved font paths within the XeTeX 255-byte limit. This cache relocation
