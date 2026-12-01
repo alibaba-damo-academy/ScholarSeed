@@ -75,7 +75,8 @@ WINDOWS_SANDBOX_PROXY_CONFIG = (
     *NETWORK_PROXY_CONFIG,
     "features.network_proxy.enable_socks5_udp=false",
 )
-SANDBOX_NETWORK_DENY_ALL = '{ "*" = "deny" }'
+# The managed proxy rejects allowlist misses. A global deny wildcard is invalid.
+SANDBOX_EMPTY_PROXY_DOMAINS = "{}"
 SANDBOX_BOOTSTRAP_ARGUMENTS = tuple(
     CodexRuntimeLaunchArgument(option="-c", value=value)
     for value in (
@@ -83,7 +84,7 @@ SANDBOX_BOOTSTRAP_ARGUMENTS = tuple(
         f'default_permissions="{SANDBOX_BOOTSTRAP_PROFILE}"',
         f'permissions.{SANDBOX_BOOTSTRAP_PROFILE}.extends="{SANDBOX_READONLY_PROFILE}"',
         f"permissions.{SANDBOX_BOOTSTRAP_PROFILE}.network.enabled=true",
-        f"permissions.{SANDBOX_BOOTSTRAP_PROFILE}.network.domains={SANDBOX_NETWORK_DENY_ALL}",
+        f"permissions.{SANDBOX_BOOTSTRAP_PROFILE}.network.domains={SANDBOX_EMPTY_PROXY_DOMAINS}",
         f"permissions.{SANDBOX_BOOTSTRAP_PROFILE}.network.allow_upstream_proxy=false",
     )
 )

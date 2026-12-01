@@ -19,7 +19,7 @@ from scholarseed_codex.protocol.state import CODEX_DEFAULT_SANDBOX_MODE, CODEX_S
 from scholarseed_codex.sandbox import (
     NETWORK_PROXY_CONFIG,
     OFFLINE_NETWORK_CONFIG,
-    SANDBOX_NETWORK_DENY_ALL,
+    SANDBOX_EMPTY_PROXY_DOMAINS,
     WINDOWS_SANDBOX_PROXY_CONFIG,
 )
 from scholarseed_runtime.contract import RuntimePermissionMode, RuntimeValue
@@ -167,7 +167,7 @@ def local_socket_permissions(
         )
     elif windows_proxy:
         network_values = (
-            f"permissions.{profile}.network.domains={SANDBOX_NETWORK_DENY_ALL}",
+            f"permissions.{profile}.network.domains={SANDBOX_EMPTY_PROXY_DOMAINS}",
             f"permissions.{profile}.network.allow_upstream_proxy=false",
         )
     # A denial is keyed by path and evaluated on access, so roots that do not exist yet
