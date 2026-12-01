@@ -28,6 +28,9 @@ class _Sessions:
     async def align_metering_identity(self, _session_id: str, _user_id: str) -> None:
         return None
 
+    def is_command_approval(self, _session_id: str, _request_id: str) -> bool:
+        return False
+
     def requires_host_for_hil(self, request_id: str) -> bool:
         return request_id in {"browser-request", "history-request"}
 

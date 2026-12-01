@@ -211,7 +211,6 @@ def _preparation_contracts(
     )
     app = FastAPI()
     app.state.auth_enabled = False
-    app.state.ownership_axis = "machine"
 
     @app.middleware("http")
     async def actor_identity(request, call_next):

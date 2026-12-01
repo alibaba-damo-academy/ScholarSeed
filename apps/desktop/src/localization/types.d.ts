@@ -3534,7 +3534,7 @@ declare module 'i18next' {
             "signedOut": {
                 "title": "退出登录，任务已中断",
                 "message": "会话内容和任务进度已保留。",
-                "action": "请使用原账号登录，然后点击「继续任务」。"
+                "action": "登录后，点击「继续任务」。"
             },
             "unavailable": {
                 "message": "模型服务暂时不可用。",
@@ -3590,7 +3590,6 @@ declare module 'i18next' {
             "failed": "请求失败",
             "authentication": "请先登录",
             "resourceReviewRequired": "本轮产生了待审阅的文件改动。请先处理待审阅改动，再重新生成。",
-            "originalAccountRequired": "请切回原账号，再继续这项任务。",
             "httpFailure": "请求失败（{{status}}），请稍后重试。",
             "diagnostic": "{{message}}\n{{detail}}"
         },
@@ -7293,6 +7292,7 @@ declare module 'i18next' {
         "explorerAdd": "新建或导入",
         "explorerNewMarkdown": "新建Markdown文件",
         "explorerNewFolder": "新建文件夹",
+        "explorerRenameFolder": "重命名文件夹",
         "explorerImport": "导入文件",
         "explorerImportToLibrary": "导入资料库",
         "explorerImportedToLibrary": "已复制到资料库",

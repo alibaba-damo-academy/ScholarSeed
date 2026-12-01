@@ -43,7 +43,7 @@ from service.chat.constants import (
     USER_MESSAGE_BINDING_BOUND,
     USER_MESSAGE_ORIGIN_TURN,
 )
-from service.chat.persistence.catalog import SessionAccessError
+from service.chat.persistence.catalog import SessionAccessError, SessionCatalogStore
 from service.chat.persistence.events import ProductEventStore
 from service.chat.runtime.interaction import SessionInteractions
 from service.chat.service import feedback as fb
@@ -408,7 +408,6 @@ def test_recording_report_route() -> None:
 
     app = FastAPI()
     app.state.auth_enabled = False
-    app.state.ownership_axis = "machine"
     feedback = _Feedback()
     credentials = _Credentials()
     mount_feedback_routes(
@@ -568,7 +567,6 @@ def test_feedback_route_scopes_execution_tree_to_owned_session() -> None:
 
     app = FastAPI()
     app.state.auth_enabled = False
-    app.state.ownership_axis = "machine"
     runtime = Runtime()
     feedback = Feedback()
     mount_feedback_routes(
@@ -609,7 +607,8 @@ def test_feedback_route_scopes_execution_tree_to_owned_session() -> None:
 def test_conversation_feedback_bridge() -> None:
     async def scenario(directory: str) -> None:
         database = Path(directory) / "sessions.db"
-        catalog = register_session(database)
+        register_session(database)
+        catalog = SessionCatalogStore(database, shared_ownership=True)
         events = ProductEventStore(database)
         activities = Activities()
         requested = asyncio.Event()

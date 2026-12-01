@@ -56,7 +56,7 @@ from service.bootstrap import create_app
 from service.chat.persistence.catalog import SessionPrincipal, SessionStatus
 
 async def verify():
-    app = create_app(auth=False, auth_mode='off', ownership_axis='machine')
+    app = create_app(auth=False, auth_mode='off')
     try:
         catalog = app.state.session_catalog
         catalog.register(
@@ -139,7 +139,7 @@ def maintain():
     )
 
 async def verify():
-    app = create_app(auth=False, auth_mode='off', ownership_axis='machine')
+    app = create_app(auth=False, auth_mode='off')
     catalog = app.state.session_catalog
     catalog.register(
         'legacy', SessionPrincipal('local'), runtime_id='codex', vendor_thread_id='thread',
@@ -194,7 +194,7 @@ async def verify():
         assert result.returncode == 0 and 'maintenance complete' in result.stdout, result.stderr
     assert not orphan.exists() and inspect_session_storage(SESSION_CATALOG_DB) is False
 
-    reopened = create_app(auth=False, auth_mode='off', ownership_axis='machine')
+    reopened = create_app(auth=False, auth_mode='off')
     async with reopened.router.lifespan_context(reopened):
         assert reopened.state.session_catalog.portable_history('legacy')[0].text == 'retained original'
         async with AsyncClient(transport=ASGITransport(app=reopened), base_url='http://contract') as client:
@@ -235,7 +235,7 @@ from httpx import ASGITransport, AsyncClient
 from service.bootstrap import create_app, startup_storage_needs_write
 from service.paths import SESSION_CATALOG_DB
 
-app = create_app(auth=False, auth_mode='off', ownership_axis='machine')
+app = create_app(auth=False, auth_mode='off')
 app.state.storage_domains.close()
 tables = ('assistant_context_selection', 'assistant_context_ref', 'assistant_turn_snapshot',
           'assistant_turn_item', 'assistant_answer_annotation', 'assistant_pdf_citations',
@@ -246,7 +246,7 @@ with closing(sqlite3.connect(SESSION_CATALOG_DB)) as connection, connection:
     definitions = connection.execute('SELECT name,sql FROM sqlite_master ORDER BY name').fetchall()
 
 async def verify():
-    reopened = create_app(auth=False, auth_mode='off', ownership_axis='machine')
+    reopened = create_app(auth=False, auth_mode='off')
     assert not startup_storage_needs_write(reopened.state.startup_sources)
     async with reopened.router.lifespan_context(reopened):
         async with AsyncClient(transport=ASGITransport(app=reopened), base_url='http://contract') as client:
@@ -477,7 +477,7 @@ from service.bootstrap import create_app, startup_storage_needs_write
 from service.chat.persistence.trace import HistoryInspection
 logging.basicConfig(level=logging.INFO)
 with patch('service.chat.persistence.trace._names', side_effect=AssertionError('history enumerated')):
-    app = create_app(auth=False, auth_mode='off', ownership_axis='machine')
+    app = create_app(auth=False, auth_mode='off')
 snapshot = app.state.startup_sources
 assert snapshot.trace is None
 assert snapshot.trace_history is HistoryInspection.DEFERRED
@@ -538,7 +538,7 @@ from service.bootstrap import create_app
 from service.platform.activity import ActivityDomain, ActivityPhase
 
 async def verify():
-    app = create_app(auth=False, auth_mode="off", ownership_axis="machine")
+    app = create_app(auth=False, auth_mode="off")
     async with app.router.lifespan_context(app):
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://contract") as client:
             with app.state.activities.enter(ActivityDomain.TURN):
@@ -563,7 +563,7 @@ async def verify():
                 listing = (await client.get("/api/content/projects")).json()
                 assert any(row["id"] == project["id"] for row in listing["projects"])
                 assert not app.state.content_catalog.project_creations()
-    reopened = create_app(auth=False, auth_mode="off", ownership_axis="machine")
+    reopened = create_app(auth=False, auth_mode="off")
     try:
         assert any(row.id == project["id"] for row in reopened.state.content.projects())
     finally:
@@ -607,7 +607,7 @@ from service.platform.storage import DarwinDirectoryNative, WindowsDirectoryNati
 from service.paths import coordination_root
 
 async def verify():
-    app = create_app(auth=False, auth_mode="off", ownership_axis="machine")
+    app = create_app(auth=False, auth_mode="off")
     diagnostics = io.StringIO()
     handler = logging.StreamHandler(diagnostics)
     logger = logging.getLogger("service.content.service.operations")
@@ -694,7 +694,7 @@ async def verify():
     for phase in ("qualify", "prepare", "inspect", "initialize", "retain", "register"):
         assert "phase=" + phase + " event=finished" in output, output
     assert "event=failed" in output, output
-    reopened = create_app(auth=False, auth_mode="off", ownership_axis="machine")
+    reopened = create_app(auth=False, auth_mode="off")
     try:
         assert any(row.id == project["id"] for row in reopened.state.content.projects())
     finally:
@@ -747,7 +747,7 @@ from service.platform.domains import Domains
 from service.platform.storage import DarwinDirectoryNative, WindowsDirectoryNative
 
 async def verify():
-    app = create_app(auth=False, auth_mode="off", ownership_axis="machine")
+    app = create_app(auth=False, auth_mode="off")
     external = Path(os.environ["CONTRACT_EXTERNAL"])
     single = Path(os.environ["CONTRACT_SINGLE"])
     blocked = Path(os.environ["CONTRACT_BLOCKED"])
@@ -1150,7 +1150,7 @@ from service.platform.domains import Domains
 from service.platform.storage import DarwinDirectoryNative, WindowsDirectoryNative
 SERVE_SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
 SERVE_SETTINGS_FILE.write_text(json.dumps({"codex_executable":"legacy", "codex_model":"keep"}))
-app = create_app(auth=False, auth_mode="off", ownership_axis="machine")
+app = create_app(auth=False, auth_mode="off")
 assert json.loads(CONFIG_PATH.read_text()) == {"model_name":"seed"}
 settings = json.loads(SERVE_SETTINGS_FILE.read_text())
 assert "codex_executable" not in settings and settings["codex_model"] == "keep"

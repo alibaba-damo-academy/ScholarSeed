@@ -359,7 +359,7 @@
     "signedOut": {
       "title": "Task interrupted after sign-out",
       "message": "The conversation and its progress have been saved.",
-      "action": "Sign in with the original account, then select Continue task."
+      "action": "Sign in, then select Continue task."
     },
     "unavailable": {
       "message": "The model service is temporarily unavailable.",
@@ -415,7 +415,6 @@
     "failed": "Request failed",
     "authentication": "Authentication required",
     "resourceReviewRequired": "This turn created file changes that still need review. Review them before regenerating.",
-    "originalAccountRequired": "Sign in with the original account to continue this task.",
     "httpFailure": "Request failed ({{status}}). Please try again later.",
     "diagnostic": "{{message}}\n{{detail}}"
   },

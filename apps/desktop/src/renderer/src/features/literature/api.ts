@@ -419,9 +419,17 @@ export async function fetchPaperMeta(query: PaperMetaQuery): Promise<PaperMetaPa
  * 热门主题真实数据源: 经 serve 代理匿名读取 PaperHub 公开端点 (渲染层直连会被 CORS 拦截)。
  * ``category`` 传类目原值 (中英文竖线连接); 空串取全部类目。失败折成 ``LiteratureApiError``。
  */
-export async function fetchHotPapers(category: string, signal?: AbortSignal): Promise<HotList> {
+export async function fetchHotPapers(
+  category: string,
+  signal?: AbortSignal,
+  pagination?: { page: number; pagesize: number }
+): Promise<HotList> {
   const endpoint = new URL(`${base()}${HOT_PAPERS_ROOT}`, window.location.href)
   if (category) endpoint.searchParams.set('cat', category)
+  if (pagination) {
+    endpoint.searchParams.set('page', String(pagination.page))
+    endpoint.searchParams.set('pagesize', String(pagination.pagesize))
+  }
   const response = await fetch(endpoint, { credentials: 'include', signal })
   if (!response.ok) throw await apiFailure(response, HOT_PAPERS_REQUEST_FAILED)
   return (await response.json()) as HotList
