@@ -539,7 +539,6 @@ export function resolveStartupAccountBase(log: LogSink): string {
 const DESKTOP_BACKEND_AUTH_MODE: AuthMode = 'off'
 // 桌面端是单机产品: 本机会话与项目在各登录账号之间互通, 所以固定传 machine。serve 的
 // 默认值是按账号隔离 —— 那是留给对外部署的, 桌面语义必须显式声明, 不能靠默认值。
-const DESKTOP_OWNERSHIP_AXIS = 'machine'
 
 export interface BackendExit {
   code: number | null
@@ -1203,8 +1202,6 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
       String(port),
       '--auth-mode',
       authMode,
-      '--ownership-axis',
-      DESKTOP_OWNERSHIP_AXIS,
       '--log-level',
       logLevel,
       QUIET_DESKTOP_POLL_ACCESS_FLAG,

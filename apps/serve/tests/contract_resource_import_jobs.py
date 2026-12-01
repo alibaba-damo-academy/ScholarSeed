@@ -25,7 +25,6 @@ from service.content.api.routes import register_content_routes
 from service.content.domain.model import ContentError
 from service.content.persistence.catalog import ContentCatalog
 from service.content.service.port import ContentService, ProjectRegistry
-from service.identity.utils import OWNERSHIP_AXIS_MACHINE, OWNERSHIP_AXIS_STATE
 from service.persistence.project import open_database
 from service.platform.activity import Activities
 from service.platform.content import ImportMode
@@ -1287,7 +1286,6 @@ def main() -> int:
     app.state.content = content
     app.state.resource_imports = api_service
     app.state.auth_enabled = False
-    setattr(app.state, OWNERSHIP_AXIS_STATE, OWNERSHIP_AXIS_MACHINE)
     register_resource_import_routes(app)
     with TestClient(app) as client:
         response = client.post(

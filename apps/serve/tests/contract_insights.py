@@ -383,7 +383,6 @@ class InsightRouteContract(unittest.TestCase):
                 return LiteratureNote(id="new-note", text=body, title=title)
 
             app = FastAPI()
-            app.state.ownership_axis = "machine"
             target = RecordTarget(RecordOwner.LITERATURE_ATTACHMENT, "paper", "pdf")
             snapshot = PdfRecordSnapshot(target, "records:one", "sha256:one", "available", {})
             with (

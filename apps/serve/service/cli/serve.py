@@ -65,12 +65,6 @@ from service.identity.service.policy import (  # noqa: E402
     AUTH_MODE_CHOICES,
     AUTH_MODE_OFF,
 )
-from service.identity.utils import (  # noqa: E402
-    OWNERSHIP_AXIS_CHOICES,
-    OWNERSHIP_AXIS_DEFAULT,
-    OWNERSHIP_AXIS_ENV,
-    resolve_ownership_axis,
-)
 from service.paths import SERVICE_BRIDGE_DIR, SERVICE_CASES_DIR  # noqa: E402
 from service.platform.activity import Activities, ActivityDomain  # noqa: E402
 from service.platform.content import DISK_FULL_ERROR  # noqa: E402
@@ -324,15 +318,6 @@ def serve_main(argv: Optional[List[str]] = None) -> int:
         default=None,
         help=f"认证模式: {'|'.join(AUTH_MODE_CHOICES)} (默认 auto)",
     )
-    ap.add_argument(
-        "--ownership-axis",
-        choices=OWNERSHIP_AXIS_CHOICES,
-        default=None,
-        help=(
-            "本地数据归属: machine (同机各账号互通, 桌面端) | principal (按账号隔离)。"
-            f"默认 {OWNERSHIP_AXIS_DEFAULT} —— 对外部署不要改"
-        ),
-    )
     auth_grp = ap.add_mutually_exclusive_group()
     auth_grp.add_argument(
         "--auth", action="store_true", help="强制开启认证 (等价 --auth-mode local)"
@@ -373,10 +358,8 @@ def serve_main(argv: Optional[List[str]] = None) -> int:
             ap.error(f"{AUTH_MODE_ENV} must be one of {', '.join(AUTH_MODE_CHOICES)}")
         auth_mode = env_mode or AUTH_MODE_AUTO
 
-    ownership_axis = resolve_ownership_axis(
-        args.ownership_axis,
-        os.environ.get(OWNERSHIP_AXIS_ENV, ""),
-    )
+    if os.environ.get("SCHOLARSEED_OWNERSHIP_AXIS", "").strip():
+        ap.error("SCHOLARSEED_OWNERSHIP_AXIS has been removed; Serve uses machine-local data ownership")
 
     dist = Path(args.renderer_dist) if args.renderer_dist else None
     # 选了账号线却没给账号服务地址: 每个账号令牌都会验不过, 表现成"登录成功但立刻 401"。
@@ -399,7 +382,6 @@ def serve_main(argv: Optional[List[str]] = None) -> int:
         product=args.product,
         renderer_dist=str(dist) if dist else "",
         auth_mode=auth_mode,
-        ownership_axis=ownership_axis,
         local_bridge_root=SERVICE_BRIDGE_DIR,
         runtime_discovery=runtime_discovery,
         default_project_name=args.default_project_name,
@@ -421,7 +403,6 @@ def serve_main(argv: Optional[List[str]] = None) -> int:
     )
     print(
         f"[scholarseed serve] auth_mode={auth_mode} auth={'on' if auth_enabled else 'off'} "
-        f"ownership_axis={ownership_axis} "
         f"log_level={log_level} product={args.product}",
         file=sys.stderr,
     )

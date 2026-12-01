@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
 
+from service.identity.utils import LOCAL_USER_ID
 from service.paths import PROJECT_DB_RELATIVE
 from service.persistence.project import reader, transaction
 from service.platform.content import ContentPort
@@ -15,12 +16,23 @@ from service.scheduling.model import MISFIRE_SECONDS, NO_NEXT_RUN, RunFailure, R
 
 TASK_TABLE = "scheduled_tasks"
 RUN_TABLE = "scheduled_runs"
+MIGRATIONS_TABLE = "scheduled_migrations"
+LOCAL_OWNERSHIP_MIGRATION = "local_ownership"
 HISTORY_LIMIT = 200
 SINGLE_RUN_INDEX = "scheduled_single_run"
 
 
 class ScheduleConflict(ValueError):
     pass
+
+
+def _local_ownership_migrated(connection: sqlite3.Connection) -> bool:
+    return (
+        connection.execute(
+            f"SELECT 1 FROM {MIGRATIONS_TABLE} WHERE name=?", (LOCAL_OWNERSHIP_MIGRATION,)
+        ).fetchone()
+        is not None
+    )
 
 
 class ScheduleStore:
@@ -55,6 +67,17 @@ class ScheduleStore:
                 f"CREATE INDEX IF NOT EXISTS scheduled_history_order "
                 f"ON {RUN_TABLE}(owner, started_at DESC, id DESC)"
             )
+            connection.execute(
+                f"CREATE TABLE IF NOT EXISTS {MIGRATIONS_TABLE} (name TEXT PRIMARY KEY)"
+            )
+            if not _local_ownership_migrated(connection):
+                for table in (TASK_TABLE, RUN_TABLE):
+                    connection.execute(
+                        f"UPDATE {table} SET owner=? WHERE owner<>?", (LOCAL_USER_ID, LOCAL_USER_ID)
+                    )
+                connection.execute(
+                    f"INSERT INTO {MIGRATIONS_TABLE} (name) VALUES (?)", (LOCAL_OWNERSHIP_MIGRATION,)
+                )
         return database
 
     @contextmanager
@@ -64,10 +87,22 @@ class ScheduleStore:
             yield None
             return
         with reader(database) as connection:
-            table = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (TASK_TABLE,)
-            ).fetchone()
-            yield connection if table is not None else None
+            tables = {
+                row["name"]
+                for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name IN (?, ?)",
+                    (TASK_TABLE, MIGRATIONS_TABLE),
+                )
+            }
+            if TASK_TABLE not in tables:
+                yield None
+                return
+            if MIGRATIONS_TABLE in tables and _local_ownership_migrated(connection):
+                yield connection
+                return
+        # Close the read connection before migrating an existing schedule database.
+        with reader(self.database(project_id)) as connection:
+            yield connection
 
     def exists(self, project_id: str) -> bool:
         with self._reader(project_id) as connection:

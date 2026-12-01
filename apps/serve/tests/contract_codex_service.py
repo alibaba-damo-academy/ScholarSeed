@@ -21,7 +21,7 @@ from typing import Any, Mapping
 from unittest.mock import AsyncMock, Mock, PropertyMock, patch
 
 import httpx
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.testclient import TestClient
 
 import scholarseed_codex.environment as codex_module
@@ -105,6 +105,7 @@ from service.chat.active import (
     developer_instructions,
 )
 from service.chat.api.artifacts import register_artifact_routes
+from service.chat.api.sessions import mount_session_routes
 from service.chat.api.settings import mount_setting_routes
 from service.chat.constants import (
     ACCOUNT_CONTINUATION_OWNER_FIELD,
@@ -144,6 +145,7 @@ from service.chat.persistence import blocks
 from service.chat.persistence.artifacts import SessionArtifactStore
 from service.chat.persistence.attention import AttentionStore
 from service.chat.persistence.catalog import (
+    HilStatus,
     QueuedMessageState,
     SessionBindingConflictError,
     SessionCatalogStore,
@@ -199,6 +201,7 @@ from service.chat.service.workspaces import SessionWorkspaceService
 from service.content.persistence.catalog import ContentCatalog
 from service.content.service.port import ContentService, ProjectRegistry
 from service.identity.service.skill_credentials import skill_credentials_from_env
+from service.identity.utils import LOCAL_USER_ID
 from service.inference.auto import GuideQuery, decide, project_guidance
 from service.paths import SERVICE_BUNDLED_SKILLS_DIR, SERVICE_SKILL_ROOTS, SERVICE_SKILLS_DIR
 from service.platform.activity import (
@@ -7683,6 +7686,122 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         ]
         self.assertEqual([row.payload["input_tokens"] for row in usage], [10, 20])
 
+    async def test_command_approval_http_stays_with_its_accessible_active_turn(self) -> None:
+        runtime, _ = self.runtime_service()
+        service = self.session_service(runtime)
+        app = FastAPI()
+
+        @app.middleware("http")
+        async def project_account(request: Request, call_next):
+            request.state.user_id = request.headers.get("test-account", "")
+            return await call_next(request)
+
+        mount_session_routes(
+            app,
+            sessions=service,
+            turns=TurnService(service._sessions, self.logger, activities=service._activities),
+            events=self.events,
+            artifacts=self.artifacts,
+            credentials=service._credentials,
+        )
+        request_id = "command-approval"
+        await self.emit(RuntimeEventKind.TURN_STARTED, sequence=1, payload={})
+        await self.emit(
+            CallbackKind.COMMAND_APPROVAL,
+            sequence=2,
+            payload={"request_id": request_id, "agent_thread_id": "child-thread"},
+            turn_id="child-turn",
+        )
+        self.adapter.hil_requests.add(request_id)
+        path = f"/api/serve/sessions/{PRODUCT_SESSION_ID}/hil/{request_id}"
+        answer = {"option_id": "accept"}
+
+        def require_session_access(session_id: str, _principal: SessionPrincipal) -> None:
+            if session_id != PRODUCT_SESSION_ID:
+                raise HTTPException(403, "session_access_denied")
+
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            with (
+                patch.object(
+                    service, "require_access", side_effect=require_session_access
+                ) as require_access,
+                patch.object(
+                    service,
+                    "align_metering_identity",
+                    new_callable=AsyncMock,
+                    side_effect=RuntimeError(RESOURCE_HOST_CONFIGURATION_CONFLICT),
+                ) as align,
+                patch.object(runtime, "ensure_active", new_callable=AsyncMock) as activate,
+                patch.object(
+                    runtime.execution_identity,
+                    "scope",
+                    side_effect=AssertionError("command approval does not use account scope"),
+                ),
+                patch.object(
+                    self.runtime_session, "respond", wraps=self.runtime_session.respond
+                ) as respond,
+            ):
+                rejected = await client.post(
+                    f"/api/serve/sessions/missing/hil/{request_id}", json=answer
+                )
+                self.assertEqual(rejected.status_code, 403, rejected.text)
+                self.assertEqual(rejected.json()["detail"], "session_access_denied")
+                self.assertEqual(self.catalog.hil(request_id).status, HilStatus.PENDING)
+                respond.assert_not_awaited()
+
+                other_account = {"test-account": "other-account"}
+                owner_account = {"test-account": OWNER.user_id}
+                accepted = await client.post(path, headers=other_account, json=answer)
+                self.assertEqual(accepted.status_code, 200, accepted.text)
+                self.assertEqual(self.catalog.hil(request_id).status, HilStatus.RESOLVED)
+                repeated = await client.post(path, headers=owner_account, json=answer)
+                self.assertEqual(repeated.status_code, 409, repeated.text)
+                self.assertEqual(repeated.json()["error"], "hil_request_stale")
+
+                await self.emit(
+                    CallbackKind.COMMAND_APPROVAL,
+                    sequence=3,
+                    payload={"request_id": "expired-approval"},
+                )
+                self.catalog.expire_hil("expired-approval")
+                stale_path = f"/api/serve/sessions/{PRODUCT_SESSION_ID}/hil/expired-approval"
+                expired = await client.post(stale_path, headers=other_account, json=answer)
+                self.assertEqual(expired.status_code, 409, expired.text)
+                self.assertEqual(expired.json()["error"], "hil_request_stale")
+                respond.assert_awaited_once()
+                align.assert_not_awaited()
+                activate.assert_not_awaited()
+                self.assertEqual(require_access.call_count, 4)
+
+                app.state.auth_enabled = True
+                desktop_request = "desktop-command-approval"
+                await self.emit(
+                    CallbackKind.COMMAND_APPROVAL,
+                    sequence=4,
+                    payload={"request_id": desktop_request},
+                )
+                self.adapter.hil_requests.add(desktop_request)
+                desktop_path = f"/api/serve/sessions/{PRODUCT_SESSION_ID}/hil/{desktop_request}"
+                desktop_responses = await asyncio.gather(
+                    client.post(desktop_path, json=answer),
+                    client.post(desktop_path, json=answer),
+                )
+                accepted, repeated = sorted(
+                    desktop_responses, key=lambda response: response.status_code
+                )
+                self.assertEqual(accepted.status_code, 200, accepted.text)
+                self.assertEqual(repeated.status_code, 409, repeated.text)
+                self.assertEqual(repeated.json()["error"], "hil_request_stale")
+                self.assertEqual(self.catalog.hil(desktop_request).status, HilStatus.RESOLVED)
+                require_access.assert_called_with(
+                    PRODUCT_SESSION_ID, SessionPrincipal(LOCAL_USER_ID)
+                )
+                self.assertEqual(respond.await_count, 2)
+                align.assert_not_awaited()
+                activate.assert_not_awaited()
+
     async def test_hil_response_continues_a_draining_turn_and_persists_resolution(self) -> None:
         gate = Activities()
         runtime, _ = self.runtime_service()
@@ -7702,9 +7821,10 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
                 await asyncio.wait_for(entered.wait(), 2)
                 activity = self.live.turn_activity
                 self.assertIsNotNone(activity)
+                await self.emit(RuntimeEventKind.TURN_STARTED, sequence=1, payload={})
                 await self.emit(
                     CallbackKind.COMMAND_APPROVAL,
-                    sequence=1,
+                    sequence=2,
                     payload={
                         "request_id": "drain-hil",
                         "trigger": "policy.ask",

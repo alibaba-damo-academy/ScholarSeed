@@ -50,7 +50,7 @@ from service.chat.service.subscriptions import (
     SubscriptionService,
 )
 from service.identity.service.account_token import CONV_MESSAGE_ID_HEADER, CONV_TURN_ID_HEADER
-from service.identity.utils import LOCAL_USER_ID, OWNERSHIP_AXIS_DEFAULT, owner_id_for
+from service.identity.utils import LOCAL_USER_ID
 from service.platform.activity import Activities, ActivityDomain, ActivityLease, MaintenanceActive
 from service.platform.inference import TOOL_FREE_UNSUPPORTED
 from service.settings.capabilities import (
@@ -356,7 +356,6 @@ class ModelService:
         turn_ids: Callable[[str], str] | None = None,
         *,
         activities: Activities,
-        ownership_axis: str = OWNERSHIP_AXIS_DEFAULT,
         held_registration: Callable[[str], str | None] | None = None,
     ) -> None:
         self._activities = activities
@@ -373,24 +372,21 @@ class ModelService:
         self._profiles = profiles or ModelProfileStore()
         self._subscriptions = subscriptions
         # 本域同时用两个身份，混成一个就会两头都错：真实账号（``user_id``）驱动网关计量与
-        # 内置模型凭据门禁，归属身份驱动个人连接的可见性与本地凭据定位。轴由组合根注入，
-        # 归属身份一律经 ``_owner_id`` 投影，不散落在各调用点手写比较。
-        self._ownership_axis = str(ownership_axis or OWNERSHIP_AXIS_DEFAULT)
+        # 内置模型凭据门禁，归属身份驱动个人连接的可见性与本地凭据定位。
         self._held_registration = held_registration
 
     def _owner_id(self, user_id: str) -> str:
         """把真实账号身份投影成本地数据归属身份（只喂个人连接腿，绝不喂计量腿）。"""
 
-        return owner_id_for(user_id, self._ownership_axis)
+        return LOCAL_USER_ID if self._profiles.shared_ownership else user_id
 
     async def catalog(
         self, *, refresh: bool = False, user_id: str = "", auto_switch: bool = True
     ) -> dict[str, Any]:
         """Project the model menu.
 
-        ``user_id`` 是**真实账号**身份：内置模型的网关凭据门禁必须看它（machine 轴下归属
-        身份恒为机器级常量，拿它判门禁会让内置模型即使登录也永久置灰）。个人连接一律走
-        ``_owner_id`` 投影出的归属身份，因此登录/登出/切号都不影响用户自配连接的可见性。
+        Built-in models use the authenticated account for gateway access.
+        Personal connections use the profile store’s data owner.
 
         ``auto_switch``：落盘默认模型被凭据门禁置灰且目录里还有可用模型时，自动切换为
         第一个可用模型并落盘。显式选择路径（``select``）关掉它——那次调用刚刚按用户意图
@@ -853,8 +849,7 @@ class ModelService:
                 )
         else:
             await self._validate_personal_connection(candidate)
-        # owner_id 驱动归属谓词, user_id 是落盘的 owner 戳(真实建者)——两者只在 machine
-        # 轴下不同值, 见 ModelProfileStore._owner_stamp。
+        # Keep the creating account in the profile metadata.
         profile = self._profiles.upsert(candidate, profile_id, owner_id=owner_id, user_id=user_id)
         if is_oauth_connection(profile) and existing is not None:
             if existing[SELECTED_MODELS_KEY] != profile[SELECTED_MODELS_KEY]:
