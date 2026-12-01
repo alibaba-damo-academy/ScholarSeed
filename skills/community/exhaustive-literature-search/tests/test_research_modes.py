@@ -2,6 +2,7 @@
 from contextlib import redirect_stderr, redirect_stdout
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
+from http.client import BadStatusLine
 import inspect
 import io
 import json
@@ -9,7 +10,7 @@ import math
 import os
 from pathlib import Path
 import subprocess
-from threading import Barrier
+from threading import Barrier, Event
 from types import SimpleNamespace
 import sys
 import tempfile
@@ -324,6 +325,37 @@ class ResearchModeTests(unittest.TestCase):
         self.assertEqual(result, {"applied": 0, "applied_ids": [], "duplicate": True})
         self.assertEqual(path.read_bytes(), original)
 
+    def test_correction_age_starts_at_accepted_review_including_legacy_dispositions(self):
+        session = self.session("extreme")
+        paper_id, = state.add_papers(session, [{"title": "Fixture paper", "abstract": "Observed evidence."}])["paper_ids"]
+        bundle = scoring.assign_batch(session, "fixture-review", [paper_id], managed=True)
+        payload = {key: bundle[key] for key in ("batch_id", "attempt_id", "segment_id", "scope_version", "rubric_version")}
+        with patch.object(scoring, "_commit_received", return_value=[]):
+            scoring.receive_results(session, bundle["batch_id"], payload, attempt_id=bundle["attempt_id"],
+                                    receipt_id="legacy-worker-return")
+        batch = state.read_state(session)["scoring_batches"][bundle["batch_id"]]
+        proposal, = batch["proposals"][paper_id]
+        reviewed_at = batch["returned_at_epoch"] + 90
+        decision = {"paper_id": paper_id, "proposal_digest": proposal["digest"], "decision": "needs_correction",
+                    "reason": "Review requested a correction", "evidence_checks": []}
+        with patch.object(scoring.time, "time", return_value=reviewed_at):
+            reviewed = scoring.review_batch(session, bundle["batch_id"], [decision], review_id="review-now")
+        self.assertTrue(reviewed["outcomes"][0]["accepted"])
+        snapshot = state.read_state(session)
+        batch = snapshot["scoring_batches"][bundle["batch_id"]]
+        stored_disposition = batch["proposal_dispositions"][proposal["digest"]]
+        for disposition in (stored_disposition, decision):
+            with self.subTest(legacy=disposition is decision):
+                batch["proposal_dispositions"][proposal["digest"]] = disposition
+                fresh = scoring.queue_snapshot(snapshot, now=reviewed_at + 1)
+                self.assertEqual(fresh["oldest_correction_age_seconds"], 1)
+                self.assertEqual(fresh["alerts"], [])
+                aged = scoring.queue_snapshot(snapshot, now=reviewed_at + 31)
+                self.assertEqual(aged["alerts"][0]["reason"], "validation_correction_overdue")
+        self.assertEqual(stored_disposition["at_epoch"], reviewed_at)
+        self.assertEqual(stored_disposition["validation"], "review")
+        self.assertEqual(stored_disposition["receipt_id"], "legacy-worker-return")
+
     def test_pool_lookup_preserves_first_occurrence_and_legacy_title_probes(self):
         papers = [{"paper_id": "p1", "title": "Paper one", "found_by": "title:Paper one"},
                   {"paper_id": "p2", "title": "Paper two"}]
@@ -443,6 +475,56 @@ class ResearchModeTests(unittest.TestCase):
         self.assertNotIn("cleanup", completed)
         self.assertTrue(any(error.get("operation") == "cleanup" for error in completed["errors"]))
         json.dumps(completed, allow_nan=False)
+
+    def test_completion_keeps_primary_receipt_when_timing_update_fails(self):
+        session = self.session("quick")
+        finished = delivery.finish(session, reason="user_stop")
+        deadline = finished["delivery_deadline_epoch"]
+        persist = delivery._write_receipt
+        writes = []
+
+        def write_receipt(session, receipt, **kwargs):
+            writes.append(receipt["delivery_window_exceeded"])
+            if len(writes) > 1:
+                raise OSError("timing refresh fixture")
+            return persist(session, receipt, **kwargs)
+
+        with (patch.object(delivery, "_write_receipt", side_effect=write_receipt),
+              patch.object(delivery.time, "time", return_value=deadline + 1)):
+            returned = delivery.record_completion(session, finished, ended_at=deadline - 1)
+        self.assertEqual(writes, [False, True])
+        self.assertTrue(returned["delivered"])
+        self.assertTrue(returned["receipt_persisted"])
+        self.assertTrue(returned["delivery_window_exceeded"])
+        self.assertEqual(returned["errors"][-1]["operation"], "timing_update")
+        stored = delivery.status(session)["delivery"]
+        self.assertEqual(stored["export_id"], finished["export_id"])
+        self.assertTrue(stored["receipt_persisted"])
+        self.assertFalse(stored["delivery_window_exceeded"])
+
+    def test_timing_refresh_returns_the_stronger_receipt_saved_between_writes(self):
+        session = self.session("quick")
+        delivery.finish(session, reason="user_stop")
+        finished = delivery.status(session)["delivery"]
+        weak = {**finished, "export_succeeded": False, "fallback": True}
+        stronger = {**finished, "cleanup": {"finished": True}}
+        deadline = finished["delivery_deadline_epoch"]
+        persist = delivery._write_receipt
+        writes = []
+
+        def write_receipt(session, receipt, **kwargs):
+            writes.append(receipt["export_succeeded"])
+            previous = persist(session, receipt, **kwargs)
+            if len(writes) == 1:
+                persist(session, stronger)
+            return previous
+
+        with (patch.object(delivery, "_write_receipt", side_effect=write_receipt),
+              patch.object(delivery.time, "time", return_value=deadline + 1)):
+            returned = delivery._record_completion(session, weak, ended_at=deadline - 1, replace_prior=finished)
+        self.assertEqual(writes, [False, False])
+        self.assertEqual(returned, stronger)
+        self.assertEqual(delivery.status(session)["delivery"], stronger)
 
     def test_delivery_sanitizes_structured_stop_and_cleanup_metadata(self):
         session = self.session("quick")
@@ -665,6 +747,59 @@ class ResearchModeTests(unittest.TestCase):
             {"operation": "search", "plan_id": search.call_args.args[1]["batch_id"], "error_type": "OSError"},
         ])
         self.assertEqual(result["scoring_recovery"]["open_batch_ids"], [bundle["batch_id"]])
+
+    def test_coordinator_keeps_other_results_after_worker_protocol_error(self):
+        session = self.session("extreme")
+        pipeline.enable(session, "gpt-6", "low", yield_policy="off")
+        state.add_papers(session, [{"title": "Fixture paper", "arxiv_id": "2601.00001",
+                                    "abstract": "The paper matches the fixture."}])
+        plan = {"queries": [{"source": "arxiv", "query": "fixture"}]}
+        separate_result = {"operations": [{"status": "success"}], "not_started": []}
+        with (patch.object(jev_scoring, "configured_client"),
+              patch.object(jev_scoring, "evaluate", side_effect=BadStatusLine("fixture")),
+              patch.object(pipeline, "search", return_value=separate_result)):
+            result = jev_pipeline.run(session, plan)
+        self.assertEqual(result["searches"], [separate_result])
+        error, = result["errors"]
+        self.assertEqual(error["error_type"], "BadStatusLine")
+        held = state.read_state(session)["scoring_batches"][error["batch_id"]]
+        self.assertFalse(held["execution_active"])
+        self.assertEqual(result["scoring_recovery"]["open_batch_ids"], [error["batch_id"]])
+
+    def test_coordinator_checks_external_plans_while_waiting_for_a_worker(self):
+        session = self.session("extreme")
+        pipeline.enable(session, "gpt-6", "low", yield_policy="off")
+        state.add_papers(session, [{"title": "Fixture paper", "arxiv_id": "2601.00001",
+                                    "abstract": "The paper matches the fixture."}])
+        waiting, searched, release = Event(), Event(), Event()
+        wait = jev_pipeline.wait
+
+        def wait_for_work(futures, **kwargs):
+            waiting.set()
+            return wait(futures, **kwargs)
+
+        def hold_scoring(*args, **kwargs):
+            release.wait(10)
+            return {"invalid_ids": []}
+
+        def observe_search(*args, **kwargs):
+            searched.set()
+            return {"operations": [], "not_started": []}
+
+        with (patch.object(jev_scoring, "configured_client"),
+              patch.object(pipeline, "_score_jev_bundle", side_effect=hold_scoring),
+              patch.object(pipeline, "search", side_effect=observe_search),
+              patch.object(jev_pipeline, "wait", side_effect=wait_for_work) as waits,
+              ThreadPoolExecutor(max_workers=1) as executor):
+            run = executor.submit(jev_pipeline.run, session)
+            try:
+                self.assertTrue(waiting.wait(5))
+                jev_pipeline.enqueue(session, {"queries": [{"source": "arxiv", "query": "queued independently"}]})
+                self.assertTrue(searched.wait(5))
+            finally:
+                release.set()
+            self.assertEqual(len(run.result(timeout=5)["searches"]), 1)
+        self.assertTrue(all(1 <= call.kwargs["timeout"] <= 2 for call in waits.call_args_list))
 
     def test_coordinator_does_not_claim_new_segment_work_during_resume(self):
         session = self.session("extreme")

@@ -18,6 +18,20 @@ LOW_SCORE_INCLUSION = 25
 HIGH_SCORE_EXCLUSION = 75
 
 
+def _correction_epoch(batch, followup, now):
+    digest = followup.get("proposal_digest")
+    fallback = batch.get("returned_at_epoch", now)
+    review_id = followup.get("review_id")
+    if review_id is not None:
+        for audit in reversed(batch.get("review_history", [])):
+            outcome = audit.get("outcome") or {}
+            if (audit.get("review_id") == review_id and outcome.get("accepted") and not outcome.get("duplicate")
+                    and (audit.get("decision") or {}).get("proposal_digest") == digest):
+                return audit.get("at_epoch", fallback)
+        return fallback
+    return batch.get("proposal_dispositions", {}).get(digest, {}).get("at_epoch", fallback)
+
+
 def queue_snapshot(value, now=None, *, evidence_blocked_ids=None):
     """Pure scheduling view; returned work reserves papers, not execution slots."""
     now = time.time() if now is None else float(now)
@@ -57,8 +71,7 @@ def queue_snapshot(value, now=None, *, evidence_blocked_ids=None):
         if corrections:
             correction_batches.append(bid)
             correction_ids.update(corrections)
-            timestamps = [batch.get("proposal_dispositions", {}).get(batch["followup"][pid].get("proposal_digest"), {}).get(
-                "at_epoch", batch.get("returned_at_epoch", now)) for pid in corrections]
+            timestamps = [_correction_epoch(batch, batch["followup"][pid], now) for pid in corrections]
             age = max(0, now - min(timestamps, default=now))
             correction_ages.append(age)
             if age >= 30:
@@ -943,7 +956,10 @@ def review_batch(session_dir, batch_id, decisions, *, review_id):
                 else:
                     batch["followup"][pid] = {"decision": choice, "reason": decision["reason"],
                         "proposal_digest": proposal["digest"], "review_id": review_id}
-                batch["proposal_dispositions"][proposal["digest"]] = copy.deepcopy(decision)
+                batch["proposal_dispositions"][proposal["digest"]] = {
+                    **copy.deepcopy(decision), "validation": "review", "at_epoch": now,
+                    "receipt_id": proposal.get("receipt_id"),
+                }
                 outcomes.append({"paper_id": pid, "accepted": True, "decision": choice})
             except (ValueError, KeyError, TypeError, StopIteration) as error:
                 outcomes.append({"paper_id": pid, "accepted": False, "error": str(error)})
