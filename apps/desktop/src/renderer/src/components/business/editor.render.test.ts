@@ -106,6 +106,47 @@ test('template replacement across a field boundary preserves the insertion point
   }
 })
 
+test('autofocused template topic commits only the confirmed IME text', async (context) => {
+  const fixture = await renderFixture(fileURLToPath(new URL('../..', import.meta.url)))
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  await page.goto(new URL('/components/business/editor.render.fixture.html', fixture.url).href)
+  await page.evaluate(() =>
+    Reflect.get(window, 'editorDraft').setTemplate({
+      prefix: 'Study: ',
+      suffix: ', with citations.',
+      label: 'Topic',
+      placeholder: 'Enter a topic',
+    })
+  )
+  const field = page.getByRole('textbox', { name: 'Topic' })
+  await expect
+    .poll(() => field.evaluate((el) => el.contains(getSelection()?.anchorNode ?? null)))
+    .toBe(true)
+  const topic = () => page.evaluate(() => Reflect.get(window, 'editorDraft').getTemplate().value)
+  const ime = await page.context().newCDPSession(page)
+  for (const text of ['xue', 'xue xi']) {
+    await ime.send('Input.imeSetComposition', {
+      text,
+      selectionStart: text.length,
+      selectionEnd: text.length,
+    })
+    assert.equal(await topic(), '')
+  }
+  assert.equal(
+    await field.evaluate((element) =>
+      element.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+      )
+    ),
+    true
+  )
+  await ime.send('Input.insertText', { text: '学习' })
+  await expect(field).toHaveText('学习')
+  assert.equal(await topic(), '学习')
+  await ime.detach()
+})
+
 test('editing and clearing only the template field retains its background and editable slot', async (context) => {
   const fixture = await renderFixture(fileURLToPath(new URL('../..', import.meta.url)))
   context.after(() => fixture.close())
