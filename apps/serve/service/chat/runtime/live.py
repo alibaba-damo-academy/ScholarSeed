@@ -92,11 +92,11 @@ from service.capabilities.service.presentation import TurnSkillBinding
 from service.capabilities.service.skills import SkillCatalog, load_skill_state
 from service.chat.active import session_context
 from service.chat.constants import (
-    ACCOUNT_CONTINUATION_OWNER_FIELD,
     AUTOMATIC_RECOVERY_MESSAGE,
     GENERIC_PROVIDER_FAILURE_CODE,
     HIL_STATE_CANCELLED,
     HIL_STATE_RESOLVED,
+    LEGACY_ACCOUNT_CONTINUATION_OWNER_FIELD,
     PRODUCT_EVENT_ANSWER_SOURCES,
     PRODUCT_EVENT_ARTIFACT_CHANGED,
     PRODUCT_EVENT_ARTIFACT_DECLARED,
@@ -277,7 +277,7 @@ from service.chat.service.subtasks import (
     task_scope,
 )
 from service.chat.service.tasks import ProductTaskLease, restore_task_binding
-from service.chat.utils import SESSION_FORK_COPIED_FIELD, account_continuation_owner
+from service.chat.utils import SESSION_FORK_COPIED_FIELD
 from service.content.domain.model import ContentError
 from service.inference.auto import GuideDecision, bounded_task
 from service.inference.source import ContentSource, SourceReference
@@ -344,7 +344,6 @@ class _ArtifactCorrection:
 @dataclass(frozen=True)
 class _SignedOutTurn:
     product_turn_id: str
-    owner: str
     native_turn_id: str = ""
 
 
@@ -1593,7 +1592,6 @@ class LiveSession:
                         **payload,
                         "reason": MODEL_ACCOUNT_SESSION_ENDED,
                         "safe_error": MODEL_ACCOUNT_SESSION_ENDED_MESSAGE,
-                        ACCOUNT_CONTINUATION_OWNER_FIELD: signed_out.owner,
                     },
                 )
         if not self._user_interrupt_turn_id or event.native_turn_id != self._user_interrupt_turn_id:
@@ -3027,10 +3025,6 @@ class LiveSession:
             str(downstream.get("error_code") or "") if isinstance(downstream, Mapping) else ""
         )
         failure = terminal_provider_failure(fields)
-        if failure.get("error_code") == MODEL_ACCOUNT_SESSION_ENDED:
-            failure[ACCOUNT_CONTINUATION_OWNER_FIELD] = account_continuation_owner(
-                self.id, self.user_id
-            )
         if not error_code and not failure:
             # 无结构化 error_code 的 finished 诊断（成功轮 / 空终态）不参与归因，也不冲掉
             # 同 turn 已恢复的值——它没有可覆盖的信息。
@@ -4223,11 +4217,15 @@ class LiveSession:
         record = upcast_product_event(record)
         payload = record.payload
         turn_id = record.vendor_turn_id
-        if ACCOUNT_CONTINUATION_OWNER_FIELD in payload:
+        if (
+            LEGACY_ACCOUNT_CONTINUATION_OWNER_FIELD in payload
+            or STARTUP_INTERRUPTED_REQUEST_FIELD in payload
+        ):
             payload = dict(payload)
-            del payload[ACCOUNT_CONTINUATION_OWNER_FIELD]
-            if record.kind == PRODUCT_EVENT_TURN_INTERRUPTED:
-                turn_id = turn_id or payload.pop(STARTUP_INTERRUPTED_REQUEST_FIELD, None)
+            payload.pop(LEGACY_ACCOUNT_CONTINUATION_OWNER_FIELD, None)
+            startup_request_id = payload.pop(STARTUP_INTERRUPTED_REQUEST_FIELD, None)
+            if record.kind == PRODUCT_EVENT_TURN_INTERRUPTED and not turn_id:
+                turn_id = startup_request_id
         envelope: dict[str, Any] = {
             "v": record.schema_version,
             "seq": record.product_seq,
@@ -4293,9 +4291,7 @@ class LiveSession:
                 return
             signed_out = self._signed_out_turn
             if signed_out is None or signed_out.product_turn_id != signed_out_product_turn_id:
-                signed_out = _SignedOutTurn(
-                    signed_out_product_turn_id, account_continuation_owner(self.id, self.user_id)
-                )
+                signed_out = _SignedOutTurn(signed_out_product_turn_id)
                 self._signed_out_turn = signed_out
             signed_out_native_turn_id = self.ledger.active_turn_id
             if signed_out.native_turn_id or not signed_out_native_turn_id:
