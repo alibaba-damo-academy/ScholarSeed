@@ -6,7 +6,7 @@ import { DEFAULT_PROJECT_LAYOUT } from '../src/layout'
 
 import { apiBase, DesktopSession } from './fixtures/electron'
 import { createRuntime, seedSkillHost } from './fixtures/runtime'
-import { createReadyProject, projectOption } from './fixtures/projects'
+import { createReadyProject, projectOption, waitContentOperation } from './fixtures/projects'
 import { skipQuarantined } from './fixtures/quarantine'
 
 test.beforeEach(async ({}, testInfo) => { skipQuarantined(testInfo) })
@@ -898,14 +898,17 @@ test('project file toolbar stays in one row across categories', async ({}, testI
     await page.getByTestId('home-project-create-top').click()
     const dialog = page.getByTestId('project-new-modal')
     await dialog.getByTestId('project-create-name').fill(PROJECT_NAME)
+    const submitted = page.waitForResponse(response =>
+      new URL(response.url()).pathname === '/api/content/projects' && response.request().method() === 'POST')
     await dialog.getByTestId('project-create').click()
+    await waitContentOperation(page, await submitted)
     await expect(dialog).toHaveCount(0)
     const closeNotification = page.getByRole('button', { name: '关闭通知', exact: true })
     if (await closeNotification.isVisible()) await closeNotification.click()
     await page.getByTestId('project-library').click()
     await page.getByTestId('workspace-full').click()
     const library = page.getByTestId('project-library-content')
-    const toolbar = library.getByRole('tablist').locator('..')
+    const toolbar = library.getByTestId('project-library-toolbar-actions')
     await toolbar.getByRole('button', { name: '新建资料' }).click()
     await page.getByRole('menuitem', { name: '新建文件夹' }).click()
     await page.getByTestId('resource-name-input').fill('评测数据')
@@ -964,6 +967,8 @@ test('project file toolbar stays in one row across categories', async ({}, testI
     await page.getByTestId('resource-name-input').press('Enter')
     expect((await creation).postDataJSON().parent).toBe('resources/评测数据')
     await expect(page.getByRole('tab', { name: /123.md/ })).toHaveAttribute('aria-selected', 'true')
+    // Opening the document finishes asynchronously after the tab is first selected.
+    await expect(page.getByTestId('markdown-visual-editor').locator('.ProseMirror')).toBeVisible()
     await page.getByTestId('workspace-content').getByRole('tab', { name: /项目文件/ }).first().click()
     const createdFile = library.getByTestId('material-resources/评测数据/123.md')
     await expect(createdFile).toBeVisible()
@@ -982,12 +987,21 @@ test('project file toolbar stays in one row across categories', async ({}, testI
       ['任务产物', '搜索任务或产物文件', 'outputs'],
     ]) {
       await library.getByRole('tab', { name: category, exact: true }).click()
-      await expect(toolbar.getByRole('searchbox', { name: search })).toBeVisible()
+      const inlineSearch = toolbar.getByRole('searchbox', { name: search, exact: true })
+      const searchControl = await inlineSearch.isVisible()
+        ? inlineSearch
+        : toolbar.getByRole('button', { name: search, exact: true })
+      await expect(searchControl).toBeVisible()
+      if (!(await inlineSearch.isVisible())) {
+        await searchControl.click()
+        await expect(page.getByRole('searchbox', { name: search, exact: true })).toBeVisible()
+        await page.keyboard.press('Escape')
+      }
       await expect(library.getByRole('tabpanel').getByRole('searchbox')).toHaveCount(0)
       await expect(toolbar).toHaveCSS('flex-wrap', 'nowrap')
       await expect(toolbar).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
       await expect(library.getByRole('tabpanel').getByRole('status')).toHaveCount(0)
-      const searchBounds = (await toolbar.getByRole('searchbox', { name: search }).boundingBox())!
+      const searchBounds = (await searchControl.boundingBox())!
       const listBounds = (await library.getByRole('tablist').boundingBox())!
       expect(Math.abs(searchBounds.y + searchBounds.height / 2 - listBounds.y - listBounds.height / 2)).toBeLessThan(2)
       if (category === '资料') await folderRow.hover()
@@ -999,7 +1013,10 @@ test('project file toolbar stays in one row across categories', async ({}, testI
           await expect(outputs.getByRole('status')).toHaveCount(0)
           await expect(outputs.getByText('暂无任务产物')).toBeVisible()
         }
-        await toolbar.getByRole('button', { name: '刷新资料库', exact: true }).click()
+        await expect(toolbar.getByRole('button', { name: '刷新资料库', exact: true })).toHaveCount(0)
+        await toolbar.getByRole('button', { name: '项目资源管理器', exact: true }).click()
+        await page.getByTestId('explorer-refresh').click()
+        await page.getByTestId('workspace-content').getByRole('tab', { name: '项目文件', exact: true }).click()
         await expect(outputs.getByText('暂无任务产物')).toBeVisible()
         await expect(outputs.getByRole('status')).toHaveCount(0)
       }
@@ -1373,7 +1390,10 @@ test('new workspace tab chooses existing project surfaces without adding another
     await page.getByTestId('home-project-create-top').click()
     const dialog = page.getByTestId('project-new-modal')
     await dialog.getByTestId('project-create-name').fill(PROJECT_NAME)
+    const submitted = page.waitForResponse(response =>
+      new URL(response.url()).pathname === '/api/content/projects' && response.request().method() === 'POST')
     await dialog.getByTestId('project-create').click()
+    await waitContentOperation(page, await submitted)
     await expect(dialog).toHaveCount(0)
     const notificationClose = page.getByRole('button', { name: '关闭通知', exact: true })
     if (await notificationClose.isVisible()) await notificationClose.click()
@@ -1386,6 +1406,8 @@ test('new workspace tab chooses existing project surfaces without adding another
     await expect(content.getByRole('tab', { name: '新标签页' })).toHaveAttribute('aria-selected', 'true')
     await page.screenshot({ path: join(runtime.artifacts, 'new-project-tab.png') })
 
+    // Split mode intentionally collapses below its minimum available width.
+    await page.getByTestId('workspace-full').click()
     await desktop.app!.evaluate(({ BrowserWindow }, size) => {
       BrowserWindow.getAllWindows()[0].setSize(size.width, size.height)
     }, WORKSPACE_WINDOW_MINIMUM)
@@ -1414,6 +1436,14 @@ test('new workspace tab chooses existing project surfaces without adding another
     await expect(content.getByTestId('project-library-content')).toBeVisible()
     await expect(content.getByTestId('material-list').getByRole('status')).toHaveCount(0)
     const library = content.getByTestId('project-library-content')
+    const selectCategory = async (name: string): Promise<void> => {
+      const tab = library.getByRole('tab', { name, exact: true })
+      if (await tab.isVisible()) await tab.click()
+      else {
+        await library.getByRole('combobox', { name: '文件分类', exact: true }).click()
+        await page.getByRole('option', { name, exact: true }).click()
+      }
+    }
     const assertSearch = async (name: string): Promise<void> => {
       const inline = library.getByRole('searchbox', { name, exact: true })
       if (await inline.isVisible()) await expect(inline).toBeVisible()
@@ -1429,21 +1459,23 @@ test('new workspace tab chooses existing project surfaces without adding another
     await expect(library.getByRole('button', { name: '项目资源管理器' })).toBeVisible()
     await assertSearch('搜索文件')
     await expect(library.getByRole('tab', { name: '资料' })).toHaveAttribute('aria-selected', 'true')
-    const toolbar = library.getByRole('tablist').locator('..')
+    const toolbar = library.getByTestId('project-library-toolbar-actions')
     await expect(toolbar).toHaveCSS('flex-wrap', 'nowrap')
     await assertSearch('搜索文件')
     await expect(library.getByRole('tabpanel').getByRole('searchbox')).toHaveCount(0)
-    await library.getByRole('tab', { name: '任务产物' }).click()
+    await selectCategory('任务产物')
     await assertSearch('搜索任务或产物文件')
     await expect(library.getByRole('tabpanel').getByRole('searchbox')).toHaveCount(0)
     await page.screenshot({ path: join(runtime.artifacts, 'project-outputs-tab.png') })
-    await library.getByRole('tab', { name: '文献' }).click()
+    await selectCategory('文献')
     await expect(library.getByRole('tab', { name: '文献' })).toHaveAttribute('aria-selected', 'true')
     await assertSearch('搜索标题、作者、年份')
     const paperGroup = toolbar.getByRole('button', { name: '文献分类', exact: true })
     await expect(paperGroup).toHaveCSS('height', '32px')
-    await expect(paperGroup).toHaveCSS('padding-right', '16px')
-    await expect(paperGroup.locator('svg.lucide-folder')).toHaveCount(0)
+    await expect(paperGroup).toHaveCSS('padding-right', '0px')
+    await expect(paperGroup.locator('svg.lucide-folder')).toBeHidden()
+    await expect(paperGroup.locator('[data-library-group-content]')).toHaveCSS('padding-right', '16px')
+    await expect(paperGroup.locator('[data-library-group-content]')).toBeVisible()
     await expect(toolbar.getByRole('button', { name: '添加文献' })).toBeVisible()
     const literatureTable = library.locator('.lit-table')
     await expect(literatureTable).toHaveCSS('border-top-width', '1px')
@@ -1451,7 +1483,7 @@ test('new workspace tab chooses existing project surfaces without adding another
       '标题', '作者', '期刊', '年份', '标签'
     ])
     await page.screenshot({ path: join(runtime.artifacts, 'project-literature-tab.png') })
-    await library.getByRole('tab', { name: '资料' }).click()
+    await selectCategory('资料')
     // Reusing an existing surface retains the blank tab, without adding a duplicate.
     await expect(content.getByRole('tab', { name: '新标签页' })).toHaveCount(1)
     await expect(content.getByRole('tab', { name: '新标签页' })).toHaveAttribute('aria-selected', 'false')
@@ -1460,18 +1492,19 @@ test('new workspace tab chooses existing project surfaces without adding another
     await desktop.app!.evaluate(({ BrowserWindow }, size) => {
       BrowserWindow.getAllWindows()[0].setSize(size.width, size.height)
     }, WORKSPACE_WINDOW_SIZE)
+    await page.getByTestId('workspace-full').click()
     const materialToolbar = library.getByTestId('project-library-toolbar-actions')
     const newMaterial = materialToolbar.getByRole('button', { name: '新建资料' })
     const refreshLibrary = materialToolbar.getByRole('button', { name: '刷新资料库' })
     await expect(newMaterial).toBeVisible()
-    await expect(refreshLibrary).toBeVisible()
-    expect((await newMaterial.boundingBox())!.x).toBeLessThan((await refreshLibrary.boundingBox())!.x)
-    expect((await refreshLibrary.boundingBox())!.x).toBeLessThan(
+    await expect(refreshLibrary).toHaveCount(0)
+    expect((await newMaterial.boundingBox())!.x).toBeLessThan(
       (await library.getByRole('button', { name: '项目资源管理器' }).boundingBox())!.x
     )
     await page.screenshot({ path: join(runtime.artifacts, 'project-files-tab.png') })
     await library.getByRole('button', { name: '项目资源管理器' }).click()
     await expect(content.getByRole('tab', { name: '项目资源管理器' })).toHaveAttribute('aria-selected', 'true')
+    await expect(content.getByTestId('explorer-refresh')).toBeVisible()
     await page.getByTestId('workspace-full').click()
     const taskTab = page.getByTestId('workspace-task-tab')
     await expect(taskTab).toHaveAttribute('aria-selected', 'false')

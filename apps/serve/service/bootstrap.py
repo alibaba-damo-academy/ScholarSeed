@@ -5102,6 +5102,16 @@ def _compose_app(
     register_literature_search_routes(app)
     register_search_routes(app)
 
+    async def logout_account(owner_id: str) -> None:
+        paused = app.state.completion_bridge.pause_account_turns(owner_id)
+        try:
+            await app.state.turn_service.interrupt_starting_account_turns(owner_id)
+        finally:
+            try:
+                await app.state.subscriptions.logout(owner_id)
+            finally:
+                await app.state.session_service.interrupt_signed_out_turns(paused)
+
     auth_enabled = (
         enabled_for_mode(
             auth_mode or AUTH_MODE_AUTO, bool(decode_auth_data(snapshot.auth_data)["users"])
@@ -5120,7 +5130,7 @@ def _compose_app(
             # 地方。出站计量头发生在另一个请求上下文（Codex 子进程 → loopback bridge →
             # 网关），那条路上没有任何用户凭据 —— 不在这里抓一把，网关永远无法归属到人。
             account_tokens=getattr(app.state, "account_tokens", None),
-            on_logout=app.state.subscriptions.logout,
+            on_logout=logout_account,
             on_auth_disabled=app.state.subscriptions.logout_all,
             execution_identity=app.state.runtime_service.execution_identity,
             on_retire_execution_scope=app.state.runtime_service.retire_execution_scope,

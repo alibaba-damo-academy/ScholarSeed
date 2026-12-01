@@ -388,9 +388,7 @@ def register_memory_routes(
             raise ValueError("memory_project_required")
         return resolved
 
-    @router.get("/libraries")
-    async def memory_libraries(request: Request) -> Any:
-        owner = request_owner_id(request)
+    def read_libraries(owner: str) -> dict[str, Any]:
         groups = [library_group(service, owner)]
         for project in projects() if projects else ():
             if not project.available:
@@ -405,6 +403,11 @@ def register_memory_routes(
             "enabled": settings.memory() if settings else {"global": True, "project": True},
             "groups": groups,
         }
+
+    @router.get("/libraries")
+    async def memory_libraries(request: Request) -> Any:
+        owner = request_owner_id(request)
+        return await activities.finish_thread(ActivityDomain.IMPORT, read_libraries, owner)
 
     @router.put("/settings", dependencies=[admission])
     async def update_memory_settings(payload: MemoryBindingRequest, request: Request) -> Any:

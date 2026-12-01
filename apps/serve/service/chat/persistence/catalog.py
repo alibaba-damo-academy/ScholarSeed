@@ -2867,6 +2867,7 @@ class SessionCatalogStore:
         deadline: float | None = None,
         purpose: str = QUEUE_PURPOSE_TURN,
         submission_mode: SubmissionMode = SubmissionMode.QUEUED,
+        priority_continuation: bool = False,
     ) -> QueuedMessageRecord:
         if not queued_message_id.strip() or not purpose.strip():
             raise ValueError("queued request id and purpose must not be empty")
@@ -2897,7 +2898,9 @@ class SessionCatalogStore:
                 f"WHERE session_id = ? AND state IN ({','.join('?' for _ in QUEUE_CAPACITY_STATES)})",
                 (session_id, *(state.value for state in QUEUE_CAPACITY_STATES)),
             ).fetchone()
-            if int(depth_row["value"]) >= MAX_QUEUED_MESSAGES_PER_SESSION:
+            # A verified manual continuation runs before the paused queue.
+            capacity = MAX_QUEUED_MESSAGES_PER_SESSION + int(priority_continuation)
+            if int(depth_row["value"]) >= capacity:
                 connection.rollback()
                 raise SessionQueueCapacityError("queued message capacity reached")
             row = connection.execute(
@@ -3251,16 +3254,19 @@ class SessionCatalogStore:
             else None
         )
 
-    def delete_queued_message(self, session_id: str, queued_message_id: str) -> bool:
+    def delete_queued_message(
+        self, session_id: str, queued_message_id: str, *, safe_error: str = ""
+    ) -> bool:
         """Cancel unsent work while retaining its idempotency identity."""
 
         with closing(self._connect()) as connection, connection:
             cursor = connection.execute(
-                f"UPDATE {SESSION_MESSAGE_QUEUE_TABLE} SET state = ?, updated_at = ? "
+                f"UPDATE {SESSION_MESSAGE_QUEUE_TABLE} SET state = ?, safe_error = ?, updated_at = ? "
                 "WHERE session_id = ? AND queued_message_id = ? "
                 f"AND state IN ({','.join('?' for _ in QUEUE_SUBMITTABLE_STATES)})",
                 (
                     QueuedMessageState.CANCELLED.value,
+                    safe_error,
                     time.time(),
                     session_id,
                     queued_message_id,

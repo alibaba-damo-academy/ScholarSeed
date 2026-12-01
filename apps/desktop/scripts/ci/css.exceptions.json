@@ -72,6 +72,62 @@
       "library": "pdfjs-dist 6.3.289",
       "reason": "TextLayerBuilder generates selection sentinel and br nodes; its public API has no styles for Chromium drag boundary handling. These match the installed PDF.js viewer rules.",
       "verification": "Real Desktop drag selection on annotated phenology PDF, forward/reverse across lines and formulas, at multiple scales."
+    },
+    {
+      "path": "src/renderer/src/shell/workbench.css",
+      "scope": ".vds-markdown-crepe",
+      "selector": ".vds-markdown-crepe .milkdown",
+      "library": "@milkdown/crepe 7.22.3 and @milkdown/components code-block",
+      "reason": "Map public Crepe theme variables to application semantics. The vendor shares outline variables between borders and SVG icons, uses fixed language-list dimensions and does not expose collision or scroll-boundary options; scope glyph colors and measured floating geometry to this integration.",
+      "verification": "Markdown appearance render regression in explicit/system light and dark; search/select a language near each viewport edge and after scrolling, then inspect final native Desktop screenshots."
+    },
+    {
+      "path": "src/renderer/src/shell/workbench.css",
+      "scope": ".vds-markdown-crepe",
+      "selector": ".vds-markdown-crepe .milkdown svg",
+      "library": "@milkdown/crepe 7.22.3 and @milkdown/components code-block",
+      "reason": "Map public Crepe theme variables to application semantics. The vendor shares outline variables between borders and SVG icons, uses fixed language-list dimensions and does not expose collision or scroll-boundary options; scope glyph colors and measured floating geometry to this integration.",
+      "verification": "Markdown appearance render regression in explicit/system light and dark; search/select a language near each viewport edge and after scrolling, then inspect final native Desktop screenshots."
+    },
+    {
+      "path": "src/renderer/src/shell/workbench.css",
+      "scope": ".vds-markdown-crepe",
+      "selector": ".vds-markdown-crepe .milkdown .milkdown-code-block .language-picker",
+      "library": "@milkdown/crepe 7.22.3 and @milkdown/components code-block",
+      "reason": "Map public Crepe theme variables to application semantics. The vendor shares outline variables between borders and SVG icons, uses fixed language-list dimensions and does not expose collision or scroll-boundary options; scope glyph colors and measured floating geometry to this integration.",
+      "verification": "Markdown appearance render regression in explicit/system light and dark; search/select a language near each viewport edge and after scrolling, then inspect final native Desktop screenshots."
+    },
+    {
+      "path": "src/renderer/src/shell/workbench.css",
+      "scope": ".vds-markdown-crepe",
+      "selector": ".vds-markdown-crepe .milkdown .milkdown-code-block .list-wrapper",
+      "library": "@milkdown/crepe 7.22.3 and @milkdown/components code-block",
+      "reason": "Map public Crepe theme variables to application semantics. The vendor shares outline variables between borders and SVG icons, uses fixed language-list dimensions and does not expose collision or scroll-boundary options; scope glyph colors and measured floating geometry to this integration.",
+      "verification": "Markdown appearance render regression in explicit/system light and dark; search/select a language near each viewport edge and after scrolling, then inspect final native Desktop screenshots."
+    },
+    {
+      "path": "src/renderer/src/shell/workbench.css",
+      "scope": ".vds-markdown-crepe",
+      "selector": ".vds-markdown-crepe .milkdown .milkdown-code-block .language-list",
+      "library": "@milkdown/crepe 7.22.3 and @milkdown/components code-block",
+      "reason": "Map public Crepe theme variables to application semantics. The vendor shares outline variables between borders and SVG icons, uses fixed language-list dimensions and does not expose collision or scroll-boundary options; scope glyph colors and measured floating geometry to this integration.",
+      "verification": "Markdown appearance render regression in explicit/system light and dark; search/select a language near each viewport edge and after scrolling, then inspect final native Desktop screenshots."
+    },
+    {
+      "path": "src/renderer/src/shell/workbench.css",
+      "scope": ".vds-markdown-crepe",
+      "selector": ".vds-markdown-crepe .milkdown .milkdown-code-block .search-box",
+      "library": "@milkdown/crepe 7.22.3 and @milkdown/components code-block",
+      "reason": "Map public Crepe theme variables to application semantics. The vendor shares outline variables between borders and SVG icons, uses fixed language-list dimensions and does not expose collision or scroll-boundary options; scope glyph colors and measured floating geometry to this integration.",
+      "verification": "Markdown appearance render regression in explicit/system light and dark; search/select a language near each viewport edge and after scrolling, then inspect final native Desktop screenshots."
+    },
+    {
+      "path": "src/renderer/src/shell/workbench.css",
+      "scope": ".vds-markdown-crepe",
+      "selector": ".vds-markdown-crepe .milkdown .milkdown-code-block :is(button, input, li)",
+      "library": "@milkdown/crepe 7.22.3 and @milkdown/components code-block",
+      "reason": "Map public Crepe theme variables to application semantics. The vendor shares outline variables between borders and SVG icons, uses fixed language-list dimensions and does not expose collision or scroll-boundary options; scope glyph colors and measured floating geometry to this integration.",
+      "verification": "Markdown appearance render regression in explicit/system light and dark; search/select a language near each viewport edge and after scrolling, then inspect final native Desktop screenshots."
     }
   ]
 }

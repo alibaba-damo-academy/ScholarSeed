@@ -8,6 +8,7 @@ import json
 import logging
 import os
 import sys
+import tomllib
 import unittest
 import uuid
 from contextlib import asynccontextmanager
@@ -20,6 +21,7 @@ from scholarseed_codex.environment import CODEX_RUNTIME_HOME
 from scholarseed_codex.mutex import LOGGER as MUTEX_LOGGER
 from scholarseed_codex.mutex import _error as startup_error
 from scholarseed_codex.mutex import startup_mutex
+from scholarseed_codex.permission import LOCAL_PERMISSION_PROFILE, thread_permission_config
 from scholarseed_codex.process import CodexProcessHost
 from scholarseed_codex.protocol.session import CodexSessionOpenRequest
 from scholarseed_codex.protocol.state import (
@@ -35,6 +37,8 @@ from scholarseed_codex.sandbox import (
     OFFLINE_MXC_ENV,
     OFFLINE_NETWORK_ARGUMENT,
     SANDBOX_ARGUMENT,
+    SANDBOX_BOOTSTRAP_ARGUMENTS,
+    SANDBOX_BOOTSTRAP_PROFILE,
     SANDBOX_COMPLETED_METHOD,
     SANDBOX_EXECUTION_METHOD,
     SANDBOX_EXECUTION_TIMEOUT_MS,
@@ -131,6 +135,44 @@ class WindowsSandboxContracts(unittest.IsolatedAsyncioTestCase):
             os.environ[OFFLINE_MXC_ENV] = "0"
             self.assertEqual(windows_sandbox_arguments("workspace-write"), (SANDBOX_ARGUMENT,))
             get_windows_version.assert_not_called()
+
+    def test_elevated_probes_and_threads_use_one_proxy_configuration(self) -> None:
+        bootstrap = tomllib.loads(
+            "\n".join(argument.value for argument in SANDBOX_BOOTSTRAP_ARGUMENTS)
+        )
+        probe = bootstrap["permissions"][SANDBOX_BOOTSTRAP_PROFILE]
+        self.assertEqual(bootstrap["default_permissions"], SANDBOX_BOOTSTRAP_PROFILE)
+        self.assertEqual(probe["extends"], ":read-only")
+        self.assertEqual(
+            probe["network"],
+            {"enabled": True, "domains": {}, "allow_upstream_proxy": False},
+        )
+        proxy = bootstrap["features"]["network_proxy"]
+        self.assertFalse(proxy["allow_local_binding"])
+        self.assertFalse(proxy["enable_socks5_udp"])
+        with patch("scholarseed_codex.permission.sys.platform", "win32"):
+            for mode, access, domains, rules in (
+                ("read-only", False, (), {}),
+                ("workspace-write", True, (), {"*": "allow"}),
+                ("workspace-write", False, ("example.test",), {"example.test": "allow"}),
+            ):
+                with self.subTest(mode=mode, access=access, domains=domains):
+                    profile, config = thread_permission_config(
+                        mode, (), network_access=access, network_domains=domains
+                    )
+                    self.assertEqual(profile, LOCAL_PERMISSION_PROFILE)
+                    thread_proxy = {
+                        key.removeprefix("features.network_proxy."): value
+                        for key, value in config.items()
+                        if key.startswith("features.network_proxy.")
+                    }
+                    self.assertEqual(thread_proxy, proxy)
+                    self.assertEqual(config[f"permissions.{profile}"]["network"]["domains"], rules)
+        self.assertEqual(
+            WindowsSandboxBootstrap((OFFLINE_MXC_ARGUMENT,)).initialization_arguments,
+            (SANDBOX_READONLY_ARGUMENT,),
+        )
+        self.assertEqual(WindowsSandboxBootstrap(()).initialization_arguments, ())
 
     def recovery_incident(self) -> RuntimeIncident:
         return RuntimeIncident(
@@ -859,7 +901,8 @@ class WindowsSandboxContracts(unittest.IsolatedAsyncioTestCase):
         bootstrap = WindowsSandboxBootstrap((SANDBOX_ARGUMENT,))
         for profiles in (
             [],
-            [{"id": ":read-only", "allowed": False}],
+            [{"id": SANDBOX_BOOTSTRAP_PROFILE, "allowed": False}],
+            [{"id": ":read-only", "allowed": True}],
             [{"id": ":workspace", "allowed": True}],
         ):
             request = AsyncMock(return_value={"data": profiles})
@@ -867,7 +910,8 @@ class WindowsSandboxContracts(unittest.IsolatedAsyncioTestCase):
                 await bootstrap.verify_initialization_permissions(request, Path.cwd())
             request.assert_awaited_once_with(SANDBOX_PERMISSION_METHOD, {"cwd": str(Path.cwd())})
         await bootstrap.verify_initialization_permissions(
-            AsyncMock(return_value={"data": [{"id": ":read-only", "allowed": True}]}), Path.cwd()
+            AsyncMock(return_value={"data": [{"id": SANDBOX_BOOTSTRAP_PROFILE, "allowed": True}]}),
+            Path.cwd(),
         )
 
     async def test_recovery_surrounds_native_setup_and_is_frozen(self) -> None:
@@ -1674,7 +1718,7 @@ class WindowsSandboxContracts(unittest.IsolatedAsyncioTestCase):
             calls.append(method)
             self.assertEqual(host.state, CodexProcessState.STARTING)
             if method == SANDBOX_PERMISSION_METHOD:
-                return {"data": [{"id": ":read-only", "allowed": True}]}
+                return {"data": [{"id": SANDBOX_BOOTSTRAP_PROFILE, "allowed": True}]}
             if method == SANDBOX_EXECUTION_METHOD:
                 self.assertGreater(
                     kwargs["timeout"], SANDBOX_EXECUTION_TIMEOUT_MS / 1000 + host.rpc_timeout
@@ -1724,7 +1768,12 @@ class WindowsSandboxContracts(unittest.IsolatedAsyncioTestCase):
         with patch("scholarseed_codex.process.asyncio.create_subprocess_exec", spawn):
             with self.assertRaisesRegex(OSError, "stop before launch"):
                 await host._launch_process()
-        self.assertEqual(spawn.call_args.args[-2:], ("-c", SANDBOX_READONLY_ARGUMENT.value))
+        expected = tuple(
+            value
+            for argument in SANDBOX_BOOTSTRAP_ARGUMENTS
+            for value in (argument.option, argument.value)
+        )
+        self.assertEqual(spawn.call_args.args[-len(expected) :], expected)
 
     async def test_recovery_home_matches_effective_native_environment(self) -> None:
         inherited = Path.cwd() / "inherited"

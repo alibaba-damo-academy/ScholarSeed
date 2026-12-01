@@ -13,7 +13,7 @@ import {
 import { cx } from './utils'
 import { IconFont } from '../primitive/Iconfont'
 import type { LocalizationMetadata } from './metadata'
-import type { LabelVariant } from './Label'
+import { RequiredMark, type LabelVariant } from './Label'
 
 export type InputSize = ControlSize
 
@@ -94,14 +94,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             {...(labelSource ? { 'data-i18n-text': labelSource } : {})}
           >
             {label}
-            {props.required ? (
-              <span
-                aria-hidden="true"
-                className="ml-[var(--space-1)] text-[var(--error-text-primary)]"
-              >
-                *
-              </span>
-            ) : null}
+            {props.required && <RequiredMark className="ml-[var(--space-1)]" />}
           </label>
         ) : null}
         <div
@@ -209,14 +202,16 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
       : (showLabel ?? t('password.show'))
 
     return (
-      <label className={fieldClassName({})} htmlFor={inputId}>
+      <div className={fieldClassName({})}>
         {label ? (
-          <span
+          <label
+            htmlFor={inputId}
             className={fieldLabelClassName({ className: labelClassName, variant: labelVariant })}
             {...(labelSource ? { 'data-i18n-text': labelSource } : {})}
           >
             {label}
-          </span>
+            {props.required && <RequiredMark className="ml-[var(--space-1)]" />}
+          </label>
         ) : null}
         <span className={PASSWORD_INPUT_WRAP_CLASS_NAME}>
           <input
@@ -271,7 +266,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
             {message}
           </span>
         ) : null}
-      </label>
+      </div>
     )
   }
 )

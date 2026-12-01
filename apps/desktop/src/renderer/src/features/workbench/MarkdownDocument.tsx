@@ -1,4 +1,5 @@
 import { perception } from '../../contracts/perception'
+import { markdownCodeTheme, installMarkdownLanguagePositioning } from './appearance'
 import '@milkdown/crepe/theme/common/style.css'
 import '@milkdown/crepe/theme/frame.css'
 import { createPortal } from 'react-dom'
@@ -1200,6 +1201,7 @@ function MarkdownVisualEditor({
           proxyDomURL: (url) => imageResolver.resolve(url),
         },
         [CrepeFeature.CodeMirror]: {
+          theme: markdownCodeTheme,
           previewOnlyByDefault: true,
           renderLanguage: (language) => codeLanguageLabel(language, t('markdown.literalLatex')),
           searchPlaceholder: t('markdown.searchLanguage'),
@@ -1413,6 +1415,7 @@ function MarkdownVisualEditor({
       })
     })
     crepeRef.current = crepe
+    const disposeLanguagePositioning = installMarkdownLanguagePositioning(hostRef.current)
     crepeReadyRef.current = false
     const unregisterSave = workspace.registerSaveDelegate(sessionId, {
       prepare: () => {
@@ -1498,6 +1501,7 @@ function MarkdownVisualEditor({
 
     return () => {
       unregisterSave()
+      disposeLanguagePositioning()
       disposeMathInteraction?.()
       disposeReadingPosition?.()
       imageResolver.dispose()

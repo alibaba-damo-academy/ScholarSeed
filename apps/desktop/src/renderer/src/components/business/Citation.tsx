@@ -233,7 +233,11 @@ function SourceIdentity({
       <FileFormatIcon
         name={name}
         source={literature ? 'literature' : undefined}
-        className={hasFileFormatAsset(name) ? '!size-full' : FILE_FALLBACK_ICON_CLASS_NAME}
+        className={
+          hasFileFormatAsset(name, 'file', literature ? 'literature' : undefined)
+            ? '!size-full'
+            : FILE_FALLBACK_ICON_CLASS_NAME
+        }
       />
     </span>
   )

@@ -22,6 +22,7 @@ from scholarseed_runtime.contract.incident import (
 )
 from scholarseed_runtime.contract.session import TurnConfirmationReceipt
 from service.chat.constants import (
+    ACCOUNT_CONTINUATION_OWNER_FIELD,
     AUTOMATIC_CRASH_RETRY,
     PRODUCT_EVENT_HIL_RESOLVED,
     PRODUCT_EVENT_MESSAGE_REMOVED,
@@ -42,6 +43,7 @@ from service.chat.constants import (
     RUNTIME_INCIDENT_IDEMPOTENCY_PREFIX,
     RUNTIME_INCIDENT_INVALID,
     RUNTIME_LEGACY_ERROR,
+    STARTUP_INTERRUPTED_REQUEST_FIELD,
     TURN_CONTROLLED_INTERRUPT_RESOLUTION,
 )
 from service.chat.persistence.catalog import (
@@ -745,6 +747,29 @@ class SessionLedger:
             self._release_terminal_waiters(turn_id, PRODUCT_TURN_OUTCOME_UNKNOWN)
             return True
 
+    async def record_startup_interruption(
+        self, request_id: str, *, reason: str, owner: str
+    ) -> None:
+        async with self.lock:
+            await self.publish(
+                PRODUCT_EVENT_TURN_INTERRUPTED,
+                {
+                    "reason": reason,
+                    STARTUP_INTERRUPTED_REQUEST_FIELD: request_id,
+                    ACCOUNT_CONTINUATION_OWNER_FIELD: owner,
+                },
+                idempotency_key=f"queue:{request_id}:signed-out",
+            )
+            await self._persistence.run(
+                self._catalog.update_status,
+                self.id,
+                SessionStatus.INTERRUPTED,
+                turn_id=request_id,
+                turn_status=PRODUCT_TURN_OUTCOME_INTERRUPTED,
+            )
+            self._turn_outcomes[request_id] = (PRODUCT_TURN_OUTCOME_INTERRUPTED, 0)
+            self._release_terminal_waiters(request_id, PRODUCT_TURN_OUTCOME_INTERRUPTED)
+
     async def record_turn_failure(self, turn_id: str, *, code: str, message: str) -> bool:
         """Persist a Service-side adapter failure unless a Surface terminal already won."""
 
@@ -827,7 +852,14 @@ class SessionLedger:
                 },
             )
             return
-        self._runtime_incidents[incident.incident_id] = incident
+        provider_retry = (
+            incident.kind is RuntimeIncidentKind.PROVIDER_RETRY
+            and incident.state is RuntimeIncidentState.RETRYING
+        )
+        if provider_retry and self._runtime_incidents.get(incident.incident_id) == incident:
+            return
+        # Retry counters can repeat after a transition back to waiting for the network.
+        revision = event.event_id if provider_retry else incident.attempt
         incident_payload = self._incident_payload(incident)
         if incident.kind == RuntimeIncidentKind.TERMINAL_CONFLICT:
             payload = event.payload if isinstance(event.payload, Mapping) else {}
@@ -859,9 +891,10 @@ class SessionLedger:
             ),
             idempotency_key=(
                 f"{RUNTIME_INCIDENT_IDEMPOTENCY_PREFIX}:{incident.incident_id}:"
-                f"{incident.state.value}:{incident.attempt}"
+                f"{incident.state.value}:{revision}"
             ),
         )
+        self._runtime_incidents[incident.incident_id] = incident
 
     async def terminal(
         self,
@@ -984,6 +1017,17 @@ class SessionLedger:
                         and isinstance(retry_attempts, int)
                         and not isinstance(retry_attempts, bool)
                         and retry_attempts > 1
+                        else {}
+                    ),
+                    **(
+                        {
+                            ACCOUNT_CONTINUATION_OWNER_FIELD: payload[
+                                ACCOUNT_CONTINUATION_OWNER_FIELD
+                            ]
+                        }
+                        if outcome
+                        in {PRODUCT_TURN_OUTCOME_FAILED, PRODUCT_TURN_OUTCOME_INTERRUPTED}
+                        and ACCOUNT_CONTINUATION_OWNER_FIELD in payload
                         else {}
                     ),
                 },

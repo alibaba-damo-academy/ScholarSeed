@@ -634,7 +634,7 @@ test('existing component, fixed-view and transient surfaces bind only to their r
     ['viewer-literature', 'literature'],
     ['surface-project-form', 'home'],
     ['surface-menus', 'resource'],
-    ['surface-approval', 'conversation'],
+    ['surface-approval', 'resource'],
   ])
   for (const [id, view] of parents) {
     const page = PREVIEW_CATALOG.find((candidate) => candidate.id === id)!
@@ -740,7 +740,7 @@ test('sample viewers have stable real document targets while other surfaces rema
     ['viewer-projects', 'projects'],
     ['viewer-literature', 'literature'],
     ['surface-project-form', 'home'],
-    ['surface-approval', 'conversation'],
+    ['surface-approval', 'resource'],
     ['surface-feedback', 'home'],
     ['surface-login', 'home'],
   ])

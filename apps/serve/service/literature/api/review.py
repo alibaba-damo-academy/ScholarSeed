@@ -141,8 +141,8 @@ def register_literature_review_routes(
                     if current_context() != context or live.active_task_lease is not lease:
                         raise PermissionError("review_task_changed")
 
-                def authorize(ref, digest, library_refs):
-                    fulltext_gate.require_review_source(
+                async def authorize(ref, digest, library_refs):
+                    await fulltext_gate.require_review_source(
                         live, turn_id, context, ref, digest, library_refs
                     )
 

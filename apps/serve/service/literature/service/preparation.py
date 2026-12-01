@@ -218,15 +218,16 @@ class ReviewMaterials:
         ):
             raise ValueError("review_library_references_invalid")
 
-        def check():
+        async def check():
             require_current()
-            authorize(
+            await authorize(
                 AUTHORIZATION_PAPER_PREFIX + pid,
                 AUTHORIZATION_ARTIFACT_PREFIX + record_digest,
                 tuple(library_refs),
             )
+            require_current()
 
-        check()
+        await check()
         title, abstract = paper.get("title") or "", paper.get("abstract") or ""
         payload = None
         managed = None
@@ -256,7 +257,7 @@ class ReviewMaterials:
         if local_revision and payload is not None and sha256(payload).hexdigest() != local_revision:
             raise ValueError("local_source_revision_mismatch")
         verified = managed is not None or bool(revision and local_revision == revision)
-        check()
+        await check()
         source = (
             await self._finish_thread(
                 prepare_pdf,
@@ -268,10 +269,7 @@ class ReviewMaterials:
             if payload is not None
             else prepare_abstract(title, abstract)
         )
-        check()
-
-        async def check_asset():
-            check()
+        await check()
 
         # Only product-bound source identities may associate external identifiers with
         # stored PDF bytes. Other task-supplied bytes still reuse L1 by content hash.
@@ -283,7 +281,7 @@ class ReviewMaterials:
         try:
             lock = self.extractions.setdefault(source.snapshot["source_revision"], asyncio.Lock())
             async with lock:
-                check()
+                await check()
                 try:
                     previous = json.loads(
                         await self._read(live, workspace, material_result(pid), SELECTED_MAX_BYTES)
@@ -299,19 +297,19 @@ class ReviewMaterials:
                 try:
                     asset = await material_asset(
                         source,
-                        self._reading_client(live, pid, source, check_asset),
+                        self._reading_client(live, pid, source, check),
                         database=self.database,
                         paper=paper if verified else None,
                         pdf_payload=payload,
                         paper_type=(
                             (paper.get("paper_type") or "") if verified or payload is None else ""
                         ),
-                        require_current=check_asset,
+                        require_current=check,
                         run_in_thread=self._finish_thread,
                     )
                 except ComprehensionError as error:
                     if payload is not None or error.code != EXTRACTION_INCOMPLETE:
-                        check()
+                        await check()
                         await self._write_result(
                             live,
                             workspace,
@@ -339,7 +337,7 @@ class ReviewMaterials:
                 "source_coverage": source.coverage,
                 "extraction_notice": error.code,
             }
-        check()
+        await check()
         card = {
             **fields,
             "paperId": pid,
