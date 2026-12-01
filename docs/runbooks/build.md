@@ -653,10 +653,8 @@ These paths are local files restored on demand and are no longer tracked by Git 
 LFS. `scripts/shared/artifacts.cjs` downloads them from the manifest into a user-level
 cache, verifies file size and SHA-256, and then atomically restores them to the worktree.
 The default cache paths are `~/.cache/scholarseed/artifacts` on macOS/Linux and
-`%LOCALAPPDATA%\ScholarSeedBuildCache\artifacts` on Windows. The Windows build
-cache is separate from the default application installation directory. Override
-the artifact cache with `SCHOLARSEED_ARTIFACT_CACHE`. Python, Codex, ripgrep,
-PowerShell, TeX Live and Go SDK
+`%LOCALAPPDATA%\ScholarSeed\cache\artifacts` on Windows; override them with
+`SCHOLARSEED_ARTIFACT_CACHE`. Python, Codex, ripgrep, PowerShell, TeX Live and Go SDK
 archives use publicly readable OSS artifacts and require no download credentials:
 `https://deep-rd.oss-cn-hangzhou.aliyuncs.com/scholarseed-vendor/vendor`。
 The vendor manifests and `url` in `apps/desktop/updater/toolchain.json` own default download URLs.
