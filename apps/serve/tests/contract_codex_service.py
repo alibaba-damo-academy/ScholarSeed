@@ -3881,18 +3881,65 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.live.suspend_blockers, (RUNTIME_ACTIVITY_CHANGED,))
         self.assertIs(self.live.runtime_session, session)
 
-    async def test_stale_commit_does_not_retry_preparation(self) -> None:
+    async def test_stale_commit_rechecks_after_aborting_the_prepared_ticket(self) -> None:
+        runtime, _provider = self.runtime_service()
+        session = self.live.runtime_session
+        commit = session.commit_suspend
+        attempts = 0
+
+        async def race_once(ticket, watermark):
+            nonlocal attempts
+            attempts += 1
+            if attempts == 1:
+                raise AppServerError(RUNTIME_SUSPEND_STALE, safe_error=RUNTIME_SUSPEND_STALE)
+            return await commit(ticket, watermark)
+
+        with (
+            patch.object(session, "prepare_suspend", wraps=session.prepare_suspend) as prepare,
+            patch.object(session, "abort_suspend", wraps=session.abort_suspend) as abort,
+            patch.object(session, "commit_suspend", side_effect=race_once),
+        ):
+            await runtime.wait_until_suspended(self.live, deadline=None)
+        self.assertEqual(prepare.await_count, 2)
+        abort.assert_awaited_once()
+        self.assertEqual(attempts, 2)
+        self.assertIsNone(self.live.runtime_session)
+
+    async def test_stale_commit_obeys_existing_deadline(self) -> None:
         runtime, _provider = self.runtime_service()
         session = self.live.runtime_session
         stale = AppServerError(RUNTIME_SUSPEND_STALE, safe_error=RUNTIME_SUSPEND_STALE)
         with (
             patch.object(session, "prepare_suspend", wraps=session.prepare_suspend) as prepare,
             patch.object(session, "commit_suspend", side_effect=stale),
+            self.assertRaises(SessionActivationError) as caught,
+        ):
+            await runtime.wait_until_suspended(self.live, deadline=0.0)
+        self.assertEqual(caught.exception.safe_error, RESOURCE_WAIT_TIMEOUT)
+        self.assertEqual(self.live.suspend_blockers, (RUNTIME_ACTIVITY_CHANGED,))
+        prepare.assert_awaited_once()
+        self.assertIs(self.live.runtime_session, session)
+
+    async def test_stale_commit_with_unresolved_release_does_not_reissue_ticket(self) -> None:
+        runtime, _provider = self.runtime_service()
+        session = self.live.runtime_session
+
+        async def uncertain_release(ticket, _watermark):
+            session._suspend_receipt = SuspendReceipt(
+                ticket, SuspendState.COMMITTING, finished=True
+            )
+            raise AppServerError(RUNTIME_SUSPEND_STALE, safe_error=RUNTIME_SUSPEND_STALE)
+
+        with (
+            patch.object(session, "prepare_suspend", wraps=session.prepare_suspend) as prepare,
+            patch.object(session, "abort_suspend", wraps=session.abort_suspend) as abort,
+            patch.object(session, "commit_suspend", side_effect=uncertain_release),
             self.assertRaises(AppServerError) as caught,
         ):
             await runtime.wait_until_suspended(self.live, deadline=None)
-        self.assertIs(caught.exception, stale)
+        self.assertEqual(caught.exception.safe_error, RUNTIME_SUSPEND_STALE)
         prepare.assert_awaited_once()
+        abort.assert_not_awaited()
         self.assertIs(self.live.runtime_session, session)
 
     async def test_suspend_preserves_execution_tree_blockers_with_transient_activity(self) -> None:
