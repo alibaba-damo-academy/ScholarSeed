@@ -273,6 +273,40 @@ class ResearchModeTests(unittest.TestCase):
                                                 segment_id=1, batch_id="fixture",
                                                 attempt_id="attempt-fixture", error_type=type(cleanup_failure).__name__)
 
+    def test_interrupted_handoff_clears_active_attempt_without_releasing_evidence(self):
+        for action in (pipeline.dispatch, pipeline.followup):
+            with self.subTest(action=action.__name__):
+                session = self.session("extreme")
+                pipeline.enable(session, "gpt-fixture", "low", yield_policy="off")
+                paper_id, = state.add_papers(session, [{"title": "Fixture paper",
+                                                       "abstract": "Observed evidence."}])["paper_ids"]
+                batch_id = "interrupted-work"
+                if action is pipeline.followup:
+                    bundle = scoring.assign_batch(session, batch_id, [paper_id], managed=True)
+                    payload = {key: bundle[key] for key in ("batch_id", "attempt_id", "segment_id",
+                                                            "scope_version", "rubric_version")}
+                    scoring.receive_results(session, batch_id, payload, attempt_id=bundle["attempt_id"],
+                                            receipt_id="missing-judgment")
+                interruption = KeyboardInterrupt("fixture")
+                with (patch.object(pipeline, "_packet", side_effect=interruption),
+                      self.assertRaises(KeyboardInterrupt) as raised):
+                    action(session, batch_id)
+                self.assertIs(raised.exception, interruption)
+                batch = state.read_state(session)["scoring_batches"][batch_id]
+                self.assertFalse(batch["execution_active"])
+                self.assertEqual(batch["reserved_ids"], [paper_id])
+                self.assertIn(paper_id, batch["followup"])
+
+    def test_search_policy_cli_reports_invalid_budgets_as_json(self):
+        for minutes in ("0", "nan"):
+            with self.subTest(minutes=minutes):
+                result = subprocess.run([sys.executable, search_policy.__file__, "quick",
+                                         "--time-budget-minutes", minutes],
+                                        capture_output=True, text=True, check=False)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, "")
+                self.assertEqual(json.loads(result.stderr)["error"], "time_budget_minutes must be finite and positive")
+
     def test_missing_jev_excerpts_cannot_turn_an_unrequested_verdict_into_evidence(self):
         scope = {"conditions": [{"id": "method", "text": "Uses a specified method"}], "logic": "method"}
         bundle = {"query": "Fixture question", "scope": scope, "rubric": scoring.RUBRIC}
@@ -1243,6 +1277,35 @@ class ResearchModeTests(unittest.TestCase):
         error = json.loads((Path(session) / "delivery/last-error.json").read_bytes())
         self.assertEqual(error["error"]["type"], "ValueError")
         self.assertEqual(path.read_bytes(), original)
+
+    def test_watch_rejects_malformed_current_control_before_heartbeat_or_retiring(self):
+        for field in ("budget", "revision", "segment_id", "deadline_epoch", "run_id"):
+            with self.subTest(field=field):
+                session = self.session("quick")
+                value = state.read_state(session)
+                if field == "budget":
+                    value["budget"] = None
+                elif field == "segment_id":
+                    value["budget"][field] = "1"
+                elif field == "deadline_epoch":
+                    value["budget"][field] = None
+                else:
+                    del value[field]
+                path = Path(state.state_path(session))
+                state._atomic_json_write(path, value)
+                original = path.read_bytes()
+                with (patch.object(delivery, "WATCHER_RETRY_LIMIT", 2),
+                      patch.object(delivery.time, "sleep") as wait):
+                    result = delivery.watch(session, 1, "fixture")
+                wait.assert_called_once()
+                self.assertEqual(result["phase"], "watch_failed")
+                self.assertFalse(result["delivered"])
+                directory = Path(session) / "delivery"
+                self.assertFalse((directory / "watcher.json").exists())
+                error = delivery._read_json(directory / "last-error.json")
+                self.assertEqual(error["operation"], "watch")
+                self.assertEqual(error["error"]["type"], "ValueError")
+                self.assertEqual(path.read_bytes(), original)
 
     def test_watch_persistent_read_failure_is_bounded(self):
         session = self.session("extreme")

@@ -248,9 +248,9 @@ def build(papers, run, safe_url, *, prefer_publications=True, filter_materials=T
 
     parents = {pid: pid for pid in pool}
     members = {pid: {pid} for pid in pool}
-    identities = {pid: keys.copy() for pid, keys in aliases.items()}
+    identities = {pid: stable_aliases.copy() for pid, stable_aliases in aliases.items()}
     conflicts = [set(issue["paper_ids"]) for issue in run.get("identity_conflicts", [])]
-    conflicts.extend({pid} for pid, keys in aliases.items() if _conflict(keys))
+    conflicts.extend({pid} for pid, stable_aliases in aliases.items() if _conflict(stable_aliases))
     hard_conflicts = conflicts.copy()
 
     def root(pid):
@@ -289,7 +289,7 @@ def build(papers, run, safe_url, *, prefer_publications=True, filter_materials=T
         "identity_conflicts": [{"paper_ids": ids} for ids in conflicts],
     })
     pending = {pid for group in review for pid in group}
-    pending.update(root(pid) for pid, keys in aliases.items() if _conflict(keys))
+    pending.update(root(pid) for pid, stable_aliases in aliases.items() if _conflict(stable_aliases))
     review.extend([pid] for pid in sorted(pending - {pid for group in review for pid in group}))
 
     preferred = {}

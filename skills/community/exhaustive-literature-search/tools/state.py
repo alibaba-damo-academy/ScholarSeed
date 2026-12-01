@@ -141,6 +141,14 @@ def state_path(session_dir):
     return os.path.join(session_dir, "search_state.json")
 
 
+def state_file_signature(session_dir):
+    try:
+        info = os.stat(state_path(session_dir))
+    except FileNotFoundError:
+        return None
+    return info.st_ino, info.st_size, info.st_mtime_ns
+
+
 def pool_path(session_dir):
     """Compatibility locator: pool is now nested in this one authoritative file."""
     return state_path(session_dir)
@@ -959,7 +967,9 @@ def _unverified_web_evidence(paper):
     verified = _verified_blocks(paper)
     if any(block not in verified for block in paper.get("evidence_blocks", [])):
         return True
-    if any(passage not in _primary_passages(paper) for passage in paper.get("evidence", [])):
+    evidence = paper.get("evidence", [])
+    primary = _primary_passages(paper) if evidence else ()
+    if any(passage not in primary for passage in evidence):
         return True
     current = paper.get("source_binding_receipt")
     return bool(paper.get("source_binding") is not None and
@@ -1088,8 +1098,12 @@ def worker_paper(paper):
                                   if _origin_source(entry.get("provenance")) != "native_web"]
         result["extraction_notes"] = [{key: val for key, val in entry.items() if key != "text"}
                                       for entry in result.get("extraction_notes", [])]
-        result["evidence_blocks"] = [block for block in result.get("evidence_blocks", []) if block in _verified_blocks(paper)]
-        result["evidence"] = [passage for passage in result.get("evidence", []) if passage in _primary_passages(paper)]
+        blocks = result.get("evidence_blocks", [])
+        evidence = result.get("evidence", [])
+        verified = _verified_blocks(paper) if blocks else ()
+        primary = _primary_passages(paper) if evidence else ()
+        result["evidence_blocks"] = [block for block in blocks if block in verified]
+        result["evidence"] = [passage for passage in evidence if passage in primary]
     return result
 
 

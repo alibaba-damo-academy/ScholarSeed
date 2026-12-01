@@ -16,6 +16,7 @@ import scheduler
 UNTIMED_CAPTURE_SECONDS = 60.0
 RECOVERY_LOCK_TIMEOUT = .2
 PLAN_ADMISSION_LOCK_TIMEOUT = 1.
+ADMISSION_REFRESH_SECONDS = 1.0
 
 
 def _load_plan(path):
@@ -218,17 +219,21 @@ def run_plan(session, plan, workers=3, *, expected_segment_id=None):
     active = {}
     interrupted = None
     paused = None
+    current, signature, admission = None, None, None
+    last_refresh = 0.
+    refresh = True
     executor = ThreadPoolExecutor(max_workers=workers)
     try:
         while pending or active:
-            current = state._read_state_file(session)
+            observed = state.state_file_signature(session)
+            now = time.monotonic()
+            if refresh or observed != signature or now - last_refresh >= ADMISSION_REFRESH_SECONDS:
+                current = state._read_state_file(session)
+                signature, last_refresh, admission = observed, now, None
             interrupted = _interruption(current, segment_id)
             while pending and not interrupted and len(active) < workers and time.time() < deadline:
-                current = state._read_state_file(session)
-                interrupted = _interruption(current, segment_id)
-                if interrupted:
-                    break
-                admission = scheduler.QueryAdmission(current)
+                if admission is None:
+                    admission = scheduler.QueryAdmission(current)
                 decision = admission.decision
                 eligible = []
                 for position, item in enumerate(pending):
@@ -264,6 +269,7 @@ def run_plan(session, plan, workers=3, *, expected_segment_id=None):
             if not active:
                 break
             done, _ = wait(active, timeout=max(0.01, min(0.2, deadline - time.time())), return_when=FIRST_COMPLETED)
+            refresh = bool(done)
             for future in done:
                 index, batch_id, query, key = active.pop(future)
                 try:
