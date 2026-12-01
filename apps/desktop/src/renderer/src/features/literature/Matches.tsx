@@ -219,6 +219,9 @@ function PaperMetadata({ paper }: { paper: LiteratureSearchPaper }): React.JSX.E
   const doi = knownMetadata(paper.doi)
   const arxiv = knownMetadata(paper.arxiv_id)
   const metadata: React.ReactNode[] = []
+  if (paper.relevance_score != null) {
+    metadata.push(t('search.metadataRelevance', { score: paper.relevance_score }))
+  }
   if (paper.year != null && paper.year > 0) metadata.push(paper.year)
   if (paper.citation_count != null && paper.citation_count >= 0) {
     metadata.push(t('search.metadataCitations', { count: paper.citation_count }))

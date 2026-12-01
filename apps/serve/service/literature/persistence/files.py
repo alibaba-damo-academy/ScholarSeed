@@ -30,6 +30,7 @@ from service.platform.storage import (
 
 BATCH_NOT_OPEN = "literature_file_batch_not_open"
 INVALID_NAME = "literature_attachment_name_invalid"
+SCOPED_FILE_TOO_LARGE = "literature_scoped_file_too_large"
 INVALID_RELATIVE_PATH = "literature_relative_path_invalid"
 ROOT_WORKSPACE = "."
 READING_FILE_MODE = 0o600
@@ -49,6 +50,10 @@ class ManagedObject:
 
     name: str
     revision: str
+
+
+class ScopedFileTooLargeError(ValueError):
+    """The explicitly named regular file exceeds its caller's read limit."""
 
 
 def payload_revision(payload: bytes) -> str:
@@ -226,11 +231,13 @@ def read_scoped_file(root: str | Path, relative: str, limit: int) -> bytes:
         descriptor = directory.open(path.name, os.O_RDONLY | NOFOLLOW | NONBLOCK)
         with os.fdopen(descriptor, "rb") as handle:
             metadata = os.fstat(handle.fileno())
-            if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > limit:
+            if not stat.S_ISREG(metadata.st_mode):
                 raise ValueError(INVALID_NAME)
+            if metadata.st_size > limit:
+                raise ScopedFileTooLargeError(SCOPED_FILE_TOO_LARGE)
             data = handle.read(limit + 1)
             if len(data) > limit:
-                raise ValueError(INVALID_NAME)
+                raise ScopedFileTooLargeError(SCOPED_FILE_TOO_LARGE)
             return data
     finally:
         if directory is not None:

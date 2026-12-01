@@ -889,6 +889,68 @@ def main() -> int:
             "standalone search retains its metadata checkpoint",
             '"checkpoint":"metadata"' in document,
         )
+        exhaustive = "exhaustive-literature-search"
+        manifest = target / exhaustive / "SKILL.md"
+        package_path = manifest.parent / ".scholarseed-package.json"
+        version_path = COMMUNITY_SKILLS_ROOT / exhaustive / "VERSION"
+        artifact_presence = {
+            path.name: path.is_file() for path in (manifest, package_path, version_path)
+        }
+        expected_version = (
+            version_path.read_text(encoding="utf-8").strip() if version_path.is_file() else None
+        )
+        package = json.loads(package_path.read_bytes()) if package_path.is_file() else {}
+        check(
+            "exhaustive search has the compiled manifest, package receipt, and source version file",
+            all(artifact_presence.values()),
+            str(artifact_presence),
+        )
+        check(
+            "compiled exhaustive search has matching package identity",
+            package.get("name") == exhaustive
+            and expected_version is not None
+            and package.get("version") == expected_version,
+            f"package name={package.get('name')!r}, version={package.get('version')!r}, expected version={expected_version!r}",
+        )
+        registry = json.loads((REPO_ROOT / "skills/registry.json").read_bytes())
+        declared = registry["dependencies"].get(exhaustive)
+        dependencies = package.get("dependencies")
+        check(
+            "compiled exhaustive search preserves the registry dependency declaration",
+            isinstance(declared, dict) and dependencies == declared,
+            f"compiled={dependencies!r}, declared={declared!r}",
+        )
+        required = declared if isinstance(declared, dict) else {}
+        check(
+            "exhaustive search registry retains its required search skill and launchers",
+            "web-search" in required.get("skills", [])
+            and {"scholarseed-cli", "scholarseed-skill-python"}
+            <= set(required.get("executables", [])),
+            str(declared),
+        )
+        catalog = SkillCatalog(bundled_root=target, user_root=Path(temporary) / "user")
+        authenticated_user = "signed-in-fixture"
+        catalog.bind_authentication(lambda user_id: user_id == authenticated_user)
+        inventory = SkillInventory(
+            cwd=REPO_ROOT,
+            revision="exhaustive-search-surface-contract",
+            skills=(_view(exhaustive, manifest),),
+        )
+        for surface in ("conversation", "settings"):
+            anonymous = catalog.payloads(inventory, SkillProductState(), surface=surface)
+            signed_in = catalog.payloads(
+                inventory, SkillProductState(), surface=surface, user_id=authenticated_user
+            )
+            check(
+                f"{surface} activates exhaustive literature search only when signed in",
+                len(anonymous) == len(signed_in) == 1
+                and anonymous[0]["name"] == signed_in[0]["name"] == exhaustive
+                and anonymous[0]["requires_login"]
+                and not anonymous[0]["active"]
+                and anonymous[0]["unavailable_reason"] == "login_required"
+                and signed_in[0]["active"],
+                str((anonymous, signed_in)),
+            )
         for name in ("project-literature", "research-idea-partner"):
             package = json.loads((target / name / ".scholarseed-package.json").read_bytes())
             executables = package["dependencies"].get("executables", [])

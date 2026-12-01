@@ -38,6 +38,7 @@ from service.paths import (
 from service.platform.activity import Activities, ActivityDomain
 
 SEARCH_SKILL_ID = "builtin:fast-search"
+FAST_SEARCH_HEURISTIC_SCORE = "relevance_score"
 SEARCH_PROMPT_TEMPLATE = """
 ### Search Protocol Instructions
 
@@ -574,7 +575,25 @@ class LiteratureSearchService:
 
     @staticmethod
     def _public(state: dict[str, Any]) -> dict[str, Any]:
+        """Do not present fast-search heuristics as final ranked relevance scores."""
         public = {key: value for key, value in state.items() if key not in {"owner_id", "task_id"}}
+        result = public.get("result")
+        if isinstance(result, dict) and isinstance(result.get("papers"), list):
+            public["result"] = {
+                **result,
+                "papers": [
+                    (
+                        {
+                            key: value
+                            for key, value in paper.items()
+                            if key != FAST_SEARCH_HEURISTIC_SCORE
+                        }
+                        if isinstance(paper, dict)
+                        else paper
+                    )
+                    for paper in result["papers"]
+                ],
+            }
         public["id"] = state["task_id"]
         return public
 

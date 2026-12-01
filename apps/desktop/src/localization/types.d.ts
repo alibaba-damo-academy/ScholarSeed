@@ -8193,6 +8193,7 @@ declare module 'i18next' {
             "addOverviewCount": "添加到文献中心（{{count}}）",
             "citations": " · 引用 {{count}}",
             "metadataCitations_other": "{{count}} 引用",
+            "metadataRelevance": "相关性 {{score, number}}/100",
             "importFailed": "添加到文献中心失败",
             "status": {
                 "pending": "检索中",
