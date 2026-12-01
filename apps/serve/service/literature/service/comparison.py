@@ -101,6 +101,10 @@ CRITICAL_WORDS = {"no", "not", "never", "without", "cannot", "only", "except", "
 DIFF_CHARS = 36_000
 DIFF_EXCERPT_CHARS = 750
 DIFF_CONTEXT_CHARS = 180
+REFERENCE_URL = re.compile(r"https?://[^\s]+")
+REFERENCE_CONTINUATION = re.compile(r"^[A-Za-z0-9_~/?#&=%+.-]+$")
+REFERENCE_MIN_LABEL_WORDS = 3
+REFERENCE_DIFF_CHARS = 4_000
 METHOD_OR_CONCLUSION = re.compile(
     r"\b(?:methods?|methodology|approach|frameworks?|configuration|design|setup|protocol|"
     r"algorithms?|definitions?|assumptions?|calibration|implementation|inference|"
@@ -125,7 +129,13 @@ ANALYSIS_EVIDENCE = re.compile(
     r"(?:observed|found|compared|evaluated) (?:that|at|under)|"
     r"(?:was|were) (?:evaluated|compared|assessed)|"
     r"(?:results|simulations|experiments) (?:show|indicate|demonstrate)|"
-    r"we (?:find|found|note|observe)|(?:more|less) powerful|indistinguishable)\b",
+    r"we (?:find|found|note|observe)|(?:more|less) powerful|indistinguishable|"
+    r"errors? (?:increase|decrease))\b",
+    re.IGNORECASE,
+)
+DIRECTIONAL_RESULT = re.compile(
+    r"\b(?:errors?|performance|accuracy|power|cost|time)\b.{0,60}"
+    r"\b(?:increas\w*|decreas\w*|higher|lower|improv\w*|worse|better)\b",
     re.IGNORECASE,
 )
 
@@ -232,6 +242,7 @@ def _sections(pages: Sequence[str]) -> list[Part]:
             elif (
                 numbered
                 and sections[-1].kind != "ignore"
+                and not REFERENCE_URL.search(line)
                 and 3 <= len(title) <= MAX_HEADING_LENGTH
                 and not CROSS_REFERENCE.match(title)
                 and not title.endswith((".", ",", ";", ":"))
@@ -534,6 +545,37 @@ def _neighbor_context(
     return ""
 
 
+def reference_passages(pages: Sequence[str]) -> dict[str, tuple[str, str]]:
+    """Keep a reference's purpose and URL together, independently of footnote numbering."""
+    references: dict[str, tuple[str, str]] = {}
+    ambiguous: set[str] = set()
+    for page in pages:
+        lines = page.splitlines()
+        for index, raw in enumerate(lines):
+            line = normalize_pdf_text(raw)
+            match = REFERENCE_URL.search(line)
+            if not match:
+                continue
+            prefix = re.sub(r"^\d+[.)]?\s+", "", line[: match.start()]).strip()
+            key = _key(prefix)
+            if len(key.split()) < REFERENCE_MIN_LABEL_WORDS:
+                continue
+            text = prefix + " " + match.group()
+            if match.group().endswith("/") and index + 1 < len(lines):
+                following = normalize_pdf_text(lines[index + 1])
+                if (
+                    following
+                    and not following.isdecimal()
+                    and REFERENCE_CONTINUATION.fullmatch(following)
+                ):
+                    text += " " + following
+            url = text[len(prefix) :].replace(" ", "").rstrip(".,;)")
+            if key in references and references[key] != (text, url):
+                ambiguous.add(key)
+            references[key] = (text, url)
+    return {key: value for key, value in references.items() if key not in ambiguous}
+
+
 def version_differences(previous: Sequence[str], updated: Sequence[str]) -> list[VersionDifference]:
     """Find changed excerpts locally and reserve the input budget for likely research changes."""
     before, after = _sections(previous), _sections(updated)
@@ -565,6 +607,7 @@ def version_differences(previous: Sequence[str], updated: Sequence[str]) -> list
             )
             excerpts.sort(
                 key=lambda excerpt: (
+                    -len(DIRECTIONAL_RESULT.findall(excerpt["new"])),
                     -len(ANALYSIS_EVIDENCE.findall(excerpt["new"])),
                     -len(RESULT_EVIDENCE.findall(excerpt["new"])),
                     -len(REPRODUCIBILITY_EVIDENCE.findall(excerpt["new"])),
@@ -572,8 +615,21 @@ def version_differences(previous: Sequence[str], updated: Sequence[str]) -> list
             )
             groups.append((bool(priority), excerpts))
 
+    old_references, new_references = reference_passages(previous), reference_passages(updated)
     changes: list[VersionDifference] = []
-    remaining = DIFF_CHARS
+    reference_budget = REFERENCE_DIFF_CHARS
+    for reference_key, value in new_references.items():
+        if reference_key in old_references and old_references[reference_key][1] != value[1]:
+            reference: VersionDifference = {
+                "section": "Reproducibility links",
+                "old": old_references[reference_key][0],
+                "new": value[0],
+            }
+            size = len(reference["section"]) + len(reference["old"]) + len(reference["new"])
+            if size <= reference_budget:
+                changes.append(reference)
+                reference_budget -= size
+    remaining = DIFF_CHARS - (REFERENCE_DIFF_CHARS - reference_budget)
     for priority in (True, False):
         matching = [excerpts for relevant, excerpts in groups if relevant == priority]
         for row in zip_longest(*matching):
