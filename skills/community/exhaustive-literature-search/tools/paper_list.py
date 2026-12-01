@@ -277,7 +277,8 @@ def build(papers, run, safe_url, *, prefer_publications=True, filter_materials=T
             members[a].update(members.pop(b))
             identities[a] = combined
 
-    redirects = {**run.get("identity_redirects", {}), **{pid: root(pid) for pid in pool if root(pid) != pid}}
+    redirects = {**run.get("identity_redirects", {}),
+                 **{pid: leader for pid in pool if (leader := root(pid)) != pid}}
     identity_pool = {}
     for leader, ids in members.items():
         # Prefer an entry with authors for the existing same-title distinctness check.

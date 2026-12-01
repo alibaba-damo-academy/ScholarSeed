@@ -21,6 +21,7 @@ YEAR_FILTER_MODES = {"paperhub": {"keyword", "title"}, "openalex": SOURCE_MODES[
                      "arxiv": {"keyword", "title"}}
 ATOM = {"atom": "http://www.w3.org/2005/Atom", "arxiv": "http://arxiv.org/schemas/atom",
         "os": "http://a9.com/-/spec/opensearch/1.1/"}
+ARXIV_XML_MAX_DEPTH = 64
 
 
 class UnsupportedYearFilterError(ValueError):
@@ -58,10 +59,20 @@ def normalize_query(item):
         if not q["ids"] or len(q["ids"]) > 100:
             raise ValueError("use 1–100 source IDs per query")
     for name in ("year_start", "year_end"):
-        if item.get(name) is not None:
-            q[name] = int(item[name])
-            if not 1000 <= q[name] <= 9999:
-                raise ValueError("invalid year")
+        value = item.get(name)
+        if value is None:
+            continue
+        if type(value) not in (int, float, str):
+            raise ValueError(f"{name} must be an integer year")
+        try:
+            year = int(value)
+        except (ValueError, OverflowError):
+            raise ValueError(f"{name} must be an integer year") from None
+        if isinstance(value, float) and year != value:
+            raise ValueError(f"{name} must be an integer year")
+        if not 1000 <= year <= 9999:
+            raise ValueError(f"invalid year for {name}")
+        q[name] = year
     if q.get("year_start", 1000) > q.get("year_end", 9999):
         raise ValueError("year_start exceeds year_end")
     if item.get("cursor") is not None:
@@ -162,8 +173,24 @@ def _recognizable(record):
     return bool(str(record.get("title") or "").strip() or record.get("source_id") or record.get("doi") or record.get("arxiv_id"))
 
 
+def _provider_json(text):
+    nonfinite = False
+
+    def number(token):
+        nonlocal nonfinite
+        value = float(token)
+        if math.isfinite(value):
+            return value
+        nonfinite = True
+        return None
+
+    value = json.loads(text, parse_float=number, parse_constant=number)
+    gaps = [{"reason": "non-finite numeric metadata treated as unknown"}] if nonfinite else []
+    return value, gaps
+
+
 def _paperhub(text, query):
-    body = json.loads(text)
+    body, gaps = _provider_json(text)
     if not isinstance(body, dict):
         raise ValueError("PaperHub body is not an object")
     data = body.get("data")
@@ -171,7 +198,7 @@ def _paperhub(text, query):
         data = [data]
     if not isinstance(data, list):
         raise ValueError("PaperHub response has no record list")
-    records, gaps = [], []
+    records = []
     for index, item in enumerate(data):
         if not isinstance(item, dict):
             gaps.append({"index": index, "reason": "record is not an object"})
@@ -242,10 +269,10 @@ def _openalex_authorship(value):
 
 
 def _openalex(text, query):
-    body = json.loads(text)
+    body, gaps = _provider_json(text)
     if not isinstance(body, dict) or not isinstance(body.get("results"), list):
         raise ValueError("OpenAlex response has no results list")
-    records, gaps = [], []
+    records = []
     for index, item in enumerate(body["results"]):
         if not isinstance(item, dict):
             gaps.append({"index": index, "reason": "record is not an object"})
@@ -299,10 +326,26 @@ def _openalex(text, query):
             "truncated": bool(next_query), "provider_meta": meta}
 
 
+class _ArxivTreeBuilder(ET.TreeBuilder):
+    def __init__(self):
+        super().__init__()
+        self.depth = 0
+
+    def start(self, tag, attributes):
+        self.depth += 1
+        if self.depth > ARXIV_XML_MAX_DEPTH:
+            raise ValueError("arXiv feed exceeds XML depth limit")
+        return super().start(tag, attributes)
+
+    def end(self, tag):
+        self.depth -= 1
+        return super().end(tag)
+
+
 def _arxiv(text, query):
     if re.search(r"<!\s*(DOCTYPE|ENTITY)", text, re.I):
         raise ValueError("DTD/entity declarations are not accepted in source XML")
-    root = ET.fromstring(text)
+    root = ET.fromstring(text, parser=ET.XMLParser(target=_ArxivTreeBuilder()))
     if root.tag != "{http://www.w3.org/2005/Atom}feed":
         raise ValueError("arXiv response is not an Atom feed")
     records, gaps = [], []
