@@ -273,6 +273,7 @@ export interface LiteratureSearchPaper {
   doi: string
   arxiv_id: string
   tier: number | null
+  relevance_score?: number | null
   reason: string
   subtopics_covered: string[]
   access: string
@@ -342,6 +343,7 @@ export interface ConversationSearchPaper {
   access: string
   sources: string[]
   tier?: number | null
+  relevance_score?: number | null
   citation_count?: number | null
   decision?: 'included' | 'excluded' | 'candidate'
   decision_reason?: string | null

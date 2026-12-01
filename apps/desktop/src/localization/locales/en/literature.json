@@ -781,6 +781,7 @@
     "citations": " · Citations: {{count}}",
     "metadataCitations_one": "{{count}} citation",
     "metadataCitations_other": "{{count}} citations",
+    "metadataRelevance": "Relevance {{score, number}}/100",
     "importFailed": "Unable to add to literature overview",
     "status": {
       "pending": "Searching",
