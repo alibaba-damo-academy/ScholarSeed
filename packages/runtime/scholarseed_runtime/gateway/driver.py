@@ -355,6 +355,7 @@ class RuntimeDriver:
                     return None
                 raise
             self._suspend_ticket = ticket
+        commit_attempted = False
         try:
             async with self._projection_changed:
                 await self._projection_changed.wait_for(
@@ -365,12 +366,20 @@ class RuntimeDriver:
                 if self._consumer_error is not None or self._closed:
                     raise RuntimeDriverError("runtime projection did not complete")
             await checkpoint(ticket.watermark)
+            commit_attempted = True
             receipt = await self._session.commit_suspend(ticket, self._projected_sequence)
-        except BaseException:
+        except BaseException as error:
             receipt = await self._session.suspend_status(ticket)
             if receipt.state is SuspendState.PREPARED:
-                await self._session.abort_suspend(ticket)
-                self._suspend_ticket = None
+                aborted = await self._session.abort_suspend(ticket)
+                if aborted.ticket == ticket and aborted.state is SuspendState.ABORTED:
+                    self._suspend_ticket = None
+                    if (
+                        aborted.finished
+                        and commit_attempted
+                        and getattr(error, "safe_error", None) == RUNTIME_SUSPEND_STALE
+                    ):
+                        return None
                 raise
             if receipt.state is SuspendState.COMMITTING:
                 if receipt.finished:
