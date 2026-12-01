@@ -260,7 +260,7 @@ def dispatch(session, batch_id, model=None, effort=None, *, ids=None, limit=sche
     try:
         packet = _packet(session, bundle, context, mode=mode, allow_file_read=allow_file_read,
                          include_references=include_references)
-    except Exception:
+    except (Exception, KeyboardInterrupt):
         _cleanup_failed_handoff(session, bundle)
         raise
     note_event(session, "handoff_prepared", segment_id=bundle["segment_id"], batch_id=batch_id,
@@ -379,7 +379,7 @@ def followup(session, batch_id, *, paper_ids=None, attempt_id=None,
     try:
         packet = _packet(session, bundle, _context(value), mode=mode, allow_file_read=allow_file_read,
                          include_references=include_references)
-    except Exception:
+    except (Exception, KeyboardInterrupt):
         _cleanup_failed_handoff(session, bundle)
         raise
     note_event(session, "followup_prepared", segment_id=bundle["segment_id"], batch_id=batch_id,
@@ -546,7 +546,7 @@ def metrics(session):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, epilog="search is an alias for run --input.")
     parser.add_argument("action", choices=("enable", "status", "run", "enqueue-plan", "score", "gpt-fallback", "yield-curve",
                                           "dispatch", "receive", "inbox", "review", "followup", "search", "metrics"))
     parser.add_argument("--session", required=True)

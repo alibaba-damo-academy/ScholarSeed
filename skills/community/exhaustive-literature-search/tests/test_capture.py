@@ -8,7 +8,7 @@ from pathlib import Path
 import stat
 import sys
 from tempfile import TemporaryDirectory
-from threading import Event
+from threading import Event, current_thread
 import time
 import unittest
 from unittest.mock import MagicMock, patch
@@ -140,6 +140,68 @@ class CaptureTests(unittest.TestCase):
             self.assertTrue(admission.is_hydration(hydrate))
         self.assertEqual(decide.call_count, 1)
         self.assertEqual(aliases.call_count, 1)
+
+    def test_source_plan_does_not_reload_unchanged_state_on_each_idle_wait(self):
+        pipeline.enable(self.session, "gpt-6", "low", allowed_sources=["arxiv"], yield_policy="off")
+        plan = {"batch_id": "bounded-idle", "queries": [
+            {"source": "arxiv", "query": "large page", "limit": 80},
+            {"source": "arxiv", "query": "waiting page", "limit": 50},
+        ]}
+        read_state = state._read_state_file
+        wait_for_first = search_round.wait
+        coordinator = current_thread()
+        started, release = Event(), Event()
+        reads, reads_during_idle = [], []
+        calls = []
+
+        def read(session):
+            if current_thread() is coordinator:
+                reads.append(session)
+            return read_state(session)
+
+        def provider(*args, **kwargs):
+            calls.append(1)
+            if len(calls) == 1:
+                started.set()
+                if not release.wait(5):
+                    raise AssertionError("source worker not released")
+            return {"status": 200, "body": '<feed xmlns="http://www.w3.org/2005/Atom"/>'}
+
+        def observe(futures, **kwargs):
+            if not started.wait(5):
+                raise AssertionError("source worker never admitted")
+            reads_during_idle.append(len(reads))
+            if len(reads_during_idle) < 4:
+                return set(), set(futures)
+            release.set()
+            return wait_for_first(futures, **kwargs)
+
+        with (patch.object(state, "_read_state_file", side_effect=read),
+              patch.object(transport, "_paced_request", side_effect=provider),
+              patch.object(search_round, "wait", side_effect=observe)):
+            result = search_round.run_plan(self.session, plan, workers=2)
+        self.assertEqual(len(set(reads_during_idle[:4])), 1)
+        self.assertEqual(calls, [1, 1])
+        self.assertEqual([row["status"] for row in result["operations"]], ["success", "success"])
+
+    def test_web_evidence_filters_resolve_each_provenance_set_once(self):
+        blocks = [{"text": "first"}, {"text": "second"}]
+        passages = [{"text": "record one"}, {"text": "record two"}]
+        paper = {"evidence_blocks": blocks, "evidence": passages}
+        with (patch.object(state, "_verified_blocks", return_value=blocks) as verified,
+              patch.object(state, "_primary_passages", return_value=passages) as primary):
+            self.assertFalse(state._unverified_web_evidence(paper))
+            verified.assert_called_once_with(paper)
+            primary.assert_called_once_with(paper)
+        with (patch.object(state, "confirmation_blocked", return_value=False),
+              patch.object(state, "has_native_web", return_value=True),
+              patch.object(state, "_verified_blocks", return_value=blocks[:1]) as verified,
+              patch.object(state, "_primary_passages", return_value=passages[:1]) as primary):
+            worker = state.worker_paper(paper)
+        verified.assert_called_once_with(paper)
+        primary.assert_called_once_with(paper)
+        self.assertEqual(worker["evidence_blocks"], blocks[:1])
+        self.assertEqual(worker["evidence"], passages[:1])
 
     @unittest.skipIf(os.name == "nt", "directory fsync uses POSIX file descriptors")
     def test_failed_directory_sync_does_not_hide_a_visible_atomic_write(self):

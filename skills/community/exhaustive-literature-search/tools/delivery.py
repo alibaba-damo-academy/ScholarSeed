@@ -48,13 +48,23 @@ def _read_json(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
+def _validated_control(value):
+    if not isinstance(value, dict) or value.get("schema_version") != 1:
+        raise ValueError("expected an initialized exhaustive-literature-search session")
+    budget, revision, run_id = value.get("budget"), value.get("revision"), value.get("run_id")
+    if not isinstance(run_id, str) or not run_id or type(revision) is not int or revision < 0:
+        raise ValueError("delivery state requires a run_id and a nonnegative revision")
+    segment = budget.get("segment_id") if isinstance(budget, dict) else None
+    if type(segment) is not int or segment < 1:
+        raise ValueError("delivery state requires a budget with a positive segment_id")
+    state.research_deadline(budget)
+    return value
+
+
 def _control(session):
     # The authority is atomically replaced. This preliminary read only obtains
     # clock/segment information; freeze_for_delivery rechecks it under its lock.
-    value = _read_json(Path(session) / "search_state.json")
-    if not isinstance(value, dict) or value.get("schema_version") != 1:
-        raise ValueError("expected an initialized exhaustive-literature-search session")
-    return value
+    return _validated_control(_read_json(state.state_path(session)))
 
 
 def _directory(session):
@@ -500,13 +510,13 @@ def finish(session, reason="budget_limit", segment_id=None, details=None):
 
 
 def _state_stamp(session):
-    return (Path(session) / "search_state.json").stat().st_mtime_ns
+    return state.state_file_signature(session)
 
 
 def _write_heartbeat(directory, snapshot, nonce, now):
     segment = snapshot["budget"]["segment_id"]
     with state.delivery_state(directory.parent, deadline=time.time() + RECEIPT_LOCK_TIMEOUT) as current:
-        budget = current["budget"]
+        budget = _validated_control(current)["budget"]
         if current["run_id"] != snapshot["run_id"] or budget["segment_id"] != segment:
             raise state.SupersededSegmentError("watcher segment was superseded")
         state._atomic_json_write(str(directory / "watcher.json"), {
@@ -565,6 +575,7 @@ def watch(session, segment_id, nonce):
                     last_stamp = stamp
                 if snapshot["budget"]["segment_id"] != segment_id:
                     return {"superseded_segment": True}
+                revision = snapshot["revision"]
                 deadline = state.research_deadline(snapshot["budget"])
                 should_finish = snapshot.get("stop_reason") or time.time() >= deadline
                 if heartbeat_due and not should_finish:
@@ -579,9 +590,12 @@ def watch(session, segment_id, nonce):
                     if finish_result.get("receipt_persisted") is False:
                         raise OSError("completion receipt could not be persisted")
                     return finish_result
+                if revision != checked_revision or time.time() - checked_at >= CHECKPOINT_INTERVAL:
+                    checkpoint(session)
+                    checked_revision, checked_at = revision, time.time()
             except state.SupersededSegmentError:
                 return {"superseded_segment": True}
-            except (OSError, ValueError) as exc:
+            except (OSError, ValueError, KeyError, TypeError) as exc:
                 _record_error(session, operation, exc)
                 consecutive_failures += 1
                 if consecutive_failures >= WATCHER_RETRY_LIMIT:
@@ -592,10 +606,6 @@ def watch(session, segment_id, nonce):
                 time.sleep(WATCHER_POLL_INTERVAL)
                 continue
             consecutive_failures = 0
-            if snapshot["revision"] != checked_revision or time.time() - checked_at >= CHECKPOINT_INTERVAL:
-                checkpoint(session)
-                checked_revision = snapshot["revision"]
-                checked_at = time.time()
             time.sleep(min(WATCHER_POLL_INTERVAL, max(0., deadline - time.time())))
 
 

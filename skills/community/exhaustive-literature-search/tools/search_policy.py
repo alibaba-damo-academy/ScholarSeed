@@ -4,6 +4,7 @@ import argparse
 import copy
 import json
 import math
+import sys
 
 MODE_ALIASES = dict.fromkeys(("standard", "exhaustive", "baseline", "quality", "full", "timed"), "standard")
 USER_MODES = {"quick": 5.0, "standard": 15.0, "deep": 30.0, "extreme": None}
@@ -70,8 +71,14 @@ def main():
     parser.add_argument("mode", nargs="?", choices=sorted(MODE_ALIASES))
     parser.add_argument("--time-budget-minutes", type=float)
     args = parser.parse_args()
-    print(json.dumps(resolve(args.mode, args.time_budget_minutes), indent=2))
+    try:
+        policy = resolve(args.mode, args.time_budget_minutes)
+    except ValueError as error:
+        print(json.dumps({"error": str(error)}, ensure_ascii=False), file=sys.stderr)
+        return 1
+    print(json.dumps(policy, indent=2, allow_nan=False))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

@@ -2,7 +2,7 @@
 name: exhaustive-literature-search
 description: High-recall academic literature collection with evidence-based eligibility, 0–100 relevance ranking, durable results and optional marginal-yield stopping. Use for explicit exhaustive, comprehensive or systematic paper-search requests.
 description_zh: 针对明确要求穷尽、全面或系统检索的文献任务，按证据判断纳入资格，以 0–100 相关性分数排序，并保留检索与筛选记录。
-version: "2026.11.27+20"
+version: "2026.11.27+21"
 ---
 
 # Exhaustive literature search
