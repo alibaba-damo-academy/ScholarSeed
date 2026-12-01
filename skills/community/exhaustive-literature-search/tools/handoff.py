@@ -7,6 +7,13 @@ from pathlib import Path
 import time
 import scoring_view
 
+MODES = ("inline", "file")
+
+
+def validate_mode(mode):
+    if mode not in MODES:
+        raise ValueError("handoff mode must be inline or file")
+
 
 def _encoded(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
@@ -25,6 +32,7 @@ def prepare(bundle, model, effort, *, mode="inline", bundle_path=None,
     A caller may persist the same generated view through persist_view.
     No model request, truncation or semantic approval occurs.
     """
+    validate_mode(mode)
     required = {"batch_id", "attempt_id", "segment_id", "deadline_epoch", "papers",
                 "scope", "scope_version", "rubric_version", "rubric", "query",
                 "original_query", "output_contract"}
@@ -45,6 +53,15 @@ def prepare(bundle, model, effort, *, mode="inline", bundle_path=None,
     if any(not isinstance(pid, str) or not pid for pid in ids) or len(ids) != len(set(ids)):
         raise ValueError("worker assignment paper IDs must be distinct")
     original = _encoded(bundle)
+    if mode == "file":
+        if allow_file_read is not True or bundle_path is None:
+            raise ValueError("file handoff requires an explicit permitted read path; otherwise use inline")
+        path = Path(bundle_path).resolve(strict=True)
+        if not path.is_file():
+            raise ValueError("assignment read path must be a regular file")
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        if _encoded(saved) != original:
+            raise ValueError("assignment file does not contain this complete immutable bundle")
     digest = hashlib.sha256(original).hexdigest()
     view = scoring_view.build(bundle, include_references=include_references)
     body = _encoded(view)
@@ -72,15 +89,7 @@ def prepare(bundle, model, effort, *, mode="inline", bundle_path=None,
     permissions = {"state_write": False, "research_tools": False, "read_paths": []}
     if mode == "inline":
         prompt = preamble + "All assigned content follows; no file-reading tool is needed.\n" + body.decode("utf-8")
-    elif mode == "file":
-        if allow_file_read is not True or bundle_path is None:
-            raise ValueError("file handoff requires an explicit permitted read path; otherwise use inline")
-        path = Path(bundle_path).resolve(strict=True)
-        if not path.is_file():
-            raise ValueError("assignment read path must be a regular file")
-        saved = json.loads(path.read_text(encoding="utf-8"))
-        if _encoded(saved) != original:
-            raise ValueError("assignment file does not contain this complete immutable bundle")
+    else:
         if view_path is not None:
             path = Path(view_path).resolve(strict=True)
             if _encoded(json.loads(path.read_text(encoding="utf-8"))) != body:
@@ -95,8 +104,6 @@ def prepare(bundle, model, effort, *, mode="inline", bundle_path=None,
                   ". Read it before scoring; if unavailable, return a handoff failure instead of guessing. "
                   "No other tool or file access is requested.\n"
                   f"Expected canonical input SHA256: {hashlib.sha256(body).hexdigest()}.\n")
-    else:
-        raise ValueError("handoff mode must be inline or file")
     return {"batch_id": bundle["batch_id"], "attempt_id": bundle["attempt_id"],
             "segment_id": bundle["segment_id"], "deadline_epoch": deadline,
             "model": model, "effort": effort, "delivery_mode": mode,

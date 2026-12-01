@@ -545,6 +545,8 @@ def freeze_for_delivery(session_dir, reason="budget_limit", now=None, deadline=N
     """Close research once, then durably save the same immutable segment snapshot."""
     if reason not in STOP_REASONS:
         raise ValueError("invalid stopping reason")
+    if gaps is not None and not isinstance(gaps, (list, tuple)):
+        raise ValueError("coverage gaps must be an array")
     if deadline is not None and not math.isfinite(float(deadline)):
         raise ValueError("delivery deadline must be finite")
     with _lock(session_dir, deadline=deadline):
@@ -1490,14 +1492,17 @@ def add_query(session_dir, query):
 
 
 def record_round(session_dir, payload):
+    subtopics = payload.get("subtopics")
+    if subtopics is not None and not isinstance(subtopics, list):
+        raise ValueError("round subtopics must be an array")
     batch_id = payload.get("batch_id") or "round-" + hashlib.sha256(_canonical(payload).encode()).hexdigest()
     result = commit_batch(session_dir, batch_id, payload.get("papers", []), provenance=payload.get("provenance"))
     if not result["duplicate"]:
         def change(value):
             value["searched_queries"] = _unique(value["searched_queries"] + payload.get("queries", []))
             value["subtopic_coverage"].update(payload.get("coverage") or {})
-            if payload.get("subtopics"):
-                value["subtopics"] = payload["subtopics"]
+            if subtopics:
+                value["subtopics"] = subtopics
             if payload.get("finish_round", True):
                 value["rounds_completed"] += 1
             return value["rounds_completed"]

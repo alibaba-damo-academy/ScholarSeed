@@ -246,6 +246,7 @@ def _cleanup_failed_handoff(session, bundle):
 
 def dispatch(session, batch_id, model=None, effort=None, *, ids=None, limit=scheduler.BATCH_SIZE,
              mode="inline", allow_file_read=False, include_references=False, gpt_fallback=False):
+    handoff.validate_mode(mode)
     value = _snapshot(session)
     state.ensure_active(value)
     context = _context(value)
@@ -367,6 +368,7 @@ def review(session, batch_id, decisions, *, review_id):
 
 def followup(session, batch_id, *, paper_ids=None, attempt_id=None,
              mode="inline", allow_file_read=False, include_references=False):
+    handoff.validate_mode(mode)
     value = _snapshot(session)
     state.ensure_active(value)
     _context(value)
@@ -572,7 +574,7 @@ def main():
     parser.add_argument("--queued", action="store_true", help="Run previously queued source plans without a new input")
     parser.add_argument("--output")
     parser.add_argument("--partial", action="store_true")
-    parser.add_argument("--handoff-mode", choices=("inline", "file"), default="inline")
+    parser.add_argument("--handoff-mode", choices=handoff.MODES, default="inline")
     parser.add_argument("--allow-file-read", action="store_true")
     parser.add_argument("--include-references", action="store_true")
     parser.add_argument("--full", action="store_true")
