@@ -8,6 +8,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"unicode/utf16"
 	"unsafe"
 )
 
@@ -323,6 +324,69 @@ func TestReinstallDoesNotScanRuntimeMembers(t *testing.T) {
 		t.Fatalf("runtime member incorrectly entered installer path preflight: %v", err)
 	}
 }
+
+func TestReinstallPathBudgetAppliesToReplacedCurrent(t *testing.T) {
+	root, err := os.MkdirTemp("", "ss-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(root)
+	current := filepath.Join(root, "current")
+	cache := filepath.Join(root, "cache", "build", "toolchains", strings.Repeat("a", 160), strings.Repeat("b", 112))
+	for _, dir := range []string{current, cache} {
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, content := range map[string]string{
+		"Update.exe":              "executable",
+		"current/ScholarSeed.exe": "executable",
+		"current/sq.version":      "<package><metadata><id>scholarseed</id></metadata></package>",
+	} {
+		if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(name)), []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	preserved := filepath.Join(cache, "preserved.txt")
+	if err := os.WriteFile(preserved, []byte("cache"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	config := configuration{AppID: "scholarseed", MaxRootUnits: 250}
+	if err := validateDirectory(root, root, config); err != nil {
+		t.Fatalf("preserved cache exhausted the replacement path budget: %v", err)
+	}
+	if err := secureInstallation(root); err != nil {
+		t.Fatalf("could not secure a long preserved sibling: %v", err)
+	}
+	if content, err := os.ReadFile(preserved); err != nil || string(content) != "cache" {
+		t.Fatalf("cache contents changed: %q %v", content, err)
+	}
+	for _, units := range []int{242, 243} {
+		path := filepath.Join(current, strings.Repeat("c", units-len(utf16.Encode([]rune(current)))-1))
+		if err := os.WriteFile(path, nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+		err := validateDirectory(root, root, config)
+		if units == 242 && err != nil {
+			t.Fatalf("path within the replacement budget was rejected: %v", err)
+		}
+		if units == 243 {
+			var issue *directoryIssue
+			if !errors.As(err, &issue) || issue.Code != directoryInspection ||
+				issue.Cause == nil || !strings.HasSuffix(issue.Cause.Error(), ": "+path) {
+				t.Fatalf("oversized path in current was not identified: %v", err)
+			}
+		}
+	}
+	link := filepath.Join(cache, "linked.txt")
+	if err := os.Link(preserved, link); err != nil {
+		t.Fatal(err)
+	}
+	if err := secureInstallation(root); !errors.Is(err, errUnsafePermissions) {
+		t.Fatalf("hard link in a long preserved sibling was not rejected: %v", err)
+	}
+}
+
 func TestRegisteredInstallationIdentity(t *testing.T) {
 	root := t.TempDir()
 	if err := os.Mkdir(filepath.Join(root, "current"), 0700); err != nil {
