@@ -293,7 +293,7 @@ and inspect the final state, stating what behavior each proves; the existence of
 
 The current managed startup uses the selected Python in [backend.ts](../../apps/desktop/src/main/backend.ts)
 to execute `-m service.cli.serve --parent-stdin --host 127.0.0.1 --port <实际端口>
---auth-mode off --ownership-axis machine --log-level <实际级别>` (the actual port and log level); when a built renderer exists,
+--auth-mode off --log-level <实际级别>` (the actual port and log level); when a built renderer exists,
 it also passes `--renderer-dist <目录>` (the renderer directory). Normal and harness startup both use these two fixed authentication/ownership parameters;
 attach does not rewrite startup parameters for an external Serve. Do not infer the actual backend mode from old comments or entry-point names.
 

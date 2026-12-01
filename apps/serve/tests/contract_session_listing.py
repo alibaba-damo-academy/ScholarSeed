@@ -21,7 +21,7 @@ from unittest.mock import patch
 from ._directories import directory, make_directory
 
 _PARSER = argparse.ArgumentParser()
-_PARSER.add_argument("--phase", choices=("principal", "machine", "pagination"))
+_PARSER.add_argument("--phase", choices=("listing", "local-data", "pagination"))
 _ARGS = _PARSER.parse_args()
 _HOME = (
     Path(os.environ["SCHOLARSEED_HOME"]) if _ARGS.phase else make_directory("session-list-home-")
@@ -63,10 +63,6 @@ from service.chat.service.sessions import (  # noqa: E402
     SessionListTiming,
     SessionListTimingEvent,
 )
-from service.identity.utils import (  # noqa: E402
-    OWNERSHIP_AXIS_MACHINE,
-    OWNERSHIP_AXIS_STATE,
-)
 
 PASS = 0
 FAIL = 0
@@ -85,10 +81,10 @@ def check(name: str, condition: bool, detail: str = "") -> None:
 def main() -> int:
     if _ARGS.phase:
         root = Path(os.environ["SCHOLARSEED_DEFAULT_WORKSPACE"])
-        if _ARGS.phase == "principal":
-            principal_axis(root)
-        elif _ARGS.phase == "machine":
-            machine_axis(root)
+        if _ARGS.phase == "listing":
+            listing_contract(root)
+        elif _ARGS.phase == "local-data":
+            local_data_contract(root)
         else:
             pagination_axis(root)
         print(f"contract_session_listing {_ARGS.phase}: PASS {PASS} / FAIL {FAIL}")
@@ -96,7 +92,7 @@ def main() -> int:
     try:
         with directory("session-list-contract-") as root:
             environment = {**os.environ, "SCHOLARSEED_DEFAULT_WORKSPACE": str(root)}
-            for phase in ("principal", "machine", "pagination"):
+            for phase in ("listing", "local-data", "pagination"):
                 result = subprocess.run(
                     [sys.executable, "-m", __spec__.name, "--phase", phase],
                     env=environment,
@@ -111,7 +107,7 @@ def main() -> int:
         shutil.rmtree(_HOME)
 
 
-def principal_axis(root: Path) -> None:
+def listing_contract(root: Path) -> None:
     app = create_app(root, auth=False)
     with TestClient(app) as client:
         catalog = app.state.session_catalog
@@ -133,22 +129,6 @@ def principal_axis(root: Path) -> None:
                 title=session_id,
                 created_at=float(index),
             )
-        catalog.register(
-            "foreign",
-            SessionPrincipal("foreign-user"),
-            runtime_id=RUNTIME_ID,
-            vendor_thread_id="vendor-foreign",
-            vendor_session_id=None,
-            runtime_workdir=str(root / "foreign"),
-            project_path=None,
-            output_root=str(root / "foreign" / "output"),
-            codex_version="0.147.0",
-            model_id="gpt-codex-native",
-            policy_id="ask",
-            status=SessionStatus.READY,
-            title="foreign",
-            created_at=4.0,
-        )
         before_navigation = catalog.get("oldest")
         with (
             patch.object(
@@ -188,20 +168,12 @@ def principal_axis(root: Path) -> None:
                 "navigation keeps persisted session unchanged",
                 catalog.get("oldest") == before_navigation,
             )
-            failures = [
-                client.get(f"/api/serve/sessions/{session_id}/navigation")
-                for session_id in ("foreign", "missing")
-            ]
-            for response in failures:
-                check("navigation hides unavailable sessions", response.status_code == 404)
-                check(
-                    "navigation exposes the renderer's stable missing-session code",
-                    response.json().get("code") == "session_not_found",
-                    response.text,
-                )
+            missing = client.get("/api/serve/sessions/missing/navigation")
+            check("navigation hides unavailable sessions", missing.status_code == 404)
             check(
-                "navigation does not distinguish foreign from deleted sessions",
-                failures[0].json() == failures[1].json(),
+                "navigation exposes the renderer's stable missing-session code",
+                missing.json().get("code") == "session_not_found",
+                missing.text,
             )
         catalog.transition_model_thread(
             "middle",
@@ -375,7 +347,6 @@ def principal_axis(root: Path) -> None:
             and next(row for row in reply_rows if row["session_id"] == "middle")["mtime"] == 2.2,
             str(reply_rows),
         )
-        check("another principal is never listed", "foreign" not in ids, str(ids))
         check("session list reports the scoped total", payload.get("total") == 3, str(payload))
         first_page = client.get("/api/serve/sessions", params={"limit": 2}).json()
         next_cursor = first_page.get("next_cursor")
@@ -625,7 +596,7 @@ def pagination_regression(app: Any, client: TestClient, principal: SessionPrinci
     check("no hits exhausts", collect("absent") == [])
     unassigned = client.get("/api/serve/sessions", params={"scope": "unassigned"}).json()
     check(
-        "unassigned excludes projects and foreign principal",
+        "unassigned excludes projects",
         {row["session_id"] for row in unassigned["sessions"]} == {"oldest", "middle", "newest"},
     )
     with (
@@ -811,14 +782,14 @@ def pagination(app: Any, client: TestClient, root: Path, principal: SessionPrinc
         [row["session_id"] for row in search["sessions"] + continued.get("sessions", [])]
         == expected[:4],
     )
-    foreign_cursor = client.get(
+    unassigned = client.get(
         "/api/serve/sessions",
         params={"scope": "unassigned", "limit": 2, "cursor": first.get("next_cursor")},
     ).json()
     check(
-        "a cursor cannot bypass the requested scope or principal",
-        {row["session_id"] for row in foreign_cursor.get("sessions", [])}
-        <= {"oldest", "middle", "newest"},
+        "a cursor cannot bypass the requested scope",
+        {row["session_id"] for row in unassigned.get("sessions", [])}
+        <= {"oldest", "middle", "newest", "foreign"},
     )
     catalog.set_pinned(expected[-1], principal, True)
     pinned_page = client.get("/api/serve/sessions", params={**params, "limit": 2}).json()
@@ -1255,20 +1226,27 @@ def project_scopes(app: Any, client: TestClient, root: Path, principal: SessionP
     )
 
 
-def machine_axis(root: Path) -> None:
-    """bug 86043648 的回归锚点: machine 轴下换账号仍看得到别人建的会话。
-
-    复用上面那个隔离 home 的同一个会话库 —— 里面已经有 foreign-user 建的 "foreign"。
-    默认轴把它滤掉 (上面已断言), machine 轴必须让它出现。
-    """
-
-    app = create_app(root, auth=False, ownership_axis=OWNERSHIP_AXIS_MACHINE)
+def local_data_contract(root: Path) -> None:
+    """Default startup exposes existing sessions created under another account."""
+    app = create_app(root, auth=False)
     with TestClient(app) as client:
-        check(
-            "machine 轴落到 app.state 并让会话目录进入共享归属",
-            getattr(app.state, OWNERSHIP_AXIS_STATE, "") == OWNERSHIP_AXIS_MACHINE
-            and app.state.session_catalog.shared_ownership is True,
-            str(getattr(app.state, OWNERSHIP_AXIS_STATE, "")),
+        catalog = app.state.session_catalog
+        check("Serve uses the local catalog", catalog.shared_ownership is True)
+        catalog.register(
+            "foreign",
+            SessionPrincipal("foreign-user"),
+            runtime_id=RUNTIME_ID,
+            vendor_thread_id="vendor-foreign",
+            vendor_session_id=None,
+            runtime_workdir=str(root / "foreign"),
+            project_path=None,
+            output_root=str(root / "foreign" / "output"),
+            codex_version="0.147.0",
+            model_id="gpt-codex-native",
+            policy_id="ask",
+            status=SessionStatus.READY,
+            title="foreign",
+            created_at=4.0,
         )
 
         async def readiness(*, executable: str = "") -> RuntimeReadiness:
@@ -1294,12 +1272,12 @@ def machine_axis(root: Path) -> None:
             cursor = payload.get("next_cursor")
             if cursor is None:
                 break
-        check("machine 轴下别的账号建的会话可见", "foreign" in ids, str(ids))
+        check("sessions created under other accounts are visible", "foreign" in ids, str(ids))
         expected = {"oldest", "middle", "newest", "foreign", "project-a-2", "legacy-model"}
         expected.update(f"project-b-{index}" for index in range(4))
         expected.update(f"paged-{index:04d}" for index in range(505))
         check(
-            "machine pagination reaches all sessions once",
+            "local pagination reaches all sessions once",
             set(ids) == expected and len(set(ids)) == len(ids),
             f"count={len(ids)}; unique={len(set(ids))}; "
             f"missing={sorted(expected - set(ids))}; extra={sorted(set(ids) - expected)}",

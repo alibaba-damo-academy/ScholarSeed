@@ -502,6 +502,8 @@ class LiveSession:
         # ``ledger.active_turn_id`` 不是一回事 —— 后者是 vendor 轮 id，要等 Codex 的 turnStarted
         # 事件回来才落定，而这一轮的模型调用那时可能已经打出去了（会记到上一轮头上）。
         self.active_product_turn_id = ""
+        self._command_approval_turn: tuple[str, int] | None = None
+        self._command_approval_requests: set[str] = set()
         self.resource_finalizing_turn_id = ""
         self._model_bridge_failure: tuple[str, dict[str, Any]] | None = None
         self.active_assistant_snapshot_id = ""
@@ -630,6 +632,12 @@ class LiveSession:
         """Whether the product still owns a non-terminal user-visible turn."""
 
         return bool(self.ledger.active_turn_id)
+
+    def has_active_command_approval(self, request_id: str) -> bool:
+        return (
+            self._command_approval_turn == (self.ledger.active_turn_id, self.attachment_generation)
+            and request_id in self._command_approval_requests
+        )
 
     def restore_turn_context(self) -> None:
         if self.active_assistant_snapshot_id or not self.ledger.active_turn_id:
@@ -1074,6 +1082,7 @@ class LiveSession:
         # 必须在把轮交给 runtime 之前落定：之后 Codex 子进程的每次模型调用都经 loopback bridge
         # 出站，bridge 只能按会话反查「这一轮是谁」。
         self.active_product_turn_id = turn_input.client_user_message_id
+        self._command_approval_turn = None
         if self.cli_context is not None and self.cli_context.owner is None:
             self.cli_context.activate(self)
         if self.observation_context is not None and self.observation_context.owner is None:
@@ -1389,6 +1398,13 @@ class LiveSession:
                     method=observation.kind.value,
                     payload=payload,
                 )
+                if (
+                    observation.kind is CallbackKind.COMMAND_APPROVAL
+                    and self._command_approval_turn
+                    == (self.ledger.active_turn_id, self.attachment_generation)
+                ):
+                    # The runtime may route a child command through the owning turn's session.
+                    self._command_approval_requests.add(observation.request_id)
                 await self._persistence.run(
                     self._catalog.update_status,
                     self.id,
@@ -1680,6 +1696,10 @@ class LiveSession:
                     idempotency_key=f"queue:{queued.queued_message_id}:started",
                 )
             await self.ledger.started(event)
+            approval_turn = (turn_id, self.attachment_generation)
+            if self._command_approval_turn != approval_turn:
+                self._command_approval_turn = approval_turn
+                self._command_approval_requests.clear()
             signed_out = self._signed_out_turn
             if (
                 signed_out is not None

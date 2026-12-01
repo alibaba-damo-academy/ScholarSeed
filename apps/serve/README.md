@@ -290,7 +290,7 @@ Request sampling starts only if DEBUG or WARNING is enabled when the request is 
 
 Desktop places its relocatable launcher in `backend/bin/` on the Agent PATH. Each admitted turn receives only a private context-file locator through its Thread execution environment. The CLI reads that immutable file for each invocation, sends one request, and exits. It does not read tokens from environment variables or accept credentials as command arguments. Serve binds authorization to the live session, turn, attachment and permissions; completion or cancellation revokes the grant. The dedicated native `update_plan` and `publish_artifacts` tools remain available.
 
-Desktop always starts with `auth-mode=off` and `ownership-axis=machine`; standalone Serve supports an explicitly configured authentication mode. Model connection credentials are independent of the local HTTP access mode.
+Desktop starts Serve with `auth-mode=off`. Standalone Serve supports an explicitly configured HTTP authentication mode. A Serve instance shares its local data directory across its authenticated callers. Model connection credentials are independent of local HTTP authentication.
 
 <a id="native-responses-routing"></a>
 ## Native Responses Routing / 原生 Responses 路由

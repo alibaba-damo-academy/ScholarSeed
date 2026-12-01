@@ -187,13 +187,7 @@ from service.identity.service.policy import (
     enabled_for_mode,
     install_policy,
 )
-from service.identity.utils import (
-    LOCAL_USER_ID,
-    OWNERSHIP_AXIS_DEFAULT,
-    OWNERSHIP_AXIS_MACHINE,
-    OWNERSHIP_AXIS_STATE,
-    owner_id_for,
-)
+from service.identity.utils import LOCAL_USER_ID
 from service.inference.transport import InferenceProvider
 from service.invocation.api.routes import register_invocation_routes
 from service.invocation.service.runtime import InvocationService
@@ -2657,7 +2651,6 @@ def create_app(
     cors_origins: Optional[list[str]] = None,
     auth: Optional[bool] = None,
     auth_mode: str | None = None,
-    ownership_axis: str | None = None,
     local_bridge_root: Path | None = None,
     runtime_discovery: RuntimeDiscovery | None = None,
     default_project_name: str = DEFAULT_PROJECT_NAME,
@@ -2843,7 +2836,6 @@ def create_app(
             cors_origins=cors_origins,
             auth=auth,
             auth_mode=auth_mode,
-            ownership_axis=ownership_axis,
             local_bridge_root=local_bridge_root,
             runtime_discovery=runtime_discovery,
             runtime_descriptors=owner.runtime_descriptors if sys.platform == "darwin" else None,
@@ -3797,7 +3789,6 @@ def _compose_app(
     cors_origins: list[str] | None,
     auth: bool | None,
     auth_mode: str | None,
-    ownership_axis: str | None,
     local_bridge_root: Path | None,
     runtime_discovery: RuntimeDiscovery,
     runtime_descriptors: Callable[[], AbstractContextManager[tuple[int, ...]]] | None = None,
@@ -3898,7 +3889,6 @@ def _compose_app(
         prepare=prepare,
         resource_deliveries=resource_deliveries,
         resource_review_batches=resource_review_batches,
-        ownership_axis=ownership_axis,
         formats=format_policy,
         activities=activities,
         runtime_discovery=runtime_discovery,
@@ -3908,10 +3898,6 @@ def _compose_app(
     )
 
     def memory_document_directory(owner: str, namespace: str) -> Path | None:
-        # Shared server deployments retain owner-scoped private projections.
-        # Desktop ownership is machine-wide, independent of the signed-in account.
-        if app.state.ownership_axis != OWNERSHIP_AXIS_MACHINE:
-            return None
         if owner != LOCAL_USER_ID:
             raise ValueError("memory_owner_invalid")
         if namespace == MEMORY_GLOBAL_NAMESPACE:
@@ -3932,7 +3918,7 @@ def _compose_app(
     direct_model = InferenceProvider(app.state.model_service)
     memory_access = MemoryAccess(
         app.state.skill_credentials.authenticated,
-        lambda actor: owner_id_for(actor, app.state.ownership_axis),
+        lambda _actor: LOCAL_USER_ID,
     )
     memory_model = MemoryProvider(direct_model, memory_access)
     memory_client = JSONModelClient(memory_model)
@@ -3964,7 +3950,7 @@ def _compose_app(
         record = app.state.session_catalog.get(session_id)
         if record is None:
             raise ValueError("session_not_found")
-        return owner_id_for(record.principal_id, app.state.ownership_axis)
+        return LOCAL_USER_ID
 
     def memory_model_scope(session_id: str, owner: str):
         if not memory_session_allowed(session_id):
@@ -3978,7 +3964,7 @@ def _compose_app(
         return memory_actor_allowed(session_id, record.principal_id)
 
     def memory_actor_allowed(session_id, principal_id):
-        owner = owner_id_for(principal_id, app.state.ownership_axis)
+        owner = LOCAL_USER_ID
         live = app.state.session_service.interaction_session(session_id)
         actor = live.user_id if live else principal_id
         if live is not None and actor == LOCAL_USER_ID:
@@ -3996,8 +3982,7 @@ def _compose_app(
             [row["session_id"] for row in rows]
         )
         return {
-            row["session_id"]: owner_id_for(principals[row["session_id"]], app.state.ownership_axis)
-            == row["owner"]
+            row["session_id"]: row["owner"] == LOCAL_USER_ID
             and memory_actor_allowed(row["session_id"], principals[row["session_id"]])
             for row in rows
             if row["session_id"] in principals
@@ -4454,38 +4439,31 @@ def _compose_app(
             for p in content.projects()
             if p.available and p.archived_at is None
         ],
-        document_access=lambda owner: (
-            app.state.ownership_axis == OWNERSHIP_AXIS_MACHINE and owner == LOCAL_USER_ID
-        ),
+        document_access=lambda owner: owner == LOCAL_USER_ID,
         usage_allowed=lambda _owner, scope: app.state.settings_service.memory()[scope],
     )
     app.state.perception = perception_service
 
-    if app.state.ownership_axis == OWNERSHIP_AXIS_MACHINE:
-        perception_lifespan = app.router.lifespan_context
+    perception_lifespan = app.router.lifespan_context
 
-        @asynccontextmanager
-        async def with_literature_refresh(application: FastAPI):
-            async with perception_lifespan(application):
-                refresh = LiteratureRefresh(
-                    activities,
-                    lambda: memory_access.actor(LOCAL_USER_ID),
-                    lambda: perception_service.last_literature_update(LOCAL_USER_ID),
-                    lambda user_id: perception_service.refresh_literature(LOCAL_USER_ID, user_id),
-                    datetime.now().astimezone(),
-                )
-                task = asyncio.create_task(refresh.run(), name="literature-memory-refresh")
-                try:
-                    yield
-                finally:
-                    task.cancel()
-                    await asyncio.gather(task, return_exceptions=True)
+    @asynccontextmanager
+    async def with_literature_refresh(application: FastAPI):
+        async with perception_lifespan(application):
+            refresh = LiteratureRefresh(
+                activities,
+                lambda: memory_access.actor(LOCAL_USER_ID),
+                lambda: perception_service.last_literature_update(LOCAL_USER_ID),
+                lambda user_id: perception_service.refresh_literature(LOCAL_USER_ID, user_id),
+                datetime.now().astimezone(),
+            )
+            task = asyncio.create_task(refresh.run(), name="literature-memory-refresh")
+            try:
+                yield
+            finally:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
 
-        app.router.lifespan_context = with_literature_refresh
-
-    def perception_owner(principal_id: str) -> str:
-        axis = str(getattr(app.state, OWNERSHIP_AXIS_STATE, "") or OWNERSHIP_AXIS_DEFAULT)
-        return owner_id_for(principal_id, axis)
+    app.router.lifespan_context = with_literature_refresh
 
     def memory_objects(session_id: str, literature_ids) -> list[tuple[str, str]]:
         # Artifact identity is session-owned. Library identity is explicit or active.
@@ -4497,7 +4475,7 @@ def _compose_app(
             ("artifact", obj["object_id"])
             for obj in (
                 perception_service.for_project(project_for_session(session_id).id).store.objects(
-                    perception_owner(record.principal_id)
+                    LOCAL_USER_ID
                 )
                 if project_for_session(session_id)
                 else []
@@ -4520,7 +4498,7 @@ def _compose_app(
         project = project_for_session(session_id)
         if project is None:
             return
-        owner = perception_owner(record.principal_id)
+        owner = LOCAL_USER_ID
         if not perception_service.mode_enabled(owner, "project"):
             return
         objects = [
@@ -4802,7 +4780,7 @@ def _compose_app(
 
     def memory_query_owner(session_id: str) -> str:
         record = app.state.session_catalog.get(session_id)
-        return perception_owner(record.principal_id) if record is not None else ""
+        return LOCAL_USER_ID if record is not None else ""
 
     resource_queries = ResourceQueries(content, resource_versions)
     literature_queries = LiteratureQueries(literature_repository)
