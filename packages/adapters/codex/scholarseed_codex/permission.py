@@ -16,7 +16,12 @@ from scholarseed_codex.protocol.session import (
     CodexSessionOpenRequest,
 )
 from scholarseed_codex.protocol.state import CODEX_DEFAULT_SANDBOX_MODE, CODEX_SANDBOX_MODES
-from scholarseed_codex.sandbox import OFFLINE_NETWORK_CONFIG
+from scholarseed_codex.sandbox import (
+    NETWORK_PROXY_CONFIG,
+    OFFLINE_NETWORK_CONFIG,
+    SANDBOX_NETWORK_DENY_ALL,
+    WINDOWS_SANDBOX_PROXY_CONFIG,
+)
 from scholarseed_runtime.contract import RuntimePermissionMode, RuntimeValue
 
 DANGER_FULL_ACCESS_SANDBOX = "danger-full-access"
@@ -95,7 +100,6 @@ CONFIG_OPTION = "-c"
 STRICT_CONFIG_OPTION = "--strict-config"
 DARWIN_PLATFORM = "darwin"
 WINDOWS_PLATFORM = "win32"
-WINDOWS_NETWORK_PROXY_CONFIG = ("features.network_proxy.enable_socks5_udp=false",)
 FILESYSTEM_DENY = "deny"
 FILESYSTEM_READ = "read"
 NETWORK_DOMAIN_PATTERN = re.compile(
@@ -125,8 +129,14 @@ def local_socket_permissions(
     )
     if offline_mxc and sandbox == DANGER_FULL_ACCESS_SANDBOX:
         raise ValueError("offline Windows sandbox does not allow full access")
+    windows_proxy = sys.platform == WINDOWS_PLATFORM and not offline_mxc
     if sandbox == DANGER_FULL_ACCESS_SANDBOX or not (
-        offline_mxc or sockets or network_access or network_domains or enforced_denials
+        offline_mxc
+        or windows_proxy
+        or sockets
+        or network_access
+        or network_domains
+        or enforced_denials
     ):
         return "", ()
     parent = LOCAL_PERMISSION_PARENTS[sandbox]
@@ -149,14 +159,17 @@ def local_socket_permissions(
     profile = LOCAL_PERMISSION_PROFILE
     domains = ("*",) if network_access else tuple(sorted(set(network_domains)))
     domain_rules = ", ".join(f'{json.dumps(domain)} = "allow"' for domain in domains)
-    network_values = (
-        (
+    network_values = ()
+    if domains:
+        network_values = (
             f'permissions.{profile}.network.mode="full"',
             f"permissions.{profile}.network.domains={{ {domain_rules} }}",
         )
-        if domains
-        else ()
-    )
+    elif windows_proxy:
+        network_values = (
+            f"permissions.{profile}.network.domains={SANDBOX_NETWORK_DENY_ALL}",
+            f"permissions.{profile}.network.allow_upstream_proxy=false",
+        )
     # A denial is keyed by path and evaluated on access, so roots that do not exist yet
     # (a fresh database, its WAL sidecar, an empty managed store) are still enforced.
     filesystem = {
@@ -169,11 +182,7 @@ def local_socket_permissions(
     filesystem_values = (f"permissions.{profile}.filesystem={{ {denied} }}",) if denied else ()
     values = (
         f"default_permissions={json.dumps(profile)}",
-        "features.network_proxy.enabled=true",
-        "features.network_proxy.domains={}",
-        "features.network_proxy.allow_local_binding=false",
-        "features.network_proxy.dangerously_allow_all_unix_sockets=false",
-        *(WINDOWS_NETWORK_PROXY_CONFIG if sys.platform == WINDOWS_PLATFORM else ()),
+        *(WINDOWS_SANDBOX_PROXY_CONFIG if windows_proxy else NETWORK_PROXY_CONFIG),
         f"permissions.{profile}.extends={json.dumps(parent)}",
         f"permissions.{profile}.network.enabled=true",
         *network_values,

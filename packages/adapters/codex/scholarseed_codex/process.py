@@ -138,7 +138,6 @@ from scholarseed_codex.rpc import (
 from scholarseed_codex.sandbox import (
     SANDBOX_COMPLETED_METHOD,
     SANDBOX_EXECUTION_TIMEOUT_MS,
-    SANDBOX_READONLY_ARGUMENT,
     WindowsSandboxBootstrap,
 )
 from scholarseed_codex.shutdown import ShutdownObservation, observe_shutdown
@@ -984,8 +983,8 @@ class CodexProcessHost:
         if self._mcp_environment is not None:
             resolved_arguments = projected_mcp_arguments(resolved_arguments)
         arguments.extend(resolved_arguments)
-        if self._sandbox.execution_check_required:
-            arguments.extend((SANDBOX_READONLY_ARGUMENT.option, SANDBOX_READONLY_ARGUMENT.value))
+        for argument in self._sandbox.initialization_arguments:
+            arguments.extend((argument.option, argument.value))
 
         launch_started = time.perf_counter()
         LOGGER.info("codex_launch_stage generation=%s stage=spawn event=started", generation)
