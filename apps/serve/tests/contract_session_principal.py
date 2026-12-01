@@ -67,12 +67,7 @@ from service.identity.service.auth import AuthService  # noqa: E402
 from service.identity.service.skill_credentials import (  # noqa: E402
     skill_credentials_from_env,
 )
-from service.identity.utils import (  # noqa: E402
-    LOCAL_USER_ID,
-    OWNERSHIP_AXIS_MACHINE,
-    OWNERSHIP_AXIS_PRINCIPAL,
-    OWNERSHIP_AXIS_STATE,
-)
+from service.identity.utils import LOCAL_USER_ID  # noqa: E402
 from service.platform.activity import Activities  # noqa: E402
 from service.platform.latency import RequestPhases  # noqa: E402
 from service.workbench.domain.model import WorkbenchFormatPolicy  # noqa: E402
@@ -236,20 +231,12 @@ def _app(
     *,
     auth_enabled: bool,
     access_database: Path,
-    ownership_axis: str = OWNERSHIP_AXIS_PRINCIPAL,
     live_sessions: dict[str, Any] | None = None,
     runtime: _Runtime | None = None,
 ) -> tuple[FastAPI, SessionCatalogStore]:
     app = FastAPI()
     app.state.auth_enabled = auth_enabled
-    # 轴要同时落到 app.state (供 request_owner_id 读) 与 store 的 shared_ownership。两处
-    # 必须一致: 只设其中一个会让 machine 轴静默失效 —— 归属身份变成机器级常量, 而 store
-    # 仍按 principal_id 过滤, 于是一条都看不到。生产侧由 create_chat_app 一并设置。
-    setattr(app.state, OWNERSHIP_AXIS_STATE, ownership_axis)
-    access = SessionCatalogStore(
-        access_database,
-        shared_ownership=ownership_axis == OWNERSHIP_AXIS_MACHINE,
-    )
+    access = SessionCatalogStore(access_database, shared_ownership=True)
     events = ProductEventStore(access_database)
     artifacts = SessionArtifactStore(access_database)
     sessions = SessionService(
@@ -287,7 +274,7 @@ def _authorization(token: str) -> dict[str, str]:
     return {"authorization": f"Bearer {token}"}
 
 
-def test_authenticated_isolation(workspace: Path) -> None:
+def test_authenticated_local_access(workspace: Path) -> None:
     user_a = create_user(USER_A_EMAIL, USER_PASSWORD)
     user_b = create_user(USER_B_EMAIL, USER_PASSWORD)
     user_a_id = str(user_a["user_id"])
@@ -332,32 +319,23 @@ def test_authenticated_isolation(workspace: Path) -> None:
     ids_a = {row["session_id"] for row in listed_a.json().get("sessions", [])}
     ids_b = {row["session_id"] for row in listed_b.json().get("sessions", [])}
     check(
-        "session list cannot enumerate another principal",
-        ids_a == {"session-a"} and ids_b == {"session-b"},
+        "authenticated callers see the same local sessions",
+        ids_a == ids_b == {"session-a", "session-b"},
         f"a={ids_a}; b={ids_b}",
     )
-    row_b = listed_b.json()["sessions"][0]
+    row_b = next(row for row in listed_b.json()["sessions"] if row["session_id"] == "session-b")
     check(
-        "durable waiting state is visible only to its owner",
+        "durable waiting state is visible to authenticated callers",
         row_b.get("waiting") is True and row_b.get("runtime_id") == RUNTIME_ID,
         str(row_b),
     )
 
-    resume_foreign = client.post(
-        "/api/serve/sessions/open",
-        headers=headers_b,
-        json={"resume_session_id": "session-a"},
-    )
-    check(
-        "foreign resume is indistinguishable from a missing session",
-        resume_foreign.status_code == 404
-        and resume_foreign.json().get("error") == "session_not_found",
-        resume_foreign.text,
-    )
+    anonymous = client.get("/api/serve/sessions")
+    check("HTTP authentication still rejects anonymous access", anonymous.status_code == 401)
 
     denied: list[str] = []
     for method, path_template, body in FOREIGN_ROUTE_CASES:
-        path = path_template.format(session_id="session-a")
+        path = path_template.format(session_id="missing")
         response = client.request(method, path, headers=headers_b, json=body)
         if response.status_code != 404 or response.json() != {
             "detail": "session not found",
@@ -441,7 +419,7 @@ def test_no_auth_local_principal(workspace: Path) -> None:
     )
 
 
-def test_machine_axis_shares_local_data(workspace: Path) -> None:
+def test_account_switch_shares_local_data(workspace: Path) -> None:
     """machine 轴: 同机换账号后仍看得到、也动得了别人建的会话 (bug 86043648)。
 
     这里是唯一同时握有两个**不同真实账号**的地方, 所以也在这里钉住可逆性: 行上的
@@ -455,7 +433,6 @@ def test_machine_axis_shares_local_data(workspace: Path) -> None:
         workspace,
         auth_enabled=True,
         access_database=_HOME / "machine-axis-sessions.sqlite3",
-        ownership_axis=OWNERSHIP_AXIS_MACHINE,
     )
     _record(access, workspace, session_id="session-a", principal_id=user_a_id, created_at=1.0)
     client = TestClient(app)
@@ -536,7 +513,6 @@ def test_account_switch_moves_warm_session_metering(workspace: Path) -> None:
         workspace,
         auth_enabled=True,
         access_database=_HOME / "account-switch-sessions.sqlite3",
-        ownership_axis=OWNERSHIP_AXIS_MACHINE,
         live_sessions={"session-warm": warm, "session-idle": untouched},
         runtime=runtime,
     )
@@ -608,7 +584,6 @@ def test_passive_requests_preserve_metering(workspace: Path) -> None:
         workspace,
         auth_enabled=False,
         access_database=_HOME / "passive-sessions.sqlite3",
-        ownership_axis=OWNERSHIP_AXIS_MACHINE,
         live_sessions={warm.id: warm},
         runtime=runtime,
     )
@@ -657,7 +632,6 @@ def test_warm_resume_preserves_authenticated_identity(workspace: Path) -> None:
         workspace,
         auth_enabled=False,
         access_database=_HOME / "resume-sessions.sqlite3",
-        ownership_axis=OWNERSHIP_AXIS_MACHINE,
         live_sessions={warm.id: warm},
         runtime=runtime,
     )
@@ -828,9 +802,9 @@ async def test_project_sessions_return_while_watcher_reads_directory(workspace: 
 
 def main() -> int:
     workspace = Path(tempfile.mkdtemp(prefix="session-principal-workspace-")).resolve()
-    test_authenticated_isolation(workspace)
+    test_authenticated_local_access(workspace)
     test_no_auth_local_principal(workspace)
-    test_machine_axis_shares_local_data(workspace)
+    test_account_switch_shares_local_data(workspace)
     test_account_switch_moves_warm_session_metering(workspace)
     test_passive_requests_preserve_metering(workspace)
     test_warm_resume_preserves_authenticated_identity(workspace)

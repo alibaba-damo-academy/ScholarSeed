@@ -71,7 +71,6 @@ class DiagnosticDrainContract(unittest.IsolatedAsyncioTestCase):
         gate = Activities()
         app = ServeApplication(activities=gate)
         app.state.auth_enabled = False
-        app.state.ownership_axis = "machine"
         started, release = threading.Event(), threading.Event()
         credentials_called = []
 
@@ -125,7 +124,6 @@ class DiagnosticDrainContract(unittest.IsolatedAsyncioTestCase):
         gate = Activities()
         app = ServeApplication(activities=gate)
         app.state.auth_enabled = False
-        app.state.ownership_axis = "machine"
         started, release = threading.Event(), threading.Event()
 
         def require(session, principal):

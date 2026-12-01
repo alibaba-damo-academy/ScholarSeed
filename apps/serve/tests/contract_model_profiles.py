@@ -44,7 +44,7 @@ from service.identity.service.account_token import (  # noqa: E402
     CONV_MESSAGE_ID_HEADER,
     CONV_TURN_ID_HEADER,
 )
-from service.identity.utils import LOCAL_USER_ID, OWNERSHIP_AXIS_MACHINE  # noqa: E402
+from service.identity.utils import LOCAL_USER_ID  # noqa: E402
 from service.inference.reasoning import effort_parameters, minimum_parameters  # noqa: E402
 from service.settings.catalog import (  # noqa: E402
     DEFAULT_GATEWAY_MODEL_KEY,
@@ -1399,7 +1399,6 @@ def test_subscription_disabled_default_requires_explicit_selection() -> None:
         CompletionBridge("http://127.0.0.1:9999", shared_ownership=True),
         profiles=store,
         subscriptions=_DisconnectedSubscriptions(),  # type: ignore[arg-type]
-        ownership_axis=OWNERSHIP_AXIS_MACHINE,
         activities=Activities(),
     )
     oauth = store.upsert(
@@ -1499,7 +1498,6 @@ def test_machine_axis_splits_gateway_gate_and_personal_connection_identities() -
         account_tokens=SimpleNamespace(current=credentials.get),
         profiles=store,
         subscriptions=subscriptions,  # type: ignore[arg-type]
-        ownership_axis=OWNERSHIP_AXIS_MACHINE,
         activities=Activities(),
     )
     # 登录态下建立的连接: owner 戳是真实账号, 而归属身份是机器级常量。

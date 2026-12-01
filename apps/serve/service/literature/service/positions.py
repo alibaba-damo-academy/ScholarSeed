@@ -8,7 +8,8 @@ from copy import deepcopy
 from typing import overload
 
 from service.literature.service.comparison import normalize_pdf_text
-from service.platform.pdf import PdfDocumentError, pdf_document_lines
+from service.literature.service.overview import LINK_CLAIM, reference_sources
+from service.platform.pdf import PdfDocumentError, pdf_document_lines, pdf_document_text
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +26,27 @@ def position_preview(preview: dict | None, previous: bytes, updated: bytes) -> d
     if not preview or not preview.get("sections"):
         return preview
     result = deepcopy(preview)
+    link_sections = [
+        section
+        for section in result["sections"]
+        if LINK_CLAIM.search(f"{section.get('title', '')} {' '.join(section.get('sentences', []))}")
+    ]
+    if link_sections:
+        try:
+            old_text, new_text = pdf_document_text(previous), pdf_document_text(updated)
+            for section in link_sections:
+                sources = section.get("sources") or {}
+                aligned = reference_sources(
+                    old_text,
+                    new_text,
+                    f"{section.get('title', '')} {' '.join(section.get('sentences', []))}",
+                    sources.get("original"),
+                    sources.get("updated"),
+                )
+                if aligned is not None:
+                    section["sources"] = aligned
+        except PdfDocumentError:
+            logger.warning("version_preview_reference_layout_unavailable", exc_info=True)
     for side, payload in (("original", previous), ("updated", updated)):
         passages = [(section.get("sources") or {}).get(side) for section in result["sections"]]
         segments = [

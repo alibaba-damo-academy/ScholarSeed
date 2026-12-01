@@ -558,8 +558,6 @@ async function run(options, fixture, artifact) {
         '--log-level',
         'debug',
         '--no-auth',
-        '--ownership-axis',
-        'machine',
         '--renderer-dist',
         renderer,
       ],

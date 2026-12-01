@@ -149,7 +149,6 @@ class SelectionActionContract(unittest.TestCase):
         )
         client = self.client(RecordingEvidenceProvider(verified_evidence()), model)
         client.app.state.auth_enabled = True
-        client.app.state.ownership_axis = "machine"
 
         @client.app.middleware("http")
         async def identity(request, call_next):
