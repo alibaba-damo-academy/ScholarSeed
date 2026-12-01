@@ -10,7 +10,7 @@ import {
 import { navigateWorkbenchPdf } from '../workbench/pdf/operationtools.ts'
 import { documentWorkspaces } from '../workbench/workspace.ts'
 import { literatureSearchTab } from '../workbench/tabs.ts'
-import { exportBibtex, getLiteratureFacets, listLiteratureNotes, LiteratureApiError, MAX_EXPORT_RECORDS, updateLiteratureCollection, updateLiteratureNote } from './api.ts'
+import { exportBibtex, fetchHotPapers, getLiteratureFacets, listLiteratureNotes, LiteratureApiError, MAX_EXPORT_RECORDS, updateLiteratureCollection, updateLiteratureNote } from './api.ts'
 import { saveBibtex } from './export.ts'
 import type { createLiteratureSearch, fetchArxivFulltext, getLiterature, linkLiteraturesToProject } from './api.ts'
 import type { HotPaper } from './hotpapers.ts'
@@ -35,11 +35,9 @@ const MAX_NOTE_TITLE_LENGTH = 512
 const MAX_NOTE_TEXT_LENGTH = 20_000
 const MAX_LITERATURE_SELECTION_LENGTH = 8192
 
-type HotPaperSummary = Pick<HotPaper, 'id' | 'title' | 'doi'>
-
 interface HotFeedControl {
-  papers: readonly HotPaperSummary[]
-  open(id: string): boolean
+  serverCategory: string
+  open(paper: HotPaper): boolean
   isOpen(id: string): boolean
 }
 
@@ -49,12 +47,26 @@ interface DiscoveryControl {
 }
 
 const LITERATURE_TOOL_PAGE_SIZE = 20
+const HOT_FEED_CACHE_TTL_MS = 60_000
+const hotFeedCache = new Map<string, { at: number; papers: HotPaper[] }>()
 const discoveryControls = new Map<string, DiscoveryControl>()
 
 export function registerDiscoveryControl(tabId: string, control: DiscoveryControl): () => void {
   discoveryControls.set(tabId, control)
   return () => {
     if (discoveryControls.get(tabId) === control) discoveryControls.delete(tabId)
+  }
+}
+
+async function loadFullHotFeed(serverCategory: string): Promise<HotPaper[] | undefined> {
+  const cached = hotFeedCache.get(serverCategory)
+  if (cached && Date.now() - cached.at < HOT_FEED_CACHE_TTL_MS) return cached.papers
+  try {
+    const list = await fetchHotPapers(serverCategory)
+    hotFeedCache.set(serverCategory, { at: Date.now(), papers: list.papers })
+    return list.papers
+  } catch {
+    return undefined
   }
 }
 
@@ -137,13 +149,17 @@ export const discoveryWorkbenchTools = ({
       properties: { offset: { type: 'integer', minimum: 0 } },
       additionalProperties: false,
     },
-    async execute({ offset = 0 }) {
+    async execute({ offset = 0 }, execution) {
       const control = discoveryControls.get(getSnapshot().activeTab)?.hotFeed
       if (!control) return toolFailure('tool_unavailable')
+      const feed = await loadFullHotFeed(control.serverCategory)
+      const stale = execution.check()
+      if (stale) return toolFailure(stale)
+      if (!feed) return toolFailure('feed_unavailable')
       const start = offset as number
-      const papers = control.papers.slice(start, start + LITERATURE_TOOL_PAGE_SIZE)
+      const papers = feed.slice(start, start + LITERATURE_TOOL_PAGE_SIZE)
         .map(({ id, title, doi }) => ({ id, title, doi }))
-      return { status: 'completed', papers, total: control.papers.length }
+      return { status: 'completed', papers, total: feed.length }
     },
   },
   {
@@ -167,9 +183,10 @@ export const discoveryWorkbenchTools = ({
       const control = discoveryControls.get(tabId)?.hotFeed
       if (!control) return toolFailure('tool_unavailable')
       const id = paper_id as string
-      const paper = control.papers.find(item => item.id === id)
+      const feed = await loadFullHotFeed(control.serverCategory)
+      const paper = feed?.find(item => item.id === id)
       if (!paper) return toolFailure('paper_unavailable')
-      if (!flushSync(() => control.open(id))) return toolFailure('tool_unavailable')
+      if (!flushSync(() => control.open(paper))) return toolFailure('tool_unavailable')
       const current = () => getSnapshot().mainView === 'discovery' && getSnapshot().activeTab === tabId
       const visible = await waitForVisibleResult(
         () => discoveryControls.get(tabId)?.hotFeed?.isOpen(id) || undefined,

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { LiteratureSearchPaper } from '../../contracts/literature'
 import { LiteratureApiError, fetchHotPaper, fetchHotPapers } from './api'
 import { literatureErrorMessage, type LiteratureErrorMessage } from './error'
@@ -39,11 +39,14 @@ export interface HotList {
   last_updated: string
   category: string
   category_list: Record<string, number>
+  page: number
+  totalpage: number
   papers: HotPaper[]
 }
 
 export type HotLanguage = 'zh' | 'en'
 export const HOT_ALL = 'all'
+export const HOT_PAGE_SIZE = 100
 const CATEGORY_SEPARATOR = '|'
 const LEVEL_SEPARATOR = '/'
 const ARXIV_PREFIX = 'arxiv:'
@@ -86,9 +89,12 @@ export function isPrimaryCategory(raw: string): boolean {
   return raw !== HOT_ALL && !raw.includes(LEVEL_SEPARATOR)
 }
 
-/** Whether a paper belongs to a primary, directly or through any of its secondaries. */
-export function paperInPrimary(paper: HotPaper, primary: string): boolean {
-  return paper.category.some((raw) => primaryCategory(raw) === primary)
+/** The upstream ``cat`` for a selection: ``all`` omits it; a primary uses its monolingual
+ * half (upstream matches a primary hierarchically); a secondary keeps the raw bilingual path. */
+export function hotServerCategory(category: string): string {
+  if (category === HOT_ALL) return ''
+  if (isPrimaryCategory(category)) return category.split(CATEGORY_SEPARATOR)[0]
+  return category
 }
 
 export function hotPaperYear(pubdate: string): number | null {
@@ -159,53 +165,114 @@ export function relatedSearchPaper(paper: HotRelatedPaper): LiteratureSearchPape
 export interface HotFeedState {
   data: HotList | null
   loading: boolean
+  loadingMore: boolean
+  hasMore: boolean
   error: LiteratureErrorMessage | null
   reload: () => void
+  loadMore: () => void
 }
 
-/** Fetch the hot list for the selected category; ``all`` omits the cat filter.
- * ``enabled`` gates fetching so the personal feed tab does not pull hot data. */
+function hotFeedError(cause: unknown): LiteratureErrorMessage {
+  return literatureErrorMessage(
+    cause instanceof LiteratureApiError ? cause.failure.code : undefined,
+    cause instanceof Error ? cause.message : undefined,
+    'discovery.hot.loadFailed'
+  )
+}
+
+/** Fetch the hot list for the selected category one page at a time; ``all`` omits the cat
+ * filter and a primary is matched hierarchically upstream. Pages accumulate (deduped by id)
+ * and ``loadMore`` appends the next page until ``page`` reaches ``totalpage``. ``enabled``
+ * gates fetching so the personal feed tab does not pull hot data. */
 export function useHotPapers(category: string, enabled = true): HotFeedState {
   const [data, setData] = useState<HotList | null>(null)
   const [loading, setLoading] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState<LiteratureErrorMessage | null>(null)
   const [revision, setRevision] = useState(0)
+  const controllerRef = useRef<AbortController | null>(null)
+  const pageRef = useRef(0)
+  const totalPageRef = useRef(0)
+  const busyRef = useRef(false)
+  const serverCategory = hotServerCategory(category)
   const reload = useCallback(() => setRevision((current) => current + 1), [])
+
   useEffect(() => {
     if (!enabled) return
+    controllerRef.current?.abort()
     const controller = new AbortController()
+    controllerRef.current = controller
     let active = true
+    busyRef.current = true
+    pageRef.current = 0
+    totalPageRef.current = 0
     setLoading(true)
+    setLoadingMore(false)
     setError(null)
-    const primary = isPrimaryCategory(category) ? category : null
-    fetchHotPapers(category === HOT_ALL || primary ? '' : category, controller.signal)
+    setData(null)
+    fetchHotPapers(serverCategory, controller.signal, { page: 1, pagesize: HOT_PAGE_SIZE })
       .then((list) => {
         if (!active) return
-        setData(
-          primary
-            ? { ...list, papers: list.papers.filter((paper) => paperInPrimary(paper, primary)) }
-            : list
-        )
+        pageRef.current = list.page
+        totalPageRef.current = list.totalpage
+        setData(list)
       })
       .catch((cause: unknown) => {
         if (!active || controller.signal.aborted) return
-        setError(
-          literatureErrorMessage(
-            cause instanceof LiteratureApiError ? cause.failure.code : undefined,
-            cause instanceof Error ? cause.message : undefined,
-            'discovery.hot.loadFailed'
-          )
-        )
+        setError(hotFeedError(cause))
       })
       .finally(() => {
-        if (active) setLoading(false)
+        if (active) {
+          setLoading(false)
+          busyRef.current = false
+        }
       })
     return () => {
       active = false
       controller.abort()
     }
-  }, [category, revision, enabled])
-  return { data, loading, error, reload }
+  }, [serverCategory, revision, enabled])
+
+  const loadMore = useCallback(() => {
+    const controller = controllerRef.current
+    if (!enabled || !controller || busyRef.current) return
+    if (pageRef.current >= totalPageRef.current) return
+    busyRef.current = true
+    setLoadingMore(true)
+    fetchHotPapers(serverCategory, controller.signal, {
+      page: pageRef.current + 1,
+      pagesize: HOT_PAGE_SIZE,
+    })
+      .then((list) => {
+        if (controller.signal.aborted || controllerRef.current !== controller) return
+        pageRef.current = list.page
+        totalPageRef.current = list.totalpage
+        setData((current) => {
+          if (!current) return list
+          const seen = new Set(current.papers.map((paper) => paper.id))
+          const appended = list.papers.filter((paper) => !seen.has(paper.id))
+          return {
+            ...current,
+            papers: [...current.papers, ...appended],
+            page: list.page,
+            totalpage: list.totalpage,
+          }
+        })
+      })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted || controllerRef.current !== controller) return
+        setError(hotFeedError(cause))
+      })
+      .finally(() => {
+        if (controllerRef.current === controller) {
+          busyRef.current = false
+          setLoadingMore(false)
+        }
+      })
+  }, [serverCategory, enabled])
+
+  const hasMore = data ? data.page < data.totalpage : false
+  return { data, loading, loadingMore, hasMore, error, reload, loadMore }
 }
 
 /** Fetch one detail (adds related_papers); the list record already carries the abstract. */

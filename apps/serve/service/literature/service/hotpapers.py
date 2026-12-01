@@ -34,6 +34,7 @@ LOGGER = logging.getLogger(__name__)
 
 HOTPAPERS_ENDPOINT = "https://scholarseed.damo.alibaba.com/paperhub/hotpapers"
 HOTPAPERS_LIST_ID = 7
+HOTPAPERS_MAX_PAGE_SIZE = 2000
 HOTPAPERS_USER_AGENT = "ScholarSeed/1.0"
 HOTPAPERS_TIMEOUT_ENV = "HOTPAPERS_TIMEOUT"
 
@@ -61,6 +62,8 @@ async def fetch_hotpapers(
     *,
     category: str = "",
     paper_id: str = "",
+    page: int | None = None,
+    page_size: int | None = None,
     timeout: float = PLAIN_TOTAL_TIMEOUT_SECONDS,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> dict[str, Any]:
@@ -69,13 +72,21 @@ async def fetch_hotpapers(
     ``paper_id`` takes precedence over ``category`` when both are given, matching the
     upstream detail query. The returned mapping is the upstream ``data`` object verbatim;
     only the envelope is validated, so list and detail keep their distinct shapes.
+
+    ``page`` / ``page_size`` paginate the list query (forwarded as ``page`` / ``pagesize``);
+    omitted means the upstream default page. They are ignored for the single-record detail.
     """
 
     params: dict[str, str] = {"listid": str(HOTPAPERS_LIST_ID)}
     if paper_id.strip():
         params["id"] = paper_id.strip()
-    elif category.strip():
-        params["cat"] = category.strip()
+    else:
+        if category.strip():
+            params["cat"] = category.strip()
+        if page is not None:
+            params["page"] = str(page)
+        if page_size is not None:
+            params["pagesize"] = str(page_size)
     try:
         async with httpx.AsyncClient(
             timeout=plain_data_timeout(), follow_redirects=True, transport=transport
@@ -113,6 +124,7 @@ async def fetch_hotpapers(
 __all__ = [
     "HOTPAPERS_ENDPOINT",
     "HOTPAPERS_LIST_ID",
+    "HOTPAPERS_MAX_PAGE_SIZE",
     "HOTPAPERS_TIMEOUT_ENV",
     "HotpapersError",
     "NETWORK_FAILED",

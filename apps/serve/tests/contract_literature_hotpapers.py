@@ -5,6 +5,8 @@ Proves:
    the upstream ``data`` object verbatim (papers / category_list / last_updated).
 2. Category filter: ``cat`` is forwarded as the raw bilingual value; detail ``id`` takes
    precedence over ``cat`` when both are present.
+2b. Pagination: ``page`` / ``pagesize`` are forwarded for the list query, omitted by
+   default, ignored for detail, and out-of-range values are rejected before egress.
 3. Detail: ``id`` is forwarded and ``related_papers`` survives the passthrough.
 4. Envelope validation: ``success != true`` / non-dict ``data`` / non-JSON body → 502;
    a detail record without ``id`` → 404.
@@ -173,6 +175,31 @@ class HotpapersProxyTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(transport.sent_params["cat"], CATEGORY)
         self.assertEqual(transport.sent_params["listid"], str(HOTPAPERS_LIST_ID))
+
+    def test_list_pagination_forwarded(self) -> None:
+        response, transport = self.get({"success": True, "data": LIST_DATA}, "?page=2&pagesize=100")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            transport.sent_params,
+            {"listid": str(HOTPAPERS_LIST_ID), "page": "2", "pagesize": "100"},
+        )
+
+    def test_list_pagination_omitted_by_default(self) -> None:
+        _, transport = self.get({"success": True, "data": LIST_DATA})
+        self.assertEqual(transport.sent_params, {"listid": str(HOTPAPERS_LIST_ID)})
+
+    def test_detail_ignores_pagination(self) -> None:
+        response, transport = self.get(
+            {"success": True, "data": DETAIL_DATA}, f"?id={PAPER_ID}&page=2&pagesize=100"
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(transport.sent_params, {"listid": str(HOTPAPERS_LIST_ID), "id": PAPER_ID})
+
+    def test_pagination_bounds_rejected(self) -> None:
+        for query in ("?page=0", "?pagesize=0", "?pagesize=2001"):
+            response, transport = self.get({"success": True, "data": LIST_DATA}, query)
+            self.assertEqual(response.status_code, 422)
+            self.assertEqual(transport.requests, [])
 
     def test_detail_id_precedence_and_related_papers(self) -> None:
         response, transport = self.get(
