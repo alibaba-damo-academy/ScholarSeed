@@ -569,6 +569,48 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
         migrated = self.store.list("project", "owner")["runs"][0]
         self.assertEqual(migrated, {**old, "error_detail": None})
 
+    async def test_legacy_tasks_and_history_become_machine_owned_before_first_history_read(self):
+        original = self.store.save(
+            "project", "scheduled", "old-account", "execution-account", self.schedule, None, True
+        )
+        self.store.save("project", "deleted", "other-account", "actor", self.schedule, None, True)
+        run = self.store.claim("project", "deleted", owner="other-account")
+        self.store.attach("project", run["run_id"], "previous-session")
+        self.store.finish("project", run["run_id"], RunState.COMPLETED)
+        self.store.delete("project", "deleted", "other-account", 1)
+        self.store.save("project", "existing-local", "local", "actor", self.schedule, None, False)
+
+        # Simulate an existing database written before the ownership migration.
+        with transaction(self.store.database("project")) as connection:
+            connection.execute("DROP TABLE IF EXISTS scheduled_migrations")
+
+        self.store.content.projects = lambda: [
+            SimpleNamespace(id="project", available=True, archived_at=None)
+        ]
+        app = FastAPI()
+        mount_schedules(app, self.store, Mock(), AsyncMock(), Mock())
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            response = await client.get("/api/serve/projects/project/schedules/history")
+        self.assertEqual(response.status_code, 200, response.text)
+        history = response.json()["runs"]
+        self.assertEqual(
+            [(row["id"], row["task_id"], row["session_id"], row["status"]) for row in history],
+            [(run["run_id"], "deleted", "previous-session", RunState.COMPLETED)],
+        )
+        self.assertEqual(self.store.get("project", "scheduled", "local"), original)
+        self.assertEqual(
+            {task["id"] for task in self.store.list("project", "local")["tasks"]},
+            {"scheduled", "existing-local"},
+        )
+
+        reopened = ScheduleStore(self.store.content, lambda key, _actor: key in self.models)
+        self.assertEqual(reopened.history("project", "local", None, None, None, 10), history)
+        self.assertEqual(reopened.get("project", "scheduled", "local"), original)
+        claimed = reopened.claim("project", "scheduled", owner="local")
+        self.assertEqual((claimed["owner"], claimed["actor"]), ("local", "execution-account"))
+        reopened.finish("project", claimed["run_id"], RunState.COMPLETED)
+        reopened.delete("project", "scheduled", "local", original["revision"])
+
     async def test_history_retains_missing_reference_and_retry_succeeds_after_restore(self):
         root = Path(self.temporary.name)
         present, missing = root / "first.txt", root / "甲资料.txt"
@@ -718,10 +760,10 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
 
     async def test_bridge_lists_current_scope_and_updates_only_observed_revision(self):
         live, _, client, _ = self.bridge()
-        self.store.save("project", "task", "owner", "actor", self.schedule, None, True)
+        self.store.save("project", "task", "local", "actor", self.schedule, None, True)
         self.store.save("project", "foreign-owner", "different", "actor", self.schedule, None, True)
         self.store.save(
-            "other-project", "foreign-project", "owner", "actor", self.schedule, None, True
+            "other-project", "foreign-project", "local", "actor", self.schedule, None, True
         )
         path = SCHEDULE_ROUTE_PREFIX
         response = await client.post(path + "list", json={})
@@ -753,7 +795,7 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
 
     async def test_bridge_waits_for_confirmation_and_replays_manual_run(self):
         live, launched, client, completed = self.bridge()
-        self.store.save("project", "task", "owner", "actor", self.schedule, None, True)
+        self.store.save("project", "task", "local", "actor", self.schedule, None, True)
         confirm = live.interactions.request_product_input
         self.assertIn(("schedule", "run"), BLOCKING_OPERATIONS)
         self.assertIn(("schedule", "delete"), BLOCKING_OPERATIONS)
@@ -762,7 +804,7 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
         confirm.return_value = {"cancelled": True}
         denied = await client.post(path + "delete", json=change)
         self.assertEqual(denied.json()["error"], "schedule_user_denied")
-        self.assertEqual(self.store.get("project", "task", "owner")["id"], "task")
+        self.assertEqual(self.store.get("project", "task", "local")["id"], "task")
         launched.assert_not_awaited()
 
         async def approve(question, *, turn_id, timeout_seconds):
@@ -789,7 +831,7 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
 
         confirm.side_effect = approve_after_interrupt
         self.assertEqual((await client.post(path + "delete", json=change)).status_code, 403)
-        self.assertEqual(self.store.get("project", "task", "owner")["id"], "task")
+        self.assertEqual(self.store.get("project", "task", "local")["id"], "task")
         confirm.side_effect = approve
         deleted = await client.post(path + "delete", json=change)
         self.assertEqual(deleted.json(), {"ok": True, "task_id": "task"})
@@ -807,14 +849,14 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
         )
         sessions = SimpleNamespace(bridge_caller=lambda _: live)
         self.store.content.project = lambda _: SimpleNamespace(available=True, archived_at=None)
-        create = ScheduledCreation(self.store, sessions, "principal")
+        create = ScheduledCreation(self.store, sessions)
         request = CreateSchedule(
             request_id="weather", schedule=self.schedule.model_copy(update={"execution": None})
         )
         first = create.create("session", "project", request)
         second = create.create("session", "project", request)
         self.assertEqual(first, second)
-        saved = self.store.list("project", "actor")
+        saved = self.store.list("project", "local")
         self.assertEqual(len(saved["tasks"]), 1)
         self.assertEqual(saved["runs"], [])
         self.assertEqual(saved["tasks"][0]["execution"]["model_key"], "model")
@@ -824,15 +866,9 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(first.first_run_at.timestamp(), first_due)
         self.assertTrue(first.model_dump(mode="json")["first_run_at"].endswith("T09:00:00+08:00"))
         self.store.claim("project", first.task_id, now=first_due)
-        self.assertGreater(self.store.get("project", first.task_id, "actor")["next_at"], first_due)
+        self.assertGreater(self.store.get("project", first.task_id, "local")["next_at"], first_due)
         self.assertEqual(create.create("session", "project", request), first)
         self.assertEqual(self.store.list("project", "other")["tasks"], [])
-        machine = ScheduledCreation(self.store, sessions, "machine")
-        local = machine.create(
-            "session", "project", request.model_copy(update={"request_id": "machine"})
-        )
-        self.assertEqual(self.store.list("project", "local")["tasks"][0]["id"], local.task_id)
-        self.assertEqual(len(self.store.list("project", "actor")["tasks"]), 1)
         self.store.content.project = lambda _: SimpleNamespace(available=False, archived_at=None)
         with self.assertRaises(ValueError):
             create.create("session", "project", request)
@@ -851,7 +887,7 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
         )
         self.store.content.project = lambda _: SimpleNamespace(available=True, archived_at=None)
         creation = ScheduledCreation(
-            self.store, SimpleNamespace(bridge_caller=lambda _: live), "principal"
+            self.store, SimpleNamespace(bridge_caller=lambda _: live)
         )
         cases = [
             (Frequency.DAILY, "Asia/Shanghai", "2026-11-24T00:59:00Z", "2026-11-24T09:00:00+08:00"),
@@ -872,7 +908,7 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
                 now = datetime.fromisoformat(created_at).timestamp()
                 with patch("service.scheduling.store.time.time", return_value=now):
                     receipt = creation.create("session", "project", request)
-                task = self.store.get("project", receipt.task_id, "actor")
+                task = self.store.get("project", receipt.task_id, "local")
                 self.assertEqual(receipt.model_dump(mode="json")["first_run_at"], expected)
                 self.assertEqual(task["next_at"], receipt.first_run_at.timestamp())
 

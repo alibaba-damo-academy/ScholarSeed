@@ -39,7 +39,6 @@ class AnalysisDrainContracts(unittest.IsolatedAsyncioTestCase):
         self.gate = Activities()
         self.app = ServeApplication(activities=self.gate)
         self.app.state.auth_enabled = False
-        self.app.state.ownership_axis = "machine"
         self.repository = LiteratureRepository(Path(self.home.name) / "literature.sqlite3")
         self.tasks = AssistantInvocationStore(Path(self.home.name) / "invocations.sqlite3")
         self.actions = Mock()

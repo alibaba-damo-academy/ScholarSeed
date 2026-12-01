@@ -189,7 +189,7 @@ def mount_session_routes(
     def require_session_access(session_id: str, request: Request) -> None:
         sessions.require_access(session_id, request_principal(request))
 
-    async def align_session_metering_identity(session_id: str, request: Request) -> None:
+    def require_writable_session(session_id: str, request: Request) -> None:
         if request.method in HTTP_SAFE_METHODS:
             return
         deleting_session = (
@@ -198,6 +198,11 @@ def mount_session_routes(
         )
         if not deleting_session and sessions.is_readonly(session_id):
             raise HTTPException(HTTP_CONFLICT, SESSION_ARCHIVED_ERROR)
+
+    async def align_session_metering_identity(session_id: str, request: Request) -> None:
+        if request.method in HTTP_SAFE_METHODS:
+            return
+        require_writable_session(session_id, request)
         actor_id = str(getattr(request.state, "user_id", "") or "").strip()
         if actor_id:
             try:
@@ -962,8 +967,16 @@ def mount_session_routes(
         payload, status = await turns.reconcile_queued(session_id, queued_message_id)
         return _result(payload, status)
 
-    @app.post("/api/serve/sessions/{session_id}/hil/{request_id}", dependencies=session_guard)
+    @app.post(
+        "/api/serve/sessions/{session_id}/hil/{request_id}",
+        dependencies=[Depends(require_session_access)],
+    )
     async def respond_hil(session_id: str, request_id: str, request: Request) -> Any:
+        command_approval = sessions.is_command_approval(session_id, request_id)
+        if command_approval:
+            require_writable_session(session_id, request)
+        else:
+            await align_session_metering_identity(session_id, request)
         if sessions.requires_host_for_hil(request_id):
             require_host_process(request)
         payload, status = await sessions.respond_hil(session_id, request_id, await _json(request))

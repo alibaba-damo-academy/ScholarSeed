@@ -334,10 +334,11 @@ class ModelProfileStore:
 
     def __init__(self, path: Path | None = None, *, shared_ownership: bool = False) -> None:
         self.path = path or profile_store_path()
-        # 归属轴 machine 时为真: 连接的**可见性**不再按账号过滤 (本机数据归这台机器)。
-        # 只退化谓词, ``owner_id`` 列继续如实记录真实建者, 所以轴改回隔离时原主还在,
-        # 全程零不可逆迁移 —— 与会话目录 SessionCatalogStore 同一条范式。
         self._shared_ownership = bool(shared_ownership)
+
+    @property
+    def shared_ownership(self) -> bool:
+        return self._shared_ownership
 
     def _read(self) -> dict[str, Any]:
         try:

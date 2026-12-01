@@ -535,7 +535,7 @@ class SkillPythonContracts(unittest.TestCase):
             patch.object(serve, "create_app") as create,
         ):
             with self.assertRaisesRegex(RuntimeError, "discovery failed"):
-                serve.serve_main(["--auth-mode", "off", "--ownership-axis", "machine"])
+                serve.serve_main(["--auth-mode", "off"])
             probe.assert_not_called()
             create.assert_not_called()
 
@@ -548,7 +548,7 @@ class SkillPythonContracts(unittest.TestCase):
             redirect_stderr(io.StringIO()),
         ):
             with self.assertRaises(asyncio.CancelledError):
-                serve.serve_main(["--auth-mode", "off", "--ownership-axis", "machine"])
+                serve.serve_main(["--auth-mode", "off"])
 
     def test_serve_argument_exits_do_not_probe_local_launchers(self) -> None:
         cases = (
@@ -617,7 +617,7 @@ class SkillPythonContracts(unittest.TestCase):
             patch.object(serve, "create_app", side_effect=compose),
         ):
             with self.assertRaises(RuntimeError) as error:
-                serve.serve_main(["--auth-mode", "off", "--ownership-axis", "machine"])
+                serve.serve_main(["--auth-mode", "off"])
             self.assertIs(error.exception, stopped)
         self.assertEqual(calls, ["compose"])
 
@@ -642,7 +642,7 @@ class SkillPythonContracts(unittest.TestCase):
 
             run.side_effect = stop
             with self.assertRaises(RuntimeError) as failed:
-                serve.serve_main(["--auth-mode", "off", "--ownership-axis", "machine"])
+                serve.serve_main(["--auth-mode", "off"])
             self.assertIs(failed.exception, stopped)
             discovery.assert_called_once_with()
             self.assertIs(create.call_args.kwargs["runtime_discovery"], discovery.return_value)
