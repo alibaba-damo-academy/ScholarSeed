@@ -53,6 +53,7 @@ CONVERSATION_SKILLS = {
     "literature-review",
     "precise-literature-search",
     "agentic-search",
+    "exhaustive-literature-search",
     "plugin-create",
     "scholarseed-product-operations",
     "highlights-to-insights",
@@ -126,7 +127,12 @@ def main() -> int:
         )
         assert conversation_skills["research-idea-partner"]["descriptions"]["zh"]
         assert conversation_skills["design-research-validation"]["descriptions"]["zh"]
-        for name in ("research-idea-partner", "design-research-validation", "formal-verification"):
+        for name in (
+            "research-idea-partner",
+            "design-research-validation",
+            "formal-verification",
+            "exhaustive-literature-search",
+        ):
             assert conversation_skills[name]["requires_login"] is True
             assert conversation_skills[name]["unavailable_reason"] == "login_required"
             assert conversation_skills[name]["active"] is False
@@ -146,6 +152,17 @@ def main() -> int:
         assert settings_skills["find-skill"]["toggleable"] is True
         assert set(settings_skills) == CONVERSATION_SKILLS | {"demo-skill"}, set(settings_skills)
         assert settings_skills["demo-skill"]["active"] is True
+        exhaustive = settings_skills["exhaustive-literature-search"]
+        assert exhaustive["requires_login"] is True
+        assert exhaustive["active"] is False
+        assert exhaustive["toggleable"] is True
+        assert exhaustive["unavailable_reason"] == "login_required"
+        localized = client.get("/api/capabilities/skills?surface=settings&locale=zh")
+        assert localized.status_code == 200, localized.text
+        localized_skills = {item["name"]: item for item in localized.json()["skills"]}
+        exhaustive_zh = localized_skills["exhaustive-literature-search"]
+        assert exhaustive_zh["display_name"] == "穷尽文献检索"
+        assert exhaustive_zh["descriptions"]["zh"]
         assert client.get("/api/capabilities/skills?surface=unknown").status_code == 422
 
         web_search = skills["web-search"]

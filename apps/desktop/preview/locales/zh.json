@@ -406,6 +406,7 @@
   "dockWorkbench": "窗口内停靠",
   "detachWorkbench": "独立弹出",
   "resizeWorkbench": "调整工作台宽度",
+  "moveWorkbench": "移动工作台工具栏",
   "contentRecovery": "解除模拟文档读取故障",
   "contentRecoveryScope": "仅解除当前实例目标文件的持续内容读取故障，不改文件、版本或真实磁盘。关闭控制台后，通过原文档重试；格式解码与引擎故障另行验证。",
   "browsingRecovery": "解除模拟目录读取故障",

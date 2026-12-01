@@ -1208,6 +1208,19 @@ class RuntimeIncidentContract(unittest.IsolatedAsyncioTestCase):
         assert session is not None
         self.assertEqual(session.last_turn_status, "failed")
 
+    async def test_provider_retry_progress_can_return_to_waiting(self) -> None:
+        numbered = self.incident(RuntimeIncidentState.RETRYING)
+        waiting = replace(numbered, attempt=0, max_attempts=0)
+        for incident in (waiting, waiting, numbered, waiting):
+            await self.emit(RuntimeEventKind.RUNTIME_INCIDENT, incident=incident)
+
+        records = self.events.replay(PRODUCT_SESSION_ID)
+        self.assertEqual([record.kind for record in records], [PRODUCT_EVENT_RUNTIME_INCIDENT] * 3)
+        self.assertEqual(
+            [(record.payload["attempt"], record.payload["max_attempts"]) for record in records],
+            [(0, 0), (1, 5), (0, 0)],
+        )
+
     async def test_incident_progression_is_typed_idempotent_and_redacted(self) -> None:
         retrying = self.incident(RuntimeIncidentState.RETRYING)
         await self.emit(
@@ -1231,7 +1244,7 @@ class RuntimeIncidentContract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             [record.idempotency_key for record in records],
             [
-                "incident:incident-contract:retrying:1",
+                "incident:incident-contract:retrying:incident-event-1",
                 "incident:incident-contract:recovered:1",
             ],
         )
@@ -2883,6 +2896,35 @@ class RuntimeIncidentContract(unittest.IsolatedAsyncioTestCase):
             "The selected model cannot accept part of this conversation's history.",
         )
         self.assertFalse(record.payload["retryable"])
+
+    async def test_bridge_write_timeout_preserves_manual_retry_after_generic_codex_error(self):
+        client_turn_id = "client-write-timeout-turn"
+        self.live.active_product_turn_id = client_turn_id
+        self.live.trace_completion(
+            {
+                "client_user_message_id": client_turn_id,
+                "phase": "finished",
+                "upstream_end": "transport_error",
+                "transport_stage": "request",
+                "transport_category": "write_timeout",
+            }
+        )
+
+        await self.emit(
+            RuntimeEventKind.TURN_FAILED,
+            payload={
+                "error_code": "codex_provider_failed",
+                "safe_error": "The model provider rejected the request.",
+                "retryability": RuntimeRetryability.TERMINAL.value,
+            },
+        )
+        await self.settle_pending(client_turn_id)
+
+        record = self._settled_failure()
+        self.assertEqual(record.kind, PRODUCT_EVENT_TURN_FAILED)
+        self.assertEqual(record.payload["code"], "model_request_write_timeout")
+        self.assertTrue(record.payload["retryable"])
+        self.assertNotIn("automatic_retry_attempts", record.payload)
 
     async def test_exhausted_bridge_retry_count_reaches_product_failure(self) -> None:
         client_turn_id = "client-transient-failure-turn"

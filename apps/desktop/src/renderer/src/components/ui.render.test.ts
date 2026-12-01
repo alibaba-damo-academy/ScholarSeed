@@ -1632,6 +1632,32 @@ test('persistent alerts stack actions below the text in narrow cards and closabl
   })
 })
 
+test('required form fields expose one decorative marker and preserve focus and selection', async () => {
+  await withFixture(async (page) => {
+    const fields = page.getByTestId('render-required-fields')
+    await expect(fields.locator('.vds-label__required')).toHaveCount(5)
+    for (const marker of await fields.locator('.vds-label__required').all()) {
+      await expect(marker).toHaveAttribute('aria-hidden', 'true')
+    }
+    const password = fields.getByLabel(/^Required password/)
+    await fields.locator('label', { hasText: 'Required password' }).click()
+    await expect(password).toBeFocused()
+    await password.fill('field-regression')
+    await fields.getByRole('button', { name: '显示', exact: true }).click()
+    await expect(password).toHaveAttribute('type', 'text')
+    await expect(password).toHaveValue('field-regression')
+    const selection = fields.getByRole('combobox', {
+      name: 'Required composed selection',
+      exact: true,
+    })
+    await expect(selection).toHaveAttribute('aria-required', 'true')
+    await selection.focus()
+    await page.keyboard.press('ArrowDown')
+    await page.getByRole('listbox').getByRole('option', { name: 'Ready', exact: true }).click()
+    await expect(selection).toContainText('Ready')
+  })
+})
+
 test('form and display labels use regular weight and eight pixel field gaps', async () => {
   await withFixture(async (page) => {
     for (const [id, size] of [
@@ -1645,10 +1671,7 @@ test('form and display labels use regular weight and eight pixel field gaps', as
       await field.locator('.vds-label').click()
       await expect(field.locator('input')).toBeFocused()
     }
-    const label = page
-      .getByTestId('render-input-display-label')
-      .locator('..')
-      .locator('.vds-field__label')
+    const label = page.getByText('简单表单', { exact: true })
     await expect(label).toHaveCSS('font-size', '12px')
     await expect(label).toHaveCSS('font-weight', '400')
   })

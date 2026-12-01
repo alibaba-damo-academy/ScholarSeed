@@ -2743,7 +2743,9 @@ class LiveSessionService:
             user_id=actor,
             model_id=live.model_id,
         ):
-            if (live.user_id, live.model_id) != previous:
+            if (live.user_id, live.model_id) != previous or self._models.account_turn_active(
+                live.id
+            ):
                 raise RuntimeError(RESOURCE_HOST_CONFIGURATION_CONFLICT)
             self._models.rebind_owner(live.id, actor)
             live.user_id = actor

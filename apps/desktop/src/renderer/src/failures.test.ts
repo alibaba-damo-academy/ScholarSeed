@@ -9,12 +9,62 @@ import {
 import { feedback } from './contracts/feedback.ts'
 import { canContinueFailedTurn } from './runtime.ts'
 import { projectActivityEvents } from './transcript.ts'
-import type { ConvItem, Thread } from './model.ts'
+import type { ConvItem, QueuedMessage, Thread } from './model.ts'
 
 test('output limit keeps its cause and supports continuation', () => {
   const failure = describeTurnFailure({ code: 'max_output_tokens', retryable: true })
   assert.equal(failure.failure?.kind, 'output_limit')
   assert.equal(isRecoverableTurnFailure(failure), true)
+})
+
+test('sign-out preserves manual continuation and directs a signed-out user to login', () => {
+  const failure = describeTurnFailure({ code: 'model_account_session_ended', retryable: false })
+  assert.equal(failure.failure?.authentication, 'signed_out')
+  assert.equal(failure.runtimeAction, 'continue_turn')
+  assert.equal(authenticationRecoveryAction(failure, { source: 'bundled' }, false), 'login')
+  const event = {
+    v: 2 as const,
+    seq: 1,
+    ts: 1,
+    type: 'turn_interrupted' as const,
+    session_id: 'session',
+    turn_id: 'interrupted-turn',
+    data: { reason: 'model_account_session_ended' },
+  }
+  const conversation = projectActivityEvents([], [event])
+  assert.deepEqual(projectActivityEvents(conversation, [event]), conversation)
+  const notice = conversation[0]
+  assert.equal(notice.kind, 'error')
+  if (notice.kind !== 'error') return
+  const thread: Thread = {
+    id: 'session',
+    sessionId: 'session',
+    title: 'Recovery',
+    status: 'abandon',
+    running: false,
+    lastSeq: event.seq,
+    conversation,
+    turnOutcomes: { 'interrupted-turn': 'interrupted' },
+  }
+  assert.equal(canContinueFailedTurn(thread, notice), true)
+  const queued: QueuedMessage = {
+    queuedMessageId: 'followup',
+    enqueueSeq: 1,
+    state: 'queued',
+    submissionMode: 'queued',
+    text: 'Next step',
+    input: [],
+    assistantReferences: [],
+  }
+  assert.equal(canContinueFailedTurn({ ...thread, queuedMessages: [queued] }, notice), true)
+  assert.equal(canContinueFailedTurn(thread, { ...notice, actionState: 'confirmed' }), false)
+  assert.equal(
+    canContinueFailedTurn(
+      { ...thread, queuedMessages: [{ ...queued, state: 'outcome_unknown' }] },
+      notice
+    ),
+    false
+  )
 })
 
 const authenticationEvent = {
@@ -32,6 +82,7 @@ const authenticationEvent = {
 }
 
 for (const [code, kind] of [
+  ['model_request_write_timeout', 'request_write_timeout'],
   ['timeout', 'timeout'],
   ['connection_error', 'connection'],
 ] as const) {

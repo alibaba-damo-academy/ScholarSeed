@@ -75,7 +75,11 @@ export async function openProjectFile(page: Page, path: string): Promise<void> {
     if (await expand.getAttribute('aria-expanded') === 'false') await expand.click()
   }
   await page.getByTestId(`explorer-select-${path}`).click()
-  await expect(page.getByTestId('project-explorer').locator('nav[title]')).toHaveAttribute('title', path)
+  const breadcrumb = page.getByTestId('project-explorer').getByRole('navigation', { name: '文件路径', exact: true })
+  await expect.poll(async () =>
+    (await breadcrumb.getByRole('listitem').allTextContents())
+      .slice(-segments.length).map((part) => part.replace(/^\//, ''))
+  ).toEqual(segments)
   await page.getByTestId('explorer-open-menu').click()
   await page.getByTestId('explorer-open-tab').click()
   await expect(page.getByRole('tab', { name: segments.at(-1)!, exact: true })).toHaveAttribute('aria-selected', 'true')

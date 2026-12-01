@@ -39,6 +39,7 @@ from scholarseed_codex.failure import (
     ProviderFailure,
     authentication_failure,
     provider_failure,
+    provider_retry_progress,
     unpack_error,
 )
 from scholarseed_codex.files import observed_changes, workspace_relative_path
@@ -525,7 +526,9 @@ class CodexTurnRuntime:
             return
         if method == "error":
             will_retry = bool(params.get("willRetry"))
-            failure = provider_failure(params.get("error"))
+            error = params.get("error")
+            failure = provider_failure(error)
+            attempt, max_attempts = provider_retry_progress(error) if will_retry else (0, 0)
             logger.info(
                 "codex_provider_error thread_id=%s turn_id=%s code=%s http_status=%s will_retry=%s",
                 self._thread.thread_id,
@@ -565,6 +568,8 @@ class CodexTurnRuntime:
                 ),
                 safe_error=failure.message,
                 process_generation=message_generation,
+                attempt=attempt,
+                max_attempts=max_attempts,
                 vendor_thread_id=self._thread.thread_id,
                 vendor_turn_id=incident_turn_id,
                 provider_error_code=failure.diagnostic_code,

@@ -157,6 +157,7 @@ export const ComposerEditor = React.memo(function ComposerEditor({
   const text = React.useSyncExternalStore(draft.subscribe, draft.getSnapshot, draft.getSnapshot)
   const template = React.useSyncExternalStore(draft.subscribe, draft.getTemplate, draft.getTemplate)
   const templateInput = React.useRef<HTMLSpanElement>(null)
+  const composingHost = React.useRef<HTMLSpanElement | null>(null)
   const fieldEdit = React.useRef<{
     prefix: HTMLElement
     field: HTMLSpanElement
@@ -170,6 +171,7 @@ export const ComposerEditor = React.memo(function ComposerEditor({
     const host = field?.parentElement
     if (!field || !host) return
     const capture = (): void => {
+      if (composingHost.current === host && fieldEdit.current) return
       fieldEdit.current = null
       const selection = host.ownerDocument.getSelection()
       const range = selection?.rangeCount ? selection.getRangeAt(0) : null
@@ -188,6 +190,7 @@ export const ComposerEditor = React.memo(function ComposerEditor({
     host.addEventListener('beforeinput', capture)
     return () => {
       host.removeEventListener('beforeinput', capture)
+      composingHost.current = null
       fieldEdit.current = null
     }
   }, [templateActive, template?.generation])
@@ -462,9 +465,69 @@ export const ComposerEditor = React.memo(function ComposerEditor({
       onDismissPrediction?.()
       onChange()
     }
+    const syncTemplate = (host: HTMLSpanElement): void => {
+      const field = templateInput.current
+      const edit = fieldEdit.current
+      fieldEdit.current = null
+      const prefix = field?.previousElementSibling
+      const suffix = field?.nextElementSibling
+      if (
+        !(prefix instanceof HTMLElement) ||
+        !(suffix instanceof HTMLElement) ||
+        !field ||
+        !host.contains(field)
+      ) {
+        const next = templateText(host)
+        const selection = host.ownerDocument.getSelection()
+        let caret: number | null = null
+        if (selection?.focusNode && host.contains(selection.focusNode)) {
+          const before = host.ownerDocument.createRange()
+          before.selectNodeContents(host)
+          before.setEnd(selection.focusNode, selection.focusOffset)
+          caret = before.toString().replace(TEMPLATE_FIELD_CARET, '').length
+        }
+        if (
+          edit &&
+          edit.field === field &&
+          next.length >= template.prefix.length + template.suffix.length &&
+          next.startsWith(template.prefix) &&
+          next.endsWith(template.suffix)
+        ) {
+          // Chromium can remove an emptied inline field during a field-only edit.
+          const value = next.slice(template.prefix.length, next.length - template.suffix.length)
+          edit.prefix.textContent = template.prefix
+          edit.field.textContent = value || TEMPLATE_FIELD_CARET
+          edit.suffix.textContent = template.suffix
+          host.replaceChildren(edit.prefix, edit.field, edit.suffix)
+          if (caret !== null) {
+            selection?.collapse(
+              edit.field.firstChild,
+              value ? Math.max(0, Math.min(value.length, caret - template.prefix.length)) : 1
+            )
+          }
+          draft.fillTemplate(value)
+        } else {
+          plainCaret.current = caret
+          if (next === text) draft.reset(next)
+          else draft.set(next)
+        }
+      } else {
+        const value = templateText(field)
+        const first = field.firstChild
+        if (value && first instanceof Text) {
+          const caretMarker = first.data.indexOf(TEMPLATE_FIELD_CARET)
+          if (caretMarker !== -1) first.deleteData(caretMarker, TEMPLATE_FIELD_CARET.length)
+        }
+        draft.editTemplateText('prefix', templateText(prefix))
+        draft.fillTemplate(value)
+        draft.editTemplateText('suffix', templateText(suffix))
+      }
+      notifyChange()
+    }
     const onTemplateKeyDown = (event: React.KeyboardEvent<HTMLSpanElement>): void => {
       if (
         !editable ||
+        composingHost.current === event.currentTarget ||
         event.nativeEvent.isComposing ||
         event.nativeEvent.keyCode === COMPOSITION_KEY_CODE
       )
@@ -586,70 +649,16 @@ export const ComposerEditor = React.memo(function ComposerEditor({
                 selection.collapse(suffix.firstChild, 0)
               }
             }}
+            onCompositionStart={(event) => {
+              composingHost.current = event.currentTarget
+            }}
+            onCompositionEnd={(event) => {
+              composingHost.current = null
+              syncTemplate(event.currentTarget)
+            }}
             onInput={(event) => {
-              const host = event.currentTarget
-              const field = templateInput.current
-              const edit = fieldEdit.current
-              fieldEdit.current = null
-              const prefix = field?.previousElementSibling
-              const suffix = field?.nextElementSibling
-              if (
-                !(prefix instanceof HTMLElement) ||
-                !(suffix instanceof HTMLElement) ||
-                !field ||
-                !host.contains(field)
-              ) {
-                const next = templateText(host)
-                const selection = host.ownerDocument.getSelection()
-                let caret: number | null = null
-                if (selection?.focusNode && host.contains(selection.focusNode)) {
-                  const before = host.ownerDocument.createRange()
-                  before.selectNodeContents(host)
-                  before.setEnd(selection.focusNode, selection.focusOffset)
-                  caret = before.toString().replace(TEMPLATE_FIELD_CARET, '').length
-                }
-                if (
-                  edit &&
-                  edit.field === field &&
-                  next.length >= template.prefix.length + template.suffix.length &&
-                  next.startsWith(template.prefix) &&
-                  next.endsWith(template.suffix)
-                ) {
-                  // Chromium can remove an emptied inline field during a field-only edit.
-                  const value = next.slice(
-                    template.prefix.length,
-                    next.length - template.suffix.length
-                  )
-                  edit.prefix.textContent = template.prefix
-                  edit.field.textContent = value || TEMPLATE_FIELD_CARET
-                  edit.suffix.textContent = template.suffix
-                  host.replaceChildren(edit.prefix, edit.field, edit.suffix)
-                  if (caret !== null) {
-                    selection?.collapse(
-                      edit.field.firstChild,
-                      value
-                        ? Math.max(0, Math.min(value.length, caret - template.prefix.length))
-                        : 1
-                    )
-                  }
-                  draft.fillTemplate(value)
-                } else {
-                  plainCaret.current = caret
-                  if (next === text) draft.reset(next)
-                  else draft.set(next)
-                }
-              } else {
-                const value = templateText(field)
-                const first = field.firstChild
-                if (value && first instanceof Text) {
-                  const caretMarker = first.data.indexOf(TEMPLATE_FIELD_CARET)
-                  if (caretMarker !== -1) first.deleteData(caretMarker, TEMPLATE_FIELD_CARET.length)
-                }
-                draft.editTemplateText('prefix', templateText(prefix))
-                draft.fillTemplate(value)
-                draft.editTemplateText('suffix', templateText(suffix))
-              }
-              notifyChange()
+              if (composingHost.current || (event.nativeEvent as InputEvent).isComposing) return
+              syncTemplate(event.currentTarget)
             }}
           >
             <TemplateText part="prefix" text={template.prefix} editable={editable} />

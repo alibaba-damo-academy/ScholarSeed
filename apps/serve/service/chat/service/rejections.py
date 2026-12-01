@@ -99,12 +99,18 @@ TRANSIENT_PROVIDER_FAILURE_CODE = "service_unavailable"
 TRANSIENT_PROVIDER_FAILURE_MESSAGE = "The model provider is temporarily unavailable."
 TRANSPORT_TIMEOUT_CODE = "timeout"
 TRANSPORT_CONNECTION_CODE = "connection_error"
+MODEL_REQUEST_WRITE_TIMEOUT_CODE = "model_request_write_timeout"
+MODEL_ACCOUNT_SESSION_ENDED = "model_account_session_ended"
+MODEL_ACCOUNT_SESSION_ENDED_MESSAGE = "Signed out while the task was running. Sign in to continue."
+MODEL_REQUEST_WRITE_TIMEOUT_MESSAGE = (
+    "Sending the request timed out. The model service may have received it."
+)
 TRANSPORT_FAILURE_CODES = {
+    TransportFailureCategory.WRITE_TIMEOUT: MODEL_REQUEST_WRITE_TIMEOUT_CODE,
     **dict.fromkeys(
         (
             TransportFailureCategory.CONNECT_TIMEOUT,
             TransportFailureCategory.READ_TIMEOUT,
-            TransportFailureCategory.WRITE_TIMEOUT,
             TransportFailureCategory.POOL_TIMEOUT,
         ),
         TRANSPORT_TIMEOUT_CODE,
@@ -127,6 +133,7 @@ TRANSPORT_FAILURE_CODES = {
     ),
 }
 TRANSPORT_FAILURE_MESSAGES = {
+    MODEL_REQUEST_WRITE_TIMEOUT_CODE: MODEL_REQUEST_WRITE_TIMEOUT_MESSAGE,
     TRANSPORT_TIMEOUT_CODE: "The model response timed out.",
     TRANSPORT_CONNECTION_CODE: "The model connection was interrupted.",
 }
@@ -152,6 +159,12 @@ TRANSIENT_PROVIDER_CODES = frozenset(
 # 头部 5xx 耗尽由上方 HTTP 状态集合单独恢复；流内 200 的瞬时 5xx 码走 TRANSIENT_PROVIDER_CODES。
 # 键一律 casefold（匹配时 ``code.casefold()``）。
 PRODUCT_PROVIDER_REJECTIONS: Mapping[str, RejectionPolicy] = {
+    MODEL_ACCOUNT_SESSION_ENDED: RejectionPolicy(
+        retryability=RuntimeRetryability.TERMINAL,
+        http_status=HTTPStatus.BAD_REQUEST,
+        message=RejectionMessage.FIXED,
+        safe_message=MODEL_ACCOUNT_SESSION_ENDED_MESSAGE,
+    ),
     MODEL_HISTORY_CONTENT_UNSUPPORTED_CODE: RejectionPolicy(
         retryability=RuntimeRetryability.TERMINAL,
         http_status=HTTPStatus.BAD_REQUEST,

@@ -88,6 +88,7 @@ import {
   FormLabel,
   FormMessage,
   FloatingToolbar,
+  PasswordInput,
   HoverCard,
   HoverCardContent,
   HoverCardTrigger,
@@ -779,6 +780,23 @@ function Fixture(): React.JSX.Element {
         </FormControl>
       </FormField>
       <Input data-testid="render-input-display-label" label="简单表单" labelVariant="display" />
+      <div data-testid="render-required-fields">
+        <Input required label="Required input" />
+        <PasswordInput required label="Required password" />
+        <Textarea required label="Required description" />
+        <Select required label="Required selection" defaultValue="">
+          <option value="">Choose</option>
+          <option value="ready">Ready</option>
+        </Select>
+        <Select required defaultValue="" label="Required composed selection">
+          <SelectTrigger aria-label="Required composed selection">
+            <SelectValue placeholder="Choose" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ready">Ready</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
       <Alert>
         <AlertDescription data-testid="render-alert-full" truncate={false}>
           完整处置说明不能因提示区宽度不足而丢失。

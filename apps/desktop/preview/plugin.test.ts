@@ -3,6 +3,8 @@ import { once } from 'node:events'
 import { createServer, request } from 'node:http'
 import { test } from 'node:test'
 import { randomUUID } from 'node:crypto'
+import { sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { previewHeaders, previewRequestAllowed, previewEntryHtml, requirePreviewDevelopment } from './plugin.ts'
 
 test('preview entry is explicit and production builds cannot select the mock environment', () => {
@@ -12,6 +14,8 @@ test('preview entry is explicit and production builds cannot select the mock env
   assert.ok(html.includes('/@fs/'))
   assert.ok(html.includes('preview/entry.tsx'))
   assert.ok(!html.includes('src="/src/main.tsx"'))
+  const renderer = fileURLToPath(new URL('../src/renderer/index.html', import.meta.url))
+  assert.equal(previewEntryHtml('<script type="module" src="/src/main.tsx"></script>', renderer.split(sep).join('/')), html)
   assert.throws(() => previewEntryHtml('<html></html>'), /entry/)
   const monaco = '<script type="module" src="/src/monaco.ts"></script>'
   assert.equal(previewEntryHtml(monaco, new URL('../src/renderer/monaco.html', import.meta.url).pathname), monaco)
