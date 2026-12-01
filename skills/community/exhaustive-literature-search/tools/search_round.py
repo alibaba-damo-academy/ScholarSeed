@@ -103,8 +103,12 @@ def recover(session):
 
     def research_capture(journal):
         batch_id = transport.safe_batch_id(journal["batch_id"])
-        query = journal["query"]
-        if batch_id in committed or query.get("mode") == "quota" or sources.is_legacy_diagnostic_capture(journal):
+        if batch_id in committed:
+            return False
+        query = journal.get("query")
+        if not isinstance(query, dict):
+            raise ValueError("raw capture query must be an object")
+        if query.get("mode") == "quota" or sources.is_legacy_diagnostic_capture(journal):
             return False
         sources.validate_year_filters(query)
         return True

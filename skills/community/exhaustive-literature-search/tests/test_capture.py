@@ -151,6 +151,7 @@ class CaptureTests(unittest.TestCase):
         wait_for_first = search_round.wait
         coordinator = current_thread()
         started, release = Event(), Event()
+        self.addCleanup(release.set)
         reads, reads_during_idle = [], []
         calls = []
 
@@ -375,6 +376,27 @@ class CaptureTests(unittest.TestCase):
         return {"batch_id": "external", "source": "user_supplied", "raw_response": "Offline source",
                 "papers": [{"title": "Fixture paper"}], "parse_status": "complete", **fields}
 
+    def test_legacy_external_replay_reads_commit_state_after_lock_admission(self):
+        archived = self.envelope(segment_id=1, raw_response={"authorization": "older fixture value"})
+        raw_path = self.session / "raw-external/external.json"
+        transport.atomic_json(raw_path, archived)
+        original = raw_path.read_bytes()
+        before_commit = state._read_state_file(self.session)
+        state.commit_batch(self.session, archived["batch_id"], archived["papers"], raw_path=str(raw_path),
+                           provenance={"source": "user_supplied", "request": {}},
+                           outcome={"status": "success", "parse_status": "complete", "parse_notes": "",
+                                    "parsed_records": 1}, expected_segment_id=1)
+        read_state_file = state._read_state_file
+        initial = [before_commit]
+
+        def read(session_dir):
+            return initial.pop() if initial else read_state_file(session_dir)
+
+        with patch.object(state, "_read_state_file", side_effect=read):
+            replay = external_import.import_envelope(self.session, archived)
+        self.assertTrue(replay["duplicate"])
+        self.assertEqual(raw_path.read_bytes(), original)
+
     def test_conflicting_archived_plan_is_rejected_without_registering_it_after_resume(self):
         original = {"batch_id": "same", "queries": [{"source": "arxiv", "query": "original"}]}
         replacement = {"batch_id": "same", "queries": [{"source": "arxiv", "query": "different"}]}
@@ -421,6 +443,38 @@ class CaptureTests(unittest.TestCase):
                 fetch.assert_not_called()
         self.assertEqual(state.read_state(self.session)["source_plans"], {})
         self.assertFalse((self.session / "plans").exists())
+
+    def test_year_filters_require_lossless_integer_conversion(self):
+        for year in (2020.5, "2020.5", float("inf")):
+            with self.subTest(year=year), self.assertRaisesRegex(ValueError, "year_start"):
+                sources.normalize_query({**self.query, "year_start": year})
+        self.assertEqual(sources.normalize_query({**self.query, "year_start": "2020",
+                                                  "year_end": 2022.0})["year_end"], 2022)
+
+    def test_arxiv_atom_parsing_applies_the_nesting_budget(self):
+        fixture = ('<feed xmlns="http://www.w3.org/2005/Atom"><entry>'
+                   '<id>https://arxiv.org/abs/2401.00001</id><title>Paper one</title></entry></feed>')
+        with patch.object(sources, "ARXIV_XML_MAX_DEPTH", 3, create=True):
+            self.assertEqual(sources._arxiv(fixture, self.query)["papers"][0]["title"], "Paper one")
+        with (patch.object(sources, "ARXIV_XML_MAX_DEPTH", 2, create=True),
+              self.assertRaisesRegex(ValueError, "arXiv feed exceeds XML depth limit")):
+            sources._arxiv(fixture, self.query)
+
+    def test_openalex_retains_valid_metadata_when_a_numeric_field_is_not_finite(self):
+        source_query = {"source": "openalex", "query": "offline fixture"}
+        document = ('{"results":[{"id":"https://openalex.org/W123","title":"First","cited_by_count":1e309},'
+                    '{"id":"https://openalex.org/W124","title":"Second","cited_by_count":5}]}')
+        with (patch.object(sources, "_openalex_free_quota", return_value=(None, None)),
+              patch.object(transport, "_paced_request", return_value={"status": 200, "body": document})):
+            operation, = search_round.run_plan(self.session, {"queries": [source_query]})["operations"]
+        self.assertEqual(operation["status"], "partial")
+        self.assertEqual(operation["added"], 2)
+        self.assertIn("non-finite", operation["parsing_gaps"][0]["reason"])
+        journal = json.loads(Path(operation["raw_path"]).read_text(encoding="utf-8"))
+        self.assertEqual(journal["attempts"][0]["body"], document)
+        pool = {row["title"]: row for row in state.read_state(self.session)["pool"].values()}
+        self.assertIsNone(pool["First"].get("citation_count"))
+        self.assertEqual(pool["Second"]["citation_count"], 5)
 
     def test_supported_year_filters_still_reach_provider_requests(self):
         years = {"year_start": 2020, "year_end": 2022}
@@ -748,6 +802,21 @@ class CaptureTests(unittest.TestCase):
         request.assert_not_called()
         self.assertEqual(recovered["recovered"][0]["batch_id"], "fixture")
         self.assertTrue(json.loads(Path(raw_path).read_text(encoding="utf-8"))["complete"])
+
+    def test_recovery_reports_a_bad_query_and_recovers_other_captures(self):
+        reply = {"status": 200, "body": '<feed xmlns="http://www.w3.org/2005/Atom"/>'}
+        with patch.object(transport, "_paced_request", return_value=reply):
+            original, bad_path = self.capture("a-bad")
+            self.capture("z-good")
+        transport.atomic_json(bad_path, {**original, "query": None, "complete": False})
+        bad_bytes = Path(bad_path).read_bytes()
+        with patch.object(transport, "_paced_request") as request:
+            recovered = search_round.recover(self.session)
+        request.assert_not_called()
+        self.assertEqual([item["batch_id"] for item in recovered["recovered"]], ["z-good"])
+        self.assertEqual(recovered["recovery_gaps"], [{"raw_path": str(Path(bad_path).resolve()),
+                                                       "error_type": "ValueError"}])
+        self.assertEqual(Path(bad_path).read_bytes(), bad_bytes)
 
     def test_retry_keeps_recorded_attempts_and_only_uses_the_remaining_budget(self):
         first = {"status": 503, "body": "retryable fixture", "headers": {"Retry-After": "0"}}

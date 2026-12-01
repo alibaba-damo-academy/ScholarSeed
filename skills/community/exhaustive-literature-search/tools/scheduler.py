@@ -8,11 +8,13 @@ import argparse
 import copy
 import json
 import math
+import sys
 import time
 
 import sources
 import state
 from settings import DISCOVERY_SOURCES, SCOPE_SOURCES, valid_source_list
+from transport import redact
 
 BATCH_SIZE = 30
 RATE_WINDOW_SECONDS = 120.0
@@ -53,8 +55,7 @@ def _canonical_id(snapshot, pid):
     return pid
 
 
-def _throughput(snapshot, now):
-    budget = snapshot["budget"]
+def _throughput(snapshot, budget, now):
     started, segment = _finite(budget.get("started_at_epoch"), now), budget.get("segment_id")
     batches = snapshot.get("scoring_batches", {})
     assignments = [_finite(b.get("created_at_epoch"), started) for b in batches.values()
@@ -274,7 +275,7 @@ def decide(snapshot, now=None, *, scorer=None, _hydration=None):
     evidence_blocked = set(blocked_ids) if scorer != "gpt" else set()
     unassigned = unreviewed - reserved - metadata_pending - evidence_blocked
     allowed, source_reason = _source_policy(snapshot)
-    rate = _throughput(snapshot, now)
+    rate = _throughput(snapshot, budget, now)
     capacity = queue["capacity"]
     # A rolling work-in-progress target, never a cumulative candidate cap.
     target = (capacity["max_running"] * BATCH_SIZE if rate["committed_per_second"] is None else
@@ -378,11 +379,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--session", required=True)
     args = parser.parse_args()
-    value = state.read_state(args.session)
-    if value is None:
-        parser.error("session is not initialized")
-    print(json.dumps(decide(value), ensure_ascii=False, indent=2, allow_nan=False))
+    try:
+        value = state.read_state(args.session)
+        if value is None:
+            raise ValueError("session is not initialized")
+        print(json.dumps(decide(value), ensure_ascii=False, indent=2, allow_nan=False))
+    except (AttributeError, KeyError, OSError, OverflowError, RecursionError, TypeError, ValueError) as error:
+        print(json.dumps({"error_type": type(error).__name__, "error": redact(str(error))},
+                         ensure_ascii=False), file=sys.stderr)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

@@ -426,6 +426,35 @@ class ResearchModeTests(unittest.TestCase):
         hits = pool_inspect._exact_title_probe_hits(papers, 2)
         self.assertEqual([row["paper_id"] for row in hits], ["p1"])
 
+    def test_pool_cli_reports_missing_and_invalid_files_without_traceback(self):
+        session = Path(self.session("extreme"))
+        invalid = session / "invalid-pool.json"
+        invalid.write_text("{", encoding="utf-8")
+        for pool, error_type in ((session / "missing.json", "FileNotFoundError"),
+                                 (invalid, "JSONDecodeError")):
+            with self.subTest(pool=pool.name):
+                result = subprocess.run([sys.executable, "-P", pool_inspect.__file__, "--pool", str(pool)],
+                                        capture_output=True, text=True, check=False)
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, "")
+                self.assertIn(f"could not load pool data ({error_type})", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+
+    def test_scheduler_cli_reports_a_corrupt_run_without_traceback(self):
+        session = self.session("quick")
+        state._atomic_json_write(state.state_path(session), {"schema_version": 0})
+        result = subprocess.run([sys.executable, scheduler.__file__, "--session", session],
+                                capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(json.loads(result.stderr)["error_type"], "ValueError")
+
+    def test_scheduler_ignores_throughput_when_budget_is_not_available(self):
+        schedule = scheduler.decide({"pipeline": {"enabled": True}}, now=120)
+        self.assertEqual(schedule["remaining_seconds"], 0)
+        self.assertFalse(schedule["allow"]["dispatch"])
+        self.assertEqual(schedule["rates"]["unique_committed_in_segment"], 0)
+
     def test_pool_views_never_publish_nonfinite_json(self):
         session = self.session("quick")
         pool = Path(session) / "legacy.json"

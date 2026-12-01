@@ -437,13 +437,16 @@ def main():
     ):
         parser.error("audit modes cannot be combined with each other or ID/title lookups")
 
-    if args.session:
-        state = search_state.read_state(args.session) or {}
-        pool = state.get("pool", {})
-    else:
-        with open(args.pool, encoding="utf-8") as f:
-            pool = json.load(f)
-        state = {}
+    try:
+        if args.session:
+            state = search_state.read_state(args.session) or {}
+            pool = state.get("pool", {})
+        else:
+            with open(args.pool, encoding="utf-8") as stream:
+                pool = json.load(stream)
+            state = {}
+    except (OSError, ValueError) as error:
+        parser.error(f"could not load pool data ({type(error).__name__})")
     papers = list(pool.values()) if isinstance(pool, dict) else pool
     if not isinstance(papers, list):
         parser.error("pool must be a paper list or title-keyed object")

@@ -71,8 +71,10 @@ def import_envelope(session_dir, envelope, expected_segment_id=None, *, recoveri
             normalized_previous = saved if previous == saved else redact_json(previous)
             if previous != captured and previous != saved and (recovering or normalized_previous != saved):
                 raise ValueError('batch_id already has a different raw response or captured segment; use a new ID')
-            if normalized_previous != previous and batch_id not in snapshot.get('batches', {}):
-                raise ValueError('uncommitted archived response needs redaction; submit the sanitized input with a new batch ID')
+            if normalized_previous != previous:
+                current = state._read_state_file(session_dir)
+                if current is None or batch_id not in current.get('batches', {}):
+                    raise ValueError('uncommitted archived response needs redaction; submit the sanitized input with a new batch ID')
             saved = previous
     # Retain the raw return even when its research segment has closed.
     state.ensure_active(state._read_state_file(session_dir), segment_id=segment_id)
