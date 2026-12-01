@@ -20,7 +20,6 @@ from scholarseed_runtime.contract.resource import (
     RESOURCE_HOST_CONTEXT_REQUIRED,
 )
 from service.chat.constants import (
-    ACCOUNT_CONTINUATION_OWNER_MISMATCH,
     RUNTIME_CAPABILITY_UNAVAILABLE,
     SESSION_ARCHIVED_ERROR,
     SESSION_LIST_PROJECT_REQUIRED_ERROR,
@@ -70,7 +69,7 @@ from service.chat.service.sessions import (
     SessionListTiming,
     SessionService,
 )
-from service.chat.service.turns import CONTINUE_TURN_ID, TurnService
+from service.chat.service.turns import TurnService
 from service.chat.utils import SESSION_LIST_CURSOR_INVALID, parse_session_list_cursor
 from service.identity.service.skill_credentials import SkillCredentialService
 from service.identity.utils import (
@@ -486,13 +485,6 @@ def mount_session_routes(
         # 凭据检查归 prepare_turn 的实际执行准入；排队消息出队时也必须重新检查。
         body = await _json(request)
         actor_id = request_user_id(request)
-        continue_turn = body.get(CONTINUE_TURN_ID)
-        if continue_turn and not turns.continuation_account_matches(
-            session_id, continue_turn, actor_id
-        ):
-            return _result(
-                {"ok": False, "error": ACCOUNT_CONTINUATION_OWNER_MISMATCH}, HTTP_FORBIDDEN
-            )
         model_id = body.pop("expected_model_id", None)
         instance_id = body.pop("service_instance_id", None)
         if (model_id is not None and (not isinstance(model_id, str) or not model_id)) or (
