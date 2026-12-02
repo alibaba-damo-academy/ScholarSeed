@@ -17,11 +17,7 @@ from io import BytesIO
 from json_repair import loads as load_repaired_json
 from pydantic import BaseModel, ConfigDict, Field
 
-from service.assistant.domain.language import (
-    TranslationTarget,
-    translation_body_mismatch,
-    translation_target,
-)
+from service.assistant.domain.language import TranslationTarget, translation_target
 from service.assistant.service.actions import CompiledAssistantAction
 from service.literature.domain.cards import ReadingState, reading_state
 from service.literature.persistence.store import LiteratureRepository
@@ -40,7 +36,7 @@ from service.literature.service.structure import (
     source_structure,
     structure_context,
 )
-from service.literature.service.utils import DYNAMIC_SECTION, translation_text
+from service.literature.service.utils import DYNAMIC_SECTION, selection_translation_text
 from service.platform.citations import (
     LITERATURE_STORAGE,
     CitationDocument,
@@ -66,7 +62,7 @@ PROMPT_VERSION = "pdf-analysis/v6"
 FIGURE_PROMPT_VERSION = "pdf-figure/v2"
 EXPLANATION_PROMPT_VERSION = "pdf-explanation/v1"
 TRANSLATION_PROMPT_VERSION = "pdf-translation/v7"
-SELECTION_TRANSLATION_PROMPT_VERSION = "pdf-selection-translation/v4"
+SELECTION_TRANSLATION_PROMPT_VERSION = "pdf-selection-translation/v5"
 MAX_PDF_BYTES = 30 * 1024 * 1024
 MAX_INPUT_CHARS = 120_000
 MAX_INTERPRETATION_INPUT_CHARS = 500_000
@@ -134,10 +130,8 @@ class AnalysisErrorCode(str, Enum):
     RESULT_REJECTED = "pdf_ai_result_rejected"
     TRANSLATION_LANGUAGE_INVALID = "pdf_ai_translation_language_invalid"
     TRANSLATION_DIRECTION_MISMATCH = "pdf_ai_translation_direction_mismatch"
-    TRANSLATION_CONTENT_LANGUAGE_MISMATCH = "pdf_ai_translation_content_language_mismatch"
     TRANSLATION_INCOMPLETE = "pdf_ai_translation_incomplete"
     TRANSLATION_CONTENT_MISSING = "pdf_ai_translation_content_missing"
-    SELECTION_TRANSLATION_COVERAGE_MISMATCH = "pdf_ai_selection_translation_coverage_mismatch"
     INTERPRETATION_INCOMPLETE = "pdf_ai_interpretation_incomplete"
     SUMMARY_FIELDS_MISSING = "pdf_ai_summary_fields_missing"
     SUMMARY_STRUCTURE_INVALID = "pdf_ai_summary_structure_invalid"
@@ -308,11 +302,11 @@ ACTION_PROMPTS = {
     + SENTENCE_RULE
     + STRUCTURE_RULE,
     ActionKind.INTERPRETATION: MODULE_RULE + EVIDENCE_RULE,
-    ActionKind.WORD_TRANSLATION: TRANSLATION_RULE
-    + "仅翻译 selected_text，返回 blocks:[{source_text,translated_text}]，不另生成 text 汇总。"
-    + "按原顺序覆盖 selected_text 一次。不要添加标题、上下文或其他未选中的文本。"
-    + "保留术语、引用或格式不得改变目标语言。引用标识（作者、年份、卷期页码、DOI、URL等）可保留原文，题名和描述性文字仍须翻译；不得把整段参考文献当作无需翻译的内容。"
-    + SENTENCE_RULE,
+    ActionKind.WORD_TRANSLATION: (
+        '只翻译 selected_text，返回 {"text":"译文正文"}，保留原文段落。'
+        "已是目标语言的片段保留原文。"
+        "引用标识（作者、年份、卷期页码、DOI、URL等）可保留原文，题名和描述性文字仍须翻译。"
+    ),
     ActionKind.EXPLANATION: "结合 context 解释 selected_text 的概念及其在文中的含义，返回 text:说明。"
     + EXPLANATION_RULE
     + EVIDENCE_RULE,
@@ -349,11 +343,7 @@ def selection_prompt(request: AnalysisRequest) -> str:
     prompt = ACTION_PROMPTS[request.kind]
     if request.kind == ActionKind.WORD_TRANSLATION:
         target = translation_target(request.target_language.value)
-        prompt = (
-            f"本次 translated_text 的目标语言为 {target.prompt_name}（{target.code}）。"
-            "source_text 用于逐字对齐原文，translated_text 用于目标语言译文，不是原文润色或语言检测结果。"
-            + prompt
-        )
+        prompt = f"本次译文的目标语言为 {target.prompt_name}（{target.code}）。" + prompt
     if request.kind == ActionKind.FIGURE and request.visual_kind:
         prompt = (
             f"当前自动解析区域类型为 {request.visual_kind}。"
@@ -363,29 +353,6 @@ def selection_prompt(request: AnalysisRequest) -> str:
     if request.kind in PERSONAL_PROMPT_ACTIONS and request.instruction.strip():
         prompt = request.instruction.strip() + SELECTION_POLICY_LABEL + prompt
     return prompt
-
-
-def selection_correction(
-    prepared: PreparedAnalysis, reason: AnalysisErrorCode
-) -> CompiledAssistantAction:
-    if prepared.compiled is None or prepared.request.kind is not ActionKind.WORD_TRANSLATION:
-        raise AnalysisError(AnalysisErrorCode.PREPARATION_FAILED)
-    target = translation_target(prepared.request.target_language.value)
-    if reason is AnalysisErrorCode.SELECTION_TRANSLATION_COVERAGE_MISMATCH:
-        guidance = (
-            "\n上一轮返回的原文未与选区完整对齐。仅依据原始 selected_text 重新翻译。"
-            "每个 source_text 必须逐字取自选区，按顺序覆盖整个选区一次，不得重复或添加未选内容。"
-        )
-    else:
-        guidance = (
-            f"\n上一轮未通过目标语言检查。重新依据原始 selected_text 生成 {target.prompt_name}（{target.code}）译文。"
-            "不得只修改语言标签；题名和自然语言正文必须符合目标语言，已是目标语言的内容保持原文。"
-            "作者、年份、数字、DOI、URL和必要术语可保留，但不能因此省略正文翻译。"
-        )
-    return replace(
-        prepared.compiled,
-        instructions=prepared.compiled.instructions + guidance,
-    )
 
 
 def normalize(text: str) -> str:
@@ -981,6 +948,19 @@ def prepare(
 
 
 def validate_result(text: str, prepared: PreparedAnalysis) -> dict:
+    request = prepared.request
+    if request.kind == ActionKind.WORD_TRANSLATION:
+        translated = selection_translation_text(text)
+        if not translated:
+            raise AnalysisError(AnalysisErrorCode.RESULT_EMPTY)
+        return result_for_request(
+            {
+                "text": translated,
+                "target_language": request.target_language.value,
+                "client_attempt_id": request.client_attempt_id,
+            },
+            prepared,
+        )
     raw = text.strip()
     if raw.startswith("```") and raw.endswith("```"):
         raw = raw.split("\n", 1)[1].rsplit("```", 1)[0]
@@ -999,8 +979,7 @@ def validate_result(text: str, prepared: PreparedAnalysis) -> dict:
         )
     if not isinstance(result, dict) or result.get("error"):
         raise AnalysisError(AnalysisErrorCode.RESULT_REJECTED)
-    request = prepared.request
-    if request.kind in (ActionKind.TRANSLATION, ActionKind.WORD_TRANSLATION):
+    if request.kind == ActionKind.TRANSLATION:
         source_language = result.get("source_language")
         if (
             not isinstance(source_language, str)
@@ -1112,11 +1091,11 @@ def validate_result(text: str, prepared: PreparedAnalysis) -> dict:
             if value.get("overview"):
                 verify_evidence(value["overview"], prepared.pages, source=prepared.reading)
             verify_evidence(value, prepared.pages, source=prepared.reading)
-    elif request.kind not in (ActionKind.WORD_TRANSLATION, ActionKind.FORMULA_LATEX) and (
+    elif request.kind != ActionKind.FORMULA_LATEX and (
         not isinstance(result.get("text"), str) or not result["text"].strip()
     ):
         raise AnalysisError(AnalysisErrorCode.RESULT_EMPTY)
-    elif request.kind not in (ActionKind.WORD_TRANSLATION, ActionKind.FORMULA_LATEX):
+    elif request.kind != ActionKind.FORMULA_LATEX:
         verify_evidence(
             result,
             prepared.pages,
@@ -1124,22 +1103,6 @@ def validate_result(text: str, prepared: PreparedAnalysis) -> dict:
                 (request.page, request.text) if request.kind == ActionKind.EXPLANATION else None
             ),
         )
-    if request.kind == ActionKind.WORD_TRANSLATION:
-        blocks = result.get("blocks")
-        if not isinstance(blocks, list):
-            raise AnalysisError(AnalysisErrorCode.TRANSLATION_ALIGNMENT_MISSING)
-        verify_translation(blocks, request.text)
-        verify_translation_coverage(blocks, request.text, selection=True)
-        if any(
-            translation_body_mismatch(
-                block["source_text"] if block["located"] else request.text,
-                block["translated_text"],
-                request.target_language.value,
-            )
-            for block in blocks
-        ):
-            raise AnalysisError(AnalysisErrorCode.TRANSLATION_CONTENT_LANGUAGE_MISMATCH)
-        result["text"] = translation_text(blocks)
     if request.kind == ActionKind.FORMULA_LATEX:
         latex = result.get("latex")
         if (
@@ -1150,6 +1113,11 @@ def validate_result(text: str, prepared: PreparedAnalysis) -> dict:
         ):
             raise AnalysisError(AnalysisErrorCode.RESULT_REJECTED)
         result["latex"] = latex.strip().strip("$")
+    return result_for_request(result, prepared)
+
+
+def result_for_request(result: dict, prepared: PreparedAnalysis) -> dict:
+    request = prepared.request
     return {
         **result,
         "revision": prepared.revision,
@@ -1187,9 +1155,7 @@ def verify_translation(blocks: list, source: str) -> None:
         ) in normalize(source)
 
 
-def verify_translation_coverage(
-    blocks: list[dict], source: str, *, selection: bool = False
-) -> None:
+def verify_translation_coverage(blocks: list[dict], source: str) -> None:
     original = normalize(source)
     aligned = normalize("".join(block["source_text"] for block in blocks))
     if (
@@ -1197,11 +1163,7 @@ def verify_translation_coverage(
         and SequenceMatcher(None, original, aligned, autojunk=False).ratio()
         < MIN_TRANSLATION_SOURCE_COVERAGE
     ):
-        raise AnalysisError(
-            AnalysisErrorCode.SELECTION_TRANSLATION_COVERAGE_MISMATCH
-            if selection
-            else AnalysisErrorCode.TRANSLATION_CONTENT_MISSING
-        )
+        raise AnalysisError(AnalysisErrorCode.TRANSLATION_CONTENT_MISSING)
 
 
 def verify_evidence(
