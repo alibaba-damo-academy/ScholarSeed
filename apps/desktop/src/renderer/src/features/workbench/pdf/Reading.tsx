@@ -1247,7 +1247,9 @@ export function usePdfAnalysis({
             className="p-[var(--space-4)] text-[length:var(--font-body-lv2)] text-[var(--text-secondary)]"
           >
             <p className="whitespace-pre-wrap">
-              {error ? pdfAiFailureText(error, t) : t('reading.failed')}
+              {error
+                ? pdfAiFailureText(error, t, kind === 'selection_translation')
+                : t('reading.failed')}
             </p>
             <div className="mt-[var(--space-2)] flex gap-[var(--space-2)]">
               {recovery.configure && (
