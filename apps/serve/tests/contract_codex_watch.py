@@ -40,6 +40,7 @@ from scholarseed_codex.input import serialize_input
 from scholarseed_codex.interaction import hil_payload, hil_response
 from scholarseed_codex.permission import (
     CODEX_PERMISSION_POLICIES,
+    codex_permission_policy,
     local_socket_permissions,
     sandbox_policy,
 )
@@ -51,8 +52,10 @@ from scholarseed_codex.protocol.session import (
     CodexSessionOpenRequest,
 )
 from scholarseed_codex.protocol.state import AppServerError
+from scholarseed_codex.provider import CodexRuntimeProvider
 from scholarseed_codex.router import ThreadRouter
 from scholarseed_codex.rpc import FramingError, JsonLineWriter, PendingRequests, read_messages
+from scholarseed_codex.sandbox import OFFLINE_MXC_ENV
 from scholarseed_codex.session import CodexRuntimeSession, _page_limit
 from scholarseed_codex.turn import CodexTurnRuntime
 from scholarseed_codex.watch import WorkspaceWatch
@@ -363,6 +366,27 @@ class CodexInteractionContract(unittest.TestCase):
 
 
 class CodexProxyContract(unittest.TestCase):
+    def test_permission_projection_matches_offline_sandbox_admission(self) -> None:
+        provider = CodexRuntimeProvider()
+        for platform, configured, offline in (
+            ("win32", "1", True),
+            ("win32", "0", False),
+            ("darwin", "1", False),
+        ):
+            with (
+                self.subTest(platform=platform, configured=configured),
+                patch("scholarseed_codex.sandbox.sys.platform", platform),
+                patch.dict(os.environ, {OFFLINE_MXC_ENV: configured}),
+            ):
+                unsupported = provider.descriptor.unsupported_permission_modes
+                self.assertEqual(unsupported, (RuntimePermissionMode.BYPASS,) if offline else ())
+                for mode in RuntimePermissionMode:
+                    if mode in unsupported:
+                        with self.assertRaisesRegex(ValueError, "does not allow full access"):
+                            codex_permission_policy(mode, offline_mxc=offline)
+                    else:
+                        codex_permission_policy(mode, offline_mxc=offline)
+
     def test_proxy_transport_preserves_platform_and_domain_boundaries(self) -> None:
         domain = "scholarseed.damo.alibaba.com"
         for platform in ("win32", "darwin", "linux"):

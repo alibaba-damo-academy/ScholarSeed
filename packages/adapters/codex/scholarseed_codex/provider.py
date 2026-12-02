@@ -31,6 +31,7 @@ from scholarseed_codex.environment import (
 )
 from scholarseed_codex.isolation import ENVIRONMENT_NAME_PATTERN, managed_codex_launch
 from scholarseed_codex.launch import model_connection, validate_model_connection
+from scholarseed_codex.permission import OFFLINE_MXC_UNSUPPORTED_PERMISSION_MODES
 from scholarseed_codex.pool import CodexHostPool, HostLease, PoolReservation
 from scholarseed_codex.process import CODEX_RPC_TIMEOUT_ERROR
 from scholarseed_codex.profile import (
@@ -50,7 +51,7 @@ from scholarseed_codex.protocol.state import (
     AppServerError,
     CodexActivationStage,
 )
-from scholarseed_codex.sandbox import windows_sandbox_arguments
+from scholarseed_codex.sandbox import OFFLINE_MXC_ARGUMENT, windows_sandbox_arguments
 from scholarseed_codex.session import CodexRuntimeSession
 from scholarseed_codex.utils import json_value, path_identity
 from scholarseed_runtime.contract import (
@@ -662,6 +663,11 @@ class CodexRuntimeProvider:
             protocol_version=CODEX_PROTOCOL_VERSION,
             protocol_schema_hash=CODEX_PROTOCOL_SCHEMA_HASH,
             capabilities=capabilities(),
+            unsupported_permission_modes=(
+                OFFLINE_MXC_UNSUPPORTED_PERMISSION_MODES
+                if OFFLINE_MXC_ARGUMENT in windows_sandbox_arguments(CODEX_DEFAULT_SANDBOX_MODE)
+                else ()
+            ),
         )
 
     async def probe(self) -> RuntimeReadiness:

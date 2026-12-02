@@ -6,6 +6,7 @@ import { contextLabelFallback, type ContextLabelFallback } from './contracts/ass
 import {
   feedback,
   SESSION_OPEN_UNKNOWN,
+  RUNTIME_PERMISSION_MODE_UNSUPPORTED,
   turnAdmissionMessageKey,
   type FeedbackDescriptor,
 } from './contracts/feedback.ts'
@@ -141,7 +142,8 @@ export function isComposerSubmissionRejectedBeforeEnqueue(response: TurnResponse
   return (
     response?.submissionOutcome === 'rejected' &&
     (response.preparation_error === true ||
-      (response.code ?? response.error) === SESSION_OPEN_UNKNOWN)
+      (response.code ?? response.error) === SESSION_OPEN_UNKNOWN ||
+      (response.code ?? response.error) === RUNTIME_PERMISSION_MODE_UNSUPPORTED)
   )
 }
 
@@ -199,6 +201,8 @@ export function describeTurnAdmissionFailure(
 }
 
 export function turnAdmissionFeedback(failure: TurnAdmissionFailure): TurnAdmissionFeedback {
+  if ((failure.code ?? failure.error) === RUNTIME_PERMISSION_MODE_UNSUPPORTED)
+    return feedback('components', 'composer.permissionModeUnsupported')
   if (failure.preparation_error) {
     if ((failure.code ?? failure.error) === RECONFIGURATION_ERRORS.hostBusy) {
       return feedback('components', 'runtimePreparation.retryBusy')

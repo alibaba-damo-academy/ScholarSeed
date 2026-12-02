@@ -206,6 +206,9 @@ class _Live:
 
 
 class _Runtime:
+    def permission_modes(self, modes: tuple[str, ...], runtime_id: str = "") -> tuple[str, ...]:
+        return modes
+
     async def realign_metering_identity(self, live: _Live, user_id: str) -> None:
         live.user_id = user_id
 

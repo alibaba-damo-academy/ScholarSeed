@@ -7,6 +7,7 @@ import {
   feedback,
   isRuntimePreparationBusyFeedback,
   renderFeedback,
+  RUNTIME_PERMISSION_MODE_UNSUPPORTED,
   runtimePreparationBusyFeedback,
   stopFailureFeedback,
   type FeedbackDescriptor,
@@ -350,7 +351,6 @@ const sendButtonClass = (surface: SessionSurface, canSend: boolean, launching: b
 const NO_MODEL_HINT_CLASS =
   'mb-[var(--space-3)] flex flex-wrap items-center gap-x-[var(--space-2)] gap-y-[var(--space-1)] px-[var(--space-1)] text-[length:var(--font-body-lv1)] leading-[var(--lh-body-lv1)] text-[var(--text-primary)]'
 // 会话尚未创建时（首页首条消息才 openSession）的本地待选清单。
-const PRE_SESSION_MODES: GlobalPermissionMode[] = ['ask', 'safe_auto', 'bypassPermissions']
 const COLLABORATION_MODE_OPTIONS: ReadonlyArray<{
   value: CollaborationMode
   labelKey: 'composer.question' | 'composer.plan'
@@ -1004,8 +1004,12 @@ export function Composer({
   const curMode = sidNow
     ? (currentModeInfo?.mode ?? openedMode ?? DEFAULT_MODE)
     : (pendingMode ?? state.globalPermissionMode)
-  const modeList = PRE_SESSION_MODES
-  const permissionModeList = PERMISSION_MODE_OPTIONS.filter((m) => modeList.includes(m))
+  const availablePermissionModes: readonly string[] | null =
+    currentModeInfo?.modes ?? state.globalPermissionModes
+  const isModeUnsupported = (mode: string): boolean =>
+    PERMISSION_MODE_OPTIONS.some((option) => option === mode) &&
+    availablePermissionModes?.includes(mode) === false
+  const selectedModeUnsupported = isModeUnsupported(curMode)
   const shownMode = currentModeInfo?.active_mode || curMode
   const activeModeMeta = modeMeta(shownMode)
   const showsNextTurn = permissionModeShowsNextTurn(currentModeInfo)
@@ -1028,14 +1032,14 @@ export function Composer({
       })
       return false
     }
-    set({ globalPermissionMode: saved.mode })
+    set({ globalPermissionMode: saved.mode, globalPermissionModes: saved.modes })
     return true
   }
   const applyMode = (
     m: GlobalPermissionMode,
     application: PermissionApplication = 'auto'
   ): void => {
-    if (modeChanging) return
+    if (modeChanging || isModeUnsupported(m)) return
     setFullAccessConfirmOpen(false)
     if (!sidNow) {
       setPendingMode(m)
@@ -1074,7 +1078,7 @@ export function Composer({
           value: {
             ...(info?.sessionId === sidNow ? info.value : {}),
             mode: applied,
-            modes: PRE_SESSION_MODES,
+            modes: result.modes ?? [...(availablePermissionModes ?? PERMISSION_MODE_OPTIONS)],
             active_mode: result.active_mode,
             deferred: result.deferred,
             switch_warning: result.switch_warning,
@@ -1096,7 +1100,7 @@ export function Composer({
     })
   }
   const requestMode = (m: GlobalPermissionMode): void => {
-    if (modeChanging) return
+    if (modeChanging || isModeUnsupported(m)) return
     if (m === curMode && !currentModeInfo?.deferred) {
       setModeOpen(false)
       return
@@ -1739,6 +1743,10 @@ export function Composer({
     references: ComposerReference[],
     preserveDraft = false
   ): Promise<boolean> => {
+    if (selectedModeUnsupported) {
+      set({ foregroundError: feedback('components', 'composer.permissionModeUnsupported') })
+      return false
+    }
     // Fail closed at the action boundary as well as through disabled UI.  This
     // also covers Enter and the desktop driver during a live/authorization turn.
     if (
@@ -2106,10 +2114,12 @@ export function Composer({
       if (!opened?.session_id || opened.runtime_id !== 'codex' || !opened.readiness.ready) {
         const failure =
           opened && 'error' in opened
-            ? (runtimePreparationBusyFeedback(opened.code) ??
-              (opened.applicationFailure
-                ? requestFailureFeedback(opened.applicationFailure)
-                : opened.error || opened.detail))
+            ? opened.code === RUNTIME_PERMISSION_MODE_UNSUPPORTED
+              ? feedback('components', 'composer.permissionModeUnsupported')
+              : (runtimePreparationBusyFeedback(opened.code) ??
+                (opened.applicationFailure
+                  ? requestFailureFeedback(opened.applicationFailure)
+                  : opened.error || opened.detail))
             : opened && 'readiness' in opened
               ? opened.readiness.message
               : feedback('components', 'composer.createFailed')
@@ -2913,6 +2923,10 @@ export function Composer({
       modelSelectionBlocked(getSnapshot().serviceInstanceId, sessionId)
     )
       return
+    if (selectedModeUnsupported) {
+      showQueueFeedback(sessionId, feedback('components', 'composer.permissionModeUnsupported'))
+      return
+    }
     const queued = (activeThread(state).queuedMessages ?? []).find(
       (message) => message.queuedMessageId === queuedMessageId
     )
@@ -2959,7 +2973,12 @@ export function Composer({
               retainQueuedOutbox(sessionId, queued)
               replacePending(queued)
             }
-            showQueueFeedback(sessionId, feedback('components', 'composer.resendFailed'))
+            showQueueFeedback(
+              sessionId,
+              (result?.code ?? result?.error) === RUNTIME_PERMISSION_MODE_UNSUPPORTED
+                ? feedback('components', 'composer.permissionModeUnsupported')
+                : feedback('components', 'composer.resendFailed')
+            )
           } else {
             showQueueFeedback(sessionId, feedback('components', 'composer.queueCheckUnknown'))
           }
@@ -3426,6 +3445,13 @@ export function Composer({
                   '!min-h-[var(--floating-composer-height)] !flex-row flex-wrap items-center gap-[var(--space-1)] !rounded-[var(--radius-6)] !px-[var(--space-3)] !py-[var(--space-2)]'
               )}
             >
+              {selectedModeUnsupported && !editing && (
+                <Alert
+                  className={inline ? 'order-last w-full' : undefined}
+                  tone="warning"
+                  description={t('composer.permissionModeUnsupported')}
+                />
+              )}
               {draggingFiles && (
                 <div className="pointer-events-none absolute inset-[var(--space-2)] z-[var(--z-local-control)] grid place-items-center rounded-[var(--radius-3)] border border-dashed border-[var(--border-brand)] bg-[var(--surface-active)] text-[length:var(--font-body-lv2)] font-[var(--fw-medium)] text-[var(--text-primary)]">
                   {COMPOSER_DROP_LABEL}
@@ -3767,9 +3793,10 @@ export function Composer({
                         {t('composer.modeUnconfirmed')}
                       </p>
                     )}
-                    {permissionModeList.map((m) => {
+                    {PERMISSION_MODE_OPTIONS.map((m) => {
                       const meta = modeMeta(m)
                       const active = m === curMode
+                      const unsupported = isModeUnsupported(m)
                       return (
                         <Button
                           key={m}
@@ -3777,11 +3804,12 @@ export function Composer({
                           variant="ghost"
                           size="content"
                           unstyled
+                          disabled={unsupported}
                           className={[
                             'flex w-full items-center gap-[var(--space-2)] rounded-[var(--radius-3)] border-0 px-[var(--space-2)] py-1.5 text-left',
                             active
                               ? 'bg-[var(--bg-white-active-transparent)]'
-                              : 'bg-transparent hover:bg-[var(--bg-white-hover-transparent)]',
+                              : 'bg-transparent enabled:hover:bg-[var(--bg-white-hover-transparent)]',
                           ].join(' ')}
                           onClick={() => requestMode(m)}
                         >
@@ -3816,13 +3844,13 @@ export function Composer({
                             <span
                               className={`block min-w-0 whitespace-normal break-words text-left text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] leading-[var(--lh-body-lv1)] ${meta.tone === 'danger' ? 'text-[var(--error-text-primary)]' : 'text-[var(--text-6)]'}`}
                             >
-                              {meta.hint}
+                              {unsupported ? t('composer.permissionModeUnsupported') : meta.hint}
                             </span>
                           </span>
                         </Button>
                       )
                     })}
-                    {fullAccessConfirmOpen && (
+                    {fullAccessConfirmOpen && !isModeUnsupported('bypassPermissions') && (
                       /* 上边框去掉: 确认区仅靠警告底色与圆角与菜单项区分, 不再加分割线。 */
                       <div className="mx-[var(--space-1)] mb-[var(--space-1)] mt-[var(--space-2)] rounded-[var(--radius-3)] bg-[var(--error-light-bg-default)] px-[var(--space-3)] py-[var(--space-2)] [contain:inline-size]">
                         {/* 标题前不再加 shield icon; 按钮统一用 Button 组件 variant/size, 不手写样式。 */}
