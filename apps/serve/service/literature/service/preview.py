@@ -6,7 +6,7 @@ from typing import Any, Literal
 
 from pydantic import TypeAdapter, ValidationError
 
-from service.literature.service.analysis import ActionKind, AnalysisRequest
+from service.literature.service.analysis import ActionKind, AnalysisRequest, normalize
 from service.literature.service.structure import align_translation
 from service.literature.service.utils import translation_text
 
@@ -68,11 +68,18 @@ def project_preview(
         return summary_preview(partial)
     if request.kind == ActionKind.WORD_TRANSLATION:
         candidates = partial.get("blocks")
-        blocks = (
-            [block for block in candidates if isinstance(block, dict)]
-            if isinstance(candidates, list)
-            else []
-        )
+        blocks = []
+        selected_source = normalize(request.text)
+        offset = 0
+        for block in candidates if isinstance(candidates, list) else ():
+            source = block.get("source_text") if isinstance(block, dict) else None
+            if not isinstance(source, str):
+                break
+            aligned = normalize(source)
+            if not aligned or not selected_source.startswith(aligned, offset):
+                break
+            blocks.append(block)
+            offset += len(aligned)
         selection_text = translation_text(blocks)
         return {"text": selection_text} if selection_text else {}
     if request.kind != ActionKind.TRANSLATION:

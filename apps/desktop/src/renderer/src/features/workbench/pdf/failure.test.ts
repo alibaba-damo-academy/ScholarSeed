@@ -49,6 +49,23 @@ test('reading citation failures have their own localized explanation', async () 
   }
 })
 
+test('selection and whole-page coverage failures use distinct retry feedback', async () => {
+  for (const language of ['zh', 'en']) {
+    const i18n = await translator(language)
+    const t = i18n.getFixedT(null, 'pdf')
+    const selection = { code: 'pdf_ai_selection_translation_coverage_mismatch', diagnostic: '' }
+    const document = { code: 'pdf_ai_translation_content_missing', diagnostic: '' }
+    const errors = resources[language].pdf.reading.errors
+    assert.equal(pdfAiFailureText(selection, t), errors.selection_translation_coverage_mismatch)
+    assert.equal(
+      pdfAiFailureText(document, t, true),
+      errors.selection_translation_coverage_mismatch
+    )
+    assert.equal(pdfAiFailureText(document, t), errors.translation_content_missing)
+    assert.equal(pdfAiFailureRecovery(selection).retry, true)
+  }
+})
+
 test('HTTP details, live tasks, and restored tasks retain identity across language changes', async () => {
   const i18n = await translator()
   const code = 'pdf_ai_translation_direction_mismatch'

@@ -95,13 +95,14 @@ QUEUED_ACTIONS = frozenset({ActionKind.TRANSLATION})
 LOGGER = logging.getLogger(__name__)
 WORKFLOW_ID_MAX_CHARS = 128
 MAX_TRANSLATION_LEAF_RETRIES = 2
-MAX_SELECTION_LANGUAGE_CORRECTIONS = 1
-SELECTION_CORRECTION_PHASE = "selection-language"
-SELECTION_VALIDATION_VERSION = "selection-language/v1"
-SELECTION_LANGUAGE_ERRORS = frozenset(
+MAX_SELECTION_CORRECTIONS = 1
+SELECTION_CORRECTION_PHASE = "selection-validation"
+SELECTION_VALIDATION_VERSION = "selection-validation/v2"
+SELECTION_CORRECTION_ERRORS = frozenset(
     {
         AnalysisErrorCode.TRANSLATION_DIRECTION_MISMATCH,
         AnalysisErrorCode.TRANSLATION_CONTENT_LANGUAGE_MISMATCH,
+        AnalysisErrorCode.SELECTION_TRANSLATION_COVERAGE_MISMATCH,
     }
 )
 READING_REUSE_PATH = "reused_l1"
@@ -1226,19 +1227,19 @@ def register_analysis_routes(
                     )
                 return
             root_record = selection_workflow or record
-            language_attempts: list[dict] = []
+            selection_attempts: list[dict] = []
             selection_result: dict | None = None
-            for correction in range(MAX_SELECTION_LANGUAGE_CORRECTIONS + 1):
+            for correction in range(MAX_SELECTION_CORRECTIONS + 1):
                 try:
                     selection_result = validate_result(record.output_text, prepared)
                     break
                 except AnalysisError as error:
                     if (
                         request.kind is not ActionKind.WORD_TRANSLATION
-                        or error.code not in SELECTION_LANGUAGE_ERRORS
+                        or error.code not in SELECTION_CORRECTION_ERRORS
                     ):
                         raise
-                    language_attempts.append(
+                    selection_attempts.append(
                         {
                             "invocation_id": record.invocation_id,
                             "status": "rejected",
@@ -1254,21 +1255,21 @@ def register_analysis_routes(
                         )
                     )
                     LOGGER.warning(
-                        "pdf_selection_language_rejected attempt=%s invocation=%s target=%s reason=%s correction=%s",
+                        "pdf_selection_translation_rejected attempt=%s invocation=%s target=%s reason=%s correction=%s",
                         key[1],
                         record.invocation_id,
                         request.target_language.value,
                         error.code.value,
                         correction,
                     )
-                    if correction == MAX_SELECTION_LANGUAGE_CORRECTIONS:
+                    if correction == MAX_SELECTION_CORRECTIONS:
                         raise
                     if states.get(key, {}).get("status") == "cancelled":
                         raise asyncio.CancelledError
                     await verify_current_source()
                     states[key] = {**states[key], "preview": {}}
                     record = await invoke(
-                        selection_correction(prepared),
+                        selection_correction(prepared, error.code),
                         client_action_id=request.client_action_id,
                         client_attempt_id=workflow_id(
                             request.client_attempt_id, SELECTION_CORRECTION_PHASE, correction + 1
@@ -1291,14 +1292,14 @@ def register_analysis_routes(
             if selection_result is None:
                 raise AnalysisError(AnalysisErrorCode.RESULT_REJECTED)
             if request.kind is ActionKind.WORD_TRANSLATION:
-                language_attempts.append(
+                selection_attempts.append(
                     {"invocation_id": record.invocation_id, "status": "accepted"}
                 )
                 selection_result["client_attempt_id"] = request.client_attempt_id
                 selection_result["translation_validation"] = {
                     "version": SELECTION_VALIDATION_VERSION,
-                    "corrections": len(language_attempts) - 1,
-                    "attempts": language_attempts,
+                    "corrections": len(selection_attempts) - 1,
+                    "attempts": selection_attempts,
                 }
                 record = replace(
                     root_record,
@@ -1377,7 +1378,11 @@ def register_analysis_routes(
                     )
                 )
             LOGGER.warning(
-                "pdf_analysis_failed attempt=%s failure_type=%s", key[1], type(error).__name__
+                "pdf_analysis_failed attempt=%s kind=%s code=%s failure_type=%s",
+                key[1],
+                request.kind.value,
+                failure["code"],
+                type(error).__name__,
             )
         finally:
             if citation_repair_task is not None:
