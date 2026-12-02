@@ -1,4 +1,5 @@
 import { requestFailureFeedback } from './api.ts'
+import { RECONFIGURATION_ERRORS } from '../../reconfiguration.ts'
 import { formatApplicationRequestFailure } from './runtime.ts'
 import { referenceLabel } from './features/assistant/text.ts'
 import { contextLabelFallback, type ContextLabelFallback } from './contracts/assistant.ts'
@@ -199,6 +200,9 @@ export function describeTurnAdmissionFailure(
 
 export function turnAdmissionFeedback(failure: TurnAdmissionFailure): TurnAdmissionFeedback {
   if (failure.preparation_error) {
+    if ((failure.code ?? failure.error) === RECONFIGURATION_ERRORS.hostBusy) {
+      return feedback('components', 'runtimePreparation.retryBusy')
+    }
     return feedback('components', 'runtimePreparation.failed')
   }
   return failure.applicationFailure

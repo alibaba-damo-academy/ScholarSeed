@@ -1866,6 +1866,7 @@
   },
   "runtimePreparation": {
     "busy": "Another task is running, so you can’t switch to this model yet. Your message wasn’t sent. Try again after the task finishes.",
+    "retryBusy": "The runtime is temporarily busy. Please try again in a moment.",
     "failed": "Runtime preparation failed; your message has not been submitted. Review the runtime error details, resolve the issue, then retry manually. Messages are never resent automatically.",
     "unknown": "The runtime preparation result could not be confirmed; your message has not been submitted. Wait for confirmation. If the runtime remains unavailable, export diagnostic logs, wait for existing operations to finish, then fully quit and restart the app. Messages are never resent automatically."
   },
