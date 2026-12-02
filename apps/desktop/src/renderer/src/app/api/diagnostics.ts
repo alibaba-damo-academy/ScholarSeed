@@ -48,6 +48,18 @@ interface FailureBucket {
   timer: ReturnType<typeof setTimeout>
 }
 
+function diagnosticRoute(path: string): string {
+  const pathname = path.split('?')[0]
+  if (/^\/api\/assistant\/sessions\/[^/]+\/context$/.test(pathname)) {
+    return '/api/assistant/sessions/{session_id}/context'
+  }
+  return (
+    EXACT_ROUTES.find((candidate) => pathname === candidate) ??
+    ROUTES.find((candidate) => pathname === candidate || pathname.startsWith(`${candidate}/`)) ??
+    UNKNOWN_ROUTE
+  )
+}
+
 function classifyFailure(phase: FailurePhase, error: unknown): string {
   if (phase === 'schema') return SCHEMA_FAILURE
   if (phase === 'projection') return PROJECTION_FAILURE
@@ -77,16 +89,9 @@ export class ApiDiagnostics {
     phase: FailurePhase,
     error?: unknown
   ): void {
-    const route =
-      EXACT_ROUTES.find((candidate) => path === candidate || path.startsWith(`${candidate}?`)) ??
-      ROUTES.find(
-        (candidate) =>
-          path === candidate || path.startsWith(`${candidate}?`) || path.startsWith(`${candidate}/`)
-      ) ??
-      UNKNOWN_ROUTE
     const normalizedMethod = method.toUpperCase()
     const record: FailureRecord = {
-      route,
+      route: diagnosticRoute(path),
       method: METHODS.includes(normalizedMethod) ? normalizedMethod : 'OTHER',
       status,
       reason: classifyFailure(phase, error),
