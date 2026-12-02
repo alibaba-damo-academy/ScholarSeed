@@ -214,6 +214,7 @@ BLOCKING_OPERATIONS = frozenset(
         ("literature", "import"),
         ("resource", "import"),
         ("resource", "read-text"),
+        ("resource", "read-attachment"),
         ("resource", "read-external"),
         ("pdf", "read-url"),
         ("literature", "acquire"),
@@ -491,13 +492,38 @@ class ResourceRead(BaseModel):
     encoding: Literal["text", "base64"] = RESOURCE_READ_ENCODING_TEXT
 
 
-class ResourceExternalRead(BaseModel):
+class FileReadPage(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    offset: int = Field(default=0, ge=0)
+    limit: int = Field(default=RESOURCE_READ_DEFAULT_LIMIT, ge=1, le=RESOURCE_READ_MAX_LIMIT)
+    encoding: Literal["text", "base64"] = RESOURCE_READ_ENCODING_TEXT
+
+
+class ResourceAttachmentRead(FileReadPage):
+    model_config = ConfigDict(
+        json_schema_extra={
+            CONTRACT_GUIDANCE_KEY: (
+                "Read a file attached to the active user turn. Pass its reference ID or the exact "
+                "supplied path as reference_id, including when delegating to a subtask. "
+                "Use base64 for binary files or UTF-8 split across byte ranges."
+            ),
+        }
+    )
+    reference_id: str = Field(
+        min_length=1,
+        max_length=ARTIFACT_PATH_CHARS,
+        description="Current turn's file reference ID or exact supplied attachment path.",
+    )
+
+
+class ResourceExternalRead(FileReadPage):
     model_config = ConfigDict(
         extra="forbid",
         strict=True,
         json_schema_extra={
             CONTRACT_GUIDANCE_KEY: (
-                "Read one external local file by absolute path through task-scoped product approval. "
+                "Read a current-turn upload by exact path, or an external local file through task-scoped approval. "
                 "Use this instead of resource/read for unlinked external files. Ask mode waits for "
                 "the user's decision; safe_auto can approve explicitly requested ordinary documents. "
                 "No directory, write or permanent access is granted. Denial is final for this task; "
@@ -507,16 +533,13 @@ class ResourceExternalRead(BaseModel):
     )
 
     path: str = Field(min_length=1, max_length=ARTIFACT_PATH_CHARS)
-    offset: int = Field(default=0, ge=0)
-    limit: int = Field(default=RESOURCE_READ_DEFAULT_LIMIT, ge=1, le=RESOURCE_READ_MAX_LIMIT)
-    encoding: Literal["text", "base64"] = RESOURCE_READ_ENCODING_TEXT
 
 
 class ResourceExternalReadResult(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     ok: Literal[True] = True
-    scope: Literal["task_external_file"] = "task_external_file"
+    scope: Literal["task_external_file", "turn_attachment"] = "task_external_file"
     path: str
     offset: int
     size: int
@@ -1037,6 +1060,7 @@ RESOURCE_REQUESTS: dict[str, type[BaseModel]] = {
     "read": ResourceRead,
     "read-text": ResourceTextRead,
     "read-external": ResourceExternalRead,
+    "read-attachment": ResourceAttachmentRead,
 }
 BROWSER_REQUESTS: dict[str, type[BaseModel]] = {
     "list": BrowserList,
@@ -1375,6 +1399,11 @@ BRIDGE_REQUESTS.update(
         ("resource", operation): BridgeOperation(
             request,
             RESOURCE_ROUTE_PREFIX + operation,
+            response_type=(
+                ResourceExternalReadResult
+                if operation in ("read-external", "read-attachment")
+                else None
+            ),
             guidance=(
                 "Omit project_id to read the current project. For an explicit file attached "
                 "from another project, use the exact project_id and path in the active turn's "
