@@ -918,17 +918,16 @@ class LiveSessionService:
         )
 
     async def skill_admission(self, *, path: Path, caller: SkillCaller) -> Mapping[str, Any] | None:
-        canonical = filesystem_path(path.expanduser()).resolve()
         inventory = await caller.refresh_skills()
-        rows = self._skills.payloads(inventory, load_skill_state(), user_id=caller.user_id)
-        matches = [
-            row
-            for row in rows
-            if canonical.is_relative_to(
-                filesystem_path(Path(str(row["path"])).expanduser()).resolve().parent
+        user_id = caller.user_id
+
+        def resolve() -> Mapping[str, Any] | None:
+            rows = self._skills.payloads(
+                inventory, load_skill_state(), script_path=path, user_id=user_id
             )
-        ]
-        return max(matches, key=lambda row: len(Path(str(row["path"])).parts), default=None)
+            return next(iter(rows), None)
+
+        return await self._activities.finish_thread(ActivityDomain.BRIDGE, resolve)
 
     async def skill_configurations(
         self,
