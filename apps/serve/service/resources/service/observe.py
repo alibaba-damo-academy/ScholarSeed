@@ -655,16 +655,9 @@ class ResourceVersionSupervisor:
                     project_id, entries, repositories=inventory.repositories
                 )
                 versioned = self._versions.versioned_paths(project_id)
-                created = failed = 0
-                for path in eligible:
-                    if path in versioned:
-                        continue
-                    try:
-                        result = self._versions.ensure_initial(project_id, path)
-                    except (ContentError, OSError):
-                        failed += 1
-                    else:
-                        created += int(result is not None and not result.unchanged)
+                created, failed = self._versions.initialize_scan(
+                    project_id, tuple(path for path in eligible if path not in versioned)
+                )
                 self._eligible_cache[project_id] = set(eligible)
                 outcome = ScanOutcome(
                     visited=len(entries),
