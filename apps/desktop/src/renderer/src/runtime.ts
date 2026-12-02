@@ -1,5 +1,9 @@
 import { requestFailureFeedback } from './api.ts'
-import { feedback, type ForegroundMessage } from './contracts/feedback.ts'
+import {
+  feedback,
+  RUNTIME_PERMISSION_MODE_UNSUPPORTED,
+  type ForegroundMessage,
+} from './contracts/feedback.ts'
 import type { TFunction } from 'i18next'
 
 import type {
@@ -926,6 +930,8 @@ export function reportTransportState(thread: Thread, state: SseConnectionState):
 }
 
 export function permissionModeFeedback(result: ModeChangeResult): ForegroundMessage {
+  if (result.error === RUNTIME_PERMISSION_MODE_UNSUPPORTED)
+    return feedback('components', 'composer.permissionModeUnsupported')
   if (result.applicationFailure) return requestFailureFeedback(result.applicationFailure)
   if (result.error === 'permission_mode_connection_failed')
     return feedback('shell', 'foreground.permissionConnection')

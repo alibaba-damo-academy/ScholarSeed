@@ -199,6 +199,10 @@ class _Runtime:
         self.quiescence_deadlines: list[float | None] = []
         self.catalog: SessionCatalogStore | None = None
         self._fail = fail
+        self.unsupported_permission_modes: tuple[RuntimePermissionMode, ...] = ()
+
+    def permission_modes(self, modes, runtime_id: str = ""):
+        return tuple(mode for mode in modes if mode not in self.unsupported_permission_modes)
 
     def memory_changed(self, live: _Live) -> bool:
         return False
@@ -624,6 +628,26 @@ def test_permission_downgrade_uses_current_authorization() -> None:
 
 
 class PermissionActivationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_unsupported_saved_permission_can_be_changed_without_starting_runtime(
+        self,
+    ) -> None:
+        service, runtime, catalog = _service(None, _Credentials(CURRENT))
+        catalog.set_policy(SESSION_ID, OWNER, RuntimePermissionMode.BYPASS.value)
+        runtime.unsupported_permission_modes = (RuntimePermissionMode.BYPASS,)
+
+        self.assertNotIn(RuntimePermissionMode.BYPASS.value, service.mode(SESSION_ID)["modes"])
+        self.assertEqual(service.mode(SESSION_ID)["mode"], RuntimePermissionMode.BYPASS.value)
+        result, status = await service.set_mode(
+            SESSION_ID, OWNER, RuntimePermissionMode.BYPASS.value
+        )
+        self.assertEqual(status, 409)
+        self.assertEqual(result["error"], "runtime_permission_mode_unsupported")
+
+        result, status = await service.set_mode(SESSION_ID, OWNER, RuntimePermissionMode.ASK.value)
+        self.assertEqual(status, 200, result)
+        self.assertEqual(catalog.get(SESSION_ID).policy_id, RuntimePermissionMode.ASK.value)
+        self.assertEqual(runtime.policies, [])
+
     async def test_permission_switch_waits_for_transient_runtime_activity(self) -> None:
         live = _Live(environment=CURRENT)
         service, runtime, catalog = _service(live, _Credentials(CURRENT))

@@ -8,6 +8,7 @@ from enum import Enum
 
 from scholarseed_runtime.contract.capability import CapabilitySet
 from scholarseed_runtime.contract.event import RuntimeValue
+from scholarseed_runtime.contract.permission import RuntimePermissionMode
 from scholarseed_runtime.contract.resource import ResourceLease
 from scholarseed_runtime.contract.sandbox import SandboxRecovery, SandboxResources
 from scholarseed_runtime.contract.storage import RuntimeConfigurationStorage
@@ -44,6 +45,7 @@ class RuntimeDescriptor:
     capabilities: CapabilitySet
     abi_version: str = RUNTIME_ABI_VERSION
     aliases: tuple[str, ...] = ()
+    unsupported_permission_modes: tuple[RuntimePermissionMode, ...] = ()
 
 
 @dataclass(frozen=True)

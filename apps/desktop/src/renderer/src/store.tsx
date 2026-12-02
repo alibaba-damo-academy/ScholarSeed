@@ -631,6 +631,7 @@ export interface AppState {
   draftGeneration: number
   collaborationMode: CollaborationMode
   globalPermissionMode: GlobalPermissionMode
+  globalPermissionModes: GlobalPermissionMode[] | null
   defaultWorkflowEnabled: boolean
   defaultAutoReviewEnabled: boolean
   workdir: string | null
@@ -964,6 +965,7 @@ const INITIAL: AppState = {
   draftGeneration: 0,
   collaborationMode: 'default',
   globalPermissionMode: DEFAULT_GLOBAL_PERMISSION_MODE,
+  globalPermissionModes: null,
   defaultWorkflowEnabled: true,
   defaultAutoReviewEnabled: true,
   workdir: DEFAULT_WORKDIR.name,

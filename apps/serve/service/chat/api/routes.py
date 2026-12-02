@@ -463,6 +463,7 @@ def create_chat_app(
         _log,
         activities=activities,
         prepare=session_service.prepare_turn,
+        permission_error=session_service.turn_permission_error,
         auto_accounts=account_tokens,
         deliveries=resource_deliveries,
         catalog=access_store,
