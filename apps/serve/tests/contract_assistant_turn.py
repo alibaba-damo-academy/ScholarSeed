@@ -57,6 +57,7 @@ from service.chat.constants import (  # noqa: E402
     PRODUCT_EVENT_USER_MESSAGE,
     PRODUCT_SESSION_STATE_CLOSED,
     PRODUCT_TURN_OUTCOME_UNKNOWN,
+    RUNTIME_PERMISSION_MODE_UNSUPPORTED,
     TurnSource,
 )
 from service.chat.persistence.artifacts import SessionArtifactStore  # noqa: E402
@@ -3885,6 +3886,7 @@ class AssistantTurnContract(unittest.TestCase):
             waiting = asyncio.Event()
             grant = asyncio.Event()
             renewed_deadline = 23456.0
+            permission_error = ""
 
             async def prepare(live, *, request_id, deadline, on_wait):
                 deadlines.append(deadline)
@@ -3907,6 +3909,7 @@ class AssistantTurnContract(unittest.TestCase):
                 {SESSION_ID: self.live},
                 self.live._logger,
                 prepare=prepare,
+                permission_error=lambda _live: permission_error,
                 context_source=self.assistant,
                 activities=Activities(),
             )
@@ -3921,6 +3924,20 @@ class AssistantTurnContract(unittest.TestCase):
                 QueuedMessageState.FAILED,
             )
             self.assertEqual(len(deadlines), 1)
+            retained = self.catalog.queued_message(SESSION_ID, "renew-resource")
+            permission_error = RUNTIME_PERMISSION_MODE_UNSUPPORTED
+            denied, status = await turns.send_queued(SESSION_ID, "renew-resource")
+            self.assertEqual(status, 409)
+            self.assertEqual(denied["error"], permission_error)
+            self.assertEqual(self.catalog.queued_message(SESSION_ID, "renew-resource"), retained)
+            denied, status = await turns.post(
+                SESSION_ID, self.body(selection.revision, client_turn_id="unsupported"), side=False
+            )
+            self.assertEqual(status, 409)
+            self.assertEqual(denied["error"], permission_error)
+            self.assertIsNone(self.catalog.queued_message(SESSION_ID, "unsupported"))
+            self.assertEqual(len(deadlines), 1)
+            permission_error = ""
             response, status = await turns.send_queued(SESSION_ID, "renew-resource")
             self.assertEqual(status, 202, response)
             claimed = self.catalog.queued_message(SESSION_ID, "renew-resource")

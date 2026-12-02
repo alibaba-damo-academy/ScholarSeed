@@ -2355,6 +2355,7 @@ export interface ModeChangeResult {
   applicationFailure?: ApplicationRequestFailure
   ok: boolean
   mode?: GlobalPermissionMode
+  modes?: GlobalPermissionMode[]
   active_mode?: GlobalPermissionMode | ''
   deferred?: boolean
   switch_warning?: string
