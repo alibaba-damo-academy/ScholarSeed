@@ -678,8 +678,12 @@ class ModelService:
     async def inference(
         self, model_key: str, *, user_id: str, invocation_id: str
     ) -> AsyncIterator[dict[str, Any]]:
-        connection = self.inference_connection(
-            model_key, user_id=user_id, invocation_id=invocation_id
+        connection = await self._activities.to_thread(
+            ActivityDomain.MODEL,
+            self.inference_connection,
+            model_key,
+            user_id=user_id,
+            invocation_id=invocation_id,
         )
         if connection["billing"] != SUBSCRIPTION_BILLING:
             yield connection

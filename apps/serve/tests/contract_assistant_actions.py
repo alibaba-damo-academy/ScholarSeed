@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import sqlite3
 import tempfile
+import threading
 import unittest
 from contextlib import closing
 from dataclasses import replace
@@ -142,6 +143,60 @@ class AssistantActionContract(unittest.TestCase):
             self.assertEqual(result.status, ModelInvocationStatus.COMPLETED)
             self.assertEqual(len(model.requests), 1)
             self.assertTrue(gate.seal(generation))
+
+        asyncio.run(scenario())
+
+    def test_attempt_claim_does_not_block_the_event_loop(self) -> None:
+        claim = self.store.claim
+        stores_on: list[int] = []
+
+        def capture(record):
+            stores_on.append(threading.get_ident())
+            return claim(record)
+
+        self.store.claim = capture
+        service = AssistantActionService(
+            self.store, activities=Activities(), model=OneShotProvider()
+        )
+
+        async def scenario() -> None:
+            result = await service.translate(translation_request())
+            self.assertEqual(result.status, ModelInvocationStatus.COMPLETED)
+            self.assertEqual(len(stores_on), 1)
+            self.assertNotEqual(stores_on[0], threading.get_ident())
+
+        asyncio.run(scenario())
+
+    def test_cancelling_during_claim_settles_the_attempt_without_invoking(self) -> None:
+        async def scenario() -> None:
+            claim = self.store.claim
+            started = asyncio.Event()
+            release = threading.Event()
+            loop = asyncio.get_running_loop()
+
+            def waiting(record):
+                loop.call_soon_threadsafe(started.set)
+                if not release.wait(2):
+                    raise TimeoutError("test did not release attempt claim")
+                return claim(record)
+
+            self.store.claim = waiting
+            model = OneShotProvider()
+            service = AssistantActionService(self.store, activities=Activities(), model=model)
+            task = asyncio.create_task(service.translate(translation_request()))
+            try:
+                await asyncio.wait_for(started.wait(), 2)
+                task.cancel()
+                await asyncio.sleep(0)
+                self.assertFalse(task.done())
+            finally:
+                release.set()
+            with self.assertRaises(asyncio.CancelledError):
+                await task
+            attempt = self.store.get_attempt("attempt-1", "local")
+            self.assertIsNotNone(attempt)
+            self.assertEqual(attempt.status, ModelInvocationStatus.CANCELLED)
+            self.assertEqual(model.requests, [])
 
         asyncio.run(scenario())
 
