@@ -5,11 +5,17 @@ from __future__ import annotations
 import asyncio
 import unittest
 
+import httpx
+from fastapi import Depends
 from starlette.background import BackgroundTask
 from starlette.responses import StreamingResponse
 
 from service.platform.activity import Activities, ActivityDomain, MaintenanceActive
-from service.platform.http_activity import HttpActivityMiddleware, ServeApplication
+from service.platform.http_activity import (
+    HttpActivityMiddleware,
+    ServeApplication,
+    execution_admission,
+)
 
 HTTP_SCOPE = {"type": "http", "method": "GET", "path": "/stream", "asgi": {"spec_version": "2.4"}}
 
@@ -19,6 +25,35 @@ async def receive():
 
 
 class HttpActivityContract(unittest.IsolatedAsyncioTestCase):
+    async def test_runtime_activity_origin_uses_method_and_route_template(self):
+        gate = Activities()
+        app = ServeApplication(activities=gate)
+        dependency = Depends(execution_admission(gate, ActivityDomain.RUNTIME))
+
+        @app.get("/skills", dependencies=[dependency])
+        @app.get("/skills/{name}/document", dependencies=[dependency])
+        async def runtime_diagnostics():
+            return gate.resource_diagnostics()["runtimes"]
+
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://contract.test"
+        ) as client:
+            for path, origin in (
+                ("/skills", "GET /skills"),
+                (
+                    "/skills/private-name/document?token=private-query",
+                    "GET /skills/{name}/document",
+                ),
+            ):
+                with self.subTest(path=path):
+                    response = await client.get(path)
+                    self.assertEqual(response.status_code, 200)
+                    (runtime,) = response.json()
+                    self.assertEqual(runtime["origin"], origin)
+                    self.assertNotIn("private-name", response.text)
+                    self.assertNotIn("private-query", response.text)
+                    self.assertEqual(gate.resource_diagnostics()["runtimes"], [])
+
     async def test_candidate_rejects_mutations_but_restores_readonly_navigation(self):
         ready = False
         gate = Activities(workbench_ready=lambda: ready)
