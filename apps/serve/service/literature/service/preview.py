@@ -6,9 +6,9 @@ from typing import Any, Literal
 
 from pydantic import TypeAdapter, ValidationError
 
-from service.literature.service.analysis import ActionKind, AnalysisRequest, normalize
+from service.literature.service.analysis import ActionKind, AnalysisRequest
 from service.literature.service.structure import align_translation
-from service.literature.service.utils import translation_text
+from service.literature.service.utils import selection_translation_text
 
 PARTIAL_JSON_MODE: Literal["trailing-strings"] = "trailing-strings"
 PREVIEW_ACTIONS = frozenset(
@@ -60,28 +60,15 @@ def project_preview(
 ) -> dict:
     if request.kind not in PREVIEW_ACTIONS:
         return {}
+    if request.kind == ActionKind.WORD_TRANSLATION:
+        text = selection_translation_text(output)
+        return {"text": text} if text else {}
     try:
         partial = DOCUMENT.validate_json(output, experimental_allow_partial=PARTIAL_JSON_MODE)
     except ValidationError:
         return {}
     if request.kind == ActionKind.INTERPRETATION:
         return summary_preview(partial)
-    if request.kind == ActionKind.WORD_TRANSLATION:
-        candidates = partial.get("blocks")
-        blocks = []
-        selected_source = normalize(request.text)
-        offset = 0
-        for block in candidates if isinstance(candidates, list) else ():
-            source = block.get("source_text") if isinstance(block, dict) else None
-            if not isinstance(source, str):
-                break
-            aligned = normalize(source)
-            if not aligned or not selected_source.startswith(aligned, offset):
-                break
-            blocks.append(block)
-            offset += len(aligned)
-        selection_text = translation_text(blocks)
-        return {"text": selection_text} if selection_text else {}
     if request.kind != ActionKind.TRANSLATION:
         text = partial.get("text")
         return {"text": text} if isinstance(text, str) and text else {}
