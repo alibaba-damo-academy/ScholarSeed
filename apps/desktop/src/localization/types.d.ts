@@ -9676,7 +9676,6 @@ declare module 'i18next' {
             "notTranslated": "本页尚未翻译。",
             "retranslate": "重新翻译",
             "copyTranslation": "复制翻译文本",
-            "translationCorrected": "首次结果未通过翻译校验，已自动纠正一次。",
             "translateAll": "翻译全文",
             "introTitle": "暂无解读",
             "introDescription": "帮你梳理论文的核心思考与重要发现",
