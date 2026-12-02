@@ -22,8 +22,7 @@ Read this page when changing PDF viewer text selection, annotation projection, o
 ## Selection Translation
 
 - **current**: A selection translation freezes the document revision, selected text and geometry, effective model, language choice and attempt identity. Preview, completed text, copy and annotation use that snapshot. A new selection invalidates the previous selection's display eligibility; historical results cannot become a new attempt's result. Changing configuration keeps the old translation explicitly labelled with its applied language until refresh.
-- **current**: Selection translation supplies the selected text as the only translatable source. Streaming preview uses aligned blocks from the start of the selection, and the completed result must cover the selected text. The service also checks the declared target and rejects clear Chinese/English body contradictions while preserving identifiers, names, necessary terms and same-language content.
-- **current**: A coverage or target-language validation failure permits at most one correction with the original selection, target and model. The invocation store keeps rejected provider attempts separately from the logical task's validated result. If coverage still fails, the selection panel describes the alignment problem and offers Retry. Correction success is disclosed in the result window.
+- **current**: Selection translation sends the selected text and requested language to the model. Preview and completion display the returned translation text directly. Sentence blocks from older response formats are also readable. A single invocation generates the translation, and an empty response or execution failure offers Retry.
 
 ## Automatic Diagrams and Formula Boxes
 
