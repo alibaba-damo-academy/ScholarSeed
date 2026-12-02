@@ -256,9 +256,17 @@ def task_python_root(cwd: Path) -> Path:
     return cwd.expanduser().resolve().joinpath(*TASK_PYTHON_PARTS)
 
 
+def session_attachment_directory(session_id: str, cwd: Path, project: Path | None) -> Path:
+    root = (
+        SESSION_RUNTIME_DIR.resolve() / session_id
+        if project is not None and cwd == project
+        else cwd.resolve()
+    )
+    return root / SESSION_ATTACHMENT_DIRNAME
+
+
 def session_attachment_root(session_id: str, cwd: Path, project: Path | None) -> Path:
-    root = SESSION_RUNTIME_DIR / session_id if project is not None and cwd == project else cwd
-    return (root / SESSION_ATTACHMENT_DIRNAME).resolve()
+    return session_attachment_directory(session_id, cwd, project).resolve()
 
 
 def task_python_commands(cwd: Path) -> Path:

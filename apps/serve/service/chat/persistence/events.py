@@ -1652,11 +1652,11 @@ class ProductEventStore:
                 self._record(row) if row is not None and row["product_seq"] == product_seq else None
             )
 
-    def original_user_message_for_turn(
+    def user_messages_for_turn(
         self, session_id: str, turn_id: str
-    ) -> ProductEventRecord | None:
+    ) -> tuple[ProductEventRecord, ...]:
         if not turn_id.strip():
-            return None
+            return ()
         with (
             self._snapshot() as connection,
             closing(
@@ -1668,7 +1668,12 @@ class ProductEventStore:
                 )
             ) as rows,
         ):
-            records = tuple(self._record(row) for row in rows)
+            return tuple(self._record(row) for row in rows)
+
+    def original_user_message_for_turn(
+        self, session_id: str, turn_id: str
+    ) -> ProductEventRecord | None:
+        records = self.user_messages_for_turn(session_id, turn_id)
         for binding in (USER_MESSAGE_BINDING_BOUND, USER_MESSAGE_BINDING_ADMITTED):
             originals = [
                 record

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import tempfile
 import unittest
 from pathlib import Path
@@ -14,8 +15,11 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
+from service.chat.constants import PRODUCT_EVENT_USER_MESSAGE
 from service.chat.persistence.catalog import SessionCatalogStore, SessionPrincipal, SessionStatus
+from service.chat.persistence.events import ProductEventStore
 from service.chat.runtime.interaction import SessionInteractions
+from service.chat.service.attachments import AttachmentService
 from service.chat.service.sessions import SessionService
 from service.content.persistence.catalog import ContentCatalog
 from service.content.service import external
@@ -122,11 +126,126 @@ class ResourceBridgeFixture(unittest.TestCase):
 
 
 class ResourceBridgeContracts(ResourceBridgeFixture):
-    def external_client(self, *, mode="ask", answer="allow_file_read", explicit=True, change=None):
+    def record_files(self, refs, *, origin="turn", binding="bound"):
+        events = ProductEventStore(self.root.resolve() / "sessions.sqlite3")
+        events.append(
+            session_id="session",
+            runtime_id="codex",
+            vendor_thread_id="native-thread",
+            vendor_turn_id="turn",
+            vendor_item_id=None,
+            kind=PRODUCT_EVENT_USER_MESSAGE,
+            idempotency_key=f"{origin}:{binding}",
+            payload={"origin": origin, "binding": binding, "refs": refs},
+        )
+        return AttachmentService(self.approval_catalog, events)
+
+    def test_active_turn_upload_is_readable_by_reference_and_external_path(self):
+        self.external_client(project_cwd=True)
+        self.enterContext(
+            patch("service.paths.SESSION_RUNTIME_DIR", self.root.resolve() / "sessions")
+        )
+        sessions = SimpleNamespace(_sessions={"session": self.live})
+        receipt = SessionService.save_attachment(
+            sessions,
+            "session",
+            filename="sample.csv",
+            content=b"name,value\na,42\n",
+            media_type="text/csv",
+        )
+        upload = Path(receipt["path"])
+        self.assertFalse(upload.is_relative_to(self.live.runtime_workdir))
+        ref = {"type": "file", "id": str(upload), **receipt}
+        second_payload = "实验,2\n".encode()
+        second = SessionService.save_attachment(
+            sessions,
+            "session",
+            filename="second.csv",
+            content=second_payload,
+            media_type="text/csv",
+        )
+        attachments = self.record_files([ref, {"type": "file", "id": second["path"], **second}])
+        with (
+            self._client(attachments=attachments) as client,
+            patch.object(external, "global_home", return_value=self.root.resolve()),
+        ):
+            for operation, locator in (
+                ("read-attachment", {"reference_id": str(upload)}),
+                ("read-external", {"path": str(upload)}),
+            ):
+                receipt = client.post(
+                    RESOURCE_ROUTE_PREFIX + operation,
+                    headers=self.headers,
+                    json={**locator, "offset": 13, "limit": 2},
+                )
+                self.assertEqual(receipt.json()["content"], "42", receipt.text)
+                self.assertEqual(receipt.json()["scope"], "turn_attachment")
+            binary = client.post(
+                RESOURCE_ROUTE_PREFIX + "read-attachment",
+                headers=self.headers,
+                json={"reference_id": second["path"], "encoding": "base64"},
+            ).json()
+            self.assertEqual(base64.b64decode(binary["content"]), second_payload)
+            self.assertTrue(binary["eof"])
+            self.assertFalse(self.approvals)
+            unrelated = upload.with_name("other.csv")
+            unrelated.write_text("unsubmitted")
+            for path in (unrelated, upload.parent.parent):
+                denied = client.post(
+                    RESOURCE_ROUTE_PREFIX + "read-external",
+                    headers=self.headers,
+                    json={"path": str(path)},
+                )
+                self.assertEqual(denied.json()["error"], "external_file_forbidden")
+            upload.write_bytes(b"changed")
+            receipt = client.post(
+                RESOURCE_ROUTE_PREFIX + "read-external",
+                headers=self.headers,
+                json={"path": str(upload)},
+            )
+            self.assertEqual(receipt.json()["error"], "session_attachment_changed")
+            self.live.ledger.active_turn_id = "next"
+            for operation, locator, error in (
+                ("read-attachment", {"reference_id": str(upload)}, "session_attachment_not_found"),
+                ("read-external", {"path": str(upload)}, "external_file_forbidden"),
+            ):
+                receipt = client.post(
+                    RESOURCE_ROUTE_PREFIX + operation, headers=self.headers, json=locator
+                )
+                self.assertEqual(receipt.json()["error"], error)
+
+    def test_registered_original_uses_approval_and_requires_bound_message(self):
+        self.external_client()
+        ref = {
+            "type": "file",
+            "id": "local-ref",
+            "path": str(self.external_file),
+            "origin": "local_file",
+        }
+        attachments = self.record_files([ref], origin="steer", binding="cancelled")
+        with self._client(attachments=attachments) as client:
+
+            def read():
+                return client.post(
+                    RESOURCE_ROUTE_PREFIX + "read-attachment",
+                    headers=self.headers,
+                    json={"reference_id": "local-ref"},
+                )
+
+            self.assertEqual(read().json()["error"], "session_attachment_not_found")
+            self.record_files([ref], origin="steer")
+            self.assertEqual(read().json()["content"], "external evidence")
+            self.assertTrue(self.approvals)
+
+    def external_client(
+        self, *, mode="ask", answer="allow_file_read", explicit=True, change=None, project_cwd=False
+    ):
         self.external_file = self.root / "outside.txt"
         if not self.external_file.exists():
             self.external_file.write_text("external evidence", encoding="utf-8")
         self.live.applied_permission_mode = mode
+        self.live.project_path = Path(self.project.root)
+        self.live.runtime_workdir = self.live.project_path if project_cwd else self.root
         self.live.active_product_turn_id = "product-turn"
         self.live.interrupt_generation = 0
         self.live.attachment_generation = 0
@@ -139,7 +258,7 @@ class ResourceBridgeContracts(ResourceBridgeFixture):
             self.live.id,
             SessionPrincipal("owner"),
             runtime_id="codex",
-            runtime_workdir=str(self.root),
+            runtime_workdir=str(self.live.runtime_workdir),
             project_path=self.project.root,
             output_root=str(self.root),
             model_id="test-model",

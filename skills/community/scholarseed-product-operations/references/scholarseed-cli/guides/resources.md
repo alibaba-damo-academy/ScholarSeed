@@ -1,5 +1,13 @@
 ## Project Content Boundary
 
+Read an ordinary file attached to the current message with `resource/read-attachment`.
+Pass its reference ID or the exact supplied path as `reference_id`. A delegated task
+uses the same operation with the locator for its assigned file. The result supports
+byte offsets, text or base64 pages, and an EOF flag. For UTF-8 split across pages,
+use base64 and decode after assembling the bytes. `resource/read-external` also
+recognizes the exact path of a current-turn upload. Registered local originals
+continue through the external-file approval policy.
+
 For an explicit request to import a session file into the resource library, call
 `resource/import` with its published artifact ID or session-relative path
 (publish first if needed), not filesystem copying, so its conversation association

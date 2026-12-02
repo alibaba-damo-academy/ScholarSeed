@@ -61,6 +61,7 @@ from service.chat.service.events import EventService  # noqa: E402
 from service.chat.service.sessions import SessionService, workspace_allows  # noqa: E402
 from service.chat.service.turns import TurnService  # noqa: E402
 from service.chat.service.workspaces import SessionWorkspaceService  # noqa: E402
+from service.identity.service.scope import ExecutionIdentity  # noqa: E402
 from service.identity.service.skill_credentials import (  # noqa: E402
     skill_credentials_from_env,
 )
@@ -198,6 +199,7 @@ def _preparation_contracts(
         return CommandReceipt(RUNTIME_HOST_WARMUP_COMMAND, CommandState.APPLIED)
 
     runtime = SimpleNamespace(
+        execution_identity=ExecutionIdentity(),
         reconfiguration=manager,
         reconfiguration_wait_seconds=1,
         selected_model_key=Mock(side_effect=lambda model_id, **_options: model_id),
@@ -706,6 +708,7 @@ def exercise(lifecycle: ExitStack) -> int:
         events=events,
         runtime=SimpleNamespace(  # type: ignore[arg-type]
             runtime_id=RUNTIME_ID,
+            execution_identity=ExecutionIdentity(),
             realign_metering_identity=AsyncMock(return_value=False),
             reconfiguration=manager,
             reconfiguration_wait_seconds=1,

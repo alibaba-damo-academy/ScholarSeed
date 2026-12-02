@@ -19,6 +19,8 @@ from starlette.status import (
 
 from service.chat.api.bridge import bridge_caller, invalid_bridge_request, session_bridge_admission
 from service.chat.runtime.live import LiveSession
+from service.chat.service.artifacts import ArtifactReadError
+from service.chat.service.attachments import AttachmentService
 from service.chat.service.sessions import SessionService
 from service.content.domain.model import ContentError
 from service.platform.activity import Activities, ActivityDomain
@@ -28,6 +30,7 @@ from service.platform.bridge import (
     RESOURCE_SCOPE,
     RESOURCE_TEXT_MAX_CHARS,
     RESOURCE_UNAVAILABLE_WARNING,
+    ResourceAttachmentRead,
     ResourceExternalRead,
     ResourceList,
     ResourceListEntry,
@@ -52,7 +55,7 @@ from service.platform.queries import RESOURCE_SOURCE_ROUTE
 from service.platform.vocabulary import (
     BRIDGE_MAX_RESPONSE_BYTES,
 )
-from service.resources.service.access import ExternalReadDenied, read_external
+from service.resources.service.access import ExternalReadDenied, read_scoped_file
 from service.resources.service.decisions import recovery_question, retry_requested
 
 RESOURCE_LISTED_EVENT = "resource.listed"
@@ -162,29 +165,40 @@ def register_resource_bridge(
     snapshot_by_id: Callable[[str, str], AssistantTurnSnapshot | None] | None = None,
     context_provider: AssistantContextProvider | None = None,
     user_message: Callable[[str, str], str] | None = None,
+    attachments: AttachmentService | None = None,
 ) -> APIRouter:
     router = APIRouter(dependencies=[Depends(session_bridge_admission(sessions, activities))])
 
     @router.post(RESOURCE_ROUTE_PREFIX + "read-external")
     async def read_external_resource(request: Request) -> JSONResponse:
+        return await read_file_page(request, ResourceExternalRead)
+
+    @router.post(RESOURCE_ROUTE_PREFIX + "read-attachment")
+    async def read_attached_resource(request: Request) -> JSONResponse:
+        return await read_file_page(request, ResourceAttachmentRead)
+
+    async def read_file_page(
+        request: Request, schema: type[ResourceExternalRead] | type[ResourceAttachmentRead]
+    ) -> JSONResponse:
         live = bridge_caller(request, sessions)
         if live is None or not live.ledger.active_turn_id:
             return JSONResponse({"ok": False, "error": "bridge_access_denied"}, HTTP_403_FORBIDDEN)
         project_id, turn_id = live.project_id, live.ledger.active_turn_id
         try:
-            query = ResourceExternalRead.model_validate(json.loads(await _request_body(request)))
+            query = schema.model_validate(json.loads(await _request_body(request)))
         except (ValueError, ValidationError) as error:
             return invalid_bridge_request(request, error)
         try:
-            result = await read_external(
+            result = await read_scoped_file(
                 live,
                 query,
                 content,
                 activities,
                 lambda: _active_scope(sessions, live, project_id, turn_id),
                 user_message,
+                attachments,
             )
-        except ExternalReadDenied as error:
+        except (ExternalReadDenied, ArtifactReadError) as error:
             return JSONResponse({"ok": False, "error": str(error)}, HTTP_403_FORBIDDEN)
         except (ContentError, OSError, ValueError) as error:
             return JSONResponse({"ok": False, "error": str(error)}, HTTP_400_BAD_REQUEST)
