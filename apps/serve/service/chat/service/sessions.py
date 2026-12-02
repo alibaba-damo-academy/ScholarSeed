@@ -37,6 +37,7 @@ from scholarseed_runtime.contract.input import InputKind
 from scholarseed_runtime.contract.mcp import McpTrustDecision
 from scholarseed_runtime.contract.permission import PermissionUpdatePreview, PermissionUpdateScope
 from scholarseed_runtime.contract.resource import (
+    RESOURCE_CANCELLED,
     RESOURCE_HOST_BUSY,
     RESOURCE_HOST_CONFIGURATION_CONFLICT,
     RESOURCE_HOST_CONFIGURATION_UNCERTAIN,
@@ -4429,6 +4430,8 @@ class SessionService:
             raise ValueError(PREPARATION_INSTANCE_CHANGED)
 
         def validate() -> None:
+            if self._runtime.execution_identity.scope(actor_id) is None:
+                raise ValueError(RESOURCE_CANCELLED)
             if (
                 not model_id
                 or self._runtime.selected_model_key(model_id, user_id=actor_id) != model_id

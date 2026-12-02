@@ -20,6 +20,7 @@ from scholarseed_runtime.contract.provider import (
     RUNTIME_HOST_WARMUP_COMMAND,
 )
 from scholarseed_runtime.contract.resource import (
+    RESOURCE_CANCELLED,
     RESOURCE_HOST_BUSY,
     RESOURCE_HOST_CONFIGURATION_CONFLICT,
     RESOURCE_HOST_CONFIGURATION_UNCERTAIN,
@@ -41,6 +42,7 @@ from service.chat.runtime.reconfiguration import (
     PreparationError,
 )
 from service.chat.service.sessions import SessionService
+from service.identity.service.scope import ExecutionIdentity
 from service.identity.service.skill_credentials import SKILL_API_KEY_ENV, SkillCredentialService
 from service.platform.activity import Activities, ActivityDomain, ActivityPhase, MaintenanceActive
 from service.platform.parent_control import ParentControl
@@ -847,6 +849,7 @@ class ModelAdmissionContracts(unittest.IsolatedAsyncioTestCase):
         self.service._sessions = {}
         self.service._runtime = SimpleNamespace(
             reconfiguration=self.manager,
+            execution_identity=ExecutionIdentity(),
             reconfiguration_wait_seconds=1,
             selected_model_key=self.selected,
             warm_host=self.warm,
@@ -1596,6 +1599,47 @@ class ModelAdmissionContracts(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(response.status_code, 200)
         turns.post.assert_awaited_once()
+
+    async def test_continuation_cancelled_during_idle_wait_does_not_drain(self):
+        warm_started = asyncio.Event()
+        identity = self.service._runtime.execution_identity
+
+        async def warm(**_options):
+            warm_started.set()
+            return CommandReceipt(
+                RUNTIME_HOST_WARMUP_COMMAND,
+                CommandState.REJECTED,
+                safe_error=RESOURCE_HOST_CONFIGURATION_CONFLICT,
+            )
+
+        async def continue_turn():
+            async with self.service.turn_admission(
+                "session",
+                self.principal,
+                actor_id="actor",
+                model_id="target",
+                service_instance_id=self.activities.instance_id,
+                wait_for_idle=True,
+            ):
+                self.fail("revoked continuation admitted")
+
+        self.warm.side_effect = warm
+        with (
+            self.activities.enter(ActivityDomain.RUNTIME, root=True),
+            identity.project("actor", revoked=False, observed_revision=identity.revision),
+        ):
+            pending = asyncio.create_task(continue_turn())
+            await asyncio.wait_for(warm_started.wait(), timeout=1)
+            with self.activities.enter(ActivityDomain.CREDENTIAL, root=True):
+                identity.retire("actor")
+
+        with self.assertRaisesRegex(PreparationError, RESOURCE_CANCELLED):
+            await asyncio.wait_for(pending, timeout=1)
+        self.drain.assert_not_awaited()
+        self.apply.assert_not_awaited()
+        self.service.align_metering_identity.assert_not_awaited()
+        self.assertIs(self.activities.snapshot().phase, ActivityPhase.OPEN)
+        self.assertEqual(self.activities.snapshot().counts, {})
 
     async def test_turn_http_preserves_unsupported_preparation(self):
         await self._assert_turn_http_preparation_failure_state(CommandState.UNSUPPORTED)
