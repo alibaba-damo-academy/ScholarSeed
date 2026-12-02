@@ -144,10 +144,13 @@ def forward_contract(
         if sources is not None:
             sources.append((session_id, turn_id, dict(fields)))
 
+    async def content_source(_session: str, _turn: str) -> ContentSource:
+        return ContentSource(source_text, source_references)
+
     bridge = CompletionBridge(
         "http://127.0.0.1:8770",
         source_endpoints=source_endpoints,
-        content_source=lambda _session, _turn: ContentSource(source_text, source_references),
+        content_source=content_source,
         on_sources=observe_sources if sources is not None else None,
         on_tool_outputs=(
             (lambda session, turn, ids: tool_outputs.append((session, turn, ids)))

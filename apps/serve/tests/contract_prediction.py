@@ -23,6 +23,7 @@ from service.chat.persistence.catalog import SessionPrincipal
 from service.chat.runtime.live import LiveSession
 from service.chat.service.sessions import PREDICTION_SOURCE_UNAVAILABLE, SessionService
 from service.inference.source import ContentSource
+from service.platform.activity import Activities
 
 
 def fixture():
@@ -166,8 +167,12 @@ def test_auxiliary_model_context_never_relabels_the_main_turn():
     live.id = "session"
     live._events = SimpleNamespace(by_key=Mock(return_value=None))
     assert live.model_request_id == "sample-request"
-    assert live.content_source("sample-request") == live.auxiliary_model_source
-    assert live.content_source("unrelated") is None
+    activities = Activities()
+    assert (
+        asyncio.run(live.content_source("sample-request", activities))
+        == live.auxiliary_model_source
+    )
+    assert asyncio.run(live.content_source("unrelated", activities)) is None
     assert live.active_product_turn_id == "main-turn"
     live.auxiliary_model_request_id = ""
     live.auxiliary_model_source = None
