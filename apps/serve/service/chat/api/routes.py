@@ -300,9 +300,9 @@ def create_chat_app(
         if live is not None:
             live.observe_model_tool_outputs(client_turn_id, call_ids)
 
-    def content_source(session_id: str, client_turn_id: str) -> ContentSource | None:
+    async def content_source(session_id: str, client_turn_id: str) -> ContentSource | None:
         live = sessions.get(session_id)
-        return live.content_source(client_turn_id) if live is not None else None
+        return await live.content_source(client_turn_id, activities) if live is not None else None
 
     def held_registration(session_id: str) -> str | None:
         live = sessions.get(session_id)

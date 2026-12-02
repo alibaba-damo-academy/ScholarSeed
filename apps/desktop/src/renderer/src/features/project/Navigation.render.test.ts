@@ -27,6 +27,9 @@ const modules: Record<string, string> = {
   '../../api': `
     let rows = window.groupRows ?? [{ session_id: 'task-a', title: 'Task A', pinned: false }]
     let archives = [{ session_id: 'archive-a', title: 'Archived A', project_path: '/a' }]
+    export class SessionCatalogRequestError extends Error {
+      constructor(failure) { super('Session catalog request failed'); this.failure = failure }
+    }
     export async function listAllSessions({projectPath, archived}, active, behavior) {
       if (!archived) {
         const catalog = await listSessionCatalog({projectPath, complete:true})
@@ -58,6 +61,7 @@ const modules: Record<string, string> = {
     export async function listSessionCatalog({ projectPath, complete }) {
       window.probe.setRows = items => { rows = items; window.probe.refreshCatalog() }
       window.probe.loads++
+      if (window.probe.failLoads) throw new SessionCatalogRequestError({ kind: 'transport', retryable: true })
       if (window.probe.deferLoads) await new Promise(resolve => { window.probe.releaseLoad = resolve })
       return { sessions: projectPath === '/a' ? rows.map(row => ({...row})).slice(0, complete ? undefined : ${CATALOG_PAGE_SIZE}) : [{ session_id: 'task-b', title: 'Task B', pinned: false }] }
     }
@@ -104,14 +108,15 @@ const modules: Record<string, string> = {
     const subscribers = new Set()
     const subscribe = callback => { subscribers.add(callback); return () => subscribers.delete(callback) }
     const refresh = () => { revision++; subscribers.forEach(callback => callback()) }
+    const getSnapshot = () => state
+    const set = patch => { state = {...state, ...(typeof patch === 'function' ? patch(state) : patch)}; refresh() }
     export const selectedProject = () => project
     export function useApp() {
       const sessionCatalogRevision = useSyncExternalStore(subscribe, () => revision)
       window.probe.refreshCatalog = () => { state.sessionCatalogRevision++; refresh() }
       window.probe.switchProject = path => { project = { id:path, path, name: path }; state = {...state, archivedSession:null}; window.probe.refreshCatalog() }
       window.probe.state = () => state
-      const set = patch => { state = {...state, ...(typeof patch === 'function' ? patch(state) : patch)}; refresh() }
-      return { state, set, act: { openWorkbenchView() {}, startPanelDraft() {}, toggleSessionChildren(id) { set({collapsedSessionIds:{...state.collapsedSessionIds,[id]:!state.collapsedSessionIds[id]}}) }, openSession(target, focus, intent) { const id = typeof target === "string" ? target : target.id; window.probe.opened.push(id); window.probe.openIntent = intent; set({activeSession:id, archivedSession:null}) } } }
+      return { state, getSnapshot, set, act: { openWorkbenchView() {}, startPanelDraft() {}, toggleSessionChildren(id) { set({collapsedSessionIds:{...state.collapsedSessionIds,[id]:!state.collapsedSessionIds[id]}}) }, openSession(target, focus, intent) { const id = typeof target === "string" ? target : target.id; window.probe.opened.push(id); window.probe.openIntent = intent; set({activeSession:id, archivedSession:null}) } } }
     }
   `,
   '../../session': `export const sessionDisplayTitle = row => row.title`,
@@ -285,7 +290,11 @@ function probePlugin(): Plugin {
         import { ProjectNavigation } from '/features/project/Navigation.tsx'
         import { ToastProvider, Toaster } from '/components/ui/Toast.tsx'
         window.probe = { calls: [], loads: 0, restoreCalls: [], opened: [], detachCalls: [], orderCalls: [] }
-        createRoot(document.getElementById('root')).render(<ToastProvider><ProjectNavigation /><Toaster /></ToastProvider>)
+        const root = createRoot(document.getElementById('root'))
+        let mount = 0
+        const render = () => root.render(<ToastProvider><ProjectNavigation key={mount} /><Toaster /></ToastProvider>)
+        window.probe.remountNavigation = () => { mount++; render() }
+        render()
       `
           : modules[name]
       return (
@@ -339,6 +348,20 @@ test('project tasks preserve pinning and support isolated archived previews, res
     const task = page.getByTestId('project-task-task-a')
     await expect(task).toBeVisible()
     await expect(task.getByRole('button', { name: 'Task A', exact: true })).toBeEnabled()
+    await page.evaluate(() => {
+      const probe = Reflect.get(window, 'probe')
+      probe.failLoads = true
+      probe.remountNavigation()
+    })
+    const retry = page.getByRole('button', { name: 'loadFailed', exact: true })
+    await expect(retry).toBeVisible()
+    await expect(task).toBeVisible()
+    await page.evaluate(() => {
+      Reflect.get(window, 'probe').failLoads = false
+    })
+    await retry.click()
+    await expect(retry).toHaveCount(0)
+    await expect(task).toBeVisible()
     const search = page.getByTestId('project-search')
     await expect(search).toHaveCount(1)
     await expect(search).toHaveAttribute('aria-expanded', 'false')

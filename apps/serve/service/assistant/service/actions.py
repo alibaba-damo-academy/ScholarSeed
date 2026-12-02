@@ -325,7 +325,7 @@ class AssistantActionService:
                 retry_of_attempt_id=retry_of_attempt_id,
                 kind=kind,
             )
-            record, created = self._store.claim(
+            record, created = await self._claim(
                 AssistantInvocationRecord(
                     invocation_id=uuid.uuid4().hex,
                     owner_id=owner_id,
@@ -426,6 +426,31 @@ class AssistantActionService:
                     receipt_id=result.usage.receipt_id,
                 )
             )
+
+    async def _claim(
+        self, candidate: AssistantInvocationRecord
+    ) -> tuple[AssistantInvocationRecord, bool]:
+        claimed: tuple[AssistantInvocationRecord, bool] | None = None
+
+        async def persist() -> tuple[AssistantInvocationRecord, bool]:
+            nonlocal claimed
+            claimed = await self._activities.to_thread(
+                ActivityDomain.ACTION, self._store.claim, candidate
+            )
+            return claimed
+
+        try:
+            return await self._activities.finish(ActivityDomain.ACTION, persist)
+        except asyncio.CancelledError:
+            if claimed is not None and claimed[1]:
+                await self._activities.finish_thread(
+                    ActivityDomain.ACTION,
+                    self._fail,
+                    claimed[0],
+                    ACTION_RUNTIME_FAILED,
+                    status=ModelInvocationStatus.CANCELLED,
+                )
+            raise
 
     def get(self, invocation_id: str, owner_id: str) -> AssistantInvocationRecord | None:
         return self._store.get(invocation_id, owner_id)
