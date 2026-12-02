@@ -1,7 +1,10 @@
-"""Resolve sent attachment references for project-library imports."""
+"""Resolve sent file references for turn reads, citations and project imports."""
 
 from __future__ import annotations
 
+import os
+from contextlib import closing
+from dataclasses import dataclass
 from hashlib import file_digest, sha256
 from pathlib import Path
 
@@ -11,16 +14,45 @@ from service.chat.constants import (
     PRODUCT_REFERENCE_FILE,
     PRODUCT_REFERENCE_ORIGIN_LOCAL_DIRECTORY,
     PRODUCT_REFERENCE_ORIGIN_LOCAL_FILE,
+    USER_MESSAGE_BINDING_BOUND,
+    USER_MESSAGE_ORIGIN_STEER,
+    USER_MESSAGE_ORIGIN_TURN,
 )
 from service.chat.persistence.catalog import SessionCatalogStore
 from service.chat.persistence.events import ProductEventStore
 from service.chat.service.artifacts import ArtifactReadError
-from service.paths import session_attachment_root
+from service.paths import session_attachment_directory, session_attachment_root
 from service.platform.citations import CitationDocument, CitationSourceChanged
+from service.platform.limits import ATTACHMENT_MAX_BYTES
+from service.platform.storage import open_directory
 
 ATTACHMENT_NOT_FOUND = "session_attachment_not_found"
 ATTACHMENT_CHANGED = "session_attachment_changed"
 ATTACHMENT_FORBIDDEN = "session_attachment_forbidden"
+
+
+@dataclass(frozen=True)
+class TurnFile:
+    path: Path
+    upload_directory: Path | None
+    digest: str
+
+    def read_upload(self) -> bytes:
+        """Read only the flat, private upload approved by the owning user message."""
+        if self.upload_directory is None or self.path.parent != self.upload_directory:
+            raise ArtifactReadError(ATTACHMENT_FORBIDDEN)
+        with (
+            closing(open_directory(self.upload_directory, ())) as directory,
+            os.fdopen(directory.open_regular(self.path.name), "rb") as stream,
+        ):
+            identity = os.fstat(stream.fileno())
+            if identity.st_nlink != 1 or identity.st_size > ATTACHMENT_MAX_BYTES:
+                raise ArtifactReadError(ATTACHMENT_FORBIDDEN)
+            payload = stream.read(identity.st_size + 1)
+            after = os.fstat(stream.fileno())
+            if len(payload) != identity.st_size or after.st_mtime_ns != identity.st_mtime_ns:
+                raise ArtifactReadError(ATTACHMENT_CHANGED)
+        return payload
 
 
 class AttachmentService:
@@ -30,24 +62,54 @@ class AttachmentService:
         self._catalog = catalog
         self._events = events
 
+    def turn_file(
+        self, session_id: str, turn_id: str, locator: str, *, path_only: bool
+    ) -> TurnFile | None:
+        references = (
+            (ref, message.product_seq)
+            for message in reversed(self._events.user_messages_for_turn(session_id, turn_id))
+            if message.payload.get("binding") == USER_MESSAGE_BINDING_BOUND
+            and message.payload.get("origin")
+            in (USER_MESSAGE_ORIGIN_TURN, USER_MESSAGE_ORIGIN_STEER)
+            for ref in message.payload.get("refs", [])
+        )
+        for ref, sequence in references:
+            if not isinstance(ref, dict) or ref.get("type") != PRODUCT_REFERENCE_FILE:
+                continue
+            if ref.get("path") != locator and (path_only or ref.get("id") != locator):
+                continue
+            path = Path(str(ref.get("path") or ""))
+            if not path.is_absolute():
+                continue
+            directory = None
+            if not ref.get("origin"):
+                session = self._catalog.get(session_id)
+                if session is None:
+                    raise ArtifactReadError(ATTACHMENT_NOT_FOUND)
+                origin = self._events.workspace_for_sequence(session, sequence)
+                root = session_attachment_directory(
+                    origin.session_id,
+                    Path(origin.runtime_workdir),
+                    Path(origin.project_path) if origin.project_path else None,
+                )
+                if path.parent == root:
+                    directory = root
+            return TurnFile(path, directory, str(ref.get("sha256") or ""))
+        return None
+
     def pdf_references(self, session_id: str, turn_id: str) -> tuple[dict, ...]:
         return tuple(ref for ref, _ in self._pdf_references(session_id, turn_id))
 
     def _pdf_references(self, session_id: str, turn_id: str) -> tuple[tuple[dict, int], ...]:
         references = {}
-        after = 0
-        while events := self._events.replay(session_id, after_seq=after):
-            after = events[-1].product_seq
-            for event in events:
-                if event.kind != PRODUCT_EVENT_USER_MESSAGE or event.vendor_turn_id != turn_id:
-                    continue
-                for ref in event.payload.get("refs", []):
-                    if (
-                        isinstance(ref, dict)
-                        and ref.get("type") == PRODUCT_REFERENCE_FILE
-                        and str(ref.get("path", "")).lower().endswith(".pdf")
-                    ):
-                        references[str(ref["id"])] = (ref, event.product_seq)
+        for event in self._events.user_messages_for_turn(session_id, turn_id):
+            for ref in event.payload.get("refs", []):
+                if (
+                    isinstance(ref, dict)
+                    and ref.get("type") == PRODUCT_REFERENCE_FILE
+                    and str(ref.get("path", "")).lower().endswith(".pdf")
+                ):
+                    references[str(ref["id"])] = (ref, event.product_seq)
         return tuple(references.values())
 
     def pdf_document(self, session_id: str, turn_id: str, reference_id: str) -> CitationDocument:
