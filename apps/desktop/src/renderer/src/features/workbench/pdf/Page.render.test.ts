@@ -58,7 +58,7 @@ const modules: Record<string, string> = {
   [ENTRY]: `
     import React, { useState } from 'react'
     import { createRoot } from 'react-dom/client'
-    import { PdfPage, PdfPageSlot } from '/features/workbench/pdf/Page.tsx'
+    import { PdfPage, PdfPageSlot, revealPdfPassages } from '/features/workbench/pdf/Page.tsx'
     import { selectionRectangles } from '/features/workbench/pdf/geometry.ts'
     import '/features/workbench/pdf/pdf.css'
     const pdfPage = {
@@ -81,6 +81,7 @@ const modules: Record<string, string> = {
       return { ...pdfPage, pageNumber }
     }
     window.loadedPages = []
+    window.revealPdfPassages = revealPdfPassages
     window.measurePdfSelectionRectangles = () => {
       const layer = document.createElement('div')
       layer.className = 'textLayer'
@@ -117,6 +118,11 @@ const modules: Record<string, string> = {
         setQuads(quads)
         setFocus(previous => ({ kind: 'citation', page: 5, sequence: (previous?.sequence ?? 0) + 1 }))
       }
+      window.focusPdfPassages = segments => setFocus(previous => ({
+        kind: 'passage', page: 1, segments, sequence: (previous?.sequence ?? 0) + 1,
+        onLocate: () => {}
+      }))
+      if (location.search === '?passages') return <PdfPage page={pdfPage} fonts={fonts} scale={scale} focus={focus} />
       if (location.search === '?thumbnail') return <PdfPage page={pdfPage} fonts={fonts} scale={scale} annotations={marks} comments={[{mark_id:'underline',body:'Comment'}]} thumbnail />
       if (location.search) return <div className="vds-pdf-pages" style={{ height: 200, overflow: 'auto' }}>
         <div style={{ height: 3000 }} />
@@ -129,6 +135,114 @@ const modules: Record<string, string> = {
   `,
 }
 const MODULE_KEYS = Object.keys(modules)
+
+test('distant PDF passages reveal the first evidence instead of the space between pages', async () => {
+  const server = await servers.create({
+    configFile: false,
+    root: ROOT_DIR,
+    plugins: [probePlugin(), react()],
+    cacheKey: 'pdf-passage-position',
+    server: { host: '127.0.0.1', port: 0 },
+  })
+  let browser: Browser | undefined
+  try {
+    await server.listen()
+    browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL })
+    const page = await browser.newPage()
+    await page.goto(new URL(`${PROBE_PATH}?thumbnail`, server.resolvedUrls!.local[0]).href)
+    const result = await page.evaluate(() => {
+      document.documentElement.style.setProperty('--selection-reveal-duration', '2000ms')
+      const viewport = document.createElement('div')
+      viewport.style.cssText = 'position:relative;height:300px;width:400px;overflow:auto'
+      const content = document.createElement('div')
+      content.style.cssText = 'position:relative;height:5000px'
+      const outlines = [100, 4000].map((top) => {
+        const outline = document.createElement('span')
+        outline.style.cssText = `position:absolute;left:20px;top:${top}px;width:200px;height:30px`
+        content.append(outline)
+        return outline
+      })
+      viewport.append(content)
+      document.body.append(viewport)
+      Reflect.get(window, 'revealPdfPassages')(
+        viewport,
+        outlines.map((outline) => ({
+          page: content,
+          outline,
+          outlines: [outline],
+        })),
+        () => {}
+      )
+      return {
+        top: viewport.scrollTop,
+        animations: outlines.map((outline) => outline.getAnimations().length),
+      }
+    })
+    assert.ok(result.top < 100, `first evidence must stay visible, scrollTop=${result.top}`)
+    assert.deepEqual(result.animations, [1, 1])
+  } finally {
+    await browser?.close()
+    await server.close()
+  }
+})
+
+test('separate same-page PDF evidence draws separate native line outlines', async () => {
+  const server = await servers.create({
+    configFile: false,
+    root: ROOT_DIR,
+    plugins: [probePlugin(), react()],
+    cacheKey: 'pdf-passage-fragments',
+    server: { host: '127.0.0.1', port: 0 },
+  })
+  let browser: Browser | undefined
+  try {
+    await server.listen()
+    browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL })
+    const page = await browser.newPage()
+    await page.goto(new URL(`${PROBE_PATH}?passages`, server.resolvedUrls!.local[0]).href)
+    await page.waitForFunction(() => Reflect.get(window, 'textLayers')?.[0]?.complete)
+    await page.evaluate(() => Reflect.get(window, 'textLayers')[0].complete())
+    await page.evaluate(() =>
+      Reflect.get(
+        window,
+        'focusPdfPassages'
+      )([
+        {
+          page: 1,
+          text: 'first evidence',
+          line_start: 2,
+          line_end: 3,
+          quads: [[0.1, 0.2, 0.7, 0.3]],
+        },
+        {
+          page: 1,
+          text: 'second evidence',
+          line_start: 12,
+          line_end: 13,
+          quads: [[0.1, 0.7, 0.7, 0.8]],
+        },
+      ])
+    )
+    const outlines = page.getByTestId('pdf-passage-outline')
+    await expect(outlines).toHaveCount(2)
+    assert.deepEqual(
+      await outlines.evaluateAll((nodes) =>
+        nodes.map((node) => node.getAttribute('data-pdf-line-start'))
+      ),
+      ['2', '12']
+    )
+    assert.ok(
+      (
+        await outlines.evaluateAll((nodes) =>
+          nodes.map((node) => Number.parseFloat((node as HTMLElement).style.height))
+        )
+      ).every((height) => Math.abs(height - 10) < 0.001)
+    )
+  } finally {
+    await browser?.close()
+    await server.close()
+  }
+})
 
 test('PDF thumbnails project annotations without interactive controls and refresh after deletion', async () => {
   const server = await servers.create({
