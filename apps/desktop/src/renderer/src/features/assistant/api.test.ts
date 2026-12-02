@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createInstance } from 'i18next'
 import { AssistantRequestError } from './failure.ts'
+import { flushApiDiagnostics } from '../../app/api/diagnostics.ts'
 import zh from '../../../../localization/locales/zh/assistant.json' with { type: 'json' }
 import en from '../../../../localization/locales/en/assistant.json' with { type: 'json' }
 
@@ -363,6 +364,59 @@ test('loads the Session-owned Assistant context with credentials', async () => {
     assert.equal(credentials, 'include')
   } finally {
     restore()
+  }
+})
+
+test('context read failures log the route, status and cause without session data', async (t) => {
+  const info = t.mock.method(console, 'info', () => {})
+  const sessionId = 'private/session'
+  const cases: [typeof fetch, number | null, string][] = [
+    [async () => new Response('private error', { status: 503 }), 503, 'http-error'],
+    [
+      async () => {
+        throw new TypeError('private network detail')
+      },
+      null,
+      'network-error',
+    ],
+    [async () => new Response('private invalid JSON'), 200, 'invalid-json'],
+    [
+      async () => Response.json({ ...CONTEXT, session_id: 'private other session' }),
+      200,
+      'invalid-schema',
+    ],
+    [
+      async () => {
+        const response = Response.json(CONTEXT)
+        response.json = async () => {
+          throw new DOMException('private deadline', 'TimeoutError')
+        }
+        return response
+      },
+      200,
+      'timeout',
+    ],
+  ]
+  for (const [fetcher, status, reason] of cases) {
+    flushApiDiagnostics()
+    info.mock.resetCalls()
+    const restore = installBrowser(fetcher)
+    try {
+      assert.equal(await getAssistantContext(sessionId), null)
+      assert.equal(info.mock.callCount(), 1)
+      const [prefix, message] = info.mock.calls[0].arguments
+      assert.equal(prefix, '[api-request]')
+      const record = JSON.parse(message)
+      assert.equal(record.route, '/api/assistant/sessions/{session_id}/context')
+      assert.equal(record.method, 'GET')
+      assert.equal(record.status, status)
+      assert.equal(record.reason, reason)
+      assert.ok(Number.isFinite(record.elapsedMs) && record.elapsedMs >= 0)
+      assert.doesNotMatch(message, /private/)
+    } finally {
+      restore()
+      flushApiDiagnostics()
+    }
   }
 })
 
