@@ -158,6 +158,7 @@
     "preparationConnectionClosed": "更新准备连接已断开，请重试准备。",
     "preparationRestartRequired": "书深无法确认已准备的更新。请正常退出并重新打开书深，核对上次更新后再准备。",
     "preparationProbeUnavailable": "更新已下载。请再次检查是否已准备好安装。",
+    "preparationReadOnlyVolume": "书深正在从只读卷运行。请退出书深，必要时将书深拷贝到「应用程序」文件夹，然后从该文件夹打开书深并检查更新。",
     "preparationFailed": "无法准备更新，请重试准备。",
     "preflightStorageFull": "磁盘空间不足，无法检查本地导入任务。请释放磁盘空间后重试更新。",
     "preflightImportStoreUnavailable": "书深无法检查本地导入任务数据库。请检查磁盘剩余空间和数据目录写入权限，再重试更新。若仍失败，请重启书深。",

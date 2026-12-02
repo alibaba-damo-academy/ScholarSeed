@@ -192,6 +192,7 @@ const INSTALL_FALLBACK_HANDOFF_ACTIONS = {
   launcher_maintenance_required: undefined,
   preparation_failed: undefined,
   preparation_probe_unavailable: 'check',
+  preparation_read_only_volume: 'none',
   preparation_restart_required: 'none',
   activation_unavailable: undefined,
   activation_candidate_changed: undefined,
