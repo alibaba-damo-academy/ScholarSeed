@@ -139,6 +139,7 @@ import type {
   PersonalApiProfilesResp,
   Project,
   RuntimePreparation,
+  ServeSession,
   SubscriptionGroup,
 } from './api'
 import {
@@ -687,6 +688,14 @@ export interface AppState {
   /** Full listing invalidations. File event details arrive through the Content stream. */
   resourceListingRevision: number
   sessionCatalogRevision: number
+  /** Last successful project task list in the current local service instance. */
+  projectTaskCatalog: {
+    projectId: string
+    projectPath: string
+    serviceInstanceId: string | null
+    rows: ServeSession[]
+    pages: number
+  } | null
   backendReady: boolean
   runtimeQuiescing: boolean
   workbenchReady: boolean
@@ -997,6 +1006,7 @@ const INITIAL: AppState = {
   resourceRevision: 0,
   resourceListingRevision: 0,
   sessionCatalogRevision: 0,
+  projectTaskCatalog: null,
   backendReady: false,
   runtimeQuiescing: false,
   workbenchReady: false,
