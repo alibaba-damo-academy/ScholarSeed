@@ -60,6 +60,7 @@ const FEEDBACK_KEYS = {
   components: {
     'followUp.failed': 'none',
     [RUNTIME_PREPARATION_BUSY_KEY]: 'none',
+    'runtimePreparation.retryBusy': 'none',
     'runtimePreparation.failed': 'none',
     'runtimePreparation.unknown': 'none',
     'composer.sandboxSetupFailed': 'none',
