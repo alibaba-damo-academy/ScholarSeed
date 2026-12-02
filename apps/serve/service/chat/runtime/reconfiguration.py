@@ -11,6 +11,7 @@ from uuid import UUID
 
 from scholarseed_runtime.contract.command import CommandReceipt, CommandState
 from scholarseed_runtime.contract.resource import (
+    RESOURCE_CANCELLED,
     RESOURCE_HOST_BUSY,
     RESOURCE_HOST_CONFIGURATION_CONFLICT,
     RESOURCE_HOST_CONFIGURATION_UNCERTAIN,
@@ -361,6 +362,7 @@ class HostReconfiguration:
                         RESOURCE_WAIT_TIMEOUT if reopen else RESOURCE_HOST_CONFIGURATION_UNCERTAIN
                     )
                 except (ValueError, MaintenanceActive) as error:
+                    reason = str(error)
                     operation.state = (
                         CommandState.REJECTED if reopen else CommandState.RESTART_REQUIRED
                     )
@@ -368,8 +370,8 @@ class HostReconfiguration:
                         RESOURCE_HOST_CONFIGURATION_UNCERTAIN
                         if not reopen
                         else (
-                            RECONFIGURATION_STALE
-                            if str(error) == RECONFIGURATION_STALE
+                            reason
+                            if reason in {RECONFIGURATION_STALE, RESOURCE_CANCELLED}
                             else RESOURCE_HOST_BUSY
                         )
                     )
