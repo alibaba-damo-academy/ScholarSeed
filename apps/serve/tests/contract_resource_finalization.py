@@ -124,7 +124,7 @@ class FinalizationContract(unittest.IsolatedAsyncioTestCase):
         )
 
     async def test_scan_prepares_concurrently_and_retries_only_failed_files(self) -> None:
-        paths = tuple(f"resources/{i}.md" for i in range(4))
+        paths = tuple(f"resources/{i}.md" for i in range(8))
         root = Path(self.project.root)
         payload = b"shared bytes\n" * (WHOLE_MAX_BYTES // 13 + 1)
         small = b"whole file\n"
@@ -142,7 +142,7 @@ class FinalizationContract(unittest.IsolatedAsyncioTestCase):
 
         project = self.project.id
         with patch.object(CasStore, "prepare_stream", prepare_together):
-            self.assertEqual(self.versions.initialize_scan(project, paths), (3, 1))
+            self.assertEqual(self.versions.initialize_scan(project, paths), (len(paths) - 1, 1))
         self.assertEqual(self.versions.versioned_paths(project), frozenset(paths) - {paths[1]})
         self.assertEqual(self.versions.initialize_scan(project, paths), (1, 0))
         self.assertEqual(self.versions.initialize_scan(project, paths), (0, 0))
@@ -152,7 +152,7 @@ class FinalizationContract(unittest.IsolatedAsyncioTestCase):
         store = self.versions._store(project)
         self.assertEqual(
             [store.initial_version_state(path).version.object_id for path in paths],
-            [identifier, small_id, identifier, identifier],
+            [small_id if path == paths[1] else identifier for path in paths],
         )
 
     async def test_initial_batch_rolls_back_before_creation_events_and_retries(self) -> None:
