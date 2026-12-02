@@ -82,6 +82,12 @@ CODEX_PERMISSION_POLICIES = {
     RuntimePermissionMode.READ_ONLY: CodexPermissionPolicy("read-only", "never", None),
 }
 
+OFFLINE_MXC_UNSUPPORTED_PERMISSION_MODES = tuple(
+    mode
+    for mode, policy in CODEX_PERMISSION_POLICIES.items()
+    if policy.sandbox == DANGER_FULL_ACCESS_SANDBOX
+)
+
 
 def codex_permission_policy(
     mode: RuntimePermissionMode, *, offline_mxc: bool
@@ -89,7 +95,7 @@ def codex_permission_policy(
     policy = CODEX_PERMISSION_POLICIES[mode]
     if not offline_mxc:
         return policy
-    if policy.sandbox == DANGER_FULL_ACCESS_SANDBOX:
+    if mode in OFFLINE_MXC_UNSUPPORTED_PERMISSION_MODES:
         raise ValueError("offline Windows sandbox does not allow full access")
     return replace(policy, approval_policy="never", approval_reviewer=None)
 

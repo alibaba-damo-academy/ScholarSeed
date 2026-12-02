@@ -147,6 +147,9 @@ class _Runtime:
 
     realign_metering_identity = LiveSessionService.realign_metering_identity
 
+    def permission_modes(self, modes: tuple[str, ...], runtime_id: str = "") -> tuple[str, ...]:
+        return modes
+
     def __init__(self) -> None:
         self._models = _Models()
         self._logger = SimpleNamespace(info=lambda *_args, **_kwargs: None)

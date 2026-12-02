@@ -680,6 +680,12 @@ class LiveSessionService:
     def gateway_capabilities(self) -> CapabilitySet:
         return self._gateway.provider(self.runtime_id).descriptor.capabilities
 
+    def permission_modes(self, modes: tuple[str, ...], runtime_id: str = "") -> tuple[str, ...]:
+        unsupported = self._gateway.provider(
+            runtime_id or self.runtime_id
+        ).descriptor.unsupported_permission_modes
+        return tuple(mode for mode in modes if mode not in unsupported)
+
     async def readiness(self, *, runtime_id: str = "", executable: str = "") -> RuntimeReadiness:
         del executable
         if self.toolchain.state is not ToolchainState.READY:
