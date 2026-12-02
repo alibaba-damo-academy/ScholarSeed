@@ -23,7 +23,7 @@ from service.paths import PROJECT_DB_RELATIVE
 from service.platform.activity import Activities, MaintenanceActive
 from service.platform.resources import PendingOrigin, TurnOutcome, VersionOrigin
 from service.resources.api.versions import register_version_routes
-from service.resources.persistence.objects import CasStore
+from service.resources.persistence.objects import WHOLE_MAX_BYTES, CasLayout, CasStore
 from service.resources.persistence.version import VersionStore
 from service.resources.service.activation import ResourceActivation
 from service.resources.service.delivery import ResourceDeliveryService
@@ -122,6 +122,67 @@ class FinalizationContract(unittest.IsolatedAsyncioTestCase):
         await self.deliveries.record_change(
             "session", turn, str(self.target), "update", generation="generation"
         )
+
+    async def test_scan_prepares_concurrently_and_retries_only_failed_files(self) -> None:
+        paths = tuple(f"resources/{i}.md" for i in range(4))
+        root = Path(self.project.root)
+        payload = b"shared bytes\n" * (WHOLE_MAX_BYTES // 13 + 1)
+        small = b"whole file\n"
+        small_id = "sha256:" + sha256(small).hexdigest()
+        for path in paths:
+            (root / path).write_bytes(small if path == paths[1] else payload)
+        prepare = CasStore.prepare_stream
+        barrier = threading.Barrier(len(paths), timeout=10)
+
+        def prepare_together(cas, stage, raw, **kwargs):
+            barrier.wait()
+            prepare(cas, stage, raw, **kwargs)
+            if kwargs["expected_object_id"] == small_id:
+                raise OSError("injected failure after staging")
+
+        project = self.project.id
+        with patch.object(CasStore, "prepare_stream", prepare_together):
+            self.assertEqual(self.versions.initialize_scan(project, paths), (3, 1))
+        self.assertEqual(self.versions.versioned_paths(project), frozenset(paths) - {paths[1]})
+        self.assertEqual(self.versions.initialize_scan(project, paths), (1, 0))
+        self.assertEqual(self.versions.initialize_scan(project, paths), (0, 0))
+        identifier = "sha256:" + sha256(payload).hexdigest()
+        descriptor = self.versions.verify_object(project, identifier)
+        self.assertEqual(descriptor.layout, CasLayout.CHUNKED)
+        store = self.versions._store(project)
+        self.assertEqual(
+            [store.initial_version_state(path).version.object_id for path in paths],
+            [identifier, small_id, identifier, identifier],
+        )
+
+    async def test_initial_batch_rolls_back_before_creation_events_and_retries(self) -> None:
+        paths = tuple(f"resources/{i}.md" for i in range(5))
+        for path in paths:
+            (Path(self.project.root) / path).write_text(path)
+        project = self.project.id
+        insert = VersionStore.initialize_first_rows
+
+        def fail_second_batch(connection, snapshot, descriptor, *, plan):
+            result = insert(connection, snapshot, descriptor, plan=plan)
+            if snapshot.path == paths[3]:
+                raise RuntimeError("injected rollback")
+            return result
+
+        with (
+            patch("service.resources.service.history.INITIAL_VERSION_BATCH_SIZE", 2),
+            patch.object(VersionStore, "initialize_first_rows", staticmethod(fail_second_batch)),
+            patch("service.resources.service.history.emit") as events,
+            self.assertRaisesRegex(RuntimeError, "injected rollback"),
+        ):
+            self.versions.initialize_scan(project, paths)
+        self.assertEqual(events.call_count, 2)
+        self.assertEqual(self.versions.versioned_paths(project), frozenset(paths[:2]))
+        with self.assertLogs("service.resources.service.history", level="INFO") as logs:
+            self.assertEqual(self.versions.initialize_scan(project, paths), (3, 0))
+        details = json.loads(logs.output[-1].split("resources.versions.initial.timing ")[1])
+        self.assertEqual((details["commits"], details["created"], details["failed"]), (1, 3, 0))
+        self.assertTrue(all(details[key] > 0 for key in ("prepare_ms", "publish_ms", "commit_ms")))
+        self.assertEqual(self.versions.versioned_paths(project), frozenset(paths))
 
     async def test_unchanged_turn_records_resource_finalization_timings(self) -> None:
         peer_contents = tuple(f"other-{index}\n".encode() for index in range(AGENT_CAPTURE_WORKERS))
