@@ -34,6 +34,10 @@ from service.platform.content import (
 
 INVALID_PUBLICATION = "artifact_publication_invalid"
 SESSION_OUTPUT_ROOT_KINDS = (RootKind.ARTIFACTS, RootKind.SESSIONS)
+TURN_ATTACHMENT_INSTRUCTIONS = (
+    "For a file attached to this user message, use resource/read-attachment with its exact "
+    "supplied path as reference_id. When delegating, pass that locator and operation to the subtask. "
+)
 PROJECT_CONTEXT_INSTRUCTIONS = (
     "Project root: {project}. Session working directory: {cwd}. "
     "Shared Resources directory: {resources}. Filesystem paths are relative to the session "
@@ -41,7 +45,8 @@ PROJECT_CONTEXT_INSTRUCTIONS = (
     "Authorized linked roots are also project resources, not necessarily files inside "
     "the Shared Resources directory. Use resource/list for their logical inventory and "
     "resource/read for entries without a supplied real filesystem locator. "
-    "For an unlinked external file, use resource/read-external with its absolute path. "
+    + TURN_ATTACHMENT_INSTRUCTIONS
+    + "For an unlinked external file, use resource/read-external with its absolute path. "
     "The product handles task-scoped approval; never bypass a denied read with terminal tools. "
     "Use the supplied literature references and literature/PDF tools to access the Literature library; "
     "do not assume that it is a folder below the working directory. "
@@ -50,7 +55,8 @@ PROJECT_CONTEXT_INSTRUCTIONS = (
     "a different destination. Do not create project metadata or a project database here."
 )
 GLOBAL_CONTEXT_INSTRUCTIONS = (
-    "Use resource/read-external for explicitly requested local files outside this session; "
+    TURN_ATTACHMENT_INSTRUCTIONS
+    + "Use resource/read-external for explicitly requested local files outside this session; "
     "the product handles task-scoped read approval. Never bypass a denied read with terminal tools. "
     "This is a global session. Its Literature library is the user's global catalogue, "
     "accessible through literature tools, not a folder in the session working directory. "
