@@ -504,6 +504,32 @@ class PreparationContracts(unittest.IsolatedAsyncioTestCase):
         )
         await self.assert_conflict_rejects_busy_then_retries()
 
+    async def test_idle_denial_logs_live_runtime_activity(self):
+        self.warm.side_effect = SessionActivationError(RESOURCE_HOST_CONFIGURATION_CONFLICT)
+        with (
+            self.activities.enter(ActivityDomain.REQUEST) as request,
+            self.activities.enter(ActivityDomain.RUNTIME) as runtime,
+            self.assertLogs(__name__, level="INFO") as captured,
+        ):
+            self.start()
+            result = await self.wait()
+
+        self.assertEqual((result["state"], result["error"]), ("rejected", RESOURCE_HOST_BUSY))
+        denial = next(
+            line for line in captured.output if "runtime_host_reconfiguration_idle_denied" in line
+        )
+        self.assertIn(f"request_id={self.identity}", denial)
+        self.assertIn(f"'instance_id': '{self.activities.instance_id}'", denial)
+        self.assertIn(f"'lease_id': '{runtime.identity}'", denial)
+        self.assertIn(f"'parent_id': '{request.identity}'", denial)
+        self.assertIn("'parent_domain': 'request'", denial)
+        self.assertIn("'origin':", denial)
+        self.assertIn("'age_seconds':", denial)
+        self.assertIn("'runtime_total': 1", denial)
+        self.assertEqual(self.activities.resource_diagnostics()["runtimes"], [])
+        self.drain.assert_not_awaited()
+        self.apply.assert_not_awaited()
+
     async def test_startup_conflict_leaves_workbench_open_for_later_model_use(self):
         self.warm.return_value = CommandReceipt(
             RUNTIME_HOST_WARMUP_COMMAND,
@@ -1488,6 +1514,88 @@ class ModelAdmissionContracts(unittest.IsolatedAsyncioTestCase):
 
     async def test_turn_http_preserves_rejected_preparation(self):
         await self._assert_turn_http_preparation_failure_state(CommandState.REJECTED)
+
+    async def test_continuation_http_waits_for_runtime_then_submits_once(self):
+        warm_started = asyncio.Event()
+
+        async def warm(**_options):
+            warm_started.set()
+            return CommandReceipt(
+                RUNTIME_HOST_WARMUP_COMMAND,
+                CommandState.REJECTED,
+                safe_error=RESOURCE_HOST_CONFIGURATION_CONFLICT,
+            )
+
+        self.warm.side_effect = warm
+        application = FastAPI()
+        turns = SimpleNamespace(post=AsyncMock(return_value=({"ok": True}, 200)))
+        mount_session_routes(
+            application,
+            sessions=self.service,
+            turns=turns,
+            events=Mock(),
+            artifacts=Mock(),
+            credentials=Mock(),
+        )
+        body = {"continue_turn_id": "failed-turn", "client_user_message_id": "submission"}
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=application), base_url="http://contract.test"
+        ) as client:
+            with self.activities.enter(ActivityDomain.RUNTIME, root=True):
+                pending = asyncio.create_task(
+                    client.post("/api/serve/sessions/session/turns", json=body)
+                )
+                await asyncio.wait_for(warm_started.wait(), timeout=1)
+                self.assertIs(self.activities.snapshot().phase, ActivityPhase.OPEN)
+                self.assertFalse(pending.done())
+                turns.post.assert_not_awaited()
+                self.drain.assert_not_awaited()
+            response = await asyncio.wait_for(pending, timeout=1)
+
+        self.assertEqual(response.status_code, 200)
+        self.warm.assert_awaited_once()
+        self.drain.assert_awaited_once()
+        self.apply.assert_awaited_once()
+        turns.post.assert_awaited_once_with(
+            "session", body, side=False, expected_model_id="target", prepared_activity=True
+        )
+
+    async def test_continuation_http_timeout_keeps_gate_open_without_submitting(self):
+        self.warm.return_value = CommandReceipt(
+            RUNTIME_HOST_WARMUP_COMMAND,
+            CommandState.REJECTED,
+            safe_error=RESOURCE_HOST_CONFIGURATION_CONFLICT,
+        )
+        application = FastAPI()
+        turns = SimpleNamespace(post=AsyncMock(return_value=({"ok": True}, 200)))
+        mount_session_routes(
+            application,
+            sessions=self.service,
+            turns=turns,
+            events=Mock(),
+            artifacts=Mock(),
+            credentials=Mock(),
+        )
+        body = {"continue_turn_id": "failed-turn", "client_user_message_id": "submission"}
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=application), base_url="http://contract.test"
+        ) as client:
+            with (
+                self.activities.enter(ActivityDomain.RUNTIME, root=True),
+                patch("service.chat.runtime.reconfiguration.CONTINUATION_IDLE_WAIT_SECONDS", 0),
+            ):
+                response = await client.post("/api/serve/sessions/session/turns", json=body)
+                self.assertEqual(response.status_code, 409)
+                self.assertEqual(response.json()["error"], RESOURCE_HOST_BUSY)
+                self.assertTrue(response.json()["preparation_error"])
+                self.assertIs(self.activities.snapshot().phase, ActivityPhase.OPEN)
+                turns.post.assert_not_awaited()
+                self.drain.assert_not_awaited()
+                self.apply.assert_not_awaited()
+            response = await client.post("/api/serve/sessions/session/turns", json=body)
+
+        self.assertEqual(response.status_code, 200)
+        turns.post.assert_awaited_once()
 
     async def test_turn_http_preserves_unsupported_preparation(self):
         await self._assert_turn_http_preparation_failure_state(CommandState.UNSUPPORTED)

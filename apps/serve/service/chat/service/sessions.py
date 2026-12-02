@@ -4423,6 +4423,7 @@ class SessionService:
         service_instance_id: str,
         persist_default: bool = False,
         warmup_only: bool = False,
+        wait_for_idle: bool = False,
     ) -> dict[str, Any]:
         if service_instance_id != self._activities.instance_id:
             raise ValueError(PREPARATION_INSTANCE_CHANGED)
@@ -4446,6 +4447,7 @@ class SessionService:
             validate=validate,
             commit=commit if persist_default else None,
             warmup_only=warmup_only,
+            wait_for_idle=wait_for_idle,
             warm=lambda owner: self._runtime.warm_host(
                 user_id=actor_id,
                 model_id=model_id,
@@ -4473,6 +4475,7 @@ class SessionService:
         actor_id: str,
         domain: ActivityDomain,
         service_instance_id: str,
+        wait_for_idle: bool = False,
     ) -> AsyncIterator[None]:
         manager = self._runtime.reconfiguration
         while True:
@@ -4487,6 +4490,7 @@ class SessionService:
                         actor_id=actor_id,
                         request_id=str(uuid.uuid4()),
                         service_instance_id=service_instance_id,
+                        wait_for_idle=wait_for_idle,
                     )
                 except ValueError as error:
                     if str(error) != RESOURCE_HOST_BUSY or not manager.pending:
@@ -4521,6 +4525,7 @@ class SessionService:
         actor_id: str,
         model_id: str,
         service_instance_id: str | None,
+        wait_for_idle: bool = False,
     ) -> AsyncIterator[None]:
         self._access.require(session_id, principal)
         if self.is_readonly(session_id):
@@ -4549,6 +4554,7 @@ class SessionService:
             model_id,
             actor_id=actor_id,
             domain=ActivityDomain.TURN,
+            wait_for_idle=wait_for_idle,
             service_instance_id=(
                 self._activities.instance_id if service_instance_id is None else service_instance_id
             ),

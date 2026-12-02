@@ -265,7 +265,7 @@ class Activities:
         self, identity: str, domain: ActivityDomain, parent: ActivityLease | None
     ) -> None:
         """Called under the admission lock; retain code identity, never frames/data."""
-        if domain not in (ActivityDomain.RESOURCE, ActivityDomain.TURN):
+        if domain not in (ActivityDomain.RESOURCE, ActivityDomain.TURN, ActivityDomain.RUNTIME):
             return
         origin = RESOURCE_ORIGIN_UNKNOWN
         frame = inspect.currentframe()
@@ -320,6 +320,7 @@ class Activities:
             for domain, key, prefix in (
                 (ActivityDomain.RESOURCE, "resources", ""),
                 (ActivityDomain.TURN, "turns", "turn_"),
+                (ActivityDomain.RUNTIME, "runtimes", "runtime_"),
             ):
                 entries = (
                     (identity, detail)
@@ -486,6 +487,27 @@ class Activities:
             self._phase = ActivityPhase.DRAINING
             self._notify_drain_waiters()
             return self._generation
+
+    async def wait_begin_if_idle(self, timeout: float) -> str | None:
+        """Wait for live work to finish before claiming the maintenance gate."""
+        try:
+            async with asyncio.timeout(timeout):
+                while True:
+                    with self._lock:
+                        if self._phase is not ActivityPhase.OPEN or not self.workbench_ready:
+                            return None
+                        generation = self.begin_if_idle()
+                        if generation is not None:
+                            return generation
+                        future = asyncio.get_running_loop().create_future()
+                        self._drain_waiters.add(future)
+                    try:
+                        await future
+                    finally:
+                        with self._lock:
+                            self._drain_waiters.discard(future)
+        except TimeoutError:
+            return None
 
     def _notify_drain_waiters(self) -> None:
         """Called under the registry lock; consumers recheck the condition."""

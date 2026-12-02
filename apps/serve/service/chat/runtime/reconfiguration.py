@@ -31,6 +31,7 @@ RECONFIGURATION_NOT_FOUND = "runtime_reconfiguration_not_found"
 PREPARATION_INVALID = "runtime_preparation_invalid"
 PREPARATION_DEFAULT_FAILED = "runtime_preparation_default_failed"
 PREPARATION_INSTANCE_CHANGED = "runtime_preparation_instance_changed"
+CONTINUATION_IDLE_WAIT_SECONDS = 3.0
 PREPARATION_CLOSED = "runtime_preparation_closed"
 
 
@@ -58,6 +59,7 @@ class ReconfigurationOperation:
     safe_error: str = ""
     commit_requested: bool = False
     warmup_only: bool = False
+    wait_for_idle: bool = False
 
     def payload(self) -> dict[str, Any]:
         return {
@@ -132,6 +134,7 @@ class HostReconfiguration:
         warm: Callable[[ActivityLease], Awaitable[CommandReceipt]] | None = None,
         commit: Callable[[], None] | None = None,
         warmup_only: bool = False,
+        wait_for_idle: bool = False,
     ) -> dict[str, Any]:
         try:
             UUID(request_id)
@@ -147,12 +150,14 @@ class HostReconfiguration:
                 existing.model_id,
                 existing.commit_requested,
                 existing.warmup_only,
+                existing.wait_for_idle,
             ) != (
                 session_id,
                 user_id,
                 model_id,
                 commit is not None,
                 warmup_only,
+                wait_for_idle,
             ):
                 raise ValueError(RECONFIGURATION_STALE)
             return existing.payload()
@@ -180,6 +185,7 @@ class HostReconfiguration:
             model_id,
             commit_requested=commit is not None,
             warmup_only=warmup_only,
+            wait_for_idle=wait_for_idle,
         )
         self._operations[request_id] = operation
         self._latest_request_id = request_id
@@ -254,15 +260,21 @@ class HostReconfiguration:
                             operation.state = CommandState.REJECTED
                             operation.safe_error = RESOURCE_HOST_CONFIGURATION_CONFLICT
                             return
-                        generation = self._activities.begin_if_idle()
+                        if wait_for_idle:
+                            generation = await self._activities.wait_begin_if_idle(
+                                CONTINUATION_IDLE_WAIT_SECONDS
+                            )
+                        else:
+                            generation = self._activities.begin_if_idle()
                         if generation is None:
                             activity = self._activities.snapshot()
                             self._logger.info(
                                 "runtime_host_reconfiguration_idle_denied request_id=%s "
-                                "phase=%s counts=%s",
+                                "phase=%s counts=%s activity_details=%s",
                                 request_id,
                                 activity.phase.value,
                                 activity.counts,
+                                self._activities.resource_diagnostics(),
                             )
                             operation.state = CommandState.REJECTED
                             operation.safe_error = RESOURCE_HOST_BUSY
