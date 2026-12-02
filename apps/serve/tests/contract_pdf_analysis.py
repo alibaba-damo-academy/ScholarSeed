@@ -925,10 +925,16 @@ class PdfAnalysisContracts(unittest.TestCase):
                     compiled.instructions.index(request.instruction),
                     compiled.instructions.index(binding),
                 )
-                self.assertEqual(compiled.prompt_version, "pdf-selection-translation/v3")
+                self.assertEqual(compiled.prompt_version, "pdf-selection-translation/v4")
                 self.assertEqual(compiled.target_language, target.code)
-                self.assertNotIn("response_language", json.loads(compiled.input_text))
-                self.assertEqual(json.loads(compiled.input_text)["target_language"], target.code)
+                self.assertEqual(
+                    json.loads(compiled.input_text),
+                    {
+                        "selected_text": source,
+                        "target_language": target.code,
+                        "target_language_name": target.prompt_name,
+                    },
+                )
 
     def test_selection_translation_distinguishes_citation_identifiers_from_translatable_text(self):
         request = self.prepared(ActionKind.WORD_TRANSLATION).request.model_copy(
@@ -1141,7 +1147,9 @@ class PdfAnalysisContracts(unittest.TestCase):
         value["blocks"][0]["source_text"] = "fabricated source"
         with self.assertRaises(AnalysisError) as raised:
             validate_result(json.dumps(value), prepared)
-        self.assertEqual(raised.exception.code, AnalysisErrorCode.TRANSLATION_CONTENT_MISSING)
+        self.assertEqual(
+            raised.exception.code.value, "pdf_ai_selection_translation_coverage_mismatch"
+        )
 
     def test_selection_translation_derives_summary_from_translated_blocks(self):
         prepared = self.prepared(ActionKind.WORD_TRANSLATION)
@@ -1218,7 +1226,9 @@ class PdfAnalysisContracts(unittest.TestCase):
         }
         with self.assertRaises(AnalysisError) as raised:
             validate_result(json.dumps(payload), prepared)
-        self.assertEqual(raised.exception.code, AnalysisErrorCode.TRANSLATION_CONTENT_MISSING)
+        self.assertEqual(
+            raised.exception.code.value, "pdf_ai_selection_translation_coverage_mismatch"
+        )
 
     def test_selection_translation_keeps_identifiers_terms_and_same_language(self):
         samples = (
@@ -1286,10 +1296,14 @@ class PdfAnalysisContracts(unittest.TestCase):
         )
 
     def test_selection_translation_preview_uses_partial_translated_blocks(self):
-        request = self.prepared(ActionKind.WORD_TRANSLATION).request
+        request = self.prepared(ActionKind.WORD_TRANSLATION).request.model_copy(
+            update={"text": "First page"}
+        )
         self.assertEqual(project_preview('{"text":"English summary"', request), {})
         self.assertEqual(
-            project_preview('{"blocks":[{"source_text":"First","translated_text":"第一', request),
+            project_preview(
+                '{"blocks":[{"source_text":"First page","translated_text":"第一', request
+            ),
             {"text": "第一"},
         )
         self.assertEqual(
@@ -1298,15 +1312,18 @@ class PdfAnalysisContracts(unittest.TestCase):
                     {
                         "text": "English summary",
                         "blocks": [
-                            {"translated_text": "第一页。"},
-                            {"translated_text": 42},
-                            {"translated_text": "第二页。", "paragraph_start": True},
+                            {"source_text": "First page", "translated_text": "第一页。"},
+                            {
+                                "source_text": "Outside the selection",
+                                "translated_text": "其他内容。",
+                            },
+                            {"source_text": "First page", "translated_text": "重复译文。"},
                         ],
                     }
                 ),
                 request,
             ),
-            {"text": "第一页。\n\n第二页。"},
+            {"text": "第一页。"},
         )
 
     def test_structured_summary(self):
@@ -1694,12 +1711,25 @@ class QueuedTranslationContracts(unittest.IsolatedAsyncioTestCase):
             "/api/literature/ai/tasks", json=request.model_dump(mode="json")
         )
 
-    async def selection_result(self, outputs, attempt):
+    async def selection_result(self, outputs, attempt, *, outside_scope_attempts=0):
         source = "Models of natural language."
         calls = []
 
         async def complete_selection(**kwargs):
             calls.append(kwargs)
+            blocks = [
+                {
+                    "source_text": source,
+                    "translated_text": outputs[min(len(calls) - 1, len(outputs) - 1)],
+                }
+            ]
+            if len(calls) <= outside_scope_attempts:
+                blocks.append(
+                    {
+                        "source_text": "An unselected paragraph follows.",
+                        "translated_text": "An unselected paragraph follows.",
+                    }
+                )
             invocation = AssistantInvocationRecord(
                 invocation_id=f"invocation-{kwargs['client_attempt_id']}",
                 owner_id="owner",
@@ -1711,7 +1741,7 @@ class QueuedTranslationContracts(unittest.IsolatedAsyncioTestCase):
                 project_id="",
                 source_id="paper",
                 source_revision=self.revision,
-                prompt_version="pdf-selection-translation/v3",
+                prompt_version="pdf-selection-translation/v4",
                 status=ModelInvocationStatus.COMPLETED,
                 target_language="en",
                 model_key="selected",
@@ -1719,12 +1749,7 @@ class QueuedTranslationContracts(unittest.IsolatedAsyncioTestCase):
                     {
                         "source_language": "en",
                         "target_language": "en",
-                        "blocks": [
-                            {
-                                "source_text": source,
-                                "translated_text": outputs[min(len(calls) - 1, len(outputs) - 1)],
-                            }
-                        ],
+                        "blocks": blocks,
                     }
                 ),
             )
@@ -1790,6 +1815,31 @@ class QueuedTranslationContracts(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(terminal["status"], "completed")
         self.assertEqual(len(calls), 1)
+
+    async def test_selection_with_outside_text_gets_one_source_bound_correction(self):
+        terminal, calls = await self.selection_result(
+            ["Models of natural language."],
+            "selection-coverage-corrected",
+            outside_scope_attempts=1,
+        )
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[0]["compiled"].input_text, calls[1]["compiled"].input_text)
+        self.assertEqual(terminal["status"], "completed")
+        self.assertEqual(terminal["result"]["text"], "Models of natural language.")
+        self.assertEqual(
+            terminal["result"]["translation_validation"]["attempts"][0]["error_code"],
+            "pdf_ai_selection_translation_coverage_mismatch",
+        )
+
+    async def test_persistent_selection_coverage_failure_keeps_selection_error(self):
+        terminal, calls = await self.selection_result(
+            ["Models of natural language."], "selection-coverage-failed", outside_scope_attempts=2
+        )
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(terminal["status"], "failed")
+        self.assertEqual(terminal["error_code"], "pdf_ai_selection_translation_coverage_mismatch")
+        self.assertIsNone(terminal.get("result"))
+        self.assertNotIn("selection_translation", self.result_store.read("paper", self.revision))
 
     async def test_selection_correction_rechecks_source_access(self):
         with patch(
