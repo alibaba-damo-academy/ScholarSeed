@@ -45,6 +45,9 @@ ERROR_BODY_LIMIT = 8192
 ERROR_SUMMARY_LIMIT = 400
 ERROR_SECRET_PATTERN = re.compile(r"(?i)bearer\s+\S+|\beyJ[\w-]+\.[\w-]+\.[\w-]+|\bsk-[\w-]+")
 GENERATION_ERROR = "generation_failed"
+MEDIA_CAPABILITY_ERRORS = frozenset(
+    {"model_pdf_input_unsupported", "model_image_input_unsupported"}
+)
 TOOL_OUTPUT_UNSUPPORTED = "tool_free_generation_violation"
 INVOCATION_ACTIVE = "model_invocation_active"
 RESPONSE_OUTPUT_KINDS = frozenset({"message", "reasoning"})
@@ -149,7 +152,7 @@ def thinking_for(
 def responses_body(
     request: ModelInvocationRequest, connection: Mapping[str, Any], thinking: Mapping[str, Any]
 ) -> dict:
-    content = [{"type": "input_text", "text": request.input_text}]
+    content: list[dict[str, Any]] = []
     for part in request.attachments:
         data = f"data:{part.media_type};base64,{part.data}"
         content.append(
@@ -157,6 +160,7 @@ def responses_body(
             if part.media_type == PDF_MEDIA_TYPE
             else {"type": "input_image", "image_url": data}
         )
+    content.append({"type": "input_text", "text": request.input_text})
     if request.json_output:
         content.append({"type": "input_text", "text": JSON_OUTPUT_DIRECTIVE})
     return {
@@ -193,7 +197,7 @@ def responses_body(
 def chat_body(
     request: ModelInvocationRequest, connection: Mapping[str, Any], thinking: Mapping[str, Any]
 ) -> dict:
-    content: list[dict[str, Any]] = [{"type": "text", "text": request.input_text}]
+    content: list[dict[str, Any]] = []
     for part in request.attachments:
         data = f"data:{part.media_type};base64,{part.data}"
         content.append(
@@ -201,6 +205,7 @@ def chat_body(
             if part.media_type == PDF_MEDIA_TYPE
             else {"type": "image_url", "image_url": {"url": data}}
         )
+    content.append({"type": "text", "text": request.input_text})
     return {
         "model": str(connection["model"]),
         "messages": [
@@ -380,7 +385,8 @@ class InferenceProvider:
                 (
                     str(error)
                     if isinstance(error, ValueError)
-                    and str(error) in ("output_incomplete", "upstream_stream_error")
+                    and str(error)
+                    in MEDIA_CAPABILITY_ERRORS | {"output_incomplete", "upstream_stream_error"}
                     else "unclassified"
                 ),
             )
@@ -396,7 +402,11 @@ class InferenceProvider:
                     TOOL_FREE_UNSUPPORTED
                     if isinstance(error, SessionModelUnavailableError)
                     and str(error) == TOOL_FREE_UNSUPPORTED
-                    else GENERATION_ERROR
+                    else (
+                        str(error)
+                        if isinstance(error, ValueError) and str(error) in MEDIA_CAPABILITY_ERRORS
+                        else GENERATION_ERROR
+                    )
                 ),
                 error_detail=("模型调用失败；请检查所选模型的连接及图片/PDF能力，然后重试。"),
             )
