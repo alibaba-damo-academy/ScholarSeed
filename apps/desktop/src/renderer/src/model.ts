@@ -441,6 +441,8 @@ export const USER_INTERRUPT_REASON = 'user_interrupt'
 export interface TurnTiming {
   startedAt: number
   completedAt?: number
+  /** Last observed execution time for an inactive, unsettled turn recovered from history. */
+  observedThrough?: number
 }
 
 export interface SkillDurationEstimate {

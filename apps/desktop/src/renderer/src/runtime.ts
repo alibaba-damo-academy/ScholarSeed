@@ -407,10 +407,11 @@ export function reportTurnUnknown(thread: Thread, data: TurnUnknownProjection): 
       item.runtimeAction === 'confirm_turn_unknown' &&
       item.actionTurnId === data.turnId
   )
+  const timing = thread.turnTimings?.[data.turnId]
   const settled = settleInterruptedActivities(
     thread.conversation,
     data.turnId,
-    data.completedAt ?? Date.now()
+    data.completedAt ?? timing?.completedAt ?? timing?.observedThrough
   ).map((item) =>
     item.kind === 'hil' &&
     item.turnId === data.turnId &&
